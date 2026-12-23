@@ -167,8 +167,8 @@ A volume delete on a server (SMB, SFTP, WebDAV, S3) or a phone over ADB waits fo
   a file there gets one more `get_metadata`, only on a volume with a session (`connection_state` answers): no other
   volume is ever waited for. Pinned by `a_selected_file_costs_one_stat_that_also_proves_it_for_a_re_run` and
   `a_selected_file_its_pane_listing_describes_costs_no_stat`.
-- **A folder's delete** keeps its best-effort silence for a refusal (it still holds a file the delete couldn't take),
-  but an outage that ends it is reported: before, the folder pass swallowed it and the delete read as complete.
+- **A folder's delete** goes on past a refusal, but the delete then ends as § "A folder that stays" says, and so does an
+  outage that ends the pass: before, the folder pass swallowed both and the delete read as complete.
 - **The terminal error names the server**: `outage::EntryStop` / `ReadStop` carry what the wait learned
   (`LostConnection`) to `transfer::volume::map_failure_after_wait`, so the person reads "Lost the connection to
   {server}" (`ServerConnectionLost`, the delete's own verb in the FE), the file as context only.
@@ -331,6 +331,19 @@ item count, and "Deleted 3 items" over a file that stayed is a lie.
 What stayed goes out on the completion's `appearedDuringMove` (`unprovenCount` and `notHeldCount` are this delete's
 alone). Pinned by `packed_sweep_tests.rs` and `../packed_originals_tests.rs`.
 
+## A folder that stays
+
+Both walkers remove folders last, deepest first, and go on past one that won't go. Two reasons, two endings (#2283):
+
+- **It still lists an item no path reaches** (a mounted share's look-alikes, `../../DETAILS.md` § "Two files under one
+  listed name"): the delete completes, `out_of_reach` names the item, and every folder above it reports
+  `source_removed: false`.
+- **Anything else** (a file that arrived meanwhile, a folder without write permission): the pass finishes the other
+  folders, then the delete ends with the first such folder's own typed error. **Why**: it used to complete, so a person
+  read "deleted" over a folder that was still there. Everything that could go is gone and journaled by then.
+
+Cells: `deep_twins_tests.rs` (`a_delete_*`).
+
 ## An item that's already gone is done (`already_gone.rs`)
 
 A delete or trash whose top-level item is already gone (another app, a sync client, or a script moved or deleted it,
@@ -349,6 +362,9 @@ for.
   HEAD (a folder, a listing too) the cost estimate doesn't count
   (`s3_integration_the_engine_sends_what_the_estimate_counts_*`). Only a POSITIVE `NotFound` counts; "we couldn't look"
   stays in the batch, so the engine's typed error says what happened (a dead mount must never read as "already gone").
+- **Listed, but no lookup finds it, isn't gone**: a mounted share lists such a file (`../../DETAILS.md` § "Two files
+  under one listed name"). A top-level `NotFound` whose folder still lists that name is kept out of the batch as
+  unreached, named by the completion, and ❌ never counted as already gone.
 - **What it reports**: each gone source gets a `Skipped` `source_item_done` with `source_removed: true` (so search
   snapshots drop it, and an approved suggestion's op isn't recorded as deleted: a moved-away file still exists), and the
   completion carries `already_gone: Some(AlreadyGone { item_count, total_count, name })`, `name` only for a single one.

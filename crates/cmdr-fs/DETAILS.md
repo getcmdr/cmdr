@@ -49,17 +49,18 @@ the next section.
   lifecycle"); `liveness.rs` (their silence watch, which tells a server gone silent from one that's only slow:
   `crates/cmdr-webdav/DETAILS.md` § "Silent or slow") and `tls.rs` (their connect probes' TLS-refusal test, by the typed
   `io::ErrorKind`); `app_paths.rs` (whether an app path sits under a volume root, segment-wise, and rebasing it onto a
-  moved root); `remote_paths.rs` (a server tree's `<scheme>://user@host:port` app spelling, and the ONE translation);
-  `path_grammar/` (the app-path grammar as TEXT, the frontend twin's: the `/`, `C:/`, and `//server/share/` roots and
-  the string helpers, `..` resolved lexically as they always were; its module doc is canonical; `host_app_path`, the
-  Windows walker's, index's, and trash's crossing, swaps separators over UTF-16 units, so an unpaired surrogate
-  survives, ❌ never `to_string_lossy`); the path pins beside it (`path_arithmetic_pin_test.rs` over the case table's
-  `arithmetic` rows, `path_helper_pin_test.rs`, `path_order_pin_test.rs`, and `list_alloc_ceiling_test.rs`) hold the
-  macOS and Linux answers the typed app path must keep, ❌ never edited to green a change; `friendly_error/` (typed,
-  word-free classification); `usb_speed.rs` (❗ its doc comment reaches `bindings.ts`); `in_memory.rs` (the store and
-  its knobs; `in_memory/volume_impl.rs` is its `impl Volume`; `src/volume/in_memory/keys.rs` the store's keys, § "App
-  paths"; `src/volume/in_memory/imports.rs` its door for outside bytes, the browser demo's dropped files, stored as real
-  bytes beside the synthetic ones, no clobber, each door with an app-path `_at` twin, plus the `testing`-only
+  moved root); `listed_once.rs` (which rows of a listing no path reaches, § "Two Unicode forms of one name");
+  `remote_paths.rs` (a server tree's `<scheme>://user@host:port` app spelling, and the ONE translation); `path_grammar/`
+  (the app-path grammar as TEXT, the frontend twin's: the `/`, `C:/`, and `//server/share/` roots and the string
+  helpers, `..` resolved lexically as they always were; its module doc is canonical; `host_app_path`, the Windows
+  walker's, index's, and trash's crossing, swaps separators over UTF-16 units, so an unpaired surrogate survives, ❌
+  never `to_string_lossy`); the path pins beside it (`path_arithmetic_pin_test.rs` over the case table's `arithmetic`
+  rows, `path_helper_pin_test.rs`, `path_order_pin_test.rs`, and `list_alloc_ceiling_test.rs`) hold the macOS and Linux
+  answers the typed app path must keep, ❌ never edited to green a change; `friendly_error/` (typed, word-free
+  classification); `usb_speed.rs` (❗ its doc comment reaches `bindings.ts`); `in_memory.rs` (the store and its knobs;
+  `in_memory/volume_impl.rs` is its `impl Volume`; `src/volume/in_memory/keys.rs` the store's keys, § "App paths";
+  `src/volume/in_memory/imports.rs` its door for outside bytes, the browser demo's dropped files, stored as real bytes
+  beside the synthetic ones, no clobber, each door with an app-path `_at` twin, plus the `testing`-only
   `replace_file_from_outside`, another client changing a file in place); `conformance.rs` (+
   `conformance/directory_creation.rs`, the three `create_directory_all` promises, and
   `conformance/modification_date.rs`, the two date ones, `src/volume/conformance/xattrs.rs`, the xattr one, and
@@ -784,7 +785,8 @@ it can't panic a release build.
 - **`walk` reads each folder whole and closes it before yielding its first child**, so a walk holds one open stream
   however deep it goes, and a refused close lands before the walk moves on. Pre-order, depth-first, the OS's order
   within a folder. The root is followed when it's a link, as `walkdir`'s default; a link below it never is. An
-  unopenable folder is one `WalkError` at its own depth, and the walk goes on.
+  unopenable folder is one `WalkError` at its own depth, and the walk goes on. **Each path comes out once**: a second
+  row of one spelling (`listed_once.rs`) is an item no path reaches, kept in `Walk::unreached` instead of handed out.
 - **`remove_dir_all` is `std`'s algorithm over the tolerant stream**: descriptor-relative (`openat` `O_NOFOLLOW`,
   `unlinkat`), so a folder swapped for a link mid-delete can't redirect it (CVE-2022-21658); a link at the root is
   removed, never followed; a child that vanished meanwhile is fine.
@@ -1868,6 +1870,10 @@ and a Docker Samba share, 2026-12-23. An older macOS may know fewer scripts.
 Not to be read for `Volume::matches_names_in_any_unicode_form`, the write guards' whole-volume answer, which says yes
 for every folder of a Mac's `LocalPosixVolume`, mounted shares included. What that yes misses on a mounted share,
 `crates/cmdr-operations/src/twin_names.rs` refuses.
+
+`listed_once.rs` tells such items from a listing: `ListedOnce::repeats` (a second row of one non-ASCII spelling) and
+`is_listed` (the folder lists a name whose lookup just said `NotFound`). In tests `testing::PlayedTwin` makes a folder
+really list an entry under a name that reaches another one, on every OS.
 
 ## The one place prose is produced here
 

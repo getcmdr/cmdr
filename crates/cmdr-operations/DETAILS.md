@@ -298,12 +298,13 @@ The full top-level inventory is here:
   `start_volume_{copy,move,compress}`, plus `start_rename_by_move` (`src/routing/renames.rs`); `routing/retry.rs` is the
   Retry recipe a copy or move leaves with the manager), `routed_writes.rs` (the refusal every drive-only entry point
   asks first for an in-zip or `.git/<category>/` path, `host/DETAILS.md`), `twin_names.rs` (the refusal for a name two
-  files share, § "Two files under one listed name"). `preflight.rs` is the start's one read of each top-level source (§
-  "One read of each source"), and `start_clock.rs` its stage-by-stage `debug` timing. `source_binding.rs` is the
-  optional set of sources an op may touch (keyed, as `TransferLeaves::per_source` is, by the source's app path through
-  `source_keys.rs`), `target_binding.rs` its twin for the landings (§ "Binding the targets"), and `synchronize.rs` +
-  `synchronize/` the synchronize run (§ "Synchronize"; `src/state/child.rs` is the per-part state it runs each driver
-  on). `queued_sources.rs` is the check an op that waited in the queue runs on its sources when admitted, parking on
+  files share) and `out_of_reach.rs` (what an operation leaves behind because no path reaches it; both § "Two files
+  under one listed name"). `preflight.rs` is the start's one read of each top-level source (§ "One read of each
+  source"), and `start_clock.rs` its stage-by-stage `debug` timing. `source_binding.rs` is the optional set of sources
+  an op may touch (keyed, as `TransferLeaves::per_source` is, by the source's app path through `source_keys.rs`),
+  `target_binding.rs` its twin for the landings (§ "Binding the targets"), and `synchronize.rs` + `synchronize/` the
+  synchronize run (§ "Synchronize"; `src/state/child.rs` is the per-part state it runs each driver on).
+  `queued_sources.rs` is the check an op that waited in the queue runs on its sources when admitted, parking on
   `sources_gone_slot.rs` (a leaf the state owns, like `outage_slot.rs`). Layering, so the three stay out of a cycle:
   `source_binding` → `queued_sources` → `state` → `sources_gone_slot`, how a check ended the op is the leaf
   `check_ended.rs`, and the empty batch's terminal shape is `WriteCompleteEvent::all_skipped` in `types`.
@@ -1500,21 +1501,46 @@ A share macOS mounted can list two files under ONE path, and every lookup of it 
 was picked (`crates/cmdr-fs/DETAILS.md` § "Two Unicode forms of one name"). A delete, move, rename, or copy of the other
 row took the wrong file and reported done, and a person tidying up a "duplicate" lost a file (#2229).
 
-- **Every start refuses such a source, before anything is touched** (`SharesItsName`): delete, trash, copy, move, both
-  renames, compress, and a sync's deletes and copies. There's no way to the right one: macOS composes every lookup, and
-  the share has no path by inode. A direct SMB connection reaches both, which the message says.
+- **A picked one is refused, before anything is touched** (`SharesItsName`): delete, trash, copy, move, both renames,
+  and compress. There's no way to the right one: macOS composes every lookup, and the share has no path by inode. A
+  direct SMB connection reaches both, which the message says.
 - **Its mirror at a destination**: a folder holding only the decomposed file answers "free" for the name, so a write
   added a look-alike without asking, and no Overwrite reaches the first. Taken, so `DestinationExists` (a copy, a move,
-  a bulk rename) or `AlreadyExists` (a create, a rename).
+  a bulk rename, an archive's own name) or `AlreadyExists` (a create, a rename).
 - **Told by the folder's listing alone** (`crates/cmdr-local/src/twin_names.rs`): one spelling listed twice. ❌ A `stat`
   can't tell. Costs nothing for an ASCII name or on APFS, else one name-only listing per folder, on the blocking pool. A
   folder that can't be read refuses, since nothing then says which file goes.
 - **An undo isn't refused**: it finds the item its operation left through the same lookup and verifies it first.
-- **Not covered**: what a folder holds deeper down. A copy of a folder with such a pair inside takes the composed file,
-  skips the other, and counts one skip; a delete leaves the other behind on the server, though it reports the folder
-  done; and a merge into a folder deeper down can still add a look-alike. None of them touches a wrong file.
-- Cells: `twin_names_tests.rs` (each start, over a pretended listing) and, hand-run over a real mount,
-  `mounted_twins_test.rs`.
+
+**Deeper down, the item stays and the operation goes on (`out_of_reach.rs`, #2283).** Refusing a folder of 100,000 files
+over one pair in it helps nobody. The rule every engine holds: what no path reaches stays where it is, its folder stays
+with it, everything else is done, and the completion names the item and says why (`WriteCompleteEvent::out_of_reach`).
+
+- **A walk hands out each path once.** `cmdr_fs::dir_read`'s `Walk` (the local scans) and `Volume` rows through
+  `transfer/volume/unreached_rows.rs` drop a repeated row (`cmdr_fs::listed_once`: a set lookup per non-ASCII name,
+  nothing for ASCII) and count it as unreached. A listed file whose own lookup says `NotFound` counts too
+  (`listed_once::is_listed`), ❌ never as vanished. ❗ A new loop over a volume's rows owes `take_out_unreached`:
+  without it a move copied the reachable file twice and removed it, and only the listing knew of the other.
+- **A name taken by one is left out, not written beside.** A landing in a folder that was there before asks
+  `UnreachedItems::holds_name` (one memoized listing per folder, none for an ASCII name, confirmed afresh): a merge's
+  incoming item stays at its source (the local copy's half: `transfer/copy/unreached_landing.rs`). A folder of that name
+  is left out whole and named once.
+- **A delete or move never says "done" over what's left.** The folder pass reports `source_removed: false` for the
+  folders above an unreached item. A folder that stays for no such reason ends a delete with that folder's own typed
+  error, after everything else went (`delete/DETAILS.md`).
+- **The counts**: each unreached or left-out item is one of `files_skipped`, and `OutOfReach::skipped_files` says how
+  many of those are these, so no wording calls them "already there". `named` holds the first three per reason.
+- **A sync leaves the step out** (`synchronize/run_out_of_reach.rs`), since its paths come from an earlier comparison: a
+  delete of a shared name (either file could be the paired one), an item only its listing shows (❌ never "already
+  gone"), and a copy whose landing is taken. A copy of a shared name takes the file that opens. Its parts share the
+  run's list (`state/child.rs`), so the one completion names them all.
+- **Compress** packs the reachable file once; into an existing archive too, and a move into one then keeps its
+  originals.
+- **Still not covered**: picking a lone unreachable file for a copy or a move says it isn't there; the engine's own dry
+  run, which no dialog asks for, counts the reachable file of a pair twice.
+- Cells: `twin_names_tests.rs` (each start, over a pretended listing), `deep_twins_tests.rs` and
+  `synchronize/look_alike_tests.rs` (each engine, over `cmdr_fs::testing::PlayedTwin`, a folder that really lists it)
+  and, hand-run over a real mount, `mounted_twins_test.rs`.
 
 **Decision**: new names Cmdr creates on SMB, SFTP, and WebDAV go out composed (NFC); MTP, ADB, and local volumes keep
 the name as given. Names that already exist on the server are never rewritten, an operation on an existing entry (read,
@@ -1660,9 +1686,9 @@ Root promises (125), by who needs them:
   (`BulkRenameRow`, `RenameStartError`, `RenameValidityResult`, `RenamesStarted`), which `commands/rename.rs`,
   `multi_rename`, and the agent's suggested renames speak, and `RenameTarget`, `rename_managed`'s destination, whose
   only constructor refuses a `.` or `..` new name on the sender's text (#1229).
-- **Pre-flight and undo** (10): `SourceItemInput`, `VolumeScanError`, and `CONFLICT_CHECK_BUDGET` (the transfer dialog's
-  conflict check), `ScanCostFacts` (the S3 estimate prices a preview's counts), the source binding a reviewed batch
-  supplies (`ExpectedSources`, `LocalContent`, `RemoteContent`, `SourceFingerprint`, for the agent's approved ops, and
+- **Pre-flight and undo** (10): `SourceItemInput`, `VolumeScanError`, and `CONFLICT_CHECK_BUDGET` (the engine's conflict
+  check), `ScanCostFacts` (the S3 estimate prices a preview's counts), the source binding a reviewed batch supplies
+  (`ExpectedSources`, `LocalContent`, `RemoteContent`, `SourceFingerprint`, for the agent's approved ops, and
   `SourceUnread`, why a source gave no fingerprint, so an approval left with nothing says gone or unreadable), and
   `UndoReport` (`undo_operations`' answer).
 - **Synchronizing two folders** (6): the plan `start_sync` takes (`SyncRun`, `SyncStep`, `SyncSide`, `SyncDeleteHow`),
@@ -2926,28 +2952,29 @@ empty (a removal held back, a folder kept) is skipped as held back (`TargetChang
 `files_skipped`, ❌ never run into the file still there (the copy engine would fail the part on the file in its way).
 
 **The per-item re-check, right before each item acts.** A delete's item against its expectation (gone already is `Done`,
-`source_removed: true`, as `delete/already_gone.rs` answers; changed is `Skipped(TargetChanged)`). A copy's source
-against its fingerprint (`SourceFingerprint::still_holds_on`, the expectation picking the namespace, so capture it with
-`read_local` on a volume with a `local_path()` and `read_remote` otherwise, on the full path) and its landing against
-its expectation, both for every item of a batch right before the batch starts. The window that leaves before a later
-item of a big batch writes is closed at the write itself: the target binding (§ "Binding the targets") is on the run's
-state, so every clash asks again inside the resolver. A source that changes after its batch started is copied as it is
-then; that writes newer bytes, never over anything unreviewed. A mismatch skips the item with its typed `skip_reason`,
-and the run goes on. A skip the copy engine decided keeps the engine's own reason (`NameRefused`, `NoContent`). Without
-one, a file reads as `TargetChanged` (the engine skips one with no reason only for a clash at its landing), and a folder
-only when the binding skipped a clash inside it. Any other folder says no reason (`None`): its children stayed behind
-for several, and nothing there changed.
+`source_removed: true`, as `delete/already_gone.rs` answers, unless its folder still lists it, § "Two files under one
+listed name"; changed is `Skipped(TargetChanged)`). A copy's source against its fingerprint
+(`SourceFingerprint::still_holds_on`, the expectation picking the namespace, so capture it with `read_local` on a volume
+with a `local_path()` and `read_remote` otherwise, on the full path) and its landing against its expectation, both for
+every item of a batch right before the batch starts. The window that leaves before a later item of a big batch writes is
+closed at the write itself: the target binding (§ "Binding the targets") is on the run's state, so every clash asks
+again inside the resolver. A source that changes after its batch started is copied as it is then; that writes newer
+bytes, never over anything unreviewed. A mismatch skips the item with its typed `skip_reason`, and the run goes on. A
+skip the copy engine decided keeps the engine's own reason (`NameRefused`, `NoContent`). Without one, a file reads as
+`TargetChanged` (the engine skips one with no reason only for a clash at its landing), and a folder only when the
+binding skipped a clash inside it. Any other folder says no reason (`None`): its children stayed behind for several, and
+nothing there changed.
 
 **Decision: each part runs on a state of its own that obeys the run's controls (`WriteOperationState::child_of`).**
 **Why**: a state carries its journal (through its `OpScope`) and the per-transfer facts the drivers read off it: the
 journal volumes, the destination's name rules (resolved once), the entries placed, the policy cell. A run copies both
 ways, so one state can't hold one direction's facts for both. A part SHARES what a person or the engine reaches the run
 through by id: the intent cell, the pause gate, the conflict slot, a "Skip all" about refused names, the outage wait,
-the human-wait clock, the target binding, and child cancel tokens of the run's. So Pause and Cancel on the run's row
-reach whichever part is running at its own boundaries, and a part's failure drain stays inside the part. ❌ Never a
-conflict slot of the part's own: a run's policies are Skip and Overwrite only, so no clash prompts, but a refused name
-asks whatever the policy (§ "A name the destination refuses"), and with its own slot neither an answer nor a cancel
-reached it. Pinned by `synchronize/control_tests.rs`.
+the human-wait clock, the target binding, the items no path reaches, and child cancel tokens of the run's. So Pause and
+Cancel on the run's row reach whichever part is running at its own boundaries, and a part's failure drain stays inside
+the part. ❌ Never a conflict slot of the part's own: a run's policies are Skip and Overwrite only, so no clash prompts,
+but a refused name asks whatever the policy (§ "A name the destination refuses"), and with its own slot neither an
+answer nor a cancel reached it. Pinned by `synchronize/control_tests.rs`.
 
 **Decision: a run journals no row of its own; each kind of work journals as the ordinary operation it is.** **Why**: the
 rollback planner picks a row's inverse from its operation's KIND (`cmdr-operation-log`'s `action_table.rs`), so one

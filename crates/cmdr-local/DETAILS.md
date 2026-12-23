@@ -157,7 +157,8 @@ decides: `crates/cmdr-fs/DETAILS.md` § "Two Unicode forms of one name".
 **Two files under one listed name.** `twin_names.rs` answers which of some paths can reach another file than their
 row's, and which new names a folder holds only out of a lookup's reach, from the folder's own names. Why, and who
 refuses on it: `crates/cmdr-operations/DETAILS.md` § "Two files under one listed name".
-`cmdr_fs::testing::PretendListing` stands in for a doubled listing in tests, since no local disk makes one.
+`cmdr_fs::testing::PretendListing` stands in for a doubled listing in tests, since no local disk makes one, and
+`PlayedTwin` for a folder that really lists one entry as another.
 
 **Which dates a listing claims.** `supported_dates_of(dir)` is `LocalPosixVolume::supported_dates`'s answer, run on
 `spawn_blocking` beside the listing: Added iff `bulk_eligible` (the lister's own predicate), Created iff the folder's
