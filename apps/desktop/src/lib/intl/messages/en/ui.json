@@ -726,6 +726,49 @@
     "description": "A smaller line in a file-operation question: Cmdr couldn’t work out beforehand whether its undo can reverse the operation, so the person decides without knowing.",
     "screenshot": "tool-ask-pathWriteMoveKeepBoth.png"
   },
+  "ui.toolAsk.lightWrite.createFolder.title": "Create this folder?",
+  "@ui.toolAsk.lightWrite.createFolder.title": {
+    "description": "Title of a dialog asking whether an AI agent may create one new, empty folder in a place it isn’t allowed to change by itself."
+  },
+  "ui.toolAsk.lightWrite.createFolder.body": "This creates a new folder, {name}, in {folder}.",
+  "@ui.toolAsk.lightWrite.createFolder.body": {
+    "description": "Body of that dialog.",
+    "placeholders": {
+      "name": "the new folder’s name, as the agent wrote it",
+      "folder": "the existing folder it goes in, as a path"
+    }
+  },
+  "ui.toolAsk.lightWrite.createFile.title": "Create this file?",
+  "@ui.toolAsk.lightWrite.createFile.title": {
+    "description": "Title of a dialog asking whether an AI agent may create one new, empty file in a place it isn’t allowed to change by itself."
+  },
+  "ui.toolAsk.lightWrite.createFile.body": "This creates a new, empty file, {name}, in {folder}.",
+  "@ui.toolAsk.lightWrite.createFile.body": {
+    "description": "Body of that dialog.",
+    "placeholders": {
+      "name": "the new file’s name, as the agent wrote it",
+      "folder": "the existing folder it goes in, as a path"
+    }
+  },
+  "ui.toolAsk.lightWrite.tag.title": "{count, plural, one {Change this item’s tags?} other {Change these items’ tags?}}",
+  "@ui.toolAsk.lightWrite.tag.title": {
+    "description": "Title of a dialog asking whether an AI agent may change the Finder tags on files in a place it isn’t allowed to change by itself. A tag is the colored label Finder lets people put on files. macOS only.",
+    "placeholders": {
+      "count": "how many files and folders it’s about; picks the plural form and isn’t shown"
+    }
+  },
+  "ui.toolAsk.lightWrite.tag.body": "This changes the Finder tags on {countText} {count, plural, one {item} other {items}}.",
+  "@ui.toolAsk.lightWrite.tag.body": {
+    "description": "Body of that dialog. The items are listed below it, each with the folder it’s in.",
+    "placeholders": {
+      "count": "how many files and folders it’s about; picks the plural form",
+      "countText": "the same number, formatted for the language"
+    }
+  },
+  "ui.toolAsk.lightWrite.checkedAfterYes": "Cmdr checks this when you say yes.",
+  "@ui.toolAsk.lightWrite.checkedAfterYes": {
+    "description": "A smaller line under the body of a question about creating or tagging something in a place an AI agent wasn’t given: Cmdr hasn’t looked there yet, so it can’t say whether the folder exists or the name is free. It looks only after the person allows it. “Say yes” means pressing the Allow button."
+  },
   "ui.toolAsk.rollback.title": "Roll back an operation?",
   "@ui.toolAsk.rollback.title": {
     "description": "Title of a dialog asking whether an AI assistant may roll back (undo) an operation Cmdr already finished, such as a copy or a move. Rolling back puts things back the way they were."

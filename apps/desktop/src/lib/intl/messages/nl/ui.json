@@ -448,6 +448,34 @@
   "@ui.toolAsk.pathWrite.undoUnknown": {
     "sourceHash": "dcf00f7"
   },
+  "ui.toolAsk.lightWrite.createFolder.title": "Deze map aanmaken?",
+  "@ui.toolAsk.lightWrite.createFolder.title": {
+    "sourceHash": "34ece49"
+  },
+  "ui.toolAsk.lightWrite.createFolder.body": "Dit maakt een nieuwe map, {name}, aan in {folder}.",
+  "@ui.toolAsk.lightWrite.createFolder.body": {
+    "sourceHash": "30752bb"
+  },
+  "ui.toolAsk.lightWrite.createFile.title": "Dit bestand aanmaken?",
+  "@ui.toolAsk.lightWrite.createFile.title": {
+    "sourceHash": "98b7fda"
+  },
+  "ui.toolAsk.lightWrite.createFile.body": "Dit maakt een nieuw, leeg bestand, {name}, aan in {folder}.",
+  "@ui.toolAsk.lightWrite.createFile.body": {
+    "sourceHash": "7fc27fe"
+  },
+  "ui.toolAsk.lightWrite.tag.title": "{count, plural, one {Tags van dit onderdeel wijzigen?} other {Tags van deze onderdelen wijzigen?}}",
+  "@ui.toolAsk.lightWrite.tag.title": {
+    "sourceHash": "23f877d"
+  },
+  "ui.toolAsk.lightWrite.tag.body": "Dit wijzigt de Finder-tags van {countText} {count, plural, one {onderdeel} other {onderdelen}}.",
+  "@ui.toolAsk.lightWrite.tag.body": {
+    "sourceHash": "7f4b933"
+  },
+  "ui.toolAsk.lightWrite.checkedAfterYes": "Cmdr controleert dit als je het toestaat.",
+  "@ui.toolAsk.lightWrite.checkedAfterYes": {
+    "sourceHash": "69c72f9"
+  },
   "ui.toolAsk.rollback.title": "Een bewerking terugdraaien?",
   "@ui.toolAsk.rollback.title": {
     "sourceHash": "40593b0"

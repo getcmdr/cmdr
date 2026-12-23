@@ -7,6 +7,7 @@
 import type {
   AskFacts,
   IndexingAction,
+  LightWriteAction,
   PathWriteAction,
   PathWriteCaution,
   PathWriteCautionNote,
@@ -192,6 +193,41 @@ function pathWriteSentence(facts: Extract<AskFacts, { kind: 'pathWrite' }>): Ask
   }
 }
 
+const LIGHT_WRITE_WORDS: Record<LightWriteAction, { title: MessageKey; body: MessageKey }> = {
+  createFolder: { title: 'ui.toolAsk.lightWrite.createFolder.title', body: 'ui.toolAsk.lightWrite.createFolder.body' },
+  createFile: { title: 'ui.toolAsk.lightWrite.createFile.title', body: 'ui.toolAsk.lightWrite.createFile.body' },
+  tag: { title: 'ui.toolAsk.lightWrite.tag.title', body: 'ui.toolAsk.lightWrite.tag.body' },
+}
+
+/** A create or a tag an agent may not do by itself, as it asked for it: outside its places nothing was looked at yet. */
+function lightWriteSentence(facts: Extract<AskFacts, { kind: 'lightWrite' }>): AskSentence {
+  const { action, itemCount, items, leadsTo, undo } = facts
+  const words = LIGHT_WRITE_WORDS[action]
+  const [first] = items
+  const notes: string[] = []
+  if (leadsTo !== null) notes.push(tString('ui.toolAsk.pathWrite.resolvesTo', { path: pathParam(leadsTo) }))
+  notes.push(undo === null ? tString('ui.toolAsk.lightWrite.checkedAfterYes') : undoNote(undo, []))
+  if (action !== 'tag') {
+    return {
+      title: tString(words.title),
+      body: tString(words.body, { name: first.name, folder: pathParam(first.folder) }),
+      notes,
+    }
+  }
+  const list = items.map((item) =>
+    tString('ui.toolAsk.pathWrite.item', { name: item.name, folder: pathParam(item.folder) }),
+  )
+  if (itemCount > items.length) {
+    list.push(tString('ui.toolAsk.pathWrite.moreItems', { restText: formatInteger(itemCount - items.length) }))
+  }
+  return {
+    title: tString(words.title, { count: itemCount }),
+    body: tString(words.body, { count: itemCount, countText: formatInteger(itemCount) }),
+    list,
+    notes,
+  }
+}
+
 /** What taking an operation back covers: its journal summary, who started it, and what undo promises. */
 function rollbackSentence(facts: Extract<AskFacts, { kind: 'rollback' }>): AskSentence {
   const summary = operationSummary({
@@ -246,6 +282,8 @@ export function askSentence(facts: AskFacts): AskSentence {
     }
     case 'pathWrite':
       return pathWriteSentence(facts)
+    case 'lightWrite':
+      return lightWriteSentence(facts)
     case 'tagRename':
       return {
         title: tString('ui.toolAsk.tagRename.title'),
