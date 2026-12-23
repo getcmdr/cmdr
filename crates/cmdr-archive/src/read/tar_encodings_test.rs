@@ -309,6 +309,21 @@ fn a_two_byte_character_ending_in_an_ascii_letter_is_no_western_name() {
     assert_eq!(listed_together(&all_encoded(&names, encoding_rs::BIG5)), sorted(names));
 }
 
+/// The second byte of `功` in Big5 is a `\`, which separates folders in a name from
+/// Windows: it's cut after decoding, so only a real one cuts. A `..` is refused
+/// whichever of the two is next to it.
+#[test]
+fn separators_and_traversals_are_judged_in_the_decoded_name() {
+    let mut names = all_encoded(&["功課表.txt", "照片\\成功.jpg", "音樂說明書.mp3"], encoding_rs::BIG5);
+    for hostile in ["..\\功課.txt", "照片/../../成功.jpg", "音樂\\..\\功"] {
+        names.push(encoded(hostile, encoding_rs::BIG5));
+    }
+    assert_eq!(
+        listed_together(&names),
+        sorted(["功課表.txt", "照片", "音樂說明書.mp3"])
+    );
+}
+
 /// A name that's valid UTF-8 stays as it is, whatever the others are, and a short
 /// EUC-JP one can be: `表` is `C9 BD`, also UTF-8's `ɽ`. A known limit.
 #[test]
