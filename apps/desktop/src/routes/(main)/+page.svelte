@@ -55,6 +55,8 @@
     import OperationConflictDialog from '#lib/file-operations/OperationConflictDialog.svelte'
     import ToolAskHost from '#lib/tool-ask/ToolAskHost.svelte'
     import { abandonToolAsk } from '#lib/tool-ask/tool-ask.svelte.js'
+    import OpenManyPrompt from '#lib/file-explorer/pane/opening/OpenManyPrompt.svelte'
+    import { answerOpenMany } from '#lib/file-explorer/pane/opening/open-many-prompt.svelte.js'
     import SourcesGonePrompt from '#lib/file-operations/SourcesGonePrompt.svelte'
     import LockedSourcesPrompt from '#lib/file-operations/LockedSourcesPrompt.svelte'
     import StaleDriveDialog from '#lib/indexing/StaleDriveDialog.svelte'
@@ -1069,6 +1071,9 @@
             </DialogBoundary>
             <DialogBoundary name="toolAsk" onClose={abandonToolAsk}>
                 <ToolAskHost />
+            </DialogBoundary>
+            <DialogBoundary name="openManyFiles" onClose={() => { answerOpenMany(false) }}>
+                <OpenManyPrompt />
             </DialogBoundary>
             <DialogBoundary name="sourcesGone" onClose={() => void cancelSourcesGonePrompt()}>
                 <SourcesGonePrompt />

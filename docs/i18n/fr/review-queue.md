@@ -149,6 +149,9 @@ wording into `terms.json` (and `decisions.md` when the reason is worth keeping).
   until then the keys sit in the ruling's `exceptions`.
 - `fileExplorer.attributes.appendOnly` (`Ajout seul`) and `noDump` (`Exclu des sauvegardes`) are coined: no French
   source names these chflags flags. Confirm they read naturally in the Attributes tooltip beside `Verrouillé`, `Caché`.
+- **Several files on Enter** (`fileExplorer.openSelection.reason.*`): each reason heads one or many names, hence the
+  neutral `Ce qui a été déplacé…`, `ce qui n’est pas un fichier ordinaire…`, and `l’ouverture reste donc possible`. No
+  pile lookup. Confirm they read naturally in a small toast.
 
 ## Overflow (check against the `en-XA` pseudolocale)
 

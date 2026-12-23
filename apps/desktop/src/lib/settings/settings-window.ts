@@ -114,6 +114,8 @@ export type SettingsSurface =
   | 'open-rules-toast'
   /** The "From now on, Cmdr opens .flac files with …" toast after the menu's "Always open with", deep-linking to the open-with rules card. */
   | 'open-rules-menu-toast'
+  /** The once-ever notice after Enter opened one of several selected files, deep-linking to "Open all selected files". */
+  | 'enter-opens-selection-toast'
   /** A clickable `ShortcutChip`, deep-linking to that command's row. */
   | 'shortcut-chip'
   /** The Quick Look hint toast, deep-linking to the Quick Look shortcut row. */

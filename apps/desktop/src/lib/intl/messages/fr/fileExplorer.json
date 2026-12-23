@@ -401,6 +401,66 @@
   "@fileExplorer.openingToast.noApp": {
     "sourceHash": "45d83ec"
   },
+  "fileExplorer.openSelection.opening": "{count, plural, one {{countText} fichier s’ouvre…} many {{countText} fichiers s’ouvrent…} other {{countText} fichiers s’ouvrent…}}",
+  "@fileExplorer.openSelection.opening": {
+    "sourceHash": "83d950f"
+  },
+  "fileExplorer.openSelection.stayedClosed": "{count, plural, one {{countText} fichier sur {totalText} ne s’est pas ouvert} many {{countText} fichiers sur {totalText} ne se sont pas ouverts} other {{countText} fichiers sur {totalText} ne se sont pas ouverts}}",
+  "@fileExplorer.openSelection.stayedClosed": {
+    "sourceHash": "98fa5e6"
+  },
+  "fileExplorer.openSelection.reason.gone": "Ce qui a été déplacé, renommé ou supprimé entre-temps :",
+  "@fileExplorer.openSelection.reason.gone": {
+    "sourceHash": "31fca3a"
+  },
+  "fileExplorer.openSelection.reason.noApp": "Aucune app n’est définie pour ouvrir des fichiers de ce genre :",
+  "@fileExplorer.openSelection.reason.noApp": {
+    "sourceHash": "b5a88f6"
+  },
+  "fileExplorer.openSelection.reason.runsWhenOpened": "Les programmes et les scripts ne s’ouvrent qu’un par un :",
+  "@fileExplorer.openSelection.reason.runsWhenOpened": {
+    "sourceHash": "2fa1f0d"
+  },
+  "fileExplorer.openSelection.reason.ruleAppMissing": "{platform, select, macos {Selon vos règles, les fichiers .{extension} s’ouvrent avec {appName}, et cette app ne se trouve pas sur ce Mac :} windows {Selon vos règles, les fichiers .{extension} s’ouvrent avec {appName}, et cette app ne se trouve pas sur ce PC :} other {Selon vos règles, les fichiers .{extension} s’ouvrent avec {appName}, et cette app ne se trouve pas sur cet ordinateur :}}",
+  "@fileExplorer.openSelection.reason.ruleAppMissing": {
+    "sourceHash": "c0899ee"
+  },
+  "fileExplorer.openSelection.reason.notOnThisMac": "{platform, select, macos {Les autres apps ne peuvent pas encore ouvrir ce qui n’est pas un fichier ordinaire de votre Mac :} windows {Les autres apps ne peuvent pas encore ouvrir ce qui n’est pas un fichier ordinaire de votre PC :} other {Les autres apps ne peuvent pas encore ouvrir ce qui n’est pas un fichier ordinaire de votre ordinateur :}}",
+  "@fileExplorer.openSelection.reason.notOnThisMac": {
+    "sourceHash": "24298a1"
+  },
+  "fileExplorer.openSelection.reason.noPlainPath": "Les autres apps ne peuvent pas ouvrir un chemin trop long, ou dont un nom se termine par un point ou un espace, ou est un nom réservé comme CON :",
+  "@fileExplorer.openSelection.reason.noPlainPath": {
+    "sourceHash": "e1d2cde"
+  },
+  "fileExplorer.openSelection.reason.notOpened": "{platform, select, macos {macOS n’a pas pu ouvrir :} windows {Windows n’a pas pu ouvrir :} other {Ouverture impossible :}}",
+  "@fileExplorer.openSelection.reason.notOpened": {
+    "sourceHash": "39e3a6c"
+  },
+  "fileExplorer.openSelection.reason.timedOut": "Pas de réponse à temps, l’ouverture reste donc possible :",
+  "@fileExplorer.openSelection.reason.timedOut": {
+    "sourceHash": "dc4b771"
+  },
+  "fileExplorer.openSelection.tooMany": "Cmdr ouvre jusqu’à {maxText} fichiers à la fois. Sélectionnez-en moins, puis réessayez.",
+  "@fileExplorer.openSelection.tooMany": {
+    "sourceHash": "278b173"
+  },
+  "fileExplorer.openSelection.hint": "{platform, select, windows {Seul le fichier sous le curseur s’est ouvert. Pour ouvrir tous les fichiers sélectionnés, activez l’option correspondante dans les paramètres.} linuxGnome {Seul le fichier sous le curseur s’est ouvert. Pour ouvrir tous les fichiers sélectionnés, activez l’option correspondante dans les préférences.} linuxKde {Seul le fichier sous le curseur s’est ouvert. Pour ouvrir tous les fichiers sélectionnés, activez l’option correspondante dans « Configurer Cmdr ».} other {Seul le fichier sous le curseur s’est ouvert. Pour ouvrir tous les fichiers sélectionnés, activez l’option correspondante dans les réglages.}}",
+  "@fileExplorer.openSelection.hint": {
+    "sourceHash": "859abd8"
+  },
+  "fileExplorer.openSelection.ask.title": "{count, plural, one {Ouvrir {countText} fichier ?} many {Ouvrir {countText} fichiers ?} other {Ouvrir {countText} fichiers ?}}",
+  "@fileExplorer.openSelection.ask.title": {
+    "sourceHash": "82067e4"
+  },
+  "fileExplorer.openSelection.ask.body": "Ça fait beaucoup à ouvrir d’un coup, et certaines apps ouvrent une fenêtre par fichier.",
+  "@fileExplorer.openSelection.ask.body": {
+    "sourceHash": "e849039"
+  },
+  "fileExplorer.openSelection.ask.open": "Tout ouvrir",
+  "@fileExplorer.openSelection.ask.open": {
+    "sourceHash": "14fc680"
+  },
   "fileExplorer.functionKeyBar.terminalLabel": "Terminal",
   "@fileExplorer.functionKeyBar.terminalLabel": {
     "sourceHash": "e0926fd",

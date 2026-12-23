@@ -454,6 +454,17 @@ export const behaviorSettings: SettingDefinitionSource[] = [
   // restart or backend round-trip.
   // ========================================================================
   {
+    id: 'behavior.enterOpensSelection',
+    section: ['Behavior', 'Opening files'],
+    cardKey: 'settings.openingFiles.card.enter',
+    labelKey: 'settings.behavior.enterOpensSelection.label',
+    descriptionKey: 'settings.behavior.enterOpensSelection.description',
+    keywordsKey: 'settings.behavior.enterOpensSelection.keywords',
+    type: 'boolean',
+    default: false,
+    component: 'switch',
+  },
+  {
     id: 'behavior.archiveEnter.zip',
     section: ['Behavior', 'Opening files'],
     cardKey: 'settings.openingFiles.card.enter',

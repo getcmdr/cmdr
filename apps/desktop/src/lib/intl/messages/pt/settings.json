@@ -811,6 +811,18 @@
   "@settings.openingFiles.card.enter": {
     "sourceHash": "44afc6a"
   },
+  "settings.behavior.enterOpensSelection.label": "Abrir todos os arquivos selecionados",
+  "@settings.behavior.enterOpensSelection.label": {
+    "sourceHash": "2131a82"
+  },
+  "settings.behavior.enterOpensSelection.description": "Com vários arquivos selecionados, o Enter abre todos e passa a cada app os arquivos dele de uma só vez. Se esta opção está desativada, ou se também há uma pasta selecionada, o Enter age no item sob o cursor.",
+  "@settings.behavior.enterOpensSelection.description": {
+    "sourceHash": "390b23d"
+  },
+  "settings.behavior.enterOpensSelection.keywords": "vários, múltiplos, seleção, iniciar, juntos, ao mesmo tempo, playlist, lista de reprodução, return",
+  "@settings.behavior.enterOpensSelection.keywords": {
+    "sourceHash": "d948f30"
+  },
   "settings.archives.zip.label": "Arquivos compactados",
   "@settings.archives.zip.label": {
     "sourceHash": "e404aa8"
@@ -2954,6 +2966,18 @@
   "settings.behavior.shareParentRowHintSeen.keywords": "dica, aviso, notificação, servidor, pasta superior, subir, rede",
   "@settings.behavior.shareParentRowHintSeen.keywords": {
     "sourceHash": "6b1ec34"
+  },
+  "settings.behavior.enterOpensSelectionHintSeen.label": "Ocultar a dica de “Abrir todos os arquivos selecionados”",
+  "@settings.behavior.enterOpensSelectionHintSeen.label": {
+    "sourceHash": "4412f9d"
+  },
+  "settings.behavior.enterOpensSelectionHintSeen.description": "Na primeira vez que você pressiona Enter com vários arquivos selecionados, o Cmdr indica o ajuste que abre todos. Desative isto para ver a dica de novo.",
+  "@settings.behavior.enterOpensSelectionHintSeen.description": {
+    "sourceHash": "074594b"
+  },
+  "settings.behavior.enterOpensSelectionHintSeen.keywords": "aviso, sugestão, notificação, vários, múltiplos, seleção, return",
+  "@settings.behavior.enterOpensSelectionHintSeen.keywords": {
+    "sourceHash": "4ec121f"
   },
   "settings.behavior.serversPinHintSeen.keywords": "servidor, servidores, fixar, desafixar, rede, seletor, lista, dica",
   "@settings.behavior.serversPinHintSeen.keywords": {

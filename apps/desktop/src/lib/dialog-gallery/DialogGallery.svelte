@@ -74,6 +74,8 @@
     import ViewerCopyDialogs from '../../routes/viewer/ViewerCopyDialogs.svelte'
     import RollbackConfirmDialog from '../file-operations/RollbackConfirmDialog.svelte'
     import type { RollbackConfirmFixture } from './fixtures/rollback'
+    import OpenManyDialog from '../file-explorer/pane/opening/OpenManyDialog.svelte'
+    import type { OpenManyFixture } from './fixtures/open-many'
     import SourcesGoneDialog from '../file-operations/SourcesGoneDialog.svelte'
     import type { SourcesGoneFixture } from './fixtures/sources-gone'
     import LockedSourcesDialog from '../file-operations/LockedSourcesDialog.svelte'
@@ -154,6 +156,7 @@
         | { kind: 'delete-ai-model'; props: DeleteAiModelFixture }
         | { kind: 'forget-memory'; props: ForgetMemoryFixture }
         | { kind: 'smb-link-consent'; props: SmbLinkConsentFixture }
+        | { kind: 'open-many-files'; props: OpenManyFixture }
         | { kind: 'tag-rename'; props: TagRenameFixture }
         | { kind: 'delete-all-data'; props: DeleteAllDataFixture }
         | { kind: 'quit-confirmation'; props: QuitFixture }
@@ -262,6 +265,8 @@
             withFixture(fixtureRecords['forget-memory'][id], (f) => ({ kind: 'forget-memory', props: f })),
         'smb-link-consent': (id) =>
             withFixture(fixtureRecords['smb-link-consent'][id], (f) => ({ kind: 'smb-link-consent', props: f })),
+        'open-many-files': (id) =>
+            withFixture(fixtureRecords['open-many-files'][id], (f) => ({ kind: 'open-many-files', props: f })),
         'tag-rename': (id) => withFixture(fixtureRecords['tag-rename'][id], (f) => ({ kind: 'tag-rename', props: f })),
         'delete-all-data': (id) =>
             withFixture(fixtureRecords['delete-all-data'][id], (f) => ({ kind: 'delete-all-data', props: f })),
@@ -486,6 +491,8 @@
             <ForgetMemoryDialog {...shown.props} onConfirm={closeGalleryDialog} onCancel={closeGalleryDialog} />
         {:else if shown.kind === 'smb-link-consent'}
             <SmbLinkConsentDialog {...shown.props} onAllowed={closeGalleryDialog} onCancel={closeGalleryDialog} />
+        {:else if shown.kind === 'open-many-files'}
+            <OpenManyDialog {...shown.props} onOpen={closeGalleryDialog} onCancel={closeGalleryDialog} />
         {:else if shown.kind === 'tag-rename'}
             <TagRenameDialog {...shown.props} onConfirm={closeGalleryDialog} onCancel={closeGalleryDialog} />
         {:else if shown.kind === 'delete-all-data'}

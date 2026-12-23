@@ -64,3 +64,8 @@ Awaiting a native read, from the keymap batch:
   tentative), and `sync.problem.reviewChanged` otevřeli změny k posouzení; confirm they read naturally.
 - `ai.cloudConsent.changed.*`, `askCmdr.gate.consentChanged.*`: "the terms" is `co Cmdr odesílá` (`podmínky` reads
   legal), and "pls see" is `Mrkněte prosím`; confirm the casual tone fits beside the polite plural.
+- `fileExplorer.openSelection.reason.notOnThisMac`, `fileExplorer.openSelection.reason.noPlainPath`,
+  `fileExplorer.openSelection.reason.timedOut`: a collective `to` stands for the listed files, so the heading fits one
+  or many (`Ostatní aplikace to nedokážou otevřít…`); confirm it reads naturally above a list.
+- `fileExplorer.openSelection.stayedClosed`: `2 z celkem 5 souborů` uses `celkem` to dodge `z` / `ze` before a numeral;
+  confirm it reads lightly enough in a title.

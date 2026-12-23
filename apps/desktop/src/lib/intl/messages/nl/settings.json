@@ -812,6 +812,18 @@
   "@settings.openingFiles.card.enter": {
     "sourceHash": "44afc6a"
   },
+  "settings.behavior.enterOpensSelection.label": "Alle geselecteerde bestanden openen",
+  "@settings.behavior.enterOpensSelection.label": {
+    "sourceHash": "2131a82"
+  },
+  "settings.behavior.enterOpensSelection.description": "Als er meerdere bestanden zijn geselecteerd, opent Enter ze allemaal en krijgt elke app zijn bestanden in één keer. Staat dit uit, of is er ook een map geselecteerd, dan werkt Enter op het onderdeel onder de cursor.",
+  "@settings.behavior.enterOpensSelection.description": {
+    "sourceHash": "390b23d"
+  },
+  "settings.behavior.enterOpensSelection.keywords": "meer, meerdere, verschillende, selectie, starten, samen, tegelijk, in één keer, afspeellijst, return",
+  "@settings.behavior.enterOpensSelection.keywords": {
+    "sourceHash": "d948f30"
+  },
   "settings.archives.zip.label": "Archieven",
   "@settings.archives.zip.label": {
     "sourceHash": "e404aa8"
@@ -2962,6 +2974,18 @@
   "settings.behavior.shareParentRowHintSeen.keywords": "share, netwerkshare, server, bovenliggende map, bovenste map, tip, melding, uitleg",
   "@settings.behavior.shareParentRowHintSeen.keywords": {
     "sourceHash": "6b1ec34"
+  },
+  "settings.behavior.enterOpensSelectionHintSeen.label": "De hint over ‘Alle geselecteerde bestanden openen’ onderdrukken",
+  "@settings.behavior.enterOpensSelectionHintSeen.label": {
+    "sourceHash": "4412f9d"
+  },
+  "settings.behavior.enterOpensSelectionHintSeen.description": "De eerste keer dat je op Enter drukt terwijl er meerdere bestanden zijn geselecteerd, wijst Cmdr je op de instelling waarmee je ze allemaal opent. Zet dit uit om de hint nog een keer te zien.",
+  "@settings.behavior.enterOpensSelectionHintSeen.description": {
+    "sourceHash": "074594b"
+  },
+  "settings.behavior.enterOpensSelectionHintSeen.keywords": "tip, melding, bericht, meer, selectie, tegelijk, return, opnieuw tonen",
+  "@settings.behavior.enterOpensSelectionHintSeen.keywords": {
+    "sourceHash": "4ec121f"
   },
   "settings.behavior.serversPinHintSeen.keywords": "server, vastzetten, losmaken, vast, los, lijst, lang, melding, tip",
   "@settings.behavior.serversPinHintSeen.keywords": {

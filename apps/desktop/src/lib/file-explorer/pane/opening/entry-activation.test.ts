@@ -580,6 +580,55 @@ describe('createEntryActivation', () => {
   })
 })
 
+describe('whether Enter hands a row to an app, for a selection', () => {
+  const launching = (over: Partial<EntryActivationDeps> = {}): ReturnType<typeof createEntryActivation> =>
+    createEntryActivation({
+      getCurrentPath: () => '/dir',
+      setCurrentPath: vi.fn(),
+      getCanonicalPath: () => canonical('/dir'),
+      getVolumeId: () => 'root',
+      getIsSearchResultsView: () => false,
+      loadDirectory: vi.fn(),
+      openEnterMenu: vi.fn(),
+      onGoToLocation: vi.fn(),
+      findArchiveSetFirstPart: () => Promise.resolve(null),
+      probeSfxArchive: () => Promise.reject(new Error('a selection never probes')),
+      cancelSfxProbe: vi.fn(),
+      archiveWritability: () => Promise.reject(new Error('not asked')),
+      linkTargetIsDir: () => Promise.resolve(false),
+      ...over,
+    })
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    policy.pathInsideArchive.mockReturnValue(false)
+    policy.pathCrossesArchiveBoundary.mockReturnValue(false)
+    policy.resolveEnterPolicy.mockReturnValue(null)
+    policy.enterBehaviorFromSettings.mockReturnValue({})
+  })
+
+  it('is yes for a plain file, and for an `.exe` with no probe', async () => {
+    await expect(launching().goesToAnApp(entryOf())).resolves.toBe(true)
+    await expect(launching().goesToAnApp(entryOf({ name: 'a.exe', path: '/dir/a.exe' }))).resolves.toBe(true)
+  })
+
+  it('is no for a folder, and for a link the listing left unfollowed that leads to one', async () => {
+    await expect(launching().goesToAnApp(entryOf({ isDirectory: true }))).resolves.toBe(false)
+    const link = entryOf({ isSymlink: true })
+    await expect(launching().goesToAnApp(link)).resolves.toBe(true)
+    await expect(launching({ linkTargetIsDir: () => Promise.resolve(true) }).goesToAnApp(link)).resolves.toBe(false)
+  })
+
+  it('is no for a later RAR part whose set Enter would step into', async () => {
+    const part = entryOf({ name: 'a.part2.rar', path: '/dir/a.part2.rar' })
+    await expect(launching().goesToAnApp(part)).resolves.toBe(true)
+    const withFirstPart = launching({
+      findArchiveSetFirstPart: () => Promise.resolve(entryOf({ name: 'a.part1.rar' })),
+    })
+    await expect(withFirstPart.goesToAnApp(part)).resolves.toBe(false)
+  })
+})
+
 describe('what a tool has to ask about', () => {
   const file = entryOf({ name: 'run.command', path: '/dir/run.command' })
   const folder = entryOf({ name: 'Photos', path: '/dir/Photos', isDirectory: true })

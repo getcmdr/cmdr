@@ -808,6 +808,18 @@
   "@settings.openingFiles.card.enter": {
     "sourceHash": "44afc6a"
   },
+  "settings.behavior.enterOpensSelection.label": "Відкривати всі вибрані файли",
+  "@settings.behavior.enterOpensSelection.label": {
+    "sourceHash": "2131a82"
+  },
+  "settings.behavior.enterOpensSelection.description": "Якщо вибрано кілька файлів, клавіша Enter відкриває їх усі, і кожна програма отримує свої файли за один раз. Якщо цей параметр вимкнено або вибрано ще й папку, Enter діє на елемент під курсором.",
+  "@settings.behavior.enterOpensSelection.description": {
+    "sourceHash": "390b23d"
+  },
+  "settings.behavior.enterOpensSelection.keywords": "декілька, багато, одразу, разом, одночасно, група, позначені, виділені, запуск, запустити, плейлист, список відтворення, return",
+  "@settings.behavior.enterOpensSelection.keywords": {
+    "sourceHash": "d948f30"
+  },
   "settings.archives.zip.label": "Архіви",
   "@settings.archives.zip.label": {
     "sourceHash": "e404aa8"
@@ -2950,6 +2962,18 @@
   "settings.behavior.shareParentRowHintSeen.keywords": "спільна папка, сервер, батьківська папка, корінь, сповіщення, порада, дві крапки",
   "@settings.behavior.shareParentRowHintSeen.keywords": {
     "sourceHash": "6b1ec34"
+  },
+  "settings.behavior.enterOpensSelectionHintSeen.label": "Не показувати підказку про параметр «Відкривати всі вибрані файли»",
+  "@settings.behavior.enterOpensSelectionHintSeen.label": {
+    "sourceHash": "4412f9d"
+  },
+  "settings.behavior.enterOpensSelectionHintSeen.description": "Коли ви вперше натискаєте Enter, вибравши кілька файлів, Cmdr підказує, як відкривати їх усі. Вимкніть цей параметр, щоб побачити підказку ще раз.",
+  "@settings.behavior.enterOpensSelectionHintSeen.description": {
+    "sourceHash": "074594b"
+  },
+  "settings.behavior.enterOpensSelectionHintSeen.keywords": "порада, сповіщення, повідомлення, декілька, багато, одразу, разом, позначені, виділені",
+  "@settings.behavior.enterOpensSelectionHintSeen.keywords": {
+    "sourceHash": "4ec121f"
   },
   "settings.behavior.serversPinHintSeen.keywords": "сервери, закріпити, відкріпити, мережа, список дисків, сповіщення, порада",
   "@settings.behavior.serversPinHintSeen.keywords": {

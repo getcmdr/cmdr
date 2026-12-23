@@ -312,7 +312,7 @@
   },
   "ui.confirmDialog.cancel": "Cancel",
   "@ui.confirmDialog.cancel": {
-    "description": "The cancelling button of a native confirmation alert that carries a checkbox (Forget server's \"Also forget the saved password\"). Use your language's standard word on a Cancel button, the one the OS's own dialogs show."
+    "description": "The cancelling button of a native confirmation alert that carries a checkbox (Forget server's \"Also forget the saved password\"), and of the question fileExplorer.openSelection.ask.title. Use your language's standard word on a Cancel button, the one the OS's own dialogs show."
   },
   "ui.startedElsewhere.agent": "An agent started this.",
   "@ui.startedElsewhere.agent": {

@@ -808,6 +808,18 @@
   "@settings.openingFiles.card.enter": {
     "sourceHash": "44afc6a"
   },
+  "settings.behavior.enterOpensSelection.label": "Открывать все выделенные файлы",
+  "@settings.behavior.enterOpensSelection.label": {
+    "sourceHash": "2131a82"
+  },
+  "settings.behavior.enterOpensSelection.description": "Если выделено несколько файлов, клавиша Enter открывает их все, и каждое приложение получает свои файлы за один раз. Если параметр выключен или выделена еще и папка, Enter действует на объект под курсором.",
+  "@settings.behavior.enterOpensSelection.description": {
+    "sourceHash": "390b23d"
+  },
+  "settings.behavior.enterOpensSelection.keywords": "несколько, много, сразу, вместе, разом, одновременно, группа, отмеченные, запуск, запустить, плейлист, список воспроизведения, ввод, return",
+  "@settings.behavior.enterOpensSelection.keywords": {
+    "sourceHash": "d948f30"
+  },
   "settings.archives.zip.label": "Архивы",
   "@settings.archives.zip.label": {
     "sourceHash": "e404aa8"
@@ -2950,6 +2962,18 @@
   "settings.behavior.shareParentRowHintSeen.keywords": "сетевая папка, родительская папка, вверх, уровень выше, совет, уведомление, две точки",
   "@settings.behavior.shareParentRowHintSeen.keywords": {
     "sourceHash": "6b1ec34"
+  },
+  "settings.behavior.enterOpensSelectionHintSeen.label": "Скрывать подсказку о параметре «Открывать все выделенные файлы»",
+  "@settings.behavior.enterOpensSelectionHintSeen.label": {
+    "sourceHash": "4412f9d"
+  },
+  "settings.behavior.enterOpensSelectionHintSeen.description": "Когда вы впервые нажимаете Enter, выделив несколько файлов, Cmdr подсказывает, какая настройка позволяет открывать их все. Выключите параметр, чтобы увидеть подсказку еще раз.",
+  "@settings.behavior.enterOpensSelectionHintSeen.description": {
+    "sourceHash": "074594b"
+  },
+  "settings.behavior.enterOpensSelectionHintSeen.keywords": "совет, уведомление, сообщение, несколько, много, сразу, отмеченные, ввод",
+  "@settings.behavior.enterOpensSelectionHintSeen.keywords": {
+    "sourceHash": "4ec121f"
   },
   "settings.behavior.serversPinHintSeen.keywords": "серверы, закрепить, открепить, сеть, список дисков, уведомление, совет",
   "@settings.behavior.serversPinHintSeen.keywords": {

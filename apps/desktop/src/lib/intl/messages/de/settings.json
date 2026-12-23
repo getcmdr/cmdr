@@ -812,6 +812,18 @@
   "@settings.openingFiles.card.enter": {
     "sourceHash": "44afc6a"
   },
+  "settings.behavior.enterOpensSelection.label": "Alle ausgewählten Dateien öffnen",
+  "@settings.behavior.enterOpensSelection.label": {
+    "sourceHash": "2131a82"
+  },
+  "settings.behavior.enterOpensSelection.description": "Sind mehrere Dateien ausgewählt, öffnet die Eingabetaste sie alle und übergibt jeder App ihre Dateien auf einmal. Ist das ausgeschaltet oder ist auch ein Ordner ausgewählt, wirkt die Eingabetaste auf das Objekt unter dem Cursor.",
+  "@settings.behavior.enterOpensSelection.description": {
+    "sourceHash": "390b23d"
+  },
+  "settings.behavior.enterOpensSelection.keywords": "mehrere, mehrfach, Mehrfachauswahl, Auswahl, markiert, starten, zusammen, gemeinsam, gleichzeitig, Wiedergabeliste, Enter, Return",
+  "@settings.behavior.enterOpensSelection.keywords": {
+    "sourceHash": "d948f30"
+  },
   "settings.archives.zip.label": "Archive",
   "@settings.archives.zip.label": {
     "sourceHash": "e404aa8"
@@ -2961,6 +2973,18 @@
   "settings.behavior.shareParentRowHintSeen.keywords": "Netzwerkfreigabe, übergeordnet, nach oben, Stammordner, Tipp, Mitteilung, Erklärung, zwei Punkte",
   "@settings.behavior.shareParentRowHintSeen.keywords": {
     "sourceHash": "6b1ec34"
+  },
+  "settings.behavior.enterOpensSelectionHintSeen.label": "Hinweis zu „Alle ausgewählten Dateien öffnen“ unterdrücken",
+  "@settings.behavior.enterOpensSelectionHintSeen.label": {
+    "sourceHash": "4412f9d"
+  },
+  "settings.behavior.enterOpensSelectionHintSeen.description": "Wenn du zum ersten Mal die Eingabetaste drückst, während mehrere Dateien ausgewählt sind, verweist Cmdr auf die Einstellung, mit der sich alle öffnen lassen. Schalte das aus, um den Hinweis noch einmal zu sehen.",
+  "@settings.behavior.enterOpensSelectionHintSeen.description": {
+    "sourceHash": "074594b"
+  },
+  "settings.behavior.enterOpensSelectionHintSeen.keywords": "Tipp, Mitteilung, Meldung, mehrere, Mehrfachauswahl, Auswahl, Enter, Return, wieder anzeigen",
+  "@settings.behavior.enterOpensSelectionHintSeen.keywords": {
+    "sourceHash": "4ec121f"
   },
   "settings.behavior.serversPinHintSeen.keywords": "Server, fixieren, lösen, Netzwerk, Liste, lang, Laufwerke, Tipp, Mitteilung",
   "@settings.behavior.serversPinHintSeen.keywords": {
