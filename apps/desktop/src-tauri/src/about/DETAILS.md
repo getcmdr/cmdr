@@ -45,7 +45,7 @@ the volume's metadata), never from what the pane believed.
 as `NoCard::miss` for the agent's lookup; a search-results pane's
 volume id is dropped first, since its rows are real files on whatever drive holds them), then picks a `route::Way` by
 the volume's kind, whether it's live, and whether its paths are the OS's own (`Volume::paths_are_os_visible`: what
-tells a share macOS mounted from one Cmdr dials). A path the lexical gate (`path_routes_over_its_parent`) lets through
+tells a share macOS mounted from one Cmdr dials). A path the lexical gate (`app_path_routes_over_its_parent`) lets through
 asks the volume manager which view serves it, on the about pool under `PROBE_BUDGET` (a route's confirm can stat the
 drive): an archive, git's history, or a backup snapshot.
 

@@ -32,7 +32,7 @@ use super::platform;
 use super::probe::{Probe, probe};
 use super::session::{Gathered, ItemReach, PROBE_BUDGET, SubJobs, Watch};
 use super::through::{self, ArchiveRecord, Asked, DownloadFrom, STUCK, Through};
-use crate::file_system::volume::manager::get_volume_manager;
+use crate::file_system::volume::manager::{app_path_routes_over_its_parent, get_volume_manager};
 use crate::location::Location;
 use crate::location::miss::{LocationMissResult, MissToken, volume_not_connected};
 use crate::location::resolve::{LocationInput, LocationMiss, ResolvedLocation, VolumeFacts, resolve};
@@ -274,8 +274,9 @@ pub(crate) async fn gather_for(request: &AboutRequest, started: Started) -> Resu
     }
 
     // A path into an archive or git's history is a route's view, whatever drive
-    // holds it. The lexical gate costs nothing; the route confirms on the pool.
-    if crate::app_text::routes_over_its_parent(&path) {
+    // holds it. The lexical gate costs nothing; the route confirms on the pool. Text that's no
+    // app path routes nowhere.
+    if crate::app_text::parse(&path).is_ok_and(|path| app_path_routes_over_its_parent(&path)) {
         match routed_on_pool(&asked_drive, &item).await {
             Routed::View {
                 routed,
