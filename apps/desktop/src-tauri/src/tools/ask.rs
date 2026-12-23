@@ -125,6 +125,25 @@ pub enum AskFacts {
         #[specta(skip)]
         intent: Option<Box<WriteIntent>>,
     },
+    /// A create or a tag an agent's grant doesn't let it do by itself: outside the places it was
+    /// given, or beyond undo.
+    LightWrite {
+        action: LightWriteAction,
+        /// How many files a tag is about; one for a create.
+        item_count: u32,
+        /// The new entry, or the first few files, each with the folder it sits in, as the agent
+        /// wrote them.
+        items: Vec<PathWriteItem>,
+        /// The folder the first of them is really in, when a link leads somewhere else than its path says.
+        leads_to: Option<String>,
+        /// What undo can do, or `None` while nothing was looked at: a place outside the grant is
+        /// checked only after a person says yes.
+        undo: Option<PathWriteUndo>,
+        /// The places the yes is about, exactly, for the re-check. Never on the wire.
+        #[serde(skip)]
+        #[specta(skip)]
+        places: Vec<String>,
+    },
     /// Renaming a Finder tag on every file of the disk (`tag` `rename`, scope `spotlight`). The
     /// folder scopes never ask: they only reach what a person has open.
     TagRename {
@@ -169,6 +188,15 @@ pub enum PathWriteAction {
     Trash,
     Compress,
     Rename,
+}
+
+/// What a light write does, as a question names it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub enum LightWriteAction {
+    CreateFolder,
+    CreateFile,
+    Tag,
 }
 
 /// One item a path write acts on.

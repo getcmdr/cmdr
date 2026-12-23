@@ -608,15 +608,12 @@ async fn the_agent_never_reaches_it() {
     handle.state::<SoftDialogTracker>().open(TRANSFER.to_string());
     let error = crate::tools::execute_tool(
         &handle,
-        &crate::tools::ToolCtx {
-            caller: crate::tools::Caller::Agent {
+        &crate::tools::ToolCtx::for_test(
+            crate::tools::Caller::Agent {
                 origin: crate::agent::types::TurnOrigin::Text,
             },
-            cancel: tokio_util::sync::CancellationToken::new(),
-            conversation_id: None,
-            asked: None,
-            agent: None,
-        },
+            tokio_util::sync::CancellationToken::new(),
+        ),
         "dialog_confirm",
         &json!({ "type": TRANSFER }),
     )

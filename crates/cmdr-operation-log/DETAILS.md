@@ -1954,7 +1954,7 @@ the write engine, whose `OperationVolumes` is its supertrait.
 
 ### The public surface is capped
 
-`index-crate-isolation` holds the surface to 11 root promises, 7 `OperationLog` methods, seven public modules, and 99
+`index-crate-isolation` holds the surface to 11 root promises, 8 `OperationLog` methods, seven public modules, and 99
 items in them, with no headroom: measured at the extraction, re-measured when the journal API took `OperationId`,
 tightened when the test-only accessors went behind `cfg(test)`, raised for the item tree's backfill (`tree_backfills`,
 and in `query` the backfill job, its four wire types, `BackfillRegistry`, `BackfillProgress`, and `UnbuiltReason`; start
@@ -1972,7 +1972,8 @@ waits both reversal families share (`rollback::InUseWaits`; § "An item somethin
 caller. By module:
 
 - **Root**: `OperationLog` (the handle), `OpJournal`, `OpenError`, `new_operation_id`, and the seven modules below. The
-  handle's methods are `detached`, `open`, `set_recording`, `writer`, `spawn_retention`, `journal_open`, and
+  handle's methods are `detached`, `open`, `set_recording`, `writer`, `spawn_retention`, `journal_open`, `would_journal`
+  (whether an operation opened now would be recorded, for a host that lets only undoable work run unasked), and
   `tree_backfills`; an `OpJournal` records, notes, and finalizes its one operation.
 - **`store`**: the DB path, `fold_name`, the error type, the row types, the migration ladder, and the low-level reads
   the IPC commands, the MCP tools, the dump tool, and the planner's app-side cells use.

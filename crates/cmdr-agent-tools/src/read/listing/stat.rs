@@ -11,10 +11,11 @@ use cmdr_fs::rt::Runtime;
 use cmdr_fs::volume::Volume;
 use tokio_util::sync::CancellationToken;
 
-use super::gate::{GatePolicy, Gated, LiveTarget, gate_entry, native_place};
+use super::gate::{GatePolicy, Gated, LiveTarget, gate_entry};
 use super::live::{run_bounded, volume_miss};
 use super::live_miss::{LiveMiss, LiveReadConfig, Stall};
 use super::rows::RowKind;
+use crate::place::walk::native_place;
 use cmdr_fs::volume::VolumeError;
 
 /// What one stat found.
@@ -178,6 +179,7 @@ mod tests {
                 path: String::new(),
                 others: Vec::new(),
                 skips: Arc::new(|_| false),
+                walked: crate::WalkedPlaces::default(),
             },
             paths: paths.iter().map(|path| path.to_string()).collect(),
             policy: Arc::new(Open),

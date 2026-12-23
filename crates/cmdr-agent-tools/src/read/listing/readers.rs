@@ -20,6 +20,7 @@ use super::{
     IndexReach, ListDirAnswer, ListDirRefusal, ListOptions, LiveAsk, Reading, Shaping, VolumeBlock, VolumeView,
     answer_from_index, answer_live,
 };
+use crate::ctx::WalkedPlaces;
 use crate::host::{Host, IndexReads};
 use crate::place::{ResolvedLocation, VolumeFacts, volume_not_connected};
 use crate::tool::Failure;
@@ -28,6 +29,8 @@ use crate::tool::Failure;
 /// injected so the tests can shrink the deadline.
 pub(crate) struct LiveDeps<'a> {
     pub cancel: &'a CancellationToken,
+    /// The places the host's door already walked.
+    pub walked: &'a WalkedPlaces,
     pub cfg: LiveReadConfig,
 }
 
@@ -73,6 +76,7 @@ pub(crate) async fn answer_read(
             opts,
             view: &view,
             cancel: deps.cancel,
+            walked: deps.walked,
             cfg: deps.cfg,
         })
         .await;

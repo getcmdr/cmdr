@@ -316,10 +316,10 @@ pub(super) mod tests {
         std::sync::Mutex::new(Vec::new());
 
     pub(super) fn saw(ctx: &ToolCtx) {
-        let agent = ctx.agent.as_deref().cloned();
+        let agent = ctx.agent().map(|agent| (**agent).clone());
         SEEN.lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .push((ctx.caller, agent));
+            .push((ctx.caller(), agent));
     }
 
     /// The contexts seen so far, for the agent socket's tests (`socket/tests.rs`, unix only).

@@ -267,7 +267,14 @@ fn now_secs() -> i64 {
 
 pub async fn execute_propose_rename_plan<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx, params: &Value) -> ToolResult {
     // The shared registry path has no chat thread, so it can cite no delivered facts.
-    let outcome = dispatch(app, EvidenceScope::NoThread, ctx.caller.initiator(), "registry", params).await;
+    let outcome = dispatch(
+        app,
+        EvidenceScope::NoThread,
+        ctx.caller().initiator(),
+        "registry",
+        params,
+    )
+    .await;
     Ok(outcome.result.content)
 }
 

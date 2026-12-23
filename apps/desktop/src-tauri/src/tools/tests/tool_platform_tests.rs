@@ -135,13 +135,10 @@ async fn tool_details_calls_a_tool_this_os_lacks_unknown() {
 #[tokio::test]
 async fn a_call_to_a_tool_this_os_lacks_is_an_unknown_tool() {
     let app = tauri::test::mock_app();
-    let ctx = ToolCtx {
-        caller: Caller::External { direct: true },
-        cancel: tokio_util::sync::CancellationToken::new(),
-        conversation_id: None,
-        asked: None,
-        agent: None,
-    };
+    let ctx = ToolCtx::for_test(
+        Caller::External { direct: true },
+        tokio_util::sync::CancellationToken::new(),
+    );
     let made_up = execute_tool(app.handle(), &ctx, "definitely_not_a_tool", &json!({}))
         .await
         .expect_err("no such tool");

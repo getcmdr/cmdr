@@ -9702,6 +9702,28 @@ export type AskFacts =
       undo: PathWriteUndo
     }
   /**
+   *  A create or a tag an agent's grant doesn't let it do by itself: outside the places it was
+   *  given, or beyond undo.
+   */
+  | {
+      kind: 'lightWrite'
+      action: LightWriteAction
+      // How many files a tag is about; one for a create.
+      itemCount: number
+      /**
+       *  The new entry, or the first few files, each with the folder it sits in, as the agent
+       *  wrote them.
+       */
+      items: PathWriteItem[]
+      // The folder the first of them is really in, when a link leads somewhere else than its path says.
+      leadsTo: string | null
+      /**
+       *  What undo can do, or `None` while nothing was looked at: a place outside the grant is
+       *  checked only after a person says yes.
+       */
+      undo: PathWriteUndo | null
+    }
+  /**
    *  Renaming a Finder tag on every file of the disk (`tag` `rename`, scope `spotlight`). The
    *  folder scopes never ask: they only reach what a person has open.
    */
@@ -16530,6 +16552,9 @@ export type LifecycleStatus =
   | 'cancelled'
   // Could not complete.
   | 'failed'
+
+// What a light write does, as a question names it.
+export type LightWriteAction = 'createFolder' | 'createFile' | 'tag'
 
 /**
  *  A chunk of ROWS returned by a backend.

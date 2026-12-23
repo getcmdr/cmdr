@@ -65,11 +65,11 @@ pub fn propose_server_schema() -> Value {
 /// The registry path: the agent's turn answers for itself, and an outside client counts as a turn a
 /// person started, since nothing else makes one call.
 pub async fn execute_propose_server<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx, params: &Value) -> ToolResult {
-    let origin = match ctx.caller {
+    let origin = match ctx.caller() {
         Caller::Agent { origin } => origin,
         Caller::External { .. } | Caller::Socket { .. } => TurnOrigin::Text,
     };
-    propose_server_in_thread(app, ctx.conversation_id, ctx.caller.initiator(), params, origin).await
+    propose_server_in_thread(app, ctx.conversation_id, ctx.caller().initiator(), params, origin).await
 }
 
 /// Stage a server suggestion in the chat thread that asked for it.

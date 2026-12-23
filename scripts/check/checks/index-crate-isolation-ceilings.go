@@ -662,11 +662,17 @@ var surfaceGuardedCrates = []struct {
 		// again. The in-flight reversals in `cmdr-operations` wait by it too, like they share
 		// `SkipTally`; a copy there would let a cancel and a Roll back give up at different
 		// points on the same file.
+		//
+		// Raised `HandleMethods` 7 -> 8 on 2026-12-23 for agent grants (#1994, G4a3):
+		// `would_journal`, whether an operation opened now would be recorded. An agent's
+		// write runs unasked only when it can be undone, so its host asks this before
+		// anything starts. `journal_open` answers it too late, and `writer` stays `Some`
+		// with recording switched off, so neither can stand in for it.
 		Name:       "cmdr-operation-log",
 		HandleType: "OperationLog",
 		Ceilings: surfaceCeilings{
 			RootPromises:   11,
-			HandleMethods:  7,
+			HandleMethods:  8,
 			PublicModules:  7,
 			SubsystemItems: 99,
 		},
@@ -1319,11 +1325,18 @@ var surfaceGuardedCrates = []struct {
 		// so nobody is asked about what can't run), and `RollbackPlan` (what that plan answers, which
 		// the host words as a question). Its request, answer, and refusals stay crate-private.
 		// 57 root promises, 71 items.
+		//
+		// The agent path door (#1994, G4a3) raised three: `place` 19 -> 23, the one walk a
+		// request's path takes (`request_steps`, `RequestSteps`, `physical_place`, `PlaceStop`),
+		// shared by `list_dir` and the app's door so there's no second walk to drift; `write`
+		// 17 -> 19 (`LightWrite`, `plan_light_write`: what a create or tag would do, for a host
+		// deciding whether to ask); and the root's `WalkedPlaces`, a `CallCtx` field the door
+		// fills. 58 root promises, 77 items.
 		Name: "cmdr-agent-tools",
 		Ceilings: surfaceCeilings{
-			RootPromises:   57,
+			RootPromises:   58,
 			PublicModules:  5,
-			SubsystemItems: 71,
+			SubsystemItems: 77,
 		},
 	},
 }

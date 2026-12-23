@@ -203,13 +203,7 @@ async fn a_late_answer_to_an_old_question_lands_nowhere() {
 // ── The gate ────────────────────────────────────────────────────────────────
 
 fn external(direct: bool) -> ToolCtx {
-    ToolCtx {
-        caller: Caller::External { direct },
-        cancel: CancellationToken::new(),
-        conversation_id: None,
-        asked: None,
-        agent: None,
-    }
+    ToolCtx::for_test(Caller::External { direct }, CancellationToken::new())
 }
 
 fn eject_facts(name: &str) -> AskFacts {

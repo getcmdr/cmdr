@@ -13,6 +13,7 @@
 //!   failure.
 //! - **`same_share.rs`** over **`share_identity.rs`**: which volumes are proven one share,
 //!   and which of them may answer for another.
+//! - **`walk.rs`**: [`physical_place()`], the one walk from a request's path to where it physically is.
 //! - **`kind.rs`**: [`VolumeKind`] and [`connection_state_token`], the wire words.
 //!
 //! The contract: `apps/desktop/src-tauri/src/tools/DETAILS.md` § The location contract.
@@ -24,6 +25,7 @@ mod miss;
 mod resolve;
 mod same_share;
 mod share_identity;
+pub(crate) mod walk;
 
 pub use kind::{VolumeKind, connection_state_token};
 pub use miss::{LocationMissResult, MissToken, volume_not_connected};
@@ -33,6 +35,7 @@ pub use resolve::{
 };
 pub use same_share::Via;
 pub use share_identity::{ServerGuidFact, ShareIdentity};
+pub use walk::{PlaceStop, RequestSteps, physical_place, request_steps};
 
 /// A navigable destination: a path together with the volume it lives on.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
