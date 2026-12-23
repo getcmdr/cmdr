@@ -50,7 +50,7 @@ pub fn parse_proc_mounts_from_content(contents: &str) -> Vec<MountEntry> {
             }
             // Format: device mountpoint fstype options dump pass
             let mut parts = line.splitn(6, ' ');
-            let device = parts.next()?.to_string();
+            let device = unescape_octal(parts.next()?);
             let mountpoint = unescape_octal(parts.next()?);
             let fstype = parts.next()?.to_string();
             let options = parts.next()?.to_string();
@@ -212,30 +212,29 @@ fn table_lists_device(mounts: &[MountDevice], device: u64) -> Option<bool> {
     Some(mounts.iter().any(|mount| mount.device == device))
 }
 
-/// Unescapes octal sequences in mount paths (for example, `\040` -> space).
-/// `/proc/mounts` encodes special characters as `\NNN` octal sequences.
+/// Unescapes what the kernel escapes in a mount table: a space, a tab, a newline, a backslash, and
+/// `#`, each as `\NNN` in octal. Everything else, UTF-8 names included, it writes as it is.
 fn unescape_octal(s: &str) -> String {
-    let mut result = String::with_capacity(s.len());
     let bytes = s.as_bytes();
+    let mut result = Vec::with_capacity(bytes.len());
     let mut i = 0;
     while i < bytes.len() {
-        if bytes[i] == b'\\'
-            && i + 3 < bytes.len()
-            && bytes[i + 1].is_ascii_digit()
-            && bytes[i + 2].is_ascii_digit()
-            && bytes[i + 3].is_ascii_digit()
-        {
-            let octal = &s[i + 1..i + 4];
-            if let Ok(byte) = u8::from_str_radix(octal, 8) {
-                result.push(byte as char);
+        let escaped = (bytes[i] == b'\\')
+            .then(|| s.get(i + 1..i + 4))
+            .flatten()
+            .and_then(|octal| u8::from_str_radix(octal, 8).ok());
+        match escaped {
+            Some(byte) => {
+                result.push(byte);
                 i += 4;
-                continue;
+            }
+            None => {
+                result.push(bytes[i]);
+                i += 1;
             }
         }
-        result.push(bytes[i] as char);
-        i += 1;
     }
-    result
+    String::from_utf8_lossy(&result).into_owned()
 }
 
 #[cfg(test)]
@@ -355,6 +354,9 @@ user@host:/path /mnt/sshfs fuse.sshfs rw,relatime 0 0
         assert_eq!(unescape_octal("/mnt/data"), "/mnt/data");
         // Multiple escapes
         assert_eq!(unescape_octal("/mnt/a\\040b\\040c"), "/mnt/a b c");
+        // The kernel writes everything else as it is, UTF-8 included, and an escape next to
+        // it must not cut a character in two.
+        assert_eq!(unescape_octal("/mnt/Büro\\040é"), "/mnt/Büro é");
     }
 
     #[test]
@@ -378,6 +380,14 @@ user@host:/path /mnt/sshfs fuse.sshfs rw,relatime 0 0
 
         let escaped = parse_proc_mounts_from_content("/dev/sdc1 /media/me/USB\\040Stick vfat rw 0 0\n");
         assert_eq!(mount_table_lists(&escaped, "/media/me/USB Stick"), Some(true));
+        // ❗ Read as "not mounted", an eject of either would say it's done and take nothing.
+        let accented =
+            parse_proc_mounts_from_content("//testnas.local/Büro\\040Müller /mnt/Büro\\040Müller cifs rw 0 0\n");
+        assert_eq!(mount_table_lists(&accented, "/mnt/Büro Müller"), Some(true));
+        assert_eq!(
+            accented[0].device, "//testnas.local/Büro Müller",
+            "the share's real name"
+        );
     }
 
     #[test]
