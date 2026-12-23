@@ -417,6 +417,10 @@ fn a_corrupt_index_file_falls_back_to_exact_results() {
     let hits = index.search_semantic_with_threshold(&query(), 3, 1);
     assert_eq!(paths_of(&hits), vec!["/p/000.jpg", "/p/001.jpg", "/p/002.jpg"]);
 
+    // The heal writes its files into `dir`, so it has to end before `dir` can go.
+    cmdr_fs::testing::wait_until(std::time::Duration::from_secs(10), "the background heal to end", || {
+        !rebuild::is_in_flight(&db_path, AnnSpace::Clip)
+    });
     w.shutdown();
     accounted::invalidate("ann-corrupt");
 }

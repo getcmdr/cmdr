@@ -307,11 +307,20 @@ fn a_volumes_listeners_end_when_the_volume_stops() {
     );
 
     // It starts again, which wires it again: one set of listeners, not two.
+    let second_life = CancellationToken::new();
     wire_volume(
         Arc::clone(&scheduler),
         VOLUME_ID.to_string(),
         IndexVolumeKind::Local,
-        CancellationToken::new(),
+        second_life.child_token(),
     );
     assert_eq!(lifecycle_bus::subscriber_count_for_test(VOLUME_ID), LISTENING);
+
+    // Each wiring also spawned a full-pass probe, which creates the store's folder. Every
+    // spawned task holds the scheduler, so once this handle is the last one, none is left to
+    // put `dir` back after it's removed.
+    second_life.cancel();
+    wait_until(Duration::from_secs(5), "everything the wirings spawned to end", || {
+        Arc::strong_count(&scheduler) == 1
+    });
 }

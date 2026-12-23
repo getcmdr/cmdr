@@ -389,14 +389,22 @@ async fn the_completion_task_and_its_live_loop_hold_the_volume() {
     );
 
     let live = slot.lock_ignore_poison().take().expect("the task stored its live loop");
-    // The fixture holds the watcher's end of the channel the loop reads.
-    drop(fx);
+    // The fixture holds the watcher's end of the channel the loop reads. Only that end goes: the
+    // loop still writes to the database, whose folder has to outlive it.
+    let Fixture {
+        writer,
+        _event_tx: watcher_end,
+        _dir,
+        ..
+    } = fx;
+    drop(watcher_end);
     live.await.expect("the live loop ends once its channel closes");
     assert_eq!(
         hold::wait_until_released(volume_id, std::time::Duration::from_secs(5)),
         hold::Release::Released,
         "and lets go as it ends"
     );
+    writer.shutdown();
 }
 
 /// A volume stopped while its scan was finishing gets no replay and no live loop:

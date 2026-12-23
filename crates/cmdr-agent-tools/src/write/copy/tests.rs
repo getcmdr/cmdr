@@ -284,6 +284,11 @@ async fn a_dry_run_leaves_no_journal_row_and_the_real_call_does() {
         1,
         "the control: the same call without `dryRun` journals one"
     );
+    // The row opens with the copy, which still writes into `dir`: let it end before `dir` goes.
+    wait_until_async(WAIT, "the real copy to settle", || {
+        !sink.settled.lock().expect("no poison").is_empty()
+    })
+    .await;
 }
 
 #[tokio::test(flavor = "multi_thread")]

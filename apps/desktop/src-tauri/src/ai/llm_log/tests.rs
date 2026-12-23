@@ -236,10 +236,9 @@ fn a_one_shot_helper_groups_under_its_job_directory() {
 fn an_unwritable_root_never_panics_the_caller() {
     // Point the root at a path under a regular file, so create_dir_all fails. The call path
     // must return normally regardless — a logging problem can't break the LLM call.
-    let dir = tempfile::tempdir().unwrap();
-    let blocker = dir.path().join("not-a-dir");
-    std::fs::write(&blocker, "x").unwrap();
-    let bad_root = blocker.join("under-a-file");
+    // The file is this test's own binary, ❌ not one in a scratch folder: the writer is detached, so it
+    // can run after that folder is gone, find nothing in its way, and create the whole path.
+    let bad_root = std::env::current_exe().unwrap().join("under-a-file");
 
     let ctx = LlmLogContext::agent_chat(9);
     let handle = record_request(&bad_root, &ctx, sample_request_info("hi"), json!({}));
