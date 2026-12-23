@@ -3837,7 +3837,9 @@
   "errors.write.nameOutOfReach.message": "The folder already has an item called “{name}”. Its name looks the same but is stored differently, and Cmdr can’t reach that item over this connection, so nothing changed.",
   "errors.write.nameOutOfReach.suggestion": "Pick another name, or if this is a network share, connect to it directly in Cmdr to reach that item.",
   "@errors.write.nameOutOfReach.title": {
-    "description": "Title of the dialog shown when Cmdr stops a copy, move, or rename before it starts, because the folder it would land in already holds an item (a file or a folder) with that name, one Cmdr can’t open, replace, or delete from here. Plain text."
+    "description": "Title of the dialog shown when Cmdr stops a copy, move, or rename before it starts, because the folder it would land in already holds an item (a file or a folder) with that name, one Cmdr can’t open, replace, or delete from here. Plain text.",
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
   },
   "@errors.write.nameOutOfReach.message": {
     "description": "Body of the same dialog. Also shown with the suggestion right after it, without the title, under the name field of the New file and New folder dialogs and in a toast after a rename. “The folder” is the one the new or copied item would go into. The two names use the same visible letters, but the server stores an accented letter (or a Korean or Japanese one) in another way than macOS asks for, so macOS lists that item and can’t open it. “This connection” is macOS’s own connection to the share. Never advise replacing or deleting that item: that’s impossible from here. “Nothing changed”: nothing was copied, moved, renamed, or created. Follow the wording of errors.write.sharesItsName.message. Plain text.",
@@ -3845,10 +3847,14 @@
       "name": {
         "description": "The name that’s taken, like café.txt, inserted verbatim. It can be a file or a folder. Keep it in your language’s quotation marks."
       }
-    }
+    },
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
   },
   "@errors.write.nameOutOfReach.suggestion": {
-    "description": "Recovery suggestion for the same dialog, also shown right after the message where there’s no dialog. Two ways on: another name, or a direct connection, Cmdr’s own way to talk to a network share without macOS in between, which reaches that item. Word it as something the person can do (they may have switched direct connections off), never as something Cmdr does by itself. Use the wording of errors.write.sharesItsName.suggestion. Plain text."
+    "description": "Recovery suggestion for the same dialog, also shown right after the message where there’s no dialog. Two ways on: another name, or a direct connection, Cmdr’s own way to talk to a network share without macOS in between, which reaches that item. Word it as something the person can do (they may have switched direct connections off), never as something Cmdr does by itself. Use the wording of errors.write.sharesItsName.suggestion. Plain text.",
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
   },
   "errors.write.newDataKeptAt.title": "Your new file is under a different name",
   "errors.write.newDataKeptAt.message": "The new {path} is written and complete, but the destination wouldn’t let it take that name, and the file it was replacing is already gone. The new one is at {keptAt}.",
