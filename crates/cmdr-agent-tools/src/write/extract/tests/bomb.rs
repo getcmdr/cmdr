@@ -291,3 +291,34 @@ async fn force_lifts_the_size_limits_and_still_answers_to_the_gate() {
     assert_eq!(token, "writeProtected");
     assert!(!rig.started());
 }
+
+/// A tar's hard links each land a whole copy, so each counts at its file's size.
+/// One link to a big file is an ordinary backup, never a bomb's shape by itself.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn many_hard_links_to_one_big_file_count_in_full_against_the_size_limit() {
+    let rig = rig();
+    rig.dir("out");
+    let big = "x".repeat(MIB);
+    let names: Vec<String> = (0..9).map(|n| format!("d/{n}")).collect();
+    let mut members = vec![Member::File("d/file", &big)];
+    members.extend(names.iter().map(|name| Member::HardLink(name, "d/file")));
+    let tar = rig.archive("links.tar", &tar_of(&members), ArchiveFormat::Tar(TarCodec::Plain));
+    let request: ExtractRequest = serde_json::from_value(rig.extract(&tar, "out")).expect("a request");
+    let limits = |bytes| Limits {
+        bytes,
+        bomb_floor: MIB as u64,
+        ..LIMITS
+    };
+
+    let ten = 10 * MIB as u64;
+    let refusal = list(&rig.host, &request, limits(ten - 1)).await.err().expect("refuses");
+    assert!(
+        matches!(
+            refusal,
+            Failure::Tool(ExtractRefusal::Extract(ExtractOnly::TooLarge { .. }))
+        ),
+        "{refusal:?}"
+    );
+    let listed = list(&rig.host, &request, limits(ten)).await;
+    assert!(listed.is_ok(), "{:?}", listed.err());
+}
