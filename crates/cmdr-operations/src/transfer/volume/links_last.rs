@@ -320,6 +320,15 @@ impl LinkPass<'_> {
                 self.displaced.hold(displaced);
                 return Err(VolumeError::AlreadyExists(failed_path_text(&dest))).at_destination(&*dest);
             }
+            // They may have taken a while: the folder is asked again too.
+            if let Some(folder) = write_path.parent()
+                && !self.is_a_real_folder(folder).await?
+            {
+                if reserved_placeholder {
+                    take_back_reservation(self.dest_volume, &write_path, &self.state.claimed_names).await;
+                }
+                return Ok(self.name_taken(link, DestinationEntry::Link));
+            }
             (write_dest, replaces, reserved) = (write_path, with, reserved_placeholder);
             if reserved {
                 landing = LandingName::ClaimedByTheCaller;
