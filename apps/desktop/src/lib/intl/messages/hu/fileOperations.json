@@ -445,9 +445,9 @@
   "@fileOperations.transferDialog.scanRetry": {
     "sourceHash": "d8b8392"
   },
-  "fileOperations.transferDialog.sourceNoLongerConnected": "A telefon vagy szerver, amelyen ezek a fájlok vannak, már nincs csatlakoztatva, ezért a Cmdr nem tud róla másolni.",
+  "fileOperations.transferDialog.sourceNoLongerConnected": "{platform, select, windows {A meghajtó, telefon vagy szerver, amelyen ezek a fájlok vannak, már nincs csatlakoztatva, ezért a Cmdr nem tud róla másolni.} other {A meghajtó, telefon vagy szerver, amelyen ezek a fájlok vannak, már nincs csatlakoztatva, ezért a Cmdr nem tud róla másolni.}}",
   "@fileOperations.transferDialog.sourceNoLongerConnected": {
-    "sourceHash": "4741405"
+    "sourceHash": "367918d"
   },
   "fileOperations.transferDialog.conflictsUnknown": "Nem tudtuk megnézni, mi van már a célhelyen. Minden ütközésnél rákérdezünk.",
   "@fileOperations.transferDialog.conflictsUnknown": {

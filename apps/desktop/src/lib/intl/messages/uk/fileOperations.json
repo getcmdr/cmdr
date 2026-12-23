@@ -444,9 +444,9 @@
   "@fileOperations.transferDialog.scanRetry": {
     "sourceHash": "d8b8392"
   },
-  "fileOperations.transferDialog.sourceNoLongerConnected": "Телефон або сервер із цими файлами більше не підʼєднано, тож Cmdr не може з нього копіювати.",
+  "fileOperations.transferDialog.sourceNoLongerConnected": "{platform, select, windows {Диск, телефон або сервер із цими файлами більше не підʼєднано, тож Cmdr не може з нього копіювати.} other {Диск, телефон або сервер із цими файлами більше не підʼєднано, тож Cmdr не може з нього копіювати.}}",
   "@fileOperations.transferDialog.sourceNoLongerConnected": {
-    "sourceHash": "4741405"
+    "sourceHash": "367918d"
   },
   "fileOperations.transferDialog.conflictsUnknown": "Не вдалося перевірити, що вже є в місці призначення. Cmdr спитає вас про кожен конфлікт назв.",
   "@fileOperations.transferDialog.conflictsUnknown": {

@@ -448,9 +448,9 @@
   "@fileOperations.transferDialog.scanRetry": {
     "sourceHash": "d8b8392"
   },
-  "fileOperations.transferDialog.sourceNoLongerConnected": "Le téléphone ou le serveur qui contient ces fichiers n’est plus connecté, Cmdr ne peut donc rien en copier.",
+  "fileOperations.transferDialog.sourceNoLongerConnected": "{platform, select, windows {Le lecteur, le téléphone ou le serveur qui contient ces fichiers n’est plus connecté, Cmdr ne peut donc rien en copier.} other {Le disque, le téléphone ou le serveur qui contient ces fichiers n’est plus connecté, Cmdr ne peut donc rien en copier.}}",
   "@fileOperations.transferDialog.sourceNoLongerConnected": {
-    "sourceHash": "4741405"
+    "sourceHash": "367918d"
   },
   "fileOperations.transferDialog.conflictsUnknown": "Nous n’avons pas pu vérifier ce qui se trouve déjà à destination. Nous vous demanderons quoi faire à chaque conflit.",
   "@fileOperations.transferDialog.conflictsUnknown": {

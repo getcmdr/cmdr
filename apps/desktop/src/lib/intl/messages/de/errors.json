@@ -1321,13 +1321,13 @@
   "@errors.write.noLongerConnected.title": {
     "sourceHash": "3974fa0"
   },
-  "errors.write.noLongerConnected.message": "Das Telefon oder der Server, auf dem diese Dateien liegen, ist nicht mehr verbunden, daher hat sich nichts geändert.",
+  "errors.write.noLongerConnected.message": "{platform, select, windows {Das Laufwerk, das Telefon oder der Server mit diesen Dateien ist nicht mehr verbunden, daher hat sich nichts geändert.} other {Das Laufwerk, das Telefon oder der Server mit diesen Dateien ist nicht mehr verbunden, daher hat sich nichts geändert.}}",
   "@errors.write.noLongerConnected.message": {
-    "sourceHash": "d0827c4"
+    "sourceHash": "f67b682"
   },
-  "errors.write.noLongerConnected.suggestion": "Schließe das Telefon wieder an oder öffne den Server über die Volume-Auswahl, dann versuche es erneut.",
+  "errors.write.noLongerConnected.suggestion": "{platform, select, windows {Verbinde das Laufwerk, das Telefon oder den Server wieder und versuche es dann erneut.} other {Verbinde das Laufwerk, das Telefon oder den Server wieder und versuche es dann erneut.}}",
   "@errors.write.noLongerConnected.suggestion": {
-    "sourceHash": "850ecdb"
+    "sourceHash": "c5f768d"
   },
   "errors.write.destinationExists.title": "Datei existiert bereits",
   "@errors.write.destinationExists.title": {

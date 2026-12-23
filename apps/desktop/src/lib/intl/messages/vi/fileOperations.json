@@ -444,9 +444,9 @@
   "@fileOperations.transferDialog.scanRetry": {
     "sourceHash": "d8b8392"
   },
-  "fileOperations.transferDialog.sourceNoLongerConnected": "Điện thoại hoặc máy chủ chứa các tệp này không còn kết nối nữa, nên Cmdr không thể sao chép từ đó.",
+  "fileOperations.transferDialog.sourceNoLongerConnected": "{platform, select, windows {Ổ đĩa, điện thoại hoặc máy chủ chứa các tệp này không còn kết nối nữa, nên Cmdr không thể sao chép từ đó.} other {Ổ đĩa, điện thoại hoặc máy chủ chứa các tệp này không còn kết nối nữa, nên Cmdr không thể sao chép từ đó.}}",
   "@fileOperations.transferDialog.sourceNoLongerConnected": {
-    "sourceHash": "4741405"
+    "sourceHash": "367918d"
   },
   "fileOperations.transferDialog.conflictsUnknown": "Chúng tôi không kiểm tra được những gì đã có ở đích. Bạn sẽ được hỏi về mọi mục trùng tên.",
   "@fileOperations.transferDialog.conflictsUnknown": {

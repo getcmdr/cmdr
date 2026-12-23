@@ -1321,13 +1321,13 @@
   "@errors.write.noLongerConnected.title": {
     "sourceHash": "3974fa0"
   },
-  "errors.write.noLongerConnected.message": "El teléfono o servidor que contiene estos archivos ya no está conectado, así que no ha cambiado nada.",
+  "errors.write.noLongerConnected.message": "{platform, select, windows {La unidad, el teléfono o el servidor que contiene estos archivos ya no está conectado, así que no ha cambiado nada.} other {La unidad, el teléfono o el servidor que contiene estos archivos ya no está conectado, así que no ha cambiado nada.}}",
   "@errors.write.noLongerConnected.message": {
-    "sourceHash": "d0827c4"
+    "sourceHash": "f67b682"
   },
-  "errors.write.noLongerConnected.suggestion": "Conecta de nuevo el teléfono o abre el servidor desde el selector de volúmenes, y luego vuelve a intentarlo.",
+  "errors.write.noLongerConnected.suggestion": "{platform, select, windows {Vuelve a conectar la unidad, el teléfono o el servidor, y luego inténtalo de nuevo.} other {Vuelve a conectar la unidad, el teléfono o el servidor, y luego inténtalo de nuevo.}}",
   "@errors.write.noLongerConnected.suggestion": {
-    "sourceHash": "850ecdb"
+    "sourceHash": "c5f768d"
   },
   "errors.write.destinationExists.title": "El archivo ya existe",
   "@errors.write.destinationExists.title": {

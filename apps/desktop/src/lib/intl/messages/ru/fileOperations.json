@@ -444,9 +444,9 @@
   "@fileOperations.transferDialog.scanRetry": {
     "sourceHash": "d8b8392"
   },
-  "fileOperations.transferDialog.sourceNoLongerConnected": "Телефон или сервер с этими файлами больше не подключен, поэтому Cmdr не может скопировать с него файлы.",
+  "fileOperations.transferDialog.sourceNoLongerConnected": "{platform, select, windows {Диск, телефон или сервер с этими файлами больше не подключен, поэтому Cmdr не может скопировать с него файлы.} other {Диск, телефон или сервер с этими файлами больше не подключен, поэтому Cmdr не может скопировать с него файлы.}}",
   "@fileOperations.transferDialog.sourceNoLongerConnected": {
-    "sourceHash": "4741405"
+    "sourceHash": "367918d"
   },
   "fileOperations.transferDialog.conflictsUnknown": "Не удалось проверить содержимое места назначения. При каждом конфликте появится запрос.",
   "@fileOperations.transferDialog.conflictsUnknown": {

@@ -1321,13 +1321,13 @@
   "@errors.write.noLongerConnected.title": {
     "sourceHash": "3974fa0"
   },
-  "errors.write.noLongerConnected.message": "De telefoon of server met deze bestanden is niet meer verbonden, dus er is niets veranderd.",
+  "errors.write.noLongerConnected.message": "{platform, select, windows {De schijf, telefoon of server met deze bestanden is niet meer verbonden, dus er is niets veranderd.} other {De schijf, telefoon of server met deze bestanden is niet meer verbonden, dus er is niets veranderd.}}",
   "@errors.write.noLongerConnected.message": {
-    "sourceHash": "d0827c4"
+    "sourceHash": "f67b682"
   },
-  "errors.write.noLongerConnected.suggestion": "Sluit de telefoon weer aan of open de server via de volumekiezer, en probeer het daarna opnieuw.",
+  "errors.write.noLongerConnected.suggestion": "{platform, select, windows {Verbind de schijf, telefoon of server opnieuw en probeer het daarna nog een keer.} other {Verbind de schijf, telefoon of server opnieuw en probeer het daarna nog een keer.}}",
   "@errors.write.noLongerConnected.suggestion": {
-    "sourceHash": "850ecdb"
+    "sourceHash": "c5f768d"
   },
   "errors.write.destinationExists.title": "Bestand bestaat al",
   "@errors.write.destinationExists.title": {

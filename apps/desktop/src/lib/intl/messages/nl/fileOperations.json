@@ -445,9 +445,9 @@
   "@fileOperations.transferDialog.scanRetry": {
     "sourceHash": "d8b8392"
   },
-  "fileOperations.transferDialog.sourceNoLongerConnected": "De telefoon of server met deze bestanden is niet meer verbonden, dus Cmdr kan daar niets van kopiëren.",
+  "fileOperations.transferDialog.sourceNoLongerConnected": "{platform, select, windows {De schijf, telefoon of server met deze bestanden is niet meer verbonden, dus Cmdr kan daar niets van kopiëren.} other {De schijf, telefoon of server met deze bestanden is niet meer verbonden, dus Cmdr kan daar niets van kopiëren.}}",
   "@fileOperations.transferDialog.sourceNoLongerConnected": {
-    "sourceHash": "4741405"
+    "sourceHash": "367918d"
   },
   "fileOperations.transferDialog.conflictsUnknown": "We konden niet controleren wat er al op de bestemming staat. We vragen het je bij elke botsing.",
   "@fileOperations.transferDialog.conflictsUnknown": {

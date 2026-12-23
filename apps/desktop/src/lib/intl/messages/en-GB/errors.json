@@ -51,9 +51,9 @@
   "@errors.write.noLongerConnected.title": {
     "sourceHash": "3974fa0"
   },
-  "errors.write.noLongerConnected.message": "The phone or server holding these files isn’t connected any more, so nothing has changed.",
+  "errors.write.noLongerConnected.message": "{platform, select, windows {The drive, phone, or server holding these files isn’t connected any more, so nothing has changed.} other {The drive, phone, or server holding these files isn’t connected any more, so nothing has changed.}}",
   "@errors.write.noLongerConnected.message": {
-    "sourceHash": "d0827c4"
+    "sourceHash": "f67b682"
   },
   "errors.write.cancelled.title.copy": "Copy cancelled",
   "@errors.write.cancelled.title.copy": {

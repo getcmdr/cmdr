@@ -1321,13 +1321,13 @@
   "@errors.write.noLongerConnected.title": {
     "sourceHash": "3974fa0"
   },
-  "errors.write.noLongerConnected.message": "O celular ou servidor que guarda estes arquivos não está mais conectado, então nada mudou.",
+  "errors.write.noLongerConnected.message": "{platform, select, windows {A unidade, o celular ou o servidor que guarda estes arquivos não está mais conectado, então nada mudou.} other {O disco, o celular ou o servidor que guarda estes arquivos não está mais conectado, então nada mudou.}}",
   "@errors.write.noLongerConnected.message": {
-    "sourceHash": "d0827c4"
+    "sourceHash": "f67b682"
   },
-  "errors.write.noLongerConnected.suggestion": "Conecte o celular outra vez ou abra o servidor pelo seletor de volumes, depois tente de novo.",
+  "errors.write.noLongerConnected.suggestion": "{platform, select, windows {Reconecte a unidade, o celular ou o servidor e tente de novo.} other {Reconecte o disco, o celular ou o servidor e tente de novo.}}",
   "@errors.write.noLongerConnected.suggestion": {
-    "sourceHash": "850ecdb"
+    "sourceHash": "c5f768d"
   },
   "errors.write.destinationExists.title": "O arquivo já existe",
   "@errors.write.destinationExists.title": {
