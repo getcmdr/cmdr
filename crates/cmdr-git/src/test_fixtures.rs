@@ -140,6 +140,20 @@ pub fn git_cli(dir: &Path, args: &[&str]) {
     assert!(status.success(), "git {:?} failed in {}", args, dir.display());
 }
 
+/// Bytes no compressor shrinks, without a `rand` dependency: xorshift64.
+#[cfg(all(test, any(target_os = "macos", target_os = "windows")))]
+pub(crate) fn incompressible(len: usize) -> Vec<u8> {
+    let mut state: u64 = 0x9E37_79B9_7F4A_7C15;
+    (0..len)
+        .map(|_| {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            state as u8
+        })
+        .collect()
+}
+
 /// Same as [`git_cli`] but captures stdout.
 pub fn git_cli_capture(dir: &Path, args: &[&str]) -> Vec<u8> {
     Command::new("git")
