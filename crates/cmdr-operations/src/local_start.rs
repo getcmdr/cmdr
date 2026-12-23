@@ -524,11 +524,10 @@ impl Operations {
                         Preflight::new(&*events, &op_id, WriteOperationType::Delete, &state, sources.len());
                     let entries = read_sources(&sources, Some(&mut preflight))?;
                     // An item that's already gone is done (`delete/already_gone.rs`).
-                    let split = already_gone::split_local(&*events, &op_id, &sources, &entries);
-                    if split.kept.is_empty()
-                        && let Some(gone) = split.already_gone
-                    {
-                        already_gone::complete_all_gone(&*events, &op_id, WriteOperationType::Delete, gone);
+                    let split = already_gone::split_local(&state, &*events, &op_id, &sources, &entries);
+                    if split.kept.is_empty() && !sources.is_empty() {
+                        let gone = split.already_gone;
+                        already_gone::complete_all_gone(&state, &*events, &op_id, WriteOperationType::Delete, gone);
                         return Ok(());
                     }
                     // One still there that can't be read refuses the batch, before anything goes.
@@ -593,11 +592,10 @@ impl Operations {
                 let mut preflight = Preflight::new(&*events, &op_id, WriteOperationType::Trash, &state, sources.len());
                 let entries = read_sources(&sources, Some(&mut preflight))?;
                 // An item that's already gone is done (`delete/already_gone.rs`).
-                let split = already_gone::split_local(&*events, &op_id, &sources, &entries);
-                if split.kept.is_empty()
-                    && let Some(gone) = split.already_gone
-                {
-                    already_gone::complete_all_gone(&*events, &op_id, WriteOperationType::Trash, gone);
+                let split = already_gone::split_local(&state, &*events, &op_id, &sources, &entries);
+                if split.kept.is_empty() && !sources.is_empty() {
+                    let gone = split.already_gone;
+                    already_gone::complete_all_gone(&state, &*events, &op_id, WriteOperationType::Trash, gone);
                     return Ok(());
                 }
                 // One still there that can't be read refuses the batch, before anything goes.

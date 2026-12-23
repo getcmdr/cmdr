@@ -217,11 +217,9 @@ async fn run_volume_delete(
 
     // An item that's already gone is done (`already_gone.rs`).
     let already_gone::VolumeGoneSplit { split, probed } =
-        already_gone::split_on(volume.as_ref(), events, op_id, &sources).await;
-    if split.kept.is_empty()
-        && let Some(gone) = split.already_gone
-    {
-        already_gone::complete_all_gone(events, op_id, WriteOperationType::Delete, gone);
+        already_gone::split_on(state, volume.as_ref(), events, op_id, &sources).await;
+    if split.kept.is_empty() && !sources.is_empty() {
+        already_gone::complete_all_gone(state, events, op_id, WriteOperationType::Delete, split.already_gone);
         return ExecutionStatus::Done;
     }
     let sources = split.select(&sources);
