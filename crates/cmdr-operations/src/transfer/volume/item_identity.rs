@@ -9,9 +9,13 @@
 
 use std::sync::Arc;
 
+use super::super::super::state::WriteOperationState;
+use super::super::super::types::WriteOperationError;
 use super::super::dest_name_index::fold;
+use super::super::volume_outage::through_outages;
+use super::transfer_error::{PathRole, PathedVolumeError, WriteFailure};
 use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, PathArithmetic};
-use cmdr_fs::volume::Volume;
+use cmdr_fs::volume::{Volume, VolumeError};
 
 /// Whether `source_path` and `dest_path` name the same item: the question
 /// `validation::lands_on_itself` settles with `dev+ino` on the local-FS side, asked
@@ -83,6 +87,44 @@ pub(crate) fn same_item_key(path: &AppPath) -> SameItemKey {
         Some(leaf) => SameItemKey::Folded(path.parent().map(AppPath::to_owned), fold(&leaf)),
         None => SameItemKey::Exact(path.to_owned()),
     }
+}
+
+/// Whether `source` already sits at `lands`, on the one volume a move stays inside, so there's
+/// nothing to move.
+///
+/// ❗ A rename that only changes the case (`Photos → photos`) is that on most volumes, and a real
+/// one on an object store, whose names are exact: there the store is asked, and `photos` missing
+/// (or listed beside `Photos`) means the two are different items. Read as "already there", the
+/// rename reported itself done and changed nothing.
+pub(super) async fn is_already_at(
+    state: &Arc<WriteOperationState>,
+    volume: &Arc<dyn Volume>,
+    source: &AppPath,
+    lands: &AppPath,
+) -> Result<bool, WriteOperationError> {
+    if !is_the_same_volume_path(source, lands) {
+        return Ok(false);
+    }
+    if source == lands || state.target_names.chosen_for(source).is_none() || !volume.renames_can_copy() {
+        return Ok(true);
+    }
+    let (Some(folder), Some(name)) = (lands.parent(), lands.file_name()) else {
+        return Ok(true);
+    };
+    through_outages(state, &[volume], || async {
+        let failed = |e| PathedVolumeError::new(PathRole::Destination, lands, e);
+        match volume.get_metadata(lands).await {
+            Err(VolumeError::NotFound(_)) => Ok(false),
+            Err(e) => Err(failed(e)),
+            // A store that keeps its keys on a disk that folds case answers with the source.
+            Ok(_) => {
+                let listed = volume.list_directory(folder, None).await.map_err(failed)?;
+                Ok(!listed.iter().any(|entry| *entry.name == *name))
+            }
+        }
+    })
+    .await
+    .map_err(|failure| WriteFailure::from(failure).error)
 }
 
 /// One volume, two paths, one item?

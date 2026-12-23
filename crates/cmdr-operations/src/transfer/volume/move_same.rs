@@ -38,7 +38,7 @@ use super::super::volume_outage::{OutageFailure, through_outages};
 use super::conflict::resolve_volume_conflict;
 use super::cut_off_rename::{moved_source_is_a_folder, name_an_item_already_moved, rename_riding_out_drops};
 use super::displaced_destination::{DisplacedDestination, displace_destination};
-use super::item_identity::is_the_same_volume_path;
+use super::item_identity::is_already_at;
 use super::listed_name::{TopLevel, top_level};
 use super::move_hints::{move_sources_in_order, top_level_move_hints};
 use super::preflight::{SourceHint, entry_kind_through_outages};
@@ -380,15 +380,25 @@ pub async fn move_within_same_volume_with_progress(
     // so only the same-parent-plus-folded-leaf half of the identity question is
     // left to ask. An explicit leaf (`TransferLeaves`) is the one asked about.
     // `../DETAILS.md` § "Self-collision (duplicating in place)".
-    let (already_in_place, remaining): (Vec<AppPathBuf>, Vec<AppPathBuf>) =
-        source_paths.iter().cloned().partition(|source| {
-            // Joined and split by the app path: a chosen `a\b.txt` is one name (#1491).
-            let leaf =
-                super::copy::chosen_leaf(&config.leaves, source).or_else(|| state.target_names.chosen_for(source));
-            // A source with no name of its own (a root) lands as nothing in the folder.
-            matches!(top_level(dest_app, source, leaf),
-                TopLevel::At(lands) if lands != *dest_app && is_the_same_volume_path(source, &lands))
-        });
+    // A rename to other capitals is asked too, where that names another item
+    // (`item_identity::is_already_at`).
+    let mut already_in_place = Vec::new();
+    let mut remaining = Vec::new();
+    for source in source_paths {
+        // Joined and split by the app path: a chosen `a\b.txt` is one name (#1491).
+        let leaf = super::copy::chosen_leaf(&config.leaves, source).or_else(|| state.target_names.chosen_for(source));
+        // A source with no name of its own (a root) lands as nothing in the folder.
+        let in_place = match top_level(dest_app, source, leaf) {
+            TopLevel::At(lands) if lands != *dest_app => is_already_at(state, &volume, source, &lands).await?,
+            _ => false,
+        };
+        if in_place {
+            &mut already_in_place
+        } else {
+            &mut remaining
+        }
+        .push(source.clone());
+    }
     for source in &already_in_place {
         log::info!(
             "move_within_same_volume: {} is already in the destination, nothing to do",

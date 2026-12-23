@@ -1,5 +1,5 @@
 //! ❗ Batch renames whose names depend on each other, end to end: a chain (`a → b, b → c`), a
-//! swap, and a three-way cycle, on a volume that renames in one call and on
+//! swap, a three-way cycle, and a case-only change, on a volume that renames in one call and on
 //! one that copies (an object store), on the disk, and stopped partway, then undone. Every item carries its own old name as its
 //! content, so an item that's lost, merged into another, or under the wrong name shows.
 
@@ -187,6 +187,20 @@ const BATCHES: &[Batch] = &[
         before: &["3", "2/", "1"],
         renames: &[("2", "1"), ("1", "0"), ("3", "2")],
         after: &["0=1", "1=2", "2=3"],
+        swapped: 0,
+    },
+    Batch {
+        label: "a case-only change of a folder and a file",
+        before: &["Photos/", "Note", "other/"],
+        renames: &[("Photos", "photos"), ("Note", "NOTE")],
+        after: &["NOTE=Note", "other=other", "photos=Photos"],
+        swapped: 0,
+    },
+    Batch {
+        label: "a name another row's case-only change frees nothing for",
+        before: &["Photos/", "x/"],
+        renames: &[("x", "y"), ("Photos", "photos")],
+        after: &["photos=Photos", "y=x"],
         swapped: 0,
     },
     Batch {
@@ -437,4 +451,32 @@ fn held_on_disk(dir: &Path) -> Vec<String> {
         .collect();
     held.sort_unstable();
     held
+}
+
+/// ❗ On a volume whose names are exact, `Note` and `NOTE` are two items: a case-only rename onto
+/// the other one keeps both apart, as any taken name does, and nothing lands under a third name.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_case_only_rename_onto_another_item_leaves_both() {
+    for (before, renames) in [
+        (&["Note", "NOTE", "x/"][..], &[("Note", "NOTE"), ("x", "y")][..]),
+        (&["Photos/", "photos/", "x/"], &[("Photos", "photos"), ("x", "y")]),
+        (&["Photos/", "photos", "x/"], &[("Photos", "photos"), ("x", "y")]),
+    ] {
+        for how in [Renames::InOneCall, Renames::ByCopying] {
+            let volume = seeded(how, before).await;
+            let expected: Vec<String> = holds(&volume)
+                .await
+                .iter()
+                .map(|entry| entry.replace("x=x", "y=x"))
+                .collect();
+
+            let ran = run(Arc::clone(&volume) as Arc<dyn Volume>, renames).await;
+
+            assert_eq!(holds(&volume).await, expected, "{how:?}: {renames:?}");
+            assert!(
+                ran.events.errors.lock_ignore_poison().is_empty(),
+                "{how:?}: {renames:?}"
+            );
+        }
+    }
 }

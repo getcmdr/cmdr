@@ -694,6 +694,13 @@ specific to volumes:
   engine have to agree. Pinned by
   `conflict_same_item_tests.rs::{a_case_differing_leaf_names_the_same_item, a_case_differing_parent_names_a_different_item}`
   and by `self_collision_tests.rs::moving_into_a_case_differing_folder_on_one_volume_really_moves`.
+- **A rename to other capitals on an object store is a real rename** (`item_identity.rs::is_already_at`). Its names are
+  exact, so `Photos` and `photos` are two items there, and the leaf fold alone read the rename as already in place: it
+  reported Done and changed nothing. So where renames can copy and the source was given a new name, the volume is asked:
+  the new name missing, or listed beside the old one, means two items. A store that keeps its keys on a disk that folds
+  case answers with the source itself, listed only under its old name, and stays "already there" (copying it onto itself
+  and deleting the source would lose it). Past that check, the resolver treats such a clash as an ordinary one, ❌ never
+  as a duplicate to number. Pinned by `../../rename/batch_order_tests.rs`.
 - **A directory's ` (N)` name is never reserved.** `find_unique_volume_name` takes its `exists()`-probe branch for a
   directory on EVERY backend, local-FS destination included. Its reservation is an `O_CREAT|O_EXCL` FILE, and one
   sitting where the copy is about to create a directory makes the walk's `create_directory` (`Walk::open_level`) report
