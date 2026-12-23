@@ -1058,7 +1058,7 @@ mcp_tools! {
     "move_items" => {
         id: MoveItems,
         brief: "Move items into a folder by path; a person confirms.",
-        desc: "Move up to 200 items (one volume) into a folder by path. A person confirms first; with nobody to ask, what needs a yes is refused (needsPerson). onConflict skip (default) leaves a taken name where it is; keepBoth lands it as 'name (1)'. Never overwrites or follows a link. Protected entries (credentials, .env) in a folder move only with the person's yes, and between volumes or on S3 they stay, as links do: leavesBehind says which up front. Cmdr's own data never moves. outcome.leftOut lists what stayed (null: unknown); tell the user. operations_rollback can undo it. dryRun plans only.",
+        desc: "Move up to 200 items (one volume) into a folder by path. A person confirms first; with nobody to ask, what needs a yes is refused (needsPerson). onConflict skip (default) leaves a taken name; keepBoth lands it as 'name (1)'. Never overwrites or follows a link. Protected entries (credentials, .env) move only with a yes, and never between volumes or on S3 (leavesBehind); Cmdr's own data never. outcome.leftOut lists what stayed (null: unknown); tell the user. operations_rollback can undo it. dryRun plans only.",
         schema: cmdr_agent_tools::schemas::move_items(),
         subject: SubjectSpec::None,
         access: Access::Sensitive,
