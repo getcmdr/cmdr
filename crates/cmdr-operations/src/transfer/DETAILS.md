@@ -333,10 +333,11 @@ reads each file once; a Rollback drops its failure, so its summary keeps them al
 `RemovedWhenBack`) stay off a failure: the cause is the news there, and the background pass removes them. Pinned by
 `volume/kept_new_data_tests.rs`.
 
-`originals_still_in_place` is the third, an `OriginalsStillInPlace { count }` set at exactly one site:
-`move_op/cross_fs.rs`'s phase-4 cancel. It counts the user's own originals, not Cmdr's leavings, and it is the one place
-`NotRolledBack` carries real news. Why the state needs a field rather than an `outcome` variant, and what the count
-includes: the "A stop in the source sweep says where the files are" block below.
+`originals_still_in_place` is the third, an `OriginalsStillInPlace { count }` set by the three moves that copy before
+they delete: `move_op/source_sweep.rs`'s phase-4 cancel, the cross-volume move's (`volume/move_cross.rs`), and a move
+into a zip's (`../archive_edit/DETAILS.md`). It counts the user's own originals, not Cmdr's leavings, and it is the one
+place `NotRolledBack` carries real news. Why the state needs a field rather than an `outcome` variant, and what the
+count includes: the "A stop in the source sweep says where the files are" block below.
 
 `recovered` is the fourth: exact old and new paths for an original displaced by a cross-type Overwrite that could not
 take its old name back. Failures carry the same `RecoveredOriginal` vocabulary in
@@ -1403,7 +1404,8 @@ ETA's barrier time (`durable/tests.rs::time_spent_leaves_the_passs_file_syncs_ou
   - A sweep that refuses one original stops there with `SourceNotRemoved` for that item; the rest of its batch stays.
   - A cancel (before or during a batch) sweeps nothing more: every held source stays in both places, its last
     `source_item_done` the copy's `source_removed: false`, and `write-cancelled` counts them in
-    `originals_still_in_place`. ❌ A cancel never runs a barrier or a delete it didn't have to (a stop means stop).
+    `originals_still_in_place`. One inside a source's own sweep stops at its next delete request (`volume/DETAILS.md`).
+    ❌ A cancel never runs a barrier or a delete it didn't have to (a stop means stop).
   - A loop that FAILS on something else (a full destination, one unreadable file) still runs the closing barrier and
     sweeps the held batch, best effort: those copies had nothing to do with the failure, and leaving them in both places
     would undo a move that worked. The loop's own error stays the one reported; a barrier or sweep that refuses there is

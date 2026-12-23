@@ -19,7 +19,7 @@ use super::super::state::{WriteOperationState, WriteSettledGuard};
 use super::super::transfer::left_in_source::LeftInSource;
 use super::super::transfer::volume::pull_path_to_local;
 use super::super::transfer::volume::{
-    CarriedSource, failed_path_text, label_of, leftover_folder_name, source_not_removed, stamp_source,
+    CarriedSource, Removals, Swept, failed_path_text, label_of, leftover_folder_name, source_not_removed, stamp_source,
     sweep_carried_source,
 };
 use super::super::types::ReadOnlySide;
@@ -196,6 +196,15 @@ struct MaterializedSources {
     _scratch: Option<ScratchDir>,
 }
 
+/// How removing the originals ended, once the zip held them all.
+enum OriginalsAfter {
+    /// It went through every one (none, for a copy): what had to stay in the source.
+    Removed(LeftInSource),
+    /// A Cancel stopped it: how many originals still stand, whole or in part. The
+    /// zip keeps everything.
+    StillInPlace(u32),
+}
+
 impl MaterializedSources {
     /// Removes the ORIGINAL sources after an into-archive MOVE's rewrite durably
     /// commits (the move invariant: never delete a source before its bytes are
@@ -209,22 +218,30 @@ impl MaterializedSources {
     /// move's does (`transfer/volume/held_sweeps.rs`): the edit committed, so
     /// the item is in both places, nothing is lost, and the person hears that
     /// rather than "moved" (#1695). The sources after it stay too.
+    ///
+    /// A Cancel stops it at the next delete, inside a folder too (#2277): "Cancel is
+    /// not Rollback", so nothing goes after it and nothing comes back out of the
+    /// zip. A Pause holds it at the same places.
     /// `landed_in` is the archive the copies went into.
     async fn delete_originals(
         &self,
         state: &Arc<WriteOperationState>,
         landed_in: &AppPath,
-    ) -> Result<LeftInSource, WriteOperationError> {
+    ) -> Result<OriginalsAfter, WriteOperationError> {
         let mut left = LeftInSource::default();
         let nothing_skipped = HashSet::new();
-        for (path, carried) in &self.carried {
-            let kept = sweep_carried_source(
+        // The originals already gone through that still stand, for something in them had to stay.
+        let mut spared = 0;
+        for (done, (path, carried)) in self.carried.iter().enumerate() {
+            let swept = sweep_carried_source(
                 state,
                 &self.source_volume,
                 path,
                 carried,
                 &nothing_skipped,
                 &crate::locked_sources::LockedPlan::none(),
+                // A zip edit has no undo, so nothing asks which files went.
+                &Removals::default(),
             )
             .await
             .map_err(|e| {
@@ -239,13 +256,20 @@ impl MaterializedSources {
                 );
                 source_not_removed(&e.path, landed_in, e.error)
             })?;
+            let Swept::Through(kept) = swept else {
+                let still_in_place = spared + (self.carried.len() - done);
+                return Ok(OriginalsAfter::StillInPlace(
+                    u32::try_from(still_in_place).unwrap_or(u32::MAX),
+                ));
+            };
+            spared += usize::from(kept.appeared + kept.changed > 0);
             left.note_named(
                 leftover_folder_name(path, matches!(carried, CarriedSource::Folder(_))),
                 kept.appeared,
                 kept.changed,
             );
         }
-        Ok(left)
+        Ok(OriginalsAfter::Removed(left))
     }
 }
 
@@ -500,7 +524,7 @@ impl crate::Operations {
                 // archive. One `Result<skipped_count, EditError>` funnels into a single
                 // terminal emit below. A cancel/fault in the PULL returns before
                 // `run_managed_edit` ever opens the zip, so the archive stays untouched.
-                let outcome: Result<(usize, LeftInSource), EditError> = async {
+                let outcome: Result<(usize, OriginalsAfter), EditError> = async {
                     let materialized =
                         materialize_sources(&source_volume, &source_paths, src_local_root, is_move, &state).await?;
                     let absolute_sources = materialized.absolute.clone();
@@ -587,13 +611,20 @@ impl crate::Operations {
                             .await
                             .map_err(EditError::Op)?
                     } else {
-                        LeftInSource::default()
+                        OriginalsAfter::Removed(LeftInSource::default())
                     };
                     Ok((skipped_count, left))
                 }
                 .await;
 
                 let final_progress = hooks.latest_progress();
+                // A Cancel after the commit ends as a cancel, with the count that says the
+                // zip already has everything.
+                let (outcome, still_in_place) = match outcome {
+                    Ok((_, OriginalsAfter::StillInPlace(count))) => (Err(EditError::Cancelled), Some(count)),
+                    Ok((skipped, OriginalsAfter::Removed(left))) => (Ok((skipped, left)), None),
+                    Err(e) => (Err(e), None),
+                };
                 // Capture the terminal status before the consuming `match outcome`
                 // below (which moves the error out of `outcome`).
                 let execution_status = match &outcome {
@@ -611,7 +642,7 @@ impl crate::Operations {
                     operation_type,
                     outcome.map(|_| ()),
                     skipped_count,
-                    EditLeftovers::of(&state, &parent_volume_id, appeared_during_move),
+                    EditLeftovers::of(&state, &parent_volume_id, appeared_during_move).with_originals(still_in_place),
                     &final_progress,
                 );
 

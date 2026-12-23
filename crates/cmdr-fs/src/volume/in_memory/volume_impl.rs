@@ -557,6 +557,13 @@ impl Volume for InMemoryVolume {
         self.renames_by_copy || self.server.object_store_renames
     }
 
+    /// A thousand files a request on the double whose renames copy, as S3 answers.
+    fn delete_batch_size(&self) -> Option<std::num::NonZeroUsize> {
+        self.renames_can_copy()
+            .then_some(std::num::NonZeroUsize::new(1_000))
+            .flatten()
+    }
+
     #[allow(
         clippy::type_complexity,
         reason = "async trait method returns a pinned boxed future by design"

@@ -242,6 +242,16 @@ impl CreatedPaths {
         }
     }
 
+    /// Notes where a carried source file landed, for the history of a move whose
+    /// landing took another name. A no-op on a copy.
+    pub(super) fn record_carried_landing(&self, file: &AppPath, at: &AppPath) {
+        if let Some(ledger) = &self.source_ledger {
+            ledger
+                .lock_ignore_poison()
+                .record_landing(file.to_owned(), at.to_owned());
+        }
+    }
+
     /// Takes back a carried source file that never landed (a refused name the
     /// person skipped), so nothing about it reads as carried. The sweep spares
     /// a skipped path whatever the ledger says; this keeps the ledger true as

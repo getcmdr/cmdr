@@ -809,9 +809,9 @@ pub async fn move_volumes_with_progress(
             let mut rollback = CancelRollback::none()
                 .with_staged_leftovers(staged_leftovers)
                 .with_recovered(recovered);
-            let unswept = held_sweeps.unswept();
-            if unswept > 0 {
-                rollback = rollback.with_originals_still_in_place(u32::try_from(unswept).unwrap_or(u32::MAX));
+            let still_in_place = held_sweeps.still_in_place();
+            if still_in_place > 0 {
+                rollback = rollback.with_originals_still_in_place(u32::try_from(still_in_place).unwrap_or(u32::MAX));
             }
             events.emit_cancelled(WriteCancelledEvent {
                 operation_id: operation_id.to_string(),
@@ -925,6 +925,11 @@ mod same_tests;
 #[cfg(test)]
 #[path = "move_source_drift_tests.rs"]
 mod source_drift_tests;
+/// A Cancel or a Pause while the source sweep is inside a folder, and the undo of a move it
+/// stopped there.
+#[cfg(test)]
+#[path = "move_sweep_stop_tests.rs"]
+mod sweep_stop_tests;
 #[cfg(test)]
 #[path = "move_test_support.rs"]
 mod test_support;

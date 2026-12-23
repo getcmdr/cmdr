@@ -10418,8 +10418,9 @@ export type CancelRollback = {
    */
   stagedLeftovers: StagedLeftovers[]
   /**
-   *  The originals a landed cross-FS move was still clearing when it stopped.
-   *  `None` everywhere else, which is every other operation Cmdr can cancel.
+   *  The originals a landed cross-FS move, or a move into a zip that's already
+   *  written, was still clearing when it stopped. `None` everywhere else, which
+   *  is every other operation Cmdr can cancel.
    *
    *  Independent of `outcome` for the reason [`OriginalsStillInPlace`] gives,
    *  and the READOUT owes it a line even though `outcome` is `NotRolledBack`
@@ -20556,16 +20557,18 @@ export type OperationsChanged = {
  *  this the readout stays silent on all of it, which is the one reading a user
  *  who pressed Rollback must not be left with.
  *
- *  Set by the two moves that copy before they delete: the local cross-FS
+ *  Set by the three moves that copy before they delete: the local cross-FS
  *  move's phase-4 source sweep (`transfer/move_op/cross_fs.rs`), once the whole
- *  copy is at the destination and durable, and the cross-volume move
+ *  copy is at the destination and durable, the cross-volume move
  *  (`transfer/volume/held_sweeps.rs`), for the landed sources whose originals
- *  were still waiting for the destination's barrier.
+ *  were still there, and a move into a zip (`archive_edit/copy_into.rs`), once
+ *  the zip holds everything.
  */
 export type OriginalsStillInPlace = {
   /**
    *  Top-level items — the ones the user picked, files and folders alike, and
-   *  the same unit the sweep's own progress counts in. Never zero: the sweep
+   *  the same unit the sweep's own progress counts in. A folder the stop caught
+   *  halfway counts as one: part of it is still in place. Never zero: the sweep
    *  reads the intent at the top of each item, so a stop always leaves at
    *  least the item it was about to take.
    */
@@ -23248,8 +23251,9 @@ export type RollbackSupport =
   | 'sameVolumeMove'
   /**
    *  An all-or-nothing temp+rename rewrite of a zip (an edit, a copy or move
-   *  into one, a compress over an existing one): a cancel leaves the archive
-   *  as it was, so there's nothing partial to undo.
+   *  into one, a compress over an existing one): a cancel before the rewrite
+   *  lands leaves the archive as it was, so there's nothing partial to undo.
+   *  Once a move's has landed, a cancel only stops the originals' removal.
    */
   | 'archiveRewrite'
   /**

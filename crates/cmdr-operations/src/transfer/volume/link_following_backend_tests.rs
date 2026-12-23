@@ -476,6 +476,7 @@ async fn stamp_then_sweep_spares_a_link_target(source: Arc<dyn Volume>, root: &P
         &carried,
         &Default::default(),
         &crate::locked_sources::LockedPlan::none(),
+        &Default::default(),
     )
     .await
     .expect("sweep");
@@ -486,6 +487,9 @@ async fn stamp_then_sweep_spares_a_link_target(source: Arc<dyn Volume>, root: &P
         is_link(root, "src/album/link"),
         "the link was never carried, so it stays"
     );
+    let super::source_sweep::Swept::Through(left) = left else {
+        panic!("nothing stopped it: {left:?}");
+    };
     assert_eq!(left.appeared, 1, "and it's reported as left behind");
 }
 

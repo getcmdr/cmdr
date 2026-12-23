@@ -83,7 +83,9 @@ pub(crate) use listed_name::{ListedName, TopLevel, label_of, listed_path, own_na
 pub(crate) use move_file::move_file_across_volumes;
 /// A move's source sweep, for an into-zip move: stamp what it carries before
 /// reading it, then remove exactly that once the archive commits.
-pub(crate) use source_sweep::{CarriedSource, leftover_folder_name, stamp_source, sweep_carried_source};
+pub(crate) use source_sweep::{
+    CarriedSource, Removals, Swept, leftover_folder_name, stamp_source, sweep_carried_source,
+};
 /// Pull a remote path down to a local scratch copy (remote zip edits).
 pub(crate) use strategy::pull_path_to_local;
 /// The refusal for a volume id the registry had nothing for, shared by the
@@ -195,6 +197,11 @@ mod flush_wait_tests;
 /// The coverage grid: op × cache state × outcome, and the shape axis.
 #[cfg(test)]
 mod safety_grid_tests;
+
+/// A source whose reads and removals a test hears, so a Cancel lands at an exact original.
+#[cfg(test)]
+#[path = "watched_source_test_support.rs"]
+pub(crate) mod watched_source;
 
 /// Every engine walk deletes a folder it walked as a folder (issue #510).
 #[cfg(test)]

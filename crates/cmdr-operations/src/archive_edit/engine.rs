@@ -156,6 +156,10 @@ pub(super) struct EditLeftovers {
     /// What a move INTO an archive left in its source (`copy_into.rs`); `None`
     /// for every other edit.
     appeared_during_move: Option<AppearedDuringMove>,
+    /// How many originals a move INTO an archive hadn't removed when it was
+    /// cancelled, the archive written by then. `write-cancelled` counts them, which
+    /// is what tells the person the archive isn't as it was.
+    still_in_place: Option<u32>,
     /// Complete archives a remote edit's swap, or a compress's publish, kept
     /// when it stopped after the way was cleared: left recorded for the drive's
     /// next arrival, or saved under a ` (recovered)` name (`KeptNewData`).
@@ -191,7 +195,11 @@ impl EditLeftovers {
     /// What a `write-cancelled` names: the temps it couldn't delete and the
     /// new archives it kept.
     pub(super) fn on_cancel(self) -> CancelRollback {
-        CancelRollback::none()
+        let mut rollback = CancelRollback::none();
+        if let Some(count) = self.still_in_place {
+            rollback = rollback.with_originals_still_in_place(count);
+        }
+        rollback
             .with_staged_leftovers(
                 self.scratch
                     .into_iter()
@@ -199,6 +207,12 @@ impl EditLeftovers {
                     .collect(),
             )
             .with_recovered(self.originals)
+    }
+
+    /// These, with the originals a cancelled move into an archive left in place.
+    pub(super) fn with_originals(mut self, still_in_place: Option<u32>) -> Self {
+        self.still_in_place = still_in_place;
+        self
     }
 
     /// `failure`, naming around it the originals it left at their asides
@@ -230,6 +244,7 @@ impl EditLeftovers {
         let scratch = hand_off_temps(state, parent_volume_id, volume.as_ref(), &volume_name);
         Self {
             appeared_during_move,
+            still_in_place: None,
             kept,
             originals,
             scratch,

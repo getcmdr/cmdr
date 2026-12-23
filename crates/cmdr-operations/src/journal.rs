@@ -7,6 +7,7 @@
 //! operation that opened with nothing to journal to (or never opened), and never
 //! fails the operation.
 
+use std::collections::HashMap;
 use std::fs::Metadata;
 use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
@@ -359,6 +360,43 @@ pub(super) fn record_volume_transfer_source(
     landed: &LandedReadBack,
     overwrote: bool,
 ) {
+    record_volume_move_source(
+        scope,
+        source_volume_id,
+        source_namer,
+        source_app,
+        dest_volume_id,
+        dest_app,
+        source_is_dir,
+        created_files,
+        file_size,
+        file_modified,
+        landed,
+        overwrote,
+        &HashMap::new(),
+    );
+}
+
+/// [`record_volume_transfer_source`] for a move, which knows the original each
+/// landed file came from (`originals`, by where it landed): a file that landed as
+/// `a (1).txt` beside a taken name is journaled as `a.txt`, so an undo brings it
+/// home under its own name. A file missing there is rebased like a copy's.
+#[allow(clippy::too_many_arguments, reason = "the natural fields of a volume transfer")]
+pub(super) fn record_volume_move_source(
+    scope: &OpScope,
+    source_volume_id: &str,
+    source_namer: Namer,
+    source_app: &AppPath,
+    dest_volume_id: &str,
+    dest_app: &AppPath,
+    source_is_dir: bool,
+    created_files: &[WrittenFile<AppPathBuf>],
+    file_size: Option<i64>,
+    file_modified: Option<u64>,
+    landed: &LandedReadBack,
+    overwrote: bool,
+    originals: &HashMap<AppPathBuf, AppPathBuf>,
+) {
     // The roots as the drivers hold them, the walk under them joined typed, so
     // each leaf's tail under `dest_root` rebases onto `source_root` by whole app
     // names: a POSIX server's `a\b` stays one name on Windows, where `std::path`
@@ -369,7 +407,9 @@ pub(super) fn record_volume_transfer_source(
     let typed_roots = source_app.is_canonical() && dest_app.is_canonical();
     if source_is_dir {
         for leaf in created_files {
-            let ends = match typed_roots.then(|| leaf.path.strip_prefix(dest_app)).flatten() {
+            let rel = typed_roots.then(|| leaf.path.strip_prefix(dest_app)).flatten();
+            let ends = match rel {
+                Some(_) if let Some(original) = originals.get(&leaf.path) => Some(journal_split_app(original)),
                 // A selected link is its own one leaf, with nothing to join.
                 Some(rel) if rel.is_empty() => Some(journal_split_app(source_app)),
                 Some(rel) => source_app

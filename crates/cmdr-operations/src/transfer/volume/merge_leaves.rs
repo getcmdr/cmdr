@@ -368,6 +368,7 @@ pub(super) async fn copy_leaf<'a>(
     if replaces.overwrites() {
         created.record_overwrite();
     }
+    created.record_carried_landing(&child_source, &write_dest);
     created.record_file(write_dest, piped);
     leaf.complete(bytes);
     Ok(LeafEnd::Landed(bytes))

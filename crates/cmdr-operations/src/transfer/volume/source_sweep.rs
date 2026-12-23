@@ -23,18 +23,24 @@
 //! on what is on disk NOW rather than on what this move carried. For the same
 //! reason a share that drops under the sweep re-runs it whole once it's back
 //! ([`sweep_carried_source`]), ❌ never one delete blind.
+//!
+//! **A Cancel stops it at the next delete request**, however deep (#2277): every
+//! request asks first ([`Sweep::halts`]), and what's left stays, its folders
+//! included. A Pause unwinds to the same place and sweeps again from the top on
+//! the Resume, since what it had listed may be hours old by then.
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
 use std::collections::{HashMap, HashSet};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use super::super::super::locked_sources::{LockedPlan, Unlocked};
 use super::super::super::state::WriteOperationState;
 use super::super::left_in_source::junk_volume_delete_refused;
-use super::super::volume_outage::through_outages;
+use super::super::volume_outage::{OutageFailure, through_outages};
 use super::listed_name::{label_of, listed_path};
-use super::transfer_error::{AtPath, PathedVolumeError, failed_path_text};
+use super::transfer_error::{AtPath, PathRole, PathedVolumeError, failed_path_text};
 use cmdr_fs::entry::FileEntry;
+use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::log_error::LogError;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::os_junk_files::OsJunkFiles;
@@ -78,6 +84,10 @@ pub(crate) struct SourceLedger {
     /// a POSIX server's `a\b` as the file `b` in a folder `a`, and would vouch
     /// for that other file.
     files: HashMap<AppPathBuf, SourceStamp>,
+    /// Which carried file each landed file came from, landing first: its name
+    /// there can differ (a kept-both `a (1).txt`, a respelled one), and the
+    /// history has to name the original.
+    landed_from: HashMap<AppPathBuf, AppPathBuf>,
     walked_dirs: HashSet<AppPathBuf>,
     /// What the walk left out (`WriteOperationState::os_junk`): a folder that
     /// holds nothing else once its carried files are gone goes WITH them.
@@ -99,6 +109,16 @@ impl SourceLedger {
 
     pub(super) fn record_carried_file(&mut self, file: AppPathBuf, stamp: SourceStamp) {
         self.files.insert(file, stamp);
+    }
+
+    /// Notes that the carried `file` landed at `at`.
+    pub(super) fn record_landing(&mut self, file: AppPathBuf, at: AppPathBuf) {
+        self.landed_from.insert(at, file);
+    }
+
+    /// Which original each landed file came from, by where it landed.
+    pub(super) fn landed_from(&self) -> &HashMap<AppPathBuf, AppPathBuf> {
+        &self.landed_from
     }
 
     /// Takes back a file the walk recorded as carried but never landed.
@@ -125,6 +145,77 @@ pub(crate) struct FolderLeftovers {
     pub(crate) read_gone: bool,
 }
 
+/// How the sweep of one top-level source ended.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum Swept {
+    /// It went through all of it: whatever still stands had to stay.
+    Through(FolderLeftovers),
+    /// A Cancel (or a Rollback) stopped it: the item is still in place, or part
+    /// of it is ([`Removals`] says which files went).
+    Stopped,
+}
+
+/// The originals a sweep asked its volume to remove, for the history of a move
+/// that stopped partway: they're the ones an undo has to bring home.
+///
+/// ❗ Noted BEFORE each request and taken back only on a plain refusal or a
+/// listing that still shows the file. A delete whose answer was lost with the
+/// share may have happened, and missing it would leave the undo without that
+/// file, while one listed here that never went is skipped by the undo's own check
+/// (its old place is taken).
+// DEFAULT-OK: no removals is a sweep that hasn't asked for any.
+#[derive(Debug, Default)]
+pub(crate) struct Removals(Mutex<HashSet<AppPathBuf>>);
+
+impl Removals {
+    fn asked_for(&self, files: &[AppPathBuf]) {
+        self.0.lock_ignore_poison().extend(files.iter().cloned());
+    }
+
+    fn still_there(&self, file: &AppPath) {
+        self.0.lock_ignore_poison().remove(file);
+    }
+
+    /// Whether `file` is gone from the source, as far as anyone can tell.
+    pub(super) fn took(&self, file: &AppPath) -> bool {
+        self.0.lock_ignore_poison().contains(file)
+    }
+
+    /// Reads the answer to a request for `file`.
+    fn answered(&self, file: &AppPath, answer: &Result<(), VolumeError>) {
+        if answer.as_ref().is_err_and(|e| e.transport_fault().is_none()) {
+            self.still_there(file);
+        }
+    }
+}
+
+/// How one run over a source ended.
+enum SweepRun {
+    Through(FolderLeftovers),
+    /// A Cancel or a Pause came: the caller asks which.
+    Halted,
+}
+
+/// Why a folder's sweep ended early.
+enum Cut {
+    Halted,
+    Failed(PathedVolumeError),
+}
+
+impl From<PathedVolumeError> for Cut {
+    fn from(failure: PathedVolumeError) -> Self {
+        Self::Failed(failure)
+    }
+}
+
+/// What deciding a folder's entries came to next.
+enum Advanced {
+    /// A folder the walk listed, which the sweep takes next.
+    Into(SweptFolder),
+    Decided,
+    Halted,
+}
+
 /// Removes a moved source folder from the ledger its copy walk kept, sparing
 /// `skipped` (the merge's Skips) and whatever appeared or changed.
 ///
@@ -139,18 +230,10 @@ pub(crate) struct FolderLeftovers {
 /// `ENOTEMPTY` would only be its symptom. The sweep keeps going past a failure,
 /// so it clears what it can.
 async fn sweep_moved_folder(
-    volume: &Arc<dyn Volume>,
+    sweep: &Sweep<'_>,
     folder: &AppPath,
     ledger: &SourceLedger,
-    skipped: &HashSet<AppPathBuf>,
-    locked: &LockedPlan,
-) -> Result<FolderLeftovers, PathedVolumeError> {
-    let sweep = Sweep {
-        volume,
-        ledger,
-        skipped,
-        locked,
-    };
+) -> Result<SweepRun, PathedVolumeError> {
     let mut left = FolderLeftovers::default();
     // The folders the sweep is inside, outermost first: a tree's depth lives
     // here, on the heap, ❌ never in nested futures, which overflowed a copy
@@ -161,6 +244,10 @@ async fn sweep_moved_folder(
         dir_app: folder.to_owned(),
     });
     loop {
+        // Before a listing is taken, so a Pause here holds nothing that ages.
+        if sweep.halts() {
+            return Ok(SweepRun::Halted);
+        }
         // `Ok(true)`: something stays under the folder that just ended, so the
         // folder above keeps it.
         let ended = match opening.take() {
@@ -177,25 +264,34 @@ async fn sweep_moved_folder(
                 let level = inside
                     .last_mut()
                     .expect("the sweep returns once its root folder ends, so it is always inside one");
-                if let Some(child) = sweep.advance(level, &mut left).await {
-                    opening = Some(child);
-                    continue;
+                match sweep.advance(ledger, level, &mut left).await {
+                    Advanced::Into(child) => {
+                        opening = Some(child);
+                        continue;
+                    }
+                    Advanced::Halted => return Ok(SweepRun::Halted),
+                    Advanced::Decided => {}
                 }
                 let level = inside.pop().expect("the folder that ended is on top");
-                sweep.finish(level, &mut left).await
+                match sweep.finish(level, &mut left).await {
+                    Ok(stays) => Ok(stays),
+                    Err(Cut::Failed(e)) => Err(e),
+                    Err(Cut::Halted) => return Ok(SweepRun::Halted),
+                }
             }
         };
         match inside.last_mut() {
             Some(parent) => note_outcome(ended, &mut parent.remains, &mut parent.first_failure),
-            None => return ended.map(|_| left),
+            None => return ended.map(|_| SweepRun::Through(left)),
         }
     }
 }
 
 /// What every folder of one sweep reads.
 struct Sweep<'s> {
+    state: &'s WriteOperationState,
     volume: &'s Arc<dyn Volume>,
-    ledger: &'s SourceLedger,
+    removals: &'s Removals,
     skipped: &'s HashSet<AppPathBuf>,
     locked: &'s LockedPlan,
 }
@@ -225,6 +321,37 @@ struct SweepLevel {
 }
 
 impl Sweep<'_> {
+    /// Whether a Cancel or a Pause is waiting. ❗ Asked right before every request
+    /// that removes something, so nothing goes after a Cancel. ❌ Never park here:
+    /// what the sweep has listed and compared would age while it's parked.
+    fn halts(&self) -> bool {
+        self.state.is_stopping_or_paused()
+    }
+
+    /// Asks the volume to remove `files` in one request, and notes what it took.
+    async fn remove_files(&self, files: &[AppPathBuf]) -> Vec<Result<(), VolumeError>> {
+        self.removals.asked_for(files);
+        let answers = self.volume.delete_files(files).await;
+        for (file, answer) in files.iter().zip(&answers) {
+            self.removals.answered(file, answer);
+        }
+        answers
+    }
+
+    /// [`Self::remove_files`] for one entry, by its own delete (a link goes as the
+    /// link, a picked file as itself).
+    async fn remove_entry(&self, path: &AppPath) -> Result<(), VolumeError> {
+        self.removals.asked_for(std::slice::from_ref(&path.to_owned()));
+        let answer = self.volume.delete(path).await;
+        self.removals.answered(path, &answer);
+        answer
+    }
+
+    /// How many files go in one request: a Cancel waits for one request at most.
+    fn batch(&self) -> usize {
+        self.volume.delete_batch_size().map_or(1, std::num::NonZeroUsize::get)
+    }
+
     /// Unlocks and lists `dir`. `None`: it's gone already (whoever removed it).
     async fn open(
         &self,
@@ -255,10 +382,9 @@ impl Sweep<'_> {
         }))
     }
 
-    /// Decides `level`'s entries from where it left off, and answers the first
-    /// folder the walk listed, which the sweep takes next; `None` once every
-    /// entry is decided.
-    async fn advance(&self, level: &mut SweepLevel, left: &mut FolderLeftovers) -> Option<SweptFolder> {
+    /// Decides `level`'s entries from where it left off, up to the first folder
+    /// the walk listed, which the sweep takes next.
+    async fn advance(&self, ledger: &SourceLedger, level: &mut SweepLevel, left: &mut FolderLeftovers) -> Advanced {
         let SweepLevel {
             dir_app: dir,
             entries,
@@ -287,33 +413,35 @@ impl Sweep<'_> {
                     continue;
                 }
             };
+            // It's listed, so a delete an earlier run asked for never happened.
+            self.removals.still_there(&path_app);
             let outcome = if self.skipped.contains(&*path_app) {
                 Ok(true)
             } else {
                 match kind_of(self.volume, entry, &path_app).await {
                     Err(e) => Err(e),
-                    Ok(EntryKind::Directory) if self.ledger.walked_dirs.contains(&*path_app) => {
-                        return Some(SweptFolder {
+                    Ok(EntryKind::Directory) if ledger.walked_dirs.contains(&*path_app) => {
+                        return Advanced::Into(SweptFolder {
                             dir_app: path_app.into_owned(),
                         });
                     }
                     // A link the move carried goes as the link, ❌ never through it:
                     // on a backend whose listing follows links the walk copied what
                     // it points at, and that target is not the user's selection.
-                    Ok(EntryKind::Symlink) if self.ledger.carried(&path_app) => self
-                        .volume
-                        .delete(&path_app)
-                        .await
-                        .at_source(&*path_app)
-                        .map(|()| false),
+                    Ok(EntryKind::Symlink) if ledger.carried(&path_app) => {
+                        if self.halts() {
+                            return Advanced::Halted;
+                        }
+                        self.remove_entry(&path_app).await.at_source(&*path_app).map(|()| false)
+                    }
                     Ok(EntryKind::Directory | EntryKind::Symlink) => {
                         left.appeared += 1;
                         Ok(true)
                     }
-                    Ok(EntryKind::File) => match self.ledger.files.get(&*path_app) {
+                    Ok(EntryKind::File) => match ledger.files.get(&*path_app) {
                         // An OS junk file the move left out (#314, #1305): this folder's
                         // own metadata, so it goes if the folder does.
-                        None if self.ledger.os_junk.leaves_out_str(&entry.name.wire(), false) => {
+                        None if ledger.os_junk.leaves_out_str(&entry.name.wire(), false) => {
                             husk_app.push(path_app.into_owned());
                             Ok(false)
                         }
@@ -334,13 +462,13 @@ impl Sweep<'_> {
             };
             note_outcome(outcome, remains, first_failure);
         }
-        None
+        Advanced::Decided
     }
 
     /// Every entry of `level` is decided: deletes what it cleared, then the
     /// folder itself if nothing stays. `Ok(true)` means something stays under
     /// it, so the folder above keeps it.
-    async fn finish(&self, level: SweepLevel, left: &mut FolderLeftovers) -> Result<bool, PathedVolumeError> {
+    async fn finish(&self, level: SweepLevel, left: &mut FolderLeftovers) -> Result<bool, Cut> {
         let SweepLevel {
             dir_app,
             opened,
@@ -351,18 +479,23 @@ impl Sweep<'_> {
             ..
         } = level;
         let volume = self.volume;
-        let unlocked: Vec<Unlocked> = doomed_app.iter().map(|path| self.locked.unlock_at(path)).collect();
-        let results = volume.delete_files(&doomed_app).await;
-        for ((path, result), unlocked) in doomed_app.iter().zip(results).zip(unlocked) {
-            if result.is_ok() {
-                unlocked.gone();
+        for request in doomed_app.chunks(self.batch()) {
+            if self.halts() {
+                return Err(Cut::Halted);
             }
-            note_outcome(result.at_source(path).map(|()| false), &mut remains, &mut first_failure);
+            let unlocked: Vec<Unlocked> = request.iter().map(|path| self.locked.unlock_at(path)).collect();
+            let results = self.remove_files(request).await;
+            for ((path, result), unlocked) in request.iter().zip(results).zip(unlocked) {
+                if result.is_ok() {
+                    unlocked.gone();
+                }
+                note_outcome(result.at_source(path).map(|()| false), &mut remains, &mut first_failure);
+            }
         }
 
         if remains {
             return match first_failure {
-                Some(failure) => Err(failure),
+                Some(failure) => Err(failure.into()),
                 None => Ok(true),
             };
         }
@@ -371,9 +504,12 @@ impl Sweep<'_> {
         // A junk file the source won't let go of (`junk_volume_delete_refused`:
         // Explorer holding `Thumbs.db`, an open `.nfs*`, a share's sharing
         // violation) stays, and so does its folder, with no error (#1305).
-        if !husk_app.is_empty() {
-            let mut held = false;
-            for (path, result) in husk_app.iter().zip(volume.delete_files(&husk_app).await) {
+        let mut held = false;
+        for request in husk_app.chunks(self.batch()) {
+            if self.halts() {
+                return Err(Cut::Halted);
+            }
+            for (path, result) in request.iter().zip(volume.delete_files(request).await) {
                 match result {
                     Ok(()) => {}
                     Err(VolumeError::NotFound(_)) => left.read_gone = true,
@@ -384,12 +520,15 @@ impl Sweep<'_> {
                         );
                         held = true;
                     }
-                    Err(e) => return Err(e).at_source(path),
+                    Err(e) => return Err(PathedVolumeError::new(PathRole::Source, path, e).into()),
                 }
             }
-            if held {
-                return Ok(true);
-            }
+        }
+        if held {
+            return Ok(true);
+        }
+        if self.halts() {
+            return Err(Cut::Halted);
         }
         // ❗ As a folder, never `delete`: once such a folder's last file goes, a
         // plain delete finds only a file of its name, which the move never copied.
@@ -407,7 +546,7 @@ impl Sweep<'_> {
                 opened.gone();
                 Ok(false)
             }
-            Err(e) => Err(e).at_source(&*dir_app),
+            Err(e) => Err(PathedVolumeError::new(PathRole::Source, &dir_app, e).into()),
         }
     }
 }
@@ -490,6 +629,9 @@ pub(crate) async fn stamp_source(
 /// one already deleted isn't listed. The one delete a re-run can't re-check by
 /// listing, the top-level item's own, reads a `NotFound` after a wait as the
 /// delete the drop swallowed (the server performed it), so done.
+///
+/// Each run stops at a Cancel, and a Pause ends one too: the next starts from the
+/// top on the Resume. `removals` collects what went, for a move that stops here.
 pub(crate) async fn sweep_carried_source(
     state: &Arc<WriteOperationState>,
     volume: &Arc<dyn Volume>,
@@ -497,53 +639,84 @@ pub(crate) async fn sweep_carried_source(
     carried: &CarriedSource,
     skipped: &HashSet<AppPathBuf>,
     locked: &LockedPlan,
-) -> Result<FolderLeftovers, PathedVolumeError> {
-    let mut runs = 0_u32;
-    through_outages(state, &[volume], || {
-        let after_a_wait = runs > 0;
-        runs += 1;
-        sweep_once(volume, source, carried, skipped, locked, after_a_wait)
-    })
-    .await
+    removals: &Removals,
+) -> Result<Swept, PathedVolumeError> {
+    let sweep = Sweep {
+        state,
+        volume,
+        removals,
+        skipped,
+        locked,
+    };
+    // Whether an earlier run met an outage, across every Pause since.
+    let mut met_an_outage = false;
+    loop {
+        if state.stop_or_park_async().await {
+            return Ok(Swept::Stopped);
+        }
+        let mut runs = 0_u32;
+        let ended = through_outages(state, &[volume], || {
+            met_an_outage |= runs > 0;
+            runs += 1;
+            sweep_once(&sweep, source, carried, met_an_outage)
+        })
+        .await;
+        match ended {
+            Ok(SweepRun::Through(left)) => return Ok(Swept::Through(left)),
+            Ok(SweepRun::Halted) => {}
+            // The Cancel that ended an outage wait.
+            Err(e) if state.work_stopped() && matches!(e.volume_error(), VolumeError::Cancelled(_)) => {
+                return Ok(Swept::Stopped);
+            }
+            Err(e) => return Err(e),
+        }
+    }
 }
 
 /// One run of [`sweep_carried_source`]. `after_a_wait`: an earlier run met an
 /// outage, so a top-level item already gone may be that run's own delete.
 async fn sweep_once(
-    volume: &Arc<dyn Volume>,
+    sweep: &Sweep<'_>,
     source: &AppPath,
     carried: &CarriedSource,
-    skipped: &HashSet<AppPathBuf>,
-    locked: &LockedPlan,
     after_a_wait: bool,
-) -> Result<FolderLeftovers, PathedVolumeError> {
+) -> Result<SweepRun, PathedVolumeError> {
+    let volume = sweep.volume;
     let delete_top_level = || async {
-        match volume.delete(source).await {
-            Err(VolumeError::NotFound(_)) if after_a_wait => Ok(FolderLeftovers {
+        if sweep.halts() {
+            return Ok(SweepRun::Halted);
+        }
+        match sweep.remove_entry(source).await {
+            Err(VolumeError::NotFound(_)) if after_a_wait => Ok(SweepRun::Through(FolderLeftovers {
                 read_gone: true,
                 ..FolderLeftovers::default()
-            }),
-            result => result.at_source(source).map(|()| FolderLeftovers::default()),
+            })),
+            result => result
+                .at_source(source)
+                .map(|()| SweepRun::Through(FolderLeftovers::default())),
         }
     };
     match carried {
         CarriedSource::Folder(ledger) => match volume.entry_kind(source).await {
             // A selected link the walk followed: the link goes, its target stays.
             Ok(EntryKind::Symlink) => delete_top_level().await,
-            Ok(_) | Err(VolumeError::NotFound(_)) => sweep_moved_folder(volume, source, ledger, skipped, locked).await,
+            Ok(_) | Err(VolumeError::NotFound(_)) => sweep_moved_folder(sweep, source, ledger).await,
             Err(e) => Err(e).at_source(source),
         },
         CarriedSource::File(before) => {
             if file_is_unchanged(volume, source, *before).await? {
-                let unlocked = locked.unlock_at(source);
-                let left = delete_top_level().await?;
-                unlocked.gone();
-                Ok(left)
+                let unlocked = sweep.locked.unlock_at(source);
+                let ended = delete_top_level().await?;
+                // A run that was halted leaves it, so its lock goes back on.
+                if matches!(ended, SweepRun::Through(_)) {
+                    unlocked.gone();
+                }
+                Ok(ended)
             } else {
-                Ok(FolderLeftovers {
+                Ok(SweepRun::Through(FolderLeftovers {
                     changed: 1,
                     ..FolderLeftovers::default()
-                })
+                }))
             }
         }
     }

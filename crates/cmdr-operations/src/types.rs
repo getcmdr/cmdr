@@ -124,8 +124,9 @@ pub enum RollbackSupport {
     /// driver stops without sending anything back.
     SameVolumeMove,
     /// An all-or-nothing temp+rename rewrite of a zip (an edit, a copy or move
-    /// into one, a compress over an existing one): a cancel leaves the archive
-    /// as it was, so there's nothing partial to undo.
+    /// into one, a compress over an existing one): a cancel before the rewrite
+    /// lands leaves the archive as it was, so there's nothing partial to undo.
+    /// Once a move's has landed, a cancel only stops the originals' removal.
     ArchiveRewrite,
     /// A move out of a zip: the archive drops the entries only after they all
     /// extracted, so a cancel leaves it intact and keeps the extracted copies.

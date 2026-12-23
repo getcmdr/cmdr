@@ -10,8 +10,9 @@
 //! `../DETAILS.md` § Durability,
 //! "Cross-volume move".
 
-use cmdr_fs::app_path::{AppPath, AppPathBuf};
-use std::collections::HashSet;
+use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
+use std::collections::{HashMap, HashSet};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -25,7 +26,7 @@ use super::super::left_in_source::LeftInSource;
 use super::super::transfer_driver::{SourceVerdict, emit_source_outcome};
 use super::displaced_destination::DisplacedLedger;
 use super::local_mounts::LocalMounts;
-use super::source_sweep::{CarriedSource, leftover_folder_name, sweep_carried_source};
+use super::source_sweep::{CarriedSource, Removals, Swept, leftover_folder_name, sweep_carried_source};
 use super::transfer_error::{PathRole, failed_path_text, map_volume_error, source_not_removed};
 use crate::rt::Instant;
 use cmdr_fs::ignore_poison::IgnorePoison;
@@ -75,6 +76,8 @@ pub(super) struct HeldSweeps {
     /// In copy order. A source leaves only once it's swept, so whatever is here
     /// when the move stops is still in both places.
     held: Mutex<Vec<HeldSource>>,
+    /// The swept sources that still stand, because something under them had to stay.
+    spared: AtomicUsize,
     last_barrier: Mutex<Instant>,
     interval: Duration,
 }
@@ -109,6 +112,7 @@ impl HeldSweeps {
             displaced,
             journal_volumes,
             held: Mutex::new(Vec::new()),
+            spared: AtomicUsize::new(0),
             last_barrier: Mutex::new(crate::rt::now()),
             interval,
         }
@@ -119,9 +123,16 @@ impl HeldSweeps {
         self.held.lock_ignore_poison().push(source);
     }
 
-    /// How many landed sources are still unswept, so in both places.
+    /// How many landed sources are still unswept, so in both places. One a stop
+    /// caught halfway counts: part of it still stands.
     pub(super) fn unswept(&self) -> usize {
         self.held.lock_ignore_poison().len()
+    }
+
+    /// How many landed sources still stand, whole or in part: the unswept ones,
+    /// and the swept ones something had to stay in.
+    pub(super) fn still_in_place(&self) -> usize {
+        self.unswept() + self.spared.load(Ordering::Relaxed)
     }
 
     /// Whether a landed source still stands at `path`, waiting for its sweep. A chain of renames
@@ -190,7 +201,8 @@ impl HeldSweeps {
         }
         let mut rest = batch.into_iter();
         while let Some(held) = rest.next() {
-            // A cancel during a long batch keeps what it hasn't reached.
+            // A cancel during a long batch keeps what it hasn't reached, and one
+            // inside a source stops at its next delete (`source_sweep.rs`).
             if self.state.intent().is_cancelled() {
                 self.put_back(std::iter::once(held).chain(rest).collect());
                 return Err(cancelled());
@@ -206,16 +218,23 @@ impl HeldSweeps {
     /// Removes one held source from what its copy carried, then runs the steps
     /// that follow a swept source.
     async fn sweep_one(&self, held: &HeldSource) -> Result<(), WriteOperationError> {
-        let kept = sweep_carried_source(
+        let removals = Removals::default();
+        let swept = sweep_carried_source(
             &self.state,
             &self.source_volume,
             &held.source,
             &held.carried,
             &held.skipped,
             &self.locked,
+            &removals,
         )
-        .await
-        .map_err(|e| {
+        .await;
+        if !matches!(swept, Ok(Swept::Through(_))) {
+            // It stopped partway through a folder: what went moved, and only its
+            // rows let an undo bring it home.
+            self.journal_what_went(held, &removals);
+        }
+        let swept = swept.map_err(|e| {
             // Name the file that actually refused to go, which for a folder
             // source is a leaf inside it: ❌ never `held.source`, whose own
             // `ENOTEMPTY` is only the symptom.
@@ -229,6 +248,9 @@ impl HeldSweeps {
             // ❗ The copy LANDED, so the move didn't fail: say so.
             source_not_removed(&e.path, &held.landed, e.error)
         })?;
+        let Swept::Through(kept) = swept else {
+            return Err(cancelled());
+        };
         // "Already gone" reads the same for a file this move carried and for a
         // drive that left, so it's checked before the source reads as removed.
         if kept.read_gone
@@ -246,6 +268,9 @@ impl HeldSweeps {
         // never a fresh probe: on an object store that is a billed request per
         // source the estimate doesn't count.
         let source_removed = kept.appeared == 0 && kept.changed == 0 && held.skipped.is_empty();
+        if !source_removed {
+            self.spared.fetch_add(1, Ordering::Relaxed);
+        }
         // Moved in full, so whatever it set aside is replaced.
         self.displaced.landed_under(&held.landed);
         emit_source_outcome(
@@ -276,7 +301,72 @@ impl HeldSweeps {
             &held.created_files,
         )
         .await;
-        journal::record_volume_transfer_source(
+        self.record(src_vol, dst_vol, held, &held.created_files, &landed);
+        journal::record_created_dirs_on(self.state.scope(), dst_vol, &held.created_dirs);
+    }
+
+    /// Journals the part of a source that a stopped sweep had removed: each file
+    /// whose original went, and each folder the copy made that holds nothing but
+    /// those, so an undo brings home exactly what moved. A file still in both
+    /// places never moved, so it has no row, and nor has a folder holding one.
+    ///
+    /// Reads nothing back from the destination, since a stop never waits on a
+    /// share: its rows keep what the writes reported.
+    fn journal_what_went(&self, held: &HeldSource, removals: &Removals) {
+        let Some((src_vol, dst_vol)) = self.journal_volumes.as_ref() else {
+            return;
+        };
+        let nothing_read = crate::journal_landed::LandedReadBack::default();
+        let CarriedSource::Folder(ledger) = &held.carried else {
+            if removals.took(&held.source) {
+                self.record(src_vol, dst_vol, held, &held.created_files, &nothing_read);
+            }
+            return;
+        };
+        let (went, standing): (Vec<_>, Vec<_>) = held.created_files.iter().cloned().partition(|landed| {
+            // One whose original nobody noted gets a row: the undo's own check
+            // skips it if the original is there after all.
+            ledger
+                .landed_from()
+                .get(&landed.path)
+                .is_none_or(|original| removals.took(original))
+        });
+        self.record(src_vol, dst_vol, held, &went, &nothing_read);
+        let mut holding: HashSet<&AppPath> = HashSet::new();
+        for landed in &standing {
+            // Up to the first folder already noted: everything above it is too.
+            for folder in std::iter::successors(landed.path.parent(), |folder| folder.parent()) {
+                if !holding.insert(folder) {
+                    break;
+                }
+            }
+        }
+        let emptied: Vec<AppPathBuf> = held
+            .created_dirs
+            .iter()
+            .filter(|dir| !holding.contains(dir.as_app_path()))
+            .cloned()
+            .collect();
+        if !went.is_empty() {
+            journal::record_created_dirs_on(self.state.scope(), dst_vol, &emptied);
+        }
+    }
+
+    /// One row per landed file of `held` among `files`, each naming its own original.
+    fn record(
+        &self,
+        src_vol: &str,
+        dst_vol: &str,
+        held: &HeldSource,
+        files: &[WrittenFile<AppPathBuf>],
+        landed: &crate::journal_landed::LandedReadBack,
+    ) {
+        let no_originals = HashMap::new();
+        let originals = match &held.carried {
+            CarriedSource::Folder(ledger) => ledger.landed_from(),
+            CarriedSource::File(_) => &no_originals,
+        };
+        journal::record_volume_move_source(
             self.state.scope(),
             src_vol,
             self.source_volume.namer(),
@@ -284,13 +374,13 @@ impl HeldSweeps {
             dst_vol,
             &held.landed,
             held.is_dir,
-            &held.created_files,
+            files,
             (!held.is_dir).then_some(held.bytes as i64),
             held.source_modified,
-            &landed,
+            landed,
             held.overwrote,
+            originals,
         );
-        journal::record_created_dirs_on(self.state.scope(), dst_vol, &held.created_dirs);
     }
 
     /// Returns unswept sources to the front of the queue, in copy order.

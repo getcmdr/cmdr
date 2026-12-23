@@ -1479,12 +1479,17 @@ move, `undoing_a_volume_copy_keeps_a_file_edited_since_at_the_same_length`, and 
 to end by `s3_engine_integration_test.rs::s3_integration_a_finished_copy_onto_a_bucket_rolls_back_*`, whose tree is
 dated days back so the listing and the HEAD can't coincide.
 
-**Remaining gap, one path**: a cross-volume MOVE interrupted mid-directory journals nothing for the children it already
-finished. Unlike the copy's, those aren't a completed unit of work — the source sweep runs per top-level source after
-its whole subtree lands, so each child exists at BOTH ends. A move row's inverse is a restore, which would find the
-source occupied and skip, so the rows could only ever report a partial they can't fix. The honest answer is a per-item
-inverse the schema can't express today; the copy path, where an interrupted child IS a finished copy, journals from its
-failure arms.
+**A cross-volume MOVE stopped partway journals exactly what moved**: each file whose original its sweep removed, and
+each folder the copy made that holds nothing else (`held_sweeps.rs::journal_what_went`), so an undo brings those files
+home. A file still at BOTH ends has no row: a move row's inverse is a restore, which would find the source occupied and
+skip. **Remaining gap**: its landed copy stays at the destination after the undo. Taking it away safely needs a per-item
+inverse the schema can't express today ("remove the copy while its original stays", on a move); the copy path, where an
+interrupted child IS a finished copy, journals from its failure arms. Pinned by
+`crates/cmdr-operations/src/transfer/volume/move_sweep_stop_tests.rs`.
+
+**A move's row names the original by its own name** (`journal.rs::record_volume_move_source`): a file that landed as
+`a (1).txt` beside a taken name came from `a.txt`, which the source ledger knows. Rebasing the landing's name onto the
+source folder, as a copy's row still does, sent an undo's file home under a name it never had.
 
 The `InMemoryVolume` fixtures are case- and normalization-sensitive, so they stand in for SFTP to Linux and S3; the
 case-insensitive side of the self-collision guard runs on the real macOS temp dir (`case_twin_tests.rs`), which returns
