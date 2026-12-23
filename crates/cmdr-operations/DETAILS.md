@@ -770,7 +770,7 @@ carries a name, `TransferActivity::reconnecting_volume`, set exactly when the re
 (`state/activity.rs::reconnecting_volume`), because the queue window knows an operation's paths, not its volumes. It
 ranks under a pause and a prompt (both deliberate, both named elsewhere) and above every device wait.
 
-**`InUse` is an undo giving an item a moment** because something else holds it, for seven seconds a run at most
+**`InUse` is an undo giving an item a moment** because something else holds it, for some seconds a run at most
 (`crates/cmdr-operation-log/DETAILS.md` § "An item something else holds"). `TransferActivity::items_in_use` rides with
 it, a name or a count, on the terms `reconnecting_volume` has. Both undos set it on the operation's state and send a
 frame on each edge: `ReversalRunner::report_waiting` and `WindDown::report_waiting`. A same-disk move back reports

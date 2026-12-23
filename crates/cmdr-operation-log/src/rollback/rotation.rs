@@ -19,11 +19,12 @@ use super::super::types::{ItemOutcome, OpKind, OperationId, SkipReason};
 use super::super::writer::{ItemOutcomeUpdate, OperationLogWriter};
 use super::ItemResult;
 use super::bookkeeping::{RunAcc, original_outcome_of};
-use super::in_use::{InUseWaits, WaitPhase, held_name};
+use super::in_use::{InUseWaits, WaitPhase};
 use super::inverse::reverse_item;
 use super::last_try::LastTry;
 use super::originals::OriginalChecks;
 use super::runner::{RollbackRunner, VolumeLookup};
+use super::target::known_name;
 
 /// The rotation whose first item is on its private name right now, if any: rows stream newest
 /// first and a batch runs one rotation after the other, so there's never a second. A rotation
@@ -334,7 +335,7 @@ async fn go_forward_again(unit: &RollbackUnit, hands: &mut Hands<'_, '_, '_>) ->
             .waits
             .again(
                 WaitPhase::WayBack,
-                || held_name(&flipped),
+                || known_name(&flipped).unwrap_or_default(),
                 &result,
                 &mut retries,
                 &|| false,

@@ -27,7 +27,7 @@ use super::action_table::InverseAction;
 use super::inverse::reverse_item;
 use super::last_try::LastTry;
 use super::originals::OriginalChecks;
-use super::target::{removal_target, stored_leaf};
+use super::target::known_name;
 use super::wait_notice::{Held, ItemsInUse, WaitNotice};
 use super::{ItemResult, RollbackRunner, VolumeLookup, is_created_in_place, item_action, sweeps_folders_last};
 
@@ -271,7 +271,13 @@ pub(super) async fn reverse_with_retries(
         let result = reverse_item(volumes, runner, kind, unit, originals, last_try).await;
         if !on_the_spot
             || !waits
-                .again(phase, || held_name(unit), &result, &mut retries, &stop)
+                .again(
+                    phase,
+                    || known_name(unit).unwrap_or_default(),
+                    &result,
+                    &mut retries,
+                    &stop,
+                )
                 .await
         {
             return result;
@@ -284,11 +290,6 @@ pub(super) async fn reverse_with_retries(
         }
         originals.links.forget();
     }
-}
-
-/// What a person knows `unit` by: the name it carries now.
-pub(super) fn held_name(unit: &RollbackUnit) -> String {
-    stored_leaf(removal_target(unit).1).unwrap_or_default()
 }
 
 /// The items still in use after their tries on the spot, waiting for the last one.
@@ -321,7 +322,7 @@ impl HeldBack {
 
     /// The first of them by name, or `None` when nothing is held back.
     pub(super) fn first_name(&self) -> Option<String> {
-        self.units.first().map(|(unit, _)| held_name(unit))
+        self.units.first().map(|(unit, _)| known_name(unit).unwrap_or_default())
     }
 
     pub(super) fn into_units(self) -> Vec<(RollbackUnit, LastTry)> {

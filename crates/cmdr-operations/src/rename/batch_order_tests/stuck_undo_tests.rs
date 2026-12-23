@@ -9,14 +9,19 @@ use cmdr_operation_log::store::read_typed_rollback_units;
 use cmdr_operation_log::types::SkipReason;
 
 use super::*;
+use crate::reversal_test_support::wait_lines;
 use crate::rollback::UndoReport;
 use crate::transfer::volume::held_volume::HeldVolume;
 
 impl Ran {
     /// [`Ran::undo`] with its whole report, from any state that can be undone.
     async fn undo_what_goes(&self) -> UndoReport {
+        self.undo_telling(Arc::new(CollectorEventSink::new())).await
+    }
+
+    /// [`Ran::undo_what_goes`], reporting to `sink`.
+    async fn undo_telling(&self, sink: Arc<dyn OperationEventSink>) -> UndoReport {
         self.log.writer().flush_blocking().expect("the journal drains");
-        let sink: Arc<dyn OperationEventSink> = Arc::new(CollectorEventSink::new());
         self.engine
             .undo_operations(&[OperationId::from_wire(&self.operation)], Initiator::User, sink)
             .await
@@ -472,6 +477,32 @@ async fn a_stop_still_waits_out_whoever_briefly_holds_the_hidden_item() {
     ran.undo_what_goes().await;
 
     assert_eq!(holds(&volume).await, landed);
+}
+
+/// While something holds the item on the private name, the undo says it waits for the item by a
+/// name the person knows, ❌ never by the private one: on its last step home, and on the way back
+/// when the other item can't go. The other item uses up the half second nothing is said in.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_wait_for_the_hidden_item_never_names_its_private_name() {
+    for (other_held, known_as) in [(3, "a"), (usize::MAX, "b")] {
+        let volume = seeded(Renames::InOneCall, &["a", "b"]).await;
+        let drive = Arc::new(HeldVolume::over(&volume));
+        let ran = run(Arc::clone(&drive) as Arc<dyn Volume>, &[("a", "b"), ("b", "a")]).await;
+        let (hidden, private) = hops_of(&ran).remove(0);
+        assert_eq!(hidden.wire(), "/d/a", "test setup: whose name is private meanwhile");
+        drive.hold_times("/d/a", other_held);
+        drive.hold_times(&private.wire(), 2);
+        let sink = Arc::new(CollectorEventSink::new());
+
+        ran.undo_telling(Arc::clone(&sink) as Arc<dyn OperationEventSink>).await;
+
+        let lines = wait_lines(&sink.progress.lock_ignore_poison());
+        assert_eq!(
+            lines,
+            [known_as, "-", known_as, "-"],
+            "the other held {other_held} times"
+        );
+    }
 }
 
 /// ❗ Paused while an item sits on the private name, with the next one briefly held: the undo

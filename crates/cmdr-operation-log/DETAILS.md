@@ -766,10 +766,10 @@ things a rerun alone doesn't catch, so every retry handles them:
 
 A pause parks before each try, and a stop ends the waiting within 25 ms.
 
-**The waiting is bounded over the run**: the tries on the spot share three seconds per phase (files, then folders), so
-thousands of held files cost one extra call each, never half a second each. A wait ends by the clock, ❌ never by adding
-up naps: macOS stretches a background process's 25 ms nap to about 160 ms (measured 2026-12-23, macOS 27.0, `agents`
-account), which made every wait six times as long.
+**The waiting is bounded over the run**: the tries on the spot share three seconds per phase (files, folders, and a
+rotation's way back), so thousands of held files cost one extra call each, never half a second each. A wait ends by the
+clock, ❌ never by adding up naps: macOS stretches a background process's 25 ms nap to about 160 ms (measured
+2026-12-23, macOS 27.0, `agents` account), which made every wait six times as long.
 
 **A wait that lasts says what for** (`src/rollback/wait_notice.rs`). Once a run has waited half a second in all, the
 runner hears which item it waits for (`RollbackRunner::report_waiting`), and hears `None` each time a wait ends. ❌
@@ -780,6 +780,8 @@ up as the wait reason `InUse` (`crates/cmdr-operations/DETAILS.md` § "Naming a 
 - **Counted over the run, by the waits as planned.** One item's three waits are exactly the half second, so a count per
   item would speak only at the very end. A late wakeup counts for nothing, so a short hold stays silent on a busy
   machine too.
+- **A name the person knows.** An item on a rotation's private name goes by the one it's about to get back
+  (`target.rs::known_name`).
 - **One name, or a count.** The first item told of is named. From the second on, the line counts what's in use, and it
   never goes back to a name in that run, or a folder of busy files would flick through their names.
 
