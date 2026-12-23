@@ -18,6 +18,10 @@
 //! in a Markdown document may sit on a phone, inside a zip, or on the web. Its token is
 //! minted at render time, and the handler fetches the file on the first request.
 //!
+//! **A token can name a file that must not be downloaded** ([`MediaSource::OnDevice`]): a
+//! tile's picture, which nobody asked to open, so it serves only while its bytes are on this
+//! device.
+//!
 //! **A token can name bytes that stay on a volume** ([`VolumeMedia`]): a picture on a share
 //! or a server, read by position per request. Dropping the token stops its reads.
 
@@ -29,6 +33,7 @@ use std::time::Duration;
 
 use rand::RngExt;
 
+use cmdr_fs::cloud_files::DeviceFiles;
 use cmdr_fs::ignore_poison::IgnorePoison;
 
 use super::content_kind::ViewerContentKind;
@@ -66,6 +71,15 @@ pub trait DeferredMedia: Send + Sync {
 pub enum MediaSource {
     /// A local file, chosen and classified at mint time.
     Ready(MediaEntry),
+    /// A local file nobody asked to open, so it serves only while its bytes are on this device.
+    /// Asked again at every request: a tile loads its picture when it scrolls into view, long after
+    /// its token was minted, and a cloud provider can have freed the file by then
+    /// (getcmdr/cmdr#2157).
+    OnDevice {
+        entry: MediaEntry,
+        /// How the file is asked about and opened: `SystemFiles`, or a test's own.
+        files: Arc<dyn DeviceFiles>,
+    },
     /// Bytes to fetch on the first request.
     Deferred(Arc<dyn DeferredMedia>),
     /// Bytes read by position from a volume, per request.
@@ -77,7 +91,7 @@ impl MediaSource {
     pub fn ready(&self) -> Option<&MediaEntry> {
         match self {
             Self::Ready(entry) => Some(entry),
-            Self::Deferred(_) | Self::Volume(_) => None,
+            Self::OnDevice { .. } | Self::Deferred(_) | Self::Volume(_) => None,
         }
     }
 }

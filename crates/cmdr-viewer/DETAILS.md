@@ -270,8 +270,9 @@ The viewer renders images and PDFs inline instead of showing the binary warning,
   `resolve_token` / `drop_token` round it out. `read_image_dimensions` reads header-only pixel dimensions best-effort
   (the `image` crate; `None` for HEIC/SVG/errors).
 - `media_serve.rs`: what a request answers, framework-free: `parse_token_from_uri`, `resolve_range`, `serve_entry` (a
-  local file), `finish_volume_read`, and `serve_volume_inline` (a volume token read in one go, for a host with no
-  blocking threads), each ending in a `MediaAnswer` (body / 416 / 404 / 504).
+  local file, and one that must not download, by the files it's handed), `finish_volume_read`, and `serve_volume_inline`
+  (a volume token read in one go, for a host with no blocking threads), each ending in a `MediaAnswer` (body / 416 / 404
+  / 504).
 - `media_protocol.rs`: the async URI scheme handler, turning a `MediaAnswer` into an HTTP response; `handle_request` is
   the thin Tauri shell. It resolves the token (unknown -> 404), then runs its OWN
   `tauri::async_runtime::spawn_blocking` + `tokio::time::timeout` (expiry -> 504; deliberately NOT the command layer's
@@ -280,9 +281,11 @@ The viewer renders images and PDFs inline instead of showing the binary warning,
   200 when no range. `Content-Type` comes from the token's stored magic-byte MIME, never the extension. Registered once
   in the `lib.rs` builder chain via `register_asynchronous_uri_scheme_protocol(media_protocol::SCHEME, ...)`, before any
   window exists (correct: `viewer-*` windows are lazy and inherit the app-wide scheme).
-- `media.rs` also holds `MediaSource`: a token names a `Ready` file chosen at mint time, a `Deferred` source
-  (`DeferredMedia`) the handler fetches on the first request (a Markdown document's pictures, § "Markdown rendering"),
-  or `Volume` bytes read by position per request (§ "Media on a volume").
+- `media.rs` also holds `MediaSource`: a token names a `Ready` file chosen at mint time, an `OnDevice` file that serves
+  only while its bytes are on this device (a tile's picture, asked again at every request through
+  `cmdr_fs::cloud_files::read_on_device`), a `Deferred` source (`DeferredMedia`) the handler fetches on the first
+  request (a Markdown document's pictures, § "Markdown rendering"), or `Volume` bytes read by position per request (§
+  "Media on a volume").
 - `media_backend.rs`: `MediaBackend`, a no-op `FileViewerBackend` so a media session can fill the non-optional `backend`
   field without a text backend. Every text-shaped call returns empty/zero.
 - `media_session.rs`: the media-open path, kept out of `session.rs` so that file stays text-backend orchestration.

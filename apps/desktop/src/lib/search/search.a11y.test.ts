@@ -29,7 +29,7 @@ import WalkHandoffToastContent from './WalkHandoffToastContent.svelte'
 import { _resetWalkHandoffForTesting } from './walk-handoff.svelte'
 import { setWalkHandoff } from './walk-handoff-state.svelte'
 import type { CoverageNote as Note } from './coverage-note'
-import type { MediaIndexVolumeState, OcrHit, SimilarImage } from '#lib/ipc/bindings.js'
+import type { ImageThumbnail, MediaIndexVolumeState, OcrHit, SimilarImage } from '#lib/ipc/bindings.js'
 import { expectNoA11yViolations } from '#lib/test-a11y.js'
 
 const searchOcr = vi.fn<(payload: { volumeId: string; query: string; limit: number | null }) => Promise<OcrHit[]>>()
@@ -38,7 +38,7 @@ const searchSemantic =
     (payload: { volumeId: string; query: string; limit: number | null }) => Promise<{ path: string; score: number }[]>
   >()
 const volumeState = vi.fn<(volumeId: string) => Promise<MediaIndexVolumeState>>()
-const thumbnailToken = vi.fn<(path: string) => Promise<string | null>>()
+const thumbnailToken = vi.fn<(path: string) => Promise<ImageThumbnail>>()
 const dropTokens = vi.fn<(tokens: string[]) => Promise<void>>()
 const findSimilar =
   vi.fn<(payload: { volumeId: string; sourcePath: string; limit: number | null }) => Promise<SimilarImage[]>>()
@@ -346,7 +346,7 @@ describe('ImageSearchResults a11y', () => {
     searchOcr.mockResolvedValue([])
     searchSemantic.mockResolvedValue([])
     volumeState.mockResolvedValue(state())
-    thumbnailToken.mockResolvedValue('tok123')
+    thumbnailToken.mockResolvedValue({ type: 'picture', token: 'tok123' })
     dropTokens.mockResolvedValue()
     findSimilar.mockResolvedValue([])
   })

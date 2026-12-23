@@ -25,8 +25,8 @@
      *   - enriched but no match      → an honest "no text found".
      *   - a network volume not opted in / paused → the network-voice hints.
      *
-     * Thumbnails reuse the EXISTING viewer preview scheme (`cmdr-media://` via
-     * `mediaUrl`), never a media_index-produced thumbnail file (media_index Decision 5). Each
+     * Thumbnails reuse the EXISTING viewer preview scheme (`cmdr-media://`, drawn by
+     * `PictureTile`), never a media_index-produced thumbnail file (media_index Decision 5). Each
      * displayed image mints a token; the component drops every token it minted when the
      * result set changes or it unmounts, so the backend token map never leaks.
      */
@@ -48,9 +48,8 @@
         type MediaIndexVolumeState,
         type OcrHit,
     } from '#lib/tauri-commands/index.js'
-    // The `cmdr-media://` URL is built ONLY via the viewer's `mediaUrl` (single source;
-    // see `routes/viewer/CLAUDE.md`), so the grid reuses the exact preview origin.
-    import { mediaUrl } from '../../routes/viewer/media-view'
+    import type { ImageThumbnail } from '#lib/ipc/bindings.js'
+    import PictureTile from '#lib/file-explorer/selection/PictureTile.svelte'
     import { parseOcrSnippet } from './ocr-snippet'
     import { resolveMediaHitPath } from './media-path'
     import { imageSearchOutcome, reportImageSearch } from './image-search-analytics'
@@ -100,8 +99,8 @@
         segments: ReturnType<typeof parseOcrSnippet>
         /** Why this tile matched — drives the "matched description" vs OCR-snippet reason line. */
         reason: MatchReason
-        /** `cmdr-media://` URL, or null when the image couldn't be tokenized (icon fallback). */
-        thumbUrl: string | null
+        /** What the backend can show for it: the picture, or why there's none. */
+        thumbnail: ImageThumbnail
     }
 
     /** One entry to render as a tile: its stored (index-relative) path, why it matched, and
@@ -246,15 +245,12 @@
                 // thumbnail token (byte read) and the open action hit the real file (a no-op
                 // passthrough for the local root, where the mount root is `/`).
                 const osPath = resolveMediaHitPath(mountRoot, entry.storedPath)
-                let thumbUrl: string | null = null
+                let thumbnail: ImageThumbnail = { type: 'noPicture' }
                 try {
-                    const token = await mediaIndexThumbnailToken(osPath)
-                    if (token !== null) {
-                        minted.push(token)
-                        thumbUrl = mediaUrl(token)
-                    }
+                    thumbnail = await mediaIndexThumbnailToken(osPath)
+                    if (thumbnail.type === 'picture') minted.push(thumbnail.token)
                 } catch {
-                    // No token → the tile falls back to a file glyph.
+                    // No answer → the tile falls back to a file glyph.
                 }
                 return {
                     path: osPath,
@@ -262,7 +258,7 @@
                     name: fileName(osPath),
                     segments: entry.snippet === null ? [] : parseOcrSnippet(entry.snippet),
                     reason: entry.reason,
-                    thumbUrl,
+                    thumbnail,
                 }
             }),
         )
@@ -344,16 +340,13 @@
 <!-- The thumbnail + filename shared by both grids (plain results and "similar" results). -->
 {#snippet tileFace(tile: Tile)}
     <span class="ir-thumb">
-        {#if tile.thumbUrl}
-            <!-- The filename is shown as visible text below (`.ir-name`), so the
-                 thumbnail is presentational — an empty alt avoids a redundant
-                 screen-reader announcement (axe image-redundant-alt). -->
-            <img src={tile.thumbUrl} alt="" loading="lazy" draggable="false" />
-        {:else}
-            <span class="ir-thumb-fallback">
-                <Icon name="file" size={24} aria-hidden="true" />
-            </span>
-        {/if}
+        <PictureTile path={tile.path} thumbnail={tile.thumbnail} iconSize={32}>
+            {#snippet fallback()}
+                <span class="ir-thumb-fallback">
+                    <Icon name="file" size={24} aria-hidden="true" />
+                </span>
+            {/snippet}
+        </PictureTile>
     </span>
     <span
         class="ir-name type-small"
@@ -602,12 +595,6 @@
         overflow: hidden;
         border-radius: var(--radius-sm);
         background: var(--color-bg-tertiary);
-    }
-
-    .ir-thumb img {
-        width: 100%;
-        height: 100%;
-        object-fit: cover;
     }
 
     .ir-thumb-fallback {

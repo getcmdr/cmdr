@@ -25,9 +25,8 @@
     import { tooltip } from '#lib/tooltip/tooltip.js'
     import { useShortenMiddle } from '#lib/utils/shorten-middle-action.js'
     import { openFileViewer } from '#lib/file-viewer/open-viewer.js'
-    // The `cmdr-media://` URL is built ONLY via the viewer's `mediaUrl` (single source; see
-    // `routes/viewer/CLAUDE.md`), so a row's thumbnail reuses the exact preview origin.
-    import { mediaUrl } from '../../routes/viewer/media-view'
+    import PictureTile from '#lib/file-explorer/selection/PictureTile.svelte'
+    import type { ImageThumbnail } from '#lib/ipc/bindings.js'
     import { evidenceSourceLabel } from './ask-cmdr-labels'
     import { parentOf, toCanonical } from '#lib/path/canonical.js'
     import { coverageStrength } from './rename-evidence-coverage'
@@ -193,10 +192,11 @@
     // Reviewing 50 rows means scanning for the odd wrong one, so every row shows its own
     // image; the focused row's file opens in the full viewer with Space. A row with no
     // thumbnail (not an image, unreadable, on a drive that isn't mounted here) shows a
-    // neutral glyph and stays fully reviewable.
+    // neutral glyph and stays fully reviewable, and so does one that's only in the cloud, which
+    // shows the cloud badge rather than download.
 
-    /** `rowId` → `cmdr-media://` URL, for the rows we could tokenize. */
-    let thumbnailUrls = $state<Record<string, string>>({})
+    /** `rowId` → what the backend can show for the row's file. */
+    let thumbnails = $state<Record<string, ImageThumbnail>>({})
     /** `rowId` → the token minted for it, so exactly the rows that leave get theirs dropped. */
     let mintedTokens: Record<string, string> = {}
     /** Monotonic id, so a late mint for a closed review can't install or leak tokens. */
@@ -228,28 +228,27 @@
     async function syncThumbnails(rows: Array<{ rowId: string; sourcePath: string }>, seq: number): Promise<void> {
         const present: Record<string, true> = {}
         for (const row of rows) present[row.rowId] = true
-        const gone = Object.keys(mintedTokens).filter((rowId) => !(rowId in present))
+        const gone = Object.keys(thumbnails).filter((rowId) => !(rowId in present))
         if (gone.length > 0) {
-            const toDrop = gone.map((rowId) => mintedTokens[rowId])
+            const toDrop = gone.filter((rowId) => rowId in mintedTokens).map((rowId) => mintedTokens[rowId])
             mintedTokens = withoutKeys(mintedTokens, gone)
-            thumbnailUrls = withoutKeys(thumbnailUrls, gone)
+            thumbnails = withoutKeys(thumbnails, gone)
             // A draft belongs to the row it was typed on, and that row is gone.
             nameDrafts = withoutKeys(nameDrafts, gone)
             void dropTokens(toDrop)
         }
         const minted: Record<string, string> = {}
-        const urls: Record<string, string> = {}
+        const answers: Record<string, ImageThumbnail> = {}
         await Promise.all(
             rows
                 .filter((row) => !(row.rowId in mintedTokens))
                 .map(async (row) => {
                     try {
-                        const token = await mediaIndexThumbnailToken(row.sourcePath)
-                        if (token === null) return
-                        minted[row.rowId] = token
-                        urls[row.rowId] = mediaUrl(token)
+                        const answer = await mediaIndexThumbnailToken(row.sourcePath)
+                        if (answer.type === 'picture') minted[row.rowId] = answer.token
+                        answers[row.rowId] = answer
                     } catch {
-                        // No token → the row falls back to the neutral glyph.
+                        // No answer → the row falls back to the neutral glyph.
                     }
                 }),
         )
@@ -258,10 +257,10 @@
             return
         }
         mintedTokens = { ...mintedTokens, ...minted }
-        thumbnailUrls = { ...thumbnailUrls, ...urls }
+        thumbnails = { ...thumbnails, ...answers }
     }
 
-    function withoutKeys(source: Record<string, string>, keys: string[]): Record<string, string> {
+    function withoutKeys<T>(source: Record<string, T>, keys: string[]): Record<string, T> {
         return Object.fromEntries(Object.entries(source).filter(([key]) => !keys.includes(key)))
     }
 
@@ -282,7 +281,8 @@
                 proposal.rows.map((row) => ({ rowId: row.rowId, sourcePath: row.sourcePath })),
             ),
         )
-        void syncThumbnails(rows, seq)
+        // Untracked: it reads and writes `thumbnails`, which would re-run this pass forever.
+        untrack(() => void syncThumbnails(rows, seq))
     })
 
     onDestroy(() => {
@@ -420,6 +420,7 @@
             class="preview-open"
             data-row-id={row.rowId}
             aria-label={tString('askCmdr.renameReview.openPreview', { name: row.sourceName })}
+            aria-describedby={`cloud-badge-${row.rowId}`}
             use:tooltip={tString('askCmdr.renameReview.openPreviewTooltip')}
             onclick={() => {
                 void openFileViewer(row.sourcePath, row.volumeId)
@@ -432,15 +433,18 @@
                 if (focusedRowId === row.rowId) focusedRowId = null
             }}
         >
-            {#if thumbnailUrls[row.rowId]}
-                <!-- The button carries the accessible name, so the image is presentational
-                     (axe image-redundant-alt). -->
-                <img src={thumbnailUrls[row.rowId]} alt="" loading="lazy" draggable="false" />
-            {:else}
-                <span class="preview-fallback" data-preview="none">
-                    <Icon name="file" size={18} aria-hidden="true" />
-                </span>
-            {/if}
+            <PictureTile
+                path={row.sourcePath}
+                thumbnail={thumbnails[row.rowId]}
+                iconSize={22}
+                badgeId={`cloud-badge-${row.rowId}`}
+            >
+                {#snippet fallback()}
+                    <span class="preview-fallback" data-preview="none">
+                        <Icon name="file" size={18} aria-hidden="true" />
+                    </span>
+                {/snippet}
+            </PictureTile>
         </button>
     {/if}
 {/snippet}
@@ -761,12 +765,6 @@
 
     .preview-open:hover {
         border-color: var(--color-accent);
-    }
-
-    .preview-open img {
-        width: 100%;
-        height: 100%;
-        object-fit: cover;
     }
 
     /* No thumbnail (not an image, unreadable, or a drive that isn't mounted here) degrades to

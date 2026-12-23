@@ -30,7 +30,9 @@ const { actions, watcher, media, viewer } = vi.hoisted(() => ({
   media: {
     /** Which paths get a thumbnail token; anything else falls back to the placeholder. */
     tokenFor: new Map<string, string>(),
-    mint: vi.fn<(path: string) => Promise<string | null>>(),
+    /** Which paths are only in the cloud. */
+    onlineOnly: new Set<string>(),
+    mint: vi.fn<(path: string) => Promise<ImageThumbnail>>(),
     drop: vi.fn<(tokens: string[]) => Promise<void>>(),
   },
   viewer: {
@@ -97,6 +99,7 @@ vi.mock('#lib/file-viewer/open-viewer.js', () => ({
 }))
 
 import BulkRenameReviewDialog from './BulkRenameReviewDialog.svelte'
+import type { ImageThumbnail } from '#lib/ipc/bindings.js'
 
 function row(overrides: Partial<BulkRenameReviewRow> = {}): BulkRenameReviewRow {
   return {
@@ -227,8 +230,13 @@ function checkboxByLabel(target: ParentNode, label: string): HTMLInputElement {
 beforeEach(() => {
   unmountDialog()
   media.tokenFor.clear()
+  media.onlineOnly.clear()
   media.mint.mockReset()
-  media.mint.mockImplementation((path: string) => Promise.resolve(media.tokenFor.get(path) ?? null))
+  media.mint.mockImplementation((path: string) => {
+    const token = media.tokenFor.get(path)
+    if (token !== undefined) return Promise.resolve({ type: 'picture', token })
+    return Promise.resolve({ type: media.onlineOnly.has(path) ? 'onlineOnly' : 'noPicture' })
+  })
   media.drop.mockReset()
   media.drop.mockResolvedValue()
   viewer.open.mockReset()
@@ -450,6 +458,23 @@ describe('BulkRenameReviewDialog', () => {
     expect(buttons[1]?.querySelector('img')).toBeNull()
     expect(buttons[1]?.querySelector('[data-preview="none"]')).not.toBeNull()
     expect(checkboxByLabel(target, 'Deny: before-two.png').disabled).toBe(false)
+    await expectNoA11yViolations(target)
+  })
+
+  /** Showing 50 rows mustn't download 50 photos (#2157), and the reviewer has to see why there's none. */
+  it('shows the cloud badge for a photo that is only in the cloud', async () => {
+    media.onlineOnly.add('/shots/before-one.png')
+    const target = mountDialog()
+    await vi.waitFor(() => {
+      expect(target.querySelector('.preview-open .cloud-badge')).not.toBeNull()
+    })
+
+    const button = requiredElement(target, '.preview-open')
+    expect(button.querySelector('img[src^="cmdr-media:"]')).toBeNull()
+    const badge = requiredElement(button, '.cloud-badge')
+    expect(badge.getAttribute('alt')).toBe('Online-only')
+    // The button's own name hides what's inside it, so the badge describes it instead.
+    expect(button.getAttribute('aria-describedby')).toBe(badge.id)
     await expectNoA11yViolations(target)
   })
 
