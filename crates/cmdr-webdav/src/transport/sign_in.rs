@@ -195,16 +195,24 @@ fn basic_may_help(response: &Response) -> bool {
 }
 
 /// Whether an answer to Basic shows that the server took the sign-in, and judged
-/// the request itself. ❗ Not a 403, which may be about the account, and not a
-/// server that broke: staying on Basic takes proof.
+/// the request itself. ❗ Only the ones that speak of what's at the path: a 403 may be
+/// about the account, a 408 or a 429 comes from a server that never looked, and a 5xx
+/// from one that broke. Staying on Basic takes proof.
 fn got_through(status: StatusCode) -> bool {
-    !status.is_server_error()
-        && !matches!(
+    status.is_success()
+        || status.is_redirection()
+        || matches!(
             status,
-            StatusCode::BAD_REQUEST
-                | StatusCode::UNAUTHORIZED
-                | StatusCode::FORBIDDEN
-                | StatusCode::PROXY_AUTHENTICATION_REQUIRED
+            StatusCode::NOT_FOUND
+                | StatusCode::METHOD_NOT_ALLOWED
+                | StatusCode::CONFLICT
+                | StatusCode::GONE
+                | StatusCode::PRECONDITION_FAILED
+                | StatusCode::UNSUPPORTED_MEDIA_TYPE
+                | StatusCode::RANGE_NOT_SATISFIABLE
+                | StatusCode::UNPROCESSABLE_ENTITY
+                | StatusCode::LOCKED
+                | StatusCode::FAILED_DEPENDENCY
         )
 }
 

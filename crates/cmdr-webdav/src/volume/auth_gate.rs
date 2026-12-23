@@ -75,9 +75,12 @@ pub(super) struct Rules {
     /// unread: what Apache does with a `Require` inside
     /// `<LimitExcept GET HEAD OPTIONS PROPFIND>`.
     pub guests_may_look: bool,
-    /// A folder (as a request target) this account may not touch, refused the
+    /// A folder or file (as a request target) this account may not touch, refused the
     /// way Apache refuses it: a 401 with a new nonce, and no `stale`.
     pub closed: Option<&'static str>,
+    /// A Basic sign-in the gate turns down gets this instead of its 401: a proxy that
+    /// limits how often one may be tried, which judged no password.
+    pub refuses_basic_with: Option<(u16, &'static str)>,
     /// A folder inside the `closed` one that this account may touch after all.
     pub open: Option<&'static str>,
     /// A folder that offers something else than the rest.
@@ -180,6 +183,7 @@ impl AuthGate {
             password: super::testing::FIXTURE_PASSWORD.to_string(),
             guests_may_look: false,
             closed: None,
+            refuses_basic_with: None,
             open: None,
             offers_in: None,
             broken: None,
@@ -407,6 +411,8 @@ impl Rules {
             );
             return if takes_basic && !closed && expected.headers()["authorization"] == authorization {
                 Ok(String::new())
+            } else if let Some((code, reason)) = self.refuses_basic_with {
+                Err((code, status(code, reason, "")))
             } else {
                 Err(self.challenge(offers, realm, false))
             };

@@ -398,6 +398,35 @@ async fn a_folder_closed_to_the_account_leaves_the_client_on_digest() {
     }
 }
 
+/// ❗ An answer that never got as far as the sign-in is no proof that Basic works: a
+/// proxy that has seen too many refusals says 429 to the next one, whatever it holds.
+#[tokio::test]
+async fn a_basic_turned_away_unjudged_leaves_the_client_on_digest() {
+    for (code, reason) in [
+        (408, "Request Timeout"),
+        (429, "Too Many Requests"),
+        (431, "Request Header Fields Too Large"),
+    ] {
+        let gate = AuthGate::start(Offers::DigestAndBasic).await;
+        gate.dav.put_node("closed", true);
+        gate.rules().closed = Some("/dav/tree/closed");
+        gate.rules().refuses_basic_with = Some((code, reason));
+        let volume = connected(&gate).await;
+
+        let listed = volume.list_directory(&at(&volume, "tree/closed"), None).await;
+        assert!(
+            matches!(listed, Err(VolumeError::PermissionDenied { .. })),
+            "{code}: {listed:?}"
+        );
+        let sent = stream(&volume, "tree/closed/a.bin", StreamLength::Known(5000), false).await;
+        assert!(
+            matches!(sent, Err(VolumeError::PermissionDenied { .. })),
+            "{code}: {sent:?}"
+        );
+        assert_still_on_digest(&gate, &volume, reason).await;
+    }
+}
+
 /// A server that says 400 to the upload itself says it over Basic too, so that's
 /// the answer in the end, ❌ not a reason to stay on Basic.
 #[tokio::test]

@@ -74,9 +74,10 @@ through where Digest hadn't.
 - **At the connect**, a signed probe answered with anything but a listing is asked once more over Basic, and that answer
   decides. A connection that broke ends the connect, with no password sent.
 - **Afterwards, a signed request that ends in a 400, or in a 401 that offers Basic**, once its nonce retries are spent,
-  goes again over Basic. If that gets through, the client is on Basic for the rest of its life. If not (400, 401, 403,
-  407, or a 5xx, which proves nothing), Digest's refusal is the answer and the client stays on Digest: a folder this
-  account may not open says no to both.
+  goes again over Basic. If that gets through, the client is on Basic for the rest of its life. If not, Digest's refusal
+  is the answer and the client stays on Digest: a folder this account may not open says no to both. ❗ "Through" is a
+  success, a redirect, or a refusal about what's at the path (`got_through`'s list), ❌ not every status that isn't an
+  auth one: a rate limiter's 429 never looked at the password.
 - ❗ **A 401 that doesn't offer Basic never gets it**, so a Digest-only folder inside such a server is as safe as a
   Digest-only server.
 - **A streamed `PUT` goes out once**, so what's asked is its folder (`write_question`). If Digest is turned down there
