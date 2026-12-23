@@ -157,6 +157,9 @@
       "negated": 2,
       "outsideSeam": 5
     },
+    "apps/desktop/src-tauri/src/file_system/watcher/release.rs": {
+      "outsideSeam": 1
+    },
     "apps/desktop/src-tauri/src/file_viewer/materialize.rs": {
       "outsideSeam": 2
     },
