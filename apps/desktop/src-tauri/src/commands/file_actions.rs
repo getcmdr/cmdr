@@ -13,6 +13,7 @@ use tokio::time::Duration;
 use crate::file_system::default_app::OpenPathError;
 use crate::file_system::get_info::GetInfoError;
 use crate::file_system::google_drive::DriveItemLinks;
+use crate::file_system::open_selection::OpenSelectionReport;
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 use crate::file_system::terminal::{OpenTerminalError, OpenTerminalOutcome, TerminalAppList};
 #[cfg(any(target_os = "macos", target_os = "windows"))]
@@ -154,6 +155,15 @@ pub async fn open_path(path: String, volume_id: Option<String>) -> Result<(), Op
 #[specta::specta]
 pub async fn open_path_ignoring_rules(path: String, volume_id: Option<String>) -> Result<(), OpenPathError> {
     crate::file_system::default_app::open_with_default_app_ignoring_rules(path, volume_id).await
+}
+
+/// Opens several files of one pane, each app started once with its files, in the order sent.
+/// Backs Enter on a selection with "Open all selected files" on. The answer names every
+/// file that stayed closed, and why (`file_system::open_selection`).
+#[tauri::command]
+#[specta::specta]
+pub async fn open_selection(paths: Vec<String>, volume_id: Option<String>) -> OpenSelectionReport {
+    crate::file_system::open_selection::open_selection(paths, volume_id).await
 }
 
 /// E2E: the paths `open_path` recorded (oldest first), so a spec can assert that

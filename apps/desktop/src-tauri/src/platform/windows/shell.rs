@@ -170,7 +170,21 @@ impl ShellRefusal {
 pub(crate) async fn launch_default_app(path: String, deadline: Duration) -> Result<(), OpenPathError> {
     let paths = shell_paths_of(&path)?;
     let wait = on_shell_thread("open-default-app", deadline, move || open_with_default_app(&paths)).await;
-    let answer = match wait {
+    let failed = !matches!(wait, ShellWait::Answered(Ok(())));
+    if failed {
+        log::info!(
+            target: "file_actions",
+            "The Shell didn't open {}: {wait:?}",
+            cmdr_fs::log_private::LogPrivate::path(&path)
+        );
+    }
+    open_answer(wait)
+}
+
+/// What a Shell launch's answer means to whoever asked for the open: its Win32 code as the exit
+/// code, and a person's own "no" as [`OpenPathError::Cancelled`].
+pub(crate) fn open_answer(wait: ShellWait<Result<(), ShellRefusal>>) -> Result<(), OpenPathError> {
+    match wait {
         ShellWait::Answered(Ok(())) => Ok(()),
         ShellWait::Answered(Err(ShellRefusal::Win32(ERROR_CANCELLED))) => Err(OpenPathError::Cancelled),
         ShellWait::Answered(Err(ShellRefusal::Win32(code))) => Err(OpenPathError::NotOpened {
@@ -182,21 +196,13 @@ pub(crate) async fn launch_default_app(path: String, deadline: Duration) -> Resu
         // No errno to carry: neither an apartment's `HRESULT` nor a gone thread is one.
         ShellWait::NoApartment(_) | ShellWait::NoThread => Err(OpenPathError::LaunchRefused { errno: None }),
         ShellWait::TimedOut => Err(OpenPathError::TimedOut),
-    };
-    if answer.is_err() {
-        log::info!(
-            target: "file_actions",
-            "The Shell didn't open {}: {wait:?}",
-            cmdr_fs::log_private::LogPrivate::path(&path)
-        );
     }
-    answer
 }
 
 /// The Shell's paths for the wire text `path`: [`OpenPathError::NoPlainPath`] for a path whose
 /// plain form would name another file or runs too long, [`OpenPathError::NotOnThisMac`] for text
 /// that names no Windows file at all (a scheme path).
-fn shell_paths_of(path: &str) -> Result<ShellLaunchPaths, OpenPathError> {
+pub(crate) fn shell_paths_of(path: &str) -> Result<ShellLaunchPaths, OpenPathError> {
     use cmdr_fs::app_path::NativeRefusal;
 
     let app_path = crate::commands::wire_path::app_path(path)

@@ -7,6 +7,7 @@
 //! `tests.rs` holds the walk's tests, including the one against `xdg-mime query default`.
 
 mod desktop_entry;
+mod exec_line;
 mod globs;
 mod mimeapps;
 #[cfg(test)]
@@ -17,6 +18,7 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 
 pub(crate) use desktop_entry::DesktopLocale;
+pub(crate) use exec_line::AppCommand;
 // The installed-apps scan reads entries too (`about/platform/linux.rs`).
 #[cfg(target_os = "linux")]
 pub(crate) use desktop_entry::{MAX_DESKTOP_ENTRY_BYTES, desktop_entry_name};
@@ -140,13 +142,44 @@ pub(crate) fn default_handler(
     looks_like_text: impl FnOnce() -> bool,
     locale: &DesktopLocale,
 ) -> Option<DefaultHandler> {
+    let (id, entry) = default_entry(env, file_name, looks_like_text)?;
+    let id = id.strip_suffix(".desktop").unwrap_or(&id).to_string();
+    let name = entry.name(locale).map_or_else(|| id.clone(), str::to_string);
+    Some(DefaultHandler { id, name })
+}
+
+/// How to start the app a file named `file_name` opens with ([`default_handler`]'s pick), or
+/// `None` when there's no app, or no command here can start it: one that runs in a terminal, one
+/// only D-Bus starts, or an `Exec` line that breaks the spec. `xdg-open` still opens those.
+pub(crate) fn default_command(
+    env: &XdgEnv,
+    file_name: &str,
+    looks_like_text: impl FnOnce() -> bool,
+) -> Option<AppCommand> {
+    let (id, _) = default_entry(env, file_name, looks_like_text)?;
+    command_of(env, &id)
+}
+
+/// How to start the app the desktop entry `id` (with `.desktop`) names, `None` as
+/// [`default_command`].
+pub(crate) fn command_of(env: &XdgEnv, id: &str) -> Option<AppCommand> {
+    let entry_path = find_desktop_file(&env.application_dirs(), id)?;
+    let entry = DesktopEntry::parse(&read_desktop_entry(&entry_path)?);
+    AppCommand::from_entry(id, &entry, &entry_path)
+}
+
+fn default_entry(
+    env: &XdgEnv,
+    file_name: &str,
+    looks_like_text: impl FnOnce() -> bool,
+) -> Option<(String, DesktopEntry)> {
     let mime_dirs = env.mime_dirs();
     let mime_type = globs::mime_type_for_name(&mime_dirs, file_name)
         .or_else(|| looks_like_text().then(|| "text/plain".to_string()))?;
     let lists = read_lists(env);
     globs::type_chain(&mime_dirs, &mime_type)
         .iter()
-        .find_map(|mime_type| handler_for_type(env, &lists, mime_type, locale))
+        .find_map(|mime_type| explicit_default(env, &lists, mime_type).or_else(|| associated(env, &lists, mime_type)))
 }
 
 /// The default application for one MIME type as `xdg-mime query default` reads it: the
@@ -175,18 +208,6 @@ fn read_lists(env: &XdgEnv) -> Vec<AppList> {
         lists.push(AppList::read(&dir.join("mimeapps.list"), installed));
     }
     lists
-}
-
-fn handler_for_type(
-    env: &XdgEnv,
-    lists: &[AppList],
-    mime_type: &str,
-    locale: &DesktopLocale,
-) -> Option<DefaultHandler> {
-    let (id, entry) = explicit_default(env, lists, mime_type).or_else(|| associated(env, lists, mime_type))?;
-    let stem = id.strip_suffix(".desktop").unwrap_or(&id).to_string();
-    let name = entry.name(locale).map_or_else(|| stem.clone(), str::to_string);
-    Some(DefaultHandler { id: stem, name })
 }
 
 /// The first runnable app a `[Default Applications]` line names for `mime_type`.

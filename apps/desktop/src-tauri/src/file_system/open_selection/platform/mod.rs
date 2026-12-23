@@ -1,0 +1,64 @@
+//! Each OS's half of opening a selection: the app a file opens in by default, whether it runs,
+//! and handing an app its files.
+//!
+//! - macOS: LaunchServices' app for the file itself (a "Always open with" set in Get Info counts),
+//!   and `open -a <app> <files…>`.
+//! - Windows: the type's default Shell handler, handed one data object with every file, as "Open
+//!   with" hands them over. How many files one start takes is the app's own registration, as in
+//!   File Explorer.
+//! - Linux: `xdg-open` takes one file, so the app's own desktop entry is started with all of them;
+//!   an entry that takes one file is started once per file, as the spec has it.
+
+use std::path::Path;
+
+use super::plan::{AtPath, Desktop, Launch};
+use crate::file_system::default_app::OpenPathError;
+use crate::file_system::open_rules::{RuleOpen, host::rule_open_for};
+
+#[cfg_attr(target_os = "macos", path = "macos.rs")]
+#[cfg_attr(target_os = "linux", path = "linux.rs")]
+#[cfg_attr(target_os = "windows", path = "windows.rs")]
+mod imp;
+
+/// Runs `ask` with this OS's [`Desktop`], on the thread and stack its lookups need, and waits for
+/// it. `None` when that thread couldn't run. Blocking: call it off the async workers.
+pub(super) fn with_desktop<T: Send + 'static>(ask: impl FnOnce(&dyn Desktop) -> T + Send + 'static) -> Option<T> {
+    imp::with_desktop(ask)
+}
+
+/// Starts one group: `files` are path texts, in the pane's order.
+pub(super) async fn launch(launch: Launch, files: Vec<String>) -> Result<(), OpenPathError> {
+    #[cfg(feature = "playwright-e2e")]
+    {
+        let _ = launch;
+        for file in files {
+            crate::open_mock::record(file);
+        }
+        Ok(())
+    }
+    #[cfg(not(feature = "playwright-e2e"))]
+    match launch {
+        Launch::Together { app } => imp::launch_together(app, files).await,
+        Launch::Alone => {
+            for file in files {
+                crate::file_system::default_app::launch_alone(file).await?;
+            }
+            Ok(())
+        }
+    }
+}
+
+/// What's at `path`: a `stat`, following a link to what it names.
+fn stat(path: &Path) -> AtPath {
+    match std::fs::metadata(path) {
+        Ok(meta) if meta.is_file() => AtPath::File,
+        Ok(_) => AtPath::Other,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => AtPath::Nothing,
+        // Not allowed to look, or a share that says something else: the app's to say.
+        Err(_) => AtPath::File,
+    }
+}
+
+fn rule(path_text: &str) -> RuleOpen {
+    rule_open_for(path_text)
+}
