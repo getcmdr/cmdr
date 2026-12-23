@@ -5,17 +5,25 @@
 use std::sync::Arc;
 
 use cmdr_fs::ignore_poison::IgnorePoison;
-use cmdr_fs::testing::symlink;
+use cmdr_fs::testing::{PlayedTwin, symlink};
 use cmdr_fs::volume::InMemoryVolume;
+use cmdr_operation_log::types::SkipReason;
 
 use super::replacement_test_support::{PLACE, copy_into};
 use super::staged_volume_test_support::StagedVolume;
-use super::test_support::{Rig, in_memory, in_replacement, settled};
-use super::{SyncDeleteHow, SyncSide};
+use super::test_support::{Rig, in_memory, in_replacement, settled, verdict_for};
+use super::{SyncDeleteHow, SyncSide, SyncStep};
 use crate::event_sinks::CollectorEventSink;
-use crate::types::WriteCompleteEvent;
+use crate::target_binding::TargetExpectation;
+use crate::types::{SourceItemOutcome, WriteCompleteEvent};
 
 use SyncSide::{Left, Right};
+
+/// What a mounted share lists for a server's `café.txt`, in either form.
+const ROW: &str = "photos/cafe\u{301}.txt";
+const ROW_NAME: &str = "cafe\u{301}.txt";
+/// The disk's name for the file only its listing shows.
+const HIDDEN: &str = "photos/the-other-one";
 
 fn completion(events: &CollectorEventSink) -> WriteCompleteEvent {
     if let Some(error) = events.errors.lock_ignore_poison().first() {
@@ -35,6 +43,136 @@ async fn names(rig: &Rig, side: SyncSide) -> Vec<String> {
         .collect();
     names.sort();
     names
+}
+
+/// The old folder is on a mounted share and lists a file no lookup finds, alone or beside one that
+/// does open under that name. Its removal would claim the first is gone and could take the wrong
+/// one of the two, so the whole folder stays where it is, and the run says what it can't reach.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_old_folder_holding_a_file_no_path_reaches_stays_whole() {
+    for with_its_twin in [false, true] {
+        let what = format!("with a twin that opens: {with_its_twin}");
+        let rig = Rig::local_mem().await;
+        rig.file(Left, HIDDEN, b"decomposed").await;
+        rig.file(Left, "photos/plain.txt", b"plain").await;
+        let _twin = PlayedTwin::of(&rig.native(Left, PLACE), "the-other-one", ROW_NAME);
+        if with_its_twin {
+            rig.file(Left, ROW, b"composed").await;
+        }
+        rig.file(Right, PLACE, b"the new file").await;
+        // The comparison pairs one row, by the date and size the listing gave it.
+        let listed = rig.left.list_directory(&rig.path(Left, PLACE), None).await;
+        let listed = listed.expect("listed");
+        let row = listed.iter().find(|e| e.name.shown() == ROW_NAME).expect("it's listed");
+        let row = SyncStep::Delete {
+            side: Left,
+            rel_path: ROW.into(),
+            how: SyncDeleteHow::Permanent,
+            target: TargetExpectation::of_entry(row),
+            size_hint: None,
+            replacement: None,
+        };
+        let steps = vec![
+            in_replacement(row, PLACE),
+            in_replacement(
+                rig.delete(Left, "photos/plain.txt", SyncDeleteHow::Permanent).await,
+                PLACE,
+            ),
+            in_replacement(rig.delete(Left, PLACE, SyncDeleteHow::Permanent).await, PLACE),
+            copy_into(&rig, Right, PLACE).await,
+        ];
+
+        let (events, _) = rig.run(steps).await;
+
+        let complete = completion(&events);
+        assert_eq!(names(&rig, Left).await, [PLACE], "{what}");
+        assert_eq!(
+            std::fs::read(rig.native(Left, HIDDEN)).expect("it's there"),
+            b"decomposed",
+            "{what}"
+        );
+        assert_eq!(
+            rig.read(Left, "photos/plain.txt").await.as_deref(),
+            Some(&b"plain"[..]),
+            "{what}"
+        );
+        assert_eq!(
+            verdict_for(&events, &rig.path(Left, ROW)),
+            Some((SourceItemOutcome::Skipped, Some(SkipReason::UnverifiablePrecondition))),
+            "{what}"
+        );
+        let said = complete
+            .out_of_reach
+            .unwrap_or_else(|| panic!("{what}: it says what stayed"));
+        assert_eq!(said.unreached.map(|items| items.item_count), Some(1), "{what}");
+    }
+}
+
+/// The twin turned up after the run started, so only the look right before the set-aside can see
+/// it: one path, listed twice.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_look_alike_that_turned_up_during_the_run_keeps_the_old_folder_too() {
+    let mut rig = Rig::local_mem().await;
+    rig.file(Left, ROW, b"composed").await;
+    rig.file(Right, PLACE, b"the new file").await;
+    rig.file(Right, "first.txt", b"first").await;
+    let steps = vec![
+        rig.copy(Right, "first.txt", false).await,
+        in_replacement(rig.delete(Left, ROW, SyncDeleteHow::Permanent).await, PLACE),
+        in_replacement(rig.delete(Left, PLACE, SyncDeleteHow::Permanent).await, PLACE),
+        copy_into(&rig, Right, PLACE).await,
+    ];
+    let first = rig.path(Right, "first.txt");
+    let held = Arc::new(StagedVolume::over(Arc::clone(&rig.right)).holding_open(first, 1));
+    rig.right = Arc::clone(&held) as _;
+    rig.engine.volumes().register("right", Arc::clone(&rig.right));
+    let (events, _) = rig.start(steps).await;
+    held.reached().await;
+
+    rig.file(Left, HIDDEN, b"decomposed").await;
+    let _twin = PlayedTwin::of(&rig.native(Left, PLACE), "the-other-one", ROW_NAME);
+    held.release();
+    settled(&events).await;
+
+    completion(&events);
+    assert_eq!(names(&rig, Left).await, ["first.txt", PLACE]);
+    assert_eq!(
+        std::fs::read(rig.native(Left, HIDDEN)).expect("it's there"),
+        b"decomposed"
+    );
+    assert_eq!(rig.read(Left, ROW).await.as_deref(), Some(&b"composed"[..]));
+}
+
+/// The new folder comes off a mounted share and holds one file no path reaches. The rest of it is
+/// as full as it can get there, so it replaces the file, and the run names what it left out: held
+/// to that file, no run could ever finish.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_folder_that_lands_but_for_a_file_no_path_reaches_replaces_the_file() {
+    let rig = Rig::local_mem().await;
+    rig.file(Left, HIDDEN, b"decomposed").await;
+    rig.file(Left, "photos/plain.txt", b"plain").await;
+    let _twin = PlayedTwin::of(&rig.native(Left, PLACE), "the-other-one", ROW_NAME);
+    rig.file(Right, PLACE, b"the old file").await;
+    let mut copy = rig.copy(Left, PLACE, false).await;
+    if let SyncStep::Copy { target, .. } = &mut copy {
+        *target = TargetExpectation::Absent;
+    }
+    let steps = vec![
+        in_replacement(rig.delete(Right, PLACE, SyncDeleteHow::Permanent).await, PLACE),
+        in_replacement(copy, PLACE),
+    ];
+
+    let (events, _) = rig.run(steps).await;
+
+    let complete = completion(&events);
+    assert_eq!(names(&rig, Right).await, [PLACE]);
+    assert_eq!(
+        rig.read(Right, "photos/plain.txt").await.as_deref(),
+        Some(&b"plain"[..])
+    );
+    let said = complete.out_of_reach.expect("it says what stayed");
+    assert_eq!(said.unreached.map(|items| items.item_count), Some(1));
+    assert_eq!(complete.kept_aside, []);
 }
 
 /// An object store moves the old folder aside one object at a time. One saved over with the same
