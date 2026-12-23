@@ -6,7 +6,8 @@ Rust draws.
 
 ## Module map
 
-- `mod.rs`: `OsLocales`, `get_os_locales`. `platform/`: OS reads and change signals. `resolve.rs`: the pure rules.
+- `mod.rs`: `get_os_locales`, answering `OsLocales` (in `../system_events.rs`). `platform/`: OS reads and change signals.
+  `resolve.rs`: the pure rules.
 - `macos_fallback_test.rs`: pins our English answers against CFBundle's. macOS-only.
 - `format_locale.rs`: composes `<language>[-Script]-REGION`. `live_locale.rs`: the `LocaleWatcher`, emitting
   `os-locales-changed`.
