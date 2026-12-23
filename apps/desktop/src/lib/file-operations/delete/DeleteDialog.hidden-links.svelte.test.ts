@@ -56,7 +56,8 @@ async function mountDialog(
 ): Promise<{ target: HTMLElement; press: DeleteConfirmer }> {
   const target = document.createElement('div')
   document.body.appendChild(target)
-  let press: DeleteConfirmer | null = null
+  // A holder: TS can't see the dialog's own call set a plain `let`.
+  const registered: { press?: DeleteConfirmer } = {}
   mounted = mount(DeleteDialog, {
     target,
     props: {
@@ -71,15 +72,15 @@ async function mountDialog(
       onCancel: vi.fn(),
       onConnectDirectly,
       registerConfirmer: (own: DeleteConfirmer) => {
-        press = own
+        registered.press = own
         return () => {}
       },
     },
   })
   // Let the scan start's awaits and the share's answer settle.
   for (let i = 0; i < 12; i++) await tick()
-  if (press === null) throw new Error('the dialog registers its own confirm')
-  return { target, press }
+  if (registered.press === undefined) throw new Error('the dialog registers its own confirm')
+  return { target, press: registered.press }
 }
 
 function button(target: HTMLElement, label: string): HTMLButtonElement | undefined {
@@ -125,6 +126,8 @@ describe('DeleteDialog over a share that shows links as folders', () => {
 
     const warning = target.querySelector('[data-test="delete-hidden-links-warning"]')
     expect(warning?.textContent).toContain('its server is too old to tell them apart')
+    const described = target.querySelector('[data-dialog-id="delete-confirmation"]')?.getAttribute('aria-describedby')
+    expect(described).toContain('delete-hidden-links-text')
     expect(button(target, 'Connect directly')).toBeUndefined()
 
     button(target, 'Delete')?.click()
@@ -132,6 +135,36 @@ describe('DeleteDialog over a share that shows links as folders', () => {
       expect(onConfirm).toHaveBeenCalledOnce()
     })
     expect(JSON.stringify(onConfirm.mock.calls[0])).toContain('"acceptHiddenLinks":true')
+  })
+
+  it('accepts nothing for a warning that came up after the press', async () => {
+    // Both answers are still out when the person presses Delete.
+    let scanStarts: (started: { previewId: string }) => void = () => {}
+    let shareAnswers: (answer: HiddenLinksDoubt) => void = () => {}
+    vi.mocked(commands.startScanPreview).mockReturnValueOnce(
+      new Promise((resolve) => {
+        scanStarts = resolve
+      }),
+    )
+    vi.mocked(commands.checkHiddenLinks).mockReturnValueOnce(
+      new Promise((resolve) => {
+        shareAnswers = resolve
+      }),
+    )
+    const { target } = await mountDialog()
+    button(target, 'Delete')?.click()
+    await tick()
+
+    shareAnswers(doubt('serverTooOld'))
+    await vi.waitFor(() => {
+      expect(target.querySelector('[data-test="delete-hidden-links-warning"]')).not.toBeNull()
+    })
+    scanStarts({ previewId: 'preview-1' })
+    await vi.waitFor(() => {
+      expect(onConfirm).toHaveBeenCalledOnce()
+    })
+    // The start then refuses, and asks for real.
+    expect(JSON.stringify(onConfirm.mock.calls[0])).not.toContain('acceptHiddenLinks')
   })
 
   it.each(['switchedOffForShare', 'serverTooOld'] as const)(

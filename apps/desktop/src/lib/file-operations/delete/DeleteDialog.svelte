@@ -198,14 +198,17 @@
     )
     const confirmVariant = $derived<'primary' | 'danger'>(isPermanent ? 'danger' : 'primary')
     const dialogRole = $derived<'dialog' | 'alertdialog'>(isPermanent && !refusalText ? 'alertdialog' : 'dialog')
-    // `delete-warning-text` only exists while a banner renders, so point
-    // `aria-describedby` at the banner's condition, not at `isPermanent`.
     const hiddenLinksWarning = $derived(refusedForHiddenLinks ? null : hiddenLinksText)
     const hasWarningBanner = $derived(isArchive || trashOffInSettings || routedForOnlineOnly || !supportsTrash)
     /** The items sit inside a signed app or code package, which any edit leaves unsigned. */
     const pathCrossesSignedPackage = $derived(isArchive && isInsideSignedPackage(sourceFolderPath))
     const describedBy = $derived(
-        describedByIds({ refusal: refusalText !== null, inArchive: archiveName !== undefined, warning: hasWarningBanner }),
+        describedByIds({
+            refusal: refusalText !== null,
+            inArchive: archiveName !== undefined,
+            warning: hasWarningBanner,
+            hiddenLinks: hiddenLinksWarning !== null,
+        }),
     )
 
     // True once a confirm dispatched: the op then consumes the scan, so teardown must NOT free it.
@@ -297,7 +300,8 @@
     }
 
     /** Who pressed, and whether they had read that folders here may be links: only a person can
-     *  choose to go on, and only over the warning they saw. */
+     *  choose to go on, and only over the warning they saw. ❗ Asked at the press, ❌ never after an
+     *  await: the warning can come up while a confirm waits, and nobody agreed to that one. */
     function originOf(mcpRequestId: string | undefined): ConfirmOrigin | undefined {
         if (mcpRequestId !== undefined) return { mcpRequestId }
         return hiddenLinks !== null && !refusedForHiddenLinks ? { acceptHiddenLinks: true } : undefined
@@ -310,6 +314,7 @@
         if (confirming) return false
         if (startInBackground && !canTrashInBackground) return false
         confirming = true
+        const origin = originOf(mcpRequestId)
         handedBackForOnlineOnly = false
         log.info('Delete confirmed: isPermanent={isPermanent}, items={count}, inBackground={inBackground}', {
             isPermanent,
@@ -326,7 +331,6 @@
         }
 
         if (!(await onlineOnlyVerdictAllows(mcpRequestId))) return false
-        const origin = originOf(mcpRequestId)
 
         if (startInBackground) {
             // Asked again after the awaits: Shift could have gone down meanwhile.
@@ -487,7 +491,7 @@
                 <span class="warning-icon" aria-hidden="true">
                     <Icon name="link" size={18} />
                 </span>
-                <div class="hidden-links type-caption">
+                <div id="delete-hidden-links-text" class="hidden-links type-caption">
                     <p><strong>{hiddenLinksWarning.title}</strong></p>
                     <p>
                         <!-- eslint-disable-next-line svelte/no-at-html-tags -- Built by hiddenLinksMessage from the catalog, the share's name escaped; no other input. -->
