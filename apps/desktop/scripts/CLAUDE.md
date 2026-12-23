@@ -35,9 +35,10 @@ launch boundary and the llama-server fetch.
   `docs/guides/screenshots.md`, `docs/guides/product-clips.md`
 - **`capture-runtime.ts`**: capture launch primitives + `createTrackedArtifactGuard` (DETAILS § "The capture guard").
   `capture-countdown.ts`: pre-capture countdown (DETAILS § "The pre-capture countdown"). `screenshot-store.ts`,
-  `-ocr.ts`, `-text-match.ts`, `-placement.ts`: translator PNG store + OCR check
-- **`e2e-linux.sh`** + `e2e-linux-fixtures.sh`: Linux Docker E2E; **`e2e-windows.sh`**: the Windows smoke
-  (`test/e2e-playwright/DETAILS.md` § "The Windows arm")
+  `-ocr.ts`, `-text-match.ts`, `-placement.ts`: translator PNG store + OCR check. `capture-platforms.ts`,
+  `capture-host.ts`, `supplement-coupling.ts`: Linux's own pictures (`src/lib/intl/messages/DETAILS.md`)
+- **`e2e-linux.sh`** + `e2e-linux-fixtures.sh`, `e2e-linux-i18n-shots.sh`: Linux Docker E2E; **`e2e-windows.sh`**: the
+  Windows smoke (`test/e2e-playwright/DETAILS.md` § "The Windows arm")
 - **`style-dump-compare.ts`** / **`style-dump-codemod.ts`** (+ `-lib.ts`): diff two style dumps, report 16px text,
   delete proven-redundant type declarations (`test/e2e-playwright/DETAILS.md` § "The style dump")
 

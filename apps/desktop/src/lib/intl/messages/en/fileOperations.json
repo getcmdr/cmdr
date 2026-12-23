@@ -35,7 +35,8 @@
   "fileOperations.delete.trashTurnedOffWarningStrong": "{platform, select, windows {The Recycle Bin is turned off in Settings.} linuxGnome {The trash is turned off in Preferences.} linuxKde {The trash is turned off in Configure Cmdr.} other {The trash is turned off in Settings.}}",
   "@fileOperations.delete.trashTurnedOffWarningStrong": {
     "description": "Bold first half of the warning banner at the top of the delete dialog, followed by fileOperations.delete.trashTurnedOffWarningRest. Shown when the person turned off “Use the trash” in Settings (settings.fileOperations.useTrash.label), so Delete removes the items for good instead of moving them to the trash. The windows branch names the Recycle Bin (use your language’s Windows name for it); the other branch (macOS and Linux) says “the trash” (use that OS’s localized name). “Settings” is Cmdr’s own Settings window, called Preferences on GNOME (linuxGnome) and Configure Cmdr on KDE (linuxKde).",
-    "screenshot": "delete-confirmation-trash-turned-off.png"
+    "screenshot": "delete-confirmation-trash-turned-off.png",
+    "screenshotLinux": "linux/delete-confirmation-trash-turned-off.png"
   },
   "fileOperations.delete.trashTurnedOffWarningRest": "This delete is permanent: you can’t undo it or get the files back.",
   "@fileOperations.delete.trashTurnedOffWarningRest": {
@@ -2506,7 +2507,8 @@
   "fileOperations.resticPassword.remember": "{platform, select, macos {Remember in Keychain} windows {Remember password} linuxKde {Remember in KDE Wallet} other {Remember in keyring}}",
   "@fileOperations.resticPassword.remember": {
     "description": "Checkbox label in the backup-password dialog, checked by default. When checked, Cmdr saves the password in the system’s password store so it doesn’t ask again next time. Each branch uses that OS’s own words in your language: the Keychain on macOS, \"Remember password\" on Windows (its checkboxes don’t name Credential Manager), the keyring on Linux. The screenshot shows the macOS wording. The `linuxKde` branch names KDE’s password store, KDE Wallet: use the name KDE’s own translation gives it in your language.",
-    "screenshot": "archive-password-repo-first-attempt.png"
+    "screenshot": "archive-password-repo-first-attempt.png",
+    "screenshotLinux": "linux/archive-password-repo-first-attempt.png"
   },
   "fileOperations.resticPassword.checking": "Checking the password…",
   "@fileOperations.resticPassword.checking": {
@@ -3157,7 +3159,8 @@
   "fileOperations.attributes.unavailable.throughOsMount": "{platform, select, macos {This share is connected through macOS. Connect to the server in Cmdr to change attributes here.} windows {This share is connected through Windows. Connect to the server in Cmdr to change attributes here.} other {This share is connected through the system. Connect to the server in Cmdr to change attributes here.}}",
   "@fileOperations.attributes.unavailable.throughOsMount": {
     "description": "Shown in the Change attributes dialog instead of the controls when the items are on a network share the operating system mounted (not one Cmdr connected to itself). Connecting to the server from inside Cmdr makes the attributes changeable. The macos branch names macOS, the windows branch Windows, the other branch the system in general.",
-    "screenshot": "change-attributes-os-mount.png"
+    "screenshot": "change-attributes-os-mount.png",
+    "screenshotLinux": "linux/change-attributes-os-mount.png"
   },
   "fileOperations.attributes.unavailable.readOnlyVolume": "This drive is read-only, so nothing here can change.",
   "@fileOperations.attributes.unavailable.readOnlyVolume": {

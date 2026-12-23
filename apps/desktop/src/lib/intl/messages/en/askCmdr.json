@@ -1289,7 +1289,8 @@
     "identicalBranches": {
       "windows": "Microsoft’s word for an app’s settings can differ from Apple’s in a translation (French Paramètres, Réglages), so Windows needs its own branch to translate."
     },
-    "screenshot": "ask-cmdr-errors.png"
+    "screenshot": "ask-cmdr-errors.png",
+    "screenshotLinux": "linux/ask-cmdr-errors.png"
   },
   "askCmdr.error.askCmdrOff": "Ask Cmdr is off.",
   "@askCmdr.error.askCmdrOff": {
@@ -1334,7 +1335,8 @@
     "identicalBranches": {
       "windows": "Microsoft’s word for an app’s settings can differ from Apple’s in a translation (French Paramètres, Réglages), so Windows needs its own branch to translate."
     },
-    "screenshot": "ask-cmdr-errors.png"
+    "screenshot": "ask-cmdr-errors.png",
+    "screenshotLinux": "linux/ask-cmdr-errors.png"
   },
   "askCmdr.error.rateLimited": "The provider is busy or you’re out of quota. Try again in a bit.",
   "@askCmdr.error.rateLimited": {
@@ -1743,7 +1745,8 @@
     "identicalBranches": {
       "windows": "Microsoft’s word for an app’s settings can differ from Apple’s in a translation (French Paramètres, Réglages), so Windows needs its own branch to translate."
     },
-    "screenshot": "ask-cmdr-provider-off.png"
+    "screenshot": "ask-cmdr-provider-off.png",
+    "screenshotLinux": "linux/ask-cmdr-provider-off.png"
   },
   "askCmdr.providerNotice.cloudNeedsKey": "{platform, select, windows {Your cloud AI provider needs an API key before Ask Cmdr can chat. Add it in Settings.} linuxGnome {Your cloud AI provider needs an API key before Ask Cmdr can chat. Add it in Preferences.} linuxKde {Your cloud AI provider needs an API key before Ask Cmdr can chat. Add it in Configure Cmdr.} other {Your cloud AI provider needs an API key before Ask Cmdr can chat. Add it in Settings.}}",
   "@askCmdr.providerNotice.cloudNeedsKey": {

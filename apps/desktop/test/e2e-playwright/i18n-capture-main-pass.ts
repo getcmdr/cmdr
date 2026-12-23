@@ -46,6 +46,7 @@ import {
   captureOperationChipSurfaces,
 } from './i18n-capture-special.js'
 import { captureErrorPaneExample, captureMainExplorerSurfaces } from './i18n-capture-surfaces-main.js'
+import { captureMainMenus } from './i18n-capture-main-menu.js'
 import { captureGalleryDialogs } from './i18n-capture-gallery.js'
 import { captureImageIndexPane, captureImageIndexSettings } from './i18n-capture-image-index.js'
 import { captureAskCmdrSurfaces } from './i18n-capture-ask-cmdr.js'
@@ -100,6 +101,8 @@ export interface MainPassStep {
    * step out, when it does. The capture itself runs every step regardless.
    */
   notStagedInLane?: string
+  /** Why no other system has these surfaces, when only macOS does. The list leaves the step out there. */
+  macosOnly?: string
 }
 
 /**
@@ -123,9 +126,11 @@ async function switchToOverflowLocaleIfNeeded(page: TauriPage): Promise<void> {
 function isolatedStep(step: {
   name: string
   capture: (main: TauriPage, report: PassLedger['report'], failed: string[]) => Promise<void>
+  macosOnly?: string
 }): MainPassStep {
   return {
     name: step.name,
+    macosOnly: step.macosOnly,
     run: async (main, { report, failed }) => {
       try {
         await step.capture(main, report, failed)
@@ -137,7 +142,7 @@ function isolatedStep(step: {
   }
 }
 
-export const MAIN_PASS_STEPS: readonly MainPassStep[] = [
+const STEPS: readonly MainPassStep[] = [
   // The main dual-pane window. The overflow pass switches the whole app to the
   // pseudolocale here, BEFORE any surface is captured, so every surface renders in
   // the expanded, accented strings.
@@ -193,6 +198,10 @@ export const MAIN_PASS_STEPS: readonly MainPassStep[] = [
       await captureMainExplorerSurfaces(main, report, failed)
     },
   },
+
+  // The main window's own menus, where the page draws them. Stages nothing on macOS, whose bar is
+  // the OS's.
+  isolatedStep({ name: 'main-menus', capture: captureMainMenus }),
 
   // The Ask Cmdr rail (off gate → empty → one exchange → a tool-running turn → threads). Also a
   // main-window panel, and early for one reason: the off gate shows only until
@@ -384,6 +393,7 @@ export const MAIN_PASS_STEPS: readonly MainPassStep[] = [
     run: async (main, { report, failed }) => {
       await captureQuickLookHint(main, report, failed)
     },
+    macosOnly: 'Quick Look is part of macOS (`quickLook` capability)',
   },
   {
     name: 'mtp-browse',
@@ -411,7 +421,11 @@ export const MAIN_PASS_STEPS: readonly MainPassStep[] = [
   ...[
     { name: 'compare-toasts', capture: captureCompareToasts },
     { name: 'folder-sizes-toast', capture: captureFolderSizesToast },
-    { name: 'get-info-toasts', capture: captureGetInfoToasts },
+    {
+      name: 'get-info-toasts',
+      capture: captureGetInfoToasts,
+      macosOnly: 'the Get info window is Finder’s (`getInfo` capability)',
+    },
     { name: 'share-link-toast', capture: captureShareLinkToast },
     { name: 'quick-filter', capture: captureQuickFilterSurfaces },
     { name: 'favorite-unreachable', capture: captureFavoriteUnreachable },
@@ -502,3 +516,8 @@ export const MAIN_PASS_STEPS: readonly MainPassStep[] = [
     },
   },
 ]
+
+/** The steps this system has surfaces for, in coupling order. On macOS, all of them. */
+export const MAIN_PASS_STEPS: readonly MainPassStep[] = STEPS.filter(
+  ({ macosOnly }) => macosOnly === undefined || process.platform === 'darwin',
+)

@@ -5,7 +5,8 @@
  * change that breaks how it reaches a surface would otherwise stay hidden until the
  * next capture. This spec walks the same `MAIN_PASS_STEPS` in stage-only mode
  * (`isStageOnly`): each surface is staged and its ready state proven, then the run
- * moves on. It never enables the key sink, never takes the front position, and
+ * moves on. Both captures have a lane this way: `pnpm i18n:shots` on macOS, and
+ * `pnpm i18n:shots:linux` here in Docker. It never enables the key sink, never takes the front position, and
  * never writes a screenshot or a report.
  *
  * One test per step, so a failure names the step and its assertion names the
@@ -23,11 +24,6 @@ import { setStageOnly } from './i18n-capture-config.js'
 import { MAIN_PASS_STEPS, type PassLedger } from './i18n-capture-main-pass.js'
 
 test.describe('i18n capture staging', () => {
-  // The capture only runs on macOS, and its staging branches on the platform (the
-  // FDA onboarding step, the Shift glyph, the Quick Look hint), so a Linux pass would
-  // prove a flow `pnpm i18n:shots` never takes.
-  test.skip(process.platform !== 'darwin', 'the i18n screenshot capture runs on macOS only')
-
   test.beforeAll(() => {
     setStageOnly(true)
   })

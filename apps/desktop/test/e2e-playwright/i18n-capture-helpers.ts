@@ -18,7 +18,7 @@
  */
 
 import { waitBudget } from './wait-budget.js'
-import { readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect } from './fixtures.js'
 import { dismissAllToasts } from './helpers.js'
@@ -31,7 +31,9 @@ import {
   isWorstCasePass,
   overflowLocale,
   screenshotsDir,
+  stagingDir,
 } from './i18n-capture-config.js'
+import { holdStill, showsHostDisk } from './i18n-capture-steady.js'
 import {
   clearStrayToasts,
   endScrollPaging,
@@ -311,14 +313,15 @@ export async function shoot(
     throw new Error(`a stage-only run reached the shutter for \`${screenshot}\`; stop after staging instead`)
   }
   const path = join(screenshotsDir, screenshot)
+  const stagingPath = join(stagingDir, screenshot)
   const tries: string[] = []
-  // Each attempt shoots to its OWN staging file and only the winner is renamed
+  // Each attempt shoots to its OWN staging file and only the winner is written
   // into place. Reusing one path would let a slow write from a rejected attempt
   // land on top of a good image seconds later.
   const staging: string[] = []
   try {
     for (let attempt = 1; attempt <= SHOT_ATTEMPTS; attempt++) {
-      const stagePath = `${path}.staged-${String(attempt)}`
+      const stagePath = `${stagingPath}.staged-${String(attempt)}`
       staging.push(stagePath)
       // Order the window to the front so macOS composites it. This is the remedy a
       // retry leans on: whatever stole the front position (usually someone using
@@ -326,8 +329,7 @@ export async function shoot(
       await focusWindow(page, windowLabel).catch(() => {})
       const result = await attemptShot(page, stagePath, options)
       if (result.bytes !== null) {
-        if (result.cropped === null) renameSync(stagePath, path)
-        else writeFileSync(path, result.cropped)
+        writeFileSync(path, result.cropped ?? result.bytes)
         if (attempt > 1) console.log(`[i18n-capture] ${screenshot}: real content on attempt ${String(attempt)}`)
         return
       }
@@ -373,6 +375,7 @@ async function attemptShot(page: TauriPage, stagePath: string, options: ShotOpti
     return miss(`a stray toast would not dismiss: ${err instanceof Error ? err.message : String(err)}`)
   }
 
+  await holdStill(page)
   await settlePaint(page)
   const written = await screenshotToFile(page, stagePath)
   if (written === null) {
@@ -395,6 +398,8 @@ async function attemptShot(page: TauriPage, stagePath: string, options: ShotOpti
   if (expectedToasts.length > 0 && live.length === 0) {
     return miss('the staged toast was gone before the shutter (it auto-dismissed)')
   }
+
+  if (await showsHostDisk(page)) return miss('a pane showed the size of the host’s disk')
 
   const cropped = await cropIfRequested(page, written, verdict.width, verdict.height, cropSelector, cropPadding)
   return { bytes: written, cropped, problem: '' }

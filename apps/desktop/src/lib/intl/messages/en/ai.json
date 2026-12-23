@@ -1159,7 +1159,8 @@
   "@ai.managed.localOnlyUnsupported": {
     "description": "Shown under the AI provider choice on a computer that can't run the on-device AI model (on a Mac it needs Apple silicon and macOS 14 or later; Windows and Linux can't run it yet) when the person's organization allows only on-device AI, so no AI is available at all. One calm sentence. “On-device AI” is the AI that the provider option “Local LLM” (settings.ai.provider.opt.local) runs: the same model on the computer itself, so the two names point at one thing. Each branch names the machine as its OS does: this Mac, this PC, this computer. The screenshot shows the macOS wording.",
     "screenshot": "settings-ai-provider.png",
-    "screenshotNote": "AI feature copy. Cloud-connection states, suggestions, and translate-errors surface around the Settings > AI > Provider subsection pictured here (and inline near AI actions). This shows the AI provider settings for context."
+    "screenshotNote": "AI feature copy. Cloud-connection states, suggestions, and translate-errors surface around the Settings > AI > Provider subsection pictured here (and inline near AI actions). This shows the AI provider settings for context.",
+    "screenshotLinux": "linux/settings-ai-provider-managed.png"
   },
   "ai.managed.serviceNotAllowed": "not allowed by your organization",
   "@ai.managed.serviceNotAllowed": {

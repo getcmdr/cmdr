@@ -10,7 +10,8 @@
   "mtp.connectedToast.body": "{platform, select, macos {Cmdr paused the macOS camera daemon (ptpcamerad) to access this device. To use it in another app, disable MTP support in settings.} windows {} linuxGnome {To use this device in another app, disable MTP support in Preferences.} linuxKde {To use this device in another app, disable MTP support in Configure Cmdr.} other {To use this device in another app, disable MTP support in settings.}}",
   "@mtp.connectedToast.body": {
     "description": "Body of the device-connected toast. The macos branch explains that Cmdr paused the system camera daemon and how to release the device; the other branch (Linux) only says how to release it. The windows branch is empty on purpose (Windows shares the device with File Explorer, so the toast has no body line there): keep it empty. ptpcamerad is a macOS system process name; keep it literal. MTP is a device-transfer protocol acronym; keep it. The screenshot shows the macOS wording. The `linuxGnome` and `linuxKde` branches name Cmdr’s settings window the way that desktop titles it (settings.window.title): “Preferences” on GNOME, “Configure Cmdr” on KDE. The `linuxGnome` and `linuxKde` branches capitalize the window’s name (“Preferences”, “Configure Cmdr”) as a name, where the other branches write a lowercase generic word.",
-    "screenshot": "mtp-connected-toast.png"
+    "screenshot": "mtp-connected-toast.png",
+    "screenshotLinux": "linux/mtp-connected-toast.png"
   },
   "mtp.connectedToast.dontShowAgain": "Don’t show again",
   "@mtp.connectedToast.dontShowAgain": {
@@ -78,7 +79,8 @@
   "mtp.ptpcameradDialog.explanation": "{platform, select, macos {On macOS, the system daemon <code>ptpcamerad</code> automatically claims Android devices. To work around this, run the following command in Terminal (keep it running while using Cmdr):} windows {Another app is holding the phone, and it has to let go before Cmdr can connect.} other {Only one app can talk to a phone over MTP at a time, and your desktop usually mounts a phone as soon as it’s plugged in.}}",
   "@mtp.ptpcameradDialog.explanation": {
     "description": "Explanation in the MTP-conflict dialog, why another process holds the phone. The macos branch: the system camera daemon grabs Android devices, so a workaround command (shown below it) must run. The windows branch: some other app holds the phone. The other branch (Linux): the desktop's own phone support mounted it, and MTP serves one app at a time. <code> (macos branch only) wraps the process name in monospace styling. ptpcamerad is a macOS process name; keep it literal. \"Terminal\" is Apple's app: use the name your language's macOS shows for it (most keep the English name, Chinese doesn't; check the reference pile or the app bundle).",
-    "screenshot": "ptpcamerad-known-process.png"
+    "screenshot": "ptpcamerad-known-process.png",
+    "screenshotLinux": "linux/ptpcamerad-known-process.png"
   },
   "mtp.ptpcameradDialog.helpText": "{platform, select, macos {This command continuously stops ptpcamerad while running. Press <key>Ctrl+C</key> in Terminal to stop it when done.} windows {Close the app that’s using the phone, then retry.} other {Unmount the phone in your file manager, then retry.}}",
   "@mtp.ptpcameradDialog.helpText": {
@@ -86,7 +88,8 @@
     "placeholders": {
       "key": "wraps the inline Ctrl+C key pill; keep the wrapper, the key glyph is filled in by the app"
     },
-    "screenshot": "ptpcamerad-known-process.png"
+    "screenshot": "ptpcamerad-known-process.png",
+    "screenshotLinux": "linux/ptpcamerad-known-process.png"
   },
   "mtp.ptpcameradDialog.close": "Close",
   "@mtp.ptpcameradDialog.close": {

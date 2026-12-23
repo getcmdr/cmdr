@@ -2910,7 +2910,8 @@
       "kind": "what is being renamed: \"folder\" for a folder, anything else for a file",
       "oldExt": "the current extension without the dot (e.g. txt, app)"
     },
-    "screenshot": "extension-change-removed-extension.png"
+    "screenshot": "extension-change-removed-extension.png",
+    "screenshotLinux": "linux/extension-change-removed-extension.png"
   },
   "fileExplorer.extensionChange.descriptionAdd": "{platform, select, macos {{kind, select, folder {Are you sure you want to add the “.{newExt}” extension? macOS may show this folder as a single item instead.} other {Are you sure you want to add the “.{newExt}” extension? Your file may open in a different app next time you open it.}}} other {{kind, select, folder {Are you sure you want to add the “.{newExt}” extension?} other {Are you sure you want to add the “.{newExt}” extension? Your file may open in a different app next time you open it.}}}}",
   "@fileExplorer.extensionChange.descriptionAdd": {
@@ -2919,7 +2920,8 @@
       "kind": "what is being renamed: \"folder\" for a folder, anything else for a file",
       "newExt": "the new extension without the dot (e.g. md, app)"
     },
-    "screenshot": "extension-change-added-extension.png"
+    "screenshot": "extension-change-added-extension.png",
+    "screenshotLinux": "linux/extension-change-added-extension.png"
   },
   "fileExplorer.extensionChange.keepNone": "Keep no extension",
   "@fileExplorer.extensionChange.keepNone": {
@@ -4083,7 +4085,8 @@
     "identicalBranches": {
       "windows": "Microsoft’s word for an app’s settings can differ from Apple’s in a translation (French Paramètres, Réglages), so Windows needs its own branch to translate."
     },
-    "screenshot": "quick-filter-intro.png"
+    "screenshot": "quick-filter-intro.png",
+    "screenshotLinux": "linux/quick-filter-intro.png"
   },
   "fileExplorer.quickFilter.intro.switchToJump": "Switch to Jump",
   "@fileExplorer.quickFilter.intro.switchToJump": {
@@ -4093,7 +4096,8 @@
   "fileExplorer.quickFilter.intro.openSettings": "{platform, select, windows {Settings} linuxGnome {Preferences} linuxKde {Configure Cmdr…} other {Settings…}}",
   "@fileExplorer.quickFilter.intro.openSettings": {
     "description": "Button in the same toast: opens Settings at the \"When you type in a pane\" option. Shown once, the first time typing in a pane filters it (Filter is the default typing mode). The screenshot shows the macOS wording. The `linuxGnome` branch is GNOME’s word for an app’s settings row, “Preferences” (no ellipsis), and the `linuxKde` branch KDE’s standard “Configure Cmdr…” (with U+2026): use the wording GNOME and KDE use in your language. “Cmdr” stays as is. The `windows` branch names Cmdr’s settings window: give it the word Windows uses for an app’s settings in your language (Microsoft’s, which can differ from Apple’s), the same word settings.window.title’s `windows` branch uses.",
-    "screenshot": "quick-filter-intro.png"
+    "screenshot": "quick-filter-intro.png",
+    "screenshotLinux": "linux/quick-filter-intro.png"
   },
   "fileExplorer.quickFilter.intro.gotIt": "Got it",
   "@fileExplorer.quickFilter.intro.gotIt": {
@@ -4466,7 +4470,8 @@
     "identicalBranches": {
       "windows": "Microsoft’s word for an app’s settings can differ from Apple’s in a translation (French Paramètres, Réglages), so Windows needs its own branch to translate."
     },
-    "screenshot": "smb-link-consent-default.png"
+    "screenshot": "smb-link-consent-default.png",
+    "screenshotLinux": "linux/smb-link-consent-default.png"
   },
   "fileExplorer.smbLinkConsent.allow": "Allow and sign in",
   "@fileExplorer.smbLinkConsent.allow": {

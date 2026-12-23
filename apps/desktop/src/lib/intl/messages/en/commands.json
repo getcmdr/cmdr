@@ -50,7 +50,8 @@
     "identicalBranches": {
       "windows": "Microsoft’s word for an app’s settings can differ from Apple’s in a translation (French Paramètres, Réglages), so Windows needs its own branch to translate."
     },
-    "screenshot": "settings-keyboard-shortcuts.png"
+    "screenshot": "settings-keyboard-shortcuts.png",
+    "screenshotLinux": "linux/settings-keyboard-shortcuts.png"
   },
   "commands.appCheckForUpdates.label": "Check for updates…",
   "@commands.appCheckForUpdates.label": {
@@ -362,7 +363,8 @@
   "commands.viewToggleFullScreen.label": "{platform, select, macos {Toggle full screen} windows {Toggle full screen} other {Toggle full screen mode}}",
   "@commands.viewToggleFullScreen.label": {
     "description": "Command name that puts the main window into full screen (filling the whole display, no title bar or taskbar), or takes it back out. Appears in the command palette and the keyboard-shortcuts list. Each OS has its own branch, so use that OS's own term for full screen in your language: the macOS branch takes macOS's (its View menu's \"Enter Full Screen\"), the windows branch Windows' and the browsers' (Edge and Chrome: \"Full screen\", the same term as menu.view.fullScreen), and the other branch (Linux) the term the Linux desktops use (KDE's \"Full Screen Mode\", GNOME's \"Fullscreen\"), which in many languages matches Windows'. \"Toggle\" matches the other on/off commands such as commands.viewShowHidden.label.",
-    "screenshot": "settings-keyboard-shortcuts-page-5.png"
+    "screenshot": "settings-keyboard-shortcuts-page-5.png",
+    "screenshotLinux": "linux/settings-keyboard-shortcuts-page-4.png"
   },
   "commands.viewToggleMenuBar.label": "Toggle menu bar",
   "@commands.viewToggleMenuBar.label": {
@@ -1354,7 +1356,8 @@
   "@commands.fileShowInFileManager.label": {
     "description": "Command name that reveals the selected file in the OS's file manager. Each branch names its own: \"Finder\" is the macOS app name and stays verbatim in the macOS branch; the Windows branch names File Explorer, in the name Microsoft gives it in your language; the Linux branch says file manager, generically. Appears in the command palette. The screenshot shows the macOS wording. The `linuxGnome` branch names GNOME’s file manager, Files, and the `linuxKde` branch KDE’s, Dolphin: use the names those desktops give them in your language (GNOME translates “Files”, KDE keeps “Dolphin”).",
     "screenshot": "settings-keyboard-shortcuts.png",
-    "screenshotNote": "Your string isn’t visible in this screenshot. It shows up in another state of this screen, like an open menu or tooltip, a running step, or further down a list. Use the description for the meaning and this image for the context."
+    "screenshotNote": "Your string isn’t visible in this screenshot. It shows up in another state of this screen, like an open menu or tooltip, a running step, or further down a list. Use the description for the meaning and this image for the context.",
+    "screenshotLinux": "linux/settings-keyboard-shortcuts-page-12.png"
   },
   "commands.fileOpenTerminalHere.label": "Open terminal here",
   "@commands.fileOpenTerminalHere.label": {

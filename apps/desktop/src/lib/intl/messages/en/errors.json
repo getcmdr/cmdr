@@ -668,7 +668,8 @@
   "@errors.listing.couldntReadUnknown.suggestion": {
     "description": "Recovery suggestion for an unknown read problem. Markdown bullet list. The macOS branch names \"Disk Utility\" and its \"First Aid\" button, which macOS localizes: use the ones your language's macOS shows (check the reference pile or the app bundle). The Windows branch quotes File Explorer's **Properties** and its **Tools > Check**: use the labels your language's Windows shows. The Linux branch names no app. The screenshot shows the macOS wording.",
     "screenshot": "error-message-example.png",
-    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is.",
+    "screenshotLinux": "linux/error-message-example.png"
   },
   "@errors.listing.couldntReadUnknown.title": {
     "description": "Title of the listing error panel for an unclassified read problem (serious). Plain text. Uses a contraction (\"Couldn't\").",
@@ -2714,7 +2715,8 @@
     "placeholders": {
       "count": "how many top-level items the OS turned down, a raw number that picks the plural branch and shows as # (for example 7)"
     },
-    "screenshot": "transfer-error-trash_refused.png"
+    "screenshot": "transfer-error-trash_refused.png",
+    "screenshotLinux": "linux/transfer-error-trash_refused.png"
   },
   "errors.write.trashRefused.message.locked": "{count, plural, one {macOS won’t move locked items, so # item stayed where it was.} other {macOS won’t move locked items, so # items stayed where they were.}}",
   "errors.write.trashRefused.message.folderNotWritable": "{count, plural, one {Cmdr isn’t allowed to change the folder holding # item, so it stayed where it was.} other {Cmdr isn’t allowed to change the folder holding # items, so they stayed where they were.}}",
@@ -2766,7 +2768,8 @@
   "errors.write.trashRefused.suggestion.notPermitted": "{platform, select, macos {The items may sit somewhere macOS keeps to itself. Finder can sometimes still move them, since it can ask for your password.} windows {The items may sit somewhere Windows keeps to itself. File Explorer can sometimes still move them, since it can ask for administrator permission.} other {The items may sit somewhere only an administrator can change. Check the folder’s permissions, or ask whoever manages this computer.}}",
   "@errors.write.trashRefused.suggestion.notPermitted": {
     "description": "Recovery suggestion for a permission-shaped trash refusal that Cmdr couldn't pin on anything more specific (a Locked item, an unchangeable folder, and the other known causes have their own suggestions). Plain text. Deliberately does NOT say \"try again\": retrying cannot change a permission refusal. \"somewhere macOS keeps to itself\" (and Windows, in its branch) means a location behind the operating system's own protection; keep it plain rather than naming an OS feature. The second sentence points at the OS's file manager because it can ask for the user's password or for administrator permission to move an item, which Cmdr can't: Finder in the macOS branch (use whatever your locale's macOS calls it), File Explorer in the Windows branch (Windows' own name for it in your language). The Linux branch points at the folder's permissions instead. The screenshot shows the macOS wording.",
-    "screenshot": "transfer-error-trash_refused.png"
+    "screenshot": "transfer-error-trash_refused.png",
+    "screenshotLinux": "linux/transfer-error-trash_refused.png"
   },
   "errors.write.trashRefused.suggestion.locked": "To move them, unlock them first in Finder: Get Info, then uncheck Locked.",
   "errors.write.trashRefused.suggestion.folderNotWritable": "{platform, select, macos {To move them, you need permission to change their folder. Finder shows who can in the folder’s Get Info, under Sharing & Permissions.} windows {To move them, you need permission to change their folder. File Explorer shows who can in the folder’s Properties, under Security.} other {To move them, you need permission to change their folder. Your file manager shows who can in the folder’s properties, under Permissions.}}",
@@ -2987,7 +2990,8 @@
   "errors.write.permissionDenied.suggestion.delete": "{platform, select, macos {Check that you have write access to the parent folder. The file may be locked. Unlock it in Finder (Get Info > uncheck Locked) and try again.} windows {Check that you have write access to the parent folder. The file may be read-only: in File Explorer, open its Properties, clear “Read-only”, and try again.} other {Check that you have write access to the parent folder. The file may be protected. Check its permissions (e.g. via chmod or your file manager) and try again.}}",
   "@errors.write.permissionDenied.suggestion.delete": {
     "description": "Recovery suggestion for a permission failure during delete/trash. Plain text. In the macOS branch, Apple localizes both \"Get Info\" (the Finder menu command) and \"Locked\" (the checkbox in its Info window), so write the menu path with your locale's Finder wording, and \"Finder\" as your locale's macOS calls it. The Windows branch quotes File Explorer's Properties and its \"Read-only\" attribute: use the names your language's Windows shows. The Linux branch keeps chmod, a command, as-is. The screenshot shows the macOS wording.",
-    "screenshot": "transfer-error-permission_denied.png"
+    "screenshot": "transfer-error-permission_denied.png",
+    "screenshotLinux": "linux/transfer-error-permission_denied.png"
   },
   "errors.write.permissionDenied.suggestion.default": "Check that you have write access to the destination folder. You may need to unlock the device or change folder permissions.",
   "errors.write.permissionDenied.message.named": "{platform, select, macos {Your macOS user can’t change {folder}.} windows {Your Windows account can’t change {folder}.} other {Your user account can’t change {folder}.}}",
@@ -3023,7 +3027,8 @@
   "errors.write.permissionDenied.suggestion.systemProtected": "{platform, select, macos {macOS protects this one itself, so administrator rights won’t change it. The item may be locked: select it in Finder, choose Get Info, and uncheck Locked.} windows {Windows protects this one itself, so administrator rights alone won’t change it. System files usually belong to Windows and are best left alone.} other {The system protects this one itself, so administrator rights won’t change it. The item may carry a protection flag that has to be cleared first.}}",
   "@errors.write.permissionDenied.suggestion.systemProtected": {
     "description": "Recovery suggestion when the OS itself refused (EPERM; on macOS, System Integrity Protection, a privacy protection, or a locked item), so administrator rights would change nothing. Plain text. In the macOS branch, Apple localizes both \"Get Info\" (the Finder menu command) and \"Locked\" (the checkbox in its Info window), so write them with your locale's Finder wording. \"macOS\" and \"Windows\" are product names and stay as-is. The screenshot shows the macOS wording.",
-    "screenshot": "transfer-error-source_not_removed.png"
+    "screenshot": "transfer-error-source_not_removed.png",
+    "screenshotLinux": "linux/transfer-error-source_not_removed.png"
   },
   "@errors.write.permissionDenied.title": {
     "description": "Title of the copy/move/delete error dialog when the user lacks permission at the target location. Plain text. Uses a contraction (\"Couldn't\").",
@@ -3220,7 +3225,8 @@
   "errors.write.fileLocked.suggestion": "{platform, select, macos {Unlock it in Finder (Get Info > uncheck Locked) and try again.} windows {The file may be read-only. In File Explorer, open its Properties, clear “Read-only”, and try again.} other {The file may be protected. Check its permissions (e.g. via chmod or your file manager) and try again.}}",
   "@errors.write.fileLocked.suggestion": {
     "description": "Recovery suggestion for a locked or read-only file. Plain text. In the macOS branch, Apple localizes both \"Get Info\" (the Finder menu command) and \"Locked\" (the checkbox in its Info window), so write the menu path with your locale's Finder wording, and \"Finder\" as your locale's macOS calls it. The Windows branch quotes File Explorer's Properties and its \"Read-only\" attribute: use the names your language's Windows shows. The Linux branch keeps chmod, a command, as-is. The screenshot shows the macOS wording.",
-    "screenshot": "transfer-error-file_locked.png"
+    "screenshot": "transfer-error-file_locked.png",
+    "screenshotLinux": "linux/transfer-error-file_locked.png"
   },
   "@errors.write.fileLocked.title": {
     "description": "Title of the delete error dialog when the file is locked. Plain text.",
@@ -3568,7 +3574,8 @@
   "errors.write.homeFolderMove.message.isHome": "{platform, select, macos {Hey, your home folder lives right where it is. Move it, and your Mac will look for you in the wrong place next time you log in.} windows {Hey, your user folder lives right where it is. Move it, and Windows will look for you in the wrong place next time you sign in.} other {Hey, your home folder lives right where it is. Move it, and your computer will look for you in the wrong place next time you log in.}}",
   "@errors.write.homeFolderMove.message.isHome": {
     "description": "First part of the message when the user tries to move their own home folder. Cmdr refuses, so nothing moved. Plain text. \"Hey\" opens the sentence as a greeting, addressing the user directly. \"Look for you\" means the OS looks for the user's account files at the old location, so logging in would break (the Windows branch says \"sign in\", as Windows does). \"Home folder\" (the macOS and Linux branches) is the user's personal folder, named as macOS and the Linux file managers name it (Finder shows it under the user's name); the Windows branch says \"user folder\", Windows' name for the same folder under C:\\Users, so use the word your language's Windows uses for it. The screenshot shows the macOS wording.",
-    "screenshot": "transfer-error-home_folder-move.png"
+    "screenshot": "transfer-error-home_folder-move.png",
+    "screenshotLinux": "linux/transfer-error-home_folder-move.png"
   },
   "errors.write.homeFolderMove.message.holdsHome": "{platform, select, macos {You can’t move <code>{path}</code> because your home folder is in there, and your Mac expects to find it right where it is.} windows {You can’t move <code>{path}</code> because your user folder is in there, and Windows expects to find it right where it is.} other {You can’t move <code>{path}</code> because your home folder is in there, and your computer expects to find it right where it is.}}",
   "@errors.write.homeFolderMove.message.holdsHome": {
@@ -3584,7 +3591,8 @@
   "errors.write.homeFolderMove.suggestion.isHome": "{platform, select, macos {If you want your files somewhere else, go in there, pick what you need, and move that. Your Mac will thank you.} windows {If you want your files somewhere else, go in there, pick what you need, and move that. Your PC will thank you.} other {If you want your files somewhere else, go in there, pick what you need, and move that. Your computer will thank you.}}",
   "@errors.write.homeFolderMove.suggestion.isHome": {
     "description": "Second part of the message when the user tries to move their own home folder, right after errors.write.homeFolderMove.message.isHome. Plain text. Tells them to open the home folder and move the files they want from inside it instead. The screenshot shows the macOS wording.",
-    "screenshot": "transfer-error-home_folder-move.png"
+    "screenshot": "transfer-error-home_folder-move.png",
+    "screenshotLinux": "linux/transfer-error-home_folder-move.png"
   },
   "errors.write.homeFolderMove.suggestion.holdsHome": "If you want to move some files, be a bit more specific and pick them from inside.",
   "errors.write.homeFolderRename.title": "{platform, select, windows {Please don’t rename your user folder} other {Please don’t rename your home folder}}",
@@ -3595,7 +3603,8 @@
   "errors.write.homeFolderRename.message.isHome": "{platform, select, macos {Hey, your Mac knows your home folder by this name. Rename it, and it won’t find you next time you log in.} windows {Hey, Windows knows your user folder by this name. Rename it, and it won’t find you next time you sign in.} other {Hey, your computer knows your home folder by this name. Rename it, and it won’t find you next time you log in.}}",
   "@errors.write.homeFolderRename.message.isHome": {
     "description": "First part of the message when the user tries to rename their own home folder. Cmdr refuses, so nothing changed. Plain text. \"Hey\" opens the sentence as a greeting, addressing the user directly. \"Won't find you\" means the OS looks for the user's account files under the old name, so logging in would break (the Windows branch says \"sign in\", as Windows does). \"Home folder\" (the macOS and Linux branches) is the user's personal folder, named as macOS and the Linux file managers name it (Finder shows it under the user's name); the Windows branch says \"user folder\", Windows' name for the same folder under C:\\Users, so use the word your language's Windows uses for it. The screenshot shows the macOS wording.",
-    "screenshot": "transfer-error-home_folder-rename.png"
+    "screenshot": "transfer-error-home_folder-rename.png",
+    "screenshotLinux": "linux/transfer-error-home_folder-rename.png"
   },
   "errors.write.homeFolderRename.message.holdsHome": "{platform, select, macos {You can’t rename <code>{path}</code> because your home folder is in there, and your Mac expects to find it at this exact path.} windows {You can’t rename <code>{path}</code> because your user folder is in there, and Windows expects to find it at this exact path.} other {You can’t rename <code>{path}</code> because your home folder is in there, and your computer expects to find it at this exact path.}}",
   "@errors.write.homeFolderRename.message.holdsHome": {
@@ -3614,7 +3623,8 @@
     "placeholders": {
       "renameKey": "the key that runs Cmdr’s rename command right now, e.g. \"F2\"; the user can rebind it. A key glyph or key name, never a word."
     },
-    "screenshot": "transfer-error-home_folder-rename.png"
+    "screenshot": "transfer-error-home_folder-rename.png",
+    "screenshotLinux": "linux/transfer-error-home_folder-rename.png"
   },
   "errors.write.homeFolderRename.suggestion.isHomeWithoutKey": "{platform, select, macos {If you really need a new name, macOS has a careful way to do it in Users & Groups. It’s not a quick rename, though.} windows {Windows has no safe built-in way to rename it, so it’s best left as it is.} other {If you really need a new name, an administrator can do it carefully with usermod, signed in as another user. It’s not a quick rename, though.}}",
   "@errors.write.homeFolderRename.suggestion.isHomeWithoutKey": {
@@ -3656,7 +3666,8 @@
   "errors.write.landingNotRecorded.suggestion": "{platform, select, macos {Try again. If it keeps happening, check that your Mac’s disk has free space, then restart Cmdr.} windows {Try again. If it keeps happening, check that your PC has free space, then restart Cmdr.} other {Try again. If it keeps happening, check that your computer’s disk has free space, then restart Cmdr.}}",
   "@errors.write.landingNotRecorded.suggestion": {
     "description": "Recovery suggestion when Cmdr couldn't save its note about a replace: try the same copy or move again, and if it keeps happening, free up space on this computer's disk (where the note is saved) and restart Cmdr. \"Cmdr\" is the product name. Plain text. The screenshot shows the macOS wording.",
-    "screenshot": "transfer-error-landing_not_recorded.png"
+    "screenshot": "transfer-error-landing_not_recorded.png",
+    "screenshotLinux": "linux/transfer-error-landing_not_recorded.png"
   },
   "@errors.write.landingNotRecorded.title": {
     "description": "Title of the copy/move error dialog when Cmdr was about to replace an existing file with the newly copied one and stopped first, because it couldn't save the small safety note it keeps on this computer (the note that lets it finish the replace after a crash). Nothing was replaced. Plain text.",
@@ -3689,7 +3700,8 @@
   },
   "@errors.write.linksNotSupported.suggestion": {
     "description": "Recovery suggestion when the destination can't store a symbolic link: copy to a drive whose file system holds links (APFS or Mac OS Extended on a Mac, a Linux file system like ext4 elsewhere), or leave the link out. On Windows the destination is a FAT or exFAT drive or a share, so it suggests an NTFS drive. \"APFS\", \"ext4\", and \"NTFS\" are file system names; keep them. \"Mac OS Extended\" is a format Apple localizes in Disk Utility (the `mac-os-extended` concept holds each language's name): use Apple's name in your language. \"Cmdr\" is the product name. Plain text.",
-    "screenshot": "transfer-error-links_not_supported.png"
+    "screenshot": "transfer-error-links_not_supported.png",
+    "screenshotLinux": "linux/transfer-error-links_not_supported.png"
   },
   "errors.write.linksNeedDeveloperMode.title": "Turn on Developer Mode to copy links",
   "errors.write.linksNeedDeveloperMode.message": "Windows lets apps make symbolic links only with Developer Mode on, so Cmdr didn’t put the link at {path}. Nothing there changed.",
@@ -5076,7 +5088,8 @@
     "identicalBranches": {
       "windows": "Microsoft’s word for an app’s settings can differ from Apple’s in a translation (French Paramètres, Réglages), so Windows needs its own branch to translate."
     },
-    "screenshot": "transfer-error-smb_encryption_required.png"
+    "screenshot": "transfer-error-smb_encryption_required.png",
+    "screenshotLinux": "linux/transfer-error-smb_encryption_required.png"
   },
   "errors.listing.smbNegotiationInvalid.title": "The server didn’t confirm this connection",
   "@errors.listing.smbNegotiationInvalid.title": {

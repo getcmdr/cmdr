@@ -1287,7 +1287,8 @@
   "settings.mediaIndex.enabled.summary": "{platform, select, macos {Makes the text in your images searchable. It never leaves your Mac.} windows {Makes the text in your images searchable. It never leaves your PC.} other {Makes the text in your images searchable. It never leaves your computer.}}",
   "@settings.mediaIndex.enabled.summary": {
     "description": "Short line under the “Index image contents” switch. Says what it does and reassures the user it is on-device: the text read from images is never uploaded. \"OCR\" is not used in the copy on purpose; keep it plain. The machine is “your Mac” on macOS, “your PC” on Windows, and “your computer” on Linux.",
-    "screenshot": "settings-indexing-image-indexing.png"
+    "screenshot": "settings-indexing-image-indexing.png",
+    "screenshotLinux": "linux/settings-indexing-image-indexing.png"
   },
   "settings.mediaIndex.enabled.keywords": "image, photo, text, search, index, picture, screenshot, content",
   "@settings.mediaIndex.enabled.keywords": {
@@ -1378,7 +1379,8 @@
   "settings.mediaIndex.networkVolumes.optInHelp": "{platform, select, macos {Cmdr reads the text inside these photos so you can search it. It runs on your Mac, and the photos never leave your network.} windows {Cmdr reads the text inside these photos so you can search it. It runs on your PC, and the photos never leave your network.} other {Cmdr reads the text inside these photos so you can search it. It runs on your computer, and the photos never leave your network.}}",
   "@settings.mediaIndex.networkVolumes.optInHelp": {
     "description": "Help text shown under a network drive once its indexing is turned on. Reassures the user the work is on-device and private. The machine is “your Mac” on macOS, “your PC” on Windows, and “your computer” on Linux.",
-    "screenshot": "settings-image-indexing-on-page-2.png"
+    "screenshot": "settings-image-indexing-on-page-2.png",
+    "screenshotLinux": "linux/settings-image-indexing-on.png"
   },
   "settings.mediaIndex.networkVolumes.alwaysLabel": "Always index this drive",
   "@settings.mediaIndex.networkVolumes.alwaysLabel": {
@@ -1535,7 +1537,8 @@
   "settings.mediaIndex.progress.local": "{platform, select, macos {This Mac} windows {This PC} other {This computer}}",
   "@settings.mediaIndex.progress.local": {
     "description": "Name shown for the built-in local disk in the per-drive image-indexing progress list (as opposed to a named network drive). Each system names the machine its own way: “This Mac” on macOS, “This PC” on Windows (File Explorer’s own name for it), “This computer” on Linux.",
-    "screenshot": "settings-image-indexing-importance-page-2.png"
+    "screenshot": "settings-image-indexing-importance-page-2.png",
+    "screenshotLinux": "linux/settings-image-indexing-importance.png"
   },
   "settings.mediaIndex.progress.ofTotal": "{total, plural, one {{enrichedText} of {totalText} image indexed} other {{enrichedText} of {totalText} images indexed}}",
   "@settings.mediaIndex.progress.ofTotal": {
@@ -1740,7 +1743,8 @@
   "settings.behavior.fileSystemWatching.downloadsNotifications.opt.macos": "{platform, select, macos {macOS} windows {Windows} other {System}}",
   "@settings.behavior.fileSystemWatching.downloadsNotifications.opt.macos": {
     "description": "Downloads-notification option: use the system's own notifications, named after the OS. \"macOS\" and \"Windows\" are brand names; keep them. The Linux branch says \"System\". Short toggle-button label. The screenshot shows the macOS wording.",
-    "screenshot": "settings-behavior-notifications.png"
+    "screenshot": "settings-behavior-notifications.png",
+    "screenshotLinux": "linux/settings-behavior-notifications.png"
   },
   "settings.behavior.fileSystemWatching.downloadsNotifications.opt.both": "Both",
   "@settings.behavior.fileSystemWatching.downloadsNotifications.opt.both": {
@@ -1845,7 +1849,8 @@
   "settings.behavior.fileSystemWatching.lowDiskSpaceNotifications.opt.macos": "{platform, select, macos {macOS} windows {Windows} other {System}}",
   "@settings.behavior.fileSystemWatching.lowDiskSpaceNotifications.opt.macos": {
     "description": "Low-disk-space option: use a system notification, named after the OS. \"macOS\" and \"Windows\" are brand names; keep them. The Linux branch says \"System\". Short toggle-button label. The screenshot shows the macOS wording.",
-    "screenshot": "settings-behavior-notifications.png"
+    "screenshot": "settings-behavior-notifications.png",
+    "screenshotLinux": "linux/settings-behavior-notifications.png"
   },
   "settings.behavior.fileSystemWatching.lowDiskSpaceNotifications.opt.off": "Off",
   "@settings.behavior.fileSystemWatching.lowDiskSpaceNotifications.opt.off": {
@@ -2397,7 +2402,8 @@
   "settings.developer.mcpPort.summary": "{platform, select, macos {Leave at 0 to let your Mac pick a free port.} windows {Leave at 0 to let your PC pick a free port.} other {Leave at 0 to let your computer pick a free port.}}",
   "@settings.developer.mcpPort.summary": {
     "description": "Short line under the MCP server’s Port field. \"0\" is a literal value meaning “pick one for me”; keep the digit. \"port\" is the networking term. Each branch names the machine in its OS’s word: Mac on macOS, PC on Windows, computer on Linux.",
-    "screenshot": "settings-ai-mcp-server.png"
+    "screenshot": "settings-ai-mcp-server.png",
+    "screenshotLinux": "linux/settings-ai-mcp-server.png"
   },
   "settings.developer.mcpPort.keywords": "port, network, ephemeral",
   "@settings.developer.mcpPort.keywords": {
@@ -4581,7 +4587,8 @@
     "screenshot": "settings-appearance.png",
     "identicalBranches": {
       "windows": "The link after this prefix is a Settings path on Windows (Settings > Personalization > Colors) but a plain phrase on Linux, so a language whose path wants a colon or a case ending before it needs its own Windows branch."
-    }
+    },
+    "screenshotLinux": "linux/settings-appearance.png"
   },
   "settings.appearance.appColorHintLink": "{platform, select, macos {{systemSettings} > {appearance}} windows {Settings > Personalization > Colors} other {your system appearance settings}}",
   "@settings.appearance.appColorHintLink": {
@@ -4590,7 +4597,8 @@
       "systemSettings": "the OS-localized name of the macOS \"System Settings\" app",
       "appearance": "the OS-localized name of the macOS \"Appearance\" settings pane"
     },
-    "screenshot": "settings-appearance.png"
+    "screenshot": "settings-appearance.png",
+    "screenshotLinux": "linux/settings-appearance.png"
   },
   "settings.appearance.datePreviewLabel": "Preview:",
   "@settings.appearance.datePreviewLabel": {
@@ -4918,7 +4926,8 @@
   "settings.securityLog.enabled.summary": "{platform, select, macos {A small local record of security events. It never leaves your Mac.} windows {A small local record of security events. It never leaves your PC.} other {A small local record of security events. It never leaves your computer.}}",
   "@settings.securityLog.enabled.summary": {
     "description": "Short line under the “Record security events” switch. Reassures that the record is a small file that stays on this machine. Each branch names the machine in its OS’s word: Mac on macOS, PC on Windows, computer on Linux.",
-    "screenshot": "settings-updates-page-2.png"
+    "screenshot": "settings-updates-page-2.png",
+    "screenshotLinux": "linux/settings-updates.png"
   },
   "settings.securityLog.enabled.keywords": "security, log, audit, record, events, access, privacy",
   "@settings.securityLog.enabled.keywords": {
@@ -4927,7 +4936,8 @@
   "settings.securityLog.showInFinder": "{platform, select, macos {Show in Finder} windows {Show in File Explorer} linuxGnome {Show in Files} linuxKde {Show in Dolphin} other {Show in file manager}}",
   "@settings.securityLog.showInFinder": {
     "description": "Button under the 'Record security events' switch that opens the file manager at the security event log file (or its folder when there's no file yet). Each branch names its OS's file manager: 'Finder' on macOS (the name your language's macOS shows), 'File Explorer' on Windows (Windows' name in your language), and a generic file manager on Linux. The screenshot shows the macOS wording. The `linuxGnome` branch names GNOME’s file manager, Files, and the `linuxKde` branch KDE’s, Dolphin: use the names those desktops give them in your language (GNOME translates “Files”, KDE keeps “Dolphin”).",
-    "screenshot": "settings-updates-page-2.png"
+    "screenshot": "settings-updates-page-2.png",
+    "screenshotLinux": "linux/settings-updates.png"
   },
   "settings.updates.showSecurityLog.keywords": "security, log, audit, events, file, open, reveal, show, folder, location",
   "@settings.updates.showSecurityLog.keywords": {
@@ -5013,7 +5023,8 @@
   "settings.updates.emailPrivacyNote": "{platform, select, macos {Stored only on your Mac. We never send it together with your usage stats, so those can’t be tied back to you. Used only to reach out and to optionally attach to a report you send. To stop getting emails, use the unsubscribe link in any message we send.} windows {Stored only on your PC. We never send it together with your usage stats, so those can’t be tied back to you. Used only to reach out and to optionally attach to a report you send. To stop getting emails, use the unsubscribe link in any message we send.} other {Stored only on your computer. We never send it together with your usage stats, so those can’t be tied back to you. Used only to reach out and to optionally attach to a report you send. To stop getting emails, use the unsubscribe link in any message we send.}}",
   "@settings.updates.emailPrivacyNote": {
     "description": "Privacy note under the beta-email field, reassuring the user about how the email is stored and used. The macOS branch's \"Mac\" is the Apple computer brand name; keep it. The Windows branch says \"PC\" and the Linux branch \"computer\". \"stats\" = statistics. The screenshot shows the macOS wording.",
-    "screenshot": "settings-updates.png"
+    "screenshot": "settings-updates.png",
+    "screenshotLinux": "linux/settings-updates.png"
   },
   "settings.logging.openLogFile": "Open log file",
   "@settings.logging.openLogFile": {
@@ -5219,7 +5230,8 @@
     "identicalBranches": {
       "windows": "Microsoft’s word for an app’s settings can differ from Apple’s in a translation (French Paramètres, Réglages), so Windows needs its own branch to translate."
     },
-    "screenshot": "settings-appearance.png"
+    "screenshot": "settings-appearance.png",
+    "screenshotLinux": "linux/settings-keyboard-shortcuts.png"
   },
   "settings.window.loading": "Loading settings…",
   "@settings.window.loading": {
@@ -5352,12 +5364,14 @@
   "settings.dataWipe.card": "{platform, select, macos {Your data on this Mac} windows {Your data on this PC} other {Your data on this computer}}",
   "@settings.dataWipe.card": {
     "description": "Heading of a card in Settings > Updates & privacy that holds the button deleting everything Cmdr has stored on this computer. Sentence case. The screenshot shows the macOS wording.",
-    "screenshot": "settings-updates-page-2.png"
+    "screenshot": "settings-updates-page-2.png",
+    "screenshotLinux": "linux/settings-updates.png"
   },
   "settings.dataWipe.description": "{platform, select, macos {Delete everything Cmdr keeps on this Mac: settings, saved passwords, histories, indexes, and downloaded models. Cmdr quits afterwards.} windows {Delete everything Cmdr keeps on this PC: settings, saved passwords, histories, indexes, and downloaded models. Cmdr closes afterwards.} other {Delete everything Cmdr keeps on this computer: settings, saved passwords, histories, indexes, and downloaded models. Cmdr quits afterwards.}}",
   "@settings.dataWipe.description": {
     "description": "Explanation under that heading, beside the delete button. It describes what the button does; it isn’t an instruction to the user, so a descriptive form (“Deletes everything…”) is fine. \"Cmdr\" is the app's name; don't translate it. The screenshot shows the macOS wording.",
-    "screenshot": "settings-updates-page-2.png"
+    "screenshot": "settings-updates-page-2.png",
+    "screenshotLinux": "linux/settings-updates.png"
   },
   "settings.dataWipe.button": "Delete all Cmdr data",
   "@settings.dataWipe.button": {

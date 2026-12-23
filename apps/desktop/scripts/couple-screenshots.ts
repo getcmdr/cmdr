@@ -30,6 +30,11 @@
  * the report doesn't have). `desktop-message-screenshots-fresh` maps those
  * codes; any other non-zero code means the script itself failed.
  *
+ * A system beside macOS (Linux: `capture-platforms.ts`) has a report, pictures, and
+ * a twin field of its own (`@key.screenshotLinux`). The same run couples those after
+ * the macOS pass, from their own tracked inputs, so neither set can move the other
+ * (`supplement-coupling.ts`).
+ *
  * The `@key` metadata (including `screenshot` and `screenshotNote`) is stripped
  * by the runtime and by `gen-message-keys.ts`, so this never changes rendered
  * output or the key union.
@@ -78,6 +83,8 @@ import {
   placeKeys,
 } from './screenshot-placement.ts'
 import { setTwinField } from './catalog-twin-field.ts'
+import { SUPPLEMENT_PLATFORMS } from './capture-platforms.ts'
+import { coupleSupplementPlatform } from './supplement-coupling-files.ts'
 import {
   buildCoverageReport,
   buildSurfaceReview,
@@ -668,11 +675,20 @@ function main() {
     removedKeys,
   } = coupleAllFiles(byFile, messagesDir, checkOnly)
 
+  // The other systems' own pictures, after the macOS pass wrote its twins.
+  const supplements = SUPPLEMENT_PLATFORMS.map((platform) =>
+    coupleSupplementPlatform(platform, messagesRoot, english, checkOnly),
+  )
+
   if (checkOnly) {
+    staleForCheck.push(...supplements.flatMap(({ stale }) => stale))
     // Read against the catalogs as committed: a screenshot the report lacks is a
     // break for as long as a twin still names it.
     const findings = [
       ...findStructuralProblems(report, allKeys, screenshotByKey, REPRESENTATIVE_SCREENSHOTS, shows),
+      ...supplements
+        .flatMap((supplement) => supplement.unknownScreenshots)
+        .map((unknown): StructuralFinding => ({ kind: 'unknownScreenshot', ...unknown })),
       ...invalidVisibility,
     ]
     // Removed keys ride along in the summary but never raise the exit code on
@@ -749,7 +765,8 @@ function main() {
   // but the coverage report is rendered from scratch and its reflowed prose and
   // padded tables are oxfmt's call, not ours; without this the next `pnpm check`
   // fails on a file nobody hand-edited.
-  const toFormat = [...changedFiles, coveragePath, ocrPath]
+  const supplementFiles = supplements.flatMap((supplement) => supplement.changedFiles)
+  const toFormat = [...new Set([...changedFiles, coveragePath, ocrPath, ...supplementFiles])]
   const res = spawnSync('pnpm', ['exec', 'oxfmt', ...toFormat], { cwd: desktopDir, stdio: 'inherit' })
   if (res.status !== 0) {
     console.warn('oxfmt did not exit cleanly; run `pnpm exec oxfmt` on the changed files manually.')

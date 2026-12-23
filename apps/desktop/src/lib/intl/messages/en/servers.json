@@ -790,7 +790,8 @@
   "servers.sheet.remember": "{platform, select, macos {Remember in Keychain} windows {Remember password} linuxKde {Remember in KDE Wallet} other {Remember in keyring}}",
   "@servers.sheet.remember": {
     "description": "Checkbox that stores the secret in the system's password store: a password, or an S3 secret access key, so keep the wording protocol-neutral. The macOS branch names the Keychain, which the OS ships translated (use the name your language's macOS uses); the Windows branch says only “Remember password”, as Windows sign-in dialogs do; the Linux branch names the keyring. The screenshot shows the macOS wording. The `linuxKde` branch names KDE’s password store, KDE Wallet: use the name KDE’s own translation gives it in your language.",
-    "screenshot": "network-sign-in-sheet.png"
+    "screenshot": "network-sign-in-sheet.png",
+    "screenshotLinux": "linux/network-sign-in-sheet.png"
   },
   "servers.sheet.connectionModeLegend": "How to connect",
   "@servers.sheet.connectionModeLegend": {
@@ -1108,7 +1109,8 @@
     "placeholders": {
       "host": "the server’s hostname or address, like \"testnas.local\""
     },
-    "screenshot": "server-sign-in-certificate-first-contact.png"
+    "screenshot": "server-sign-in-certificate-first-contact.png",
+    "screenshotLinux": "linux/server-sign-in-certificate-first-contact.png"
   },
   "servers.certificate.firstContactBody": "Home servers often make their own certificate. Check the fingerprint below against the one your server shows, then trust it.",
   "@servers.certificate.firstContactBody": {

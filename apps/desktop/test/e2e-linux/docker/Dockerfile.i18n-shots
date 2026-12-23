@@ -1,0 +1,23 @@
+# The translator capture's layer over the E2E image: what a picture needs and a test doesn't.
+#
+# Its own image, not lines in `Dockerfile.base`, so the test lane keeps its size and its fonts (a new
+# default font would move every layout the specs measure). Docker's layer cache makes it free after
+# the first run; `e2e-linux.sh --i18n-shots` builds it.
+
+ARG BASE_IMAGE=cmdr-e2e:latest
+FROM ${BASE_IMAGE}
+
+# - fonts-adwaita-sans: GNOME's interface font, so a text takes the room it takes for a GNOME user.
+#   GTK learns of it from the settings file below: no GNOME session runs here to say so.
+# - fonts-noto-color-emoji: without it an emoji is an empty box.
+# - tesseract-ocr: reads the finished pictures (`scripts/screenshot-ocr.ts`).
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    fonts-adwaita-sans \
+    fonts-noto-color-emoji \
+    tesseract-ocr \
+    tesseract-ocr-eng \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN mkdir -p /etc/gtk-3.0 && printf '[Settings]\ngtk-font-name=Adwaita Sans 11\n' > /etc/gtk-3.0/settings.ini
+
+COPY --chmod=755 launch-alone.sh /launch-alone.sh

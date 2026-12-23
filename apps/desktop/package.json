@@ -55,6 +55,7 @@
     "i18n:couple": "node scripts/couple-screenshots.ts",
     "i18n:shots": "node scripts/i18n-capture.ts && node scripts/couple-screenshots.ts",
     "i18n:shots:no-couple": "node scripts/i18n-capture.ts",
+    "i18n:shots:linux": "./scripts/e2e-linux.sh --i18n-shots && node scripts/publish-screenshots.ts linux && node scripts/couple-screenshots.ts",
     "i18n:shots:overflow": "node scripts/i18n-capture.ts --locale en-XA"
   },
   "license": "SEE LICENSE IN LICENSE",

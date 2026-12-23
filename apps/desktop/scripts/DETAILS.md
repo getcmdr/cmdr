@@ -92,6 +92,9 @@ command and the fingerprint inputs stay in Go (`scripts/check/checks/e2e-build.g
 disagree about staleness, and no entry point (`i18n:shots`, `i18n:shots:no-couple`, `i18n:shots:overflow`,
 `marketing:shots`) can launch an old binary.
 
+The Linux capture (`pnpm i18n:shots:linux`) follows the same rule on its own lane: `e2e-linux.sh` builds the Linux
+lane's binary in Docker, always, and hands it over in `TAURI_BINARY`. `capture-host.ts` is where the two systems part.
+
 One binary serves both runs. Every E2E build carries the capture instrumentation inert, and the launch turns it into a
 capture with `CMDR_I18N_CAPTURE=1` beside `CMDR_E2E_MODE=1` (`src/lib/app-mode.ts`). The lane also runs the capture's
 staging on that binary, with no camera and no `CMDR_I18N_CAPTURE`: `test/e2e-playwright/DETAILS.md` § "The i18n
