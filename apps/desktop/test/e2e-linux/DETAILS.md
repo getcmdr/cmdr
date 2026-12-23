@@ -41,7 +41,9 @@ the pictures into the store and write the couplings. What the pictures are for, 
 - **What no flag can hide, the harness pins**, for these runs only (`i18n-capture-steady.ts`): the host disk's size, and
   a caret or a spinner mid-move. ❌ Don't mount a tmpfs on `/tmp` for a fixed disk size instead: the panes then sit on
   no volume the app lists, and the drive badges and the staged error pane never show.
-- **Two runs write the same pictures**, byte for byte, unless the UI changed.
+- **Two runs write the same pictures**, byte for byte, unless the UI changed or the shutter met a pane whose folder
+  sizes were still being counted (two of 40 pictures differed that way on a 4-core cloud machine, 2026-12-23). The diff
+  is then a few hashes and sizes in `ocr-text.json`, and no coupling moves.
 - **The webview photographs itself** (WebKitGTK's `snapshot()`, through the Playwright plugin), so nothing on the
   display, covered or not, reaches a picture, and the front-position rules of the Mac capture don't apply.
 
