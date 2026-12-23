@@ -70,10 +70,15 @@ pub fn move_to_trash_sync(path: &Path) -> Result<Option<PathBuf>, MutationError>
         .ok()
         .filter(fs::Metadata::is_file)
         .map(|m| m.len());
-    if bin::verdict(&plain, file_size) == Bin::WouldDeleteForGood {
+    let no_bin = match bin::verdict(&plain, file_size) {
+        Bin::Takes => None,
+        Bin::KeepsNone => Some("this drive keeps no Recycle Bin (not a fixed disk, or its bin is turned off)"),
+        Bin::PastLimit => Some("the item is past the Recycle Bin's size limit"),
+    };
+    if let Some(detail) = no_bin {
         return Err(MutationError::TrashRefused {
             reason: TrashRefusalKind::NoTrashForVolume,
-            detail: "no Recycle Bin here can take it (not a fixed disk, the bin turned off, or the item past its size limit)".into(),
+            detail: detail.into(),
             codes: None,
         });
     }

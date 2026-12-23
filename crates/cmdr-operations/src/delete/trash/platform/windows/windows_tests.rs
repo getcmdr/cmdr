@@ -214,7 +214,7 @@ fn the_sink_vetoes_a_delete_the_shell_would_not_recycle() {
     let result = shell::recycle(&through_share);
 
     assert!(
-        matches!(result, Err(shell::Refusal::NoRecycleBin)),
+        matches!(result, Err(shell::Refusal::NoRecycleBin(_))),
         "{:?}",
         result.as_ref().err()
     );

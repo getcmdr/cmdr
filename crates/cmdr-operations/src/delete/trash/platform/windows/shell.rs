@@ -43,18 +43,56 @@ pub(super) enum Recycled {
 pub(super) enum Refusal {
     /// The Shell would have deleted it for good: its drive has no Recycle Bin, or the
     /// bin can't take it. Our sink stopped it.
-    NoRecycleBin,
+    NoRecycleBin(Veto),
     /// The Shell's own answer for this item, an `HRESULT`.
     Refused(HRESULT),
     /// A COM call before the delete failed (no Shell, a path it can't parse).
     Setup(HRESULT),
 }
 
+/// Which of the sink's two triggers stopped a delete.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum VetoTrigger {
+    /// The first announcement came without `TSF_DELETE_RECYCLE_IF_POSSIBLE`.
+    NotRecycling,
+    /// The Shell announced another delete after the first.
+    SecondAnnouncement,
+}
+
+/// What the Shell had said when the sink stopped it, for the log and the refusal's detail.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct Veto {
+    pub(super) trigger: VetoTrigger,
+    /// The vetoed announcement's `TRANSFER_SOURCE_FLAGS`.
+    pub(super) flags: u32,
+    /// The first announcement's flags, the same as `flags` when that's the vetoed one.
+    pub(super) first_flags: u32,
+    /// What the Shell answered for the first announcement, when it had answered.
+    pub(super) first_result: Option<HRESULT>,
+    /// Whether the vetoed item is the one we asked for (❌ a folder's child isn't).
+    pub(super) same_item: bool,
+}
+
+impl fmt::Display for Veto {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let what = match self.trigger {
+            VetoTrigger::NotRecycling => "announced without the recycle flag",
+            VetoTrigger::SecondAnnouncement if self.same_item => "announced a second time",
+            VetoTrigger::SecondAnnouncement => "another item announced",
+        };
+        write!(f, "{what}, flags {:#x}, first {:#x}", self.flags, self.first_flags)?;
+        match self.first_result {
+            Some(hr) => write!(f, " answered {:#010x}", hr.0 as u32),
+            None => f.write_str(" unanswered"),
+        }
+    }
+}
+
 impl Refusal {
     /// The typed reason the UI words, from the Shell's code, ❌ never its message.
     pub(super) fn kind(self) -> TrashRefusalKind {
         match self {
-            Self::NoRecycleBin => TrashRefusalKind::NoTrashForVolume,
+            Self::NoRecycleBin(_) => TrashRefusalKind::NoTrashForVolume,
             Self::Refused(hr) => refusal_kind_of(hr),
             Self::Setup(_) => TrashRefusalKind::Other,
         }
@@ -64,7 +102,12 @@ impl Refusal {
 impl fmt::Display for Refusal {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::NoRecycleBin => f.write_str("no Recycle Bin can take it, and Windows would have deleted it for good"),
+            Self::NoRecycleBin(veto) => {
+                write!(
+                    f,
+                    "no Recycle Bin can take it, and Windows would have deleted it for good [{veto}]"
+                )
+            }
             Self::Refused(hr) => write!(f, "the Shell refused it [HRESULT {:#010x}]", hr.0 as u32),
             Self::Setup(hr) => write!(f, "the Shell couldn't start the move [HRESULT {:#010x}]", hr.0 as u32),
         }
@@ -115,6 +158,7 @@ fn recycle_in_this_apartment(plain: &Path) -> Result<Recycled, Refusal> {
     let verdict = Rc::new(RefCell::new(Verdict::default()));
     let sink: IFileOperationProgressSink = DeleteSink {
         verdict: Rc::clone(&verdict),
+        asked: plain.to_path_buf(),
     }
     .into();
 
@@ -134,8 +178,8 @@ fn recycle_in_this_apartment(plain: &Path) -> Result<Recycled, Refusal> {
     };
 
     let verdict = verdict.borrow();
-    if verdict.vetoed {
-        return Err(Refusal::NoRecycleBin);
+    if let Some(veto) = verdict.vetoed {
+        return Err(Refusal::NoRecycleBin(veto));
     }
     if let Some(hr) = verdict.result.filter(|hr| hr.is_err()) {
         return Err(Refusal::Refused(hr));
@@ -189,9 +233,10 @@ impl Drop for Apartment {
 #[derive(Default)]
 struct Verdict {
     /// The Shell announced a delete it wouldn't recycle, and the sink stopped it.
-    vetoed: bool,
-    /// How many deletes the Shell announced (`PreDeleteItem`): one, for an item that moves whole.
-    announced: u32,
+    vetoed: Option<Veto>,
+    /// The first delete the Shell announced (`PreDeleteItem`), by its flags: the only one, for
+    /// an item that moves whole.
+    first_flags: Option<u32>,
     /// The delete's own result, from `PostDeleteItem`.
     result: Option<HRESULT>,
     /// The item it became in the Recycle Bin.
@@ -201,6 +246,8 @@ struct Verdict {
 #[implement(IFileOperationProgressSink)]
 struct DeleteSink {
     verdict: Rc<RefCell<Verdict>>,
+    /// The item we asked for, a plain path.
+    asked: PathBuf,
 }
 
 impl IFileOperationProgressSink_Impl for DeleteSink_Impl {
@@ -282,14 +329,24 @@ impl IFileOperationProgressSink_Impl for DeleteSink_Impl {
     /// the Shell fell back to a folder's children, which it does when the folder can't move
     /// whole (verified on Windows 10 22H2: a folder past the bin's limit came back
     /// `COPYENGINE_S_NOT_HANDLED`, then its file was announced with no recycle flag).
-    fn PreDeleteItem(&self, dwflags: u32, _psiitem: Ref<'_, IShellItem>) -> windows::core::Result<()> {
+    fn PreDeleteItem(&self, dwflags: u32, psiitem: Ref<'_, IShellItem>) -> windows::core::Result<()> {
         let mut verdict = self.verdict.borrow_mut();
-        verdict.announced += 1;
-        if dwflags & TSF_DELETE_RECYCLE_IF_POSSIBLE.0 as u32 == 0 || verdict.announced > 1 {
-            verdict.vetoed = true;
-            return Err(HRESULT::from_win32(ERROR_CANCELLED.0).into());
-        }
-        Ok(())
+        let trigger = match verdict.first_flags {
+            Some(_) => VetoTrigger::SecondAnnouncement,
+            None if dwflags & TSF_DELETE_RECYCLE_IF_POSSIBLE.0 as u32 == 0 => VetoTrigger::NotRecycling,
+            None => {
+                verdict.first_flags = Some(dwflags);
+                return Ok(());
+            }
+        };
+        verdict.vetoed = Some(Veto {
+            trigger,
+            flags: dwflags,
+            first_flags: verdict.first_flags.unwrap_or(dwflags),
+            first_result: verdict.result,
+            same_item: psiitem.as_ref().and_then(file_system_path).as_deref() == Some(&*self.asked),
+        });
+        Err(HRESULT::from_win32(ERROR_CANCELLED.0).into())
     }
 
     fn PostDeleteItem(

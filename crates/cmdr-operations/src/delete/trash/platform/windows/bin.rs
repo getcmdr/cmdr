@@ -22,9 +22,10 @@ use cmdr_local::recycle_bin::drive_bin;
 pub(super) enum Bin {
     /// It takes it.
     Takes,
-    /// There's no bin that would keep it: the drive keeps none (`cmdr_local::recycle_bin`), or
-    /// the item is bigger than its limit.
-    WouldDeleteForGood,
+    /// The drive keeps none (`cmdr_local::recycle_bin`), so the Shell would delete it for good.
+    KeepsNone,
+    /// The item is bigger than the bin's limit, so the Shell would delete it for good.
+    PastLimit,
 }
 
 /// What the bin of the drive holding `plain` does with an item of `size` bytes (`None`
@@ -32,7 +33,7 @@ pub(super) enum Bin {
 /// and the sink vetoes that).
 pub(super) fn verdict(plain: &Path, size: Option<u64>) -> Bin {
     let Some(bin) = drive_bin(plain) else {
-        return Bin::WouldDeleteForGood;
+        return Bin::KeepsNone;
     };
     let Some(size) = size else {
         return Bin::Takes;
@@ -41,7 +42,7 @@ pub(super) fn verdict(plain: &Path, size: Option<u64>) -> Bin {
     // a 5,831 MiB file into a 5,831 MB bin landed, one 1 MiB bigger was deleted for good).
     match bin.limit_bytes() {
         Some(limit) if size <= limit => Bin::Takes,
-        _ => Bin::WouldDeleteForGood,
+        _ => Bin::PastLimit,
     }
 }
 
