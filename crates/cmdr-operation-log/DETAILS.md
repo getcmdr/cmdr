@@ -782,6 +782,31 @@ On a stop, what was held back is recorded as `InUse` (it was), and the item the 
 in-flight reversals use the same waits: `crates/cmdr-operations/src/transfer/DETAILS.md` § "What a reversal does with
 that identity".
 
+### A rotation comes back whole, or stays
+
+A batch rename swaps two names (or turns a longer cycle, or changes only a name's case) through a private name,
+`.cmdr-bulk-rename-…`, and journals each hop. The undo runs the hops backwards, so its first one puts an item back on
+the private name and its last one takes it off again. When an item in between can't go back (edited since, held by
+another app), the last hop finds its place taken. Without a guard the item stays on the private name, hidden: after a
+swap of two files, editing one and pressing undo made the other disappear from the pane.
+
+So `src/rollback/rotation.rs` holds a rotation's rows, with their results, until its last hop:
+
+- **It's home**: every row is booked as it went.
+- **It isn't**: every hop already undone is done again the other way round, newest first, through the same checks and
+  retries as any undo (`go_forward_again` reverses the flipped row). Each item is back under the name it had before the
+  undo, and booked once, with a reason. The refused last hop is ❌ not booked, or the report would name the private name
+  and count one item twice; its row stays `done`, so "Roll back the rest" takes it.
+- **Its item never went onto the private name** (it was the one held): the last hop isn't tried at all. Tried, it would
+  find another item at its old name and be booked as already gone, and a later undo would strand the item.
+- **The undo stops, or a selection leaves the last hop out**: the same way back, and after a stop nothing is booked for
+  the items that went there and back.
+
+A rotation's rows are consecutive, and each hop goes back to the name the one before it left, which is how a row that
+isn't part of it is told apart. A quit in the middle can still leave an item on the private name; its rows are all
+unbooked then, so undoing again brings it home. Pinned by
+`crates/cmdr-operations/src/rename/batch_order_tests/stuck_undo_tests.rs`.
+
 ### What counts as already gone
 
 An item a volume answers `NotFound` about (or `exists` false) is `SkipReason::AlreadyGone`, which counts as reversed:

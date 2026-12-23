@@ -27,6 +27,7 @@ use super::super::types::{
 };
 use crate::local_disk::rename_exclusive as rename_local_exclusive;
 use crate::transfer::volume::label_of;
+use cmdr_fs::staging::BULK_RENAME_TEMP_PREFIX;
 use cmdr_fs::twin_path;
 use cmdr_fs::volume::LaneKey;
 use cmdr_operation_log::types::{ExecutionStatus, Initiator, OpKind};
@@ -619,7 +620,7 @@ impl Temporary {
 /// no folder, or one the name can't join.
 fn temporary_beside(source: &AppPath, row_id: &str) -> Option<AppPathBuf> {
     let folder = twin_path::folder_of_app(source)?;
-    let name = format!(".cmdr-bulk-rename-{row_id}-{}", Uuid::new_v4());
+    let name = format!("{BULK_RENAME_TEMP_PREFIX}{row_id}-{}", Uuid::new_v4());
     crate::wire_paths::app_child(folder, &name).ok()
 }
 

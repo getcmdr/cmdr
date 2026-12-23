@@ -117,6 +117,13 @@ pub const STAGING_DIR_PREFIX: &str = ".cmdr-staging-";
 /// says which folder it was: `album.cmdr-deleting-<uuid>`.
 pub const STAGING_DELETING_MARKER: &str = ".cmdr-deleting-";
 
+/// Names the item a batch rename parks for a moment, so two names can swap or change only
+/// their case (`crates/cmdr-operations/src/rename/bulk.rs`).
+///
+/// ❗ Not scratch: it's a person's own file or folder, whole, so ❌ no sweep, hiding rule, or
+/// check here may ever match it. It's in this list so the undo can recognize one.
+pub const BULK_RENAME_TEMP_PREFIX: &str = ".cmdr-bulk-rename-";
+
 /// Whether `name` is one of Cmdr's scratch files.
 ///
 /// Matches on the file NAME, so pass `path.file_name()`, never a whole path: a

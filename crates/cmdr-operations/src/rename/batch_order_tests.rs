@@ -22,6 +22,8 @@ use crate::testing::{TestOperationLog, TestOperations, app_path_of};
 use crate::transfer::volume::{FaultyOp, FaultyVolume};
 use crate::types::WriteSourceItemDoneEvent;
 
+mod stuck_undo_tests;
+
 const WAIT: Duration = Duration::from_secs(6);
 const DRIVE: &str = "batch-order-drive";
 

@@ -439,6 +439,7 @@ pub async fn execute_rollback_with_selection(
     };
     let mut waits = InUseWaits::default();
     let mut held_back = HeldBack::default();
+    let mut rotations = Rotations::default();
     let mut sweep = FolderSweep {
         volumes,
         writer,
@@ -541,16 +542,27 @@ pub async fn execute_rollback_with_selection(
                 stand.announce(runner, Some(&unit));
             }
             let mut last_try = LastTry::default();
-            let result = reverse_with_retries(
+            let hands = Hands {
                 volumes,
                 runner,
-                original.kind,
-                &unit,
-                &mut originals,
-                &mut last_try,
-                &mut waits,
-            )
-            .await;
+                originals: &mut originals,
+                waits: &mut waits,
+            };
+            rotations.meet(original.kind, &unit, hands, &mut acc).await;
+            let result = if rotations.has_nothing_to_bring_home(&unit) {
+                ItemResult::Skipped(SkipReason::RestoreTargetOccupied)
+            } else {
+                reverse_with_retries(
+                    volumes,
+                    runner,
+                    original.kind,
+                    &unit,
+                    &mut originals,
+                    &mut last_try,
+                    &mut waits,
+                )
+                .await
+            };
             // A stop observed INSIDE an item (a cancel during a cross-volume stream)
             // ends the run instead of recording a skip: nothing was left behind for a
             // reason the skip column exists to explain, and an unrecorded item is one
@@ -567,13 +579,28 @@ pub async fn execute_rollback_with_selection(
             if credits {
                 stand.credit(&unit);
             }
-            acc.record(&unit, result);
+            let hands = Hands {
+                volumes,
+                runner,
+                originals: &mut originals,
+                waits: &mut waits,
+            };
+            rotations.settle(unit, result, hands, &mut acc).await;
         }
         // Flush this page's side-effects durably (bounded memory: never buffer the
         // whole op's inverse rows; and a crash mid-stream leaves the inverse op's
         // recorded outcomes for the reconcile to read).
         acc.flush(writer, inverse_op_id, &original.operation_id());
     }
+
+    // Whatever ended the loop, ❌ never leave an item under a rotation's private name.
+    let hands = Hands {
+        volumes,
+        runner,
+        originals: &mut originals,
+        waits: &mut waits,
+    };
+    rotations.abandon(canceled || read_failed, hands, &mut acc).await;
 
     // What something else held gets its last try here, before the folders that would
     // otherwise stay for it. After a stop or an unread page nothing is tried any more, but
@@ -713,6 +740,7 @@ mod order;
 mod originals;
 mod page;
 mod reconcile;
+mod rotation;
 mod runner;
 mod self_collision;
 mod skips;
@@ -737,6 +765,7 @@ pub use order::undo_order;
 use originals::{OriginalChecks, PackedOriginals};
 use page::admit_page;
 pub use reconcile::reconcile_rolling_back_on_open;
+use rotation::{Hands, Rotations};
 use runner::ProgressStand;
 pub use runner::{ActRefusal, InverseAct, RollbackProgress, RollbackRunner, VolumeLookup};
 use self_collision::is_self_collision;

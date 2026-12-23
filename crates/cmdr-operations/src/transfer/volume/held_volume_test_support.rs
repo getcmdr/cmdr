@@ -54,6 +54,18 @@ impl HeldVolume {
         self.holding(path, usize::MAX, busy_error())
     }
 
+    /// [`Self::holding_for_good`] from now on, for a path the cell used before.
+    pub(crate) fn hold_for_good(&self, path: &str) {
+        self.held
+            .lock_ignore_poison()
+            .insert(path.to_string(), (usize::MAX, busy_error()));
+    }
+
+    /// Whatever held `path` lets it go.
+    pub(crate) fn let_go(&self, path: &str) {
+        self.held.lock_ignore_poison().remove(path);
+    }
+
     pub(crate) fn on_refusal(mut self, act: impl Fn(&InMemoryVolume, usize) + Send + Sync + 'static) -> Self {
         self.on_refusal = Some(Box::new(act));
         self
