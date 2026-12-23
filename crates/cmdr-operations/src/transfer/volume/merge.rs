@@ -475,9 +475,10 @@ impl<'a> Walk<'a, '_> {
                         // ❗ Something is there that no listing showed as a folder: it came
                         // since (another extract's link), or the disk calls two names one.
                         // A link here leads out of the folder the person picked, so it's
-                        // refused, ❌ never entered.
+                        // refused, ❌ never entered. A stranger's archive has even a listed
+                        // folder asked again, right before the walk goes in.
                         if level_pre_existed
-                            && !at.found_as_a_folder
+                            && (!at.found_as_a_folder || source_volume.links_land_last())
                             && dest_volume.entry_kind(dest_path_app).await? != EntryKind::Directory
                         {
                             return Err(VolumeError::AlreadyExists(failed_path_text(dest_path_app)));
