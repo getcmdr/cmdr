@@ -63,21 +63,21 @@
   "@transfer.fileOnly.mixedMove": {
     "sourceHash": "1457a4f"
   },
-  "transfer.appearedDuringMove": "Во время перемещения в {scope, select, manyFolders {папке {folderName} и других исходных папках} other {папке {folderName}}} {count, plural, one {появился {countText} объект, и он остался там} few {появились {countText} объекта, и они остались там} many {появилось {countText} объектов, и они остались там} other {появилось {countText} объекта, и они остались там}}.",
+  "transfer.appearedDuringMove": "В {scope, select, manyFolders {«{folderName}» и других исходных папках} other {«{folderName}»}} во время перемещения {count, plural, one {появился {countText} объект, и он остался там} few {появились {countText} объекта, и они остались там} many {появилось {countText} объектов, и они остались там} other {появилось {countText} объекта, и они остались там}}.",
   "@transfer.appearedDuringMove": {
-    "sourceHash": "b884882"
+    "sourceHash": "092a45f"
   },
-  "transfer.changedDuringMove": "Во время перемещения {count, plural, one {изменился {countText} объект, и он остался} few {изменились {countText} объекта, и они остались} many {изменилось {countText} объектов, и они остались} other {изменилось {countText} объекта, и они остались}} в {scope, select, manyFolders {папке {folderName} и других исходных папках} other {папке {folderName}}}.",
+  "transfer.changedDuringMove": "Во время перемещения {count, plural, one {изменился {countText} объект, и он остался} few {изменились {countText} объекта, и они остались} many {изменилось {countText} объектов, и они остались} other {изменилось {countText} объекта, и они остались}} на прежнем месте, в {scope, select, manyFolders {«{folderName}» и других исходных папках} other {«{folderName}»}}.",
   "@transfer.changedDuringMove": {
-    "sourceHash": "b446f54"
+    "sourceHash": "ac397e5"
   },
-  "transfer.unprovenDuringMove": "{count, plural, one {{countText} объект остался} few {{countText} объекта остались} many {{countText} объектов остались} other {{countText} объекта остались}} в {scope, select, manyFolders {папке {folderName} и других исходных папках} other {папке {folderName}}}: Cmdr не удалось определить, {count, plural, one {изменился ли объект} few {изменились ли объекты} many {изменились ли объекты} other {изменились ли объекты}} во время перемещения.",
+  "transfer.unprovenDuringMove": "{count, plural, one {{countText} объект остался} few {{countText} объекта остались} many {{countText} объектов остались} other {{countText} объекта остались}} на прежнем месте, в {scope, select, manyFolders {«{folderName}» и других исходных папках} other {«{folderName}»}}: Cmdr не удалось определить, {count, plural, one {изменился ли объект} few {изменились ли объекты} many {изменились ли объекты} other {изменились ли объекты}} во время перемещения.",
   "@transfer.unprovenDuringMove": {
-    "sourceHash": "192fa4f"
+    "sourceHash": "8ba6127"
   },
-  "transfer.notHeldByArchive": "{count, plural, one {{countText} объект остался} few {{countText} объекта остались} many {{countText} объектов остались} other {{countText} объекта остались}} в {scope, select, manyFolders {папке {folderName} и других исходных папках} other {папке {folderName}}}: в архиве нет {count, plural, one {тегов или других атрибутов этого объекта} few {тегов или других атрибутов этих объектов} many {тегов или других атрибутов этих объектов} other {тегов или других атрибутов этих объектов}}.",
+  "transfer.notHeldByArchive": "{count, plural, one {{countText} объект остался} few {{countText} объекта остались} many {{countText} объектов остались} other {{countText} объекта остались}} на прежнем месте, в {scope, select, manyFolders {«{folderName}» и других исходных папках} other {«{folderName}»}}: в архиве нет {count, plural, one {тегов или других атрибутов этого объекта} few {тегов или других атрибутов этих объектов} many {тегов или других атрибутов этих объектов} other {тегов или других атрибутов этих объектов}}.",
   "@transfer.notHeldByArchive": {
-    "sourceHash": "14b75bd"
+    "sourceHash": "18d8692"
   },
   "transfer.durabilityUnconfirmed": "Cmdr не удалось подтвердить, что копии полностью записаны на диск {volumeName}. Если диск отсоединили или он выходит из строя, проверьте копии, прежде чем на них полагаться.",
   "@transfer.durabilityUnconfirmed": {

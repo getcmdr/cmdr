@@ -164,50 +164,50 @@
     "screenshot": "toast-transfer-complete.png",
     "screenshotNote": "The toast Cmdr shows when an operation finishes, pictured here. Your string is another outcome of the same toast: a move to trash or a delete, a compress, some files skipped, or files that appeared during a move."
   },
-  "transfer.appearedDuringMove": "{countText} {count, plural, one {item} other {items}} appeared in {scope, select, manyFolders {{folderName} and other source folders} other {{folderName}}} during the move and {count, plural, one {stays} other {stay}} there.",
+  "transfer.appearedDuringMove": "{countText} {count, plural, one {item} other {items}} appeared in {scope, select, manyFolders {“{folderName}” and other source folders} other {“{folderName}”}} during the move and {count, plural, one {stays} other {stay}} there.",
   "@transfer.appearedDuringMove": {
     "description": "Extra sentence appended to the move-complete toast when files turned up in a source folder after Cmdr counted it (a download finishing, a sync app, an editor saving). Cmdr never copied them, so it left them where they were instead of deleting them with the rest. The move itself succeeded, so keep the tone matter-of-fact, not alarming.",
     "placeholders": {
       "countText": "number of items left behind, ready to drop into the sentence (e.g. 1,234)",
       "count": "the same number of items (decides the noun's singular/plural and the verb's agreement)",
       "scope": "\"manyFolders\" when several of the moved folders kept something, so only the first is named; anything else means one folder kept something",
-      "folderName": "the name of the source folder the items are in, e.g. Work (a name, not a path)"
+      "folderName": "the name of the folder (or the archive) the items are in, e.g. Work (a name, not a path). Quote it, and don’t call it a folder: it can be an archive’s name"
     },
     "screenshot": "toast-transfer-complete.png",
     "screenshotNote": "The toast Cmdr shows when an operation finishes, pictured here. Your string is another outcome of the same toast: a move to trash or a delete, a compress, some files skipped, or files that appeared during a move."
   },
-  "transfer.changedDuringMove": "{countText} {count, plural, one {item} other {items}} changed during the move and {count, plural, one {stays} other {stay}} in {scope, select, manyFolders {{folderName} and other source folders} other {{folderName}}}.",
+  "transfer.changedDuringMove": "{countText} {count, plural, one {item} other {items}} changed during the move and {count, plural, one {stays where it is} other {stay where they are}}, in {scope, select, manyFolders {“{folderName}” and other source folders} other {“{folderName}”}}.",
   "@transfer.changedDuringMove": {
     "description": "Extra sentence appended to the move-complete toast when someone saved over files in the source after Cmdr had already copied them (an app saving a document, a sync app updating a file). The destination got the version Cmdr copied, so Cmdr kept the newer original in the source folder instead of deleting it. Can follow the \"appeared during the move\" sentence in the same toast.",
     "placeholders": {
       "countText": "number of items kept in the source, ready to drop into the sentence (e.g. 1,234)",
       "count": "the same number of items (decides the noun's singular/plural and the verb's agreement)",
       "scope": "\"manyFolders\" when several of the moved items kept something, so only the first folder is named; anything else means one folder kept something",
-      "folderName": "the name of the source folder the items are in, e.g. Work (a name, not a path)"
+      "folderName": "the name of the folder (or the archive) the items are in, e.g. Work (a name, not a path). Quote it, and don’t call it a folder: it can be an archive’s name"
     },
     "screenshot": "toast-transfer-complete.png",
     "screenshotNote": "The toast Cmdr shows when an operation finishes, pictured here. Your string is another outcome of the same toast: a move to trash or a delete, a compress, some files skipped, or files that appeared during a move."
   },
-  "transfer.unprovenDuringMove": "{countText} {count, plural, one {item} other {items}} {count, plural, one {stays} other {stay}} in {scope, select, manyFolders {{folderName} and other source folders} other {{folderName}}}: Cmdr couldn’t tell whether {count, plural, one {it} other {they}} changed during the move.",
+  "transfer.unprovenDuringMove": "{countText} {count, plural, one {item} other {items}} {count, plural, one {stays where it is} other {stay where they are}}, in {scope, select, manyFolders {“{folderName}” and other source folders} other {“{folderName}”}}: Cmdr couldn’t tell whether {count, plural, one {it} other {they}} changed during the move.",
   "@transfer.unprovenDuringMove": {
     "description": "Sentence in the toast after the user chose \"Move into the archive\" when compressing, where the originals get deleted for good (no trash). Cmdr keeps any original that may have changed since it went into the archive, because the archive might hold an older version. This one is for files where nothing could show a change, such as on a phone that reports no file dates. Nothing went wrong and nothing is lost, so keep it calm. Can stand alone, or follow \"Delete complete: 5 files\" and transfer.changedDuringMove in the same toast; use the same words for \"changed during the move\" as there.",
     "placeholders": {
       "countText": "number of items kept in the source, ready to drop into the sentence (e.g. 1,234)",
       "count": "the same number of items (decides singular or plural for the noun, the verb, and the pronoun)",
       "scope": "\"manyFolders\" when several of the source folders kept something, so only the first is named; anything else means one folder kept something",
-      "folderName": "the name of the folder (or the archive) the items are in, e.g. Work (a name, not a path)"
+      "folderName": "the name of the folder (or the archive) the items are in, e.g. Work (a name, not a path). Quote it, and don’t call it a folder: it can be an archive’s name"
     },
     "screenshot": "toast-transfer-complete.png",
     "screenshotNote": "The toast Cmdr shows when an operation finishes, pictured here. Your string is another outcome of the same toast: a move to trash or a delete, a compress, some files skipped, or files that appeared during a move."
   },
-  "transfer.notHeldByArchive": "{countText} {count, plural, one {item} other {items}} {count, plural, one {stays} other {stay}} in {scope, select, manyFolders {{folderName} and other source folders} other {{folderName}}}: the archive doesn’t hold {count, plural, one {its} other {their}} tags or other attributes.",
+  "transfer.notHeldByArchive": "{countText} {count, plural, one {item} other {items}} {count, plural, one {stays where it is} other {stay where they are}}, in {scope, select, manyFolders {“{folderName}” and other source folders} other {“{folderName}”}}: the archive doesn’t hold {count, plural, one {its} other {their}} tags or other attributes.",
   "@transfer.notHeldByArchive": {
-    "description": "Sentence in the toast after the user chose \"Move into the archive\" when compressing, where the originals get deleted for good (no trash). Cmdr keeps any original that has something the archive has no place for: Finder tags, a Finder comment, a custom icon, a resource fork (old Mac files), or being hidden or locked. \"Attributes\" covers all of those, as in Change attributes. The contents did go into the archive, nothing went wrong, and nothing is lost, so keep it calm. Can stand alone, or follow transfer.changedDuringMove and transfer.unprovenDuringMove in the same toast: word \"N items stay in X\" as there.",
+    "description": "Sentence in the toast after the user chose \"Move into the archive\" when compressing, where the originals get deleted for good (no trash). Cmdr keeps any original that has something the archive has no place for: Finder tags, a Finder comment, a custom icon, a resource fork (old Mac files), or being hidden or locked. \"Attributes\" covers all of those, as in Change attributes. The contents did go into the archive, nothing went wrong, and nothing is lost, so keep it calm. Can stand alone, or follow transfer.changedDuringMove and transfer.unprovenDuringMove in the same toast: word \"N items stay where they are, in X\" as there. X can be named like the archive right beside it, so the sentence must read as the originals staying put, never as items staying in the archive.",
     "placeholders": {
       "countText": "number of items kept in the source, ready to drop into the sentence (e.g. 1,234)",
       "count": "the same number of items (decides singular or plural for the noun, the verb, and the pronoun)",
       "scope": "\"manyFolders\" when several source folders held items like this, anything else for one",
-      "folderName": "the name of the source folder holding the items, the first one when there are several"
+      "folderName": "the name of the folder (or the archive) the items are in, e.g. Work (a name, not a path). Quote it, and don’t call it a folder: it can be an archive’s name. The first one when there are several"
     },
     "screenshot": "toast-transfer-complete.png",
     "screenshotNote": "The toast Cmdr shows when an operation finishes, pictured here. Your string is another outcome of the same toast: a move to trash or a delete, a compress, some files skipped, or files that appeared during a move."

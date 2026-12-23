@@ -63,21 +63,21 @@
   "@transfer.fileOnly.mixedMove": {
     "sourceHash": "1457a4f"
   },
-  "transfer.appearedDuringMove": "{count, plural, one {{countText} položka se během přesunu objevila} few {{countText} položky se během přesunu objevily} many {{countText} položky se během přesunu objevilo} other {{countText} položek se během přesunu objevilo}} {scope, select, manyFolders {ve složce {folderName} a dalších zdrojových složkách} other {ve složce {folderName}}} a {count, plural, one {zůstává} few {zůstávají} many {zůstává} other {zůstává}} na místě.",
+  "transfer.appearedDuringMove": "{count, plural, one {{countText} položka se během přesunu objevila} few {{countText} položky se během přesunu objevily} many {{countText} položky se během přesunu objevilo} other {{countText} položek se během přesunu objevilo}} {scope, select, manyFolders {v umístění „{folderName}“ a dalších zdrojových složkách} other {v umístění „{folderName}“}} a {count, plural, one {zůstává} few {zůstávají} many {zůstává} other {zůstává}} tam.",
   "@transfer.appearedDuringMove": {
-    "sourceHash": "b884882"
+    "sourceHash": "092a45f"
   },
-  "transfer.changedDuringMove": "{count, plural, one {{countText} položka se během přesunu změnila a zůstává} few {{countText} položky se během přesunu změnily a zůstávají} many {{countText} položky se během přesunu změnilo a zůstává} other {{countText} položek se během přesunu změnilo a zůstává}} {scope, select, manyFolders {ve složce {folderName} a dalších zdrojových složkách} other {ve složce {folderName}}}.",
+  "transfer.changedDuringMove": "{count, plural, one {{countText} položka se během přesunu změnila a zůstává} few {{countText} položky se během přesunu změnily a zůstávají} many {{countText} položky se během přesunu změnilo a zůstává} other {{countText} položek se během přesunu změnilo a zůstává}} na původním místě, {scope, select, manyFolders {v umístění „{folderName}“ a dalších zdrojových složkách} other {v umístění „{folderName}“}}.",
   "@transfer.changedDuringMove": {
-    "sourceHash": "b446f54"
+    "sourceHash": "ac397e5"
   },
-  "transfer.unprovenDuringMove": "{count, plural, one {{countText} položka zůstává} few {{countText} položky zůstávají} many {{countText} položky zůstává} other {{countText} položek zůstává}} {scope, select, manyFolders {ve složce {folderName} a dalších zdrojových složkách} other {ve složce {folderName}}}: Cmdr nemohl zjistit, jestli se {count, plural, one {položka během přesunu změnila} few {položky během přesunu změnily} many {položky během přesunu změnily} other {položky během přesunu změnily}}.",
+  "transfer.unprovenDuringMove": "{count, plural, one {{countText} položka zůstává} few {{countText} položky zůstávají} many {{countText} položky zůstává} other {{countText} položek zůstává}} na původním místě, {scope, select, manyFolders {v umístění „{folderName}“ a dalších zdrojových složkách} other {v umístění „{folderName}“}}: Cmdr nemohl zjistit, jestli se {count, plural, one {položka během přesunu změnila} few {položky během přesunu změnily} many {položky během přesunu změnily} other {položky během přesunu změnily}}.",
   "@transfer.unprovenDuringMove": {
-    "sourceHash": "192fa4f"
+    "sourceHash": "8ba6127"
   },
-  "transfer.notHeldByArchive": "{count, plural, one {{countText} položka zůstává} few {{countText} položky zůstávají} many {{countText} položky zůstává} other {{countText} položek zůstává}} {scope, select, manyFolders {ve složce {folderName} a dalších zdrojových složkách} other {ve složce {folderName}}}: v archivu nejsou {count, plural, one {její} few {jejich} many {jejich} other {jejich}} značky nebo jiné atributy.",
+  "transfer.notHeldByArchive": "{count, plural, one {{countText} položka zůstává} few {{countText} položky zůstávají} many {{countText} položky zůstává} other {{countText} položek zůstává}} na původním místě, {scope, select, manyFolders {v umístění „{folderName}“ a dalších zdrojových složkách} other {v umístění „{folderName}“}}: v archivu nejsou {count, plural, one {její} few {jejich} many {jejich} other {jejich}} značky nebo jiné atributy.",
   "@transfer.notHeldByArchive": {
-    "sourceHash": "14b75bd"
+    "sourceHash": "18d8692"
   },
   "transfer.durabilityUnconfirmed": "Cmdr nedostal potvrzení, že jsou kopie v umístění {volumeName} úplně zapsané. Pokud byl disk odpojen nebo selhává, zkontrolujte je, než se na ně budete spoléhat.",
   "@transfer.durabilityUnconfirmed": {

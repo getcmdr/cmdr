@@ -560,7 +560,7 @@ describe('composeTransferCompleteToast', () => {
             folderCount: 1,
           },
         }),
-      ).toBe('Moved 1 folder. 2 items appeared in Work during the move and stay there.')
+      ).toBe('Moved 1 folder. 2 items appeared in “Work” during the move and stay there.')
     })
 
     it('reads naturally for a single item', () => {
@@ -581,7 +581,7 @@ describe('composeTransferCompleteToast', () => {
             folderCount: 1,
           },
         }),
-      ).toBe('Moved 1 folder. 1 item appeared in Work during the move and stays there.')
+      ).toBe('Moved 1 folder. 1 item appeared in “Work” during the move and stays there.')
     })
 
     it('names only the first folder when several kept something', () => {
@@ -602,7 +602,7 @@ describe('composeTransferCompleteToast', () => {
             folderCount: 2,
           },
         }),
-      ).toBe('Moved 3 folders. 5 items appeared in Work and other source folders during the move and stay there.')
+      ).toBe('Moved 3 folders. 5 items appeared in “Work” and other source folders during the move and stay there.')
     })
 
     it('counts originals that changed after their copy, which stay where they were', () => {
@@ -625,7 +625,7 @@ describe('composeTransferCompleteToast', () => {
             folderCount: 1,
           },
         }),
-      ).toBe('Moved 1 folder. 2 items changed during the move and stay in Work.')
+      ).toBe('Moved 1 folder. 2 items changed during the move and stay where they are, in “Work”.')
     })
 
     it('says both when items appeared and others changed', () => {
@@ -647,8 +647,8 @@ describe('composeTransferCompleteToast', () => {
           },
         }),
       ).toBe(
-        'Moved 3 folders. 1 item appeared in Work and other source folders during the move and stays there. ' +
-          '1 item changed during the move and stays in Work and other source folders.',
+        'Moved 3 folders. 1 item appeared in “Work” and other source folders during the move and stays there. ' +
+          '1 item changed during the move and stays where it is, in “Work” and other source folders.',
       )
     })
 
@@ -746,7 +746,7 @@ describe('the note about metadata the destination couldn’t keep', () => {
         metadataLeftBehind: { classes: [{ class: 'folderDates', itemCount: 1 }] },
       }),
     ).toBe(
-      'Moved 1 folder. 1 item appeared in Work during the move and stays there. This destination can’t store some details, so they stayed behind: folder dates.',
+      'Moved 1 folder. 1 item appeared in “Work” during the move and stays there. This destination can’t store some details, so they stayed behind: folder dates.',
     )
   })
 })
@@ -995,7 +995,7 @@ describe('a "Move into the archive" delete that kept originals', () => {
     )
     expect(plan.message).toBe('Delete complete: 5 files')
     expect(plan.kept).toBe(
-      '1 item appeared in Work during the move and stays there. 2 items changed during the move and stay in Work.',
+      '1 item appeared in “Work” during the move and stays there. 2 items changed during the move and stay where they are, in “Work”.',
     )
   })
 
@@ -1010,7 +1010,9 @@ describe('a "Move into the archive" delete that kept originals', () => {
       quiet,
     )
     expect(plan.message).toBeNull()
-    expect(plan.kept).toBe('1 item stays in Work: Cmdr couldn’t tell whether it changed during the move.')
+    expect(plan.kept).toBe(
+      '1 item stays where it is, in “Work”: Cmdr couldn’t tell whether it changed during the move.',
+    )
   })
 
   it('says the archive is why when it wasn’t found as it was made', () => {
@@ -1040,7 +1042,9 @@ describe('a "Move into the archive" delete that kept originals', () => {
       { keptOpen: true, doneToasts: false },
     )
     expect(plan.message).toBeNull()
-    expect(plan.kept).toBe('3 items stay in Work: Cmdr couldn’t tell whether they changed during the move.')
+    expect(plan.kept).toBe(
+      '3 items stay where they are, in “Work”: Cmdr couldn’t tell whether they changed during the move.',
+    )
   })
 
   it('says which stayed because the archive has no place for their tags', () => {
@@ -1055,10 +1059,10 @@ describe('a "Move into the archive" delete that kept originals', () => {
         quiet,
       ).kept
     expect(keptWith({ notHeldCount: 1 })).toBe(
-      '1 item stays in Work: the archive doesn’t hold its tags or other attributes.',
+      '1 item stays where it is, in “Work”: the archive doesn’t hold its tags or other attributes.',
     )
     expect(keptWith({ changedCount: 1, notHeldCount: 2, folderCount: 2 })).toBe(
-      '1 item changed during the move and stays in Work and other source folders. 2 items stay in Work and other source folders: the archive doesn’t hold their tags or other attributes.',
+      '1 item changed during the move and stays where it is, in “Work” and other source folders. 2 items stay where they are, in “Work” and other source folders: the archive doesn’t hold their tags or other attributes.',
     )
   })
 

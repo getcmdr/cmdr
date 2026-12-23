@@ -63,21 +63,21 @@
   "@transfer.fileOnly.mixedMove": {
     "sourceHash": "1457a4f"
   },
-  "transfer.appearedDuringMove": "{count, plural, one {{countText} item apareceu} many {{countText} itens apareceram} other {{countText} itens apareceram}} em {scope, select, manyFolders {{folderName} e em outras pastas de origem} other {{folderName}}} durante a movimentação e {count, plural, one {continua} many {continuam} other {continuam}} lá.",
+  "transfer.appearedDuringMove": "{count, plural, one {{countText} item apareceu} many {{countText} itens apareceram} other {{countText} itens apareceram}} em {scope, select, manyFolders {“{folderName}” e em outras pastas de origem} other {“{folderName}”}} durante a movimentação e {count, plural, one {continua} many {continuam} other {continuam}} lá.",
   "@transfer.appearedDuringMove": {
-    "sourceHash": "b884882"
+    "sourceHash": "092a45f"
   },
-  "transfer.changedDuringMove": "{count, plural, one {{countText} item mudou durante a movimentação e continua} many {{countText} itens mudaram durante a movimentação e continuam} other {{countText} itens mudaram durante a movimentação e continuam}} em {scope, select, manyFolders {{folderName} e em outras pastas de origem} other {{folderName}}}.",
+  "transfer.changedDuringMove": "{count, plural, one {{countText} item mudou durante a movimentação e continua onde está} many {{countText} itens mudaram durante a movimentação e continuam onde estão} other {{countText} itens mudaram durante a movimentação e continuam onde estão}}, em {scope, select, manyFolders {“{folderName}” e em outras pastas de origem} other {“{folderName}”}}.",
   "@transfer.changedDuringMove": {
-    "sourceHash": "b446f54"
+    "sourceHash": "ac397e5"
   },
-  "transfer.unprovenDuringMove": "{count, plural, one {{countText} item continua} many {{countText} itens continuam} other {{countText} itens continuam}} em {scope, select, manyFolders {{folderName} e em outras pastas de origem} other {{folderName}}}: o Cmdr não conseguiu saber se {count, plural, one {o item mudou} many {os itens mudaram} other {os itens mudaram}} durante a movimentação.",
+  "transfer.unprovenDuringMove": "{count, plural, one {{countText} item continua onde está} many {{countText} itens continuam onde estão} other {{countText} itens continuam onde estão}}, em {scope, select, manyFolders {“{folderName}” e em outras pastas de origem} other {“{folderName}”}}: o Cmdr não conseguiu saber se {count, plural, one {o item mudou} many {os itens mudaram} other {os itens mudaram}} durante a movimentação.",
   "@transfer.unprovenDuringMove": {
-    "sourceHash": "192fa4f"
+    "sourceHash": "8ba6127"
   },
-  "transfer.notHeldByArchive": "{count, plural, one {{countText} item continua} many {{countText} itens continuam} other {{countText} itens continuam}} em {scope, select, manyFolders {{folderName} e em outras pastas de origem} other {{folderName}}}: o arquivo compactado não guarda {count, plural, one {as etiquetas nem outros atributos do item} many {as etiquetas nem outros atributos dos itens} other {as etiquetas nem outros atributos dos itens}}.",
+  "transfer.notHeldByArchive": "{count, plural, one {{countText} item continua onde está} many {{countText} itens continuam onde estão} other {{countText} itens continuam onde estão}}, em {scope, select, manyFolders {“{folderName}” e em outras pastas de origem} other {“{folderName}”}}: o arquivo compactado não guarda {count, plural, one {as etiquetas nem outros atributos do item} many {as etiquetas nem outros atributos dos itens} other {as etiquetas nem outros atributos dos itens}}.",
   "@transfer.notHeldByArchive": {
-    "sourceHash": "14b75bd"
+    "sourceHash": "18d8692"
   },
   "transfer.durabilityUnconfirmed": "O Cmdr não conseguiu confirmar que as cópias foram totalmente gravadas no disco {volumeName}. Se o disco foi desconectado ou está com problemas, confira as cópias antes de contar com elas.",
   "@transfer.durabilityUnconfirmed": {

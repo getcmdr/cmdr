@@ -63,21 +63,21 @@
   "@transfer.fileOnly.mixedMove": {
     "sourceHash": "1457a4f"
   },
-  "transfer.appearedDuringMove": "移動過程中有 {countText} {count, plural, other {個項目}}出現在 {scope, select, manyFolders {{folderName} 等來源資料夾} other {{folderName}}} 中，仍留在原處。",
+  "transfer.appearedDuringMove": "移動過程中有 {countText} {count, plural, other {個項目}}出現在{scope, select, manyFolders {「{folderName}」等來源資料夾} other {「{folderName}」}}中，仍留在原處。",
   "@transfer.appearedDuringMove": {
-    "sourceHash": "b884882"
+    "sourceHash": "092a45f"
   },
-  "transfer.changedDuringMove": "移動過程中有 {countText} {count, plural, other {個項目}}發生更動，仍留在 {scope, select, manyFolders {{folderName} 等來源資料夾} other {{folderName}}} 中。",
+  "transfer.changedDuringMove": "移動過程中有 {countText} {count, plural, other {個項目}}發生更動，仍留在原處，位於{scope, select, manyFolders {「{folderName}」等來源資料夾} other {「{folderName}」}}中。",
   "@transfer.changedDuringMove": {
-    "sourceHash": "b446f54"
+    "sourceHash": "ac397e5"
   },
-  "transfer.unprovenDuringMove": "有 {countText} {count, plural, other {個項目}}仍留在 {scope, select, manyFolders {{folderName} 等來源資料夾} other {{folderName}}} 中：Cmdr 無法判斷移動過程中有沒有發生更動。",
+  "transfer.unprovenDuringMove": "有 {countText} {count, plural, other {個項目}}仍留在原處，位於{scope, select, manyFolders {「{folderName}」等來源資料夾} other {「{folderName}」}}中：Cmdr 無法判斷移動過程中有沒有發生更動。",
   "@transfer.unprovenDuringMove": {
-    "sourceHash": "192fa4f"
+    "sourceHash": "8ba6127"
   },
-  "transfer.notHeldByArchive": "有 {countText} {count, plural, other {個項目}}仍留在 {scope, select, manyFolders {{folderName} 等來源資料夾} other {{folderName}}} 中：封存檔裡沒有保存這些項目的標籤或其他屬性。",
+  "transfer.notHeldByArchive": "有 {countText} {count, plural, other {個項目}}仍留在原處，位於{scope, select, manyFolders {「{folderName}」等來源資料夾} other {「{folderName}」}}中：封存檔裡沒有保存這些項目的標籤或其他屬性。",
   "@transfer.notHeldByArchive": {
-    "sourceHash": "14b75bd"
+    "sourceHash": "18d8692"
   },
   "transfer.durabilityUnconfirmed": "Cmdr 無法確認副本已完整寫入 {volumeName}。如果磁碟機曾被拔掉，或可能快壞了，請先檢查這些副本，確認沒問題再使用。",
   "@transfer.durabilityUnconfirmed": {

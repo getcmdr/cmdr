@@ -63,21 +63,21 @@
   "@transfer.fileOnly.mixedMove": {
     "sourceHash": "1457a4f"
   },
-  "transfer.appearedDuringMove": "{countText} {count, plural, one {élément est apparu} many {éléments sont apparus} other {éléments sont apparus}} dans {scope, select, manyFolders {{folderName} et d’autres dossiers source} other {{folderName}}} pendant le déplacement et {count, plural, one {y reste} many {y restent} other {y restent}}.",
+  "transfer.appearedDuringMove": "{countText} {count, plural, one {élément est apparu} many {éléments sont apparus} other {éléments sont apparus}} dans {scope, select, manyFolders {« {folderName} » et d’autres dossiers source} other {« {folderName} »}} pendant le déplacement et {count, plural, one {y reste} many {y restent} other {y restent}}.",
   "@transfer.appearedDuringMove": {
-    "sourceHash": "b884882"
+    "sourceHash": "092a45f"
   },
-  "transfer.changedDuringMove": "{countText} {count, plural, one {élément a changé} many {éléments ont changé} other {éléments ont changé}} pendant le déplacement et {count, plural, one {reste} many {restent} other {restent}} dans {scope, select, manyFolders {{folderName} et d’autres dossiers source} other {{folderName}}}.",
+  "transfer.changedDuringMove": "{countText} {count, plural, one {élément a changé} many {éléments ont changé} other {éléments ont changé}} pendant le déplacement et {count, plural, one {reste là où il est} many {restent là où ils sont} other {restent là où ils sont}}, dans {scope, select, manyFolders {« {folderName} » et d’autres dossiers source} other {« {folderName} »}}.",
   "@transfer.changedDuringMove": {
-    "sourceHash": "b446f54"
+    "sourceHash": "ac397e5"
   },
-  "transfer.unprovenDuringMove": "{countText} {count, plural, one {élément reste} many {éléments restent} other {éléments restent}} dans {scope, select, manyFolders {{folderName} et d’autres dossiers source} other {{folderName}}} : Cmdr n’a pas pu déterminer si {count, plural, one {cet élément avait changé} many {ces éléments avaient changé} other {ces éléments avaient changé}} pendant le déplacement.",
+  "transfer.unprovenDuringMove": "{countText} {count, plural, one {élément reste là où il est} many {éléments restent là où ils sont} other {éléments restent là où ils sont}}, dans {scope, select, manyFolders {« {folderName} » et d’autres dossiers source} other {« {folderName} »}} : Cmdr n’a pas pu déterminer si {count, plural, one {cet élément avait changé} many {ces éléments avaient changé} other {ces éléments avaient changé}} pendant le déplacement.",
   "@transfer.unprovenDuringMove": {
-    "sourceHash": "192fa4f"
+    "sourceHash": "8ba6127"
   },
-  "transfer.notHeldByArchive": "{countText} {count, plural, one {élément reste} many {éléments restent} other {éléments restent}} dans {scope, select, manyFolders {{folderName} et d’autres dossiers source} other {{folderName}}} : l’archive ne contient {count, plural, one {ni ses tags ni ses autres attributs} many {ni leurs tags ni leurs autres attributs} other {ni leurs tags ni leurs autres attributs}}.",
+  "transfer.notHeldByArchive": "{countText} {count, plural, one {élément reste là où il est} many {éléments restent là où ils sont} other {éléments restent là où ils sont}}, dans {scope, select, manyFolders {« {folderName} » et d’autres dossiers source} other {« {folderName} »}} : l’archive ne contient {count, plural, one {ni ses tags ni ses autres attributs} many {ni leurs tags ni leurs autres attributs} other {ni leurs tags ni leurs autres attributs}}.",
   "@transfer.notHeldByArchive": {
-    "sourceHash": "14b75bd"
+    "sourceHash": "18d8692"
   },
   "transfer.durabilityUnconfirmed": "Cmdr n’a pas pu confirmer que les copies soient entièrement écrites sur {volumeName}. Si le disque a été débranché ou est défaillant, vérifiez les copies avant de vous y fier.",
   "@transfer.durabilityUnconfirmed": {

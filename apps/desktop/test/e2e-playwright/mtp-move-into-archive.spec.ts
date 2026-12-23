@@ -85,7 +85,7 @@ test.describe('Move into the archive from a phone', () => {
     await expect.poll(() => fs.existsSync(notes), { timeout: waitBudget(20000) }).toBe(false)
     await expectAndDismissToast(
       tauriPage,
-      '1 item appeared in Documents during the move and stays there. 1 item changed during the move and stays in Documents.',
+      '1 item appeared in “Documents” during the move and stays there. 1 item changed during the move and stays where it is, in “Documents”.',
     )
     expect(fs.readFileSync(report, 'utf8')).toBe(saved)
     expect(fs.readFileSync(added, 'utf8')).toBe('new')

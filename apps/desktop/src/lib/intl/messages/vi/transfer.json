@@ -63,21 +63,21 @@
   "@transfer.fileOnly.mixedMove": {
     "sourceHash": "1457a4f"
   },
-  "transfer.appearedDuringMove": "{countText} {count, plural, other {mục}} đã xuất hiện trong {scope, select, manyFolders {{folderName} và các thư mục nguồn khác} other {{folderName}}} trong khi di chuyển và vẫn ở lại đó.",
+  "transfer.appearedDuringMove": "{countText} {count, plural, other {mục}} đã xuất hiện trong {scope, select, manyFolders {“{folderName}” và các thư mục nguồn khác} other {“{folderName}”}} trong khi di chuyển và vẫn ở lại đó.",
   "@transfer.appearedDuringMove": {
-    "sourceHash": "b884882"
+    "sourceHash": "092a45f"
   },
-  "transfer.changedDuringMove": "{countText} {count, plural, other {mục}} đã thay đổi trong khi di chuyển và vẫn ở lại trong {scope, select, manyFolders {{folderName} và các thư mục nguồn khác} other {{folderName}}}.",
+  "transfer.changedDuringMove": "{countText} {count, plural, other {mục}} đã thay đổi trong khi di chuyển và vẫn ở nguyên chỗ cũ, trong {scope, select, manyFolders {“{folderName}” và các thư mục nguồn khác} other {“{folderName}”}}.",
   "@transfer.changedDuringMove": {
-    "sourceHash": "b446f54"
+    "sourceHash": "ac397e5"
   },
-  "transfer.unprovenDuringMove": "{countText} {count, plural, other {mục}} vẫn ở lại trong {scope, select, manyFolders {{folderName} và các thư mục nguồn khác} other {{folderName}}}: Cmdr không xác định được liệu có gì thay đổi trong khi di chuyển hay không.",
+  "transfer.unprovenDuringMove": "{countText} {count, plural, other {mục}} vẫn ở nguyên chỗ cũ, trong {scope, select, manyFolders {“{folderName}” và các thư mục nguồn khác} other {“{folderName}”}}: Cmdr không xác định được liệu có gì thay đổi trong khi di chuyển hay không.",
   "@transfer.unprovenDuringMove": {
-    "sourceHash": "192fa4f"
+    "sourceHash": "8ba6127"
   },
-  "transfer.notHeldByArchive": "{countText} {count, plural, other {mục}} vẫn ở lại trong {scope, select, manyFolders {{folderName} và các thư mục nguồn khác} other {{folderName}}}: tệp nén không chứa thẻ hoặc các thuộc tính khác của {count, plural, other {mục đó}}.",
+  "transfer.notHeldByArchive": "{countText} {count, plural, other {mục}} vẫn ở nguyên chỗ cũ, trong {scope, select, manyFolders {“{folderName}” và các thư mục nguồn khác} other {“{folderName}”}}: tệp nén không chứa thẻ hoặc các thuộc tính khác của {count, plural, other {mục đó}}.",
   "@transfer.notHeldByArchive": {
-    "sourceHash": "14b75bd"
+    "sourceHash": "18d8692"
   },
   "transfer.durabilityUnconfirmed": "Cmdr chưa xác nhận được các bản sao đã được ghi đầy đủ vào {volumeName}. Nếu ổ đĩa đã bị rút ra hoặc đang trục trặc, hãy kiểm tra các bản sao trước khi dựa vào chúng.",
   "@transfer.durabilityUnconfirmed": {

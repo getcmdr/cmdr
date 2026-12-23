@@ -140,13 +140,16 @@ facts that none of those carry live here:
   are silenced. A synchronize run (#2289) says its total first, then up to six reasons: a change on either side since
   the review, what Cmdr couldn't check, a folder that still holds something, a refused name, a broken link, and nothing
   to copy, the first three short enough for one line. Which files they were is #261's list, ❌ not the toast's.
-- **A move that left something in the source appends a sentence per kind** ("2 items appeared in Work during the move
-  and stay there", "1 item changed during the move and stays in Work"), off `WriteCompleteEvent.appearedDuringMove` —
-  typed data (`itemCount`, `changedCount`, `folderName`, `folderCount`), never prose crossing IPC. It means a
-  cross-filesystem move found files the copy phase never carried, or originals saved over after their copy, so the
-  source sweep left them alone (backend: `crates/cmdr-operations/src/transfer/DETAILS.md` § "deletes a LEDGER"). The
-  move still reads as a success, and the toast stays `success`, not a warning: nothing went wrong, some files simply
-  arrived too late to travel. Absent on every other ending, so the historic wordings render byte-identical.
+- **A move that left something in the source appends a sentence per kind** ("2 items appeared in “Work” during the move
+  and stay there", "1 item changed during the move and stays where it is, in “Work”"), off
+  `WriteCompleteEvent.appearedDuringMove` — typed data (`itemCount`, `changedCount`, `folderName`, `folderCount`), never
+  prose crossing IPC. It means a cross-filesystem move found files the copy phase never carried, or originals saved over
+  after their copy, so the source sweep left them alone (backend: `crates/cmdr-operations/src/transfer/DETAILS.md` §
+  "deletes a LEDGER"). The move still reads as a success, and the toast stays `success`, not a warning: nothing went
+  wrong, some files simply arrived too late to travel. ❌ The sentences never say "the folder “Work”" (the name can be
+  an archive's), and never only "stay in Work": an archive takes its folder's name by default, so beside `Work.zip` that
+  read as the items staying in the archive (#2364). Absent on every other ending, so the historic wordings render
+  byte-identical.
 - **A copy or move whose destination couldn't keep some metadata appends one calm sentence**, LAST, naming the classes
   ("This destination can't store some details, so they stayed behind: creation dates and Finder tags."), off
   `WriteCompleteEvent.metadataLeftBehind`: typed classes and counts, never prose. Names only, after a colon, joined with

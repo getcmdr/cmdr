@@ -63,21 +63,21 @@
   "@transfer.fileOnly.mixedMove": {
     "sourceHash": "1457a4f"
   },
-  "transfer.appearedDuringMove": "{count, plural, one {{countText} елемент зʼявився} few {{countText} елементи зʼявилися} many {{countText} елементів зʼявилися} other {{countText} елемента зʼявилися}} {scope, select, manyFolders {у папці «{folderName}» та інших вихідних папках} other {у папці «{folderName}»}} під час переміщення й {count, plural, one {залишається} few {залишаються} many {залишаються} other {залишаються}} там.",
+  "transfer.appearedDuringMove": "{count, plural, one {{countText} елемент зʼявився} few {{countText} елементи зʼявилися} many {{countText} елементів зʼявилися} other {{countText} елемента зʼявилися}} у {scope, select, manyFolders {«{folderName}» та інших вихідних папках} other {«{folderName}»}} під час переміщення й {count, plural, one {залишається} few {залишаються} many {залишаються} other {залишаються}} там.",
   "@transfer.appearedDuringMove": {
-    "sourceHash": "b884882"
+    "sourceHash": "092a45f"
   },
-  "transfer.changedDuringMove": "{count, plural, one {{countText} елемент змінився під час переміщення й залишається} few {{countText} елементи змінилися під час переміщення й залишаються} many {{countText} елементів змінилися під час переміщення й залишаються} other {{countText} елемента змінилися під час переміщення й залишаються}} {scope, select, manyFolders {у папці «{folderName}» та інших вихідних папках} other {у папці «{folderName}»}}.",
+  "transfer.changedDuringMove": "{count, plural, one {{countText} елемент змінився під час переміщення й залишається} few {{countText} елементи змінилися під час переміщення й залишаються} many {{countText} елементів змінилися під час переміщення й залишаються} other {{countText} елемента змінилися під час переміщення й залишаються}} на своєму місці, у {scope, select, manyFolders {«{folderName}» та інших вихідних папках} other {«{folderName}»}}.",
   "@transfer.changedDuringMove": {
-    "sourceHash": "b446f54"
+    "sourceHash": "ac397e5"
   },
-  "transfer.unprovenDuringMove": "{count, plural, one {{countText} елемент залишається} few {{countText} елементи залишаються} many {{countText} елементів залишаються} other {{countText} елемента залишаються}} {scope, select, manyFolders {у папці «{folderName}» та інших вихідних папках} other {у папці «{folderName}»}}: Cmdr не вдалося визначити, чи {count, plural, one {змінився елемент} few {змінилися елементи} many {змінилися елементи} other {змінилися елементи}} під час переміщення.",
+  "transfer.unprovenDuringMove": "{count, plural, one {{countText} елемент залишається} few {{countText} елементи залишаються} many {{countText} елементів залишаються} other {{countText} елемента залишаються}} на своєму місці, у {scope, select, manyFolders {«{folderName}» та інших вихідних папках} other {«{folderName}»}}: Cmdr не вдалося визначити, чи {count, plural, one {змінився елемент} few {змінилися елементи} many {змінилися елементи} other {змінилися елементи}} під час переміщення.",
   "@transfer.unprovenDuringMove": {
-    "sourceHash": "192fa4f"
+    "sourceHash": "8ba6127"
   },
-  "transfer.notHeldByArchive": "{count, plural, one {{countText} елемент залишається} few {{countText} елементи залишаються} many {{countText} елементів залишаються} other {{countText} елемента залишаються}} {scope, select, manyFolders {у папці «{folderName}» та інших вихідних папках} other {у папці «{folderName}»}}: в архіві немає {count, plural, one {тегів чи інших атрибутів цього елемента} few {тегів чи інших атрибутів цих елементів} many {тегів чи інших атрибутів цих елементів} other {тегів чи інших атрибутів цих елементів}}.",
+  "transfer.notHeldByArchive": "{count, plural, one {{countText} елемент залишається} few {{countText} елементи залишаються} many {{countText} елементів залишаються} other {{countText} елемента залишаються}} на своєму місці, у {scope, select, manyFolders {«{folderName}» та інших вихідних папках} other {«{folderName}»}}: в архіві немає {count, plural, one {тегів чи інших атрибутів цього елемента} few {тегів чи інших атрибутів цих елементів} many {тегів чи інших атрибутів цих елементів} other {тегів чи інших атрибутів цих елементів}}.",
   "@transfer.notHeldByArchive": {
-    "sourceHash": "14b75bd"
+    "sourceHash": "18d8692"
   },
   "transfer.durabilityUnconfirmed": "Cmdr не вдалося підтвердити, що копії повністю записано на диск «{volumeName}». Якщо диск відʼєднали або він виходить з ладу, перевірте копії, перш ніж на них покладатися.",
   "@transfer.durabilityUnconfirmed": {

@@ -63,21 +63,21 @@
   "@transfer.fileOnly.mixedMove": {
     "sourceHash": "1457a4f"
   },
-  "transfer.appearedDuringMove": "{countText} {count, plural, one {onderdeel} other {onderdelen}} {count, plural, one {is} other {zijn}} tijdens het verplaatsen in {scope, select, manyFolders {{folderName} en andere bronmappen} other {{folderName}}} verschenen en {count, plural, one {blijft} other {blijven}} daar staan.",
+  "transfer.appearedDuringMove": "{countText} {count, plural, one {onderdeel} other {onderdelen}} {count, plural, one {is} other {zijn}} tijdens het verplaatsen in {scope, select, manyFolders {‘{folderName}’ en andere bronmappen} other {‘{folderName}’}} verschenen en {count, plural, one {blijft} other {blijven}} daar staan.",
   "@transfer.appearedDuringMove": {
-    "sourceHash": "b884882"
+    "sourceHash": "092a45f"
   },
-  "transfer.changedDuringMove": "{countText} {count, plural, one {onderdeel} other {onderdelen}} {count, plural, one {is} other {zijn}} tijdens het verplaatsen gewijzigd en {count, plural, one {blijft} other {blijven}} in {scope, select, manyFolders {{folderName} en andere bronmappen} other {{folderName}}} staan.",
+  "transfer.changedDuringMove": "{countText} {count, plural, one {onderdeel} other {onderdelen}} {count, plural, one {is} other {zijn}} tijdens het verplaatsen gewijzigd en {count, plural, one {blijft staan waar het staat} other {blijven staan waar ze staan}}, in {scope, select, manyFolders {‘{folderName}’ en andere bronmappen} other {‘{folderName}’}}.",
   "@transfer.changedDuringMove": {
-    "sourceHash": "b446f54"
+    "sourceHash": "ac397e5"
   },
-  "transfer.unprovenDuringMove": "{countText} {count, plural, one {onderdeel} other {onderdelen}} {count, plural, one {blijft} other {blijven}} in {scope, select, manyFolders {{folderName} en andere bronmappen} other {{folderName}}} staan: Cmdr kon niet bepalen of {count, plural, one {het onderdeel tijdens het verplaatsen gewijzigd is} other {de onderdelen tijdens het verplaatsen gewijzigd zijn}}.",
+  "transfer.unprovenDuringMove": "{countText} {count, plural, one {onderdeel} other {onderdelen}} {count, plural, one {blijft staan waar het staat} other {blijven staan waar ze staan}}, in {scope, select, manyFolders {‘{folderName}’ en andere bronmappen} other {‘{folderName}’}}: Cmdr kon niet bepalen of {count, plural, one {het onderdeel tijdens het verplaatsen gewijzigd is} other {de onderdelen tijdens het verplaatsen gewijzigd zijn}}.",
   "@transfer.unprovenDuringMove": {
-    "sourceHash": "192fa4f"
+    "sourceHash": "8ba6127"
   },
-  "transfer.notHeldByArchive": "{countText} {count, plural, one {onderdeel} other {onderdelen}} {count, plural, one {blijft} other {blijven}} in {scope, select, manyFolders {{folderName} en andere bronmappen} other {{folderName}}} staan: het archief bevat {count, plural, one {de tags of andere kenmerken van het onderdeel} other {de tags of andere kenmerken van de onderdelen}} niet.",
+  "transfer.notHeldByArchive": "{countText} {count, plural, one {onderdeel} other {onderdelen}} {count, plural, one {blijft staan waar het staat} other {blijven staan waar ze staan}}, in {scope, select, manyFolders {‘{folderName}’ en andere bronmappen} other {‘{folderName}’}}: het archief bevat {count, plural, one {de tags of andere kenmerken van het onderdeel} other {de tags of andere kenmerken van de onderdelen}} niet.",
   "@transfer.notHeldByArchive": {
-    "sourceHash": "14b75bd"
+    "sourceHash": "18d8692"
   },
   "transfer.durabilityUnconfirmed": "Cmdr kon niet bevestigen dat de kopieën volledig naar {volumeName} zijn geschreven. Als de schijf werd losgekoppeld of defect raakt, controleer de kopieën dan voordat je erop vertrouwt.",
   "@transfer.durabilityUnconfirmed": {
