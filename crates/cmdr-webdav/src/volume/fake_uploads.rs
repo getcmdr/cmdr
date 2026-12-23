@@ -37,6 +37,10 @@ pub(super) enum LengthlessPuts {
 pub(super) enum Listings {
     /// With each file's length.
     Whole,
+    /// The same, with a chunk in an uploads collection named by its number alone
+    /// (`1`, where it was sent as `00001`): a Nextcloud on S3, whose collection
+    /// lists the parts S3 holds.
+    NumberedParts,
     /// Without `getcontentlength`.
     WithoutLengths,
     /// With this status, and nothing listed.
@@ -45,6 +49,19 @@ pub(super) enum Listings {
     Dropped,
     /// Holds the connection open and never answers.
     Held,
+}
+
+impl Listings {
+    /// The key a listing names the member at `key` by.
+    pub(super) fn key_of(self, key: &str) -> String {
+        match key.rsplit_once('/') {
+            Some((collection, name)) if self == Self::NumberedParts => match name.parse::<u32>() {
+                Ok(number) => format!("{collection}/{number}"),
+                Err(_) => key.to_string(),
+            },
+            _ => key.to_string(),
+        }
+    }
 }
 
 /// The fixed `/dav/` collection's listing, with `slow.txt` in it `with_children`.

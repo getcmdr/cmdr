@@ -441,11 +441,12 @@ wire and in its guards.
   read as a lost connection, the outage wait would reconnect and send the same body until it gave up. A server that
   doesn't answer it, or that's gone by the time its stored length is asked for, is the lost connection it looks like.
 - **On a Nextcloud, a refused `MKCOL` or assembling `MOVE` counts the same way** (`refused_upload`). ❗ The `MOVE` is
-  where one on S3 says that a hand-off lost its chunks' bodies: it answers 2xx to each empty chunk, then 500, since S3
-  won't put parts under 5 MB together (`EntityTooSmall`; a single one assembles empty, which the stored length gives
-  away). Chunks without a length that do arrive are stored whole there (`nextcloud:35.0.3-apache`, Redis, chunking v2,
-  VersityGW, by `curl` and the two `nextcloud_test.rs` cells with 6 MiB chunks, 2026-12-22). The `MKCOL` is there for
-  the small file: with its length it goes as one plain `PUT`, which needs none.
+  where one on S3 says that a hand-off lost its chunks' bodies, when it listed no length for the first one: it answers
+  2xx to each empty chunk, then 500, since S3 won't put parts under 5 MB together (`EntityTooSmall`; a single one
+  assembles empty, which the stored length gives away). Chunks without a length that do arrive are stored whole there
+  (`nextcloud:35.0.3-apache`, Redis, chunking v2, VersityGW, by `curl` and the two `nextcloud_test.rs` cells with 6 MiB
+  chunks, 2026-12-22). The `MKCOL` is there for the small file: with its length it goes as one plain `PUT`, which needs
+  none.
 - **What's held against the SERVER is less** (`UnknownLengths`, one count of strikes): once settled,
   `supports_unknown_length_writes` answers `false` until the next connect, so every such file is measured first, a whole
   extra decode each. Only what a healthy server can't do settles it alone: a 411, a 501, an early 2xx, a stored length
@@ -530,6 +531,19 @@ backend uses it for every file bigger than one chunk, and for every file of unkn
   nobody's body. An empty source has no chunk to assemble, so it's one plain `PUT` of zero bytes. Past 10,000 chunks
   (625 GiB) it needs longer ones, which takes the length: that's `LengthRequired` for this file, ❌ without holding it
   against the server. The assembled file's length is what gets confirmed, so a chunk a proxy shortened is caught there.
+- ❗ **The first chunk of such an upload is looked at as soon as it's up** (`confirm_first_chunk`), once the source
+  shows that a second one follows. A hand-off that loses the contents of a body without a length answers 2xx to each
+  chunk, so without the look the whole file goes up for nothing before the end shows it. Another length than was sent
+  drops the collection there and answers `LengthRequired`, as the look at the end does; the waste is one chunk. **No
+  length to read isn't a verdict** (a refusal, a lost connection, a listing without one): the upload carries on, and the
+  look at the assembled file decides, which stays in any case for a later chunk cut short. It costs one request per file
+  of unknown length that needs a second chunk, and none for any other.
+  - **The question is a `Depth: 1` PROPFIND on the upload's own collection**, reading the member whose name is the
+    number 1. ❌ Not a `Depth: 0` on the chunk: without v2 the chunk is a file there and answers, but with v2 on S3 both
+    `00001` and `1` are a 404, and only the listing has the part, as `1`. An emptied chunk lists as `0` on both. The
+    listing also holds the server's own `.file` (and `.target` with v2), which aren't numbers. (Verified on
+    `nextcloud:35.0.3-apache`, by `curl` and `nextcloud_test.rs::the_first_chunks_stored_length_can_be_asked_for`: the
+    fixture, without v2, and one with Redis 7 and VersityGW 1.12.0 behind it, 2026-12-23.)
 - **Dates ride the assembling `MOVE`** (`X-OC-Mtime`, `X-OC-CTime`), which answers `accepted` for each like a `PUT` does
   (same server, by `curl` and the cell).
 - **The target sees nothing until the `MOVE`.** Any failure before it (a refused chunk, a cancel, a source of the wrong
@@ -548,7 +562,8 @@ backend uses it for every file bigger than one chunk, and for every file of unkn
 - Pinned by `chunking_test.rs` (detection, URLs, the plan), `src/volume/chunked_upload_test.rs` (the windows), and
   `nextcloud_test.rs::a_big_file_goes_up_in_chunks_and_a_cancelled_one_leaves_nothing` (byte-exact, dates, progress,
   collections gone after success and after a cancel; it shrinks chunks to 5 MiB). Nextcloud refuses to LIST the uploads
-  home, so the cell asks for each collection by the name `chunked_upload::STARTED` recorded.
+  home, so the cell asks for each collection by the name `chunked_upload::STARTED` recorded. The look at the first
+  chunk: `unknown_length_test.rs`.
 
 ## What a real server answers
 

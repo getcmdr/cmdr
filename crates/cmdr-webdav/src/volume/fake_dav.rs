@@ -696,7 +696,7 @@ impl Tree {
                 self.nodes
                     .iter()
                     .filter(|(key, _)| key.strip_prefix(&inside).is_some_and(|rest| !rest.contains('/')))
-                    .map(|(key, node)| row(key, node, hides_lengths)),
+                    .map(|(key, node)| row(&self.listings.key_of(key), node, hides_lengths)),
             );
         }
         let body = format!(
