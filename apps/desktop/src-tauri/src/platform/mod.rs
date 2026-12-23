@@ -48,13 +48,16 @@ pub(crate) mod xdg_mime;
 #[cfg(any(target_os = "linux", all(test, unix)))]
 pub(crate) mod xdg_user_dirs;
 
-const _: fn() -> String = os_version;
-const _: fn(i64, i64) -> bool = macos_at_least;
-const _: fn() -> PlatformCapabilities = capabilities;
-const _: fn() -> PlatformConventions = conventions;
-const _: fn(&tauri::Webview<tauri::Wry>) = prepare_webview;
-const _: fn(&str) = claim_app_identity;
-const _: fn() -> Option<StackUse> = stack_use;
+/// Every arm answers with these signatures (`docs/guides/platform-seams.md` § The shape).
+fn _signatures() {
+    let _: fn() -> String = os_version;
+    let _: fn(i64, i64) -> bool = macos_at_least;
+    let _: fn() -> PlatformCapabilities = capabilities;
+    let _: fn() -> PlatformConventions = conventions;
+    let _: fn(&tauri::Webview<tauri::Wry>) = prepare_webview;
+    let _: fn(&str) = claim_app_identity;
+    let _: fn() -> Option<StackUse> = stack_use;
+}
 
 /// A human-readable OS version string, for example `macOS 26.0` or `Ubuntu 24.04 LTS`.
 ///

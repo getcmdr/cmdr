@@ -16,16 +16,19 @@ mod imp;
 #[cfg(any(target_os = "linux", target_os = "windows"))]
 mod plugin;
 
-/// The managed policy's answer for a version, as `install_bundle` asks it.
-type MayInstall<'a> = &'a dyn Fn(&semver::Version) -> bool;
-type InstallBundleFn = fn(&Path, MayInstall<'_>) -> Result<VettedBundle, UpdateInstallError>;
-type HandOffFn = fn(&tauri::AppHandle<tauri::Wry>, &HandoffPlan, Vec<u8>) -> Result<(), String>;
+/// Every arm answers with these signatures (`docs/guides/platform-seams.md` § The shape).
+fn _signatures() {
+    // The managed policy's answer for a version, as `install_bundle` asks it.
+    type MayInstall<'a> = &'a dyn Fn(&semver::Version) -> bool;
+    type InstallBundleFn = fn(&Path, MayInstall<'_>) -> Result<VettedBundle, UpdateInstallError>;
+    type HandOffFn = fn(&tauri::AppHandle<tauri::Wry>, &HandoffPlan, Vec<u8>) -> Result<(), String>;
 
-const _: fn() -> Result<InstallKind, NotUpdatable> = current_install;
-const _: fn() -> Option<BundleWriteBlocker> = write_blocker;
-const _: fn() -> Option<PathBuf> = bundle_path;
-const _: InstallBundleFn = install_bundle;
-const _: HandOffFn = hand_off::<tauri::Wry>;
+    let _: fn() -> Result<InstallKind, NotUpdatable> = current_install;
+    let _: fn() -> Option<BundleWriteBlocker> = write_blocker;
+    let _: fn() -> Option<PathBuf> = bundle_path;
+    let _: InstallBundleFn = install_bundle;
+    let _: HandOffFn = hand_off::<tauri::Wry>;
+}
 
 /// This process's install, or why nothing here can be updated (a dev build, a `.deb`).
 pub(crate) use imp::current_install;

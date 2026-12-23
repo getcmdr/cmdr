@@ -13,8 +13,11 @@ mod imp;
 #[cfg(any(target_os = "windows", test))]
 pub(super) mod registry_values;
 
-const _: fn() -> Box<dyn ManagedPrefsSource> = system_source;
-const _: fn() = start_refresh_triggers;
+/// Every arm answers with these signatures (`docs/guides/platform-seams.md` § The shape).
+fn _signatures() {
+    let _: fn() -> Box<dyn ManagedPrefsSource> = system_source;
+    let _: fn() = start_refresh_triggers;
+}
 
 /// This OS's managed layer, opened for one read pass. ❗ Only FORCED values: a user's own
 /// preference must never read as policy.

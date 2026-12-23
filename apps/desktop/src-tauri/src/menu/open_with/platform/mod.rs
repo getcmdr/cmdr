@@ -38,13 +38,16 @@ pub(crate) fn handle_send_to_pick(_app: &tauri::AppHandle<tauri::Wry>, _id: &str
 #[cfg(target_os = "windows")]
 pub(crate) fn remember_pick(_app: &tauri::AppHandle<tauri::Wry>, _target: &OpenWithTarget, _picked: PickedFrom) {}
 
-const _: fn(PathBuf) -> OpenWithTarget = OpenWithTarget::app;
-const _: fn(&OpenWithTarget) -> Option<&Path> = OpenWithTarget::app_path;
-const _: fn(&OpenWithTarget) -> Option<String> = OpenWithTarget::app_name;
-const _: fn(&OpenWithTarget, &[PathBuf]) -> Result<(), OpenWithLaunchError> = OpenWithTarget::launch;
-const _: fn(&tauri::AppHandle<tauri::Wry>) -> Option<OpenWithTarget> = other_target;
-const _: fn(&tauri::AppHandle<tauri::Wry>, &str) -> bool = handle_send_to_pick;
-const _: fn(&tauri::AppHandle<tauri::Wry>, &OpenWithTarget, PickedFrom) = remember_pick;
+/// Every arm answers with these signatures (`docs/guides/platform-seams.md` § The shape).
+fn _signatures() {
+    let _: fn(PathBuf) -> OpenWithTarget = OpenWithTarget::app;
+    let _: fn(&OpenWithTarget) -> Option<&Path> = OpenWithTarget::app_path;
+    let _: fn(&OpenWithTarget) -> Option<String> = OpenWithTarget::app_name;
+    let _: fn(&OpenWithTarget, &[PathBuf]) -> Result<(), OpenWithLaunchError> = OpenWithTarget::launch;
+    let _: fn(&tauri::AppHandle<tauri::Wry>) -> Option<OpenWithTarget> = other_target;
+    let _: fn(&tauri::AppHandle<tauri::Wry>, &str) -> bool = handle_send_to_pick;
+    let _: fn(&tauri::AppHandle<tauri::Wry>, &OpenWithTarget, PickedFrom) = remember_pick;
+}
 
 /// What an "Open with" pick launches. `app` makes the app target for a path (on Windows, a Shell
 /// handler's id); `app_path` is that path, `None` for the OS's dialog (Windows' "Choose another

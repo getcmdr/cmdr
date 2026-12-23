@@ -38,21 +38,24 @@ mod exception_record_tests;
 #[cfg(all(test, target_os = "windows"))]
 mod exception_filter_tests;
 
-const _: fn(&Path, &Path) = install_native_crash_hooks;
-const _: fn(&Path) -> std::path::PathBuf = session_raw_crash_path;
-const _: fn(&Path) -> bool = raw_crash_file_in_use;
-const _: fn(&Path, &Path) = convert_raw_crash;
-const _: fn() -> u64 = current_image_base;
-const _: fn() -> usize = current_thread_count;
-const _: fn() -> Option<Vec<String>> = module_backtrace_frames;
-const _: fn() -> Option<Vec<String>> = stale_image_frames;
-const _: fn() -> Option<String> = os_thread_name;
-#[cfg(unix)]
-const _: fn() -> u64 = main_image_size;
-#[cfg(unix)]
-const _: unsafe fn(*const libc::c_void) -> u64 = interrupted_pc;
-#[cfg(unix)]
-const _: fn() -> Option<bool> = on_main_thread;
+/// Every arm answers with these signatures (`docs/guides/platform-seams.md` § The shape).
+fn _signatures() {
+    let _: fn(&Path, &Path) = install_native_crash_hooks;
+    let _: fn(&Path) -> std::path::PathBuf = session_raw_crash_path;
+    let _: fn(&Path) -> bool = raw_crash_file_in_use;
+    let _: fn(&Path, &Path) = convert_raw_crash;
+    let _: fn() -> u64 = current_image_base;
+    let _: fn() -> usize = current_thread_count;
+    let _: fn() -> Option<Vec<String>> = module_backtrace_frames;
+    let _: fn() -> Option<Vec<String>> = stale_image_frames;
+    let _: fn() -> Option<String> = os_thread_name;
+    #[cfg(unix)]
+    let _: fn() -> u64 = main_image_size;
+    #[cfg(unix)]
+    let _: unsafe fn(*const libc::c_void) -> u64 = interrupted_pc;
+    #[cfg(unix)]
+    let _: fn() -> Option<bool> = on_main_thread;
+}
 
 /// Arms this OS's native-crash capture: the raw crash file at `raw_crash_path`, plus any
 /// sidecar under `data_dir`. Call only after the next-launch pass read the previous session's

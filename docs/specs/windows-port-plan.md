@@ -15,10 +15,10 @@ line names. App paths (shipped, #1225): `crates/cmdr-fs/DETAILS.md` § "App path
 Each is worth landing even if Windows never ships. Together they're most of the port.
 
 1. **Platform seams, one shape everywhere.** `<feature>/platform/{mod,macos,linux,windows}.rs`, with `mod.rs` pinning
-   every exported signature (`const _: fn(&Path) -> Option<String> = imp::fetch_icon;`) so each arm must match, a
-   `compile_error!` for unknown targets, and a check that keeps platform cfgs inside seams. Kills six ad hoc dispatch
-   patterns, 63 IPC commands defined once per OS, and about 1,000 lines of hand-mirrored stubs; gives Linux compile-time
-   parity with macOS.
+   every exported signature (`docs/guides/platform-seams.md` § The shape) so each arm must match, a `compile_error!` for
+   unknown targets, and a check that keeps platform cfgs inside seams. Kills six ad hoc dispatch patterns, 63 IPC
+   commands defined once per OS, and about 1,000 lines of hand-mirrored stubs; gives Linux compile-time parity with
+   macOS.
 2. **Remote backends stop depending on OS-mount code.** Un-gating ADB, SFTP, WebDAV, S3, NFS, and saved servers from
    `any(macos, linux)` and putting the OS-mount half of `network/` behind its own seam is the biggest layering fix.
 3. **Typed OS-error classes at the volume boundary.** Classify once in `VolumeError::from_io_at`; consumers match a

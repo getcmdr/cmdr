@@ -11,14 +11,18 @@ use std::future::Future;
 #[cfg_attr(target_os = "windows", path = "windows.rs")]
 mod imp;
 
-type Answers = Option<Vec<(String, bool)>>;
+/// Every arm answers with these signatures (`docs/guides/platform-seams.md` § The shape).
+fn _signatures() {
+    type Answers = Option<Vec<(String, bool)>>;
 
-// An `async fn` doesn't coerce to a fn pointer, so the pin names its argument and the output its
-// future resolves to.
-const _: fn() = || {
-    fn resolves_to<T, F: Future<Output = T>>(_: F) {}
-    resolves_to::<Answers, _>(look_up(Vec::new()));
-};
+    // An `async fn` doesn't coerce to a fn pointer, so the pin names its argument and the output its
+    // future resolves to.
+    let _: fn() = || {
+        fn resolves_to<T, F: Future<Output = T>>(_: F) {}
+        resolves_to::<Answers, _>(look_up(Vec::new()));
+    };
+    let _: fn(&str) -> bool = is_package_to_the_os;
+}
 
 /// Each candidate with this OS's answer to "is this folder one item?", or `None` when the lookups
 /// ran out of time (the pane then keeps the list's answer for this range). An OS with no package
@@ -29,8 +33,6 @@ pub(super) use imp::look_up;
 /// folder. Blocking (macOS: an NSURL read that can reach File Provider), so only from an
 /// 8 MB-stack pool thread. An OS with no package concept beyond the list answers `false`.
 pub(super) use imp::is_package_to_the_os;
-
-const _: fn(&str) -> bool = is_package_to_the_os;
 
 /// Whether macOS presents the folder at a path as one item (`NSURLIsPackageKey`). macOS-only by
 /// nature, so only macOS code (its tests) reaches it.

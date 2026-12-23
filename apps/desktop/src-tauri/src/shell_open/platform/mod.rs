@@ -7,12 +7,15 @@ use tauri::{AppHandle, Wry};
 #[cfg_attr(target_os = "windows", path = "windows/mod.rs")]
 mod imp;
 
-const _: fn(&AppHandle<Wry>) -> bool = hand_off::<Wry>;
-const _: fn(&AppHandle<Wry>) = start;
-const _: fn(&AppHandle<Wry>) = drain_pending_task;
-const _: fn() = refresh_jump_list;
-const _: fn() = clear_jump_list;
-const _: fn() = stop_answering;
+/// Every arm answers with these signatures (`docs/guides/platform-seams.md` § The shape).
+fn _signatures() {
+    let _: fn(&AppHandle<Wry>) -> bool = hand_off::<Wry>;
+    let _: fn(&AppHandle<Wry>) = start;
+    let _: fn(&AppHandle<Wry>) = drain_pending_task;
+    let _: fn() = refresh_jump_list;
+    let _: fn() = clear_jump_list;
+    let _: fn() = stop_answering;
+}
 
 /// Hands this launch's request to the Cmdr already running on this app's data dir, if one
 /// answers. `true` means it took it and this process should exit quietly. Runs BEFORE the

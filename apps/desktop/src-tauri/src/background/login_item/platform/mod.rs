@@ -12,8 +12,11 @@ mod imp;
 #[cfg(any(target_os = "linux", target_os = "windows", test))]
 mod command_line;
 
-const _: fn() -> LoginItemState = state;
-const _: fn(bool) -> Result<(), String> = set_enabled;
+/// Every arm answers with these signatures (`docs/guides/platform-seams.md` § The shape).
+fn _signatures() {
+    let _: fn() -> LoginItemState = state;
+    let _: fn(bool) -> Result<(), String> = set_enabled;
+}
 
 /// Registers (`true`) or unregisters (`false`) Cmdr with this OS's login mechanism.
 pub(super) use imp::set_enabled;

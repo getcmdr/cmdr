@@ -11,13 +11,16 @@ mod imp;
 #[cfg(any(target_os = "linux", target_os = "windows"))]
 mod unsupported;
 
-const _: fn() -> bool = is_supported;
-const _: fn() -> Option<u32> = read_mode;
-const _: fn(u32) -> Result<(), i32> = write_mode;
-const _: fn() -> Option<String> = boot_session;
-const _: fn(fn(bool)) = observe_activation;
-const _: fn(&mut std::process::Command) = detach_guard;
-const _: fn() = close_inherited_descriptors;
+/// Every arm answers with these signatures (`docs/guides/platform-seams.md` § The shape).
+fn _signatures() {
+    let _: fn() -> bool = is_supported;
+    let _: fn() -> Option<u32> = read_mode;
+    let _: fn(u32) -> Result<(), i32> = write_mode;
+    let _: fn() -> Option<String> = boot_session;
+    let _: fn(fn(bool)) = observe_activation;
+    let _: fn(&mut std::process::Command) = detach_guard;
+    let _: fn() = close_inherited_descriptors;
+}
 
 /// Sets up the guard's launch so it outlives what stops Cmdr: its own process group, so a Ctrl-C
 /// in the terminal running a dev build stops Cmdr and leaves the guard to restore.

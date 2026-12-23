@@ -31,20 +31,27 @@ use super::SystemMemoryInfo;
 #[cfg_attr(target_os = "windows", path = "windows.rs")]
 mod imp;
 
-const _: fn() -> SystemMemoryInfo = system_memory_info;
+/// Every arm answers with these signatures (`docs/guides/platform-seams.md` § The shape).
+fn _signatures() {
+    let _: fn() -> SystemMemoryInfo = system_memory_info;
+}
 
 /// This OS's memory breakdown, in non-overlapping categories that sum to the total.
 pub(super) use imp::system_memory_info;
 ```
 
-- **One `const _` pin per exported fn.** It fixes the exact signature, so an arm that drifts fails to compile on its own
-  OS with an error that names the seam, and a reader sees the whole contract in one place. The pin names the re-exported
-  item, not `imp::…` (`unused_qualifications` flags the qualified form).
+- **One pin per exported fn, in `fn _signatures()`.** It fixes the exact signature, so an arm that drifts fails to
+  compile on its own OS with an error that names the seam, and a reader sees the whole contract in one place. The pin
+  names the re-exported item, not `imp::…` (`unused_qualifications` flags the qualified form).
+- ❌ **Not `const _: fn(..) = f;`.** rustc counts that as a use of `f`, so a seam fn nothing calls never warns, on any
+  OS. #1481 was a Windows drive watcher nothing started. An `_`-named fn nobody calls pins the signature without being a
+  use (verified with rustc 1.100 on a two-function crate, 2026-11-25). The crates under `crates/` still carry the
+  `const _` form.
 - **The contract's docs sit on the `pub use` lines.** Each arm's fns carry only how that OS answers.
 - **Arm fns are `pub(crate)`.** A `pub(super)` item can't be re-exported at `pub(crate)` (E0364), and the arm module
   itself is private, so nothing outside the seam can reach past `mod.rs` anyway.
-- **The pin counts as a use.** A fn only one OS's callers ask (`platform::macos_at_least`) needs no `dead_code` allow on
-  the others.
+- **A fn only one OS's callers ask isn't a contract.** Export it under that OS's gate, or, when the other arms must
+  answer too, give it an `expect(dead_code)` with the reason, naming the OSes nothing asks on.
 - **Every OS gets a file, even when its answer is "nothing yet".** `windows.rs` returning `None` is explicit,
   reviewable, and typed by the same pin; a silent "other" arm is what this replaces.
 - **A stateful backend uses a trait** (`managed_policy::source::ManagedPrefsSource`, `secrets::SecretStore`), and the

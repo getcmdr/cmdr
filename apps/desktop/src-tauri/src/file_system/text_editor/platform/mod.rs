@@ -12,7 +12,10 @@ mod imp;
 #[cfg(any(target_os = "windows", test))]
 mod windows_rules;
 
-const _: fn(&str) -> TextEditorList = list_text_editors;
+/// Every arm answers with these signatures (`docs/guides/platform-seams.md` § The shape).
+fn _signatures() {
+    let _: fn(&str) -> TextEditorList = list_text_editors;
+}
 
 /// The text editors this OS lists, the system default, and which one the stored setting names
 /// (`chosen_id`, canonical). Blocks; the command bounds it.

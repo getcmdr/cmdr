@@ -565,7 +565,7 @@ more yes on top of it: a non-empty enumeration.
 
 Layout: `terminal/mod.rs` is the shared core (the wire types, the generic `KnownTerminal<R>` / `TerminalChoice<R>`, the
 fallback rule `resolve_choice`, and the volume refusal); `terminal/platform/` is a seam with a macOS and a Windows arm,
-pinned by `const _` signatures; `terminal/platform/windows_table.rs` is Windows' pure half (table, setting parse, `launch_plan`),
+with pinned signatures; `terminal/platform/windows_table.rs` is Windows' pure half (table, setting parse, `launch_plan`),
 compiled into every OS's test build so its tests run on a Mac. No Linux arm: the module and its three commands are gated
 on macOS and Windows, and the `open_terminal_here` capability hides every surface on Linux.
 

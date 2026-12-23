@@ -9,7 +9,10 @@ use cmdr_agent_tools::Tags;
 #[cfg_attr(target_os = "windows", path = "windows.rs")]
 mod imp;
 
-const _: fn() -> Option<Arc<dyn Tags>> = tag_writer;
+/// Every arm answers with these signatures (`docs/guides/platform-seams.md` § The shape).
+fn _signatures() {
+    let _: fn() -> Option<Arc<dyn Tags>> = tag_writer;
+}
 
 /// This OS's Finder tag writer, or `None` where there are no Finder tags.
 pub(in super::super) use imp::tag_writer;

@@ -28,26 +28,28 @@ mod smbutil_output;
 #[cfg(any(target_os = "windows", test))]
 mod wnet_rules;
 
-type ShareList = Result<ShareListResult, ShareListError>;
-type MountAnswer = Result<MountResult, MountError>;
+/// Every arm answers with these signatures (`docs/guides/platform-seams.md` § The shape).
+fn _signatures() {
+    type ShareList = Result<ShareListResult, ShareListError>;
+    type MountAnswer = Result<MountResult, MountError>;
 
-const _: fn(&str, &str, Option<&str>, Option<&str>, u16) -> MountAnswer = mount_share_sync;
-const _: fn(&[SmbServer]) -> Vec<String> = smb_mounts_from_host;
-const _: fn() -> Option<u32> = sign_in_helper_pid;
-const _: bool = CAN_WEDGE;
-const _: MountLogWords = MOUNT_LOG_WORDS;
-const _: fn(&str, &str, &str) = remember_os_sign_in;
-const _: fn(&str) = forget_os_sign_in;
-const _: fn(&str) -> Option<String> = os_saved_account;
-// An `async fn` doesn't coerce to a fn pointer, so these pins name each one's arguments and the
-// output its future resolves to.
-const _: fn() = || {
-    fn resolves_to<T, F: Future<Output = T>>(_: F) {}
-    resolves_to::<ShareList, _>(list_shares_cli_as_guest("", None, 0));
-    resolves_to::<ShareList, _>(list_shares_cli_on_open_session("", None, 0));
-    resolves_to::<Option<ShareList>, _>(list_shares_cli_with_password("", None, 0, "", ""));
-    resolves_to::<ServerDisconnect, _>(unmount_host_shares(Vec::new()));
-};
+    let _: fn(&str, &str, Option<&str>, Option<&str>, u16) -> MountAnswer = mount_share_sync;
+    let _: fn(&[SmbServer]) -> Vec<String> = smb_mounts_from_host;
+    let _: fn() -> Option<u32> = sign_in_helper_pid;
+    let _: bool = CAN_WEDGE;
+    let _: MountLogWords = MOUNT_LOG_WORDS;
+    let _: fn(&str, &str, &str) = remember_os_sign_in;
+    let _: fn(&str) = forget_os_sign_in;
+    // An `async fn` doesn't coerce to a fn pointer, so these pins name each one's arguments and the
+    // output its future resolves to.
+    let _: fn() = || {
+        fn resolves_to<T, F: Future<Output = T>>(_: F) {}
+        resolves_to::<ShareList, _>(list_shares_cli_as_guest("", None, 0));
+        resolves_to::<ShareList, _>(list_shares_cli_on_open_session("", None, 0));
+        resolves_to::<Option<ShareList>, _>(list_shares_cli_with_password("", None, 0, "", ""));
+        resolves_to::<ServerDisconnect, _>(unmount_host_shares(Vec::new()));
+    };
+}
 
 /// Mounts `share` on `server` through the OS, blocking until it answers. Call it through
 /// [`super::mount_share`], which bounds it, reads a give-up, and words a "not found".
@@ -90,9 +92,10 @@ pub(crate) use imp::remember_os_sign_in;
 /// Forgets what [`remember_os_sign_in`] handed over for `server`. A no-op where it's one.
 pub(crate) use imp::forget_os_sign_in;
 
-/// The account the OS saved an SMB sign-in under for a server, read with no prompt: Credential
-/// Manager on Windows. `None` where the OS keeps none of its own (macOS's Finder item is
-/// `system_saved_password`'s, Linux has none).
+/// The account Windows saved an SMB sign-in under for a server, read with no prompt: Credential
+/// Manager. Windows only: macOS's Finder item is `system_saved_password`'s to read, and Linux keeps
+/// none.
+#[cfg(target_os = "windows")]
 pub(crate) use imp::os_saved_account;
 
 /// Whether this OS's mount can wedge in a sign-in helper (macOS's `NetAuthSysAgent`).

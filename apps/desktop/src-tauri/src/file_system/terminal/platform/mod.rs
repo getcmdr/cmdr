@@ -20,9 +20,12 @@ mod imp;
 )]
 mod windows_table;
 
-const _: fn(&str) -> TerminalAppList = list_terminal_apps;
-const _: fn(&str) -> Option<String> = choice_display_name;
-const _: fn(&AppPath, &str) -> Result<OpenTerminalOutcome, OpenTerminalError> = open_in_terminal;
+/// Every arm answers with these signatures (`docs/guides/platform-seams.md` § The shape).
+fn _signatures() {
+    let _: fn(&str) -> TerminalAppList = list_terminal_apps;
+    let _: fn(&str) -> Option<String> = choice_display_name;
+    let _: fn(&AppPath, &str) -> Result<OpenTerminalOutcome, OpenTerminalError> = open_in_terminal;
+}
 
 /// The installed terminals in dropdown order, the custom pick last, plus which one
 /// `setting` names and which one the default launches.

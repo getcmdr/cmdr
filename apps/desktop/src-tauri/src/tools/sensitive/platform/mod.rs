@@ -16,7 +16,10 @@ use super::rules::Dir;
 #[cfg_attr(target_os = "windows", path = "windows.rs")]
 mod imp;
 
-const _: fn() -> Vec<(Dir, PathBuf)> = moved_dirs;
+/// Every arm answers with these signatures (`docs/guides/platform-seams.md` § The shape).
+fn _signatures() {
+    let _: fn() -> Vec<(Dir, PathBuf)> = moved_dirs;
+}
 
 /// The per-user dirs this process's environment places somewhere, as absolute paths. Reads the
 /// environment only, never the disk, so it can't hang on a dead mount.
