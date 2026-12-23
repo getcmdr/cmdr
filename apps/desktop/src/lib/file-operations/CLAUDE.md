@@ -43,7 +43,7 @@ F6 (move), F7 (new folder), F8 / Shift+F8 (trash / delete).
   anything but `resolved` settled without us, so take the prompt down and release the hold, ❌ never surface it as a
   failure. Only `null` keeps it up. DETAILS § "Conflict prompts".
 - **Journal rows become readable at `write-settled`, not at the terminal event** (the buffered tail flushes in the
-  finalize barrier). Reading on complete hands back a short or EMPTY page. Wait through `whenOperationSettled(id)`.
+  finalize barrier). Reading on complete misses rows. Wait through `whenOperationSettled(id)`.
 - **`ScanThroughput` is SCAN-phase only** (the backend `EtaEstimator` owns every write phase), returns nulls until two
   samples land, needs `reset()` between scans.
 
