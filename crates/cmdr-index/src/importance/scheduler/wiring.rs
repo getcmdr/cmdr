@@ -17,6 +17,7 @@ use crate::IndexVolumeKind;
 use crate::importance::stop::PassError;
 use crate::indexing::host::runtime::spawn_until_stopped;
 use crate::indexing::lifecycle::lifecycle_bus;
+use crate::indexing::paths::routing::index_read_path;
 
 /// Build and wire the scheduler, behind [`ImportanceScheduler::start`], which carries
 /// the contract this fulfils. Two paths reach the same [`wire_volume`]: the startup
@@ -360,13 +361,28 @@ fn start_incremental(
             // The bus carries the ORIGIN dirs (those whose own listings changed), not
             // their ancestor closure, so the rescore's downward subtree expansion
             // stays proportional to what actually changed.
-            let origins = rx.borrow_and_update().origins.clone();
+            let origins = origins_in_index(&volume_id, rx.borrow_and_update().origins.clone());
             if origins.is_empty() {
                 continue;
             }
             spawn_incremental(Arc::clone(&scheduler), volume_id.clone(), scoring, origins);
         }
     });
+}
+
+/// The batch as the rescore resolves it: index paths. The bus names folders as the
+/// machine does, and on Windows the boot disk's index leaves out the drive.
+///
+/// Only the boot disk is translated. An external drive's mount-absolute origins resolve
+/// to nothing here, so its live changes wait for the hourly full pass.
+fn origins_in_index(volume_id: &str, origins: Vec<String>) -> Vec<String> {
+    if volume_id != crate::ROOT_VOLUME_ID {
+        return origins;
+    }
+    origins
+        .iter()
+        .filter_map(|origin| index_read_path(volume_id, origin))
+        .collect()
 }
 
 /// Coalescing key for incremental passes: distinct from the full-pass key so an

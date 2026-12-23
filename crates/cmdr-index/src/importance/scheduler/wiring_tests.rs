@@ -158,6 +158,52 @@ fn wire_volume_does_not_kick_a_pass_for_an_already_scored_volume() {
     crate::indexing::read::enrichment::uninstall_read_pool(SCORED_VOLUME_ID);
 }
 
+/// A live change on the boot disk rescores its folder, though the bus names it as the
+/// machine does (`C:/Users/…` on Windows) and the index without the drive. Pre-fix, no
+/// folder was found there under `C:`, so a new or busy folder on Windows kept its old
+/// score until the hourly full pass.
+#[test]
+fn a_live_change_on_the_boot_disk_rescores_its_folder() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    install_index_for(dir.path(), ROOT_VOLUME_ID);
+    // Already scored under this build's policy, so no full pass answers for the rescore.
+    let db = importance_db_path(dir.path(), ROOT_VOLUME_ID);
+    let writer = ImportanceWriter::spawn(&db, None).expect("writer");
+    writer.write_weights(1, Vec::new()).expect("write weights");
+    writer.flush_blocking().expect("flush");
+    writer.shutdown();
+
+    let stop = CancellationToken::new();
+    wire_volume(
+        Arc::new(ImportanceScheduler::new(dir.path().to_path_buf())),
+        ROOT_VOLUME_ID.to_string(),
+        IndexVolumeKind::Local,
+        stop.child_token(),
+    );
+    let scored = |path: &str| {
+        open_read_connection(&db).is_ok_and(|conn| {
+            conn.query_row("SELECT COUNT(*) FROM weights WHERE path = ?1", [path], |row| {
+                row.get::<_, i64>(0)
+            }) == Ok(1)
+        })
+    };
+    let changed = "/Users/test/Documents";
+    assert!(!scored(changed), "test setup: nothing is scored yet");
+    let on_disk = format!(
+        "{}{changed}",
+        cmdr_fs::mount_layout::boot_volume_root().trim_end_matches('/')
+    );
+    // Published until it lands: the listener runs on its own task, and a batch from before
+    // its first look counts as the bus's retained past.
+    wait_until(PASS_LANDS_WITHIN, "the changed folder to be rescored", || {
+        lifecycle_bus::publish_dirs_changed(ROOT_VOLUME_ID, std::slice::from_ref(&on_disk));
+        scored(changed)
+    });
+
+    stop.cancel();
+    crate::indexing::read::enrichment::uninstall_read_pool(ROOT_VOLUME_ID);
+}
+
 /// Forgetting a share deletes its importance database out from under the writer
 /// thread the scheduler keeps per volume, so the scheduler has to let go FIRST.
 ///

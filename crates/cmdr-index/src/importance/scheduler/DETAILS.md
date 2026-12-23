@@ -246,6 +246,10 @@ running" signal. The scheduler subscribes via `subscribe_dirs_changed` and coale
 paths into a pending set, one pass plus at most one re-run — a distinct coordinator key from the full pass so the two
 don't block each other).
 
+The bus names origins as the machine does, and the rescore resolves them in the index. `start_incremental` translates
+the boot disk's through `index_read_path` (`C:/Users/…` is `/Users/…` on Windows, a pass-through elsewhere). An external
+drive's origins still arrive mount-absolute (`/Volumes/X/…`), resolve to nothing, and wait for the hourly full pass.
+
 ### Rescoping and the ancestor cap
 
 For each changed path the touched set is the folder itself plus its ancestor chain (`touched_folder_set`, because a
