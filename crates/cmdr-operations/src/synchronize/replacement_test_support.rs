@@ -109,11 +109,12 @@ impl Swap {
     }
 
     /// The open that reads the replacement's last file for its copy. The run opens the first
-    /// file once before it touches anything, to see whether it can be read.
+    /// file twice before that, to see whether it can be read: at its start, and when the
+    /// replacement's turn comes.
     pub(super) fn last_file(&self) -> (&'static str, usize) {
         match self.shape {
             Shape::FolderForAFile => ("photos/deep/b.jpg", 1),
-            Shape::FileForAFolder => (PLACE, 2),
+            Shape::FileForAFolder => (PLACE, 3),
         }
     }
 
