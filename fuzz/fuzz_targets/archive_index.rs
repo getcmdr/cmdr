@@ -3,11 +3,13 @@
 //! compressed file under every codec), the synthetic-tree walk,
 //! and a bounded read of the first few files (every decoder, RAR's compcol ones
 //! included, which the compressed and solid RAR seeds reach). Checks the index-level Zip Slip
-//! guarantee and the path length limit on every node the tree lists. A RAR whose selector carries
+//! guarantee and the path length limit on every node the tree lists. A tar's files are read by the
+//! one-pass extract too, and both reads must agree, bytes and listed size. A RAR whose selector carries
 //! [`PASSWORD_BIT`] parses and reads with a password, through the crate's cheap
 //! fuzz KDF (`cmdr_archive::fuzzing::cheap_rar_kdf`).
 #![no_main]
 
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use cmdr_archive::{ArchiveByteSource, ArchiveFormat, ArchiveIndex, BytesSource, TarCodec, format_for_name};
@@ -16,6 +18,9 @@ use cmdr_archive::{ArchiveByteSource, ArchiveFormat, ArchiveIndex, BytesSource, 
 /// decoder through its first blocks without letting a bomb dominate the run.
 const FILES_READ: usize = 3;
 const BYTES_PER_FILE: u64 = 256 * 1024;
+
+/// Files a tar's one-pass extract is followed through, for the same reason.
+const FILES_EXTRACTED: usize = 32;
 
 /// The longest path the index accepts (`read/name.rs::MAX_ENTRY_PATH_BYTES`).
 const MAX_PATH_BYTES: usize = u16::MAX as usize;
@@ -113,15 +118,54 @@ libfuzzer_sys::fuzz_target!(
                 }
             }
         }
+        let is_tar = matches!(format, ArchiveFormat::Tar(_));
+        let mut read_alone = HashMap::new();
         for path in files.into_iter().take(FILES_READ) {
             let Ok(mut reader) = index.open_read(&path, Arc::clone(&source), password, runtime.handle()) else {
                 continue;
             };
+            let mut bytes = Vec::new();
+            let mut ended = false;
             while reader.bytes_read() < BYTES_PER_FILE {
                 match reader.next_chunk().await {
-                    Some(Ok(_)) => {}
-                    Some(Err(_)) | None => break,
+                    Some(Ok(chunk)) => bytes.extend_from_slice(&chunk),
+                    Some(Err(_)) => break,
+                    None => {
+                        ended = true;
+                        break;
+                    }
                 }
+            }
+            if is_tar && ended {
+                assert_eq!(
+                    index.get(&path).and_then(|node| node.size),
+                    Some(bytes.len() as u64),
+                    "a tar's file read to its end isn't as long as it's listed: {path:?}"
+                );
+            }
+            read_alone.insert(path, bytes);
+        }
+        if !is_tar {
+            return;
+        }
+        let mut extract = index.open_subtree_extract("", source, password, runtime.handle());
+        for _ in 0..FILES_EXTRACTED {
+            let Ok(Some(member)) = extract.next_member().await else {
+                break;
+            };
+            let mut bytes = Vec::new();
+            while (bytes.len() as u64) < BYTES_PER_FILE
+                && let Ok(Some(chunk)) = extract.next_chunk().await
+            {
+                bytes.extend_from_slice(&chunk);
+            }
+            if let Some(alone) = read_alone.get(&member.inner_path) {
+                let both = alone.len().min(bytes.len());
+                assert!(
+                    alone[..both] == bytes[..both],
+                    "the one-pass extract gives a tar's file other bytes than reading it: {:?}",
+                    member.inner_path
+                );
             }
         }
     });

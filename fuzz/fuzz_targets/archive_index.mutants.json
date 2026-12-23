@@ -26,6 +26,24 @@
       "replace": "if raw.len() == usize::MAX {",
       "input": "fuzz/large-seeds/archive_index/long-names.tar.bin.gz",
       "expect": "the tree lists a path past the length limit"
+    },
+    {
+      "property": "fuzz:archive_index",
+      "why": "the direct read of a plain tar's member stops halfway, and running out of its bytes passes for the file's end",
+      "file": "crates/cmdr-archive/src/read/tar.rs",
+      "find": "let range = SourceRangeReader::new(source, data.offset, stored);",
+      "replace": "let range = SourceRangeReader::new(source, data.offset, stored / 2);",
+      "input": "fuzz/seeds/archive_index/hard-links.tar.bin",
+      "expect": "a tar's file read to its end isn't as long as it's listed"
+    },
+    {
+      "property": "fuzz:archive_index",
+      "why": "the direct read of a plain tar's member starts one byte off, so it gives other bytes than the one-pass extract",
+      "file": "crates/cmdr-archive/src/read/tar.rs",
+      "find": "let range = SourceRangeReader::new(source, data.offset, stored);",
+      "replace": "let range = SourceRangeReader::new(source, data.offset + 1, stored);",
+      "input": "fuzz/seeds/archive_index/sparse.tar.bin",
+      "expect": "the one-pass extract gives a tar's file other bytes than reading it"
     }
   ]
 }
