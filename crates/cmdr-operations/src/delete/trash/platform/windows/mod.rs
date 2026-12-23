@@ -9,10 +9,10 @@
 //! - `bin.rs`, before the Shell: a drive that keeps no bin (`cmdr_local::recycle_bin`, the
 //!   answer the volume's `has_trash` and the volume list read too), and a FILE past the
 //!   bin's size limit, which the Shell announces as a recycle and then deletes for good,
-//!   so the sink can't see it.
+//!   so its flags don't tell the sink.
 //! - `shell.rs`'s sink: every delete announced without `TSF_DELETE_RECYCLE_IF_POSSIBLE`,
-//!   and any delete past the first (the Shell fell back to a folder's children, which
-//!   it does when the folder can't move whole).
+//!   any delete past the first (the Shell fell back to a folder's children, which it does
+//!   when the folder can't move whole), and a recycle `bin.rs` no longer agrees with.
 //!
 //! A veto of the item itself is asked again a few times ([`ask_until_settled`]): the Shell
 //! also answers that way for a moment while another delete is making the drive's bin (#2161).
@@ -69,7 +69,7 @@ pub fn move_to_trash_sync(path: &Path) -> Result<Option<PathBuf>, MutationError>
             codes: None,
         });
     };
-    let landed = match ask_until_settled(|| weigh_and_recycle(path, &plain), std::thread::sleep) {
+    let landed = match ask_until_settled(|| weigh_and_recycle(&plain), std::thread::sleep) {
         Ok(Recycled::InBin(landed)) => Some(host_app_path(landed)),
         // A success with no bin item is how the Shell reports a delete for good it chose
         // itself (an item past the bin's limit that `bin.rs` didn't catch). Nothing can
@@ -102,13 +102,15 @@ pub fn move_to_trash_sync(path: &Path) -> Result<Option<PathBuf>, MutationError>
     Ok(landed)
 }
 
-/// Why an item stayed: one of the three walls, or the Shell's own answer.
+/// Why an item stayed: a wall in front of the Shell, or the Shell's own answer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Stopped {
     /// `bin.rs`: the drive keeps no bin.
     KeepsNone,
     /// `bin.rs`: a file past the bin's size limit.
     PastLimit,
+    /// `bin.rs`: the item couldn't be read, so it couldn't be weighed.
+    Unread,
     /// The Shell's own answer, or the sink's veto.
     Shell(Refusal),
 }
@@ -117,6 +119,7 @@ impl Stopped {
     fn kind(self) -> TrashRefusalKind {
         match self {
             Self::KeepsNone | Self::PastLimit => TrashRefusalKind::NoTrashForVolume,
+            Self::Unread => TrashRefusalKind::Other,
             Self::Shell(refusal) => refusal.kind(),
         }
     }
@@ -141,23 +144,21 @@ impl fmt::Display for Stopped {
                 f.write_str("this drive keeps no Recycle Bin (not a fixed disk, or its bin is turned off)")
             }
             Self::PastLimit => f.write_str("the item is past the Recycle Bin's size limit"),
+            Self::Unread => f.write_str("the item can't be read, so it can't be held against the Recycle Bin's limit"),
             Self::Shell(refusal) => refusal.fmt(f),
         }
     }
 }
 
 /// One try behind all three walls: the item weighed as it is now, then the Shell asked.
-fn weigh_and_recycle(path: &Path, plain: &Path) -> Result<Recycled, Stopped> {
-    // Asked before the Shell: a file too big for the bin is one the sink never sees
-    // (`bin.rs`), and a drive with no bin at all gets a second wall in front of the veto.
-    let file_size = fs::symlink_metadata(path)
-        .ok()
-        .filter(fs::Metadata::is_file)
-        .map(|m| m.len());
-    match bin::verdict(plain, file_size) {
+fn weigh_and_recycle(plain: &Path) -> Result<Recycled, Stopped> {
+    // Asked before the Shell: a file too big for the bin is one whose flags don't tell the
+    // sink (`bin.rs`), and a drive with no bin at all gets a second wall in front of the veto.
+    match bin::verdict(plain) {
         Bin::Takes => shell::recycle(plain).map_err(Stopped::Shell),
         Bin::KeepsNone => Err(Stopped::KeepsNone),
         Bin::PastLimit => Err(Stopped::PastLimit),
+        Bin::Unread => Err(Stopped::Unread),
     }
 }
 

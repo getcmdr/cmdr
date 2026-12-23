@@ -166,8 +166,10 @@ fn every_other_refusal_is_final_at_once() {
 
     for stopped in [
         vetoed(VetoTrigger::SecondAnnouncement),
+        vetoed(VetoTrigger::NoLongerFits),
         Stopped::KeepsNone,
         Stopped::PastLimit,
+        Stopped::Unread,
         Stopped::Shell(Refusal::Refused(HRESULT::from_win32(32))),
         Stopped::Shell(Refusal::Setup(HRESULT::from_win32(5))),
     ] {
@@ -330,6 +332,82 @@ fn the_sink_vetoes_a_delete_the_shell_would_not_recycle() {
         result.as_ref().err()
     );
     assert_eq!(fs::read_to_string(&file).unwrap(), "keep", "never deleted for good");
+}
+
+/// `TRANSFER_SOURCE_FLAGS` as the Shell announces a recycle, and as it announces a delete for good.
+const RECYCLE: u32 = windows::Win32::UI::Shell::TSF_DELETE_RECYCLE_IF_POSSIBLE.0 as u32;
+const FOR_GOOD: u32 = 0x202;
+
+/// One recycle gets through and nothing else ever does, whatever came before it: not a delete for
+/// good, not a second announcement, and not a recycle announced after a veto.
+#[test]
+fn the_sink_lets_one_recycle_through_and_nothing_else() {
+    let dir = TestDir::new("recycle_sink_alone");
+    let file = dir.join("a.txt");
+    fs::write(&file, "x").unwrap();
+
+    for (announced, let_through, trigger) in [
+        (vec![RECYCLE], vec![true], None),
+        (vec![FOR_GOOD], vec![false], Some(VetoTrigger::NotRecycling)),
+        (
+            vec![RECYCLE, RECYCLE],
+            vec![true, false],
+            Some(VetoTrigger::SecondAnnouncement),
+        ),
+        (
+            vec![RECYCLE, FOR_GOOD],
+            vec![true, false],
+            Some(VetoTrigger::SecondAnnouncement),
+        ),
+        (
+            vec![FOR_GOOD, RECYCLE],
+            vec![false, false],
+            Some(VetoTrigger::SecondAnnouncement),
+        ),
+    ] {
+        let (answers, veto) = shell::announce(&shell_spelling(&file).unwrap(), &announced);
+
+        assert_eq!(answers, let_through, "{announced:#x?}");
+        assert_eq!(veto.map(|v| v.trigger), trigger, "{announced:#x?}");
+    }
+}
+
+/// An item nobody can read isn't taken for a folder, which would skip its weighing: neither wall
+/// lets it by.
+#[test]
+fn an_item_that_cant_be_read_is_never_handed_to_the_shell() {
+    let dir = TestDir::new("recycle_unread");
+    let gone = shell_spelling(&dir.join("gone.txt")).unwrap();
+
+    assert_eq!(bin::verdict(&gone), Bin::Unread);
+    assert_eq!(weigh_and_recycle(&gone).err(), Some(Stopped::Unread));
+    assert_eq!(
+        shell::announce(&gone, &[RECYCLE]).1.map(|v| v.trigger),
+        Some(VetoTrigger::NoLongerFits)
+    );
+}
+
+/// A file that outgrew the bin after it was weighed is announced as a recycle all the same, and
+/// the Shell would delete it for good: the sink weighs it once more. Thirty limits long, so it's
+/// past the one another test's first recycle writes too.
+#[test]
+#[expect(clippy::print_stderr, reason = "a skip says why")]
+fn the_sink_stops_a_file_that_outgrew_the_bin_since_it_was_weighed() {
+    let dir = TestDir::new("recycle_outgrown");
+    let file = dir.join("growing.bin");
+    fs::write(&file, "head").unwrap();
+    let plain = shell_spelling(&file).unwrap();
+    assert_eq!(bin::verdict(&plain), Bin::Takes, "it fits when it's weighed");
+    let past_any_limit = bin::limit_of(&plain).unwrap() * 30;
+    if !sparse_of_len(&file, past_any_limit) {
+        eprintln!("{SKIP_MARKER}this volume can't hold a sparse file");
+        return;
+    }
+
+    let (let_through, veto) = shell::announce(&plain, &[RECYCLE]);
+
+    assert_eq!(let_through, [false]);
+    assert_eq!(veto.map(|v| v.trigger), Some(VetoTrigger::NoLongerFits));
 }
 
 /// Marks `file` sparse (`fsutil`) and stretches it to `len` bytes, which takes no disk

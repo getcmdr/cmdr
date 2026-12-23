@@ -29,6 +29,7 @@ use windows::core::{HRESULT, HSTRING, PCWSTR, Ref};
 use windows_core::implement;
 
 use super::super::super::super::super::types::TrashRefusalKind;
+use super::bin::{self, Bin};
 
 /// Where a recycled item went.
 pub(super) enum Recycled {
@@ -50,13 +51,15 @@ pub(super) enum Refusal {
     Setup(HRESULT),
 }
 
-/// Which of the sink's two triggers stopped a delete.
+/// Which of the sink's three triggers stopped a delete.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum VetoTrigger {
     /// The first announcement came without `TSF_DELETE_RECYCLE_IF_POSSIBLE`.
     NotRecycling,
     /// The Shell announced another delete after the first.
     SecondAnnouncement,
+    /// The first announcement was a recycle, but the bin no longer takes the item (`bin.rs`).
+    NoLongerFits,
 }
 
 /// What the Shell had said when the sink stopped it, for the log and the refusal's detail.
@@ -79,6 +82,7 @@ impl fmt::Display for Veto {
             VetoTrigger::NotRecycling => "announced without the recycle flag",
             VetoTrigger::SecondAnnouncement if self.same_item => "announced a second time",
             VetoTrigger::SecondAnnouncement => "another item announced",
+            VetoTrigger::NoLongerFits => "announced as a recycle the bin no longer takes",
         };
         write!(f, "{what}, flags {:#x}, first {:#x}", self.flags, self.first_flags)?;
         match self.first_result {
@@ -234,8 +238,8 @@ impl Drop for Apartment {
 struct Verdict {
     /// The Shell announced a delete it wouldn't recycle, and the sink stopped it.
     vetoed: Option<Veto>,
-    /// The first delete the Shell announced (`PreDeleteItem`), by its flags: the only one, for
-    /// an item that moves whole.
+    /// The first delete the Shell announced (`PreDeleteItem`), let through or not, by its flags:
+    /// the only one, for an item that moves whole.
     first_flags: Option<u32>,
     /// The delete's own result, from `PostDeleteItem`.
     result: Option<HRESULT>,
@@ -328,21 +332,26 @@ impl IFileOperationProgressSink_Impl for DeleteSink_Impl {
     /// past the first: our one item recycles as one move, and a second announcement means
     /// the Shell fell back to a folder's children, which it does when the folder can't move
     /// whole (verified on Windows 10 22H2: a folder past the bin's limit came back
-    /// `COPYENGINE_S_NOT_HANDLED`, then its file was announced with no recycle flag).
+    /// `COPYENGINE_S_NOT_HANDLED`, then its file was announced with no recycle flag). So is a
+    /// recycle the bin has stopped taking since `bin.rs` weighed the item.
     fn PreDeleteItem(&self, dwflags: u32, psiitem: Ref<'_, IShellItem>) -> windows::core::Result<()> {
         let mut verdict = self.verdict.borrow_mut();
-        let trigger = match verdict.first_flags {
-            Some(_) => VetoTrigger::SecondAnnouncement,
-            None if dwflags & TSF_DELETE_RECYCLE_IF_POSSIBLE.0 as u32 == 0 => VetoTrigger::NotRecycling,
-            None => {
-                verdict.first_flags = Some(dwflags);
-                return Ok(());
-            }
+        let is_first = verdict.first_flags.is_none();
+        // Kept whatever the answer, so nothing gets through after a veto either.
+        let first_flags = *verdict.first_flags.get_or_insert(dwflags);
+        let trigger = if !is_first {
+            VetoTrigger::SecondAnnouncement
+        } else if dwflags & TSF_DELETE_RECYCLE_IF_POSSIBLE.0 as u32 == 0 {
+            VetoTrigger::NotRecycling
+        } else if bin::verdict(&self.asked) != Bin::Takes {
+            VetoTrigger::NoLongerFits
+        } else {
+            return Ok(());
         };
         verdict.vetoed = Some(Veto {
             trigger,
             flags: dwflags,
-            first_flags: verdict.first_flags.unwrap_or(dwflags),
+            first_flags,
             first_result: verdict.result,
             same_item: psiitem.as_ref().and_then(file_system_path).as_deref() == Some(&*self.asked),
         });
@@ -399,6 +408,25 @@ impl IFileOperationProgressSink_Impl for DeleteSink_Impl {
     fn ResumeTimer(&self) -> windows::core::Result<()> {
         Ok(())
     }
+}
+
+/// Tells a sink for the item at `asked` what the Shell would (one `PreDeleteItem` per entry of
+/// `flags`): whether it let each through, and the veto it kept.
+#[cfg(test)]
+pub(super) fn announce(asked: &Path, flags: &[u32]) -> (Vec<bool>, Option<Veto>) {
+    let verdict = Rc::new(RefCell::new(Verdict::default()));
+    let sink: IFileOperationProgressSink = DeleteSink {
+        verdict: Rc::clone(&verdict),
+        asked: asked.to_path_buf(),
+    }
+    .into();
+    // SAFETY: calls on our own object, on the thread that made it; it takes a null item.
+    let let_through = flags
+        .iter()
+        .map(|&f| unsafe { sink.PreDeleteItem(f, None) }.is_ok())
+        .collect();
+    let veto = verdict.borrow().vetoed;
+    (let_through, veto)
 }
 
 /// A Shell item's file-system path, when it has one.

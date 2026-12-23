@@ -579,12 +579,18 @@ is one rename, so a folder costs one call.
     the smaller; 5% of the drive when neither is written, at or below Windows' own starting size. ❗ The sink can't
     catch that file: the Shell announces it WITH `TSF_DELETE_RECYCLE_IF_POSSIBLE`, deletes it for good, and reports
     `PostDeleteItem` success (`0x00270008`) with no new item. A bin that's merely full takes the item (it trims old ones
-    later), so only the limit matters.
+    later), so only the limit matters. An item that can't be read is refused too (`Other`), ❌ never taken for a folder,
+    which isn't weighed.
   - **The sink's `PreDeleteItem`**: a delete announced without `TSF_DELETE_RECYCLE_IF_POSSIBLE`, which cancels it before
     anything is touched (Microsoft's documented contract for an error from it).
+  - **The sink weighs the item again** (`bin.rs`) as the Shell announces the recycle: a file still being written may
+    have outgrown the bin since the first weighing, or someone lowered the limit in Explorer, and a call takes 60 ms and
+    more (the probe below). What's left is a change between that answer and the Shell's own look, which nothing here can
+    close: such a delete comes back with no bin item, and logs the error below.
   - **The sink again: any announcement past the first.** One item recycles as one move, so a second means the Shell fell
     back to a folder's children: it does for a folder that can't move whole (past the limit in total, even when each
-    file fits), answering the folder `COPYENGINE_S_NOT_HANDLED` and announcing each child for good.
+    file fits), answering the folder `COPYENGINE_S_NOT_HANDLED` and announcing each child for good. A vetoed
+    announcement counts as the first, so nothing gets through after a veto either.
   - ❌ Never `FOF_WANTNUKEWARNING` instead: it raises the Shell's own dialog. ❌ Never drop a wall because another one
     or the switcher row ("no trash", the same `cmdr_local::recycle_bin` answer) seems to cover it.
   - **The first delete on a drive may be asked again** (`ask_until_settled`). While a drive's `$Recycle.Bin\<SID>` is
@@ -598,7 +604,8 @@ is one rename, so a folder costs one call.
     when asked again. Asked again by the engine, 872 of 872 landed. Once the bin exists, 0 of 2,240 parallel deletes
     were vetoed. A `<SID>` folder that exists without the Shell's setup gets the same veto every time, one missing only
     its `desktop.ini` doesn't: which points to a second delete finding the first one's folder half made. A bin left
-    broken that way stays refused.)
+    broken that way stays refused. Not seen: the same race between processes, 0 of 54 first deletes from six at once,
+    too few to rule it out.)
   - A success with no bin item still logs an error (`trash` target): it's how the Shell reports a delete for good it
     chose, so a case none of the walls knows reaches a report.
   - (verified on Windows 10 22H2, NTFS, `C:` with a 5,831 MB bin, sparse files, `windows_tests.rs` on the builder,
