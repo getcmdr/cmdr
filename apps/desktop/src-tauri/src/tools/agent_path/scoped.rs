@@ -660,6 +660,9 @@ impl TypedPathHost for Spelling {
     }
 }
 
+#[cfg(all(test, target_os = "macos"))]
+#[path = "scoped_real_image.rs"]
+mod real_image;
 #[cfg(all(test, unix))] // the cells place real folders and links
 #[path = "scoped_tests.rs"]
 mod tests;

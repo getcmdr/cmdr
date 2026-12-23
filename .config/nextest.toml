@@ -267,6 +267,14 @@ test-group = 'disk-image'
 slow-timeout = { period = "30s", terminate-after = 1 }
 
 [[profile.default.overrides]]
+# The agent grants' path door on a real APFS drive under `/Volumes` (`tools::agent_path::scoped::real_image`,
+# macOS-only, `#[ignore]`d). Same group and 30 s cap as the harness tests above.
+# allowed-unmatched-nextest-filter: macos-only, hdiutil and diskutil have no Linux counterpart
+filter = 'test(tools::agent_path::scoped::real_image::)'
+test-group = 'disk-image'
+slow-timeout = { period = "30s", terminate-after = 1 }
+
+[[profile.default.overrides]]
 # The real-journal rename pin (`cmdr-index`'s `cold_drive_tests::moves::real_journal`,
 # macOS-only, `#[ignore]`d): no image, but it runs in the disk-image lane because
 # that's the opt-in macOS lane for real-OS pins. It waits on a REAL `fseventsd`

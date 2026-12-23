@@ -43,6 +43,7 @@ var diskImageLaneTestAtoms = []string{
 	"indexing::tests::vanish_tests::",
 	"volumes::platform::imp::unmount_approver::real_image::",
 	"volumes::platform::imp::rename_real_image::",
+	"tools::agent_path::scoped::real_image::",
 	// No image: a real `fseventsd` replay at a renamed directory, too slow under load
 	// for the default lane (`crates/cmdr-index/src/indexing/lifecycle/cover/DETAILS.md`
 	// § "What the cold-drive cells pin about FSEvents").

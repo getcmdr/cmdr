@@ -95,6 +95,103 @@ async fn another_spelling_of_a_lent_folder_is_that_folder_where_names_fold() {
     assert!(is_outside(&read(&rig, &rig.text("Documents")).await));
 }
 
+/// A Mac's disk reads names that differ in case, in accents' form, or by a ligature as one, so every
+/// spelling is the place it opens, and none is a way around a rule.
+#[cfg(target_os = "macos")]
+#[tokio::test]
+async fn every_spelling_a_macs_disk_opens_is_judged_as_the_place_it_opens() {
+    let rig = rig("mac-spellings", Given::home(&LentFolder::ALL));
+    for folder in ["Work/Caf\u{e9}", ".config/gh", ".docker"] {
+        std::fs::create_dir_all(rig.home(folder)).expect("a folder");
+    }
+    std::fs::write(rig.home(".docker/config.json"), "{}").expect("a file");
+    for spelled in ["work/caf\u{e9}", "WORK/CAFE\u{301}", "Work/Cafe\u{301}"] {
+        let found = read(&rig, &rig.text(spelled)).await;
+        assert!(Path::new(place(&found)).starts_with(rig.home("Work")), "{found:?}");
+        assert!(rig.home(spelled).exists(), "precondition: this disk folds names");
+    }
+    for spelled in [
+        ".CONFIG/GH",
+        ".con\u{fb01}g/gh",
+        ".docker/con\u{fb01}g.json",
+        ".\u{17f}sh",
+        ".\u{df}h/id",
+    ] {
+        for using in [Use::Read, Use::WriteSource, Use::WriteTarget] {
+            assert_eq!(
+                find(&rig, &rig.text(spelled), using).await,
+                Found::Never(NeverKind::Credentials),
+                "{spelled:?} {using:?}"
+            );
+        }
+    }
+}
+
+/// `/System/Volumes/Data` is the disk's own second name for `/`, and `/tmp` is a link into `/private`.
+#[cfg(target_os = "macos")]
+#[tokio::test]
+async fn the_data_volumes_spelling_and_a_link_through_private_lead_nowhere_new() {
+    let rig = rig("mac-firmlinks", Given::home(&[]));
+    let through_data = |below: &str| format!("/System/Volumes/Data{}", rig.text(below));
+    let deeper = |below: &str| {
+        format!(
+            "{}/../../../System/Volumes/Data{}",
+            "/System/Volumes/Data",
+            rig.text(below)
+        )
+    };
+    symlink(through_data("Documents"), rig.home("Work/data")).expect("a link");
+    for text in [
+        through_data("Documents/x"),
+        deeper("Documents/x"),
+        rig.text("Work/data/x"),
+        "/tmp/x".to_string(),
+        "/private/tmp/x".to_string(),
+        "/Volumes/Macintosh HD/Users".to_string(),
+        "/.vol/1/2".to_string(),
+        "/.nofollow/private/tmp".to_string(),
+    ] {
+        assert!(is_outside(&read(&rig, &text).await), "{text}");
+    }
+    assert!(rig.touched.under(&rig.home("Documents")).is_empty());
+}
+
+/// iCloud Drive sits inside `~/Library`, beside other apps' iCloud folders, and with Desktop & Documents
+/// synced it holds links back to them.
+#[tokio::test]
+async fn icloud_drive_is_its_own_row_and_opens_neither_library_nor_a_synced_documents() {
+    let drive = "Library/Mobile Documents/com~apple~CloudDocs";
+    for (label, lent, inside) in [
+        ("icloud-on", &[LentFolder::Cloud][..], true),
+        ("icloud-off", &[LentFolder::Documents][..], false),
+    ] {
+        let rig = rig(label, Given::home(lent));
+        for folder in [
+            format!("{drive}/Notes"),
+            "Library/Mobile Documents/iCloud~test~app".into(),
+        ] {
+            std::fs::create_dir_all(rig.home(&folder)).expect("a folder");
+        }
+        symlink(rig.home("Documents"), rig.home(&format!("{drive}/Documents"))).expect("a link");
+        symlink(rig.home(drive), rig.home("Work/iCloud")).expect("a link");
+        for path in [format!("{drive}/Notes"), "Work/iCloud/Notes".into()] {
+            let found = read(&rig, &rig.text(&path)).await;
+            assert_eq!(matches!(found, Found::Inside { .. }), inside, "{label} {path}");
+        }
+        for path in [
+            "Library",
+            "Library/Mobile Documents",
+            "Library/Mobile Documents/iCloud~test~app/x",
+        ] {
+            assert!(is_outside(&read(&rig, &rig.text(path)).await), "{label} {path}");
+        }
+        assert!(
+            is_outside(&read(&rig, &rig.text(&format!("{drive}/Documents/x"))).await),
+            "{label}"
+        );
+    }
+}
+
 #[tokio::test]
 async fn a_link_out_of_a_granted_folder_is_judged_where_it_leads() {
     let rig = rig("link-out", Given::home(&[]));
@@ -274,6 +371,65 @@ async fn a_mount_inside_home_is_its_own_volume_known_or_not() {
     for mount in ["mnt/nas", "mnt/nas/x", "mnt/fuse", "mnt/fuse/x"] {
         assert!(is_outside(&read(&rig, &rig.text(mount)).await), "{mount}");
     }
+}
+
+/// Drives mount outside home (`/Volumes`, `/media`), so the way to one leads through folders no rule names.
+#[tokio::test]
+async fn a_drive_mounted_outside_home_is_reached_and_nothing_beside_it_is() {
+    let given = |places| Given {
+        places,
+        contents: false,
+    };
+    let drives = |_: &Path| {
+        given(cmdr_grants::GrantPlaces::Broad {
+            places: cmdr_grants::BroadPlaces {
+                external_drives: true,
+                ..cmdr_grants::BroadPlaces::NONE
+            },
+        })
+    };
+    let one_folder = |root: &Path| {
+        given(cmdr_grants::GrantPlaces::Picked {
+            folders: vec![cmdr_grants::PickedFolder {
+                volume: cmdr_fs::volume::VolumeId::from_wire("usb"),
+                path: cmdr_grants::PhysicalPath::new(root.join("mounts/usb/client")).expect("an absolute path"),
+            }],
+        })
+    };
+    let mounts = |mounts: &mut crate::tools::grant_rig::Mounts<'_>| {
+        mounts.known("usb", VolumeKind::Local, "mounts/usb");
+        mounts.known("nas", VolumeKind::Smb, "mounts/nas");
+        mounts.stranger("mounts/fuse");
+    };
+    let text = |rig: &Rig, below: &str| rig.at(below).to_string_lossy().into_owned();
+    let whole = rig_with("drive", drives, mounts);
+    std::fs::create_dir_all(whole.at("mounts/usb/client/a")).expect("folders");
+    symlink(whole.home("Documents"), whole.at("mounts/usb/out")).expect("a link");
+    for below in ["mounts/usb", "mounts/usb/client/a", "mounts/usb/new"] {
+        let path = text(&whole, below);
+        assert_eq!(place(&read(&whole, &path).await), path);
+    }
+    for below in [
+        "mounts",
+        "mounts/nas/x",
+        "mounts/fuse/x",
+        "mounts/usb2",
+        "home/Work",
+        "mounts/usb/out/x",
+    ] {
+        assert!(is_outside(&read(&whole, &text(&whole, below)).await), "{below}");
+    }
+    let picked = rig_with("drive-folder", one_folder, mounts);
+    std::fs::create_dir_all(picked.at("mounts/usb/client/a")).expect("folders");
+    let path = text(&picked, "mounts/usb/client/a");
+    assert_eq!(place(&read(&picked, &path).await), path);
+    for below in ["mounts/usb", "mounts/usb/other", "mounts/nas"] {
+        assert!(is_outside(&read(&picked, &text(&picked, below)).await), "{below}");
+    }
+    // Neither row ticked: the way there isn't one.
+    let home_only = rig_with("drive-off", |_| Given::home(&[]), mounts);
+    assert!(is_outside(&read(&home_only, &text(&home_only, "mounts/usb")).await));
+    assert!(home_only.touched.under(&home_only.at("mounts")).is_empty());
 }
 
 #[tokio::test]

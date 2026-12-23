@@ -67,11 +67,16 @@ impl AgentScope {
         }
     }
 
-    /// Whether a walk may pass through `place` on its way inside: a folder above something allowed.
+    /// Whether a walk may pass through `place` on its way inside: a folder above something allowed, on its
+    /// own volume or on one mounted below it (`/Volumes` holds every drive, and is on the boot disk).
     pub(crate) fn leads_inside(&self, place: &Path) -> bool {
-        self.ground
-            .on(place)
-            .is_some_and(|(facts, _)| self.resolved.leads_inside(&facts))
+        let Some((facts, _)) = self.ground.on(place) else {
+            return false;
+        };
+        self.resolved.leads_inside(&facts)
+            || self.ground.mounted_below(place).any(|root| {
+                matches!(self.resolved.contains(&root), Containment::Inside(_)) || self.resolved.leads_inside(&root)
+            })
     }
 
     /// What the scope says about a place on a server, a phone, or a bucket. One no live volume
@@ -155,6 +160,22 @@ impl Ground {
                 },
                 false,
             ),
+        })
+    }
+
+    /// The root of every volume Cmdr knows that's mounted somewhere below `place`.
+    fn mounted_below(&self, place: &Path) -> impl Iterator<Item = PlaceFacts> {
+        let place = plain(place).map(|place| without_data_volume(&place));
+        self.volumes.iter().filter_map(move |volume| {
+            let root = volume.native.as_deref()?;
+            let below = strip_folded(root, place.as_deref()?, self.boot.folding)?;
+            if below.as_os_str().is_empty() {
+                return None;
+            }
+            Some(PlaceFacts {
+                volume: volume.id.clone(),
+                path: PhysicalPath::new(root).ok()?,
+            })
         })
     }
 

@@ -20,6 +20,11 @@ on, and whether its links are this computer's). `AgentScope` pairs a `ResolvedSc
 - **Names compare exactly on Linux and on every volume but the boot one, folded on a Mac's and Windows' boot disk.** Exact
   on a folding drive can only refuse a spelling, never let one in; the boot disk has to fold because an unticked
   `documents` is Documents. On a case-sensitive boot disk that refuses an odd twin, which costs nothing.
+- **The way to a drive leads through the boot disk** (`/Volumes`, `/media`), which no rule names there, so
+  `AgentScope::leads_inside` also lets a walk pass a folder that a granted volume is mounted below. It passes through:
+  the folder itself, and everything else in it, stays outside.
+- **A path spelled through `/System/Volumes/Data`, or a picked `/private/tmp` folder spelled `/tmp`, reads as outside**
+  although it's inside: the walk goes name by name, and `/System` or `/tmp` leads nowhere allowed. It fails closed.
 - **Never grantable** isn't decided here: `../tools/sensitive/never.rs` hands in the answer.
 
 ## The store (G2a)
