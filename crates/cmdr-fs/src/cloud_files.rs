@@ -18,6 +18,7 @@
 //! The rule here is pure and holds on every OS, so its table is pinned everywhere; only
 //! [`placeholder_state_at`] touches a disk, and only Windows has placeholders to read.
 
+mod on_device;
 mod platform;
 
 use std::path::{Path, PathBuf};
@@ -25,6 +26,8 @@ use std::path::{Path, PathBuf};
 use crate::app_path::AppPath;
 
 use serde::{Deserialize, Serialize};
+
+pub use on_device::{DeviceFile, DeviceFiles, NotRead, SystemFiles, read_on_device};
 
 /// `FILE_ATTRIBUTE_REPARSE_POINT`: the item carries a reparse point, whose tag says whose.
 const REPARSE_POINT: u32 = 0x0000_0400;
@@ -50,6 +53,17 @@ pub enum PlaceholderState {
     LocallyAvailable,
     /// Its contents are here, and the user asked the provider to always keep them.
     AlwaysKept,
+}
+
+/// Where a file's bytes are, as far as asking about it can tell.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BytesPlace {
+    /// On this device: a read downloads nothing.
+    OnDevice,
+    /// Only in the cloud: a read makes its provider download the file.
+    OnlineOnly,
+    /// It can't be asked (gone, unreadable, a link that leads nowhere). ❌ Never a reason to open.
+    Unknown,
 }
 
 /// The state an item's `attributes` and reparse tag (`dwReserved0` of its find data, meaningful
@@ -92,7 +106,8 @@ pub fn placeholder_state_at(path: &Path) -> Option<PlaceholderState> {
 ///
 /// ❗ Metadata only: the macOS flag comes from `symlink_metadata` and the Windows one from the
 /// folder record, so asking never downloads anything. `false` when the item can't be read and
-/// on an OS without cloud stubs.
+/// on an OS without cloud stubs. ❌ So never the gate in front of an open that mustn't download:
+/// that's [`read_on_device`].
 pub fn is_online_only_at(path: &Path) -> bool {
     platform::is_online_only_at(path)
 }
