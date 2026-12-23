@@ -249,9 +249,9 @@
   "@settings.appearance.sizeColors.label": {
     "sourceHash": "7598e9a"
   },
-  "settings.appearance.sizeColors.description": "Obarví velikosti souborů v seznamu souborů podle velikostní kategorie. „Duha“ používá zelenou, žlutou, oranžovou, červenou a fialovou. „Aplikace“ používá odstíny barvy aplikace.",
+  "settings.appearance.sizeColors.description": "Obarví velikosti souborů podle velikostní kategorie, všude v Cmdru. „Duha“ používá zelenou, žlutou, oranžovou, červenou a fialovou. „Aplikace“ používá odstíny barvy aplikace.",
   "@settings.appearance.sizeColors.description": {
-    "sourceHash": "e790d53"
+    "sourceHash": "c06601f"
   },
   "settings.appearance.sizeColors.opt.none": "Žádné",
   "@settings.appearance.sizeColors.opt.none": {
@@ -273,9 +273,9 @@
   "@settings.appearance.dateColors.label": {
     "sourceHash": "25e5672"
   },
-  "settings.appearance.dateColors.description": "Obarví data změny v seznamu souborů podle stáří. „Aplikace“ starší data postupně tlumí k výchozí barvě textu. „Vadnutí“ barví čerstvé soubory zeleně, stárnoucí žlutě a staré hnědě.",
+  "settings.appearance.dateColors.description": "Obarví data podle stáří, všude v Cmdru. „Aplikace“ starší data postupně tlumí k výchozí barvě textu. „Vadnutí“ barví čerstvé soubory zeleně, stárnoucí žlutě a staré hnědě.",
   "@settings.appearance.dateColors.description": {
-    "sourceHash": "382ce25"
+    "sourceHash": "8fac4fa"
   },
   "settings.appearance.dateColors.opt.none": "Žádné",
   "@settings.appearance.dateColors.opt.none": {

@@ -27,9 +27,9 @@
   "@settings.appearance.appColor.description": {
     "sourceHash": "76afbf9"
   },
-  "settings.appearance.dateColors.description": "Colorea las fechas de modificación en la lista por antigüedad. App atenúa las fechas más antiguas hacia el color de texto predeterminado. Marchitamiento va de verde para archivos recientes a amarillo para los que envejecen y marrón para los antiguos.",
+  "settings.appearance.dateColors.description": "Colorea las fechas por antigüedad en todo Cmdr. App atenúa las fechas más antiguas hacia el color de texto predeterminado. Marchitamiento va de verde para archivos recientes a amarillo para los que envejecen y marrón para los antiguos.",
   "@settings.appearance.dateColors.description": {
-    "sourceHash": "eb695de"
+    "sourceHash": "e9a087c"
   },
   "settings.appearance.dateTimeFormat.opt.system": "Predeterminado del sistema",
   "@settings.appearance.dateTimeFormat.opt.system": {

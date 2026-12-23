@@ -250,9 +250,9 @@
   "@settings.appearance.sizeColors.label": {
     "sourceHash": "7598e9a"
   },
-  "settings.appearance.sizeColors.description": "Färglägg filstorlekar i fillistan efter nivå. Regnbåge använder grönt, gult, orange, rött och lila. App använder nyanser av appfärgen.",
+  "settings.appearance.sizeColors.description": "Färglägg filstorlekar efter nivå överallt i Cmdr. Regnbåge använder grönt, gult, orange, rött och lila. App använder nyanser av appfärgen.",
   "@settings.appearance.sizeColors.description": {
-    "sourceHash": "e790d53"
+    "sourceHash": "c06601f"
   },
   "settings.appearance.sizeColors.opt.none": "Ingen",
   "@settings.appearance.sizeColors.opt.none": {
@@ -275,9 +275,9 @@
   "@settings.appearance.dateColors.label": {
     "sourceHash": "25e5672"
   },
-  "settings.appearance.dateColors.description": "Färglägg ändringsdatum i fillistan efter ålder. App tonar äldre datum mot standardtextfärgen. Vissnande går grönt för färska filer, gult för åldrande och brunt för gamla.",
+  "settings.appearance.dateColors.description": "Färglägg datum efter ålder överallt i Cmdr. App tonar äldre datum mot standardtextfärgen. Vissnande går grönt för färska filer, gult för åldrande och brunt för gamla.",
   "@settings.appearance.dateColors.description": {
-    "sourceHash": "382ce25"
+    "sourceHash": "8fac4fa"
   },
   "settings.appearance.dateColors.opt.none": "Ingen",
   "@settings.appearance.dateColors.opt.none": {

@@ -249,9 +249,9 @@
   "@settings.appearance.sizeColors.label": {
     "sourceHash": "7598e9a"
   },
-  "settings.appearance.sizeColors.description": "Tô màu kích cỡ tệp trong danh sách tệp theo bậc. Cầu vồng dùng xanh lá, vàng, cam, đỏ và tím. Ứng dụng dùng các sắc độ của màu ứng dụng.",
+  "settings.appearance.sizeColors.description": "Tô màu kích cỡ tệp theo bậc ở mọi nơi trong Cmdr. Cầu vồng dùng xanh lá, vàng, cam, đỏ và tím. Ứng dụng dùng các sắc độ của màu ứng dụng.",
   "@settings.appearance.sizeColors.description": {
-    "sourceHash": "e790d53"
+    "sourceHash": "c06601f"
   },
   "settings.appearance.sizeColors.opt.none": "Không có",
   "@settings.appearance.sizeColors.opt.none": {
@@ -273,9 +273,9 @@
   "@settings.appearance.dateColors.label": {
     "sourceHash": "25e5672"
   },
-  "settings.appearance.dateColors.description": "Tô màu ngày sửa đổi trong danh sách tệp theo độ tuổi. Ứng dụng làm mờ dần ngày cũ về màu chữ mặc định. Phai tàn chuyển xanh lá cho tệp mới, vàng cho tệp đang cũ dần, và nâu cho tệp cũ.",
+  "settings.appearance.dateColors.description": "Tô màu ngày theo độ tuổi ở mọi nơi trong Cmdr. Ứng dụng làm mờ dần ngày cũ về màu chữ mặc định. Phai tàn chuyển xanh lá cho tệp mới, vàng cho tệp đang cũ dần, và nâu cho tệp cũ.",
   "@settings.appearance.dateColors.description": {
-    "sourceHash": "382ce25"
+    "sourceHash": "8fac4fa"
   },
   "settings.appearance.dateColors.opt.none": "Không có",
   "@settings.appearance.dateColors.opt.none": {

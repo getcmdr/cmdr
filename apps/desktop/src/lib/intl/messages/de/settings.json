@@ -250,9 +250,9 @@
   "@settings.appearance.sizeColors.label": {
     "sourceHash": "7598e9a"
   },
-  "settings.appearance.sizeColors.description": "Färbt Dateigrößen in der Dateiliste nach Stufe. Regenbogen nutzt Grün, Gelb, Orange, Rot und Violett. App nutzt Abstufungen der App-Farbe.",
+  "settings.appearance.sizeColors.description": "Färbt Dateigrößen überall in Cmdr nach Stufe. Regenbogen nutzt Grün, Gelb, Orange, Rot und Violett. App nutzt Abstufungen der App-Farbe.",
   "@settings.appearance.sizeColors.description": {
-    "sourceHash": "e790d53"
+    "sourceHash": "c06601f"
   },
   "settings.appearance.sizeColors.opt.none": "Keine",
   "@settings.appearance.sizeColors.opt.none": {
@@ -275,9 +275,9 @@
   "@settings.appearance.dateColors.label": {
     "sourceHash": "25e5672"
   },
-  "settings.appearance.dateColors.description": "Färbt Änderungsdaten in der Dateiliste nach Alter. App blendet ältere Daten zur Standard-Textfarbe aus. Welken geht von Grün für frische Dateien über Gelb für alternde bis Braun für alte.",
+  "settings.appearance.dateColors.description": "Färbt Datumsangaben überall in Cmdr nach Alter. App blendet ältere Daten zur Standard-Textfarbe aus. Welken geht von Grün für frische Dateien über Gelb für alternde bis Braun für alte.",
   "@settings.appearance.dateColors.description": {
-    "sourceHash": "382ce25"
+    "sourceHash": "8fac4fa"
   },
   "settings.appearance.dateColors.opt.none": "Keine",
   "@settings.appearance.dateColors.opt.none": {
