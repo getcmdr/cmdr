@@ -401,6 +401,66 @@
   "@fileExplorer.openingToast.noApp": {
     "sourceHash": "45d83ec"
   },
+  "fileExplorer.openSelection.opening": "{count, plural, one {{countText} Datei wird geöffnet …} other {{countText} Dateien werden geöffnet …}}",
+  "@fileExplorer.openSelection.opening": {
+    "sourceHash": "83d950f"
+  },
+  "fileExplorer.openSelection.stayedClosed": "{count, plural, one {{countText} von {totalText} Dateien wurde nicht geöffnet} other {{countText} von {totalText} Dateien wurden nicht geöffnet}}",
+  "@fileExplorer.openSelection.stayedClosed": {
+    "sourceHash": "98fa5e6"
+  },
+  "fileExplorer.openSelection.reason.gone": "Inzwischen bewegt, umbenannt oder gelöscht:",
+  "@fileExplorer.openSelection.reason.gone": {
+    "sourceHash": "31fca3a"
+  },
+  "fileExplorer.openSelection.reason.noApp": "Zum Öffnen von Dateien dieser Art ist keine App festgelegt:",
+  "@fileExplorer.openSelection.reason.noApp": {
+    "sourceHash": "b5a88f6"
+  },
+  "fileExplorer.openSelection.reason.runsWhenOpened": "Programme und Skripte lassen sich nur einzeln öffnen:",
+  "@fileExplorer.openSelection.reason.runsWhenOpened": {
+    "sourceHash": "2fa1f0d"
+  },
+  "fileExplorer.openSelection.reason.ruleAppMissing": "{platform, select, macos {Laut deinen Regeln öffnet {appName} .{extension}-Dateien, aber die App gibt es auf diesem Mac nicht:} windows {Laut deinen Regeln öffnet {appName} .{extension}-Dateien, aber die App gibt es auf diesem PC nicht:} other {Laut deinen Regeln öffnet {appName} .{extension}-Dateien, aber die App gibt es auf diesem Computer nicht:}}",
+  "@fileExplorer.openSelection.reason.ruleAppMissing": {
+    "sourceHash": "c0899ee"
+  },
+  "fileExplorer.openSelection.reason.notOnThisMac": "{platform, select, macos {Andere Apps können Folgendes noch nicht öffnen, weil es nicht als normale Datei auf deinem Mac liegt:} windows {Andere Apps können Folgendes noch nicht öffnen, weil es nicht als normale Datei auf deinem PC liegt:} other {Andere Apps können Folgendes noch nicht öffnen, weil es nicht als normale Datei auf deinem Computer liegt:}}",
+  "@fileExplorer.openSelection.reason.notOnThisMac": {
+    "sourceHash": "24298a1"
+  },
+  "fileExplorer.openSelection.reason.noPlainPath": "Andere Apps können Folgendes nicht über den Pfad öffnen. Der Pfad ist zu lang, oder ein Name darin endet auf einen Punkt oder ein Leerzeichen oder ist reserviert, wie CON:",
+  "@fileExplorer.openSelection.reason.noPlainPath": {
+    "sourceHash": "e1d2cde"
+  },
+  "fileExplorer.openSelection.reason.notOpened": "{platform, select, macos {macOS konnte Folgendes nicht öffnen:} windows {Windows konnte Folgendes nicht öffnen:} other {Öffnen nicht möglich:}}",
+  "@fileExplorer.openSelection.reason.notOpened": {
+    "sourceHash": "39e3a6c"
+  },
+  "fileExplorer.openSelection.reason.timedOut": "Es kam nicht rechtzeitig eine Antwort. Vielleicht wird Folgendes trotzdem noch geöffnet:",
+  "@fileExplorer.openSelection.reason.timedOut": {
+    "sourceHash": "dc4b771"
+  },
+  "fileExplorer.openSelection.tooMany": "Cmdr öffnet bis zu {maxText} Dateien auf einmal. Wähle weniger aus und versuche es dann erneut.",
+  "@fileExplorer.openSelection.tooMany": {
+    "sourceHash": "278b173"
+  },
+  "fileExplorer.openSelection.hint": "{platform, select, windows {Nur die Datei unter dem Cursor wurde geöffnet. Möchtest du alle ausgewählten Dateien öffnen? Schalte das in den Einstellungen ein.} linuxGnome {Nur die Datei unter dem Cursor wurde geöffnet. Möchtest du alle ausgewählten Dateien öffnen? Schalte das in den Einstellungen ein.} linuxKde {Nur die Datei unter dem Cursor wurde geöffnet. Möchtest du alle ausgewählten Dateien öffnen? Schalte das unter „Cmdr einrichten“ ein.} other {Nur die Datei unter dem Cursor wurde geöffnet. Möchtest du alle ausgewählten Dateien öffnen? Schalte das in den Einstellungen ein.}}",
+  "@fileExplorer.openSelection.hint": {
+    "sourceHash": "859abd8"
+  },
+  "fileExplorer.openSelection.ask.title": "{count, plural, one {{countText} Datei öffnen?} other {{countText} Dateien öffnen?}}",
+  "@fileExplorer.openSelection.ask.title": {
+    "sourceHash": "82067e4"
+  },
+  "fileExplorer.openSelection.ask.body": "Das sind viele auf einmal, und manche Apps öffnen für jede Datei ein eigenes Fenster.",
+  "@fileExplorer.openSelection.ask.body": {
+    "sourceHash": "e849039"
+  },
+  "fileExplorer.openSelection.ask.open": "Alle öffnen",
+  "@fileExplorer.openSelection.ask.open": {
+    "sourceHash": "14fc680"
+  },
   "fileExplorer.functionKeyBar.terminalLabel": "Terminal",
   "@fileExplorer.functionKeyBar.terminalLabel": {
     "sourceHash": "e0926fd",

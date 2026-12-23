@@ -812,6 +812,18 @@
   "@settings.openingFiles.card.enter": {
     "sourceHash": "44afc6a"
   },
+  "settings.behavior.enterOpensSelection.label": "Öppna alla markerade filer",
+  "@settings.behavior.enterOpensSelection.label": {
+    "sourceHash": "2131a82"
+  },
+  "settings.behavior.enterOpensSelection.description": "När flera filer är markerade öppnar Retur alla, och varje app får sina filer på en gång. När det här är avstängt, eller när även en mapp är markerad, gäller Retur objektet under markören.",
+  "@settings.behavior.enterOpensSelection.description": {
+    "sourceHash": "390b23d"
+  },
+  "settings.behavior.enterOpensSelection.keywords": "fler, många, markering, markera, välja, starta, tillsammans, samtidigt, spellista, enter, returtangent",
+  "@settings.behavior.enterOpensSelection.keywords": {
+    "sourceHash": "d948f30"
+  },
   "settings.archives.zip.label": "Arkiv",
   "@settings.archives.zip.label": {
     "sourceHash": "e404aa8"
@@ -2964,6 +2976,18 @@
   "settings.behavior.shareParentRowHintSeen.keywords": "nätverksresurs, servrar, överordnad mapp, upp, två punkter, notis, avisering, meddelande, visa igen",
   "@settings.behavior.shareParentRowHintSeen.keywords": {
     "sourceHash": "6b1ec34"
+  },
+  "settings.behavior.enterOpensSelectionHintSeen.label": "Dölj tipset om ”Öppna alla markerade filer”",
+  "@settings.behavior.enterOpensSelectionHintSeen.label": {
+    "sourceHash": "4412f9d"
+  },
+  "settings.behavior.enterOpensSelectionHintSeen.description": "Första gången du trycker på Retur med flera filer markerade tipsar Cmdr om inställningen som öppnar alla. Stäng av det här för att se tipset en gång till.",
+  "@settings.behavior.enterOpensSelectionHintSeen.description": {
+    "sourceHash": "074594b"
+  },
+  "settings.behavior.enterOpensSelectionHintSeen.keywords": "avisering, meddelande, notis, många, markering, enter, returtangent, visa igen",
+  "@settings.behavior.enterOpensSelectionHintSeen.keywords": {
+    "sourceHash": "4ec121f"
   },
   "settings.behavior.serversPinHintSeen.keywords": "server, servrar, fäst, lossa, lista, lång, avisering",
   "@settings.behavior.serversPinHintSeen.keywords": {

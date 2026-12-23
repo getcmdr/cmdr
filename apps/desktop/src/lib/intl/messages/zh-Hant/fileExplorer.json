@@ -399,6 +399,66 @@
   "@fileExplorer.openingToast.noApp": {
     "sourceHash": "45d83ec"
   },
+  "fileExplorer.openSelection.opening": "{count, plural, other {正在開啟 {countText} 個檔案⋯}}",
+  "@fileExplorer.openSelection.opening": {
+    "sourceHash": "83d950f"
+  },
+  "fileExplorer.openSelection.stayedClosed": "{count, plural, other {{totalText} 個檔案中有 {countText} 個沒有開啟}}",
+  "@fileExplorer.openSelection.stayedClosed": {
+    "sourceHash": "98fa5e6"
+  },
+  "fileExplorer.openSelection.reason.gone": "在這期間被移動、重新命名或刪除了：",
+  "@fileExplorer.openSelection.reason.gone": {
+    "sourceHash": "31fca3a"
+  },
+  "fileExplorer.openSelection.reason.noApp": "沒有設定任何 App 來開啟這類檔案：",
+  "@fileExplorer.openSelection.reason.noApp": {
+    "sourceHash": "b5a88f6"
+  },
+  "fileExplorer.openSelection.reason.runsWhenOpened": "程式和指令碼只能逐一開啟：",
+  "@fileExplorer.openSelection.reason.runsWhenOpened": {
+    "sourceHash": "2fa1f0d"
+  },
+  "fileExplorer.openSelection.reason.ruleAppMissing": "{platform, select, macos {你的規則會用 {appName} 開啟 .{extension} 檔案，但這部 Mac 上沒有這個 App：} windows {你的規則會用 {appName} 開啟 .{extension} 檔案，但這台電腦上沒有這個 App：} other {你的規則會用 {appName} 開啟 .{extension} 檔案，但這台電腦上沒有這個 App：}}",
+  "@fileExplorer.openSelection.reason.ruleAppMissing": {
+    "sourceHash": "c0899ee"
+  },
+  "fileExplorer.openSelection.reason.notOnThisMac": "{platform, select, macos {還不能用其他 App 開啟，因為不是你 Mac 上的一般檔案：} windows {還不能用其他 App 開啟，因為不是你電腦上的一般檔案：} other {還不能用其他 App 開啟，因為不是你電腦上的一般檔案：}}",
+  "@fileExplorer.openSelection.reason.notOnThisMac": {
+    "sourceHash": "24298a1"
+  },
+  "fileExplorer.openSelection.reason.noPlainPath": "其他 App 無法透過路徑開啟。路徑太長，或路徑中某個名稱以句點或空格結尾，或是 CON 這類保留名稱：",
+  "@fileExplorer.openSelection.reason.noPlainPath": {
+    "sourceHash": "e1d2cde"
+  },
+  "fileExplorer.openSelection.reason.notOpened": "{platform, select, macos {macOS 無法開啟：} windows {Windows 無法開啟：} other {無法開啟：}}",
+  "@fileExplorer.openSelection.reason.notOpened": {
+    "sourceHash": "39e3a6c"
+  },
+  "fileExplorer.openSelection.reason.timedOut": "沒有及時收到回應，所以之後可能還是會開啟：",
+  "@fileExplorer.openSelection.reason.timedOut": {
+    "sourceHash": "dc4b771"
+  },
+  "fileExplorer.openSelection.tooMany": "Cmdr 一次最多開啟 {maxText} 個檔案。請選取少一點的檔案，然後再試一次。",
+  "@fileExplorer.openSelection.tooMany": {
+    "sourceHash": "278b173"
+  },
+  "fileExplorer.openSelection.hint": "{platform, select, windows {只開啟了游標所在的檔案。想把選取的檔案全部開啟，請到「設定」開啟這個選項。} linuxGnome {只開啟了游標所在的檔案。想把選取的檔案全部開啟，請到「偏好設定」開啟這個選項。} linuxKde {只開啟了游標所在的檔案。想把選取的檔案全部開啟，請到「設定 Cmdr」開啟這個選項。} other {只開啟了游標所在的檔案。想把選取的檔案全部開啟，請到「設定」開啟這個選項。}}",
+  "@fileExplorer.openSelection.hint": {
+    "sourceHash": "859abd8"
+  },
+  "fileExplorer.openSelection.ask.title": "{count, plural, other {要開啟 {countText} 個檔案嗎？}}",
+  "@fileExplorer.openSelection.ask.title": {
+    "sourceHash": "82067e4"
+  },
+  "fileExplorer.openSelection.ask.body": "這次要一起開啟的檔案很多，而且有些 App 會為每個檔案各開一個視窗。",
+  "@fileExplorer.openSelection.ask.body": {
+    "sourceHash": "e849039"
+  },
+  "fileExplorer.openSelection.ask.open": "全部開啟",
+  "@fileExplorer.openSelection.ask.open": {
+    "sourceHash": "14fc680"
+  },
   "fileExplorer.functionKeyBar.terminalLabel": "終端機",
   "@fileExplorer.functionKeyBar.terminalLabel": {
     "sourceHash": "e0926fd"

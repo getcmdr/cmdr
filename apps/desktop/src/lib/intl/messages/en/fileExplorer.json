@@ -634,6 +634,89 @@
       "fileName": "the file's name, for example notes or Safari.app (do not translate)"
     }
   },
+  "fileExplorer.openSelection.opening": "{count, plural, one {Opening {countText} file…} other {Opening {countText} files…}}",
+  "@fileExplorer.openSelection.opening": {
+    "description": "Short self-dismissing toast (two seconds) shown right after the user presses Enter with several files selected, while each of them opens in its app. Only with the setting settings.behavior.enterOpensSelection.label on. The one-file sibling is fileExplorer.openingToast.noApp; keep the two worded alike.",
+    "placeholders": {
+      "count": "how many files are being opened, for choosing the plural form",
+      "countText": "the same number, already formatted, for example 1,000"
+    }
+  },
+  "fileExplorer.openSelection.stayedClosed": "{count, plural, one {{countText} of {totalText} files didn’t open} other {{countText} of {totalText} files didn’t open}}",
+  "@fileExplorer.openSelection.stayedClosed": {
+    "description": "Title of the warning toast after the user pressed Enter to open several selected files and some of them stayed closed. The rest opened. Under it come one or more reasons (the fileExplorer.openSelection.reason.* strings), each with the names of its files. No period: it is a title. Never use the words \"error\" or \"failed\".",
+    "placeholders": {
+      "count": "how many files stayed closed, for choosing the plural form",
+      "countText": "the same number, already formatted, for example 2",
+      "totalText": "how many files were selected, already formatted, always 2 or more"
+    }
+  },
+  "fileExplorer.openSelection.reason.gone": "Moved, renamed, or deleted in the meantime:",
+  "@fileExplorer.openSelection.reason.gone": {
+    "description": "Reason a selected file didn’t open: nothing is at its place on the disk anymore, because it was moved, renamed, or deleted after the list was drawn. It heads a short bulleted list of filenames in the warning toast fileExplorer.openSelection.stayedClosed, so it ends in a colon. The list may hold one file or many, so word it to read right for either."
+  },
+  "fileExplorer.openSelection.reason.noApp": "No app is set to open files like this:",
+  "@fileExplorer.openSelection.reason.noApp": {
+    "description": "Reason a selected file didn’t open: no installed app opens its type. The list can hold files of several types. It heads a short bulleted list of filenames in the warning toast fileExplorer.openSelection.stayedClosed, so it ends in a colon. The list may hold one file or many, so word it to read right for either."
+  },
+  "fileExplorer.openSelection.reason.runsWhenOpened": "Programs and scripts only open one at a time:",
+  "@fileExplorer.openSelection.reason.runsWhenOpened": {
+    "description": "Reason a selected file didn’t open: opening it would run it (a program, an installer, a script, a shortcut to a program), and Cmdr never starts those as part of a selection, for safety. The user can still open each one by itself: put the cursor on it with nothing else selected and press Enter. It heads a short bulleted list of filenames in the warning toast fileExplorer.openSelection.stayedClosed, so it ends in a colon. The list may hold one file or many, so word it to read right for either."
+  },
+  "fileExplorer.openSelection.reason.ruleAppMissing": "{platform, select, macos {Your rules open .{extension} files with {appName}, and that app isn’t on this Mac:} windows {Your rules open .{extension} files with {appName}, and that app isn’t on this PC:} other {Your rules open .{extension} files with {appName}, and that app isn’t on this computer:}}",
+  "@fileExplorer.openSelection.reason.ruleAppMissing": {
+    "description": "Reason a selected file didn’t open: one of the user’s own “open with” rules (set in Settings > Behavior > Opening files, card “Apps for file types”) names an app for this type, and that app was uninstalled or moved off the computer. Cmdr opens nothing rather than quietly using another app. The one-file sibling is fileExplorer.open.ruleAppMissing.message; keep the two worded alike. It heads a short bulleted list of filenames in the warning toast fileExplorer.openSelection.stayedClosed, so it ends in a colon. The list may hold one file or many, so word it to read right for either.",
+    "placeholders": {
+      "extension": "the files’ extension without the dot, for example flac (do not translate)",
+      "appName": "the app’s name as the rule saved it, for example foobar2000 (do not translate)"
+    }
+  },
+  "fileExplorer.openSelection.reason.notOnThisMac": "{platform, select, macos {Other apps can’t open what isn’t a regular file on your Mac yet:} windows {Other apps can’t open what isn’t a regular file on your PC yet:} other {Other apps can’t open what isn’t a regular file on your computer yet:}}",
+  "@fileExplorer.openSelection.reason.notOnThisMac": {
+    "description": "Reason selected files didn’t open: no other app can reach them by their path (a file on a phone or camera, on a server reached over SFTP, WebDAV, or S3, inside an archive, or on a network share the system lost track of). The one-file sibling is fileExplorer.open.notOnThisMac; keep the two worded alike. It heads a short bulleted list of filenames in the warning toast fileExplorer.openSelection.stayedClosed, so it ends in a colon. The list may hold one file or many, so word it to read right for either."
+  },
+  "fileExplorer.openSelection.reason.noPlainPath": "Other apps can’t open a path that’s too long, or one where a name ends in a dot or space or is reserved, like CON:",
+  "@fileExplorer.openSelection.reason.noPlainPath": {
+    "description": "Reason a selected file didn’t open, Windows only: its full path is past the 259-character limit most Windows apps still have, or a name in it (a folder’s or the filename) ends in a period or space, or is a name Windows reserves for devices. “CON” is a literal Windows device name; keep it as is. The one-file sibling is fileExplorer.open.noPlainPath; keep the two worded alike. It heads a short bulleted list of filenames in the warning toast fileExplorer.openSelection.stayedClosed, so it ends in a colon. The list may hold one file or many, so word it to read right for either."
+  },
+  "fileExplorer.openSelection.reason.notOpened": "{platform, select, macos {macOS couldn’t open:} windows {Windows couldn’t open:} other {Couldn’t open:}}",
+  "@fileExplorer.openSelection.reason.notOpened": {
+    "description": "Reason a selected file didn’t open: Cmdr handed it to the system, and the system said no without a reason Cmdr can name. The catch-all when none of the other fileExplorer.openSelection.reason.* strings fits. It heads a short bulleted list of filenames in the warning toast fileExplorer.openSelection.stayedClosed, so it ends in a colon. The list may hold one file or many, so word it to read right for either."
+  },
+  "fileExplorer.openSelection.reason.timedOut": "No answer in time, so this may still open:",
+  "@fileExplorer.openSelection.reason.timedOut": {
+    "description": "Reason selected files are listed as not open: the system or the app didn’t answer within a few seconds, so Cmdr doesn’t know. They may still open on their own. It heads a short bulleted list of filenames in the warning toast fileExplorer.openSelection.stayedClosed, so it ends in a colon. The list may hold one file or many, so word it to read right for either."
+  },
+  "fileExplorer.openSelection.tooMany": "Cmdr opens up to {maxText} files at once. Select fewer, then try again.",
+  "@fileExplorer.openSelection.tooMany": {
+    "description": "Toast shown when the user presses Enter with more files selected than Cmdr opens in one go. Nothing opened. “Cmdr” is the product name; keep it.",
+    "placeholders": {
+      "maxText": "the most files one press of Enter opens, already formatted: 1,000"
+    }
+  },
+  "fileExplorer.openSelection.hint": "{platform, select, windows {Only the file under the cursor opened. To open all the files you’ve selected, turn that on in Settings.} linuxGnome {Only the file under the cursor opened. To open all the files you’ve selected, turn that on in Preferences.} linuxKde {Only the file under the cursor opened. To open all the files you’ve selected, turn that on in Configure Cmdr.} other {Only the file under the cursor opened. To open all the files you’ve selected, turn that on in Settings.}}",
+  "@fileExplorer.openSelection.hint": {
+    "description": "A one-time notice, shown the first time someone presses Enter with several files selected while Enter opens just one of them. It stays until they close it and never comes back by itself. Two buttons follow: fileExplorer.edit.dismiss and fileExplorer.edit.openSettings, which opens Settings at the switch settings.behavior.enterOpensSelection.label. “Cursor” is the highlighted row in the file list, not the mouse pointer.",
+    "identicalBranches": {
+      "windows": "Microsoft’s word for an app’s settings can differ from Apple’s in a translation (French Paramètres, Réglages), so Windows needs its own branch to translate."
+    }
+  },
+  "fileExplorer.openSelection.ask.title": "{count, plural, one {Open {countText} file?} other {Open {countText} files?}}",
+  "@fileExplorer.openSelection.ask.title": {
+    "description": "Title of the question Cmdr asks when the user presses Enter with more than 20 files selected, before opening them all. The body is fileExplorer.openSelection.ask.body.",
+    "placeholders": {
+      "count": "how many files would open, always more than 20, for choosing the plural form",
+      "countText": "the same number, already formatted, for example 1,000"
+    }
+  },
+  "fileExplorer.openSelection.ask.body": "That’s a lot to open at once, and some apps open a window for each file.",
+  "@fileExplorer.openSelection.ask.body": {
+    "description": "Body of the question fileExplorer.openSelection.ask.title. Says why Cmdr asks, so someone who pressed Enter by accident can back out. The buttons are ui.confirmDialog.cancel and fileExplorer.openSelection.ask.open."
+  },
+  "fileExplorer.openSelection.ask.open": "Open all",
+  "@fileExplorer.openSelection.ask.open": {
+    "description": "The confirming button of the question fileExplorer.openSelection.ask.title: opens every selected file. VERB phrase (imperative). “All” means all the selected files."
+  },
   "fileExplorer.functionKeyBar.terminalLabel": "Terminal",
   "@fileExplorer.functionKeyBar.terminalLabel": {
     "description": "Button label on the function-key bar (macOS only) that opens the user's terminal app in the folder shown in the focused pane. Space is tight; keep it short.",
@@ -1343,7 +1426,7 @@
   },
   "fileExplorer.edit.dismiss": "Dismiss",
   "@fileExplorer.edit.dismiss": {
-    "description": "VERB (imperative). Button on a text editor toast (after F4) that closes it and changes nothing. Same wording as the commands.handler.openTerminalHere.dismiss button on the \"Open terminal here\" toasts; translate it identically."
+    "description": "VERB (imperative). Button on a text editor toast (after F4) that closes it and changes nothing. Same wording as the commands.handler.openTerminalHere.dismiss button on the \"Open terminal here\" toasts; translate it identically. The notice fileExplorer.openSelection.hint carries it too."
   },
   "fileExplorer.edit.openSettings": "{platform, select, windows {Open settings} linuxGnome {Open preferences} linuxKde {Configure Cmdr} other {Open settings}}",
   "@fileExplorer.edit.openSettings": {

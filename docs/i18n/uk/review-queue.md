@@ -218,3 +218,7 @@ record the outcome in `terms.json` or `decisions.md`).
   папки» repeats «папка» because both rulings use it; confirm it reads naturally, or suggest a shorter form.
 - **Cloud AI terms** (`ai.cloudConsent.changed.*`): "the terms" is «список того, що надсилає Cmdr»; confirm it reads
   casually and never as terms of service.
+- **Reasons above a file list** (`fileExplorer.openSelection.reason.notOnThisMac`,
+  `fileExplorer.openSelection.reason.noPlainPath`, `fileExplorer.openSelection.reason.timedOut`): a collective «це»
+  stands for the listed files, so the heading fits one or many («Інші програми не можуть це відкрити…»). Confirm it
+  reads naturally.

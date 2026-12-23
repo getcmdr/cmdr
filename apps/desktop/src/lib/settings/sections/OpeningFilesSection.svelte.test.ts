@@ -129,6 +129,7 @@ describe('OpeningFilesSection Enter behavior rows', () => {
 
     // Each Enter row is followed by its extension list.
     expect(rowLabelsInCard(target, 'What Enter does')).toEqual([
+      'Open all selected files',
       'Archives',
       'Archive extensions',
       'Documents and packages',
@@ -145,6 +146,7 @@ describe('OpeningFilesSection Enter behavior rows', () => {
     const target = await mountSection()
 
     expect(rowLabelsInCard(target, 'What Enter does')).toEqual([
+      'Open all selected files',
       'Archives',
       'Archive extensions',
       'Documents and packages',
@@ -172,6 +174,18 @@ describe('OpeningFilesSection Enter behavior rows', () => {
     clickOption(target, 'Archives', 'Browse')
 
     expect(setSettingMock).toHaveBeenCalledExactlyOnceWith('behavior.archiveEnter.zip', 'browse')
+    target.remove()
+  })
+
+  it.each(['open all', 'playlist'])('finds the “Open all selected files” switch by “%s”', async (query) => {
+    const target = await mountSection(query)
+
+    expect(rowLabelsInCard(target, 'What Enter does')).toEqual(['Open all selected files'])
+    const toggle = target.querySelector<HTMLInputElement>('.setting-row input[type="checkbox"]')
+    toggle?.click()
+    await tick()
+    expect(setSettingMock).toHaveBeenCalledExactlyOnceWith('behavior.enterOpensSelection', true)
+
     target.remove()
   })
 

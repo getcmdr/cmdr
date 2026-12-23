@@ -809,6 +809,18 @@
   "@settings.openingFiles.card.enter": {
     "sourceHash": "44afc6a"
   },
+  "settings.behavior.enterOpensSelection.label": "打开所有选中的文件",
+  "@settings.behavior.enterOpensSelection.label": {
+    "sourceHash": "2131a82"
+  },
+  "settings.behavior.enterOpensSelection.description": "选择了多个文件时，按 Enter 键会把它们全部打开，每个 App 会一次收到要由它打开的所有文件。关闭这一项时，或者还选择了文件夹时，Enter 键只作用于光标所在的项目。",
+  "@settings.behavior.enterOpensSelection.description": {
+    "sourceHash": "390b23d"
+  },
+  "settings.behavior.enterOpensSelection.keywords": "多个、多选、批量、一起、同时、一次、全部、所选、启动、运行、播放列表、回车",
+  "@settings.behavior.enterOpensSelection.keywords": {
+    "sourceHash": "d948f30"
+  },
   "settings.archives.zip.label": "压缩文件",
   "@settings.archives.zip.label": {
     "sourceHash": "e404aa8"
@@ -2955,6 +2967,18 @@
   "settings.behavior.shareParentRowHintSeen.keywords": "共享、服务器、上层、上一级、顶层、通知、说明、两个点",
   "@settings.behavior.shareParentRowHintSeen.keywords": {
     "sourceHash": "6b1ec34"
+  },
+  "settings.behavior.enterOpensSelectionHintSeen.label": "不显示“打开所有选中的文件”提示",
+  "@settings.behavior.enterOpensSelectionHintSeen.label": {
+    "sourceHash": "4412f9d"
+  },
+  "settings.behavior.enterOpensSelectionHintSeen.description": "你第一次在选择了多个文件时按 Enter 键，Cmdr 会告诉你哪个设置可以把它们全部打开。关闭这一项，就能再看一次这个提示。",
+  "@settings.behavior.enterOpensSelectionHintSeen.description": {
+    "sourceHash": "074594b"
+  },
+  "settings.behavior.enterOpensSelectionHintSeen.keywords": "小贴士、通知、消息、多个、多选、批量、所选、回车",
+  "@settings.behavior.enterOpensSelectionHintSeen.keywords": {
+    "sourceHash": "4ec121f"
   },
   "settings.behavior.serversPinHintSeen.keywords": "服务器、固定、取消固定、网络、宗卷选择器、列表、提示",
   "@settings.behavior.serversPinHintSeen.keywords": {

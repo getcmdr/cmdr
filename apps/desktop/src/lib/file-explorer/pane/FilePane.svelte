@@ -134,6 +134,8 @@
         type ToolOpenAnswer,
         type ToolOpenGate,
     } from './opening/entry-activation'
+    import { createSelectionOpen } from './opening/selection-open'
+    import { readSelectedEntries } from './opening/selected-entries'
     import { createPanePointer } from './input/pane-pointer'
     import { contextMenuSelectionSizeBytes } from '../selection/context-menu-target'
     import { createBreadcrumbHandlers } from './chrome/breadcrumb-bar'
@@ -1799,6 +1801,18 @@
     const handleNavigate = (entry: FileEntry): Promise<void> =>
         (entry.name === '..' && topParent.leave()) || shareList.openShare(entry)
             ? Promise.resolve() : activation.handleNavigate(entry)
+    // Enter with several files selected, when the person had it open them all (`selection-open.ts`). The key only:
+    // a double-click, the menu's Open, and the tools act on one row.
+    const selectionOpen = createSelectionOpen({
+        getSelectedCount: () => selection.selectedIndices.size,
+        readSelectedEntries: (want) => readSelectedEntries({ getListingId, getSelectedIndices, getCursorIndex, hasParentEntry,
+            getLastSequence, getIncludeHidden: () => includeHidden, 
+            getSearchResults: () => (isSearchResultsView ? (searchResultsViewRef?.getEntries() ?? []) : null) }, want),
+        getVolumeId: () => volumeId,
+        activationOf: activation.activationOf,
+        goesToAnApp: activation.goesToAnApp,
+        openCursorEntry: (entry) => void handleNavigate(entry),
+    })
     // Browse inside (⌘↓): the same two pane-level doors first, then `entry-activation.ts`.
     const browseInsideEntry = (entry: FileEntry): Promise<void> =>
         (entry.name === '..' && topParent.leave()) || shareList.openShare(entry)
@@ -1944,7 +1958,10 @@
         getSnapshotVolumeId: () => searchSnapshot?.volumeId,
         extendSelection: (move) => selection.handleShiftKeyboardNavigation({ ...move, hasParent: false }),
         toggleSelectionAt: (index: number) => selection.toggleAt(index, false),
-        openCursorItem: () => void openCursorItem(),
+        openCursorItem: () => {
+            const entry = entryForTool()
+            if (entry) void selectionOpen.open(entry)
+        },
         revealCursorItem: () => {
             const path = searchSnapshot?.entries[cursorIndex]?.path
             if (path) onRevealSearchResult?.(path)
@@ -1967,7 +1984,7 @@
         handleSearchResultsKeyDown: (e) => { searchPaneKeys.handleSearchResultsKeyDown(e); },
         handleBriefModeKeys: (e) => { cursorNav.handleBriefModeKeys(e); },
         handleFullModeKeys: (e) => { cursorNav.handleFullModeKeys(e); },
-        openEntry: (entry) => void handleNavigate(entry),
+        openEntry: (entry) => void selectionOpen.open(entry),
         browseInside: (entry) => void browseInsideEntry(entry),
         openInDefaultApp: (entry) => void activation.openInDefaultApp(entry),
         navigateToParent: () => void navigateToParent(),

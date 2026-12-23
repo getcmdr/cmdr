@@ -401,6 +401,66 @@
   "@fileExplorer.openingToast.noApp": {
     "sourceHash": "45d83ec"
   },
+  "fileExplorer.openSelection.opening": "{count, plural, one {Відкриття {countText} файлу…} few {Відкриття {countText} файлів…} many {Відкриття {countText} файлів…} other {Відкриття {countText} файлу…}}",
+  "@fileExplorer.openSelection.opening": {
+    "sourceHash": "83d950f"
+  },
+  "fileExplorer.openSelection.stayedClosed": "{count, plural, one {Не відкрилося файлів: {countText} з {totalText}} few {Не відкрилося файлів: {countText} з {totalText}} many {Не відкрилося файлів: {countText} з {totalText}} other {Не відкрилося файлів: {countText} з {totalText}}}",
+  "@fileExplorer.openSelection.stayedClosed": {
+    "sourceHash": "98fa5e6"
+  },
+  "fileExplorer.openSelection.reason.gone": "Тим часом переміщено, перейменовано або видалено:",
+  "@fileExplorer.openSelection.reason.gone": {
+    "sourceHash": "31fca3a"
+  },
+  "fileExplorer.openSelection.reason.noApp": "Не призначено жодної програми, яка відкриває файли цього типу:",
+  "@fileExplorer.openSelection.reason.noApp": {
+    "sourceHash": "b5a88f6"
+  },
+  "fileExplorer.openSelection.reason.runsWhenOpened": "Програми та скрипти можна відкривати лише по одному:",
+  "@fileExplorer.openSelection.reason.runsWhenOpened": {
+    "sourceHash": "2fa1f0d"
+  },
+  "fileExplorer.openSelection.reason.ruleAppMissing": "{platform, select, macos {За вашими правилами файли .{extension} відкриваються програмою «{appName}», а цієї програми на цьому Mac немає:} windows {За вашими правилами файли .{extension} відкриваються програмою «{appName}», а цієї програми на цьому ПК немає:} other {За вашими правилами файли .{extension} відкриваються програмою «{appName}», а цієї програми на цьому компʼютері немає:}}",
+  "@fileExplorer.openSelection.reason.ruleAppMissing": {
+    "sourceHash": "c0899ee"
+  },
+  "fileExplorer.openSelection.reason.notOnThisMac": "{platform, select, macos {Інші програми поки що не можуть це відкрити, бо на вашому Mac цього немає у вигляді звичайного файлу:} windows {Інші програми поки що не можуть це відкрити, бо на вашому ПК цього немає у вигляді звичайного файлу:} other {Інші програми поки що не можуть це відкрити, бо на вашому компʼютері цього немає у вигляді звичайного файлу:}}",
+  "@fileExplorer.openSelection.reason.notOnThisMac": {
+    "sourceHash": "24298a1"
+  },
+  "fileExplorer.openSelection.reason.noPlainPath": "Інші програми не можуть це відкрити за шляхом до файлу. Шлях задовгий, або якась назва в ньому закінчується крапкою чи пробілом або є зарезервованою, як-от CON:",
+  "@fileExplorer.openSelection.reason.noPlainPath": {
+    "sourceHash": "e1d2cde"
+  },
+  "fileExplorer.openSelection.reason.notOpened": "{platform, select, macos {macOS не вдалося відкрити:} windows {Windows не вдалося відкрити:} other {Не вдалося відкрити:}}",
+  "@fileExplorer.openSelection.reason.notOpened": {
+    "sourceHash": "39e3a6c"
+  },
+  "fileExplorer.openSelection.reason.timedOut": "Відповідь не надійшла вчасно, тож це ще може відкритися:",
+  "@fileExplorer.openSelection.reason.timedOut": {
+    "sourceHash": "dc4b771"
+  },
+  "fileExplorer.openSelection.tooMany": "Cmdr відкриває щонайбільше {maxText} файлів за раз. Виберіть менше файлів і спробуйте ще раз.",
+  "@fileExplorer.openSelection.tooMany": {
+    "sourceHash": "278b173"
+  },
+  "fileExplorer.openSelection.hint": "{platform, select, windows {Відкрився лише файл під курсором. Щоб відкривати всі вибрані файли, увімкніть це в Параметрах.} linuxGnome {Відкрився лише файл під курсором. Щоб відкривати всі вибрані файли, увімкніть це в Налаштуваннях.} linuxKde {Відкрився лише файл під курсором. Щоб відкривати всі вибрані файли, увімкніть це у вікні «Налаштувати Cmdr».} other {Відкрився лише файл під курсором. Щоб відкривати всі вибрані файли, увімкніть це в Параметрах.}}",
+  "@fileExplorer.openSelection.hint": {
+    "sourceHash": "859abd8"
+  },
+  "fileExplorer.openSelection.ask.title": "{count, plural, one {Відкрити {countText} файл?} few {Відкрити {countText} файли?} many {Відкрити {countText} файлів?} other {Відкрити {countText} файлу?}}",
+  "@fileExplorer.openSelection.ask.title": {
+    "sourceHash": "82067e4"
+  },
+  "fileExplorer.openSelection.ask.body": "Це чимало як на один раз, а деякі програми відкривають окреме вікно для кожного файлу.",
+  "@fileExplorer.openSelection.ask.body": {
+    "sourceHash": "e849039"
+  },
+  "fileExplorer.openSelection.ask.open": "Відкрити всі",
+  "@fileExplorer.openSelection.ask.open": {
+    "sourceHash": "14fc680"
+  },
   "fileExplorer.functionKeyBar.terminalLabel": "Термінал",
   "@fileExplorer.functionKeyBar.terminalLabel": {
     "sourceHash": "e0926fd"

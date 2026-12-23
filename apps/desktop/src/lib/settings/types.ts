@@ -571,6 +571,7 @@ export interface SettingsValues {
   // an app…" pick. Rust's `parse_choice` tells the three apart.
   'behavior.textEditorApp': string
   'behavior.textEditorHintSeen': boolean
+  'behavior.enterOpensSelectionHintSeen': boolean
 
   // Open terminal here: a known terminal's bundle id, or an absolute `.app` path
   // for a "Choose an app…" pick. Rust's `parse_choice` tells the two apart.
@@ -580,6 +581,7 @@ export interface SettingsValues {
   // Archives: what Enter does per format, one setting each. The format list and the
   // matching defaults live in `file-explorer/pane/opening/archive-enter-policy.ts`, which a
   // two-way parity test keeps in lockstep with these three keys.
+  'behavior.enterOpensSelection': boolean
   'behavior.archiveEnter.zip': EnterAction
   'behavior.archiveEnter.ooxml': EnterAction
   'behavior.archiveEnter.bundle': EnterAction
