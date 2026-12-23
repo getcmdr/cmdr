@@ -13,6 +13,7 @@ vi.mock('#lib/tauri-commands/index.js', () => ({
   estimateOperationCost: vi.fn(() => Promise.resolve([])),
   notifyDialogOpened: vi.fn(() => Promise.resolve()),
   notifyDialogClosed: vi.fn(() => Promise.resolve()),
+  checkHiddenLinks: vi.fn(() => Promise.resolve(null)),
   startScanPreview: vi.fn(() => Promise.resolve({ previewId: 'preview-1' })),
   cancelScanPreview: vi.fn(() => Promise.resolve()),
   onScanPreviewProgress: vi.fn(() => Promise.resolve(() => {})),
