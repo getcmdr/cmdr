@@ -2665,11 +2665,11 @@ the item's budget lasts (§ "Retrying one FILE"), and then run the work again. W
   NAS whose disks can't keep up answers nothing for a minute while its session looks healthy, or reconnects at once and
   drops the next call too (cmdr-reports#167).
 
-| The server is gone for | What the transfer does                                               |
-| ---------------------- | -------------------------------------------------------------------- |
-| a second               | the calls in flight get their answer late, or run again after 250 ms |
-| a minute, ten minutes  | waits, says which server it waits for, and carries on                |
-| for good               | stops after 15 minutes: "Lost the connection to {server}"            |
+So a server that's gone for:
+
+- **A second**: the calls in flight get their answer late, or run again after 250 ms.
+- **A minute, or ten**: the transfer waits, says which server it waits for, and carries on.
+- **Good**: it stops after 15 minutes with "Lost the connection to {server}".
 
 **Why the transfer layer, and why no new `Volume` method.** The capability exists already: every session-owning backend
 (SMB, SFTP, WebDAV, S3, ADB) answers `connection_state` and rebuilds its session in place, single-flight, on
