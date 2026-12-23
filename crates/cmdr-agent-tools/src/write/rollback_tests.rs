@@ -642,6 +642,7 @@ async fn an_identified_agent_never_rolls_back_unasked_even_its_own_kinds_operati
     let agent = cmdr_grants::AgentRef {
         id: "00000000000000000000000000000001".parse().expect("an id"),
         name: "another-client".to_string(),
+        verified: true,
         client_name: None,
     };
     let identified = CallCtx {

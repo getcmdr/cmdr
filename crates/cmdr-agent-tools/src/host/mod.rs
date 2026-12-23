@@ -24,6 +24,7 @@ mod index_reads;
 mod live_listing;
 mod live_search;
 mod log_reads;
+mod operation_credit;
 mod settled_ops;
 mod space;
 mod tags;
@@ -36,6 +37,8 @@ pub use index_reads::{IndexReads, IndexVolumeFact};
 pub use live_listing::LiveListing;
 pub use live_search::{LiveSearch, LiveSearchError};
 pub use log_reads::OperationLogReads;
+pub(crate) use operation_credit::Credited;
+pub use operation_credit::OperationCredit;
 pub use settled_ops::{SettledEnding, SettledOp, SettledOps, SkipList};
 pub use space::Space;
 pub use tags::{TagAction, TagChange, TagColor, TagSkip, TagSkipReason, Tags, TagsWritten};
@@ -62,6 +65,7 @@ pub struct Host {
     live_listing: Option<Arc<dyn LiveListing>>,
     space: Option<Arc<dyn Space>>,
     content_gate: Option<Arc<dyn ContentGate>>,
+    operation_credit: Option<Arc<dyn OperationCredit>>,
 }
 
 impl Host {
@@ -88,6 +92,7 @@ impl Host {
                 live_listing: None,
                 space: None,
                 content_gate: None,
+                operation_credit: None,
             },
         }
     }
@@ -201,6 +206,12 @@ impl Host {
     /// "unavailable" rather than land somewhere nobody vouched for.
     pub fn content_gate(&self) -> Option<&Arc<dyn ContentGate>> {
         self.content_gate.as_ref()
+    }
+
+    /// Where an agent's operations are credited to it, or `None` when this host keeps no such record: the
+    /// operation runs all the same.
+    pub(crate) fn operation_credit(&self) -> Option<&Arc<dyn OperationCredit>> {
+        self.operation_credit.as_ref()
     }
 }
 
@@ -324,6 +335,12 @@ impl HostBuilder {
     /// The host's write-target rules ([`ContentGate`]).
     pub fn content_gate(mut self, content_gate: Arc<dyn ContentGate>) -> Self {
         self.host.content_gate = Some(content_gate);
+        self
+    }
+
+    /// Where an agent's operations are credited to it ([`OperationCredit`]).
+    pub fn operation_credit(mut self, operation_credit: Arc<dyn OperationCredit>) -> Self {
+        self.host.operation_credit = Some(operation_credit);
         self
     }
 }

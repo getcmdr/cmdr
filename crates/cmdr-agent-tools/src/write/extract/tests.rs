@@ -35,7 +35,7 @@ impl Rig {
         path
     }
 
-    fn zip(&self, name: &str, bytes: &[u8]) -> String {
+    pub(in crate::write) fn zip(&self, name: &str, bytes: &[u8]) -> String {
         self.archive(name, bytes, ArchiveFormat::Zip)
     }
 

@@ -109,6 +109,16 @@ none, which the caller answers as "unavailable"):
   pane `tag` tool makes too. **Decision: the seam's `TagAction` / `TagColor` are plain facts, and the request has its
   own enums** (`crates/cmdr-agent-tools/src/write/tag.rs`), since a request's enums are the tool's own types.
 
+- **`OperationCredit`** (`operation_credit.rs`): which outside agent started an operation, told to the host beside the
+  start, for a call whose `CallCtx.agent` is set. Every start in the crate makes a `Credited`: before an engine call
+  that takes the operation's id (a create, a one-call rename), right after one that answers it (everything else), and
+  for a rollback from the undo's own start hook, so the reversal is credited while it waits. The engine never hears of
+  an agent. **Decision: a guard, not a call after the start**, because a client that disconnects drops its call
+  mid-await: the credit is there first, and the drop still tells the host the call is done starting. A host without the
+  seam credits nothing, and the tools work the same. ⚠️ A write tool that starts something new owes a `Credited` and a
+  line in `src/write/credit_tests.rs`. The app's half: `apps/desktop/src-tauri/src/grants/DETAILS.md` § "Which agent did
+  it".
+
 **In the app** (`apps/desktop/src-tauri/src/tools/hosted/mod.rs`): `host(app)` manages a `HostSlot` on the app on first
 use (so a test's bare `tauri::test::mock_app()` gets one the same way), builds it in `build_host`, and caches it only
 once the write engine is installed. Freezing a host built before `install` would keep its "nothing running" answer
@@ -349,11 +359,11 @@ it may still hold its place in the queue. One that's really running, queued, or 
   With nobody to ask, a call runs only when NO agent is identified (`CallCtx.agent` is `None`: the debug door in a build
   that honors direct mode, the one source of `NobodyToAsk`) and the operation is its own `Initiator` kind's. Anything
   else, a person's operation, Ask Cmdr's, another kind's, or any identified (socket) agent's, refuses `needsPerson` with
-  `startedBy`. Why: the journal records the initiator but not WHICH agent, so "own kind" for a socket agent would let
-  one outside client undo another's unasked. The loosening to "the same agent id may undo its own, unasked" lands with
-  #1994 G5a1 (`docs/specs/agent-grants-plan.md`), which records the agent per operation. The question names who started
-  the operation and how it ended (`AskFacts::Rollback`, worded from the journal's own one-line summary, so a copy
-  cancelled at 2 of 3 reads "Copied 2 items, then canceled (3 planned)").
+  `startedBy`. Why: "own kind" for a socket agent would let one outside client undo another's unasked. The journal says
+  which agent started an operation (`OperationRow.agent`), but recording it loosens nothing: an agent's undo of its own
+  work with nobody asked takes a grant, inside its places (#1994 G10, `docs/specs/agent-grants-plan.md`). The question
+  names who started the operation and how it ended (`AskFacts::Rollback`, worded from the journal's own one-line
+  summary, so a copy cancelled at 2 of 3 reads "Copied 2 items, then canceled (3 planned)").
 - **A restore is a write into a place.** A move, trash, or rename taken back puts an entry where it was, so the plan
   walks the journal's restore targets (each moved row's original place, minus places under another, up to 20,000 rows,
   else `restoreUnchecked`) through `ContentGate::write_target`: Cmdr's own data refuses `writeProtected` and an
@@ -707,7 +717,7 @@ question (`refuse_unasked_ground`), `hold_sources` (the sources as planned, for 
 ## The public surface
 
 Capped by `index-crate-isolation` at exactly what's exposed (`scripts/check/checks/index-crate-isolation-ceilings.go`):
-57 root promises, five public modules, 71 items in them. Item by item:
+58 root promises, five public modules, 71 items in them. Item by item:
 
 - **Shared shapers (8)**: `is_false`, `holds_escape`, `shown`, `shown_opt`, `shown_location` (the `location` serializer
   the app's pane tools share), `string_list_param`, `status_token`, `freshness_token`. The app's tools and the crate's
@@ -730,11 +740,11 @@ Capped by `index-crate-isolation` at exactly what's exposed (`scripts/check/chec
   `Caution`, a `WriteIntent` field the host's question words.
 - **The host (2)**: `Host`, `HostBuilder`. No `HandleType`: `Host` is a struct of values and seams, not a handle with
   behavior.
-- **Seams (15)**: `VolumeFactsSource`; `DiskAccess` and its `DiskAccessFact`; `OperationLogReads`, `SettledOps`, and the
-  two types a `SettledOps` host fills, `SettledOp` and `SettledEnding`; `IndexReads` and its `IndexVolumeFact`,
-  `LiveListing`, and `Space`; `LiveSearch` and its `LiveSearchError`; `About` and the `AboutLookup` it answers. A host
-  implements or builds each, so each is a promise by nature; each later seam adds its trait (and its answer type, if it
-  has one).
+- **Seams (16)**: `OperationCredit`; `VolumeFactsSource`; `DiskAccess` and its `DiskAccessFact`; `OperationLogReads`,
+  `SettledOps`, and the two types a `SettledOps` host fills, `SettledOp` and `SettledEnding`; `IndexReads` and its
+  `IndexVolumeFact`, `LiveListing`, and `Space`; `LiveSearch` and its `LiveSearchError`; `About` and the `AboutLookup`
+  it answers. A host implements or builds each, so each is a promise by nature; each later seam adds its trait (and its
+  answer type, if it has one).
 - **The fitter and estimate (5)**: `fit_to_result_budget`, `FittedItems`, `estimate_serialized_tokens`,
   `estimate_tokens_str`, `CHARS_PER_TOKEN_ESTIMATE`. Single-sourced here for the app's agent and tools alike.
 - **The `Tags` seam (7)**: the trait and the six types it speaks (`TagChange`, `TagAction`, `TagColor`, `TagsWritten`,

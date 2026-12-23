@@ -697,6 +697,11 @@ var surfaceGuardedCrates = []struct {
 		// to exactly what the crate exposes, with no headroom (David approved the
 		// rule in the #415 plan).
 		//
+		// Raised by one handle method on 2026-12-23 for `undo_operations_announced` (#1994, G5a1):
+		// `undo_operations` telling each reversal's own operation id as it starts. A reversal can
+		// wait in the queue past its caller's own wait, and until it runs nothing else names it, so
+		// a caller that has to record whose it is had no way to.
+		//
 		// Raised to 60 handle methods on 2026-11-18 for `name_rules_at` (#942, task
 		// 14): which names a folder's filesystem takes. The engine's create and
 		// rename refuse by it, and the rename editor's and New folder's keystroke
@@ -882,7 +887,7 @@ var surfaceGuardedCrates = []struct {
 		HandleType: "Operations",
 		Ceilings: surfaceCeilings{
 			RootPromises:   131,
-			HandleMethods:  74,
+			HandleMethods:  75,
 			PublicModules:  1,
 			SubsystemItems: 27,
 		},
@@ -1357,9 +1362,12 @@ var surfaceGuardedCrates = []struct {
 		// so nobody is asked about what can't run), and `RollbackPlan` (what that plan answers, which
 		// the host words as a question). Its request, answer, and refusals stay crate-private.
 		// 57 root promises, 71 items.
+		//
+		// G5a1 (#1994) adds one root promise, `OperationCredit`: the seam that tells the host which
+		// outside agent started an operation, so the write engine never hears of one.
 		Name: "cmdr-agent-tools",
 		Ceilings: surfaceCeilings{
-			RootPromises:   57,
+			RootPromises:   58,
 			PublicModules:  5,
 			SubsystemItems: 71,
 		},
