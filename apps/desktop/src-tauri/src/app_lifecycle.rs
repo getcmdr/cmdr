@@ -48,6 +48,18 @@ pub(crate) fn quit_through_gate<R: tauri::Runtime>(app: &AppHandle<R>) -> quit::
     quit::quit_unless_held(app, stop_background_services)
 }
 
+/// Cmdr's own Quit command (the palette, the File menu, a key the user bound), where no app menu
+/// owns Quit (Windows and Linux). The same path closing the main window takes
+/// (`app_lifecycle::quit_through_gate`): with work in flight the gate asks, else the app exits.
+/// macOS never calls it: AppKit's Quit item reaches the gate through `ExitRequested`.
+#[tauri::command]
+#[specta::specta]
+pub fn quit_app(app: AppHandle) {
+    // The outcome isn't the caller's to act on: a held quit is the gate's to finish (it shows the
+    // prompt and exits on the answer or its deadline), and a proceeding one ends the process.
+    let _ = quit_through_gate(&app);
+}
+
 /// Per-window signals: focus re-checks the FDA gate, closing the main window quits
 /// the app through the quit gate, closing a child window runs its animated, WebKit-safe
 /// close, a viewer's move or resize records the shared viewer frame, and a destroyed viewer
