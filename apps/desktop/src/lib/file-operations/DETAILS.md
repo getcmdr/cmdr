@@ -81,6 +81,9 @@ Umbrella-level files:
 - `leftover-notice-bridge.ts`: words the engine-wide `leftovers-kept` event, one toast per kind (a move's staging folder
   kept on a drive, an unfinished landing kept under a ` (recovered)` name). BE: `crates/cmdr-operations/DETAILS.md` §
   "What the sweep does with each kind".
+- `renamed-items-back.ts`: says once per item that it has a name again after a batch rename that was cut off had left it
+  hidden. Drains the backend's queue at start and on each nudge, since most turn up before the window does, and stays
+  until dismissed. BE: `crates/cmdr-operations/DETAILS.md` § "An item parked under a private name".
 
 ## S3 cost line
 

@@ -822,8 +822,12 @@ What keeps the item from staying hidden on the way:
   they all turn `rolled_back`, and right before one goes forward again, `done`.
 
 One case is left: the item in the middle can't go home, and then something holds the first one, or takes its name, for
-longer than the way back waits (about half a second). It stays on the private name, the report names it there, and "Roll
-back the rest" brings it home.
+longer than the way back waits (about half a second). It stays on the private name, and the report names it there. The
+write engine's leftover sweep gives it a name as soon as it can (next section), and "Roll back the rest" brings it home.
+
+Before the first item steps onto the private name, the planner asks its runner to write down where it belongs
+(`RollbackRunner::about_to_hide`). A runner that can't answers `false`, and the item stays where it is, reported as
+`Failed`.
 
 **Version 0.65 and older undid a rotation hop by hop** and booked each hop on its own. That could leave an item on the
 private name with its first row `rolled_back`, or call the last hop done because another item was at its old name.
@@ -833,6 +837,29 @@ Pinned by `crates/cmdr-operations/src/rollback/planner_tests/rename_states_tests
 swap, a three-way cycle, a chain, and a case change, with a quit or a stop at every rename, an item deleted before the
 next undo, any choice of rows after a quit, and what 0.65 left. Set its `THOROUGH` for a change in here.
 `crates/cmdr-operations/src/rename/batch_order_tests/stuck_undo_tests.rs` runs a few through the whole engine.
+
+### An item that was stuck under a private name
+
+A crash, or a drive that went, can leave a rotation's first item on the private name, in the rename or in its undo. The
+write engine's leftover sweep gives it a name again (`crates/cmdr-operations/DETAILS.md` § "An item parked under a
+private name"), often before this log is open and long after the operation ended.
+`OperationLog::note_back_from_private_name` makes the rename's rows say where it is (`src/writer/private_names.rs`),
+found by the private name, whose random part makes it one of a kind:
+
+- **No row leads off that name**: the rename was cut off. The missing hop joins as the last row, so an undo has the
+  whole rotation. Where the steps before it are lost too, the item's old name turns out taken, and the undo says so.
+- **One does, and the item is home**: an undo was cut off right before its last step. It's home because its old name was
+  free, so everything between had gone back: the rotation's rows are done.
+- **One does, and it's anywhere else** (the name it had before the undo, or a ` (recovered)` one): that row leads there
+  now and waits again, so the next undo starts from where the item is.
+- **No row knows the name**: a crash took them all, as it does in a batch of fewer than 512 steps. The history says it
+  has no items, and undoing it moves nothing.
+
+A note that comes before `open` waits in the handle, and `open` writes it down before the log is reachable, so no undo
+reads the rows first. The op's tree summary is marked unbuilt, and the next view of it counts afresh. An operation whose
+undo is running right now keeps its own books.
+
+Pinned by `crates/cmdr-operations/src/rename/batch_order_tests/cut_off_tests.rs`.
 
 ### A name the batch handed on
 

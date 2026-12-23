@@ -8,8 +8,10 @@ use std::path::Path;
 use cmdr_operation_log::OperationLog;
 
 use super::super::Operations;
+use super::super::state::WriteOperationState;
 use super::log_writer::LogWriter;
-use super::{Ledger, Record, STORE_FILENAME, SweepHandle};
+use super::records::{Listed, TempHome, VolumeTemp};
+use super::{Ledger, Record, RecordedTemp, STORE_FILENAME, SweepHandle, append, compact_if_large};
 
 /// A test's own ledger. Each test builds one, hands it to the states it drives
 /// (`WriteOperationState::with_in_flight_ledger`), and asserts on it alone, so
@@ -153,4 +155,51 @@ impl Ledger {
             .map(|record| record.path().to_path_buf())
             .collect()
     }
+}
+
+/// Records `temp` as a partial in both ledgers, in the `+` line shape every
+/// build before the kinded records wrote. Nothing in production writes it any
+/// more; the replay cells use it to leave the log an earlier build would have.
+///
+/// `home: None` keeps the path in memory only, as [`track_temp`] does.
+pub(crate) fn register(state: &WriteOperationState, temp: &Path, home: Option<TempHome<'_>>) {
+    temp.to_path_buf().list(state);
+    let Some(record) = record_for(temp, home) else {
+        log::debug!(
+            target: "copy",
+            "not persisting the in-flight temp {}: the operation didn't name the volume it writes to",
+            temp.display()
+        );
+        return;
+    };
+    let mut store = Ledger::of(state).store();
+    store.recorded.insert(record.clone());
+    append(&mut store, record.add_op(), &record);
+}
+
+/// Retires a [`register`]ed temp, in the `-` line shape earlier builds wrote.
+/// `home` must be the one `register` was given.
+pub(crate) fn deregister(state: &WriteOperationState, temp: &Path, home: Option<TempHome<'_>>) {
+    temp.to_path_buf().unlist(state);
+    let Some(record) = record_for(temp, home) else {
+        return;
+    };
+    let mut store = Ledger::of(state).store();
+    store.recorded.remove(&record);
+    append(&mut store, record.retire_op(), &record);
+    compact_if_large(&mut store);
+}
+
+/// The `+`-line record for a path in `home`.
+fn record_for(temp: &Path, home: Option<TempHome<'_>>) -> Option<Record> {
+    let temp = match home? {
+        TempHome::LocalFs => RecordedTemp::Local(temp.to_path_buf()),
+        TempHome::Volume(volume_id) => RecordedTemp::OnVolume(VolumeTemp {
+            volume_id: volume_id.to_string(),
+            // The volume's own spelling, as the engine's seam holds it: a share's `/a` is
+            // no app path in this host's flavor on Windows, so `from_text` would refuse it.
+            path: crate::testing::app_path_of(temp),
+        }),
+    };
+    Some(Record::Legacy(temp))
 }

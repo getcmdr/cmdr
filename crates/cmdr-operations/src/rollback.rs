@@ -730,106 +730,12 @@ impl crate::Operations {
     }
 }
 
-// ── The test fixture for a live reversal ─────────────────────────────────────
-
 /// A reversal a test can watch, stop, and park.
-///
-/// It carries what the manager would have registered — an operation state under a
-/// unique id — plus a sink that keeps every frame and the PRODUCTION executor over
-/// both. Registering the state is what lets a test stop or pause a running
-/// reversal through the very calls the queue window makes
-/// (`cancel_write_operation` / `pause_operation`) instead of reaching into the
-/// intent atom, which `docs/testing.md` names as the anti-pattern for this hot
-/// spot. `pub(crate)` because the planner's end-to-end suite (`planner_tests`)
-/// drives the planner and this executor as the pair they are.
 #[cfg(any(test, feature = "testing"))]
-pub struct Reversal {
-    /// The engine its state is registered in, which the controls ask.
-    engine: super::Operations,
-    operation_id: OperationId,
-    events: Arc<super::CollectorEventSink>,
-    runner: ReversalRunner,
-}
-
+#[path = "rollback/live_reversal.rs"]
+mod live_reversal;
 #[cfg(any(test, feature = "testing"))]
-impl Reversal {
-    /// A reversal that behaves like a dispatched one: its own `Running` operation,
-    /// reporting every frame it's given.
-    ///
-    /// The unthrottled interval is deliberate: a test that has to CATCH a reversal
-    /// mid-file needs to see the bytes move, and an in-memory volume finishes a
-    /// megabyte inside any real interval. The throttle itself is pinned separately.
-    ///
-    /// Registered under `tag` on `engine`, the engine the operation it reverses
-    /// ran on; the registration lives as long as that engine does.
-    pub fn on(engine: &super::Operations, tag: &str) -> Self {
-        Self::emitting_every(engine, tag, Duration::ZERO)
-    }
-
-    /// [`Self::on`] with an explicit progress interval.
-    pub(crate) fn emitting_every(engine: &super::Operations, tag: &str, progress_interval: Duration) -> Self {
-        let state = Arc::new(engine.new_operation_state(progress_interval));
-        engine
-            .registry()
-            .insert(OperationId::from_wire(tag), Arc::clone(&state));
-        Self::running(super::Operations::clone(engine), tag.to_string(), state)
-    }
-
-    fn running(engine: super::Operations, operation_id: String, state: Arc<WriteOperationState>) -> Self {
-        let events = Arc::new(super::CollectorEventSink::new());
-        let runner = ReversalRunner::new(
-            operation_id.clone(),
-            WriteOperationType::Move,
-            state,
-            Arc::clone(&events) as Arc<dyn OperationEventSink>,
-        );
-        Reversal {
-            engine,
-            operation_id: OperationId::from_wire(operation_id),
-            events,
-            runner,
-        }
-    }
-
-    /// The executor, for `execute_rollback`.
-    pub fn runner(&self) -> &ReversalRunner {
-        &self.runner
-    }
-
-    /// The id the reversal is registered under: what a test hands to
-    /// `cancel_write_operation`, `pause_operation`, or `resume_operation`.
-    pub fn op_id(&self) -> &OperationId {
-        &self.operation_id
-    }
-
-    /// Every progress frame emitted so far, oldest first.
-    pub fn frames(&self) -> Vec<WriteProgressEvent> {
-        use cmdr_fs::ignore_poison::IgnorePoison;
-        self.events.progress.lock_ignore_poison().clone()
-    }
-
-    /// Stop the reversal, through the call the queue window's Cancel makes.
-    pub fn stop(&self) {
-        self.engine.cancel_write_operation(self.op_id(), false);
-    }
-
-    /// Park the reversal, through the call `pause_operation` makes on the live
-    /// state (the manager half of that pair only flips the row's status).
-    pub fn pause(&self) {
-        assert!(
-            self.engine.pause_write_operation(self.op_id()),
-            "the reversal's state must be registered for a pause to reach it"
-        );
-    }
-
-    /// Let it go again, through `resume_operation`'s half of the same pair.
-    pub fn resume(&self) {
-        assert!(
-            self.engine.resume_write_operation(self.op_id()),
-            "the reversal's state must be registered for a resume to reach it"
-        );
-    }
-}
+pub use live_reversal::Reversal;
 
 #[cfg(test)]
 #[path = "rollback/runner_tests.rs"]

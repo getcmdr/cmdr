@@ -3571,6 +3571,8 @@ export type MessageKey =
   | 'fileOperations.errorDialog.technicalDetails'
   | 'fileOperations.errorDialog.technicalDetailsAria'
   | 'fileOperations.errorDialog.tooLargeAndMore'
+  | 'fileOperations.leftovers.renamedItemHasNewName'
+  | 'fileOperations.leftovers.renamedItemIsBack'
   | 'fileOperations.leftovers.stagingFolderKept'
   | 'fileOperations.leftovers.unfinishedLandingKept'
   | 'fileOperations.lockedSources.heldToast'
