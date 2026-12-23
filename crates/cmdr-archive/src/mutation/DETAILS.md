@@ -137,7 +137,8 @@ sink, pause gate, cancel intent via the `MutationHooks` seam, and the remote pul
   `flistxattr`. A blank resource fork and Windows' mark of the web aren't either. A written sidecar carries the
   quarantine and the last-used date too. What a DELETE of the original asks is narrower (`would_be_missed`,
   `crates/cmdr-operations/src/delete/DETAILS.md` § "Originals a compress packed"). macOS only. The host's fresh-ZIP
-  producer calls the same two functions. Never into a document (§ Documents).
+  producer calls the same two functions. Never into a document (§ Documents). Each sidecar written is handed to
+  `MutationHooks::on_sidecar`, so a move that then deletes its originals knows what the zip got of each.
 - **A resource fork is read through `cmdr_fs::metadata`'s strict readers**, ❌ never the `xattr` crate: that hands back
   the first 4 KiB of a longer fork as if it were all of it, so every zip lost the rest (found 2026-12-23, macOS 27.2).
 - **Every delete and rename takes the item's sidecars along** (`plan.rs`: `with_sidecar_deletes` /

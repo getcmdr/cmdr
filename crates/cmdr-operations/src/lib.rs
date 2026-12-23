@@ -112,6 +112,7 @@ mod copy_original_undo_tests;
 mod created_kind;
 #[cfg(test)]
 mod handle_tests;
+mod held_by_archive;
 mod held_volumes;
 mod hidden_links;
 mod home_folder;

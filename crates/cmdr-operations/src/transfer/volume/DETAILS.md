@@ -1405,7 +1405,8 @@ clean move). A link is a leaf here too: any entry that might be a folder or a li
 (`kind_of`), and a carried link is deleted as the link, ❌ never walked, so a backend whose listing follows links (the
 walk copied the target) still leaves the target alone (`link_following_backend_tests.rs`). An into-zip move reads its
 sources outside the merge walk, so it stamps them up front with `stamp_source` (the same listing-per-folder walk, links
-never followed) and sweeps with the same `sweep_carried_source`: `../../archive_edit/DETAILS.md`.
+never followed) and sweeps with the same `sweep_carried_source`, which there alone also asks a `HeldByArchive` whether
+the zip holds all of an original: `../../archive_edit/DETAILS.md`.
 
 **A source share that drops under the sweep is waited for, then swept again from the top.** `sweep_carried_source` runs
 inside `through_outages` (`../volume_outage.rs`, the wait every transfer step takes), with the whole sweep as the item

@@ -153,6 +153,7 @@ async fn a_moves_source_sweep_deletes_its_folders_as_folders() {
         &volume,
         app_path!("/d"),
         &carried,
+        None,
         &Default::default(),
         &LockedPlan::none(),
         &Default::default(),

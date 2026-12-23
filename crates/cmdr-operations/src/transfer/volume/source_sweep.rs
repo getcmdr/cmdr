@@ -19,6 +19,9 @@
 //! - **Skipped**: a child a merge conflict resolved to Skip, or one with nothing to
 //!   copy (a broken link). Either was reported as skipped, so it's not counted as
 //!   news. A link to a folder stays with what was skipped behind it.
+//! - **Not held** (a move into a zip only, [`HeldByArchive`]): an original that wears
+//!   something the zip lacks, asked right before it goes. A folder's own tags keep
+//!   the folder, ❌ never what's in it.
 //!
 //! ❌ Never go back to a recursive delete of the source (`remove_tree`): it acts
 //! on what is on disk NOW rather than on what this move carried. For the same
@@ -34,9 +37,11 @@
 //! had listed may be hours old by then.
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
+use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
+use super::super::super::held_by_archive::HeldByArchive;
 use super::super::super::locked_sources::{LockedPlan, Unlocked};
 use super::super::super::state::WriteOperationState;
 use super::super::left_in_source::junk_volume_delete_refused;
@@ -132,6 +137,9 @@ pub(crate) struct FolderLeftovers {
     pub(crate) changed: u32,
     /// Items no path reaches: they stay, and so do the folders holding them.
     pub(crate) unreached: u32,
+    /// Originals the zip they went into doesn't hold all of. Always 0 for a move
+    /// between drives.
+    pub(crate) not_held: u32,
     /// Some reading took a `NotFound` as "already gone". A drive that left
     /// answers exactly that way, so a caller that can ask the mount table asks
     /// it before reporting the source removed (`held_sweeps.rs`).
@@ -183,6 +191,9 @@ enum Advanced {
 /// (locked again if it stays), a file right before its delete. Its copy already
 /// landed Locked, so nothing goes back on at the destination. Only a local
 /// source has anything to unlock; every other plan is empty.
+///
+/// `held`: for a move into a zip, what the zip holds of the originals. Each is asked
+/// about right before it goes.
 ///
 /// A child that refuses to go keeps its folder alive, and the FIRST such failure
 /// comes out with the child's own path: the leaf is the diagnosis, the folder's
@@ -251,6 +262,7 @@ async fn sweep_moved_folder(
 struct Sweep<'s> {
     state: &'s WriteOperationState,
     volume: &'s Arc<dyn Volume>,
+    held: Option<&'s HeldByArchive<'s>>,
     removals: &'s Removals,
     skipped: &'s HashSet<AppPathBuf>,
     locked: &'s LockedPlan,
@@ -431,6 +443,14 @@ impl Sweep<'_> {
                             left.changed += 1;
                             Ok(true)
                         }
+                        Some(_)
+                            if self
+                                .held
+                                .is_some_and(|held| !held.holds_listed_flags(&**self.volume, entry)) =>
+                        {
+                            left.not_held += 1;
+                            Ok(true)
+                        }
                         Some(_) => {
                             doomed_app.push(path_app.into_owned());
                             Ok(false)
@@ -457,13 +477,23 @@ impl Sweep<'_> {
             ..
         } = level;
         let volume = self.volume;
-        for request in doomed_app.chunks(self.batch()) {
+        for (nth, request) in doomed_app.chunks(self.batch()).enumerate() {
             if self.halts() {
                 return Err(Cut::Halted);
             }
-            let unlocked: Vec<Unlocked> = request.iter().map(|path| self.locked.unlock_at(path)).collect();
-            let results = self.remove_files(request).await;
-            for ((path, result), unlocked) in request.iter().zip(results).zip(unlocked) {
+            let later = &doomed_app[nth * self.batch() + request.len()..];
+            let going = self.held_among(request, later, left).await?;
+            remains |= going.len() < request.len();
+            // Asking takes a request of its own, so a Cancel can have come meanwhile.
+            if self.held.is_some() && self.halts() {
+                return Err(Cut::Halted);
+            }
+            if going.is_empty() {
+                continue;
+            }
+            let unlocked: Vec<Unlocked> = going.iter().map(|path| self.locked.unlock_at(path)).collect();
+            let results = self.remove_files(&going).await;
+            for ((path, result), unlocked) in going.iter().zip(results).zip(unlocked) {
                 if result.is_ok() {
                     unlocked.gone();
                 }
@@ -476,6 +506,14 @@ impl Sweep<'_> {
                 Some(failure) => Err(failure.into()),
                 None => Ok(true),
             };
+        }
+        // Asked only now: what's in the folder doesn't depend on it, and its own tags can change
+        // while the files go.
+        if let Some(held) = self.held
+            && !held.holds_folder(&**volume, &dir_app).await.at_source(&*dir_app)?
+        {
+            left.not_held += 1;
+            return Ok(true);
         }
         // Everything the move carried is gone, so the folder goes too, and the
         // OS junk files it held with it: ❌ never a husk folder in the source.
@@ -551,6 +589,32 @@ fn note_outcome(
     }
 }
 
+/// What a move into a zip asks before anything goes.
+impl Sweep<'_> {
+    /// The ones among `files` that may go; the others are counted in `left`. `later`: the files
+    /// whose turn comes after them.
+    async fn held_among<'f>(
+        &self,
+        files: &'f [AppPathBuf],
+        later: &[AppPathBuf],
+        left: &mut FolderLeftovers,
+    ) -> Result<Cow<'f, [AppPathBuf]>, PathedVolumeError> {
+        let Some(held) = self.held else {
+            return Ok(Cow::Borrowed(files));
+        };
+        let mut going = Vec::with_capacity(files.len());
+        for (index, file) in files.iter().enumerate() {
+            let next = files[index + 1..].iter().chain(later);
+            if held.holds_file(&**self.volume, file, next).await.at_source(file)? {
+                going.push(file.clone());
+            } else {
+                left.not_held += 1;
+            }
+        }
+        Ok(Cow::Owned(going))
+    }
+}
+
 /// What a move carried out of one top-level source, for the sweep that removes
 /// it once the destination is safe.
 pub(crate) enum CarriedSource {
@@ -610,11 +674,14 @@ pub(crate) async fn stamp_source(
 ///
 /// Each run stops at a Cancel, and a Pause ends one too: the next starts from the
 /// top on the Resume. `removals` collects what went, for a move that stops here.
+///
+/// `held`: what the zip holds, for a move into one; `None` for a move between drives.
 pub(crate) async fn sweep_carried_source(
     state: &Arc<WriteOperationState>,
     volume: &Arc<dyn Volume>,
     source: &AppPath,
     carried: &CarriedSource,
+    held: Option<&HeldByArchive<'_>>,
     skipped: &HashSet<AppPathBuf>,
     locked: &LockedPlan,
     removals: &Removals,
@@ -622,12 +689,14 @@ pub(crate) async fn sweep_carried_source(
     let sweep = Sweep {
         state,
         volume,
+        held,
         removals,
         skipped,
         locked,
     };
     // Whether an earlier run met an outage, across every Pause since.
     let mut met_an_outage = false;
+    let mut swept_before = false;
     loop {
         if state.stop_or_park_async().await {
             return Ok(Swept::Stopped);
@@ -635,13 +704,17 @@ pub(crate) async fn sweep_carried_source(
         let mut runs = 0_u32;
         let ended = through_outages(state, &[volume], || {
             met_an_outage |= runs > 0;
+            // An answer from before a wait or a Pause says nothing about now.
+            if let Some(held) = held.filter(|_| swept_before || runs > 0) {
+                held.forget_answers();
+            }
             runs += 1;
             sweep_once(&sweep, source, carried, met_an_outage)
         })
         .await;
         match ended {
             Ok(SweepRun::Through(left)) => return Ok(Swept::Through(left)),
-            Ok(SweepRun::Halted) => {}
+            Ok(SweepRun::Halted) => swept_before = true,
             // The Cancel that ended an outage wait.
             Err(e) if state.work_stopped() && matches!(e.volume_error(), VolumeError::Cancelled(_)) => {
                 return Ok(Swept::Stopped);
@@ -689,20 +762,35 @@ async fn sweep_once(
             Err(e) => Err(e).at_source(source),
         },
         CarriedSource::File(before) => {
-            if file_is_unchanged(volume, source, *before).await? {
-                let unlocked = sweep.locked.unlock_at(source);
-                let ended = delete_top_level().await?;
-                // A run that was halted leaves it, so its lock goes back on.
-                if matches!(ended, SweepRun::Through(_)) {
-                    unlocked.gone();
+            let now = match look_at_file(volume, source, *before).await? {
+                FileNow::Changed => {
+                    return Ok(SweepRun::Through(FolderLeftovers {
+                        changed: 1,
+                        ..FolderLeftovers::default()
+                    }));
                 }
-                Ok(ended)
-            } else {
-                Ok(SweepRun::Through(FolderLeftovers {
-                    changed: 1,
+                FileNow::Unchanged(now) => Some(now),
+                FileNow::Gone => None,
+            };
+            if let (Some(held), Some(now)) = (sweep.held, now)
+                && !(held.holds_listed_flags(&**volume, &now)
+                    && held
+                        .holds_file(&**volume, source, std::iter::empty())
+                        .await
+                        .at_source(source)?)
+            {
+                return Ok(SweepRun::Through(FolderLeftovers {
+                    not_held: 1,
                     ..FolderLeftovers::default()
-                }))
+                }));
             }
+            let unlocked = sweep.locked.unlock_at(source);
+            let ended = delete_top_level().await?;
+            // A run that was halted leaves it, so its lock goes back on.
+            if matches!(ended, SweepRun::Through(_)) {
+                unlocked.gone();
+            }
+            Ok(ended)
         }
     }
 }
@@ -717,17 +805,26 @@ pub(super) async fn stamp_file(volume: &Arc<dyn Volume>, file: &AppPath) -> Opti
         .map(|entry| SourceStamp::of(&entry))
 }
 
-/// Whether a top-level source file still looks the way it did before its copy.
-/// A stamp that couldn't be taken proves nothing and keeps the file. A file
-/// already gone answers `true` and leaves the verdict to the delete.
-async fn file_is_unchanged(
+/// How a top-level source file looks now.
+enum FileNow {
+    /// As it did before its copy: its row now. Boxed, for it's far bigger than the other two.
+    Unchanged(Box<FileEntry>),
+    Changed,
+    /// Gone already, which leaves the verdict to the delete.
+    Gone,
+}
+
+/// Looks at a top-level source file again. A stamp that couldn't be taken proves nothing, so the
+/// file counts as changed and stays.
+async fn look_at_file(
     volume: &Arc<dyn Volume>,
     file: &AppPath,
     before: Option<SourceStamp>,
-) -> Result<bool, PathedVolumeError> {
+) -> Result<FileNow, PathedVolumeError> {
     match volume.get_metadata(file).await {
-        Ok(now) => Ok(before == Some(SourceStamp::of(&now))),
-        Err(VolumeError::NotFound(_)) => Ok(true),
+        Ok(now) if before == Some(SourceStamp::of(&now)) => Ok(FileNow::Unchanged(Box::new(now))),
+        Ok(_) => Ok(FileNow::Changed),
+        Err(VolumeError::NotFound(_)) => Ok(FileNow::Gone),
         Err(e) => Err(e).at_source(file),
     }
 }

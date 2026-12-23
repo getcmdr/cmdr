@@ -571,6 +571,21 @@ ignored, delete-failure doesn't fail the edit, a recorded year-old temp spared).
   `copy_into.rs`); the match itself was a 26-line clone across the two, free to drift. An archive edit reports
   `top_level_skipped: None`: its `skipped_count` is unrepresentable entries and in-zip clashes, not items a user picked
   in a pane, so the FE words the summary from `files_skipped` alone.
+- **A move into a zip keeps an original the zip doesn't hold all of** (#2311): tags, a comment, an icon, a resource
+  fork, a hidden or locked flag, an alternate data stream. The rule is "Move into the archive"'s, single-sourced in
+  `../packed_originals.rs::archive_holds` (what counts and what doesn't: `../delete/DETAILS.md` § "Originals a compress
+  packed"), and `../held_by_archive.rs` brings it to `delete_originals`:
+  - **What the zip got** comes from the edit: the mutator hands over each sidecar as it writes it
+    (`MutationHooks::on_sidecar`), and the print of what it reads BACK is kept by where the edit read the item. Nothing
+    is kept for a document, which gets no sidecars, nor for a folder the zip already had, since nothing is written for
+    it. So those two, and a fork past the sidecar's 16 MiB, need no case of their own.
+  - **What the original wears** is asked right before it goes, so tags put on while the move ran count. A local item by
+    its `lstat`, xattrs, and streams; a server's by its values (`../packed_attributes.rs::are_held`), 256 files an ask,
+    good for 5 seconds. ❌ Not `are_plain` there, which keeps every tagged file: the pulled copy did bring the tags
+    along. A server that can't say keeps its file.
+  - **A folder is asked about itself last**, once everything in it went, so it stays alone.
+  - Counted in `notHeldCount`. A move between drives passes no `HeldByArchive`, so its sweep is what it always was.
+  - Pinned by `copy_into_attributes_tests.rs`; on Linux nothing writes a sidecar, so any `user.*` attribute stays.
 - **A move whose sources couldn't be removed says so, both directions, as a plain cross-volume move does**
   (`WriteOperationError::SourceNotRemoved`, `transfer/volume/DETAILS.md` § "A refused source delete is
   `SourceNotRemoved`"). Into a zip: once the edit commits, `copy_into.rs::delete_originals` sweeps each carried source

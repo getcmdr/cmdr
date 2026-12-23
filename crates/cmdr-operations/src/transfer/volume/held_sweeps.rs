@@ -260,6 +260,7 @@ impl HeldSweeps {
             &self.source_volume,
             &held.source,
             &held.carried,
+            None,
             &held.skipped,
             &self.locked,
             &removals,

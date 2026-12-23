@@ -7,7 +7,8 @@
 
 use crate::rt::Instant;
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
-use std::path::Path;
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -27,7 +28,9 @@ use super::edit_error::EditError;
 use super::left_out::LeftOut;
 use super::remote::pull_apply_upload_swap;
 use super::remote_tail::{LandedNote, RemoteCommit, RemoteCommitProgress, RemoteProgressObserver};
-use cmdr_archive::mutator::{MutationError, MutationHooks, MutationProgress, TailRewrite};
+use cmdr_archive::mutator::{
+    AddSource, AttributesPrint, Changeset, MutationError, MutationHooks, MutationProgress, TailRewrite, sidecar_holds,
+};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::volume::{ConnectionState, Volume};
 
@@ -442,6 +445,9 @@ pub(super) struct MutatorHooks {
     zip_then_upload: AtomicBool,
     /// What the mutator's applies landed as, for a remote edit's lean commit.
     landed: LandedNote,
+    /// What each new item's sidecar gives back, by the item's inner path. `Some` for an edit whose
+    /// originals go afterwards ([`Self::noting_sidecars`]).
+    sidecars: Option<Mutex<HashMap<String, AttributesPrint>>>,
 }
 
 impl MutatorHooks {
@@ -467,7 +473,32 @@ impl MutatorHooks {
             paced_entries: AtomicUsize::new(usize::MAX),
             zip_then_upload: AtomicBool::new(false),
             landed: LandedNote::default(),
+            sidecars: None,
         }
+    }
+
+    /// Keeps what each new item's sidecar gives back, for a move that removes the originals once
+    /// they're in the zip.
+    pub(super) fn noting_sidecars(mut self) -> Self {
+        self.sidecars = Some(Mutex::default());
+        self
+    }
+
+    /// What the zip got of the xattrs of each item `changeset` put in it, by where the item was
+    /// read. One that isn't here got none.
+    pub(super) fn held_by_source(&self, changeset: &Changeset) -> HashMap<PathBuf, AttributesPrint> {
+        let Some(sidecars) = &self.sidecars else {
+            return HashMap::new();
+        };
+        let sidecars = sidecars.lock_ignore_poison();
+        let files = changeset.adds.iter().filter_map(|add| match &add.source {
+            AddSource::LocalPath(path) => Some((&add.inner_path, path)),
+            AddSource::Bytes(_) => None,
+        });
+        files
+            .chain(&changeset.mkdir_sources)
+            .filter_map(|(inner, path)| Some((path.clone(), *sidecars.get(inner)?)))
+            .collect()
     }
 
     /// Reports a planning walk as the indeterminate `Scanning` phase: what it has
@@ -690,6 +721,14 @@ impl MutationHooks for MutatorHooks {
 
     fn note_pending(&self, path: &Path) {
         self.state.scope().host().announce(path);
+    }
+
+    fn on_sidecar(&self, inner: &str, sidecar: &[u8]) {
+        if let Some(sidecars) = &self.sidecars
+            && let Some(print) = sidecar_holds(sidecar)
+        {
+            sidecars.lock_ignore_poison().insert(inner.to_string(), print);
+        }
     }
 
     fn on_landed(&self, rewrite: Option<TailRewrite>) {
