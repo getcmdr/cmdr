@@ -4,6 +4,10 @@
 /// value, or `None` for a file with no such attribute.
 pub type XattrAnswer = Result<Option<Vec<u8>>, super::VolumeError>;
 
+/// One path's answer from [`Volume::list_xattrs_many`](super::Volume::list_xattrs_many): the
+/// names it carries.
+pub type XattrNames = Result<Vec<String>, super::VolumeError>;
+
 /// What a missing file answers when [`Volume::read_xattr_many`](super::Volume::read_xattr_many)
 /// asks about it, and with that, how the read goes on a server.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

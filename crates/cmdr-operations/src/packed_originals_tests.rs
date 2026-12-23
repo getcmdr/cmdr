@@ -22,6 +22,7 @@ fn local(modified: SystemTime, changed: Option<(i64, i64)>) -> Look {
         node: None,
         changed,
         sidecar: None,
+        flags: UserFlags::NONE,
     })
 }
 
@@ -132,7 +133,13 @@ fn record_of(files: usize) -> PackedOriginals {
         modified: None,
         look: None,
     });
-    PackedOriginals::of(&volume, OsJunkFiles::Include, at(READ_AT), None, originals)
+    PackedOriginals::of(
+        &volume,
+        OsJunkFiles::Include,
+        at(READ_AT),
+        None,
+        originals.map(|original| (original, None)),
+    )
 }
 
 #[test]

@@ -139,6 +139,7 @@ async fn backend_refusal_unblocks_a_producer_parked_by_pause() {
             &CompressSettings::default(),
             progress,
             cancellation,
+            None,
         ),
     )
     .await;

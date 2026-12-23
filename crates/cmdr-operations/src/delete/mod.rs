@@ -80,6 +80,9 @@ mod listed_row_tests;
 /// The same delete beside the undo of its compress: the archive or the originals always stay.
 #[cfg(test)]
 mod packed_archive_tests;
+/// The same delete keeps an item whose tags or other attributes the archive doesn't hold.
+#[cfg(test)]
+mod packed_attributes_tests;
 /// The same delete beside the `._name` files that go along with their items.
 #[cfg(test)]
 mod packed_sidecar_tests;

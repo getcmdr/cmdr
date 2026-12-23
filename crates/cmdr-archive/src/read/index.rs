@@ -638,6 +638,31 @@ impl ArchiveIndex {
         xattrs
     }
 
+    /// The names of the xattrs the archive carries for the item at `inner_path`, or `None` when
+    /// its sidecar couldn't be read whole: [`item_xattrs`](Self::item_xattrs) for a caller about
+    /// to delete the item, which mustn't take "couldn't read" for "none".
+    pub(crate) async fn item_xattr_names(
+        &self,
+        inner_path: &str,
+        source: Arc<dyn ArchiveByteSource>,
+        password: Option<&str>,
+        runtime: &Runtime,
+    ) -> Option<Vec<String>> {
+        let key = normalize_lookup(inner_path);
+        let mut xattrs = self.held_xattrs.get(key).cloned().unwrap_or_default();
+        if let Some(sidecar) = self.lazy_sidecars.get(key) {
+            let bytes = self.read_sidecar(sidecar, source, password, runtime).await?;
+            xattrs.extend(apple_double::parse_known(&bytes)?);
+        }
+        Some(
+            xattrs
+                .into_iter()
+                .filter(|xattr| apple_double::worth_keeping(&xattr.name.to_string_lossy(), &xattr.value))
+                .map(|xattr| xattr.name.to_string_lossy().into_owned())
+                .collect(),
+        )
+    }
+
     /// `sidecar`'s bytes, or `None` (logged) when it can't be read whole within
     /// the cap. The claimed size is checked BEFORE the entry opens, so an
     /// oversized sidecar never starts a decode.

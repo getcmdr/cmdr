@@ -9,6 +9,7 @@
 //! leftover policy) in [`DETAILS.md`](DETAILS.md).
 
 mod changeset;
+mod local_sidecar;
 pub mod mutator;
 mod plan;
 mod tail;

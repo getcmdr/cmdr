@@ -2046,6 +2046,10 @@ tags, so FinderInfo and copy-preserving can use them later. The default is unsup
 - **Who answers**: `LocalPosixVolume` (`xattr`, so a kernel mount of a share goes through `smbfs`), `SmbVolume` (named
   streams, `crates/cmdr-smb/DETAILS.md` § "Extended attributes"), `InMemoryVolume` (the reference). Every other backend
   keeps the default, and an archive, the `.git` portal, and a restic view can't hold one by design.
+- **`list_xattrs_many` answers a delete, so a path that can't say is an `Err`**, ❌ never an empty list. A volume that
+  stores none answers "none" with no I/O; an archive, which can't store one, lists what its entries carry (its default
+  would claim none). Its caller: `crates/cmdr-operations/src/packed_attributes.rs`. For a local path the same rule is
+  `metadata::xattr_names_at` / `read_xattr_at` (`strict_xattrs.rs`), beside the lenient readers a copy uses.
 - `conformance::assert_xattrs_keep_their_promises` holds the contract, under a plain name a server deletes as told; a
   Finder tag on a QNAP isn't one (`Volume::remove_xattr`).
 

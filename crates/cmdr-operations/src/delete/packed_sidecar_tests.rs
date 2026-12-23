@@ -7,8 +7,10 @@
 use std::path::Path;
 use std::time::SystemTime;
 
+use cmdr_archive::test_fixtures::apple_double_sidecar;
 use cmdr_fs::app_path;
 use cmdr_fs::ignore_poison::IgnorePoison;
+use cmdr_fs::os_junk_files::OsJunkFiles;
 use cmdr_fs::volume::Volume;
 
 use super::packed_sweep_tests::{ActOn, Cell, LOCAL, REMOTE, counts, posix, unix};
@@ -58,28 +60,80 @@ async fn a_server_file_whose_sidecar_changed_or_is_new_stays() {
     );
 }
 
-/// Picked by itself, a file's `._name` was never listed, so its date has to say whether it was
-/// there, as it is, when the compress read the file.
+/// Picked by itself, a file's `._name` never went into the archive, so its date has to say
+/// whether it changed since, and what's in it whether anything would be lost with it.
 #[tokio::test]
-async fn a_server_file_picked_by_itself_stays_beside_a_newer_sidecar() {
+async fn a_server_file_picked_by_itself_stays_beside_a_sidecar_worth_keeping() {
+    // What macOS leaves beside every file it copies to such a share.
+    let blank = apple_double_sidecar(&[
+        ("com.apple.FinderInfo", &[0; 32]),
+        ("com.apple.quarantine", b"0083;0;Safari;"),
+        ("com.apple.ResourceFork", &blank_fork()),
+    ]);
+    let fork = apple_double_sidecar(&[("com.apple.ResourceFork", b"an old font")]);
     let cell = Cell::new();
     let server = cell
         .server(&[
             ("/docs/changed.txt", b"same"),
-            ("/docs/._changed.txt", b"fork"),
+            ("/docs/._changed.txt", &blank),
             ("/docs/plain.txt", b"same"),
-            ("/docs/._plain.txt", b"fork"),
+            ("/docs/._plain.txt", &blank),
+            ("/docs/font", b""),
+            ("/docs/._font", &fork),
+            ("/docs/unreadable", b"same"),
+            ("/docs/._unreadable", b"what is this"),
         ])
         .await;
-    let sources = [posix("/docs/changed.txt"), posix("/docs/plain.txt")];
+    let sources = ["changed.txt", "plain.txt", "font", "unreadable"].map(|name| posix(&format!("/docs/{name}")));
     let packed_by = cell.compress(REMOTE, &sources, &ActOn::quiet()).await;
     server.set_modified_at(Path::new("/docs/._changed.txt"), Some(unix(SystemTime::now())));
 
     let done = cell.delete(REMOTE, &sources, &packed_by).await;
 
-    assert!(server.exists(app_path!("/docs/changed.txt")).await);
+    for kept in ["changed.txt", "font", "unreadable"] {
+        assert!(
+            server.exists(&posix(&format!("/docs/{kept}"))).await,
+            "must stay: {kept}"
+        );
+    }
     assert!(!server.exists(app_path!("/docs/plain.txt")).await);
-    assert_eq!(counts(done.appeared_during_move), (0, 0, 1));
+    let left = done.appeared_during_move.expect("what stayed is news");
+    assert_eq!(left.not_held_count, 2);
+    assert_eq!(counts(Some(left)), (0, 0, 1));
+}
+
+/// With clutter skipped, a server's `._name` files don't go into the archive, and they're where
+/// it keeps the tags and forks.
+#[tokio::test]
+async fn a_server_file_whose_sidecar_was_skipped_as_clutter_stays_with_it() {
+    let tags = apple_double_sidecar(&[("com.apple.metadata:_kMDItemUserTags", b"bplist00 Red")]);
+    let cell = Cell::new();
+    let server = cell
+        .server(&[
+            ("/docs/tagged.txt", b"same"),
+            ("/docs/._tagged.txt", &tags),
+            ("/docs/plain.txt", b"same"),
+        ])
+        .await;
+    let sources = [posix("/docs")];
+    let packed_by = cell
+        .compress_as("out.zip", OsJunkFiles::Skip, REMOTE, &sources, &ActOn::quiet())
+        .await;
+
+    let done = cell.delete(REMOTE, &sources, &packed_by).await;
+
+    assert!(server.exists(app_path!("/docs/tagged.txt")).await);
+    assert!(server.exists(app_path!("/docs/._tagged.txt")).await);
+    assert!(!server.exists(app_path!("/docs/plain.txt")).await);
+    assert_eq!(done.appeared_during_move.expect("news").not_held_count, 1);
+}
+
+/// The fork xnu writes into a `._name` that has none (`RF_EMPTY_TAG`).
+fn blank_fork() -> Vec<u8> {
+    let mut fork = vec![0; 286];
+    let tag = b"This resource fork intentionally left blank";
+    fork[16..16 + tag.len()].copy_from_slice(tag);
+    fork
 }
 
 /// Removing a folder takes its `._name` along too.

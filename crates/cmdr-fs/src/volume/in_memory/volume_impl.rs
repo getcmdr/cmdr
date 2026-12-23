@@ -18,7 +18,7 @@ use crate::metadata::{
 use crate::volume::{
     BackendKind, ConnectionState, CopyScanResult, IndexWalk, LaneKey, NodeIdentity, Presence, RenameWork, ScanConflict,
     SourceItemInfo, SpaceInfo, StreamLength, StreamWriteProgress, StreamWritten, SupportedDates, Volume, VolumeError,
-    VolumeReadStream, WriteAccess, WriteMode, XattrAnswer, XattrReadMode,
+    VolumeReadStream, WriteAccess, WriteMode, XattrAnswer, XattrNames, XattrReadMode,
 };
 use std::future::Future;
 use std::path::{Path, PathBuf};
@@ -365,6 +365,13 @@ impl Volume for InMemoryVolume {
         mode: XattrReadMode,
     ) -> Pin<Box<dyn Future<Output = Vec<XattrAnswer>> + Send + 'a>> {
         Box::pin(async move { self.read_xattr_many_impl(paths, name, mode) })
+    }
+
+    fn list_xattrs_many<'a>(
+        &'a self,
+        paths: &'a [AppPathBuf],
+    ) -> Pin<Box<dyn Future<Output = Vec<XattrNames>> + Send + 'a>> {
+        Box::pin(async move { self.list_xattrs_many_impl(paths) })
     }
 
     fn write_xattr<'a>(

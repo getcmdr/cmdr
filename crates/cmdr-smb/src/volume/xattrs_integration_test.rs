@@ -361,3 +361,49 @@ async fn smb_integration_a_tag_sweep_and_a_scan_share_one_login_budget() {
     volume.close_scan_pool().await;
     ensure_clean(&volume, &base).await;
 }
+
+/// What the delete of a compress's originals asks: the names macOS uses, for many files at once,
+/// and an `Err` for a path that isn't there.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+#[ignore = "Requires Docker SMB containers (./apps/desktop/test/smb-servers/start.sh)"]
+async fn smb_integration_many_files_list_their_xattrs_by_name() {
+    let volume = fruit_volume().await;
+    let base = test_dir_name();
+    ensure_clean(&volume, &base).await;
+    volume
+        .create_directory(&app_at(volume.root(), &base))
+        .await
+        .expect("create the folder");
+    let mut paths: Vec<AppPathBuf> = Vec::new();
+    for n in 0..100 {
+        let path = app_at(volume.root(), &format!("{base}/{n}.txt"));
+        volume.create_file(&path, b"same").await.expect("create a file");
+        paths.push(path);
+    }
+    let mut info = [0; 32];
+    info[..8].copy_from_slice(b"TEXTttxt");
+    volume.write_xattr(&paths[7], TAGS, RED).await.expect("tag");
+    volume
+        .write_xattr(&paths[7], "com.apple.FinderInfo", &info)
+        .await
+        .expect("type");
+    volume
+        .write_xattr(&paths[8], "com.apple.ResourceFork", b"a fork")
+        .await
+        .expect("fork");
+    paths.push(app_at(volume.root(), &format!("{base}/missing.txt")));
+
+    let answers = volume.list_xattrs_many(&paths).await;
+
+    assert!(answers.last().expect("one per path").is_err());
+    let named = |index: usize, name: &str| {
+        let names = answers[index].as_ref().expect("a file that's there lists");
+        names.iter().any(|listed| listed == name)
+    };
+    assert!(named(7, TAGS) && named(7, "com.apple.FinderInfo"));
+    assert!(named(8, "com.apple.ResourceFork"));
+    for plain in (0..100).filter(|n| ![7, 8].contains(n)) {
+        assert_eq!(answers[plain].as_deref().ok(), Some([].as_slice()), "file {plain}");
+    }
+    ensure_clean(&volume, &base).await;
+}

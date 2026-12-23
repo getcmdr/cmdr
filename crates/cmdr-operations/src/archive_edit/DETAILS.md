@@ -418,7 +418,8 @@ ignored, delete-failure doesn't fail the edit, a recorded year-old temp spared).
   descriptor flag on a directory. Pinned for a folder, its files, and their tags by
   `fresh_zip_tests.rs::a_tagged_local_file_and_folder_compress_with_sidecars_ditto_reads` (macOS). A compress that
   leaves a Mac's junk files out writes no sidecar at all (`FreshPlan.sidecars`): `../transfer/DETAILS.md` § "OS junk
-  files a transfer leaves out".
+  files a transfer leaves out". For a compress that moves its sources, the producer notes what each sidecar holds
+  (`HeldXattrs`), so the delete keeps an original whose tags didn't go in whole.
 
   **Validation precedes publication.** After producer close and destination close/sync, producer bytes, writer bytes,
   and staged stat size must agree. `ArchiveVolume` then parses the staged ZIP, which must read back as exactly the

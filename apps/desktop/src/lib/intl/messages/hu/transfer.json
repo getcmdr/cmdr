@@ -59,6 +59,10 @@
   "@transfer.unprovenDuringMove": {
     "sourceHash": "192fa4f"
   },
+  "transfer.notHeldByArchive": "{countText} {count, plural, one {elem} other {elem}} itt marad: {scope, select, manyFolders {{folderName} és további forrásmappák} other {{folderName}}}. Az archívum nem tartalmazza {count, plural, one {az elem címkéit vagy egyéb attribútumait} other {az elemek címkéit vagy egyéb attribútumait}}.",
+  "@transfer.notHeldByArchive": {
+    "sourceHash": "14b75bd"
+  },
   "transfer.durabilityUnconfirmed": "A Cmdr nem tudta ellenőrizni, hogy a másolatok teljesen kiíródtak-e ide: {volumeName}. Ha a meghajtó leválasztódott vagy meghibásodóban van, ellenőrizd a másolatokat, mielőtt számítanál rájuk.",
   "@transfer.durabilityUnconfirmed": {
     "sourceHash": "48f67b4"

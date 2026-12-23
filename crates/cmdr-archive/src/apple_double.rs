@@ -23,15 +23,10 @@
 //! ([`admissible_name`]). The caller bounds the input itself
 //! ([`MAX_SIDECAR_BYTES`]), and what comes out is bounded by it ([`Found`]).
 
-#![allow(
-    dead_code,
-    reason = "the compress side, `build` and `worth_keeping`, is wired by the next commit"
-)]
-
 use std::collections::HashSet;
 use std::ffi::{OsStr, OsString};
 
-use cmdr_fs::metadata::Xattr;
+use cmdr_fs::metadata::{Xattr, is_download_mark};
 
 /// The folder a Finder-made zip keeps its sidecars in, at the archive root.
 pub(crate) const MACOSX_FOLDER: &str = "__MACOSX";
@@ -44,7 +39,7 @@ pub(crate) const MAX_SIDECAR_BYTES: u64 = 16 * 1024 * 1024;
 
 /// The 32 bytes of Finder Info: Finder flags (the custom-icon bit among them),
 /// type and creator codes.
-pub(crate) const FINDER_INFO_XATTR: &str = "com.apple.FinderInfo";
+pub const FINDER_INFO_XATTR: &str = "com.apple.FinderInfo";
 
 /// A file's resource fork, as macOS presents it through the xattr calls.
 pub(crate) const RESOURCE_FORK_XATTR: &str = "com.apple.ResourceFork";
@@ -132,6 +127,11 @@ pub(crate) fn parse(bytes: &[u8]) -> Vec<Xattr> {
         }
     }
     found.xattrs
+}
+
+/// [`parse`], telling a sidecar that holds nothing from bytes that aren't one (`None`).
+pub(crate) fn parse_known(bytes: &[u8]) -> Option<Vec<Xattr>> {
+    (read_u32(bytes, 0) == Some(MAGIC)).then(|| parse(bytes))
 }
 
 /// The xattrs [`parse`] has read so far. Nothing in the layout keeps two
@@ -360,14 +360,54 @@ pub(crate) fn sidecar_for(names: Vec<OsString>, mut get: impl FnMut(&OsStr) -> O
 
 /// Whether the xattr `name` with `value` is a reason to write a sidecar at all
 /// (David's call: an ordinary zip stays free of `__MACOSX` for Windows users).
-/// Provenance, quarantine, and the last-used date aren't, and neither is a
-/// Finder Info that's all zeros; everything else is. A sidecar that IS written
+/// Provenance, a download's mark, and the last-used date aren't, and neither is a
+/// Finder Info that's all zeros or a fork that says nothing ([`is_blank_fork`]);
+/// everything else is. A sidecar that IS written
 /// carries the quarantine and the last-used date too.
-pub(crate) fn worth_keeping(name: &str, value: &[u8]) -> bool {
+pub fn worth_keeping(name: &str, value: &[u8]) -> bool {
     match name {
-        PROVENANCE_XATTR | QUARANTINE_XATTR | LAST_USED_DATE_XATTR => false,
+        PROVENANCE_XATTR | LAST_USED_DATE_XATTR => false,
+        // allowed-native-text: an xattr key, not a path
+        _ if is_download_mark(OsStr::new(name)) => false,
+        RESOURCE_FORK_XATTR => !is_blank_fork(value),
         FINDER_INFO_XATTR => value.iter().any(|byte| *byte != 0),
         _ => true,
+    }
+}
+
+/// Whether a fork is none at all: empty, or the 286 bytes macOS puts in every `._name` it
+/// makes on a disk without forks (xnu `vfs_xattr.c`, `RF_EMPTY_TAG`), which its own
+/// `getxattr` answers as "no fork".
+fn is_blank_fork(fork: &[u8]) -> bool {
+    const BLANK_LEN: usize = 286;
+    const BLANK_TAG: &[u8] = b"This resource fork intentionally left blank";
+    fork.is_empty() || (fork.len() == BLANK_LEN && fork.get(16..16 + BLANK_TAG.len()) == Some(BLANK_TAG))
+}
+
+/// What an item's xattrs [`worth_keeping`] come to: equal prints mean equal names and values.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AttributesPrint([u8; 32]);
+
+impl AttributesPrint {
+    /// `None` when there's nothing worth keeping.
+    pub(crate) fn of(xattrs: &[Xattr]) -> Option<Self> {
+        use sha2::Digest as _;
+
+        let mut worth: Vec<(&[u8], &[u8])> = xattrs
+            .iter()
+            .filter(|xattr| worth_keeping(&xattr.name.to_string_lossy(), &xattr.value))
+            .map(|xattr| (xattr.name.as_encoded_bytes(), xattr.value.as_slice()))
+            .collect();
+        if worth.is_empty() {
+            return None;
+        }
+        worth.sort_unstable();
+        let mut hasher = sha2::Sha256::new();
+        for part in worth.iter().flat_map(|(name, value)| [name, value]) {
+            hasher.update((part.len() as u64).to_be_bytes());
+            hasher.update(part);
+        }
+        Some(Self(hasher.finalize().into()))
     }
 }
 

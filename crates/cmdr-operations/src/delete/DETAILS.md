@@ -249,7 +249,7 @@ originals must still be there". Pinned by `packed_archive_tests.rs`. The TRASH d
 - **Local disk**: an `lstat`'s size, nanosecond mtime, node, and ctime, asked again right before each file's own delete.
   The ctime catches a rewrite that puts the old date back (`rsync -t`, `cp -p`); it's left out for a hard-linked file
   (deleting its other link moves it) and an online-only one (the compress's own read downloads it). The price: a file
-  whose tags or permissions changed stays too.
+  whose permissions changed stays too.
 - **A `._name` goes along with its item** (`../sidecar_pairs.rs`): macOS deletes it on FAT and exFAT, where it holds the
   tags (`cmdr_fs::apple_double`), and `cmdr-smb` on a share that keeps resource forks there (a QNAP). So its change is a
   change of the item, and the item stays. A local file's look includes it (`SidecarStamp`); a remote file is judged with
@@ -265,12 +265,40 @@ originals must still be there". Pinned by `packed_archive_tests.rs`. The TRASH d
 - **Everything else**: the listing row's size, whole-second mtime, and node id where the backend has one. A folder is
   listed again when its rows are over 5 seconds old (ten listing times, for a slow one). Rows are compared with rows and
   a top-level file's stat with its stat, because S3 dates the two differently.
-- **Inside a zip**: the zip itself, right before the edit (`archive_edit/driver.rs`, after a remote one's pull). Its
-  entries change only when it does, and a changed zip can't say which, so all of them stay.
+- **Inside a zip**: a source with an entry whose `__MACOSX` sidecar is worth keeping stays, and the others go. Then the
+  zip itself, right before the edit (`archive_edit/driver.rs`, after a remote one's pull). Its entries change only when
+  it does, and a changed zip can't say which, so all of them stay.
 
 **Unproven keeps.** Unlike a move's `SourceStamp`, where a field nobody reports drops out, a file whose date couldn't
 show a save stays: no date (or epoch 0), or one so close to the read that a later save could land on the same tick (10
 seconds on a server or phone, 2 on a local disk with coarse dates, 0.1 with fine ones).
+
+**What the archive doesn't hold keeps its original.** An archive has the contents; tags, comments, a custom icon, and a
+resource fork are in it only as an AppleDouble sidecar, which a 7z, a zip with clutter skipped, and anything packed from
+a server or phone don't get. So right before each delete the item's xattrs are asked again, and what's `worth_keeping`
+(`crates/cmdr-archive/src/apple_double.rs`) must be in the archive, or the item stays (`Verdict::NotHeld`,
+`notHeldCount`). When in doubt, it stays: a listing or value that didn't read, a fork past the sidecar's 16 MiB. A kept
+folder's other files still go. Pinned by `packed_attributes_tests.rs`.
+
+- **Compared, not flagged**: the zip producer notes a print of each sidecar as it reads BACK (`mutator::sidecar_holds`),
+  and the delete prints the live values. So a value the sidecar left out, one it cut short, and tags added to a folder
+  while Cmdr asked (no date shows those on APFS) all come out as "not held".
+- **Hidden, Locked, and the other user flags** keep an item too, off the `lstat` the look already takes: no archive has
+  a place for them, and `CarriedMetadata::worth_keeping` counts them as missed. ❌ Not Hidden on a dot file, whose name
+  hides it already: Samba marks every one. A locked file used to stop the whole delete with a "permission denied".
+- **What doesn't keep one**: an ACL (who may open it here, meaningless where the archive is extracted, and inherited by
+  whole shared folders), a creation date (almost every edited file has an older one, so nothing would ever go), a hard
+  link (each name's contents are packed), and a sparse file's holes (they read as the zeros they stand for).
+- **A server** (`../packed_attributes.rs`): `Volume::list_xattrs_many`, 256 files an ask, good for 5 seconds like the
+  rows, so there's no round trip per file: 50,000 files were 198 asks, and on a local disk the extra `listxattr` was
+  lost in the noise (debug build, in-memory server, 2026-12-23). A backend that shows no xattrs (SFTP, S3, a phone)
+  costs nothing and can't say. An SMB server that can't list a file's streams keeps every file.
+- **A `._name` that didn't go in** (skipped as clutter, or beside a file picked by itself) is read on a server before
+  its item goes: that's where such a share keeps the tags. macOS leaves an empty one beside most files (blank fork, zero
+  Finder Info), which keeps nothing.
+- **A 7z made on a FAT or exFAT stick** holds the tags as the `._name` file it packed, and the item still stays: its
+  xattrs read the same as on any disk, and this only keeps more.
+- **Windows' alternate data streams** aren't seen (#1375), so nothing there keeps a file for one.
 
 **A folder goes only once a fresh listing shows nothing left in it**, because a WebDAV server deletes a folder with
 whatever it holds. OS junk the compress left out goes with its folder, as in a move.
@@ -279,15 +307,14 @@ whatever it holds. OS junk the compress left out goes with its folder, as in a m
 batch elsewhere, twice that on a phone that reports no changes, whose listings `cmdr-mtp` keeps 5 seconds itself), a
 same-size save on a server that also kept the date, a server whose clock runs more than about 10 seconds behind while
 the file was saved right before the compress, an app still writing through an open file, and a save another computer
-made on a mounted share, which macOS can hide for as long as it caches the file's attributes. New tags show only where
-the look has a ctime or a `._name`: ❌ not a folder's on APFS, nor any on a share that keeps them in named streams. The
-contents are safe there, the new tags go.
+made on a mounted share, which macOS can hide for as long as it caches the file's attributes. New tags on a server can
+be missed for as long as an ask's answers are used (above).
 
 **The history counts what went** (`finalize_op_counting`), ❌ never the plan: a finished operation is summed up by its
 item count, and "Deleted 3 items" over a file that stayed is a lie.
 
-What stayed goes out on the completion's `appearedDuringMove` (`unprovenCount` is this delete's alone). Pinned by
-`packed_sweep_tests.rs` and `../packed_originals_tests.rs`.
+What stayed goes out on the completion's `appearedDuringMove` (`unprovenCount` and `notHeldCount` are this delete's
+alone). Pinned by `packed_sweep_tests.rs` and `../packed_originals_tests.rs`.
 
 ## An item that's already gone is done (`already_gone.rs`)
 

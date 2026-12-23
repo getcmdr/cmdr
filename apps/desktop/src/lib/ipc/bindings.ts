@@ -9091,6 +9091,12 @@ export type AppearedDuringMove = {
    */
   unprovenCount: number
   /**
+   *  How many originals stayed because they wear something the archive doesn't hold: Finder
+   *  tags, a comment, a custom icon, a resource fork, or being hidden or locked. Only the
+   *  delete of a compress's originals counts these.
+   */
+  notHeldCount: number
+  /**
    *  Only the delete of a compress's originals sets it: the archive they went into wasn't
    *  found as that compress made it (deleted, replaced, or its drive gone), so every one of
    *  them stayed.

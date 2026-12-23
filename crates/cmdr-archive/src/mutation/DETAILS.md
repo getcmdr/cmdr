@@ -131,6 +131,8 @@ sink, pause gate, cancel intent via the `MutationHooks` seam, and the remote pul
   (`com.apple.lastuseddate#PS`, on most opened files), and an all-zero FinderInfo aren't, and cost one name-only
   `flistxattr`. A written sidecar carries the quarantine and the last-used date too. macOS only. The host's fresh-ZIP
   producer calls the same two functions. Never into a document (§ Documents).
+- **A resource fork is read through `cmdr_fs::metadata`'s strict readers**, ❌ never the `xattr` crate: that hands back
+  the first 4 KiB of a longer fork as if it were all of it, so every zip lost the rest (found 2026-12-23, macOS 27.2).
 - **Every delete and rename takes the item's sidecars along** (`plan.rs`: `with_sidecar_deletes` /
   `with_sidecar_renames`): its own and, for a folder, every one under `__MACOSX/<folder>/`. So F8, F2, and a move OUT of
   a zip leave no orphan. Every add and sourced mkdir also drops any sidecar already at its name: the new item writes its

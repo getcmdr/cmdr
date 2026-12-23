@@ -161,6 +161,17 @@
     "screenshot": "toast-transfer-complete.png",
     "screenshotNote": "The toast Cmdr shows when an operation finishes, pictured here. Your string is another outcome of the same toast: a move to trash or a delete, a compress, some files skipped, or files that appeared during a move."
   },
+  "transfer.notHeldByArchive": "{countText} {count, plural, one {item} other {items}} {count, plural, one {stays} other {stay}} in {scope, select, manyFolders {{folderName} and other source folders} other {{folderName}}}: the archive doesn’t hold {count, plural, one {its} other {their}} tags or other attributes.",
+  "@transfer.notHeldByArchive": {
+    "description": "Sentence in the toast after the user chose \"Move into the archive\" when compressing, where the originals get deleted for good (no trash). Cmdr keeps any original that has something the archive has no place for: Finder tags, a Finder comment, a custom icon, a resource fork (old Mac files), or being hidden or locked. \"Attributes\" covers all of those, as in Change attributes. The contents did go into the archive, nothing went wrong, and nothing is lost, so keep it calm. Can stand alone, or follow transfer.changedDuringMove and transfer.unprovenDuringMove in the same toast: word \"N items stay in X\" as there.",
+    "placeholders": {
+      "countText": "number of items kept in the source, ready to drop into the sentence (e.g. 1,234)",
+      "count": "the same number of items (decides singular or plural for the noun, the verb, and the pronoun)",
+      "scope": "\"manyFolders\" when several source folders held items like this, anything else for one",
+      "folderName": "the name of the source folder holding the items, the first one when there are several"
+    },
+    "screenshot": "toast-transfer-complete.png"
+  },
   "transfer.durabilityUnconfirmed": "Cmdr couldn’t confirm the copies are fully written to {volumeName}. If the drive was unplugged or is failing, check them before you rely on them.",
   "@transfer.durabilityUnconfirmed": {
     "description": "Warning shown in its own pop-up notice (toast) right after a copy finishes, when Cmdr's last step, asking the drive to confirm everything is physically written, didn't get a confirmation. Every file arrived, but they might not survive the drive being unplugged or losing power. Calm and honest: it doesn't say anything was lost. \"Cmdr\" is the product name. Avoid the words \"error\" and \"failed\". Stays on screen until the person closes it.",

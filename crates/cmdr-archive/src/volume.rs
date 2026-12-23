@@ -56,6 +56,7 @@ use cmdr_fs::volume::host::VolumeHost;
 use cmdr_fs::volume::{
     BatchScanResult, CopyScanResult, DirectoryCreation, LaneKey, ListingProgress, LockedContainer, PasswordLocked,
     ScanBoundary, SequentialExtract, SpaceInfo, UnlockOutcome, Volume, VolumeError, VolumeReadStream, WatchCoverage,
+    XattrNames,
 };
 use errors::to_volume_error;
 use paths::{entry_path, root_row_text};
@@ -743,6 +744,36 @@ impl Volume for ArchiveVolume {
                 xattrs,
                 ..CarriedMetadata::default()
             }
+        })
+    }
+
+    /// The names worth keeping an entry for, from the index and, for an entry that has one, its
+    /// `__MACOSX` sidecar. One load for all of `paths`.
+    fn list_xattrs_many<'a>(
+        &'a self,
+        paths: &'a [AppPathBuf],
+    ) -> Pin<Box<dyn Future<Output = Vec<XattrNames>> + Send + 'a>> {
+        Box::pin(async move {
+            let (index, source, lease) = match self.load().await {
+                Ok(loaded) => loaded,
+                Err(e) => return paths.iter().map(|_| Err(e.clone())).collect(),
+            };
+            let password = self.password_snapshot();
+            let password = password.as_deref().map(String::as_str);
+            let runtime = self.host.runtime();
+            let mut answers = Vec::with_capacity(paths.len());
+            for path in paths {
+                answers.push(match self.inner_path(path) {
+                    Ok(inner) if index.has_carried_xattrs(&inner) => index
+                        .item_xattr_names(&inner, Arc::clone(&source), password, &runtime)
+                        .await
+                        .ok_or(VolumeError::NotSupported),
+                    Ok(_) => Ok(Vec::new()),
+                    Err(e) => Err(e),
+                });
+            }
+            lease.close().await;
+            answers
         })
     }
 

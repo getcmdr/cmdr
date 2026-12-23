@@ -319,9 +319,6 @@
     "apps/desktop/src-tauri/src/volume_listing.rs": {
       "outsideSeam": 3
     },
-    "crates/cmdr-archive/src/mutation/mutator.rs": {
-      "outsideSeam": 4
-    },
     "crates/cmdr-fs/src/apple_double.rs": {
       "outsideSeam": 3
     },

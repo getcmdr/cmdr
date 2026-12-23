@@ -182,8 +182,9 @@ The full top-level inventory is here:
   `src/delete/DETAILS.md` § "The home folder stays"), `archive_edit/` (the zip-edit driver), `attributes/` (Change
   attributes, the recursive mode, flags, and DOS change: `src/attributes/DETAILS.md`), `tag_rename/` (renaming a Finder
   tag across files, and the dialog's count: `src/tag_rename/CLAUDE.md`).
-- What a moving compress packed, for the delete of its originals: `packed_originals.rs`, and `sidecar_pairs.rs` for the
-  `._name` files that go along with them (`src/delete/DETAILS.md` § "Originals a compress packed").
+- What a moving compress packed, for the delete of its originals: `packed_originals.rs`, `packed_attributes.rs` for what
+  a server's file wears, and `sidecar_pairs.rs` for the `._name` files that go along with them (`src/delete/DETAILS.md`
+  § "Originals a compress packed").
 - The in-flight ledgers and what reverses them: `ledger.rs` (`CopyTransaction` and `WrittenFile`, the vocabulary of what
   an operation currently has at the destination, plus the `Drop` panic net) and `reversal.rs` (the policy over it: the
   recheck before each destructive act, and `ReversalTally`), plus `unblocked_removal.rs` (the one removal every reversal

@@ -39,7 +39,7 @@ use cmdr_fs::volume::{
 };
 use cmdr_fs::volume::{
     EntryKind, ListingProgress, NodeIdentity, StreamLength, StreamWriteProgress, StreamWritten, SupportedDates,
-    WriteMode, XattrAnswer, XattrReadMode,
+    WriteMode, XattrAnswer, XattrNames, XattrReadMode,
 };
 use std::borrow::Cow;
 use std::future::Future;
@@ -535,6 +535,13 @@ impl Volume for LocalPosixVolume {
             name.to_string(),
             mode,
         ))
+    }
+
+    fn list_xattrs_many<'a>(
+        &'a self,
+        paths: &'a [AppPathBuf],
+    ) -> Pin<Box<dyn Future<Output = Vec<XattrNames>> + Send + 'a>> {
+        Box::pin(xattrs::list_many(paths.iter().map(|path| self.os_path(path)).collect()))
     }
 
     fn write_xattr<'a>(

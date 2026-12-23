@@ -17,13 +17,11 @@ pub(crate) fn stream_fork(_source: &File, _len: u64, _item: StagedItem<'_>) -> C
 }
 
 /// Never reached: no file here lists a fork.
-#[cfg(cmdr_host)]
 pub(crate) fn measure_fork(_file: &File) -> std::io::Result<u64> {
     Err(std::io::ErrorKind::Unsupported.into())
 }
 
 /// Never reached: no file here lists a fork.
-#[cfg(cmdr_host)]
 pub(crate) fn read_fork_at(_file: &File, _buf: &mut [u8], _position: usize) -> std::io::Result<usize> {
     Err(std::io::ErrorKind::Unsupported.into())
 }

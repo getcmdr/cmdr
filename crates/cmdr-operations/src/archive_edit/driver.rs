@@ -15,7 +15,8 @@ use std::time::Duration;
 
 use super::super::OperationEventSink;
 use super::super::manager::{ManagedTaskGuard, OperationDescriptor, OperationSummaryText};
-use super::super::packed_originals::{Verdict, judge_source_archive};
+use super::super::packed_attributes::are_plain;
+use super::super::packed_originals::{PackedOriginals, Verdict, judge_source_archive};
 use super::super::state::{WriteOperationState, WriteSettledGuard};
 use super::super::transfer::left_in_source::LeftInSource;
 use super::super::types::{AppearedDuringMove, ReadOnlySide};
@@ -25,7 +26,7 @@ use super::engine::{EditLeftovers, MutatorHooks, emit_archive_terminal, run_mana
 use super::routing::{archive_and_inner, ensure_archive_writable, normalize_inner_path, read_only_error};
 use crate::transfer::volume::{failed_path_text, leftover_folder_name};
 use cmdr_archive::mutator::{self, Changeset, MutationError};
-use cmdr_fs::volume::LaneKey;
+use cmdr_fs::volume::{LaneKey, RoutedKind};
 
 /// Everything the driver needs to run one archive edit.
 pub struct ArchiveEditRequest {
@@ -74,6 +75,9 @@ enum Kept {
     SourceChanged,
     /// The archive made from them isn't there as it was made.
     MadeArchiveUnconfirmed,
+    /// This many of them wear, or hold an entry that wears, something that archive doesn't
+    /// hold. The others went.
+    NotHeld(usize),
 }
 
 impl OriginalsInArchive {
@@ -93,8 +97,9 @@ impl OriginalsInArchive {
     }
 
     /// Asked on the edit's blocking thread, which waits for the answer. An answer
-    /// that can't come keeps the entries.
-    fn may_go(&self) -> bool {
+    /// that can't come keeps the entries. Answers which of `deletes` go: none of them, or all
+    /// but the ones that wear something the new archive doesn't hold.
+    fn may_go(&self, deletes: &[String]) -> Vec<String> {
         // The browser build has no thread to wait on.
         let verdict = if cfg!(target_family = "wasm") {
             Err(Kept::SourceChanged)
@@ -108,15 +113,30 @@ impl OriginalsInArchive {
             asked.blocking_recv().unwrap_or(Err(Kept::SourceChanged))
         };
         match verdict {
-            Ok(()) => true,
+            Ok(wearing) => {
+                let holds_one = |delete: &String| {
+                    wearing.iter().any(|inner| {
+                        inner
+                            .strip_prefix(&**delete)
+                            .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+                    })
+                };
+                let (stay, go): (Vec<_>, Vec<_>) = deletes.iter().cloned().partition(holds_one);
+                if !stay.is_empty() {
+                    self.kept.get_or_init(|| Kept::NotHeld(stay.len()));
+                }
+                go
+            }
             Err(why) => {
                 self.kept.get_or_init(|| why);
-                false
+                Vec::new()
             }
         }
     }
 
-    async fn judge(&self) -> Result<(), Kept> {
+    /// The inner paths of the entries that wear something the new archive doesn't hold, or why
+    /// every entry stays.
+    async fn judge(&self) -> Result<Vec<String>, Kept> {
         let scope = self.state.scope();
         // Plain `get`: the `.zip` file itself is a plain file on its parent drive.
         let parent = scope.host().volumes().get(&self.parent_volume_id);
@@ -132,9 +152,29 @@ impl OriginalsInArchive {
             return Err(Kept::MadeArchiveUnconfirmed);
         }
         match judge_source_archive(&self.state, &*parent, &packed, &self.archive).await {
-            Verdict::Unchanged => Ok(()),
+            Verdict::Unchanged => self.entries_wearing(&packed).await.ok_or(Kept::SourceChanged),
             _ => Err(Kept::SourceChanged),
         }
+    }
+
+    /// `None` when the archive holding them couldn't say.
+    async fn entries_wearing(&self, packed: &PackedOriginals) -> Option<Vec<String>> {
+        let entries: Vec<AppPathBuf> = packed.everything().cloned().collect();
+        let Some(first) = entries.first() else {
+            return Some(Vec::new());
+        };
+        let volumes = self.state.scope().host().volumes();
+        let holding = volumes.resolve(&self.parent_volume_id, first).await;
+        // ❗ Only the archive itself can say: the drive under it has no such path, and "not
+        // there" reads as nothing to lose.
+        let holding = holding.volume.filter(|_| holding.routed == Some(RoutedKind::Archive))?;
+        let plain = are_plain(&*holding, &entries).await.ok()?;
+        entries
+            .iter()
+            .zip(plain)
+            .filter(|(_, plain)| !plain)
+            .map(|(entry, _)| normalize_inner_path(&archive_and_inner(entry)?.1))
+            .collect()
     }
 
     fn kept(&self) -> Option<Kept> {
@@ -148,7 +188,13 @@ impl OriginalsInArchive {
         let mut left = LeftInSource::default();
         // Past 4 billion entries the sentence's number is off, and nothing else.
         let count = u32::try_from(count).unwrap_or(u32::MAX);
-        left.note_packed(leftover_folder_name(&self.archive, true), 0, 0, count);
+        let folder = leftover_folder_name(&self.archive, true);
+        match why {
+            Kept::NotHeld(kept) => {
+                left.note_packed(folder, 0, 0, 0, u32::try_from(kept).unwrap_or(u32::MAX));
+            }
+            Kept::SourceChanged | Kept::MadeArchiveUnconfirmed => left.note_packed(folder, 0, 0, count, 0),
+        }
         if why == Kept::MadeArchiveUnconfirmed {
             left.note_archive_unconfirmed();
         }
@@ -321,12 +367,14 @@ impl crate::Operations {
                     Arc::clone(&state),
                     hooks.remote_commit(),
                     move |working: &Path| {
+                        let mut changeset = changeset;
                         // Here, ❌ not before the edit starts: a remote archive's pull can
                         // take minutes, and this is the last moment before the entries go.
-                        if let Some(originals) = &originals_for_blocking
-                            && !originals.may_go()
-                        {
-                            return Err(EditError::Cancelled);
+                        if let Some(originals) = &originals_for_blocking {
+                            changeset.deletes = originals.may_go(&changeset.deletes);
+                            if changeset.deletes.is_empty() {
+                                return Err(EditError::Cancelled);
+                            }
                         }
                         mutator::apply(working, &changeset, &*hooks_for_blocking).map_err(|e| match e {
                             MutationError::Cancelled => EditError::Cancelled,
@@ -339,6 +387,11 @@ impl crate::Operations {
                 let final_progress = hooks.latest_progress();
                 let (result, left) = match originals {
                     Some(originals) => match originals.kept() {
+                        // The rest of them went, or the edit has an ending of its own.
+                        Some(Kept::NotHeld(kept)) if kept < entries_to_delete => {
+                            let left = result.is_ok().then(|| originals.left(kept, Kept::NotHeld(kept)));
+                            (result, left.flatten())
+                        }
                         // Not a cancel: the entries stay, and the op says so.
                         Some(why) => (Ok(()), originals.left(entries_to_delete, why)),
                         None => {

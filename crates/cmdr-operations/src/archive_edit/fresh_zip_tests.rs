@@ -75,6 +75,7 @@ async fn every_run_from_one_settings_encrypts_with_its_password() {
             &settings,
             None,
             FreshZipCancellation::new(None),
+            None,
         )
         .expect("spawn");
         let bytes = collect(output).await.expect("produce");
@@ -238,6 +239,7 @@ fn remote_pipeline(size: u64) -> (RemoteZipFeeder, FreshZipOutput, FreshZipCance
         &CompressSettings::default(),
         None,
         cancellation.clone(),
+        None,
     )
     .expect("spawn producer");
     (feeder, output, cancellation)

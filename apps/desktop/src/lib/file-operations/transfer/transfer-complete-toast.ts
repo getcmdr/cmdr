@@ -159,7 +159,7 @@ export function planCompletionToasts(
 }
 
 /** A "Move into the archive" delete that kept originals which changed, or may have, since the
- *  archive was made (`crates/cmdr-operations/src/delete/packed_sweep.rs`). */
+ *  archive was made, or wear tags or other details it can't hold (`crates/cmdr-operations/src/delete/packed_sweep.rs`). */
 function composeKeptOriginalsToast(
   input: Pick<TransferCompleteToastInput, 'operationType' | 'appearedDuringMove'>,
 ): string | null {
@@ -277,7 +277,8 @@ function leftBehindInCompletion(
   return input.operationType === 'delete' ? [] : leftBehindSentences(input.appearedDuringMove)
 }
 
-/** What a move left in the source, a sentence per kind: what appeared there, what changed, then what may have. */
+/** What a move left in the source, a sentence per kind: what appeared there, what changed, what may have, then
+ *  what the archive can't hold all of. */
 function leftBehindSentences(left: AppearedDuringMove | null | undefined): string[] {
   if (!left) return []
   const where = { scope: left.folderCount > 1 ? 'manyFolders' : 'oneFolder', folderName: left.folderName }
@@ -306,6 +307,15 @@ function leftBehindSentences(left: AppearedDuringMove | null | undefined): strin
         ...where,
         countText: formatNumber(left.unprovenCount),
         count: left.unprovenCount,
+      }),
+    )
+  }
+  if (left.notHeldCount > 0) {
+    sentences.push(
+      tString('transfer.notHeldByArchive', {
+        ...where,
+        countText: formatNumber(left.notHeldCount),
+        count: left.notHeldCount,
       }),
     )
   }

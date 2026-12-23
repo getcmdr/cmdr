@@ -1236,6 +1236,9 @@ tags are their one caller today (`apps/desktop/src-tauri/src/file_system/DETAILS
 does, measured by smb2: `~/projects-git/vdavid/smb2/docs/notes/named-streams-and-xattrs.md`. Sweep numbers:
 `docs/notes/smb-finder-tags-2026-10-31.md`.
 
+- **`list_xattrs_many`** lists each path's streams, 32 at once on the main session (`xattrs.rs`): a delete of originals
+  asks it 256 files at a time. No frame on a share without named streams. A server that refuses to list streams answers
+  an `Err` per file, and the delete keeps those files.
 - **A read of up to 125 paths rides the MAIN session** with smb2's window of 16, which keeps it fair to what else is on
   that connection: past 16 only adds latency. A longer read is a sweep and spreads over extra sessions (§ "Tag sweep
   pool").

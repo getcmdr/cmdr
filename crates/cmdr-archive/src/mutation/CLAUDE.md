@@ -4,7 +4,7 @@
 `Volume`-free and manager-free like the [read core](../read/CLAUDE.md): the write-ops `ArchiveEditOperation` driver
 wraps it with the real event sink, pause gate, and cancel intent. `mutator.rs` is the write; `changeset.rs` the request
 and error types both speak; `plan.rs` decides which original entries an edit keeps, and under what name; `tail.rs` is
-the lean append, an add that rewrites only the tail.
+the lean append; `local_sidecar.rs` reads a source's xattrs, and says whether an archive holds them.
 
 ## Must-knows
 

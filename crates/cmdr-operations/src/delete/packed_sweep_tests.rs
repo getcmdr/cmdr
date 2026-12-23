@@ -12,6 +12,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use cmdr_fs::app_path;
 use cmdr_fs::app_path::AppPathBuf;
 use cmdr_fs::ignore_poison::IgnorePoison;
+use cmdr_fs::os_junk_files::OsJunkFiles;
 use cmdr_fs::testing::{TestDir, wait_until_async};
 use cmdr_fs::volume::{InMemoryVolume, Volume};
 use cmdr_operation_log::types::Initiator;
@@ -179,6 +180,19 @@ impl Cell {
     }
 
     pub(super) async fn compress(&self, volume: &str, sources: &[AppPathBuf], events: &Arc<ActOn>) -> String {
+        self.compress_as("out.zip", OsJunkFiles::Include, volume, sources, events)
+            .await
+    }
+
+    /// [`Self::compress`] into an archive of this name, whose extension picks the format.
+    pub(super) async fn compress_as(
+        &self,
+        archive: &str,
+        os_junk_files: OsJunkFiles,
+        volume: &str,
+        sources: &[AppPathBuf],
+        events: &Arc<ActOn>,
+    ) -> String {
         let started = self
             .engine
             .start_volume_compress(
@@ -186,9 +200,10 @@ impl Cell {
                 volume.to_string(),
                 sources.to_vec(),
                 LOCAL.to_string(),
-                app_path_of(&self.local("out.zip")).wire().into_owned(),
+                app_path_of(&self.local(archive)).wire().into_owned(),
                 VolumeCopyConfig {
                     remember_originals: true,
+                    os_junk_files,
                     progress_interval_ms: 0,
                     ..VolumeCopyConfig::default()
                 },
@@ -198,7 +213,7 @@ impl Cell {
             .await
             .expect("start the compress");
         events.completed().await;
-        assert!(self.local("out.zip").exists(), "precondition: the archive is there");
+        assert!(self.local(archive).exists(), "precondition: the archive is there");
         started.operation_id
     }
 

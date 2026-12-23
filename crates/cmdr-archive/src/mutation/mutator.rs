@@ -47,14 +47,21 @@ use zip::{CompressionMethod, ZipArchive, ZipWriter};
 /// (the app-wide scratch convention, shortened when it wouldn't fit); the
 /// sibling placement keeps the final rename atomic on one filesystem.
 use cmdr_fs::log_private::LogPrivate;
-use cmdr_fs::metadata::{LandedMetadata, LocalCarried, StagedItem, StagedTimes, apply_landed, apply_staged_local};
+use cmdr_fs::metadata::{
+    self, LandedMetadata, LocalCarried, StagedItem, StagedTimes, apply_landed, apply_staged_local,
+};
 use cmdr_fs::staging::{StagingTemp, temp_sibling_prefix};
 
 pub use super::changeset::{AddEntry, AddSource, Changeset, MutationError};
+pub use super::local_sidecar::{
+    apple_double_is_worth_keeping, archive_holds_xattrs_at, local_file_sidecar, local_folder_sidecar,
+    may_be_worth_keeping, sidecar_holds,
+};
 use super::plan::{RetainedPlan, plan_retained};
 pub use super::tail::TailRewrite;
 use super::tail::{self, ZipEnd};
 use crate::apple_double;
+pub use crate::apple_double::{AttributesPrint, FINDER_INFO_XATTR, worth_keeping};
 
 /// Chunk size for streaming an added file's bytes into the compressor: bounds
 /// peak in-flight memory regardless of the file's size (principle 5 — never
@@ -501,41 +508,6 @@ pub fn sidecar_entry_name(inner: &str) -> String {
 /// there (it could never be seen again, and an extract would read it as one).
 pub fn is_in_sidecar_folder(inner: &str) -> bool {
     apple_double::is_in_macosx_folder(inner)
-}
-
-/// The AppleDouble sidecar for the open local file `file`, or `None` when it
-/// carries no xattr worth keeping (David's call: an ordinary zip stays free of
-/// `__MACOSX` for Windows users). Provenance and quarantine alone aren't, and
-/// neither is an all-zero FinderInfo; they cost one name-only `flistxattr`.
-/// macOS only: `__MACOSX` is a Mac convention, and Linux's `user.*` xattrs
-/// would mean nothing to a Mac reading it.
-pub fn local_file_sidecar(file: &File) -> Option<Vec<u8>> {
-    #[cfg(target_os = "macos")]
-    {
-        use xattr::FileExt as _;
-        let names = file.list_xattr().ok()?.collect();
-        apple_double::sidecar_for(names, |name| file.get_xattr(name).ok().flatten())
-    }
-    #[cfg(any(target_os = "linux", target_os = "windows", target_family = "wasm"))]
-    {
-        let _ = file;
-        None
-    }
-}
-
-/// [`local_file_sidecar`] for the local folder at `path`, read without following
-/// a link.
-pub fn local_folder_sidecar(path: &Path) -> Option<Vec<u8>> {
-    #[cfg(target_os = "macos")]
-    {
-        let names = xattr::list(path).ok()?.collect();
-        apple_double::sidecar_for(names, |name| xattr::get(path, name).ok().flatten())
-    }
-    #[cfg(any(target_os = "linux", target_os = "windows", target_family = "wasm"))]
-    {
-        let _ = path;
-        None
-    }
 }
 
 /// The write options for an added entry: Deflated compression at `compression_level`

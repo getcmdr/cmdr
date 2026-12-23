@@ -1,6 +1,6 @@
 //! `Volume`'s xattr methods on an OS path: the `xattr` crate on the blocking pool.
 
-use cmdr_fs::volume::{VolumeError, XattrAnswer, XattrReadMode};
+use cmdr_fs::volume::{VolumeError, XattrAnswer, XattrNames, XattrReadMode};
 use std::io;
 use std::path::{Path, PathBuf};
 use tokio::task::spawn_blocking;
@@ -20,6 +20,19 @@ pub(super) async fn read_many(
     })
     .await
     .expect("spawn_blocking xattr read closure doesn't panic and the task is uncancelable")
+}
+
+/// The names each path carries, in order; a refusal is that path's `Err`.
+pub(super) async fn list_many(paths: Vec<Result<PathBuf, VolumeError>>) -> Vec<XattrNames> {
+    spawn_blocking(move || {
+        let list_one = |path: PathBuf| match cmdr_fs::metadata::xattr_names_at(&path) {
+            Ok(names) => Ok(names.iter().map(|name| name.to_string_lossy().into_owned()).collect()),
+            Err(e) => Err(VolumeError::from_io_at(&e, &path)),
+        };
+        paths.into_iter().map(|path| path.and_then(list_one)).collect()
+    })
+    .await
+    .expect("spawn_blocking xattr listing closure doesn't panic and the task is uncancelable")
 }
 
 fn read_one(path: &Path, name: &str, mode: XattrReadMode) -> XattrAnswer {
