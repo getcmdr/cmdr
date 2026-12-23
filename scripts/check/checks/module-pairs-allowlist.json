@@ -10,7 +10,6 @@
     "ai <-> managed_policy",
     "app_lifecycle <-> background",
     "app_lifecycle <-> quit",
-    "app_text <-> file_system",
     "background <-> licensing",
     "background <-> main_window_show",
     "background <-> mcp",

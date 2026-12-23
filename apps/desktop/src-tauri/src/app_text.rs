@@ -31,12 +31,6 @@ pub(crate) fn parse_on_volume(text: &str) -> Result<AppPathBuf, NotAnAppPath> {
     parse(text).or_else(|_| parse_posix(text))
 }
 
-/// Whether a ROUTE serves the place `text` names (inside an archive, a repo's `.git` trees, a
-/// snapshot), asked of its app path. Text that's no app path routes nowhere.
-pub(crate) fn routes_over_its_parent(text: &str) -> bool {
-    parse(text).is_ok_and(|path| crate::file_system::volume::manager::app_path_routes_over_its_parent(&path))
-}
-
 /// The last name of the app path `text` spells on any volume ([`parse_on_volume`]), `None` at
 /// a root and for text that is no app path.
 pub(crate) fn last_name(text: &str) -> Option<String> {
