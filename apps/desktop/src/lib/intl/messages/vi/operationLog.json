@@ -376,6 +376,14 @@
   "@operationLog.rollback.partiallyRolledBack": {
     "sourceHash": "ea54c83"
   },
+  "operationLog.rollback.nothingRolledBack": "Chưa hoàn tác mục nào",
+  "@operationLog.rollback.nothingRolledBack": {
+    "sourceHash": "91905e5"
+  },
+  "operationLog.rollback.nothingRolledBackNotice": "Cmdr đã bỏ qua những gì nó không chắc chắn, nên chưa có gì được hoàn tác. Hoàn tác lần nữa sẽ chạy thêm một lượt và bỏ qua những gì Cmdr vẫn không chắc chắn.",
+  "@operationLog.rollback.nothingRolledBackNotice": {
+    "sourceHash": "1b27f6e"
+  },
   "operationLog.rollback.partiallyRolledBackNotice": "Cmdr đã hoàn tác những gì có thể và để nguyên phần còn lại. Hoàn tác phần còn lại sẽ chạy thêm một lượt nữa và bỏ qua những gì Cmdr vẫn không chắc chắn.",
   "@operationLog.rollback.partiallyRolledBackNotice": {
     "sourceHash": "8c0a534"

@@ -378,6 +378,14 @@
   "@operationLog.rollback.partiallyRolledBack": {
     "sourceHash": "ea54c83"
   },
+  "operationLog.rollback.nothingRolledBack": "Inget ångrat",
+  "@operationLog.rollback.nothingRolledBack": {
+    "sourceHash": "91905e5"
+  },
+  "operationLog.rollback.nothingRolledBackNotice": "Cmdr hoppade över allt som var osäkert, så inget har ångrats. Att ångra igen går igenom åtgärden en gång till och hoppar över allt som fortfarande är osäkert.",
+  "@operationLog.rollback.nothingRolledBackNotice": {
+    "sourceHash": "1b27f6e"
+  },
   "operationLog.rollback.partiallyRolledBackNotice": "Cmdr ångrade det som gick och lät resten ligga kvar. Att ångra resten går igenom åtgärden en gång till och hoppar över allt som fortfarande är osäkert.",
   "@operationLog.rollback.partiallyRolledBackNotice": {
     "sourceHash": "8c0a534"

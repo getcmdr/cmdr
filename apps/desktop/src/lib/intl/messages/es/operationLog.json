@@ -376,6 +376,14 @@
   "@operationLog.rollback.partiallyRolledBack": {
     "sourceHash": "ea54c83"
   },
+  "operationLog.rollback.nothingRolledBack": "Nada revertido",
+  "@operationLog.rollback.nothingRolledBack": {
+    "sourceHash": "91905e5"
+  },
+  "operationLog.rollback.nothingRolledBackNotice": "Cmdr ha omitido todo aquello de lo que no estaba seguro, así que no se ha revertido nada. Si intentas la reversión de nuevo, Cmdr repasa la operación otra vez y vuelve a omitir todo aquello de lo que sigue sin estar seguro.",
+  "@operationLog.rollback.nothingRolledBackNotice": {
+    "sourceHash": "1b27f6e"
+  },
   "operationLog.rollback.partiallyRolledBackNotice": "Cmdr ha revertido lo que ha podido y ha dejado el resto como estaba. Si reviertes el resto, Cmdr repasa la operación otra vez y vuelve a omitir todo aquello de lo que sigue sin estar seguro.",
   "@operationLog.rollback.partiallyRolledBackNotice": {
     "sourceHash": "8c0a534"
