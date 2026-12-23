@@ -22,8 +22,8 @@ server, an archive, a PDF, an image a user opens, or a download record on a file
   one, and `pnpm check fuzz-lock-in-step` moves a crate both resolve back in step (`cargo update --precise`), and adds a
   dependency our crates gained (`cargo metadata --offline`), on a local run, and fails on either in CI.
   `pnpm check fuzz-compile` (Rust lane) type-checks every target on stable, so an API change that breaks one fails the
-  land. ❗ The root `[patch.crates-io]` doesn't reach here: a vendored crate a target links (today `rc-zip` and
-  `notify`) needs its line repeated in `Cargo.toml`, or the lane stops building.
+  land. ❗ The root `[patch.crates-io]` doesn't reach here: a vendored crate a target links (today `rc-zip`) needs its
+  line repeated in `Cargo.toml`, or the lane stops building.
 - **Every command passes `-O -a`** (optimized, debug assertions on). Mixing flags rebuilds everything. A target that
   needs its own `RUSTFLAGS` (`write_sequences`: `--cfg tokio_unstable`) gets them from `fuzzTargetRustflags` and builds
   into its own target dir; reproduce it with both (`DETAILS.md` § "Running and reproducing").

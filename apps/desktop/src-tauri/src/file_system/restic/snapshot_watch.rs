@@ -26,7 +26,7 @@
 //! when it closes; the last hold stops the stream.
 
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock, Mutex};
 use std::time::Duration;
 
@@ -36,7 +36,7 @@ use cmdr_fs::volume::{BackendKind, DirectoryChange, Volume};
 use cmdr_listing::ListingId;
 use cmdr_listing::host::{ListingObserver, OpenedListing};
 use notify_debouncer_full::notify::{self, RecommendedWatcher, RecursiveMode, event::EventKind};
-use notify_debouncer_full::{DebounceEventResult, Debouncer, NoCache, new_debouncer_opt};
+use notify_debouncer_full::{Config, DebounceEventResult, Debouncer, NoCache, new_debouncer_opt};
 
 use super::wiring;
 use crate::file_system::volume::manager::get_volume_manager;
@@ -322,37 +322,42 @@ fn arm_stream(key: &RepoKey) -> Option<Stream> {
 #[cfg_attr(test, allow(dead_code, reason = "a test build arms a scripted stream"))]
 fn arm_notify_stream(key: &RepoKey) -> Option<Debouncer<RecommendedWatcher, NoCache>> {
     let for_events = key.clone();
+    debouncer_on(&key.native_snapshots_dir()?, move |result| {
+        // An `Err` usually means the folder itself went (the repo deleted);
+        // the next re-list says so in the pane.
+        if result.is_ok_and(|events| !events.iter().any(|event| is_a_change(event))) {
+            return;
+        }
+        snapshots_changed(&for_events);
+    })
+}
+
+/// Whether an event is worth a re-list. Our own re-list READS the new snapshot files, and
+/// inotify reports opens to whoever asks: answering those would loop.
+fn is_a_change(event: &notify::Event) -> bool {
+    !matches!(event.kind, EventKind::Access(_))
+}
+
+/// The OS stream on `dir`, handing `on_batch` everything that happens to its children.
+fn debouncer_on(
+    dir: &Path,
+    on_batch: impl FnMut(DebounceEventResult) + Send + 'static,
+) -> Option<Debouncer<RecommendedWatcher, NoCache>> {
     let mut debouncer = new_debouncer_opt::<_, RecommendedWatcher, NoCache>(
-        DEBOUNCE,
-        None,
-        move |result: DebounceEventResult| {
-            // An `Err` usually means the folder itself went (the repo deleted);
-            // the next re-list says so in the pane.
-            let changed = match result {
-                Ok(events) => events
-                    .iter()
-                    // Our own re-list READS the new snapshot files, and inotify
-                    // reports opens: answering those would loop.
-                    .any(|event| !matches!(event.kind, EventKind::Access(_))),
-                Err(_) => true,
-            };
-            if changed {
-                snapshots_changed(&for_events);
-            }
-        },
+        // The default event kinds leave reads out ([`is_a_change`] says why they must be).
+        Config::default().with_timeout(DEBOUNCE),
+        on_batch,
         NoCache,
-        notify::Config::default(),
     )
     .map_err(|e| log::warn!(target: "restic", "snapshot watch: no debouncer: {e}"))
     .ok()?;
-    let dir = key.native_snapshots_dir()?;
     debouncer
-        .watch(&dir, RecursiveMode::NonRecursive)
+        .watch(dir, RecursiveMode::NonRecursive)
         .map_err(|e| {
             log::warn!(
                 target: "restic",
                 "snapshot watch: can't watch {}: {e}",
-                cmdr_fs::log_private::LogPrivate::dir_path(&dir)
+                cmdr_fs::log_private::LogPrivate::dir_path(dir)
             )
         })
         .ok()?;
@@ -489,3 +494,6 @@ pub(crate) fn fire(volume_id: &str, repo_root: &AppPath) -> bool {
     }
     armed
 }
+
+#[cfg(test)]
+mod watch_answers;

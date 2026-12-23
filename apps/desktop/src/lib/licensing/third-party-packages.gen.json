@@ -2507,13 +2507,13 @@
     },
     {
       "name": "notify",
-      "version": "8.2.2",
+      "version": "9.0.1",
       "license": "CC0-1.0",
       "url": "https://github.com/notify-rs/notify.git"
     },
     {
       "name": "notify-debouncer-full",
-      "version": "0.7.0",
+      "version": "0.8.0",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/notify-rs/notify.git"
     },
@@ -2525,7 +2525,7 @@
     },
     {
       "name": "notify-types",
-      "version": "2.1.0",
+      "version": "2.3.1",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/notify-rs/notify.git"
     },
@@ -4799,6 +4799,12 @@
     },
     {
       "name": "windows-sys",
+      "version": "0.101.0",
+      "license": "MIT OR Apache-2.0",
+      "url": "https://github.com/microsoft/windows-rs"
+    },
+    {
+      "name": "windows-sys",
       "version": "0.48.0",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/microsoft/windows-rs"
@@ -4928,6 +4934,12 @@
       "version": "1.7.0",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/Stebalien/xattr"
+    },
+    {
+      "name": "xxhash-rust",
+      "version": "0.8.21",
+      "license": "BSL-1.0",
+      "url": "https://github.com/DoumanAsh/xxhash-rust"
     },
     {
       "name": "yoke",

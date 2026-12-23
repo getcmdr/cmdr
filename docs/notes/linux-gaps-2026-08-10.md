@@ -9,9 +9,12 @@ install steps live in `CONTRIBUTING.md` § Linux testing.
 
 ## The live file watcher never starts
 
+Fixed by `notify` 9 (#1618), which leaves out what it can't read and watches the rest. What a drive with more folders
+than `max_user_watches` should do is still open (#151). The finding as recorded:
+
 `DriveWatcher::start` (`crates/cmdr-index/src/indexing/watch/watcher.rs`) watches the volume root with
-`RecursiveMode::Recursive`. On Linux `notify` walks the tree to add an inotify descriptor per directory and gives up on
-the first one it can't read, so a single root-owned directory anywhere under the root fails the whole call:
+`RecursiveMode::Recursive`. On Linux `notify` 8 walked the tree to add an inotify descriptor per directory and gave up
+on the first one it couldn't read, so a single root-owned directory anywhere under the root failed the whole call:
 
 ```
 WARN indexing::lifecycle::manager  Failed to start DriveWatcher (scan will proceed without watcher):

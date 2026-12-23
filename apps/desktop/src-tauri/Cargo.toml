@@ -203,7 +203,7 @@ tauri-plugin-global-shortcut = "=2.4.1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror.workspace = true
-notify = "8"
+notify = "9.0.1"
 dirs = "7"
 # Raster decode for icon extraction, `open_with` menu bitmaps, share-sheet images, and
 # header-only dimension reads. The feature list is `default-formats` MINUS `avif`, which is
@@ -250,7 +250,7 @@ rayon = "1.11.0"
 regex = "1"
 uuid = { version = "1.29.3", features = ["v4", "v7"] }
 tauri-plugin-clipboard-manager = "2"
-notify-debouncer-full = "0.7.0"
+notify-debouncer-full = "0.8.0"
 bincode2 = "2"
 tauri-plugin-fs = "2.4.4"
 # Time: instants, zones, and the exact RFC 3339 bytes we write (`src/timestamps.rs`).
