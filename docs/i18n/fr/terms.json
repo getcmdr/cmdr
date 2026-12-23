@@ -4795,5 +4795,11 @@
     "confidence": "tentative",
     "sources": "shipped catalog: errors.listing.attributeNotFound.explanation, settings.fileOperations.osJunkFiles.keywords (the reference pile wasn’t at hand)",
     "forms": "plural, feminine: les métadonnées"
+  },
+  "alternate-data-stream": {
+    "chosen": "flux de données alternatif",
+    "confidence": "tentative",
+    "sources": "the wording Microsoft's NTFS documentation uses, unchecked: no reference pile on the machine that translated it",
+    "accept": ["flux de données alternatifs"]
   }
 }

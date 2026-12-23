@@ -1087,6 +1087,17 @@ export const commands = {
   getNameRules: (volumeId: string | null, dir: string) =>
     __TAURI_INVOKE<NameRules>('get_name_rules', { volumeId, dir }),
   /**
+   *  The name of one scanned item whose extra data (Windows' alternate data streams) the drive
+   *  holding `dir` on `volume_id` can't store, for the transfer dialog's line before anything is
+   *  copied or moved (`cmdr_operations::Operations::find_stream_left_behind`). `None` when nothing
+   *  would stay behind, and whenever nobody can say. Only Windows ever finds one.
+   *
+   *  No deadline: it may open every item of the finished scan `preview_id`, and it stops by itself
+   *  once that scan goes, taken by the transfer or dropped with its dialog.
+   */
+  findStreamLeftBehind: (previewId: string, volumeId: string, dir: string) =>
+    __TAURI_INVOKE<string | null>('find_stream_left_behind', { previewId, volumeId, dir }),
+  /**
    *  Reads macOS Finder tags for the given paths and patches them into the cached
    *  listing, emitting a coalesced `directory-diff` so the panes show the colored
    *  dots. The frontend calls this for the VISIBLE range (and a background sweep
@@ -17620,6 +17631,11 @@ export type LostMetadataClass =
   | 'extendedAttributes'
   // A folder's modification date.
   | 'folderDates'
+  /**
+   *  Windows' alternate data streams: what another app keeps beside a file's or folder's own
+   *  bytes. The download mark (`Zone.Identifier`) never counts.
+   */
+  | 'alternateStreams'
 
 /**
  *  Typed `low-disk-space` Tauri event. The struct keeps its `Payload` suffix

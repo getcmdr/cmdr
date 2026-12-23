@@ -5040,5 +5040,11 @@
     "confidence": "tentative",
     "sources": "shipped catalog: errors.listing.attributeNotFound.explanation, settings.fileOperations.osJunkFiles.keywords (the reference pile wasn’t at hand)",
     "forms": "metaadatok (pl.), extra metaadatot"
+  },
+  "alternate-data-stream": {
+    "chosen": "alternatív adatfolyam",
+    "confidence": "tentative",
+    "sources": "the wording Microsoft's NTFS documentation uses, unchecked: no reference pile on the machine that translated it",
+    "accept": ["alternatív adatfolyamok"]
   }
 }

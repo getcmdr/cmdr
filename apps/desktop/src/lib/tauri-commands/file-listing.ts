@@ -488,6 +488,13 @@ export const getPathLimits = forwardIpc(() => commands.getPathLimits)
 export const getNameRules = forwardIpc(() => commands.getNameRules)
 
 /**
+ * The name of one item of a finished scan preview whose extra data (Windows' alternate data
+ * streams) the destination's drive can't store, or `null` when nothing would stay behind. Takes the
+ * scan's id, the destination's volume, and its folder.
+ */
+export const findStreamLeftBehind = forwardIpc(() => commands.findStreamLeftBehind)
+
+/**
  * Checks if a path exists.
  * @param path - Path to check.
  * @param volumeId - Optional volume ID. Defaults to "root" for local filesystem.

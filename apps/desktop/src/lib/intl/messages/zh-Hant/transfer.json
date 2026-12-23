@@ -98,5 +98,9 @@
   "transfer.metadataClass.folderDates": "資料夾日期",
   "@transfer.metadataClass.folderDates": {
     "sourceHash": "a5ea852"
+  },
+  "transfer.metadataClass.alternateStreams": "其他 App 的額外資料（替代資料流）",
+  "@transfer.metadataClass.alternateStreams": {
+    "sourceHash": "5d5947b"
   }
 }

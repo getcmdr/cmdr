@@ -1670,6 +1670,10 @@
   "@fileOperations.transferDialog.namePortability": {
     "sourceHash": "e8c7d0f"
   },
+  "fileOperations.transferDialog.streamsLeftBehind": "{verb, select, move {Ce disque ne peut pas stocker les données supplémentaires que certaines apps conservent avec les fichiers (flux de données alternatifs), comme pour « {example} ». Un déplacement les fait perdre.} other {Ce disque ne peut pas stocker les données supplémentaires que certaines apps conservent avec les fichiers (flux de données alternatifs), comme pour « {example} ». Les copies ne les auront pas.}}",
+  "@fileOperations.transferDialog.streamsLeftBehind": {
+    "sourceHash": "74138f5"
+  },
   "fileOperations.transferTree.treeLabel": "Fichiers de ce transfert",
   "@fileOperations.transferTree.treeLabel": {
     "sourceHash": "29a637d"

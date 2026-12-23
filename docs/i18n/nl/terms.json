@@ -4851,5 +4851,11 @@
     "forms": "Toon verschillen…; Eerste verschil; the adjective Different → Verschillend(e)",
     "confidence": "high",
     "sources": "DC nl (Regelverschillen, Eerste verschil); catalog compare.*, sync.mode.compareOnly.tooltip"
+  },
+  "alternate-data-stream": {
+    "chosen": "alternatieve gegevensstroom",
+    "confidence": "tentative",
+    "sources": "the wording Microsoft's NTFS documentation uses, unchecked: no reference pile on the machine that translated it",
+    "accept": ["alternatieve gegevensstromen"]
   }
 }

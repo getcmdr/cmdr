@@ -300,10 +300,17 @@ pub(super) fn copy_file_using(
         LocalCopyStrategy::WindowsCopyFileEx => {
             // Both paths flush the temp through the operation's barriers
             // (`note_written`), so the data is covered either way.
+            let mut dropped_streams = false;
             let landed = stage_and_land_file(state, dest, needs_safe_overwrite, post_landing, |target| {
                 use super::windows_copy::{NativeCopy, copy_single_file_windows};
                 match copy_single_file_windows(source, target, state, progress_callback)? {
-                    NativeCopy::Copied(staged) => Ok(staged),
+                    NativeCopy::Copied {
+                        staged,
+                        dropped_streams: dropped,
+                    } => {
+                        dropped_streams = dropped;
+                        Ok(staged)
+                    }
                     NativeCopy::CantApply(why) => {
                         log::info!(
                             "copy_strategy: CopyFileExW can't copy {} (os error {:?}), so {:?} does",
@@ -311,6 +318,8 @@ pub(super) fn copy_file_using(
                             why.refusal.raw_os_error(),
                             LocalCopyStrategy::Chunked
                         );
+                        // The loop copies the file's own bytes alone, whatever the drive holds.
+                        dropped_streams = cmdr_fs::extra_streams::holds_extra_stream_at(source);
                         // The loop counts from zero; the bar never goes back.
                         let reported = why.reported;
                         let forward = |done: u64, total: u64| {
@@ -322,6 +331,10 @@ pub(super) fn copy_file_using(
                     }
                 }
             })?;
+            // Only what landed counts (`metadata_losses.rs`).
+            if dropped_streams {
+                state.metadata_losses.note_streams();
+            }
             Ok(StrategyCopyOutcome {
                 bytes: landed.bytes,
                 data_covered: true,

@@ -568,7 +568,7 @@ describe('the note about metadata the destination couldn’t keep', () => {
   })
 
   it('names extended attributes in each OS’s words', () => {
-    // Windows has no metadata bodies yet, so it keeps the macOS name until they land.
+    // What a Windows copy loses under this name came from a Mac, so it's the Mac's word there too.
     const expected = { macos: 'Finder tags', windows: 'Finder tags', linux: 'Extended attributes' } as const
     for (const platform of ['macos', 'windows', 'linux'] as const) {
       const restore = withPlatform(platform)
@@ -596,6 +596,13 @@ describe('the note about metadata the destination couldn’t keep', () => {
 
   it('says nothing more when nothing stayed behind', () => {
     expect(copiedTo(null)).toBe('Copied 214 files.')
+  })
+
+  // #1841: a FAT or exFAT stick holds a file's own bytes alone.
+  it('names other apps’ data a stick couldn’t hold', () => {
+    expect(copiedTo([{ class: 'alternateStreams', itemCount: 2 }])).toBe(
+      'Copied 214 files. This destination can’t store some details, so they stayed behind: extra data from other apps (alternate data streams).',
+    )
   })
 
   it('follows what a move left in the source', () => {

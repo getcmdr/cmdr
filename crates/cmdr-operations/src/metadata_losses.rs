@@ -12,7 +12,8 @@
 //! refused at runtime (`StreamWritten::refused`): a file at landing
 //! (`transfer/volume/stream_pipe.rs`, `sequential_extract.rs`), a folder when its
 //! dates and xattrs go on (`transfer/volume/folder_metadata.rs`). The native engine keeps
-//! everything local disk can hold and counts nothing. The contract:
+//! everything local disk can hold, so it counts one thing: Windows' extra data streams, which a
+//! FAT or exFAT drive can't (`stream_losses.rs`). The contract:
 //! `transfer/volume/DETAILS.md` § "Copies keep the source's metadata".
 
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -23,12 +24,13 @@ use super::types::{LostMetadata, LostMetadataClass, MetadataLeftBehind};
 use cmdr_fs::volume::{Volume, VolumeReadStream};
 
 /// Every class in the order the completion event lists them.
-const CLASSES: [LostMetadataClass; 5] = [
+const CLASSES: [LostMetadataClass; 6] = [
     LostMetadataClass::CreationDates,
     LostMetadataClass::Permissions,
     LostMetadataClass::LockedAndHidden,
     LostMetadataClass::ExtendedAttributes,
     LostMetadataClass::FolderDates,
+    LostMetadataClass::AlternateStreams,
 ];
 
 /// What a FILE copied from `source` onto `dest` is about to arrive without, of
@@ -98,6 +100,11 @@ impl MetadataLosses {
         if lost.flags {
             self.bump(LostMetadataClass::LockedAndHidden);
         }
+    }
+
+    /// A file or a folder landed without its extra data streams (`stream_losses.rs`).
+    pub(crate) fn note_streams(&self) {
+        self.bump(LostMetadataClass::AlternateStreams);
     }
 
     /// What the completion event carries: `None` when nothing was left behind,

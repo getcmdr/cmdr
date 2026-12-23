@@ -1,0 +1,26 @@
+//! macOS, Linux, and the browser: no alternate data streams. (An extended attribute has its own
+//! carrying, `crate::metadata`.)
+
+use std::fs::File;
+use std::path::Path;
+
+/// No item holds one here.
+#[inline]
+pub fn holds_extra_stream(_file: &File) -> bool {
+    false
+}
+
+/// No item holds one here.
+#[inline]
+pub fn holds_extra_stream_at(_path: &Path) -> bool {
+    false
+}
+
+/// No volume keeps them here.
+pub fn volume_of_open_keeps_extra_streams(_file: &File) -> Option<bool> {
+    None
+}
+
+pub(crate) fn keeps_extra_streams(_path: &Path) -> Option<bool> {
+    None
+}

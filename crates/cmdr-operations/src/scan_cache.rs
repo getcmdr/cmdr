@@ -94,6 +94,8 @@ pub(super) struct CachedScanResult {
     os_junk: cmdr_fs::os_junk_files::OsJunkFiles,
     /// See [`ScanResult::loops_left_out`].
     loops_left_out: Vec<PathBuf>,
+    /// Which item holds an extra data stream, once a dialog asked (`stream_losses.rs`).
+    found_stream: super::stream_losses::FoundStream,
 }
 
 impl CachedScanResult {
@@ -161,6 +163,7 @@ impl CachedScanResult {
             tree: None,
             os_junk: cmdr_fs::os_junk_files::OsJunkFiles::Include,
             loops_left_out: Vec::new(),
+            found_stream: super::stream_losses::FoundStream::default(),
         }
     }
 
@@ -188,6 +191,7 @@ impl CachedScanResult {
             tree: None,
             os_junk: cmdr_fs::os_junk_files::OsJunkFiles::Include,
             loops_left_out: Vec::new(),
+            found_stream: super::stream_losses::FoundStream::default(),
         }
     }
 }

@@ -89,6 +89,12 @@ export const localMoveIsRenameMock = vi.fn<
   (payload: { sourceFolders: string[]; destination: string }) => Promise<boolean>
 >(() => Promise.resolve(false))
 
+// The scanned item whose extra data the destination can't store (#1841), asked on Windows once
+// the scan is done. Defaults to "nothing stays behind".
+export const findStreamLeftBehindMock = vi.fn<
+  (payload: { previewId: string; volumeId: string; path: string }) => Promise<string | null>
+>(() => Promise.resolve(null))
+
 // The home folder a `~` destination expands against, as the backend spells it (an app path).
 export const getHomeFolderMock = vi.fn<() => Promise<string>>(() => Promise.resolve('/Users/test'))
 
@@ -103,6 +109,8 @@ vi.mock('#lib/tauri-commands/index.js', () => ({
   getHomeFolder: () => getHomeFolderMock(),
   // The destination's name rules never answer here: the dialog keeps POSIX's.
   getNameRules: vi.fn(() => new Promise(() => {})),
+  findStreamLeftBehind: (previewId: string, volumeId: string, path: string) =>
+    findStreamLeftBehindMock({ previewId, volumeId, path }),
   estimateOperationCost: vi.fn(() => Promise.resolve([])),
   notifyDialogOpened: vi.fn(() => Promise.resolve()),
   notifyDialogClosed: vi.fn(() => Promise.resolve()),

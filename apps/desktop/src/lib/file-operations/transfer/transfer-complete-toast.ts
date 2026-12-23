@@ -223,6 +223,7 @@ const METADATA_CLASS_KEYS: Record<LostMetadataClass, MessageKey> = {
   lockedAndHidden: 'transfer.metadataClass.lockedAndHidden',
   extendedAttributes: 'transfer.metadataClass.extendedAttributes',
   folderDates: 'transfer.metadataClass.folderDates',
+  alternateStreams: 'transfer.metadataClass.alternateStreams',
 }
 
 /**

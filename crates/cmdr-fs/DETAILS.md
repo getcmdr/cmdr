@@ -74,6 +74,8 @@ the next section.
   Tauri-free agent tools read through them). § "App paths".
 - `disk.rs`: `std::fs`'s calls for a native path the app holds, opening exactly the item it spells. § "Names Win32
   rewrites".
+- `extra_streams/`: whether an item holds Windows' alternate data streams, and whether a volume can. What a transfer
+  does with the answer: `crates/cmdr-operations/src/transfer/DETAILS.md` § "Extra data streams".
 - `entry.rs` + `icons/`: `FileEntry` and the classifiers behind `get_icon_id`. `src/entry/shown_size.rs`:
   `ShownSizes::of`, the ONE copy of the "Size display" rule (logical / physical with a content fallback / smart, where a
   dataless file shows its content size), and `ShownSums`, whose subset-never-passes-the-whole property test pins #1357.

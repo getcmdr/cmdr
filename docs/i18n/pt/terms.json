@@ -4468,5 +4468,11 @@
     "forms": "Mostrar diferenças…; Primeira diferença",
     "confidence": "high",
     "sources": "DC pt-BR (Diferenças de linha), git pt-BR; catalog compare.*, sync.mode.compareOnly.tooltip"
+  },
+  "alternate-data-stream": {
+    "chosen": "fluxo de dados alternativo",
+    "confidence": "tentative",
+    "sources": "the wording Microsoft's NTFS documentation uses, unchecked: no reference pile on the machine that translated it",
+    "accept": ["fluxos de dados alternativos"]
   }
 }

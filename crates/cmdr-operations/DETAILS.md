@@ -174,14 +174,15 @@ The full top-level inventory is here:
   row says an operation acts on, § "What a row says it acts on"), `operation_intent.rs` (`OperationIntent`,
   `PauseGate`), `sync_primitives.rs` (std's sync primitives, or Shuttle's under `--features shuttle`, § "Thread
   interleavings (Shuttle)"), `human_wait.rs` (how long a person, or a volume that left, has kept the operation waiting),
-  `metadata_losses.rs` (per-class counts of the metadata a destination couldn't keep, for the completion's note:
-  `src/transfer/volume/DETAILS.md` § "Copies keep the source's metadata"), `metadata_walk.rs` (what Change attributes
-  and Tag rename share: the walk's `Stop`, the ChangingAttributes progress frame, and the terminal event),
-  `mount_boundary.rs` (where a delete's walk stops: `src/delete/DETAILS.md` § "A mount is a wall"; a Change attributes
-  walk steps around one instead), `home_folder.rs` (the home folder no delete, trash, move, or rename touches:
-  `src/delete/DETAILS.md` § "The home folder stays"), `archive_edit/` (the zip-edit driver), `attributes/` (Change
-  attributes, the recursive mode, flags, and DOS change: `src/attributes/DETAILS.md`), `tag_rename/` (renaming a Finder
-  tag across files, and the dialog's count: `src/tag_rename/CLAUDE.md`).
+  `stream_losses.rs` (the extra data streams a FAT or exFAT destination drops, § "Extra data streams" in
+  `src/transfer/DETAILS.md`), `metadata_losses.rs` (per-class counts of the metadata a destination couldn't keep, for
+  the completion's note: `src/transfer/volume/DETAILS.md` § "Copies keep the source's metadata"), `metadata_walk.rs`
+  (what Change attributes and Tag rename share: the walk's `Stop`, the ChangingAttributes progress frame, and the
+  terminal event), `mount_boundary.rs` (where a delete's walk stops: `src/delete/DETAILS.md` § "A mount is a wall"; a
+  Change attributes walk steps around one instead), `home_folder.rs` (the home folder no delete, trash, move, or rename
+  touches: `src/delete/DETAILS.md` § "The home folder stays"), `archive_edit/` (the zip-edit driver), `attributes/`
+  (Change attributes, the recursive mode, flags, and DOS change: `src/attributes/DETAILS.md`), `tag_rename/` (renaming a
+  Finder tag across files, and the dialog's count: `src/tag_rename/CLAUDE.md`).
 - What a moving compress packed, for the delete of its originals: `packed_originals.rs`, and `sidecar_pairs.rs` for the
   `._name` files that go along with them (`src/delete/DETAILS.md` § "Originals a compress packed").
 - The in-flight ledgers and what reverses them: `ledger.rs` (`CopyTransaction` and `WrittenFile`, the vocabulary of what
@@ -1632,7 +1633,7 @@ the optional seams), what each seam's contract is, and where Cmdr answers it: `s
 
 ## The public surface is capped
 
-`index-crate-isolation` holds this crate to 125 root promises, 69 `Operations` methods, one public module (`host`), and
+`index-crate-isolation` holds this crate to 125 root promises, 70 `Operations` methods, one public module (`host`), and
 27 public items inside it (`scripts/check/checks/index-crate-isolation-ceilings.go`). The numbers are exactly what the
 crate exposes, measured with no headroom, so an addition has to be argued for. Everything counted exists for a named
 caller.
@@ -1707,7 +1708,7 @@ Root promises (125), by who needs them:
   and the two payloads `EngineEvents` takes (`WriteConflictCompareProgressEvent`, `WriteConflictComparedEvent`).
 - **`host`** (1): the public module below.
 
-`Operations` methods (69), grouped by caller below. The two `testing`-gated ones (`render_live_transfer_dump` and
+`Operations` methods (70), grouped by caller below. The two `testing`-gated ones (`render_live_transfer_dump` and
 `route_archive_copy_into`) count apart. Each IPC command, MCP tool, and quit step is a one-line pass-through, so the
 verbs read one-to-one:
 
@@ -1724,17 +1725,19 @@ verbs read one-to-one:
   file), `rename_managed`, `check_rename_validity_impl` (priced app-side into the wire answer), and
   `check_rename_permission_for_volume`.
 - **Previews and pre-flight**: `start_scan_preview`, `cancel_scan_preview`, `get_scan_preview_totals`,
-  `cached_cost_facts`, `scan_volume_for_conflicts_within`, the agent bridge's `resolve_source_volume` and
-  `unregistered_source_error`, `attributes_summary` (the Change attributes dialog's read of the selection: the volumes,
-  routes, and home-folder rule it needs are engine-side; `src/attributes/DETAILS.md`), and `home_folder_guard`: whether
-  a delete, move, or rename would be refused for the person's own home folder, asked BEFORE its confirm dialog or the
-  rename editor renders (`home_folder.rs`). No verb answers that without starting something, and a frontend copy of the
-  rule would drift from what MCP meets. And `name_rules_at`: which names a folder's filesystem takes (`name_rules.rs`),
-  the one resolver behind the engine's own create and rename refusals, which the rename editor's and New folder's
-  keystroke hints (`get_name_rules`), Multi-Rename's preview, and the MCP `multi_rename` tool ask too, so a share's
-  `CON` can't read fine in the field and then be refused on Enter. And `plan_reversibility`: whether a write would be
-  fully rollbackable, asked before it starts, with `protected_a_move_carries` (what an agent's renaming move would carry
-  whole) and `move_merges_folders` (whether its folders merge at all) (§ "An agent's write: answers at start").
+  `cached_cost_facts`, `find_stream_left_behind` (the transfer dialog's word about extra data a FAT stick can't hold:
+  only the engine holds a finished preview's paths, and the look ends when an operation takes them),
+  `scan_volume_for_conflicts_within`, the agent bridge's `resolve_source_volume` and `unregistered_source_error`,
+  `attributes_summary` (the Change attributes dialog's read of the selection: the volumes, routes, and home-folder rule
+  it needs are engine-side; `src/attributes/DETAILS.md`), and `home_folder_guard`: whether a delete, move, or rename
+  would be refused for the person's own home folder, asked BEFORE its confirm dialog or the rename editor renders
+  (`home_folder.rs`). No verb answers that without starting something, and a frontend copy of the rule would drift from
+  what MCP meets. And `name_rules_at`: which names a folder's filesystem takes (`name_rules.rs`), the one resolver
+  behind the engine's own create and rename refusals, which the rename editor's and New folder's keystroke hints
+  (`get_name_rules`), Multi-Rename's preview, and the MCP `multi_rename` tool ask too, so a share's `CON` can't read
+  fine in the field and then be refused on Enter. And `plan_reversibility`: whether a write would be fully rollbackable,
+  asked before it starts, with `protected_a_move_carries` (what an agent's renaming move would carry whole) and
+  `move_merges_folders` (whether its folders merge at all) (§ "An agent's write: answers at start").
 - **The queue and one operation's controls**: `list_operations`, `latest_operation_progress`, `get_operation_status`,
   `operations_need_volume`, `cancel_operation`, `cancel_operations`, `cancel_write_operation`, `pause_operation`,
   `resume_operation`, `pause_all`, `resume_all`, `move_queued_operation`, `place_queued_operation`,

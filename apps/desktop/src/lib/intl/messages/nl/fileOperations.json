@@ -1667,6 +1667,10 @@
   "@fileOperations.transferDialog.namePortability": {
     "sourceHash": "e8c7d0f"
   },
+  "fileOperations.transferDialog.streamsLeftBehind": "{verb, select, move {Deze schijf kan de extra gegevens niet opslaan die sommige apps bij bestanden bewaren (alternatieve gegevensstromen), zoals bij ‘{example}’. Bij het verplaatsen gaan ze verloren.} other {Deze schijf kan de extra gegevens niet opslaan die sommige apps bij bestanden bewaren (alternatieve gegevensstromen), zoals bij ‘{example}’. De kopieën krijgen ze niet.}}",
+  "@fileOperations.transferDialog.streamsLeftBehind": {
+    "sourceHash": "74138f5"
+  },
   "fileOperations.transferTree.treeLabel": "Bestanden in deze bewerking",
   "@fileOperations.transferTree.treeLabel": {
     "sourceHash": "29a637d"

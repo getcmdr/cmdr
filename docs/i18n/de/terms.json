@@ -5028,5 +5028,11 @@
     "forms": "Unterschiede anzeigen …; Erster Unterschied; the adjective beside a noun → Unterschiedlicher Inhalt, Unterschiedliche Größen",
     "confidence": "high",
     "sources": "DC de (Zeilenunterschiede), git de; catalog compare.*, sync.mode.compareOnly.tooltip"
+  },
+  "alternate-data-stream": {
+    "chosen": "alternativer Datenstrom",
+    "confidence": "tentative",
+    "sources": "the wording Microsoft's NTFS documentation uses, unchecked: no reference pile on the machine that translated it",
+    "accept": ["alternative Datenströme"]
   }
 }

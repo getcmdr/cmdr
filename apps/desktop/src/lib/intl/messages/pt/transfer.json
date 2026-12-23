@@ -98,5 +98,9 @@
   "transfer.metadataClass.folderDates": "datas de pastas",
   "@transfer.metadataClass.folderDates": {
     "sourceHash": "a5ea852"
+  },
+  "transfer.metadataClass.alternateStreams": "dados extras de outros apps (fluxos de dados alternativos)",
+  "@transfer.metadataClass.alternateStreams": {
+    "sourceHash": "5d5947b"
   }
 }

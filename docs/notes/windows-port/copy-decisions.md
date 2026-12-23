@@ -93,11 +93,6 @@ Rows where the code doesn't settle a platform yet, so that platform keeps the ma
 on; when that lands, write the branch in the `en` catalog (`apps/desktop/src/lib/intl/DETAILS.md` § "Changing a per-OS
 string") and drop the entry here.
 
-- **Waits on #1126** (task 35, `LocalWindowsVolume`):
-  - `transfer.metadataClass.extendedAttributes`, Windows: "Finder tags" stays until the Windows metadata bodies
-    (`cmdr-fs` `metadata/platform/windows.rs`, a stub) say which class a Windows copy reports there.
-  - `settings.listing.showHiddenFiles.description`, Windows: "dotfiles (like .zshrc)" stays until the Windows listing
-    backend decides its hidden-file rule (the hidden attribute, dotfiles, or both).
 - **Waits on no scheduled work**:
   - `settings.advanced.oldMacosNoticeShown.label`, Windows and Linux: the hidden one-shot flag's label ("Old macOS
     notice shown") still lists in the MCP `cmdr://settings` resource. No capability states "this OS has a

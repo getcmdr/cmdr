@@ -138,6 +138,11 @@ pub(in crate::transfer) fn apply_created_dirs_metadata(
                 continue;
             }
         };
+        // The local engines carry no folder's streams, so only a drive that can't hold any is told
+        // apart here: a loss on one that could is a gap of ours, not the destination's.
+        if state.destination_streams.drops_at(&dest) && cmdr_fs::extra_streams::holds_extra_stream_at(dir) {
+            state.metadata_losses.note_streams();
+        }
         let (carried, landed) = folder_sets(dir, &meta);
         let times = StagedTimes {
             modified: meta.modified().ok(),

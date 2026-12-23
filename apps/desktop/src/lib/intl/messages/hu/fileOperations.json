@@ -1666,6 +1666,10 @@
   "@fileOperations.transferDialog.namePortability": {
     "sourceHash": "e8c7d0f"
   },
+  "fileOperations.transferDialog.streamsLeftBehind": "{verb, select, move {Ez a meghajtó nem tudja tárolni azokat a kiegészítő adatokat, amelyeket egyes appok a fájlok mellett tárolnak (alternatív adatfolyamok), például itt: „{example}”. Az áthelyezéssel ezek elvesznek.} other {Ez a meghajtó nem tudja tárolni azokat a kiegészítő adatokat, amelyeket egyes appok a fájlok mellett tárolnak (alternatív adatfolyamok), például itt: „{example}”. A másolatokban nem lesznek benne.}}",
+  "@fileOperations.transferDialog.streamsLeftBehind": {
+    "sourceHash": "74138f5"
+  },
   "fileOperations.transferTree.treeLabel": "Fájlok ebben az átvitelben",
   "@fileOperations.transferTree.treeLabel": {
     "sourceHash": "29a637d"

@@ -1663,6 +1663,10 @@
   "@fileOperations.transferDialog.namePortability": {
     "sourceHash": "e8c7d0f"
   },
+  "fileOperations.transferDialog.streamsLeftBehind": "{verb, select, move {這個磁碟機無法儲存某些 App 隨檔案儲存的額外資料（替代資料流），例如「{example}」上的。移動後，這些資料會遺失。} other {這個磁碟機無法儲存某些 App 隨檔案儲存的額外資料（替代資料流），例如「{example}」上的。副本裡不會有這些資料。}}",
+  "@fileOperations.transferDialog.streamsLeftBehind": {
+    "sourceHash": "74138f5"
+  },
   "fileOperations.transferTree.treeLabel": "這次傳輸的檔案",
   "@fileOperations.transferTree.treeLabel": {
     "sourceHash": "29a637d"
