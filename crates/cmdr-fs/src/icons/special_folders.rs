@@ -333,6 +333,38 @@ mod tests {
         }
     }
 
+    /// The row's answer is the lookup's own, for this machine's real folders: in another case or
+    /// Unicode form (which `AppPath` reads as another path), with an ending, or below one.
+    #[test]
+    fn the_last_name_check_never_changes_an_answer() {
+        use unicode_normalization::UnicodeNormalization;
+
+        let mut special = 0;
+        for folder in SPECIAL_BY_APP_PATH.keys() {
+            let row = folder.wire().into_owned();
+            for spelled in [
+                row.clone(),
+                format!("{row}/"),
+                format!("{row}/."),
+                format!("{row}."),
+                format!("{row}/x"),
+                format!("{row}é").nfd().collect(),
+                row.to_lowercase(),
+                row.to_uppercase(),
+                row.nfd().collect(),
+                row.nfc().collect(),
+            ] {
+                let looked_up = AppPath::from_listed_row(&spelled)
+                    .ok()
+                    .and_then(|path| SPECIAL_BY_APP_PATH.get(path.as_ref()).copied())
+                    .map(|name| format!("{SPECIAL_KEY_PREFIX}{name}"));
+                special += usize::from(looked_up.is_some());
+                assert_eq!(icon_id_for_row_path(&spelled), looked_up, "{spelled}");
+            }
+        }
+        assert!(special >= SPECIAL_BY_APP_PATH.len(), "every folder is itself");
+    }
+
     #[test]
     fn the_last_name_check_rules_out_another_name() {
         assert!(!may_end_in("/home/user/Projects", last_name_of("/home/user/Downloads")));
