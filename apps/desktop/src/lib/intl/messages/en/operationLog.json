@@ -411,9 +411,9 @@
     "screenshot": "operation-log-more-pages.png",
     "screenshotNote": "The operation log dialog, pictured here with entries in it. Your string is the line under the item tree that explains why a rollback skipped the row under the cursor, so this screenshot may not show it."
   },
-  "operationLog.skipReason.originalGone": "The original is gone, so Cmdr kept this copy rather than delete the only one left.",
+  "operationLog.skipReason.originalGone": "The original is gone or has changed since the copy. This copy may be the only one left, so Cmdr kept it.",
   "@operationLog.skipReason.originalGone": {
-    "description": "Why undoing a copy skipped one file: the file it was copied from is gone or changed, so this copy is the only one left, and removing it would lose it for good. Shown under the item tree for the row under the cursor, and read by screen readers.",
+    "description": "Why undoing a copy skipped one file: the file it was copied from isn’t there anymore, or someone saved it again since, so this copy may hold the only bytes left from back then, and removing it would lose them for good. \"The copy\" is the operation that made it, \"this copy\" the file. Shown under the item tree for the row under the cursor, and read by screen readers.",
     "screenshot": "operation-log-more-pages.png",
     "screenshotNote": "The operation log dialog, pictured here with entries in it. Your string is the line under the item tree that explains why a rollback skipped the row under the cursor, so this screenshot may not show it."
   },

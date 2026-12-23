@@ -241,9 +241,9 @@
   "@operationLog.skipReason.vanished": {
     "sourceHash": "a715fb0"
   },
-  "operationLog.skipReason.originalGone": "Originalet är borta, så Cmdr behöll den här kopian i stället för att radera den enda som finns kvar.",
+  "operationLog.skipReason.originalGone": "Originalet är borta eller har ändrats sedan kopieringen. Den här kopian kan vara den enda som finns kvar, så Cmdr behöll den.",
   "@operationLog.skipReason.originalGone": {
-    "sourceHash": "014fcaa"
+    "sourceHash": "998d671"
   },
   "operationLog.skipReason.archiveOriginalGone": "{path} är borta eller har ändrats sedan Cmdr skapade arkivet. Det här arkivet kan innehålla den enda kopian, så Cmdr behöll det.",
   "@operationLog.skipReason.archiveOriginalGone": {

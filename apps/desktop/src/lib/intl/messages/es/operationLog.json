@@ -240,9 +240,9 @@
   "@operationLog.skipReason.vanished": {
     "sourceHash": "a715fb0"
   },
-  "operationLog.skipReason.originalGone": "El original ya no está, así que Cmdr conservó esta copia en lugar de eliminar la única que quedaba.",
+  "operationLog.skipReason.originalGone": "El original ya no está o cambió después de la copia. Quizá esta sea la única copia que queda, así que Cmdr la conservó.",
   "@operationLog.skipReason.originalGone": {
-    "sourceHash": "014fcaa"
+    "sourceHash": "998d671"
   },
   "operationLog.skipReason.archiveOriginalGone": "{path} ya no está o cambió después de que Cmdr creara este archivo comprimido. Quizá la única copia esté dentro, así que Cmdr lo conservó.",
   "@operationLog.skipReason.archiveOriginalGone": {
