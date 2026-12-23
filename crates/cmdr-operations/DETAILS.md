@@ -2997,16 +2997,17 @@ its side). Before any delete, the run re-checks the unit's copies' sources: when
 copy), every removal in it is skipped (`Drift`), since removing the old entry with nothing to put in its place is a
 delete nobody asked for. **A link whose target is gone lands nothing either, nor an item no path reaches
 (`UnverifiablePrecondition`), nor a folder holding only those**, so a unit whose every holding copy is one the copy
-would leave out is held back whole the same way (`BrokenLink`, or `LinkNotHeld` for a link this drive can't hold): the folder a now-broken link used to lead to may be the
-only copy left of it (`run_removal.rs::replacements_held_back`, asking `link_carry.rs::copy_would_land_nothing`, whose
-walk of a folder ends at the first file). **So is one whose copy is a link back up its own path** (`NoContent`), where
-the link would be followed: it would land everything around it once more. **And one whose copy leads to what the removal
-takes** (`NoContent`): the entry itself, something in it, or, for a link the copy follows, a folder holding it (`photos`
-moved to a backup drive with a link left behind, then mirrored there: the only copy went, and a link to nothing took its
-place). Both ends are compared where they really are (`Volume::resolved_path`, folded names), where the two sides' paths
-share a namespace (`link_carry.rs::share_one_namespace`). **Not covered**: two sides on one server whose backend answers
-no `resolved_path` (an NFS export, a direct SMB connection with no mount on this machine). **A file or link that can't
-be READ ends the run there, before any delete** (a loop, no permission, a server that's out past the wait), because its
+would leave out is held back whole the same way (`BrokenLink`, or `LinkNotHeld` for a link this drive can't hold): the
+folder a now-broken link used to lead to may be the only copy left of it (`run_removal.rs::replacements_held_back`,
+asking `link_carry.rs::copy_would_land_nothing`, whose walk of a folder ends at the first file). **So is one whose copy
+is a link back up its own path** (`NoContent`), where the link would be followed: it would land everything around it
+once more. **And one whose copy leads to what the removal takes** (`NoContent`): the entry itself, something in it, or,
+for a link the copy follows, a folder holding it (`photos` moved to a backup drive with a link left behind, then
+mirrored there: the only copy went, and a link to nothing took its place). Both ends are compared where they really are
+(`Volume::resolved_path`, folded names), where the two sides' paths share a namespace
+(`link_carry.rs::share_one_namespace`). **Not covered**: two sides on one server whose backend answers no
+`resolved_path` (an NFS export, a direct SMB connection with no mount on this machine). **A file or link that can't be
+READ ends the run there, before any delete** (a loop, no permission, a server that's out past the wait), because its
 copy would stop the run with the old entry already gone. Pinned by `src/synchronize/broken_link_tests.rs`. ❗ One open
 per unit, the first thing that lands: a later file of the same unit that can't be read still stops the run after the
 deletes. After the deletes, the run reads each unit's place once: a copy into a unit whose place isn't empty (a removal
@@ -3022,10 +3023,10 @@ every item of a batch right before the batch starts. The window that leaves befo
 closed at the write itself: the target binding (§ "Binding the targets") is on the run's state, so every clash asks
 again inside the resolver. A source that changes after its batch started is copied as it is then; that writes newer
 bytes, never over anything unreviewed. A mismatch skips the item with its typed `skip_reason`, and the run goes on. A
-skip the copy engine decided keeps the engine's own reason (`NameRefused`, `NoContent`, `BrokenLink`, `LinkNotHeld`). Without one, a
-file reads as `TargetChanged` (the engine skips one with no reason only for a clash at its landing), and a folder only
-when the binding skipped a clash inside it. Any other folder says no reason (`None`): its children stayed behind for
-several, and nothing there changed.
+skip the copy engine decided keeps the engine's own reason (`NameRefused`, `NoContent`, `BrokenLink`, `LinkNotHeld`).
+Without one, a file reads as `TargetChanged` (the engine skips one with no reason only for a clash at its landing), and
+a folder only when the binding skipped a clash inside it. Any other folder says no reason (`None`): its children stayed
+behind for several, and nothing there changed.
 
 **Decision: each part runs on a state of its own that obeys the run's controls (`WriteOperationState::child_of`).**
 **Why**: a state carries its journal (through its `OpScope`) and the per-transfer facts the drivers read off it: the
