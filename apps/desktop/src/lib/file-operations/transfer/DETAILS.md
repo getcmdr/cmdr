@@ -1149,6 +1149,10 @@ in yellow under the path box, ❌ never blocking Confirm:
   the same rules: a refusal is the red path error, a warning a yellow line.
 - **Before the rules answer**, POSIX's apply (no warning), and a typed path is held to this OS's limits.
 
+**The box's own spaces go, the item's don't** (`trimmedTarget`): text around the path is trimmed, but a trailing space
+the single item's own name ends in stays. Trimmed too, an untouched box landed `spaced ` as `spaced`, another file's
+name (#1842).
+
 ## Extra data the destination can't store
 
 On Windows, a FAT or exFAT stick holds files' own bytes alone, so the alternate data streams other apps keep with them

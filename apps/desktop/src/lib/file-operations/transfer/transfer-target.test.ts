@@ -63,6 +63,26 @@ describe('a Windows destination', () => {
     expect(fromPhone).toMatchObject({ volumeId: 'local-d', path: '/photos', fullPath: 'D:/photos/IMG_1.JPG' })
   })
 
+  // #1842: `spaced ` is another file than `spaced`, so the untouched box must never land one as the other.
+  it('keeps the space or period an item’s own name ends in, and drops a stray one', () => {
+    const landsAs = (own: string, enteredPath: string) =>
+      resolveTransferTarget({
+        enteredPath,
+        sourceFolderPath: 'C:/x',
+        sourcePath: `C:/x/${own}`,
+        sourceVolumeId: 'root',
+        selectedVolumeId: 'local-d',
+        volumes,
+        homePath: 'C:/Users/test_user_1',
+      })?.fullPath
+    expect(landsAs('spaced ', 'D:/dst/spaced ')).toBe('D:/dst/spaced ')
+    expect(landsAs('spaced ', 'D:\\dst\\spaced ')).toBe('D:/dst/spaced ')
+    expect(landsAs('spaced ', 'D:/dst/')).toBe('D:/dst/spaced ')
+    expect(landsAs('notes.', 'D:/dst/notes.')).toBe('D:/dst/notes.')
+    expect(landsAs('spaced ', 'D:/dst/other ')).toBe('D:/dst/other')
+    expect(landsAs('spaced', 'D:/dst/spaced ')).toBe('D:/dst/spaced')
+  })
+
   it('resolves a relative path from the source folder', () => {
     expect(target('..\\notes copy.txt')).toMatchObject({ volumeId: 'root', fullPath: 'C:/Users/notes copy.txt' })
   })

@@ -5,7 +5,13 @@ import { listedOsVolumeHolding } from '#lib/file-explorer/pane/volume/volume-hol
 import { isPathOnVolume } from '#lib/path/canonical.js'
 import { isLocalPath, parsePath, typedSeparators } from '#lib/path/grammar.js'
 import { DEFAULT_VOLUME_ID } from '#lib/tauri-commands/index.js'
-import { containingFolder, getFolderName, resolveTransferFilename, toVolumeRelativePath } from './transfer-dialog-utils'
+import {
+  containingFolder,
+  getFolderName,
+  resolveTransferFilename,
+  toVolumeRelativePath,
+  trimmedTarget,
+} from './transfer-dialog-utils'
 
 function volumeRoot(volumes: VolumeInfo[], id: string): string {
   return volumes.find((v) => v.id === id)?.path ?? '/'
@@ -20,8 +26,11 @@ function parentForVolume(parent: string, root: string, localTarget: boolean): st
  * source folder), or absolute. A drive or share path (`C:/…`, `//nas/share/…`) can only be this
  * machine's, whatever volume is picked; a `/…` is the picked volume's own.
  */
-function readEntered(enteredPath: string): { entered: string; relative: boolean; onThisMachine: boolean } {
-  const entered = typedSeparators(enteredPath.trim())
+function readEntered(
+  enteredPath: string,
+  ownName: string,
+): { entered: string; relative: boolean; onThisMachine: boolean } {
+  const entered = typedSeparators(trimmedTarget(enteredPath, ownName))
   const kind = parsePath(entered)?.kind
   const onThisMachine = kind === 'drive' || kind === 'unc'
   const relative = !entered.startsWith('/') && !entered.startsWith('~/') && !onThisMachine
@@ -88,7 +97,7 @@ export function resolveTransferTarget(args: {
   homePath: string
 }): { parent: string; name: string; volumeId: string; path: string; fullPath: string } | null {
   const { enteredPath, sourceFolderPath, sourcePath, sourceVolumeId, selectedVolumeId, volumes, homePath } = args
-  const { entered, relative, onThisMachine } = readEntered(enteredPath)
+  const { entered, relative, onThisMachine } = readEntered(enteredPath, getFolderName(sourcePath))
   const sourceRoot = volumeRoot(volumes, sourceVolumeId)
   const sourceFolder = containingFolder(sourcePath) ?? sourceFolderPath
   const sourceIsLocal = capabilitiesForPane(sourceVolumeId, sourceFolder).kind === 'local'
