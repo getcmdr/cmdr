@@ -12,8 +12,9 @@ macOS.
 (#2103). Evidence: the spike notes in `docs/notes/agent-access/`.
 
 **Status**: planned 2026-12-20 against `a02b0a6098`; two self-review passes and one independent review (against
-`43bb4563f8`) folded in (§ How this plan was reviewed). G0, G1, G3, and G11 landed (#2126). David's decisions of
-2026-12-20 on the open questions are folded in (§ What's binding, last bullet; § Open questions).
+`43bb4563f8`) folded in (§ How this plan was reviewed). G0, G1, G3, and G11 landed (#2126), G2a, G2b, G4a1, and G4a2
+(#2127). G5a1 is built. David's decisions of 2026-12-20 on the open questions are folded in (§ What's binding, last
+bullet; § Open questions).
 
 ## What's binding
 
@@ -474,15 +475,17 @@ to `Unscoped` with a reason, never to a looser value):
 
 ### 8. Which agent did it
 
-- **The journal**: a side table `operation_agents (op_id, agent_id, agent_label, client_name)` in the operation log
-  (v8), written through the op-log writer right after a start returns its id. `agent_label` is the OS-proven name;
+- **The journal** (built, G5a1): a side table `operation_agents (op_id, agent_id, agent_label, verified, client_name)`
+  in the operation log (v10), written through the op-log writer around a start. `agent_label` is the OS-proven name;
   `client_name` is the self-declared one, nullable, and every surface shows it as the agent's own claim. Why a side
   table: the engine stays blind to callers (the `Initiator` threads about 27 files; an opaque label doesn't need to),
-  and the writer's one channel keeps the attribution after the open.
+  and the writer holds a credit that comes before the row, since a queued operation opens its row only when it runs.
+  `verified` is a `Strong` identity: the record outlives the key, so a surface reading history has no other way to mark
+  a name anyone could have picked.
 - **The credit seam**: the crate gains an `OperationCredit` seam (append-only, § "Adding a seam" of the tools plan); its
-  write paths call it after every start when `CallCtx.agent` is set. The app also keeps an in-memory `AgentOps` map (op
-  id to agent id) so "is this op mine?" holds for live ops whatever the journal's timing. Bounded: an entry goes when
-  its op settles and the journal row is written, and the map holds at most 1,024 live entries (an op past that is
+  write paths make a `Credited` for every start when `CallCtx.agent` is set. The app also keeps an in-memory `AgentOps`
+  map (op id to agent id) so "is this op mine?" holds for live ops whatever the journal's timing. Bounded: an entry goes
+  when its op settles and the journal row is written, and the map holds at most 1,024 live entries (an op past that is
   credited through the journal only).
 - **Proposals**: the agent store's v19 adds `proposer_agent_id`, `proposer_agent_label`, and `proposer_client_name` to
   groups; approval journals the agent beside the proposer's initiator, and "AI suggestions" marks each group "From
@@ -636,9 +639,9 @@ Waves run in order; milestones in a wave run in parallel, one agent and one work
 
 **Hotspot files**: append-only ones (on a rebase conflict keep both sides and regenerate) are `tools/refusal_tokens.rs`,
 `apps/desktop/src/lib/intl/messages/en/agents.json`, the crate's host seam lines, and the two migration ladders (the op
-log's v8 is G5a1's, the agent store's v19 is G5a2's, and G9a's unchecked-group column takes the next agent-store number;
-anything else takes the next number at land time). Contended ones (rebase onto the latest, re-run their cells, never
-resolve by taking one side) are `tools/policy.rs`, `tools/registry.rs`, `tools/agent_path.rs`, `mcp/handler.rs`,
+log's v10 is G5a1's, the agent store's v19 is G5a2's, and G9a's unchecked-group column takes the next agent-store
+number; anything else takes the next number at land time). Contended ones (rebase onto the latest, re-run their cells,
+never resolve by taking one side) are `tools/policy.rs`, `tools/registry.rs`, `tools/agent_path.rs`, `mcp/handler.rs`,
 `tools/hosted/mod.rs`, and `crates/cmdr-agent-tools/src/ctx.rs`. ⚠️ **`tools/table.rs` in G4a1** touches every entry
 (the `reach` line): land it as ONE mechanical commit, rebased last, at a quiet moment; from then on every new entry must
 carry `reach` (the build refuses it otherwise), so tell the #1993 builders in flight.
@@ -1095,23 +1098,23 @@ stored or shown as the agent's name.
 
 #### G5a1: the journal side table, the credit seam, and `AgentOps`
 
-- **Scope**: `crates/cmdr-operation-log`: migration v8 (`operation_agents` with its four columns, FK to `operations`
-  with delete cascade, or an explicit delete in the prune path if the store doesn't enforce FKs), the writer message
-  `AttributeOperation`, reads that join the label, a filter by agent id for the scoped job reads. The crate's
-  `OperationCredit` seam, called after every start when `CallCtx.agent` is set (creates and tags now; the transfer tools
-  through M8b1's shared start path, a cell per tool as each lands). The app: the seam's answer over the op-log handle,
-  and the bounded `AgentOps` map (§ 8).
+✅ Built 2026-12-23. The canonical docs: `crates/cmdr-operation-log/DETAILS.md` and
+`apps/desktop/src-tauri/src/grants/DETAILS.md`, both § "Which agent did it". Still open: the DONE line on a running app.
+
+**This part only records.** ❌ It loosens nothing about who may undo what: the unasked rule is G10's.
+
+- **Scope**: `crates/cmdr-operation-log`: migration v10 (`operation_agents`, FK to `operations` with delete cascade: the
+  store enforces FKs), the writer message `AttributeOperation`, reads that join the label, a filter by agent id for the
+  scoped job reads. The crate's `OperationCredit` seam, called around every start when `CallCtx.agent` is set (every
+  write tool and `operations_rollback`, whose reversal is an operation of its own), plus the app's pane `tag` tool. The
+  app: the seam's answer over the op-log handle, and the bounded `AgentOps` map (§ 8).
 - **Files**: `crates/cmdr-operation-log/src/{store,writer,query}*`, its migrations and `DETAILS.md`;
   `crates/cmdr-agent-tools/src/host/operation_credit.rs` (+ the seam lines) and the write paths;
   `tools/hosted/operation_credit.rs`.
-- **Landmines**: journaling off (`operationLog.enabled`) means no `operations` row: the attribution insert then does
-  nothing, quietly.
-- **`operations_rollback`'s unasked rule lands here** (#1993 M10b): today an agent rolls an operation back unasked only
-  with no agent identified (the debug door in direct mode) and the operation its own `Initiator` kind's, since the
-  journal records no agent id; every socket agent needs a person. Once an operation's agent is recorded, loosen it to
-  "the same agent id may undo its own, unasked" (`jobs/rollback.rs` `permitted`), with a cell that another agent's
-  operation, a person's, and Ask Cmdr's still need a person.
-- **Test plan** (red first): migration v7 to v8; a socket caller's create and tag journal its agent; the prune removes
+- **Landmines**: journaling off (`operationLog.enabled`) means no `operations` row: the attribution then stores nothing,
+  quietly. ⚠️ A queued operation has no row yet when its start answers, and a client that disconnects drops its call
+  mid-start: a credit made only after the start loses both.
+- **Test plan** (red first): migration v9 to v10; a socket caller's create and tag journal its agent; the prune removes
   side rows; `AgentOps` drops an entry on settle and stays within its bound.
 - **DONE**: on the dev app, a `--socket` create's journal row carries that agent (read through `operations_get` from the
   HTTP door).
@@ -1413,10 +1416,16 @@ stored or shown as the agent's name.
   with its filter cell named, in the same commit. A rollback is a transfer back to where things were, so the lent-class
   rule doesn't apply (it restores, it doesn't land anywhere new); its places must still all be inside the grant.
 - **Files**: `tools/{policy,table}.rs`, the crate's `jobs/rollback.rs` (M10b's), cells.
+- **`operations_rollback`'s unasked rule lands here** (moved from G5a1, 2026-12-22): today an agent rolls an operation
+  back unasked only with no agent identified (the debug door in direct mode) and the operation its own `Initiator`
+  kind's; every socket agent needs a person, also for its own operation. With the agent recorded (G5a1,
+  `OperationRow.agent`) and under a grant, loosen it to "the same agent id may undo its own, unasked", inside the
+  conditions above (`crates/cmdr-agent-tools/src/jobs/rollback.rs` `permitted`), with a cell that another agent's
+  operation, a person's, and Ask Cmdr's still need a person.
 - **Test plan** (red first): own op inside: runs; another agent's or the person's op: asks; own op with a place now
   outside the grant: asks; a drifted item reports the tally.
 - **DONE**: on the dev app, the granted agent rolls back its own copy by id with no window.
-- **Depends on**: G9a and #1993 M10b. WAITS.
+- **Depends on**: G5a1, G9a, and #1993 M10b. WAITS.
 
 ### G11: managed policy keys
 
