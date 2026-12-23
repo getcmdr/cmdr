@@ -396,7 +396,7 @@ async fn a_queued_move_whose_sources_all_left_completes_and_says_why() {
     assert_eq!((notices[0].gone_count, notices[0].total_count), (2, 2));
     let complete = collector.complete.lock_ignore_poison();
     assert_eq!(complete.len(), 1, "it completes with nothing to do");
-    assert_eq!((complete[0].files_processed, complete[0].files_skipped), (0, 2));
+    assert_eq!((complete[0].files_processed, complete[0].files_skipped), (2, 2));
     assert_eq!(engine.pending_sources_gone(&op_id), None, "and asks nobody anything");
 }
 

@@ -41,7 +41,7 @@ use crate::journal;
 use crate::ledger::CopyTransaction;
 use crate::locked_sources::{LockedPlan, LockedScan, plan_locked_local};
 use crate::scan::scan_sources;
-use crate::scan_source_tracker::SourceItemTracker;
+use crate::scan_source_tracker::{SourceItemTracker, count_left_behind};
 use crate::state::WriteOperationState;
 use crate::transfer_sides::transfer_stop_event;
 use crate::transfer_tree::{TreeLanding, TreeOrder};
@@ -163,7 +163,7 @@ pub(super) fn move_with_staging(
         TreeLanding::under_native(destination, &config.leaves).and_first_under_native(staging_dir.clone()),
     );
     let tree = state.transfer_tree.reporter();
-    let loops_left_out = scan_result.note_loops_left_out(&state.skips);
+    scan_result.note_loops_left_out(&state.skips);
 
     // Pre-flight filesystem-limit check: a cross-FS move stages a full copy, so
     // the destination's per-file cap (FAT32's 4 GiB) applies. Block before
@@ -218,7 +218,6 @@ pub(super) fn move_with_staging(
     let mut transaction = CopyTransaction::new();
     let mut files_done = 0;
     let mut bytes_done = 0u64;
-    let mut files_skipped = 0usize;
     let mut apply_to_all_resolution = ApplyToAll::default();
     let mut created_dirs: HashSet<PathBuf> = HashSet::new();
     // Only the redirects decided along the way.
@@ -226,8 +225,6 @@ pub(super) fn move_with_staging(
     // A Locked item the person said to leave stays out of the copy whole, the
     // way a folder→file Skip keeps a subtree out (`copy_single_item`).
     let mut skipped_subtrees: HashSet<PathBuf> = locked.skipped().filter_map(|skipped| staged_at.of(skipped)).collect();
-    // Those files, for the completion: `files_skipped` counts them, `files_processed` already does.
-    let mut locked_skipped_files = 0usize;
     // Durability bookkeeping. The Phase-2 copy records each file's STAGING dest
     // in `transaction.created_files` (and in `data_covered` when the
     // operation's barriers carry its sync) and each directory it makes in
@@ -356,9 +353,6 @@ pub(super) fn move_with_staging(
                 });
             } else {
                 skipped_source_paths.insert(file_info.path.clone());
-                if locked.skips_under(&file_info.path) {
-                    locked_skipped_files += 1;
-                }
             }
 
             if let Some(finished) = tracker.record(file_info, verdict) {
@@ -376,10 +370,6 @@ pub(super) fn move_with_staging(
         }
         Ok(())
     })();
-
-    // Read before the error branch: a failed op emits no complete event, but
-    // the tally has to be taken while the tracker is still in scope either way.
-    let staging_skipped = tracker.skipped_top_level();
 
     if let Err(e) = copy_result {
         // Cleanup staging directory in background (may block on network mounts)
@@ -501,7 +491,6 @@ pub(super) fn move_with_staging(
                 leave_staged_source(state, source, &staged_path, &final_path);
                 skipped_source_paths.insert(source.clone());
                 discarded_staged.insert(staged_path.clone());
-                files_skipped += 1;
                 continue;
             }
             if is_real_directory(&staged_path) && is_real_directory(&final_path) {
@@ -519,7 +508,8 @@ pub(super) fn move_with_staging(
                     state,
                     &mut apply_to_all_resolution,
                     &mut staging_move_tx,
-                    &mut files_skipped,
+                    // `staged_skips` names them, which `count_left_behind` counts.
+                    &mut 0,
                     &mut Some(&mut staged_skips),
                     // The staged tree is this move's own: nothing in it is Locked.
                     &LockedPlan::none(),
@@ -589,7 +579,6 @@ pub(super) fn move_with_staging(
                         leave_staged_source(state, source, &staged_path, &final_path);
                         skipped_source_paths.insert(source.clone());
                         discarded_staged.insert(staged_path.clone());
-                        files_skipped += 1;
                         continue;
                     }
                 }
@@ -771,6 +760,9 @@ pub(super) fn move_with_staging(
     // a Locked item kept out of the copy keeps everything under it.
     skipped_source_paths.extend(locked.skipped().map(Path::to_path_buf));
     skipped_source_paths.extend(scan_result.loops_left_out.iter().cloned());
+    // For the completion, off the same set Phase 4 keeps by. ❌ Never counted while Phases 2 and 3
+    // run: a folder skipped whole stays with every file it holds, each counted as it staged.
+    let left_behind = count_left_behind(&scan_result.files, sources, &skipped_source_paths);
     let sweep = SourceSweep::plan(
         sources,
         landed_files
@@ -831,14 +823,11 @@ pub(super) fn move_with_staging(
     events.emit_complete(WriteCompleteEvent {
         operation_id: operation_id.to_string(),
         operation_type: WriteOperationType::Move,
-        files_processed: files_done + already_in_place + loops_left_out,
-        files_skipped: files_skipped + locked_skipped_files + loops_left_out,
+        files_processed: files_done + already_in_place + left_behind.without_files,
+        files_skipped: left_behind.files + left_behind.without_files,
         bytes_processed: bytes_done,
         appeared_during_move: leftovers.appeared_during_move(),
-        // The STAGING phase's verdict, which is where a conflict is resolved.
-        // A source phase 3 later declines to rename into place re-reports
-        // itself on `source_item_done`; this summary is written once.
-        top_level_skipped: Some(staging_skipped),
+        top_level_skipped: Some(left_behind.top_level),
         refused: None,
         metadata_left_behind: state.metadata_losses.left_behind(operation_id),
         durability_unconfirmed: None,

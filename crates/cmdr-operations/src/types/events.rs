@@ -219,9 +219,15 @@ pub struct WriteCompleteEvent {
 impl WriteCompleteEvent {
     /// The completion of an operation that skipped every one of its `skipped`
     /// top-level sources before touching anything: nothing was written, so
-    /// `bytes_processed` is zero and `files_skipped` is the whole batch.
+    /// `bytes_processed` is zero and `files_skipped` is the whole batch. A copy's
+    /// or move's `files_processed` counts what was skipped too (its toast
+    /// subtracts); every other operation's counts what it did, so nothing.
     pub fn all_skipped(operation_id: &str, operation_type: WriteOperationType, skipped: usize) -> Self {
-        Self::counted(operation_id, operation_type, 0, skipped, 0)
+        let processed = match operation_type {
+            WriteOperationType::Copy | WriteOperationType::Move => skipped,
+            _ => 0,
+        };
+        Self::counted(operation_id, operation_type, processed, skipped, 0)
     }
 
     /// A completion with its counts and nothing more to say, for a caller that adds

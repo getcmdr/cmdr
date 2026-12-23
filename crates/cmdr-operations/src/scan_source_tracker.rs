@@ -10,8 +10,8 @@
 //! file's path relative to it (`top_level_source_path`), ❌ never the file's own
 //! parent. Getting that wrong reports a deep child as a finished source.
 
-use std::collections::HashSet;
-use std::path::PathBuf;
+use std::collections::{HashMap, HashSet};
+use std::path::{Path, PathBuf};
 
 use super::state::FileInfo;
 use super::types::{SourceItemOutcome, TopLevelSkipped};
@@ -20,8 +20,8 @@ use super::types::{SourceItemOutcome, TopLevelSkipped};
 /// Each `FileInfo` has a `source_root` (the parent of the top-level source) and a `path` (the full
 /// file path). The top-level source is reconstructed as `source_root + first component of (path
 /// relative to source_root)`.
-pub(super) fn build_source_file_counts(files: &[FileInfo]) -> std::collections::HashMap<PathBuf, usize> {
-    let mut counts = std::collections::HashMap::new();
+pub(super) fn build_source_file_counts(files: &[FileInfo]) -> HashMap<PathBuf, usize> {
+    let mut counts = HashMap::new();
     for file_info in files {
         let top_level_source = top_level_source_path(file_info);
         *counts.entry(top_level_source).or_insert(0) += 1;
@@ -46,7 +46,66 @@ pub(super) fn top_level_source_path(file_info: &FileInfo) -> PathBuf {
         .ancestors()
         .find(|ancestor| ancestor.parent() == Some(file_info.source_root.as_path()))
         // Fallback: the path itself (shouldn't happen with a well-formed FileInfo).
-        .map_or_else(|| file_info.path.clone(), std::path::Path::to_path_buf)
+        .map_or_else(|| file_info.path.clone(), Path::to_path_buf)
+}
+
+/// What a move left in its source, as its completion counts it ([`count_left_behind`]).
+pub(super) struct LeftBehind {
+    /// The scanned files that stayed.
+    pub files: usize,
+    /// What stayed with no scanned file in it, one each: an empty folder, a link the scan left
+    /// out. The scan's file count has none of these.
+    pub without_files: usize,
+    /// The picked items that landed nothing.
+    pub top_level: TopLevelSkipped,
+}
+
+/// What [`count_left_behind`] gathers on one picked item.
+struct FilesOfSource {
+    /// The item is a file itself, ❌ not a folder holding some.
+    is_the_source: bool,
+    all_stayed: bool,
+}
+
+/// Counts what stayed at or below the paths in `left`, in the scan's own unit: every file of a
+/// folder that stayed counts, since the move counted each as it staged it.
+pub(super) fn count_left_behind(files: &[FileInfo], sources: &[PathBuf], left: &HashSet<PathBuf>) -> LeftBehind {
+    let mut holding_files: HashSet<&Path> = HashSet::new();
+    let mut by_source: HashMap<PathBuf, FilesOfSource> = HashMap::new();
+    let mut stayed = 0;
+    for file in files {
+        let mut stays = false;
+        for above in file.path.ancestors().filter(|path| left.contains(*path)) {
+            holding_files.insert(above);
+            stays = true;
+        }
+        let source = top_level_source_path(file);
+        let is_the_source = source == file.path;
+        let of_source = by_source.entry(source).or_insert(FilesOfSource {
+            is_the_source,
+            all_stayed: true,
+        });
+        of_source.all_stayed &= stays;
+        stayed += usize::from(stays);
+    }
+    let outermost = |path: &Path| !path.ancestors().skip(1).any(|above| left.contains(above));
+    let mut top_level = TopLevelSkipped { files: 0, folders: 0 };
+    for source in sources {
+        match by_source.get(source) {
+            Some(files) if !files.all_stayed => {}
+            Some(files) if files.is_the_source => top_level.files += 1,
+            Some(_) => top_level.folders += 1,
+            None => top_level.folders += usize::from(left.contains(source)),
+        }
+    }
+    LeftBehind {
+        files: stayed,
+        without_files: left
+            .iter()
+            .filter(|path| !holding_files.contains(path.as_path()) && outermost(path))
+            .count(),
+        top_level,
+    }
 }
 
 /// What an engine did with ONE file it processed.
@@ -78,8 +137,8 @@ pub(super) struct FinishedSource {
 
 /// Tracks per-source-item file counts and emits when all files for a source are done.
 pub(super) struct SourceItemTracker {
-    totals: std::collections::HashMap<PathBuf, usize>,
-    processed: std::collections::HashMap<PathBuf, usize>,
+    totals: HashMap<PathBuf, usize>,
+    processed: HashMap<PathBuf, usize>,
     /// Sources at least one of whose files actually landed. A source missing
     /// here when its count completes had every file walked past.
     landed_something: HashSet<PathBuf>,
@@ -92,7 +151,7 @@ impl SourceItemTracker {
     pub(crate) fn new(files: &[FileInfo]) -> Self {
         Self {
             totals: build_source_file_counts(files),
-            processed: std::collections::HashMap::new(),
+            processed: HashMap::new(),
             landed_something: HashSet::new(),
             skipped: TopLevelSkipped { files: 0, folders: 0 },
         }

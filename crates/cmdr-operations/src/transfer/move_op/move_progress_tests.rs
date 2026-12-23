@@ -298,3 +298,103 @@ fn a_move_that_skips_everything_counts_it_as_processed() {
         );
     }
 }
+
+/// What one move of `sources` into `dst` says at its end: processed, skipped, and the picked
+/// items that landed nothing (files, folders).
+fn totals_of(
+    cross_fs: bool,
+    sources: &[PathBuf],
+    dst: &Path,
+    resolution: ConflictResolution,
+) -> (usize, usize, (usize, usize)) {
+    let engine = TestOperations::new();
+    let run = if cross_fs { run_cross_fs_move } else { run_same_fs_move };
+    let events = run(&engine, sources, dst, resolution, "totals").expect("the move ends well");
+    let complete = events.complete.lock().unwrap();
+    let top = complete[0]
+        .top_level_skipped
+        .expect("a local move says which picked items stayed");
+    (
+        complete[0].files_processed,
+        complete[0].files_skipped,
+        (top.files, top.folders),
+    )
+}
+
+/// `src` and `dst` side by side in a temp folder, for [`totals_of`].
+fn two_folders() -> (tempfile::TempDir, PathBuf, PathBuf) {
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let (src, dst) = (tmp.path().join("src"), tmp.path().join("dst"));
+    fs::create_dir_all(&src).unwrap();
+    fs::create_dir_all(&dst).unwrap();
+    (tmp, src, dst)
+}
+
+/// A picked file that stayed is told apart from one that went, whichever engine ran: the toast
+/// words "moved 1 file, skipped 1" from it, and read "moved 2 files, skipped 1".
+#[test]
+fn a_picked_file_that_stayed_counts_as_skipped_in_both_engines() {
+    for cross_fs in [false, true] {
+        let (_tmp, src, dst) = two_folders();
+        fs::write(src.join("a.txt"), b"new").unwrap();
+        fs::write(src.join("b.txt"), b"new").unwrap();
+        fs::write(dst.join("a.txt"), b"old").unwrap();
+        let sources = [src.join("a.txt"), src.join("b.txt")];
+        let totals = totals_of(cross_fs, &sources, &dst, ConflictResolution::Skip);
+        assert_eq!(totals, (2, 1, (1, 0)), "cross_fs={cross_fs}");
+    }
+}
+
+/// A skipped folder keeps all it holds, so nothing in it counts as moved.
+#[test]
+fn a_folder_that_stayed_counts_nothing_in_it_as_moved() {
+    for (cross_fs, held) in [(false, 3), (true, 3), (false, 0), (true, 0)] {
+        let (_tmp, src, dst) = two_folders();
+        fs::create_dir(src.join("d")).unwrap();
+        for file in 0..held {
+            fs::write(src.join("d").join(format!("{file}.txt")), b"new").unwrap();
+        }
+        fs::write(dst.join("d"), b"a file of that name").unwrap();
+        let (processed, skipped, top) = totals_of(cross_fs, &[src.join("d")], &dst, ConflictResolution::Skip);
+        assert_eq!(processed, skipped, "cross_fs={cross_fs}, holding {held}: nothing moved");
+        assert_eq!(
+            (skipped > 0, top),
+            (true, (0, 1)),
+            "cross_fs={cross_fs}, holding {held}"
+        );
+    }
+}
+
+/// A merge counts what stayed inside it, a whole folder there too.
+#[test]
+fn a_merge_counts_what_stayed_inside_it() {
+    for cross_fs in [false, true] {
+        let (_tmp, src, dst) = two_folders();
+        fs::create_dir_all(src.join("d/sub")).unwrap();
+        for file in ["d/new.txt", "d/taken.txt", "d/sub/1.txt", "d/sub/2.txt"] {
+            fs::write(src.join(file), b"new").unwrap();
+        }
+        fs::create_dir(dst.join("d")).unwrap();
+        fs::write(dst.join("d/taken.txt"), b"old").unwrap();
+        fs::write(dst.join("d/sub"), b"a file of that name").unwrap();
+        let totals = totals_of(cross_fs, &[src.join("d")], &dst, ConflictResolution::Skip);
+        // One drive counts the folder as one item, two count the files in it.
+        let expected = if cross_fs { (4, 3, (0, 0)) } else { (3, 2, (0, 0)) };
+        assert_eq!(totals, expected, "cross_fs={cross_fs}");
+    }
+}
+
+/// A merge that leaves every child where it was moved nothing.
+#[test]
+fn a_merge_that_moves_nothing_counts_the_folder_as_skipped() {
+    for cross_fs in [false, true] {
+        let (_tmp, src, dst) = two_folders();
+        for side in [&src, &dst] {
+            fs::create_dir(side.join("d")).unwrap();
+            fs::write(side.join("d/a.txt"), b"one").unwrap();
+            fs::write(side.join("d/b.txt"), b"two").unwrap();
+        }
+        let totals = totals_of(cross_fs, &[src.join("d")], &dst, ConflictResolution::Skip);
+        assert_eq!(totals, (2, 2, (0, 1)), "cross_fs={cross_fs}");
+    }
+}
