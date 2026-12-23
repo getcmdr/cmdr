@@ -323,13 +323,16 @@ rather than closing it.
   Homebrew, so switch this off before you run “brew uninstall”" instead (`installed_by_homebrew`, #1848).
 - **How Cmdr knows Homebrew installed it** (`homebrew.rs`). Two signs, both needed, and any doubt keeps the general
   warning: `<prefix>/Caskroom/cmdr/<version>/Cmdr.app` is a link to the running bundle (either default prefix), and the
-  bundle's `com.apple.quarantine` names "Homebrew Cask" as what downloaded it. **Why not the Caskroom alone**: somebody
-  who installed with Homebrew and later dragged a downloaded copy over it still has the Caskroom entry, linking to the
-  same path. **Why the mark survives our updates**: the updater syncs into the bundle, so the bundle folder and its
-  xattrs stay. Read off Homebrew's source (`cask/artifact/moved.rb`, `extend/os/mac/cask/quarantine.rb` at `35cfee0`,
-  2026-12-23), ❗ not yet seen on a Mac. It says no, so shows the general warning, for a custom prefix, a cleared mark
-  (`xattr -d`), and `brew install --adopt` over a hand-installed copy. A few local file reads, only while the switch is
-  on, and no process.
+  bundle's `com.apple.quarantine` names "Homebrew Cask", or nobody, as what downloaded it. **Why not the Caskroom
+  alone**: somebody who installed with Homebrew and later dragged a downloaded copy over it still has the Caskroom entry,
+  linking to the same path, but that copy's mark names their browser. **Why an empty name counts**: Homebrew asks for the
+  name, and macOS 27 drops it for a command-line tool. Both casks with a mark on a real Mac (KeyCastr, UTM) carry
+  `0181;<time>;;<uuid>`, each linked from the Caskroom to `/Applications`, and the same call from a tool of our own writes
+  the same (macOS 27.0.1, Homebrew 7.0.21, 2026-12-23). **Why the mark survives our updates**: the updater syncs into the
+  bundle, so the bundle folder and its xattrs stay. The link is `cask/artifact/moved.rb`'s, the name
+  `extend/os/mac/cask/quarantine.rb`'s (`35cfee0`, 2026-12-23). ❗ Not yet seen on Cmdr's own cask. It says no, so shows
+  the general warning, for a custom prefix, a cleared mark (`xattr -d`), and `brew install --adopt` over a hand-installed
+  copy. A few local file reads, only while the switch is on, and no process.
 - **Not the Homebrew cask.** Homebrew declined an `uninstall script` that cleared the key (no cask edits a global
   preference, and the script would also run on `brew reinstall` and `--greedy` upgrades, switching the setting off for
   people who want it). So `brew uninstall cmdr` leaves a dangling key when the switch was on, and the warning above is

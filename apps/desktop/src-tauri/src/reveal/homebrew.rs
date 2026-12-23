@@ -6,12 +6,18 @@
 //!    `<prefix>/Caskroom/cmdr/<version>/` and leaves a link in its place, to where it went.
 //!    `brew uninstall` removes that folder. So a copy in another folder than the one Homebrew
 //!    used isn't it, whatever the Caskroom holds.
-//! 2. **The app says Homebrew downloaded it**: the agent in its `com.apple.quarantine`. A copy
-//!    dragged over Homebrew's later sits at the very same path, so the link alone can't tell
-//!    them apart, but it carries the browser's name, or none. Cmdr's own updates sync into the
-//!    bundle, so they leave the mark as it was (`crate::updater`).
+//! 2. **The app's `com.apple.quarantine` is one Homebrew leaves**, naming no other app as the one
+//!    that downloaded it. A copy dragged over Homebrew's later sits at the very same path, so the
+//!    link alone can't tell them apart, but it carries the browser's name, or no mark at all.
+//!    Cmdr's own updates sync into the bundle, so they leave the mark as it was
+//!    (`crate::updater`).
 //!
-//! Both are Homebrew's own code: `cask/artifact/moved.rb` (`post_move`) and
+//! ❗ Homebrew asks macOS to write the name "Homebrew Cask", and macOS 27 leaves the name EMPTY
+//! for a command-line tool: two real cask installs, and a mark made by hand with the same call
+//! (27.0.1, Homebrew 7.0.21, 2026-12-23). So an empty name counts; asking for the name alone
+//! would never match there.
+//!
+//! The rest is Homebrew's own code: `cask/artifact/moved.rb` (`post_move`) and
 //! `extend/os/mac/cask/quarantine.rb`, read at `35cfee0` (2026-12-23). A few local file reads,
 //! no process. ❌ Not `analytics::install_channel`'s guess, which any Caskroom entry settles:
 //! this answer is told to a person as a fact.
@@ -22,7 +28,7 @@ use std::path::{Path, PathBuf};
 const CASK_TOKEN: &str = "cmdr";
 const CASK_APP: &str = "Cmdr.app";
 
-/// The name Homebrew downloads under (`kLSQuarantineAgentNameKey`).
+/// The name Homebrew asks to download under (`kLSQuarantineAgentNameKey`).
 const AGENT: &str = "Homebrew Cask";
 
 /// Whether Homebrew installed the app at `bundle`: `caskrooms` are the places to look for its
@@ -43,11 +49,13 @@ fn points_at(caskroom: &Path, bundle: &Path) -> bool {
 
 /// `0181;65f1c2a0;Homebrew\x20Cask;<uuid>`: flags, a time, the agent, an id. macOS writes the
 /// agent's space as `\x20`.
+///
+/// An older macOS keeps the name; macOS 27 writes `0181;65f1c2a0;;<uuid>`.
 fn downloaded_by_homebrew(quarantine: &[u8]) -> bool {
     std::str::from_utf8(quarantine)
         .ok()
         .and_then(|mark| mark.split(';').nth(2))
-        .is_some_and(|agent| agent.replace(r"\x20", " ") == AGENT)
+        .is_some_and(|agent| agent.is_empty() || agent.replace(r"\x20", " ") == AGENT)
 }
 
 #[cfg(test)]
@@ -56,6 +64,8 @@ mod tests {
     use crate::test_support::TestDir;
 
     const BY_HOMEBREW: &[u8] = br"01c1;65f1c2a0;Homebrew\x20Cask;0B4B8E6B-0000-0000-0000-000000000000";
+    /// macOS 27's, for the same install.
+    const BY_HOMEBREW_UNNAMED: &[u8] = b"0181;65f1c2a0;;0B4B8E6B-0000-0000-0000-000000000000";
     const BY_A_BROWSER: &[u8] = br"0083;65f1c2a0;Safari;0B4B8E6B-0000-0000-0000-000000000000";
 
     const APP: &str = "/Applications/Cmdr.app";
@@ -78,7 +88,9 @@ mod tests {
             [caskroom.clone(), none.join("Caskroom")],
             [none.join("Caskroom"), caskroom],
         ] {
-            assert!(installed(Path::new(APP), &caskrooms, Some(BY_HOMEBREW)));
+            for mark in [BY_HOMEBREW, BY_HOMEBREW_UNNAMED] {
+                assert!(installed(Path::new(APP), &caskrooms, Some(mark)), "{mark:?}");
+            }
         }
     }
 
@@ -86,7 +98,12 @@ mod tests {
     #[test]
     fn a_copy_with_no_cask_behind_it_is_not() {
         let dir = TestDir::new("reveal-brew-gone");
-        assert!(!installed(Path::new(APP), &[dir.join("Caskroom")], Some(BY_HOMEBREW)));
+        for mark in [BY_HOMEBREW, BY_HOMEBREW_UNNAMED] {
+            assert!(
+                !installed(Path::new(APP), &[dir.join("Caskroom")], Some(mark)),
+                "{mark:?}"
+            );
+        }
     }
 
     /// Homebrew's copy, and another by hand: beside it in a second Applications folder, or
@@ -100,7 +117,7 @@ mod tests {
         assert!(!installed(Path::new(APP), &caskrooms, Some(BY_A_BROWSER)));
     }
 
-    /// Unsure is a no: no mark (AirDrop, `curl`, `xattr -d`), one that can't be read, or one that
+    /// Unsure is a no: no mark (`curl`, `xattr -d`), one that can't be read, or one that
     /// names Homebrew anywhere but as the agent.
     #[test]
     fn a_copy_that_does_not_say_who_downloaded_it_is_not() {
