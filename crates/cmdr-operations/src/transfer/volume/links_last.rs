@@ -580,3 +580,6 @@ mod tests;
 #[cfg(all(test, unix))] // Undoes an extract on a real disk, by Unix node numbers.
 #[path = "links_last_undo_tests.rs"]
 mod undo_tests;
+#[cfg(all(test, windows))] // A disk that folds case by itself, and Win32's own names.
+#[path = "links_last_windows_tests.rs"]
+mod windows_tests;
