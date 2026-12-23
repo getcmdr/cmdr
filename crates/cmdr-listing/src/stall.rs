@@ -23,6 +23,7 @@ use tokio_util::sync::CancellationToken;
 
 use crate::foreign_path::{Listed, list_as_stored};
 use crate::host::MountTable;
+use crate::listing_id::ListingId;
 use crate::stalled_on::StalledOn;
 use cmdr_fs::cloud_files::OnlineOnlyFile;
 use cmdr_fs::ignore_poison::IgnorePoison;
@@ -296,7 +297,7 @@ pub(crate) struct ListingRead<'a> {
     /// A read's running tally, for the pane's "Loaded N files…" line and any
     /// phase it shows before the first entry.
     pub on_progress: Arc<dyn Fn(ListingProgress) + Send + Sync>,
-    pub listing_id: &'a str,
+    pub listing_id: &'a ListingId,
     pub volume_id: &'a VolumeId,
     /// What the hung-volume gate counts this read against: the volume that would hang
     /// with it. `volume_id` for an ordinary folder; the archive for a read inside one,
@@ -505,7 +506,7 @@ fn spawn_read(read: &ListingRead<'_>, slot: ReadSlot, beat: Arc<Beat>, cancel: C
     let volume = Arc::clone(read.volume);
     let path: AppPathBuf = read.path.to_owned();
     let report_progress = Arc::clone(&read.on_progress);
-    let listing_id = read.listing_id.to_string();
+    let listing_id = read.listing_id.clone();
     let task = read.runtime.spawn(async move {
         // Stall-probe: marker logged as the FIRST executable line inside the spawned task.
         // If `read_directory_with_progress: entry` fires but this `task started` line doesn't,

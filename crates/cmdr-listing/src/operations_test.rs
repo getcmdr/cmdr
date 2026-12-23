@@ -6,25 +6,25 @@
 
 #[test]
 fn test_cancel_listing_sets_flag() {
-    use super::testing::TestEngine;
+    use super::testing::{TestEngine, test_listing_id};
     use std::sync::Arc;
 
     let engine = TestEngine::new();
     // Create a test listing ID and state
-    let listing_id = "test-cancel-listing-12345";
+    let listing_id = test_listing_id("test-cancel-listing-12345");
     let state = engine.streaming_state();
 
     // Store it in the streaming state cache
     {
         let mut cache = engine.inner.streaming.write().unwrap();
-        cache.insert(listing_id.to_string(), Arc::clone(&state));
+        cache.insert(listing_id.clone(), Arc::clone(&state));
     }
 
     // Verify the token starts un-cancelled
     assert!(!state.cancel.is_cancelled());
 
     // Call cancel_listing
-    engine.inner.cancel_listing(listing_id);
+    engine.inner.cancel_listing(&listing_id);
 
     // Verify the token is now cancelled
     assert!(state.cancel.is_cancelled());
@@ -32,55 +32,57 @@ fn test_cancel_listing_sets_flag() {
 
 #[test]
 fn test_cancel_listing_nonexistent_does_not_panic() {
-    use super::testing::TestEngine;
+    use super::testing::{TestEngine, test_listing_id};
 
     // Should not panic when listing doesn't exist
-    TestEngine::new().inner.cancel_listing("nonexistent-listing-id");
+    TestEngine::new()
+        .inner
+        .cancel_listing(&test_listing_id("nonexistent-listing-id"));
 }
 
 #[test]
 fn test_streaming_state_lifecycle() {
-    use super::testing::TestEngine;
+    use super::testing::{TestEngine, test_listing_id};
     use std::sync::Arc;
 
     let engine = TestEngine::new();
     // Create and register a streaming state
-    let listing_id = "integration-test-lifecycle";
+    let listing_id = test_listing_id("integration-test-lifecycle");
     let state = engine.streaming_state();
 
     // Insert into cache
     {
         let mut cache = engine.inner.streaming.write().unwrap();
-        cache.insert(listing_id.to_string(), Arc::clone(&state));
+        cache.insert(listing_id.clone(), Arc::clone(&state));
     }
 
     // Verify it exists in cache
     {
         let cache = engine.inner.streaming.read().unwrap();
-        assert!(cache.contains_key(listing_id));
+        assert!(cache.contains_key(&listing_id));
     }
 
     // Cancel it
-    engine.inner.cancel_listing(listing_id);
+    engine.inner.cancel_listing(&listing_id);
     assert!(state.cancel.is_cancelled());
 
     // Cleanup (simulate what the streaming task does)
     {
         let mut cache = engine.inner.streaming.write().unwrap();
-        cache.remove(listing_id);
+        cache.remove(&listing_id);
     }
 
     // Verify it's gone
     {
         let cache = engine.inner.streaming.read().unwrap();
-        assert!(!cache.contains_key(listing_id));
+        assert!(!cache.contains_key(&listing_id));
     }
 }
 
 #[test]
 fn test_multiple_concurrent_streaming_states() {
     use super::streaming::StreamingListingState;
-    use super::testing::TestEngine;
+    use super::testing::{TestEngine, test_listing_id};
     use std::sync::Arc;
 
     let engine = TestEngine::new();
@@ -92,7 +94,7 @@ fn test_multiple_concurrent_streaming_states() {
     {
         let mut cache = engine.inner.streaming.write().unwrap();
         for (id, state) in ids.iter().zip(states.iter()) {
-            cache.insert(id.to_string(), Arc::clone(state));
+            cache.insert(test_listing_id(id), Arc::clone(state));
         }
     }
 
@@ -103,7 +105,7 @@ fn test_multiple_concurrent_streaming_states() {
     }
 
     // Cancel only the second one
-    engine.inner.cancel_listing("stream-2");
+    engine.inner.cancel_listing(&test_listing_id("stream-2"));
 
     // Verify only second is cancelled
     assert!(!states[0].cancel.is_cancelled());

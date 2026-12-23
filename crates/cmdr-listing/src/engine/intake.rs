@@ -44,8 +44,8 @@ impl Listings {
     /// packages. See [`RowFacts`].
     pub fn apply_row_facts(&self, id: &ListingId, facts: RowFacts) {
         match facts {
-            RowFacts::Tags(updates) => self.inner.apply_tags_to_listing(id.as_str(), updates),
-            RowFacts::Packages(updates) => self.inner.apply_packages_to_listing(id.as_str(), updates),
+            RowFacts::Tags(updates) => self.inner.apply_tags_to_listing(id, updates),
+            RowFacts::Packages(updates) => self.inner.apply_packages_to_listing(id, updates),
         }
     }
 
@@ -58,13 +58,13 @@ impl Listings {
         id: &ListingId,
         sizes: &[(String, IndexSizes)],
     ) -> Result<usize, ListingLookupError> {
-        self.inner.update_index_sizes(id.as_str(), sizes)
+        self.inner.update_index_sizes(id, sizes)
     }
 
     /// Asks the host's index again about every folder of `id`, with no engine
     /// lock held while it answers.
     pub fn refresh_index_sizes(&self, id: &ListingId) {
-        self.inner.enrich_index_sizes(id.as_str());
+        self.inner.enrich_index_sizes(id);
     }
 
     /// Re-reads every listing on `volume_id` in the spelling its volume serves

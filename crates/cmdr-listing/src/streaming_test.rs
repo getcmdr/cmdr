@@ -3,6 +3,8 @@
 //! Each test reads through an engine of its own: volumes it registered,
 //! reports recorded, foreground holds counted.
 
+use crate::listing_id::ListingId;
+use crate::testing::unique_listing_id;
 use cmdr_fs::app_path::AppPath;
 use std::future::Future;
 use std::pin::Pin;
@@ -14,7 +16,6 @@ use crate::Listings;
 use crate::testing::StreamingListingState;
 use crate::testing::{TestEngine, TestListingGuard, request};
 use cmdr_fs::entry::FileEntry;
-use cmdr_fs::testing::unique_test_id;
 use cmdr_fs::testing::wait_until_async;
 use cmdr_fs::volume::{InMemoryVolume, ListingProgress, Volume, VolumeError};
 
@@ -41,7 +42,7 @@ fn register_test_volume(engine: &TestEngine, volume_id: &str, entries: Vec<FileE
 async fn test_streaming_list_populates_cache() {
     let engine = TestEngine::new();
     let volume_id = &format!("test-cache-{}", uuid::Uuid::new_v4());
-    let listing = TestListingGuard::adopt(&engine, unique_test_id("streaming-cache"));
+    let listing = TestListingGuard::adopt(&engine, unique_listing_id("streaming-cache"));
 
     let entries = vec![
         test_entry("photos", true),
@@ -76,7 +77,7 @@ async fn test_streaming_list_populates_cache() {
 async fn test_streaming_list_emits_opening_and_complete() {
     let engine = TestEngine::new();
     let volume_id = &format!("test-events-{}", uuid::Uuid::new_v4());
-    let listing = TestListingGuard::adopt(&engine, unique_test_id("streaming-events"));
+    let listing = TestListingGuard::adopt(&engine, unique_listing_id("streaming-events"));
 
     register_test_volume(&engine, volume_id, vec![test_entry("file.txt", false)]);
 
@@ -89,11 +90,11 @@ async fn test_streaming_list_emits_opening_and_complete() {
 
     let opening = sink.opening.lock().unwrap();
     assert_eq!(opening.len(), 1);
-    assert_eq!(opening[0], listing.id());
+    assert_eq!(&opening[0], listing.id());
 
     let complete = sink.complete.lock().unwrap();
     assert_eq!(complete.len(), 1);
-    assert_eq!(complete[0].0, listing.id());
+    assert_eq!(&complete[0].0, listing.id());
 
     let read_complete = sink.read_complete.lock().unwrap();
     assert_eq!(read_complete.len(), 1);
@@ -107,7 +108,7 @@ async fn test_streaming_list_emits_opening_and_complete() {
 async fn test_streaming_list_cancellation() {
     let engine = TestEngine::new();
     let volume_id = &format!("test-cancel-{}", uuid::Uuid::new_v4());
-    let listing = TestListingGuard::adopt(&engine, unique_test_id("streaming-cancel"));
+    let listing = TestListingGuard::adopt(&engine, unique_listing_id("streaming-cancel"));
 
     register_test_volume(&engine, volume_id, vec![test_entry("file.txt", false)]);
 
@@ -124,7 +125,7 @@ async fn test_streaming_list_cancellation() {
     // Cancelled event should be emitted
     let cancelled = sink.cancelled.lock().unwrap();
     assert_eq!(cancelled.len(), 1);
-    assert_eq!(cancelled[0], listing.id());
+    assert_eq!(&cancelled[0], listing.id());
 
     // No entries cached
     assert!(!listing.is_cached());
@@ -136,7 +137,7 @@ async fn test_streaming_list_cancellation() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn test_streaming_list_volume_not_found() {
     let engine = TestEngine::new();
-    let listing = TestListingGuard::adopt(&engine, unique_test_id("streaming-notfound"));
+    let listing = TestListingGuard::adopt(&engine, unique_listing_id("streaming-notfound"));
     let volume_id = &format!("nonexistent-volume-{}", uuid::Uuid::new_v4());
 
     let state = engine.streaming_state();
@@ -156,7 +157,7 @@ async fn test_streaming_list_volume_not_found() {
 async fn test_streaming_list_on_a_volume_nobody_connected_is_not_connected() {
     let engine = TestEngine::new();
     engine.volumes.not_connected("saved-server");
-    let listing = TestListingGuard::adopt(&engine, unique_test_id("streaming-not-connected"));
+    let listing = TestListingGuard::adopt(&engine, unique_listing_id("streaming-not-connected"));
 
     let result = engine
         .read_with(&engine.streaming_state(), &request(listing.id(), "saved-server", "/"))
@@ -169,7 +170,7 @@ async fn test_streaming_list_on_a_volume_nobody_connected_is_not_connected() {
 async fn test_streaming_list_empty_directory() {
     let engine = TestEngine::new();
     let volume_id = &format!("test-empty-{}", uuid::Uuid::new_v4());
-    let listing = TestListingGuard::adopt(&engine, unique_test_id("streaming-empty"));
+    let listing = TestListingGuard::adopt(&engine, unique_listing_id("streaming-empty"));
 
     register_test_volume(&engine, volume_id, vec![]);
 
@@ -201,7 +202,7 @@ async fn a_foreign_spelling_lands_the_listing_on_the_stored_path() {
     let stored = "/fot\u{f3}k";
     let foreign = "/foto\u{301}k";
     let volume_id = &format!("test-spelling-{}", uuid::Uuid::new_v4());
-    let listing = TestListingGuard::adopt(&engine, unique_test_id("streaming-spelling"));
+    let listing = TestListingGuard::adopt(&engine, unique_listing_id("streaming-spelling"));
     let inner = InMemoryVolume::new("Share");
     inner.create_directory(crate::testing::app(stored)).await.unwrap();
     inner
@@ -228,7 +229,7 @@ async fn a_foreign_spelling_lands_the_listing_on_the_stored_path() {
     let stored_paths = sink.stored_paths.lock().unwrap();
     assert_eq!(
         *stored_paths,
-        vec![(listing.id().to_string(), Some(crate::testing::app(stored).to_owned()))],
+        vec![(listing.id().clone(), Some(crate::testing::app(stored).to_owned()))],
         "the pane must learn the stored spelling"
     );
 }
@@ -361,7 +362,7 @@ const FLAG_FLIPS_WITHIN: std::time::Duration = std::time::Duration::from_secs(2)
 async fn test_cancel_unwinds_the_listing_instead_of_aborting_it() {
     let engine = TestEngine::new();
     let volume_id = &format!("test-coop-{}", uuid::Uuid::new_v4());
-    let listing = TestListingGuard::adopt(&engine, unique_test_id("streaming-coop"));
+    let listing = TestListingGuard::adopt(&engine, unique_listing_id("streaming-coop"));
 
     let volume = Arc::new(CooperativeCancelVolume::new());
     let started = Arc::clone(&volume.started);
@@ -378,7 +379,7 @@ async fn test_cancel_unwinds_the_listing_instead_of_aborting_it() {
         let engine = Listings::clone(&engine);
         let state = Arc::clone(&state);
         let volume_id = volume_id.clone();
-        let listing_id = listing.id().to_string();
+        let listing_id = listing.id().clone();
         tokio::spawn(async move { engine.read_with(&state, &request(&listing_id, &volume_id, "/")).await })
     };
 
@@ -418,7 +419,7 @@ async fn test_cancel_unwinds_the_listing_instead_of_aborting_it() {
 async fn a_listing_holds_a_foreground_lease_for_its_whole_duration() {
     let engine = TestEngine::new();
     let volume_id = &format!("test-lease-{}", uuid::Uuid::new_v4());
-    let listing = TestListingGuard::adopt(&engine, unique_test_id("streaming-lease"));
+    let listing = TestListingGuard::adopt(&engine, unique_listing_id("streaming-lease"));
 
     let volume = Arc::new(CooperativeCancelVolume::new());
     let started = Arc::clone(&volume.started);
@@ -433,7 +434,7 @@ async fn a_listing_holds_a_foreground_lease_for_its_whole_duration() {
         let engine = Listings::clone(&engine);
         let state = Arc::clone(&state);
         let volume_id = volume_id.clone();
-        let listing_id = listing.id().to_string();
+        let listing_id = listing.id().clone();
         tokio::spawn(async move { engine.read_with(&state, &request(&listing_id, &volume_id, "/")).await })
     };
 
@@ -471,7 +472,7 @@ async fn a_listing_holds_a_foreground_lease_for_its_whole_duration() {
 async fn a_listing_that_fails_gives_its_lease_back() {
     let engine = TestEngine::new();
     let volume_id = &format!("test-lease-missing-{}", uuid::Uuid::new_v4());
-    let listing = TestListingGuard::adopt(&engine, unique_test_id("streaming-lease-error"));
+    let listing = TestListingGuard::adopt(&engine, unique_listing_id("streaming-lease-error"));
 
     let state = engine.streaming_state();
     let result = engine.read_with(&state, &request(listing.id(), volume_id, "/")).await;
@@ -486,15 +487,15 @@ async fn a_listing_that_fails_gives_its_lease_back() {
 async fn two_concurrent_listings_on_one_volume_both_have_to_finish() {
     let engine = TestEngine::new();
     let volume_id = &format!("test-lease-pair-{}", uuid::Uuid::new_v4());
-    let left = TestListingGuard::adopt(&engine, unique_test_id("streaming-lease-left"));
-    let right = TestListingGuard::adopt(&engine, unique_test_id("streaming-lease-right"));
+    let left = TestListingGuard::adopt(&engine, unique_listing_id("streaming-lease-left"));
+    let right = TestListingGuard::adopt(&engine, unique_listing_id("streaming-lease-right"));
 
     let volume = Arc::new(CooperativeCancelVolume::new());
     engine
         .volumes
         .register(volume_id, Arc::clone(&volume) as Arc<dyn Volume>);
 
-    let spawn_listing = |listing_id: String, state: Arc<StreamingListingState>| {
+    let spawn_listing = |listing_id: ListingId, state: Arc<StreamingListingState>| {
         let volume_id = volume_id.clone();
         let engine = Listings::clone(&engine);
         tokio::spawn(async move { engine.read_with(&state, &request(&listing_id, &volume_id, "/")).await })
@@ -502,8 +503,8 @@ async fn two_concurrent_listings_on_one_volume_both_have_to_finish() {
 
     let left_state = engine.streaming_state();
     let right_state = engine.streaming_state();
-    let left_read = spawn_listing(left.id().to_string(), Arc::clone(&left_state));
-    let right_read = spawn_listing(right.id().to_string(), Arc::clone(&right_state));
+    let left_read = spawn_listing(left.id().clone(), Arc::clone(&left_state));
+    let right_read = spawn_listing(right.id().clone(), Arc::clone(&right_state));
 
     wait_until_async(FLAG_FLIPS_WITHIN, "both listings to take their leases", || {
         engine.leases.held() == 2
@@ -530,7 +531,7 @@ async fn two_concurrent_listings_on_one_volume_both_have_to_finish() {
 async fn dropping_the_listing_task_mid_flight_gives_the_lease_back() {
     let engine = TestEngine::new();
     let volume_id = &format!("test-lease-dropped-{}", uuid::Uuid::new_v4());
-    let listing = TestListingGuard::adopt(&engine, unique_test_id("streaming-lease-dropped"));
+    let listing = TestListingGuard::adopt(&engine, unique_listing_id("streaming-lease-dropped"));
 
     let volume = Arc::new(CooperativeCancelVolume::new());
     let started = Arc::clone(&volume.started);
@@ -542,7 +543,7 @@ async fn dropping_the_listing_task_mid_flight_gives_the_lease_back() {
     let read = {
         let engine = Listings::clone(&engine);
         let volume_id = volume_id.clone();
-        let listing_id = listing.id().to_string();
+        let listing_id = listing.id().clone();
         tokio::spawn(async move { engine.read_with(&state, &request(&listing_id, &volume_id, "/")).await })
     };
 

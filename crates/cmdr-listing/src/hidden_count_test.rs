@@ -11,11 +11,11 @@
 //! Every diff test holds the listing's flush, so "nothing queued" is an answer,
 //! not a race lost to the 50 ms timer.
 
+use crate::testing::unique_listing_id;
 use std::sync::Arc;
 
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::ignore_poison::IgnorePoison;
-use cmdr_fs::testing::unique_test_id;
 use cmdr_fs::volume::{InMemoryVolume, RoutedKind, Volume};
 
 use super::diff::DirectoryDiffBatch;
@@ -91,7 +91,7 @@ fn counts(listing: &TestListingGuard) -> Vec<(usize, usize, usize)> {
 async fn list(entries: Vec<FileEntry>, include_hidden: bool) -> (TestEngine, TestListingGuard) {
     let volume: Arc<dyn Volume> = Arc::new(InMemoryVolume::with_entries("Hidden", entries));
     let engine = TestEngine::builder().volume("hidden", volume).build();
-    let listing = TestListingGuard::adopt(&engine, unique_test_id("hidden-count"));
+    let listing = TestListingGuard::adopt(&engine, unique_listing_id("hidden-count"));
     let mut asked = request(listing.id(), "hidden", "/");
     asked.include_hidden = include_hidden;
     read_to_end(&engine, &asked).await.expect("the listing lands");
@@ -107,11 +107,11 @@ async fn a_folder_of_only_hidden_items_completes_with_their_count() {
     let (engine, listing) = list(vec![root_entry(".git", true), root_entry(".gitignore", false)], false).await;
     assert_eq!(
         engine.events.complete.lock_ignore_poison().as_slice(),
-        [(listing.id().to_string(), 0)]
+        [(listing.id().clone(), 0)]
     );
     assert_eq!(
         engine.events.hidden_counts.lock_ignore_poison().as_slice(),
-        [(listing.id().to_string(), 2)]
+        [(listing.id().clone(), 2)]
     );
 }
 
@@ -124,7 +124,7 @@ async fn a_volume_root_of_only_hidden_items_did_not_come_back_empty() {
     let (engine, listing) = list(vec![root_entry(".DS_Store", false)], false).await;
     assert_eq!(
         engine.events.empty_at_volume_root.lock_ignore_poison().as_slice(),
-        [(listing.id().to_string(), false)]
+        [(listing.id().clone(), false)]
     );
 }
 
@@ -133,7 +133,7 @@ async fn a_volume_root_with_nothing_at_all_came_back_empty() {
     let (engine, listing) = list(Vec::new(), false).await;
     assert_eq!(
         engine.events.empty_at_volume_root.lock_ignore_poison().as_slice(),
-        [(listing.id().to_string(), true)]
+        [(listing.id().clone(), true)]
     );
 }
 
@@ -151,13 +151,13 @@ async fn an_empty_archive_root_is_not_its_drives_root() {
         .volume("drive", drive)
         .routed("drive", boundary, archive, RoutedKind::Archive)
         .build();
-    let listing = TestListingGuard::adopt(&engine, unique_test_id("empty-archive"));
+    let listing = TestListingGuard::adopt(&engine, unique_listing_id("empty-archive"));
     read_to_end(&engine, &request(listing.id(), "drive", "/empty.zip"))
         .await
         .expect("the listing lands");
     assert_eq!(
         engine.events.empty_at_volume_root.lock_ignore_poison().as_slice(),
-        [(listing.id().to_string(), false)]
+        [(listing.id().clone(), false)]
     );
 }
 
@@ -167,14 +167,14 @@ async fn a_folder_with_rows_or_hidden_files_shown_completes_with_no_count() {
     let (engine, listing) = list(mixed, false).await;
     assert_eq!(
         engine.events.hidden_counts.lock_ignore_poison().as_slice(),
-        [(listing.id().to_string(), 0)],
+        [(listing.id().clone(), 0)],
         "counted only while the pane shows no rows"
     );
 
     let (engine, listing) = list(vec![root_entry(".git", true)], true).await;
     assert_eq!(
         engine.events.hidden_counts.lock_ignore_poison().as_slice(),
-        [(listing.id().to_string(), 0)],
+        [(listing.id().clone(), 0)],
         "nothing is hidden with hidden files shown"
     );
 }

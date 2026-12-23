@@ -17,6 +17,7 @@ use cmdr_fs::ignore_poison::RwLockIgnorePoison;
 use cmdr_fs::volume::{Volume, VolumeError};
 
 use crate::Inner;
+use crate::listing_id::ListingId;
 use crate::patch_log::{Observed, Owed, Recheck};
 use crate::rt::{now, time};
 
@@ -47,7 +48,7 @@ enum Seen {
 
 impl Inner {
     /// Settles what a landing read owed (`Recheck`), with no lock held.
-    pub(crate) async fn settle_patches(self: &Arc<Self>, listing_id: &str, recheck: Recheck) -> Settled {
+    pub(crate) async fn settle_patches(self: &Arc<Self>, listing_id: &ListingId, recheck: Recheck) -> Settled {
         let owed = match recheck {
             Recheck::Nothing => return Settled::Done,
             Recheck::Reread => return self.reread_once_more(listing_id).await,
@@ -67,7 +68,7 @@ impl Inner {
             None => owed.iter().map(|_| Seen::Unknown).collect(),
             Some(volume) if volume.stat_lists_the_parent() => {
                 drop(check);
-                self.spawn_full_refresh(volume_id, dir, vec![listing_id.to_owned()]);
+                self.spawn_full_refresh(volume_id, dir, vec![listing_id.clone()]);
                 return Settled::Done;
             }
             Some(volume) => {
@@ -128,7 +129,7 @@ impl Inner {
 
     /// One more full re-read of `listing_id`, for a landing that owed more than
     /// a check can settle.
-    async fn reread_once_more(self: &Arc<Self>, listing_id: &str) -> Settled {
+    async fn reread_once_more(self: &Arc<Self>, listing_id: &ListingId) -> Settled {
         let Some((volume_id, dir)) = self.get_listing_volume_id_and_path(listing_id) else {
             return Settled::Done;
         };
@@ -136,14 +137,14 @@ impl Inner {
             return Settled::NeedsHostRead;
         }
         log::debug!(target: "listing", "listing {listing_id}: a re-read owes more than a check, reading again");
-        self.spawn_full_refresh(volume_id, dir, vec![listing_id.to_owned()]);
+        self.spawn_full_refresh(volume_id, dir, vec![listing_id.clone()]);
         Settled::Done
     }
 
     /// The path to stat for each owed name: the listing's own row when it holds
     /// one by that name (so the stat goes through the row's spelling), else the
     /// patch's.
-    fn check_paths(&self, listing_id: &str, owed: &[Owed]) -> Vec<Option<String>> {
+    fn check_paths(&self, listing_id: &ListingId, owed: &[Owed]) -> Vec<Option<String>> {
         let wanted: HashSet<&str> = owed.iter().map(|owed| owed.name.as_str()).collect();
         let held: HashMap<String, String> = {
             let cache = self.cache.read_ignore_poison();

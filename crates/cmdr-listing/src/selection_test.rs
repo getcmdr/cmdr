@@ -29,14 +29,12 @@ fn a_watcher_insert_above_the_selection_refuses_the_entries_of_the_old_rows() {
     listing.engine().inner.notify_added(listing.id(), entry("bravo.txt"));
 
     assert!(matches!(
-        listing
-            .engine()
-            .selection_entries(&listing.listing_id(), false, &[1], 0),
+        listing.engine().selection_entries(listing.id(), false, &[1], 0),
         Err(ListingLookupError::Changed { .. })
     ));
     let names: Vec<String> = listing
         .engine()
-        .selection_entries(&listing.listing_id(), false, &[2], 1)
+        .selection_entries(listing.id(), false, &[2], 1)
         .unwrap()
         .into_iter()
         .map(|entry| entry.name.wire().into_owned())
@@ -48,9 +46,7 @@ fn a_watcher_insert_above_the_selection_refuses_the_entries_of_the_old_rows() {
 fn the_entries_of_a_selection_row_past_the_end_are_refused() {
     let listing = pane("selection-entries-past-end");
     assert!(matches!(
-        listing
-            .engine()
-            .selection_entries(&listing.listing_id(), false, &[2], 0),
+        listing.engine().selection_entries(listing.id(), false, &[2], 0),
         Err(ListingLookupError::Changed { .. })
     ));
 }
@@ -59,7 +55,7 @@ fn the_entries_of_a_selection_row_past_the_end_are_refused() {
 fn the_entries_read_under_the_other_hidden_files_setting_are_refused() {
     let listing = pane("selection-entries-hidden");
     assert!(matches!(
-        listing.engine().selection_entries(&listing.listing_id(), true, &[0], 0),
+        listing.engine().selection_entries(listing.id(), true, &[0], 0),
         Err(ListingLookupError::Changed { .. })
     ));
 }
@@ -87,7 +83,7 @@ fn delete_pane(tag: &str) -> TestListingGuard {
 fn rows_of(listing: &TestListingGuard, names: &[&str]) -> Vec<usize> {
     let rows = listing
         .engine()
-        .file_range(&listing.listing_id(), RowSpan { start: 0, count: 100 }, false)
+        .file_range(listing.id(), RowSpan { start: 0, count: 100 }, false)
         .unwrap();
     names
         .iter()
@@ -101,7 +97,7 @@ fn a_delete_selection_names_every_selected_row_and_lists_only_the_preview() {
     let selection = listing
         .engine()
         .delete_selection(
-            &listing.listing_id(),
+            listing.id(),
             false,
             &rows_of(&listing, &["echo.txt", "alpha.txt", "bravo", "charlie"]),
             0,
@@ -132,7 +128,7 @@ fn a_delete_selection_carries_every_items_size_or_none() {
     let all_sized = listing
         .engine()
         .delete_selection(
-            &listing.listing_id(),
+            listing.id(),
             false,
             &rows_of(&listing, &["alpha.txt", "bravo", "delta.txt"]),
             0,
@@ -145,13 +141,7 @@ fn a_delete_selection_carries_every_items_size_or_none() {
     // since trash pairs sizes with sources by position.
     let one_missing = listing
         .engine()
-        .delete_selection(
-            &listing.listing_id(),
-            false,
-            &rows_of(&listing, &["alpha.txt", "charlie"]),
-            0,
-            1,
-        )
+        .delete_selection(listing.id(), false, &rows_of(&listing, &["alpha.txt", "charlie"]), 0, 1)
         .unwrap();
     assert_eq!(one_missing.item_sizes, None);
 }
@@ -161,15 +151,11 @@ fn a_delete_selection_of_old_rows_is_refused() {
     let listing = delete_pane("delete-selection-insert");
     listing.engine().inner.notify_added(listing.id(), entry("aardvark.txt"));
     assert!(matches!(
-        listing
-            .engine()
-            .delete_selection(&listing.listing_id(), false, &[0], 0, 10),
+        listing.engine().delete_selection(listing.id(), false, &[0], 0, 10),
         Err(ListingLookupError::Changed { .. })
     ));
     assert!(matches!(
-        listing
-            .engine()
-            .delete_selection(&listing.listing_id(), false, &[9], 1, 10),
+        listing.engine().delete_selection(listing.id(), false, &[9], 1, 10),
         Err(ListingLookupError::Changed { .. })
     ));
 }

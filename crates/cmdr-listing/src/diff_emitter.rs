@@ -30,7 +30,7 @@ struct PendingDiff {
 
 /// One engine's committed diff batches, per listing, waiting for their flush.
 pub(crate) struct DiffQueue {
-    pending: Mutex<HashMap<String, PendingDiff>>,
+    pending: Mutex<HashMap<ListingId, PendingDiff>>,
     /// Where a flush reports.
     events: Arc<dyn ListingEvents>,
     /// Where the flush timer runs.
@@ -48,12 +48,12 @@ impl DiffQueue {
 
     /// Takes an already stamped transition while its producer holds the cache
     /// write lock: private, so only [`Publish`] reaches it.
-    fn enqueue(self: &Arc<Self>, listing_id: &str, batch: DirectoryDiffBatch) {
+    fn enqueue(self: &Arc<Self>, listing_id: &ListingId, batch: DirectoryDiffBatch) {
         // Projection changes can advance a revision with no rows affected (a scratch
         // dotfile while hidden files are off). Clients still need that revision link.
         let needs_schedule = {
             let mut pending = self.pending.lock_ignore_poison();
-            let entry = pending.entry(listing_id.to_string()).or_default();
+            let entry = pending.entry(listing_id.clone()).or_default();
             entry.batches.push(batch);
             if entry.flush_scheduled {
                 false
@@ -63,7 +63,7 @@ impl DiffQueue {
             }
         };
         if needs_schedule {
-            let lid = listing_id.to_string();
+            let lid = listing_id.clone();
             // A strong handle: the task ends after one flush window.
             let queue = Arc::clone(self);
             self.runtime.spawn(async move {
@@ -75,11 +75,11 @@ impl DiffQueue {
 
     /// Under the cache write lock, when replacing a row space or ending a
     /// listing: private, so only [`Publish`] and [`CacheWrite::remove`] reach it.
-    fn drop_pending(&self, listing_id: &str) {
+    fn drop_pending(&self, listing_id: &ListingId) {
         self.pending.lock_ignore_poison().remove(listing_id);
     }
 
-    pub(crate) fn take_pending(&self, listing_id: &str) -> Vec<DirectoryDiffBatch> {
+    pub(crate) fn take_pending(&self, listing_id: &ListingId) -> Vec<DirectoryDiffBatch> {
         let mut pending = self.pending.lock_ignore_poison();
         let Some(entry) = pending.get_mut(listing_id) else {
             return Vec::new();
@@ -88,17 +88,17 @@ impl DiffQueue {
         std::mem::take(&mut entry.batches)
     }
 
-    pub(crate) fn flush(&self, listing_id: &str) {
+    pub(crate) fn flush(&self, listing_id: &ListingId) {
         let batches = self.take_pending(listing_id);
         if batches.is_empty() {
             return;
         }
-        self.events.diff(&ListingId::new(listing_id), batches);
+        self.events.diff(listing_id, batches);
     }
 
     #[cfg(feature = "playwright-e2e")]
     pub(crate) fn flush_all_pending(&self) {
-        let ids: Vec<String> = self.pending.lock_ignore_poison().keys().cloned().collect();
+        let ids: Vec<ListingId> = self.pending.lock_ignore_poison().keys().cloned().collect();
         for id in ids {
             self.flush(&id);
         }
@@ -107,17 +107,17 @@ impl DiffQueue {
     /// Marks `listing_id`'s flush as already scheduled, so a test reads its
     /// queue without racing the flush timer.
     #[cfg(any(test, feature = "testing"))]
-    pub(crate) fn hold(&self, listing_id: &str) {
+    pub(crate) fn hold(&self, listing_id: &ListingId) {
         self.pending
             .lock_ignore_poison()
-            .entry(listing_id.to_string())
+            .entry(listing_id.clone())
             .or_default()
             .flush_scheduled = true;
     }
 
     /// Every batch `listing_id` has waiting, oldest first.
     #[cfg(any(test, feature = "testing"))]
-    pub(crate) fn pending_batches(&self, listing_id: &str) -> Vec<DirectoryDiffBatch> {
+    pub(crate) fn pending_batches(&self, listing_id: &ListingId) -> Vec<DirectoryDiffBatch> {
         self.pending
             .lock_ignore_poison()
             .get(listing_id)
@@ -130,14 +130,14 @@ impl DiffQueue {
 ///
 /// Generic over what the cache holds so this module needn't name a listing.
 pub(crate) struct CacheWrite<'a, V> {
-    cache: RwLockWriteGuard<'a, HashMap<String, V>>,
+    cache: RwLockWriteGuard<'a, HashMap<ListingId, V>>,
     diffs: &'a Arc<DiffQueue>,
 }
 
 impl<'a, V> CacheWrite<'a, V> {
     /// Takes `cache`'s write lock, with the right to publish to `diffs`. The
     /// cache first, then (inside each publish) the queue: the one lock order.
-    pub(crate) fn lock(cache: &'a RwLock<HashMap<String, V>>, diffs: &'a Arc<DiffQueue>) -> Self {
+    pub(crate) fn lock(cache: &'a RwLock<HashMap<ListingId, V>>, diffs: &'a Arc<DiffQueue>) -> Self {
         Self {
             cache: cache.write_ignore_poison(),
             diffs,
@@ -146,7 +146,7 @@ impl<'a, V> CacheWrite<'a, V> {
 
     /// The listing under `listing_id` to change, and the right to publish what
     /// changed, which lives no longer than this lock.
-    pub(crate) fn get_mut(&mut self, listing_id: &str) -> Option<(&mut V, Publish<'_>)> {
+    pub(crate) fn get_mut(&mut self, listing_id: &ListingId) -> Option<(&mut V, Publish<'_>)> {
         let diffs = self.diffs;
         self.cache
             .get_mut(listing_id)
@@ -154,7 +154,7 @@ impl<'a, V> CacheWrite<'a, V> {
     }
 
     /// Removes a listing and drops its pending batches, in one acquisition.
-    pub(crate) fn remove(&mut self, listing_id: &str) -> Option<V> {
+    pub(crate) fn remove(&mut self, listing_id: &ListingId) -> Option<V> {
         let removed = self.cache.remove(listing_id);
         self.diffs.drop_pending(listing_id);
         removed
@@ -169,7 +169,7 @@ impl<'a, V> CacheWrite<'a, V> {
 }
 
 impl<V> Deref for CacheWrite<'_, V> {
-    type Target = HashMap<String, V>;
+    type Target = HashMap<ListingId, V>;
 
     fn deref(&self) -> &Self::Target {
         &self.cache
@@ -184,13 +184,13 @@ pub(crate) struct Publish<'a> {
 
 impl Publish<'_> {
     /// Queues a stamped transition for the next coalesced flush.
-    pub(crate) fn enqueue(&self, listing_id: &str, batch: DirectoryDiffBatch) {
+    pub(crate) fn enqueue(&self, listing_id: &ListingId, batch: DirectoryDiffBatch) {
         self.diffs.enqueue(listing_id, batch);
     }
 
     /// Drops `listing_id`'s pending batches: its row space was just replaced,
     /// so they speak a space the pane no longer has.
-    pub(crate) fn drop_pending(&self, listing_id: &str) {
+    pub(crate) fn drop_pending(&self, listing_id: &ListingId) {
         self.diffs.drop_pending(listing_id);
     }
 }

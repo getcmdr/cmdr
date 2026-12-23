@@ -29,7 +29,7 @@ use crate::host::{
     MountTable, ReadingLocale, TagReader, Unregistered,
 };
 use crate::streaming::StreamingListingState;
-use crate::{ListingRequest, Listings};
+use crate::{ListingId, ListingRequest, Listings};
 
 /// A [`Listings`] a test builds for itself, with every seam it set answered
 /// by a fake the test can read back. Derefs to the engine.
@@ -92,7 +92,7 @@ impl Listings {
         let result = self.read_with(state, request).await;
         crate::streaming::report_failure(
             self.inner.events.as_ref(),
-            request.id.as_str(),
+            &request.id,
             &request.volume_id,
             &request.path,
             result,
@@ -127,10 +127,10 @@ pub async fn read_to_end(engine: &Listings, request: &ListingRequest) -> Result<
 ///
 /// `path` is canonical app text (`/`, `/dir`); anything else panics, so a
 /// cell can't silently list a different path.
-pub fn request(id: &str, volume_id: &str, path: &str) -> ListingRequest {
-    use crate::{DirectorySortMode, ListingId, SortColumn, SortOrder};
+pub fn request(id: &ListingId, volume_id: &str, path: &str) -> ListingRequest {
+    use crate::{DirectorySortMode, SortColumn, SortOrder};
     ListingRequest {
-        id: ListingId::new(id),
+        id: id.clone(),
         volume_id: test_volume_id(volume_id),
         path: app_text(path),
         include_hidden: true,
@@ -143,12 +143,12 @@ pub fn request(id: &str, volume_id: &str, path: &str) -> ListingRequest {
 
 /// Holds `listing_id`'s diffs on `engine` until the test reads them, so a test
 /// sees what a mutation published before the 50 ms flush sends it.
-pub fn hold_diffs(engine: &Listings, listing_id: &str) {
+pub fn hold_diffs(engine: &Listings, listing_id: &ListingId) {
     engine.inner.diffs.hold(listing_id);
 }
 
 /// Every change `listing_id` has waiting on `engine`, oldest first.
-pub fn pending_changes(engine: &Listings, listing_id: &str) -> Vec<crate::DiffChange> {
+pub fn pending_changes(engine: &Listings, listing_id: &ListingId) -> Vec<crate::DiffChange> {
     engine
         .inner
         .diffs
@@ -169,7 +169,7 @@ pub fn collator_for(locale: &str) -> Arc<crate::NameCollator> {
 #[cfg(test)]
 pub(crate) fn replace_entries(
     engine: &Listings,
-    listing_id: &str,
+    listing_id: &ListingId,
     prepared: crate::pipeline::Prepared,
 ) -> crate::RefreshOutcome {
     let generation = engine.inner.next_read_generation();
@@ -181,7 +181,7 @@ pub(crate) fn replace_entries(
 /// started just now.
 pub fn publish_replacement(
     engine: &Listings,
-    listing_id: &str,
+    listing_id: &ListingId,
     entries: Vec<cmdr_fs::entry::FileEntry>,
     overlay_rows: usize,
 ) {
@@ -198,10 +198,10 @@ pub fn publish_replacement(
 /// One `FullRefresh` of `path` on `volume_id`, as a watcher event drives it,
 /// landing on `listing_id` (sorted the listing's own way), awaited to its end:
 /// what a refresh does to a listing, without waiting on a spawn.
-pub async fn full_refresh(engine: &Listings, volume_id: &str, path: &AppPath, listing_id: &str) {
+pub async fn full_refresh(engine: &Listings, volume_id: &str, path: &AppPath, listing_id: &ListingId) {
     engine
         .inner
-        .notify_full_refresh(test_volume_id(volume_id), path.to_owned(), vec![listing_id.to_string()])
+        .notify_full_refresh(test_volume_id(volume_id), path.to_owned(), vec![listing_id.clone()])
         .await;
 }
 

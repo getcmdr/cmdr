@@ -4,8 +4,8 @@
 //! These drive the per-listing half, `publish_replacement`, directly; the arm
 //! that finds the listings is `caching_test.rs`'s.
 use super::testing::{TestEngine, TestListing, pending_changes, publish_replacement};
+use crate::testing::unique_listing_id;
 use cmdr_fs::entry::FileEntry;
-use cmdr_fs::testing::unique_test_id;
 use cmdr_sort::{DirectorySortMode, SortColumn, SortOrder};
 
 /// Creates a minimal test entry.
@@ -111,7 +111,7 @@ fn a_replacement_for_a_listing_that_closed_is_silent() {
     let engine = TestEngine::new();
     publish_replacement(
         &engine,
-        &unique_test_id("replaced-gone"),
+        &unique_listing_id("replaced-gone"),
         vec![make_entry("x.txt", false, Some(1))],
         0,
     );

@@ -190,7 +190,7 @@ async fn test_handle_directory_change_refreshes_from_volume() {
         .entries(vec![make_entry_in("x.txt", "/testdir", Some(100))])
         .insert(crate::listing_host::listings(), "watcher-hdc");
 
-    handle_directory_change(listing.id()).await;
+    handle_directory_change(listing.id().as_str()).await;
 
     // Assert: cache now has both X and Y
     let names = listing.entry_names();
@@ -237,7 +237,7 @@ async fn test_handle_directory_change_detects_new_entries() {
         .unwrap();
 
     // Trigger re-read
-    handle_directory_change(listing.id()).await;
+    handle_directory_change(listing.id().as_str()).await;
 
     // Assert: cache now has A and B
     let names = listing.entry_names();
@@ -558,7 +558,7 @@ fn rewrite_a_dotfile_beside_a_visible_file(
     std::fs::write(&dotfile, b"ls\ncd ~\n").expect("scratch dir is writable");
     // In the app spelling `translate` hands the handler (`C:/…` on Windows, the path itself elsewhere).
     let dotfile = cmdr_local::reading::listing_spelling_of(&dotfile);
-    handle_directory_change_incremental(listing.id(), vec![ListingChange::Content(dotfile)]);
+    handle_directory_change_incremental(listing.id().as_str(), vec![ListingChange::Content(dotfile)]);
     (scratch, listing)
 }
 

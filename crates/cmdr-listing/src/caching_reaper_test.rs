@@ -12,6 +12,8 @@
 //! Every sweep here is scoped to the ids the test names, the way the reaper's
 //! own scoped entry point is.
 
+use crate::listing_id::ListingId;
+use crate::testing::test_listing_id;
 use std::sync::Arc;
 
 use super::lookup_error::ListingLookupError;
@@ -39,20 +41,21 @@ fn orphan_ids_flags_only_listings_idle_past_the_window() {
         ("just_under", now - window_ms + 1), // idle window-1: NOT orphan
         ("exactly", now - window_ms),        // idle == window: orphan (>=)
         ("ancient", now - 10 * window_ms),   // idle 10x window: orphan
-    ];
+    ]
+    .map(|(id, ms)| (test_listing_id(id), ms));
 
-    let mut ids = orphan_ids(now, window_ms, stamps.iter().map(|(id, ms)| (*id, *ms)));
+    let mut ids = orphan_ids(now, window_ms, stamps.iter().map(|(id, ms)| (id, *ms)));
     ids.sort();
 
-    assert_eq!(ids, vec!["ancient".to_string(), "exactly".to_string()]);
+    assert_eq!(ids, ["ancient", "exactly"].map(test_listing_id));
 }
 
 #[test]
 fn orphan_ids_empty_for_all_fresh() {
     let window_ms = ORPHAN_IDLE_WINDOW.as_millis() as u64;
     let now = 1_000_000_000u64;
-    let stamps = [("a", now), ("b", now - 5), ("c", now - 100)];
-    assert!(orphan_ids(now, window_ms, stamps.iter().map(|(id, ms)| (*id, *ms))).is_empty());
+    let stamps = [("a", now), ("b", now - 5), ("c", now - 100)].map(|(id, ms)| (test_listing_id(id), ms));
+    assert!(orphan_ids(now, window_ms, stamps.iter().map(|(id, ms)| (id, *ms))).is_empty());
 }
 
 // ---- reap: positive (orphan + its watcher torn down together) ----------------
@@ -80,14 +83,14 @@ fn reaper_evicts_stale_listing_and_its_watcher_together() {
         .reap_orphaned_listings_at_for(window_ms, window_ms, &[listing.id()]);
 
     assert!(
-        reaped.contains(&listing.id().to_string()),
+        reaped.contains(listing.id()),
         "reaper should report the orphaned listing"
     );
     assert!(!listing.is_cached(), "reaper must remove the cache entry");
     assert_eq!(
         observer.heard(),
         [Heard::Closed {
-            id: listing.id().to_string(),
+            id: listing.id().clone(),
             cached: false
         }],
         "the reaper ends the listing the way a pane's close does, so every observer \
@@ -118,7 +121,7 @@ fn reaper_keeps_recently_touched_listing_even_if_created_long_ago() {
         .reap_orphaned_listings_at_for(now, window_ms, &[listing.id()]);
 
     assert!(
-        !reaped.contains(&listing.id().to_string()),
+        !reaped.contains(listing.id()),
         "a just-touched listing must NOT be reaped (this is the don't-evict-live guarantee)"
     );
     assert!(listing.is_cached(), "live listing's cache entry must survive");
@@ -160,10 +163,7 @@ fn touch_rescues_a_listing_that_would_otherwise_be_orphaned() {
         ORPHAN_IDLE_WINDOW.as_millis() as u64,
         &[listing.id()],
     );
-    assert!(
-        !reaped.contains(&listing.id().to_string()),
-        "touch() must reset the idle clock"
-    );
+    assert!(!reaped.contains(listing.id()), "touch() must reset the idle clock");
     assert!(listing.is_cached(), "touched listing survives the sweep");
 }
 
@@ -182,7 +182,7 @@ fn keep_listings_alive_rescues_an_idle_listing_from_the_reaper() {
         .last_accessed_ms(0)
         .insert(&engine, "heartbeat");
 
-    let unknown = engine.inner.keep_listings_alive(&[listing.id().to_string()]);
+    let unknown = engine.inner.keep_listings_alive(&[listing.id().clone()]);
     assert!(unknown.is_empty(), "a cached listing isn't reported unknown");
 
     let reaped = engine.inner.reap_orphaned_listings_at_for(
@@ -198,9 +198,9 @@ fn keep_listings_alive_rescues_an_idle_listing_from_the_reaper() {
 fn keep_listings_alive_names_the_listings_it_no_longer_holds() {
     let engine = TestEngine::new();
     let live = TestListing::new().path("/live").insert(&engine, "heartbeat-live");
-    let gone = "heartbeat-never-existed".to_string();
+    let gone = test_listing_id("heartbeat-never-existed");
 
-    let unknown = engine.inner.keep_listings_alive(&[live.id().to_string(), gone.clone()]);
+    let unknown = engine.inner.keep_listings_alive(&[live.id().clone(), gone.clone()]);
 
     assert_eq!(
         unknown,
@@ -214,7 +214,7 @@ fn reading_a_missing_listing_is_a_typed_gone_error() {
     let engine = TestEngine::new();
     let err = engine
         .inner
-        .get_file_at("read-never-existed", 0, false)
+        .get_file_at(&test_listing_id("read-never-existed"), 0, false)
         .expect_err("no such listing");
     assert!(matches!(err, ListingLookupError::Gone { ref listing_id } if listing_id == "read-never-existed"));
 }
@@ -239,10 +239,7 @@ fn a_reaper_sweep_leaves_a_sibling_tests_listing_alone() {
         .inner
         .reap_orphaned_listings_at_for(50 * window_ms, window_ms, &[mine.id()]);
 
-    assert!(
-        reaped.contains(&mine.id().to_string()),
-        "my own stale listing is still reaped"
-    );
+    assert!(reaped.contains(mine.id()), "my own stale listing is still reaped");
     assert!(sibling.is_cached(), "a sibling test's listing survives my sweep");
 }
 
@@ -256,7 +253,7 @@ fn guard_removes_its_listing_even_when_the_test_body_panics() {
     let engine = TestEngine::new();
     let id = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         let listing = TestListing::new().insert(&engine, "panic-safety");
-        let id = listing.id().to_string();
+        let id = listing.id().clone();
         assert!(listing.is_cached());
         panic!("simulated assertion failure while the listing is cached: {id}");
     }))
@@ -270,7 +267,7 @@ fn guard_removes_its_listing_even_when_the_test_body_panics() {
         .to_string();
 
     assert!(
-        !engine.inner.contains(&id),
+        !engine.inner.contains(&test_listing_id(&id)),
         "Drop must remove the entry on unwind, not only on the happy path"
     );
 }
@@ -290,7 +287,7 @@ fn end_all_ends_every_listing_the_way_a_pane_close_does() {
         !left.is_cached() && !right.is_cached(),
         "no listing outlives its frontend"
     );
-    let mut closed: Vec<String> = observer
+    let mut closed: Vec<ListingId> = observer
         .heard()
         .into_iter()
         .filter_map(|heard| match heard {
@@ -301,7 +298,7 @@ fn end_all_ends_every_listing_the_way_a_pane_close_does() {
     closed.sort();
     assert_eq!(
         closed,
-        vec![left.id().to_string(), right.id().to_string()],
+        vec![left.id().clone(), right.id().clone()],
         "every observer (the change watch among them) lets go of each, after its cache removal"
     );
 }

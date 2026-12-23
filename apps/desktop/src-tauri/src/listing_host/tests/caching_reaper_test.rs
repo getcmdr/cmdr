@@ -7,7 +7,6 @@
 use crate::file_system::watcher::{WATCHER_MANAGER, start_watching};
 use crate::listing_host::listings;
 use cmdr_fs::ignore_poison::RwLockIgnorePoison;
-use cmdr_listing::ListingId;
 use cmdr_listing::testing::TestListing;
 
 fn is_watched(id: &str) -> bool {
@@ -22,14 +21,14 @@ fn reaper_evicts_stale_listing_and_its_watcher_together() {
         .path(&*crate::test_support::native_app_path(dir.path()).wire())
         .last_accessed_ms(0)
         .insert(listings(), "orphan");
-    start_watching(listing.id(), dir.path()).expect("start_watching should succeed on a real dir");
-    assert!(is_watched(listing.id()), "precondition: watcher is attached");
+    start_watching(listing.id().as_str(), dir.path()).expect("start_watching should succeed on a real dir");
+    assert!(is_watched(listing.id().as_str()), "precondition: watcher is attached");
 
-    listings().end(&ListingId::new(listing.id()));
+    listings().end(listing.id());
 
     assert!(!listing.is_cached(), "the end removes the cache entry");
     assert!(
-        !is_watched(listing.id()),
+        !is_watched(listing.id().as_str()),
         "the end tears the watcher down too, through the watch observer"
     );
 }

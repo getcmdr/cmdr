@@ -14,6 +14,7 @@ use std::time::Duration;
 use cmdr_fs::ignore_poison::RwLockIgnorePoison;
 
 use crate::Inner;
+use crate::listing_id::ListingId;
 
 /// Idle window after which an untouched listing is treated as orphaned and reaped.
 ///
@@ -48,11 +49,11 @@ pub(crate) const REAPER_SWEEP_INTERVAL: Duration = Duration::from_secs(30 * 60);
 pub(crate) fn orphan_ids<'a>(
     now_ms: u64,
     window_ms: u64,
-    listings: impl Iterator<Item = (&'a str, u64)>,
-) -> Vec<String> {
+    listings: impl Iterator<Item = (&'a ListingId, u64)>,
+) -> Vec<ListingId> {
     listings
         .filter(|(_, last_ms)| now_ms.saturating_sub(*last_ms) >= window_ms)
-        .map(|(id, _)| id.to_string())
+        .map(|(id, _)| id.clone())
         .collect()
 }
 
@@ -64,7 +65,7 @@ impl Inner {
     /// This is the backstop reaper. The fast, primary eviction is still the FE-fired
     /// `list_directory_end`; this only catches listings whose close IPC was never delivered.
     /// Returns the IDs it reaped (empty in the common case), for logging/tests.
-    pub(crate) fn reap_orphaned_listings(&self) -> Vec<String> {
+    pub(crate) fn reap_orphaned_listings(&self) -> Vec<ListingId> {
         self.reap_orphaned_listings_scoped(self.epoch_millis_now(), ORPHAN_IDLE_WINDOW.as_millis() as u64, None)
     }
 
@@ -78,11 +79,21 @@ impl Inner {
     /// other tests' fixtures (cache entry AND watcher) mid-assertion. The reaper's own tests
     /// scope the sweep to the ids they own; production passes `None` and sweeps everything.
     #[cfg(test)]
-    pub(crate) fn reap_orphaned_listings_at_for(&self, now_ms: u64, window_ms: u64, only: &[&str]) -> Vec<String> {
+    pub(crate) fn reap_orphaned_listings_at_for(
+        &self,
+        now_ms: u64,
+        window_ms: u64,
+        only: &[&ListingId],
+    ) -> Vec<ListingId> {
         self.reap_orphaned_listings_scoped(now_ms, window_ms, Some(only))
     }
 
-    fn reap_orphaned_listings_scoped(&self, now_ms: u64, window_ms: u64, only: Option<&[&str]>) -> Vec<String> {
+    fn reap_orphaned_listings_scoped(
+        &self,
+        now_ms: u64,
+        window_ms: u64,
+        only: Option<&[&ListingId]>,
+    ) -> Vec<ListingId> {
         let ids = {
             // Recover from a poisoned lock rather than returning empty: this is the
             // BACKSTOP, so a single panic elsewhere silently retiring it for the rest
@@ -94,8 +105,8 @@ impl Inner {
                 window_ms,
                 cache
                     .iter()
-                    .filter(|(id, _)| only.is_none_or(|ids| ids.contains(&id.as_str())))
-                    .map(|(id, listing)| (id.as_str(), listing.last_accessed_ms.load(Ordering::Relaxed))),
+                    .filter(|(id, _)| only.is_none_or(|ids| ids.contains(id)))
+                    .map(|(id, listing)| (id, listing.last_accessed_ms.load(Ordering::Relaxed))),
             )
         };
 

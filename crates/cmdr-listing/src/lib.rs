@@ -156,12 +156,12 @@ pub(crate) struct Inner {
     /// The scratch files the user asked to see.
     scratch: ScratchSettings,
     /// Every open listing, by listing id.
-    cache: RwLock<HashMap<String, CachedListing>>,
+    cache: RwLock<HashMap<ListingId, CachedListing>>,
     /// What a listing's `last_accessed_ms` counts from.
     epoch: Instant,
     /// Every streaming read still running, by listing id: its cancel token and
     /// stall watch.
-    streaming: RwLock<HashMap<String, Arc<StreamingListingState>>>,
+    streaming: RwLock<HashMap<ListingId, Arc<StreamingListingState>>>,
     /// Committed diff batches waiting for their coalesced flush.
     diffs: Arc<DiffQueue>,
     /// Per-directory refresh turnstiles (`refresh.rs`).
@@ -175,7 +175,7 @@ pub(crate) struct Inner {
     /// What each open listing's volume keeps alive while it's shown
     /// (`Volume::watch_listing`), by listing id; dropped on close
     /// (`host/observers.rs`).
-    volume_watches: std::sync::Mutex<HashMap<String, cmdr_fs::volume::ListingWatch>>,
+    volume_watches: std::sync::Mutex<HashMap<ListingId, cmdr_fs::volume::ListingWatch>>,
 }
 
 impl Inner {
@@ -324,6 +324,8 @@ mod hidden_files_test;
 mod index_sizes_test;
 #[cfg(test)]
 mod lifecycle_order_test;
+#[cfg(test)]
+mod listing_id_test;
 #[cfg(test)]
 mod look_alike_rows_test;
 #[cfg(test)]

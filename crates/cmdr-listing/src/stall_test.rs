@@ -7,6 +7,8 @@
 //! The engine's mount table puts `/` on a local disk, so a stall there names a
 //! drive; the app's real table is its own cell (`listing_host/mounts.rs`).
 
+use crate::listing_id::ListingId;
+use crate::testing::unique_listing_id;
 use cmdr_fs::app_path::AppPath;
 use std::collections::VecDeque;
 use std::future::Future;
@@ -25,7 +27,6 @@ use cmdr_fs::cloud_files::OnlineOnlyFile;
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::os_error::OsErrorClass;
-use cmdr_fs::testing::unique_test_id;
 use cmdr_fs::testing::wait_until_async;
 use cmdr_fs::volume::{BackendKind, ListingPhase, ListingProgress, Volume, VolumeError};
 
@@ -255,7 +256,7 @@ impl Rig {
     /// Starts a listing in its own task, the way `list_directory_start_streaming` does.
     fn start(
         &self,
-        listing_id: &str,
+        listing_id: &ListingId,
     ) -> (
         Arc<StreamingListingState>,
         tokio::task::JoinHandle<Result<(), VolumeError>>,
@@ -265,7 +266,7 @@ impl Rig {
             let engine = Listings::clone(&self.engine);
             let state = Arc::clone(&state);
             let volume_id = self.volume_id.clone();
-            let listing_id = listing_id.to_string();
+            let listing_id = listing_id.clone();
             tokio::spawn(async move {
                 engine
                     .read_with(&state, &request(&listing_id, &volume_id, LOCAL_ROOT))
@@ -275,7 +276,7 @@ impl Rig {
         (state, task)
     }
 
-    async fn wait_for_stall(&self, listing_id: &str) {
+    async fn wait_for_stall(&self, listing_id: &ListingId) {
         wait_until_async(WITHIN, "the listing to report itself stalled", || {
             self.engine
                 .events
@@ -291,7 +292,7 @@ impl Rig {
         self.server.send_replace(true);
     }
 
-    fn completed(&self, listing_id: &str) -> Option<usize> {
+    fn completed(&self, listing_id: &ListingId) -> Option<usize> {
         self.engine
             .events
             .complete
@@ -315,7 +316,7 @@ fn prompt(answer: Answer) -> Step {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_read_that_never_answers_reports_the_listing_stalled_within_the_deadline() {
     let rig = Rig::new(vec![hang_then(Answer::Entries(1))]);
-    let listing = TestListingGuard::adopt(&rig.engine, unique_test_id("stall-never"));
+    let listing = TestListingGuard::adopt(&rig.engine, unique_listing_id("stall-never"));
 
     let (state, task) = rig.start(listing.id());
     rig.wait_for_stall(listing.id()).await;
@@ -326,7 +327,7 @@ async fn a_read_that_never_answers_reports_the_listing_stalled_within_the_deadli
     // backend reading `LOCAL_ROOT`, a local disk on every machine the tests run on.
     assert_eq!(
         rig.engine.events.stalled.lock_ignore_poison().as_slice(),
-        [(listing.id().to_string(), StalledOn::Drive)]
+        [(listing.id().clone(), StalledOn::Drive)]
     );
 
     state.cancel.cancel();
@@ -334,7 +335,7 @@ async fn a_read_that_never_answers_reports_the_listing_stalled_within_the_deadli
     assert!(result.is_ok(), "a cancel is not a refusal, got {result:?}");
     assert_eq!(
         rig.engine.events.cancelled.lock_ignore_poison().as_slice(),
-        [listing.id().to_string()]
+        [listing.id().clone()]
     );
 }
 
@@ -344,7 +345,7 @@ async fn a_read_that_never_answers_reports_the_listing_stalled_within_the_deadli
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_stalled_listing_recovers_on_its_own_when_the_server_comes_back() {
     let rig = Rig::new(vec![hang_then(Answer::NotConnected), hang_then(Answer::Entries(2))]);
-    let listing = TestListingGuard::adopt(&rig.engine, unique_test_id("stall-recover"));
+    let listing = TestListingGuard::adopt(&rig.engine, unique_listing_id("stall-recover"));
 
     let (_state, task) = rig.start(listing.id());
     rig.wait_for_stall(listing.id()).await;
@@ -369,7 +370,7 @@ async fn a_stalled_listing_retries_prompt_transient_refusals_until_it_lands() {
         prompt(Answer::TimedOut),
         prompt(Answer::Entries(3)),
     ]);
-    let listing = TestListingGuard::adopt(&rig.engine, unique_test_id("stall-transient"));
+    let listing = TestListingGuard::adopt(&rig.engine, unique_listing_id("stall-transient"));
 
     let (_state, task) = rig.start(listing.id());
     rig.wait_for_stall(listing.id()).await;
@@ -388,7 +389,7 @@ async fn a_stalled_listing_retries_prompt_transient_refusals_until_it_lands() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_listing_that_moved_and_then_only_gets_refusals_reports_the_stall_again() {
     let rig = Rig::new(vec![hang_then(Answer::BytesThenTimedOut), prompt(Answer::TimedOut)]);
-    let listing = TestListingGuard::adopt(&rig.engine, unique_test_id("stall-again"));
+    let listing = TestListingGuard::adopt(&rig.engine, unique_listing_id("stall-again"));
     let stalls = || rig.engine.events.stalled.lock_ignore_poison().len();
 
     let (state, task) = rig.start(listing.id());
@@ -422,7 +423,7 @@ async fn a_prompt_lasting_refusal_after_a_stall_ends_the_listing() {
         ..TEST_POLICY
     };
     let rig = Rig::with_policy(vec![hang_then(Answer::NotConnected), prompt(Answer::NotFound)], policy);
-    let listing = TestListingGuard::adopt(&rig.engine, unique_test_id("stall-gone"));
+    let listing = TestListingGuard::adopt(&rig.engine, unique_listing_id("stall-gone"));
 
     let (_state, task) = rig.start(listing.id());
     rig.wait_for_stall(listing.id()).await;
@@ -449,7 +450,7 @@ async fn a_slow_archives_refusal_is_the_answer_and_never_reads_it_again() {
             TEST_POLICY,
             SilentServerVolume::playing_an_archive,
         );
-        let listing = TestListingGuard::adopt(&rig.engine, unique_test_id("stall-archive"));
+        let listing = TestListingGuard::adopt(&rig.engine, unique_listing_id("stall-archive"));
 
         let (_state, task) = rig.start(listing.id());
         rig.wait_for_stall(listing.id()).await;
@@ -468,7 +469,7 @@ async fn a_slow_archives_refusal_is_the_answer_and_never_reads_it_again() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn cancelling_a_stalled_listing_stops_its_retries() {
     let rig = Rig::new(vec![hang_then(Answer::TimedOut), prompt(Answer::TimedOut)]);
-    let listing = TestListingGuard::adopt(&rig.engine, unique_test_id("stall-cancel"));
+    let listing = TestListingGuard::adopt(&rig.engine, unique_listing_id("stall-cancel"));
 
     let (state, task) = rig.start(listing.id());
     rig.wait_for_stall(listing.id()).await;
@@ -495,13 +496,13 @@ async fn cancelling_a_stalled_listing_stops_its_retries() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn reads_on_a_hung_volume_stay_bounded_however_many_listings_start() {
     let rig = Rig::new(vec![hang_then(Answer::Entries(1))]);
-    let first = TestListingGuard::adopt(&rig.engine, unique_test_id("stall-bound-first"));
+    let first = TestListingGuard::adopt(&rig.engine, unique_listing_id("stall-bound-first"));
     let (_first_state, _first_task) = rig.start(first.id());
     rig.wait_for_stall(first.id()).await;
 
     let mut more = Vec::new();
     for i in 0..10 {
-        let guard = TestListingGuard::adopt(&rig.engine, unique_test_id(&format!("stall-bound-{i}")));
+        let guard = TestListingGuard::adopt(&rig.engine, unique_listing_id(&format!("stall-bound-{i}")));
         let (state, task) = rig.start(guard.id());
         more.push((guard, state, task));
     }
@@ -595,7 +596,7 @@ async fn list_slow_but_steady(tick: fn(usize) -> ListingProgress, name: &str) ->
         }) as Arc<dyn Volume>,
     );
     {
-        let listing = TestListingGuard::adopt(&engine, unique_test_id(name));
+        let listing = TestListingGuard::adopt(&engine, unique_listing_id(name));
         let state = Arc::new(StreamingListingState::with_stall_watch(StallWatch {
             policy: TEST_POLICY,
             reads: Arc::new(HungReads::new()),
@@ -698,10 +699,10 @@ async fn reads_stuck_inside_an_archive_never_hold_the_drives_other_folders() {
         policy: TEST_POLICY,
         reads: Arc::new(HungReads::new()),
     };
-    let start = |listing_id: &str, path: &str| {
+    let start = |listing_id: &ListingId, path: &str| {
         let state = Arc::new(StreamingListingState::with_stall_watch(watch.clone()));
         let engine = Listings::clone(&engine);
-        let (listing_id, volume_id, path) = (listing_id.to_string(), drive_id.clone(), path.to_string());
+        let (listing_id, volume_id, path) = (listing_id.clone(), drive_id.clone(), path.to_string());
         let task_state = Arc::clone(&state);
         let task = tokio::spawn(async move {
             engine
@@ -714,7 +715,7 @@ async fn reads_stuck_inside_an_archive_never_hold_the_drives_other_folders() {
     // More tries into the zip than the gate lets onto one hung volume.
     let mut tries = Vec::new();
     for i in 0..crate::stall::MAX_READS_ON_A_HUNG_VOLUME + 2 {
-        let guard = TestListingGuard::adopt(&engine, unique_test_id(&format!("stall-zip-{i}")));
+        let guard = TestListingGuard::adopt(&engine, unique_listing_id(&format!("stall-zip-{i}")));
         let (_state, task) = start(guard.id(), &zip_path);
         wait_until_async(WITHIN, "the try into the zip to stall", || {
             engine
@@ -729,7 +730,7 @@ async fn reads_stuck_inside_an_archive_never_hold_the_drives_other_folders() {
     }
 
     // The drive's own folder still lists at once.
-    let back = TestListingGuard::adopt(&engine, unique_test_id("stall-zip-back"));
+    let back = TestListingGuard::adopt(&engine, unique_listing_id("stall-zip-back"));
     let (_state, task) = start(back.id(), LOCAL_ROOT);
     tokio::time::timeout(WITHIN, task)
         .await
@@ -814,14 +815,14 @@ impl CloudZipRig {
         }
     }
 
-    fn start(&self, listing_id: &str) -> tokio::task::JoinHandle<Result<(), VolumeError>> {
+    fn start(&self, listing_id: &ListingId) -> tokio::task::JoinHandle<Result<(), VolumeError>> {
         let state = Arc::new(StreamingListingState::with_stall_watch(self.watch.clone()));
         let engine = Listings::clone(&self.engine);
         let request = request(listing_id, &self.drive_id, &self.zip_path);
         tokio::spawn(async move { engine.read_with(&state, &request).await })
     }
 
-    async fn wait_for_stall(&self, listing_id: &str) -> Option<OnlineOnlyFile> {
+    async fn wait_for_stall(&self, listing_id: &ListingId) -> Option<OnlineOnlyFile> {
         wait_until_async(WITHIN, "the listing to say it's downloading", || {
             self.stall_of(listing_id).is_some()
         })
@@ -830,7 +831,7 @@ impl CloudZipRig {
     }
 
     /// The cloud-only file the listing's stall named, once it stalled.
-    fn stall_of(&self, listing_id: &str) -> Option<Option<OnlineOnlyFile>> {
+    fn stall_of(&self, listing_id: &ListingId) -> Option<Option<OnlineOnlyFile>> {
         self.engine
             .events
             .stalled_cloud_files
@@ -847,7 +848,7 @@ impl CloudZipRig {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_listing_inside_a_cloud_only_zip_says_it_is_downloading_within_a_second() {
     let rig = CloudZipRig::new(vec![hang_then(Answer::Entries(1))]);
-    let listing = TestListingGuard::adopt(&rig.engine, unique_test_id("stall-cloud-notice"));
+    let listing = TestListingGuard::adopt(&rig.engine, unique_listing_id("stall-cloud-notice"));
 
     let task = rig.start(listing.id());
     let cloud_file = rig.wait_for_stall(listing.id()).await;
@@ -870,7 +871,7 @@ async fn a_listing_inside_a_cloud_only_zip_says_it_is_downloading_within_a_secon
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_cloud_download_keeps_one_read_and_answers_its_providers_refusal() {
     let rig = CloudZipRig::new(vec![hang_then(Answer::NotConnected), prompt(Answer::Entries(1))]);
-    let listing = TestListingGuard::adopt(&rig.engine, unique_test_id("stall-cloud-refusal"));
+    let listing = TestListingGuard::adopt(&rig.engine, unique_listing_id("stall-cloud-refusal"));
 
     let task = rig.start(listing.id());
     rig.wait_for_stall(listing.id()).await;

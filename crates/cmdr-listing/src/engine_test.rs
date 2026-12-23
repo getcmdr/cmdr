@@ -2,6 +2,8 @@
 //! background work, and dropping one lets it go.
 
 use crate::RowSpan;
+use crate::listing_id::ListingId;
+use crate::testing::test_listing_id;
 use cmdr_fs::testing::test_volume_id;
 use std::sync::Arc;
 
@@ -21,7 +23,7 @@ fn entry(name: &str) -> FileEntry {
 }
 
 /// Puts a one-row listing under `listing_id` into `engine`'s cache.
-fn insert_listing(engine: &Listings, listing_id: &str) {
+fn insert_listing(engine: &Listings, listing_id: &ListingId) {
     let inner = &engine.inner;
     let listing = CachedListing::new(
         inner,
@@ -33,37 +35,35 @@ fn insert_listing(engine: &Listings, listing_id: &str) {
         SortOrder::Ascending,
         DirectorySortMode::LikeFiles,
     );
-    inner
-        .cache
-        .write_ignore_poison()
-        .insert(listing_id.to_string(), listing);
+    inner.cache.write_ignore_poison().insert(listing_id.clone(), listing);
 }
 
 #[test]
 fn a_listing_in_one_engine_is_invisible_to_another() {
     let first = Listings::detached();
     let second = Listings::detached();
-    insert_listing(&first, "shared-id");
+    let shared = test_listing_id("shared-id");
+    insert_listing(&first, &shared);
 
     let rows = first
         .inner
-        .get_file_range("shared-id", RowSpan { start: 0, count: 10 }, true)
+        .get_file_range(&shared, RowSpan { start: 0, count: 10 }, true)
         .unwrap();
     assert_eq!(rows.len(), 1);
     assert!(matches!(
         second
             .inner
-            .get_file_range("shared-id", RowSpan { start: 0, count: 10 }, true),
+            .get_file_range(&shared, RowSpan { start: 0, count: 10 }, true),
         Err(ListingLookupError::Gone { .. })
     ));
 
     // A patch lands in the engine that holds the listing, and its diff queues
     // there: the other engine has neither. Held, so no flush races the read.
-    first.inner.diffs.hold("shared-id");
-    assert!(first.inner.insert_entry_sorted("shared-id", entry("b.txt")).is_some());
-    assert!(second.inner.insert_entry_sorted("shared-id", entry("b.txt")).is_none());
-    assert_eq!(first.inner.diffs.pending_batches("shared-id").len(), 1);
-    assert!(second.inner.diffs.pending_batches("shared-id").is_empty());
+    first.inner.diffs.hold(&shared);
+    assert!(first.inner.insert_entry_sorted(&shared, entry("b.txt")).is_some());
+    assert!(second.inner.insert_entry_sorted(&shared, entry("b.txt")).is_none());
+    assert_eq!(first.inner.diffs.pending_batches(&shared).len(), 1);
+    assert!(second.inner.diffs.pending_batches(&shared).is_empty());
 }
 
 #[test]
