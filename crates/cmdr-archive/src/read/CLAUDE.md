@@ -16,7 +16,7 @@ the `Volume` trait, capability flags, and any write path.
   `format_for_name`), which lives in `crates/cmdr-fs/src/archive_format.rs` because `FileEntry.is_archive` reads it.
 - `zip.rs` / `tar.rs` / `sevenz.rs` / `compressed.rs` (a bare `.gz` as a one-file folder) / `lha.rs` / `cab.rs`: per-
   format parse + producer + `EntryStore` arm (LZH, cab: + a sans-IO `*_header.rs`, a `*_codec.rs` seam). `zip_times.rs`:
-  DOS times. `name_{decode,detect,encoding}.rs`: names in an old code page.
+  DOS times. `name_{decode,detect,encoding}.rs`: legacy name code pages.
 - `source.rs`: the `ArchiveByteSource` seam + `LocalFileSource` / `BytesSource` / `TailCachedSource`.
 - `reader.rs`: `ArchiveEntryReader`, chunked off-executor decompression. `extract.rs`: `SubtreeExtractReader`, the
   decode-once bulk extract for sequential formats.

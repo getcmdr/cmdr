@@ -7,6 +7,8 @@
 //! Western European language explains, and no word that one plainly does.
 //! `DETAILS.md` § "Filename encoding" has what each rule was measured on.
 
+use std::collections::HashSet;
+
 use chardetng::EncodingDetector;
 use encoding_rs::{BIG5, EUC_JP, EUC_KR, Encoding, GBK, IBM866, ISO_8859_5, KOI8_U, WINDOWS_1251, WINDOWS_1252};
 
@@ -17,6 +19,17 @@ const MAX_DETECTOR_BYTES: usize = 1024 * 1024;
 /// The shortest stretch of non-ASCII bytes that says "another script": two
 /// two-byte characters, or a four-letter Cyrillic word.
 const MIN_FOREIGN_RUN: usize = 4;
+
+/// How many different characters the names must hold in the guessed encoding: two
+/// or three names, or one long one. With fewer, these encodings' byte patterns
+/// overlap too much to tell them apart (`각색` in EUC-KR is `唖事` in EUC-JP). A
+/// wrong name that looks real is worse than gibberish, which anyone can see is
+/// wrong, and can still turn back.
+const MIN_DISTINCT_CHARS: usize = 6;
+
+/// The same for ISO-8859-5, which wrote few disks and whose capitals are the very
+/// bytes most Chinese and Korean characters start with.
+const MIN_DISTINCT_CHARS_ISO_8859_5: usize = 12;
 
 /// The accented letters each Western European language writes, Hungarian's and
 /// Turkish's as Windows-1252 shows them. One set per language, not one for all:
@@ -35,8 +48,8 @@ const ACCENTED_LETTERS: [&str; 11] = [
     "ëïéèöüóáç",         // Dutch
 ];
 
-/// The encoding `names` are in, when it's plainly one of [`recognized`] and every
-/// name reads cleanly in it. `None` when unsure.
+/// The encoding `names` are in, when it's plainly one of [`recognized`], every name
+/// reads cleanly in it, and they hold enough to tell. `None` when unsure.
 pub(super) fn detect<B: AsRef<[u8]>>(names: impl Iterator<Item = B> + Clone) -> Option<&'static Encoding> {
     if !names.clone().any(|name| holds_foreign_word(name.as_ref())) {
         return None;
@@ -47,7 +60,27 @@ pub(super) fn detect<B: AsRef<[u8]>>(names: impl Iterator<Item = B> + Clone) -> 
             .decode_without_bom_handling_and_without_replacement(name)
             .is_some_and(|text| !(holds_western_word(name) && mixes_ascii_letters(&text)))
     };
-    (recognized(guess) && names.clone().all(|name| fits(name.as_ref()))).then_some(guess)
+    let taken = recognized(guess) && names.clone().all(|name| fits(name.as_ref())) && holds_enough(names, guess);
+    taken.then_some(guess)
+}
+
+/// Whether `names` hold enough different characters outside ASCII to trust `guess`,
+/// a capital and its small letter counting once.
+fn holds_enough<B: AsRef<[u8]>>(names: impl Iterator<Item = B>, guess: &'static Encoding) -> bool {
+    let enough = if guess == ISO_8859_5 {
+        MIN_DISTINCT_CHARS_ISO_8859_5
+    } else {
+        MIN_DISTINCT_CHARS
+    };
+    let mut seen = HashSet::new();
+    for name in names {
+        let text = guess.decode_without_bom_handling(name.as_ref()).0;
+        seen.extend(text.chars().filter(|c| !c.is_ascii()).flat_map(char::to_lowercase));
+        if seen.len() >= enough {
+            return true;
+        }
+    }
+    false
 }
 
 /// Whether a guess may be taken. ❗ Any other answer (a Central European, Greek,

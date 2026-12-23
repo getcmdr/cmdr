@@ -194,19 +194,41 @@ fn names_that_read_right_without_the_detector_still_do_each_alone() {
     }
 }
 
-/// The issue's names of each new encoding, alone, where the detector has the
-/// least to go on.
+/// A name alone is recognized when it holds six different characters.
 #[test]
-fn a_name_alone_in_its_encoding_reads_right_but_for_the_known_ones() {
-    let misread: [&[&str]; 5] = [&[], &[], &[], &["사진.jpg"], &["写真.jpg"]];
-    for (fixture, misread) in fixtures().iter().zip(misread) {
-        let wrong: Vec<&str> = fixture
-            .files
-            .iter()
-            .copied()
-            .filter(|name| listed_alone(name, fixture.encoding) != *name)
-            .collect();
-        assert_eq!(wrong, misread, "{}", fixture.encoding.name());
+fn a_long_name_alone_in_its_encoding_reads_right() {
+    for (encoding, name) in [
+        (WINDOWS_1251, "Привет.txt"),
+        (WINDOWS_1251, "Музыка.mp3"),
+        (KOI8_R, "Привет.txt"),
+        (GBK, "我的电脑照片.jpg"),
+        (EUC_KR, "여름휴가사진.jpg"),
+        (EUC_JP, "新しい説明書.doc"),
+    ] {
+        assert_eq!(listed_alone(name, encoding), name, "{}", encoding.name());
+    }
+}
+
+/// A shorter one keeps its Windows-1252 reading, which looks as wrong as it is. On
+/// its own word, the detector gets the last two right and takes the others for real
+/// words of another language: `歌曲` for `멱혓`, `音楽` for `不弛`.
+#[test]
+fn a_short_name_alone_is_never_taken_for_a_name_in_the_wrong_encoding() {
+    for (encoding, name) in [
+        (EUC_KR, "각색.txt"),
+        (EUC_JP, "写真.jpg"),
+        (EUC_JP, "音楽.mp3"),
+        (GBK, "歌曲.mp3"),
+        (GBK, "报告.doc"),
+        (encoding_rs::WINDOWS_1253, "έγγραφο.doc"),
+        (GBK, "照片.jpg"),
+        (WINDOWS_1251, "Фото.jpg"),
+    ] {
+        let kept = WINDOWS_1252
+            .decode_without_bom_handling(&encoded(name, encoding))
+            .0
+            .into_owned();
+        assert_eq!(listed_alone(name, encoding), kept, "{name}");
     }
 }
 

@@ -385,6 +385,11 @@ every name (`name_decode.rs`, for both formats):
 - **Why `chardetng`'s answer isn't enough on its own**: a wrong guess is what an extract writes to disk, and on a few
   short names it guesses `雝` for `ñu`, `鲧琰` for `öççü`, and windows-1251 for `ñáñigo`. So `name_detect.rs` takes its
   answer only when all of these hold (#2216):
+  - The names hold six different characters outside ASCII in that encoding (twelve for ISO-8859-5): two or three names,
+    or one long one. Decision/Why: with fewer the encodings can't be told apart, and the detector's word gives a lone
+    `歌曲` (GBK) as `멱혓`, `音楽` (EUC-JP) as `不弛`, and `각색` (EUC-KR) as `唖事`. A real-looking wrong name is what
+    an extract writes and nobody questions, while gibberish shows it's wrong and can still be turned back. The price: a
+    lone short name that the detector would get right (`照片`, `Фото`) stays gibberish.
   - It's one of the encodings above. Taking every answer turns `Tromsø` into `Tromsų` and `Þingvellir` into
     `Ţingvellir`.
   - One name holds four or more non-ASCII bytes in a row that aren't one language's accents: no Western European word
@@ -392,22 +397,24 @@ every name (`name_decode.rs`, for both formats):
   - No name holds one language's accents next to an ASCII letter (`Tromsø`), so a tar of mixed encodings keeps the names
     that read right.
   - Every name decodes cleanly, so none lists with U+FFFD.
-- **Measured** with `chardetng` 0.1.17 on 2026-12-23, over the word lists of Ubuntu 24.04 (`w*` and `hunspell-*`
-  packages, 12 Western European languages plus Hungarian, Polish, Czech, Turkish, and Vietnamese), alone and in tars of
-  two and four, some three million tars: none that read right without the detector reads wrong with it. `chardetng`
-  alone lost about 150 of them, and most made-up strings of accents. Tars that share one encoding read right this often
-  (sampled lists; "10 names" is a tar of ten):
+- **Measured** with `chardetng` 0.1.17 on 2026-12-23. No Western name is lost to the detector: 4.9 million words alone,
+  and 4.2 million tars of one to ten made-up names (words of 36 languages in Latin letters, from `wordfreq` 3.1.1 and
+  Ubuntu 24.04's word lists: one language a tar, or several in one name), all that read right without it still do. How
+  often a tar of names in one encoding reads right, and in brackets how often it lists real-looking names that are wrong
+  (40,000 tars each, words from `wordfreq` and `jieba`); the rest is gibberish:
 
-  | Encoding                | 1 name | 4 names | 10 names |
-  | ----------------------- | ------ | ------- | -------- |
-  | windows-1251, Russian   | 87%    | 99.9%   | 100%     |
-  | windows-1251, Ukrainian | 92%    | 100%    | 100%     |
-  | KOI8-R, Russian         | 74%    | 98%     | 100%     |
-  | IBM866, Russian         | 91%    | 99.9%   | 100%     |
-  | EUC-KR, Korean          | 91%    | 99.9%   | 100%     |
-  | GBK, Chinese            | 50%    | 96%     | 99.8%    |
-  | Big5, Chinese           | 19%    | 70%     | 95%      |
-  | EUC-JP, Japanese        | 68%    | 100%    | 100%     |
+  | Encoding                | 1 name     | 2 names      | 4 names      | 10 names |
+  | ----------------------- | ---------- | ------------ | ------------ | -------- |
+  | windows-1251, Russian   | 80% (0.7%) | 98.7% (0.2%) | 99.9% (0%)   | 99.9%    |
+  | windows-1251, Ukrainian | 80% (0.5%) | 98.7% (0.2%) | 99.4% (0%)   | 98.3%    |
+  | KOI8-R, Russian         | 78% (2.3%) | 98.4% (0.9%) | 99.9% (0%)   | 99.9%    |
+  | IBM866, Russian         | 73% (13%)  | 95% (4.5%)   | 99.7% (0.3%) | 100%     |
+  | ISO-8859-5, Russian     | 31% (0.4%) | 83% (0.1%)   | 99.9% (0%)   | 99.9%    |
+  | EUC-KR, Korean          | 21% (0.8%) | 76% (0.5%)   | 99.9% (0%)   | 100%     |
+  | GBK, simplified Chinese | 18% (4.2%) | 67% (3.8%)   | 98.2% (1.4%) | 100%     |
+  | Big5, Chinese           | 14% (0.2%) | 56% (0.1%)   | 91% (0%)     | 99.8%    |
+  | EUC-JP, Japanese        | 30% (1.3%) | 80% (1.6%)   | 99.7% (0.2%) | 100%     |
+  | windows-1253, Greek     | 0% (4.2%)  | 0% (1.5%)    | 0% (0%)      | 0%       |
 
 - **Known limits of the choice**:
   - A tar whose only Japanese names are half-width katakana or rarer kanji reads as Windows-1252, and a Windows-1252
@@ -415,8 +422,8 @@ every name (`name_decode.rs`, for both formats):
   - The Shift_JIS check runs first, so names that use bytes `81` to `9F` can read as Japanese when they all happen to be
     clean Shift_JIS: rarer GBK characters, or DOS Cyrillic capitals (about a quarter of capitalized Russian words in
     IBM866 when alone, under 1% of tars of four, none of ten).
-  - One or two names alone can be taken for the wrong one of the recognized encodings (`각색`, EUC-KR, reads as `唖事`),
-    and so can a lone Greek one (`έγγραφο`, windows-1253, reads as `нууёсія`).
+  - One or two names can still be taken for the wrong one of the recognized encodings, and so can Greek ones: the
+    "wrong" columns below. From four names on it's one in a hundred tars or fewer.
   - Names in any other encoding (Polish, Hungarian, Turkish, Greek, and Vietnamese code pages) read as Windows-1252.
   - A short EUC-JP name can be valid UTF-8, and stays that: `表` is `C9 BD`, also `ɽ`.
 - **Two files never share a row** (`name_decode::keep_apart`). Decoding can give two names one path: a raw `\xE9` beside
