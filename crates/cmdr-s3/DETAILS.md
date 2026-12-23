@@ -455,6 +455,8 @@ in two runs. Full per-cell findings: `docs/notes/s3/live-verification-2026-10.md
   everywhere but R2 (`AccessDenied`); a bucket through another region's endpoint is `WrongRegion { region }` on AWS and
   Wasabi, `NoSuchBucket` on Hetzner and Spaces, `KeysRejected` on B2; a B2 key scoped to one bucket opens it, gets
   `AccessDenied` on another, and `BucketListRefused` on the account root.
+- **NFC and NFD keys** below are what `ProviderProfile::unicode_forms` claims, so a preset added without a live run must
+  stay out of its `TwoNames` arm.
 - **Two gotchas the fixtures hid**: GCS answers `411` to a bodyless POST (`CreateMultipartUpload`), and R2, Hetzner, and
   GCS to a zero-byte PUT (a folder marker), when it carries no `Content-Length`; hyper sends none for an empty body, so
   `S3Client::send` adds `content-length: 0` (`transport_test.rs`).

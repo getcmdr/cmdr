@@ -60,7 +60,25 @@ fn hfs_ignores(c: char) -> bool {
 /// purpose. Two names that differ only in form are never a choice anybody made.
 pub fn differ_only_in_form(a: &str, b: &str) -> bool {
     // Pure ASCII has one form, so two ASCII names are equal or different names.
-    a != b && !(a.is_ascii() && b.is_ascii()) && a.nfc().eq(b.nfc())
+    a != b && !(a.is_ascii() && b.is_ascii()) && !part_on_ascii(a, b) && a.nfc().eq(b.nfc())
+}
+
+/// Whether the first place `a` and `b` differ already makes them two names, read off bytes
+/// so a walk over a big folder normalizes only names that could still be one: both go on
+/// with an ASCII character there (a starter that is its own decomposition, so what follows
+/// can't join them again), or one of them ends.
+fn part_on_ascii(a: &str, b: &str) -> bool {
+    a.bytes()
+        .zip(b.bytes())
+        .find(|(a, b)| a != b)
+        .is_none_or(|(a, b)| a.is_ascii() && b.is_ascii())
+}
+
+/// Whether some other spelling can [`differ_only_in_form`] from `name`: it holds a non-ASCII
+/// character, or one of the three ASCII ones that a character outside ASCII composes to
+/// (`K` from the Kelvin sign, `;` from the Greek question mark, `` ` `` from the varia).
+pub fn has_other_forms(name: &str) -> bool {
+    name.bytes().any(|b| !b.is_ascii() || matches!(b, b'K' | b';' | b'`'))
 }
 
 /// `name` in composed form (NFC), the spelling a NEW name takes on a volume that
@@ -286,6 +304,59 @@ mod tests {
             "and so does case plus form"
         );
         assert!(!differ_only_in_form("a.txt", "b.txt"));
+    }
+
+    #[test]
+    fn a_pair_that_parts_early_still_compares_as_the_normalizer_does() {
+        let names = [
+            "a",
+            "ab",
+            "caf\u{e9}",
+            "cafe\u{301}",
+            "cafe",
+            "cafe\u{301}s",
+            "caf\u{e9}s",
+            "\u{1ead}",
+            "a\u{302}\u{323}",
+            "a\u{323}\u{302}",
+            "K",
+            "\u{212a}",
+            "\u{37e}",
+            ";",
+            "\u{ac00}",
+            "\u{1100}\u{1161}",
+            "\u{304c}",
+            "\u{304b}\u{3099}",
+            "\u{304b}",
+            "=\u{338}",
+            "\u{2260}",
+            "=",
+            "x\u{301}",
+            "\u{301}",
+            "",
+        ];
+        for a in names {
+            for b in names {
+                let whole = a != b && a.nfc().eq(b.nfc());
+                assert_eq!(differ_only_in_form(a, b), whole, "{a:?} vs {b:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn only_three_ascii_characters_have_a_form_outside_ascii() {
+        for c in '\u{80}'..=char::MAX {
+            let mut buffer = [0; 4];
+            let composed: String = c.encode_utf8(&mut buffer).nfc().collect();
+            for ascii in composed.chars().filter(char::is_ascii) {
+                // A character that decomposes to ASCII plus marks isn't composed ASCII alone.
+                if composed.is_ascii() {
+                    assert!(has_other_forms(&ascii.to_string()), "{c:?} composes to {ascii:?}");
+                }
+            }
+        }
+        assert!(has_other_forms("caf\u{e9}") && has_other_forms("cafe\u{301}"));
+        assert!(!has_other_forms("Report 2026.txt"));
     }
 
     #[test]

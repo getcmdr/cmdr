@@ -1953,6 +1953,15 @@ pub trait Volume: Send + Sync {
         false
     }
 
+    /// What two names that differ only in Unicode form are in the directory `path`, which the
+    /// listing engine asks with every read: [`UnicodeForms`]. Per directory and async, and ❌ never
+    /// under a lock, for the reasons [`supported_dates`](Self::supported_dates) gives. Default
+    /// [`UnicodeForms::CantTell`], which is always safe.
+    fn unicode_forms<'a>(&'a self, path: &'a AppPath) -> Pin<Box<dyn Future<Output = UnicodeForms> + Send + 'a>> {
+        let _ = path;
+        Box::pin(async { UnicodeForms::CantTell })
+    }
+
     /// `name` as this volume wants a NEW entry spelled: composed where
     /// [`composes_new_names`](Self::composes_new_names) asks for it, else as given.
     /// ❌ Don't override; answer `composes_new_names` instead.
@@ -2878,6 +2887,7 @@ pub mod tls;
 mod transfer_hold;
 mod transport_fault;
 mod types;
+mod unicode_forms;
 mod usb_speed;
 pub mod windows_device_change;
 pub mod windows_eject;
@@ -2945,6 +2955,7 @@ pub use scan_walk::{ScanSource, Walking, conflicts_against, fold_batch, scan_con
 pub use transfer_hold::TransferHold;
 pub use transport_fault::TransportFault;
 pub use types::*;
+pub use unicode_forms::UnicodeForms;
 pub use usb_speed::UsbSpeed;
 pub use write_progress::{StreamLength, StreamWriteProgress};
 pub use xattr_read_mode::{XattrAnswer, XattrReadMode};

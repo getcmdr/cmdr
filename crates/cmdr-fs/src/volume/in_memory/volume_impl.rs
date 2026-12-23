@@ -17,8 +17,8 @@ use crate::metadata::{
 };
 use crate::volume::{
     BackendKind, ConnectionState, CopyScanResult, IndexWalk, LaneKey, NodeIdentity, Presence, RenameWork, ScanConflict,
-    SourceItemInfo, SpaceInfo, StreamLength, StreamWriteProgress, StreamWritten, SupportedDates, Volume, VolumeError,
-    VolumeReadStream, WriteAccess, WriteMode, XattrAnswer, XattrReadMode,
+    SourceItemInfo, SpaceInfo, StreamLength, StreamWriteProgress, StreamWritten, SupportedDates, UnicodeForms, Volume,
+    VolumeError, VolumeReadStream, WriteAccess, WriteMode, XattrAnswer, XattrReadMode,
 };
 use std::future::Future;
 use std::path::{Path, PathBuf};
@@ -671,6 +671,10 @@ impl Volume for InMemoryVolume {
 
     fn supported_dates<'a>(&'a self, _path: &'a AppPath) -> Pin<Box<dyn Future<Output = SupportedDates> + Send + 'a>> {
         Box::pin(async move { self.claimed_dates })
+    }
+
+    fn unicode_forms<'a>(&'a self, _path: &'a AppPath) -> Pin<Box<dyn Future<Output = UnicodeForms> + Send + 'a>> {
+        Box::pin(async move { self.unicode_forms })
     }
 
     fn scan_for_copy<'a>(

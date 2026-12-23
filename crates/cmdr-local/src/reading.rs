@@ -492,6 +492,12 @@ pub(crate) fn supported_dates_of(dir: &Path) -> SupportedDates {
     }
 }
 
+/// What two names that differ only in Unicode form are in the folder `dir`, from the filesystem it's
+/// on (`LocalVolume::unicode_forms`). Asks `dir` itself, as [`supported_dates_of`] does, and
+/// follows a link to it: `~/nas` may lead to an SMB share. Blocking (a `statfs`), so run it on
+/// `spawn_blocking`.
+pub(crate) use platform::unicode_forms_of;
+
 /// `entry` without the dates its folder's listing doesn't claim (`dates`, from
 /// `supported_dates_of`), so a listing never carries a date its claim denies.
 ///

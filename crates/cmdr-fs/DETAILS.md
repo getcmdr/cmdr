@@ -1741,6 +1741,9 @@ three stores' schema-mismatch wipes call it too.
   (`crates/cmdr-smb/DETAILS.md` § "Resolving a foreign path"). Which callers may ask is app policy: only a pane opening
   a directory and a backend swap's respell, never an operation's own calls, where a resolve could land a delete on a
   look-alike twin (`crates/cmdr-listing/DETAILS.md` § "A pane path the volume stores another way").
+- **Which row a change is about when it spells the name in the other Unicode form.** The trait names what the volume
+  knows (`Volume::unicode_forms`, § "Two Unicode forms of one name"), and the listing engine merges or re-reads on it
+  (`crates/cmdr-listing/DETAILS.md` § "One name in two Unicode forms").
 - **What spelling a NEW name takes, and whether a look-alike needs a listing to find.** The trait names both facts
   (`Volume::composes_new_names`, read through the provided `spell_new_name`;
   `Volume::matches_names_in_any_unicode_form`), `name_fold` holds the two comparisons (`composed`,
@@ -1754,6 +1757,37 @@ three stores' schema-mismatch wipes call it too.
 - **The archive tar decoders**, and everything else in `cmdr-archive`.
 - **The allocation-counting harness**, because a `#[global_allocator]` has to be per-binary. It now sits in
   `indexing/test_support.rs`, next to the memory guards that use it.
+
+## Two Unicode forms of one name
+
+`Volume::unicode_forms(dir)` says what two names are that `name_fold::differ_only_in_form` calls the same (`café`
+composed and decomposed). ❗ A wrong `OneName` hides a real file and a wrong `TwoNames` shows one file twice, so a
+volume claims either only for what was tried on it; `CantTell`, the default, costs a re-read and is never wrong.
+
+- **APFS, case-sensitive or not: `OneName`.** The only macOS filesystem that refused the second of all 20 pairs tried.
+- **macOS's SMB mount, HFS+, exFAT, and FAT: `FoundByEither`.** All four refuse `é` beside its other form, find either,
+  and list names decomposed (HFS+, exFAT, FAT, and SMB alike). But they fold by old tables, so `differ_only_in_form`
+  calls more pairs one name than they do. Made as two files:
+  - on SMB and FAT: `ậ` as `a` + circumflex + dot below beside `a` + dot below + circumflex, `Ω` (U+03A9) beside the ohm
+    sign, `K` beside the Kelvin sign, CJK compatibility ideographs, and Balinese, Kaithi, Grantha, and Kirat Rai vowels;
+  - on HFS+: the ohm, Kelvin, and Ångström signs, `≠`, the ideographs, and those scripts;
+  - on exFAT: the swapped marks, the Ångström sign, the ideographs, and those scripts.
+- **A share or a stick can also hold `é` twice**, written by another machine. macOS lists both SMB files under ONE
+  decomposed name with ONE inode, and sends every lookup composed: only the composed file opens, and a file the server
+  holds decomposed alone is listed but answers `ENOENT` (Samba 4.23, `readdir` and `lstat`).
+- **NFS, WebDAV, AFP, and FUSE mounts, and every folder on Linux and Windows: `CantTell`.** The server or driver
+  decides; on Linux an ext4 folder with the casefold flag folds forms too, and a drive letter can be a Mac's share.
+- **Direct SMB, SFTP, WebDAV, NFS, MTP, and ADB: `CantTell`** (the default). Their servers match bytes as a rule, but
+  one can sit on APFS.
+- **S3: per provider.** R2 stores keys composed, so `OneName`; every other preset kept both keys in its live run, so
+  `TwoNames`; an "Other" endpoint is `CantTell` (`crates/cmdr-s3/DETAILS.md` § "Verified providers").
+- **In-memory: `TwoNames`**, which is how it stores names.
+
+Verified on macOS 27.0 by creating one form with `O_EXCL` beside the other and listing the folder, on `hdiutil` images
+and a Docker Samba share, 2026-12-23. An older macOS may know fewer scripts.
+
+Not to be read for `Volume::matches_names_in_any_unicode_form`, the write guards' whole-volume answer, which says yes
+for every folder of a Mac's `LocalPosixVolume`, mounted shares included.
 
 ## The one place prose is produced here
 

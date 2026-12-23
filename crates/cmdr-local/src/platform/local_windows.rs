@@ -35,13 +35,15 @@ use cmdr_fs::volume::host::VolumeHost;
 use cmdr_fs::volume::{
     BatchScanResult, CopyScanResult, EntryKind, ListingProgress, MountClass, MutationEvent, NodeIdentity, Presence,
     ScanBoundary, ScanConflict, SourceItemInfo, SourceVersion, SpaceInfo, StreamLength, StreamWriteProgress,
-    StreamWritten, SupportedDates, Volume, VolumeError, VolumeReadStream, WatchCoverage, WriteAccess, WriteMode,
+    StreamWritten, SupportedDates, UnicodeForms, Volume, VolumeError, VolumeReadStream, WatchCoverage, WriteAccess,
+    WriteMode,
 };
 use tokio::task::spawn_blocking;
 
 use super::anchor::anchor_under;
 use crate::reading::{
     LinkFollow, ListingDir, ListingTally, Named, Pick, Row, list_reporting_progress, single_entry, supported_dates_of,
+    unicode_forms_of,
 };
 use crate::space::{get_space_info_for_path, live_space_info_for_path, space_info_at_nearest_folder};
 pub use links::{LocalLink, remove_leaf};
@@ -822,6 +824,11 @@ impl Volume for LocalWindowsVolume {
     /// class says no first, with no call to the drive.
     fn has_trash(&self) -> bool {
         self.mount.has_trash() && recycle_bin::has_recycle_bin_at(&self.root)
+    }
+
+    fn unicode_forms<'a>(&'a self, path: &'a AppPath) -> Pin<Box<dyn Future<Output = UnicodeForms> + Send + 'a>> {
+        let forms = (self.locate(path)).map_or(UnicodeForms::CantTell, |at| unicode_forms_of(&at.os));
+        Box::pin(std::future::ready(forms))
     }
 
     fn supported_dates<'a>(&'a self, path: &'a AppPath) -> Pin<Box<dyn Future<Output = SupportedDates> + Send + 'a>> {

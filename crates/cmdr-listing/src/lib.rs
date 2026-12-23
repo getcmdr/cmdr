@@ -51,6 +51,7 @@ mod fuzzy_jump;
 pub mod host;
 mod index_sizes;
 mod listing_id;
+mod look_alike;
 mod lookup_error;
 mod mutate;
 mod name_filter;
@@ -322,6 +323,8 @@ mod hidden_files_test;
 mod index_sizes_test;
 #[cfg(test)]
 mod lifecycle_order_test;
+#[cfg(test)]
+mod look_alike_rows_test;
 #[cfg(test)]
 mod name_filter_test;
 #[cfg(test)]

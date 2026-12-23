@@ -12,7 +12,7 @@
 use super::Volume; // the knobs' docs link the trait methods each one bends
 use super::{
     BackendKind, ConnectionState, IndexWalk, LandedModified, NodeIdentity, SpaceInfo, StreamWritten, SupportedDates,
-    VolumeError,
+    UnicodeForms, VolumeError,
 };
 use crate::app_path::{AppName, AppPath, AppPathBuf};
 use crate::entry::FileEntry;
@@ -201,6 +201,9 @@ pub struct InMemoryVolume {
     /// What [`Volume::composes_new_names`] reports. Default `false`; set via
     /// [`Self::with_composed_new_names`] to stand in for a share.
     composes_new_names: bool,
+    /// What [`Volume::unicode_forms`] reports. Default [`UnicodeForms::TwoNames`], the truth
+    /// about this store; set via [`Self::with_unicode_forms`] to stand in for a disk or a share.
+    unicode_forms: UnicodeForms,
     /// What [`Volume::publishes_writes_whole`] reports, and whether
     /// `write_from_stream` honours [`WriteMode`](super::WriteMode) the way an
     /// object store does (`CreateOrReplace` replaces at the end, the old bytes
@@ -323,6 +326,7 @@ impl InMemoryVolume {
             rename_to_failing: RwLock::new(HashSet::new()),
             create_directory_not_found: false,
             composes_new_names: false,
+            unicode_forms: UnicodeForms::TwoNames,
             publishes_writes_whole: false,
             continues_writes: false,
             takes_unknown_lengths: false,
@@ -543,6 +547,13 @@ impl InMemoryVolume {
     /// the server behind one.
     pub fn with_composed_new_names(mut self) -> Self {
         self.composes_new_names = true;
+        self
+    }
+
+    /// Makes [`Volume::unicode_forms`] report `forms`. The store itself stays byte-exact, so a
+    /// test decides what the folder really holds.
+    pub fn with_unicode_forms(mut self, forms: UnicodeForms) -> Self {
+        self.unicode_forms = forms;
         self
     }
 

@@ -1,5 +1,6 @@
 //! Each preset's endpoint and capabilities, and the session downgrade.
 
+use cmdr_fs::volume::UnicodeForms;
 use url::Url;
 
 use super::{
@@ -371,6 +372,21 @@ fn a_bad_bucket_or_key_is_refused_before_any_url_exists() {
         Err(LocateError::Key(KeyError::DotSegment))
     );
     assert_eq!(aws.locate(Some("b"), Some("")), Err(LocateError::Key(KeyError::Empty)));
+}
+
+/// Named presets were each tried live; "Other" may be a store that composes keys.
+#[test]
+fn only_a_provider_that_was_tried_says_what_two_unicode_forms_are() {
+    let r2 = profile(Preset::R2 {
+        account_id: "abc123".into(),
+    });
+    assert_eq!(r2.unicode_forms(), UnicodeForms::OneName);
+    let aws = profile(Preset::Aws {
+        region: "us-east-1".into(),
+    });
+    assert_eq!(aws.unicode_forms(), UnicodeForms::TwoNames);
+    let unknown = profile(other("https://s3.example.com", true));
+    assert_eq!(unknown.unicode_forms(), UnicodeForms::CantTell);
 }
 
 /// ❗ An allowlist, like conditional writes: only a provider with evidence that

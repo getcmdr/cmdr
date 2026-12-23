@@ -146,6 +146,11 @@ errors are today's) and asks `fstatfs` on that fd: bulk iff `f_fstypename` is `a
 - `only_apfs_and_hfs_take_the_bulk_lister` is the only automated proof that FAT and smbfs stay on `read_dir` (no CI box
   mounts either, and ❌ no FAT image: an FSKit `msdos` unmount once panicked a Mac).
 
+**What two Unicode forms of a name are in a folder.** `unicode_forms_of(dir)` (`reading/platform/`) is
+`LocalPosixVolume::unicode_forms`'s answer, from the type of the filesystem `dir` is on. ❗ Only APFS may say `OneName`:
+macOS's SMB, HFS+, exFAT, and FAT drivers take some look-alike pairs as two files. The evidence and what the answer
+decides: `crates/cmdr-fs/DETAILS.md` § "Two Unicode forms of one name".
+
 **Which dates a listing claims.** `supported_dates_of(dir)` is `LocalPosixVolume::supported_dates`'s answer, run on
 `spawn_blocking` beside the listing: Added iff `bulk_eligible` (the lister's own predicate), Created iff the folder's
 `stat` carries a birth time (macOS always; Linux when `statx` returns `STATX_BTIME`). The cross-backend matrix and the

@@ -489,6 +489,44 @@ a trade to take without measuring first.
 **What is still O(entries), by path**: nothing. The single-path callers walk only on a listing that has no map yet,
 which is what the threshold deliberately buys.
 
+## One name in two Unicode forms (look_alike.rs)
+
+One file can reach a listing under two spellings: macOS lists a mounted share's names decomposed (NFD), while the copy
+that wrote the file reports it composed (NFC). Rows matched by exact spelling alone, so the file showed twice, and
+deleting the "duplicate" deleted the only copy (#2229). A byte-exact server really does hold both spellings as two
+files, and there a merge hides one of them.
+
+- **The exact row always wins.** Only when no row has the change's spelling does `CachedListing::look_alike` ask for one
+  that `cmdr_fs::name_fold::differ_only_in_form` calls the same name.
+- **A look-alike is the same file only on proof** (`proves_one_file`), from what the volume said about THIS directory
+  (`Volume::unicode_forms`, read with every listing and kept on the `CachedListing`): on `OneName` always, on
+  `FoundByEither` when both have one inode, on `TwoNames` never, on `CantTell` never. What each filesystem answers, and
+  the evidence: `crates/cmdr-fs/DETAILS.md` § "Two Unicode forms of one name".
+- **Proven**: an add or an update writes the row in place, keeping the row's own name and path (the folder read's, which
+  is what the volume lists) and its deferred facts; a removal takes the row.
+- **Not proven** (`Patched::Unsure`): the patch changes no row, and `reread_for_look_alike` re-reads the folder. Until
+  it lands the pane shows what it showed, one step behind, ❌ never a merged or a doubled row. The re-read goes through
+  `Inner::refresh`, so the patch is noted and checked again like any other (§ "Read generations").
+- **Re-reads are paced** (`RereadPace`): 100 ms to gather a burst, one waiting at a time, then a rest four times as long
+  as the read took (30 s at most). Why: overwriting thousands of accented files on a slow share gives each a new inode,
+  so each asks, and reading a 100,000-file folder back to back would take the share from the copy.
+- **A folder read that respells a row reports a modify** (`diff.rs`'s `pair_look_alikes`), so the cursor and the
+  selection stay on the file: after every copy to a mounted share, the read turns the copy's NFC row into the NFD one.
+  Only on the same proof. Without it the change is a remove plus an add, so the file leaves the selection: a selection
+  that carried over to a look-alike would put another file under F8.
+- **Two rows can share one PATH.** macOS spells a server's two files the same, so `diff_rows` tells such rows apart by
+  inode (`pair_shared_paths`) and reports the second as an add. Keyed by path alone it reported nothing while the row
+  count grew, and every selected row below named its neighbor.
+- **It costs a big folder nothing.** An ASCII name never asks (but for `K`, `;`, and `` ` ``, which characters outside
+  ASCII compose to). Any other first asks `FormIndex`, the hashes of the listing's composed names, built once per read
+  and kept up by `admit_entry`; only a hit walks the rows. Patches on 100,000 ASCII, accented, and Japanese rows took
+  the same time before and after, about 20 ms each under load, and a full re-read landed in 145–154 ms against 166–180
+  (M-series laptop, `e2e` profile, fastest of five interleaved runs, 2026-12-23).
+- **Known limit**: a rename outside Cmdr that only respells a name on APFS keeps the row's old spelling until the next
+  read. Either spelling opens the file there.
+- **Tests**: `look_alike_rows_test.rs` (each volume answer, both orders, both directions) and, hand-run over a real
+  `smbfs` mount, `apps/desktop/src-tauri/src/listing_host/tests/mounted_share_look_alike_test.rs`.
+
 ## Sorting
 
 `sorting.rs` holds the comparator every list in the app is ordered by. `entry_comparator(collator, EffectiveSort)` is
@@ -806,6 +844,7 @@ without full re-reads. Callers outside the crate reach them through `Listings`' 
   holding `\` in two on Windows and removed the wrong row.
 - `update_entry_sorted(listing_id, entry)`: updates an existing entry (remove + re-insert if sort position changed),
   returns the pane rows before and after; a pair that differs is a `Move`.
+- A name spelled in the other Unicode form reaches the row through all four: § "One name in two Unicode forms".
 - `has_entry(listing_id, path)`: whether a path exists in the cached listing (classifies watcher events add vs modify).
 - `Listings::location(id)`: a listing's volume id and directory (the watcher filters its events to direct children).
 
@@ -1387,8 +1426,8 @@ carried the older state, and nothing corrected it: a 3,000-file `cmd` loop on Wi
   saw a newer disk than the stat did (a stat that found a file must not bring it back over a newer remove, nor the
   reverse). A held name is statted through its row's own path.
 - **Bounds.** At most `MAX_TRACKED_PATCHES` (32) names, since each is a round trip on a network volume; past it, or for
-  an unnamed patch, or two owed names that differ only in case (a case-only rename, where a stat finds both spellings),
-  the landing re-reads the folder once more instead. A volume whose stat lists the parent
+  an unnamed patch, or two owed names that differ only in case or Unicode form (a respelling rename, where a stat finds
+  both spellings), the landing re-reads the folder once more instead. A volume whose stat lists the parent
   (`Volume::stat_lists_the_parent`, MTP) always re-reads instead. The `FullRefresh` and the respell settle after
   releasing the folder's turn, and each stat pass waits at most 2 s on stats spawned on their own tasks (never dropped
   mid-call, so an MTP phone or SMB session isn't cut off).

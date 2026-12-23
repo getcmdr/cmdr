@@ -14,7 +14,7 @@ use std::sync::Arc;
 
 use crate::rt::Runtime;
 use cmdr_fs::entry::FileEntry;
-use cmdr_fs::volume::{SupportedDates, Volume};
+use cmdr_fs::volume::{SupportedDates, UnicodeForms, Volume};
 
 use crate::Inner;
 use crate::host::ListingOverlay;
@@ -59,13 +59,40 @@ pub(crate) enum ListedTags {
     Unchanged,
 }
 
+/// What the volume that read a [`Prepared`] says about two Unicode forms of one name in that
+/// directory, so a later patch knows which row it's about (`look_alike.rs`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum ListedForms {
+    /// The volume answered `Volume::unicode_forms` for this read's directory.
+    Claimed(UnicodeForms),
+    /// No volume read these, so the listing keeps its answer.
+    Unchanged,
+}
+
+/// What the volume that read a [`Prepared`] claims about the directory, for the listing that
+/// stores it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct ListedFacts {
+    pub(crate) dates: ListedDates,
+    pub(crate) tags: ListedTags,
+    pub(crate) forms: ListedForms,
+}
+
+impl ListedFacts {
+    /// No volume read these entries, so the listing keeps every answer it had.
+    const UNCHANGED: Self = Self {
+        dates: ListedDates::Unchanged,
+        tags: ListedTags::Unchanged,
+        forms: ListedForms::Unchanged,
+    };
+}
+
 /// A read's entries, enriched and decorated: the only form a listing stores.
 #[derive(Clone)]
 pub(crate) struct Prepared {
     entries: Vec<FileEntry>,
     overlay_rows: OverlayRows,
-    dates: ListedDates,
-    tags: ListedTags,
+    facts: ListedFacts,
     /// Whether the drive index holds these rows, so the enrich ran. A routed
     /// volume's (an archive's, a git snapshot's) paths aren't on disk.
     indexed: bool,
@@ -82,29 +109,41 @@ impl Prepared {
         self.indexed
     }
 
-    /// The entries, what the overlays contributed to them, and the dates the
-    /// reading volume records, for the cache write that stores them.
-    pub(crate) fn into_parts(self) -> (Vec<FileEntry>, OverlayRows, ListedDates, ListedTags) {
-        (self.entries, self.overlay_rows, self.dates, self.tags)
+    /// The entries, what the overlays contributed to them, and what the reading
+    /// volume claims about the directory, for the cache write that stores them.
+    pub(crate) fn into_parts(self) -> (Vec<FileEntry>, OverlayRows, ListedFacts) {
+        (self.entries, self.overlay_rows, self.facts)
     }
 
     /// Entries a test hands the cache as if a read prepared them, from a volume
-    /// that records every date. [`Self::claiming`] plays one that doesn't.
+    /// that records every date and matches names by their bytes. [`Self::claiming`] and
+    /// [`Self::claiming_forms`] play others.
     #[cfg(any(test, feature = "testing"))]
     pub(crate) fn for_test(entries: Vec<FileEntry>, overlay_rows: OverlayRows) -> Self {
         Self {
             entries,
             overlay_rows,
-            dates: ListedDates::Claimed(SupportedDates::ALL),
-            tags: ListedTags::Claimed(TagReads::Readable),
+            facts: ListedFacts {
+                dates: ListedDates::Claimed(SupportedDates::ALL),
+                tags: ListedTags::Claimed(TagReads::Readable),
+                forms: ListedForms::Claimed(UnicodeForms::TwoNames),
+            },
             indexed: true,
         }
     }
 
     /// The same entries, read by a volume that records `dates`.
     #[cfg(any(test, feature = "testing"))]
-    pub(crate) fn claiming(self, dates: ListedDates) -> Self {
-        Self { dates, ..self }
+    pub(crate) fn claiming(mut self, dates: ListedDates) -> Self {
+        self.facts.dates = dates;
+        self
+    }
+
+    /// The same entries, read by a volume that says `forms` about two Unicode forms of a name.
+    #[cfg(any(test, feature = "testing"))]
+    pub(crate) fn claiming_forms(mut self, forms: UnicodeForms) -> Self {
+        self.facts.forms = ListedForms::Claimed(forms);
+        self
     }
 }
 
@@ -123,7 +162,7 @@ impl Inner {
     /// Enriches `entries` with what the drive index knows (skipped for a routed
     /// volume), then folds in every applicable overlay's rows: AFTER the enrich,
     /// since a contributed row has no index entry, and before the caller sorts.
-    /// A volume read also asks the volume which dates it records there: the
+    /// A volume read also asks the volume what it claims about the directory (`ListedFacts`): the
     /// RESOLVED volume, so a routed archive answers for itself.
     pub(crate) async fn prepare(
         &self,
@@ -144,11 +183,11 @@ impl Inner {
                 } else {
                     TagReads::Unreadable
                 });
+                let forms = ListedForms::Claimed(volume.unicode_forms(path).await);
                 Prepared {
                     entries,
                     overlay_rows,
-                    dates,
-                    tags,
+                    facts: ListedFacts { dates, tags, forms },
                     indexed: !routed,
                 }
             }
@@ -157,8 +196,7 @@ impl Inner {
                 Prepared {
                     entries,
                     overlay_rows: OverlayRows::Unchanged,
-                    dates: ListedDates::Unchanged,
-                    tags: ListedTags::Unchanged,
+                    facts: ListedFacts::UNCHANGED,
                     indexed: true,
                 }
             }
@@ -191,8 +229,7 @@ impl Inner {
         Some(Prepared {
             entries,
             overlay_rows: OverlayRows::Recounted(0),
-            dates: ListedDates::Unchanged,
-            tags: ListedTags::Unchanged,
+            facts: ListedFacts::UNCHANGED,
             indexed: true,
         })
     }

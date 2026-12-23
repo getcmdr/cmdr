@@ -19,6 +19,20 @@ pub fn statfs_string(field: &[libc::c_char]) -> String {
     String::from_utf8_lossy(&bytes).into_owned()
 }
 
+/// The type (`f_fstypename`) of the filesystem `path` is on, a final link followed. `None` when
+/// `statfs` fails, where [`get_mount_info`] would answer for a parent. Blocking.
+pub(crate) fn fs_type_of(path: &Path) -> Option<String> {
+    use std::os::unix::ffi::OsStrExt;
+
+    let c_path = std::ffi::CString::new(path.as_os_str().as_bytes()).ok()?;
+    let mut stat = std::mem::MaybeUninit::<libc::statfs>::uninit();
+    // SAFETY: `c_path` is NUL-terminated and outlives the call, and `stat` is a correctly typed
+    // out-buffer the kernel fills on success.
+    let result = unsafe { libc::statfs(c_path.as_ptr(), stat.as_mut_ptr()) };
+    // SAFETY: `statfs` returned 0, so the kernel fully initialized `stat`.
+    (result == 0).then(|| statfs_string(&unsafe { stat.assume_init_ref() }.f_fstypename))
+}
+
 /// The mount a path lives on, as one `statfs` reports it.
 pub struct MountPointInfo {
     /// Where it's mounted, firmlink-normalized (`/System/Volumes/Data` reads as `/`).

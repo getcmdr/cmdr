@@ -16,6 +16,7 @@ mod xattrs;
 
 use crate::reading::{
     LinkFollow, ListingDir, ListingTally, Named, Pick, Row, list_reporting_progress, single_entry, supported_dates_of,
+    unicode_forms_of,
 };
 use crate::rename_volume_error;
 use crate::space::{get_space_info_for_path, live_space_info_for_path, space_info_at_nearest_folder};
@@ -39,7 +40,7 @@ use cmdr_fs::volume::{
 };
 use cmdr_fs::volume::{
     EntryKind, ListingProgress, NodeIdentity, StreamLength, StreamWriteProgress, StreamWritten, SupportedDates,
-    WriteMode, XattrAnswer, XattrReadMode,
+    UnicodeForms, WriteMode, XattrAnswer, XattrReadMode,
 };
 use std::borrow::Cow;
 use std::future::Future;
@@ -1038,6 +1039,19 @@ impl Volume for LocalPosixVolume {
         // statement about this Mac, not about any peer. Both facts matter to the
         // transfer driver; see `Volume::operations_are_local`.
         true
+    }
+
+    /// Per folder, from the filesystem it's on (`unicode_forms_of`): the root volume lists
+    /// folders on other ones, an SMB mount or an exFAT stick under `/Volumes`.
+    fn unicode_forms<'a>(&'a self, path: &'a AppPath) -> Pin<Box<dyn Future<Output = UnicodeForms> + Send + 'a>> {
+        let Ok(abs_path) = self.os_path(path) else {
+            return Box::pin(async { UnicodeForms::CantTell });
+        };
+        Box::pin(async move {
+            spawn_blocking(move || unicode_forms_of(&abs_path))
+                .await
+                .expect("spawn_blocking unicode_forms closure doesn't panic and the task is uncancelable")
+        })
     }
 
     fn matches_names_in_any_unicode_form(&self) -> bool {

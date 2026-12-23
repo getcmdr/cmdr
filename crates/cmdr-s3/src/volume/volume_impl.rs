@@ -141,6 +141,19 @@ impl Volume for S3Volume {
         Box::pin(async { cmdr_fs::volume::SupportedDates::CREATED })
     }
 
+    /// Per provider, as its live runs found it (`DETAILS.md` § "Verified providers"): R2
+    /// stores every key composed, so both forms are one object; the rest keep a key's bytes. An
+    /// endpoint nobody tried can't tell.
+    fn unicode_forms<'a>(
+        &'a self,
+        _path: &'a AppPath,
+    ) -> Pin<Box<dyn Future<Output = cmdr_fs::volume::UnicodeForms> + Send + 'a>> {
+        let forms = (self.inner.params().profile()).map_or(cmdr_fs::volume::UnicodeForms::CantTell, |profile| {
+            profile.unicode_forms()
+        });
+        Box::pin(std::future::ready(forms))
+    }
+
     #[allow(
         clippy::type_complexity,
         reason = "async trait method returns a pinned boxed future by design"

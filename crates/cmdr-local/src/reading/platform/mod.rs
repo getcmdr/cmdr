@@ -58,6 +58,7 @@ type ReadEntries = fn(&ListingDir<'_>, &HashSet<String>, Option<&ListingTally>, 
 const _: ReadEntries = read_entries;
 const _: fn(&Path, FileEntry) -> FileEntry = finish_single_entry;
 const _: fn(&Path) -> bool = added_is_supported;
+const _: fn(&Path) -> cmdr_fs::volume::UnicodeForms = unicode_forms_of;
 #[cfg(any(test, feature = "testing"))]
 const _: fn(&Path) -> Option<u64> = added_at_by_path;
 
@@ -105,6 +106,9 @@ pub(crate) use imp::finish_single_entry;
 
 /// Whether a listing of the folder `dir` carries the added date.
 pub(crate) use imp::added_is_supported;
+
+/// What two Unicode forms of one name are in the folder `dir`.
+pub(crate) use imp::unicode_forms_of;
 
 /// The added date of the entry at `path`, where the OS records one.
 #[cfg(any(test, feature = "testing"))]
