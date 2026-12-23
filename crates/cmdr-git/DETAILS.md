@@ -436,18 +436,23 @@ crashing (`crates/cmdr-fs/DETAILS.md` § "Mapped-file faults: a dead page reads 
 zeros: without more, the user would read "This repo looks damaged" (`CorruptRepo`) about a healthy repo on a drive that
 left.
 
-**`fault_guard.rs` refuses the answer.** A `FaultWatch` reads the recovery's generation before an operation and again
-after; one that moved means some page read in between may have been zeros, so the operation answers
-`FriendlyGitErrorKind::VolumeGone` (the host words it as "the drive with this repo went away") and drops the repo's
-cached status. The watches sit at every entry point a host reaches, inside a `GuardedRead` (which also carries the stop
-flag of § "Letting go of a volume that's about to unmount"): `repo_info`, `list_status`'s walk, `path_status`, every
-`GitPortalVolume` call (its `blocking` wrapper), and `GitPortal::category_rows`; `commit_rows_with_counts` takes a bare
-watch (its rows then stay pending). The watcher's recompute and the chip's handshake go through `repo_info`.
+**`fault_guard.rs` refuses the answer.** A `FaultWatch` compares the recovery's generation from before the repo was
+opened with the one after the operation; one that moved means some page read may have been zeros, so the operation
+answers `FriendlyGitErrorKind::VolumeGone` (the host words it as "the drive with this repo went away") and drops the
+repo's cached status. The watches sit at every entry point a host reaches, inside a `GuardedRead` (which also carries
+the stop flag of § "Letting go of a volume that's about to unmount"): `repo_info`, `list_status`'s walk, `path_status`,
+every `GitPortalVolume` call (its `blocking` wrapper), and `GitPortal::category_rows`; `commit_rows_with_counts` takes a
+bare watch (its rows then stay pending). The watcher's recompute and the chip's handshake go through `repo_info`.
 
+- **❗ An operation handed a `RepoHandle` watches from that handle's open, ❌ not from its own start**
+  (`GuardedRead::over`). The zeros stay in the mapping for as long as the handle lives, and reading them again moves no
+  generation, so a watch started after the recovery would vouch for them. On Windows a whole pack is zeros then, 64 KiB
+  at a time. An operation that discovers the repo itself starts its watch first (`GuardedRead::begin`).
 - **No memo stores what a watch refused.** The status cache and the snapshot-dates memo are content- or mtime-keyed and
   would otherwise serve zeros for good, so both skip the insert when the walk under them tripped.
-- **`RepoCache` forgets every handle once the generation moved** (`forget_all_after_a_fault`, at the next `discover`): a
-  handle with a dead pack mapping would fault on every later read, and nothing says which repo's disk went. Reopening a
+- **`RepoCache` never hands out a handle from before a recovery** (`RepoHandle::may_hold_zeros`), and drops them all at
+  the next `discover`: a handle with a dead pack mapping would fault on every later read, and nothing says which repo's
+  disk went. Each handle carries its own generation, since a slow open can cache one after the cleanup. Reopening a
   healthy repo costs ~10 ms, once per vanished disk.
 - **Address-free on purpose, with one cost.** The fault lands on whatever thread read the page, often one `gix` spawned
   (the status walk's), so nothing thread-local sees it, and nothing maps an address back to a repo. So an operation on a

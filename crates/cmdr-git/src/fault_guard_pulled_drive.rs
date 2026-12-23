@@ -56,6 +56,17 @@ fn reading_a_packed_blob_after_its_drive_was_pulled_answers_volume_gone() {
         .expect_err("a blob read across a recovery is never handed out");
     assert_eq!(refused.kind, FriendlyGitErrorKind::VolumeGone);
 
+    // The zeros stay in the view, and whether a later read meets one more dead page or only those is
+    // up to what it reads. The handle says so either way.
+    for late in [
+        crate::repo_info(&handle, &root).map(|_| ()),
+        crate::path_status(&handle, "big.bin", false).map(|_| ()),
+        crate::list_status(&handle, &root).map(|_| ()),
+    ] {
+        let refused = late.expect_err("a read that starts after the recovery is refused too");
+        assert_eq!(refused.kind, FriendlyGitErrorKind::VolumeGone);
+    }
+
     drop(handle);
     assert!(
         cache.discover(&dir).is_err(),

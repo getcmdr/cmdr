@@ -39,6 +39,28 @@ fn three_files_get_three_distinct_dates() {
     cleanup(&dir);
 }
 
+/// The memo is keyed by content and never expires, so nothing a handle from before a recovery read
+/// may enter it, however late the read starts.
+#[test]
+fn dates_read_through_a_handle_from_before_a_recovery_are_never_remembered() {
+    let dir = temp("fault_memo");
+    let mut f = Fixture::init(dir.clone());
+    f.commit_file_at("a.txt", b"1\n", "touch a.txt", 1_000_000);
+    let (handle, _root) = discover_repo(&dir).unwrap();
+    let commit = virtual_listing::resolve_ref_commit(&handle, Cat::Branches, "main")
+        .unwrap()
+        .expect("main exists");
+
+    cmdr_fs::mapped_file_faults::simulate_recovery();
+    snapshot_dates::decode_per_file_dates(&handle, commit, "").unwrap();
+    assert!(!snapshot_dates::is_remembered(commit, ""));
+
+    let (reopened, _root) = discover_repo(&dir).unwrap();
+    snapshot_dates::decode_per_file_dates(&reopened, commit, "").unwrap();
+    assert!(snapshot_dates::is_remembered(commit, ""), "a sound handle's dates are");
+    cleanup(&dir);
+}
+
 #[test]
 fn directory_borrows_newest_inner_change() {
     let dir = temp("dir-newest");

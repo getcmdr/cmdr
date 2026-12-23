@@ -35,8 +35,9 @@ chip, and the read-only `Volume` that turns `.git/branches/`, `tags/`, `commits/
 - **A repo's own commands never run**: its `filter.<driver>` sections are stripped on open. ❌ Never call gix's
   `Repository::is_dirty` or open a repo around the cache. `DETAILS.md` § "A repo's own commands never run".
 - **Every `gix` call runs on `VolumeHost::runtime().spawn_blocking`**, ❌ never on the caller's async worker.
-- **A new entry point reading through `gix` takes a `GuardedRead`**, so a recovered page or a leaving volume answers
-  `VolumeGone`; ❌ no memo stores what one refused. `DETAILS.md` § "A disk that goes away mid-read".
+- **A new entry point reading through `gix` takes a `GuardedRead`** (`over` its handle, or `begin` before discovery): a
+  recovered page or a leaving volume answers `VolumeGone`; ❌ no memo stores what one refused. `DETAILS.md` § "A disk
+  that goes away mid-read".
 - **Anything a CONSUMER's test needs takes `any(test, feature = "testing")`, ❌ never `cfg(test)`**, which is off when
   the app compiles this crate as a dependency. `cfg(test)` alone is for doors only this crate's own cells open
   (`snapshot_dates::clear_cache`).
@@ -48,5 +49,4 @@ chip, and the read-only `Volume` that turns `.git/branches/`, `tags/`, `commits/
 - **`missing_docs` is denied.** Every `pub` item says what a caller must know, and specta copies these into
   `bindings.ts`.
 
-The boundary's rationale, the column catalog, and every decision: `DETAILS.md`. Read it before any non-trivial work
-here: editing, planning, reorganizing, or advising.
+The rationale, the column catalog, and every decision: `DETAILS.md`. Read it before any non-trivial work here.
