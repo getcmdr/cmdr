@@ -362,11 +362,11 @@ impl crate::Operations {
                 )
                 .await;
 
-                // An emptied binding is a finished operation, and takes the Ok arm:
-                // `announce_empty_batch` has already emitted its `write-complete`.
+                // The check that ended the operation already sent its terminal event; how it
+                // ended (nothing left to do, or cancelled) is the journal's to say below.
                 let result: Result<(), WriteFailure> = match bound {
-                    None => Ok(()),
-                    Some(source_paths) => {
+                    Err(ended) => ended.outcome().map_err(WriteFailure::synthetic),
+                    Ok(source_paths) => {
                         move_volumes_with_progress(
                             Arc::clone(&events),
                             op_id.as_str(),

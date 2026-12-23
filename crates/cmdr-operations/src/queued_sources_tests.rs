@@ -11,7 +11,8 @@ use tokio::sync::oneshot;
 
 use super::super::event_sinks::{CollectorEventSink, OperationEventSink};
 use super::super::manager::{OperationDescriptor, OperationSummaryText};
-use super::super::testing::TestOperations;
+use super::super::source_binding::CheckEnded;
+use super::super::testing::{TestOperationLog, TestOperations};
 use super::super::types::{
     LifecycleStatus, SourceItemOutcome, SourcesGoneAnswerOutcome, SourcesGoneNext, WriteOperationConfig,
     WriteOperationError, WriteOperationType,
@@ -20,7 +21,8 @@ use super::{kept_after_queue_local, kept_after_queue_on};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::testing::{TestDir, wait_until_async};
 use cmdr_fs::volume::{InMemoryVolume, LaneKey, Volume};
-use cmdr_operation_log::types::{Initiator, OperationId};
+use cmdr_operation_log::store::{open_read_connection, read_operation};
+use cmdr_operation_log::types::{ExecutionStatus, Initiator, OperationId};
 
 const WAIT: Duration = Duration::from_secs(5);
 
@@ -207,7 +209,8 @@ async fn a_queued_move_whose_sources_partly_left_asks_then_moves_the_rest() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn cancelling_a_queued_move_while_it_asks_ends_it_as_cancelled() {
-    let engine = TestOperations::new();
+    let log = TestOperationLog::new("queued-sources-cancel");
+    let engine = TestOperations::journaling_into(&log);
     let fx = fixture("cancel", &["a.mp3", "b.mp3"]);
     let lane = LaneKey::new("lane");
     let mut holder = LaneHolder::hold(&engine, &lane);
@@ -233,6 +236,13 @@ async fn cancelling_a_queued_move_while_it_asks_ends_it_as_cancelled() {
     assert!(collector.complete.lock_ignore_poison().is_empty());
     assert!(names_in(&fx.dst).is_empty(), "nothing moved");
     assert!(fx.sources[1].exists(), "the source still there stays put");
+    let conn = open_read_connection(log.db()).expect("the log reads");
+    let row = read_operation(&conn, op_id.as_str()).expect("the log reads");
+    assert_eq!(
+        row.map(|row| row.execution_status),
+        Some(ExecutionStatus::Canceled),
+        "the history says what the screen said"
+    );
     assert_eq!(
         engine.continue_without_gone_sources(&op_id),
         SourcesGoneAnswerOutcome::UnknownOperation,
@@ -261,7 +271,11 @@ fn a_queued_move_cancelled_before_it_asks_shows_no_question() {
             &fx.sources,
         );
 
-        assert_eq!(kept, None, "rollback={rollback}: the operation is over");
+        assert_eq!(
+            kept,
+            Err(CheckEnded::Cancelled),
+            "rollback={rollback}: the operation is over"
+        );
         assert_ended_without_asking(&engine, op.id(), &collector);
     }
 }
@@ -291,7 +305,11 @@ async fn on_a_volume_a_move_cancelled_before_it_asks_shows_no_question() {
         )
         .await;
 
-        assert_eq!(kept, None, "rollback={rollback}: the operation is over");
+        assert_eq!(
+            kept,
+            Err(CheckEnded::Cancelled),
+            "rollback={rollback}: the operation is over"
+        );
         assert_ended_without_asking(&engine, op.id(), &collector);
     }
 }
@@ -329,7 +347,11 @@ async fn an_operation_cancelled_with_every_source_gone_says_cancelled() {
             .await
         };
 
-        assert_eq!(kept, None, "{route}, rollback={rollback}: the operation is over");
+        assert_eq!(
+            kept,
+            Err(CheckEnded::Cancelled),
+            "{route}, rollback={rollback}: the operation is over"
+        );
         assert_ended_without_asking(&engine, op.id(), &collector);
         assert!(
             collector.complete.lock_ignore_poison().is_empty(),
@@ -464,7 +486,7 @@ async fn on_a_volume_only_a_source_that_is_really_missing_counts_as_gone() {
     let (kept, ()) = tokio::join!(check, answer);
     assert_eq!(
         kept,
-        Some(vec![0, 2]),
+        Ok(vec![0, 2]),
         "the unreadable source stays for the engine to report"
     );
 }

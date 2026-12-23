@@ -238,10 +238,11 @@ async fn run_volume_delete(
         sources,
     )
     .await;
-    // The binding left nothing to delete. Each source went out as a `Skipped`
-    // item and the complete event with it, so the op is over and it didn't fail.
-    let Some(sources) = bound else {
-        return ExecutionStatus::Done;
+    // Nothing left to delete, or cancelled while the sources were checked: the terminal event
+    // is out either way, and the journal says which.
+    let sources = match bound {
+        Ok(sources) => sources,
+        Err(ended) => return journal::execution_status_from_error(ended.outcome().as_ref().err()),
     };
 
     let deleted = match &config.packed_by {

@@ -24,7 +24,9 @@ use cmdr_fs::file_identity::{FileId, Follow};
 use super::event_sinks::OperationEventSink;
 use super::queued_sources::{announce_cancelled, kept_after_queue_local, kept_after_queue_on, local_source_is_gone};
 use super::state::WriteOperationState;
-use super::types::{SourceItemOutcome, WriteCompleteEvent, WriteOperationType, WriteSourceItemDoneEvent};
+use super::types::{
+    SourceItemOutcome, WriteCompleteEvent, WriteOperationError, WriteOperationType, WriteSourceItemDoneEvent,
+};
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::Volume;
 
@@ -462,9 +464,33 @@ impl ExpectedSources {
     }
 }
 
-/// The sources a local operation may still touch, or `None` when it has nothing
+/// Why the check ended an operation before it did anything. ❗ Its terminal event is already
+/// out (`write-complete` or `write-cancelled`), so the caller sends none; it only finalizes
+/// the journal by [`Self::outcome`], ❌ never as done on sight: the history would then call a
+/// cancelled operation done.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CheckEnded {
+    /// Every source changed or left, so there's nothing to do.
+    NothingLeft,
+    /// It was cancelled.
+    Cancelled,
+}
+
+impl CheckEnded {
+    /// How the operation ended, in the shape every body returns: nothing left to do is done.
+    pub(crate) fn outcome(self) -> Result<(), WriteOperationError> {
+        match self {
+            Self::NothingLeft => Ok(()),
+            Self::Cancelled => Err(WriteOperationError::Cancelled {
+                message: "Operation cancelled by user".into(),
+            }),
+        }
+    }
+}
+
+/// The sources a local operation may still touch, or how it ended when it has nothing
 /// left to do or was cancelled — in which case the terminal event has already
-/// gone out and the caller returns `Ok(())` without touching the filesystem.
+/// gone out and the caller returns [`CheckEnded::outcome`] without touching the filesystem.
 ///
 /// An operation with no binding is held to nothing but the queue check
 /// (`queued_sources.rs`): one that waited behind another operation asks the
@@ -479,10 +505,10 @@ pub fn retain_bound_sources(
     state: &WriteOperationState,
     expected: Option<&ExpectedSources>,
     sources: Vec<PathBuf>,
-) -> Option<Vec<PathBuf>> {
+) -> Result<Vec<PathBuf>, CheckEnded> {
     let Some(expected) = expected else {
         let kept = kept_after_queue_local(events, operation_id, operation_type, state, &sources)?;
-        return Some(select(&sources, &kept));
+        return Ok(select(&sources, &kept));
     };
     let kept = expected.kept_positions_local(events, operation_id, &sources);
     finish_or_keep(events, operation_id, operation_type, state, sources, kept)
@@ -503,10 +529,10 @@ pub(crate) async fn retain_bound_sources_on(
     state: &WriteOperationState,
     expected: Option<&ExpectedSources>,
     sources: Vec<AppPathBuf>,
-) -> Option<Vec<AppPathBuf>> {
+) -> Result<Vec<AppPathBuf>, CheckEnded> {
     let Some(expected) = expected else {
         let kept = kept_after_queue_on(volume, events, operation_id, operation_type, state, &sources).await?;
-        return Some(select(&sources, &kept));
+        return Ok(select(&sources, &kept));
     };
     let kept = expected.kept_positions_on(volume, events, operation_id, &sources).await;
     finish_or_keep(events, operation_id, operation_type, state, sources, kept)
@@ -524,15 +550,15 @@ pub(crate) fn retain_bound_sources_with_sizes(
     expected: Option<&ExpectedSources>,
     sources: Vec<PathBuf>,
     item_sizes: Option<Vec<u64>>,
-) -> Option<(Vec<PathBuf>, Option<Vec<u64>>)> {
+) -> Result<(Vec<PathBuf>, Option<Vec<u64>>), CheckEnded> {
     let Some(expected) = expected else {
         let kept = kept_after_queue_local(events, operation_id, operation_type, state, &sources)?;
-        return Some((select(&sources, &kept), item_sizes.map(|sizes| select(&sizes, &kept))));
+        return Ok((select(&sources, &kept), item_sizes.map(|sizes| select(&sizes, &kept))));
     };
     let kept = expected.kept_positions_local(events, operation_id, &sources);
     let item_sizes = item_sizes.map(|sizes| select(&sizes, &kept));
     let sources = finish_or_keep(events, operation_id, operation_type, state, sources, kept)?;
-    Some((sources, item_sizes))
+    Ok((sources, item_sizes))
 }
 
 /// The items at `positions`, in that order.
@@ -543,7 +569,7 @@ fn select<T: Clone>(items: &[T], positions: &[usize]) -> Vec<T> {
         .collect()
 }
 
-/// The sources at `kept`, or `None` once an emptied operation has said how it ended.
+/// The sources at `kept`, or how it ended once an emptied operation has said how it ended.
 fn finish_or_keep<T: Clone>(
     events: &dyn OperationEventSink,
     operation_id: &str,
@@ -551,17 +577,17 @@ fn finish_or_keep<T: Clone>(
     state: &WriteOperationState,
     sources: Vec<T>,
     kept: Vec<usize>,
-) -> Option<Vec<T>> {
+) -> Result<Vec<T>, CheckEnded> {
     if kept.is_empty() {
         // One with sources left meets the cancel in its engine, before it touches any.
         if state.intent().is_cancelled() {
             announce_cancelled(events, operation_id, operation_type);
-            return None;
+            return Err(CheckEnded::Cancelled);
         }
         announce_empty_batch(events, operation_id, operation_type, sources.len());
-        return None;
+        return Err(CheckEnded::NothingLeft);
     }
-    Some(select(&sources, &kept))
+    Ok(select(&sources, &kept))
 }
 
 fn announce_skip(events: &dyn OperationEventSink, operation_id: &str, source: &Path, source_removed: bool) {

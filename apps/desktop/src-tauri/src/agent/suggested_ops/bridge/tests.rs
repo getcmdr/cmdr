@@ -371,7 +371,7 @@ async fn the_binding_holds_what_preflight_saw_not_what_the_agent_saw() {
         as_started(&sources),
     );
 
-    assert!(kept.is_none(), "the file the user approved is not the file on disk now");
+    assert!(kept.is_err(), "the file the user approved is not the file on disk now");
 }
 
 /// The other half: an untouched source survives, so the binding is not simply refusing
@@ -396,7 +396,7 @@ async fn an_untouched_source_survives_its_own_binding() {
         as_started(&sources),
     );
 
-    assert_eq!(kept, Some(as_started(&sources)));
+    assert_eq!(kept, Ok(as_started(&sources)));
 }
 
 /// A source that vanished between the proposal and the review gets no fingerprint, and the
@@ -421,7 +421,7 @@ async fn a_source_that_vanished_before_preflight_is_left_out_of_the_binding() {
         as_started(&[typed(&gone)]),
     );
 
-    assert!(kept.is_none());
+    assert!(kept.is_err());
 }
 
 /// #1524: a file whose folder won't let Cmdr look is NOT gone, so a batch left with nothing says

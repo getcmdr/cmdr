@@ -2793,6 +2793,10 @@ acting an hour later would reopen it as wide as it goes.
 - **Binding is all-or-nothing.** A source the binding doesn't name is dropped, not waved through: a caller that supplies
   a partial map has a bug, and guessing "probably fine" means acting on a file nobody reviewed. A caller that wants no
   checking passes no `ExpectedSources` at all rather than an empty one.
+- **A check that ends the operation says how** (`CheckEnded`): `NothingLeft`, or `Cancelled` when the person cancelled
+  while the sources were looked at (here or at the sources-gone question). Its terminal event is already out, so the
+  caller emits none, and finalizes the journal from `CheckEnded::outcome`: ❌ never `Done` on sight, or the history
+  calls a cancelled operation done. Pinned per route by `source_check_cancel_tests.rs`.
 - **An operation the binding empties completes; it does not fail.** Every source already went out as a `Skipped` item,
   so the caller has its per-source answers, and a failure dialog on top would be the engine editorializing about a
   decision the person is entitled to make differently.
