@@ -49,7 +49,7 @@ impl AppCommand {
     /// the spec forbids.
     pub(super) fn from_entry(id: &str, entry: &DesktopEntry, entry_path: &Path) -> Option<Self> {
         let mut words = Vec::new();
-        for word in split_words(&entry.exec_line()?)? {
+        for Word { text: word, quoted } in split_words(&entry.exec_line()?)? {
             if word == "%i" {
                 if let Some(icon) = entry.icon() {
                     words.push(vec![Piece::Text("--icon".into())]);
@@ -58,6 +58,11 @@ impl AppCommand {
                 continue;
             }
             let pieces = pieces(&word, entry, entry_path)?;
+            // The spec leaves a file code inside a quoted argument undefined, and the usual reason for
+            // one is `sh -c "player %f"`, where a file's name would be read as shell code.
+            if quoted && pieces.len() > 1 && pieces.iter().any(|piece| !matches!(piece, Piece::Text(_))) {
+                return None;
+            }
             // A word that held only a retired code goes with it.
             if !pieces.is_empty() || word.is_empty() {
                 words.push(pieces);
@@ -99,10 +104,16 @@ impl AppCommand {
                 .map(|file| self.filled(std::slice::from_ref(file)))
                 .collect();
         }
+        // A URL spells every byte outside ASCII with three, so its own length counts.
+        let as_urls = self.words.iter().flatten().any(|piece| *piece == Piece::Urls);
         let mut commands = Vec::new();
         let (mut start, mut bytes) = (0, 0);
         for (at, file) in files.iter().enumerate() {
-            let len = file.as_os_str().len();
+            let len = if as_urls {
+                url(file).len()
+            } else {
+                file.as_os_str().len()
+            };
             if at > start && bytes + len > max_bytes {
                 commands.push(self.filled(&files[start..at]));
                 (start, bytes) = (at, 0);
@@ -191,22 +202,30 @@ fn pieces(word: &str, entry: &DesktopEntry, entry_path: &Path) -> Option<Vec<Pie
     Some(pieces)
 }
 
+/// One word of an `Exec` line, its quotes read.
+#[derive(Default)]
+struct Word {
+    text: String,
+    /// Any part of it stood in double quotes.
+    quoted: bool,
+}
+
 /// The line's words: split at spaces outside double quotes, where a backslash keeps the next
 /// character as it is. `None` for a quote that never closes, or an empty line.
-fn split_words(line: &str) -> Option<Vec<String>> {
+fn split_words(line: &str) -> Option<Vec<Word>> {
     let mut words = Vec::new();
-    let mut word: Option<String> = None;
+    let mut word: Option<Word> = None;
     let mut quoted = false;
     let mut chars = line.chars();
     while let Some(c) = chars.next() {
         match c {
             '"' => {
                 quoted = !quoted;
-                word.get_or_insert_default();
+                word.get_or_insert_default().quoted = true;
             }
-            '\\' if quoted => word.get_or_insert_default().push(chars.next()?),
+            '\\' if quoted => word.get_or_insert_default().text.push(chars.next()?),
             c if c.is_whitespace() && !quoted => words.extend(word.take()),
-            c => word.get_or_insert_default().push(c),
+            c => word.get_or_insert_default().text.push(c),
         }
     }
     words.extend(word);
@@ -313,6 +332,42 @@ mod tests {
         for broken in ["app \"never closed", "app --files=%F", "app %z", "app %", "%f"] {
             assert_eq!(command(&format!("Exec={broken}")), None, "{broken}");
         }
+    }
+
+    /// A file's name in there would be shell code: `$(…).mkv` would run.
+    #[test]
+    fn a_file_code_inside_a_quoted_argument_has_no_command() {
+        for line in [
+            r#"sh -c "player %f""#,
+            r#"sh -c "player --url=%u""#,
+            r#"app --file="%f""#,
+        ] {
+            assert_eq!(command(&format!("Exec={line}")), None, "{line}");
+        }
+        assert_eq!(commands(r#"app "%f""#, &["/a b"]), vec![vec!["app", "/a b"]]);
+    }
+
+    #[test]
+    fn a_file_name_that_looks_like_an_option_a_code_or_shell_stays_a_name() {
+        let names = [
+            "/a/-rf",
+            "/a/--help",
+            "/a/%F %u.mkv",
+            "/a/$(x) `y`;z.mkv",
+            "/a/new\nline",
+        ];
+        let mut expected = vec!["player"];
+        expected.extend(names);
+        assert_eq!(commands("player %F", &names), vec![expected]);
+    }
+
+    #[test]
+    fn urls_count_at_the_length_they_go_over_with() {
+        let files = [PathBuf::from("/é"), PathBuf::from("/é")];
+        let command = command("Exec=app %U").expect("runs");
+        // `file:///%C3%A9` is 14 bytes, `/é` three.
+        assert_eq!(command.for_files_within(&files, 27).len(), 2);
+        assert_eq!(command.for_files_within(&files, 28).len(), 1);
     }
 
     #[test]
