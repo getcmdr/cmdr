@@ -492,6 +492,8 @@ impl Runner {
         }
         let volume = Arc::clone(self.volume(unit.side));
         let mut ended = None;
+        // The entry itself went, so nothing of it is left.
+        let mut gone = false;
         for item in &unit.deletes {
             if self.state.stop_or_park_async().await {
                 ended = Some(Ending::Cancelled);
@@ -500,21 +502,26 @@ impl Runner {
             let Some(at) = item.path.rebase(&unit.place, old.held.aside_app()) else {
                 continue;
             };
-            ended = if item.is_folder() {
-                self.remove_old_folder(&volume, item, &at).await;
-                None
+            let removed = if item.is_folder() {
+                self.remove_old_folder(&volume, item, &at).await
             } else {
-                self.remove_old_file(&volume, item, &at).await
+                match self.remove_old_file(&volume, item, &at).await {
+                    Ok(removed) => removed,
+                    Err(ending) => {
+                        ended = Some(ending);
+                        break;
+                    }
+                }
             };
-            if ended.is_some() {
-                break;
-            }
+            gone |= removed && item.path == unit.place;
         }
         // Gone for sure, or it's kept: a side that can't say keeps the record.
-        if matches!(
-            volume.entry_kind(old.held.aside_app()).await,
-            Err(VolumeError::NotFound(_))
-        ) {
+        if gone
+            || matches!(
+                volume.entry_kind(old.held.aside_app()).await,
+                Err(VolumeError::NotFound(_))
+            )
+        {
             old.held.forget();
             return ended;
         }
@@ -535,22 +542,27 @@ impl Runner {
     }
 
     /// One reviewed file of the old entry, at `at` now. It goes only while it's still what the
-    /// person reviewed.
-    async fn remove_old_file(&mut self, volume: &Arc<dyn Volume>, item: &DeleteItem, at: &AppPath) -> Option<Ending> {
+    /// person reviewed. Answers whether it's gone; `Err` ends the run.
+    async fn remove_old_file(
+        &mut self,
+        volume: &Arc<dyn Volume>,
+        item: &DeleteItem,
+        at: &AppPath,
+    ) -> Result<bool, Ending> {
         let entry = match volume.get_metadata(at).await {
             Ok(entry) => entry,
             Err(VolumeError::NotFound(_)) => {
                 self.settle_unrun(&item.path, SourceItemOutcome::Done, true, None, item.size, PHASE);
-                return None;
+                return Ok(true);
             }
             Err(_) => {
                 self.keep_old(item, SkipReason::UnverifiablePrecondition);
-                return None;
+                return Ok(false);
             }
         };
         if !still_reviewed(&**volume, &item.target, &TargetExpectation::of_entry(&entry)) {
             self.keep_old(item, SkipReason::TargetChanged);
-            return None;
+            return Ok(false);
         }
         let kind = PartKind::Delete(item.side);
         let part = self.open_part(kind, None);
@@ -559,20 +571,23 @@ impl Runner {
             Ok(()) => {
                 self.parts.note_done(kind, 1);
                 self.settle_unrun(&item.path, SourceItemOutcome::Done, true, None, item.size, PHASE);
-                None
+                Ok(true)
             }
-            Err(WriteOperationError::Cancelled { .. }) => Some(Ending::Cancelled),
+            Err(WriteOperationError::Cancelled { .. }) => Err(Ending::Cancelled),
             Err(error) => {
                 self.settle_unrun(&item.path, SourceItemOutcome::Failed, false, None, item.size, PHASE);
-                Some(Ending::Failed(error))
+                Err(Ending::Failed(error))
             }
         }
     }
 
-    async fn remove_old_folder(&mut self, volume: &Arc<dyn Volume>, item: &DeleteItem, at: &AppPath) {
+    /// One folder of the old entry, at `at` now, which goes only once it's empty. Answers whether
+    /// it's gone.
+    async fn remove_old_folder(&mut self, volume: &Arc<dyn Volume>, item: &DeleteItem, at: &AppPath) -> bool {
         match volume.delete_directory(at, None).await {
             Ok(()) | Err(VolumeError::NotFound(_)) => {
                 self.settle_unrun(&item.path, SourceItemOutcome::Done, true, None, item.size, PHASE);
+                return true;
             }
             Err(error) if holds_something(&**volume, at, &error).await => {
                 self.keep_old(item, SkipReason::DirNotEmpty);
@@ -587,6 +602,7 @@ impl Runner {
                 self.settle_unrun(&item.path, SourceItemOutcome::Failed, false, None, item.size, PHASE);
             }
         }
+        false
     }
 
     fn keep_old(&mut self, item: &DeleteItem, why: SkipReason) {
