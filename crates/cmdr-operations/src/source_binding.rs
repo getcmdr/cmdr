@@ -22,7 +22,7 @@ use std::path::{Path, PathBuf};
 use cmdr_fs::file_identity::{FileId, Follow};
 
 use super::event_sinks::OperationEventSink;
-use super::queued_sources::{kept_after_queue_local, kept_after_queue_on, local_source_is_gone};
+use super::queued_sources::{announce_cancelled, kept_after_queue_local, kept_after_queue_on, local_source_is_gone};
 use super::state::WriteOperationState;
 use super::types::{SourceItemOutcome, WriteCompleteEvent, WriteOperationType, WriteSourceItemDoneEvent};
 use cmdr_fs::log_private::LogPrivate;
@@ -471,7 +471,7 @@ pub fn retain_bound_sources(
         return Some(select(&sources, &kept));
     };
     let kept = expected.kept_positions_local(events, operation_id, &sources);
-    finish_or_keep(events, operation_id, operation_type, sources, kept)
+    finish_or_keep(events, operation_id, operation_type, state, sources, kept)
 }
 
 /// [`retain_bound_sources`] for a route that runs through a `Volume`, its sources held as
@@ -495,11 +495,7 @@ pub(crate) async fn retain_bound_sources_on(
         return Some(select(&sources, &kept));
     };
     let kept = expected.kept_positions_on(volume, events, operation_id, &sources).await;
-    if kept.is_empty() {
-        announce_empty_batch(events, operation_id, operation_type, sources.len());
-        return None;
-    }
-    Some(select(&sources, &kept))
+    finish_or_keep(events, operation_id, operation_type, state, sources, kept)
 }
 
 /// [`retain_bound_sources`] for a verb that carries a second list indexed against
@@ -521,7 +517,7 @@ pub(crate) fn retain_bound_sources_with_sizes(
     };
     let kept = expected.kept_positions_local(events, operation_id, &sources);
     let item_sizes = item_sizes.map(|sizes| select(&sizes, &kept));
-    let sources = finish_or_keep(events, operation_id, operation_type, sources, kept)?;
+    let sources = finish_or_keep(events, operation_id, operation_type, state, sources, kept)?;
     Some((sources, item_sizes))
 }
 
@@ -533,14 +529,21 @@ fn select<T: Clone>(items: &[T], positions: &[usize]) -> Vec<T> {
         .collect()
 }
 
-fn finish_or_keep(
+/// The sources at `kept`, or `None` once an emptied operation has said how it ended.
+fn finish_or_keep<T: Clone>(
     events: &dyn OperationEventSink,
     operation_id: &str,
     operation_type: WriteOperationType,
-    sources: Vec<PathBuf>,
+    state: &WriteOperationState,
+    sources: Vec<T>,
     kept: Vec<usize>,
-) -> Option<Vec<PathBuf>> {
+) -> Option<Vec<T>> {
     if kept.is_empty() {
+        // One with sources left meets the cancel in its engine, before it touches any.
+        if state.intent().is_cancelled() {
+            announce_cancelled(events, operation_id, operation_type);
+            return None;
+        }
         announce_empty_batch(events, operation_id, operation_type, sources.len());
         return None;
     }

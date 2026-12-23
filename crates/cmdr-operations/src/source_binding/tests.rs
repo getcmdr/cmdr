@@ -206,6 +206,39 @@ fn an_operation_the_binding_emptied_completes_rather_than_failing() {
     assert!(sink.errors.lock_ignore_poison().is_empty(), "nothing failed");
 }
 
+/// ❗ A cancelled operation says so, even one the binding also emptied: "done" would tell an agent
+/// its cancel came too late.
+#[tokio::test]
+async fn a_cancelled_operation_the_binding_emptied_says_cancelled() {
+    let dir = TestDir::new("binding_emptied_cancelled");
+    let file = write_file(&dir, "report.pdf", b"one");
+    let expected = expect_current(std::slice::from_ref(&file));
+    write_file(&dir, "report.pdf", b"changed");
+    let engine = TestOperations::new();
+    let op = engine.register("op-bound-stopped");
+    engine.cancel_write_operation(op.id(), false);
+    let volume = InMemoryVolume::new("binding-stopped");
+    let (id, kind, sources) = (op.id().as_str(), WriteOperationType::Move, vec![file.clone()]);
+
+    for form in ["local", "with sizes", "volume"] {
+        let sink = CollectorEventSink::new();
+        let over = match form {
+            "local" => retain_bound_sources(&sink, id, kind, op.state(), Some(&expected), sources.clone()).is_none(),
+            "with sizes" => {
+                retain_bound_sources_with_sizes(&sink, id, kind, op.state(), Some(&expected), sources.clone(), None)
+                    .is_none()
+            }
+            _ => retain_bound_sources_on(&volume, &sink, id, kind, op.state(), Some(&expected), vec![key(&file)])
+                .await
+                .is_none(),
+        };
+
+        assert!(over, "{form}: nothing is left to do");
+        assert_eq!(sink.cancelled.lock_ignore_poison().len(), 1, "{form}: one cancel");
+        assert!(sink.complete.lock_ignore_poison().is_empty(), "{form}: ❌ never done");
+    }
+}
+
 /// The reason a directory can't be bound to its own size and mtime: those move
 /// with every child write, so a proposal to delete a build directory would be
 /// refused the moment anything built.

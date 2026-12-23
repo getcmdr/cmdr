@@ -296,6 +296,48 @@ async fn on_a_volume_a_move_cancelled_before_it_asks_shows_no_question() {
     }
 }
 
+/// ❗ With every source gone there's nothing to ask, but a cancelled operation still says it was
+/// cancelled, ❌ never that it's done, and shows no notice about its sources.
+#[tokio::test]
+async fn an_operation_cancelled_with_every_source_gone_says_cancelled() {
+    for (route, rollback) in [("local", false), ("local", true), ("volume", false), ("volume", true)] {
+        let engine = TestOperations::new();
+        let op = engine.register("op-all-gone-stopped");
+        op.state().note_waited_in_queue();
+        engine.cancel_write_operation(op.id(), rollback);
+        let collector = CollectorEventSink::new();
+
+        let kept = if route == "local" {
+            let fx = fixture("all-gone-stopped", &["a.mp3"]);
+            std::fs::remove_file(&fx.sources[0]).expect("move a away");
+            kept_after_queue_local(
+                &collector,
+                op.id().as_str(),
+                WriteOperationType::Move,
+                op.state(),
+                &fx.sources,
+            )
+        } else {
+            kept_after_queue_on(
+                &InMemoryVolume::new("queued-sources-all-gone") as &dyn Volume,
+                &collector,
+                op.id().as_str(),
+                WriteOperationType::Move,
+                op.state(),
+                &crate::testing::app_path_bufs(["/a.mp3"]),
+            )
+            .await
+        };
+
+        assert_eq!(kept, None, "{route}, rollback={rollback}: the operation is over");
+        assert_ended_without_asking(&engine, op.id(), &collector);
+        assert!(
+            collector.complete.lock_ignore_poison().is_empty(),
+            "{route}, rollback={rollback}: ❌ never done"
+        );
+    }
+}
+
 fn assert_ended_without_asking(engine: &TestOperations, op_id: &OperationId, collector: &CollectorEventSink) {
     let asked = collector.sources_gone.lock_ignore_poison().clone();
     assert!(asked.is_empty(), "nobody is asked: {asked:?}");

@@ -2967,7 +2967,8 @@ job still had plans for those files.
   processed. The local starters block their `spawn_blocking` thread on the answer, the volume ones `.await` it.
 - **All gone: it says so and completes.** Each source `Skipped`, `write-sources-gone` (`NothingLeft`) so the person
   learns why, and the empty batch's `write-complete`. ❌ Not a `write-error`: nothing went wrong, so nothing is retained
-  as a failure.
+  as a failure. One cancelled while its sources were looked at says `write-cancelled` instead, with no notice, and so
+  does a bound operation whose binding kept nothing.
 - **No human-wait clock edge.** The question comes before the write phase's first progress sample, so no rate window can
   straddle it.
 - **Observable and answerable by an agent**: `cmdr://state` renders the parked question as `pendingSourcesGone`, and the

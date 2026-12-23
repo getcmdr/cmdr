@@ -15,7 +15,7 @@
 //! - **All gone**: nothing to ask. It reports each source `Skipped`, emits
 //!   `write-sources-gone` (`NothingLeft`) so the person learns why, and completes
 //!   with nothing done. ❌ Not a `write-error`: nothing went wrong, the work just
-//!   isn't there any more.
+//!   isn't there any more. Cancelled by then, it says that instead, with no notice.
 //!
 //! **One existence probe per top-level source, ❌ never a walk**, and through the
 //! source `Volume` on a volume route, so SMB, MTP, and the rest answer it the same
@@ -139,7 +139,7 @@ pub(crate) async fn kept_after_queue_on(
 enum Plan {
     /// Nothing left; carry on with these positions (all of them).
     Proceed(Vec<usize>),
-    /// Every source is gone: the operation completed with nothing to do.
+    /// It's over, its terminal event out: every source is gone, or it was cancelled.
     Stopped,
     /// Some are gone: wait for the answer, then keep these positions.
     Ask(oneshot::Receiver<()>, Vec<usize>),
@@ -181,6 +181,11 @@ fn plan(
         }
     }
     if kept.is_empty() {
+        // Cancelled while its sources were looked at: ❌ never "done" because they all left.
+        if state.intent().is_cancelled() {
+            announce_cancelled(events, operation_id, operation_type);
+            return Plan::Stopped;
+        }
         log::info!(
             target: "queued_sources",
             "op={operation_id}: all {gone_count} source(s) left while it was queued; nothing to do"
@@ -236,14 +241,24 @@ fn settle_answer(
         announce_gone(events, operation_id, sources, gone);
         return true;
     }
-    log::info!(target: "queued_sources", "op={operation_id} was cancelled while asking about its sources");
+    announce_cancelled(events, operation_id, operation_type);
+    false
+}
+
+/// The terminal event of an operation cancelled while its sources were checked, before it did
+/// anything. The binding's check ends the same way (`source_binding.rs`).
+pub(super) fn announce_cancelled(
+    events: &dyn OperationEventSink,
+    operation_id: &str,
+    operation_type: WriteOperationType,
+) {
+    log::info!(target: "queued_sources", "op={operation_id} was cancelled while its sources were checked");
     events.emit_cancelled(WriteCancelledEvent {
         operation_id: operation_id.to_string(),
         operation_type,
         files_processed: 0,
         rollback: CancelRollback::none(),
     });
-    false
 }
 
 /// One `Skipped` per gone source, with `source_removed: true`: the operation
