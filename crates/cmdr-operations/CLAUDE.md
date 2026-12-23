@@ -40,7 +40,7 @@ In full: DETAILS § "Must-knows, in full".
 - **Files open through `cmdr_fs::disk`, ❌ never `std::fs`**: Windows opens `notes.` as `notes`.
 - **An answered move or a batch rename skips a folder meeting a folder; a person's merges.** With
   `requires_rollbackable`, every `note_not_rollbackable` site refuses BEFORE the act (DETAILS § "An agent's write").
-- **What removes a folder asks `share_links.rs`**: mounts hide links.
+- **Removing a folder asks `share_links.rs`**: mounts hide links.
 - **Emit through `OperationEventSink`**; `write-settled` fires once, AFTER the terminal event.
 - **EVERY local write lands via `overwrite::stage_and_land_file`**, its destination announced (`host::Announced`). ❌
   Only a `temp` leftover goes on sight.
@@ -49,9 +49,8 @@ In full: DETAILS § "Must-knows, in full".
 - **A drive that LEFT is the mount table's answer**, ❌ never an errno.
 - **Copy reserves `total_bytes`**, ❌ never `dedup_bytes`; NSURL only on a `statvfs` shortfall.
 - **❌ The `types` floor `use`s no sibling.** `LifecycleStatus` is the ONE lifecycle answer.
-- **A local start reads each source ONCE** (`preflight.rs`: cancellable, reporting `Preparing`); ❌ no second per-source
-  pass before the work.
+- **A local start reads each source ONCE** (`preflight.rs`); ❌ no second per-source pass.
 - **Every preview runs under a `ScanWatchdog`**; whoever settles it CLAIMS the outcome.
 - **A FAILED op is retained out-of-band**; `retain_failure` emits only after the record is GONE.
 
-Depth: `DETAILS.md`, before any non-trivial work.
+Depth: `DETAILS.md`, first.
