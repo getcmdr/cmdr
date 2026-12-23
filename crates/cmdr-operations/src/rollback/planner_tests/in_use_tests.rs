@@ -1,14 +1,17 @@
 //! Something else holds an item the undo wants: it's tried again, the whole item each time
 //! (`crates/cmdr-operation-log/DETAILS.md` § "An item something else holds").
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, OnceLock};
 
 use super::test_support::*;
 use crate::reversal_test_support::{wait_line, wait_lines};
+use crate::rollback::Reversal;
 use crate::transfer::volume::held_volume::{HeldVolume, busy_error};
 use crate::transfer::volume::stats_through_links::StatsThroughLinks;
+use crate::types::TransferWaitReason;
 use cmdr_fs::app_path;
 use cmdr_fs::app_path::AppPath;
+use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::volume::{InMemoryVolume, Volume};
 use cmdr_operation_log::rollback::RollbackReport;
 use cmdr_operation_log::types::{ItemOutcome, OpKind, RollbackState, SkipReason};
@@ -301,8 +304,9 @@ async fn an_archive_in_use_is_tried_once_more_at_the_end() {
     assert_eq!(held.tries_at("/a.zip"), 2);
 }
 
-/// A copy held past the half second is named until the wait is over, and a shorter hold says
-/// nothing. A second one turns the line into a count, so names never flicker past.
+/// A copy held past the half second is named while the undo waits for it, and a shorter hold
+/// says nothing. A second one turns the line into a count, so names never flicker past. The
+/// second and third are waited for three times each on the spot, then all of them once.
 #[tokio::test(start_paused = true)]
 async fn what_the_undo_waits_for_is_told_until_the_wait_is_over() {
     /// How many tries each copy is held for, and what the line says meanwhile.
@@ -315,7 +319,10 @@ async fn what_the_undo_waits_for_is_told_until_the_wait_is_over() {
         case(&[("c", 1)], &[]),
         case(&[("c", 3)], &[]),
         case(&[("c", 4)], &["c.jpg", "-"]),
-        case(&[("c", 4), ("b", 4), ("a", 4)], &["2", "-", "3", "-", "3", "-"]),
+        case(
+            &[("c", 4), ("b", 4), ("a", 4)],
+            &["2", "-", "2", "-", "2", "-", "3", "-", "3", "-", "3", "-", "3", "-"],
+        ),
     ] {
         let (rig, _disk, _held) = copied(|volume| {
             held_for.iter().fold(volume, |volume, (name, tries)| {
@@ -357,4 +364,67 @@ async fn cancel_works_while_a_copy_in_use_is_named() {
     assert_eq!(held.tries_at("/photos/c.jpg"), 4, "no last try after the stop");
     assert_eq!(wait_lines(&reversal.frames()), ["c.jpg", "-"]);
     assert!(exists(&disk, "/photos/c.jpg").await);
+}
+
+/// The line is about the WAIT. Each try after one can take a while on a slow server, and
+/// nothing is waited for then, so the line is down before the item is touched again.
+#[tokio::test(start_paused = true)]
+async fn no_line_is_up_while_an_item_is_tried_again() {
+    let reversal: Arc<OnceLock<Reversal>> = Arc::default();
+    let up_during_a_try = Arc::new(Mutex::new(Vec::new()));
+    let (looked_at, noted) = (Arc::clone(&reversal), Arc::clone(&up_during_a_try));
+    let (rig, _disk, _held) = copied(|v| {
+        v.holding("/photos/c.jpg", 4, busy_error())
+            .holding("/photos/b.jpg", 3, busy_error())
+            .on_refusal(move |_, _| {
+                let frames = looked_at.get().expect("the undo runs").frames();
+                noted.lock_ignore_poison().extend(frames.last().and_then(wait_line));
+            })
+    })
+    .await;
+    let reversal = reversal.get_or_init(|| rig.reversal("trying-again"));
+
+    let report = rig.rollback_driven_by("op", "inv-1", reversal).await;
+
+    assert_eq!(report.final_state, RollbackState::RolledBack, "{report:?}");
+    assert!(!wait_lines(&reversal.frames()).is_empty(), "test setup: a line came up");
+    assert_eq!(*up_during_a_try.lock_ignore_poison(), Vec::<String>::new());
+}
+
+/// Paused while the line is up: the undo parks at the end of that wait, and a paused undo
+/// waits for the person, ❌ not for a file. Resumed, it finishes.
+#[tokio::test(start_paused = true)]
+async fn a_pause_takes_the_line_down() {
+    let (rig, disk, _held) = copied(|v| {
+        v.holding("/photos/c.jpg", 4, busy_error())
+            .holding("/photos/b.jpg", 2, busy_error())
+    })
+    .await;
+    let reversal = rig.reversal("paused-while-named");
+    let tick = || async {
+        // allowed-test-sleep: a tick of the paused clock, which takes no real time.
+        tokio::time::sleep(std::time::Duration::from_millis(1)).await;
+    };
+    let person = async {
+        while !reversal.frames().iter().any(|frame| wait_line(frame).is_some()) {
+            tick().await;
+        }
+        reversal.pause();
+        // Longer than any one wait.
+        let pressed_at = tokio::time::Instant::now();
+        while pressed_at.elapsed() < std::time::Duration::from_secs(5) {
+            tick().await;
+        }
+        let last = reversal.frames().pop().expect("a frame");
+        reversal.resume();
+        last
+    };
+
+    let (report, while_paused) = tokio::join!(rig.rollback_driven_by("op", "inv-1", &reversal), person);
+
+    let activity = while_paused.activity.expect("it says what it waits for");
+    assert_eq!(activity.waiting_on, TransferWaitReason::Paused);
+    assert_eq!(activity.items_in_use, None);
+    assert_eq!(report.final_state, RollbackState::RolledBack, "{report:?}");
+    assert!(!exists(&disk, "/photos").await);
 }
