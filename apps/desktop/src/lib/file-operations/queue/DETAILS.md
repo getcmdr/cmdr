@@ -196,8 +196,8 @@ its `progress.phase` is still `scanning`.
   row offers it during the scan exactly as it does during the write, and offers Resume on a scan paused from "Pause all"
   — without that, such a row's only way back was Cancel. A scanning operation has written nothing to reverse, so
   Rollback stays away; `rollbackSupport` stays `'supported'` throughout, since it is a promise about the OPERATION and
-  the phase is what decides which controls make sense now. A PAUSED scanning row drops `ScanPhaseBody`'s spinner and its
-  rates: the spinner is the claim that the walk is moving.
+  the phase is what decides which controls make sense now. A PAUSED scanning row, or one waiting for an answer, drops
+  `ScanPhaseBody`'s spinner and its rates: the spinner is the claim that the walk is moving.
 - **The status column still says "Running"**, and that is deliberate. `queue.row.status` is a `select` over the
   LIFECYCLE status, which genuinely is `running`; the readout names the activity, and the scan-phase line already says
   "Counting…" in the user's language. A "Scanning" arm would mix two axes into one column and would need a `phase` input

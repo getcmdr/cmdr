@@ -440,6 +440,34 @@ describe('a scanning row', () => {
       vi.useRealTimers()
     }
   })
+
+  // A compress too big for Cmdr to open asks right after its count, so the row keeps its scan
+  // line. A spinner on it would say Cmdr is working, while it waits for a person.
+  it('stops claiming the count is moving while it waits for an answer', () => {
+    emitSnapshot([snapshot('op-a')])
+    mountRow('op-a')
+    const scanning = { phase: 'scanning' as const, filesTotal: 0, bytesTotal: 0 }
+    const spinner = () => target.querySelector('.scan-status')
+    emitProgress(progress('op-a', scanning))
+    expect(spinner()).not.toBeNull()
+
+    emitProgress(
+      progress('op-a', {
+        ...scanning,
+        activity: {
+          inFlight: 0,
+          stillForSeconds: 0,
+          waitingOn: 'conflict',
+          openingSource: false,
+          sourceInboundBytesPerSecond: null,
+          reconnectingVolume: null,
+        },
+      }),
+    )
+
+    expect(target.querySelector('.status-text')?.textContent).toBe('Needs your answer')
+    expect(spinner()).toBeNull()
+  })
 })
 
 describe('a running row’s tree', () => {
