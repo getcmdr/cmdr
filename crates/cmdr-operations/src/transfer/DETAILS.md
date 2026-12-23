@@ -2864,7 +2864,9 @@ destination shows (`CutOffLanding::resume`):
   and the new bytes are rescued and reported, their file untouched. After a swap's move aside whose answer was lost, the
   aside says what happened: there means it moved, and the rename alone lands; gone means it never did, and the move runs
   again. After the rename onto the vacated name, the rename again (`rename(force = false)`; a refusal puts the original
-  back).
+  back). A first rename that's asked again and refused looks once more: the one that timed out may have gone through
+  right after the settle looked (a WebDAV server that takes a minute to move a big file), and "the name is taken" is our
+  own file then. Same proof as below (`Landing::resumed`).
 - **The temp is gone**: the landing counts as DONE only on proof, all three of: nothing of ours discarded it (the
   landing notes every discard it asks for, which is why `land` never discards after a transport fault: on a late error
   the delete would reach a sibling's fresh session, find the landed temp gone, and the re-run would meet our own file as

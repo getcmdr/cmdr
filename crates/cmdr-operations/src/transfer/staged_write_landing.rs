@@ -79,6 +79,9 @@ pub(super) struct Landing {
     /// from the destination is proof of a landing only when nothing of ours
     /// deleted it.
     discard_asked: bool,
+    /// A cut-off landing that's being finished: an earlier rename of this temp
+    /// may still be on its way through the server.
+    resumed: bool,
     /// What stood at a claimed name as [`clear_the_way`] set out to delete it,
     /// from one stat right before the delete; `None` until then, or when that
     /// stat didn't answer. Only the same entry may be cleared again on a resume
@@ -119,6 +122,7 @@ impl Landing {
             recorded: Recorded::Temp,
             aside: None,
             discard_asked: false,
+            resumed: false,
             in_the_way: None,
         }
     }
@@ -455,10 +459,23 @@ pub(super) async fn land(dest_volume: &Arc<dyn Volume>, mut landing: Landing) ->
         landing.settled();
         return Ok(());
     };
+    if first.transport_fault().is_some() {
+        return Err(cut_off(landing, CutOffAt::FirstRename, first));
+    }
+    // ❗ The rename that was cut off can go through after the settle looked (a WebDAV
+    // server that takes a minute to move a big file), and this one then meets our own
+    // file. The proof is the settle's: the temp gone, the name at our size.
+    if landing.resumed
+        && temp_is_gone(dest_volume, &landing).await
+        && matches!(
+            holds_our_size(dest_volume, &landing.final_path, landing.size).await,
+            Ok(true)
+        )
+    {
+        landing.settled();
+        return Ok(());
+    }
     if !matches!(first, VolumeError::AlreadyExists(_)) {
-        if first.transport_fault().is_some() {
-            return Err(cut_off(landing, CutOffAt::FirstRename, first));
-        }
         landing.discard(dest_volume).await;
         return Err(LandingError::Failed(first.into()));
     }

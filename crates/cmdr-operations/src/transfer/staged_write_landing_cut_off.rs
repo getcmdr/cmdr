@@ -61,6 +61,7 @@ impl CutOffLanding {
     /// again; one that meets a refusal settles by the refusal rules.
     pub(crate) async fn resume(self, dest_volume: &Arc<dyn Volume>, source: Option<LandingSource<'_>>) -> Resumed {
         let Self { mut landing, at, error } = self;
+        landing.resumed = true;
         match dest_volume.get_metadata(landing.temp.app()).await {
             Ok(entry) if !entry.is_directory && !entry.is_symlink && entry.size == Some(landing.size) => {
                 resume_with_a_whole_temp(dest_volume, landing, at).await
