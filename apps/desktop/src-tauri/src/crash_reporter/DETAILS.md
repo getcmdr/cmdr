@@ -452,8 +452,10 @@ the Unix signal path; only the capture differs.
   macOS re-raise's twin).
 - **The C runtime's `abort()`**, through a CRT `SIGABRT` handler (`signal()`), which `abort()` calls before it ends the
   process. Recorded as `SIGABRT`, `osException: "abort() called"`.
-- **Not a vectored handler**, on purpose: a VEH sees every first-chance exception, including the ones COM and WebView2
-  raise and catch themselves as a matter of course. The unhandled filter sees only the ones that would end the process.
+- **Capture isn't a vectored handler**, on purpose: a VEH sees every first-chance exception, including the ones COM and
+  WebView2 raise and catch themselves as a matter of course. The unhandled filter sees only the ones that would end the
+  process. The one VEH in the process is the mapped-file recovery's, which records nothing (§ "A dead mapped page is
+  recovered before anything is recorded").
 
 ### What it can't catch (known gaps)
 
@@ -466,10 +468,6 @@ the Unix signal path; only the capture differs.
 - **WebView2's own processes** (`msedgewebview2.exe`: the browser, renderer, and GPU processes) are not Cmdr's process,
   so nothing here sees them crash. Cmdr keeps running; the host is told through WebView2's `ProcessFailed` event, which
   nothing handles yet. Their crash dumps go to WebView2's own Crashpad folder, which we don't read.
-- **A read of a mapped file whose disk went away** (`EXCEPTION_IN_PAGE_ERROR`) is recorded as a crash, not recovered
-  as on Unix (`cmdr_fs::mapped_file_faults` is a no-op on Windows). Recovering needs a VEH, and Windows can't replace
-  one page of a file view the way `mmap(MAP_FIXED)` does: it would mean unmapping the whole view and racing to
-  reserve zeros at the same range. A follow-up with its own design: #1475.
 
 ### Why our own record, not a minidump or a crate
 
@@ -586,6 +584,10 @@ whose disk went away (a `gix` pack on a pulled USB drive, `CRASH-33865`) gets a 
 so the load runs again and the app lives. What qualifies, why a page of a loaded image never does, and the evidence:
 `crates/cmdr-fs/DETAILS.md` § "Mapped-file faults: a dead page reads as zeros".
 
+- **Windows arms its own handler.** `install_native_crash_hooks` calls `mapped_file_faults::prepare`, whose vectored
+  handler runs before the unhandled filter and answers only a read inside a view `gix` got from it. A page error in any
+  other view, and every other exception, is recorded as ever (`exception_filter_tests.rs`,
+  `a_write_to_a_view_the_recovery_made_is_recorded_as_the_crash_it_is`).
 - **❌ No `SA_RESETHAND`.** A recovered fault returns, and the NEXT dead page (an 8 MiB pack is hundreds of them) must
   find the handler still installed. The crash path calls `restore_default_action` first instead, which is what
   `SA_RESETHAND` did, so the re-raise (or the re-executed fault) still ends the process.

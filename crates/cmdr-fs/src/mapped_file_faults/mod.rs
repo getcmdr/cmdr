@@ -30,6 +30,9 @@
 //! reporters make from their own handlers) or, on Linux, `open` / `read` / `close` of
 //! `/proc/self/maps`, all three on POSIX's async-signal-safe list.
 //!
+//! **Windows** raises `EXCEPTION_IN_PAGE_ERROR` instead, and can't replace one page of a view, so
+//! it recovers only the views it made for this, whole (`platform/windows.rs`).
+//!
 //! The why and the evidence: `DETAILS.md` § "Mapped-file faults".
 
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -44,15 +47,15 @@ mod tests;
 #[cfg(all(test, target_os = "macos"))]
 mod real_image;
 
-/// The SIGBUS entry point a Unix signal handler calls first (`platform/unix.rs`). Windows
-/// recovers nothing yet (`platform/windows.rs`).
+/// The SIGBUS entry point a Unix signal handler calls first (`platform/unix.rs`). Windows installs
+/// its own handler in [`prepare`].
 #[cfg(unix)]
 pub use platform::recover;
 
-/// How many pages `recover` has mapped zeros over since the process started.
+/// How many times a recovery put zeros where a file was: a page on Unix, a batch on Windows.
 static GENERATION: AtomicU64 = AtomicU64::new(0);
 
-/// How many mapped-file pages have been recovered since the process started.
+/// Moves each time dead mapped memory is replaced with zeros.
 ///
 /// Read it before and after an operation that reads through a mapping: if it moved, some page
 /// read in between may have been zeros, so the answer can't be trusted. The counter is
@@ -64,7 +67,8 @@ pub fn generation() -> u64 {
 
 /// Readies `recover`: reads the page size and, on macOS, starts tracking every loaded image's
 /// address range. Idempotent. Call it in normal context, before installing a handler that calls
-/// `recover`; until it ran, `recover` recovers nothing. A no-op where nothing recovers (Windows).
+/// `recover`; until it ran, `recover` recovers nothing. On Windows it installs the handler itself,
+/// and only files mapped after it can be recovered.
 pub fn prepare() {
     platform::prepare();
 }
@@ -78,7 +82,8 @@ pub fn simulate_recovery() {
 
 /// A fault handler for a test process that has no crash reporter: on Unix it calls `recover` and,
 /// for a fault it can't own, restores the default action and returns, so the load re-executes and
-/// the process dies of the signal as it would have. Installs nothing on Windows.
+/// the process dies of the signal as it would have. On Windows it's [`prepare`], whose handler
+/// needs no crash reporter.
 #[cfg(any(test, feature = "testing"))]
 pub fn install_test_handler() {
     platform::install_test_handler();

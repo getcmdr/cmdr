@@ -191,7 +191,7 @@ the next section.
   threads, so background work that comes in streams, like index walks, reuses threads instead of creating one per job).
 - `attr_buf.rs` (macOS): the packed record decoder every `getattrlist` / `getattrlistbulk` caller shares. § "`attr_buf`:
   the packed attribute layout".
-- `mapped_file_faults/`: the SIGBUS recovery that turns a read of a mapped file whose disk went away into zeros, and the
+- `mapped_file_faults/`: the recovery that turns a read of a mapped file whose disk went away into zeros, and the
   generation a reader checks to distrust what it read meanwhile. § "Mapped-file faults".
 - `testing/`: behind the `testing` feature. `TestDir`, the two waits, and `unique_test_id` (a pid-and-counter key for a
   test-owned entry in a global map) in `mod.rs`; `alloc_count.rs` (a counting global allocator a test binary installs,
@@ -202,7 +202,8 @@ the next section.
   the connection, refused or silent, without touching a container other runs lease; its header has the usage); on macOS,
   `disk_images/` (the synthetic APFS/HFS+ image harness and its guarded runner, § "`testing::disk_images`") and
   `metadata_fixture.rs` (files and folders carrying birth, flags, an ACL, xattrs, and mode, for the copy-keeps-metadata
-  cells; its `Drop` unlocks and strips ACLs so a Locked leftover can't fail the cleanup).
+  cells; its `Drop` unlocks and strips ACLs so a Locked leftover can't fail the cleanup); on Windows,
+  `platform/detachable_disk.rs` (`DetachableDisk`, a virtual disk a test can pull, § "Mapped-file faults").
 
 ## App paths
 
@@ -681,8 +682,8 @@ allows:
   host" and would hand Windows the POSIX bodies. The crate root refuses any target outside both
   (`docs/guides/platform-seams.md` § Unknown targets).
 - **One whole module is host-only** (`lib.rs`, `cmdr_host`): `mapped_file_faults`. Its generation counter is on every
-  desktop OS; the `SIGBUS` half (`recover`, `mmap`) is a Unix-only extra of its `platform/` seam, and Windows recovers
-  nothing yet (`platform/windows.rs`).
+  desktop OS; the `SIGBUS` half (`recover`, `mmap`) is a Unix-only extra of its `platform/` seam, and Windows installs
+  its own handler (`platform/windows.rs`).
 - **Platform seams with a Windows arm** (`docs/guides/platform-seams.md`): `metadata/platform/`, `durable/platform/`,
   `file_identity/platform/`, `dir_read/platform/`, `os_error/platform/`, `entry/platform/` (owner names),
   `cloud_files/platform/` (the placeholder reader), `file_provider/platform/` (the domain marker), `name_fold/platform/`
@@ -1314,9 +1315,9 @@ through a local helper, a fully-qualified call inline in an expression, a `use` 
   them as well as the app's copy engines, so they can't live under `transfer/`.
 - **`benchmark`.** Pure `std` diagnostics behind an env var, called by the listing engine, the local reader, and the
   app's IPC commands alike, so the one timeline can't live on either side of the listing-crate boundary.
-- **`mapped_file_faults`.** The crash reporter's signal handler calls it, and `cmdr-git` reads its generation; a crate
-  below both is the only place one counter can be written by the first and read by the second. The real-image cell that
-  proves it sits here too, beside `disk_images`.
+- **`mapped_file_faults`.** The crash reporter calls it (its signal handler, or its Windows setup), and `cmdr-git` reads
+  its generation; a crate below both is the only place one counter can be written by the first and read by the second.
+  The real-image cell that proves it sits here too, beside `disk_images`.
 - **`wait_until` / `wait_until_async`.** Behind the `testing` feature. The rest of the app's `test_support.rs` can't
   follow: `COUNTING_ALLOCATOR` is a `#[global_allocator]`, and a second one in any binary linking this crate is a hard
   compile error.
@@ -3077,9 +3078,8 @@ report.
 - **Linux gate**: `si_code == BUS_ADRERR`, what a read past a mapping's backing store raises. macOS reports this fault
   as SIGBUS with `si_code` 1, so it gates on the region alone.
 - **The shape**: `platform/` holds one region reader per OS (`macos.rs`, `linux.rs`) behind `recover_page`, the Unix
-  entry point and the `mmap` they share (`unix.rs`), and the pure verdict both ask (`verdict.rs`). `windows.rs` recovers
-  nothing, so the generation never moves there; Windows raises `EXCEPTION_IN_PAGE_ERROR` instead, which a vectored
-  exception handler beside the crash reporter could answer the same way (windows-port plan, task 47).
+  entry point and the `mmap` they share (`unix.rs`), and the pure verdict both ask (`verdict.rs`). Windows shares only
+  the generation: `windows.rs` and its table (`view_table.rs`), below.
 
 **Evidence** (Darwin 27.0.0 arm64, a C probe and then `real_image.rs`, 2026-10-19): an 8 MiB file on a RAM disk, mapped,
 then `diskutil unmount force`: `mach_vm_region_recurse` still answers with `external_pager` set, 511 pages were
@@ -3094,3 +3094,39 @@ offsets from the raw header pointer dyld hands over, never from a `&MachHeader64
 32 bytes, and reading the load commands through it was undefined behavior Miri caught (2026-11-03). `real_image.rs`
 force-detaches an APFS image under a live mapping, in the `pnpm check disk-images` lane. A consumer's cell moves the
 generation with `simulate_recovery` (behind `testing`).
+
+### Windows: a view that can be swapped for zeros
+
+The same read raises `EXCEPTION_IN_PAGE_ERROR` there, and Windows has no `MAP_FIXED`: no call replaces one page of a
+mapped view. `prepare()` (the crash reporter's setup calls it) installs a vectored exception handler and gives
+`memmap2`, the crate `gix` maps with, a source for its read-only views (`vendor/memmap2/CMDR-PATCH.md`). From then on:
+
+1. **A map takes a placeholder's place.** `VirtualAlloc2` reserves the range as a placeholder, `MapViewOfFile3` replaces
+   it with a read-only view, and `view_table.rs` records it.
+2. **The first dead page swaps the whole view.** The handler bumps the generation, unmaps the view with
+   `MEM_PRESERVE_PLACEHOLDER`, and reserves memory over the placeholder. The addresses are never free in between.
+3. **Zeros arrive 64 KiB at a time.** The range is reserved, not committed, so a gigabyte pack costs nothing up front.
+   Each later read lands on uncommitted memory, raises an access violation in our own range, and gets its batch of
+   zeros. Each batch bumps the generation too.
+
+- **Why placeholders** (Decision/Why): unmapping a view and reserving the range again frees the addresses for a moment,
+  and another thread's allocation that lands there would be read as pack data, or freed under its owner at the unmap.
+  Rejected with it: suspending the other threads around the gap (one may hold a lock the memory calls need, and a new
+  thread slips by), and a copy-on-write view (its pages still come from the dead file).
+- **Why `memmap2` is patched** (Decision/Why): a view must be MADE this way, `gix`'s crates call `memmap2` themselves,
+  and its object database takes no other data source. Rejected: patching the five `gix` crates that map (five forks to
+  re-vendor at each `gix` release), and swapping every view in the process by hooking `MapViewOfFile`.
+- **❗ Only our own views, only reads.** The handler looks the address up in the table; a write, a jump into data, an
+  access violation in a view that still has its file, and any other view's page error go on to the crash reporter.
+  That's stricter than Unix, where any read-only file mapping qualifies.
+- **❗ A handler never sees a view being given back.** It pins the slot, then looks again; `remove` closes the slot,
+  then waits for the pins. So even a stray read through a stale pointer can't commit zeros into memory that's someone
+  else's by then. A second thread that faults during the swap yields and retries.
+- **What runs in the handler**: atomic loads and three memory calls, each one syscall. No heap, no lock, no logging. The
+  thread's last-error code is put back, since the interrupted code may be about to read it. The section handle stays
+  open as long as the view, so the unmap in the handler is never what lets go of a file on a dead drive.
+- **Without the calls** (before Windows 10 1803; Cmdr's floor is 22H2, `docs/specs/windows-port-plan.md` D4) they're
+  looked up at run time, so the app starts and a dead view crashes as before. The same goes for a view past the table's
+  4,096 slots.
+- **`prepare` must run before the first map.** A view made earlier is an ordinary one. The app's crash reporter runs at
+  startup, long before a repo opens; a test calls `install_test_handler` first.

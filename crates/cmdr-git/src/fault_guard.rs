@@ -1,7 +1,7 @@
 //! Throwing away an answer read through a mapped page that went away.
 //!
 //! `gix` memory-maps pack files, their indexes, and the commit-graph. When the disk under a repo
-//! goes away mid-read, the app's SIGBUS handler maps zeros over the dead page instead of crashing
+//! goes away mid-read, the app's fault handler puts zeros in the dead page's place instead of crashing
 //! (`cmdr_fs::mapped_file_faults`), and the decoder that read them carries on with corrupt bytes.
 //! [`FaultWatch`] is the other half: it reads the recovery's generation before an operation and
 //! again after, and an operation that straddled a recovery answers

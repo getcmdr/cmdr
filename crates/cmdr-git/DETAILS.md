@@ -431,9 +431,10 @@ so browsing such a repo would run its commands. Cmdr only reads, so a filter buy
 
 `gix` memory-maps pack files, their indexes, and the commit-graph, and has no switch to read them instead (GitHub #488).
 When the disk under an open repo goes away (a pulled USB cable, a forced eject, a network volume dropping), the next
-read of a non-resident page raises SIGBUS. The app's handler maps zeros over that page instead of crashing
-(`crates/cmdr-fs/DETAILS.md` § "Mapped-file faults: a dead page reads as zeros"), and `gix` carries on decoding zeros:
-without more, the user would read "This repo looks damaged" (`CorruptRepo`) about a healthy repo on a drive that left.
+read of a non-resident page raises SIGBUS (on Windows, an in-page error). The app's handler puts zeros there instead of
+crashing (`crates/cmdr-fs/DETAILS.md` § "Mapped-file faults: a dead page reads as zeros"), and `gix` carries on decoding
+zeros: without more, the user would read "This repo looks damaged" (`CorruptRepo`) about a healthy repo on a drive that
+left.
 
 **`fault_guard.rs` refuses the answer.** A `FaultWatch` reads the recovery's generation before an operation and again
 after; one that moved means some page read in between may have been zeros, so the operation answers
@@ -454,7 +455,8 @@ watch (its rows then stay pending). The watcher's recompute and the chip's hands
 - **Evidence**: `fault_guard_real_image.rs` builds a repo with an 8 MiB packed blob on an HFS+ image, maps the pack,
   `detach -force`s the image, and reads the blob: the process lives, the watch tripped, and the read answers
   `VolumeGone`. Without the recovery handler it dies of SIGBUS; without the watch it answers `CorruptRepo` (Darwin
-  27.0.0 arm64, 2026-10-19, `pnpm check disk-images`).
+  27.0.0 arm64, 2026-10-19, `pnpm check disk-images`). `fault_guard_pulled_drive.rs` is its Windows twin, on a virtual
+  disk, and runs in the Windows lane.
 
 **Two things `RepoCache::discover` sets on every open, so fewer pages can fault at all:**
 
