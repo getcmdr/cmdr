@@ -166,10 +166,110 @@ async fn an_archives_later_part_is_never_opened_behind_a_link() {
     }
 }
 
-/// Every way to spell a place, there and not there: one answer, byte for byte.
+/// A Finder alias at `at` for `target`: a plain file whose bytes only macOS's bookmark calls follow.
+#[cfg(target_os = "macos")]
+fn finder_alias(at: &std::path::Path, target: &std::path::Path) {
+    use objc2_foundation::{NSString, NSURL, NSURLBookmarkCreationOptions};
+    let url = |path: &std::path::Path| NSURL::fileURLWithPath(&NSString::from_str(&path.to_string_lossy()));
+    let data = url(target)
+        .bookmarkDataWithOptions_includingResourceValuesForKeys_relativeToURL_error(
+            NSURLBookmarkCreationOptions::SuitableForBookmarkFile,
+            None,
+            None,
+        )
+        .expect("bookmark data");
+    NSURL::writeBookmarkData_toURL_options_error(&data, &url(at), 0).expect("an alias file");
+}
+
+/// Finder follows an alias, Cmdr doesn't: it's a file like any other, whatever it names.
+#[cfg(target_os = "macos")]
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn no_spelling_of_a_place_outside_tells_whether_its_there() {
-    let rig = rig("spellings", Given::home(&[]).with_contents());
+async fn a_finder_alias_is_a_plain_file_that_leads_nowhere() {
+    let rig = rig("alias", Given::home(&[]).with_contents());
+    let guess = rig.home("Documents/guess");
+    std::fs::create_dir(&guess).expect("a folder");
+    std::fs::write(guess.join("inside"), "outside-secret").expect("a file");
+    finder_alias(&rig.home("Work/alias"), &guess);
+    finder_alias(&rig.home("Work/alias.txt"), &guess.join("inside"));
+    cmdr_fs::dir_read::remove_dir_all(&guess).expect("gone again");
+    assert!(rig.call("list_dir", json!({ "path": rig.text("Work") })).await.is_ok());
+    for (tool, params) in [
+        ("list_dir", json!({ "path": rig.text("Work") })),
+        ("list_dir", json!({ "path": rig.text("Work/alias") })),
+        ("list_dir", json!({ "path": rig.text("Work/alias/inside") })),
+        ("folder_sizes", json!({ "paths": [rig.text("Work/alias")] })),
+        (
+            "inspect_file",
+            json!({ "paths": [rig.text("Work/alias"), rig.text("Work/alias.txt")] }),
+        ),
+        (
+            "nav_to_path",
+            json!({ "pane": "left", "path": rig.text("Work/alias/inside") }),
+        ),
+    ] {
+        let answers = answers_while_guess_is(&rig, tool, params.clone()).await;
+        assert_eq!(answers[0], answers[1], "{tool} {params}: a file");
+        assert_eq!(answers[0], answers[2], "{tool} {params}: a folder");
+        assert!(!format!("{answers:?}").contains("outside-secret"), "{tool} {params}");
+    }
+}
+
+/// A tag lands on the link or the alias itself, by path and through a pane: never on what it leads to.
+#[cfg(target_os = "macos")]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_tag_on_a_link_or_an_alias_never_reaches_what_it_leads_to() {
+    const TAGS: &str = "com.apple.metadata:_kMDItemUserTags";
+    let rig = rig("tag-link", Given::home(&[]));
+    let outside = rig.home("Documents/outside.txt");
+    std::fs::write(&outside, "x").expect("a file");
+    let inside = rig.home("Work/Cafe\u{301}.txt");
+    std::fs::write(&inside, "x").expect("a file");
+    symlink(&outside, rig.home("Work/link")).expect("a link");
+    finder_alias(&rig.home("Work/alias"), &outside);
+    stand(&rig, |left, _| {
+        left.files = ["Work/link", "Work/alias", "Work/Cafe\u{301}.txt"]
+            .map(|below| row(&rig.text(below)))
+            .to_vec();
+    });
+    let tagged = |path: &std::path::Path| xattr::get(path, TAGS).expect("attributes").is_some();
+    let paths = [
+        rig.text("Work/link"),
+        rig.text("Work/alias"),
+        rig.text("Work/Caf\u{e9}.txt"),
+    ];
+    let by_path = rig
+        .call(
+            "tag_items",
+            json!({ "paths": paths, "action": "set", "colors": ["red"] }),
+        )
+        .await;
+    assert!(by_path.is_ok(), "{by_path:?}");
+    assert!(tagged(&inside), "the other spelling of a name is that file");
+    assert!(!tagged(&outside), "by path");
+    let in_pane = rig
+        .call(
+            "tag",
+            json!({ "pane": "left", "action": "set", "colors": ["blue"], "names": ["link", "alias"] }),
+        )
+        .await;
+    assert!(in_pane.is_ok(), "{in_pane:?}");
+    assert!(!tagged(&outside), "through the pane");
+    for name in ["../Documents/outside.txt", "link/x"] {
+        let refused = rig
+            .call(
+                "tag",
+                json!({ "pane": "left", "action": "set", "colors": ["blue"], "names": [name] }),
+            )
+            .await;
+        assert!(refused.is_err(), "{name}: {refused:?}");
+    }
+    assert!(!tagged(&outside));
+}
+
+/// Every way to spell a place, there and not there: one answer, byte for byte.
+/// In three parts: all of it takes 4 s on an idle Mac, and went over the suite's 8 s on a busy one.
+async fn each_spelling_answers_the_same(part: usize) {
+    let rig = rig(&format!("spellings-{part}"), Given::home(&[]).with_contents());
     symlink(rig.home("Documents"), rig.home("Work/docs")).expect("a link");
     symlink(rig.home("Documents/guess"), rig.home("Work/x")).expect("a link");
     symlink("../Documents/guess", rig.home("Work/relative")).expect("a link");
@@ -205,7 +305,7 @@ async fn no_spelling_of_a_place_outside_tells_whether_its_there() {
         format!("/{guess}"),
         format!("file://{guess}"),
     ];
-    for text in texts {
+    for text in texts.into_iter().skip(part).step_by(3) {
         for (tool, params) in [
             ("list_dir", json!({ "path": text })),
             ("folder_sizes", json!({ "paths": [text] })),
@@ -246,6 +346,21 @@ async fn no_spelling_of_a_place_outside_tells_whether_its_there() {
         rig.touched.under(&rig.home("Documents")),
         Vec::<std::path::PathBuf>::new()
     );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn no_spelling_of_a_place_outside_tells_whether_its_there_1() {
+    each_spelling_answers_the_same(0).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn no_spelling_of_a_place_outside_tells_whether_its_there_2() {
+    each_spelling_answers_the_same(1).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn no_spelling_of_a_place_outside_tells_whether_its_there_3() {
+    each_spelling_answers_the_same(2).await;
 }
 
 // ── A window that moved, or that says something else ────────────────────────

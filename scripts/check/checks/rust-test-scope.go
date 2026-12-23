@@ -282,8 +282,8 @@ var rustTestScopeRules = []rustScopeRule{
 		Why: "the app compiles the transfer scenarios for its phone cells (`operations_host/backend_suites/mod.rs`)"},
 	{Glob: "fuzz/seeds/write_sequences/**", Effect: scopeReaders, Readers: []string{"cmdr-operations"},
 		Why: "the generated-sequences replay reads each committed seed file, and a sync test holds them to the programs `fuzzing/seeds.rs` lists"},
-	{Glob: "crates/cmdr-archive/test-fixtures/rar/**", Effect: scopeReaders, Readers: []string{"cmdr-operations"},
-		Why: "the copy engine's one-pass and batch tests copy out of real RAR fixtures (`transfer/volume/sequential_batch_tests.rs`, `copy_sequential_batch_tests.rs`, `strategy_sequential_tests.rs`)"},
+	{Glob: "crates/cmdr-archive/test-fixtures/rar/**", Effect: scopeReaders, Readers: []string{"cmdr-operations", "cmdr"},
+		Why: "the copy engine's one-pass and batch tests copy out of real RAR fixtures (`transfer/volume/sequential_batch_tests.rs`, `copy_sequential_batch_tests.rs`, `strategy_sequential_tests.rs`), and the agent grants' tests open a split one (`tools/granted_escape_tests.rs`)"},
 
 	// Paths outside every member that a member's tests or build read.
 	{Glob: "CHANGELOG.md", Effect: scopeReaders, Readers: []string{"cmdr"},
