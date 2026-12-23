@@ -250,6 +250,11 @@ and rows and answers a window of `SyncRow`s at a time.
 - **Hidden entries are filtered here**, not in classification: `SyncNode` carries no hidden flag, and macOS's
   `UF_HIDDEN` isn't in the name. Changing `include_hidden` re-walks. A folder that lost an entry to this, the junk rule,
   or an unplain name is marked `left_out` (`SyncTreeBuilder::mark_left_out`, crate-private).
+- **An item no path reaches is `unreached`** (`SyncTreeBuilder::mark_unreached`, on a volume with a `local_path()`): the
+  second row of one non-ASCII name, or a file the listing couldn't look up. A mounted share lists both
+  (`crates/cmdr-fs/DETAILS.md` § "Two Unicode forms of one name"). It's never entered, its row is `Unknown`, and it
+  pairs with nothing. **Why**: paired by name, the row left over read as an extra, and a mirror's delete of that path
+  took the file the other row had paired (#2283).
 - **Junk**: `OsJunkFiles::Skip` on every listed name, which also covers `._` sidecars (any `._x` file), so
   `list_directory_as_source` isn't needed. A FOLDER with a junk-shaped name is the person's.
 - **Symlinks are leaves** (`EntryKind::of`, ❌ never `is_directory`, which a listing sets on a link to a folder). Samba

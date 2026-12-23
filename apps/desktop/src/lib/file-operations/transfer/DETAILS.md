@@ -149,6 +149,12 @@ facts that none of those carry live here:
 - **A move that left Locked items in place appends a sentence per kind**, after the metadata note, off
   `WriteCompleteEvent.lockedKept`: the ones the person chose to skip, then the ones macOS keeps locked. The toast stays
   `success`. Backend: `crates/cmdr-operations/DETAILS.md` § "Moving Locked items".
+- **What no path reached raises a second, persistent `warn` toast** (`out-of-reach-toast.ts`, off
+  `WriteCompleteEvent.outOfReach`): the first three items by name and folder, the rest counted, why, and how to reach
+  them (`transfer.outOfReach.*`). A move and a delete say the items and their folders stayed; a copy, a compress, and a
+  synchronize say they were left out. The completion drops to `warn`, never says a kept folder moved (`foldersKept`),
+  and leaves these items out of its "already there" count (`skippedFiles`). Backend: `crates/cmdr-operations/DETAILS.md`
+  § "Two files under one listed name".
 - **A copy whose closing flush couldn't confirm its files are on the disk raises a second, persistent `warn` toast**
   (`composeDurabilityUnconfirmedToast`, off `WriteCompleteEvent.durabilityUnconfirmed`, which names only the destination
   volume), and the completion drops to `warn` too, the way a partly refused trash does. Every file landed, so the
