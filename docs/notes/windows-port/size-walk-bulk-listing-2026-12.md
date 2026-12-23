@@ -1,9 +1,9 @@
 # The size walk's bulk listing on Windows: what to measure (2026-12)
 
 A copy scan and "calculate size" read a local folder's sizes and file ids off each folder's own records, where they
-opened every file before (#1830). How it works: `crates/cmdr-fs/DETAILS.md` § "A size walk lists in bulk". It was
-written with no Windows machine at hand, so **the speed is unmeasured**; this note holds what to run and where the
-numbers go.
+opened every file before (#1830). How it works: `crates/cmdr-fs/DETAILS.md` § "A size walk lists in bulk". The tests
+pass on GitHub's hosted Windows runner (NTFS and a loopback share, run 51213062286, 2026-12-23), but that's no machine
+to time a disk on, so **the speed is unmeasured**; this note holds what to run and where the numbers go.
 
 ## Before the change
 
