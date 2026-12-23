@@ -1014,8 +1014,9 @@ later PR happened to fix it.
   - The console prints one line per failing test and no output (`--failure-output never`): the known failures' panics
     filled GitHub's log limit on the first run, and the JUnit report (the `windows-test-report-*` artifacts) holds each
     one whole.
-- **What's next**: retire the break report (`windowsPending` is empty, so it has nothing left to report), and shrink the
-  known-failures list as the last app path test cells (#1899) and tasks 34 and 35 land.
+- **What's next**: retire the break report (`windowsPending` is empty, so it has nothing left to report), and read the
+  causes still open on the known-failures list.
+- **A Windows test run from Linux**: `docs/tooling/testing.md` § "Windows tests from Linux, under Wine".
 - **Windows 10 on real hardware: `ssh mami`**, a 2-core laptop on Windows 10 22H2 with MSVC. Read
   `~/projects-git/vdavid/infra/mami-laptop/CLAUDE.md` first: the `D:` build drive needs unlocking, and the toolchain and
   the checkout (`D:\src\cmdr`) live on it. To run Cmdr's GUI on its desktop from the Mac, use
