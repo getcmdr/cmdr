@@ -518,6 +518,11 @@ fn ensure_root_volume() {
 /// A rename group whose files are all gone by the time the user approves it: preflight reads
 /// nothing, so the executor has no row to run.
 fn vanished_rename_group(dir: &TestDir) -> (Connection, Connection, i64) {
+    rename_group(dir, &[("gone.png", "renamed.png")])
+}
+
+/// A saved rename group for files of `dir`'s `shots` folder.
+fn rename_group(dir: &TestDir, renames: &[(&str, &str)]) -> (Connection, Connection, i64) {
     let db_path = dir.join("main.db");
     let conn = open_write_connection(&db_path).expect("open");
     let set_id = create_sweep(&conn, &NewSweep::default(), 100).expect("sweep");
@@ -527,19 +532,20 @@ fn vanished_rename_group(dir: &TestDir) -> (Connection, Connection, i64) {
         .expect("a scratch dir is an app path")
         .wire()
         .into_owned();
+    let renames = renames
+        .iter()
+        .map(|(from, to)| crate::agent::store::proposals::NewRename {
+            source_path: format!("{parent}/{from}"),
+            new_name: to.to_string(),
+            snapshot: None,
+        })
+        .collect();
     let group_id = create_group(
         &conn,
         set_id,
         &NewGroup {
             proposer: cmdr_operation_log::types::Initiator::Agent,
-            intent: GroupIntent::Rename {
-                parent: parent.clone(),
-                renames: vec![crate::agent::store::proposals::NewRename {
-                    source_path: format!("{parent}/gone.png"),
-                    new_name: "renamed.png".to_string(),
-                    snapshot: None,
-                }],
-            },
+            intent: GroupIntent::Rename { parent, renames },
             source_volume_id: "root".to_string(),
             display_name: "one screenshot".to_string(),
             rationale: None,
@@ -609,6 +615,37 @@ async fn an_approved_rename_group_renames_its_file() {
         renamed.exists()
     })
     .await;
+}
+
+/// ❗ A suggestion saved before `propose_suggestions` refused a shared new name can still hold one
+/// (#2378). Approved, it ends: the two that swap swap, the third keeps its name, and the store
+/// says so for each, since the thread's result line counts those.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_saved_rename_group_with_a_shared_new_name_ends_and_says_which_file_stayed() {
+    ensure_root_volume();
+    let dir = TestDir::new("bridge_shared_new_name");
+    let (conn, reporting, group_id) = rename_group(&dir, &[("a.png", "b.png"), ("b.png", "a.png"), ("c.png", "a.png")]);
+    let shots = dir.join("shots");
+    std::fs::create_dir_all(&shots).expect("parent");
+    for name in ["a.png", "b.png", "c.png"] {
+        std::fs::write(shots.join(name), name).expect("seed");
+    }
+
+    let outcome = approve(&conn, reporting, group_id).await;
+
+    assert!(matches!(outcome, super::ApprovalOutcome::Started(_)), "{outcome:?}");
+    crate::test_support::wait_until_async(std::time::Duration::from_secs(5), "the group settles", || {
+        group_status(&conn, group_id) == ProposalStatus::Completed
+    })
+    .await;
+    let holds = ["a.png", "b.png", "c.png"].map(|name| std::fs::read_to_string(shots.join(name)).expect("a file"));
+    assert_eq!(holds, ["b.png", "a.png", "c.png"]);
+    let statuses: Vec<OpStatus> = page_ops(&conn, group_id, 10, 0)
+        .expect("ops")
+        .iter()
+        .map(|op| op.status)
+        .collect();
+    assert_eq!(statuses, [OpStatus::Done, OpStatus::Done, OpStatus::Skipped]);
 }
 
 /// ❗ **An approval is counted when its operation STARTS, never at the claim.** A refused start

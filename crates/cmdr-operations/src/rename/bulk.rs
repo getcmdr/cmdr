@@ -305,16 +305,17 @@ impl crate::Operations {
                     }
                 }
 
+                let cut_short = (run.skipped() > 0 && !run.cancelled)
+                    .then(|| state_for_task.held_volumes.any_switched_off())
+                    .flatten();
                 emit_bulk_rename_progress(
                     events_for_task.as_ref(),
                     &state_for_task,
                     operation_id_for_task.as_str(),
                     &rows_for_task,
                     &run.outcomes,
+                    !run.cancelled && cut_short.is_none(),
                 );
-                let cut_short = (run.skipped() > 0 && !run.cancelled)
-                    .then(|| state_for_task.held_volumes.any_switched_off())
-                    .flatten();
                 if let Some(volume) = cut_short {
                     // The rows it never got to aren't refusals to count: a person switched
                     // the connection off under it, and the operation says so.
@@ -660,12 +661,15 @@ fn unique_temporary_path(source: &AppPath, row_id: &str) -> Option<Temporary> {
     None
 }
 
+/// Says how each row ended. Only a batch that reached every row (`reached_all`) says so for the
+/// ones that kept their names: in one that stopped early, some of those were never tried.
 fn emit_bulk_rename_progress(
     events: &dyn OperationEventSink,
     state: &WriteOperationState,
     operation_id: &str,
     rows: &[BulkRenameRow],
     outcomes: &[BulkRenameOutcome],
+    reached_all: bool,
 ) {
     for (index, (row, outcome)) in rows.iter().zip(outcomes.iter()).enumerate() {
         // The app path's own last name: on Windows `Path` read a POSIX volume's `a\b.txt` as `b.txt`.
@@ -692,17 +696,21 @@ fn emit_bulk_rename_progress(
                 0,
             ),
         );
-        if *outcome == BulkRenameOutcome::Done {
-            events.emit_source_item_done(WriteSourceItemDoneEvent {
-                operation_id: operation_id.to_string(),
-                source_path: row.source.wire().into_owned(),
-                // `Done` means the row landed at its new name, so nothing answers
-                // to the old path any more.
-                source_removed: true,
-                outcome: SourceItemOutcome::Done,
-                skip_reason: None,
-            });
-        }
+        let ended = match outcome {
+            BulkRenameOutcome::Done => SourceItemOutcome::Done,
+            BulkRenameOutcome::Skipped | BulkRenameOutcome::Failed if !reached_all => continue,
+            BulkRenameOutcome::Skipped => SourceItemOutcome::Skipped,
+            BulkRenameOutcome::Failed => SourceItemOutcome::Failed,
+        };
+        events.emit_source_item_done(WriteSourceItemDoneEvent {
+            operation_id: operation_id.to_string(),
+            source_path: row.source.wire().into_owned(),
+            // `Done` means the row landed at its new name, so nothing answers
+            // to the old path any more.
+            source_removed: ended == SourceItemOutcome::Done,
+            outcome: ended,
+            skip_reason: None,
+        });
     }
 }
 

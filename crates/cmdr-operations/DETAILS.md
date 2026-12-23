@@ -3355,6 +3355,10 @@ Where each non-`Done` outcome comes from — every one a place the engine alread
   `copy_single_item` used to return `Ok(())` for both outcomes, so the driver counted every one of them as a transfer —
   the operation reported "Copied 2 files." having copied one, `files_skipped` stayed 0, and the `had_conflicts`
   analytics proxy (`files_skipped > 0`) missed the whole class.
+- **A batch rename reports every row it left alone**, `Skipped` or `Failed` (`rename/bulk.rs`), once it has been through
+  them all. One that was cancelled, or whose connection was switched off, speaks only for the rows that landed: some of
+  the rest were never tried. Without it, an approved suggestion's line in its thread counted "0 skipped" for a file that
+  kept its name.
 
 **A source is `Done` if ANY of its files landed.** The skip is per file, so one refused child inside a folder doesn't
 make the folder a skip; `SourceItemTracker` tracks "landed something" per top-level source and only reports `Skipped`
