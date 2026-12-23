@@ -2690,6 +2690,32 @@
     "description": "Recovery suggestion for that dialog: the user can rename the clashing file inside the zip, or choose another destination for the item. Plain text. This is a raw errors.* string (no ICU).",
     "screenshot": "transfer-error-archive_entry_under_file.png"
   },
+  "errors.write.archiveEntryNotFound.title": "Couldn’t find the item in this zip",
+  "@errors.write.archiveEntryNotFound.title": {
+    "description": "Title of the error dialog when the user deletes, renames, or replaces something inside a zip, or moves it out, and the zip doesn't hold that item (anymore): most likely another app changed the zip after Cmdr listed it. Cmdr refuses before changing anything. Plain text. This is a raw errors.* string (no ICU).",
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "errors.write.archiveEntryNotFound.message": "Cmdr couldn’t find {name} in {path}. The zip may have changed since Cmdr listed it. Cmdr left it as it was.",
+  "@errors.write.archiveEntryNotFound.message": {
+    "description": "Body of that dialog. The item can be a file or a folder, and one of several the user picked; Cmdr then changed none of them. \"It\" in the last sentence is the zip. Plain text, raw errors.* string (no ICU): keep {name} and {path} spelled exactly, and reorder them freely.",
+    "placeholders": {
+      "name": {
+        "description": "The missing item, as a path inside the zip, for example notes/a.txt. Inserted verbatim. Do not translate or reformat it."
+      },
+      "path": {
+        "description": "The zip file's full path, for example /Users/test_user_3/Downloads/project.zip. Inserted verbatim. Do not translate or reformat it."
+      }
+    },
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "errors.write.archiveEntryNotFound.suggestion": "Check what the zip holds now, then try again.",
+  "@errors.write.archiveEntryNotFound.suggestion": {
+    "description": "Recovery suggestion for that dialog: the file list behind the dialog has read the zip again, so the user can look at what's in it and pick again. Plain text. This is a raw errors.* string (no ICU).",
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
   "errors.write.invalidName.title": "Invalid filename",
   "errors.write.invalidName.message": "{path} has a name the destination can’t store.",
   "errors.write.invalidName.suggestion": "Rename it to something shorter and plainer, then try again. Some destinations refuse tabs or line breaks in a name, and some refuse reserved names like CON, NUL, or LPT1.",

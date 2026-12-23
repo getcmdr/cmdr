@@ -1698,6 +1698,13 @@ export const commands = {
        *  `entry` the entry that would sit under `file`, both inner paths.
        */
       | { type: 'archive_entry_under_file'; path: string; entry: string; file: string }
+      /**
+       *  The zip doesn't list an item the edit was asked to delete, rename, or
+       *  replace: it changed since the pane listed it. Refused before anything is
+       *  written, even when the edit's other items are there. `path` is the zip,
+       *  `name` the missing item's inner path.
+       */
+      | { type: 'archive_entry_not_found'; path: string; name: string }
       | { type: 'symlink_loop'; path: string }
       /**
        *  The destination's file system refused to hold a symlink the copy carries (no link
@@ -32572,6 +32579,13 @@ export type WriteOperationError =
    *  `entry` the entry that would sit under `file`, both inner paths.
    */
   | { type: 'archive_entry_under_file'; path: string; entry: string; file: string }
+  /**
+   *  The zip doesn't list an item the edit was asked to delete, rename, or
+   *  replace: it changed since the pane listed it. Refused before anything is
+   *  written, even when the edit's other items are there. `path` is the zip,
+   *  `name` the missing item's inner path.
+   */
+  | { type: 'archive_entry_not_found'; path: string; name: string }
   | { type: 'symlink_loop'; path: string }
   /**
    *  The destination's file system refused to hold a symlink the copy carries (no link

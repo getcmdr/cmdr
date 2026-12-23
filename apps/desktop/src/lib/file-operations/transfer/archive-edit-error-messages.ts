@@ -81,6 +81,13 @@ export function archiveEditMessage(error: WriteOperationError): FriendlyErrorMes
         }),
         suggestion: w('archiveEntryUnderFile.suggestion'),
       }
+    // Named, since one missing item of many stops the whole edit.
+    case 'archive_entry_not_found':
+      return {
+        title: w('archiveEntryNotFound.title'),
+        message: w('archiveEntryNotFound.message', { name: escapeHtml(error.name), path: pathHtml(error.path) }),
+        suggestion: w('archiveEntryNotFound.suggestion'),
+      }
     default:
       return null
   }

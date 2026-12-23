@@ -380,6 +380,7 @@ export const DIALOG_GALLERY_ENTRIES: DialogGalleryEntry[] = [
       { id: 'archive_duplicate_entry_name', label: 'Zip holds a name twice' },
       { id: 'archive_encrypted_entry', label: 'Zip edit would keep a protected item' },
       { id: 'archive_entry_under_file', label: 'Zip item would go inside a file' },
+      { id: 'archive_entry_not_found', label: 'Zip doesn’t hold the item anymore' },
       { id: 'symlink_loop', label: 'Symlink loop' },
       { id: 'links_not_supported', label: 'Drive can’t hold links' },
       { id: 'links_need_developer_mode', label: 'Links need Developer Mode' },

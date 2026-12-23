@@ -537,6 +537,17 @@ const cases: Case[] = [
     },
   },
   {
+    name: 'archive_entry_not_found (escapes HTML)',
+    error: { type: 'archive_entry_not_found', path: '/tmp/a&b.zip', name: 'receipts/<march>.pdf' },
+    op: 'delete',
+    expected: {
+      title: 'Couldn’t find the item in this zip',
+      message:
+        'Cmdr couldn’t find receipts/&lt;march&gt;.pdf in /tmp/a&amp;b.zip. The zip may have changed since Cmdr listed it. Cmdr left it as it was.',
+      suggestion: 'Check what the zip holds now, then try again.',
+    },
+  },
+  {
     name: 'io_error (delete)',
     error: { type: 'io_error', path: '/p', message: 'm' },
     op: 'delete',
