@@ -251,14 +251,20 @@ impl Scope {
 
 /// The last rule among `known` and the globs that match `text`. A glob that couldn't change the
 /// answer isn't run.
+///
+/// A plain loop, since most scopes have no glob and this still runs per name: as an iterator chain it
+/// stayed a call.
 #[inline]
 fn last_match(globs: &[(RuleIndex, Regex)], text: &str, known: Option<RuleIndex>) -> Option<RuleIndex> {
-    globs
-        .iter()
-        .rev()
-        .take_while(|&&(rule, _)| known < Some(rule))
-        .find(|(_, glob)| glob.is_match(text))
-        .map_or(known, |&(rule, _)| Some(rule))
+    for (rule, glob) in globs.iter().rev() {
+        if known >= Some(*rule) {
+            break;
+        }
+        if glob.is_match(text) {
+            return Some(*rule);
+        }
+    }
+    known
 }
 
 /// The tables a [`Scope`] is made of, while rules are being added in order.

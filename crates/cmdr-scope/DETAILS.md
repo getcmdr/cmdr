@@ -113,8 +113,11 @@ build (`bench_the_exclude_check`, 2026-12-23), best of 35 passes, before → aft
 - A count-only one-letter search over 2 M rows (1,462,498 matches): 87 → 97 ms, and 96 → 99 ms with the names and the
   glob. That gap is noise: runs of one build differ by 20%.
 
-Instructions counted instead of timed (callgrind, one thread, a run 100 times smaller) put it at +0.8% per check and
-+0.5% for the scan, plus about 0.05 ms per query for compiling the user's globs into both of `ExcludeRules`' scopes.
+Instructions counted instead of timed (callgrind, one thread, both versions linked into one release binary with thin
+LTO, 2026-12-23): the whole scan over 100,000 rows costs the same (-0.03%), and a walked path's check +1.6% for its
+eight folder names. That check took +9% while `last_match` was an iterator chain, which stayed a call on every name, so
+keep it a loop that ends at once when there's no glob. Compiling the user's globs into both of `ExcludeRules`' scopes
+takes about 0.04 ms per query.
 
 ## The public surface
 
