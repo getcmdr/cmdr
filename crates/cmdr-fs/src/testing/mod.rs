@@ -26,8 +26,9 @@
 //! cells that pin a backend's walk entry by entry.
 //!
 //! [`tcp_proxy`] is the fourth: a proxy a network backend's test puts between
-//! its client and a shared Docker fixture, so it can cut the connection (closed
-//! or silent) without touching a container other runs are using.
+//! its client and a shared Docker fixture, so it can cut the connection (closed,
+//! silent, or silent for a while) without touching a container other runs are
+//! using.
 //!
 //! [`WedgedVolume`] is a volume that never answers: the fixture for every bound
 //! that exists to survive a wedged mount.
