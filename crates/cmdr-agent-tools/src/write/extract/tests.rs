@@ -1071,6 +1071,8 @@ enum Member<'a> {
     File(&'a str, &'a str),
     /// A symbolic link at the name, pointing at the target.
     Link(&'a str, &'a str),
+    /// A hard link: the name, and the member it shares contents with.
+    HardLink(&'a str, &'a str),
 }
 
 /// A ustar archive by hand: 512-byte headers and padded bodies, so a link member needs no tool.
@@ -1080,6 +1082,7 @@ fn tar_of(members: &[Member<'_>]) -> Vec<u8> {
         let (name, body, kind, link) = match member {
             Member::File(name, body) => (*name, body.as_bytes(), b'0', ""),
             Member::Link(name, target) => (*name, &[][..], b'2', *target),
+            Member::HardLink(name, target) => (*name, &[][..], b'1', *target),
         };
         let mut header = [0u8; 512];
         header[..name.len()].copy_from_slice(name.as_bytes());
