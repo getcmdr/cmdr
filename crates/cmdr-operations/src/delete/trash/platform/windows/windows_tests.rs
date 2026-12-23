@@ -201,43 +201,61 @@ fn every_refusal_has_its_own_reason() {
             same_item: false,
         }))
     };
-    for (stopped, past_limit, reason) in [
-        (Stopped::KeepsNone, false, TrashRefusalKind::NoTrashForVolume),
-        (Stopped::PastLimit, false, TrashRefusalKind::PastBinLimit),
-        (Stopped::Unread, false, TrashRefusalKind::Other),
-        (vetoed(VetoTrigger::NotRecycling), false, TrashRefusalKind::BinRefused),
+    for (stopped, weight, reason) in [
+        (
+            Stopped::KeepsNone,
+            FolderWeight::Fits,
+            TrashRefusalKind::NoTrashForVolume,
+        ),
+        (Stopped::PastLimit, FolderWeight::Fits, TrashRefusalKind::PastBinLimit),
+        (Stopped::Unread, FolderWeight::Fits, TrashRefusalKind::Other),
+        (
+            vetoed(VetoTrigger::NotRecycling),
+            FolderWeight::Fits,
+            TrashRefusalKind::BinRefused,
+        ),
         (
             vetoed(VetoTrigger::SecondAnnouncement),
-            false,
+            FolderWeight::Fits,
             TrashRefusalKind::BinRefused,
         ),
         // A folder too big for the bin is refused the same way as anything for a broken one.
-        (vetoed(VetoTrigger::NotRecycling), true, TrashRefusalKind::PastBinLimit),
         (
-            vetoed(VetoTrigger::SecondAnnouncement),
-            true,
+            vetoed(VetoTrigger::NotRecycling),
+            FolderWeight::PastLimit,
             TrashRefusalKind::PastBinLimit,
         ),
         (
+            vetoed(VetoTrigger::SecondAnnouncement),
+            FolderWeight::PastLimit,
+            TrashRefusalKind::PastBinLimit,
+        ),
+        // Too much in it to add up in time: nobody may call the bin damaged for that.
+        (
+            vetoed(VetoTrigger::NotRecycling),
+            FolderWeight::Unknown,
+            TrashRefusalKind::Other,
+        ),
+        (
             vetoed(VetoTrigger::NoLongerFits(Bin::PastLimit)),
-            false,
+            FolderWeight::Fits,
             TrashRefusalKind::PastBinLimit,
         ),
         (
             vetoed(VetoTrigger::NoLongerFits(Bin::KeepsNone)),
-            false,
+            FolderWeight::Fits,
             TrashRefusalKind::NoTrashForVolume,
         ),
         (
             vetoed(VetoTrigger::NoLongerFits(Bin::Unread)),
-            false,
+            FolderWeight::Fits,
             TrashRefusalKind::Other,
         ),
         // The Shell said why the folder couldn't go whole.
-        (folder_answered(32), false, TrashRefusalKind::InUse),
-        (folder_answered(5), false, TrashRefusalKind::NotPermitted),
+        (folder_answered(32), FolderWeight::Fits, TrashRefusalKind::InUse),
+        (folder_answered(5), FolderWeight::Fits, TrashRefusalKind::NotPermitted),
     ] {
-        assert_eq!(reason_for(stopped, || past_limit), reason, "{stopped:?}, {past_limit}");
+        assert_eq!(reason_for(stopped, || weight), reason, "{stopped:?}, {weight:?}");
     }
 }
 

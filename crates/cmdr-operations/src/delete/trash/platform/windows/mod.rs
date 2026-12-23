@@ -39,6 +39,7 @@ use cmdr_fs::volume::path_grammar::host_app_path;
 use super::super::super::super::mutation_error::MutationError;
 use super::super::super::super::types::TrashRefusalKind;
 
+use super::folder_weight::FolderWeight;
 use crate::trash_landing::TrashLanding;
 use bin::Bin;
 use shell::{Recycled, Refusal, Veto, VetoTrigger};
@@ -86,7 +87,7 @@ fn recycle(path: &Path) -> Result<TrashLanding, MutationError> {
         }
         Err(refusal) => {
             return Err(MutationError::TrashRefused {
-                reason: reason_for(refusal, || bin::folder_is_past_limit(&plain)),
+                reason: reason_for(refusal, || bin::weigh_folder(&plain)),
                 detail: refusal.to_string(),
                 codes: None,
             });
@@ -118,10 +119,15 @@ enum Stopped {
 }
 
 /// The reason the person reads. The Shell refuses a folder too big for the bin exactly as it
-/// refuses anything for a damaged one, so `folder_is_past_limit` tells those two apart.
-fn reason_for(stopped: Stopped, folder_is_past_limit: impl FnOnce() -> bool) -> TrashRefusalKind {
+/// refuses anything for a damaged one, so `weigh_folder` tells those two apart, and ❌ nothing
+/// blames the bin while that isn't known.
+fn reason_for(stopped: Stopped, weigh_folder: impl FnOnce() -> FolderWeight) -> TrashRefusalKind {
     match stopped.kind() {
-        TrashRefusalKind::BinRefused if folder_is_past_limit() => TrashRefusalKind::PastBinLimit,
+        TrashRefusalKind::BinRefused => match weigh_folder() {
+            FolderWeight::Fits => TrashRefusalKind::BinRefused,
+            FolderWeight::PastLimit => TrashRefusalKind::PastBinLimit,
+            FolderWeight::Unknown => TrashRefusalKind::Other,
+        },
         kind => kind,
     }
 }

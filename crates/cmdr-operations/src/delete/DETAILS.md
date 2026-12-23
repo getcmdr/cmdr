@@ -757,8 +757,11 @@ is one rename, so a folder costs one call.
   - **`NoTrashForVolume`**: `bin.rs` found no bin on the drive. The dialog offers the permanent delete.
   - **`PastBinLimit`**: a file past the limit (`bin.rs`, before the Shell or when the sink weighs it again), or a folder
     whose contents add up to more. The Shell refuses such a folder exactly as it refuses a damaged bin, so after a veto
-    `folder_is_past_limit` adds it up, up to 100,000 entries. The dialog offers raising the limit or the permanent
-    delete.
+    `folder_weight.rs` adds it up off its folders' listings, for three seconds at most. The dialog offers raising the
+    limit or the permanent delete.
+  - **`Other`** for a folder that couldn't be added up (out of time, or something in it won't read): the dialog shows
+    what Windows reported. ❌ Never `BinRefused` then, whose advice to empty the bin would cost what's in there for
+    nothing.
   - **`InUse` or `NotPermitted`**: the Shell's own answer to the item as a whole, before it fell back to a folder's
     children (`Veto::first_result`), names it.
   - **`BinRefused`**: `bin.rs` read a bin that takes the item, and the Shell still wouldn't recycle it, mostly a damaged

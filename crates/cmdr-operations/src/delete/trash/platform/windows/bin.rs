@@ -23,6 +23,7 @@ use std::path::Path;
 use cmdr_local::recycle_bin::drive_bin;
 
 use super::super::super::super::super::types::TrashRefusalKind;
+use super::super::folder_weight::{FolderWeight, WEIGHING_TIME, weigh};
 
 /// What the drive's Recycle Bin would do with an item.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -48,47 +49,21 @@ impl Bin {
     }
 }
 
-/// How many entries [`folder_is_past_limit`] looks at. It runs after a refusal the person waits
-/// on, and only decides which words they read.
-const MOST_WEIGHED: usize = 100_000;
-
-/// Whether the folder at `plain` holds more than its drive's bin takes: what tells a folder that's
-/// too big from a damaged bin, since the Shell refuses both alike. `false` for anything but a
-/// folder, and when that can't be told ([`MOST_WEIGHED`] entries without passing the limit).
-/// A link counts as itself, ❌ never as what it leads to.
-pub(super) fn folder_is_past_limit(plain: &Path) -> bool {
-    let Some(limit) = drive_bin(plain).and_then(|bin| bin.limit_bytes()) else {
-        return false;
+/// Whether the item at `plain` is a folder holding more than its drive's bin takes: what tells
+/// one that's too big from a damaged bin, since the Shell refuses both alike. Anything but a
+/// folder was weighed already ([`verdict`]), so it fits.
+pub(super) fn weigh_folder(plain: &Path) -> FolderWeight {
+    let Ok(meta) = fs::symlink_metadata(plain) else {
+        return FolderWeight::Unknown;
     };
-    let is_folder = |meta: &fs::Metadata| meta.is_dir() && !meta.file_type().is_symlink();
-    if !fs::symlink_metadata(plain).is_ok_and(|meta| is_folder(&meta)) {
-        return false;
+    if !meta.is_dir() || meta.file_type().is_symlink() {
+        return FolderWeight::Fits;
     }
-    let (mut bytes, mut seen) = (0_u64, 0);
-    let mut folders = vec![plain.to_path_buf()];
-    while let Some(folder) = folders.pop() {
-        let Ok(entries) = cmdr_fs::dir_read::read_dir(&folder) else {
-            continue;
-        };
-        for entry in entries.flatten() {
-            seen += 1;
-            if seen > MOST_WEIGHED {
-                return false;
-            }
-            let Ok(meta) = fs::symlink_metadata(entry.path()) else {
-                continue;
-            };
-            if is_folder(&meta) {
-                folders.push(entry.path());
-            } else {
-                bytes = bytes.saturating_add(meta.len());
-            }
-            if bytes > limit {
-                return true;
-            }
-        }
-    }
-    false
+    let Some(limit) = drive_bin(plain).and_then(|bin| bin.limit_bytes()) else {
+        return FolderWeight::Unknown;
+    };
+    let began = crate::rt::now();
+    weigh(plain, limit, || crate::rt::since(began) > WEIGHING_TIME)
 }
 
 /// What the bin of the drive holding `plain` does with the item there, as it is now. A folder

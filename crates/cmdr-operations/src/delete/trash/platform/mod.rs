@@ -15,6 +15,11 @@ use super::super::super::trash_landing::TrashLanding;
 #[cfg(any(target_os = "macos", test))]
 mod routes;
 
+/// How much a folder holds, against the Recycle Bin's limit: Windows' arm asks, and it's plain
+/// file reading, so every OS tests it.
+#[cfg(any(target_os = "windows", test))]
+mod folder_weight;
+
 #[cfg_attr(target_os = "macos", path = "macos/mod.rs")]
 #[cfg_attr(target_os = "linux", path = "linux.rs")]
 #[cfg_attr(target_os = "windows", path = "windows/mod.rs")]
