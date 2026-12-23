@@ -564,9 +564,7 @@ fn apply_message(state: &mut WriterState, msg: WriteMessage) -> std::ops::Contro
             let _ = reply.send(());
         }
         WriteMessage::BackFromPrivateName { back, reply } => {
-            if let Err(e) = private_names::apply_back_from_private_name(conn, &back) {
-                log::warn!(target: "operation_log", "a rename's rows don't say where its item is now: {e}");
-            }
+            private_names::apply(conn, &back);
             let _ = reply.send(());
         }
         WriteMessage::EndInterrupted {
