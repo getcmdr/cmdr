@@ -124,17 +124,11 @@ impl<'a> InUseWaits<'a> {
         retries: &mut usize,
         stop: &(dyn Fn() -> bool + Sync),
     ) -> bool {
-        let again = match self.before_retry(phase, result, *retries) {
-            Some(wait) => {
-                *retries += 1;
-                self.wait(wait, self.notice.one_more(name()), stop).await
-            }
-            None => false,
+        let Some(wait) = self.before_retry(phase, result, *retries) else {
+            return false;
         };
-        if !again {
-            self.notice.over();
-        }
-        again
+        *retries += 1;
+        self.wait(wait, self.notice.one_more(name()), stop).await
     }
 
     /// [`Self::again`] on a blocking thread, where the local engine's reversals run.
@@ -146,17 +140,11 @@ impl<'a> InUseWaits<'a> {
         retries: &mut usize,
         stop: &dyn Fn() -> bool,
     ) -> bool {
-        let again = match self.before_retry(phase, result, *retries) {
-            Some(wait) => {
-                *retries += 1;
-                self.block(wait, self.notice.one_more(name()), stop)
-            }
-            None => false,
+        let Some(wait) = self.before_retry(phase, result, *retries) else {
+            return false;
         };
-        if !again {
-            self.notice.over();
-        }
-        again
+        *retries += 1;
+        self.block(wait, self.notice.one_more(name()), stop)
     }
 
     /// An item that's still in use was put off until the last try.
@@ -168,30 +156,26 @@ impl<'a> InUseWaits<'a> {
     /// it. Whether it was waited out.
     pub async fn settle(&mut self, name: String, stop: &(dyn Fn() -> bool + Sync)) -> bool {
         let held = self.notice.all_set_aside(name);
-        let waited_out = self.wait(SETTLE, held, stop).await;
-        self.notice.over();
-        waited_out
+        self.wait(SETTLE, held, stop).await
     }
 
     /// [`Self::settle`] on a blocking thread.
     pub fn block_to_settle(&mut self, name: String, stop: &dyn Fn() -> bool) -> bool {
         let held = self.notice.all_set_aside(name);
-        let waited_out = self.block(SETTLE, held, stop);
-        self.notice.over();
-        waited_out
+        self.block(SETTLE, held, stop)
     }
 
     /// Wait `wait` out, or until `stop` answers `true`. Whether it was waited out.
+    ///
+    /// The line is down again once this returns, whichever way: what follows is a try, a
+    /// pause, or the end, and none of them waits for the item.
     ///
     /// ❗ By the clock, ❌ never by adding up the naps: the OS stretches a short sleep in a
     /// low-priority or background process (25 ms took 160 ms on macOS 27, 2026-12-23), and
     /// forty of those make one second six.
     async fn wait(&mut self, wait: Duration, held: Held, stop: &(dyn Fn() -> bool + Sync)) -> bool {
         let until = crate::rt::time::now() + wait;
-        loop {
-            if stop() {
-                return false;
-            }
+        while !stop() {
             let left = until.saturating_duration_since(crate::rt::time::now());
             if left.is_zero() {
                 self.notice.waited_out(wait);
@@ -200,15 +184,14 @@ impl<'a> InUseWaits<'a> {
             self.notice.waiting(wait.saturating_sub(left), &held);
             crate::rt::time::sleep(left.min(STOP_CHECK)).await;
         }
+        self.notice.over();
+        false
     }
 
     /// [`Self::wait`] on a blocking thread.
     fn block(&mut self, wait: Duration, held: Held, stop: &dyn Fn() -> bool) -> bool {
         let until = crate::rt::now() + wait;
-        loop {
-            if stop() {
-                return false;
-            }
+        while !stop() {
             let left = until.saturating_duration_since(crate::rt::now());
             if left.is_zero() {
                 self.notice.waited_out(wait);
@@ -217,6 +200,8 @@ impl<'a> InUseWaits<'a> {
             self.notice.waiting(wait.saturating_sub(left), &held);
             std::thread::sleep(left.min(STOP_CHECK));
         }
+        self.notice.over();
+        false
     }
 }
 
@@ -295,7 +280,6 @@ pub(super) async fn reverse_with_retries(
             runner.wait_while_paused().await;
         }
         if runner.should_stop() {
-            waits.notice.over();
             return result;
         }
         originals.links.forget();

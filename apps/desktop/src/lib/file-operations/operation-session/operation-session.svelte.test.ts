@@ -679,6 +679,31 @@ describe('derived read state', () => {
       expect(ended.session.activityDisplay).toBeNull()
       ended.dispose()
     })
+
+    // A pause sends no tick of its own, and neither does an undo from the history when it ends:
+    // the registry is all that says so.
+    it('goes at once when the registry says the operation is paused or gone', () => {
+      const says: ((fanout: OperationEventFanout) => void)[] = [
+        (fanout) => {
+          fanout._testEmit({ kind: 'snapshot', operations: [snapshot('a', 'paused')] })
+        },
+        (fanout) => {
+          fanout._testEmit({ kind: 'snapshot', operations: [] })
+        },
+      ]
+      for (const say of says) {
+        const { fanout, session, dispose } = harness()
+        fanout._testEmit({ kind: 'snapshot', operations: [snapshot('a')] })
+        fanout._testEmit({
+          kind: 'progress',
+          event: progress('a', { activity: waitingFor({ name: 'a.jpg', count: 1 }) }),
+        })
+        expect(session.activityDisplay?.waitingOn).toBe('inUse')
+        say(fanout)
+        expect(session.activityDisplay).toBeNull()
+        dispose()
+      }
+    })
   })
 
   it('re-warms the ETA and drops the scan rates when the phase changes', () => {

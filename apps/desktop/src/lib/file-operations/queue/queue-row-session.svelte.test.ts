@@ -378,6 +378,43 @@ describe('a row parked on a clash', () => {
   })
 })
 
+describe('a row whose undo waits for a file in use', () => {
+  const waiting = progress('op-a', {
+    phase: 'rolling_back',
+    activity: {
+      inFlight: 0,
+      stillForSeconds: 0,
+      waitingOn: 'inUse',
+      openingSource: false,
+      sourceInboundBytesPerSecond: null,
+      reconnectingVolume: null,
+      itemsInUse: { name: 'photo-005.bin', count: 1 },
+    },
+  })
+  const line = () => target.querySelector('.in-use')?.textContent ?? null
+
+  it('drops the line when the person pauses it, though its last tick still names the file', () => {
+    emitSnapshot([snapshot('op-a')])
+    mountRow('op-a')
+    emitProgress(waiting)
+    expect(line()).toContain('photo-005.bin')
+
+    emitSnapshot([snapshot('op-a', 'paused')])
+
+    expect(line()).toBeNull()
+  })
+
+  it('shows the line only on the row that waits', () => {
+    emitSnapshot([snapshot('op-a'), snapshot('op-b')])
+    mountRow('op-a')
+    mountRow('op-b')
+    emitProgress(progress('op-b'))
+    emitProgress(waiting)
+
+    expect(target.querySelectorAll('.in-use')).toHaveLength(1)
+  })
+})
+
 describe('a scanning row', () => {
   // The backend emits no rate while it counts, so this number exists only
   // because the session measures the walk from the ticks the row is already

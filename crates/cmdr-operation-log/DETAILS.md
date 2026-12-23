@@ -772,9 +772,10 @@ up naps: macOS stretches a background process's 25 ms nap to about 160 ms (measu
 account), which made every wait six times as long.
 
 **A wait that lasts says what for** (`src/rollback/wait_notice.rs`). Once a run has waited half a second in all, the
-runner hears which item it waits for (`RollbackRunner::report_waiting`), and hears `None` when that item's turn is over,
-or the wait at the end is. The in-flight reversals tell their operation the same way, and both end up as the wait reason
-`InUse` (`crates/cmdr-operations/DETAILS.md` § "Naming a wait").
+runner hears which item it waits for (`RollbackRunner::report_waiting`), and hears `None` each time a wait ends. ❌
+Never later: the try after it can take long on a slow server, and a pause parks there, and neither waits for the item.
+The window bridges the short gaps between waits. The in-flight reversals tell their operation the same way, and both end
+up as the wait reason `InUse` (`crates/cmdr-operations/DETAILS.md` § "Naming a wait").
 
 - **Counted over the run, by the waits as planned.** One item's three waits are exactly the half second, so a count per
   item would speak only at the very end. A late wakeup counts for nothing, so a short hold stays silent on a busy

@@ -4,6 +4,10 @@
 //! **Counted over the whole run.** One item's own waits add up to exactly [`SHOW_AFTER`], so
 //! a count per item would say something only at the very end, and a short hold says nothing.
 //!
+//! **Only while it waits.** The line goes with each wait, ❌ never stays up through the try
+//! after it: a try can take long on a slow server, and a pause parks there, and neither waits
+//! for the item. The window bridges the short gaps (`activityDisplay` in the operation session).
+//!
 //! **Calm over many items.** The line names an item only while it's the one item the run has
 //! spoken of. From the second on it says how many are in use, for the rest of the run, so
 //! names never flicker past.
@@ -89,13 +93,15 @@ impl<'a> WaitNotice<'a> {
         }
     }
 
-    /// A wait of `wait` ran to its end. ❗ Counted as planned, ❌ never as measured: a late
-    /// wakeup would show the line for the last moment of a hold too short to mention.
+    /// A wait of `wait` ran to its end, and its line goes. ❗ Counted as planned, ❌ never as
+    /// measured: a late wakeup would show the line for the last moment of a hold too short to
+    /// mention.
     pub(super) fn waited_out(&mut self, wait: Duration) {
         self.waited += wait;
+        self.over();
     }
 
-    /// What was waited for is decided, or put off: the line goes.
+    /// Nothing is waited for any more: the line goes.
     pub(super) fn over(&mut self) {
         if self.shown.take().is_some() {
             (self.tell)(None);
@@ -122,7 +128,7 @@ mod tests {
         lines.into_inner().unwrap()
     }
 
-    /// An item's three waits on the spot, looked at every 25 ms, then its turn is over.
+    /// An item's three waits on the spot, looked at every 25 ms, with a try after each.
     fn on_the_spot(notice: &mut WaitNotice<'_>, name: &str) {
         for wait in [50, 150, 300] {
             let held = notice.one_more(name.to_string());
@@ -131,7 +137,6 @@ mod tests {
             }
             notice.waited_out(Duration::from_millis(wait));
         }
-        notice.over();
     }
 
     fn settle(notice: &mut WaitNotice<'_>, name: &str) {
@@ -140,7 +145,6 @@ mod tests {
             notice.waiting(Duration::from_millis(elapsed), &held);
         }
         notice.waited_out(Duration::from_secs(1));
-        notice.over();
     }
 
     #[test]
@@ -177,7 +181,11 @@ mod tests {
             }
             settle(notice, "a");
         });
-        assert_eq!(held_for_good, ["2", "-", "3", "-", "3", "-"]);
+        let waits_on_the_spot = |line: &'static str| [line, "-"].repeat(3);
+        assert_eq!(
+            held_for_good,
+            [waits_on_the_spot("2"), waits_on_the_spot("3"), vec!["3", "-"]].concat()
+        );
 
         // Each let go in time, so there's one at a time, and still no second name.
         let one_after_the_other = said(|notice| {
@@ -185,6 +193,9 @@ mod tests {
                 on_the_spot(notice, name);
             }
         });
-        assert_eq!(one_after_the_other, ["b", "-", "1", "-", "1", "-"]);
+        assert_eq!(
+            one_after_the_other,
+            [waits_on_the_spot("b"), waits_on_the_spot("1"), waits_on_the_spot("1")].concat()
+        );
     }
 }
