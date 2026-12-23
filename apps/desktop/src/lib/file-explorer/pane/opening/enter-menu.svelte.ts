@@ -60,7 +60,7 @@ export function createEnterMenu(deps: EnterMenuDeps): EnterMenuController {
     menu,
     openFor(entry, action) {
       pendingEntry = entry
-      menu.openAt(enterMenuAnchor(deps.getPaneElement()))
+      menu.openOffRect(enterMenuAnchor(deps.getPaneElement()))
       menu.highlight(enterMenuHighlight(action))
     },
     dispose() {

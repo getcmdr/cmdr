@@ -16,7 +16,7 @@ function makeEntry(name: string, isArchive = true): FileEntry {
 
 function makeDeps() {
   return {
-    getPaneElement: () => null,
+    getPaneElement: (): HTMLElement | null => null,
     browse: vi.fn(),
     open: vi.fn(),
     restoreFocus: vi.fn(),
@@ -60,6 +60,18 @@ describe('createEnterMenu', () => {
 
     controller.openFor(makeEntry('b.zip'), 'ask')
     expect(controller.menu.highlightedValue).toBe('browse')
+  })
+
+  it('hangs the menu off the cursor row, so it never opens over it', () => {
+    const paneEl = document.createElement('div')
+    paneEl.innerHTML = '<div class="file-entry is-under-cursor">a.zip</div>'
+    const row = paneEl.querySelector('.file-entry') as HTMLElement
+    row.getBoundingClientRect = () => ({ left: 4, top: 560, right: 400, bottom: 580 }) as DOMRect
+    const { controller } = build({ ...makeDeps(), getPaneElement: () => paneEl })
+
+    controller.openFor(makeEntry('a.zip'), 'ask')
+
+    expect(controller.menu.anchor).toEqual({ kind: 'rect', rect: { left: 20, top: 560, right: 400, bottom: 580 } })
   })
 
   it('a pointer pick routes browse and open to the deps with the pending entry', () => {

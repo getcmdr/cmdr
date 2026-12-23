@@ -1,4 +1,5 @@
 import type { IconName } from './icons/icon-map'
+import type { PlacementRect } from './anchored-placement'
 
 /**
  * The vocabulary of the house `Menu` (`lib/ui/Menu.svelte`). Lives in a `.ts` (not the
@@ -119,8 +120,14 @@ export interface MenuReorder {
   to: number
 }
 
-/** Where an open menu pins itself: under an element, or at a viewport point (a context menu). */
-export type MenuAnchor = { kind: 'element'; element: HTMLElement } | { kind: 'point'; x: number; y: number }
+/**
+ * Where an open menu pins itself: under an element, at a viewport point (a context menu), or off a
+ * viewport rect (a list row the menu must not cover), below its bottom or above its top.
+ */
+export type MenuAnchor =
+  | { kind: 'element'; element: HTMLElement }
+  | { kind: 'point'; x: number; y: number }
+  | { kind: 'rect'; rect: PlacementRect }
 
 /**
  * How a row got activated, handed to `onSelect` beside the item.

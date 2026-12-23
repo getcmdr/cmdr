@@ -17,6 +17,7 @@
  * where focus landed — the model `file-explorer/pane/opening/enter-menu.svelte.ts` proved.
  */
 
+import type { PlacementRect } from './anchored-placement'
 import type {
   MenuActivationSource,
   MenuAnchor,
@@ -178,6 +179,11 @@ export interface MenuController<T = unknown> {
   readonly surface: MenuSurface
   openUnder: (element: HTMLElement) => void
   openAt: (point: { x: number; y: number }) => void
+  /**
+   * Opens flush with a viewport rect: under its bottom, or ending at its top when only that fits,
+   * so it never covers what the rect frames. The surface starts at the rect's left edge.
+   */
+  openOffRect: (rect: PlacementRect) => void
   toggleUnder: (element: HTMLElement) => void
   close: () => void
   /** Move the cursor (open-at-current-item). A disabled or unknown row is refused. */
@@ -663,6 +669,9 @@ export function createMenu<T = unknown>(deps: MenuDeps<T>): MenuController<T> {
     },
     openAt(point) {
       doOpen({ kind: 'point', x: point.x, y: point.y })
+    },
+    openOffRect(rect) {
+      doOpen({ kind: 'rect', rect })
     },
     toggleUnder(element) {
       if (open) close()
