@@ -99,6 +99,10 @@
   "@transfer.skipReason.noContent": {
     "sourceHash": "3fddd94"
   },
+  "transfer.skipReason.brokenLink": "{count, plural, one {Cmdr пропустив {countText} елемент через зламане символічне посилання.} few {Cmdr пропустив {countText} елементи через зламані символічні посилання.} many {Cmdr пропустив {countText} елементів через зламані символічні посилання.} other {Cmdr пропустив {countText} елемента через зламані символічні посилання.}}",
+  "@transfer.skipReason.brokenLink": {
+    "sourceHash": "f74b18c"
+  },
   "transfer.metadataClass.creationDates": "дати створення",
   "@transfer.metadataClass.creationDates": {
     "sourceHash": "4b3c6e7"

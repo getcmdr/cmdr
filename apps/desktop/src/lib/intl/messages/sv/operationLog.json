@@ -233,6 +233,10 @@
   "@operationLog.skipReason.noContent": {
     "sourceHash": "47499fd"
   },
+  "operationLog.skipReason.brokenLink": "Cmdr hoppade över det här på grund av en trasig symbolisk länk.",
+  "@operationLog.skipReason.brokenLink": {
+    "sourceHash": "38a162d"
+  },
   "operationLog.skipReason.alreadyGone": "Det här var redan som det var förut.",
   "@operationLog.skipReason.alreadyGone": {
     "sourceHash": "71176d1"

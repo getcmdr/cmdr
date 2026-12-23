@@ -99,6 +99,10 @@
   "@transfer.skipReason.noContent": {
     "sourceHash": "3fddd94"
   },
+  "transfer.skipReason.brokenLink": "{count, plural, other {Đã bỏ qua {countText} mục vì liên kết mềm bị hỏng.}}",
+  "@transfer.skipReason.brokenLink": {
+    "sourceHash": "f74b18c"
+  },
   "transfer.metadataClass.creationDates": "ngày tạo",
   "@transfer.metadataClass.creationDates": {
     "sourceHash": "4b3c6e7"

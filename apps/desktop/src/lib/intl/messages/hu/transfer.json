@@ -99,6 +99,10 @@
   "@transfer.skipReason.noContent": {
     "sourceHash": "3fddd94"
   },
+  "transfer.skipReason.brokenLink": "{count, plural, one {{countText} elem kihagyva egy törött szimbolikus link miatt.} other {{countText} elem kihagyva törött szimbolikus linkek miatt.}}",
+  "@transfer.skipReason.brokenLink": {
+    "sourceHash": "f74b18c"
+  },
   "transfer.metadataClass.creationDates": "létrehozási dátumok",
   "@transfer.metadataClass.creationDates": {
     "sourceHash": "4b3c6e7"

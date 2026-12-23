@@ -29,7 +29,7 @@ use super::displaced_destination::DisplacedLedger;
 use super::link_carry::LinkCarry;
 use super::merge_ctx::{CreatedPaths, FileWindow, MergeCtx, MergeProbe};
 use super::preflight::{SourceFileFacts, SourceHint};
-use super::refused_item::{RefusalSubject, has_no_content, name_refused_at, skip_if_refused};
+use super::refused_item::{RefusalSubject, name_refused_at, no_content_reason, skip_if_refused};
 use super::strategy::{LandingName, Replaces, copy_single_path, staging_for};
 use super::transfer_error::PathedVolumeError;
 use cmdr_fs::ignore_poison::IgnorePoison;
@@ -87,7 +87,7 @@ pub(super) enum CopyTaskEnd {
     Skipped {
         source_path: AppPathBuf,
         created_dirs: Vec<AppPathBuf>,
-        /// `NameRefused` or `NoContent`.
+        /// `NameRefused`, `NoContent`, or `BrokenLink`.
         reason: SkipReason,
     },
 }
@@ -303,14 +303,14 @@ pub(super) async fn run_copy_task(task: CopyTask) -> Result<CopyTaskEnd, Box<Cop
     // A carried link joined the ledger like a walked leaf.
     let by_leaves = source_is_dir || !created_files.is_empty();
     let result = match result {
-        Err(e) if created_files.is_empty() && !source_is_dir && has_no_content(&e) => {
-            return Ok(CopyTaskEnd::Skipped {
-                source_path,
-                created_dirs,
-                reason: SkipReason::NoContent,
-            });
-        }
         Err(e) if created_files.is_empty() => {
+            if !source_is_dir && let Some(reason) = no_content_reason(&e) {
+                return Ok(CopyTaskEnd::Skipped {
+                    source_path,
+                    created_dirs,
+                    reason,
+                });
+            }
             let subject = RefusalSubject {
                 source: &source_path,
                 dest: &dest_path,

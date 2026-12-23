@@ -1887,9 +1887,9 @@ Pinned by `start_answers_tests.rs` (both engines, end to end), `reversibility_te
   when the destination couldn't keep something a source item had (`metadata_losses.rs`), and a local copy carries
   `durability_unconfirmed` when its closing flush couldn't confirm the files are on the disk (`src/transfer/DETAILS.md`
   § "Durability"). A move that left Locked items in place carries `locked_kept` (§ "Moving Locked items"). A volume copy
-  or move counts what it left out per typed reason in `skip_reasons` (`NameRefused`, `NoContent`), and a synchronize run
-  does for every reason it has (§ "Synchronize"); the rest of a copy's or move's `files_skipped` met a clash. ❌ Never
-  word `files_skipped` alone as "already existed".
+  or move counts what it left out per typed reason in `skip_reasons` (`NameRefused`, `NoContent`, `BrokenLink`), and a
+  synchronize run does for every reason it has (§ "Synchronize"); the rest of a copy's or move's `files_skipped` met a
+  clash. ❌ Never word `files_skipped` alone as "already existed".
 - **`write-cancelled`**: Operation cancelled. Carries `rollback: CancelRollback` — the three-state outcome
   (`notRolledBack` / `rolledBack` / `partiallyRolledBack`), how many items the reversal undid, and what it left behind
   grouped by `SkipReason`.
@@ -2904,7 +2904,7 @@ whose target expectation is `Absent`, so the copy never meets a cross-type clash
 its side). Before any delete, the run re-checks the unit's copies' sources: when none still holds (or the unit has no
 copy), every removal in it is skipped (`Drift`), since removing the old entry with nothing to put in its place is a
 delete nobody asked for. **A link whose target is gone lands nothing either, nor does a folder holding only those**, so
-a unit whose every holding copy is one the copy would leave out is held back whole the same way (`NoContent`): the
+a unit whose every holding copy is one the copy would leave out is held back whole the same way (`BrokenLink`): the
 folder a now-broken link used to lead to may be the only copy left of it (`run_removal.rs::replacements_held_back`,
 asking `link_carry.rs::copy_would_land_nothing`, whose walk of a folder ends at the first file). **A link that can't be
 READ ends the run there, before any delete** (a loop, no permission, a server that's out past the wait), because its
@@ -2922,10 +2922,10 @@ its expectation, both for every item of a batch right before the batch starts. T
 item of a big batch writes is closed at the write itself: the target binding (§ "Binding the targets") is on the run's
 state, so every clash asks again inside the resolver. A source that changes after its batch started is copied as it is
 then; that writes newer bytes, never over anything unreviewed. A mismatch skips the item with its typed `skip_reason`,
-and the run goes on. A skip the copy engine decided keeps the engine's own reason (`NameRefused`, `NoContent`). Without
-one, a file reads as `TargetChanged` (the engine skips one with no reason only for a clash at its landing), and a folder
-only when the binding skipped a clash inside it. Any other folder says no reason (`None`): its children stayed behind
-for several, and nothing there changed.
+and the run goes on. A skip the copy engine decided keeps the engine's own reason (`NameRefused`, `NoContent`,
+`BrokenLink`). Without one, a file reads as `TargetChanged` (the engine skips one with no reason only for a clash at its
+landing), and a folder only when the binding skipped a clash inside it. Any other folder says no reason (`None`): its
+children stayed behind for several, and nothing there changed.
 
 **Decision: each part runs on a state of its own that obeys the run's controls (`WriteOperationState::child_of`).**
 **Why**: a state carries its journal (through its `OpScope`) and the per-transfer facts the drivers read off it: the
@@ -3164,9 +3164,10 @@ including the move keeping each skipped source), plus `transfer/copy/copy_tests.
 `source_item_done` carries a `SourceItemOutcome` (`Done` / `Skipped` / `Failed`) beside `source_removed`, and a
 `skip_reason` (the rollback's `SkipReason` vocabulary) where the engine knows one: the source binding's `Drift`; a
 synchronize run's `Drift`, `TargetChanged`, `UnverifiablePrecondition`, or `DirNotEmpty`; and the cross-volume copy's
-and move's `NameRefused` and `NoContent` (`VolumeError::NoContent`: a link or a special file with no contents to copy),
-which a synchronize run passes on. `None` for every other skip, the local engine's refused name included: a synchronize
-run never goes through that engine, and `write-settled`'s skip list names the item either way.
+and move's `NameRefused`, `NoContent` (`VolumeError::NoContent`: a link or a special file with no contents to copy), and
+`BrokenLink` (the same error for a link whose target is gone, told apart by `FailureCause::LeadsNowhere`), which a
+synchronize run passes on. `None` for every other skip, the local engine's refused name included: a synchronize run
+never goes through that engine, and `write-settled`'s skip list names the item either way.
 
 A folder is `Skipped` when no file of it landed and something was left out (`CreatedPaths::left_anything_out`: a skipped
 child, or a refused folder, even an empty one). Its reason is the one every skip in it shares, or none

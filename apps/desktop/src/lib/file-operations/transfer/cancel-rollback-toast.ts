@@ -115,6 +115,7 @@ const REASON_KEYS: Record<SkipReason, { named: MessageKey; counted: MessageKey }
   nameRefused: null,
   // Only a transfer leaves an item out for having no contents to copy; a reversal copies nothing.
   noContent: null,
+  brokenLink: null,
 }
 
 /** What happened to the items one reason applies to: named when it's the only

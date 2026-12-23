@@ -99,6 +99,10 @@
   "@transfer.skipReason.noContent": {
     "sourceHash": "3fddd94"
   },
+  "transfer.skipReason.brokenLink": "{count, plural, one {Se ha omitido {countText} elemento por un enlace simbólico roto.} many {Se han omitido {countText} elementos por enlaces simbólicos rotos.} other {Se han omitido {countText} elementos por enlaces simbólicos rotos.}}",
+  "@transfer.skipReason.brokenLink": {
+    "sourceHash": "f74b18c"
+  },
   "transfer.metadataClass.creationDates": "fechas de creación",
   "@transfer.metadataClass.creationDates": {
     "sourceHash": "4b3c6e7"

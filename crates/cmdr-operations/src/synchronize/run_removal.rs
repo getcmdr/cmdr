@@ -155,7 +155,7 @@ pub(super) async fn no_longer_held(volume: &dyn Volume, source: &AppPath) -> (bo
     // A server whose stat follows links finds nothing at one whose target is gone,
     // while the link itself still stands.
     match volume.entry_kind(source).await {
-        Ok(EntryKind::Symlink) => (false, SkipReason::NoContent),
+        Ok(EntryKind::Symlink) => (false, SkipReason::BrokenLink),
         _ => (true, SkipReason::Drift),
     }
 }

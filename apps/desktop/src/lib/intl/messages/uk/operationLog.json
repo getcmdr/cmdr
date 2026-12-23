@@ -232,6 +232,10 @@
   "@operationLog.skipReason.noContent": {
     "sourceHash": "47499fd"
   },
+  "operationLog.skipReason.brokenLink": "Cmdr пропустив цей елемент через зламане символічне посилання.",
+  "@operationLog.skipReason.brokenLink": {
+    "sourceHash": "38a162d"
+  },
   "operationLog.skipReason.alreadyGone": "Цей елемент уже був таким, як до операції.",
   "@operationLog.skipReason.alreadyGone": {
     "sourceHash": "71176d1"

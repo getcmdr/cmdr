@@ -38,7 +38,7 @@ fn completed(events: &CollectorEventSink) -> (usize, usize) {
 fn left_out(events: &CollectorEventSink, path: &cmdr_fs::app_path::AppPath) {
     assert_eq!(
         verdict_for(events, path),
-        Some((SourceItemOutcome::Skipped, Some(SkipReason::NoContent))),
+        Some((SourceItemOutcome::Skipped, Some(SkipReason::BrokenLink))),
         "{path:?} in {:?}",
         verdicts(events)
     );
@@ -80,7 +80,7 @@ async fn a_broken_link_is_left_out_and_every_later_folder_still_copies() {
     assert_eq!(completed(&events).1, 3, "each link is one skipped item");
     // The one deep in a folder that copied as a single step counts too, though that
     // step reads as done.
-    assert_eq!(reasons(&events), [(SkipReason::NoContent, 3)]);
+    assert_eq!(reasons(&events), [(SkipReason::BrokenLink, 3)]);
     for (rel, bytes) in [
         ("a.txt", "a"),
         ("one/two/b.txt", "b"),
@@ -107,7 +107,7 @@ async fn a_folder_of_broken_links_counts_each_link_once() {
 
     assert_eq!(completed(&events).1, 2);
     left_out(&events, &rig.path(Left, "links"));
-    assert_eq!(reasons(&events), [(SkipReason::NoContent, 2)]);
+    assert_eq!(reasons(&events), [(SkipReason::BrokenLink, 2)]);
 }
 
 /// What a sync once copied off the link's target stays when the target is gone.

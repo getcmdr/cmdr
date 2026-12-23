@@ -168,6 +168,10 @@ pub(crate) enum FailureCause {
     /// name and an overlong one with `STATUS_OBJECT_NAME_INVALID`, so the errno
     /// alone can't tell them apart (cmdr-reports#83).
     NameTooLong,
+    /// The source is a link whose target is gone (`stream_pipe.rs::FileRun::leads_nowhere`):
+    /// the `VolumeError::NoContent` beside it is a skip that says so
+    /// (`refused_item.rs::no_content_reason`).
+    LeadsNowhere,
 }
 
 /// Maps with the side the failure carries. Both directions have cost a user a
@@ -188,7 +192,7 @@ impl From<PathedVolumeError> for WriteFailure {
             Some(FailureCause::Refused(refusal)) => return Self { error: refusal },
             Some(FailureCause::LostConnection(lost)) => (Some(lost), false),
             Some(FailureCause::NameTooLong) => (None, true),
-            None => (None, false),
+            Some(FailureCause::LeadsNowhere) | None => (None, false),
         };
         let path = failed_path_text(&e.path);
         let error = match (e.aftermath.map(|aftermath| *aftermath), lost) {

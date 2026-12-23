@@ -99,6 +99,10 @@
   "@transfer.skipReason.noContent": {
     "sourceHash": "3fddd94"
   },
+  "transfer.skipReason.brokenLink": "{count, plural, other {已略過 {countText} 個項目：有符號連結已失效。}}",
+  "@transfer.skipReason.brokenLink": {
+    "sourceHash": "f74b18c"
+  },
   "transfer.metadataClass.creationDates": "製作日期",
   "@transfer.metadataClass.creationDates": {
     "sourceHash": "4b3c6e7"

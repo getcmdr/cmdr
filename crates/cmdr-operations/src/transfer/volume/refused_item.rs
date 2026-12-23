@@ -14,8 +14,9 @@ use cmdr_fs::app_path::AppPath;
 use super::super::super::refused_name::{RefusedItem, RefusedNameAnswer, ask_async, refusal_reason};
 use super::super::super::types::RefusedNameReason;
 use super::merge_ctx::MergeCtx;
-use super::transfer_error::{PathRole, PathedVolumeError, failed_path_text};
+use super::transfer_error::{FailureCause, PathRole, PathedVolumeError, failed_path_text};
 use cmdr_fs::volume::VolumeError;
+use cmdr_operation_log::types::SkipReason;
 
 /// The item whose name may have been refused, as its owner knows it.
 pub(super) struct RefusalSubject<'a> {
@@ -75,16 +76,14 @@ pub(super) fn name_refused_at(dest: &AppPath) -> PathedVolumeError {
     )
 }
 
-/// Whether `error` is a source item with no bytes to copy and no way to land as
-/// itself (`VolumeError::NoContent`): one counted skip, ❌ never a failure of
-/// the item or its folder.
-pub(super) fn has_no_content(error: &PathedVolumeError) -> bool {
-    matches!(
-        error,
-        PathedVolumeError {
-            error: VolumeError::NoContent(_),
-            role: PathRole::Source,
-            ..
-        }
-    )
+/// Why `error` is one counted skip, ❌ never a failure of the item or its folder: a
+/// source item with no bytes to copy and no way to land as itself
+/// (`VolumeError::NoContent`), which a link whose target is gone says by name.
+/// `None` for every other failure.
+pub(super) fn no_content_reason(error: &PathedVolumeError) -> Option<SkipReason> {
+    match (&error.error, error.role, error.cause.as_deref()) {
+        (VolumeError::NoContent(_), PathRole::Source, Some(FailureCause::LeadsNowhere)) => Some(SkipReason::BrokenLink),
+        (VolumeError::NoContent(_), PathRole::Source, _) => Some(SkipReason::NoContent),
+        _ => None,
+    }
 }

@@ -35,7 +35,7 @@ use super::super::transfer_probe::{DriverPhase, OperationProbe, TaskRole, TaskRo
 use super::copy::CopyCells;
 use super::preflight::SourceFileFacts;
 use super::preflight::SourceHint;
-use super::refused_item::{RefusalSubject, has_no_content, name_refused_at, skip_if_refused};
+use super::refused_item::{RefusalSubject, name_refused_at, no_content_reason, skip_if_refused};
 use super::strategy::copy_single_path;
 use super::transfer_error::{PathRole, WriteFailure, failed_path_text, map_volume_error};
 use cmdr_fs::ignore_poison::IgnorePoison;
@@ -534,10 +534,13 @@ pub(super) async fn drive_transfer_serial(ctx: SerialCopy<'_>) -> SerialOutcome 
                             // nothing of it landed: ask, and a Skip is the
                             // driver's to count, like a conflict Skip. So is a file
                             // with no bytes and no way to land as itself.
-                            if !source_is_dir && created.files.lock_ignore_poison().is_empty() && has_no_content(&e) {
+                            if !source_is_dir
+                                && created.files.lock_ignore_poison().is_empty()
+                                && let Some(reason) = no_content_reason(&e)
+                            {
                                 return Ok(TransferOutcome::Skipped {
                                     bytes_accounted: source_size.unwrap_or(0),
-                                    reason: Some(SkipReason::NoContent),
+                                    reason: Some(reason),
                                 });
                             }
                             let e = if created.files.lock_ignore_poison().is_empty() {

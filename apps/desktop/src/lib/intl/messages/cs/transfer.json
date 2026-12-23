@@ -99,6 +99,10 @@
   "@transfer.skipReason.noContent": {
     "sourceHash": "3fddd94"
   },
+  "transfer.skipReason.brokenLink": "{count, plural, one {Cmdr přeskočil {countText} položku kvůli nefunkčnímu symbolickému odkazu.} few {Cmdr přeskočil {countText} položky kvůli nefunkčním symbolickým odkazům.} many {Cmdr přeskočil {countText} položky kvůli nefunkčním symbolickým odkazům.} other {Cmdr přeskočil {countText} položek kvůli nefunkčním symbolickým odkazům.}}",
+  "@transfer.skipReason.brokenLink": {
+    "sourceHash": "f74b18c"
+  },
   "transfer.metadataClass.creationDates": "data vytvoření",
   "@transfer.metadataClass.creationDates": {
     "sourceHash": "4b3c6e7"

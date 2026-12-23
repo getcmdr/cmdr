@@ -99,6 +99,10 @@
   "@transfer.skipReason.noContent": {
     "sourceHash": "3fddd94"
   },
+  "transfer.skipReason.brokenLink": "{count, plural, one {{countText} Objekt wegen einer defekten symbolischen Verknüpfung übersprungen.} other {{countText} Objekte wegen defekter symbolischer Verknüpfungen übersprungen.}}",
+  "@transfer.skipReason.brokenLink": {
+    "sourceHash": "f74b18c"
+  },
   "transfer.metadataClass.creationDates": "Erstellungsdaten",
   "@transfer.metadataClass.creationDates": {
     "sourceHash": "4b3c6e7"

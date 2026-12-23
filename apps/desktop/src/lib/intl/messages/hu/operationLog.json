@@ -232,6 +232,10 @@
   "@operationLog.skipReason.noContent": {
     "sourceHash": "47499fd"
   },
+  "operationLog.skipReason.brokenLink": "A Cmdr ezt egy törött szimbolikus link miatt hagyta ki.",
+  "@operationLog.skipReason.brokenLink": {
+    "sourceHash": "38a162d"
+  },
   "operationLog.skipReason.alreadyGone": "Ez már úgy volt, ahogy korábban.",
   "@operationLog.skipReason.alreadyGone": {
     "sourceHash": "71176d1"

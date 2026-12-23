@@ -78,5 +78,9 @@
   "transfer.skipReason.noContent": "{count, plural, one {Se omitió {countText} elemento por un enlace simbólico o un archivo especial sin contenido que copiar.} many {Se omitieron {countText} elementos por enlaces simbólicos o archivos especiales sin contenido que copiar.} other {Se omitieron {countText} elementos por enlaces simbólicos o archivos especiales sin contenido que copiar.}}",
   "@transfer.skipReason.noContent": {
     "sourceHash": "86fcb7d"
+  },
+  "transfer.skipReason.brokenLink": "{count, plural, one {Se omitió {countText} elemento por un enlace simbólico roto.} many {Se omitieron {countText} elementos por enlaces simbólicos rotos.} other {Se omitieron {countText} elementos por enlaces simbólicos rotos.}}",
+  "@transfer.skipReason.brokenLink": {
+    "sourceHash": "137523b"
   }
 }

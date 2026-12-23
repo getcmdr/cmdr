@@ -99,6 +99,10 @@
   "@transfer.skipReason.noContent": {
     "sourceHash": "3fddd94"
   },
+  "transfer.skipReason.brokenLink": "{count, plural, one {{countText} onderdeel overgeslagen vanwege een verbroken symbolische koppeling.} other {{countText} onderdelen overgeslagen vanwege verbroken symbolische koppelingen.}}",
+  "@transfer.skipReason.brokenLink": {
+    "sourceHash": "f74b18c"
+  },
   "transfer.metadataClass.creationDates": "aanmaakdatums",
   "@transfer.metadataClass.creationDates": {
     "sourceHash": "4b3c6e7"

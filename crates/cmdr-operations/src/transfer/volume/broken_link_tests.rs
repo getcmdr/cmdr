@@ -141,7 +141,7 @@ fn completion(events: &CollectorEventSink) -> WriteCompleteEvent {
         .expect("it completed")
 }
 
-/// What the completion says was left out: links with no contents, then the picked
+/// What the completion says was left out: broken links, then the picked
 /// files and folders that landed nothing.
 fn left_out(complete: &WriteCompleteEvent) -> (usize, usize, usize) {
     let counted = |reason| {
@@ -149,7 +149,7 @@ fn left_out(complete: &WriteCompleteEvent) -> (usize, usize, usize) {
         of.map(|counted| counted.count).sum()
     };
     let whole = complete.top_level_skipped.expect("a volume transfer splits its skips");
-    (counted(SkipReason::NoContent), whole.files, whole.folders)
+    (counted(SkipReason::BrokenLink), whole.files, whole.folders)
 }
 
 /// Whether the bars met their totals at the end.
@@ -200,7 +200,7 @@ async fn a_picked_broken_link_is_left_out_and_the_rest_arrives() {
             assert!(bars_filled(&events), "{what}");
             assert_eq!(
                 verdict(&events, "/gone"),
-                Some((SourceItemOutcome::Skipped, Some(SkipReason::NoContent))),
+                Some((SourceItemOutcome::Skipped, Some(SkipReason::BrokenLink))),
                 "{what}"
             );
             assert!(is_link(tmp.join("gone")), "{what}: the link stays at the source");

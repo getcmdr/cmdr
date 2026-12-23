@@ -24,7 +24,7 @@ use super::folder_metadata::FolderMetadata;
 use super::merge_ctx::{CreatedPaths, FileWindow, MergeCtx, MergeProbe};
 use super::naming::take_back_reservation;
 use super::preflight::SourceFileFacts;
-use super::refused_item::{RefusalSubject, has_no_content, refused_here, skip_if_refused};
+use super::refused_item::{RefusalSubject, no_content_reason, refused_here, skip_if_refused};
 use super::rename_merge::merges_as_a_directory;
 use super::strategy::{Replaces, WriteStaging};
 use super::stream_pipe::{land_link, stream_pipe_file};
@@ -389,10 +389,10 @@ fn leaf_stopped_short(
     progress: &Arc<SourceProgress>,
     node: Option<NodeId>,
 ) -> LeafResult {
-    if has_no_content(&error) {
+    if let Some(reason) = no_content_reason(&error) {
         let bytes = size.unwrap_or(0);
-        created.record_skipped_subtree(source, 1, bytes, Some(SkipReason::NoContent));
-        progress.skip_leaves(1, bytes, node, Some(SkipReason::NoContent));
+        created.record_skipped_subtree(source, 1, bytes, Some(reason));
+        progress.skip_leaves(1, bytes, node, Some(reason));
         return Ok(LeafEnd::Landed(0));
     }
     let subject = RefusalSubject {

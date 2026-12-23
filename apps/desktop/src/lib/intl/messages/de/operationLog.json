@@ -235,6 +235,10 @@
   "@operationLog.skipReason.noContent": {
     "sourceHash": "47499fd"
   },
+  "operationLog.skipReason.brokenLink": "Cmdr hat dieses Objekt wegen einer defekten symbolischen Verknüpfung übersprungen.",
+  "@operationLog.skipReason.brokenLink": {
+    "sourceHash": "38a162d"
+  },
   "operationLog.skipReason.alreadyGone": "Das war schon wieder so wie vorher.",
   "@operationLog.skipReason.alreadyGone": {
     "sourceHash": "71176d1"

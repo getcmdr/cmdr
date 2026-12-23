@@ -312,6 +312,11 @@ token_enum! {
         /// everything in it is one. Only a transfer's `source_item_done` carries it; no
         /// rollback stores it.
         NoContent => "no_content",
+        /// A transfer left the item out because it's a broken link: what it leads to is gone,
+        /// so there's nothing to copy. Or, for a folder, because everything in it is one, or
+        /// because one would have taken its place. Only a transfer's `source_item_done`
+        /// carries it; no rollback stores it.
+        BrokenLink => "broken_link",
     }
 }
 

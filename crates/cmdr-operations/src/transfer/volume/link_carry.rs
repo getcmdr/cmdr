@@ -28,7 +28,7 @@ use super::super::super::types::WriteOperationError;
 use super::super::staged_write::{StagedWrite, WriteStaging, announce_app_on};
 use super::super::volume_outage::through_outages;
 use super::listed_name::{ListedName, listed_path};
-use super::transfer_error::{AtPath, PathedVolumeError};
+use super::transfer_error::{AtPath, FailureCause, PathRole, PathedVolumeError};
 use cmdr_fs::log_error::LogError;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::{EntryKind, Volume, VolumeError};
@@ -181,7 +181,7 @@ impl LinkCarry {
             return Ok(None);
         }
         match failure.error {
-            VolumeError::NotFound(_) => Ok(Some(SkipReason::NoContent)),
+            VolumeError::NotFound(_) => Ok(Some(SkipReason::BrokenLink)),
             VolumeError::NoContent(_) => Ok(Some(SkipReason::NoContent)),
             // A link to a folder opens as no file on any backend: it lands as the folder.
             _ if source_volume.list_directory(link, None).await.is_ok() => Ok(None),
@@ -198,6 +198,14 @@ impl LinkCarry {
             .get_or_init(|| prove_it_holds_links(state, dest_volume, dest_root))
             .await
     }
+}
+
+/// The skip for a source `link` whose target is gone, which `refused_item.rs::no_content_reason`
+/// reads as `BrokenLink`; `text` names it.
+pub(super) fn leads_nowhere(link: &AppPath, text: String) -> PathedVolumeError {
+    let mut skip = PathedVolumeError::new(PathRole::Source, link, VolumeError::NoContent(text));
+    skip.cause = Some(Box::new(FailureCause::LeadsNowhere));
+    skip
 }
 
 /// Why a copy of `source` into `dest_folder` would land nothing at all, or `None` when

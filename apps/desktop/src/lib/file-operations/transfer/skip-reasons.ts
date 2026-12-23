@@ -13,7 +13,7 @@ import type { MessageKey } from '#lib/intl/keys.gen.js'
 import type { SkipReason, SkipReasonCount } from '#lib/ipc/bindings.js'
 
 /** What a person hears, which is coarser than the engine's reasons. */
-type SkipSentence = 'changed' | 'unverifiable' | 'folderNotEmpty' | 'nameRefused' | 'noContent'
+type SkipSentence = 'changed' | 'unverifiable' | 'folderNotEmpty' | 'nameRefused' | 'brokenLink' | 'noContent'
 
 /** Each sentence, in the order they're said: what the person may want to look at again first, then
  *  what stays the same however often they try. */
@@ -22,6 +22,7 @@ const SENTENCE_KEYS: Record<SkipSentence, MessageKey> = {
   unverifiable: 'transfer.skipReason.unverifiable',
   folderNotEmpty: 'transfer.skipReason.folderNotEmpty',
   nameRefused: 'transfer.skipReason.nameRefused',
+  brokenLink: 'transfer.skipReason.brokenLink',
   noContent: 'transfer.skipReason.noContent',
 }
 
@@ -34,6 +35,7 @@ const SENTENCE_FOR: Record<SkipReason, SkipSentence | null> = {
   unverifiablePrecondition: 'unverifiable',
   dirNotEmpty: 'folderNotEmpty',
   nameRefused: 'nameRefused',
+  brokenLink: 'brokenLink',
   noContent: 'noContent',
   // Only an undo reports these, in its own words (`operationLog.skipReason.*`).
   restoreTargetOccupied: null,

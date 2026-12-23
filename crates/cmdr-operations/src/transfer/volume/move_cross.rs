@@ -41,7 +41,7 @@ use super::held_sweeps::HeldSweeps;
 use super::link_carry::LinkCarry;
 use super::preflight::SourceFileFacts;
 use super::preflight::{SourceHint, entry_kind_through_outages, scan_volume_sources, sources_in_tree_order};
-use super::refused_item::{RefusalSubject, has_no_content, name_refused_at, skip_if_refused};
+use super::refused_item::{RefusalSubject, name_refused_at, no_content_reason, skip_if_refused};
 use super::strategy::{copy_single_path, resolve_source_is_directory};
 use super::transfer_error::{PathRole, PathedVolumeError, WriteFailure, failed_path_text, map_volume_error};
 use cmdr_fs::ignore_poison::IgnorePoison;
@@ -563,10 +563,10 @@ pub async fn move_volumes_with_progress(
                         Ok(b) => b,
                         // A file with no bytes and no way to land as itself: one
                         // counted skip, before the sweep, so its only copy stays.
-                        Err(e) if !source_is_dir && has_no_content(&e) => {
+                        Err(e) if !source_is_dir && no_content_reason(&e).is_some() => {
                             return Ok(TransferOutcome::Skipped {
                                 bytes_accounted: source_size.unwrap_or(0),
-                                reason: Some(SkipReason::NoContent),
+                                reason: no_content_reason(&e),
                             });
                         }
                         // The destination refused this source's OWN name (a

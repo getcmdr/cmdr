@@ -23,6 +23,7 @@ use super::super::transfer_probe::{TaskPhase, note_task_retry, set_task_phase};
 use super::super::volume_outage::{
     self, LostConnection, OutageEnd, OutageFailure, StartedOn, lost_connection, wait_after_failure,
 };
+use super::link_carry;
 use super::piped_file::{PipedFile, listed_date};
 use super::preflight::SourceFileFacts;
 use super::sequential_batch::SequentialBatch;
@@ -273,7 +274,7 @@ pub(super) async fn stream_pipe_source(
 ///
 /// A destination that turns out not to hold this link (`NotSupported`: a target
 /// the protocol can't carry) answers `NoContent`, the typed "one skipped item"
-/// the callers already count (`refused_item.rs::has_no_content`).
+/// the callers already count (`refused_item.rs::no_content_reason`).
 pub(super) async fn land_link(
     source_volume: &Arc<dyn Volume>,
     source_app: &AppPath,
@@ -556,7 +557,7 @@ impl FileRun<'_> {
                 OutageEnd::NotWaitable if self.leads_nowhere(&error).await => {
                     let link = failed_path_text(self.source_app);
                     self.state.skips.record(link.clone(), SkipCause::Link);
-                    ControlFlow::Break(Err(VolumeError::NoContent(link)).at_source(self.source_app))
+                    ControlFlow::Break(Err(link_carry::leads_nowhere(self.source_app, link)))
                 }
                 OutageEnd::GaveUp { .. } | OutageEnd::NotWaitable => {
                     ControlFlow::Break(Err(PathedVolumeError::new(PathRole::Source, self.source_app, error)

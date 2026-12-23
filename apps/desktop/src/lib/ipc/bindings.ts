@@ -26268,6 +26268,13 @@ export type SkipReason =
    *  rollback stores it.
    */
   | 'noContent'
+  /**
+   *  A transfer left the item out because it's a broken link: what it leads to is gone,
+   *  so there's nothing to copy. Or, for a folder, because everything in it is one, or
+   *  because one would have taken its place. Only a transfer's `source_item_done`
+   *  carries it; no rollback stores it.
+   */
+  | 'brokenLink'
 
 /**
  *  How many items one completed operation left out for one typed reason. Typed,

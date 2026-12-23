@@ -2534,13 +2534,15 @@ measure), `../transfer_driver/progress_tests.rs` (the work beside the written by
 **Decision**: an item whose source answers `VolumeError::NoContent` (a symlink on a destination that can't hold it, a
 device, fifo, or socket; a restic snapshot's read stream) is one counted skip: `CreatedPaths::record_skipped_subtree`
 and `SourceProgress::skip_leaves` for a merge leaf, `TransferOutcome::Skipped` / `CopyTaskEnd::Skipped` for a selected
-source (`refused_item.rs::has_no_content`, asked by all three drivers). A move's sweep spares it like any skipped item.
-It reaches the person as a sentence of its own (`WriteCompleteEvent::skip_reasons`, counted by `../../skip_counts.rs`),
-and its source's `source_item_done` says `NoContent` (`../../../DETAILS.md` § "Per-source outcomes").
+source (`refused_item.rs::no_content_reason`, asked by all three drivers). A move's sweep spares it like any skipped
+item. It reaches the person as a sentence of its own (`WriteCompleteEvent::skip_reasons`, counted by
+`../../skip_counts.rs`), and its source's `source_item_done` says `NoContent` (`../../../DETAILS.md` § "Per-source
+outcomes").
 
-**A link whose target is gone is that same skip (#2287)**, wherever the transfer follows links: a destination that can't
-hold them, any cross-volume move, a copy inside one volume. `stream_pipe.rs::FileRun::leads_nowhere` settles it at the
-one step that knows, the failed open: the source answered `NotFound`, and `Volume::entry_kind` still finds the link.
+**A link whose target is gone is that same skip (#2287), under its own reason (`BrokenLink`)**, wherever the transfer
+follows links: a destination that can't hold them, any cross-volume move, a copy inside one volume.
+`stream_pipe.rs::FileRun::leads_nowhere` settles it at the one step that knows, the failed open: the source answered
+`NotFound`, and `Volume::entry_kind` still finds the link.
 
 - **Only "gone" counts.** No permission, a dropped connection, or a link loop never answers `NotFound`, and a source
   that vanished has no entry left to be a link, so each still stops the operation. On an SFTP server a loop reads as

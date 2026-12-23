@@ -57,19 +57,21 @@ describe('composeTransferCompleteToast', () => {
     it('stays a short list with every reason at once', () => {
       const skipReasons: SkipReasonCount[] = [
         { reason: 'noContent', count: 2 },
+        { reason: 'brokenLink', count: 3 },
         { reason: 'dirNotEmpty', count: 1 },
         { reason: 'targetChanged', count: 1_200 },
         { reason: 'nameRefused', count: 2 },
         { reason: 'drift', count: 34 },
         { reason: 'unverifiablePrecondition', count: 2 },
       ]
-      const toast = composeTransferCompleteToast({ ...run, filesProcessed: 1_244, filesSkipped: 1_241, skipReasons })
+      const toast = composeTransferCompleteToast({ ...run, filesProcessed: 1_247, filesSkipped: 1_244, skipReasons })
       expect(toast.split('\n')).toEqual([
-        'Synchronized 3 files, 1,241 skipped',
+        'Synchronized 3 files, 1,244 skipped',
         '1,234 items changed since the review.',
         'Cmdr couldn’t check 2 items.',
         '1 folder still holds items.',
         'Skipped 2 items because of names the destination can’t store.',
+        'Skipped 3 items because of broken symbolic links.',
         'Skipped 2 items because of symbolic links or special files with no contents to copy.',
       ])
     })
@@ -81,10 +83,10 @@ describe('composeTransferCompleteToast', () => {
     )
   })
 
-  describe('links with nothing to copy (a broken link on its way to a share, #2287)', () => {
-    const links = (count: number): SkipReasonCount[] => [{ reason: 'noContent', count }]
-    const ONE_LINK = 'Skipped 1 item because of a symbolic link or special file with no contents to copy.'
-    const TWO_LINKS = 'Skipped 2 items because of symbolic links or special files with no contents to copy.'
+  describe('broken links on their way to a place that can’t hold links (#2287)', () => {
+    const links = (count: number): SkipReasonCount[] => [{ reason: 'brokenLink', count }]
+    const ONE_LINK = 'Skipped 1 item because of a broken symbolic link.'
+    const TWO_LINKS = 'Skipped 2 items because of broken symbolic links.'
 
     it('says a picked link was left out, never that it was already at the target', () => {
       const picked = { filesProcessed: 3, filesSkipped: 1, fileCount: 3, folderCount: 0, skipReasons: links(1) }

@@ -232,6 +232,10 @@
   "@operationLog.skipReason.noContent": {
     "sourceHash": "47499fd"
   },
+  "operationLog.skipReason.brokenLink": "Cmdr omitió esto por un enlace simbólico roto.",
+  "@operationLog.skipReason.brokenLink": {
+    "sourceHash": "38a162d"
+  },
   "operationLog.skipReason.alreadyGone": "Esto ya estaba como antes.",
   "@operationLog.skipReason.alreadyGone": {
     "sourceHash": "71176d1"
