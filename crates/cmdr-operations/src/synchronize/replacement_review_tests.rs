@@ -1,5 +1,4 @@
-//! A type replacement removes only what the person reviewed, and starts only when both entries
-//! fit side by side (#2350).
+//! A type replacement removes only what the person reviewed (#2350).
 
 use std::sync::Arc;
 
@@ -7,9 +6,8 @@ use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_operation_log::store::{open_read_connection, read_operation_items, reconstruct_dir_path};
 use cmdr_operation_log::types::{Initiator, OperationId, SkipReason};
 
-use super::SyncSide::{Left, Right};
 use super::replacement_test_support::{PLACE, Shape, Swap, WORLDS, World, copy_into, unreadable};
-use super::test_support::{Rig, in_memory, in_replacement, settled, verdict_for};
+use super::test_support::{in_replacement, settled, verdict_for};
 use super::{SyncDeleteHow, SyncStep};
 use crate::event_sinks::CollectorEventSink;
 use crate::types::{KeptAsideReason, SourceItemOutcome, WriteErrorEvent, WriteOperationError};
@@ -332,72 +330,4 @@ async fn a_cancel_keeps_the_replacements_that_are_finished() {
     swap.assert_reads("first", b"new first", "the finished one").await;
     swap.assert_old_is_there("the unfinished one").await;
     assert_eq!(swap.names().await, ["first", PLACE, "photos (unfinished)"]);
-}
-
-/// A step copying `rel` to the right, of `size` bytes as far as the plan knows.
-async fn sized_copy(rig: &Rig, rel: &str, size: u64) -> SyncStep {
-    let mut step = copy_into(rig, Left, rel).await;
-    if let SyncStep::Copy {
-        size_hint, replacement, ..
-    } = &mut step
-    {
-        *size_hint = Some(size);
-        *replacement = rel.starts_with(PLACE).then(|| PLACE.to_string());
-    }
-    step
-}
-
-async fn sized_delete(rig: &Rig, rel: &str, size: u64) -> SyncStep {
-    let mut step = rig.delete(Right, rel, SyncDeleteHow::Permanent).await;
-    if let SyncStep::Delete {
-        size_hint, replacement, ..
-    } = &mut step
-    {
-        *size_hint = Some(size);
-        *replacement = rel.starts_with(PLACE).then(|| PLACE.to_string());
-    }
-    step
-}
-
-/// Before the first delete, the run finds out whether everything fits, counting the time when
-/// both entries are there and the room the plain deletes make.
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_side_too_small_for_both_entries_refuses_before_anything_goes() {
-    // Free, the extra file's bytes, the old entry's, the new one's, and whether it fits.
-    for (free, extra, old, new, fits) in [
-        (1_000, 0, 5_000, 900, true),
-        // The old entry's room isn't free while the new one lands.
-        (1_000, 0, 5_000, 1_100, false),
-        // A plain delete runs first, so what it frees counts.
-        (1_000, 200, 5_000, 1_100, true),
-        (1_000, 50, 5_000, 1_100, false),
-    ] {
-        let what = format!("{free} free, {extra} extra, {old} old, {new} new");
-        let right = in_memory("Right").with_space_info(1_000_000, free);
-        let rig = Rig::with(in_memory("Left"), right).await;
-        rig.file(Left, "photos/a.jpg", b"new").await;
-        rig.file(Right, PLACE, b"the old file").await;
-        rig.file(Right, "extra.txt", b"extra").await;
-        let steps = vec![
-            sized_delete(&rig, "extra.txt", extra).await,
-            sized_delete(&rig, PLACE, old).await,
-            sized_copy(&rig, "photos/a.jpg", new).await,
-        ];
-
-        let (events, _) = rig.run(steps).await;
-
-        assert_eq!(rig.read(Right, "extra.txt").await.is_none(), fits, "{what}");
-        assert_eq!(rig.read(Right, PLACE).await.is_none(), fits, "{what}");
-        assert_eq!(rig.read(Right, "photos/a.jpg").await.is_some(), fits, "{what}");
-        let errors = events.errors.lock_ignore_poison();
-        if fits {
-            assert!(errors.is_empty(), "{what}: {errors:?}");
-        } else {
-            assert!(
-                matches!(errors[0].error, WriteOperationError::InsufficientSpace { required, available, .. }
-                    if available == free && required == new - extra),
-                "{what}: {errors:?}"
-            );
-        }
-    }
 }

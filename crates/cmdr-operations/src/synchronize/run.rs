@@ -227,7 +227,7 @@ impl Runner {
             Err(ending) => return ending,
         };
         // Found out before the first delete: a copy's own check comes after them all.
-        if let Some(ending) = self.refuse_without_room(plan).await {
+        if let Some(ending) = self.refuse_without_room(plan, &held).await {
             return ending;
         }
         for item in &plan.deletes {

@@ -548,18 +548,25 @@ fn room_to_check(dest_space: Option<SpaceInfo>) -> Option<u64> {
     dest_space.and_then(|space| space.available_bytes())
 }
 
-/// The room at `dest_path` for a caller that plans several copies there and asks before the first
-/// ([`dest_space_if_known`] and [`room_to_check`], a drop waited out). `None` is no answer, ❌ never
-/// "no room".
-pub(crate) async fn room_at(
+/// The space at `dest_path` for a caller that plans several copies there and asks before the first
+/// ([`dest_space_if_known`], a drop waited out). `None` is no answer, ❌ never "no room". A refusal
+/// is no answer either: each copy asks about its own folder, and stops on it if it has to.
+pub(crate) async fn space_at(
     state: &Arc<WriteOperationState>,
     dest_volume: &Arc<dyn Volume>,
     dest_path: &AppPath,
-) -> Result<Option<u64>, WriteOperationError> {
-    let space = through_outages(state, &[dest_volume], || dest_space_if_known(&**dest_volume, dest_path))
-        .await
-        .map_err(|e| WriteFailure::from_volume(dest_path, PathRole::Destination, e).error)?;
-    Ok(room_to_check(space))
+) -> Result<Option<SpaceInfo>, WriteOperationError> {
+    let space = through_outages(state, &[dest_volume], || dest_space_if_known(&**dest_volume, dest_path)).await;
+    match space {
+        Ok(space) => Ok(space),
+        Err(e) if e.transport_fault().is_some() || matches!(e, VolumeError::Cancelled(_)) => {
+            Err(WriteFailure::from_volume(dest_path, PathRole::Destination, e).error)
+        }
+        Err(e) => {
+            log::info!(target: "copy", "couldn't read the room at {}: {}", LogPrivate::dir_path(dest_path), cmdr_fs::log_error::LogError(&e));
+            Ok(None)
+        }
+    }
 }
 
 /// The refusal for a destination folder that takes no writes, or `None` when it
