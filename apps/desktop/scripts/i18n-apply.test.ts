@@ -396,3 +396,73 @@ describe('applying several locales in one call', () => {
     expect(read('fr')['files.title']).toBe('Dossiers')
   })
 })
+
+describe('applying a base translation and its overlay in one call', () => {
+  const orders = [
+    { order: 'the base first', tags: ['es', 'es-419'] },
+    { order: 'the overlay first', tags: ['es-419', 'es'] },
+  ]
+
+  beforeEach(() => {
+    write('es', 'files.json', {
+      'files.copy': 'Copiar {count} archivos',
+      '@files.copy': { sourceHash: sourceHash('Copy {count} files') },
+      'files.trash': PER_OS,
+      'files.title': 'Archivos',
+      '@files.title': { sourceHash: sourceHash('Files') },
+    })
+    write('es-419', 'files.json', {})
+  })
+
+  /** Applies both locales' `files.title` in the order given. */
+  const applyBoth = (tags: string[], titles: Record<string, string>) =>
+    applyAll(
+      tags.map((tag) => ({ tag, values: parseValuesFile({ 'files.title': titles[tag] }) })),
+      { messagesRoot: root, dryRun: false },
+    )
+
+  it.each(orders)('stamps the overlay with the base text this run writes ($order)', ({ tags }) => {
+    const result = applyBoth(tags, { es: 'Ficheros', 'es-419': 'Tus archivos' })
+
+    expect(result.refused).toBe(false)
+    expect(result.plans.map((plan) => plan.tag)).toEqual(tags)
+    expect(read('es')['files.title']).toBe('Ficheros')
+    expect(read('es-419')).toEqual({
+      'files.title': 'Tus archivos',
+      '@files.title': { sourceHash: sourceHash('Ficheros') },
+    })
+  })
+
+  it.each(orders)('refuses a fork identical to the base text this run writes ($order)', ({ tags }) => {
+    const before = raw('es')
+    const result = applyBoth(tags, { es: 'Ficheros', 'es-419': 'Ficheros' })
+
+    expect(result.plans.flatMap((plan) => plan.refused.map(({ key }) => [plan.tag, key]))).toEqual([
+      ['es-419', 'files.title'],
+    ])
+    expect(result.plans[tags.indexOf('es-419')].refused[0].reason).toContain('identical to what it overrides (es)')
+    expect(raw('es')).toBe(before)
+    expect(read('es-419')).toEqual({})
+  })
+
+  it.each(orders)('takes a fork that keeps the word the base moves away from ($order)', ({ tags }) => {
+    const result = applyBoth(tags, { es: 'Ficheros', 'es-419': 'Archivos' })
+
+    expect(result.plans.flatMap((plan) => plan.refused)).toEqual([])
+    expect(read('es-419')).toEqual({
+      'files.title': 'Archivos',
+      '@files.title': { sourceHash: sourceHash('Ficheros') },
+    })
+  })
+
+  it.each(orders)('writes nothing when the base is refused, and says so on the overlay ($order)', ({ tags }) => {
+    const before = { es: raw('es'), overlay: raw('es-419') }
+    const result = applyBoth(tags, { es: 'Ficheros {extra}', 'es-419': 'Tus archivos' })
+
+    expect(result.refused).toBe(true)
+    expect({ es: raw('es'), overlay: raw('es-419') }).toEqual(before)
+    const overlay = result.plans[tags.indexOf('es-419')]
+    expect(overlay.refused).toEqual([])
+    expect(overlay.notes.join('\n')).toContain('es has refusals')
+  })
+})

@@ -240,9 +240,12 @@ modules). Flags and output: `docs/i18n/termbase.md` § Tooling; the translator-f
 Decision: `i18n:apply` takes several locales (`--lang a,b` / `all`) but writes all or none. **Why:** one translator
 working a 13-locale batch needed 13 calls (the worktree guard refuses a shell loop), while a fan-out's parallel
 translators still each pass only their own tag, so they can't race; all-or-none keeps a multi-locale run from landing
-half. Decision: a per-OS entry may omit branches, which keep what that OS reads now. **Why:** the `macos` branch stays
-as it is unless it's wrong (`docs/i18n/translator-instructions.md`, Per-OS values), and the homemade scripts each
-retyped it, or rebuilt it from helpers, to change the other two.
+half. An overlay in the same call as its base (`es-419` with `es`) is planned after it, against the base's planned text,
+in whichever order they're named: checked against the text on disk, a fresh fork got the old `sourceHash` and read as
+stale, and the identical-to-its-base rule judged the wrong words. Decision: a per-OS entry may omit branches, which keep
+what that OS reads now. **Why:** the `macos` branch stays as it is unless it's wrong
+(`docs/i18n/translator-instructions.md`, Per-OS values), and the homemade scripts each retyped it, or rebuilt it from
+helpers, to change the other two.
 
 Two i18n checks read a reasoned allowlist JSON beside them: `i18n-term-consistency-allowlist.json` (accepted splits) and
 `i18n-quoted-labels-allowlist.json` (a quote naming another app's control on one OS branch,
