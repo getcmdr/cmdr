@@ -509,11 +509,11 @@ the capture walks, one test per step.
 - **What's left out, and why.** A step carrying `notStagedInLane` says why: `mtp-browse` needs the virtual MTP device,
   which the non-MTP shards don't register, and `gallery-dialogs` never fails on staging (an unopenable state is a
   documented skip). The license and FDA passes each need an app launched with their own mock env, and a shard launches
-  its app once.
-- **Both captures have a lane.** The macOS lane stages what `pnpm i18n:shots` photographs, the Linux lane what
-  `pnpm i18n:shots:linux` does. A step whose surfaces exist only on macOS (Quick Look, Get info) says so in `macosOnly`,
-  and `MAIN_PASS_STEPS` leaves it out elsewhere. The lane's Linux desktop isn't GNOME, so `main-menus` opens the menu
-  bar's menus in the lane, and those of GNOME's main-menu button in the capture.
+  its app once. Linux skips the whole spec: its capture (`pnpm i18n:shots:linux`) walks the same steps, so the macOS
+  lane proves them for both, and a second staging took about 50 s of every landing (2026-12-23). The one Linux-only
+  step, GNOME's main menu (`main-menus`), is proven by the capture alone, since the lane's desktop isn't GNOME.
+- **A step whose surfaces a system's app doesn't have** says so in `absentOn`, and `MAIN_PASS_STEPS` leaves it out
+  there.
 - **A surface whose trigger is a backend state no fixture produces stubs that one IPC answer**
   (`i18n-capture-ipc-stub.ts`: a server wanting an account, Finder's Automation refusal, an S3 price, a slot with no
   provider). A webview can't replace Tauri's `invoke`, so the `playwright-e2e` backend holds the stub, and the
@@ -884,10 +884,10 @@ The four per-FDA-state banner branches stay covered where they can be driven pro
 ## The managed-policy (MDM) specs
 
 The macOS check runner gives every shard's app AND its Playwright process `CMDR_MANAGED_PREFS_FILE`, pointing at
-`managed-prefs.plist` in that shard's data dir (`shardManagedPrefsFile` in `scripts/check/checks/`), and `e2e-linux.sh`
-names one for the Linux lane. The file doesn't exist at launch, which reads as no policy, so every other spec runs
-unmanaged. The app watches it, so a spec pushes a real policy into the running app with no relaunch. How the build
-honors it: `src-tauri/src/managed_policy/DETAILS.md` § Testing.
+`managed-prefs.plist` in that shard's data dir (`shardManagedPrefsFile` in `scripts/check/checks/`). The file doesn't
+exist at launch, which reads as no policy, so every other spec runs unmanaged. The app watches it, so a spec pushes a
+real policy into the running app with no relaunch. How the build honors it: `src-tauri/src/managed_policy/DETAILS.md` §
+Testing.
 
 - `managed-policy.spec.ts` (Settings › Updates & privacy: each locked row and its reason) and
   `managed-policy-ai.spec.ts` (Settings › AI › Provider under `DisableCloudAI` and `AllowedCloudAIHosts`) share

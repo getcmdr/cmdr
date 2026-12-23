@@ -737,9 +737,6 @@ else
             # it, that spec throws at collection time and no test runs at all.
             export CMDR_DATA_DIR="/tmp/cmdr-e2e-data"
             mkdir -p "$CMDR_DATA_DIR"
-            # Where a spec writes an organization policy, for the app to read. Absent until then,
-            # which reads as no policy. The macOS harness sets it per shard, in e2e-playwright-app.go.
-            export CMDR_MANAGED_PREFS_FILE="/tmp/cmdr-e2e-managed-prefs.plist"
 
             # Pin the UI language before the app reads its settings: it resolves the
             # language from the machine otherwise, so a container (or a runner) with a
