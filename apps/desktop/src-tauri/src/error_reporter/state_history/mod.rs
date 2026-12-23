@@ -502,6 +502,7 @@ pub(super) fn privacy_fixture_for_test(redaction: &RedactionContext) -> Vec<Diag
             manual_column_widths: false,
             visible_columns: cmdr_menu::columns::FullColumnSet::DEFAULT,
             column_order: Vec::new(),
+            history: None,
         }],
         type_to_jump: Some(TypeToJumpInfo {
             buffer: PRIVACY_TEST_EXTERNAL_PROSE.to_string(),
