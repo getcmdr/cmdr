@@ -158,16 +158,14 @@ fn wire_volume_does_not_kick_a_pass_for_an_already_scored_volume() {
     crate::indexing::read::enrichment::uninstall_read_pool(SCORED_VOLUME_ID);
 }
 
-/// A live change on the boot disk rescores its folder, though the bus names it as the
-/// machine does (`C:/Users/…` on Windows) and the index without the drive. Pre-fix, no
-/// folder was found there under `C:`, so a new or busy folder on Windows kept its old
-/// score until the hourly full pass.
-#[test]
-fn a_live_change_on_the_boot_disk_rescores_its_folder() {
+/// Wire an already-scored `volume_id` whose drive is mounted at `mounted_at`, change a
+/// folder on it, and wait for the folder's score. The bus names the folder as the machine
+/// does, and the index starts at the volume's root.
+fn a_live_change_rescores_its_folder(volume_id: &str, kind: IndexVolumeKind, mounted_at: &str) {
     let dir = tempfile::tempdir().expect("temp dir");
-    install_index_for(dir.path(), ROOT_VOLUME_ID);
+    install_index_for(dir.path(), volume_id);
     // Already scored under this build's policy, so no full pass answers for the rescore.
-    let db = importance_db_path(dir.path(), ROOT_VOLUME_ID);
+    let db = importance_db_path(dir.path(), volume_id);
     let writer = ImportanceWriter::spawn(&db, None).expect("writer");
     writer.write_weights(1, Vec::new()).expect("write weights");
     writer.flush_blocking().expect("flush");
@@ -176,8 +174,8 @@ fn a_live_change_on_the_boot_disk_rescores_its_folder() {
     let stop = CancellationToken::new();
     wire_volume(
         Arc::new(ImportanceScheduler::new(dir.path().to_path_buf())),
-        ROOT_VOLUME_ID.to_string(),
-        IndexVolumeKind::Local,
+        volume_id.to_string(),
+        kind,
         stop.child_token(),
     );
     let scored = |path: &str| {
@@ -189,19 +187,45 @@ fn a_live_change_on_the_boot_disk_rescores_its_folder() {
     };
     let changed = "/Users/test/Documents";
     assert!(!scored(changed), "test setup: nothing is scored yet");
-    let on_disk = format!(
-        "{}{changed}",
-        cmdr_fs::mount_layout::boot_volume_root().trim_end_matches('/')
-    );
+    let on_disk = format!("{}{changed}", mounted_at.trim_end_matches('/'));
     // Published until it lands: the listener runs on its own task, and a batch from before
     // its first look counts as the bus's retained past.
     wait_until(PASS_LANDS_WITHIN, "the changed folder to be rescored", || {
-        lifecycle_bus::publish_dirs_changed(ROOT_VOLUME_ID, std::slice::from_ref(&on_disk));
+        lifecycle_bus::publish_dirs_changed(volume_id, std::slice::from_ref(&on_disk));
         scored(changed)
     });
 
     stop.cancel();
-    crate::indexing::read::enrichment::uninstall_read_pool(ROOT_VOLUME_ID);
+    crate::indexing::read::enrichment::uninstall_read_pool(volume_id);
+}
+
+/// `C:/Users/…` on Windows. Pre-fix, no folder was found there under `C:`, so a new or busy
+/// folder kept its old score until the hourly full pass.
+#[test]
+fn a_live_change_on_the_boot_disk_rescores_its_folder() {
+    a_live_change_rescores_its_folder(
+        ROOT_VOLUME_ID,
+        IndexVolumeKind::Local,
+        &cmdr_fs::mount_layout::boot_volume_root(),
+    );
+}
+
+/// The same gap on every other volume, on every OS: `/Volumes/backup/…` and `E:/…` found
+/// nothing in an index that starts at the drive.
+#[test]
+fn a_live_change_on_an_external_drive_rescores_its_folder() {
+    use crate::indexing::host::volumes::{FakeVolumeProvider, install_for_test};
+    let _serialized = crate::indexing::handle::test_lock();
+    let volumes = FakeVolumeProvider::shared();
+    let drives = [("wiring-live-backup", "/Volumes/backup"), ("wiring-live-e", "E:/")];
+    for (volume_id, root) in drives {
+        let volume = cmdr_fs::volume::InMemoryVolume::new("Backup").with_root(root);
+        volumes.register(volume_id, Arc::new(volume));
+    }
+    let _host = install_for_test(volumes);
+    for (volume_id, root) in drives {
+        a_live_change_rescores_its_folder(volume_id, IndexVolumeKind::LocalExternal, root);
+    }
 }
 
 /// Forgetting a share deletes its importance database out from under the writer

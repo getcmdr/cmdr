@@ -361,7 +361,7 @@ fn start_incremental(
             // The bus carries the ORIGIN dirs (those whose own listings changed), not
             // their ancestor closure, so the rescore's downward subtree expansion
             // stays proportional to what actually changed.
-            let origins = origins_in_index(&volume_id, rx.borrow_and_update().origins.clone());
+            let origins = origins_in_index(&volume_id, &rx.borrow_and_update().origins);
             if origins.is_empty() {
                 continue;
             }
@@ -371,14 +371,9 @@ fn start_incremental(
 }
 
 /// The batch as the rescore resolves it: index paths. The bus names folders as the
-/// machine does, and on Windows the boot disk's index leaves out the drive.
-///
-/// Only the boot disk is translated. An external drive's mount-absolute origins resolve
-/// to nothing here, so its live changes wait for the hourly full pass.
-fn origins_in_index(volume_id: &str, origins: Vec<String>) -> Vec<String> {
-    if volume_id != crate::ROOT_VOLUME_ID {
-        return origins;
-    }
+/// machine does (`/Volumes/backup/photos`, `C:/Users/…`), and an index starts at its
+/// volume's root. A folder off the volume, or on one that went away, drops out.
+fn origins_in_index(volume_id: &str, origins: &[String]) -> Vec<String> {
     origins
         .iter()
         .filter_map(|origin| index_read_path(volume_id, origin))
