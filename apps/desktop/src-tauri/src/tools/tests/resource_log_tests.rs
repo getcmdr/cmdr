@@ -79,6 +79,52 @@ fn select_log_lines_filters_the_redacted_text() {
     assert_eq!(filtered("$HOME/", 100).lines().count(), 3);
 }
 
+/// Opening a folder logs its path, so a line that kept the folder's name would let an agent count
+/// and date a person's visits to it. Every folder reads the same, a common name and home included.
+#[test]
+fn a_folder_someone_opened_reads_as_any_other_folder() {
+    let opts = LogOptions {
+        since_iso: None,
+        filter: None,
+        limit: LOG_DEFAULT_LIMIT,
+    };
+    // As the listing engine and the pane write it.
+    let lines_about = |folder: &str| {
+        select_log_lines(
+            &format!(
+                "2026-05-31T08:30:01.000+02:00 DEBUG read_directory_with_progress: listing_id=1, volume_id=root, path={folder}\n\
+                 2026-05-31T08:30:02.000+02:00 DEBUG [FilePane] loadDirectory called: paneId=left, volumeId=root, path={folder}, selectName=undefined\n\
+                 2026-05-31T08:30:03.000+02:00 INFO switching to root volume with path: {folder}\n\
+                 2026-05-31T08:30:04.000+02:00 INFO listed \"{folder}\" ({folder})"
+            ),
+            false,
+            &opts,
+        )
+    };
+
+    let any = lines_about("/tmp");
+    assert!(any.contains("volumeId=root, path=<dir>, selectName="), "{any}");
+    for folder in [
+        "/Users/test_user_8",
+        "/Users/test_user_8/",
+        "/Users/test_user_8/Documents",
+        "/Users/test_user_8/Downloads/",
+        "/Applications",
+        "/",
+    ] {
+        assert_eq!(lines_about(folder), any, "{folder}");
+    }
+    let deep = lines_about("/Users/test_user_8/Library/Application Support");
+    assert_eq!(deep, any);
+
+    // What isn't an opened folder stays readable: a file's folder, a count, a module.
+    let raw = "2026-05-31T08:30:05.000+02:00 INFO cmdr_lib::copy wrote 3 / 10 to /Users/test_user_8/Documents/plan.pdf";
+    assert_eq!(
+        select_log_lines(raw, false, &opts),
+        "2026-05-31T08:30:05.000+02:00 INFO cmdr_lib::copy wrote 3 / 10 to $HOME/Documents/<file>.pdf"
+    );
+}
+
 #[test]
 fn parse_log_options_defaults_and_clamping() {
     let opts = parse_log_options(None);
