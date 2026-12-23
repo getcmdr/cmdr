@@ -887,7 +887,7 @@ mcp_tools! {
         schema: crate::tools::suggestions::propose_server_schema(),
         subject: SubjectSpec::Custom,
         access: Access::Propose,
-        reach: Reach::Nothing,
+        reach: Reach::Unscoped("says which servers are saved, and rewrites a waiting suggestion by its id"),
         load: Load::Deferred,
         run: ctx_params crate::tools::suggestions::execute_propose_server
     },

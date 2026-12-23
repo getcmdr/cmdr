@@ -21,7 +21,9 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use cmdr_agent_tools::place::{LocationInput, PlaceStop, VolumeFacts, physical_place, request_steps, resolve};
+use cmdr_agent_tools::place::{
+    LocationInput, PlaceStop, VolumeFact, VolumeFacts, physical_place, request_steps, resolve,
+};
 use cmdr_agent_tools::{DiskAccess, Host, WalkedPlaces};
 use cmdr_fs::app_path::{AppPath, AppPathBuf, NotAnAppPath, PathArithmetic, PathFlavor, PathKind, is_scheme_url};
 use cmdr_fs::physical_walk::Step;
@@ -144,9 +146,15 @@ impl<'a> ScopedDoor<'a> {
                 let Some(text) = params.pointer(&pointer).and_then(Value::as_str) else {
                     continue;
                 };
-                // An empty value is the handler's to refuse in its own words ("Missing 'path'").
                 if text.is_empty() {
-                    continue;
+                    match slot {
+                        // No scope at all: the search looks everywhere the grant does.
+                        Slot::Scope => continue,
+                        // No place to judge, and a volume named beside it could still get an answer of its own.
+                        Slot::Path(_) | Slot::PathWhen { .. } => {
+                            return Err(Refusal::Typed(TypedPathRefusal::Empty).into_error(&pointer, text));
+                        }
+                    }
                 }
                 let using = match slot {
                     Slot::Path(using) => *using,
@@ -208,9 +216,8 @@ impl<'a> ScopedDoor<'a> {
         volume_named_beside(params, pointer).is_none_or(|id| on_the_named_volume(&self.volumes, id, place))
     }
 
-    /// The root of the live volume a pane tool names, by id or by its one name, or `None` for no such
-    /// volume.
-    pub(crate) fn volume_root(&self, id: Option<&str>, name: Option<&str>) -> Option<String> {
+    /// The live volume a pane tool names, by id or by its one name, or `None` for no such volume.
+    pub(crate) fn volume(&self, id: Option<&str>, name: Option<&str>) -> Option<&VolumeFact> {
         let live = || self.volumes.volumes.iter().filter(|volume| volume.live);
         let mut named = live().filter(|volume| match (id, name) {
             (Some(id), _) => volume.id == id,
@@ -218,7 +225,7 @@ impl<'a> ScopedDoor<'a> {
             (None, None) => false,
         });
         match (named.next(), named.next()) {
-            (Some(volume), None) => Some(volume.root.clone()),
+            (Some(volume), None) => Some(volume),
             _ => None,
         }
     }
@@ -262,6 +269,9 @@ impl<'a> ScopedDoor<'a> {
             return Ok(found);
         };
         if named.is_some_and(|id| !on_the_named_volume(&self.volumes, id, place)) {
+            return Ok(Found::Outside { leads_to: None });
+        }
+        if shows_what_isnt_there(place) {
             return Ok(Found::Outside { leads_to: None });
         }
         if text.contains(char::REPLACEMENT_CHARACTER) {
@@ -414,7 +424,15 @@ fn walk_to(
     };
     let (place, walked) = match physical_place(request, access, &mut check) {
         // The disk's own spelling, judged again: what it was typed as may have hidden it.
-        Ok(real) => (below(on_disk(&real)?, Vec::new()), true),
+        Ok(real) => {
+            let folder = on_disk(&real)?;
+            match &own_name {
+                Some(Step::Name(name)) if could_be_a_short_name(PathFlavor::HOST, name) => {
+                    (item_by_its_own_name(&folder.join(name)), true)
+                }
+                _ => (below(folder, Vec::new()), true),
+            }
+        }
         Err(PlaceStop::Refused { why, place, rest }) => {
             let rest = Vec::from(rest);
             match why {
@@ -452,6 +470,9 @@ fn walk_to(
     let Some(place) = place else {
         return Ok(Found::Outside { leads_to: None });
     };
+    if walked && inside(&place) && reads_a_part_behind_a_link(&place) {
+        return Ok(Found::Outside { leads_to: None });
+    }
     Ok(match scope.judge(&place).containment {
         Containment::Never(kind) => Found::Never(kind),
         Containment::Outside => outside(Some(place)),
@@ -482,16 +503,30 @@ fn on_disk(place: &Path) -> Result<PathBuf, VolumeError> {
     plain(&real).ok_or_else(|| unanswered(&std::io::Error::from(std::io::ErrorKind::InvalidData)))
 }
 
+/// Whether `name` can be the short one Windows keeps beside a long name (`DOCUME~1`).
+fn could_be_a_short_name(flavor: PathFlavor, name: &std::ffi::OsStr) -> bool {
+    flavor == PathFlavor::Windows && name.to_string_lossy().contains('~')
+}
+
+/// The item a write acts on, by the name its folder lists: sent as a short name, it could be a folder the
+/// grant leaves out. `None` for a link, since following it is the one way to its own long name.
+fn item_by_its_own_name(item: &Path) -> Option<PathBuf> {
+    match cmdr_fs::disk::symlink_metadata(item) {
+        Ok(meta) if meta.file_type().is_symlink() => None,
+        Ok(_) => on_disk(item).ok(),
+        // Nothing has that name, so it stands for nothing else.
+        Err(_) => Some(item.to_path_buf()),
+    }
+}
+
 /// `place` with its folder as the disk spells it, when the folder's name could stand for another: a
 /// Windows short name (`DOCUME~1`), or a letter some disk folds in a way the rules don't. The walk has
 /// just looked at that folder, and is about to look at a name below it, so this is the moment a hidden
 /// spelling of a folder outside has to come to light. A plain ASCII name stands for itself alone, as far
 /// as the rules' own folding goes.
 fn respelled(place: &Path) -> std::borrow::Cow<'_, Path> {
-    let could_alias = |name: &std::ffi::OsStr| {
-        let name = name.to_string_lossy();
-        !name.is_ascii() || (PathFlavor::HOST == PathFlavor::Windows && name.contains('~'))
-    };
+    let could_alias =
+        |name: &std::ffi::OsStr| !name.to_string_lossy().is_ascii() || could_be_a_short_name(PathFlavor::HOST, name);
     if let (Some(folder), Some(name)) = (place.parent(), place.file_name())
         && folder.file_name().is_some_and(could_alias)
         && let Ok(folder) = on_disk(folder)
@@ -499,6 +534,52 @@ fn respelled(place: &Path) -> std::borrow::Cow<'_, Path> {
         return folder.join(name).into();
     }
     place.into()
+}
+
+/// Whether `place` is a view Cmdr makes of something kept elsewhere: a repository's branches and history
+/// under `.git`, or a backup's snapshots. Where that something is, nothing at the place says: git takes
+/// the nearest repository above, or the one a `.git` file names, and a backup holds folders from anywhere,
+/// opened with a password only Cmdr has. By name alone, so a real folder of that name reads as outside too.
+fn shows_what_isnt_there(place: &str) -> bool {
+    cmdr_fs::app_path::app_text::read_on_volume(place)
+        .is_ok_and(|path| cmdr_git::portal_route(&path).is_some() || cmdr_fs::restic_view::runs_through_view(&path))
+}
+
+/// Whether `place` is in (or is) a RAR archive with a link beside it that could be one of its later parts:
+/// reading the archive opens those by name, so it would open, or miss, whatever the link leads to. Every
+/// link whose name differs only in its digits, or is the archive's with another ending, counts. Blocking.
+fn reads_a_part_behind_a_link(place: &Path) -> bool {
+    use cmdr_fs::archive_format::{ArchiveFormat, format_for_name};
+    let without_digits = |name: &str| name.replace(|c: char| c.is_ascii_digit(), "").to_lowercase();
+    // The first file on the way down is the archive; what's below it is inside.
+    let archive = place.ancestors().find(|at| {
+        at.file_name()
+            .is_some_and(|name| format_for_name(&name.to_string_lossy()) == Some(ArchiveFormat::Rar))
+            && cmdr_fs::disk::metadata(at).is_ok_and(|meta| meta.is_file())
+    });
+    let Some((folder, name)) =
+        archive.and_then(|at| Some((at.parent()?, at.file_name()?.to_string_lossy().into_owned())))
+    else {
+        return false;
+    };
+    let stem = name
+        .rsplit_once('.')
+        .map_or(name.as_str(), |(stem, _)| stem)
+        .to_lowercase();
+    let may_be_a_part = |other: &str| {
+        without_digits(other) == without_digits(&name)
+            || other
+                .to_lowercase()
+                .strip_prefix(&stem)
+                .is_some_and(|rest| rest.starts_with('.'))
+    };
+    let Ok(entries) = cmdr_fs::dir_read::read_dir(folder) else {
+        // The folder can't be read, so nothing says there's no such link.
+        return true;
+    };
+    entries.flatten().any(|entry| {
+        entry.file_type().is_ok_and(|kind| kind.is_symlink()) && may_be_a_part(&entry.file_name().to_string_lossy())
+    })
 }
 
 /// Whether `id` names a live volume `place` is on, where it is: ❌ never one the resolver would move the

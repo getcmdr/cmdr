@@ -20,7 +20,6 @@ const EXPECTED_NOTHING_REACH_TOOL_NAMES: &[&str] = &[
     "indexing",
     "eject",
     "remove_manual_server",
-    "propose_server",
     "open_search_dialog",
     "memory_diagnostics",
     "cpu_diagnostics",
@@ -138,6 +137,10 @@ const EXPECTED_UNSCOPED_TOOLS: &[(&str, &str)] = &[
     (
         "propose_suggestions",
         "a selector matches a whole tree, past the folders a grant leaves out",
+    ),
+    (
+        "propose_server",
+        "says which servers are saved, and rewrites a waiting suggestion by its id",
     ),
     (
         "unlock",

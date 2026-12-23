@@ -376,8 +376,8 @@ pub(super) async fn pane_inside<R: Runtime>(
             },
             // A volume's folder is the last one used there, which only the window knows: so all of it has
             // to be inside. One nobody has reads like one the grant leaves out.
-            Touched::Volume { id, name } => match door.volume_root(id.as_deref(), name.as_deref()) {
-                Some(root) => door.holds(&root).await,
+            Touched::Volume { id, name } => match door.volume(id.as_deref(), name.as_deref()) {
+                Some(volume) => door.holds(&volume.root).await,
                 None => Some(false),
             },
             Touched::Unknown => None,

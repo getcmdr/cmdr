@@ -391,7 +391,7 @@ fn tag_plan(params: &Value) -> AskPlan {
 
 pub(super) async fn plan_remove_manual_server<R: Runtime>(
     app: &AppHandle<R>,
-    _ctx: &ToolCtx,
+    ctx: &ToolCtx,
     params: &Value,
 ) -> AskPlan {
     let Some(host_id) = params.get("hostId").and_then(|v| v.as_str()) else {
@@ -401,6 +401,11 @@ pub(super) async fn plan_remove_manual_server<R: Runtime>(
         Some(name) => AskPlan::Ask(AskFacts::RemoveServer {
             host_id: fact_text(host_id),
             name: fact_text(&name),
+        }),
+        // Under a grant, only a person's yes may tell the agent which servers are saved.
+        None if ctx.scope().is_some() => AskPlan::Ask(AskFacts::RemoveServer {
+            host_id: fact_text(host_id),
+            name: fact_text(host_id),
         }),
         // Nothing to remove: the handler says so.
         None => AskPlan::NoAsk,
