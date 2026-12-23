@@ -380,6 +380,14 @@
   "@operationLog.rollback.partiallyRolledBack": {
     "sourceHash": "ea54c83"
   },
+  "operationLog.rollback.nothingRolledBack": "Semmi sincs visszagörgetve",
+  "@operationLog.rollback.nothingRolledBack": {
+    "sourceHash": "91905e5"
+  },
+  "operationLog.rollback.nothingRolledBackNotice": "A Cmdr mindent kihagyott, amiben nem volt biztos, így semmi sem lett visszagörgetve. Az újabb visszagörgetéshez még egy kör kell, és amiben a Cmdr továbbra sem biztos, azt megint kihagyja.",
+  "@operationLog.rollback.nothingRolledBackNotice": {
+    "sourceHash": "1b27f6e"
+  },
   "operationLog.rollback.partiallyRolledBackNotice": "A Cmdr visszagörgette, amit tudott, a többit pedig úgy hagyta, ahogy volt. A többi visszagörgetéséhez még egy kör kell, és amiben a Cmdr továbbra sem biztos, azt megint kihagyja.",
   "@operationLog.rollback.partiallyRolledBackNotice": {
     "sourceHash": "8c0a534"

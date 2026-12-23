@@ -381,6 +381,14 @@
   "@operationLog.rollback.partiallyRolledBack": {
     "sourceHash": "ea54c83"
   },
+  "operationLog.rollback.nothingRolledBack": "Retour en arrière sans effet",
+  "@operationLog.rollback.nothingRolledBack": {
+    "sourceHash": "91905e5"
+  },
+  "operationLog.rollback.nothingRolledBackNotice": "Cmdr a laissé de côté tout ce dont il n’était pas sûr, le retour en arrière n’a donc rien changé. Recommencer demande un nouveau passage, et Cmdr laisse de côté tout ce dont il n’est toujours pas sûr.",
+  "@operationLog.rollback.nothingRolledBackNotice": {
+    "sourceHash": "1b27f6e"
+  },
   "operationLog.rollback.partiallyRolledBackNotice": "Cmdr est revenu en arrière sur ce qu’il a pu et a laissé le reste tel quel. Revenir en arrière sur le reste demande un nouveau passage, et Cmdr laisse de côté tout ce dont il n’est toujours pas sûr.",
   "@operationLog.rollback.partiallyRolledBackNotice": {
     "sourceHash": "8c0a534"

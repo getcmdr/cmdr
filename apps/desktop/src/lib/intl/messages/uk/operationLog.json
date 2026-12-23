@@ -380,6 +380,14 @@
   "@operationLog.rollback.partiallyRolledBack": {
     "sourceHash": "ea54c83"
   },
+  "operationLog.rollback.nothingRolledBack": "Нічого не відкочено",
+  "@operationLog.rollback.nothingRolledBack": {
+    "sourceHash": "91905e5"
+  },
+  "operationLog.rollback.nothingRolledBackNotice": "Cmdr пропустив усе, у чому не був упевнений, тож нічого не відкочено. Якщо запустити відкочування знову, Cmdr пройде операцію ще раз і пропустить усе, у чому досі не впевнений.",
+  "@operationLog.rollback.nothingRolledBackNotice": {
+    "sourceHash": "1b27f6e"
+  },
   "operationLog.rollback.partiallyRolledBackNotice": "Cmdr відкотив усе, що зміг, а решту залишив як було. Щоб відкотити решту, Cmdr пройде операцію ще раз і знову пропустить усе, у чому досі не впевнений.",
   "@operationLog.rollback.partiallyRolledBackNotice": {
     "sourceHash": "8c0a534"

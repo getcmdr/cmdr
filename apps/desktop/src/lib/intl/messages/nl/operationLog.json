@@ -383,6 +383,14 @@
   "@operationLog.rollback.partiallyRolledBack": {
     "sourceHash": "ea54c83"
   },
+  "operationLog.rollback.nothingRolledBack": "Niets teruggedraaid",
+  "@operationLog.rollback.nothingRolledBack": {
+    "sourceHash": "91905e5"
+  },
+  "operationLog.rollback.nothingRolledBackNotice": "Cmdr heeft alles overgeslagen waar het niet zeker van was, dus er is niets teruggedraaid. Bij opnieuw terugdraaien gaat Cmdr er nog een keer overheen en slaat het alles over waar het nog steeds niet zeker van is.",
+  "@operationLog.rollback.nothingRolledBackNotice": {
+    "sourceHash": "1b27f6e"
+  },
   "operationLog.rollback.partiallyRolledBackNotice": "Cmdr heeft teruggedraaid wat het kon en de rest gelaten zoals die was. Bij het terugdraaien van de rest gaat Cmdr er nog een keer overheen en slaat het alles over waar het nog steeds niet zeker van is.",
   "@operationLog.rollback.partiallyRolledBackNotice": {
     "sourceHash": "8c0a534"

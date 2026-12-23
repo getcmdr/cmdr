@@ -379,6 +379,14 @@
   "@operationLog.rollback.partiallyRolledBack": {
     "sourceHash": "ea54c83"
   },
+  "operationLog.rollback.nothingRolledBack": "沒有復原任何項目",
+  "@operationLog.rollback.nothingRolledBack": {
+    "sourceHash": "91905e5"
+  },
+  "operationLog.rollback.nothingRolledBackNotice": "Cmdr 略過了所有沒有把握的部分，所以什麼都沒有復原。再次復原會再走一遍，仍然會略過沒有把握的部分。",
+  "@operationLog.rollback.nothingRolledBackNotice": {
+    "sourceHash": "1b27f6e"
+  },
   "operationLog.rollback.partiallyRolledBackNotice": "Cmdr 能復原的都復原了，其餘的維持原樣。復原其餘項目會再走一遍，仍然會略過沒有把握的部分。",
   "@operationLog.rollback.partiallyRolledBackNotice": {
     "sourceHash": "8c0a534"

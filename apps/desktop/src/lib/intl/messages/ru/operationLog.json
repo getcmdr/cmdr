@@ -380,6 +380,14 @@
   "@operationLog.rollback.partiallyRolledBack": {
     "sourceHash": "ea54c83"
   },
+  "operationLog.rollback.nothingRolledBack": "Откат ничего не изменил",
+  "@operationLog.rollback.nothingRolledBack": {
+    "sourceHash": "91905e5"
+  },
+  "operationLog.rollback.nothingRolledBackNotice": "Cmdr пропустил все, в чем не был уверен, поэтому откат ничего не изменил. При повторном откате Cmdr пройдется по операции еще раз и снова пропустит то, в чем не уверен.",
+  "@operationLog.rollback.nothingRolledBackNotice": {
+    "sourceHash": "1b27f6e"
+  },
   "operationLog.rollback.partiallyRolledBackNotice": "Cmdr откатил все, что смог, а остальное оставил как было. Чтобы откатить остальное, Cmdr пройдется по операции еще раз и снова пропустит то, в чем не уверен.",
   "@operationLog.rollback.partiallyRolledBackNotice": {
     "sourceHash": "8c0a534"

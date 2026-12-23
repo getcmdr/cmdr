@@ -384,6 +384,14 @@
   "@operationLog.rollback.partiallyRolledBack": {
     "sourceHash": "ea54c83"
   },
+  "operationLog.rollback.nothingRolledBack": "Nichts rückgängig gemacht",
+  "@operationLog.rollback.nothingRolledBack": {
+    "sourceHash": "91905e5"
+  },
+  "operationLog.rollback.nothingRolledBackNotice": "Cmdr hat alles übersprungen, bei dem es sich nicht sicher war, deshalb wurde nichts rückgängig gemacht. Bei einem neuen Rollback geht Cmdr alles noch einmal durch und überspringt alles, bei dem es sich immer noch nicht sicher ist.",
+  "@operationLog.rollback.nothingRolledBackNotice": {
+    "sourceHash": "1b27f6e"
+  },
   "operationLog.rollback.partiallyRolledBackNotice": "Cmdr hat rückgängig gemacht, was möglich war, und den Rest so gelassen, wie er war. Wenn du den Rest rückgängig machst, geht Cmdr alles noch einmal durch und überspringt alles, bei dem es sich immer noch nicht sicher ist.",
   "@operationLog.rollback.partiallyRolledBackNotice": {
     "sourceHash": "8c0a534"
