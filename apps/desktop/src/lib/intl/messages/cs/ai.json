@@ -183,7 +183,7 @@
   "@ai.cloudConsent.askCmdr.item.attachments": {
     "sourceHash": "b9ad2af"
   },
-  "ai.cloudConsent.askCmdr.item.aboutThis": "Když Cmdr zjišťuje, co je soubor nebo složka, stejné údaje, jaké odesílá „Povězte mi o tom“, kromě nahlédnutí dovnitř a toho, jak často složku v Cmdru otevíráte",
+  "ai.cloudConsent.askCmdr.item.aboutThis": "Když Cmdr zjišťuje, co je soubor nebo složka, stejné údaje, jaké odesílá „Povězte mi o tom“, kromě nahlédnutí dovnitř a toho, jak často složku v Cmdru otevíráte",
   "@ai.cloudConsent.askCmdr.item.aboutThis": {
     "sourceHash": "d49e844"
   },
