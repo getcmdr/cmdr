@@ -233,7 +233,8 @@ invisible.
 ### Size-tier colors
 
 File sizes can be color-coded by magnitude (`--color-size-bytes` … `--color-size-tb`). The `appearance.sizeColors`
-setting picks one of three palettes, applied as `data-size-colors` on `<html>`:
+setting picks one of three palettes, applied as `data-size-colors` on `<html>` in every window, not only the file list
+(`apps/desktop/src/lib/settings/DETAILS.md`, by the palette settings):
 
 - **None** (the default): every tier is `--color-text-secondary`.
 - **App**: a depth progression from the muted text toward the accent, so it follows the user's accent color, stepped

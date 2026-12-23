@@ -73,7 +73,8 @@ shortcut string) for the downloads global shortcut, read before the `AppHandle` 
 `commands/settings.rs`): the typed read allowlist for windows without store capability (the viewer AND the Transfers
 queue). Reads `settings.json` fresh per call. A setting missing from the struct reads as its registry default in those
 windows, silently — which is how the queue rendered binary sizes while the copy dialog rendered SI, and how a pinned
-`appearance.language` reached every window except those two. Adding one is a four-place change; the frontend half is
+`appearance.language` reached every window except those two. Two of its fields serve the sizes those windows draw:
+`appearance.fileSizeFormat` and `appearance.sizeColors`. Adding one is a four-place change; the frontend half is
 `apps/desktop/src/lib/settings/CLAUDE.md`.
 
 ## Early-load helpers

@@ -525,11 +525,11 @@
 
   /* === Size tier colors ===
      * Three palettes selectable via the `appearance.sizeColors` setting,
-     * applied as a `data-size-colors` attribute on `<html>` by the settings
-     * applier. The tokens declared here are the Rainbow palette; the setting
-     * defaults to None, applied by the `[data-size-colors='none']` block below.
-     * No flash at startup: the applier sets the attribute before a listing
-     * paints any sizes (checked by eye, 2026-10-14).
+     * applied as a `data-size-colors` attribute on every window's `<html>` by
+     * `lib/settings/tier-palettes.ts`. The tokens declared here are the Rainbow
+     * palette; the setting defaults to None, applied by the
+     * `[data-size-colors='none']` block below. `app.html` starts the attribute
+     * on None, so a size drawn before the settings are read is plain.
      *
      * Light mode uses saturated dark hues (no gray mix) so tiers stay visually
      * distinct against white surfaces. Every value clears WCAG AA against the
@@ -576,8 +576,8 @@
 
   /* === Date age tier colors ===
      * Three palettes selectable via the `appearance.dateColors` setting,
-     * applied as a `data-date-colors` attribute on `<html>` by the settings
-     * applier: § Date age palette: App (the base declaration), Wilting, and
+     * applied as a `data-date-colors` attribute on every window's `<html>`, like
+     * the size palettes: § Date age palette: App (the base declaration), Wilting, and
      * None, the setting's default, below.
      * Four tiers (fresh / recent / aging / old) applied per date component
      * (year, month, day, time) by the formatter in

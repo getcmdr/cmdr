@@ -2186,9 +2186,10 @@ passes its own, since "Copy command to clipboard" would be a lie to a screen rea
 ## Size
 
 `Size.svelte`: canonical inline byte-count renderer. Takes `bytes: number | null | undefined` and optional `fallback`
-(default `''`). Always human-friendly (`"1.02 MB"`), always colored with the active rainbow tier class
+(default `''`). Always human-friendly (`"1.02 MB"`), always carrying its tier class
 (`size-bytes`/`size-kb`/`size-mb`/`size-gb`/`size-tb`). Respects the `appearance.fileSizeFormat` setting (binary vs.
-decimal) and follows palette swaps via the `data-size-colors` attribute on `<html>` automatically.
+decimal) and follows "Size colors" in every window, via the `data-size-colors` attribute on `<html>`: with None, the
+tier classes draw plain.
 
 Use this in Svelte templates: `<Size bytes={entry.size} />`. For HTML string contexts (tooltips, error messages, prose
 that goes through `{@html}`), use `colorizeSize(formatByteSizeTiered(bytes))`: `colorizeSize` lives in

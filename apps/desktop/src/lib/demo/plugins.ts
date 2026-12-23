@@ -167,6 +167,7 @@ export function restrictedWindowSettings(): RestrictedWindowSettings {
     appearanceTextSize: number('appearance.textSize'),
     appearanceAppColor: text('appearance.appColor'),
     appearanceFileSizeFormat: text('appearance.fileSizeFormat'),
+    appearanceSizeColors: text('appearance.sizeColors'),
     appearanceLanguage: text('appearance.language'),
     appearanceMenuBar: text('appearance.menuBar'),
     compareIgnoreWhitespace: flag('compare.ignoreWhitespace'),

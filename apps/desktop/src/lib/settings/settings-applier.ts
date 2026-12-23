@@ -8,8 +8,6 @@ import {
   onSettingChange,
   initializeSettings,
   type UiDensity,
-  type SizeColorsPalette,
-  type DateColorsPalette,
   type ThemeMode,
   type FileSizeFormat,
 } from '#lib/settings/index.js'
@@ -70,24 +68,6 @@ let initialized = false
 let unsubscribe: (() => void) | undefined
 let unlistenOsLocale: (() => void) | undefined
 let unlistenThemePainted: (() => void) | undefined
-
-/**
- * Applies the size-tier color palette by setting `data-size-colors` on the
- * root element. App.css scopes alternative palettes to this attribute.
- */
-function applySizeColors(palette: SizeColorsPalette): void {
-  document.documentElement.dataset.sizeColors = palette
-  log.debug('Applied size colors palette: {palette}', { palette })
-}
-
-/**
- * Applies the modified-date age color palette by setting `data-date-colors`
- * on the root element. App.css scopes alternative palettes to this attribute.
- */
-function applyDateColors(palette: DateColorsPalette): void {
-  document.documentElement.dataset.dateColors = palette
-  log.debug('Applied date colors palette: {palette}', { palette })
-}
 
 /**
  * Density currently has no CSS-side effect: `--spacing-icon-size` is owned
@@ -210,12 +190,6 @@ function applyAllSettings(): void {
   // UI Density
   const density = getSetting('appearance.uiDensity')
   applyDensity(density)
-
-  // Size-tier color palette
-  applySizeColors(getSetting('appearance.sizeColors'))
-
-  // Date age color palette
-  applyDateColors(getSetting('appearance.dateColors'))
 
   // Appearance (light / dark / system). Must run at startup or windows that open
   // before the user touches Settings will flash the wrong appearance.
@@ -370,14 +344,6 @@ function handleSettingChange(id: string, value: unknown): void {
   }
   if (id === 'appearance.uiDensity') {
     applyDensity(value as UiDensity)
-    return
-  }
-  if (id === 'appearance.sizeColors') {
-    applySizeColors(value as SizeColorsPalette)
-    return
-  }
-  if (id === 'appearance.dateColors') {
-    applyDateColors(value as DateColorsPalette)
     return
   }
   if (id === 'theme.mode') {

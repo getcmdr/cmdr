@@ -6,7 +6,8 @@ Registry-based user settings: defined once in `settings-registry.ts`, accessed u
 
 - `settings-registry.ts` (logic; data in `definitions/*.ts`), `settings-store.ts` (persistence, cache, cross-window
   sync; schema steps in `settings-migrations.ts`, write timing in `settings-writer.ts`), `settings-applier.ts` (side
-  effects), `reactive-settings.svelte.ts` (`$state`), `window-settings.ts` (per-window init).
+  effects), `reactive-settings.svelte.ts` (`$state`), `window-settings.ts` (per-window init), `tier-palettes.ts` (size
+  and date colors, per window).
 - `sections/` (UI) and `components/` (row primitives) carry their own CLAUDE.md; shortcuts are separate
   (`lib/shortcuts/CLAUDE.md`).
 
