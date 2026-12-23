@@ -43,7 +43,7 @@ impl TestVolumeRegistration {
     pub(crate) fn install(volume_id: &str, volume: Arc<dyn Volume>) -> Self {
         let manager = get_volume_manager();
         let volume_id = test_volume_id(volume_id);
-        let previous = manager.get(volume_id.as_str());
+        let previous = manager.get(&volume_id);
         manager.force_register(&volume_id, volume);
         Self { volume_id, previous }
     }
@@ -57,7 +57,7 @@ impl Drop for TestVolumeRegistration {
             // has to be unconditional, and `register` keeps the incumbent when
             // the two volumes have different roots.
             Some(previous) => manager.force_register(&self.volume_id, previous),
-            None => manager.unregister(self.volume_id.as_str()),
+            None => manager.unregister(&self.volume_id),
         }
     }
 }

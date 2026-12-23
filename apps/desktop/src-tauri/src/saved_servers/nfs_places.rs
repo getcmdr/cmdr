@@ -31,7 +31,7 @@ pub(super) fn nfs_servers(
         };
         let server_id = entry.server_id();
         let place = SavedPlace {
-            connected: manager.get(volume_id.as_str()).is_some(),
+            connected: manager.get(&volume_id).is_some(),
             volume_id: volume_id.into_unswept(),
             name: nfs_known_places::place_label(&entry),
             pinned: entry.pinned,

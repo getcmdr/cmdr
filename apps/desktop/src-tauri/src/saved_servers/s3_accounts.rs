@@ -34,7 +34,7 @@ pub(super) fn s3_accounts(
         };
         let account_id = s3_known_places::account_id(&params);
         let place = SavedPlace {
-            connected: manager.get(volume_id.as_str()).is_some(),
+            connected: manager.get(&volume_id).is_some(),
             volume_id: volume_id.into_unswept(),
             name: s3_known_places::place_label(&entry),
             pinned: entry.pinned,

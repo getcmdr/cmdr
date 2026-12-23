@@ -39,7 +39,7 @@ pub(crate) fn listing(
             continue;
         };
         let place = SavedPlace {
-            connected: manager.get(volume_id.as_str()).is_some(),
+            connected: manager.get(&volume_id).is_some(),
             volume_id: volume_id.into_unswept(),
             name: entry.label(),
             pinned: entry.pinned,
@@ -68,7 +68,7 @@ pub(crate) fn listing(
             continue;
         };
         let place = SavedPlace {
-            connected: manager.get(volume_id.as_str()).is_some(),
+            connected: manager.get(&volume_id).is_some(),
             volume_id: volume_id.into_unswept(),
             name: entry.label(),
             pinned: entry.pinned,
