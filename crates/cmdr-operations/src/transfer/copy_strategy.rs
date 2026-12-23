@@ -37,7 +37,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 #[cfg(target_os = "linux")]
-use super::linux_copy::copy_single_file_linux;
+use super::linux_copy::{KernelCopy, copy_single_file_linux};
 #[cfg(target_os = "macos")]
 use super::macos_copy::{CopyProgressContext, copy_single_file_native};
 
@@ -275,16 +275,24 @@ pub(super) fn copy_file_using(
             // `copy_file_range(2)` doesn't flush (and reflink shares CoW extents,
             // but we can't cheaply tell here), so the caller flushes the dest.
             // The source's POSIX ACL goes on after the landing, as on every arm.
+            // Where the kernel can't copy between the two, the chunked loop does, and hands its
+            // data to the operation's barriers as its own arm says.
+            let mut chunked = false;
             let landed = stage_and_land_file(state, dest, needs_safe_overwrite, post_landing, |target| {
-                let bytes = copy_single_file_linux(source, target, false, state, progress_callback)?;
-                Ok(super::super::overwrite::Staged {
-                    bytes,
-                    landed: LandedMetadata::of_source_acl(source),
-                })
+                match copy_single_file_linux(source, target, false, state, progress_callback)? {
+                    KernelCopy::Copied(bytes) => Ok(super::super::overwrite::Staged {
+                        bytes,
+                        landed: LandedMetadata::of_source_acl(source),
+                    }),
+                    KernelCopy::CantApply => {
+                        chunked = true;
+                        chunked_copy_with_metadata(source, target, state, progress_callback)
+                    }
+                }
             })?;
             Ok(StrategyCopyOutcome {
                 bytes: landed.bytes,
-                data_covered: false,
+                data_covered: chunked,
                 handed_back: landed.handed_back,
             })
         }

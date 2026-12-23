@@ -590,7 +590,9 @@ runs it:
 - macOS, same APFS volume → `LocalCopyStrategy::AppleClone`, `copyfile(3)` with `COPYFILE_CLONE` for instant clonefile
 - macOS, everything else → `Chunked` (`chunked_copy_with_metadata`, 1 MB chunks, cancel and pause between chunks)
 - Linux, network → `Chunked`
-- Linux, local → `KernelCopyRange` (`copy_single_file_linux`, `copy_file_range(2)`, reflink on btrfs/XFS)
+- Linux, local → `KernelCopyRange` (`copy_single_file_linux`, `copy_file_range(2)`, reflink on btrfs/XFS), and per file
+  the chunked loop where the kernel refuses the pair (`KernelCopy::CantApply`): since Linux 5.19 it answers `EXDEV`
+  between two filesystems, a USB stick's included (seen on 6.18, ext4 to tmpfs, 2026-12-23)
 - Windows → `WindowsCopyFileEx` (`windows_copy.rs`, `CopyFileExW` onto the temp). One call carries every alternate data
   stream (Mark of the Web's `Zone.Identifier` among them), every attribute, and extended attributes, block-clones on
   ReFS and Dev Drive, and lets an SMB server copy server-side. Its progress routine runs on the copying thread after
