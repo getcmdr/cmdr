@@ -1000,8 +1000,7 @@ pub async fn copy_volumes_with_progress(
         links,
         ..CopyCells::default()
     };
-    let mut copy_error: Option<WriteFailure>;
-    let went_through_all: bool;
+    let (mut copy_error, went_through_all): (Option<WriteFailure>, bool);
 
     // Live in-flight table + stall watchdog, for BOTH paths. The concurrent
     // path needs it to explain a wedge across N tasks; the serial path needs it
@@ -1180,14 +1179,7 @@ pub async fn copy_volumes_with_progress(
         .map(|f| &f.error);
     let staged_leftovers = super::cleanup::clean_abandoned_staged_writes(&dest_volume, state, reported_failure).await;
 
-    // A Stop that lands once every source is through has nothing left to stop, so the
-    // copy is done. A Rollback still takes it all back.
-    let finished = match state.intent().load() {
-        OperationIntent::Running => true,
-        OperationIntent::Stopped => went_through_all,
-        OperationIntent::RollingBack => false,
-    };
-    if copy_error.is_none() && finished {
+    if copy_error.is_none() && state.intent().leaves_done(went_through_all) {
         // All files copied successfully
         log::info!(
             "copy_volumes_with_progress: completed op={} files={} bytes={}{}",

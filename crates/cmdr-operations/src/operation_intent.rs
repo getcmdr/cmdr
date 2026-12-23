@@ -90,6 +90,17 @@ impl IntentCell {
         self.load() != OperationIntent::Running
     }
 
+    /// Whether a transfer whose loop is over ends as done, `went_through_all` saying every source
+    /// is through. A Stop that lands after the last one has nothing left to stop. A Rollback
+    /// still takes it all back.
+    pub(crate) fn leaves_done(&self, went_through_all: bool) -> bool {
+        match self.load() {
+            OperationIntent::Running => true,
+            OperationIntent::Stopped => went_through_all,
+            OperationIntent::RollingBack => false,
+        }
+    }
+
     /// Moves `Running` to `Stopped` or `RollingBack`, or a rollback to
     /// `Stopped`. Returns the intent it moved from, or the one that refused it.
     /// `in_gap` is [`transition_intent`]'s test seam.

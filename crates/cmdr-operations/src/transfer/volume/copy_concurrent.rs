@@ -1,18 +1,16 @@
 //! The concurrent driver behind a volume-to-volume copy.
 //!
 //! A sliding window of spawned tasks (a `JoinSet` on the engine's runtime), one
-//! per top-level source item, sized by `transfer_concurrency`. It is the only
-//! driver in the transfer subsystem that runs several sources at once (moves are
-//! serial, local-FS copy is serial), which is why it lives here rather than
-//! inside `transfer_driver/`: sharing one abstraction with the serial driver
-//! would mean reconciling `Send + 'static` tasks with the serial driver's
+//! per top-level source item, sized by `transfer_concurrency`. The only driver
+//! here that runs several sources at once (moves and local-FS copy are serial),
+//! which is why it isn't inside `transfer_driver/`: sharing one abstraction with
+//! the serial driver would mean reconciling `Send + 'static` tasks with its
 //! per-call `FnMut`, for a 1-of-4 win.
 //!
 //! The tasks are SPAWNED, ❌ never futures only the driver polls: a task moves
 //! whatever the driver is awaiting, so nothing the driver waits on (the
 //! conflict-dispatch mutex a deep merge holds, a person's answer to that merge's
-//! prompt) can wait on the driver in turn. With polled futures that was a
-//! self-deadlock (ERR-8MEX6, pinned by `merge_dispatch_mutex_tests.rs`).
+//! prompt) can wait on the driver in turn (ERR-8MEX6, `merge_dispatch_mutex_tests.rs`).
 //!
 //! Three files, one per stage of a source's life:
 //!
@@ -26,8 +24,7 @@
 //!
 //! `copy_volumes_with_progress` owns everything around all three: the phases
 //! before (dest-dir creation, temp reap, preflight, space check), the shared
-//! counters and rollback ledgers, and all post-loop bookkeeping. This module
-//! only drives the window and reports what happened.
+//! counters and rollback ledgers, and all post-loop bookkeeping.
 //!
 //! Semantics, the cancel-drain contract, and the merge invariant: `DETAILS.md`.
 
@@ -115,8 +112,7 @@ pub(super) struct ConcurrentOutcome {
     /// The first failure, if any: a task's, a panic, or conflict resolution's.
     /// The driver stops starting new work and drains on one.
     pub(super) copy_error: Option<WriteFailure>,
-    /// Whether every source was prepared and came back without a failure, a cancelled one's
-    /// included, so a Stop that came after has nothing to stop.
+    /// Whether every source came back, none failed or cancelled (`IntentCell::leaves_done`).
     pub(super) went_through_all: bool,
 }
 
@@ -481,9 +477,9 @@ impl<'a> ConcurrentDriver<'a> {
         // they're only in its own ledger. Hand them over exactly as
         // `record_failure` does for one that came back, or a Rollback can't see
         // them and a reversal from history has no row for them.
-        let abandoned = std::mem::take(&mut self.settled.unsettled);
-        let went_through_all = self.sources.len() == 0 && abandoned.is_empty() && self.settled.copy_error.is_none();
-        for (_, abandoned) in abandoned {
+        let went_through_all =
+            self.sources.len() == 0 && self.settled.unsettled.is_empty() && self.settled.copy_error.is_none();
+        for (_, abandoned) in std::mem::take(&mut self.settled.unsettled) {
             abandoned.hand_over(&self.ctx);
         }
 

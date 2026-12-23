@@ -776,7 +776,7 @@ async fn renames_that_run_as_a_move_refuse_a_folder_holding_credentials() {
         settled(&sink).await;
 
         for kept in files {
-            assert!(bucket.exists(&at(kept)).await, "{renames}: {kept} stays");
+            assert!(bucket.exists(&at(kept)).await, "{kept} is still there after {renames}");
         }
         for landed in ["/docs/new", "/docs/memo.txt"] {
             assert!(!bucket.exists(&at(landed)).await, "{renames}: no {landed}");
