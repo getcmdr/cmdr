@@ -20,7 +20,7 @@
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
 use std::collections::{HashMap, HashSet};
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
 
 use futures_util::StreamExt;
@@ -37,6 +37,7 @@ use super::unreached_rows::take_out_unreached;
 use cmdr_fs::log_error::LogError;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::name_fold::fold_name;
+use cmdr_fs::os_error::OsErrorClass;
 use cmdr_fs::volume::link_walk::{Descending, RootLinks, descend_into, walk_root};
 use cmdr_fs::volume::{EntryKind, Volume, VolumeError};
 use cmdr_operation_log::types::SkipReason;
@@ -225,18 +226,23 @@ impl LinkCarry {
         if matches!(carried, Ok(ListedLink::LeftOut)) {
             return Ok(LandsAs::Nothing(SkipReason::LinkNotHeld));
         }
-        let Err(failure) = opens(state, source_volume, link).await else {
-            return Ok(LandsAs::Something);
-        };
-        if matches!(carried, Ok(ListedLink::Lands(_))) {
-            return Ok(LandsAs::Something);
+        let leads = where_it_leads(state, source_volume, link, PathRole::Source).await;
+        if let Ok(ListedLink::Lands(target)) = carried {
+            let to_a_folder = matches!(leads, LeadsTo::Folder);
+            if let Some(why) = leads.nowhere(source_volume, link).await? {
+                return Ok(LandsAs::Nothing(why));
+            }
+            if to_a_folder && leads_back_up(&**source_volume, link).await {
+                return Ok(LandsAs::Nothing(SkipReason::NoContent));
+            }
+            return Ok(LandsAs::Link(target));
         }
-        match failure.error {
-            VolumeError::NotFound(_) => Ok(LandsAs::Nothing(SkipReason::BrokenLink)),
-            VolumeError::NoContent(_) => Ok(LandsAs::Nothing(SkipReason::NoContent)),
-            // A link to a folder opens as no file on any backend: it lands as the folder.
-            _ if source_volume.list_directory(link, None).await.is_ok() => Ok(LandsAs::Folder),
-            _ => Err(failure),
+        match leads {
+            LeadsTo::File => Ok(LandsAs::File),
+            LeadsTo::Folder => Ok(LandsAs::Folder),
+            LeadsTo::NoContents => Ok(LandsAs::Nothing(SkipReason::NoContent)),
+            LeadsTo::Gone => Ok(LandsAs::Nothing(SkipReason::BrokenLink)),
+            LeadsTo::CantTell(failure) => Err(failure),
         }
     }
 
@@ -257,12 +263,73 @@ impl LinkCarry {
 
 /// What a link comes to in a copy ([`LinkCarry::lands_as`]).
 enum LandsAs {
-    /// The link itself, or the file it leads to.
-    Something,
+    /// The link itself, holding this target. It leads somewhere from where it is now.
+    Link(PathBuf),
+    /// The file it leads to.
+    File,
     /// The folder it leads to, with whatever of that lands.
     Folder,
-    /// Nothing: the copy leaves it out for this reason.
+    /// Nothing worth an entry that's there: the copy leaves it out for this reason, or lands a
+    /// link that leads nowhere.
     Nothing(SkipReason),
+}
+
+/// What's at the other end of a link ([`where_it_leads`]).
+enum LeadsTo {
+    File,
+    Folder,
+    /// Something with no contents to copy: a device, a socket.
+    NoContents,
+    Gone,
+    /// Something kept it from opening, which isn't the same as gone.
+    CantTell(PathedVolumeError),
+}
+
+/// Follows the link at `link` on `volume`, by opening what it leads to.
+async fn where_it_leads(
+    state: &Arc<WriteOperationState>,
+    volume: &Arc<dyn Volume>,
+    link: &AppPath,
+    side: PathRole,
+) -> LeadsTo {
+    let Err(failure) = opens(state, volume, link, side).await else {
+        return LeadsTo::File;
+    };
+    match failure.error {
+        VolumeError::NotFound(_) => LeadsTo::Gone,
+        VolumeError::NoContent(_) => LeadsTo::NoContents,
+        // A link to a folder opens as no file on any backend.
+        _ if volume.list_directory(link, None).await.is_ok() => LeadsTo::Folder,
+        _ => LeadsTo::CantTell(failure),
+    }
+}
+
+impl LeadsTo {
+    /// Why a link at `link` on `volume` that would be stored as itself leads nowhere, or `None`
+    /// when something is there. A link that leads to itself does lead nowhere, and a target nobody
+    /// may read is still there, if the volume can say where it is. `Err` is a volume that's out.
+    async fn nowhere(self, volume: &Arc<dyn Volume>, link: &AppPath) -> Result<Option<SkipReason>, PathedVolumeError> {
+        match self {
+            Self::File | Self::Folder | Self::NoContents => Ok(None),
+            Self::Gone => Ok(Some(SkipReason::BrokenLink)),
+            Self::CantTell(failure) if failure.error.os_class() == Some(OsErrorClass::LinkLoop) => {
+                Ok(Some(SkipReason::BrokenLink))
+            }
+            Self::CantTell(failure) if failure.error.transport_fault().is_some() => Err(failure),
+            Self::CantTell(_) if volume.resolved_path(link).await.is_some() => Ok(None),
+            Self::CantTell(_) => Ok(Some(SkipReason::UnverifiablePrecondition)),
+        }
+    }
+}
+
+/// Whether the rest of what a run copies is at its place, so that a link can be followed from the
+/// place it would be stored at.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum OtherCopies {
+    /// A link may lead to something this run has yet to copy, so only its source is asked.
+    StillToCome,
+    /// Everything planned before this entry landed.
+    Landed,
 }
 
 /// The skip for a source `link` whose target is gone, which `refused_item.rs::no_content_reason`
@@ -281,20 +348,23 @@ pub(super) fn not_held(link: &AppPath) -> PathedVolumeError {
     skip
 }
 
-/// Why a copy of `source` into `place`, once what stands there is gone, would land nothing at
-/// all, or `None` when something would arrive: `source` is a link the destination can't hold, or
-/// one whose target is gone (and that can't land as the link), or a folder holding at least one
-/// item the copy leaves out (such a link, or one no path reaches) and no file. An empty folder is
-/// something to land.
+/// Why a copy of `source` to `landing`, once what stands at `place` is gone, would land nothing
+/// worth it (`landing` is `place`, or inside the folder that takes it), or `None` when something
+/// would arrive: `source` is a link the destination can't hold or one that leads nowhere, or a
+/// folder holding at least one item the copy leaves out (such a link, or one no path reaches) and
+/// no file. An empty folder is something to land.
+///
+/// **What leads nowhere** (#2388), whether the destination could store the link or not: a target
+/// that's gone; a link back up its own path (it would land everything around it once more, or
+/// nothing new); one into `place` itself ([`goes_with`]), since clearing the place takes what the
+/// link leads to, often the only copy (`photos` moved to a backup drive, with a link left where
+/// it was); and, once `others` have landed, a link that works where it is and wouldn't from the
+/// place it'd be stored at ([`leads_nowhere_from`]).
 ///
 /// It goes where the copy's walk goes, by the same rule (`cmdr_fs::volume::link_walk`): into
-/// a folder a link leads to, and ❌ never into a link back up its own path, which the copy
-/// leaves out. A walk that went there would find a file the copy won't land, and the old entry
-/// would go for nothing. A `source` that is itself such a link counts as landing nothing too,
-/// though a copy that selects one follows it: that lands everything around it once more, which is
-/// no replacement for what stands there. **So does a link into `place` itself** ([`goes_with`]),
-/// even where the link could be stored: clearing the place takes what the link leads to, often
-/// the only copy (`photos` moved to a backup drive, with a link left where it was).
+/// a folder a link leads to where links are followed, and ❌ never into a link back up its own
+/// path, which the copy leaves out. A walk that went there would find a file the copy won't land,
+/// and the old entry would go for nothing.
 ///
 /// For a caller about to clear the destination FOR that copy (a synchronize run's
 /// type replacement), before anything goes. So a file, link, or folder that can't be
@@ -307,8 +377,11 @@ pub(crate) async fn copy_would_land_nothing(
     source: &AppPath,
     dest_volume: &Arc<dyn Volume>,
     place: &AppPath,
+    landing: &AppPath,
+    others: OtherCopies,
 ) -> Result<Option<SkipReason>, WriteOperationError> {
-    nothing_to_land(state, source_volume, source, dest_volume, place)
+    let below_place = landing.names().count().saturating_sub(place.names().count());
+    nothing_to_land(state, source_volume, source, dest_volume, (place, below_place), others)
         .await
         .map_err(PathedVolumeError::into_write_error)
 }
@@ -367,25 +440,96 @@ async fn goes_with(source_volume: &dyn Volume, link: &AppPath, followed: bool, p
     either_holds_the_other && (followed || to.names().count() >= place.names().count())
 }
 
+/// Why a link holding `target` would lead nowhere from `place`, or from `levels` folders below it,
+/// `None` when it leads somewhere or nothing can say. Answered by the volume itself: a link holding
+/// that target is made beside `place` for the length of the question, so a relative target, a full
+/// path on a server, and the drive's own rules about names all read as they will.
+///
+/// One that leads into `place` leads to what's about to go. In a folder that takes the place, the
+/// item it leads to has its own say about whether anything lands, so the link has none.
+async fn leads_nowhere_from(
+    state: &Arc<WriteOperationState>,
+    dest_volume: &Arc<dyn Volume>,
+    place: &AppPath,
+    levels: usize,
+    target: &Path,
+) -> Result<Option<SkipReason>, PathedVolumeError> {
+    let Some(folder) = place.parent() else {
+        return Ok(None);
+    };
+    let Some(target) = as_read_from_above(target, levels) else {
+        return Ok(Some(SkipReason::NoContent));
+    };
+    let Some((staged, made)) = make_a_link(state, dest_volume, folder, &target).await else {
+        return Ok(None);
+    };
+    let why = match made {
+        Ok(()) => {
+            let link = staged.target_app();
+            let entry = real_place(dest_volume, dest_volume, place).await;
+            match entry {
+                Some(entry) if goes_with(&**dest_volume, link, false, &entry).await => Ok(Some(SkipReason::NoContent)),
+                _ => {
+                    let leads = where_it_leads(state, dest_volume, link, PathRole::Destination).await;
+                    leads.nowhere(dest_volume, link).await
+                }
+            }
+        }
+        // It holds links, and not this one: the copy would leave it out (`stream_pipe::land_link`).
+        Err(VolumeError::NotSupported | VolumeError::InvalidName(_)) => Ok(Some(SkipReason::NoContent)),
+        // The copy would stop on this too, and here the entry still stands.
+        Err(error) => Err(PathedVolumeError::new(PathRole::Destination, place, error)),
+    };
+    staged.abandon(dest_volume).await;
+    why
+}
+
+/// The `target` of a link `levels` folders down, as a link beside the topmost of them would spell
+/// it. `None` when it never leaves that folder.
+fn as_read_from_above(target: &Path, levels: usize) -> Option<PathBuf> {
+    let mut names = target.components();
+    if levels == 0 || matches!(names.clone().next(), Some(Component::Prefix(_) | Component::RootDir)) {
+        return Some(target.to_path_buf());
+    }
+    let mut climbed = 0;
+    while climbed < levels {
+        match names.next()? {
+            Component::ParentDir => climbed += 1,
+            Component::CurDir => {}
+            _ => return None,
+        }
+    }
+    let rest = names.as_path();
+    Some(if rest.as_os_str().is_empty() {
+        ".".into()
+    } else {
+        rest.to_path_buf()
+    })
+}
+
 /// Opens `file` for reading and lets it go again: whether a copy could start on it.
 async fn opens(
     state: &Arc<WriteOperationState>,
-    source_volume: &Arc<dyn Volume>,
+    volume: &Arc<dyn Volume>,
     file: &AppPath,
+    side: PathRole,
 ) -> Result<(), PathedVolumeError> {
-    through_outages(state, &[source_volume], || async {
-        source_volume.open_read_stream(file).await.map(drop).at_source(file)
+    through_outages(state, &[volume], || async {
+        let opened = volume.open_read_stream(file).await.map(drop);
+        opened.map_err(|error| PathedVolumeError::new(side, file, error))
     })
     .await
 }
 
-/// [`copy_would_land_nothing`], naming what couldn't be read.
+/// [`copy_would_land_nothing`], naming what couldn't be read. The copy lands as many folders below
+/// the place as `below_place` says.
 async fn nothing_to_land(
     state: &Arc<WriteOperationState>,
     source_volume: &Arc<dyn Volume>,
     source: &AppPath,
     dest_volume: &Arc<dyn Volume>,
-    place: &AppPath,
+    (place, below_place): (&AppPath, usize),
+    others: OtherCopies,
 ) -> Result<Option<SkipReason>, PathedVolumeError> {
     // The folder the entry sits in is there as long as the entry is.
     let Some(dest_folder) = place.parent() else {
@@ -397,21 +541,31 @@ async fn nothing_to_land(
     let lands_as = async |link: &AppPath| -> Result<LandsAs, PathedVolumeError> {
         let lands = links.lands_as(state, source_volume, dest_volume, link).await?;
         let followed = matches!(lands, LandsAs::Folder);
-        match &cleared {
-            Some(place) if goes_with(&**source_volume, link, followed, place).await => {
-                Ok(LandsAs::Nothing(SkipReason::NoContent))
-            }
-            _ => Ok(lands),
+        if let Some(place) = &cleared
+            && goes_with(&**source_volume, link, followed, place).await
+        {
+            return Ok(LandsAs::Nothing(SkipReason::NoContent));
         }
+        if let (LandsAs::Link(target), OtherCopies::Landed) = (&lands, others) {
+            let levels = below_place + link.names().count().saturating_sub(source.names().count());
+            if let Some(why) = leads_nowhere_from(state, dest_volume, place, levels, target).await? {
+                return Ok(LandsAs::Nothing(why));
+            }
+        }
+        Ok(lands)
     };
     let kind = through_outages(state, &[source_volume], || async {
         source_volume.entry_kind(source).await.at_source(source)
     })
     .await?;
     let mut pending = match kind {
-        EntryKind::File => return opens(state, source_volume, source).await.map(|()| None),
+        EntryKind::File => {
+            return opens(state, source_volume, source, PathRole::Source)
+                .await
+                .map(|()| None);
+        }
         EntryKind::Symlink => match lands_as(source).await? {
-            LandsAs::Something => return Ok(None),
+            LandsAs::Link(_) | LandsAs::File => return Ok(None),
             LandsAs::Nothing(reason) => return Ok(Some(reason)),
             LandsAs::Folder if leads_back_up(&**source_volume, source).await => {
                 return Ok(Some(SkipReason::NoContent));
@@ -442,7 +596,7 @@ async fn nothing_to_land(
             let path = listed_path(entry).at_source(&*folder)?;
             let is_folder = if entry.is_symlink {
                 match lands_as(&path).await? {
-                    LandsAs::Something => return Ok(None),
+                    LandsAs::Link(_) | LandsAs::File => return Ok(None),
                     LandsAs::Nothing(reason) => {
                         why = why.or(Some(reason));
                         continue;
@@ -470,33 +624,26 @@ async fn nothing_to_land(
                     Descending::LoopsBack => why = why.or(Some(SkipReason::NoContent)),
                 }
             } else if !state.os_junk.leaves_out_str(&entry.name.wire(), false) {
-                return opens(state, source_volume, &path).await.map(|()| None);
+                return opens(state, source_volume, &path, PathRole::Source)
+                    .await
+                    .map(|()| None);
             }
         }
     }
     Ok(why)
 }
 
-/// Makes one link in `folder` on a tracked temp and takes it away again, so a
-/// crash in between leaves what any staged write leaves: a `.cmdr-tmp-*` name
-/// the sweep clears. Only the typed "not supported" is a "no": a refusal that's about the
-/// folder rather than links meets the real writes too, with the item's own name on it.
+/// Makes one link in `folder` and takes it away again. Only the typed "not supported" is a "no":
+/// a refusal that's about the folder rather than links meets the real writes too, with the item's
+/// own name on it.
 async fn prove_it_holds_links(
     state: &Arc<WriteOperationState>,
     dest_volume: &Arc<dyn Volume>,
     folder: &AppPath,
 ) -> HoldsLinks {
-    // The probe's name joins the folder as any listed name does, typed, so a
-    // remote folder's text keeps its `/`.
-    let Ok(final_name) = ListedName::new("link-probe").and_then(|name| {
-        name.under(folder)
-            .map_err(|_| cmdr_fs::volume::NotAChildName("link-probe".into()))
-    }) else {
+    let Some((staged, made)) = make_a_link(state, dest_volume, folder, Path::new(".")).await else {
         return HoldsLinks::CantTell;
     };
-    let announced = announce_app_on(state.scope().host(), &**dest_volume, &final_name);
-    let staged = StagedWrite::begin(state, &**dest_volume, announced, WriteStaging::Stage);
-    let made = dest_volume.create_symlink(staged.target_app(), Path::new(".")).await;
     staged.abandon(dest_volume).await;
     // Windows without Developer Mode refuses every symlink, but the drive holds
     // them: each link then fails as `LinksNeedDeveloperMode`, which says what to
@@ -518,6 +665,24 @@ async fn prove_it_holds_links(
         );
     }
     answer
+}
+
+/// Makes a link holding `target` in `folder` on a tracked temp, which the caller abandons, so a
+/// crash in between leaves what any staged write leaves: a `.cmdr-tmp-*` name the sweep clears.
+/// `None` when the folder's text takes no name.
+async fn make_a_link(
+    state: &Arc<WriteOperationState>,
+    dest_volume: &Arc<dyn Volume>,
+    folder: &AppPath,
+    target: &Path,
+) -> Option<(StagedWrite, Result<(), VolumeError>)> {
+    // The probe's name joins the folder as any listed name does, typed, so a
+    // remote folder's text keeps its `/`.
+    let final_name = ListedName::new("link-probe").ok()?.under(folder).ok()?;
+    let announced = announce_app_on(state.scope().host(), &**dest_volume, &final_name);
+    let staged = StagedWrite::begin(state, &**dest_volume, announced, WriteStaging::Stage);
+    let made = dest_volume.create_symlink(staged.target_app(), target).await;
+    Some((staged, made))
 }
 
 #[cfg(test)]

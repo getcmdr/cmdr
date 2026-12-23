@@ -1,5 +1,5 @@
 //! A run's plan: its steps resolved under their roots, in the order the run takes them, with
-//! each type replacement that goes for good set apart as one step ([`Replacement`]).
+//! each type replacement set apart as one step ([`Replacement`]).
 
 use std::collections::HashSet;
 
@@ -22,11 +22,13 @@ pub(super) struct Plan {
     pub(super) replacements: Vec<Replacement>,
 }
 
-/// A type replacement the run keeps the old entry of until the new one is complete
-/// (`run_replacement.rs`): one whose removal is permanent. One that goes to the trash or into the
-/// dated folder stays among the plan's own deletes and copies, since either can be undone.
+/// A type replacement (`run_replacement.rs`). Its turn comes after the plain copies, so what a link
+/// it lands leads to is there by then.
 pub(super) struct Replacement {
     pub(super) side: SyncSide,
+    /// The removal is permanent, so the run keeps the old entry until the new one is complete. One
+    /// that goes to the trash or into the dated folder goes first, since either can be undone.
+    pub(super) for_good: bool,
     /// The name both entries take.
     pub(super) place: AppPathBuf,
     /// The old entry's reviewed items, files first, then folders deepest first.
@@ -116,9 +118,9 @@ impl CopyItem {
 }
 
 impl Plan {
-    /// The plan of `deletes` and `batches`, each type replacement that goes for good set apart as
-    /// one step, in the plan's order. One with no removal of the entry itself, or with no copy, stays as it came: the
-    /// run then finds its place taken and holds its copies back.
+    /// The plan of `deletes` and `batches`, each type replacement set apart as one step, in the
+    /// plan's order. One with no removal of the entry itself, or with no copy, stays as it came:
+    /// the run then finds its place taken and holds its copies back.
     pub(super) fn new(mut deletes: Vec<DeleteItem>, batches: Vec<CopyBatch>) -> Self {
         let mut replacements: Vec<Replacement> = Vec::new();
         for item in deletes.iter().filter(|d| d.replacement.as_ref() == Some(&d.path)) {
@@ -128,9 +130,10 @@ impl Plan {
                 .filter(of_this)
                 .all(|d| matches!(d.via, DeleteVia::Permanent));
             let lands = batches.iter().any(|b| b.lands_in(item.side, &item.path));
-            if for_good && lands {
+            if lands {
                 replacements.push(Replacement {
                     side: item.side,
+                    for_good,
                     place: item.path.clone(),
                     deletes: Vec::new(),
                     batches: Vec::new(),

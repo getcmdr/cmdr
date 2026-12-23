@@ -13,7 +13,7 @@ use cmdr_operation_log::types::SkipReason;
 use super::super::super::carry::holds_something;
 use super::super::super::state::WriteOperationState;
 use super::super::super::target_binding::TargetExpectation;
-use super::super::super::transfer::volume::copy_would_land_nothing;
+use super::super::super::transfer::volume::{OtherCopies, copy_would_land_nothing};
 use super::super::super::types::{SourceItemOutcome, WriteOperationError, WriteOperationPhase};
 use super::super::part_sink::PartSink;
 use super::{CopyBatch, DeleteItem, DeleteVia, Ending, Plan, Runner};
@@ -28,7 +28,10 @@ impl Runner {
         let units: HashSet<&AppPathBuf> = plan.all_deletes().filter_map(|d| d.replacement.as_ref()).collect();
         let mut held = HashMap::new();
         for unit in units {
-            if let Some(why) = self.why_it_lands_nothing(plan.all_batches(), unit).await? {
+            if let Some(why) = self
+                .why_it_lands_nothing(plan.all_batches(), unit, OtherCopies::StillToCome)
+                .await?
+            {
                 held.insert(unit.clone(), why);
             }
         }
@@ -36,11 +39,12 @@ impl Runner {
     }
 
     /// Why none of the copies among `batches` into the place `unit` held would land anything, or
-    /// `None` at the first that would.
+    /// `None` at the first that would. `others` says whether the run's plain copies are done.
     pub(super) async fn why_it_lands_nothing(
         &self,
         batches: impl Iterator<Item = &CopyBatch>,
         unit: &AppPathBuf,
+        others: OtherCopies,
     ) -> Result<Option<SkipReason>, Ending> {
         let mut why = SkipReason::Drift;
         for batch in batches {
@@ -56,7 +60,9 @@ impl Runner {
                     }
                     continue;
                 }
-                match copy_would_land_nothing(&self.state, source, &item.source, dest, unit).await {
+                match copy_would_land_nothing(&self.state, source, &item.source, dest, unit, &item.landing, others)
+                    .await
+                {
                     Ok(Some(reason)) => why = reason,
                     Ok(None) => return Ok(None),
                     Err(WriteOperationError::Cancelled { .. }) => return Err(Ending::Cancelled),

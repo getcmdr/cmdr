@@ -3120,30 +3120,56 @@ never meets a cross-type clash, which no configured policy may resolve (`conflic
 **Decision/Why: a type replacement is ONE unit** (`SyncStep::{Copy, Delete}::replacement`, the replaced entry's path on
 its side). Before any delete, the run re-checks the unit's copies' sources: when none still holds (or the unit has no
 copy), every removal in it is skipped (`Drift`), since removing the old entry with nothing to put in its place is a
-delete nobody asked for. **A link whose target is gone lands nothing either, nor an item no path reaches
-(`UnverifiablePrecondition`), nor a folder holding only those**, so a unit whose every holding copy is one the copy
-would leave out is held back whole the same way (`BrokenLink`, or `LinkNotHeld` for a link this drive can't hold): the
-folder a now-broken link used to lead to may be the only copy left of it (`run_removal.rs::replacements_held_back`,
-asking `link_carry.rs::copy_would_land_nothing`, whose walk of a folder ends at the first file). **So is one whose copy
-is a link back up its own path** (`NoContent`), where the link would be followed: it would land everything around it
-once more. **And one whose copy leads to what the removal takes** (`NoContent`): the entry itself, something in it, or,
-for a link the copy follows, a folder holding it (`photos` moved to a backup drive with a link left behind, then
-mirrored there: the only copy went, and a link to nothing took its place). Both ends are compared where they really are
-(`Volume::resolved_path`, folded names), where the two sides' paths share a namespace
-(`link_carry.rs::share_one_namespace`). **Not covered**: two sides on one server whose backend answers no
-`resolved_path` (an NFS export, a direct SMB connection with no mount on this machine). **A file or link that can't be
-READ ends the run there, before any delete** (a loop, no permission, a server that's out past the wait). Pinned by
-`src/synchronize/broken_link_tests.rs`. A copy into a unit whose place isn't empty (a removal held back, a folder kept)
-is skipped as held back (`TargetChanged`) and counted in the run's `files_skipped`, ❌ never run into the file still
-there (the copy engine would fail the part on the file in its way).
+delete nobody asked for. A unit whose every holding copy is one the copy would leave out is held back whole the same
+way, for that copy's own reason: an item no path reaches (`UnverifiablePrecondition`), a link this drive can't hold
+(`LinkNotHeld`), a link that leads nowhere, or a folder holding only those (`run_removal.rs::replacements_held_back`,
+asking `link_carry.rs::copy_would_land_nothing`, whose walk of a folder ends at the first file). **A file or link that
+can't be READ ends the run there, before any delete** (no permission, a server that's out past the wait), but for a link
+that would be stored as itself, which needs no reading. Pinned by `src/synchronize/broken_link_tests.rs`. A copy into a
+unit whose place isn't empty (a removal held back, a folder kept) is skipped as held back (`TargetChanged`) and counted
+in the run's `files_skipped`, ❌ never run into the file still there (the copy engine would fail the part on the file in
+its way).
+
+**Decision: what's real stays (#2388).** A run never replaces an entry with a link that leads nowhere, or with a folder
+holding nothing but such links, whether the other side could store the link or not. **Why**: the link may be broken only
+because a drive isn't plugged in, the entry may be the last copy, and a dead link is never worth it. **The cost**: the
+two sides never match there, so every later mirror lists that row and skips it again; whoever does want the link deletes
+the entry first. One file, one empty folder that replaces, or one link that works, and the replacement goes ahead, dead
+links included. With nothing in its place, a broken link still arrives as a link. A plain copy or move where the person
+picks Overwrite is their choice and never asks.
+
+What counts as leading nowhere, and the reason the end of the run gives:
+
+- **Its target is gone, or it leads to itself**: `BrokenLink`. So is one that has a target only beside its new place.
+- **It leads back up its own path**: `NoContent`. Followed, it would land everything around it once more.
+- **It leads to what the removal takes**: `NoContent`: the entry itself, something in it, or, for a link the copy
+  follows, a folder holding it (`photos` moved to a backup drive with a link left behind, then mirrored there: the only
+  copy went, and a link to nothing took its place). Both ends are compared where they really are
+  (`Volume::resolved_path`, folded names), where the two sides' paths share a namespace
+  (`link_carry.rs::share_one_namespace`). **Not covered**: two sides on one server whose backend answers no
+  `resolved_path` (an NFS export, a direct SMB connection with no mount on this machine).
+- **It works where it is, and stored as it is it wouldn't from its new place** (`../shared` with no `shared` beside the
+  other folder, a full path of this Mac's on a server): `BrokenLink`, or `NoContent` when it would lead to the entry
+  itself. Asked only at the replacement's own turn, since what it leads to may be something this run copies, and
+  answered by the drive: a link holding that text is made beside the entry on a tracked temp, followed, and removed
+  (`leads_nowhere_from`). "Somewhere" is all it checks: a full path that names another file on the server replaces.
+- **Nobody can say**: `UnverifiablePrecondition`, for a target that won't open and whose place the volume can't name. A
+  target nobody may read is there, so its link replaces.
+
+**What no check can catch**: a target that goes between the look and the landing (the old entry is listed again in
+between, `run_replacement.rs`), one that a later replacement of the same run takes away, and one on a drive that's
+unplugged tomorrow.
+
+Pinned by `src/synchronize/dead_link_tests.rs` (both sides on a disk, for good and through the dated folder), and on a
+live SFTP server, both ways, by the app's `sftp_transfer_safety_test.rs`.
 
 **Decision: however a run ends, the old entry of a replacement or its full replacement is there under its name
-(#2350).** `src/synchronize/run_replacement.rs`, for every unit whose removal is permanent (`plan.rs::Replacement`).
-**Why**: the removal used to run with the other deletes, so a cancel, a full disk, or an unreadable later file left
-neither.
+(#2350).** `src/synchronize/run_replacement.rs`, for every unit whose removal is permanent
+(`plan.rs::Replacement::for_good`). **Why**: the removal used to run with the other deletes, so a cancel, a full disk,
+or an unreadable later file left neither.
 
 1. **Whether it would land anything is asked again** (`why_it_lands_nothing`): the run may have copied for hours since
-   the start, and a link may lead into the old entry by now.
+   the start, and a link may lead into the old entry by now, or nowhere.
 2. **The old entry is listed again, whole.** Anything the review didn't name in it, or that changed since, holds the
    unit back, and none of it goes (`TargetChanged`; the folder holding something unknown reads `DirNotEmpty`). So does
    an item no path reaches (`UnverifiablePrecondition`, § "Two files under one listed name").
@@ -3166,9 +3192,10 @@ neither.
   as ` (recovered)`.
 - **Units run last, one at a time**, so whatever ends the run before them leaves their old entries untouched, and at
   most one is out of place.
-- **An entry that goes to the trash or into the dated folder keeps the older order** (removal first, among the plain
-  deletes). Why: both journal the path each file left, which History needs to put it back, and a set-aside entry would
-  arrive there under its scratch name. It's never lost, but after a stop it's in the trash or the folder, not in place.
+- **An entry that goes to the trash or into the dated folder goes first, then the copies land**, in the unit's own turn
+  (`Runner::replace_by_route`), after the same question as step 1. Why not aside: both journal the path each file left,
+  which History needs to put it back, and a set-aside entry would arrive there under its scratch name. It's never lost,
+  but after a stop it's in the trash or the folder, not in place.
 - **An object store renames no folder, and no object past 64 MiB** (`Volume::rename_work`), so there the entry moves
   file by file with server-side copies (`src/carry.rs`), each original going only once its copy is there, and only while
   it's still what the person reviewed. A move that stops halfway is gathered back the same way, by the run or by a

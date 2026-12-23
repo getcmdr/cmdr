@@ -2,13 +2,12 @@
 //! counted, everything else arrives, and it never costs what stands on the other
 //! side, though a mirror's deletes run before its copies.
 
-use cmdr_fs::app_path::{AppName, PathArithmetic};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::testing::symlink;
 use cmdr_fs::volume::{Volume, VolumeError};
 use cmdr_operation_log::types::SkipReason;
 
-use super::test_support::{Rig, in_replacement, reasons, verdict_for, verdicts};
+use super::test_support::{Rig, both_on_this_machine, in_replacement, reasons, verdict_for, verdicts};
 use super::{SyncDeleteHow, SyncSide, SyncStep};
 use crate::event_sinks::CollectorEventSink;
 use crate::source_binding::SourceFingerprint;
@@ -183,10 +182,10 @@ async fn a_replacement_goes_ahead_when_anything_beside_the_link_arrives() {
     left_out(&events, &rig.path(Left, "d/gone"));
 }
 
-/// Where the other side holds links, the link itself arrives, broken as it is,
-/// so the replacement goes ahead there.
+/// Where the other side holds links, the link could arrive as itself, and a link that leads
+/// nowhere is still no trade for a folder (#2388). `dead_link_tests.rs` has the other shapes.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_broken_link_still_replaces_a_folder_where_links_can_be_stored() {
+async fn a_broken_link_never_replaces_a_folder_where_links_can_be_stored() {
     let rig = Rig::local_mem_with(super::test_support::in_memory("Right").with_links()).await;
     broken_link(&rig, "photos").await;
     rig.file(Right, "photos/one.jpg", b"one").await;
@@ -201,14 +200,12 @@ async fn a_broken_link_still_replaces_a_folder_where_links_can_be_stored() {
 
     let (events, _) = rig.run(steps).await;
 
-    assert_eq!(completed(&events), (3, 0));
-    assert_eq!(
-        rig.right
-            .read_link_target(&rig.path(Right, "photos"))
-            .await
-            .expect("readable"),
-        Some(std::path::PathBuf::from("no/such/target"))
-    );
+    assert_eq!(completed(&events), (3, 3));
+    assert_eq!(rig.read(Right, "photos/one.jpg").await.as_deref(), Some(&b"one"[..]));
+    left_out(&events, &rig.path(Left, "photos"));
+    left_out(&events, &rig.path(Right, "photos"));
+    left_out(&events, &rig.path(Right, "photos/one.jpg"));
+    assert_eq!(reasons(&events), [(SkipReason::BrokenLink, 3)]);
 }
 
 /// A server whose stat follows links (SFTP's) finds nothing at a broken one: the
@@ -536,25 +533,35 @@ async fn a_server_that_names_no_nodes_loses_nothing_to_a_link_back_up_either() {
     }
 }
 
-/// Both sides on this machine's disk, the right one as a volume of its own (`apart`: a backup
-/// drive, which holds links) or on the left's (a copy inside one volume follows them).
-async fn both_on_this_machine(apart: bool) -> Rig {
-    let mut rig = Rig::local_mem().await;
-    let beside = rig.left_root.parent().expect("a scratch folder").to_owned();
-    rig.right_root = beside
-        .join(&AppName::from_listed_text("R").expect("a plain name"))
-        .expect("joins");
-    if apart {
-        rig.right = crate::host::testing::scratch_disk_root();
-        rig.engine
-            .volumes()
-            .register("right", std::sync::Arc::clone(&rig.right));
-    } else {
-        rig.right = std::sync::Arc::clone(&rig.left);
-        rig.right_id = "root";
+/// The same onto a side that stores links: asked by path, a link back up is still no trade for a
+/// file (`dead_link_tests.rs` asks by node).
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_servers_link_back_up_never_replaces_a_file_where_links_can_be_stored() {
+    for (at, target) in [("x", ".."), ("x", "."), ("x/up", "..")] {
+        let rig = both_on_this_machine(true).await;
+        rig.mkdir(Left, if at == "x" { "" } else { "x" }).await;
+        symlink(target, rig.native(Left, at)).expect("a link back up");
+        rig.file(Right, "x", b"the only copy").await;
+        let steps = vec![
+            in_replacement(rig.delete(Right, "x", SyncDeleteHow::Permanent).await, "x"),
+            copy_into_replacement(&rig, "x", "x").await,
+        ];
+        let server = NamesNoNodes {
+            inner: std::sync::Arc::clone(&rig.left),
+        };
+        rig.engine.volumes().register("root", std::sync::Arc::new(server));
+
+        let (events, _) = rig.run(steps).await;
+
+        let what = format!("{at} -> {target}");
+        assert_eq!(completed(&events), (2, 2), "{what}");
+        assert_eq!(reasons(&events), [(SkipReason::NoContent, 2)], "{what}");
+        assert_eq!(
+            rig.read(Right, "x").await.as_deref(),
+            Some(&b"the only copy"[..]),
+            "{what}"
+        );
     }
-    rig.mkdir(Right, "").await;
-    rig
 }
 
 /// `photos` moved to the backup drive, with a link left where it was: the mirror would remove the

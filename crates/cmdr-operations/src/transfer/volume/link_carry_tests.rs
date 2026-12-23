@@ -550,3 +550,28 @@ async fn a_rollback_removes_the_links_it_landed_and_only_those() {
         Some(Path::new("someone else's"))
     );
 }
+
+/// A link in a folder, spelled as a link beside that folder would lead to the same place. One that
+/// never leaves the folder has no such spelling.
+#[test]
+fn a_nested_links_target_reads_from_beside_its_folder() {
+    for (target, levels, above) in [
+        ("../real", 0, Some("../real")),
+        ("../real", 1, Some("real")),
+        ("./../real/x", 1, Some("real/x")),
+        ("../../../real", 2, Some("../real")),
+        ("..", 1, Some(".")),
+        ("/full/path", 3, Some("/full/path")),
+        ("sibling", 1, None),
+        ("../sibling", 2, None),
+        (".", 1, None),
+    ] {
+        assert_eq!(
+            super::as_read_from_above(Path::new(target), levels)
+                .as_deref()
+                .and_then(Path::to_str),
+            above,
+            "{target} from {levels} down"
+        );
+    }
+}

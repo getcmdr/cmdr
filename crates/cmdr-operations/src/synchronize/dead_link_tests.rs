@@ -1,0 +1,364 @@
+//! What's real stays: a mirror never replaces a file or folder with a link that leads nowhere,
+//! also where the other side could store that link (#2388). What stays is counted and named, a
+//! link that works still replaces, and one with nothing in its place arrives, broken as it is.
+//!
+//! Both sides are this machine's disk, as two volumes, so links are carried and lead where the OS
+//! says. `broken_link_tests.rs` has the sides that can't hold links, and the cells that play a server.
+
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use cmdr_fs::app_path::{AppName, PathArithmetic};
+use cmdr_fs::ignore_poison::IgnorePoison;
+use cmdr_fs::testing::symlink;
+use cmdr_fs::volume::VolumeError;
+use cmdr_operation_log::types::SkipReason;
+
+use super::staged_volume_test_support::StagedVolume;
+use super::test_support::{Rig, both_on_this_machine, in_replacement, reasons, settled, verdict_for, verdicts};
+use super::{SyncDeleteHow, SyncSide, SyncStep};
+use crate::event_sinks::CollectorEventSink;
+use crate::target_binding::TargetExpectation;
+use crate::types::SourceItemOutcome;
+
+use SyncSide::{Left, Right};
+
+const DATED_FOLDER: &str = ".cmdr-sync/deleted/2026-12-23 120000";
+
+/// Both ways an old entry makes room here: for good, and into the dated folder, which runs the
+/// same steps as the trash does.
+fn routes() -> [SyncDeleteHow; 2] {
+    [
+        SyncDeleteHow::Permanent,
+        SyncDeleteHow::MoveAside {
+            folder_rel_path: DATED_FOLDER.into(),
+        },
+    ]
+}
+
+/// The right folder two levels below the left one's, so `..` on one side is another folder than on
+/// the other.
+async fn at_two_depths() -> Rig {
+    let mut rig = both_on_this_machine(true).await;
+    let beside = rig.left_root.parent().expect("a scratch folder").to_owned();
+    rig.right_root = ["drive", "backup"].iter().fold(beside, |folder, name| {
+        folder
+            .join(&AppName::from_listed_text(name).expect("a plain name"))
+            .expect("joins")
+    });
+    rig.mkdir(Right, "").await;
+    rig
+}
+
+/// Each link of a case, where it is and what it holds.
+type Links = &'static [(&'static str, &'static str)];
+
+/// A link at `rel` on the left. Windows opens only a target spelled with `\`.
+fn link(rig: &Rig, target: impl AsRef<Path>, rel: &str) {
+    let target: PathBuf = target.as_ref().components().collect();
+    symlink(target, rig.native(Left, rel)).expect("a link");
+}
+
+/// The old entry at `place` on the right: a folder holding a file, or a file.
+async fn old_entry(rig: &Rig, place: &str, folder: bool) -> String {
+    let only_copy = if folder {
+        format!("{place}/in/one.jpg")
+    } else {
+        place.to_string()
+    };
+    rig.file(Right, &only_copy, b"the only copy").await;
+    only_copy
+}
+
+/// The steps that make room at `place` by `how`, and copy each of `copies` into it.
+async fn replacing(rig: &Rig, place: &str, only_copy: &str, how: &SyncDeleteHow, copies: &[&str]) -> Vec<SyncStep> {
+    let mut steps = Vec::new();
+    let mut rel = Some(only_copy);
+    while let Some(at) = rel.filter(|at| at.starts_with(place)) {
+        steps.push(in_replacement(rig.delete(Right, at, how.clone()).await, place));
+        rel = at.rsplit_once('/').map(|(folder, _)| folder);
+    }
+    for copy in copies {
+        steps.push(SyncStep::Copy {
+            from: Left,
+            rel_path: (*copy).into(),
+            landing_rel_path: None,
+            overwrite: false,
+            source: rig.fingerprint(Left, copy).await,
+            target: TargetExpectation::Absent,
+            size_hint: None,
+            replacement: Some(place.into()),
+        });
+    }
+    steps
+}
+
+fn completed(events: &CollectorEventSink, what: &str) {
+    let errors = events.errors.lock_ignore_poison();
+    assert!(errors.is_empty(), "{what}: the run stopped: {errors:?}");
+    assert_eq!(events.complete.lock_ignore_poison().len(), 1, "{what}");
+}
+
+/// The names in the right root, sorted.
+fn names(rig: &Rig) -> Vec<String> {
+    let listed = std::fs::read_dir(rig.native(Right, "")).expect("listed");
+    let mut names: Vec<String> = listed
+        .map(|entry| entry.expect("an entry").file_name().to_string_lossy().into_owned())
+        .collect();
+    names.sort();
+    names
+}
+
+/// `only_copy` is where it was, nothing else turned up beside it, and every step of the
+/// replacement says it was skipped for `why`.
+async fn assert_stayed(
+    rig: &Rig,
+    events: &CollectorEventSink,
+    (place, only_copy): (&str, &str),
+    (steps, why): (usize, SkipReason),
+    what: &str,
+) {
+    completed(events, what);
+    assert_eq!(
+        rig.read(Right, only_copy).await.as_deref(),
+        Some(&b"the only copy"[..]),
+        "{what}: {:?}",
+        verdicts(events)
+    );
+    assert_eq!(names(rig), [place], "{what}: nothing else is there");
+    assert_eq!(reasons(events), [(why, steps)], "{what}");
+    assert_eq!(
+        verdict_for(events, &rig.path(Right, place)),
+        Some((SourceItemOutcome::Skipped, Some(why))),
+        "{what}"
+    );
+}
+
+/// Links that lead nowhere where they are: the target is gone, the link leads back up its own
+/// path, or to itself. As the replacing entry, and as all there is in the folder that replaces,
+/// copied row by row or as one step.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_link_that_leads_nowhere_never_takes_a_real_entrys_place() {
+    let cases: [(Links, &[&str], SkipReason); 9] = [
+        (&[("x", "no/such/target")], &["x"], SkipReason::BrokenLink),
+        (&[("x", "x")], &["x"], SkipReason::BrokenLink),
+        (&[("x", ".")], &["x"], SkipReason::NoContent),
+        (&[("x", "..")], &["x"], SkipReason::NoContent),
+        (&[("x/a", "gone"), ("x/in/b", "gone")], &["x"], SkipReason::BrokenLink),
+        (
+            &[("x/a", "gone"), ("x/b", "gone")],
+            &["x/a", "x/b"],
+            SkipReason::BrokenLink,
+        ),
+        (&[("x/up", "..")], &["x"], SkipReason::NoContent),
+        (&[("x/up", "../..")], &["x/up"], SkipReason::NoContent),
+        // One leads to the other, so neither leads anywhere.
+        (&[("x/a", "b"), ("x/b", "a")], &["x"], SkipReason::BrokenLink),
+    ];
+    for (links, copies, why) in cases {
+        for replaces_folder in [true, false] {
+            for how in routes() {
+                let what = format!("{links:?} as {copies:?}, replacing a folder: {replaces_folder}, {how:?}");
+                let rig = both_on_this_machine(true).await;
+                for (rel, target) in links {
+                    if let Some((folder, _)) = rel.rsplit_once('/') {
+                        rig.mkdir(Left, folder).await;
+                    }
+                    link(&rig, target, rel);
+                }
+                let only_copy = old_entry(&rig, "x", replaces_folder).await;
+                let steps = replacing(&rig, "x", &only_copy, &how, copies).await;
+                let count = steps.len();
+
+                let (events, _) = rig.run(steps).await;
+
+                assert_stayed(&rig, &events, ("x", &only_copy), (count, why), &what).await;
+            }
+        }
+    }
+}
+
+/// A link that works on the left, and stored as it is would lead nowhere on the right: its target
+/// is beside the left folder and not beside the right one, or its text names the very entry it
+/// would replace. As the replacing entry, and in the folder that replaces.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_link_that_leads_nowhere_from_its_new_place_keeps_the_real_entry() {
+    for (at, copied, target, why) in [
+        ("x", "x", "../outside/real.txt", SkipReason::BrokenLink),
+        ("x", "x", "../outside", SkipReason::BrokenLink),
+        // In the folder, which copies as one step or row by row.
+        ("x/a", "x", "../../outside", SkipReason::BrokenLink),
+        ("x/a", "x/a", "../../outside", SkipReason::BrokenLink),
+        // `backup` is what the right folder is called, so this is the entry itself there.
+        ("x", "x", "../backup/x", SkipReason::NoContent),
+        ("x/a", "x", "../../backup/x", SkipReason::NoContent),
+        ("x/a", "x/a", "../../backup/x", SkipReason::NoContent),
+    ] {
+        for replaces_folder in [true, false] {
+            for how in routes() {
+                let what =
+                    format!("{at} -> {target}, copied as {copied}, replacing a folder: {replaces_folder}, {how:?}");
+                let rig = at_two_depths().await;
+                let beside = rig.native(Left, "").parent().expect("a scratch folder").to_owned();
+                for made in ["outside", "backup/x"] {
+                    std::fs::create_dir_all(beside.join(made)).expect("a folder beside the left one");
+                    std::fs::write(beside.join(made).join("real.txt"), b"real").expect("a file in it");
+                }
+                if at != "x" {
+                    rig.mkdir(Left, "x").await;
+                }
+                link(&rig, target, at);
+                let only_copy = old_entry(&rig, "x", replaces_folder).await;
+                let steps = replacing(&rig, "x", &only_copy, &how, &[copied]).await;
+                let count = steps.len();
+
+                let (events, _) = rig.run(steps).await;
+
+                assert_stayed(&rig, &events, ("x", &only_copy), (count, why), &what).await;
+            }
+        }
+    }
+}
+
+/// A link that leads somewhere from its new place still replaces: a full path, and a relative one
+/// whose target is on the right too, or gets there in this very run.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_link_that_works_from_its_new_place_still_replaces() {
+    for (at, copied, relative) in [
+        ("x", "x", None),
+        ("x", "x", Some("real")),
+        ("x", "x", Some("real/new.jpg")),
+        ("x/a", "x", Some("../real")),
+        ("x/a", "x/a", Some("../real")),
+    ] {
+        for replaces_folder in [true, false] {
+            for how in routes() {
+                let what =
+                    format!("{at} -> {relative:?}, copied as {copied}, replacing a folder: {replaces_folder}, {how:?}");
+                let rig = at_two_depths().await;
+                rig.file(Left, "real/new.jpg", b"new").await;
+                if at != "x" {
+                    rig.mkdir(Left, "x").await;
+                }
+                let target = relative.map_or_else(|| rig.native(Left, "real"), Into::into);
+                link(&rig, target, at);
+                let only_copy = old_entry(&rig, "x", replaces_folder).await;
+                let mut steps = replacing(&rig, "x", &only_copy, &how, &[copied]).await;
+                let count = steps.len();
+                // After the replacement in the plan, and in the run before it.
+                steps.push(rig.copy(Left, "real", false).await);
+
+                let (events, _) = rig.run(steps).await;
+
+                completed(&events, &what);
+                assert_eq!(reasons(&events), [], "{what}");
+                assert_eq!(verdicts(&events).len(), count + 1, "{what}");
+                let stored = rig.right.read_link_target(&rig.path(Right, at)).await;
+                assert!(stored.expect("readable").is_some(), "{what}: the link is there");
+                let leads_to = if relative == Some("real/new.jpg") {
+                    at.to_string()
+                } else {
+                    format!("{at}/new.jpg")
+                };
+                assert_eq!(rig.read(Right, &leads_to).await.as_deref(), Some(&b"new"[..]), "{what}");
+            }
+        }
+    }
+}
+
+/// Where a link leads is asked at the start, and its replacement may come hours later. A target
+/// that's gone by then keeps the real entry.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_target_that_goes_during_the_run_keeps_the_real_entry() {
+    for how in routes() {
+        let what = format!("{how:?}");
+        let mut rig = at_two_depths().await;
+        rig.file(Left, "first.txt", b"first").await;
+        rig.file(Left, "real.txt", b"real").await;
+        link(&rig, rig.native(Left, "real.txt"), "x");
+        let only_copy = old_entry(&rig, "x", true).await;
+        let mut steps = replacing(&rig, "x", &only_copy, &how, &["x"]).await;
+        let count = steps.len();
+        steps.push(rig.copy(Left, "first.txt", false).await);
+        let first = rig.path(Left, "first.txt");
+        let held = Arc::new(StagedVolume::over(Arc::clone(&rig.left)).holding_open(first, 1));
+        rig.left = Arc::clone(&held) as _;
+        rig.engine.volumes().register("root", Arc::clone(&rig.left));
+        let (events, _) = rig.start(steps).await;
+        held.reached().await;
+
+        std::fs::remove_file(rig.native(Left, "real.txt")).expect("gone");
+        held.release();
+        settled(&events).await;
+
+        std::fs::remove_file(rig.native(Right, "first.txt")).expect("the plain copy landed");
+        assert_stayed(&rig, &events, ("x", &only_copy), (count, SkipReason::BrokenLink), &what).await;
+    }
+}
+
+/// With nothing in its place a broken link arrives as the link it is, alone and in a folder.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_broken_link_with_nothing_in_its_place_still_arrives() {
+    let rig = both_on_this_machine(true).await;
+    rig.mkdir(Left, "d").await;
+    link(&rig, "no/such/target", "x");
+    link(&rig, "..", "d/up");
+    link(&rig, "gone", "d/a");
+    let steps = vec![rig.copy(Left, "x", false).await, rig.copy(Left, "d", false).await];
+
+    let (events, _) = rig.run(steps).await;
+
+    completed(&events, "nothing in the way");
+    assert_eq!(reasons(&events), []);
+    for (rel, target) in [("x", "no/such/target"), ("d/up", ".."), ("d/a", "gone")] {
+        let stored = rig
+            .right
+            .read_link_target(&rig.path(Right, rel))
+            .await
+            .expect("readable");
+        assert_eq!(stored.as_deref(), Some(Path::new(target)), "{rel}");
+    }
+}
+
+/// Beside one real file, a folder is worth the trade, dead links and all.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_folder_with_one_real_file_among_dead_links_still_replaces() {
+    let rig = both_on_this_machine(true).await;
+    rig.file(Left, "x/in/real.txt", b"real").await;
+    link(&rig, "gone", "x/a");
+    link(&rig, "..", "x/up");
+    let only_copy = old_entry(&rig, "x", false).await;
+    let steps = replacing(&rig, "x", &only_copy, &SyncDeleteHow::Permanent, &["x"]).await;
+
+    let (events, _) = rig.run(steps).await;
+
+    completed(&events, "one real file");
+    assert_eq!(rig.read(Right, "x/in/real.txt").await.as_deref(), Some(&b"real"[..]));
+    let stored = rig.right.read_link_target(&rig.path(Right, "x/a")).await;
+    assert_eq!(stored.expect("readable").as_deref(), Some(Path::new("gone")));
+}
+
+/// The target is there and nobody may read it: the link still leads to it, so it replaces.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_link_to_a_file_nobody_may_read_still_replaces() {
+    let mut rig = both_on_this_machine(true).await;
+    rig.file(Left, "real.txt", b"real").await;
+    link(&rig, rig.native(Left, "real.txt"), "x");
+    let only_copy = old_entry(&rig, "x", true).await;
+    let steps = replacing(&rig, "x", &only_copy, &SyncDeleteHow::Permanent, &["x"]).await;
+    let at = rig.path(Left, "x");
+    let refusal = VolumeError::PermissionDenied {
+        path: at.wire().into_owned(),
+        raw_os_error: None,
+    };
+    let refused = Arc::new(StagedVolume::over(Arc::clone(&rig.left)).failing_open(at, 1, refusal));
+    rig.left = Arc::clone(&refused) as _;
+    rig.engine.volumes().register("root", Arc::clone(&rig.left));
+
+    let (events, _) = rig.run(steps).await;
+
+    refused.reached().await;
+    completed(&events, "an unreadable target");
+    assert_eq!(reasons(&events), []);
+    assert_eq!(rig.read(Right, "x").await.as_deref(), Some(&b"real"[..]));
+}

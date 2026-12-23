@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
-use cmdr_fs::app_path::{AppPathBuf, RelativeAppPath};
+use cmdr_fs::app_path::{AppName, AppPathBuf, PathArithmetic, RelativeAppPath};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::testing::{TestDir, wait_until_async};
 use cmdr_fs::volume::{InMemoryVolume, Volume};
@@ -241,6 +241,26 @@ impl Rig {
         settled(&events).await;
         (events, started)
     }
+}
+
+/// Both sides on this machine's disk, the right one as a volume of its own (`apart`: a backup
+/// drive, which holds links) or on the left's (a copy inside one volume follows them).
+pub(super) async fn both_on_this_machine(apart: bool) -> Rig {
+    use SyncSide::Right;
+    let mut rig = Rig::local_mem().await;
+    let beside = rig.left_root.parent().expect("a scratch folder").to_owned();
+    rig.right_root = beside
+        .join(&AppName::from_listed_text("R").expect("a plain name"))
+        .expect("joins");
+    if apart {
+        rig.right = crate::host::testing::scratch_disk_root();
+        rig.engine.volumes().register("right", Arc::clone(&rig.right));
+    } else {
+        rig.right = Arc::clone(&rig.left);
+        rig.right_id = "root";
+    }
+    rig.mkdir(Right, "").await;
+    rig
 }
 
 /// `step` as a part of the type replacement at `key` (the replaced entry's path).
