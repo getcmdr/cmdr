@@ -879,7 +879,8 @@ tool-result JSON the model reads.
   in-image text (OCR), or Vision tag. Shapes the `media_index` read API into a TEXT-ONLY DTO (path + volume + typed
   `matchKind` + optional score + optional OCR snippet / no image bytes), reuses `media_index`'s own `volume_state` for
   per-volume coverage honesty, and returns a typed status when indexing is off, still building, or the CLIP model isn't
-  installed. Privacy: the OCR snippet + tags it returns are image-derived text that egresses to the provider — named in
+  installed. Photos only in the cloud were never indexed, so `coverage` counts them (`onlineOnlyCount`) and the note says
+  so in one clause; they keep `incomplete` true, but aren't "still indexing". Privacy: the OCR snippet + tags it returns are image-derived text that egresses to the provider — named in
   the cloud AI disclosure (see `tools/actions/photos.rs` and `docs/security.md`). **Watch**: when it answers
   "image indexing is off" and the contents half is what the user asked for, the model should offer to turn indexing
   on. The transcript that prompted `search` had it answer "off" eight times and then invent name-search arguments. If
@@ -895,7 +896,8 @@ tool-result JSON the model reads.
   (`actions/image_look.rs`): the first 20 paths go through `cmdr_index::ImageLook`, the indexing engine with nothing
   stored, each passing `path_gate_within` and the image-search exclusions before a decode. Rows answer `analyzed` /
   `unreadable` / `excluded` / `protected`, the rest a visible cut. Stop ends the batch, and a look past 60 s (a cold
-  model load is ~34 s) ends it too, since its engine thread may be stuck. Same content kinds, so no consent bump. A
+  model load is ~34 s) ends it too, since its engine thread may be stuck. An image only in the cloud is never opened:
+  it answers `unreadable` with a `note` saying why. Same content kinds, so no consent bump. A
   platform with no engine answers `imageIndexingOff` with a note saying so.
 
 - **`list_suggestions` / `get_suggestion_group` / `propose_suggestions`** (`suggestions/`) — the suggested-ops surface
