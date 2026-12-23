@@ -240,6 +240,8 @@ Per-file function inventory and decision rationale. `CLAUDE.md` holds the must-k
   `AppHandle`-free, so the one reading that needs volume state lives at the command every add surface shares. See
   `favorites/DETAILS.md` § The add gate.
 - **`font_metrics.rs`**: `store_font_metrics`, `has_font_metrics`.
+- **`known_dialogs.rs`**: `register_known_dialogs`, the main window's startup registration, which also clears what a
+  reload orphaned: open dialogs, the archive-password mirror, and a waiting tool question.
 - **`logging.rs`**: `batch_fe_logs` (forwards batched frontend log entries into the fern logger) and `set_log_level`.
 - **`icons.rs`**: `get_icons`, `get_custom_folder_icon_ids` (visible-range custom-folder detection),
   `refresh_directory_icons`, cache clear.

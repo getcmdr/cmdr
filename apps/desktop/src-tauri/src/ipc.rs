@@ -381,7 +381,7 @@ macro_rules! ipc_command_manifest {
                     crate::ui_state::pane_state::update_pane_tabs,
                     crate::ui_state::dialog_state::notify_dialog_opened,
                     crate::ui_state::dialog_state::notify_dialog_closed,
-                    crate::ui_state::dialog_state::register_known_dialogs,
+                    crate::commands::known_dialogs::register_known_dialogs,
                     crate::tools::ask::answer_tool_ask,
                     crate::ui_state::archive_password::notify_archive_password_prompt,
                     crate::ui_state::archive_password::notify_archive_password_dismissed,
