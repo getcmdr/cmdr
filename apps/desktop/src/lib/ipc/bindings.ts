@@ -20364,16 +20364,16 @@ export type OpenWithUnlock = {
  *  an agent is identified nor decides anything by it.
  */
 export type OperationAgent = {
-  /** A hash of what the OS proves about the agent: the same agent, the same id. */
+  // A hash of what the OS proves about the agent: the same agent, the same id.
   id: string
-  /** The name the OS gives it, never the one it gives itself. */
+  // The name the OS gives it, never the one it gives itself.
   name: string
   /**
    *  Whether the OS vouches for who this is. `false` means any program could have run as
    *  this one, so a surface marks the name unverified.
    */
   verified: boolean
-  /** What the agent calls itself, when it said. Its own claim: never shown as its name. */
+  // What the agent calls itself, when it said. Its own claim: never shown as its name.
   clientName: string | null
 }
 
