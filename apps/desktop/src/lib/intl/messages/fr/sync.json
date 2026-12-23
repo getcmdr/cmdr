@@ -529,7 +529,7 @@
   },
   "sync.guard.tooManyRemovals": "Éléments supprimés {side, select, left {à gauche} other {à droite}} : {removingText} sur {totalText} comparés, au-delà de la limite de {limitText} %. Modifiez les actions prévues ou augmentez la limite dans les Réglages.",
   "@sync.guard.tooManyRemovals": {
-    "sourceHash": "ec873bd"
+    "sourceHash": "72b3210"
   },
   "sync.guard.emptySideWouldMirror": "Le dossier {side, select, left {de gauche} other {de droite}} est vide : un miroir depuis ce dossier supprimerait tout de l’autre côté. Vérifiez que le bon disque est connecté.",
   "@sync.guard.emptySideWouldMirror": {

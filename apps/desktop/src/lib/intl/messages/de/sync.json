@@ -527,7 +527,7 @@
   },
   "sync.guard.tooManyRemovals": "Das würde {side, select, left {links} other {rechts}} {removingText} von {totalText} verglichenen Objekten löschen, mehr als das Limit von {limitText} %. Ändere den Plan oder erhöhe das Limit in den Einstellungen.",
   "@sync.guard.tooManyRemovals": {
-    "sourceHash": "ec873bd"
+    "sourceHash": "72b3210"
   },
   "sync.guard.emptySideWouldMirror": "Der {side, select, left {linke} other {rechte}} Ordner ist leer, deshalb würde Spiegeln alles auf der anderen Seite löschen. Prüfe, ob das richtige Laufwerk verbunden ist.",
   "@sync.guard.emptySideWouldMirror": {

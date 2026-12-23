@@ -526,7 +526,7 @@
   },
   "sync.guard.tooManyRemovals": "Lần đồng bộ hóa này sẽ xóa {removingText} trên {totalText} mục được so sánh ở bên {side, select, left {trái} other {phải}}, vượt giới hạn {limitText}%. Hãy đổi kế hoạch, hoặc tăng giới hạn trong Cài đặt.",
   "@sync.guard.tooManyRemovals": {
-    "sourceHash": "ec873bd"
+    "sourceHash": "72b3210"
   },
   "sync.guard.emptySideWouldMirror": "Thư mục bên {side, select, left {trái} other {phải}} đang trống, nên việc phản chiếu nó sẽ xóa mọi thứ ở bên kia. Hãy kiểm tra xem đã kết nối đúng ổ đĩa chưa.",
   "@sync.guard.emptySideWouldMirror": {

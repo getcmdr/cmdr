@@ -526,7 +526,7 @@
   },
   "sync.guard.tooManyRemovals": "Це видалило б {side, select, left {ліворуч} other {праворуч}} {removingText} з {totalText} порівняних елементів, тобто більше за ліміт {limitText} %. Змініть план або збільште ліміт у Параметрах.",
   "@sync.guard.tooManyRemovals": {
-    "sourceHash": "ec873bd"
+    "sourceHash": "72b3210"
   },
   "sync.guard.emptySideWouldMirror": "{side, select, left {Ліва} other {Права}} папка порожня, тож віддзеркалення видалило б усе з іншого боку. Перевірте, чи підʼєднано потрібний диск.",
   "@sync.guard.emptySideWouldMirror": {

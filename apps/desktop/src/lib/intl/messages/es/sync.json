@@ -527,7 +527,7 @@
   },
   "sync.guard.tooManyRemovals": "Esto eliminaría {removingText} de los {totalText} elementos comparados del lado {side, select, left {izquierdo} other {derecho}}, por encima del límite del {limitText}%. Cambia el plan o sube el límite en Ajustes.",
   "@sync.guard.tooManyRemovals": {
-    "sourceHash": "ec873bd"
+    "sourceHash": "72b3210"
   },
   "sync.guard.emptySideWouldMirror": "La carpeta {side, select, left {izquierda} other {derecha}} está vacía, así que el modo Espejo eliminaría todo lo del otro lado. Comprueba que esté conectada la unidad correcta.",
   "@sync.guard.emptySideWouldMirror": {

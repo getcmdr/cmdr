@@ -527,7 +527,7 @@
   },
   "sync.guard.tooManyRemovals": "Det här skulle radera {removingText} av {totalText} jämförda objekt {side, select, left {till vänster} other {till höger}}, mer än gränsen på {limitText} %. Ändra planen, eller höj gränsen i Inställningar.",
   "@sync.guard.tooManyRemovals": {
-    "sourceHash": "ec873bd"
+    "sourceHash": "72b3210"
   },
   "sync.guard.emptySideWouldMirror": "Den {side, select, left {vänstra} other {högra}} mappen är tom, så en spegling av den skulle radera allt på den andra sidan. Kontrollera att rätt enhet är ansluten.",
   "@sync.guard.emptySideWouldMirror": {
