@@ -370,7 +370,7 @@ fn coverage_notes(answer: &LiveAnswer, system_dirs_excluded: bool, offer_full_di
         }
         if !coverage.still_covering.is_empty() {
             notes.push(format!(
-                "Note: another search is already walking {}, so this run left it alone. Those results land in the index; run this search again to pick them up.",
+                "Note: another search is already walking {}, so this run left it alone. Run this search again to pick them up.",
                 coverage.still_covering.join(", ")
             ));
         }
@@ -428,7 +428,7 @@ fn coverage_notes(answer: &LiveAnswer, system_dirs_excluded: bool, offer_full_di
             // scoped at one unindexed folder is the common case, and "1 folders"
             // is copy a model relays nearly verbatim into the rail.
             notes.push(format!(
-                "Cmdr walked {} it hadn't indexed yet, so the next search there is instant.",
+                "Cmdr walked {} it hasn't indexed. It remembers them for half a minute, so searching there again right away is instant.",
                 pluralize_grouped(answer.dirs_found, "folder")
             ));
         }
@@ -436,7 +436,7 @@ fn coverage_notes(answer: &LiveAnswer, system_dirs_excluded: bool, offer_full_di
 
     if matches!(answer.ending, AnswerEnding::StillWalking) {
         notes.push(format!(
-            "Note: Cmdr is still walking {} ({} folders so far), so this list and count are a lower bound. The walk keeps filling the index, so running this search again picks up where it left off, or pass a bigger maxWaitSeconds to wait it out.",
+            "Note: Cmdr is still walking {} ({} folders so far), so this list and count are a lower bound. The walk goes on, so running this search again picks up where it left off, or pass a bigger maxWaitSeconds to wait it out.",
             answer.target_volume_id,
             grouped(answer.dirs_found)
         ));

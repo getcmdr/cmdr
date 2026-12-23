@@ -146,7 +146,7 @@ pub async fn search_files(query: SearchQuery) -> Result<SearchResult, String> {
 /// Returns as soon as routing has picked a volume; everything else arrives as
 /// `search-progress` / `search-complete` / `search-cancelled` / `search-error`
 /// events stamped with `run_id`. Starting a run supersedes the previous one (its
-/// events stop, its walk carries on), and `cancel_search` stops one outright.
+/// events stop, what it's reading carries on), and `cancel_search` stops one outright.
 ///
 /// `run_id` comes from the caller so no event can arrive against an id the
 /// frontend hasn't seen yet, exactly as `listing_id` does for a streaming
@@ -198,7 +198,7 @@ fn emit_index_ready(app: &tauri::AppHandle, volume_id: &str, entry_count: u64) {
 /// (the handoff, `src/lib/search/walk-handoff.svelte.ts`), which is what `keep_run_id` names:
 /// those results are on screen in a pane and still growing. Closing the dialog
 /// otherwise means nobody is waiting. What a stopped walk already read stays in
-/// the index, so the next search over that ground starts from where it stopped.
+/// memory for half a minute, so searching there again starts from where it stopped.
 #[tauri::command]
 #[specta::specta]
 pub async fn release_search_index(keep_run_id: Option<String>) -> Result<(), String> {

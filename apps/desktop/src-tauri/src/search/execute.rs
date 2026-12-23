@@ -13,31 +13,30 @@
 //!
 //! ## Two ways to run one
 //!
-//! - [`run_blocking`] answers from the index and returns. Everything it knows, it
-//!   knows already; a scope the index doesn't cover comes back as an honest gap.
-//!   It lives here, with the routing and the covered half it shares.
-//! - [`start_live`] answers from the index AND walks what the index can't answer
-//!   for, reporting over events until it's done. The covered half is the same
-//!   engine pass; the difference is that the frontier gets read live rather than
-//!   reported as missing. The run itself is `live_run.rs`, over the coverage model
-//!   in `coverage.rs`.
+//! - [`run_blocking`] answers from the index, and from folders an earlier search
+//!   read (`ground.rs`), and returns. Everything it knows, it knows already; a scope
+//!   neither has comes back as an honest gap. It lives here, with the routing.
+//! - [`start_live`] gives the same answer AND reads what neither can answer for,
+//!   reporting over events until it's done. The run itself is `live_run.rs`, over
+//!   the coverage model in `coverage.rs`.
 //!
 //! [`run_live_collected`] is the second of those over a transport that can't
 //! carry events: same run, same walk, folded into one reply
 //! (`live/collect.rs`). The MCP tools take it, which is all Decision 10's "a
 //! thin wrapper on the same path" amounts to in code.
 //!
-//! The two halves of a live run are complementary by construction: the frontier
-//! (`Index::coverage`) is exactly the ground the arena has nothing to say about,
-//! so the engine's unfiltered pass over the scope IS the covered half. That's why
-//! nothing enumerates covered subtrees, and why the deduplication in
-//! `live::ResultStream` is insurance against a race rather than the mechanism.
+//! The two halves of a live run are complementary: the frontier (`Index::coverage`)
+//! is the ground the index has nothing to say about, so the engine's unfiltered pass
+//! over the scope IS the covered half, and nothing enumerates covered subtrees. The
+//! index can still hold rows in there, from a walk that was cut short. `ground::answer`
+//! settles which half reports those.
 
 use crate::index_host::index;
 use cmdr_index::ROOT_VOLUME_ID;
 
 use super::NameRules;
 use super::context::SearchContext;
+use super::ground::{self, Plan};
 use super::index_source::{IndexSource, scope_pairs};
 use super::ranking::ImportanceWeights;
 use super::seam::{CoveredHalf, SearchError, search_covered};
@@ -197,24 +196,47 @@ pub(crate) fn run_blocking(query: SearchQuery) -> Result<SearchResult, String> {
 
     let target = resolve_target(&query).map_err(|e| e.to_string())?;
 
-    let loaded = match volumes::ensure_volume(&target.volume_id) {
-        VolumeLoad::Loaded(v) => v,
-        VolumeLoad::NotIndexed => return Ok(uncovered_result(target)),
+    // Folders an earlier search read, which the index still doesn't cover. Asked in the
+    // live run's order: the coverage answer first, then an arena that can honor it.
+    let (load, plan) = if ground::has_any(&target.volume_id) {
+        let question = coverage::coverage_of(&target.volume_id, &coverage::coverage_scopes(&target));
+        let load = coverage::arena_for_coverage(&target.volume_id, &question);
+        (load, ground::from_memory(&target.volume_id, &question.frontier))
+    } else {
+        (volumes::ensure_volume(&target.volume_id), Plan::default())
+    };
+    let loaded = match load {
+        VolumeLoad::Loaded(v) => Some(v),
+        VolumeLoad::NotIndexed => None,
         VolumeLoad::Failed(e) => {
             log::warn!("search: volume '{}' isn't searchable: {e}", target.volume_id);
-            return Ok(uncovered_result(target));
+            None
         }
     };
 
     let weights = volumes::weights_for(&target.volume_id);
     let home_dir = super::host_home_dir();
-    let half = search_covered_half(&query, &target, &loaded, &host_context(&weights, home_dir.as_deref()))
-        .map_err(|e| e.to_string())?;
+    let scope = scope_pairs(&target.include_paths, home_dir.as_deref(), target.namespace);
+    let ctx = host_context(&weights, home_dir.as_deref());
+    let answer = ground::answer(&query, &scope, loaded.as_deref(), &plan, &ctx).map_err(|e| e.to_string())?;
+    let Some(half) = answer.half else {
+        return Ok(uncovered_result(target));
+    };
+    if plan.has_pieces() {
+        volumes::mark_shown_beyond(&target.volume_id);
+    }
 
     Ok(SearchResult {
         entries: half.entries,
         total_count: half.total,
-        uncovered_scopes: Vec::new(),
+        // With no index, whatever memory hasn't got is a gap.
+        uncovered_scopes: match loaded {
+            Some(_) => Vec::new(),
+            None => (scope.into_iter())
+                .filter(|(_, canonical)| !plan.holds(canonical))
+                .map(|(written, _)| written)
+                .collect(),
+        },
         unresolved_scopes: half.unresolved_scopes,
         target_volume_id: target.volume_id,
         hidden_by_excludes: half.hidden.by_excludes,
@@ -312,6 +334,72 @@ fn uncovered_result(target: Target) -> SearchResult {
         target_volume_id: target.volume_id,
         hidden_by_excludes: 0,
         hidden_in_system_dirs: 0,
+    }
+}
+
+/// Running a live search to its end, for the tests of what searches keep.
+#[cfg(test)]
+pub(super) mod testing {
+    use super::live_run::run_live_blocking;
+    use super::resolve_target;
+    use crate::ignore_poison::IgnorePoison;
+    use crate::search::live::events::CollectorSearchEventSink;
+    use crate::search::live::{self, RunOrigin, WalkEnding};
+    use crate::search::types::SearchQuery;
+
+    /// What one live search said, start to end.
+    pub(in crate::search) struct Ran {
+        pub(in crate::search) paths: Vec<String>,
+        pub(in crate::search) match_count: u32,
+        pub(in crate::search) walk: WalkEnding,
+    }
+
+    /// Enter: one live search in the dialog.
+    pub(in crate::search) fn run_live(query: SearchQuery, volume_id: &str) -> Ran {
+        run_live_as("run-live", RunOrigin::Dialog { order: 1 }, query, volume_id)
+    }
+
+    /// The same, for a chosen asker.
+    pub(in crate::search) fn run_live_as(run_id: &str, origin: RunOrigin, query: SearchQuery, volume_id: &str) -> Ran {
+        run_live_into(run_id, origin, query, volume_id, &CollectorSearchEventSink::default())
+    }
+
+    /// The same, into a sink a test can watch.
+    pub(in crate::search) fn run_live_into(
+        run_id: &str,
+        origin: RunOrigin,
+        query: SearchQuery,
+        volume_id: &str,
+        sink: &CollectorSearchEventSink,
+    ) -> Ran {
+        let target = resolve_target(&query).expect("one volume");
+        assert_eq!(target.volume_id, volume_id, "the scope routes to the volume under test");
+        let run = live::register(run_id, volume_id, origin);
+        run_live_blocking(query, target, &run, sink);
+        live::deregister(run_id);
+        assert!(
+            sink.errors.lock_ignore_poison().is_empty(),
+            "{:?}",
+            sink.errors.lock_ignore_poison()
+        );
+        let ended = {
+            let stopped = sink
+                .cancelled
+                .lock_ignore_poison()
+                .first()
+                .map(|end| (end.match_count, end.coverage.walk));
+            let complete = sink
+                .complete
+                .lock_ignore_poison()
+                .first()
+                .map(|end| (end.match_count, end.coverage.walk));
+            stopped.or(complete).expect("every run has a last word")
+        };
+        Ran {
+            paths: sink.rows().into_iter().map(|row| row.path).collect(),
+            match_count: ended.0,
+            walk: ended.1,
+        }
     }
 }
 

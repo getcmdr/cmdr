@@ -14,7 +14,7 @@ use std::sync::Arc;
 
 use rayon::prelude::*;
 
-use super::arena::{ARENA_ROOT_ID, SearchIndex, reconstruct_path_from_index};
+use super::arena::{ARENA_ROOT_ID, RowSet, SearchIndex, reconstruct_path_from_index};
 use super::context::SearchContext;
 use super::excludes::{ExcludeRules, HiddenBy, HiddenMatches};
 use super::matcher::{Candidate, CompileError, CompiledQuery, Evaluator};
@@ -303,6 +303,20 @@ pub fn search_ranked(
     path_prefix: &str,
     dir_sizes: Option<&DirSizes>,
 ) -> Result<Ranked, CompileError> {
+    search_ranked_except(index, None, query, scope, ctx, path_prefix, dir_sizes)
+}
+
+/// [`search_ranked`] over the rows `left_out` doesn't hold (`seam::SearchRows::left_out`): neither
+/// matched nor counted as hidden, since another source answers for them.
+pub(crate) fn search_ranked_except(
+    index: &SearchIndex,
+    left_out: Option<&RowSet>,
+    query: &SearchQuery,
+    scope: &ResolvedScope,
+    ctx: &SearchContext<'_>,
+    path_prefix: &str,
+    dir_sizes: Option<&DirSizes>,
+) -> Result<Ranked, CompileError> {
     let t = cmdr_fs::rt::now();
 
     // The per-entry predicates, plus the broad-query guard this arena's size earns.
@@ -350,6 +364,9 @@ pub fn search_ranked(
 
                     // Skip root sentinel
                     if id == ARENA_ROOT_ID {
+                        return false;
+                    }
+                    if left_out.is_some_and(|rows| rows.contains(i)) {
                         return false;
                     }
 

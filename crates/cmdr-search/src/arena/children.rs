@@ -121,6 +121,21 @@ impl ChildIndex {
         rows
     }
 
+    /// The row positions of everything directly in `parent`, ascending.
+    pub(super) fn children(&self, index: &SearchIndex, parent: i64) -> Vec<usize> {
+        let parent_of = |pos: &u32| index.entries[*pos as usize].parent_id;
+        let start = self.by_parent.partition_point(|pos| parent_of(pos) < parent);
+        let mut rows: Vec<usize> = self.by_parent[start..]
+            .iter()
+            .take_while(|pos| parent_of(pos) == parent)
+            .map(|&pos| pos as usize)
+            // The root row names no parent of its own (`0`), and must never read as its own child.
+            .filter(|&pos| index.entries[pos].id != ARENA_ROOT_ID)
+            .collect();
+        rows.sort_unstable();
+        rows
+    }
+
     /// The children of `parents` (ascending): their row positions, and their ids, which
     /// make the next level. Skips a child whose id is terminal or is itself a root
     /// (`root_ids`, ascending), per [`Self::subtree_rows`].

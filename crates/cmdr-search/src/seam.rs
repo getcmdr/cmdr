@@ -9,12 +9,13 @@
 
 use std::collections::HashMap;
 
-use super::arena::SearchIndex;
+use super::arena::{RowSet, SearchIndex};
 use super::context::SearchContext;
 use super::engine::{self, DirSizes, Ranked, ResolvedScope};
 use super::excludes::HiddenMatches;
 use super::matcher::CompileError;
 use super::query::to_index_relative;
+use super::ranking;
 use super::types::{SearchQuery, SearchResultEntry, SearchSort};
 
 /// A volume's rows: the arena, where its paths sit, and what a scope path names.
@@ -29,6 +30,12 @@ pub trait SearchRows {
     /// The entry id each index-relative path (`/photos/2024`) names, or `None` for a
     /// path the source doesn't hold. One answer per path, in order.
     fn resolve_scope(&self, index_paths: &[&str]) -> Result<Vec<Option<i64>>, SourceError>;
+    /// Rows this source holds and another one answers for in the same search, so a query over both
+    /// finds and counts each entry once ([`CoveredHalf::merge`]). `None`, the usual case: it answers for
+    /// all of them.
+    fn left_out(&self) -> Option<&RowSet> {
+        None
+    }
 }
 
 /// A volume's folder sizes (recursive logical bytes), which the arena doesn't carry.
@@ -167,6 +174,24 @@ pub struct CoveredHalf {
     pub hidden: HiddenMatches,
 }
 
+impl CoveredHalf {
+    /// This answer and `other`'s as one, for two sources that share a volume (`path_prefix` is both
+    /// their roots) and no row. The rows come out as one search over all of them would rank them, cut to
+    /// the query's limit again.
+    pub fn merge(mut self, mut other: Self, query: &SearchQuery, path_prefix: &str, ctx: &SearchContext<'_>) -> Self {
+        self.total = self.total.saturating_add(other.total);
+        self.hidden.merge(other.hidden);
+        self.unresolved_scopes.append(&mut other.unresolved_scopes);
+        if self.entries.is_empty() {
+            self.entries = other.entries;
+        } else if !other.entries.is_empty() {
+            self.entries = ranking::merge_ranked(self.entries, other.entries, query, path_prefix, ctx);
+            self.entries.truncate(query.effective_limit());
+        }
+        self
+    }
+}
+
 /// One search over one volume's rows: resolve the scope, read the folder sizes the
 /// query needs before ranking, scan and rank, then fill the returned folders' sizes.
 ///
@@ -185,8 +210,9 @@ pub fn search_covered(
         mut entries,
         total_count: total,
         hidden,
-    } = engine::search_ranked(
+    } = engine::search_ranked_except(
         rows.arena(),
+        rows.left_out(),
         query,
         &resolution.scope,
         ctx,

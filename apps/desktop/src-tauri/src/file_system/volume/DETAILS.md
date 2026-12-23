@@ -1117,7 +1117,7 @@ start of a non-root index. Stops: the eject's pre-stop (`stop_index_blocking`), 
 ask (`volumes/platform/macos/unmount_approver/`, which also sets the unmount-pending flag and resumes what it stopped), and the
 `WillUnmount` / `DidUnmount` hooks (`volumes/platform/lifecycle.rs`; BOTH stand down while the approver is installed, and stand in
 only for one that couldn't). Starts: `enable_drive_index` and `rescan_drive_index` (IPC and MCP), the master switch's
-resume loop in `set_indexing_enabled`, a search's `Index::cover` (`search/execute/live_run.rs`), and a renamed drive's restart
+resume loop in `set_indexing_enabled`, a search's `Index::read_ground` (`search/ground/plan.rs`), and a renamed drive's restart
 (`Index::follow_volume_move`, `volumes/platform/lifecycle.rs`). The user's
 `disable_drive_index` goes through it too. The boot disk's launch and FDA starts stay outside, and the gate passes `root`
 straight through: it never unmounts.

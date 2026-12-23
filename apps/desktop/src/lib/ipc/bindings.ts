@@ -6054,7 +6054,7 @@ export const commands = {
    *  Returns as soon as routing has picked a volume; everything else arrives as
    *  `search-progress` / `search-complete` / `search-cancelled` / `search-error`
    *  events stamped with `run_id`. Starting a run supersedes the previous one (its
-   *  events stop, its walk carries on), and `cancel_search` stops one outright.
+   *  events stop, what it's reading carries on), and `cancel_search` stops one outright.
    *
    *  `run_id` comes from the caller so no event can arrive against an id the
    *  frontend hasn't seen yet, exactly as `listing_id` does for a streaming
@@ -6079,7 +6079,7 @@ export const commands = {
    *  (the handoff, `src/lib/search/walk-handoff.svelte.ts`), which is what `keep_run_id` names:
    *  those results are on screen in a pane and still growing. Closing the dialog
    *  otherwise means nobody is waiting. What a stopped walk already read stays in
-   *  the index, so the next search over that ground starts from where it stopped.
+   *  memory for half a minute, so searching there again starts from where it stopped.
    */
   releaseSearchIndex: (keepRunId: string | null) =>
     typedError<null, string>(__TAURI_INVOKE('release_search_index', { keepRunId })),
@@ -25652,7 +25652,7 @@ export type ScreenReader = 'voiceOver' | 'jaws' | 'nvda' | 'narrator' | 'orca'
 
 /**
  *  Somebody stopped the run. Its results stay on screen: everything already
- *  found is real, and everything the walk read is in the index for next time.
+ *  found is real, and everything the walk read is there for the next search.
  */
 export type SearchCancelledEvent = {
   runId: string
@@ -25772,11 +25772,8 @@ export type SearchPhase =
   | 'resolvingCoverage'
   /**
    *  Coverage IS resolved, and every bit of uncovered ground this run needs is
-   *  already held by a walk in flight. One walk per patch of ground
-   *  (`lifecycle/cover/live.rs`), so all this run can do is wait for that one and
-   *  read what it wrote. ❌ Not [`Walking`](Self::Walking): no folder of this
-   *  run's is being read, and saying otherwise puts "0 folders scanned" under a
-   *  sentence about walking.
+   *  already held by a walk it can only wait for. No desktop run says it: a search
+   *  joins a read that's going on, and that is [`Walking`](Self::Walking).
    */
   | 'waitingForAnotherWalk'
   // Scanning the arena: the half the index already covers.
@@ -26003,8 +26000,8 @@ export type SearchRunCoverage = {
   declined: string[]
   /**
    *  Ground another walk on this volume is covering right now, so this run left
-   *  it alone. Its rows reach the same index, so this is "these arrive a bit
-   *  later", never "these are lost".
+   *  it alone: "these arrive a bit later", never "these are lost". Empty on the
+   *  desktop, whose searches join a read that's going on.
    */
   stillCovering: string[]
   /**
@@ -26018,7 +26015,7 @@ export type SearchRunCoverage = {
    *  server), so this run neither read an index for them nor walked them. The
    *  live twin of `SearchResult::uncovered_scopes`, and the only thing on the
    *  wire that says why a server pane's search came back empty. ❌ Never
-   *  "fixed" by walking: a walk stands an index up for the volume it walks.
+   *  "fixed" by walking: there can be a whole server behind it.
    */
   uncoveredScopes?: string[]
   /**
@@ -33449,9 +33446,8 @@ export type WalkEnding =
   | 'completed'
   /**
    *  It stopped before covering its frontier: the drive went away mid-walk, a
-   *  root couldn't be read, or the volume couldn't be walked at all. Whatever
-   *  it did read is in the index; the rest is still frontier and the next
-   *  search asks for it again.
+   *  root couldn't be read, or the volume couldn't be walked at all. What it did
+   *  read still answers the next search, which asks for the rest again.
    */
   | 'interrupted'
   // Somebody stopped it (Escape, or the dialog closing).

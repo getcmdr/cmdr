@@ -16,6 +16,7 @@ mod bench_load;
 #[cfg(test)]
 mod diagnostics_tests;
 pub(crate) mod execute;
+mod ground;
 pub mod history;
 pub(crate) mod index;
 pub(crate) mod index_source;

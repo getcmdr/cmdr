@@ -523,6 +523,25 @@ pub(crate) fn cover_context_for(
     }
 }
 
+/// What reading ground on an indexing volume needs from it: how it's read, its path space, and work that
+/// both `caller` and the volume's own stop end. `None` in every phase [`cover_context_for`] refuses, a
+/// full scan's included.
+pub(crate) fn ground_context_for(
+    volume_id: &str,
+    caller: &tokio_util::sync::CancellationToken,
+) -> Option<(IndexVolumeKind, crate::indexing::IndexPathSpace, VolumeWork)> {
+    let reg = INDEX_REGISTRY.lock_ignore_poison();
+    let instance = reg.get(volume_id)?;
+    match &instance.phase {
+        IndexPhase::Running(mgr) if !mgr.ground_in_flux.load(Ordering::Relaxed) => Some((
+            mgr.kind,
+            mgr.path_space(),
+            VolumeWork::linked(caller, &instance.work, crate::indexing::hold::HoldKind::SearchCover),
+        )),
+        _ => None,
+    }
+}
+
 /// Tell a volume's watcher that a search walk is about to cover `paths`.
 ///
 /// Called on the thread that starts the walk, BEFORE it reads anything, so an

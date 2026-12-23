@@ -1,7 +1,7 @@
-# The cover walk (filling in what a search can't answer for)
+# The cover walk (filling in what the index doesn't cover)
 
 `read/coverage.rs` says what a scope still needs walked; this walks it, writing every row through the volume's normal
-writer so the next search over the same ground walks less.
+writer. The phase machine's walk; search's is `../../ground_read/CLAUDE.md`.
 
 `mod.rs` the walk handle, the frontier loop, and `CoverOutcome`; `ground.rs` the one per-kind branch (`Ground`) and
 which primitive takes a root; `bootstrap.rs` what a walk needs before it can start; `live/CLAUDE.md` the claim table

@@ -591,6 +591,7 @@ mod ground;
 mod live;
 
 pub(crate) use bootstrap::{NoCoverContext, context_for_walk};
+pub(in crate::indexing) use bootstrap::{WalkableVolume, walkable_volume};
 /// Wider than the rest of the table's vocabulary because it is a parameter of
 /// [`start`], which the handle calls.
 pub(crate) use live::WalkFor;

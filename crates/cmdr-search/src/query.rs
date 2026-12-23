@@ -362,7 +362,7 @@ pub fn expand_tilde<'a>(path: &'a str, home: Option<&str>) -> Cow<'a, str> {
 /// The root's own shape picks the grammar both are read in ([`root_flavor`]), ❌ never
 /// the host's: a Windows host holds POSIX-rooted volumes too (the in-memory one, a
 /// test's fake mount), and the core reads no platform.
-pub(crate) fn to_index_relative(path: &str, index_root: Option<&str>) -> Option<String> {
+pub fn to_index_relative(path: &str, index_root: Option<&str>) -> Option<String> {
     let Some(root) = index_root else {
         return Some(path.to_string());
     };

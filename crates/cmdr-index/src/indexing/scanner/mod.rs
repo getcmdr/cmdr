@@ -42,6 +42,12 @@ pub(crate) use heartbeat::WalkHeartbeat;
 mod live_emit;
 pub(in crate::indexing) use live_emit::{EMIT_INTERVAL, EmitPacer};
 
+mod guarded;
+use guarded::{JudgedChild, guarded_config};
+
+mod ground_visitor;
+pub(in crate::indexing) use ground_visitor::read_ground;
+
 mod insert_visitor;
 use insert_visitor::{InsertVisitor, UnreadableIds};
 
@@ -52,10 +58,7 @@ mod walker;
 // and the tests that hold a walk to prove it holds its volume (`hold.rs`).
 #[cfg(test)]
 pub(crate) use walker::park;
-use walker::{
-    DEFAULT_GIVE_UP_AFTER, DEFAULT_PER_ENTRY_ALLOWANCE, DirTask, ReadDirFn, WALK_THREADS, WalkConfig, default_reader,
-    walk,
-};
+use walker::{DEFAULT_GIVE_UP_AFTER, DirTask, ReadDirFn, default_reader, walk};
 
 // The batched `getattrlistbulk` read and the child file-type vocabulary that goes
 // with it, re-exported for the serial reconcile walk
@@ -529,7 +532,7 @@ impl ScanOutcome {
 /// search that walks a fixture tree finishes in milliseconds, which leaves an E2E
 /// no window to observe a pane growing mid-walk in. Unset in every real build, so
 /// the read costs one `LazyLock` deref per walk and nothing else. ❌ Only cover
-/// walks honor it (they're the only ones a test drives from the UI); a background
+/// walks and ground reads honor it (a test drives those from the UI); a background
 /// scan is never throttled.
 fn cover_walk_throttle() -> Option<Duration> {
     static THROTTLE: std::sync::LazyLock<Option<Duration>> = std::sync::LazyLock::new(|| {
@@ -849,30 +852,15 @@ fn run_scan(
         rebuild_root_id,
     ));
 
-    // Watchdog ticks faster than the timeout (production 15s → 1s; a short test
-    // timeout scales down, floored at 5ms).
-    let watchdog_interval = (stall_timeout / 15).clamp(Duration::from_millis(5), WATCHDOG_INTERVAL);
-    // A walk somebody is watching gives the watchdog a second duty: handing over
-    // a partial batch of found entries that has waited long enough. So its tick
-    // can't be slower than that wait, or a walk parked on one directory would sit
-    // on rows it has already found (`live_emit.rs`).
-    let watchdog_interval = if emitting {
-        watchdog_interval.min(EMIT_INTERVAL)
-    } else {
-        watchdog_interval
-    };
-    let cfg = WalkConfig {
+    let cfg = guarded_config(
         num_threads,
         stall_timeout,
-        per_entry_allowance: DEFAULT_PER_ENTRY_ALLOWANCE,
-        watchdog_interval,
-        give_up_after: DEFAULT_GIVE_UP_AFTER,
+        emitting,
         // A cover walk's own pulse when it has one, else the scan's, so a
         // whole-volume walk's pulse moves too (`lifecycle/scan_pulse.rs`).
-        heartbeat: Some(heartbeat.cloned().unwrap_or_else(|| progress.walk.clone())),
-        per_dir_delay: heartbeat.and(cover_walk_throttle()),
-        threads: &WALK_THREADS,
-    };
+        heartbeat.cloned().unwrap_or_else(|| progress.walk.clone()),
+        heartbeat.and(cover_walk_throttle()),
+    );
     let root_task = DirTask {
         path: root.to_path_buf(),
         id: root_id,

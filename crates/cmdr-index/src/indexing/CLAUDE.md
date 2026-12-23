@@ -32,6 +32,7 @@ read it before non-trivial work there.
 - **`lifecycle/CLAUDE.md`** — the registry + `IndexPhase` machine + `IndexManager` coordinator + scan completion +
   freshness + failure + the lifecycle bus. Owns the per-volume registry, lock discipline, and the master drive-indexing
   switch (`indexing.enabled`), a hard gate over every per-drive choice.
+- **`ground_read/CLAUDE.md`** — reading uncovered folders for a search and writing nothing.
 - **`resources/CLAUDE.md`** — process-wide caps: the 16 GB memory watchdog, subsystem stop-hooks, and the
   external-index-DB retention cap.
 - **`scanner/CLAUDE.md`** — the LOCAL guarded parallel walker (hang-tolerant) + the scope-aware exclusion policy.
@@ -45,9 +46,9 @@ read it before non-trivial work there.
   `IndexStore` handle + SQLite schema.
 - **`read/CLAUDE.md`** — serve sizes back: enrichment (the hot path), IPC queries, write-op expected totals, the "size
   updating" hourglass, and the search COVERAGE frontier (what the index can't answer for yet; the walk that fills it in
-  is `lifecycle/cover/`). **`paths/CLAUDE.md`** — path->volume routing, `IndexPathSpace`, firmlink normalization.
-  **`events/CLAUDE.md`** — the `EventSink` seam + typed `IndexEvent` + the scan-progress loop + partial aggregation. The
-  frontend payloads live app-side in `events/index_mapping.rs`.
+  is `lifecycle/cover/`, the one that only reads it `ground_read/`). **`paths/CLAUDE.md`** — path->volume routing,
+  `IndexPathSpace`, firmlink normalization. **`events/CLAUDE.md`** — the `EventSink` seam + typed `IndexEvent` + the
+  scan-progress loop + partial aggregation. The frontend payloads live app-side in `events/index_mapping.rs`.
 - **`transports/CLAUDE.md`** — per-transport enable + live watch: `smb/`, `mtp/`, `local_external/`.
 - **`tests/CLAUDE.md`** — whole-pipeline integration + stress tests + the disk-image fixture.
 

@@ -236,7 +236,7 @@ describe('the running state', () => {
 describe('the way it ends', () => {
   it('tops the pane up from the index, since the walk streamed at the dialog row limit', async () => {
     await handOff()
-    // What the walk wrote goes into the index as it goes, so the finished run is the
+    // The backend keeps what the walk read, so the finished run is the
     // moment the pane can have everything rather than the rows the stream stopped at.
     indexAnswer = {
       entries: [entry('first.pdf'), entry('second.pdf'), entry('third.pdf')],

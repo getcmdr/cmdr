@@ -277,10 +277,10 @@ shape). `walk_pulse` rides along beside it from the same place, and says how far
 waiting on one can stop when it stops moving (`../lifecycle/cover/live/DETAILS.md` § "The pulse of a walk").
 
 **The product intent this serves**: indexing stays optional, so a search that runs to completion returns the same files
-with or without an index, only slower, on every volume kind. The walk that fills the gap writes what it finds into the
-drive index and watches the branches it covered, so a drive converges toward instant through use and stays there. That
-is why a frontier is a durable answer rather than a per-search one, and why a cut may never claim ground nothing read.
-Where the two halves still diverge, and what was accepted rather than fixed:
+with or without an index, only slower, on every volume kind. A search fills the gap by reading the frontier itself and
+writing nothing (`../ground_read/DETAILS.md`); the index grows only by its own walks, whose cover walk reads the same
+frontier. That is why a frontier is a durable answer rather than a per-search one, and why a cut may never claim ground
+nothing read. Where the two halves still diverge, and what was accepted rather than fixed:
 `apps/desktop/src-tauri/src/search/DETAILS.md` § The accepted differences. The WALK half, what actually fills a frontier
 in and why it may never delete, is `../lifecycle/cover/DETAILS.md`.
 

@@ -15,9 +15,9 @@
 //!   results with the walk's own progress attached, rather than an empty list.
 //! - **The walk carries on** ([`AnswerEnding::StillWalking`]). Handing back an
 //!   answer is not a cancel, exactly as superseding a dialog run isn't (Decision
-//!   11): walking is coverage work, its rows land in the index either way, and
-//!   the same search run again picks up from where this one left off. Only the
-//!   app quitting stops it.
+//!   11): what the walk finds is kept for a while (`search/ground.rs`), and the
+//!   same search run again picks up from where this one left off. Only the app
+//!   quitting stops it.
 //!
 //! Memory is bounded by the query's own row cap: `ResultStream` emits at most
 //! `limit` rows for the whole run, so a fold that outlives its reader can't grow

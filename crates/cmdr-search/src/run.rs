@@ -17,7 +17,7 @@
 //!   walked one can't drift in what they claim.
 //!
 //! What a walk is and how it's pumped stays the host's (desktop: `cmdr-index`'s
-//! cover walk, in `apps/desktop/src-tauri/src/search/live.rs`).
+//! ground reads, in `apps/desktop/src-tauri/src/search/live.rs`).
 //!
 //! ## Superseding is not cancelling
 //!
