@@ -176,7 +176,7 @@ export function resolveTransferFolder(args: { enteredPath: string; selectedVolum
   const { enteredPath, selectedVolumeId, volumes } = args
   const entered = typedSeparators(enteredPath)
   const parsed = parsePath(entered.trim())
-  if (parsed === null || (parsed.kind !== 'drive' && parsed.kind !== 'unc')) {
+  if (parsed?.root == null || (parsed.kind !== 'drive' && parsed.kind !== 'unc')) {
     return { volumeId: selectedVolumeId, path: entered }
   }
   // The root in the grammar's spelling (`d:` → `D:/`), the names after it as typed.
