@@ -170,6 +170,7 @@ pub(crate) fn server_places() -> Vec<ServerPlace> {
     // before it disconnects, and in that window a volume with no row is one a
     // pane can sit on while the switcher denies it exists.
     for (id, volume) in manager.list_volumes_with_handles() {
+        let id = id.into_unswept();
         let fs_type = match volume.backend_kind() {
             BackendKind::Sftp => "sftp",
             BackendKind::Webdav => "webdav",

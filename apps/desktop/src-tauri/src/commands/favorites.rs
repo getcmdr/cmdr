@@ -169,7 +169,7 @@ async fn favorite_volume_for_with<R: Future<Output = PathVolumeResolution>>(
             favorite_volume_on_network_mount(path, mount, |root| {
                 manager
                     .find_by_root(root)
-                    .map(|(id, volume)| (id, volume.backend_kind()))
+                    .map(|(id, volume)| (id.into_unswept(), volume.backend_kind()))
             })
         });
     if let Some(volume) = on_a_connected_share {

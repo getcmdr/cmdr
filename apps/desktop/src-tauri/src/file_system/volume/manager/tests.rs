@@ -76,7 +76,7 @@ fn test_find_by_root_returns_registered_entry() {
     manager.register(&test_volume_id("test-id"), volume);
 
     let (id, v) = manager.find_by_root(Path::new("/")).expect("InMemoryVolume root is /");
-    assert_eq!(id, "test-id");
+    assert_eq!(id.as_str(), "test-id");
     assert_eq!(v.name(), "Test Volume");
 }
 
@@ -95,8 +95,14 @@ fn test_list_volumes() {
 
     let list = manager.list_volumes();
     assert_eq!(list.len(), 2);
-    assert!(list.iter().any(|(id, name)| id == "vol1" && name == "Volume One"));
-    assert!(list.iter().any(|(id, name)| id == "vol2" && name == "Volume Two"));
+    assert!(
+        list.iter()
+            .any(|(id, name)| id.as_str() == "vol1" && name == "Volume One")
+    );
+    assert!(
+        list.iter()
+            .any(|(id, name)| id.as_str() == "vol2" && name == "Volume Two")
+    );
 }
 
 #[test]
@@ -214,7 +220,7 @@ fn a_second_mount_of_one_share_is_recorded_as_a_sibling_root() {
     let (id, _) = manager
         .find_by_root(Path::new("/Volumes/testshare-1"))
         .expect("the sibling root is a known root of this volume");
-    assert_eq!(id, "smb-share");
+    assert_eq!(id.as_str(), "smb-share");
 }
 
 #[test]

@@ -428,7 +428,10 @@ async fn mount_id_for_path_names_the_parent_not_the_view() {
         manager.resolve("testshare", &inside).await.routed,
         Some(RoutedKind::Restic)
     );
-    assert_eq!(manager.mount_id_for_path(&inside.wire()).as_deref(), Some("testshare"));
+    assert_eq!(
+        manager.mount_id_for_path(&inside.wire()),
+        Some(test_volume_id("testshare"))
+    );
 }
 
 /// The lexical gate in front of `resolve` names every path at or under the row,

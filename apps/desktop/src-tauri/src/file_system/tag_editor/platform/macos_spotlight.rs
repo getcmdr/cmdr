@@ -80,7 +80,7 @@ pub(crate) async fn spotlight_items(
                 .iter()
                 .filter(|(_, other)| hit.starts_with(other.root()))
                 .max_by_key(|(_, other)| other.root().names().count())
-                .is_some_and(|(id, _)| id == volume_id)
+                .is_some_and(|(id, _)| id.as_str() == volume_id)
         })
         .collect();
     Ok(hits)

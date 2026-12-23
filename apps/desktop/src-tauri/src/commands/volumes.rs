@@ -181,10 +181,10 @@ async fn resolve_path_to_volume(path: String, fs_timeout: Duration) -> (Option<V
         let manager = crate::file_system::volume::manager::get_volume_manager();
         let volume = manager
             .mount_id_for_path(&path)
-            .and_then(|id| manager.get(&id).map(|volume| (id, volume)));
+            .and_then(|id| manager.get(id.as_str()).map(|volume| (id, volume)));
         return (
             volume.map(|(id, volume)| VolumeInfo {
-                id,
+                id: id.into_unswept(),
                 name: volume.name().to_string(),
                 path: volume.root().wire().into_owned(),
                 category: LocationCategory::Network,

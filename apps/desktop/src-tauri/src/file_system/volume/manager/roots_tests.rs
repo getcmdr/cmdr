@@ -405,7 +405,7 @@ fn a_stranded_root_stays_findable_even_though_its_mount_is_gone() {
 
     assert_eq!(
         manager.find_by_root(Path::new("/Volumes/testshare")).map(|(id, _)| id),
-        Some("share".to_string()),
+        Some(test_volume_id("share")),
         "the stranded active root is still one of the volume's known roots"
     );
     assert!(

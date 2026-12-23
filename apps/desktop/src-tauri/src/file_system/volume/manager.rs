@@ -108,7 +108,7 @@ pub struct VolumeManager {
 /// nothing about who listens, which is what lets the in-flight temp ledger
 /// (`cmdr_operations::in_flight_temps`) subscribe without welding the two
 /// subtrees into a cycle.
-type VolumeArrivalListener = Box<dyn Fn(&str) + Send + Sync>;
+type VolumeArrivalListener = Box<dyn Fn(&VolumeId) + Send + Sync>;
 
 /// How [`VolumeManager::register`] and [`VolumeManager::register_if_absent`]
 /// resolve an identity conflict, for the log line.
@@ -199,7 +199,7 @@ impl VolumeManager {
     /// Asks to be told, once per id and run, when an id turns out to be reached at two
     /// different roots at once. Runs outside the `volumes` lock, but still inside the
     /// registration: return at once, hand real work to a task.
-    pub fn on_identity_conflict(&self, listener: impl Fn(&str) + Send + Sync + 'static) {
+    pub fn on_identity_conflict(&self, listener: impl Fn(&VolumeId) + Send + Sync + 'static) {
         self.conflict_listeners.write_ignore_poison().push(Box::new(listener));
     }
 
@@ -222,7 +222,7 @@ impl VolumeManager {
         let first = self.shared_ids.write_ignore_poison().insert(id.clone());
         if first {
             for listener in self.conflict_listeners.read_ignore_poison().iter() {
-                listener(id.as_str());
+                listener(id);
             }
         }
     }
@@ -234,7 +234,7 @@ impl VolumeManager {
     /// on a share and can only remove them once that share is back. A listener
     /// runs INSIDE the registration, so it must return immediately — hand real
     /// work to a task.
-    pub fn on_volume_arrival(&self, listener: impl Fn(&str) + Send + Sync + 'static) {
+    pub fn on_volume_arrival(&self, listener: impl Fn(&VolumeId) + Send + Sync + 'static) {
         self.arrival_listeners.write_ignore_poison().push(Box::new(listener));
     }
 
@@ -242,7 +242,7 @@ impl VolumeManager {
     ///
     /// ❌ Never call this while holding the `volumes` lock: a listener may ask
     /// the registry for the volume it was just told about.
-    fn announce_arrival(&self, id: &str) {
+    fn announce_arrival(&self, id: &VolumeId) {
         for listener in self.arrival_listeners.read_ignore_poison().iter() {
             listener(id);
         }
@@ -252,19 +252,18 @@ impl VolumeManager {
     /// news as an arrival, for work waiting on that volume to be reachable
     /// ([`ArrivalOnReconnect`]). Silent for an id nothing registered.
     pub fn announce_reconnected(&self, id: &str) {
-        // The read guard is a temporary of this statement, released before any
-        // listener may ask the registry back.
-        let registered = self.volumes.read_ignore_poison().contains_key(id);
-        if registered {
-            self.announce_arrival(id);
+        // `registered_id` releases the registry's lock before any listener may ask it back.
+        if let Some(id) = self.registered_id(id) {
+            self.announce_arrival(&id);
         }
     }
 
     /// Registers a volume with the given ID.
     ///
     /// Every way into the registry takes a [`VolumeId`], so a volume can only be
-    /// registered under an id the funnel minted. The lookups take text: they answer
-    /// for whatever a caller asks, and can only find what was registered.
+    /// registered under an id the funnel minted, and everything the registry hands back
+    /// names a volume by that same id. The lookups take text: they answer for whatever a
+    /// caller asks, and can only find what was registered.
     ///
     /// Replacing the volume at the SAME root is routine, and this is how it's
     /// done: that's an OS-mounted SMB share being upgraded in place to a direct
@@ -280,7 +279,7 @@ impl VolumeManager {
         // Outside the `volumes` guard, and unconditional: every arm above leaves
         // a usable volume serving `id`, whether it's the newcomer or a kept
         // incumbent.
-        self.announce_arrival(id.as_str());
+        self.announce_arrival(id);
     }
 
     /// [`register`](Self::register)'s body, so the announcements happen after the
@@ -314,7 +313,7 @@ impl VolumeManager {
         self.volumes
             .write_ignore_poison()
             .insert(id.clone(), Registration::new(volume));
-        self.announce_arrival(id.as_str());
+        self.announce_arrival(id);
     }
 
     /// Whether [`register`] would REFUSE a volume rooted at `root` under `id`,
@@ -361,7 +360,7 @@ impl VolumeManager {
             self.note_identity_conflict(id);
         }
         if registered {
-            self.announce_arrival(id.as_str());
+            self.announce_arrival(id);
         }
         registered
     }
@@ -413,17 +412,17 @@ impl VolumeManager {
     ///
     /// Takes the native mount path the OS reported (an unmount event, a disk's mount
     /// point); [`Self::find_by_app_root`] is the same lookup for an app path in hand.
-    pub fn find_by_root(&self, root: &Path) -> Option<(String, Arc<dyn Volume>)> {
+    pub fn find_by_root(&self, root: &Path) -> Option<(VolumeId, Arc<dyn Volume>)> {
         self.find_by_app_root(&roots::mount_root_from_os(root)?)
     }
 
     /// [`Self::find_by_root`] for a root already an app path (a volume's own `root()`).
-    pub fn find_by_app_root(&self, root: &AppPath) -> Option<(String, Arc<dyn Volume>)> {
+    pub fn find_by_app_root(&self, root: &AppPath) -> Option<(VolumeId, Arc<dyn Volume>)> {
         self.volumes
             .read_ignore_poison()
             .iter()
             .find(|(_, entry)| entry.knows_root(root))
-            .map(|(id, entry)| (id.clone().into_unswept(), Arc::clone(&entry.volume)))
+            .map(|(id, entry)| (id.clone(), Arc::clone(&entry.volume)))
     }
 
     /// Gets the default volume.
@@ -435,11 +434,8 @@ impl VolumeManager {
 
     /// Gets the default volume ID.
     #[cfg(any(target_os = "macos", target_os = "windows", test))]
-    pub fn default_volume_id(&self) -> Option<String> {
-        self.default_volume_id
-            .read_ignore_poison()
-            .clone()
-            .map(VolumeId::into_unswept)
+    pub fn default_volume_id(&self) -> Option<VolumeId> {
+        self.default_volume_id.read_ignore_poison().clone()
     }
 
     /// Sets the default volume by ID.
@@ -461,11 +457,11 @@ impl VolumeManager {
     }
 
     /// Lists all registered volumes as (id, name) pairs.
-    pub fn list_volumes(&self) -> Vec<(String, String)> {
+    pub fn list_volumes(&self) -> Vec<(VolumeId, String)> {
         self.volumes
             .read_ignore_poison()
             .iter()
-            .map(|(id, entry)| (id.clone().into_unswept(), entry.volume.name().to_string()))
+            .map(|(id, entry)| (id.clone(), entry.volume.name().to_string()))
             .collect()
     }
 
@@ -477,11 +473,11 @@ impl VolumeManager {
     /// whether a POSIX-visible path is a share.
     ///
     /// [`list_volumes`]: Self::list_volumes
-    pub fn list_volumes_with_handles(&self) -> Vec<(String, Arc<dyn Volume>)> {
+    pub fn list_volumes_with_handles(&self) -> Vec<(VolumeId, Arc<dyn Volume>)> {
         self.volumes
             .read_ignore_poison()
             .iter()
-            .map(|(id, entry)| (id.clone().into_unswept(), entry.volume.clone()))
+            .map(|(id, entry)| (id.clone(), entry.volume.clone()))
             .collect()
     }
 

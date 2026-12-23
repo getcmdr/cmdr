@@ -110,7 +110,7 @@ pub(crate) async fn follow_requirement() {
             let Some(replacement) = os_mount_volume(volume.name(), &mount_root) else {
                 continue;
             };
-            crate::network::smb_upgrade::register_replacing_predecessor(&volume_id, replacement).await;
+            crate::network::smb_upgrade::register_replacing_predecessor(volume_id.as_str(), replacement).await;
         }
     }
 }
@@ -194,7 +194,7 @@ impl UnverifiedSmbMount {
             && let Some(plain) =
                 crate::volumes::local_volume_on_mount(self.mount.name(), &self.native_root, MountClass::SmbShare)
         {
-            crate::network::smb_upgrade::register_replacing_predecessor(&volume_id, plain).await;
+            crate::network::smb_upgrade::register_replacing_predecessor(volume_id.as_str(), plain).await;
         }
     }
 

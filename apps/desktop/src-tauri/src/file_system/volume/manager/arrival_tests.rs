@@ -16,7 +16,7 @@ fn every_registration_path_announces_the_volume() {
     let heard = Arc::new(Mutex::new(Vec::<String>::new()));
     let recorder = Arc::clone(&heard);
     get_volume_manager().on_volume_arrival(move |id| {
-        if id.starts_with("in-flight-temps-arrival-probe") {
+        if id.as_str().starts_with("in-flight-temps-arrival-probe") {
             recorder.lock_ignore_poison().push(id.to_string());
         }
     });
@@ -57,7 +57,7 @@ fn a_registered_volume_that_reconnects_in_place_announces_itself() {
     let heard = Arc::new(Mutex::new(Vec::<String>::new()));
     let recorder = Arc::clone(&heard);
     get_volume_manager().on_volume_arrival(move |id| {
-        if id.starts_with("in-flight-temps-reconnect-probe") {
+        if id.as_str().starts_with("in-flight-temps-reconnect-probe") {
             recorder.lock_ignore_poison().push(id.to_string());
         }
     });

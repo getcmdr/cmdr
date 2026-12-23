@@ -129,9 +129,12 @@ pub(crate) fn in_app_volume_ids_of(targets: &[SmbServer]) -> Vec<String> {
                 && is_in_app_root(&volume.root().wire())
         })
         .filter_map(|(id, _)| {
-            let row = crate::network::known_shares::share_by_volume_id(&id)?;
+            let row = crate::network::known_shares::share_by_volume_id(id.as_str())?;
             let server = SmbServer::new(&row.address?, row.port.unwrap_or(445));
-            targets.iter().any(|target| target.is(&server, &hosts)).then_some(id)
+            targets
+                .iter()
+                .any(|target| target.is(&server, &hosts))
+                .then(|| id.into_unswept())
         })
         .collect()
 }

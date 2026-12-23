@@ -98,7 +98,7 @@ pub(crate) fn handle_volume_unmounted(volume_path: &str) {
     let mut gone_id = None;
     match manager.remove_root(crate::volumes::os_mount_path(volume_path)) {
         RootRemoval::Unregistered { id, volume } => {
-            gone_id = Some(id.clone());
+            gone_id = Some(id.to_string());
             // The last mount of this filesystem is gone, so the volume really is
             // leaving. `on_unmount` lets an `SmbVolume` disconnect its session.
             volume.on_unmount();
@@ -110,10 +110,10 @@ pub(crate) fn handle_volume_unmounted(volume_path: &str) {
             // `WillUnmount` handler); by here the unmount has already happened.
             // SMB/MTP tear their indexes down through their own paths, so this acts
             // only for a `LocalExternal`.
-            stop_local_external_index_off_main(id.clone());
+            stop_local_external_index_off_main(id.to_string());
             // The frontend retires a slow-connection notice about this share now, so
             // its server's next genuine fallback has to be news again.
-            crate::network::os_mount_notice::forget_unmounted_volume(&id);
+            crate::network::os_mount_notice::forget_unmounted_volume(id.as_str());
             debug!("Unregistered volume: {} ({})", id, LogPrivate::dir_path(volume_path));
         }
         RootRemoval::Promoted { id, new_root } => {
@@ -129,7 +129,7 @@ pub(crate) fn handle_volume_unmounted(volume_path: &str) {
             // survivor, the same as after a rename. Off this main-thread observer: the
             // restart drains.
             #[cfg(target_os = "macos")]
-            std::thread::spawn(move || follow_with_the_index(&id));
+            std::thread::spawn(move || follow_with_the_index(id.as_str()));
             // On Windows the one promotion is a mapped drive's UNC alias taking over its
             // letter's root, a share whose index never read through that root.
             #[cfg(target_os = "windows")]
@@ -197,7 +197,7 @@ pub(crate) fn handle_volume_will_unmount(volume_path: &str) {
             .to_native()
             .is_ok_and(|root| root == crate::volumes::os_mount_path(volume_path))
     {
-        stop_local_external_index_off_main(id);
+        stop_local_external_index_off_main(id.into_unswept());
     }
 }
 
@@ -359,7 +359,7 @@ pub(crate) fn handle_volume_renamed(old_path: &str, new_path: &str) {
     let manager = crate::file_system::volume::manager::get_volume_manager();
     let keeps_its_id = manager
         .find_by_root(crate::volumes::os_mount_path(old_path))
-        .is_some_and(|(id, _)| super::volume_id_for_mount(new_path) == id);
+        .is_some_and(|(id, _)| super::volume_id_for_mount(new_path) == id.as_str());
     if !keeps_its_id {
         handle_volume_unmounted(old_path);
         handle_volume_mounted(new_path);
@@ -372,14 +372,14 @@ pub(crate) fn handle_volume_renamed(old_path: &str, new_path: &str) {
     ) {
         RootMove::Moved { id } => {
             crate::volume_broadcast::emit_volume_root_changed(VolumeRootChanged {
-                volume_id: id.clone(),
+                volume_id: id.to_string(),
                 old_root: old_path.to_string(),
                 new_root: new_path.to_string(),
                 old_landing: old_path.to_string(),
                 new_landing: new_path.to_string(),
                 kind: RootChangeKind::Moved,
             });
-            follow_with_the_index(&id);
+            follow_with_the_index(id.as_str());
         }
         RootMove::SiblingMoved { id } => debug!(
             "{old_path} renamed; volume {id} still serves from its active root",

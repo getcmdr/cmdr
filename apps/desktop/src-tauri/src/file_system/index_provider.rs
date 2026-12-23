@@ -10,7 +10,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use cmdr_fs::log_error::LogError;
-use cmdr_fs::volume::Volume;
+use cmdr_fs::volume::{Volume, VolumeId};
 
 use cmdr_index::host::volumes::{
     EnsureDirectSmbFut, MountFacts, MountIdentity, MountPoint, ResolveMtpFut, ResolvedMtpObject, SmbUpgradeRefusal,
@@ -58,12 +58,14 @@ impl VolumeProvider for AppVolumeProvider {
         super::volume::manager::get_volume_manager()
             .list_volumes()
             .into_iter()
-            .map(|(id, _name)| id)
+            .map(|(id, _name)| id.into_unswept())
             .collect()
     }
 
     fn mount_id_for_path(&self, path: &str) -> Option<String> {
-        super::volume::manager::get_volume_manager().mount_id_for_path(path)
+        super::volume::manager::get_volume_manager()
+            .mount_id_for_path(path)
+            .map(VolumeId::into_unswept)
     }
 
     fn mount_facts(&self, path: &Path) -> MountFacts {

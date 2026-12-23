@@ -420,8 +420,8 @@ pub(crate) fn inspect_path_with(path: &str, ask: &Ask, cancel: &AtomicBool, extr
     if owning_volume.is_none() && is_virtual_path(path) {
         return FileRow::UnsupportedVolume { path: owned };
     }
-    let volume_id = owning_volume.unwrap_or_else(|| "root".to_string());
-    if let Routed::Row(row) = archive::route_archive_path(path, &volume_id, ask, cancel, extract) {
+    let volume_id = owning_volume.unwrap_or_else(cmdr_fs::volume::root_volume_id);
+    if let Routed::Row(row) = archive::route_archive_path(path, volume_id.as_str(), ask, cancel, extract) {
         return row;
     }
 
@@ -429,10 +429,10 @@ pub(crate) fn inspect_path_with(path: &str, ask: &Ask, cancel: &AtomicBool, extr
     let Ok(at) = crate::app_text::parse_on_volume(path) else {
         return status_for(owned, ReadFailure::Io(ErrorKind::NotFound.into()));
     };
-    if let Some(row) = inspect_routed_path(&owned, &at, &volume_id, ask, cancel, extract) {
+    if let Some(row) = inspect_routed_path(&owned, &at, volume_id.as_str(), ask, cancel, extract) {
         return row;
     }
-    match materialize_for_inspect(&at, &volume_id, cancel) {
+    match materialize_for_inspect(&at, volume_id.as_str(), cancel) {
         Ok(Some(materialized)) => return inspect_materialized(&owned, &at, ask, cancel, materialized),
         Ok(None) => {}
         Err(e) => return status_for(owned, ReadFailure::Viewer(e)),

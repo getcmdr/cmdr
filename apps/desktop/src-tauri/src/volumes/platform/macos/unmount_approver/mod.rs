@@ -246,7 +246,7 @@ impl Host for AppHost {
             .root()
             .to_native_row()
             .is_ok_and(|root| root == path)
-            .then_some(volume_id)
+            .then(|| volume_id.into_unswept())
     }
 
     fn is_mounted_at(&self, bsd_name: &str, path: &Path) -> bool {

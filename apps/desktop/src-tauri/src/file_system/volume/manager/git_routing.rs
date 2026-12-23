@@ -150,6 +150,7 @@ fn git_portal_volume_id(repo_root: &Path) -> VolumeId {
 mod tests {
     use super::*;
     use crate::test_support::native_app_path as app;
+    use cmdr_fs::testing::test_volume_id;
     use cmdr_git::test_fixtures::{Fixture, cleanup, temp_dir};
     use cmdr_local::LocalVolume;
 
@@ -170,7 +171,7 @@ mod tests {
 
         let manager = VolumeManager::new();
         manager.register(
-            &cmdr_fs::testing::test_volume_id("root"),
+            &test_volume_id("root"),
             Arc::new(LocalVolume::local_folder("Root", &dir, crate::volume_host::host())),
         );
         git::wiring::set_virtual_portal_enabled(true);
@@ -275,7 +276,7 @@ mod tests {
 
         let manager = VolumeManager::new();
         manager.register(
-            &cmdr_fs::testing::test_volume_id("share"),
+            &test_volume_id("share"),
             Arc::new(WatchCoverageVolume::new("Share", WatchCoverage::EveryWriter)),
         );
         git::wiring::set_virtual_portal_enabled(true);
@@ -357,7 +358,7 @@ mod tests {
             let mut fixture = Fixture::init(dir.clone());
             fixture.commit_file("README.md", b"hello\n", "initial");
             manager.register(
-                &cmdr_fs::testing::test_volume_id("root"),
+                &test_volume_id("root"),
                 Arc::new(LocalVolume::local_folder("Root", &dir, crate::volume_host::host())),
             );
             manager.resolve("root", &app(dir.join(".git/branches"))).await;
@@ -370,7 +371,7 @@ mod tests {
         assert!(manager.get(oldest.as_str()).is_none());
 
         manager.register(
-            &cmdr_fs::testing::test_volume_id("root"),
+            &test_volume_id("root"),
             Arc::new(LocalVolume::local_folder("Root", &repos[0], crate::volume_host::host())),
         );
         assert_eq!(
@@ -399,7 +400,7 @@ mod tests {
 
         let manager = VolumeManager::new();
         manager.register(
-            &cmdr_fs::testing::test_volume_id("ext"),
+            &test_volume_id("ext"),
             Arc::new(LocalVolume::local_folder("Ext", &dir, crate::volume_host::host())),
         );
         git::wiring::set_virtual_portal_enabled(true);
@@ -410,8 +411,8 @@ mod tests {
             Some(RoutedKind::GitPortal)
         );
         assert_eq!(
-            manager.mount_id_for_path(&virtual_path.to_string_lossy()).as_deref(),
-            Some("ext")
+            manager.mount_id_for_path(&virtual_path.to_string_lossy()),
+            Some(test_volume_id("ext"))
         );
 
         cleanup(&dir);

@@ -37,20 +37,23 @@ fn mount_id_for_path_returns_longest_non_root_ancestor() {
     );
 
     // A path under the external mount routes to it, never to `root`.
-    assert_eq!(manager.mount_id_for_path("/Volumes/X/sub").as_deref(), Some("ext"));
+    assert_eq!(manager.mount_id_for_path("/Volumes/X/sub"), Some(test_volume_id("ext")));
     // A nested mount wins over its parent (longest ancestor).
     assert_eq!(
-        manager.mount_id_for_path("/Volumes/X/Y/deep").as_deref(),
-        Some("nested")
+        manager.mount_id_for_path("/Volumes/X/Y/deep"),
+        Some(test_volume_id("nested"))
     );
     // The mount root itself matches.
-    assert_eq!(manager.mount_id_for_path("/Volumes/X").as_deref(), Some("ext"));
+    assert_eq!(manager.mount_id_for_path("/Volumes/X"), Some(test_volume_id("ext")));
     // A component-boundary sibling is NOT a false prefix hit.
     assert_eq!(manager.mount_id_for_path("/Volumes/XY/z"), None);
     // A boot-disk path matches only `root` (skipped) → None.
     assert_eq!(manager.mount_id_for_path("/Users/me"), None);
     // A sent trailing `/` names the same place.
-    assert_eq!(manager.mount_id_for_path("/Volumes/X/sub/").as_deref(), Some("ext"));
+    assert_eq!(
+        manager.mount_id_for_path("/Volumes/X/sub/"),
+        Some(test_volume_id("ext"))
+    );
 }
 
 /// Whole names, read as an app path: text that names no place (a `..`, which the typed-path
@@ -108,8 +111,8 @@ fn mount_id_for_path_skips_any_volume_that_routes_over_a_parent() {
     // The deeper root would win on length alone; the declaration is what
     // keeps the path with the volume that physically holds it.
     assert_eq!(
-        manager.mount_id_for_path("/Volumes/X/thing/inside").as_deref(),
-        Some("ext")
+        manager.mount_id_for_path("/Volumes/X/thing/inside"),
+        Some(test_volume_id("ext"))
     );
 
     // And a volume that does NOT declare it is an ordinary nested mount.
@@ -118,7 +121,7 @@ fn mount_id_for_path_skips_any_volume_that_routes_over_a_parent() {
         Arc::new(InMemoryVolume::new("Nested").with_root("/Volumes/X/mounted")),
     );
     assert_eq!(
-        manager.mount_id_for_path("/Volumes/X/mounted/inside").as_deref(),
-        Some("nested")
+        manager.mount_id_for_path("/Volumes/X/mounted/inside"),
+        Some(test_volume_id("nested"))
     );
 }

@@ -81,7 +81,9 @@ impl OperationVolumes for AppOperationVolumes {
     }
 
     fn find_by_root(&self, root: &AppPath) -> Option<(String, Arc<dyn Volume>)> {
-        get_volume_manager().find_by_app_root(root)
+        get_volume_manager()
+            .find_by_app_root(root)
+            .map(|(id, volume)| (id.into_unswept(), volume))
     }
 
     fn forget_archive_index(&self, archive_path: &AppPath) {
@@ -93,7 +95,7 @@ impl OperationVolumes for AppOperationVolumes {
     }
 
     fn on_volume_arrival(&self, listener: Box<dyn Fn(&str) + Send + Sync>) {
-        get_volume_manager().on_volume_arrival(listener);
+        get_volume_manager().on_volume_arrival(move |id| listener(id.as_str()));
     }
 
     fn unregistered<'a>(&'a self, volume_id: &'a str) -> VolumeAnswer<'a, UnregisteredVolume> {

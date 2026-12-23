@@ -85,16 +85,16 @@ pub(crate) fn start_root_history() {
     // Both listeners run INSIDE a registration: memory only, the file write happens on
     // `last_roots`' own thread. Subscribed before the sweep below, so an id that turns
     // shared in between is still heard.
-    manager.on_identity_conflict(super::last_roots::note_shared);
+    manager.on_identity_conflict(|id| super::last_roots::note_shared(id.as_str()));
     for (id, volume) in manager.list_volumes_with_handles() {
-        if manager.has_shared_identity(&id) {
-            super::last_roots::note_shared(&id);
+        if manager.has_shared_identity(id.as_str()) {
+            super::last_roots::note_shared(id.as_str());
         }
-        note_live_root(&id, volume.as_ref());
+        note_live_root(id.as_str(), volume.as_ref());
     }
     manager.on_volume_arrival(|id| {
-        if let Some(volume) = get_volume_manager().get(id) {
-            note_live_root(id, volume.as_ref());
+        if let Some(volume) = get_volume_manager().get(id.as_str()) {
+            note_live_root(id.as_str(), volume.as_ref());
         }
     });
 }
@@ -128,7 +128,7 @@ pub(crate) async fn now() -> VolumeFacts {
             continue;
         };
         let live_root = volume.root().wire().into_owned();
-        ROOT_HISTORY.record(&id, &live_root);
+        ROOT_HISTORY.record(id.as_str(), &live_root);
         let Some(root) = volume_root(RootSources {
             live: Some(&live_root),
             ..RootSources::default()
@@ -142,8 +142,17 @@ pub(crate) async fn now() -> VolumeFacts {
             .find(|share| share.volume_id.as_deref() == Some(id.as_str()))
             .map(crate::network::smb_share_label::saved)
             .unwrap_or_else(|| volume.name().to_string());
-        let share = (kind == VolumeKind::Smb).then(|| share_identity(&id)).flatten();
-        volumes.push(fact(id, name, kind, root, true, volume.connection_state(), None, share));
+        let share = (kind == VolumeKind::Smb).then(|| share_identity(id.as_str())).flatten();
+        volumes.push(fact(
+            id.into_unswept(),
+            name,
+            kind,
+            root,
+            true,
+            volume.connection_state(),
+            None,
+            share,
+        ));
     }
 
     for place in crate::server_volumes::server_places() {
@@ -188,7 +197,7 @@ pub(crate) async fn now() -> VolumeFacts {
             continue;
         };
         let name = crate::network::smb_share_label::saved(&share);
-        let identity = share_identity(&id);
+        let identity = share_identity(id.as_str());
         volumes.push(fact(
             id,
             name,

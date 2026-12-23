@@ -24,7 +24,7 @@ fn a_renamed_drive_keeps_its_id_at_its_new_root() {
 
     assert_eq!(
         manager.move_root(Path::new(OLD), Path::new(NEW)),
-        RootMove::Moved { id: ID.to_string() }
+        RootMove::Moved { id: test_volume_id(ID) }
     );
 
     let serving = manager.get(ID).expect("still registered under its id");
@@ -35,8 +35,8 @@ fn a_renamed_drive_keeps_its_id_at_its_new_root() {
     );
     assert!(manager.find_by_root(Path::new(OLD)).is_none(), "the old root is gone");
     assert_eq!(
-        manager.mount_id_for_path("/Volumes/New/photos").as_deref(),
-        Some(ID),
+        manager.mount_id_for_path("/Volumes/New/photos"),
+        Some(test_volume_id(ID)),
         "a path under the new root routes to the drive"
     );
     assert!(!is_retired(), "the same mount goes on, so nothing is retired");
@@ -55,7 +55,7 @@ fn a_renamed_sibling_root_moves_in_the_set_only() {
 
     assert_eq!(
         manager.move_root(Path::new(OLD), Path::new(NEW)),
-        RootMove::SiblingMoved { id: ID.to_string() }
+        RootMove::SiblingMoved { id: test_volume_id(ID) }
     );
     assert_eq!(
         manager.get(ID).expect("registered").root().wire(),
@@ -63,8 +63,8 @@ fn a_renamed_sibling_root_moves_in_the_set_only() {
         "the active root stays"
     );
     assert_eq!(
-        manager.find_by_root(Path::new(NEW)).map(|(id, _)| id).as_deref(),
-        Some(ID),
+        manager.find_by_root(Path::new(NEW)).map(|(id, _)| id),
+        Some(test_volume_id(ID)),
         "the spare is findable at its new root"
     );
     assert!(manager.find_by_root(Path::new(OLD)).is_none());
@@ -82,7 +82,7 @@ fn a_backend_that_cant_reroot_stays_anchored_to_the_old_root() {
 
     assert_eq!(
         manager.move_root(Path::new(OLD), Path::new(NEW)),
-        RootMove::BackendCantReroot { id: ID.to_string() }
+        RootMove::BackendCantReroot { id: test_volume_id(ID) }
     );
     assert_eq!(manager.get(ID).expect("still registered").root().wire(), OLD);
 }

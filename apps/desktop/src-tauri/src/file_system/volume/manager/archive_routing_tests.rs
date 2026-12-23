@@ -123,8 +123,8 @@ async fn mount_id_for_path_skips_a_registered_archive_and_names_its_parent_mount
     let inner = at(&zip, "docs/readme.txt");
     assert!(manager.resolve("ext", &inner).await.is_routed());
 
-    assert_eq!(manager.mount_id_for_path(&inner.wire()).as_deref(), Some("ext"));
-    assert_eq!(manager.mount_id_for_path(&zip.wire()).as_deref(), Some("ext"));
+    assert_eq!(manager.mount_id_for_path(&inner.wire()), Some(test_volume_id("ext")));
+    assert_eq!(manager.mount_id_for_path(&zip.wire()), Some(test_volume_id("ext")));
 }
 
 #[tokio::test]

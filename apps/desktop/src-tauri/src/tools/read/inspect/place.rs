@@ -91,6 +91,7 @@ fn owned(row: FileRow, owner: &dyn Fn(&str) -> Option<String>) -> InspectRow {
 pub(crate) fn registry_owner(path: &str) -> Option<String> {
     crate::file_system::volume::manager::get_volume_manager()
         .mount_id_for_path(path)
+        .map(cmdr_fs::volume::VolumeId::into_unswept)
         .or_else(|| (!crate::tools::is_virtual_path(path)).then(|| cmdr_index::ROOT_VOLUME_ID.to_string()))
 }
 

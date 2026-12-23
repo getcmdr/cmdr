@@ -361,9 +361,9 @@ fn unregister_volume_from_manager(volume_path: &str) -> Option<String> {
             volume.on_unmount();
             // The frontend retires a slow-connection notice about this share now, so
             // its server's next genuine fallback has to be news again.
-            crate::network::os_mount_notice::forget_unmounted_volume(&id);
+            crate::network::os_mount_notice::forget_unmounted_volume(id.as_str());
             debug!("Unregistered volume: {} ({})", id, LogPrivate::dir_path(volume_path));
-            return Some(id);
+            return Some(id.into_unswept());
         }
         RootRemoval::Promoted { id, new_root } => {
             info!(

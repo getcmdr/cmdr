@@ -68,19 +68,21 @@ impl VolumeManager {
         expected: &Arc<dyn Volume>,
         volume: Arc<dyn Volume>,
     ) -> RootReplacement {
-        let previous = {
+        let (id, previous) = {
             let mut volumes = self.volumes.write_ignore_poison();
-            let Some(entry) = volumes.get_mut(id) else {
+            let Some(id) = volumes.get_key_value(id).map(|(id, _)| id.clone()) else {
                 return RootReplacement::NotRegistered;
             };
+            let entry = volumes.get_mut(&id).expect("found under this key a moment ago");
             // `Arc::ptr_eq` compares the data pointers only, so two `dyn` handles
             // to one instance match whichever vtable each carries.
             if !Arc::ptr_eq(&entry.volume, expected) {
                 return RootReplacement::Superseded;
             }
-            entry.replace_root(volume)
+            let previous = entry.replace_root(volume);
+            (id, previous)
         };
-        self.announce_arrival(id);
+        self.announce_arrival(&id);
         RootReplacement::Replaced { previous }
     }
 }
