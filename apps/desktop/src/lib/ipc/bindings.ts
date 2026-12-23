@@ -1533,10 +1533,10 @@ export const commands = {
       | { type: 'destination_not_connected'; path: string }
       /**
        *  The volume holding the sources left the registry, and nothing lists or
-       *  saves it any more: a phone that was unplugged, or a server that went
-       *  away, typically under a search-results pane still showing its files.
-       *  Refused before anything is read. `path` is the first source as the
-       *  caller sent it.
+       *  saves it any more: a USB drive or phone that was unplugged, or a server
+       *  that went away, under a pane still showing its files. With the volume
+       *  gone, nothing here says which it was. Refused before anything is read.
+       *  `path` is the first source as the caller sent it.
        *
        *  ❌ Never `SourceNotConnected`: there's no row to open, so "open it from
        *  the volume switcher" would send the user looking for one. ❌ Never a bare
@@ -1621,6 +1621,12 @@ export const commands = {
        *  on took the other file (#2229).
        */
       | { type: 'shares_its_name'; path: string }
+      /**
+       *  An item picked for a copy, a move, or a compress whose folder lists it while no lookup finds
+       *  it (`out_of_reach.rs`): it's there, and this computer can't open it by its name. ❌ Never
+       *  [`SourceNotFound`](Self::SourceNotFound), which would call it gone. Nothing was touched.
+       */
+      | { type: 'item_out_of_reach'; path: string }
       /**
        *  The names a transfer gave its items one by one can't all be honoured,
        *  so it refused before anything was admitted or written. `reason` says
@@ -1851,6 +1857,18 @@ export const commands = {
           gaveUpAfterSecs: number | null
         }
       /**
+       *  A person switched Cmdr's direct connection to a share this operation runs on off
+       *  (`VolumeError::DirectConnectionOff`, SMB-only), so the operation stopped, as after a
+       *  lost connection: what it had finished stays. Its own variant so the stopped state says
+       *  whose doing it was: ❌ never retried, and ❌ never carried on over the OS mount by itself.
+       */
+      | {
+          type: 'direct_connection_off'
+          path: string
+          // The share, named as its volume names itself.
+          volumeName: string
+        }
+      /**
        *  A delete waited out a dropped connection, and the item it was about to
        *  delete again no longer matches what its walk listed (another kind, or
        *  another size): someone put a different file there meanwhile. The delete
@@ -1945,11 +1963,11 @@ export const commands = {
        */
       | { type: 'cant_tell_if_same_file'; path: string }
       /**
-       *  The source changed while the copy read it (an S3 server-side copy saw
-       *  it replaced, or its stream delivered more or fewer bytes than its
-       *  declared length), so the copy landed nothing that could mix two
-       *  versions or miss a part. A move left the source in place. A retry
-       *  copies the version that's there now.
+       *  The source changed while the operation read it (an S3 server-side copy
+       *  saw it replaced, its stream delivered more or fewer bytes than its
+       *  declared length, or a compress met another size than it planned), so
+       *  nothing landed that could mix two versions or miss a part. A move left
+       *  the source in place. A retry reads the version that's there now.
        */
       | { type: 'source_changed'; path: string }
       /**
@@ -2084,6 +2102,21 @@ export const commands = {
           path: string
           // Where the complete copy is.
           landedAt: string
+          cause: WriteOperationError
+        }
+      /**
+       *  A delete took everything it could, and the folder at `path` is still there: the first one
+       *  that wouldn't go, the deepest where several do. The rest of the delete ran to its end before
+       *  this was reported, which is what the message has to say beside why the folder stayed.
+       */
+      | {
+          type: 'folder_stayed'
+          path: string
+          /**
+           *  The folder isn't empty: something arrived in it after the delete looked. Otherwise
+           *  `cause` says why, and keeps its own advice.
+           */
+          holdsItems: boolean
           cause: WriteOperationError
         }
       /**
