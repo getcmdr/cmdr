@@ -41,9 +41,9 @@ use std::pin::Pin;
 use std::sync::LazyLock;
 use std::sync::atomic::{AtomicI64, AtomicU64, AtomicUsize, Ordering};
 
-pub(crate) use cmdr_fs::testing::{
-    AppTestDir, TestDir, WedgedVolume, wait_until, wait_until_async, wait_until_async_while_moving,
-};
+#[cfg(all(test, unix))] // Its callers run on macOS and Linux only.
+pub(crate) use cmdr_fs::testing::wait_until_async_while_moving;
+pub(crate) use cmdr_fs::testing::{AppTestDir, TestDir, WedgedVolume, wait_until, wait_until_async};
 
 use crate::file_system::volume::{InMemoryVolume, ListingProgress, Volume, VolumeError};
 use cmdr_fs::entry::FileEntry;

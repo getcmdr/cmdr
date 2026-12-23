@@ -148,6 +148,7 @@ mod tests {
     use cmdr_about::text::ItemText;
 
     use super::*;
+    #[cfg(unix)]
     use crate::test_support::TestDir;
 
     fn card() -> AboutCard {

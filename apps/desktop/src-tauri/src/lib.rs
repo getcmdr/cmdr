@@ -8,12 +8,6 @@
 // platform-specific cfg mismatches, and the `use foo as _;` markers it needs
 // live in `crate_deps.rs`.
 #![warn(unused_crate_dependencies)]
-// The test build on Windows carries imports only the macOS and Linux cells use: they want sorting
-// per cell, a cleanup of its own.
-#![cfg_attr(
-    all(target_os = "windows", test),
-    expect(unused_imports, reason = "test imports only the macOS and Linux cells use")
-)]
 
 // An unknown target is one outside macOS, Linux, and Windows (`cmdr_host`, set by `build.rs`
 // through `cmdr-platform-cfg`). Windows is known: it fails, if it fails, at each platform seam

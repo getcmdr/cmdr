@@ -2,7 +2,9 @@
 
 use super::*;
 use cmdr_fs::app_path;
-use cmdr_fs::app_path::{AppName, PathArithmetic, is_escape};
+#[cfg(unix)]
+use cmdr_fs::app_path::is_escape;
+use cmdr_fs::app_path::{AppName, PathArithmetic};
 
 /// The app path a volume call gets for `text`, as text.
 fn typed(text: &str) -> String {

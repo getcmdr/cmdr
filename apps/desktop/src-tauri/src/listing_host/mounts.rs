@@ -22,6 +22,7 @@ impl MountTable for AppMountTable {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(unix)]
     use super::*;
 
     /// The real table answers for a temp folder, and with a local disk: a dev

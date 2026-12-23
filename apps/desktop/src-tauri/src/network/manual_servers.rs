@@ -827,7 +827,7 @@ pub use mounted::remember_mounted_servers;
 
 #[path = "manual_servers_reachability.rs"]
 mod reachability;
-#[cfg(test)]
+#[cfg(all(test, unix))]
 use reachability::unreachable_hint;
 pub use reachability::{UnreachableHint, check_reachability};
 

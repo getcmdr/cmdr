@@ -7,6 +7,7 @@
 //! fire: finishing at all is the proof.
 
 use super::*;
+#[cfg(unix)]
 use crate::file_system::git;
 use crate::file_system::volume::{InMemoryVolume, RoutedKind};
 use crate::ignore_poison::IgnorePoison;

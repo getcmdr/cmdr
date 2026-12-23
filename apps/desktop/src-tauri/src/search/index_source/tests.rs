@@ -11,6 +11,7 @@ use crate::search::engine::ResolvedScope;
 use crate::search::index::load_search_index;
 use crate::search::index_source::PathNamespace;
 use crate::search::seam::resolve_scope;
+#[cfg(unix)]
 use crate::test_support::TestDir;
 
 // ── canonicalize_scope_path ─────────────────────────────────────
