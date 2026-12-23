@@ -16,6 +16,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+use cmdr_fs::app_path::PathFlavor;
 use cmdr_search::query::{parse_scope, parse_size};
 use cmdr_search::run::{AnswerEnding, LiveAnswer, SearchRunError};
 use cmdr_search::translate::iso_date_to_timestamp;
@@ -220,7 +221,7 @@ impl Tool for SearchTool {
         // Parse scope if provided (routing to the owning volume happens in the host's run).
         let (include_paths, exclude_dir_names) = match request.scope.as_deref() {
             Some(scope) => {
-                let parsed = parse_scope(scope, seam.home_dir().as_deref());
+                let parsed = parse_scope(scope, seam.home_dir().as_deref(), PathFlavor::HOST);
                 (
                     (!parsed.include_paths.is_empty()).then_some(parsed.include_paths),
                     (!parsed.exclude_patterns.is_empty()).then_some(parsed.exclude_patterns),

@@ -195,6 +195,9 @@ volume's own (`C:/Users/x`, as `wire_path::anchored` reads it). Any other path o
 against `/Volumes/USB`, another device's URL) has no spelling there: `toVolumeRelativePath` answers `''`, so the box
 prefills empty, the target resolves to none, and a skipped dialog (`confirmation-skip.ts`) shows instead, ❌ never `/`
 (the volume's root) or the whole POSIX path (`anchor_at_root` hangs it off the root): both copy into the wrong folder.
+**Several items' folder (and a compress's archive) goes through the same reading** (`resolveTransferFolder`,
+`TransferDialog`'s `folderTarget`): a typed `D:\backup` turns its separators and lands on `D:`'s row; without it the
+backend got `D:\backup`, no app path, and refused. Every other text there stays the picked volume's to read.
 **Decision/Why the frontend picks the volume**: the picker, the probes, and the conflict scan re-run per keystroke
 against a volume id, and the volume list (`listedOsVolumeHolding`, shared with navigation) answers synchronously; the
 backend still has the last word, since `anchor_at_root` refuses every drive, share, or scheme path off the volume it's

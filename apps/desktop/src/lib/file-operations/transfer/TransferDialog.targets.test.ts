@@ -76,6 +76,31 @@ describe('a `~` target on Windows', () => {
   })
 })
 
+describe('a typed Windows folder for several items', () => {
+  // #1118: only a single item's target went through the path grammar, so the backend got
+  // `C:\\backup\\x`, which is no app path, and refused the copy.
+  it.each(['copy', 'move'] as const)('sends a %s an app path', async (operationType) => {
+    onTestFinished(withPlatform('windows'))
+    getHomeFolderMock.mockResolvedValueOnce('C:/Users/test')
+    const onConfirm = vi.fn<ConfirmFn>()
+    const target = mountDialog({
+      operationType,
+      sourcePaths: ['C:/Users/test/a.txt', 'C:/Users/test/b.txt'],
+      sourceFolderPath: 'C:/Users/test',
+      destinationPath: 'C:/Users/test/dest',
+      onConfirm,
+    })
+    await flushMicrotasks()
+    const input = pathInput(target)
+    input.value = 'C:\\backup\\x'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    await tick()
+    confirmButton(target).click()
+    await flushMicrotasks()
+    expect(onConfirm).toHaveBeenCalledWith(expect.objectContaining({ destination: 'C:/backup/x', volumeId: 'root' }))
+  })
+})
+
 describe('complete single-copy target', () => {
   it.each(['copy', 'move'] as const)('shows the original name in the %s target', async (operationType) => {
     const target = mountDialog({ operationType, sourcePaths: ['/Users/test/notes.txt'] })
