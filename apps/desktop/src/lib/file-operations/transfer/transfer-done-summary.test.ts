@@ -37,6 +37,10 @@ describe('doneSkippedLine', () => {
     expect(doneSkippedLine(event({ filesSkipped: 1 }))).toBe('Skipped 1 file that already existed')
   })
 
+  it('counts a synchronize run’s skips, never as files that already existed', () => {
+    expect(doneSkippedLine(event({ operationType: 'sync', filesSkipped: 2 }))).toBe('2 skipped')
+  })
+
   it('says nothing about skips that didn’t happen', () => {
     expect(doneSkippedLine(event({ filesSkipped: 0 }))).toBeNull()
   })

@@ -28,7 +28,7 @@
 
 import { offersAskFinder } from '../delete/ask-finder'
 import { formatNumber } from '#lib/file-explorer/selection/selection-info-utils.js'
-import { formatConjunctionList } from '#lib/intl/list-format.js'
+import { formatConjunctionList, formatUnitList } from '#lib/intl/list-format.js'
 import { joinSentences } from '#lib/intl/sentence-join.js'
 import type { MessageKey } from '#lib/intl/keys.gen.js'
 import { tString } from '#lib/intl/messages.svelte.js'
@@ -323,6 +323,22 @@ function composeOutcome(input: TransferCompleteToastInput): string {
   // Compress packs sources into ONE new zip and never skips, so it gets its own
   // dedicated wording rather than the copy/move "Copied/Moved" verb select.
   if (operationType === 'compress') return composeCompressOutcome(fileCount, folderCount, filesProcessed)
+
+  // A synchronize run copies and deletes both ways, and a zip edit rewrites one file: neither is
+  // the copy or move the wording below knows, and neither skips only what's "already at the target".
+  if (operationType === 'sync' || operationType === 'archive_edit') {
+    const done = tString('fileOperations.transferProgress.titleDone', {
+      type: operationType,
+      count: Math.max(0, filesProcessed - filesSkipped),
+      countText: formatNumber(Math.max(0, filesProcessed - filesSkipped)),
+    })
+    if (filesSkipped <= 0) return done
+    const skipped = tString('fileOperations.transferTree.skippedCount', {
+      count: filesSkipped,
+      countText: formatNumber(filesSkipped),
+    })
+    return formatUnitList([done, skipped])
+  }
 
   const verb = verbParam(operationType)
 

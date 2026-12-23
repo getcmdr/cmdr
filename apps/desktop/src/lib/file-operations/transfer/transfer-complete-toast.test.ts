@@ -20,6 +20,19 @@ afterAll(() => {
 })
 
 describe('composeTransferCompleteToast', () => {
+  it('says a synchronize synchronized, and never that it moved files or that a skipped one was there already', () => {
+    const run = { operationType: 'sync' as const, filesProcessed: 4 }
+    expect(composeTransferCompleteToast({ ...run, filesSkipped: 0 })).toBe('Synchronized 4 files')
+    expect(composeTransferCompleteToast({ ...run, filesSkipped: 1 })).toBe('Synchronized 3 files, 1 skipped')
+    expect(composeTransferCompleteToast({ ...run, filesSkipped: 4 })).toBe('Nothing synchronized, 4 skipped')
+  })
+
+  it('says a zip edit is done, and never that it moved files', () => {
+    expect(composeTransferCompleteToast({ operationType: 'archive_edit', filesProcessed: 4, filesSkipped: 0 })).toBe(
+      'Done',
+    )
+  })
+
   describe('copy with selection split (fileCount / folderCount available)', () => {
     it('files only, all copied', () => {
       expect(

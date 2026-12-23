@@ -45,6 +45,13 @@ export function doneSkippedLine(event: WriteCompleteEvent): string | null {
       countText: formatInteger(event.filesSkipped),
     })
   }
+  // A synchronize run skips for many reasons, and a file that was there already isn't one of them.
+  if (event.operationType === 'sync') {
+    return tString('fileOperations.transferTree.skippedCount', {
+      count: event.filesSkipped,
+      countText: formatInteger(event.filesSkipped),
+    })
+  }
   return tString('fileOperations.transferProgress.doneSkipped', {
     count: event.filesSkipped,
     countText: formatInteger(event.filesSkipped),
