@@ -665,6 +665,7 @@ async fn a_staged_rename_plan_freezes_each_rows_creation_snapshot() {
         "root",
         volume,
         &mut draft.rows,
+        true,
         &crate::tools::suggestions::snapshot::snapshot_deadline(),
     )
     .await;

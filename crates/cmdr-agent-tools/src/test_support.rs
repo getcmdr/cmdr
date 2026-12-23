@@ -54,6 +54,7 @@ pub(crate) fn shaping() -> Shaping<'static> {
         days: &DAYS,
         names: names(),
         folders_first: true,
+        links: crate::read::listing::LinkRows::Followed,
     }
 }
 

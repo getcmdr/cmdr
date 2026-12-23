@@ -189,15 +189,24 @@ fn evidence_reason(rejections: &[EvidenceRejection]) -> String {
     )
 }
 
+/// Who proposes a plan, as far as staging it goes.
+#[derive(Debug, Clone, Copy)]
+pub struct Proposer {
+    /// Who the proposal records.
+    pub initiator: Initiator,
+    /// `ToolCtx::reads_through_links`.
+    pub reads_through_links: bool,
+}
+
 pub async fn dispatch<R: Runtime>(
     app: &AppHandle<R>,
     scope: EvidenceScope,
-    proposer: Initiator,
+    proposer: Proposer,
     call_id: &str,
     params: &Value,
 ) -> RenameDispatchOutcome {
-    let outcome = match build_draft(app, scope, params).await {
-        Ok(draft) => stage_draft(app, scope, proposer, &draft),
+    let outcome = match build_draft(app, scope, proposer, params).await {
+        Ok(draft) => stage_draft(app, scope, proposer.initiator, &draft),
         Err(refusal) => Err(refusal),
     };
     match outcome {
@@ -270,7 +279,10 @@ pub async fn execute_propose_rename_plan<R: Runtime>(app: &AppHandle<R>, ctx: &T
     let outcome = dispatch(
         app,
         EvidenceScope::NoThread,
-        ctx.caller().initiator(),
+        Proposer {
+            initiator: ctx.caller().initiator(),
+            reads_through_links: ctx.reads_through_links(),
+        },
         "registry",
         params,
     )
@@ -412,6 +424,7 @@ fn join_clauses(clauses: &[String]) -> String {
 async fn build_draft<R: Runtime>(
     app: &AppHandle<R>,
     evidence_scope: EvidenceScope,
+    proposer: Proposer,
     params: &Value,
 ) -> Result<RenameDraft, ProposalRefusal> {
     let facts = crate::location::facts::now().await;
@@ -427,6 +440,7 @@ async fn build_draft<R: Runtime>(
         ledger,
         evidence_scope,
         |volume_id| volumes.get(volume_id),
+        proposer.reads_through_links,
         &crate::tools::suggestions::snapshot::snapshot_deadline(),
     )
     .await
@@ -442,6 +456,7 @@ pub(super) async fn check_plan(
     ledger: &ImageFactsLedger,
     evidence_scope: EvidenceScope,
     volume_for: impl Fn(&str) -> Option<Arc<dyn Volume>>,
+    reads_through_links: bool,
     deadline: &Deadline,
 ) -> Result<RenameDraft, ProposalRefusal> {
     let (mut draft, mut rejected) = plan_draft(params, facts, ledger, evidence_scope)?;
@@ -451,7 +466,8 @@ pub(super) async fn check_plan(
             "The volume disconnected while the plan was being checked. Call list_volumes, then send the plan again.",
         )
     })?;
-    let found = super::sources::check_sources(&draft.volume_id, volume, &mut draft.rows, deadline).await;
+    let found =
+        super::sources::check_sources(&draft.volume_id, volume, &mut draft.rows, reads_through_links, deadline).await;
     rejected.rows.extend(found);
     if rejected.is_empty() {
         Ok(draft)

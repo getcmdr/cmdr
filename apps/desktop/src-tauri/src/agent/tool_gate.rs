@@ -22,7 +22,7 @@ use crate::agent::types::TurnOrigin;
 use crate::tools::error_codes::INVALID_PARAMS;
 use crate::tools::policy::{CallFacts, Refusal, Verdict, admit};
 use crate::tools::propose::evidence::EvidenceScope;
-use crate::tools::propose::rename::{RenameDispatchOutcome, RenameProposalSnapshot};
+use crate::tools::propose::rename::{Proposer, RenameDispatchOutcome, RenameProposalSnapshot};
 use crate::tools::{Access, Caller, ToolCtx, ToolError, execute_tool, meta, tool_access, validate_params};
 
 /// What a tool call knows about the turn it runs in: who started it, for the gate, and the
@@ -303,8 +303,11 @@ async fn route_call<R: Runtime>(
         let RenameDispatchOutcome { result, proposal } = crate::tools::propose::rename::dispatch(
             app,
             scope,
-            // The turn's own caller, as every other tool's context carries it.
-            Caller::Agent { origin: turn.origin }.initiator(),
+            // The turn's own caller, as every other tool's context carries it. No scope limits it.
+            Proposer {
+                initiator: Caller::Agent { origin: turn.origin }.initiator(),
+                reads_through_links: true,
+            },
             &call.call_id,
             &arguments,
         )

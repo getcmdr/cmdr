@@ -72,6 +72,8 @@ pub enum SourceStat {
         /// A folder, as the volume says. Its own field because `size: None` also means a file
         /// whose volume reports no size, and a rename plan must refuse a folder for certain.
         is_directory: bool,
+        /// A link, whatever it leads to: `is_directory` then says what's behind it.
+        is_link: bool,
     },
     /// The volume says there's nothing at that path.
     Missing,
@@ -174,6 +176,7 @@ fn classify(answer: Result<cmdr_fs::entry::FileEntry, VolumeError>) -> SourceSta
             modified: entry.modified_at.map(|at| at as i64),
             inode: entry.inode,
             is_directory: entry.is_directory,
+            is_link: entry.is_symlink,
         },
         Err(VolumeError::NotFound(_)) => SourceStat::Missing,
         Err(e) => {

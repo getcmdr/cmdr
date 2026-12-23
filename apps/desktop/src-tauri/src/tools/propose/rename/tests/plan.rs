@@ -374,7 +374,7 @@ async fn a_missing_file_on_a_remote_volume_stays_in_the_plan() {
         draft_row("/scans/invented.pdf", "b.pdf", EvidenceSource::Filename, "the old name"),
     ];
 
-    let rejections = check_sources("testshare", Arc::new(share), &mut rows, &ten_seconds()).await;
+    let rejections = check_sources("testshare", Arc::new(share), &mut rows, true, &ten_seconds()).await;
 
     assert!(
         rejections.is_empty(),
@@ -407,7 +407,7 @@ async fn every_source_missing_or_a_folder_refuses_by_row_in_one_answer() {
         draft_row("/scans/x.pdf", "a.pdf", EvidenceSource::Filename, "the old name"),
         draft_row("/scans/2026", "b", EvidenceSource::Filename, "the old name"),
     ];
-    let rejections = check_sources("testshare", share.clone(), &mut gone, &ten_seconds()).await;
+    let rejections = check_sources("testshare", share.clone(), &mut gone, true, &ten_seconds()).await;
     assert_eq!(
         named(&rejections),
         [
@@ -421,7 +421,7 @@ async fn every_source_missing_or_a_folder_refuses_by_row_in_one_answer() {
         draft_row("/scans/2026", "b", EvidenceSource::Filename, "the old name"),
         draft_row("/scans/x.pdf", "c.pdf", EvidenceSource::Filename, "the old name"),
     ];
-    let rejections = check_sources("testshare", share, &mut with_a_file, &ten_seconds()).await;
+    let rejections = check_sources("testshare", share, &mut with_a_file, true, &ten_seconds()).await;
     assert_eq!(
         named(&rejections),
         [("/scans/2026", RowProblem::Folder)],
@@ -442,7 +442,7 @@ async fn nothing_found_under_a_snapshot_view_says_it_is_a_backup() {
         "the old name",
     )];
 
-    let rejections = check_sources("root", disk, &mut rows, &ten_seconds()).await;
+    let rejections = check_sources("root", disk, &mut rows, true, &ten_seconds()).await;
 
     assert_eq!(
         named(&rejections),
@@ -472,7 +472,14 @@ async fn a_dead_mount_costs_the_deadline_and_refuses_its_rows_as_unreachable() {
     ];
     let started = std::time::Instant::now();
 
-    let rejections = check_sources("attic", dead, &mut rows, &Deadline::new(Duration::from_millis(300))).await;
+    let rejections = check_sources(
+        "attic",
+        dead,
+        &mut rows,
+        true,
+        &Deadline::new(Duration::from_millis(300)),
+    )
+    .await;
 
     assert!(
         started.elapsed() < Duration::from_secs(5),
@@ -502,7 +509,14 @@ async fn a_dead_share_never_starves_a_plan_on_another_volume() {
             )
         })
         .collect();
-    let _ = check_sources("attic", dead, &mut stuck, &Deadline::new(Duration::from_millis(200))).await;
+    let _ = check_sources(
+        "attic",
+        dead,
+        &mut stuck,
+        true,
+        &Deadline::new(Duration::from_millis(200)),
+    )
+    .await;
 
     let disk = InMemoryVolume::new("Macintosh HD");
     disk.create_file(app_path!("/Users/test_user_3/a.pdf"), b"here")
@@ -518,6 +532,7 @@ async fn a_dead_share_never_starves_a_plan_on_another_volume() {
         "root",
         Arc::new(disk),
         &mut rows,
+        true,
         &Deadline::new(Duration::from_secs(2)),
     )
     .await;
@@ -551,6 +566,7 @@ async fn the_whole_check_stages_a_good_plan_and_refuses_a_bad_one_in_one_answer(
         &ImageFactsLedger::default(),
         THREAD,
         volume_for,
+        true,
         &ten_seconds(),
     )
     .await
@@ -568,6 +584,7 @@ async fn the_whole_check_stages_a_good_plan_and_refuses_a_bad_one_in_one_answer(
         &ImageFactsLedger::default(),
         THREAD,
         volume_for,
+        true,
         &ten_seconds(),
     )
     .await
