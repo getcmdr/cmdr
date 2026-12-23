@@ -1152,14 +1152,18 @@ wait for: the request is served immediately and reported as `Started`. **The two
 states**; neither supersedes the other, and ❌ don't "fix" the phased route into a deferral. Anchor:
 `cover::cold_drive_tests::rescans::a_rescan_during_the_phased_window_starts_the_machine_under_a_live_walk`.
 
-An AUTOMATIC trigger needs nothing more than the refusal: a journal gap and a coalesced anchor both recur on their own,
-and nobody is watching a button for them. `manager::perform_registry_rescan` therefore logs and moves on.
+An AUTOMATIC trigger remembers its refusal too. `manager::perform_registry_rescan` takes the volume's watcher and live
+loop down before it asks, so its trigger (a dropped event, a replay that couldn't roll forward, a coalesced anchor)
+can't recur: logging and moving on left a drive that read `Fresh` with nothing hearing its changes, so a file deleted
+after that stayed in search and in folder sizes for the session. It waits as a start does (§ "A start waits the same
+way"), stale until its walk runs. Anchor:
+`cover::cold_drive_tests::off_on::an_automatic_rescan_that_meets_a_walk_runs_when_it_ends`.
 
-A MANUAL one is different. Ground is held for seconds to minutes (a cover walk) or longer (a scan), the person who
-clicked "Rescan now" (or "Turn on indexing" on a volume a search built an index for) can't see when it lets go, and
-telling them to click again puts the scheduling on the one participant who can't observe the schedule. So
-`state::force_scan` — the entry point behind both buttons — records EITHER claim refusal in the claim table and answers
-the matching `RescanOutcome`, which reaches the frontend as `StartOutcome::DeferredUntilSearchEnds` or
+A MANUAL one is remembered for the person behind it. Ground is held for seconds to minutes (a cover walk) or longer (a
+scan), the person who clicked "Rescan now" (or "Turn on indexing" on a volume a search built an index for) can't see
+when it lets go, and telling them to click again puts the scheduling on the one participant who can't observe the
+schedule. So `state::force_scan` — the entry point behind both buttons — records EITHER claim refusal in the claim table
+and answers the matching `RescanOutcome`, which reaches the frontend as `StartOutcome::DeferredUntilSearchEnds` or
 `DeferredUntilScanEnds` and becomes a toast that promises the scan.
 
 ⚠️ **A click during a running scan really does queue a SECOND full walk**, and that is the intent: the run in flight was

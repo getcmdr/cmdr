@@ -393,3 +393,36 @@ fn a_stopped_walk_whose_drive_left_reports_nothing_either() {
     let kinds = drive.events.kinds_for(drive.volume_id);
     assert_eq!(kinds[reported..], [] as [IndexEventKind; 0], "nothing after the stop");
 }
+
+/// A rescan the index asks for itself (a watcher that dropped events, a replay that couldn't
+/// roll forward) takes the drive's watch down first. Meeting another walk, it waits for that
+/// one like any other, and until then the drive doesn't pass for current: nothing hears its
+/// changes, so a file deleted meanwhile would stay in search.
+#[test]
+fn an_automatic_rescan_that_meets_a_walk_runs_when_it_ends() {
+    let drive = an_indexed_drive("cover-off-on-automatic-rescan-test");
+    let scans = drive.scans_started();
+    let searching = Claim::take(
+        drive.volume_id,
+        vec![drive.path("scope")],
+        Holder::a_walk(CancellationToken::new(), WalkFor::TheUser),
+    );
+
+    crate::indexing::host::runtime::block_on(crate::indexing::lifecycle::manager::perform_registry_rescan(
+        drive.volume_id,
+        "watcher overflow",
+    ));
+    assert_eq!(drive.scans_started(), scans, "nothing walks the drive under the search");
+    assert_ne!(
+        state::get_freshness(drive.volume_id),
+        Some(Freshness::Fresh),
+        "and nothing watches it, so nothing may call it current"
+    );
+
+    release_ground(
+        drive.volume_id,
+        &crate::indexing::watch::branches::live_for(drive.volume_id),
+        searching,
+    );
+    wait_for_a_finished_walk(&drive, scans + 1);
+}
