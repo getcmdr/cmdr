@@ -2,6 +2,7 @@
 //! `/run/user/<uid>/gvfs/`, which never reaches the mount table. Apart from `smb.rs`, which only
 //! parses, so the parser needn't know how a volume ID is minted.
 
+use super::gvfs_shares;
 use super::ids::volume_id_for_mount;
 use super::smb::parse_gvfs_smb_dirname;
 use super::{LocationCategory, LocationInfo};
@@ -37,40 +38,41 @@ pub(super) fn gvfs_share_location(path: String, share: String) -> LocationInfo {
     }
 }
 
-/// Discover GVFS-mounted SMB shares as network locations.
+/// The GVFS SMB shares as network locations, none where GVFS isn't running.
 ///
-/// Scans `/run/user/<uid>/gvfs/` for `smb-share:*` directories. Each one
-/// becomes a `Network` location. Skips silently if the GVFS directory
-/// doesn't exist (non-GNOME systems).
+/// ❗ Never waits on a frozen `gvfsd-fuse` or a dead server: the volume list and the startup sweep
+/// come through here, and a restored tab waits for the sweep. So the folder is read under a limit,
+/// with what the watch last saw behind it, and ❌ no share is probed: a `stat` on one goes to its
+/// server. A share whose server is gone keeps its row, as on macOS.
 pub(super) fn get_network_mounts() -> Vec<LocationInfo> {
-    // SAFETY: `getuid` reads the process's real UID; always safe, no args or pointers.
-    let uid = unsafe { libc::getuid() };
-    let gvfs_dir = format!("/run/user/{uid}/gvfs");
-    let gvfs_path = crate::volumes::os_mount_path(&gvfs_dir);
+    locations_of(gvfs_shares::mounted().unwrap_or_else(gvfs_shares::last_listed))
+}
 
-    if !gvfs_path.is_dir() {
-        return Vec::new();
-    }
-
-    let entries = match cmdr_fs::dir_read::read_dir(gvfs_path) {
-        Ok(entries) => entries,
-        Err(_) => return Vec::new(),
-    };
-
-    let mut mounts = Vec::new();
-    for entry in entries.flatten() {
-        let name = entry.file_name();
-        let dirname = name.to_string_lossy();
-        if let Some(gvfs) = parse_gvfs_smb_dirname(&dirname) {
-            let path = entry.path().to_string_lossy().to_string();
-            // Skip inaccessible entries (hung FUSE mount)
-            if !entry.path().is_dir() {
-                continue;
-            }
-            mounts.push(gvfs_share_location(path, gvfs.share));
-        }
-    }
-
+fn locations_of(share_roots: impl IntoIterator<Item = String>) -> Vec<LocationInfo> {
+    let mut mounts: Vec<LocationInfo> = share_roots
+        .into_iter()
+        .filter_map(|path| {
+            let gvfs = parse_gvfs_smb_dirname(path.rsplit_once('/')?.1)?;
+            Some(gvfs_share_location(path, gvfs.share))
+        })
+        .collect();
     mounts.sort_by_key(|m| m.name.to_lowercase());
     mounts
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Neither share exists, so a probe of them would leave the list empty, and a probe of one
+    /// whose server is gone would hold it up for as long as the server stays quiet.
+    #[test]
+    fn a_share_is_listed_by_its_name_without_being_probed() {
+        let shares = ["share=videos", "share=Photos,user=test_user_1"]
+            .map(|share| format!("/run/user/1000/gvfs/smb-share:server=testnas.local,{share}"));
+        let locations = locations_of(shares);
+        let names: Vec<&str> = locations.iter().map(|location| location.name.as_str()).collect();
+        assert_eq!(names, ["Photos", "videos"]);
+        assert!(locations.iter().all(|location| location.is_ejectable));
+    }
 }
