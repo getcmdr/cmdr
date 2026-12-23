@@ -80,16 +80,12 @@ pub fn report_error(target: &str, site: LogSite, message: &str, backtrace: &dyn 
             .build(),
     );
     log::debug!(
-        target: BACKTRACE_TARGET,
+        target: crate::logging::BACKTRACE_TARGET,
         // allowed-log-private: `target` is the log target, not a user value
         "Backtrace for [{target}] {message}:\n{backtrace}",
     );
     super::auto_dispatcher::on_error_logged(target, message);
 }
-
-/// The target of the debug record carrying a [`report_error`]'s backtrace. The storm watchdog
-/// keeps or drops it with the error line it follows (`logging::storm_watch`).
-pub(crate) const BACKTRACE_TARGET: &str = "cmdr_lib::error_reporter::backtrace";
 
 /// Where a [`log_error!`] was written, so its record names that line rather than [`report_error`]'s.
 #[derive(Debug, Clone, Copy)]

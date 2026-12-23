@@ -22,6 +22,7 @@
 mod coalesce;
 pub mod dispatch;
 mod live_storage;
+pub mod log_level_overrides;
 pub(crate) mod provenance;
 pub mod ram_gauge;
 pub(crate) mod rotating_file;
@@ -35,6 +36,10 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 #[cfg(test)]
 mod tests;
+
+/// The target of the debug record carrying an `error_reporter::report_error`'s backtrace. The storm
+/// watchdog keeps or drops it with the error line it follows ([`storm_watch`]).
+pub(crate) const BACKTRACE_TARGET: &str = "cmdr_lib::error_reporter::backtrace";
 
 static LOG_DIR: OnceLock<PathBuf> = OnceLock::new();
 static KEEP_COUNT: AtomicUsize = AtomicUsize::new(0);
