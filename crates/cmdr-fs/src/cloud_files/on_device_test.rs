@@ -158,3 +158,54 @@ fn downloads_are_off_only_while_a_file_is_open() {
     drop(open);
     assert_eq!(platform::downloads_policy(), before);
 }
+
+/// However the read ends, the thread runs somebody else's work next, and a neighbour's reads were
+/// never touched.
+#[cfg(target_os = "macos")]
+#[test]
+fn downloads_come_back_after_a_failure_and_a_panic_and_never_go_off_elsewhere() {
+    let dir = tempfile::tempdir().expect("a scratch dir");
+    let file = dir.path().join("photo.png");
+    std::fs::write(&file, b"x").expect("a plain file");
+    let before = platform::downloads_policy();
+    assert_ne!(before, platform::DOWNLOADS_OFF, "or this proves nothing");
+
+    assert!(SystemFiles.open(&dir.path().join("gone.png")).is_err());
+    assert_eq!(platform::downloads_policy(), before, "after an open that failed");
+
+    let failed = read_on_device(&SystemFiles, &file, |_| Err::<(), _>(io::Error::other("a bad read")));
+    assert!(matches!(failed, Err(NotRead::Failed(_))));
+    assert_eq!(platform::downloads_policy(), before, "after a read that failed");
+
+    let panicked = std::panic::catch_unwind(|| read_on_device(&SystemFiles, &file, |_| -> io::Result<()> { panic!() }));
+    assert!(panicked.is_err());
+    assert_eq!(platform::downloads_policy(), before, "after a panic");
+
+    let elsewhere = read_on_device(&SystemFiles, &file, |_| {
+        // Asking about a second file while the first is open must leave them off.
+        assert_eq!(SystemFiles.place_of(&file), BytesPlace::OnDevice);
+        assert_eq!(platform::downloads_policy(), platform::DOWNLOADS_OFF);
+        Ok(std::thread::spawn(platform::downloads_policy)
+            .join()
+            .expect("the neighbour"))
+    });
+    assert_eq!(elsewhere.expect("read"), before, "a neighbour's own policy");
+}
+
+/// A tile's read holds the file open for a moment, and the person can rename or delete it in that
+/// moment (Windows refuses both over a handle that doesn't share them).
+#[test]
+fn a_file_being_read_can_still_be_renamed_and_deleted() {
+    let dir = tempfile::tempdir().expect("a scratch dir");
+    let (file, renamed) = (dir.path().join("photo.png"), dir.path().join("renamed.png"));
+    std::fs::write(&file, b"picture").expect("a plain file");
+    let bytes = read_on_device(&SystemFiles, &file, |open| {
+        std::fs::rename(&file, &renamed)?;
+        std::fs::remove_file(&renamed)?;
+        let mut bytes = Vec::new();
+        open.read_to_end(&mut bytes)?;
+        Ok(bytes)
+    });
+    assert_eq!(bytes.expect("the read goes on"), b"picture");
+    assert!(!renamed.exists());
+}

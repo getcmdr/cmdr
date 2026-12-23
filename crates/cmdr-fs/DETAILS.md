@@ -680,9 +680,9 @@ must never make a cloud provider download it. The rule: ask where the bytes are,
   `false` for a file it can't read. ❌ So never gate an open on it. The caller hears `NotRead::OnlineOnly` or
   `NotRead::Unknown`, and only the first may wear a cloud badge.
 - **The second ask closes the race** with a provider that frees the file in between. On Windows an open handle blocks
-  the freeing (`ERROR_CLOUD_FILE_IN_USE`), so what's here once the file is open stays for the read. ❌ Don't lean on
-  `FILE_FLAG_OPEN_NO_RECALL`: it covers the open, and reads through it have been reported to download anyway (public
-  reports read 2026-12-23, not tried here).
+  the freeing (`ERROR_CLOUD_FILE_IN_USE`), so what's here once the file is open stays for the read. Renaming and
+  deleting still work over that handle, which shares both. ❌ Don't lean on `FILE_FLAG_OPEN_NO_RECALL`: it covers the
+  open, and reads through it have been reported to download anyway (public reports read 2026-12-23, not tried here).
 - **On macOS nothing holds the file**, so `SystemFiles` turns downloads off for the thread while the file is open
   (`setiopolicy_np`, `IOPOL_TYPE_VFS_MATERIALIZE_DATALESS_FILES`, Apple's TN3150): a read of a stub answers `EDEADLK`,
   which comes back as `OnlineOnly`. The policy is the thread's, and pool threads run other work next, so its guard puts
