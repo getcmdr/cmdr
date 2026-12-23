@@ -439,7 +439,7 @@ impl OperationJournal for WriterJournal {
                 Some(first_seq)
             }
             Err(e) => {
-                log::warn!(target: "operation_log", "{op_id} records its rows after their writes from here on: {e}");
+                log::warn!(target: "operation_log", "couldn't record ahead of a write, so from here on each row follows its own ({op_id}): {e}");
                 accum.records_after = true;
                 None
             }
