@@ -391,7 +391,7 @@ every name (`name_decode.rs`, for both formats):
     does.
   - No name holds one language's accents next to an ASCII letter (`Tromsø`), so a tar of mixed encodings keeps the names
     that read right.
-  - Every name decodes cleanly, so no two rows merge under U+FFFD.
+  - Every name decodes cleanly, so none lists with U+FFFD.
 - **Measured** with `chardetng` 0.1.17 on 2026-12-23, over the word lists of Ubuntu 24.04 (`w*` and `hunspell-*`
   packages, 12 Western European languages plus Hungarian, Polish, Czech, Turkish, and Vietnamese), alone and in tars of
   two and four, some three million tars: none that read right without the detector reads wrong with it. `chardetng`
@@ -409,7 +409,7 @@ every name (`name_decode.rs`, for both formats):
   | Big5, Chinese           | 19%    | 70%     | 95%      |
   | EUC-JP, Japanese        | 68%    | 100%    | 100%     |
 
-- **Known limits of the choice**, each name still its own row:
+- **Known limits of the choice**:
   - A tar whose only Japanese names are half-width katakana or rarer kanji reads as Windows-1252, and a Windows-1252
     curly quote before a letter (`Don\x92t`) can still read as Shift_JIS.
   - The Shift_JIS check runs first, so names that use bytes `81` to `9F` can read as Japanese when they all happen to be
@@ -419,7 +419,16 @@ every name (`name_decode.rs`, for both formats):
     and so can a lone Greek one (`έγγραφο`, windows-1253, reads as `нууёсія`).
   - Names in any other encoding (Polish, Hungarian, Turkish, Greek, and Vietnamese code pages) read as Windows-1252.
   - A short EUC-JP name can be valid UTF-8, and stays that: `表` is `C9 BD`, also `ɽ`.
-- **Known limit**: a tar holding both a UTF-8 `é` and a raw byte that decodes to `é` collapses the two into one row.
+- **Two files never share a row** (`name_decode::keep_apart`). Decoding can give two names one path: a raw `\xE9` beside
+  a UTF-8 `é`, or the two spellings Shift_JIS, GBK, Big5, and EUC-JP have for some characters (`€` is `80` and `A2 E3`
+  in GBK; windows-1252, the Cyrillic encodings, and EUC-KR have none, checked over every byte sequence of `encoding_rs`
+  0.8.44, 2026-12-23). The tree keeps one row per path, so the other file would vanish from the listing and from an
+  extract. It's numbered instead (`é (1).txt`), names that were text already keeping theirs. The same bytes twice stay
+  one row: that's a tar holding two versions of a file. Folders that decode alike merge, which loses nothing. It costs
+  nothing in an archive whose names are all UTF-8, and it holds hashes, not paths, up to the tree's own node cap.
+- **Decoding never makes a separator**: where a name reads cleanly, no character that takes a non-ASCII byte is an ASCII
+  one in any of these encodings (same check). The sanitizer sees the decoded name either way, so a `\` or a `..` in it
+  is judged as text.
 
 ## Entry times (zip): a DOS-only time is the writer's wall clock (`zip_times.rs`)
 
@@ -814,9 +823,10 @@ subtree's files, and round-trips a later chunk-spanning member.
 `tar_names_test.rs` pins tar names that aren't UTF-8, on a plain tar and a `.tar.gz`: two Latin-1 names apart with their
 own bytes, UTF-8 names unchanged beside one, a folder's children, a lone Latin-1 name never read as Japanese, one
 plainly Japanese name settling the rest, a Shift_JIS trail byte that's a `\`, GNU long-name and pax `path` records,
-sidecar pairing, and a traversal still quarantined. `tar_encodings_test.rs` pins the recognized encodings on tars GNU
-tar wrote (`test-fixtures/tar-names/`, listing, reads, and the one-pass extract), and that no name in `name_lists.rs`
-that reads right without the detector reads wrong with it.
+sidecar pairing, a traversal still quarantined, and two names that decode alike (more of that in `name_decode_test.rs`).
+`tar_encodings_test.rs` pins the recognized encodings on tars GNU tar wrote (`test-fixtures/tar-names/`, listing, reads,
+and the one-pass extract), and that no name in `name_lists.rs` that reads right without the detector reads wrong with
+it.
 
 `format_test.rs` decodes what the real CLIs wrote (`test-fixtures/compressed/`, provenance on
 `test_fixtures::COMPRESSED_NOTES`) through every codec, concatenations included, plus zstd's skippable frame, bad

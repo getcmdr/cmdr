@@ -284,6 +284,33 @@ async fn a_name_flagged_utf8_that_isnt_reads_in_the_cabinets_code_page() {
     );
 }
 
+/// Two files whose names decode alike: neither may vanish from an extract.
+#[tokio::test]
+async fn a_name_that_decodes_to_a_flagged_one_keeps_a_row_of_its_own() {
+    let cab = cab_archive(
+        &one_folder(
+            CabFixtureMethod::Stored,
+            vec![
+                CabFixtureFile {
+                    name: b"caf\xE9.txt",
+                    ..CabFixtureFile::new("", b"code page")
+                },
+                CabFixtureFile {
+                    attributes: 0xA0,
+                    ..CabFixtureFile::new("café.txt", b"flagged")
+                },
+            ],
+        ),
+        &CabFixtureOptions::default(),
+    );
+    let (index, source) = index_of(&cab).expect("parses");
+    let extracted = as_text(extract_all(&index, source, "").await.expect("extracts"));
+    assert_eq!(
+        extracted,
+        [("café (1).txt", "code page"), ("café.txt", "flagged")].map(|(name, data)| (name.into(), data.into()))
+    );
+}
+
 /// A name whose flag is wrong has no say in how the files without the flag read.
 #[test]
 fn a_wrong_utf8_flag_leaves_the_other_names_as_they_were() {

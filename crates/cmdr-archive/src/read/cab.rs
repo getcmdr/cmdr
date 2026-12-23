@@ -277,7 +277,7 @@ pub(super) fn parse_in(
         .iter()
         .map(|file| entry(file, &continuity, zone))
         .collect::<Result<Vec<_>, _>>()?;
-    decode_file_names(files, &mut entries);
+    decode_file_names(files, &mut entries)?;
     let layout = CabLayout {
         folders: folders.into(),
         data_reserve: header.data_reserve,
@@ -291,7 +291,7 @@ pub(super) fn parse_in(
 ///
 /// A file that says UTF-8 and isn't goes with the rest: gcab flags every name
 /// outside ASCII, whatever its bytes are.
-fn decode_file_names(files: Vec<CabFile>, entries: &mut [(RawEntry, CabMember)]) {
+fn decode_file_names(files: Vec<CabFile>, entries: &mut [(RawEntry, CabMember)]) -> Result<(), ArchiveError> {
     let says_utf8 = |file: &CabFile| file.attributes & ATTR_NAME_IS_UTF != 0;
     let is_utf8 = |file: &CabFile| std::str::from_utf8(&file.name).is_ok();
     let others_are_utf8 = files.iter().all(|file| says_utf8(file) || is_utf8(file));
@@ -306,7 +306,7 @@ fn decode_file_names(files: Vec<CabFile>, entries: &mut [(RawEntry, CabMember)])
             });
         }
     }
-    decode_names(entries, &undecoded);
+    decode_names(entries, &undecoded)
 }
 
 /// One record at `offset`, read through the window until `parse` has the bytes

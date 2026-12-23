@@ -120,6 +120,20 @@ async fn read(index: &ArchiveIndex, source: &Arc<dyn ArchiveByteSource>, inner: 
     bytes
 }
 
+/// Every file the one-pass extract of `root` delivers, in order, with its bytes.
+async fn extracted(index: &ArchiveIndex, source: Arc<dyn ArchiveByteSource>, root: &str) -> Vec<(String, Vec<u8>)> {
+    let mut extract = index.open_subtree_extract(root, source, None, &Runtime::current());
+    let mut got = Vec::new();
+    while let Some(member) = extract.next_member().await.expect("a member") {
+        let mut bytes = Vec::new();
+        while let Some(chunk) = extract.next_chunk().await.expect("a chunk") {
+            bytes.extend_from_slice(&chunk);
+        }
+        got.push((member.inner_path, bytes));
+    }
+    got
+}
+
 #[tokio::test]
 async fn two_latin1_names_list_apart_and_each_reads_its_own_bytes() {
     for codec in CODECS {
@@ -138,18 +152,8 @@ async fn the_one_pass_extract_hands_each_latin1_member_its_own_bytes() {
         &[file(b"d\xE9/a\xE9", b"acute"), file(b"d\xE9/a\xE8", b"grave!")],
     );
 
-    let mut extract = index.open_subtree_extract("d\u{e9}", source, None, &Runtime::current());
-    let mut got = Vec::new();
-    while let Some(member) = extract.next_member().await.expect("a member") {
-        let mut bytes = Vec::new();
-        while let Some(chunk) = extract.next_chunk().await.expect("a chunk") {
-            bytes.extend_from_slice(&chunk);
-        }
-        got.push((member.inner_path, bytes));
-    }
-
     assert_eq!(
-        got,
+        extracted(&index, source, "d\u{e9}").await,
         [
             ("d\u{e9}/a\u{e9}".to_string(), b"acute".to_vec()),
             ("d\u{e9}/a\u{e8}".to_string(), b"grave!".to_vec()),
@@ -180,6 +184,35 @@ async fn utf8_names_stay_as_they_are_next_to_a_latin1_one() {
         assert_eq!(read(&index, &source, "caf\u{e9}.txt").await, b"latin-1", "{codec:?}");
         assert_eq!(read(&index, &source, "\u{8868}.txt").await, b"kanji", "{codec:?}");
     }
+}
+
+/// Two files whose names decode alike: neither may vanish, from the listing or
+/// from an extract.
+#[tokio::test]
+async fn a_latin1_name_that_decodes_to_a_utf8_one_keeps_a_row_of_its_own() {
+    let members = [
+        file(b"d/caf\xE9.txt", b"latin-1"),
+        file("d/caf\u{e9}.txt".as_bytes(), b"utf-8"),
+    ];
+    for codec in CODECS {
+        let (index, source) = parse(codec, &members);
+
+        assert_eq!(listed(&index, "d"), ["caf\u{e9} (1).txt", "caf\u{e9}.txt"], "{codec:?}");
+        assert_eq!(read(&index, &source, "d/caf\u{e9}.txt").await, b"utf-8", "{codec:?}");
+        assert_eq!(
+            read(&index, &source, "d/caf\u{e9} (1).txt").await,
+            b"latin-1",
+            "{codec:?}"
+        );
+    }
+    let (index, source) = parse(TarCodec::Gzip, &members);
+    assert_eq!(
+        extracted(&index, source, "d").await,
+        [
+            ("d/caf\u{e9} (1).txt".to_string(), b"latin-1".to_vec()),
+            ("d/caf\u{e9}.txt".to_string(), b"utf-8".to_vec()),
+        ]
+    );
 }
 
 /// A folder says so by its type or by its trailing slash alone (a pre-POSIX tar).

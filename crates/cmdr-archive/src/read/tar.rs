@@ -225,7 +225,7 @@ pub(super) fn parse(
 
     xattr_budget.log_dropped();
     // A name that is UTF-8 stays as it is, whatever else the archive holds.
-    decode_names(&mut out, &undecoded);
+    decode_names(&mut out, &undecoded)?;
     Ok(out)
 }
 
