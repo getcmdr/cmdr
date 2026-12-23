@@ -30,8 +30,8 @@ describe('the words for each operation', () => {
       for (const error of reachable) {
         const { title, message, suggestion } = getUserFriendlyMessage(error, operationType)
         for (const text of [title, message, suggestion]) {
-          expect(text, `${error.type}`).not.toMatch(/errors\.write/)
-          expect(text, `${error.type}`).not.toBe('')
+          expect(text, error.type).not.toMatch(/errors\.write/)
+          expect(text, error.type).not.toBe('')
         }
       }
     },

@@ -284,24 +284,41 @@ function composeCompressOutcome(
   return tString('transfer.compress.fileOnly', { countText: formatNumber(filesProcessed), count: filesProcessed })
 }
 
+/**
+ * A synchronize run copies and deletes both ways, and a zip edit rewrites one file: neither is the copy or
+ * move the other wordings know, and neither skips only what's "already at the target".
+ */
+function composeRunOutcome(type: 'sync' | 'archive_edit', filesProcessed: number, filesSkipped: number): string {
+  const count = Math.max(0, filesProcessed - filesSkipped)
+  const done = tString('fileOperations.transferProgress.titleDone', { type, count, countText: formatNumber(count) })
+  if (filesSkipped <= 0) return done
+  const skipped = tString('fileOperations.transferTree.skippedCount', {
+    count: filesSkipped,
+    countText: formatNumber(filesSkipped),
+  })
+  return formatUnitList([done, skipped])
+}
+
+/** A tag renamed in place: the items it changed, then the ones it couldn't read. */
+function composeTagOutcome(filesProcessed: number, filesSkipped: number): string {
+  const changed = Math.max(0, filesProcessed - filesSkipped)
+  const done = tString('fileOperations.transferProgress.titleDoneTagRename', {
+    count: changed,
+    countText: formatNumber(changed),
+  })
+  if (filesSkipped <= 0) return done
+  const skipped = tString('fileOperations.transferProgress.tagRenameSkipped', {
+    count: filesSkipped,
+    countText: formatNumber(filesSkipped),
+  })
+  return joinSentences([done, skipped])
+}
+
 /** The outcome sentence itself: what went, and what was skipped on the way. */
 function composeOutcome(input: TransferCompleteToastInput): string {
-  const { operationType, filesProcessed, filesSkipped, fileCount, folderCount, topLevelSkipped } = input
+  const { operationType, filesProcessed, filesSkipped, fileCount, folderCount } = input
 
-  // A tag renamed in place: the items it changed, then the ones it couldn't read.
-  if (operationType === 'tag') {
-    const changed = Math.max(0, filesProcessed - filesSkipped)
-    const done = tString('fileOperations.transferProgress.titleDoneTagRename', {
-      count: changed,
-      countText: formatNumber(changed),
-    })
-    if (filesSkipped <= 0) return done
-    const skipped = tString('fileOperations.transferProgress.tagRenameSkipped', {
-      count: filesSkipped,
-      countText: formatNumber(filesSkipped),
-    })
-    return joinSentences([done, skipped])
-  }
+  if (operationType === 'tag') return composeTagOutcome(filesProcessed, filesSkipped)
 
   // Items changed in place, folders included, then why any stayed as they were: never the
   // copy/move verb the fall-through below would pick ("Moved 3 files").
@@ -324,22 +341,16 @@ function composeOutcome(input: TransferCompleteToastInput): string {
   // dedicated wording rather than the copy/move "Copied/Moved" verb select.
   if (operationType === 'compress') return composeCompressOutcome(fileCount, folderCount, filesProcessed)
 
-  // A synchronize run copies and deletes both ways, and a zip edit rewrites one file: neither is
-  // the copy or move the wording below knows, and neither skips only what's "already at the target".
   if (operationType === 'sync' || operationType === 'archive_edit') {
-    const done = tString('fileOperations.transferProgress.titleDone', {
-      type: operationType,
-      count: Math.max(0, filesProcessed - filesSkipped),
-      countText: formatNumber(Math.max(0, filesProcessed - filesSkipped)),
-    })
-    if (filesSkipped <= 0) return done
-    const skipped = tString('fileOperations.transferTree.skippedCount', {
-      count: filesSkipped,
-      countText: formatNumber(filesSkipped),
-    })
-    return formatUnitList([done, skipped])
+    return composeRunOutcome(operationType, filesProcessed, filesSkipped)
   }
 
+  return composeTransferOutcome(input)
+}
+
+/** A copy's or a move's outcome, by the items the person picked where that split is known. */
+function composeTransferOutcome(input: TransferCompleteToastInput): string {
+  const { operationType, filesProcessed, filesSkipped, fileCount, folderCount, topLevelSkipped } = input
   const verb = verbParam(operationType)
 
   // Selection split: report the top-level items the user picked, so each count

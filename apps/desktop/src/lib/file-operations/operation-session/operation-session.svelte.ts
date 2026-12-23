@@ -176,6 +176,10 @@ export function createOperationSession(operationId: string, fanout: OperationEve
   /** Anything the fan-out has handed us since the seed was asked for. Gates the
    *  seed, which is older by the time it resolves. */
   let receivedDelivery = false
+  /** Read through a call: straight-line type narrowing can't see a callback set it across an `await`. */
+  function heardSince(): boolean {
+    return receivedDelivery
+  }
   let disposed = false
   /** Pending `gone` after a seed miss. See {@link SEED_MISS_GRACE_MS}. */
   let seedMissTimer: ReturnType<typeof setTimeout> | null = null
@@ -355,7 +359,7 @@ export function createOperationSession(operationId: string, fanout: OperationEve
     receivedDelivery = false
     try {
       const operations = await listOperations()
-      if (disposed || receivedDelivery) return
+      if (disposed || heardSince()) return
       const row = operations.find((op) => op.operationId === operationId)
       if (row) {
         snapshot = row
@@ -371,7 +375,7 @@ export function createOperationSession(operationId: string, fanout: OperationEve
       })
       seedMissTimer = setTimeout(() => {
         seedMissTimer = null
-        if (disposed || receivedDelivery) return
+        if (disposed || heardSince()) return
         settle({ kind: 'gone' })
       }, SEED_MISS_GRACE_MS)
     } catch (error) {
