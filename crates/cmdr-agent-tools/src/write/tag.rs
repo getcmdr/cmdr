@@ -17,7 +17,7 @@ use super::intent::{ReversibilityView, plan};
 use super::place::{PlacedMiss, Side, app_path, place, volume_facts, volume_id_of};
 use crate::budget::fit_to_result_budget;
 use crate::ctx::{CallCtx, ToolAnswer, WriteIntent};
-use crate::host::{Host, TagAction, TagChange, TagColor, TagSkip, TagSkipReason, TagsWritten};
+use crate::host::{Credited, Host, TagAction, TagChange, TagColor, TagSkip, TagSkipReason, TagsWritten};
 use crate::json::{self, wire};
 use crate::path_fields::WriteSourceText;
 use crate::place::{Location, LocationInput};
@@ -324,6 +324,9 @@ impl Tool for TagItemsTool {
                 initiator: call.initiator,
             })
             .await;
+        if let Some(operation_id) = &written.operation_id {
+            Credited::started(host, call, operation_id.as_str());
+        }
         if written.changed == 0 && written.unchanged == 0 {
             if let Some(path) = &written.stopped_at {
                 return Err(Failure::Internal(format!(

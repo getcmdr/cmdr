@@ -1686,7 +1686,7 @@ the optional seams), what each seam's contract is, and where Cmdr answers it: `s
 
 ## The public surface is capped
 
-`index-crate-isolation` holds this crate to 126 root promises, 71 `Operations` methods, one public module (`host`), and
+`index-crate-isolation` holds this crate to 126 root promises, 72 `Operations` methods, one public module (`host`), and
 27 public items inside it (`scripts/check/checks/index-crate-isolation-ceilings.go`). The numbers are exactly what the
 crate exposes, measured with no headroom, so an addition has to be argued for. Everything counted exists for a named
 caller.
@@ -1763,7 +1763,7 @@ Root promises (126), by who needs them:
   and the two payloads `EngineEvents` takes (`WriteConflictCompareProgressEvent`, `WriteConflictComparedEvent`).
 - **`host`** (1): the public module below.
 
-`Operations` methods (70), grouped by caller below. The two `testing`-gated ones (`render_live_transfer_dump` and
+`Operations` methods (72), grouped by caller below. The two `testing`-gated ones (`render_live_transfer_dump` and
 `route_archive_copy_into`) count apart. Each IPC command, MCP tool, and quit step is a one-line pass-through, so the
 verbs read one-to-one:
 
@@ -1773,9 +1773,9 @@ verbs read one-to-one:
 - **Starting an operation**: `delete_files_start`, `trash_files_start`, `start_volume_copy`, `start_volume_move`,
   `start_volume_compress`, `start_rename_by_move`, `start_renames`, `start_sync`, `start_change_attributes`,
   `start_tag_rename` with `tag_rename_count` (its dialog's count), `dispatch_rollback`, `undo_operations`,
-  `rollback_gate` (the gate a dispatch runs, asked alone so a caller refuses or asks a person before anything is set
-  `rolling_back`: `operations_rollback`'s plan), and `trash_single_journaled` (the single-item trash command in
-  `commands/rename.rs`).
+  `undo_operations_announced` (the same, telling each reversal's id as it starts), `rollback_gate` (the gate a dispatch
+  runs, asked alone so a caller refuses or asks a person before anything is set `rolling_back`: `operations_rollback`'s
+  plan), and `trash_single_journaled` (the single-item trash command in `commands/rename.rs`).
 - **Instant mutations**: `create_directory_managed`, `create_file_managed`, `create_numbered_file` (macOS paste as
   file), `rename_managed`, `check_rename_validity_impl` (priced app-side into the wire answer), and
   `check_rename_permission_for_volume`.

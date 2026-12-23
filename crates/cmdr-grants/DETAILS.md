@@ -7,7 +7,8 @@ Read `CLAUDE.md` first. The plan is `docs/specs/agent-grants-plan.md` (#1994); t
 - **identity.rs**: `IdentityLevel` (the one the app's socket peer uses, since G3), `KeyBy` (`CodeIdentity` or
   `Executable`), `AgentKey`, `IdentityClass` (strong is `CodeIdentity` at `App`; everything else, `Unknown` included, is
   weak), `AgentId` (BLAKE3 over a length-prefixed canonical encoding, 16 bytes as hex), `AgentLabel` (display only),
-  `ClientName` (cleaned: control characters dropped, 100 characters, never empty), `AgentRef`.
+  `ClientName` (cleaned: control characters dropped, 100 characters, never empty), `AgentRef` (what a record of the
+  agent keeps: id, name, whether that's `verified`, and its own claim).
 - **places.rs**: `LentFolder`, `LentClass`/`LentPlace`, `HomeRow` (`Off` or `On { lent }`), `BroadPlaces`,
   `PickedFolder`, `GrantPlaces`, `Allowance` (places + contents, with `is_within`, the relation "narrows" means),
   `RowToken` (policy's words). A volume is `cmdr_fs::volume::VolumeId` (the stable id, never a mount path), stored as

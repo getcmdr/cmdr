@@ -33,7 +33,7 @@ use super::transfer::{
 };
 use super::transfer_refusal::TransferRefusal;
 use crate::ctx::{CallCtx, ToolAnswer, ToolFailure, WriteIntent};
-use crate::host::Host;
+use crate::host::{Credited, Host};
 use crate::json::{self, decode_request, failure_for, wire};
 use crate::path_fields::{WriteSourceText, WriteTargetText};
 use crate::place::{Location, LocationInput};
@@ -313,6 +313,7 @@ async fn start(
         )
         .await
         .map_err(|error| Failure::Tool(TransferRefusal::EngineRefused { error: Box::new(error) }))?;
+    Credited::started(host, call, &started.operation_id);
     Ok(CompressAnswer::Started {
         archive,
         format,

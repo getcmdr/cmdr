@@ -89,6 +89,20 @@ impl crate::Operations {
         initiator: Initiator,
         events: Arc<dyn OperationEventSink>,
     ) -> UndoReport {
+        self.undo_operations_announced(operation_ids, initiator, events, &mut |_| {})
+            .await
+    }
+
+    /// [`Self::undo_operations`], telling `on_start` each reversal's own operation id as it
+    /// starts: a reversal can wait in the queue for longer than a caller waits, and until it
+    /// runs nothing else names it.
+    pub async fn undo_operations_announced(
+        &self,
+        operation_ids: &[OperationId],
+        initiator: Initiator,
+        events: Arc<dyn OperationEventSink>,
+        on_start: &mut (dyn FnMut(&OperationId) + Send),
+    ) -> UndoReport {
         let mut report = UndoReport {
             operations: Vec::with_capacity(operation_ids.len()),
             restored: 0,
@@ -105,17 +119,20 @@ impl crate::Operations {
                 // A dropped sender means the inverse task died without reporting (a
                 // panic). The reversal's own journaling is authoritative either way, so
                 // report nothing reversed rather than inventing a tally.
-                Ok(report_rx) => match report_rx.await {
-                    Ok(run) => OperationUndoOutcome {
-                        operation_id: op.op_id.clone(),
-                        restored: run.reversed,
-                        skipped: run.skipped,
-                        skips: run.skips,
-                        final_state: Some(run.final_state),
-                        refusal: None,
-                    },
-                    Err(_) => refused(&op.op_id, RollbackRefusal::UnknownOperation),
-                },
+                Ok((inverse_op_id, report_rx)) => {
+                    on_start(&inverse_op_id);
+                    match report_rx.await {
+                        Ok(run) => OperationUndoOutcome {
+                            operation_id: op.op_id.clone(),
+                            restored: run.reversed,
+                            skipped: run.skipped,
+                            skips: run.skips,
+                            final_state: Some(run.final_state),
+                            refusal: None,
+                        },
+                        Err(_) => refused(&op.op_id, RollbackRefusal::UnknownOperation),
+                    }
+                }
                 Err(refusal) => refused(&op.op_id, refusal),
             };
             report.restored += outcome.restored;

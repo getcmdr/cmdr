@@ -470,7 +470,7 @@ impl crate::Operations {
         Ok(row)
     }
 
-    /// [`Self::dispatch_rollback`] plus a channel that resolves with the inverse's
+    /// [`Self::dispatch_rollback`] answering the inverse's id plus a channel that resolves with its
     /// [`RollbackReport`] once the reversal finishes.
     ///
     /// This is what lets a caller reverse several operations IN ORDER (see
@@ -483,11 +483,11 @@ impl crate::Operations {
         op_id: &OperationId,
         initiator: Initiator,
         events: Arc<dyn OperationEventSink>,
-    ) -> Result<oneshot::Receiver<RollbackReport>, RollbackRefusal> {
+    ) -> Result<(OperationId, oneshot::Receiver<RollbackReport>), RollbackRefusal> {
         let (report_tx, report_rx) = oneshot::channel();
         // An undo reverses the whole operation.
-        self.dispatch_inverse(op_id, initiator, None, events, Some(report_tx))?;
-        Ok(report_rx)
+        let dispatched = self.dispatch_inverse(op_id, initiator, None, events, Some(report_tx))?;
+        Ok((OperationId::from_wire(dispatched.inverse_op_id), report_rx))
     }
 
     fn dispatch_inverse(

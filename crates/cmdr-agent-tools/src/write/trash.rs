@@ -26,7 +26,7 @@ use super::transfer::{
 };
 use super::transfer_refusal::TransferRefusal;
 use crate::ctx::{CallCtx, ToolAnswer, ToolFailure, WriteIntent};
-use crate::host::Host;
+use crate::host::{Credited, Host};
 use crate::json::{self, decode_request, failure_for, wire};
 use crate::path_fields::WriteSourceText;
 use crate::tool::{Failure, Tool};
@@ -182,6 +182,7 @@ async fn start(host: &Host, call: &CallCtx, request: &TrashRequest) -> Result<Tr
         .trash_files_start(sink, source_paths, None, config, call.initiator, Some(expected))
         .await
         .map_err(|error| Failure::Tool(TransferRefusal::EngineRefused { error: Box::new(error) }))?;
+    Credited::started(host, call, &started.operation_id);
     Ok(TrashAnswer::Started {
         operation_id: started.operation_id,
         sources,
