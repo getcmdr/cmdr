@@ -113,6 +113,14 @@ describe('the local model’s button row', () => {
   })
 })
 
+describe('the Server row', () => {
+  it('sets its detail off with a space on both sides of the dot', async () => {
+    await mountLocal({ modelInstalled: true, serverState: 'failed' })
+    const text = target.querySelectorAll('.status-value')[1].textContent
+    expect(text.trim()).toMatch(/^Couldn’t start\s·\stry again/)
+  })
+})
+
 describe('the gaps around the local model’s blocks', () => {
   /** The bottom margin of the first rule for exactly `selector` in a component's styles. */
   function marginBottom(source: string, selector: string): string | undefined {

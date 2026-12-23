@@ -410,8 +410,7 @@
                 class:status-running={serverRunning && !isRestarting}
                 class:status-stopped={!modelLoaded && !isRestarting}
             >
-                {serverRow.text}{#if serverRow.detail}
-                    <span class="status-detail">&middot; {serverRow.detail}</span>{/if}
+                {serverRow.text} {#if serverRow.detail}<span class="status-detail">&middot; {serverRow.detail}</span>{/if}
             </span>
         </div>
     {:else if status && modelSizeText}
