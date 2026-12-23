@@ -12,7 +12,7 @@ use cmdr_fs::app_path::{AppName, PathArithmetic};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::testing::{TestDir, symlink};
 use cmdr_fs::volume::VolumeError;
-use cmdr_operation_log::types::{OperationId, SkipReason};
+use cmdr_operation_log::types::{Initiator, OperationId, SkipReason};
 
 use super::staged_volume_test_support::StagedVolume;
 use super::test_support::{Rig, both_on_this_machine, in_replacement, reasons, settled, verdict_for, verdicts};
@@ -423,6 +423,36 @@ async fn a_link_that_leads_back_up_from_its_new_place_keeps_the_real_entry() {
     }
 }
 
+/// Undone from History, a replacement by way of the dated folder takes the link away again and
+/// puts the old entry back, whole, beside what the same run copied.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn undoing_a_replacement_by_a_link_brings_the_old_entry_back() {
+    let rig = at_two_depths().await;
+    rig.file(Left, "real/new.jpg", b"new").await;
+    link(&rig, "real/new.jpg", "x");
+    let only_copy = old_entry(&rig, "x", true).await;
+    let [_, aside] = routes();
+    let mut steps = replacing(&rig, "x", &only_copy, &aside, &["x"]).await;
+    steps.push(rig.copy(Left, "real", false).await);
+    let (events, started) = rig.run(steps).await;
+    completed(&events, "the run");
+    assert_eq!(rig.read(Right, "x").await.as_deref(), Some(&b"new"[..]));
+
+    rig.log.writer().flush_blocking().expect("the journal flushes");
+    let ids: Vec<OperationId> = (started.part_operation_ids.iter())
+        .map(|id| OperationId::from_wire(id.as_str()))
+        .collect();
+    let undoing = Arc::new(CollectorEventSink::new());
+    let undo = rig.engine.undo_operations(&ids, Initiator::User, undoing as _).await;
+
+    assert_eq!(undo.skipped, 0, "{undo:?}");
+    assert_eq!(
+        rig.read(Right, &only_copy).await.as_deref(),
+        Some(&b"the only copy"[..])
+    );
+    assert!(!names(&rig).contains(&"real".to_string()), "{:?}", names(&rig));
+}
+
 /// A link to something inside another entry this run replaces: what it leads to is only there once
 /// that one is done, whichever comes first in the plan.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -485,6 +515,31 @@ async fn a_folder_with_one_real_file_among_dead_links_still_replaces() {
     assert_eq!(rig.read(Right, "x/in/real.txt").await.as_deref(), Some(&b"real"[..]));
     let stored = rig.right.read_link_target(&rig.path(Right, "x/a")).await;
     assert_eq!(stored.expect("readable").as_deref(), Some(Path::new("gone")));
+}
+
+/// Nobody can say whether the target is there: it won't open, and the volume can't name its place.
+/// The real entry stays, and the run goes on.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_link_nobody_can_look_up_keeps_the_real_entry() {
+    for how in routes() {
+        let mut rig = both_on_this_machine(true).await;
+        link(&rig, "locked/away", "x");
+        let only_copy = old_entry(&rig, "x", true).await;
+        let steps = replacing(&rig, "x", &only_copy, &how, &["x"]).await;
+        let count = steps.len();
+        let at = rig.path(Left, "x");
+        let refusal = VolumeError::PermissionDenied {
+            path: at.wire().into_owned(),
+            raw_os_error: None,
+        };
+        rig.left = Arc::new(StagedVolume::over(Arc::clone(&rig.left)).failing_open(at, 1, refusal)) as _;
+        rig.engine.volumes().register("root", Arc::clone(&rig.left));
+
+        let (events, _) = rig.run(steps).await;
+
+        let why = SkipReason::UnverifiablePrecondition;
+        assert_stayed(&rig, &events, ("x", &only_copy), (count, why), &format!("{how:?}")).await;
+    }
 }
 
 /// The target is there and nobody may read it: the link still leads to it, so it replaces.
