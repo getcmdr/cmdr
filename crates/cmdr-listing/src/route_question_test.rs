@@ -15,7 +15,7 @@ use cmdr_fs::app_path::{AppPath, PathArithmetic};
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::testing::unique_test_id;
-use cmdr_fs::volume::{InMemoryVolume, ListingProgress, RoutedKind, Volume, VolumeError};
+use cmdr_fs::volume::{BackendKind, InMemoryVolume, ListingProgress, RoutedKind, Volume, VolumeError};
 use tokio::runtime::Handle;
 use tokio::sync::watch;
 use tokio::task::JoinHandle;
@@ -44,6 +44,7 @@ enum Silent {
 /// The drive the container is on, whose root lists. A file is at the container's path, so
 /// it's no folder there, which the drive says once it answers at all.
 struct Drive {
+    backend: BackendKind,
     /// Set when its reads block until the server is back.
     back: Option<watch::Receiver<bool>>,
 }
@@ -59,6 +60,10 @@ impl Volume for Drive {
 
     fn as_any(&self) -> &dyn std::any::Any {
         self
+    }
+
+    fn backend_kind(&self) -> BackendKind {
+        self.backend
     }
 
     fn list_directory<'a>(
@@ -130,6 +135,10 @@ impl Drop for UnderWay {
 
 impl Rig {
     async fn new(kind: RoutedKind, silent: Silent) -> Self {
+        Self::on(BackendKind::Local, kind, silent).await
+    }
+
+    async fn on(backend: BackendKind, kind: RoutedKind, silent: Silent) -> Self {
         let mounts = FakeMountTable::default().mount("/", "smbfs", "//test_user_1@testnas.local/share");
         let engine = TestEngine::builder()
             .mounts(Arc::new(mounts))
@@ -148,6 +157,7 @@ impl Rig {
 
         let (server, back) = watch::channel(false);
         let drive = Drive {
+            backend,
             back: matches!(silent, Silent::TheWholeMount).then(|| back.clone()),
         };
         let volume_id = unique_test_id("route-question");
@@ -395,6 +405,30 @@ async fn trying_again_piles_up_no_questions_and_leaves_none_running() {
     // Longer than any abandoned question may run, and the server still hasn't said a word.
     let_pass(Duration::from_secs(600)).await;
     assert_eq!(rig.questions.under_way.load(Ordering::SeqCst), 0);
+}
+
+/// A phone's question is never dropped, however long ago its listing gave up: a transaction
+/// abandoned midway wedges the phone. It ends with the phone's answer.
+#[tokio::test(start_paused = true)]
+async fn an_abandoned_question_to_a_phone_runs_until_the_phone_answers() {
+    for backend in [BackendKind::Mtp, BackendKind::Adb] {
+        let rig = Rig::on(backend, RoutedKind::Archive, Silent::Unanswered).await;
+        let (_guard, state, task) = rig.open();
+        rig.until_stalled().await;
+        state.cancel.cancel();
+        task.await.unwrap().expect("a cancel is no failure");
+
+        let_pass(Duration::from_secs(600)).await;
+        assert_eq!(
+            rig.questions.under_way.load(Ordering::SeqCst),
+            1,
+            "{backend:?}: dropped"
+        );
+
+        rig.server.send_replace(true);
+        let_pass(LOOK).await;
+        assert_eq!(rig.questions.under_way.load(Ordering::SeqCst), 0, "{backend:?}");
+    }
 }
 
 /// Four hanging questions about one container say nothing about the rest of the server: the way

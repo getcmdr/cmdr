@@ -564,6 +564,28 @@ async fn a_call_stopped_during_that_wait_starts_no_rollback() {
     assert_eq!(names_in(&rig.root.join("out")), ["a.txt"]);
 }
 
+/// Asked twice in that moment, both calls wait for the same end, and it's taken back once.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn two_rollbacks_that_wait_for_the_same_end_take_it_back_once() {
+    let (rig, _log, id, let_go) = ended_and_still_on_the_list("rollback-asked-twice").await;
+    let call = agent_call();
+
+    let (first, second, ()) = tokio::join!(rollback(&rig, &call, &id), rollback(&rig, &call, &id), async {
+        drop(let_go);
+    });
+
+    let (done, refusals): (Vec<_>, Vec<_>) = [first, second].into_iter().partition(Result::is_ok);
+    assert_eq!((done.len(), refusals.len()), (1, 1), "{done:?} {refusals:?}");
+    for refusal in refusals {
+        let (_, token, _) = refused(refusal);
+        assert!(
+            ["alreadyRollingBack", "alreadyRolledBack"].contains(&token.as_str()),
+            "{token}"
+        );
+    }
+    assert!(names_in(&rig.root.join("out")).is_empty());
+}
+
 /// An agent hears that its copy is done and takes it back right away, while the engine still has
 /// it on its list: the rollback waits for the engine to let go, and starts only then.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
