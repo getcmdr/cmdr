@@ -274,11 +274,12 @@ impl AgentLabel {
         self.name_source == NameSource::Sealed
     }
 
-    /// The plain value attribution carries for the agent with `id`.
-    pub fn agent_ref(&self, id: AgentId) -> AgentRef {
+    /// The plain value attribution carries for the agent `key` names, whose label this is.
+    pub fn agent_ref(&self, key: &AgentKey) -> AgentRef {
         AgentRef {
-            id,
+            id: AgentId::of(key),
             name: self.name.clone(),
+            verified: key.class() == IdentityClass::Strong,
             client_name: self.client_name.clone(),
         }
     }
@@ -292,6 +293,9 @@ pub struct AgentRef {
     pub id: AgentId,
     /// The name as the OS proves it (the file name for an `Executable` key, shown as unverified).
     pub name: String,
+    /// Whether the OS vouches for who this is: a `Strong` identity. A record of the agent outlives its key, so this
+    /// travels with the name; `false` means every surface marks the name unverified.
+    pub verified: bool,
     /// What the client calls itself.
     pub client_name: Option<ClientName>,
 }
@@ -427,8 +431,33 @@ mod tests {
         };
         // One key, two claims: the id is the same, the label's claim differs.
         assert_ne!(label("A"), label("B"));
-        let id = AgentId::of(&key);
-        assert_eq!(label("A").agent_ref(id).id, label("B").agent_ref(id).id);
+        assert_eq!(label("A").agent_ref(&key).id, label("B").agent_ref(&key).id);
         assert!(!label("A").name_is_proven());
+    }
+
+    /// The record that outlives the key says how far to trust its name, and never swaps in the agent's own claim.
+    #[test]
+    fn a_kept_reference_is_verified_only_for_a_strong_identity() {
+        let label = AgentLabel {
+            name: "Test Agent".into(),
+            name_source: NameSource::Sealed,
+            folder: None,
+            signer: SignerFact::NotSigned,
+            runtime: None,
+            parent: None,
+            client_name: ClientName::new("Finder"),
+        };
+        for (key, verified) in [
+            (code("com.example.a", Some("TEAM123456"), IdentityLevel::App), true),
+            (
+                code("com.example.a", Some("TEAM123456"), IdentityLevel::CommandLine),
+                false,
+            ),
+            (exe("/bin/x", Some("Example"), IdentityLevel::App), false),
+        ] {
+            let kept = label.agent_ref(&key);
+            assert_eq!((kept.id, kept.verified), (AgentId::of(&key), verified), "{key:?}");
+            assert_eq!(kept.name, "Test Agent");
+        }
     }
 }

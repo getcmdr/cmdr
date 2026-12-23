@@ -44,7 +44,7 @@ use super::transfer::{
 };
 use super::transfer_refusal::{SourceState, TransferRefusal};
 use crate::ctx::{CallCtx, Caution, ToolAnswer, ToolFailure, WriteIntent};
-use crate::host::Host;
+use crate::host::{Credited, Host};
 use crate::json::{self, decode_request, failure_for, wire};
 use crate::path_fields::WriteSourceText;
 use crate::place::Location;
@@ -313,6 +313,7 @@ async fn rename_copies(
 
 /// One rename the volume does in one call: over when it answers.
 async fn rename_in_one_call(
+    host: &Host,
     engine: &Operations,
     call: &CallCtx,
     intent: &WriteIntent,
@@ -321,6 +322,7 @@ async fn rename_in_one_call(
     new_name: &str,
 ) -> Result<RenameAnswer, Failure<TransferRefusal>> {
     let operation_id = cmdr_operation_log::new_operation_id();
+    let _credited = Credited::to(host, call, &operation_id);
     engine
         .rename_managed_as(
             operation_id.clone(),
@@ -403,7 +405,7 @@ async fn start(host: &Host, call: &CallCtx, request: &RenameRequest) -> Result<R
             return Err(Failure::Tool(TransferRefusal::AlreadyExists { name: new_name.clone() }));
         }
         if !copies {
-            return rename_in_one_call(engine, call, &intent, source, landing, new_name).await;
+            return rename_in_one_call(host, engine, call, &intent, source, landing, new_name).await;
         }
     }
 
@@ -441,6 +443,7 @@ async fn start(host: &Host, call: &CallCtx, request: &RenameRequest) -> Result<R
             }
             other => Failure::internal(other),
         })?;
+    Credited::started(host, call, &started.operation.operation_id);
     Ok(RenameAnswer::Started {
         renames,
         operation_id: started.operation.operation_id,
