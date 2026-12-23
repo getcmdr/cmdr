@@ -195,6 +195,8 @@ pub(super) struct EditLeftovers {
     out_of_reach: Option<OutOfReach>,
     /// How a compress that asked about its archive went on; `None` for every other edit.
     asked_about_archive: Option<AskedAboutArchive>,
+    /// What the archive its sources came from holds that no listing shows (`Volume::unlisted_files`).
+    unlisted_in_source: usize,
 }
 
 impl EditLeftovers {
@@ -272,7 +274,14 @@ impl EditLeftovers {
             top_level_skipped: None,
             asked_about_archive: None,
             out_of_reach: None,
+            unlisted_in_source: 0,
         }
+    }
+
+    /// Carries what an archive the sources came from holds that no listing shows.
+    pub(super) fn with_unlisted_in_source(mut self, count: usize) -> Self {
+        self.unlisted_in_source = count;
+        self
     }
 
     /// Carries what the edit couldn't take along. `moved_folders`: the folders a move into the
@@ -397,6 +406,7 @@ pub(super) fn emit_archive_terminal(
             out_of_reach: left.out_of_reach,
             asked_about_archive: left.asked_about_archive,
             kept_aside: Vec::new(),
+            unlisted_in_archive: left.unlisted_in_source,
         }),
         Err(EditError::Cancelled) => events.emit_cancelled(WriteCancelledEvent {
             operation_id: op_id.to_string(),

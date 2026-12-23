@@ -221,6 +221,7 @@ impl crate::Operations {
                     let files_extracted = captured.as_ref().map(|c| c.files_processed).unwrap_or(0);
                     let bytes_extracted = captured.as_ref().map(|c| c.bytes_processed).unwrap_or(0);
                     let files_skipped = captured.as_ref().map(|c| c.files_skipped).unwrap_or(0);
+                    let unlisted_in_archive = captured.as_ref().map_or(0, |c| c.unlisted_in_archive);
                     let top_level_skipped = captured.as_ref().and_then(|c| c.top_level_skipped);
                     let skip_reasons = captured.as_ref().map(|c| c.skip_reasons.clone()).unwrap_or_default();
                     moved = PackedTotals {
@@ -314,6 +315,7 @@ impl crate::Operations {
                                         .out_of_reach(inner_by_source.iter().map(|(src, _)| failed_path_text(src))),
                                     asked_about_archive: None,
                                     kept_aside: Vec::new(),
+                                    unlisted_in_archive,
                                 });
                                 ExecutionStatus::Done
                             }
@@ -392,6 +394,7 @@ impl crate::Operations {
                                         .out_of_reach(inner_by_source.iter().map(|(src, _)| failed_path_text(src))),
                                     asked_about_archive: None,
                                     kept_aside: Vec::new(),
+                                    unlisted_in_archive,
                                 });
                                 ExecutionStatus::Done
                             }

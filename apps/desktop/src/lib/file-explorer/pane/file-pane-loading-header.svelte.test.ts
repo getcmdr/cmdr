@@ -212,6 +212,34 @@ describe('FilePane column header during a load', () => {
     })
   }
 
+  it('says how many files an archive leaves out in one line, and nothing for one that shows them all', async () => {
+    listDirectoryStartMock.mockImplementation((_v, _p, _h, _sb, _so, listingId: string) =>
+      Promise.resolve({ listingId, status: { status: 'loading' } }),
+    )
+    const props = $state({
+      initialPath: '/a.zip',
+      volumeId: 'root',
+      volumePath: '/',
+      isFocused: true,
+      showHiddenFiles: true,
+      viewMode: 'full' as const,
+    })
+    const component = mount(FilePane, { target: getTarget(), props })
+    const lands = async (unlistedCount: number) => {
+      await waitForUpdates()
+      const landed = { listingId: lastListingId(), totalCount: 1, hiddenCount: 0, unlistedCount, volumeRoot: '/a.zip' }
+      events.recorder?.fireListingEvent('listing-complete', landed)
+      await waitForUpdates()
+      return [...getTarget().querySelectorAll('[data-pane-note]')].map((note) => note.textContent.trim())
+    }
+    expect(await lands(2)).toEqual(['2 files in this archive aren’t listed: their names can’t be shown safely.'])
+
+    props.initialPath = '/b.zip'
+    flushSync()
+    expect(await lands(0)).toEqual([])
+    await unmount(component)
+  })
+
   it('shows the header from the very first load, with no settled rows yet', async () => {
     hangEveryLoad()
     const component = mount(FilePane, {

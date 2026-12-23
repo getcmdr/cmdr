@@ -807,6 +807,7 @@ pub async fn move_volumes_with_progress(
                 top_level_skipped: Some(state.skip_counts.take_top_level(&known_directory_paths)),
                 skip_reasons: state.skip_counts.take_reasons(),
                 kept_aside: Vec::new(),
+                unlisted_in_archive: source_volume.unlisted_files(),
                 ..WriteCompleteEvent::counted(
                     operation_id,
                     WriteOperationType::Move,

@@ -638,6 +638,11 @@ impl Volume for ArchiveVolume {
         })
     }
 
+    /// Off the index the last lookup answered with: a listing, a scan, or a read of any entry.
+    fn unlisted_files(&self) -> usize {
+        self.cache.latest().map_or(0, |index| index.unlisted_files())
+    }
+
     fn scan_for_copy<'a>(
         &'a self,
         path: &'a AppPath,

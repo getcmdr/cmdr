@@ -365,6 +365,7 @@ impl crate::Operations {
                         out_of_reach: None,
                         asked_about_archive: None,
                         kept_aside: Vec::new(),
+                        unlisted_in_archive: 0,
                     });
                     super::super::journal::finalize_op(state_for_task.scope(), OpKind::Rename, ExecutionStatus::Done);
                 }

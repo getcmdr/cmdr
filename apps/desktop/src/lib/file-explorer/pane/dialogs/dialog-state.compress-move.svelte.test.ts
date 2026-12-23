@@ -134,6 +134,7 @@ function completed(over: Partial<TransferCompletePayload> = {}): TransferComplet
     outOfReach: null,
     askedAboutArchive: null,
     keptAside: [],
+    unlistedInArchive: 0,
     ...over,
   }
 }

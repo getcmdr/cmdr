@@ -111,6 +111,10 @@
   "@transfer.lockedSkipped": {
     "sourceHash": "5b9d086"
   },
+  "transfer.unlistedInArchive": "{count, plural, one {{countText} fil är kvar i arkivet, eftersom namnet inte är säkert att använda. Behåll arkivet så att du inte förlorar den.} other {{countText} filer är kvar i arkivet, eftersom namnen inte är säkra att använda. Behåll arkivet så att du inte förlorar dem.}}",
+  "@transfer.unlistedInArchive": {
+    "sourceHash": "b31c272"
+  },
   "transfer.systemLockedKept": "{count, plural, one {{countText} objekt är låst av macOS, så det stannade där det var.} other {{countText} objekt är låsta av macOS, så de stannade där de var.}}",
   "@transfer.systemLockedKept": {
     "sourceHash": "5aa9499"

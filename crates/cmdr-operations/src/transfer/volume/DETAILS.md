@@ -1962,6 +1962,16 @@ Pinned by the `quarantine` cells in `copy_extract_out_tests.rs` (zip with an imp
 unquarantined zip, the sequential `.tar.gz`, a cancelled extract, and a move-out), and the forged sidecar quarantine by
 `copy_extract_apple_double_tests.rs`.
 
+## An extract says what the archive still holds
+
+A copy or move out of an archive completes with `WriteCompleteEvent::unlisted_in_archive`: how many files the archive
+holds that no listing shows (`Volume::unlisted_files`), so a person about to delete it keeps it (#2240). ❌ Not a skip:
+nobody picked them, so `files_skipped` and a move's source deletion never hear of them. It's the whole archive's count
+whichever items were picked, since a refused name says nothing true about its folder. Read when the operation completes,
+off the index its own reads used. The two archive-edit routes carry it too: `move_out.rs` from its extract, and
+`copy_into.rs` for a source that is another archive (a copy inside one archive leaves nothing behind). Tests:
+`archive_edit/unlisted_files_tests.rs`.
+
 ## Copies keep the source's metadata
 
 **The rule: the source REPORTS what its file carries on the read stream, the destination WRITES the classes it can

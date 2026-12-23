@@ -76,6 +76,8 @@ pub(crate) struct ListedFacts {
     pub(crate) dates: ListedDates,
     pub(crate) tags: ListedTags,
     pub(crate) forms: ListedForms,
+    /// `Volume::unlisted_files`, or `None` when no volume read these, so the listing keeps its count.
+    pub(crate) unlisted_files: Option<usize>,
 }
 
 impl ListedFacts {
@@ -84,6 +86,7 @@ impl ListedFacts {
         dates: ListedDates::Unchanged,
         tags: ListedTags::Unchanged,
         forms: ListedForms::Unchanged,
+        unlisted_files: None,
     };
 }
 
@@ -127,6 +130,7 @@ impl Prepared {
                 dates: ListedDates::Claimed(SupportedDates::ALL),
                 tags: ListedTags::Claimed(TagReads::Readable),
                 forms: ListedForms::Claimed(UnicodeForms::TwoNames),
+                unlisted_files: Some(0),
             },
             indexed: true,
         }
@@ -187,7 +191,12 @@ impl Inner {
                 Prepared {
                     entries,
                     overlay_rows,
-                    facts: ListedFacts { dates, tags, forms },
+                    facts: ListedFacts {
+                        dates,
+                        tags,
+                        forms,
+                        unlisted_files: Some(volume.unlisted_files()),
+                    },
                     indexed: !routed,
                 }
             }

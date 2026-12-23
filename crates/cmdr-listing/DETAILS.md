@@ -415,6 +415,12 @@ that carries a `totalCount` carries `hiddenCount` beside it (`listing-complete`,
   patch is the cost § "Row numbers" avoids. The walk stops at the first shown entry.
 - Tests: `hidden_count_test.rs`.
 
+**`unlisted_count` is another number, and has nothing to do with hidden files**: the files the serving volume holds and
+can't show anyone (`Volume::unlisted_files`, an archive's). It's the whole volume's, so every folder of an archive
+carries it, with rows or without. It's read with the volume's other facts (`ListedFacts`), rides `ListingEnd::Complete`
+and every diff batch, and a re-read that moves only it publishes a batch with no changes, as when another app rewrites
+the archive under an open pane. Tests: `unlisted_count_test.rs`.
+
 ## Entries by path (path_index.rs)
 
 The other index space a caller arrives with. A row number comes from the pane; a PATH comes from anything that read the

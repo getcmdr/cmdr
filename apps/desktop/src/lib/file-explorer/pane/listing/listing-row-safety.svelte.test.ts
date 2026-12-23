@@ -74,6 +74,7 @@ function harness(input: { initialized?: boolean; pendingRename?: string; operati
     bumpDiffGeneration: () => 0,
     setTotalCount: vi.fn(),
     setHiddenCount: vi.fn(),
+    setUnlistedCount: vi.fn(),
     setEffectiveSortBy: (column: SortColumn) => {
       effectiveSortBy = column
     },

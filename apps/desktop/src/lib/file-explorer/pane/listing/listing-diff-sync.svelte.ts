@@ -118,6 +118,8 @@ export interface ListingDiffSyncDeps {
   setTotalCount: (count: number) => void
   /** The hidden items an empty pane hides; a batch may carry only this (a dotfile came or went). */
   setHiddenCount: (count: number) => void
+  /** The files the pane's archive holds and can't show; a batch may carry only this (the archive changed). */
+  setUnlistedCount: (count: number) => void
   /** Installs the column a re-read re-sorted the rows into, with the batch that lands them. */
   setEffectiveSortBy: (column: SortColumn) => void
   bumpSoftRefreshTick: () => void
@@ -199,6 +201,7 @@ export function initListingDiffSync(deps: ListingDiffSyncDeps): void {
       deps.applyCursorIndex(reconciled.cursorIndex)
       deps.setTotalCount(diff.totalCount)
       deps.setHiddenCount(diff.hiddenCount)
+      deps.setUnlistedCount(diff.unlistedCount)
       if (diff.effectiveSortBy !== null) deps.setEffectiveSortBy(diff.effectiveSortBy)
       scrollCursor ||= reconciled.cursorFollowedMove
       return () => {

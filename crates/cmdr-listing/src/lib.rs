@@ -382,4 +382,6 @@ mod streaming_events_test;
 #[cfg(test)]
 mod streaming_test;
 #[cfg(test)]
+mod unlisted_count_test;
+#[cfg(test)]
 mod visible_rows_test;

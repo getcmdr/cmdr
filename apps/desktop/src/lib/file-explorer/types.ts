@@ -267,6 +267,8 @@ export interface DirectoryDiffBatch {
   totalCount: number
   /** Hidden items revealing hidden files would add, counted only when `totalCount` is zero (the empty state's hint). */
   hiddenCount: number
+  /** Files the pane's archive holds that no pane can show; zero outside an archive. */
+  unlistedCount: number
   changes: DiffChange[]
   /** The column the rows are now ordered by, when this batch moved it (a re-read into a volume recording other dates). */
   effectiveSortBy: SortColumn | null

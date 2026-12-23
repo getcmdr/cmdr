@@ -31,7 +31,8 @@
             "outOfReach": null,
             "refused": null,
             "skipReasons": [],
-            "topLevelSkipped": null
+            "topLevelSkipped": null,
+            "unlistedInArchive": 0
           }
         },
         {

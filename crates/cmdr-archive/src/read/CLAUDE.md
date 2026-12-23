@@ -22,8 +22,8 @@ entries. Every format shares ONE tree + query surface.
 - `links.rs` (over `link_target.rs`): where a link points. `sidecars.rs`: each format's AppleDouble sidecars and their
   xattrs.
 - `rar/CLAUDE.md`: RAR.
-- `name.rs`: `sanitize_entry_name`, Kani-proven (`name/proofs.rs`). `cache.rs`: `ArchiveIndexCache`. `error.rs`:
-  `ArchiveError` (+ `damage.rs`).
+- `name.rs`: `sanitize_entry_name`, Kani-proven (`name/proofs.rs`). `unlisted.rs`: counts what the tree can't show.
+  `cache.rs`: `ArchiveIndexCache`. `error.rs`: `ArchiveError` (+ `damage.rs`).
 
 ## Must-knows
 
@@ -33,7 +33,7 @@ entries. Every format shares ONE tree + query surface.
 - **A link has no bytes** (`IsALink`); its target is an attacker's text, ❌ never joined or opened. DETAILS § Links.
 - **Zip Slip: `sanitize_entry_name` is the single choke point every entry passes before entering the tree; don't bypass
   it.** Don't swap in rc-zip's coarser `Entry::sanitized_name`.
-- **We drive rc-zip's sans-IO fsm, NOT `rc-zip-tokio`** (executor-bound).
+- **We drive rc-zip's sans-IO fsm, NOT `rc-zip-tokio`.**
 - **Decompression runs on the passed `Runtime`'s blocking pool**, ❌ never an ambient `spawn_blocking`, in chunks.
 - **Compressed tar, 7z, cab, RAR, and a single compressed file are SEQUENTIAL** (`ArchiveFormat::is_sequential`); plain
   `.tar`, zip, and LZH are random. `Volume::extraction_is_sequential` says `false` for a single file: one read is its
@@ -45,7 +45,7 @@ entries. Every format shares ONE tree + query surface.
   password ⇒ `Encrypted`; wrong ⇒ `WrongPassword`, typed. HEADER-encrypted 7z and RAR need it to BROWSE. DETAILS §
   "Decryption (zip)", `../../DETAILS.md` § "Password-protected archives".
 - **`ArchiveNode::mode` is what the archive RECORDED, `None` when it recorded nothing.** ❌ Never a plausible `0o644`:
-  the copy engine puts it on what an extract writes. Low nine bits only; setuid/setgid/sticky drop at the parser.
+  the copy engine writes it. Low nine bits only; setuid/setgid/sticky drop at the parser.
 - **Index cache key: `(path, size, mtime)`**, plus a RAR set's later parts; `index_for_local` blocks.
 - **DoS caps**: an entry too deep or too long (`name.rs`) quarantines. Total nodes and path bytes (`raw.rs`), a tar
   member's metadata, a 7z's header, an xz dictionary, an LZH member's buffer, and RAR's decoder and KDF caps fail typed;

@@ -207,6 +207,8 @@ export interface TransferCompletePayload {
   /** The entries a synchronize run kept under another name while it replaced one kind with the
    *  other. Absent on every other ending. */
   keptAside?: RecoveredOriginal[]
+  /** How many files the archive the items came from still holds that no pane shows. Zero outside one. */
+  unlistedInArchive: number
 }
 
 /**

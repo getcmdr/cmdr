@@ -33,6 +33,8 @@ pub struct RecordingEvents {
     pub complete: Mutex<Vec<(String, usize)>>,
     /// Per completed listing, the hidden items it reported its empty pane hides.
     pub hidden_counts: Mutex<Vec<(String, usize)>>,
+    /// `(listing_id, unlisted_count)` from each completed listing.
+    pub unlisted_counts: Mutex<Vec<(String, usize)>>,
     /// Per completed listing, the stored spelling it reported (`None` = as asked).
     pub stored_paths: Mutex<Vec<(String, Option<AppPathBuf>)>>,
     /// Per completed listing, whether it came back empty at its volume's root.
@@ -102,6 +104,7 @@ impl ListingEvents for RecordingEvents {
             ListingEnd::Complete {
                 total_count,
                 hidden_count,
+                unlisted_count,
                 stored_path,
                 empty_at_volume_root,
                 effective_sort_by,
@@ -110,6 +113,9 @@ impl ListingEvents for RecordingEvents {
                 self.note("complete");
                 self.complete.lock_ignore_poison().push((id.clone(), total_count));
                 self.hidden_counts.lock_ignore_poison().push((id.clone(), hidden_count));
+                self.unlisted_counts
+                    .lock_ignore_poison()
+                    .push((id.clone(), unlisted_count));
                 self.effective_sorts
                     .lock_ignore_poison()
                     .push((id.clone(), effective_sort_by));

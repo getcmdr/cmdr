@@ -703,6 +703,14 @@ impl crate::Operations {
                 }
                 .await;
 
+                // What another archive the sources come from can't show, so the completion says it
+                // didn't come along. A copy inside one archive leaves nothing behind.
+                let unlisted_in_source = if *source_volume.root() == *archive_path {
+                    0
+                } else {
+                    source_volume.unlisted_files()
+                };
+
                 let final_progress = hooks.latest_progress();
                 // A Cancel after the commit ends as a cancel, with the count that says the
                 // zip already has everything.
@@ -730,6 +738,7 @@ impl crate::Operations {
                     skipped_count,
                     EditLeftovers::of(&state, &parent_volume_id, appeared_during_move)
                         .with_originals(still_in_place)
+                        .with_unlisted_in_source(unlisted_in_source)
                         .without_reaching(
                             &state,
                             // A move that leaves anything out deletes no original.

@@ -549,6 +549,7 @@ pub(super) fn move_with_rename(
         out_of_reach: state.out_of_reach(sources.iter().map(|source| crate::wire_paths::engine_text(source))),
         asked_about_archive: None,
         kept_aside: Vec::new(),
+        unlisted_in_archive: 0,
     });
 
     Ok(())

@@ -509,6 +509,7 @@ fn trash_files_through(
         out_of_reach: state.out_of_reach([]),
         asked_about_archive: None,
         kept_aside: Vec::new(),
+        unlisted_in_archive: 0,
     });
 
     // Log partial failures

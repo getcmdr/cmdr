@@ -9,8 +9,9 @@
 //! here decides what's safe to land, so no archive can talk its way around the gate:
 //!
 //! - **A hostile name never reaches the engine**: the archive reader's sanitizer drops `../`
-//!   members and over-deep names (`ArchiveIndex::quarantined`, counted in the answer), and an
-//!   absolute name reads as relative, so it lands INSIDE the destination.
+//!   members and over-deep names, and an absolute name reads as relative, so it lands INSIDE the
+//!   destination. What the reader left out is counted in the answer (`ArchiveIndex::unlisted_files`,
+//!   the count the window says too).
 //! - **A top-level name is gated at its landing** (`.ssh` into `~` refuses `writeProtected`); a
 //!   deeper one is judged by the engine where it lands, left out and counted (`leftOut`).
 //! - **A bomb is judged from its directory before a byte lands** (`shape.rs`): an extreme ratio,
@@ -406,7 +407,7 @@ pub(super) async fn list(
             on_conflict: request.on_conflict,
             dry_run: request.dry_run,
         }),
-        rejected: index.quarantined().len(),
+        rejected: index.unlisted_files(),
     })
 }
 
@@ -507,7 +508,7 @@ fn survey(
     Ok(())
 }
 
-/// What an extract answers: the copy's answer, and how many names the archive's reader rejected.
+/// What an extract answers: the copy's answer, and how many files the archive's reader left out.
 pub(super) struct ExtractAnswer {
     answer: TransferAnswer,
     rejected: usize,

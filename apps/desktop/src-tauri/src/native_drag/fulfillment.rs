@@ -148,6 +148,8 @@ pub struct FulfillOutcome {
     /// The names of the links inside it that didn't come along: nobody could make a link of
     /// one, its name was taken, or the disk holds none. The toast names them.
     pub links_left_out: Vec<String>,
+    /// How many files the archive it came from holds that no listing shows (`Volume::unlisted_files`).
+    pub unlisted_in_archive: usize,
 }
 
 /// Fulfills one dragged item: downloads `source_path` from the volume identified
@@ -244,7 +246,12 @@ pub(crate) async fn fulfill_with_resolver(
             err.nserror_title()
         );
     }
-    result.map(|links_left_out| FulfillOutcome { is_dir, links_left_out })
+    let links_left_out = result?;
+    Ok(FulfillOutcome {
+        is_dir,
+        links_left_out,
+        unlisted_in_archive: volume.unlisted_files(),
+    })
 }
 
 /// Streams one source file to the EXACT `dest_path`. On any error, removes the

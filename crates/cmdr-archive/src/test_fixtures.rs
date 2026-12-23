@@ -553,6 +553,24 @@ pub fn build_tar_gz(files: &[(&str, &[u8])]) -> Vec<u8> {
         .expect("finish the gzip")
 }
 
+/// A plain `.tar` of `files` whose names (100 bytes at most) are written as given, `../` ones
+/// included, which the `tar` crate's own builder refuses.
+pub fn build_raw_tar(files: &[(&str, &[u8])]) -> Vec<u8> {
+    let mut bytes = Vec::new();
+    for (name, data) in files {
+        let mut header = tar::Header::new_ustar();
+        header.as_old_mut().name[..name.len()].copy_from_slice(name.as_bytes());
+        header.set_size(data.len() as u64);
+        header.set_mode(0o644);
+        header.set_cksum();
+        bytes.extend_from_slice(header.as_bytes());
+        bytes.extend_from_slice(data);
+        bytes.resize(bytes.len().next_multiple_of(512), 0);
+    }
+    bytes.resize(bytes.len() + 1024, 0);
+    bytes
+}
+
 /// `len` bytes no codec shrinks (a xorshift stream), so an archive of them stays that big.
 pub fn incompressible(len: usize) -> Vec<u8> {
     let mut state = 0x2545_f491_4f6c_dd1d_u64;

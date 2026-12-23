@@ -31,6 +31,9 @@ pub enum ListingEnd {
         /// How many hidden items revealing hidden files would add, counted only
         /// when `total_count` is zero (`CachedListing::hidden_count`).
         hidden_count: usize,
+        /// How many files the serving volume holds that no listing of it shows
+        /// (`Volume::unlisted_files`): an archive's.
+        unlisted_count: usize,
         /// The serving volume's root. For a path inside an archive, the archive file.
         volume_root: AppPathBuf,
         /// The directory is the root of the volume the pane asked for: `volume_id`'s top

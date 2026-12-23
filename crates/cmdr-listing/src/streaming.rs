@@ -433,6 +433,7 @@ impl Inner {
         // goes through — including the scratch-file half a plain dotfile count misses.
         let total_count = listing.rows(include_hidden).len();
         let hidden_count = listing.report_hidden_count(include_hidden, total_count);
+        let unlisted_count = listing.unlisted_files();
         {
             let mut cache = self.cache.write_ignore_poison();
             // Check cancellation while holding the lock - makes check+insert atomic
@@ -491,6 +492,7 @@ impl Inner {
                 path: asked_path.to_owned(),
                 total_count,
                 hidden_count,
+                unlisted_count,
                 volume_root,
                 at_volume_top,
                 stored_path,

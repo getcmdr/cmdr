@@ -949,6 +949,7 @@ pub async fn move_within_same_volume_with_progress(
                 out_of_reach: None,
                 asked_about_archive: None,
                 kept_aside: Vec::new(),
+                unlisted_in_archive: 0,
             });
             Ok(())
         }

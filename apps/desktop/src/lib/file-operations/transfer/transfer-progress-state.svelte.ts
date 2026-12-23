@@ -74,6 +74,7 @@ import type {
   WriteOperationError,
 } from '#lib/file-explorer/types.js'
 import type { CompletionView, TransferCompletePayload } from '#lib/file-explorer/pane/dialogs/dialog-props.js'
+import { completionPayload } from './completion-payload'
 import type { ProgressAtStop, WriteCompleteEvent } from '#lib/tauri-commands/index.js'
 import type { OperationRow, ProgressStep, RollbackSupport, SizeEstimate } from '#lib/ipc/bindings.js'
 import { pluralize } from '#lib/utils/pluralize.js'

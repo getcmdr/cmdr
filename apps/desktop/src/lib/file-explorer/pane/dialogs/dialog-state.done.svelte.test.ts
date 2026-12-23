@@ -103,6 +103,7 @@ const ONE_FILE: TransferCompletePayload = {
   outOfReach: null,
   askedAboutArchive: null,
   keptAside: [],
+  unlistedInArchive: 0,
 }
 
 const ADOPTED: AdoptedOperationData = {

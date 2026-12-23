@@ -237,6 +237,12 @@ pub struct WriteCompleteEvent {
     /// other operation's, means it kept none.
     #[serde(default)]
     pub kept_aside: Vec<RecoveredOriginal>,
+    /// How many files the archive a copy or move took its items from holds that no listing shows,
+    /// so they didn't come along: their names aren't safe to put in a folder, or another entry has
+    /// their place. Zero, the ordinary case, says nothing. Counted for the whole archive, whichever
+    /// items were picked: a refused name says nothing true about the folder it belongs to.
+    #[serde(default)]
+    pub unlisted_in_archive: usize,
 }
 
 impl WriteCompleteEvent {
@@ -282,6 +288,7 @@ impl WriteCompleteEvent {
             out_of_reach: None,
             asked_about_archive: None,
             kept_aside: Vec::new(),
+            unlisted_in_archive: 0,
         }
     }
 }

@@ -370,6 +370,7 @@ describe('TransferProgressDialog cancel-settle gate', () => {
           outOfReach: null,
           askedAboutArchive: null,
           keptAside: [],
+          unlistedInArchive: 0,
         },
         { keptOpen: false },
       )

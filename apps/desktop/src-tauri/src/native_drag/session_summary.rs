@@ -24,7 +24,12 @@ pub enum ItemOutcome {
     /// The item streamed to its Finder destination. `is_dir` distinguishes a
     /// file from a folder for the selection-split count. `links_left_out` names the links
     /// inside a dragged archive folder that couldn't come along, which the toast names too.
-    Succeeded { is_dir: bool, links_left_out: Vec<String> },
+    /// `unlisted_in_archive` counts what the item's archive holds that no listing shows.
+    Succeeded {
+        is_dir: bool,
+        links_left_out: Vec<String>,
+        unlisted_in_archive: usize,
+    },
     /// The item failed (device unplugged, read error, unwritable dest, …). The
     /// partial destination has already been cleaned up by the fulfillment
     /// service; `leaf` is the filename to name in the failure toast.
@@ -43,6 +48,9 @@ pub struct SessionSummary {
     /// Leaf names of items that failed, and of links a landed folder came without. Empty on a
     /// fully-successful session.
     pub failures: Vec<String>,
+    /// How many files the archive the items came from holds that no listing shows. Every item of
+    /// a session comes from one archive, so it's that archive's count, ❌ never a sum.
+    pub unlisted_in_archive: usize,
 }
 
 impl SessionSummary {
@@ -59,10 +67,16 @@ pub fn summarize(outcomes: &[ItemOutcome]) -> SessionSummary {
     let mut files_succeeded = 0;
     let mut folders_succeeded = 0;
     let mut failures = Vec::new();
+    let mut unlisted_in_archive = 0;
 
     for outcome in outcomes {
         match outcome {
-            ItemOutcome::Succeeded { is_dir, links_left_out } => {
+            ItemOutcome::Succeeded {
+                is_dir,
+                links_left_out,
+                unlisted_in_archive: unlisted,
+            } => {
+                unlisted_in_archive = unlisted_in_archive.max(*unlisted);
                 if *is_dir {
                     folders_succeeded += 1;
                 } else {
@@ -78,6 +92,7 @@ pub fn summarize(outcomes: &[ItemOutcome]) -> SessionSummary {
         files_succeeded,
         folders_succeeded,
         failures,
+        unlisted_in_archive,
     }
 }
 
@@ -89,6 +104,7 @@ mod tests {
         ItemOutcome::Succeeded {
             is_dir,
             links_left_out: Vec::new(),
+            unlisted_in_archive: 0,
         }
     }
     fn file() -> ItemOutcome {
@@ -156,8 +172,21 @@ mod tests {
         let summary = summarize(&[ItemOutcome::Succeeded {
             is_dir: true,
             links_left_out: vec!["current".to_string()],
+            unlisted_in_archive: 0,
         }]);
         assert_eq!(summary.folders_succeeded, 1);
         assert_eq!(summary.failures, vec!["current".to_string()]);
+    }
+
+    #[test]
+    fn items_from_one_archive_carry_its_count_once() {
+        let from_the_archive = || ItemOutcome::Succeeded {
+            is_dir: false,
+            links_left_out: Vec::new(),
+            unlisted_in_archive: 2,
+        };
+        let summary = summarize(&[from_the_archive(), failed("a.jpg"), from_the_archive()]);
+        assert_eq!(summary.unlisted_in_archive, 2);
+        assert_eq!(summarize(&[file()]).unlisted_in_archive, 0);
     }
 }

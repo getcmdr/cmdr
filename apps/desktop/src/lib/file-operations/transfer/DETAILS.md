@@ -802,6 +802,11 @@ reason), the toast adds "2 items aren't in the archive: a and b." with why, and 
 says the same in place of its "already existed" line. The picked items among them (`topLevelSkipped`) come off
 "Compressed 2 files".
 
+**Taking items OUT of an archive says what's still in it** (`unlisted-in-archive.ts`, #2240): when it holds files no
+pane can show, `unlistedInArchive` adds "2 files are still in the archive, because their names aren’t safe to use. Keep
+the archive so you don’t lose them." to a copy's or move's toast, and to a drag out's (macOS). The toast turns into a
+warning and speaks whatever the done notifications say, beside a dialog kept open too, which doesn't say it.
+
 **The question names the archive.** It can open minutes after the compress, when nothing is selected any more, so
 `archiveName` puts "They're in “qa1.zip” now." on top and drops "selected" from the title.
 
@@ -1703,9 +1708,9 @@ keep their own flows, and a backgrounded operation has no dialog to keep. It app
   already existed"), and what the OS refused to trash, in the trash toast's own words.
 - **Toasts stay quiet about what the dialog says** (`planCompletionToasts`, shared by the started and adopted arms): no
   plain completion toast and no refused-trash toast while kept open, but one that carries something the dialog doesn't
-  (items a move left behind, metadata the destination couldn't keep, Locked items) still raises, and so does the
-  durability warning. A trash is still remembered for Edit > Undo trash. The foreground slot stays held until the dialog
-  unmounts, so the corner chip doesn't announce it either.
+  (items a move left behind, metadata the destination couldn't keep, Locked items, files an archive still holds) still
+  raises, and so does the durability warning. A trash is still remembered for Edit > Undo trash. The foreground slot
+  stays held until the dialog unmounts, so the corner chip doesn't announce it either.
 - **The person can turn the "it worked" toasts off** ("Show a notification when a copy, move, or delete finishes",
   `behavior.notifications.operationDone`, Settings > Behavior > Notifications). The callers read it and pass it to
   `planCompletionToasts` as `doneToasts`; off, a plain `success` completion raises nothing, while an `info` (all

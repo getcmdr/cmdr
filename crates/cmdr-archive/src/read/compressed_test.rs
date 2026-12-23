@@ -118,6 +118,11 @@ fn a_gzip_name_that_isnt_one_clean_component_falls_back_to_the_outer_name() {
         let entry = only_entry(&index);
         assert_eq!(entry.name, "safe.txt", "FNAME {hostile:?}");
         assert_eq!(entry.path, "safe.txt", "FNAME {hostile:?}");
+        assert_eq!(
+            index.unlisted_files(),
+            0,
+            "FNAME {hostile:?}: the file shows, under another name"
+        );
     }
 }
 

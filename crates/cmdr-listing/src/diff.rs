@@ -138,6 +138,9 @@ pub struct DirectoryDiffBatch {
     /// changes may exist for this alone: a dotfile came or went in a folder that
     /// looks empty.
     pub hidden_count: usize,
+    /// How many files the volume holds that no listing of it shows (`Volume::unlisted_files`):
+    /// an archive's. Like `hidden_count`, a batch with no changes may exist for this alone.
+    pub unlisted_count: usize,
     /// The row changes, in the order they apply.
     pub changes: Vec<DiffChange>,
     /// The column the rows are now ordered by, when this batch moved it: a

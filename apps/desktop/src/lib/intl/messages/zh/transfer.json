@@ -111,6 +111,10 @@
   "@transfer.lockedSkipped": {
     "sourceHash": "5b9d086"
   },
+  "transfer.unlistedInArchive": "{count, plural, other {有 {countText} 个文件还在压缩文件中，因为它们的名称用起来不安全。请保留这个压缩文件，以免丢失它们。}}",
+  "@transfer.unlistedInArchive": {
+    "sourceHash": "b31c272"
+  },
   "transfer.systemLockedKept": "{count, plural, other {有 {countText} 个项目被 macOS 锁定，所以留在了原处。}}",
   "@transfer.systemLockedKept": {
     "sourceHash": "5aa9499"

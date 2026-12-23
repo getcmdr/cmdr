@@ -48,6 +48,7 @@ const added: DirectoryDiff = {
       sequence: 6,
       totalCount: 3,
       hiddenCount: 0,
+      unlistedCount: 0,
       effectiveSortBy: null,
       changes: [
         {
@@ -94,6 +95,7 @@ describe('filter and watcher row-space ordering', () => {
     let cursor = 4
     let count = 8
     let hidden = 0
+    let unlisted = 0
     const rowState = createPaneRowState({
       getListingId: () => 'listing',
       getLoading: () => false,
@@ -148,6 +150,9 @@ describe('filter and watcher row-space ordering', () => {
         setHiddenCount: (value) => {
           hidden = value
         },
+        setUnlistedCount: (value) => {
+          unlisted = value
+        },
         bumpSoftRefreshTick: vi.fn(),
         syncMcp: vi.fn(),
         scheduleColumnWidthRefetch: vi.fn(),
@@ -164,6 +169,7 @@ describe('filter and watcher row-space ordering', () => {
       ready: rowState.isReady,
       state: () => ({ cursor, count, selection: selection.getSelectedIndices(), sequence: rowState.getSequence() }),
       hidden: () => hidden,
+      unlisted: () => unlisted,
     }
   }
 
@@ -173,15 +179,32 @@ describe('filter and watcher row-space ordering', () => {
     const pane = wire()
     emit({
       listingId: 'listing',
-      batches: [{ fromSequence: 0, sequence: 1, totalCount: 0, hiddenCount: 3, effectiveSortBy: null, changes: [] }],
+      batches: [
+        {
+          fromSequence: 0,
+          sequence: 1,
+          totalCount: 0,
+          hiddenCount: 3,
+          unlistedCount: 1,
+          effectiveSortBy: null,
+          changes: [],
+        },
+      ],
     })
     await settle()
     expect(pane.hidden()).toBe(3)
+    expect(pane.unlisted(), 'an archive that changed carries this one the same way').toBe(1)
     expect(pane.state().sequence).toBe(1)
   })
 
   it('takes the hidden count a filter answer carries', async () => {
-    ipc.setListingNameFilter.mockResolvedValue({ ...filtered, totalCount: 0, hiddenCount: 2, newSelectedIndices: [] })
+    ipc.setListingNameFilter.mockResolvedValue({
+      ...filtered,
+      totalCount: 0,
+      hiddenCount: 2,
+      unlistedCount: 0,
+      newSelectedIndices: [],
+    })
     const pane = wire()
     pane.ctl.append('git')
     await settle()

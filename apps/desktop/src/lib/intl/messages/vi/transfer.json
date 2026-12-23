@@ -111,6 +111,10 @@
   "@transfer.lockedSkipped": {
     "sourceHash": "5b9d086"
   },
+  "transfer.unlistedInArchive": "{count, plural, other {{countText} tệp vẫn còn trong tệp nén, vì tên của chúng không an toàn để dùng. Hãy giữ lại tệp nén để không bị mất các tệp đó.}}",
+  "@transfer.unlistedInArchive": {
+    "sourceHash": "b31c272"
+  },
   "transfer.systemLockedKept": "{count, plural, other {{countText} mục bị macOS khóa nên vẫn nằm nguyên chỗ cũ.}}",
   "@transfer.systemLockedKept": {
     "sourceHash": "5aa9499"

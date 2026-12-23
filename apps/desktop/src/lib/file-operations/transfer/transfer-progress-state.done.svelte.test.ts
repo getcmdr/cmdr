@@ -54,6 +54,7 @@ const PAYLOAD = {
   outOfReach: null,
   askedAboutArchive: null,
   keptAside: [],
+  unlistedInArchive: 0,
 }
 
 function complete(): void {

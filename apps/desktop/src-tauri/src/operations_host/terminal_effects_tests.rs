@@ -104,6 +104,7 @@ fn complete_event(operation_id: &str, operation_type: WriteOperationType) -> Wri
         out_of_reach: None,
         asked_about_archive: None,
         kept_aside: Vec::new(),
+        unlisted_in_archive: 0,
     }
 }
 

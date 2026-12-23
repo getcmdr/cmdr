@@ -71,6 +71,8 @@
     import { paneFooterVisibility } from './chrome/pane-footer'
     import { listWordsFor, trailingRowFor } from './servers/list-kind-words'
     import NetworkOffNote from './servers/NetworkOffNote.svelte'
+    import PaneNote from './chrome/PaneNote.svelte'
+    import { unlistedFilesText } from './listing/unlisted-files-text'
     import { createTrailingRowPane } from './servers/trailing-row-pane'
     import { getMutationTick, getSnapshot, snapshotIdFromPanePath } from '#lib/search/snapshot-store.svelte.js'
     import RemoteConnectView from './alt-views/RemoteConnectView.svelte'
@@ -318,6 +320,8 @@
     let totalCount = $state(0)
     // Hidden items an empty pane hides, for its empty state; zero whenever it shows rows or hidden files.
     let hiddenCount = $state(0)
+    // Files the pane's archive holds and can't show, for the line above the list; zero outside an archive.
+    let unlistedCount = $state(0)
     // The column the listing's rows are in (the requested one, or Modified for a date the volume doesn't record).
     // Written only with the rows it describes; never persisted. `getEffectiveSortBy` answers a snapshot pane's own.
     let effectiveSortBy = $state<SortColumn | null>(null)
@@ -474,6 +478,10 @@
         setHiddenCount: (count) => {
             hiddenCount = count
         },
+        getUnlistedCount: () => unlistedCount,
+        setUnlistedCount: (count) => {
+            unlistedCount = count
+        },
         getEffectiveSortBy: () => effectiveSortBy,
         setEffectiveSortBy: (column) => {
             effectiveSortBy = column
@@ -562,6 +570,7 @@
         getListingId: () => listingId,
         getTotalCount: () => effectiveTotalCount,
         getHiddenCount: () => hiddenCount,
+        getUnlistedCount: () => unlistedCount,
         getLoading: () => loading,
         // A `..` out of a server's top folder (a share, a place, a bucket, a share list) is no drop target.
         getParentRow: () => ({
@@ -2189,6 +2198,9 @@
         setHiddenCount: (count: number) => {
             hiddenCount = count
         },
+        setUnlistedCount: (count: number) => {
+            unlistedCount = count
+        },
         setEffectiveSortBy: (column) => {
             effectiveSortBy = column
         },
@@ -2360,6 +2372,9 @@
     <!-- The Servers list with networking off: why no nearby server shows, and the way to
          turn it on. Self-gating on the kind and the setting, like `AdbHint`. -->
     <NetworkOffNote kind={caps.kind} />
+    {#if paneViewKind === 'normal' && listingPresentation.unlistedCount > 0}
+        <PaneNote>{unlistedFilesText(listingPresentation.unlistedCount)}</PaneNote>
+    {/if}
     <div class="content">
         {#snippet listLoadingView()}
             {@const heldSort = !showLoadingView && sortHold.visible}
