@@ -337,8 +337,9 @@ and the ES5 sweep in `app-boot-guard.test.ts` covers EVERY inline script, so a t
   blocking issue takes precedence.
 - **Case-insensitive conflict check (APFS default)**: macOS is the only supported platform today; Linux will need a
   per-filesystem case-sensitivity flag.
-- **`confirmDialog` overrides `cancelLabel: 'Cancel'`**: macOS `NSAlert` assigns the Escape equivalent only to a button
-  labeled "Cancel".
+- **`confirmDialog` names its Cancel button itself, in the app's language**: the plugin's own default is "No". macOS
+  `NSAlert` gives Escape only to a button titled "Cancel" in English, so our `rfd` sets it on the cancelling button
+  (`vendor/rfd/CMDR-PATCH.md`, Change 4).
 - **Custom `createDebounce`/`createThrottle` over lodash**: both under 35 lines; the throttle guarantees a trailing call
   (lodash's default doesn't), and the debounce exposes `flush()` for `beforeunload` cleanup. No 70 KB dependency.
 

@@ -29,7 +29,7 @@ for text a person reads, `withoutPicks` and `copiedPath` for what they copy). Pe
 - **An effect that must re-run on a value it never reads calls `dependOn(a, b)`** (`reactivity.ts`), ❌ never `void a`:
   the `void` form is a lint error, and its autofix leaves a bare expression that's a second lint error. A deliberately
   unused BINDING is a `^_` name instead. DETAILS § reactivity.ts.
-- **Use `confirmDialog`, ❌ never `window.confirm()`** (unreliable in Tauri); it also labels Cancel so Escape works.
+- **Use `confirmDialog`, ❌ never `window.confirm()`** (unreliable in Tauri).
 - **Two old-WebKit answers, don't confuse them.** `hasColorMix` is "degraded but working"; `meetsWebkitFloor` is "below
   Safari 15.4, can't work at all", and `isBelowSupportedMacOs(major)` ("older than the macOS we test on") is what a
   best-effort warning hangs off. The floor's real block is the ES5 guard in `src/app.html`.

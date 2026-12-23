@@ -59,9 +59,14 @@ impl Alert {
             }
         };
 
-        for button in buttons {
+        // CMDR-PATCH: Change 4. AppKit gives Escape only to a button titled "Cancel" in English.
+        let has_custom_cancel = matches!(opt.buttons, MessageButtons::OkCancelCustom(..));
+        for (index, button) in buttons.into_iter().enumerate() {
             let label = NSString::from_str(&button);
-            unsafe { alert.addButtonWithTitle(&label) };
+            let button = unsafe { alert.addButtonWithTitle(&label) };
+            if has_custom_cancel && index == 1 {
+                unsafe { button.setKeyEquivalent(&NSString::from_str("\u{1b}")) };
+            }
         }
 
         unsafe {
