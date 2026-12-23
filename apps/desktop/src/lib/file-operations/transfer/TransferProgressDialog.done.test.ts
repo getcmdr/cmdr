@@ -126,13 +126,7 @@ afterEach(() => {
 
 async function mountFinished(
   operationType: 'copy' | 'attributes' = 'copy',
-  counts: {
-    filesDone: number
-    bytesDone: number
-    filesProcessed: number
-    filesSkipped: number
-    bytesProcessed: number
-  } | null = null,
+  counts = { filesDone: 3, bytesDone: 300, filesProcessed: 5, filesSkipped: 1, bytesProcessed: 500 },
 ) {
   const onComplete = vi.fn()
   const onDoneClosed = vi.fn()
@@ -175,17 +169,17 @@ async function mountFinished(
     operationType,
     phase: operationType === 'attributes' ? 'changing_attributes' : 'copying',
     currentFile: 'a.txt',
-    filesDone: counts?.filesDone ?? 3,
+    filesDone: counts.filesDone,
     filesTotal: 5,
-    bytesDone: counts?.bytesDone ?? 300,
+    bytesDone: counts.bytesDone,
     bytesTotal: 500,
   })
   hooks.complete({
     operationId: 'op-1',
     operationType,
-    filesProcessed: counts?.filesProcessed ?? 5,
-    filesSkipped: counts?.filesSkipped ?? 1,
-    bytesProcessed: counts?.bytesProcessed ?? 500,
+    filesProcessed: counts.filesProcessed,
+    filesSkipped: counts.filesSkipped,
+    bytesProcessed: counts.bytesProcessed,
   })
   await flushPromises()
   return { component, target, onComplete, onDoneClosed }
