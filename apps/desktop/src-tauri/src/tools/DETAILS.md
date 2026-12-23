@@ -423,7 +423,7 @@ hands a granted call to `clear`.
 
 **A create or a tag** (`create_folder`, `create_file`, `tag_items`) is judged whole, then `admit` decides:
 
-- Everything inside, and undo can reverse it: it runs unasked, and the journal credits the agent. With history off, or an
+- Everything inside, and undo can reverse it: it runs unasked, journaled as an outside client's. With history off, or an
   undo that can't, a person is asked.
 - Anything outside: a person is asked with `AskFacts::LightWrite`, worded from the call as given. No plan runs and nothing
   outside is looked at. Where links inside the grant lead out, the question says where (`leadsTo`), and a yes acts at that
