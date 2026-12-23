@@ -1,6 +1,6 @@
 //! The Windows half of `open_with.rs`: the apps File Explorer's "Open with" offers, read from
-//! the Shell's handlers (`platform::assoc`), and handing the rows to one of them or to Windows'
-//! own "Choose another app" dialog.
+//! the Shell's handlers (`shell_handlers_windows.rs`), and handing the rows to one of them or to
+//! Windows' own "Choose another app" dialog.
 //!
 //! - A candidate's `bundle_id` and `app_path` both carry the handler's id
 //!   (`IAssocHandler::GetName`), which is what a click names and [`open_paths_with`] finds the
@@ -23,6 +23,12 @@ use super::{
     AppCandidate, AppIcon, OpenWithChoices, OpenWithLaunchError, extension_cache_key, intersect_candidate_lists,
 };
 use crate::ignore_poison::IgnorePoison;
+
+/// The Shell's handlers themselves. `open_with.rs` re-exports the module for F4's editors
+/// (`text_editor/platform/windows.rs`). Declared in this file, which only Windows compiles, so
+/// it takes no `cfg` of its own.
+#[path = "shell_handlers_windows.rs"]
+pub mod shell_handlers_windows;
 
 /// How long one type's list stands. Short: an app installed meanwhile shows up on the next
 /// right-click after this, and a cold read of a type's handlers is tens of milliseconds.
@@ -58,7 +64,7 @@ fn candidates_for(extension: &str) -> Vec<AppCandidate> {
     {
         return entry.candidates.clone();
     }
-    let apps = match crate::platform::assoc::apps_for(extension, Some(ICON_SIZE)) {
+    let apps = match shell_handlers_windows::apps_for(extension, Some(ICON_SIZE)) {
         Ok(apps) => apps,
         Err(refusal) => {
             log::warn!(target: "open_with", "The Shell's handler lookup broke: {refusal:?}");
@@ -181,7 +187,7 @@ pub fn open_paths_with(paths: &[PathBuf], app_path: &Path) -> Result<(), OpenWit
     #[cfg(not(feature = "playwright-e2e"))]
     {
         on_own_thread("open-with", move || {
-            crate::platform::assoc::invoke(&extension, &handler, &items)
+            shell_handlers_windows::invoke(&extension, &handler, &items)
         })
     }
 }
@@ -206,7 +212,7 @@ pub fn choose_another_app(path: &Path, parent: isize) -> Result<(), OpenWithLaun
     #[cfg(not(feature = "playwright-e2e"))]
     {
         on_own_thread("choose-another-app", move || {
-            crate::platform::assoc::choose_another_app(parent, &item)
+            shell_handlers_windows::choose_another_app(parent, &item)
         })
     }
 }

@@ -1,6 +1,6 @@
-//! The pure rules behind Windows' "Open with" list (`windows/assoc.rs`): which type key a file's
-//! extension asks about, and which listed handler is the type's default. Pure text, so the tests
-//! run on every OS.
+//! The pure rules behind Windows' "Open with" list (`file_system/shell_handlers_windows.rs`):
+//! which type key a file's extension asks about, and which listed handler is the type's
+//! default. Pure text, so the tests run on every OS.
 
 /// The Shell's type key for an extension given without its dot (`txt` → `.txt`), or `None` for
 /// no extension at all, or text that isn't one (a separator, a NUL): there's nothing to ask.

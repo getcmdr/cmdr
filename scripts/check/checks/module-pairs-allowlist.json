@@ -39,7 +39,6 @@
     "file_system <-> volume_broadcast",
     "file_system <-> volume_host",
     "file_system <-> volumes",
-    "icons <-> platform",
     "icons <-> volumes",
     "intl <-> menu",
     "listing_host <-> listing_index_sizes",
