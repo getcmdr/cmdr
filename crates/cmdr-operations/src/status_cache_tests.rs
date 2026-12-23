@@ -8,7 +8,10 @@ use crate::manager::{OperationDescriptor, OperationSummaryText, PauseOutcome};
 use crate::state::OperationIntent;
 use crate::test_support::placeholder_conflict;
 use crate::testing::{RegisteredOperation, TestOperations};
-use crate::types::{LifecycleStatus, TransferWaitReason, WriteOperationPhase, WriteOperationType};
+use crate::types::{
+    ArchiveReadLimit, LifecycleStatus, TransferWaitReason, WriteLockedSourcesEvent, WriteOperationPhase,
+    WriteOperationType, WriteUnopenableArchiveEvent,
+};
 use cmdr_fs::volume::LaneKey;
 use cmdr_operation_log::types::OperationId;
 use std::sync::Arc;
@@ -210,6 +213,44 @@ fn a_parked_operation_names_its_wait_on_a_status_read() {
         activity.still_for_seconds, 0,
         "a parked operation has been still for nobody's time but the answerer's"
     );
+
+    engine.status().unregister(id.as_str());
+}
+
+/// The questions that aren't a clash hold an operation just as still, with a slot of their own.
+#[test]
+fn every_question_a_running_operation_asks_names_its_wait() {
+    let engine = TestOperations::new();
+    let op = install_state(&engine, "parked-question", OperationIntent::Running);
+    let id = op.id().clone();
+    engine.status().register(id.as_str(), WriteOperationType::Move, vec![]);
+    let waiting_on = || {
+        let activity = engine.get_operation_status(&id).unwrap().activity;
+        activity.map(|activity| activity.waiting_on)
+    };
+
+    let _locked = op.state().locked_sources.arm(WriteLockedSourcesEvent {
+        operation_id: id.to_string(),
+        operation_type: WriteOperationType::Move,
+        locked_count: 1,
+        locked_sample: vec!["/fixture/locked.txt".to_string()],
+    });
+    assert_eq!(waiting_on(), Some(TransferWaitReason::Conflict));
+    op.state().locked_sources.abandon();
+    assert_eq!(waiting_on(), None, "and it's over with the question");
+
+    let _too_big = op.state().unopenable_archive.arm(WriteUnopenableArchiveEvent {
+        operation_id: id.to_string(),
+        operation_type: WriteOperationType::Compress,
+        archive_path: "/fixture/project.zip".to_string(),
+        limit: ArchiveReadLimit::Items,
+        max: 2,
+        can_make_zip: false,
+        originals_stay: false,
+    });
+    assert_eq!(waiting_on(), Some(TransferWaitReason::Conflict));
+    op.state().unopenable_archive.abandon();
+    assert_eq!(waiting_on(), None);
 
     engine.status().unregister(id.as_str());
 }

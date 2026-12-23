@@ -257,7 +257,8 @@ export function createOperationSession(operationId: string, fanout: OperationEve
   }
 
   /** The narrower half of `awaitingHuman`: the operation is parked on a clash
-   *  nobody has answered yet, which is a thing to DO rather than a thing that
+   *  (or another question: Locked items, an archive Cmdr couldn't open) nobody
+   *  has answered yet, which is a thing to DO rather than a thing that
    *  was done. A pause is the other half, and the lifecycle status already
    *  names that one, so a view wanting to say "this one needs you" wants this. */
   function awaitingAnswer(): boolean {

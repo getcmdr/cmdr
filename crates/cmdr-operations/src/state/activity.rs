@@ -3,7 +3,7 @@
 //!
 //! An operation with an in-flight table (a cross-volume transfer) is answered
 //! by the transfer probe; one without answers for itself off the waits it can
-//! name on its own: a pause, a conflict prompt, and a volume it's waiting on to
+//! name on its own: a pause, an unanswered question, and a volume it's waiting on to
 //! come back. Read in the same order the probe reads them, so the two can't
 //! classify one wait two ways.
 
@@ -23,7 +23,7 @@ impl WriteOperationState {
     /// Looked up by operation id rather than kept on the state, because the
     /// in-flight table lives in the transfer probe's registry. An operation that
     /// keeps no table (a local copy, a delete, a trash) misses that lookup and
-    /// answers for itself off its own pause gate and conflict slot: the one
+    /// answers for itself off its own pause gate and question slots: the one
     /// thing it can still say is that somebody is being asked, and that is the
     /// one thing a view must not have to guess.
     ///
@@ -59,6 +59,15 @@ impl WriteOperationState {
         }
     }
 
+    /// Is this running operation parked on a question nobody has answered yet: a
+    /// clash, a move's Locked items, or an archive Cmdr couldn't open? ❗ A new
+    /// question's slot joins here, or its operation reads as "Running" while it
+    /// waits for a person. (The sources-gone one is asked while still Queued,
+    /// which already says it isn't moving.)
+    pub(crate) fn is_asking(&self) -> bool {
+        self.conflict_slot.is_awaiting() || self.locked_sources.is_awaiting() || self.unopenable_archive.is_awaiting()
+    }
+
     /// The wait an operation can name without an in-flight table: the two parks
     /// that hold for somebody's decision, and a volume it's waiting on to come
     /// back.
@@ -71,7 +80,7 @@ impl WriteOperationState {
         if self.pause_gate.is_paused() {
             return Some(TransferWaitReason::Paused);
         }
-        if self.conflict_slot.is_awaiting() {
+        if self.is_asking() {
             return Some(TransferWaitReason::Conflict);
         }
         if self.outage.waiting_for().is_some() {

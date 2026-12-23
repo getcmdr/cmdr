@@ -182,8 +182,8 @@ pub(crate) fn build_operations_yaml(rows: &[OperationRow], now_ms: u64) -> Strin
             yaml.push_str(&activity_lines(op.activity.as_ref()));
         }
         // The clash the operation is parked on. `waitingOn: conflict` above says
-        // there IS a question; this says which one, and carries the id an answer
-        // has to name.
+        // there IS a question; this, or one of the blocks below, says which one,
+        // and a clash carries the id an answer has to name.
         if let Some(conflict) = &row.pending_conflict {
             yaml.push_str(&pending_conflict_yaml(conflict));
         }

@@ -11,8 +11,8 @@ use super::left_out::LeftOut;
 use super::test_support::*;
 use crate::types::{
     ArchivePassword, ArchiveReadLimit, AskedAboutArchive, CompressEncryption, CompressFormat, CompressSettings,
-    ReadLimits, SidecarReaders, UnopenableArchiveAnswer, UnopenableArchiveAnswerOutcome, WriteOperationConfig,
-    WriteUnopenableArchiveEvent,
+    ReadLimits, SidecarReaders, TransferWaitReason, UnopenableArchiveAnswer, UnopenableArchiveAnswerOutcome,
+    WriteOperationConfig, WriteUnopenableArchiveEvent,
 };
 use cmdr_fs::os_junk_files::OsJunkFiles;
 use cmdr_fs::volume::InMemoryVolume;
@@ -148,6 +148,13 @@ impl Compress {
             .first()
             .cloned()
             .unwrap_or_else(|| panic!("must complete: {:?}", self.events.errors.lock_ignore_poison()))
+    }
+
+    /// What the newest progress says the compress waits on.
+    fn last_wait(&self) -> Option<TransferWaitReason> {
+        let progress = self.events.progress.lock_ignore_poison();
+        let activity = progress.last().expect("some progress").activity.as_ref();
+        activity.map(|activity| activity.waiting_on)
     }
 
     fn packed(&self) -> bool {
@@ -750,6 +757,11 @@ async fn a_person_is_asked_about_hidden_entries_too() {
             let question = compress.question().await;
             assert_eq!(compress.packed(), !known_up_front);
             assert_eq!(
+                compress.last_wait(),
+                Some(TransferWaitReason::Conflict),
+                "every window hears it waits for an answer"
+            );
+            assert_eq!(
                 (
                     question.limit,
                     question.max,
@@ -767,6 +779,7 @@ async fn a_person_is_asked_about_hidden_entries_too() {
             }
             let done = compress.answer(UnopenableArchiveAnswer::MakeAnyway).await;
             assert_eq!(done.asked_about_archive, Some(AskedAboutArchive::MadeAnyway));
+            assert_eq!(compress.last_wait(), None, "and that it no longer does");
             assert_eq!(
                 compress.events.unopenable_archives.lock_ignore_poison().len(),
                 1,

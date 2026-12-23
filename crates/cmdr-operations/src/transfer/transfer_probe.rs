@@ -411,14 +411,14 @@ impl OperationProbe {
         }
     }
 
-    /// Is a conflict prompt outstanding, i.e. is the app waiting on a person?
+    /// Is a question outstanding, i.e. is the app waiting on a person?
     ///
     /// The conflict slot holds the responder while a `write-conflict` is
     /// unanswered (armed BEFORE the emit, spent when the answer lands), so it
     /// is exactly "a human is being asked" for both the top-level dispatch and
-    /// deep-merge children.
+    /// deep-merge children. The other questions' slots work the same way.
     fn awaiting_human(&self) -> bool {
-        self.state.conflict_slot.is_awaiting()
+        self.state.is_asking()
     }
 
     /// Classify the wait. Order matters: a pause and a conflict prompt are

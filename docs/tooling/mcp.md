@@ -202,8 +202,9 @@ apart without subscribing to anything:
 - `paused`: somebody paused it. `queue resume` starts it again.
 - `destination` / `source`: every in-flight file is parked waiting on that side. `stillForSeconds` says for how long,
   `inFlight` how many files are open. A busy share recovers; a dead mount doesn't.
-- `conflict`: the operation is parked on a name clash. The `pendingConflict` block on the same row carries the
-  `conflictId` to answer with (next section).
+- `conflict`: the operation is parked on an unanswered question, nearly always a name clash. The `pendingConflict` block
+  on the same row carries the `conflictId` to answer with (next section); without one, look for the
+  `pendingLockedSources` or `pendingUnopenableArchive` block below.
 - `unknown`: nothing is moving and nothing explains it. This is the wedge shape, and the one worth escalating on.
 
 A row carrying a `pendingSourcesGone` block is a queued operation that found some of its sources gone (moved or deleted)

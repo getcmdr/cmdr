@@ -715,7 +715,7 @@ on screen over a copy that has stopped. Two pieces close that, and both live on 
 
 - **The wait is classified for every operation, not just the ones with an in-flight table.**
   `WriteOperationState::activity` asks the transfer probe first (`activity_for`); an operation with no probe — a local
-  copy, a delete, a trash — answers from its own pause gate and conflict slot (`decision_wait`), in the same order
+  copy, a delete, a trash — answers from its own pause gate and question slots (`decision_wait`), in the same order
   `transfer_probe::wait_reason` uses, and reports no in-flight count and no stillness that isn't the answerer's. A local
   copy therefore says `waiting_on: Conflict` exactly as a volume copy does, which is what lets the frontend decide once,
   in one place, that a parked operation has no honest speed
@@ -758,6 +758,10 @@ behind a busy lane.
 property of which surfaces exist, and it moves underneath the enum every time one ships: `resolve_conflict` made the
 same park agent-answerable without the operation changing at all, and a name written from the dialog's point of view was
 wrong the day that landed. The rule lives on the enum itself (`types.rs`), where somebody adding a variant will read it.
+
+**`Conflict` covers every question a RUNNING operation asks**, a move's Locked items and an archive Cmdr couldn't open
+included: `WriteOperationState::is_asking` reads each question's slot, and a new question joins there. To a view they're
+one state, "Needs your answer"; which question it is, the row's `pending…` block and the prompt say.
 
 **`TransferActivity::is_held_by_a_person` is the one reading of "a person holds it"** (`Paused` or `Conflict`), for a
 host that colors by it, like the app's OS progress bar (`apps/desktop/src-tauri/src/shell_progress/DETAILS.md`). A host

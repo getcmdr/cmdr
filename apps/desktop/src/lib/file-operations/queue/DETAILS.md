@@ -235,9 +235,10 @@ them isn't moving.
 
 **Where it comes from.** `session.awaitingAnswer` — the backend's own classification
 (`activity.waitingOn === 'conflict'`), reaching every operation including a local copy, which keeps no in-flight table
-(`crates/cmdr-operations/DETAILS.md` § "Parking on a person"). ❌ Never the row's own `progress.activity` test and ❌
-never `session.conflict`: the first would let two views word the same wait differently, and the second is this window's
-own copy of a prompt it may never have been sent.
+(`crates/cmdr-operations/DETAILS.md` § "Parking on a person"), and every question a running operation asks: a move's
+Locked items and a compress's unopenable archive read the same as a clash. ❌ Never the row's own `progress.activity`
+test and ❌ never `session.conflict`: the first would let two views word the same wait differently, and the second is
+this window's own copy of a prompt it may never have been sent.
 
 **The tooltip says where to answer** (`queue.row.awaitingAnswerTooltip`), because the prompt is in the MAIN window and
 this row is in another one, quite possibly on top of it. A pause needs none of this: it changes the lifecycle status, so

@@ -450,8 +450,11 @@ pub enum TransferWaitReason {
     Destination,
     /// Every in-flight task is parked waiting for the SOURCE to produce bytes.
     Source,
-    /// A conflict prompt is open and unanswered: the operation is parked until
-    /// somebody decides skip / overwrite / rename. The clash itself, with the
+    /// A question is open and unanswered, and the operation is parked until
+    /// somebody decides. Nearly always a clash (skip / overwrite / rename); a
+    /// move's Locked items and an archive Cmdr couldn't open read the same, and
+    /// `cmdr://state` names those in `pendingLockedSources` and
+    /// `pendingUnopenableArchive`. The clash itself, with the
     /// `ConflictId` an answer must name, rides `cmdr://state`'s
     /// `pendingConflict` block and `WriteConflictEvent`; a hand answers through
     /// the dialog, an agent through `resolve_conflict`, and the operation is
@@ -473,8 +476,8 @@ pub enum TransferWaitReason {
 /// than I can see at the destination?" from whichever one they hold.
 ///
 /// Built from the in-flight table where there is one. An operation without one
-/// still answers for the wait on a DECISION, off its own pause gate and conflict
-/// slot (`WriteOperationState::activity`), with no count to report and no
+/// still answers for the wait on a DECISION, off its own pause gate and question
+/// slots (`WriteOperationState::activity`), with no count to report and no
 /// stillness that isn't the answerer's.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
