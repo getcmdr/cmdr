@@ -44,6 +44,23 @@ pub(crate) struct ToTheEnd;
 
 impl Along for ToTheEnd {}
 
+/// `None` goes along as [`ToTheEnd`] does.
+impl<A: Along> Along for Option<A> {
+    fn stops(&self) -> bool {
+        self.as_ref().is_some_and(Along::stops)
+    }
+
+    fn takes(&self, file: &FileEntry) -> bool {
+        self.as_ref().is_none_or(|along| along.takes(file))
+    }
+
+    fn moved(&self, file: &AppPath) {
+        if let Some(along) = self {
+            along.moved(file);
+        }
+    }
+}
+
 /// How a carry that didn't fail ended.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Carried {

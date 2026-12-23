@@ -17,11 +17,11 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
-use cmdr_fs::entry::FileEntry;
+use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::volume::{EntryKind, RenameWork, Volume, VolumeError};
 use cmdr_operation_log::types::SkipReason;
 
-use super::super::super::carry::{Along, Beside, Carried, ToTheEnd, carry, carry_back, holds_something, keep_beside};
+use super::super::super::carry::{Beside, Carried, carry, carry_back, holds_something, keep_beside};
 use super::super::super::delete::{delete_checked_file, first_locked_path};
 use super::super::super::in_flight_temps::ItemKind;
 use super::super::super::state::WriteOperationState;
@@ -33,6 +33,7 @@ use super::super::super::transfer::volume::{
 use super::super::super::transfer::volume_outage::through_outages;
 use super::super::super::types::{
     KeptAsideReason, RecoveredOriginal, SourceItemOutcome, WriteOperationError, WriteOperationPhase,
+    WriteOperationType, WriteProgressEvent,
 };
 use super::super::parts::PartKind;
 use super::super::plan::Replacement;
@@ -76,8 +77,9 @@ struct Differences {
 struct OldEntry {
     held: DisplacedDestination,
     is_directory: bool,
-    /// Moved file by file, on a store that renames no folder.
-    in_pieces: bool,
+    /// How many files moved here one by one, on a store that renames no folder. `None` where it
+    /// moved whole.
+    in_pieces: Option<usize>,
 }
 
 /// How a try to set the old entry aside ended.
@@ -179,7 +181,7 @@ impl Runner {
                 ended
             }
             (Landed::InPart(why), Some(old)) => {
-                self.bring_old_back(unit, old, !cleared.is_empty()).await;
+                self.bring_old_back(unit, old, !cleared.is_empty(), copies.done).await;
                 self.settle_copies(copies, Some((why, ended.is_some())));
                 if ended.is_none() {
                     for item in &unit.deletes {
@@ -349,7 +351,7 @@ impl Runner {
                         return SetAside::Done(OldEntry {
                             held,
                             is_directory,
-                            in_pieces: false,
+                            in_pieces: None,
                         });
                     }
                     Ok(None) => return SetAside::Gone,
@@ -359,24 +361,29 @@ impl Runner {
             Ok(RenameWork::CopyThenDelete) => {
                 let held =
                     DisplacedDestination::recorded(state, &unit.place, is_directory, kind(unit.place.clone())).await;
-                let old = OldEntry {
-                    held,
-                    is_directory,
-                    in_pieces: true,
-                };
+                let frame = self.rebase.lock_ignore_poison().frame(&self.id, PHASE);
                 let along = GoingAside {
                     state,
                     reviewed: unit.deletes.iter().map(|item| (&*item.path, &item.target)).collect(),
+                    shown: Shown::going_aside(&self.state, &self.events, frame),
                 };
-                match carry(&**volume, &unit.place, old.held.aside_app(), &along).await {
+                let carried = carry(&**volume, &unit.place, held.aside_app(), &along).await;
+                let old = OldEntry {
+                    held,
+                    is_directory,
+                    in_pieces: Some(along.shown.moved_so_far()),
+                };
+                match carried {
                     Ok(Carried::Whole) => return SetAside::Done(old),
                     // Something in it turned up or changed meanwhile, so it isn't what was reviewed.
                     Ok(Carried::InPart) => {
-                        self.gather(unit, old, volume).await;
+                        let shown = self.coming_back(volume, along.shown.moved_so_far());
+                        self.gather(unit, old, volume, &shown).await;
                         return SetAside::HeldBack(SkipReason::TargetChanged);
                     }
                     Err(error) => {
-                        self.gather(unit, old, volume).await;
+                        let shown = self.coming_back(volume, along.shown.moved_so_far());
+                        self.gather(unit, old, volume, &shown).await;
                         PathedVolumeError::new(PathRole::Destination, &unit.place, error)
                     }
                 }
@@ -503,14 +510,9 @@ impl Runner {
             old.held.forget();
             return ended;
         }
-        let kept = keep_beside(
-            &*volume,
-            old.held.aside_app(),
-            &unit.place,
-            Beside::Recovered,
-            &ToTheEnd,
-        )
-        .await;
+        let frame = self.rebase.lock_ignore_poison().frame(&self.id, PHASE);
+        let shown = Shown::going_aside(&self.state, &self.events, frame);
+        let kept = keep_beside(&*volume, old.held.aside_app(), &unit.place, Beside::Recovered, &shown).await;
         let kept_at = kept.clone().unwrap_or_else(|| old.held.aside_app().to_owned());
         self.kept_aside.push(RecoveredOriginal::at(
             &unit.place,
@@ -594,23 +596,28 @@ impl Runner {
     /// the part of it they landed, and it moves beside the old entry, ❌ never removed (a cancel
     /// keeps what it copied). A file there never moves: one of ours lands whole or not at all, so
     /// it's the full replacement, or somebody else's. Then, and when the folder won't move, the old
-    /// entry is what's kept beside its name.
-    async fn bring_old_back(&mut self, unit: &Replacement, old: OldEntry, ours: bool) {
+    /// entry is what's kept beside its name. `landed` steps did land, which a store that moves file
+    /// by file counts as it goes.
+    async fn bring_old_back(&mut self, unit: &Replacement, old: OldEntry, ours: bool, landed: usize) {
         let volume = Arc::clone(self.volume(unit.side));
+        let shown = self.coming_back(&volume, landed + old.in_pieces.unwrap_or(0));
         let mut unfinished = None;
         if ours && let Ok(EntryKind::Directory) = volume.entry_kind(&unit.place).await {
             // An empty folder holds nothing worth keeping. ❗ This refuses one that holds anything.
             let empty = volume.delete_directory(&unit.place, None).await.is_ok();
             if !empty {
-                unfinished = keep_beside(&*volume, &unit.place, &unit.place, Beside::Unfinished, &ToTheEnd).await;
+                unfinished = keep_beside(&*volume, &unit.place, &unit.place, Beside::Unfinished, &shown).await;
             }
         }
         // Files that move one by one would go in among whatever holds the name.
-        let back = if old.in_pieces && !matches!(volume.entry_kind(&unit.place).await, Err(VolumeError::NotFound(_))) {
-            self.keep_old_beside(unit, old, &volume).await;
-            false
-        } else if old.in_pieces {
-            self.gather(unit, old, &volume).await
+        let back = if old.in_pieces.is_some() {
+            match volume.entry_kind(&unit.place).await {
+                Err(VolumeError::NotFound(_)) => self.gather(unit, old, &volume, &shown).await,
+                _ => {
+                    self.keep_old_beside(unit, old, &volume, &shown).await;
+                    false
+                }
+            }
         } else {
             match old.held.restore(&volume).await {
                 None => true,
@@ -629,17 +636,27 @@ impl Runner {
         }
     }
 
+    /// Shows `files` files on their way back one by one, or nothing on a volume where a whole folder
+    /// moves in one call.
+    fn coming_back(&self, volume: &Arc<dyn Volume>, files: usize) -> Option<Shown> {
+        if !volume.renames_can_copy() || files == 0 {
+            return None;
+        }
+        let (id, phase) = (self.id.clone(), WriteOperationPhase::RollingBack);
+        let frame = WriteProgressEvent::new(id, WriteOperationType::Sync, phase, None, 0, files, 0, 0);
+        Some(Shown::coming_back(&self.state, &self.events, frame))
+    }
+
     /// Keeps the old entry as ` (recovered)`, its name being taken. What stays under its scratch name
     /// is recorded, for a sweep to try again.
-    async fn keep_old_beside(&mut self, unit: &Replacement, old: OldEntry, volume: &Arc<dyn Volume>) {
-        let Some(kept) = keep_beside(
-            &**volume,
-            old.held.aside_app(),
-            &unit.place,
-            Beside::Recovered,
-            &ToTheEnd,
-        )
-        .await
+    async fn keep_old_beside(
+        &mut self,
+        unit: &Replacement,
+        old: OldEntry,
+        volume: &Arc<dyn Volume>,
+        shown: &Option<Shown>,
+    ) {
+        let Some(kept) = keep_beside(&**volume, old.held.aside_app(), &unit.place, Beside::Recovered, shown).await
         else {
             old.held.keep_for_arrival();
             return;
@@ -651,8 +668,8 @@ impl Runner {
 
     /// Brings an entry that moves file by file back together at its name, and says whether all of
     /// it is there. What isn't stays recorded, for a sweep to try again.
-    async fn gather(&self, unit: &Replacement, old: OldEntry, volume: &Arc<dyn Volume>) -> bool {
-        match carry_back(&**volume, old.held.aside_app(), &unit.place, &ToTheEnd).await {
+    async fn gather(&self, unit: &Replacement, old: OldEntry, volume: &Arc<dyn Volume>, shown: &Option<Shown>) -> bool {
+        match carry_back(&**volume, old.held.aside_app(), &unit.place, shown).await {
             // Nothing had moved yet.
             Ok(Carried::Whole) | Err(VolumeError::NotFound(_)) => {
                 old.held.forget();
@@ -669,27 +686,6 @@ impl Runner {
                 false
             }
         }
-    }
-}
-
-/// The old entry on its way aside, file by file. The folder may be a big one, so each file is held
-/// to the review again as its turn comes: once it's aside, its new date says nothing
-/// ([`still_reviewed`]).
-struct GoingAside<'a> {
-    state: &'a WriteOperationState,
-    reviewed: HashMap<&'a AppPath, &'a TargetExpectation>,
-}
-
-impl Along for GoingAside<'_> {
-    fn stops(&self) -> bool {
-        self.state.work_stopped()
-    }
-
-    fn takes(&self, file: &FileEntry) -> bool {
-        let live = TargetExpectation::of_entry(file);
-        self.reviewed
-            .get(file.path.as_app_path())
-            .is_some_and(|reviewed| reviewed.is_met_by(&live))
     }
 }
 
@@ -732,3 +728,7 @@ fn ended_by(failure: PathedVolumeError) -> Ending {
         error => Ending::Failed(error),
     }
 }
+
+#[path = "run_replacement_moves.rs"]
+mod moves;
+use moves::{GoingAside, Shown};
