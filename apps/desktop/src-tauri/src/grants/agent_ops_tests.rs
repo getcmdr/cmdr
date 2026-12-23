@@ -3,7 +3,7 @@
 
 use cmdr_operation_log::store::{open_read_connection, operation_log_db_path, read_operation};
 use cmdr_operation_log::types::{ExecutionStatus, Initiator, OpKind};
-use cmdr_operation_log::writer::OpenOperation;
+use cmdr_operation_log::writer::{OpenOperation, OperationLogWriter};
 use cmdr_operations::testing::QueuedOperationFixture;
 
 use super::*;
@@ -76,6 +76,52 @@ fn the_map_stays_within_its_bound_when_nothing_ever_settles() {
     assert_eq!(ops.agent_of(&ids[MAX_LIVE]), Some(agent(2)));
 }
 
+/// Holds `writer` at one message until the answer is sent to.
+fn busy(writer: &OperationLogWriter) -> std::sync::mpsc::Sender<()> {
+    let (at_it, is_at_it) = std::sync::mpsc::channel();
+    let (go, wait) = std::sync::mpsc::channel::<()>();
+    let block = Box::new(move || {
+        let _ = at_it.send(());
+        let _ = wait.recv();
+    });
+    assert!(
+        writer
+            .release_attributions(Vec::new(), block)
+            .expect("the writer is up")
+    );
+    is_at_it.recv().expect("the writer is at it");
+    go
+}
+
+/// The sweep runs inside the queue's announcement, which every start, pause, and Cancel waits for. A
+/// history that can't keep up (another program holds its file) costs it nothing, and the entry goes at a
+/// later change.
+#[test]
+fn a_history_that_cant_keep_up_never_holds_up_the_queue() {
+    let dir = TestDir::new("agent-ops-behind");
+    let log = OperationLog::detached();
+    log.open(&operation_log_db_path(&dir), &|_| None).expect("open");
+    let writer = log.writer().expect("writer");
+    let ops = Arc::new(AgentOps::default());
+    ops.credit(&op("op-1"), agent(1));
+    ops.started(&op("op-1"), &log, |_| true);
+    let go = busy(&writer);
+    while writer
+        .release_attributions(Vec::new(), Box::new(|| ()))
+        .expect("the writer is up")
+    {}
+
+    // One that waited would never come back: nothing moves until `go`.
+    ops.sweep(&[], &log);
+    assert_eq!(ops.agent_of(&op("op-1")), Some(agent(1)), "not let go of yet");
+
+    go.send(()).expect("let the writer go on");
+    writer.flush_blocking().expect("flush");
+    ops.sweep(&[], &log);
+    writer.flush_blocking().expect("flush");
+    assert_eq!(ops.agent_of(&op("op-1")), None);
+}
+
 /// "Is this mine?" never has a gap: whoever sees the entry gone finds the journal answering.
 #[test]
 fn an_entry_outlives_its_operation_until_the_journal_holds_the_credit() {
@@ -87,11 +133,7 @@ fn an_entry_outlives_its_operation_until_the_journal_holds_the_credit() {
     let ops = Arc::new(AgentOps::default());
 
     // Busy the writer, so the credit is still on its way when the operation is over.
-    let (go, wait) = std::sync::mpsc::channel::<()>();
-    let block = Box::new(move || {
-        let _ = wait.recv();
-    });
-    writer.release_attributions(Vec::new(), block).expect("busy");
+    let go = busy(&writer);
     drop(log.journal_open(OpenOperation {
         op_id: op("op-1"),
         kind: OpKind::CreateFolder,

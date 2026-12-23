@@ -626,7 +626,9 @@ carries it on every read, `OperationSearchFilters::agent_id` asks for one agent'
   its start answered, or never. An insert right after the start would find no operation to belong to, and be lost for
   every operation that waited in the queue. So the writer holds such a credit in memory and stores it in the open's own
   transaction (`src/writer/attribution.rs`). `release_attributions` drops what's held for operations that are over, and
-  its `done` tells the host the rest is stored. Past 16,384 held the oldest goes, with a warning.
+  its `done` tells the host the rest is stored. It never waits: a writer too far behind answers `false`, and the host
+  asks again later, since it asks from inside the queue's own announcement. Past 16,384 held the oldest goes, with a
+  warning.
 - **No row, no credit**: with recording off, or for an operation cancelled in the queue, nothing is stored and nothing
   is said.
 - **A credit costs its operation nothing, stored or read**: one that can't be stored logs and is dropped, and the row

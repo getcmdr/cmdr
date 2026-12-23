@@ -6,10 +6,14 @@
 //! why recording switched off stores nothing: no row, no credit.
 
 use std::collections::BTreeMap;
+#[cfg(not(target_family = "wasm"))]
+use std::sync::mpsc;
 
 use rusqlite::{Connection, Transaction};
 
 use super::op_state::apply_open;
+#[cfg(not(target_family = "wasm"))]
+use super::writer_gone;
 use super::{OpenOperation, OperationLogWriter, WriteMessage};
 use crate::store::{OperationLogStoreError, agents};
 use crate::types::{OperationAgent, OperationId};
@@ -36,15 +40,35 @@ impl OperationLogWriter {
 
     /// Stop holding the credits of `op_ids`, which are over: any row they were going to
     /// open is open. `done` runs once every earlier credit is stored, on the writer's
-    /// thread, so it must be quick and ❌ never wait on this writer. Not run when this
-    /// answers an error.
+    /// thread, so it must be quick and ❌ never wait on this writer.
+    ///
+    /// Never waits, unlike every other send: the host asks from the queue's own
+    /// announcement, which a person's Cancel stands behind. `Ok(false)` means the writer is
+    /// too far behind to take it (another program holds the file): nothing changed and
+    /// `done` won't run, so ask again later.
     pub fn release_attributions(
         &self,
         op_ids: Vec<OperationId>,
         done: Box<dyn FnOnce() + Send>,
-    ) -> Result<(), OperationLogStoreError> {
+    ) -> Result<bool, OperationLogStoreError> {
         let op_ids = op_ids.iter().map(OperationId::to_string).collect();
-        self.send(WriteMessage::ReleaseAttributions(op_ids, done))
+        self.send_if_room(WriteMessage::ReleaseAttributions(op_ids, done))
+    }
+
+    /// [`Self::send`] unless that would wait: `Ok(false)`, and the message is gone.
+    #[cfg(not(target_family = "wasm"))]
+    fn send_if_room(&self, msg: WriteMessage) -> Result<bool, OperationLogStoreError> {
+        match self.sender.try_send(msg) {
+            Ok(()) => Ok(true),
+            Err(mpsc::TrySendError::Full(_)) => Ok(false),
+            Err(mpsc::TrySendError::Disconnected(_)) => Err(writer_gone(mpsc::RecvError)),
+        }
+    }
+
+    /// The browser build applies it now: nothing queues.
+    #[cfg(target_family = "wasm")]
+    fn send_if_room(&self, msg: WriteMessage) -> Result<bool, OperationLogStoreError> {
+        self.send(msg).map(|()| true)
     }
 }
 
