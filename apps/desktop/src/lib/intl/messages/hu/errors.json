@@ -1321,13 +1321,13 @@
   "@errors.write.noLongerConnected.title": {
     "sourceHash": "3974fa0"
   },
-  "errors.write.noLongerConnected.message": "A telefon vagy szerver, amelyen ezek a fájlok vannak, már nincs csatlakoztatva, ezért semmi sem változott.",
+  "errors.write.noLongerConnected.message": "{platform, select, windows {A meghajtó, telefon vagy szerver, amelyen ezek a fájlok vannak, már nincs csatlakoztatva, ezért semmi sem változott.} other {A meghajtó, telefon vagy szerver, amelyen ezek a fájlok vannak, már nincs csatlakoztatva, ezért semmi sem változott.}}",
   "@errors.write.noLongerConnected.message": {
-    "sourceHash": "d0827c4"
+    "sourceHash": "f67b682"
   },
-  "errors.write.noLongerConnected.suggestion": "Csatlakoztasd ismét a telefont, vagy nyisd meg a szervert a kötetválasztóban, majd próbáld újra.",
+  "errors.write.noLongerConnected.suggestion": "{platform, select, windows {Csatlakoztasd újra a meghajtót, a telefont vagy a szervert, majd próbáld újra.} other {Csatlakoztasd újra a meghajtót, a telefont vagy a szervert, majd próbáld újra.}}",
   "@errors.write.noLongerConnected.suggestion": {
-    "sourceHash": "850ecdb"
+    "sourceHash": "c5f768d"
   },
   "errors.write.destinationExists.title": "A fájl már létezik",
   "@errors.write.destinationExists.title": {

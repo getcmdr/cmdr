@@ -1321,13 +1321,13 @@
   "@errors.write.noLongerConnected.title": {
     "sourceHash": "3974fa0"
   },
-  "errors.write.noLongerConnected.message": "存放這些檔案的手機或伺服器已經中斷連線了，所以什麼都沒有改變。",
+  "errors.write.noLongerConnected.message": "{platform, select, windows {存放這些檔案的磁碟機、手機或伺服器已經中斷連線了，所以什麼都沒有改變。} other {存放這些檔案的磁碟機、手機或伺服器已經中斷連線了，所以什麼都沒有改變。}}",
   "@errors.write.noLongerConnected.message": {
-    "sourceHash": "d0827c4"
+    "sourceHash": "f67b682"
   },
-  "errors.write.noLongerConnected.suggestion": "把手機重新插上，或從卷宗切換器開啟伺服器，然後再試一次。",
+  "errors.write.noLongerConnected.suggestion": "{platform, select, windows {請重新連接磁碟機、手機或伺服器，然後再試一次。} other {請重新連接磁碟機、手機或伺服器，然後再試一次。}}",
   "@errors.write.noLongerConnected.suggestion": {
-    "sourceHash": "850ecdb"
+    "sourceHash": "c5f768d"
   },
   "errors.write.destinationExists.title": "檔案已經存在",
   "@errors.write.destinationExists.title": {

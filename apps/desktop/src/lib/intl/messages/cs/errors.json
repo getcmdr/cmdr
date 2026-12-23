@@ -1321,13 +1321,13 @@
   "@errors.write.noLongerConnected.title": {
     "sourceHash": "3974fa0"
   },
-  "errors.write.noLongerConnected.message": "Telefon nebo server, na kterém jsou tyto soubory, už není připojený, takže se nic nezměnilo.",
+  "errors.write.noLongerConnected.message": "{platform, select, windows {Jednotka, telefon nebo server s těmito soubory už není připojený, takže se nic nezměnilo.} other {Disk, telefon nebo server s těmito soubory už není připojený, takže se nic nezměnilo.}}",
   "@errors.write.noLongerConnected.message": {
-    "sourceHash": "d0827c4"
+    "sourceHash": "f67b682"
   },
-  "errors.write.noLongerConnected.suggestion": "Telefon znovu připojte kabelem, nebo otevřete server v přepínači svazků, a pak to zkuste znovu.",
+  "errors.write.noLongerConnected.suggestion": "{platform, select, windows {Znovu připojte jednotku, telefon nebo server a pak to zkuste znovu.} other {Znovu připojte disk, telefon nebo server a pak to zkuste znovu.}}",
   "@errors.write.noLongerConnected.suggestion": {
-    "sourceHash": "850ecdb"
+    "sourceHash": "c5f768d"
   },
   "errors.write.destinationExists.title": "Soubor už existuje",
   "@errors.write.destinationExists.title": {

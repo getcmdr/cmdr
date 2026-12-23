@@ -443,9 +443,9 @@
   "@fileOperations.transferDialog.scanRetry": {
     "sourceHash": "d8b8392"
   },
-  "fileOperations.transferDialog.sourceNoLongerConnected": "存放这些文件的手机或服务器已经断开连接了，所以 Cmdr 无法从那里拷贝。",
+  "fileOperations.transferDialog.sourceNoLongerConnected": "{platform, select, windows {存放这些文件的驱动器、手机或服务器已经断开连接了，所以 Cmdr 无法从那里拷贝。} other {存放这些文件的驱动器、手机或服务器已经断开连接了，所以 Cmdr 无法从那里拷贝。}}",
   "@fileOperations.transferDialog.sourceNoLongerConnected": {
-    "sourceHash": "4741405"
+    "sourceHash": "367918d"
   },
   "fileOperations.transferDialog.conflictsUnknown": "我们无法检查目标位置已有的内容。遇到重名时会逐个询问你。",
   "@fileOperations.transferDialog.conflictsUnknown": {

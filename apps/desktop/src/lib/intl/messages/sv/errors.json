@@ -1321,13 +1321,13 @@
   "@errors.write.noLongerConnected.title": {
     "sourceHash": "3974fa0"
   },
-  "errors.write.noLongerConnected.message": "Telefonen eller servern som innehåller de här filerna är inte ansluten längre, så inget har ändrats.",
+  "errors.write.noLongerConnected.message": "{platform, select, windows {Enheten, telefonen eller servern som innehåller de här filerna är inte ansluten längre, så inget har ändrats.} other {Enheten, telefonen eller servern som innehåller de här filerna är inte ansluten längre, så inget har ändrats.}}",
   "@errors.write.noLongerConnected.message": {
-    "sourceHash": "d0827c4"
+    "sourceHash": "f67b682"
   },
-  "errors.write.noLongerConnected.suggestion": "Koppla in telefonen igen eller öppna servern från volymväljaren och försök sedan på nytt.",
+  "errors.write.noLongerConnected.suggestion": "{platform, select, windows {Återanslut enheten, telefonen eller servern och försök igen.} other {Återanslut enheten, telefonen eller servern och försök igen.}}",
   "@errors.write.noLongerConnected.suggestion": {
-    "sourceHash": "850ecdb"
+    "sourceHash": "c5f768d"
   },
   "errors.write.destinationExists.title": "Filen finns redan",
   "@errors.write.destinationExists.title": {

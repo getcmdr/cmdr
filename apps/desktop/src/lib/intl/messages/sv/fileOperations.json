@@ -446,9 +446,9 @@
   "@fileOperations.transferDialog.scanRetry": {
     "sourceHash": "d8b8392"
   },
-  "fileOperations.transferDialog.sourceNoLongerConnected": "Telefonen eller servern som innehåller de här filerna är inte ansluten längre, så Cmdr kan inte kopiera därifrån.",
+  "fileOperations.transferDialog.sourceNoLongerConnected": "{platform, select, windows {Enheten, telefonen eller servern som innehåller de här filerna är inte ansluten längre, så Cmdr kan inte kopiera därifrån.} other {Enheten, telefonen eller servern som innehåller de här filerna är inte ansluten längre, så Cmdr kan inte kopiera därifrån.}}",
   "@fileOperations.transferDialog.sourceNoLongerConnected": {
-    "sourceHash": "4741405"
+    "sourceHash": "367918d"
   },
   "fileOperations.transferDialog.conflictsUnknown": "Vi kunde inte kolla vad som redan finns på målplatsen. Du får en fråga om allt som krockar.",
   "@fileOperations.transferDialog.conflictsUnknown": {

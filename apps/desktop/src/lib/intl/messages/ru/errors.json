@@ -1321,13 +1321,13 @@
   "@errors.write.noLongerConnected.title": {
     "sourceHash": "3974fa0"
   },
-  "errors.write.noLongerConnected.message": "Телефон или сервер с этими файлами больше не подключен, поэтому ничего не изменено.",
+  "errors.write.noLongerConnected.message": "{platform, select, windows {Диск, телефон или сервер с этими файлами больше не подключен, поэтому ничего не изменено.} other {Диск, телефон или сервер с этими файлами больше не подключен, поэтому ничего не изменено.}}",
   "@errors.write.noLongerConnected.message": {
-    "sourceHash": "d0827c4"
+    "sourceHash": "f67b682"
   },
-  "errors.write.noLongerConnected.suggestion": "Подключите телефон снова или откройте сервер через переключатель томов и повторите попытку.",
+  "errors.write.noLongerConnected.suggestion": "{platform, select, windows {Снова подключите диск, телефон или сервер и повторите попытку.} other {Снова подключите диск, телефон или сервер и повторите попытку.}}",
   "@errors.write.noLongerConnected.suggestion": {
-    "sourceHash": "850ecdb"
+    "sourceHash": "c5f768d"
   },
   "errors.write.destinationExists.title": "Файл уже существует",
   "@errors.write.destinationExists.title": {

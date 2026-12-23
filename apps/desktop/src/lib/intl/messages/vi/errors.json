@@ -1321,13 +1321,13 @@
   "@errors.write.noLongerConnected.title": {
     "sourceHash": "3974fa0"
   },
-  "errors.write.noLongerConnected.message": "Điện thoại hoặc máy chủ chứa các tệp này không còn kết nối nữa, nên chưa có gì thay đổi.",
+  "errors.write.noLongerConnected.message": "{platform, select, windows {Ổ đĩa, điện thoại hoặc máy chủ chứa các tệp này không còn kết nối nữa, nên chưa có gì thay đổi.} other {Ổ đĩa, điện thoại hoặc máy chủ chứa các tệp này không còn kết nối nữa, nên chưa có gì thay đổi.}}",
   "@errors.write.noLongerConnected.message": {
-    "sourceHash": "d0827c4"
+    "sourceHash": "f67b682"
   },
-  "errors.write.noLongerConnected.suggestion": "Hãy cắm lại điện thoại hoặc mở máy chủ từ bộ chọn ổ đĩa, rồi thử lại.",
+  "errors.write.noLongerConnected.suggestion": "{platform, select, windows {Hãy kết nối lại ổ đĩa, điện thoại hoặc máy chủ, rồi thử lại.} other {Hãy kết nối lại ổ đĩa, điện thoại hoặc máy chủ, rồi thử lại.}}",
   "@errors.write.noLongerConnected.suggestion": {
-    "sourceHash": "850ecdb"
+    "sourceHash": "c5f768d"
   },
   "errors.write.destinationExists.title": "Tệp đã tồn tại",
   "@errors.write.destinationExists.title": {

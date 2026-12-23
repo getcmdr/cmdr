@@ -1320,13 +1320,13 @@
   "@errors.write.noLongerConnected.title": {
     "sourceHash": "3974fa0"
   },
-  "errors.write.noLongerConnected.message": "存放这些文件的手机或服务器已经断开连接了，所以什么都没有改变。",
+  "errors.write.noLongerConnected.message": "{platform, select, windows {存放这些文件的驱动器、手机或服务器已经断开连接了，所以什么都没有改变。} other {存放这些文件的驱动器、手机或服务器已经断开连接了，所以什么都没有改变。}}",
   "@errors.write.noLongerConnected.message": {
-    "sourceHash": "d0827c4"
+    "sourceHash": "f67b682"
   },
-  "errors.write.noLongerConnected.suggestion": "把手机重新插上，或者从宗卷选择器中打开服务器，然后再试一次。",
+  "errors.write.noLongerConnected.suggestion": "{platform, select, windows {请重新连接驱动器、手机或服务器，然后再试一次。} other {请重新连接驱动器、手机或服务器，然后再试一次。}}",
   "@errors.write.noLongerConnected.suggestion": {
-    "sourceHash": "850ecdb"
+    "sourceHash": "c5f768d"
   },
   "errors.write.destinationExists.title": "文件已存在",
   "@errors.write.destinationExists.title": {

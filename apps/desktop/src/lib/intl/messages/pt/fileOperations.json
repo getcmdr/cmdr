@@ -445,9 +445,9 @@
   "@fileOperations.transferDialog.scanRetry": {
     "sourceHash": "d8b8392"
   },
-  "fileOperations.transferDialog.sourceNoLongerConnected": "O celular ou servidor que guarda estes arquivos não está mais conectado, então o Cmdr não consegue copiar nada de lá.",
+  "fileOperations.transferDialog.sourceNoLongerConnected": "{platform, select, windows {A unidade, o celular ou o servidor que guarda estes arquivos não está mais conectado, então o Cmdr não consegue copiar nada de lá.} other {O disco, o celular ou o servidor que guarda estes arquivos não está mais conectado, então o Cmdr não consegue copiar nada de lá.}}",
   "@fileOperations.transferDialog.sourceNoLongerConnected": {
-    "sourceHash": "4741405"
+    "sourceHash": "367918d"
   },
   "fileOperations.transferDialog.conflictsUnknown": "Não conseguimos verificar o que já está no destino. Vamos perguntar sobre cada conflito.",
   "@fileOperations.transferDialog.conflictsUnknown": {

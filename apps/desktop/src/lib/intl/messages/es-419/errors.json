@@ -379,9 +379,9 @@
   "@errors.write.sourceAlreadyAtDestination.suggestion": {
     "sourceHash": "a8ebf3d"
   },
-  "errors.write.noLongerConnected.message": "El teléfono o servidor que contiene estos archivos ya no está conectado, así que no cambió nada.",
+  "errors.write.noLongerConnected.message": "{platform, select, windows {La unidad, el teléfono o el servidor que contiene estos archivos ya no está conectado, así que no cambió nada.} other {La unidad, el teléfono o el servidor que contiene estos archivos ya no está conectado, así que no cambió nada.}}",
   "@errors.write.noLongerConnected.message": {
-    "sourceHash": "61e1555"
+    "sourceHash": "600da8c"
   },
   "errors.write.destinationNotFound.title": "No se pudo encontrar la carpeta de destino",
   "@errors.write.destinationNotFound.title": {

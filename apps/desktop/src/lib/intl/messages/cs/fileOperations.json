@@ -445,9 +445,9 @@
   "@fileOperations.transferDialog.scanRetry": {
     "sourceHash": "d8b8392"
   },
-  "fileOperations.transferDialog.sourceNoLongerConnected": "Telefon nebo server s těmito soubory už není připojený, takže z něj Cmdr nemůže kopírovat.",
+  "fileOperations.transferDialog.sourceNoLongerConnected": "{platform, select, windows {Jednotka, telefon nebo server s těmito soubory už není připojený, takže odtamtud Cmdr nemůže nic kopírovat.} other {Disk, telefon nebo server s těmito soubory už není připojený, takže odtamtud Cmdr nemůže nic kopírovat.}}",
   "@fileOperations.transferDialog.sourceNoLongerConnected": {
-    "sourceHash": "4741405"
+    "sourceHash": "367918d"
   },
   "fileOperations.transferDialog.conflictsUnknown": "Nepodařilo se zkontrolovat, co už v cíli je. Na každý konflikt, na který přenos narazí, se vás Cmdr zeptá.",
   "@fileOperations.transferDialog.conflictsUnknown": {
