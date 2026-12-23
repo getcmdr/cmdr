@@ -21,7 +21,7 @@ use super::global_shortcut::{GlobalShortcutManager, RegistrationError, Registrat
 use super::slot::{WatcherSlot, run_in_background};
 use super::watcher::DEFAULT_IGNORE_TTL;
 use super::{DownloadsWatcher, WatcherError, desired_running};
-use cmdr_menu::spec::PerPlatform;
+use crate::settings::go_to_latest_shortcut::default_binding;
 
 /// Process-global watcher slot.
 static SLOT: WatcherSlot = WatcherSlot::new();
@@ -92,22 +92,6 @@ pub async fn refresh_runtime_and_wait(app: &AppHandle) -> Result<(), WatcherErro
             log::warn!(target: "downloads::watcher", "Downloads watcher arm panicked: {err}");
             Ok(())
         })
-}
-
-/// The binding a fresh install runs with, per OS, each in its own spelling: the same physical
-/// chord everywhere for now. Mirrors the registry's `platformDefault` for
-/// `behavior.fileSystemWatching.globalGoToLatestShortcut.binding` (`settings/definitions/behavior.ts`),
-/// which a missing settings key falls back to before any window loads. Data, so no `cfg`:
-/// [`default_binding`] picks this build's arm.
-pub const DEFAULT_BINDINGS: PerPlatform<&str> = PerPlatform {
-    macos: "\u{2303}\u{2325}\u{2318}J", // ⌃⌥⌘J
-    windows: "Ctrl+Alt+Super+J",
-    linux: "Ctrl+Alt+Super+J",
-};
-
-/// This OS's default binding ([`DEFAULT_BINDINGS`]).
-pub fn default_binding() -> &'static str {
-    DEFAULT_BINDINGS.current()
 }
 
 /// Each spelling's modifier token → its accelerator name: macOS glyphs, then the words Windows
@@ -337,6 +321,7 @@ mod tests {
     use super::*;
     use crate::downloads::DownloadsWatcher;
     use crate::downloads::watcher::{DownloadDetectedEvent, EventSink};
+    use crate::settings::go_to_latest_shortcut::DEFAULT_BINDINGS;
     use std::sync::Mutex as StdMutex;
     use std::sync::mpsc;
     use std::sync::{Arc, OnceLock};
