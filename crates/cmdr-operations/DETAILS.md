@@ -282,9 +282,10 @@ The full top-level inventory is here:
   path and name length limits), `leaf_validation.rs` (the one check of a transfer's `TransferLeaves`,
   `src/transfer/DETAILS.md` § "Named destinations"), `free_space.rs` (the copy's free-space pre-flight, § "The
   free-space pre-flight"), `eta.rs` (+ `eta_cost_model.rs`), `raised_totals.rs` (§ "A total never sits below what's
-  done"). Journaling: `journal.rs` (every row's ends stored as app text through `journal_split.rs`: `journal_split` for
-  a `std::path` end, `journal_split_app` for an end the volume engine joined typed, where a `\` is a name character even
-  on Windows; why in `crates/cmdr-operation-log/DETAILS.md`'s escape-mark notes; a test's `root` that undoes is
+  done"). Journaling: `journal.rs` (with a volume transfer's rows in `journal_volume_transfer.rs`; every row's ends
+  stored as app text through `journal_split.rs`: `journal_split` for a `std::path` end, `journal_split_app` for an end
+  the volume engine joined typed, where a `\` is a name character even on Windows; why in
+  `crates/cmdr-operation-log/DETAILS.md`'s escape-mark notes; a test's `root` that undoes is
   `host::testing::scratch_disk_root`, the drive on Windows, ❌ never a bare `/`; a both-local transfer between two
   volumes journals each row under a volume that reaches it, `OpScope::local_ids_for`, since Windows' `root` is the
   system drive alone, #1351; a local delete or trash outside `root`'s own root journals under the registered volume
