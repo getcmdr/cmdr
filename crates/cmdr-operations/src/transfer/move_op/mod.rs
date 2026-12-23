@@ -478,6 +478,13 @@ fn merge_move_directory(
     staged_from: Option<&Path>,
     locked: &LockedPlan,
 ) -> Result<(), WriteOperationError> {
+    // Settled before the first rename. The start asked already; a folder that appeared at the
+    // destination since makes a merge out of a plain rename. A staged tree is this move's own,
+    // so nothing is taken from where a link leads.
+    let shows_folders = match skipped_paths {
+        Some(_) => FolderRemoval::OnDisk,
+        None => FolderRemoval::for_a_merge(state, source_dir, dest_dir)?,
+    };
     let mut merge = LocalMerge {
         config,
         events,
@@ -489,9 +496,7 @@ fn merge_move_directory(
         skipped_paths,
         staged: staged_from.map(|original| (source_dir, original)),
         locked,
-        // Settled before the first rename. The start asked already; a folder that appeared at
-        // the destination since makes a merge out of a plain rename.
-        shows_folders: FolderRemoval::of(state, source_dir)?,
+        shows_folders,
     };
     // The levels the merge is inside, outermost first: ❌ never a call per level,
     // which overflowed the 2 MiB blocking-pool thread a move runs on in a debug

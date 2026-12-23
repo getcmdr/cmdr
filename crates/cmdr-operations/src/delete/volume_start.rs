@@ -13,6 +13,7 @@ use std::time::Duration;
 
 use super::super::event_sinks::OperationEventSink;
 use super::super::manager::{self, OperationDescriptor};
+use super::super::share_links::WayIn;
 use super::super::source_binding::{ExpectedSources, retain_bound_sources_on};
 use super::super::state::{WriteOperationState, WriteSettledGuard};
 use super::super::summary::{path_summary_at, volume_items_at};
@@ -206,16 +207,24 @@ async fn run_volume_delete(
     // Asked again now: the delete may have waited behind others, and the share's direct
     // connection may have gone since its start (`share_links.rs`).
     let host = state.scope().host();
-    if let Err(refusal) = crate::share_links::way_into(host, volume_id, &sources, config.accept_hidden_links).await {
-        events.emit_error(WriteErrorEvent::new(
-            op_id.to_string(),
-            WriteOperationType::Delete,
-            refusal,
-        ));
-        return ExecutionStatus::Failed;
-    }
-    // By id, not by path: `delete_files_start` sent an in-zip batch to the archive-edit driver.
-    let Some(volume) = state.volume(volume_id) else {
+    let way = match crate::share_links::way_into(host, volume_id, &sources, config.accept_hidden_links).await {
+        Ok(way) => way,
+        Err(refusal) => {
+            events.emit_error(WriteErrorEvent::new(
+                op_id.to_string(),
+                WriteOperationType::Delete,
+                refusal,
+            ));
+            return ExecutionStatus::Failed;
+        }
+    };
+    // ❗ The very volume that was asked, ❌ never whichever serves the id a moment later. Otherwise
+    // by id, not by path: `delete_files_start` sent an in-zip batch to the archive-edit driver.
+    let volume = match way {
+        WayIn::Direct { volume, .. } => Some(volume),
+        WayIn::AsAsked => state.volume(volume_id),
+    };
+    let Some(volume) = volume else {
         let first_source = sources
             .first()
             .map_or_else(|| volume_id.to_string(), |p| failed_path_text(p));

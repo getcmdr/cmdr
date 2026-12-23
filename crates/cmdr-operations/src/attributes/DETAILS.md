@@ -140,9 +140,12 @@ once (16, capped by `max_concurrent_ops`), each `read_attributes` (a link is cou
 
 - A backend whose listing names no node (SMB, SFTP) can't tell a swap between the scan and the read; the read's identity
   still guards the write.
-- On Samba 4.20 and older, a Unix symlink on a share reads as its target, so "never through a link" doesn't hold there:
-  a change to the link lands on its target, journaled and undoable. Waits for the SMB3 POSIX extensions (#2062);
-  evidence and why nothing cheaper tells it: `crates/cmdr-smb/DETAILS.md` § "Changing attributes".
+- **On a network share, "never through a link" doesn't always hold**, and the change then lands on what the link leads
+  to, journaled and undoable. On a share the OS mounted, without a direct connection, every link but one back up its own
+  path reads as its target, and the walk goes in. Over the direct connection a link inside a folder is told apart, but
+  one picked itself isn't on Samba before 4.22, nor any on a share with `wide links` that leads to the folder beside it.
+  Nobody is asked first, as a delete is (`../../DETAILS.md` § "Links a share hides"): nothing is removed here. The full
+  answer is the SMB3 POSIX extensions (#2062); evidence: `crates/cmdr-smb/DETAILS.md` § "Changing attributes".
 
 ## Tests
 

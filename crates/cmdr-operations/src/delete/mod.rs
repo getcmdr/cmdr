@@ -8,6 +8,7 @@
 //! See `CLAUDE.md` in this directory for delete walker semantics, the
 //! oracle-aware fast path, trash, and the volume-delete preview-reuse path.
 
+mod after_a_wait;
 pub(crate) mod already_gone;
 #[cfg(not(target_family = "wasm"))]
 pub(crate) mod cloud_trash;

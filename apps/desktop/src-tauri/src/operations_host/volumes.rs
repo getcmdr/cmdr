@@ -118,8 +118,16 @@ impl OperationVolumes for AppOperationVolumes {
         get_volume_manager()
             .list_volumes_with_handles()
             .into_iter()
-            .find(|(id, volume)| VolumeScheme::of(id.as_str()) == VolumeScheme::Smb && path.starts_with(volume.root()))
+            .filter(|(id, volume)| {
+                VolumeScheme::of(id.as_str()) == VolumeScheme::Smb && path.starts_with(volume.root())
+            })
+            // The innermost, where one share is mounted inside another.
+            .max_by_key(|(_, volume)| volume.root().wire().len())
             .map(|(id, _)| id.into_unswept())
+    }
+
+    fn mounted_share_at(&self, path: &AppPath) -> Option<(String, String)> {
+        crate::network::smb_link_doubt::mounted_share_at(path)
     }
 
     fn connect_share<'a>(&'a self, volume_id: &'a str) -> VolumeAnswer<'a, Result<(), LinkDoubt>> {
@@ -170,5 +178,30 @@ mod tests {
             volumes.unregistered("test://operations-host/volumes/nobody").await,
             UnregisteredVolume::Gone
         );
+    }
+
+    /// A share answers for what's on its mount whichever volume it's asked through, the innermost
+    /// one where a share is mounted inside another, and for nothing beside it.
+    #[test]
+    fn a_path_on_a_mounted_share_names_the_innermost_share() {
+        let dir = crate::test_support::TestDir::new("operations_host_share_at");
+        let inner = dir.join("nas").join("inner");
+        std::fs::create_dir_all(&inner).expect("mkdir");
+        let app = cmdr_operations::testing::app_path_of;
+        let share = |name: &str, root: &std::path::Path| {
+            let id = cmdr_fs::volume::smb_volume_id("share-at.testnas.local", 445, name).into_unswept();
+            let volume = cmdr_local::LocalVolume::local_folder(name, root, crate::volume_host::host());
+            (id.clone(), TestVolumeRegistration::install(&id, Arc::new(volume)))
+        };
+        let (outer_id, _outer) = share("outer", &dir.join("nas"));
+        let (inner_id, _inner) = share("inner", &inner);
+
+        let volumes = AppOperationVolumes;
+        assert_eq!(volumes.share_at("root", &app(&inner.join("x"))), Some(inner_id));
+        assert_eq!(
+            volumes.share_at("root", &app(&dir.join("nas").join("x"))),
+            Some(outer_id)
+        );
+        assert_eq!(volumes.share_at("root", &app(&dir.join("nas2"))), None);
     }
 }

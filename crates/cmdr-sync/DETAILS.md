@@ -267,8 +267,8 @@ and rows and answers a window of `SyncRow`s at a time.
   copy or delete. A share the OS mounted is a volume over a local path whose listings claim to mark links and don't, and
   whose node ids may be made up per path, so a volume with a `local_path` is asked `entry_kind` per folder too: it
   proves a link back up its own path (#2224), for one `lstat` and one `statfs` a folder on a local disk. **Known
-  limit**: where the server's stat reports a link as the folder too (Samba before 4.23, per `crates/cmdr-smb/DETAILS.md`
-  § "Junctions and symlinks"; not re-tested here) nothing tells them apart, and the walk enters it as F8's own delete
+  limit**: a link nothing tells from a folder (on a mounted share without a direct connection, any but one back up its
+  own path; over one, see `crates/cmdr-smb/DETAILS.md` § "Which servers name a link") is entered, as F8's own delete
   walk would. With no recursive delete, a run still deletes only files it listed and the person reviewed there.
 - **Paths are the root joined with listed names** (`AppName::from_listed_text`), the same paths the run rebuilds from
   the tree, so what the walk read is what the run addresses. A row whose name isn't one plain name is left out.

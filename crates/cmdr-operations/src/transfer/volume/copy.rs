@@ -223,6 +223,8 @@ impl crate::Operations {
                 // ❗ Carried, or a local↔local copy forgets it was started with
                 // its answers and parks on a person after all.
                 answers: config.answers,
+                // ❗ The person's yes, or the engine asks them the same again, forever.
+                accept_hidden_links: config.accept_hidden_links,
                 ..Default::default()
             };
 

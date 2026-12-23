@@ -62,6 +62,7 @@ use std::sync::Mutex;
 
 use super::super::super::conflict::ApplyToAll;
 use super::super::super::event_sinks::OperationEventSink;
+use super::super::super::share_links::WayIn;
 use super::super::super::state::WriteOperationState;
 use super::super::super::types::{VolumeCopyConfig, WriteOperationError};
 use super::super::dest_name_index::{DestLookup, DestNameIndex};
@@ -153,6 +154,10 @@ pub(super) async fn rename_merge_directory(
     dest_dir: &AppPath,
     note_both_halves: &NoteBothHalves<'_>,
 ) -> Result<(), WriteOperationError> {
+    // The start asked about the merges it could see; this one may have appeared since.
+    let direct = direct_way_through(ctx, source_dir, dest_dir).await?;
+    let direct = direct.as_ref().map(|volume| RenameMergeCtx { volume, ..*ctx });
+    let ctx = direct.as_ref().unwrap_or(ctx);
     let mut inside: Vec<MergeLevel> = Vec::new();
     let mut opening = Some(MergeInto {
         source: source_dir.to_owned(),
@@ -175,6 +180,42 @@ pub(super) async fn rename_merge_directory(
             return Ok(());
         }
     }
+}
+
+/// The direct connection a merge on a share the OS mounted runs over, where its links are told
+/// from its folders (`../../share_links.rs`). `None` where `ctx.volume` shows them itself, or the
+/// person agreed to go on without knowing.
+///
+/// # Errors
+///
+/// As `share_links::way_into`, and `DestinationExists` where either end turns out to be a link:
+/// nothing was renamed, and starting again asks what to do with it.
+async fn direct_way_through(
+    ctx: &RenameMergeCtx<'_>,
+    source_dir: &AppPath,
+    dest_dir: &AppPath,
+) -> Result<Option<Arc<dyn Volume>>, WriteOperationError> {
+    let Some(volume_id) = ctx
+        .state
+        .source_volume_id()
+        .filter(|_| crate::share_links::may_hide_links(ctx.volume.as_ref()))
+    else {
+        return Ok(None);
+    };
+    let folders = [source_dir.to_owned()];
+    let accepted = ctx.state.accepts_hidden_links();
+    let way = crate::share_links::way_into(ctx.state.scope().host(), volume_id, &folders, accepted).await?;
+    let WayIn::Direct { volume, .. } = way else {
+        return Ok(None);
+    };
+    for end in [source_dir, dest_dir] {
+        if volume.entry_kind(end).await.map_err(|e| map_rename_error(end, e))? != EntryKind::Directory {
+            return Err(WriteOperationError::DestinationExists {
+                path: failed_path_text(dest_dir),
+            });
+        }
+    }
+    Ok(Some(volume))
 }
 
 /// What hears `(source, dest)` for every child rename: the downloads watcher's ignore set.

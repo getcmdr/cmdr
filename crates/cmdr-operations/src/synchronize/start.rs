@@ -100,6 +100,8 @@ impl crate::Operations {
             self.new_operation_state(Duration::from_millis(run.progress_interval_ms))
                 .with_expected_targets(targets),
         );
+        // Every part inherits it, a copy that replaces a folder among them.
+        state.note_hidden_links_accepted(run.accept_hidden_links);
 
         let mut lanes = vec![left.lane_key()];
         if right.lane_key() != left.lane_key() {

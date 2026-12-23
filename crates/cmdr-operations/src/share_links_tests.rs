@@ -52,7 +52,11 @@ struct PlayedShare {
     reached: Reached,
     /// How many folders the server was asked about.
     questions: Arc<AtomicUsize>,
+    /// Runs right after the first delete, and the session is another one from then on.
+    after_a_delete: Arc<std::sync::Mutex<Option<Hook>>>,
 }
+
+type Hook = Box<dyn FnOnce() + Send>;
 
 impl PlayedShare {
     /// The server's own word on `path`, which only a direct connection to a current one gives. Read
@@ -126,6 +130,32 @@ crate::forward_volume_methods!(impl Volume for PlayedShare, inner => every_other
         })
     }
 
+    fn connection_generation(&self) -> Option<u64> {
+        (self.reached != Reached::Mounted).then(|| u64::from(self.after_a_delete.lock_ignore_poison().is_none()))
+    }
+
+    fn delete<'a>(&'a self, path: &'a AppPath) -> Answer<'a, Result<(), VolumeError>> {
+        Box::pin(async move {
+            self.inner.delete(path).await?;
+            if let Some(hook) = self.after_a_delete.lock_ignore_poison().take() {
+                hook();
+            }
+            Ok(())
+        })
+    }
+
+    fn delete_with_cancel<'a>(
+        &'a self,
+        path: &'a AppPath,
+        _cancel: Option<&'a CancellationToken>,
+    ) -> Answer<'a, Result<(), VolumeError>> {
+        self.delete(path)
+    }
+
+    fn undecided_folder<'a>(&'a self, picked: &'a [AppPathBuf]) -> Answer<'a, Result<Option<usize>, VolumeError>> {
+        Box::pin(async move { Ok(picked.iter().position(|path| path.wire().ends_with("/undecided"))) })
+    }
+
     fn tells_links_apart<'a>(&'a self) -> Answer<'a, Result<bool, VolumeError>> {
         Box::pin(async move { Ok(self.reached != Reached::DirectlyOnAnOldServer) })
     }
@@ -143,6 +173,15 @@ struct Rig {
 
 impl Rig {
     fn volume(share: &Path, reached: Reached, questions: &Arc<AtomicUsize>) -> Arc<dyn Volume> {
+        Self::volume_with(share, reached, questions, None)
+    }
+
+    fn volume_with(
+        share: &Path,
+        reached: Reached,
+        questions: &Arc<AtomicUsize>,
+        after_a_delete: Option<Hook>,
+    ) -> Arc<dyn Volume> {
         Arc::new(PlayedShare {
             inner: Arc::new(cmdr_local::LocalVolume::local_folder(
                 "pub",
@@ -151,6 +190,7 @@ impl Rig {
             )),
             reached,
             questions: Arc::clone(questions),
+            after_a_delete: Arc::new(std::sync::Mutex::new(after_a_delete)),
         })
     }
 
@@ -781,3 +821,9 @@ async fn a_delete_asks_once_per_folder() {
         "the share was asked {questions}x about 50 folders"
     );
 }
+
+#[path = "share_links_go_on_tests.rs"]
+mod go_on;
+
+#[path = "share_links_mount_tests.rs"]
+mod mounted;

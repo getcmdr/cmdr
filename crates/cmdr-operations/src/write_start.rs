@@ -12,7 +12,7 @@ use cmdr_fs::log_private::LogPrivate;
 use cmdr_operation_log::types::Initiator;
 
 use super::routed_writes::{first_routed, routed_transfer_refusal};
-use super::share_links::way_into;
+use super::share_links::{WayIn, by_the_shares_name, way_into};
 use super::source_binding::ExpectedSources;
 use super::twin_names::refuse_shared_source_names;
 use super::types::{
@@ -90,9 +90,19 @@ impl Operations {
         // Never through a link a share hides: over its direct connection, or refused
         // (`share_links.rs`). The run asks again once it has its lanes.
         let keyed: Vec<_> = typed_sources.iter().map(|source| start_key(source)).collect();
-        let volume_id_str = way_into(self.host(), &volume_id_str, &keyed, config.accept_hidden_links)
-            .await?
-            .volume_id_or(volume_id_str);
+        // `~/nas/x` with `nas` a link to a share: only the share's own name for it goes over the
+        // connection. A caller's binding and a compress's record know the sources as they came.
+        let renamed = if expected_sources.is_none() && config.packed_by.is_none() {
+            by_the_shares_name(self.host(), &volume_id_str, &keyed).await
+        } else {
+            None
+        };
+        let (asked_on, asked) = renamed.unwrap_or_else(|| (volume_id_str.clone(), keyed.clone()));
+        let way = way_into(self.host(), &asked_on, &asked, config.accept_hidden_links).await?;
+        let (volume_id_str, keyed, typed_sources) = match way {
+            WayIn::AsAsked => (volume_id_str, keyed, typed_sources),
+            WayIn::Direct { volume_id, .. } => (volume_id, asked.clone(), asked),
+        };
 
         // A compress's originals always take the volume route, a local disk's too: the
         // sweep that vouches for each file runs there (`delete/packed_sweep.rs`).

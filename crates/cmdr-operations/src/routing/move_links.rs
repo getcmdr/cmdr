@@ -9,36 +9,40 @@ use std::sync::Arc;
 use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, ListedFolder, PathArithmetic as _};
 use cmdr_fs::volume::{EntryKind, Volume, VolumeError};
 
-use crate::share_links::way_into;
+use crate::share_links::{WayIn, by_the_shares_name, share_of, way_into};
 use crate::types::{TransferLeaves, WriteOperationError};
 use crate::wire_paths::start_key;
 
 impl crate::Operations {
-    /// The volume id to move `sources` off: their share's direct connection where one is
-    /// involved, connected now if it's allowed and wasn't up.
+    /// What to move and the volume id to move it off: over their share's direct connection where
+    /// one is involved, connected now if it's allowed and wasn't up, else as asked.
+    /// `may_rename`: whether nothing else names the sources by how they came.
     ///
     /// # Errors
     ///
     /// As [`way_into`]. An unregistered or unreachable destination is the route's to refuse.
-    pub(super) async fn move_source_id(
+    pub(super) async fn move_sources(
         &self,
         source_volume_id: String,
-        sources: &[AppPathBuf],
+        sources: Vec<AppPathBuf>,
         (dest_volume_id, dest_path): (&str, &str),
         leaves: &TransferLeaves,
         accepted: bool,
-    ) -> Result<String, WriteOperationError> {
-        let volumes = self.host().volumes();
-        let Some(share) = sources
-            .first()
-            .and_then(|first| volumes.share_at(&source_volume_id, first))
-        else {
-            return Ok(source_volume_id);
+        may_rename: bool,
+    ) -> Result<(String, Vec<AppPathBuf>), WriteOperationError> {
+        let host = self.host();
+        let keyed: Vec<AppPathBuf> = sources.iter().map(|source| start_key(source)).collect();
+        let from = match keyed.first().and_then(|first| first.parent()) {
+            Some(folder) => share_of(host, &source_volume_id, folder).await,
+            None => None,
         };
-        let mut taken_apart: Vec<AppPathBuf> = sources.iter().map(|source| start_key(source)).collect();
+        let Some(share) = from else {
+            return Ok((source_volume_id, sources));
+        };
+        let mut taken_apart = keyed.clone();
         if let Ok(landing) = self.resolve_destination(dest_volume_id, dest_path.to_string()).await
             && landing.routed.is_none()
-            && volumes.share_at(dest_volume_id, &landing.path).as_ref() == Some(&share)
+            && share_of(host, dest_volume_id, &landing.path).await == Some(share)
         {
             taken_apart = merging(&landing.volume, &landing.path, taken_apart, |source| {
                 leaves
@@ -48,10 +52,26 @@ impl crate::Operations {
             })
             .await;
         }
-        let way = way_into(self.host(), &source_volume_id, &taken_apart, accepted).await?;
-        Ok(way.volume_id_or(source_volume_id))
+        let renamed = match may_rename {
+            true => by_the_shares_name(host, &source_volume_id, &taken_apart).await,
+            false => None,
+        };
+        let (asked_on, taken_apart) = renamed.unwrap_or_else(|| (source_volume_id.clone(), taken_apart));
+        match way_into(host, &asked_on, &taken_apart, accepted).await? {
+            WayIn::AsAsked => Ok((source_volume_id, sources)),
+            WayIn::Direct { volume_id, .. } => {
+                let all = match may_rename {
+                    true => by_the_shares_name(host, &source_volume_id, &keyed).await,
+                    false => None,
+                };
+                Ok((volume_id, all.map_or(sources, |(_, renamed)| renamed)))
+            }
+        }
     }
 }
+
+/// How many of a move's landing places are looked at at once.
+const PLACES_AT_ONCE: usize = 16;
 
 /// The `sources` whose place in `folder` holds a folder already, or won't say what it holds.
 pub(super) async fn merging(
@@ -62,20 +82,28 @@ pub(super) async fn merging(
 ) -> Vec<AppPathBuf> {
     let under = ListedFolder::new(folder);
     let mut merging = Vec::new();
-    for source in sources {
-        let landing = name_of(&source).and_then(|name| under.join(&AppName::from_listed_text(&name).ok()?).ok());
-        let merges = match &landing {
-            Some(landing) => match volume.entry_kind(landing).await {
-                Ok(kind) => kind == EntryKind::Directory,
-                Err(VolumeError::NotFound(_)) => false,
-                Err(_) => true,
-            },
+    for some in sources.chunks(PLACES_AT_ONCE) {
+        let places = some.iter().map(|source| {
             // No name to land under: the route refuses it.
-            None => false,
-        };
-        if merges {
-            merging.push(source);
-        }
+            let landing = name_of(source).and_then(|name| under.join(&AppName::from_listed_text(&name).ok()?).ok());
+            async move {
+                match landing {
+                    Some(landing) => match volume.entry_kind(&landing).await {
+                        Ok(kind) => kind == EntryKind::Directory,
+                        Err(VolumeError::NotFound(_)) => false,
+                        Err(_) => true,
+                    },
+                    None => false,
+                }
+            }
+        });
+        let merges = futures_util::future::join_all(places).await;
+        merging.extend(
+            some.iter()
+                .zip(merges)
+                .filter(|(_, merges)| *merges)
+                .map(|(source, _)| source.clone()),
+        );
     }
     merging
 }

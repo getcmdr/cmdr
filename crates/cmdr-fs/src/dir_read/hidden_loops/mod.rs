@@ -177,9 +177,11 @@ impl LoopGuard {
     }
 }
 
-pub(super) fn may_hide_links(folder: &Path) -> bool {
+/// Whether the mount holding `folder`, links on the way followed, may list a link as a folder:
+/// any but a known local disk. One `statfs`, which a share that left can hold for long.
+pub fn may_hide_links(folder: &Path) -> bool {
     #[cfg(any(test, feature = "testing"))]
-    if played::plays(folder) {
+    if played::plays(folder) || std::fs::canonicalize(folder).is_ok_and(|real| played::plays(&real)) {
         return true;
     }
     platform::may_hide_links(folder)
