@@ -6,6 +6,7 @@ use std::borrow::Cow;
 use std::path::Path;
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
+use cmdr_fs::staging::BULK_RENAME_TEMP_PREFIX;
 use cmdr_fs::volume::Volume;
 
 use super::super::store::RollbackUnit;
@@ -50,6 +51,14 @@ pub(super) fn stored_leaf<P: StoredPath>(path: &P) -> Option<String> {
     Path::new(stored.as_ref())
         .file_name()
         .map(|leaf| leaf.to_string_lossy().into_owned())
+}
+
+/// What a person knows `unit`'s item by: the name it carries now, or, on a rotation's private
+/// name (`rotation.rs`), the one it's about to get back. ❌ Never show the private one.
+pub(super) fn known_name<P: StoredPath>(unit: &RollbackUnit<P>) -> Option<String> {
+    stored_leaf(removal_target(unit).1)
+        .filter(|name| !name.starts_with(BULK_RENAME_TEMP_PREFIX))
+        .or_else(|| stored_leaf(&unit.source_path))
 }
 
 /// How deep a stored path sits, counted as the journal's `std::path` reading counts it
