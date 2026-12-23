@@ -7,6 +7,7 @@
 
 use std::borrow::Cow;
 
+pub use cmdr_scope::NameFold;
 use unicode_normalization::UnicodeNormalization;
 
 mod platform;
@@ -29,32 +30,6 @@ pub struct NameRules {
     pub either_normal_form: bool,
     /// How a name is folded into a comparison key.
     pub fold: NameFold,
-}
-
-/// How a name becomes the key two spellings of it share.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum NameFold {
-    /// NFD, then lowercase: how APFS compares names, and the key the macOS drive index
-    /// stores (`cmdr_fs::name_fold::normalize_for_comparison`'s macOS branch).
-    NfdLowercase,
-    /// Lowercase, the Unicode form untouched: how NTFS compares names (case-insensitive,
-    /// but two forms are two names), and the Windows drive index's key
-    /// (`cmdr_fs::name_fold::normalize_for_comparison`'s Windows arm).
-    Lowercase,
-    /// The name as it is: a case- and form-sensitive filesystem, where two names that
-    /// differ in either are two files.
-    Exact,
-}
-
-impl NameFold {
-    /// `name` folded into its key.
-    pub fn apply<'a>(self, name: &'a str) -> Cow<'a, str> {
-        match self {
-            Self::NfdLowercase => Cow::Owned(name.nfd().collect::<String>().to_lowercase()),
-            Self::Lowercase => Cow::Owned(name.to_lowercase()),
-            Self::Exact => Cow::Borrowed(name),
-        }
-    }
 }
 
 impl NameRules {

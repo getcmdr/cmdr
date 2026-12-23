@@ -9,11 +9,11 @@ the in-memory arena it scans. Tauri-free and `cmdr-index`-free; Cmdr hosts it fr
   (`SearchContext`), **name_rules.rs** (`NameRules`, a leaf), **arena.rs** (`SearchIndex`, `ArenaBuilder`, `OptU64`;
   `src/arena/paths.rs` walks an entry's path, `src/arena/children.rs` finds a scope's rows), **memory.rs**
   (`MemorySource`, the seam over rows in memory, ids in one defined order).
-- **engine.rs** (the scan, `ResolvedScope`, scope filter, sort, result rows), **matcher.rs**, **excludes.rs**,
-  **ranking.rs**, **query.rs** (scope parsing, scope paths, summaries, local dates), **local_days.rs** (`LocalDays`, the
-  host's calendar), **types.rs** (wire types), **history.rs** (a recent search and its dedupe key), **translate/**
-  (natural language into a query, `translate/CLAUDE.md`), **run.rs** (a live run's registry, `ResultStream`, and the one
-  terminal report), **testing.rs** (fixtures).
+- **engine.rs** (the scan, `ResolvedScope`, scope filter, sort, result rows), **matcher.rs**, **excludes.rs** (a query's
+  excludes as `cmdr-scope` rules), **ranking.rs**, **query.rs** (scope parsing, scope paths, summaries, local dates),
+  **local_days.rs** (`LocalDays`, the host's calendar), **types.rs** (wire types), **history.rs** (a recent search and
+  its dedupe key), **translate/** (natural language into a query, `translate/CLAUDE.md`), **run.rs** (a live run's
+  registry, `ResultStream`, and the one terminal report), **testing.rs** (fixtures).
 
 ## Must-knows
 
@@ -24,7 +24,8 @@ the in-memory arena it scans. Tauri-free and `cmdr-index`-free; Cmdr hosts it fr
 - **A source read that fails fails the search** (`SearchError::SourceUnreadable`), ❌ never an empty map (read as "no
   filter"), an "unresolved" scope (read as a typo), or a sizeless folder.
 - **One matcher and one exclusion set, two evaluators** (arena scan = ancestor ids; the host's live walk = the entry's
-  own path). ❌ Never re-derive case folding or the Unicode forms a pattern takes: both are `NameRules`.
+  own path). ❌ Never re-derive case folding or the Unicode forms a pattern takes: both are `NameRules`. The matching is
+  `cmdr-scope`'s; `src/excludes/equivalence.rs` pins that search excludes exactly what it did before that move.
 - **The broad-query guard is per evaluator** (`Evaluator`): ❌ never one row-count rule.
 - **A folder's size filter applies BEFORE ranking** (`dir_sizes_for`), ❌ never after.
 - **The arena is sorted by id; `index_of_id` binary-searches it.** ❌ No id map (~143 MB), ❌ no out-of-order rows

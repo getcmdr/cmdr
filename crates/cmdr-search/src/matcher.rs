@@ -41,10 +41,10 @@
 //!   that isn't in the arena; the live path applies the same policy against a walked
 //!   entry's own path instead.
 
+use cmdr_scope::glob_to_regex;
 use regex::{Regex, RegexBuilder};
 
 use super::name_rules::NameRules;
-use super::query::glob_to_regex;
 use super::types::{PatternType, SearchQuery};
 
 /// Arena rows above which a query with no narrowing predicate is refused. Below it

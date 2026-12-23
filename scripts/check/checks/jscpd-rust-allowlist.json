@@ -72,6 +72,10 @@
       "lines": 147,
       "reason": "`Volume` trait-method signatures delegating in one line (`list_directory*`, `supported_dates`, the read path's `open_read_stream*` (with `open_read_stream_with_hint`) / `read_range`, the write path's `create_*` / `delete` / `rename` / `notify_mutation`, the copy scans, the lifecycle hooks into `cmdr_fs::volume::http_session`, and `reconnect_with_credentials` / `remember_sign_in` taking a `SignIn`), the same trade the `cmdr-sftp` ↔ `cmdr-webdav` entry describes: a macro emitting trait methods costs more than it saves and hides them from symbol search. The connection lifecycle behind them (`noting`, the reconnect, the state) is already shared. Revisit when a body stops being a one-line delegation."
     },
+    "crates/cmdr-search/src/excludes.rs ↔ crates/cmdr-search/src/excludes/old_rules.rs": {
+      "lines": 24,
+      "reason": "`excludes_walked`, in production and in the test-only reference copy of the exclusion matching from before it moved to `cmdr-scope`. The copy is word for word on purpose: `equivalence.rs` compares the two over random queries, so sharing the walk would let a change to it pass unseen. It goes when `old_rules.rs` does, once search's excludes are meant to change (#2150)."
+    },
     "crates/cmdr-sftp/src/volume/volume_impl.rs ↔ crates/cmdr-webdav/src/volume/volume_impl.rs": {
       "lines": 53,
       "reason": "`Volume` trait-method signatures, not logic: the listing and file-creation blocks, where every body is one line delegating to an inherent `*_impl`. The trait makes each backend spell the full signature out, so folding these takes a macro that emits trait methods: roughly 120 lines of macro to remove about 38 lines per backend, so the code gets no smaller, and every generated method goes invisible to `codegraph_search` and to go-to-definition. The behavior behind the signatures is already shared, in `cmdr_fs::volume` (`scan_walk`, `mkdir_all`, `patching`, `secret_store`) and `network::connect_wiring`. Revisit when a body stops being a one-line delegation, or when enough backends land that the macro pays for itself."
