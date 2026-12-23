@@ -4,17 +4,18 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
-const ask = vi.fn(() => Promise.resolve(true))
+const ask = vi.fn((..._args: unknown[]) => Promise.resolve(true))
 const confirmWithCheckboxCommand = vi.fn((_request: unknown): Promise<{ kind: string; checked?: boolean }> =>
   Promise.resolve({ kind: 'cancelled' }),
 )
 
-vi.mock('@tauri-apps/plugin-dialog', () => ({ ask: (...args: unknown[]) => ask(...(args as [])) }))
+vi.mock('@tauri-apps/plugin-dialog', () => ({ ask: (...args: unknown[]) => ask(...args) }))
 vi.mock('#lib/tauri-commands/index.js', () => ({
   confirmWithCheckbox: (request: unknown) => confirmWithCheckboxCommand(request),
 }))
 
-import { confirmWithCheckbox } from './confirm-dialog'
+import { confirmDialog, confirmWithCheckbox } from './confirm-dialog'
+import { setLocale } from '#lib/intl/messages.svelte.js'
 
 const question = {
   message: 'Forget My NAS?',
@@ -26,6 +27,21 @@ const question = {
 
 beforeEach(() => {
   vi.clearAllMocks()
+})
+
+describe('confirmDialog', () => {
+  it('says Cancel in the app’s language', async () => {
+    await setLocale('de')
+    try {
+      await confirmDialog('Wirklich?', 'Zurücksetzen', 'Zurücksetzen')
+    } finally {
+      await setLocale('en')
+    }
+    expect(ask).toHaveBeenCalledExactlyOnceWith(
+      'Wirklich?',
+      expect.objectContaining({ okLabel: 'Zurücksetzen', cancelLabel: 'Abbrechen' }),
+    )
+  })
 })
 
 describe('confirmWithCheckbox', () => {

@@ -18,9 +18,14 @@ import { tString } from '#lib/intl/messages.svelte.js'
  * @returns Promise that resolves to true if confirmed, false otherwise
  */
 export async function confirmDialog(message: string, title = 'Confirm', confirmLabel = 'OK'): Promise<boolean> {
-  // cancelLabel must be 'Cancel' so macOS assigns the ESC key equivalent to it.
-  // The default 'No' label doesn't get ESC on NSAlert.
-  return ask(message, { title, kind: 'warning', okLabel: confirmLabel, cancelLabel: 'Cancel' })
+  // Escape presses this button whatever it's called: macOS itself gives it only to an English
+  // "Cancel", so our `rfd` sets it (`vendor/rfd/CMDR-PATCH.md`, Change 4).
+  return ask(message, {
+    title,
+    kind: 'warning',
+    okLabel: confirmLabel,
+    cancelLabel: tString('ui.confirmDialog.cancel'),
+  })
 }
 
 /** What `confirmWithCheckbox` asks. Every string is already translated. */
