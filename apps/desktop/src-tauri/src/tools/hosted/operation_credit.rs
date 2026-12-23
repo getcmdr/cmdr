@@ -1,0 +1,73 @@
+//! The app's answer to `OperationCredit`: the agent goes into the operation log, and into `AgentOps` while the
+//! operation is live. Nothing here waits for the operation or can fail it.
+
+use std::sync::Arc;
+
+use cmdr_agent_tools::OperationCredit;
+use cmdr_grants::AgentRef;
+use cmdr_operation_log::OperationLog;
+use cmdr_operation_log::types::OperationId;
+use cmdr_operations::Operations;
+
+use crate::grants::agent_ops::{self, AgentOps};
+use crate::tools::ToolCtx;
+
+/// Credits kept for one engine's operations, in the log that engine journals into.
+pub(crate) struct AppOperationCredit {
+    log: OperationLog,
+    ops: Arc<AgentOps>,
+    engine: Operations,
+}
+
+impl AppOperationCredit {
+    /// Over `engine`, noting live operations in `ops`.
+    pub(crate) fn over(engine: Operations, ops: Arc<AgentOps>) -> Self {
+        Self {
+            log: engine.operation_log().clone(),
+            ops,
+            engine,
+        }
+    }
+}
+
+impl OperationCredit for AppOperationCredit {
+    fn credit(&self, operation_id: &OperationId, agent: &AgentRef) {
+        self.ops.credit(operation_id, agent.id);
+        // No writer is a log that never opened: there's no history to credit.
+        if let Some(writer) = self.log.writer()
+            && let Err(e) = writer.attribute_operation(operation_id, agent_ops::journaled(agent))
+        {
+            log::warn!(target: "operation_log", "couldn't credit an operation to its agent: {e}");
+        }
+    }
+
+    fn started(&self, operation_id: &OperationId) {
+        self.ops.started(operation_id, &self.log, |id| {
+            self.engine
+                .list_operations()
+                .iter()
+                .any(|op| op.operation_id == id.as_str() && agent_ops::is_live(op.status))
+        });
+    }
+}
+
+/// Credits an operation an app-side tool started to the agent behind its call, if one is.
+#[cfg_attr(
+    not(target_os = "macos"),
+    allow(
+        dead_code,
+        reason = "the pane `tag` tool, the one that starts something itself, is macOS's"
+    )
+)]
+pub(crate) fn credit_to_caller(ctx: &ToolCtx, operation_id: &OperationId) {
+    let (Some(agent), Ok(engine)) = (&ctx.agent, crate::operations_host::operations()) else {
+        return;
+    };
+    let seam = AppOperationCredit::over(engine.clone(), Arc::clone(agent_ops::agent_ops()));
+    seam.credit(operation_id, &agent.agent_ref());
+    seam.started(operation_id);
+}
+
+#[cfg(test)]
+#[path = "operation_credit_tests.rs"]
+mod tests;

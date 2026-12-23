@@ -28,6 +28,7 @@ pub(crate) mod index_reads;
 mod live_listing;
 mod live_search;
 pub(crate) mod log_reads;
+pub(crate) mod operation_credit;
 pub(super) mod settled_ops;
 mod space;
 mod tags;
@@ -83,6 +84,12 @@ fn build_host<R: Runtime>(app: &AppHandle<R>) -> Host {
         builder = builder.tags(tag_writer);
     }
     builder = builder.live_search(Arc::new(live_search::AppLiveSearch));
+    if let Ok(engine) = crate::operations_host::operations() {
+        builder = builder.operation_credit(Arc::new(operation_credit::AppOperationCredit::over(
+            engine.clone(),
+            Arc::clone(crate::grants::agent_ops::agent_ops()),
+        )));
+    }
     builder.build()
 }
 

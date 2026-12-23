@@ -47,6 +47,7 @@ impl TauriEngineEvents {
 
 impl EngineEvents for TauriEngineEvents {
     fn operations_changed(&self, snapshot: OperationsChanged) {
+        crate::grants::agent_ops::agent_ops().sweep(&snapshot.operations, crate::operation_log_host::operation_log());
         let Some(app) = &self.app else {
             return;
         };
