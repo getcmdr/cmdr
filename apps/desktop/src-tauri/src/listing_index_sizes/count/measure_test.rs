@@ -187,6 +187,22 @@ fn an_unreadable_subfolder_is_skipped_and_the_rest_still_counted() {
     jobs::cancel("measure-skip");
 }
 
+/// A mounted share can list two files under one name, and only one of them opens: the other is
+/// one the count couldn't read.
+#[test]
+fn an_item_no_path_reaches_counts_as_one_it_couldnt_read() {
+    let dir = TestDir::new("measure-twins");
+    std::fs::write(dir.join("cafe\u{301}.txt"), vec![0u8; 10]).expect("write");
+    std::fs::write(dir.join("other"), vec![0u8; 99]).expect("write");
+    let _twin = cmdr_fs::testing::PlayedTwin::of(&dir, "other", "cafe\u{301}.txt");
+
+    let measured = walk_local(&dir, &fresh_job("measure-twins"), &Live::default()).expect("readable");
+
+    assert_eq!((measured.progress.files, measured.progress.bytes), (1, 10));
+    assert_eq!(measured.skipped, 1);
+    jobs::cancel("measure-twins");
+}
+
 #[test]
 fn a_folder_that_isnt_there_is_unreadable_and_a_stop_stops() {
     let dir = TestDir::new("measure-missing");

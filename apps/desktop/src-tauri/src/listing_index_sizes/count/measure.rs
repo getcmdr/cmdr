@@ -173,7 +173,8 @@ pub(super) fn walk_local(root: &Path, job: &Job, live: &Live) -> Result<Measured
     // which follows where the walk does: its own `lstat` on macOS and Linux, its folder's bulk
     // listing on Windows, where a read per file opens it.
     let mut seen_nodes = SeenNodes::default();
-    for entry in cmdr_fs::dir_read::walk_sizes(root) {
+    let mut walk = cmdr_fs::dir_read::walk_sizes(root);
+    for entry in walk.by_ref() {
         if job.is_cancelled() {
             return Err(MeasureError::Stopped);
         }
@@ -207,6 +208,6 @@ pub(super) fn walk_local(root: &Path, job: &Job, live: &Live) -> Result<Measured
     Ok(Measured {
         progress: live.snapshot(),
         physical,
-        skipped,
+        skipped: skipped + walk.unreached().len(),
     })
 }
