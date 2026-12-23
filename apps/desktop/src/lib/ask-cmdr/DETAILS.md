@@ -954,17 +954,23 @@ headings; `ColumnList.cursorTarget`, claimed), so the preview follows the focuse
 is the list's cursor row (`cursorIndex`): a key moves the cursor by focusing the landing row's button. Hover doesn't
 move it: the highlight marks the row Space acts on.
 
-- **Thumbnails reuse the viewer's `cmdr-media://` preview scheme** through `mediaIndexThumbnailToken` + `mediaUrl`, the
-  same path `lib/search/ImageSearchResults.svelte` takes. They do NOT depend on media-index enrichment: the token is
+- **Thumbnails reuse the viewer's `cmdr-media://` preview scheme** through `mediaIndexThumbnailToken` and `PictureTile`,
+  the same path `lib/search/ImageSearchResults.svelte` takes. They do NOT depend on media-index enrichment: the token is
   minted from a magic-byte classification of the file itself, so a never-indexed image still previews.
 - **The dialog owns the token lifecycle.** The backend token map has no window-close choke point, so a missed drop leaks
   path mappings for the session. One mint pass per proposal; every token dropped when the review closes, when another
   proposal replaces it, or on unmount. A monotonic sequence number discards a late mint for a closed review (and drops
   what it minted).
-- **The mint effect depends on the proposal id ALONE.** Preflight mutates rows in place on every recheck, so reading the
-  rows reactively there would re-mint 50 tokens per watcher event; the row ids and paths are read through `untrack`.
+- **The mint effect depends on the proposal id ALONE**, and the pass it starts runs under `untrack`: it reads and writes
+  `thumbnails`, so a tracked one would re-run itself forever. Preflight mutates rows in place on every recheck, so
+  reading the rows reactively there would re-mint 50 tokens per watcher event; the row ids and paths are read through
+  `untrack`.
 - **No thumbnail degrades to a neutral glyph** (not an image, unreadable, on a drive that isn't mounted here): never a
   broken image, never an empty cell, and the row stays fully reviewable.
+- **A photo that's only in the cloud shows its type icon with the cloud badge**, and nothing downloads it
+  (`../file-explorer/selection/DETAILS.md` § "`PictureTile.svelte`"). The preview button's own label hides the badge's
+  name, so the badge describes the button (`aria-describedby`). Opening the preview still opens the viewer, which
+  downloads the file and says so: that's a person asking for it.
 - `source_path` + `volume_id` ride the row snapshot for this, and they are DISPLAY data. Apply still sends opaque row
   ids only, and the backend resolves every path from its own stored proposal.
 

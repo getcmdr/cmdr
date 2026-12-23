@@ -15,7 +15,7 @@
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, flushSync, tick } from 'svelte'
-import type { MediaIndexVolumeState, OcrHit, SimilarImage } from '#lib/ipc/bindings.js'
+import type { ImageThumbnail, MediaIndexVolumeState, OcrHit, SimilarImage } from '#lib/ipc/bindings.js'
 import ImageSearchResults from './ImageSearchResults.svelte'
 
 // Hoisted so the `vi.mock` factories (also hoisted) can close over these before the
@@ -39,7 +39,7 @@ const h = vi.hoisted(() => {
         }) => Promise<{ path: string; score: number }[]>
       >(),
     volumeState: vi.fn<(volumeId: string) => Promise<MediaIndexVolumeState>>(),
-    thumbnailToken: vi.fn<(path: string) => Promise<string | null>>(),
+    thumbnailToken: vi.fn<(path: string) => Promise<ImageThumbnail>>(),
     dropTokens: vi.fn<(tokens: string[]) => Promise<void>>(),
     findSimilar:
       vi.fn<(payload: { volumeId: string; sourcePath: string; limit: number | null }) => Promise<SimilarImage[]>>(),
@@ -118,7 +118,7 @@ function seedDefaults(): void {
   // OCR-only (the degraded path).
   h.searchSemantic.mockResolvedValue([])
   h.volumeState.mockResolvedValue(state())
-  h.thumbnailToken.mockResolvedValue('tok123')
+  h.thumbnailToken.mockResolvedValue({ type: 'picture', token: 'tok123' })
   h.dropTokens.mockResolvedValue()
   h.findSimilar.mockResolvedValue([])
 }
@@ -247,5 +247,21 @@ describe('ImageSearchResults show-in-Search gating', () => {
     await settle()
     expect(target.querySelector('.image-results')).not.toBeNull()
     expect(h.searchOcr).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('ImageSearchResults photos that are only in the cloud (#2157)', () => {
+  beforeEach(seedDefaults)
+  afterEach(resetAfterTest)
+
+  it('shows the cloud badge and loads nothing', async () => {
+    h.thumbnailToken.mockResolvedValue({ type: 'onlineOnly' })
+    const target = mountGrid()
+    await settle()
+
+    const tile = target.querySelector('.ir-tile')
+    expect(tile?.querySelector('.cloud-badge')?.getAttribute('alt')).toBe('Online-only')
+    expect(tile?.querySelector('img[src^="cmdr-media:"]')).toBeNull()
+    expect(tile?.querySelector('.ir-name')?.textContent).toContain('receipt.png')
   })
 })

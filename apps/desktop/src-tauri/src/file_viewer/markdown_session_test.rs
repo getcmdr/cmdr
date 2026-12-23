@@ -35,7 +35,7 @@ fn fetch(token: &str) -> Option<MediaEntry> {
     match viewer().tokens().resolve_token(token)? {
         MediaSource::Ready(entry) => Some(entry),
         MediaSource::Deferred(deferred) => deferred.fetch(),
-        MediaSource::Volume(_) => None,
+        MediaSource::Volume(_) | MediaSource::OnDevice { .. } => None,
     }
 }
 

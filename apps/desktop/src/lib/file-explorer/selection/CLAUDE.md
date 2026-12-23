@@ -9,7 +9,8 @@ The pane's selection set, its readers, and the status-bar and header components 
 - **`selection-info-utils.ts`**: pure utilities (size/date formatting, display deciders), no DOM deps, fully tested.
 - **`context-menu-target.ts`**: the words and digits the NATIVE context menu's header line shows.
 - **`SelectionInfo.svelte`**: status bar below each pane. Four display modes derived from props.
-- **`FileIcon.svelte`**: 16x16 icon with overlay badges (fallback below).
+- **`FileIcon.svelte`**: 16x16 icon with overlay badges. **`PictureTile.svelte`**: a tile's picture, ❌ never
+  downloaded.
 - **`SortableHeader.svelte`**: clickable column header with sort-direction triangle and shortcut tooltip.
 - **Finder tags**: `TagDots` (Name cell), `TagsCell` (Tags column), `TagDotCluster`, `tag-dots-utils.ts`,
   `tag-colors.ts`.

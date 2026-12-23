@@ -284,6 +284,19 @@ folder's baked-in tint is discarded first, so a folder macOS rendered in any sys
   blob) and `path:*` (folders with a user-assigned Finder custom icon we must not override). ❌ Don't widen the gate to
   either; a "make all folders gold" refactor is exactly the regression the test guards.
 
+## `PictureTile.svelte`
+
+A file's picture for a tile nobody asked to open: Search's image grid and the bulk rename review. Props: `path`,
+`thumbnail` (what `mediaIndexThumbnailToken` answered), `iconSize`, `badgeId?`, and a `fallback` snippet.
+
+- **`picture`** loads `cmdr-media://<token>`, **`onlineOnly`** draws the type icon (`ext:heic`, from the icon cache)
+  with the file list's cloud badge, and **`noPicture`**, or no answer yet, draws the caller's fallback.
+- **The backend decides, and decides again.** A tile loads its picture when it scrolls into view, so the provider can
+  free the file after the mint. The request then answers 404 without reading it (`crates/cmdr-fs/DETAILS.md` § "Reading
+  only what's on this device"), and the tile asks ONCE why: the cloud badge, or the fallback for a format this webview
+  can't draw.
+- **The caller owns its token.** The tile drops only the one it minted to ask.
+
 ## `SortableHeader.svelte`
 
 Props: `column`, `label`, `currentSortColumn`, `currentSortOrder`, `onClick`, `align?` (`'left'` default, `'right'` for
