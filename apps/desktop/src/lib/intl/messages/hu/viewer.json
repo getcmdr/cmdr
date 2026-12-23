@@ -47,6 +47,10 @@
   "@viewer.error.archiveTooLarge": {
     "sourceHash": "1ca3bcf"
   },
+  "viewer.error.archiveLink": "Ez egy link, ezért nincs benne semmi megjeleníthető. Nyisd meg inkább azt, amire mutat.",
+  "@viewer.error.archiveLink": {
+    "sourceHash": "49c45df"
+  },
   "viewer.error.coldStorage": "Ez a fájl archiválva van, ezért a visszaállításáig nincs mit megjeleníteni. Állítsd vissza a tárhelyszolgáltatód konzolján, aztán nyisd meg újra.",
   "@viewer.error.coldStorage": {
     "sourceHash": "236cd1b"

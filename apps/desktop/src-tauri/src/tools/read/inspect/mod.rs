@@ -184,7 +184,8 @@ pub enum UnreadableReason {
     /// An archive whose parse found a damaged structure (the archive layer's `ArchiveDamaged`).
     Corrupt,
     /// An archive the archive layer can't serve: an unsupported codec, or a file that
-    /// isn't the archive its name claims (its `NotSupported`). Not a damaged file, so
+    /// isn't the archive its name claims (its `NotSupported`), or a link inside one, which
+    /// has no contents. Not a damaged file, so
     /// never reported as one.
     Unsupported,
     /// An archive past what Cmdr spends on reading one (its `ArchiveTooLarge`): it may be
@@ -565,7 +566,7 @@ fn status_for(path: String, failure: ReadFailure) -> FileRow {
         },
         ReadFailure::Viewer(ViewerError::Cancelled) => FileRow::Unreachable { path },
         ReadFailure::Viewer(ViewerError::Archive {
-            failure: ArchiveFailureKind::Unsupported,
+            failure: ArchiveFailureKind::Unsupported | ArchiveFailureKind::Link,
             ..
         }) => FileRow::Unreadable {
             path,
