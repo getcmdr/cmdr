@@ -862,7 +862,7 @@ dest-map hit and `late_detected_collision`'s case-folded one), at the `source_is
 and at `apply_child_decision`'s entry-type branch. Nothing in the merge probes with `Volume::is_directory` to decide
 whether to descend, because that follows links too. Pinned by `volume/rename_merge_symlink_tests.rs`.
 
-**The TOP-level source of a volume move follows the same rule** (#140). `preflight.rs::top_level_move_hints` derives
+**The TOP-level source of a volume move follows the same rule** (#140). `move_hints.rs::top_level_move_hints` derives
 each hint with `merges_as_a_directory` off the parent listing, and trusts a TransferDialog preview for FILES only: a
 copy scan answers "does this stream as a folder", which a link to one does, so a preview can't tell the two apart. Where
 there's no hint, and wherever a PATH (not a listed entry) needs typing, the question is `Volume::entry_kind` (`File` /
@@ -2585,7 +2585,7 @@ again:
   reads as "Lost the connection", the folder it was listing as context. Pinned by `volume/preflight_outage_tests.rs`.
 - A same-volume move's preflight reads, through `through_outages`: each entry's `Volume::rename_work`
   (`volume/move_same.rs::moves_by_copy`, I/O on an object store) and each source parent's hint listing
-  (`volume/preflight.rs::top_level_move_hints`). Both run before any rename, so a run after a wait is safe; a give-up
+  (`volume/move_hints.rs::top_level_move_hints`). Both run before any rename, so a run after a wait is safe; a give-up
   reads as "Lost the connection", the parent as context. A busy NAS dropping its session under one 3,500-entry listing
   used to stop the move as `move/io_error` (cmdr-reports#112). Pinned by `volume/move_same_outage_tests.rs`.
 - Every rename aside (`volume/displaced_destination.rs::displace_destination`, a cross-type Overwrite's and a fresh

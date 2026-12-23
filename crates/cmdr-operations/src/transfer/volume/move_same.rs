@@ -40,7 +40,8 @@ use super::cut_off_rename::{moved_source_is_a_folder, name_an_item_already_moved
 use super::displaced_destination::{DisplacedDestination, displace_destination};
 use super::item_identity::is_the_same_volume_path;
 use super::listed_name::{TopLevel, top_level};
-use super::preflight::{SourceHint, entry_kind_through_outages, move_sources_in_order, top_level_move_hints};
+use super::move_hints::{move_sources_in_order, top_level_move_hints};
+use super::preflight::{SourceHint, entry_kind_through_outages};
 use super::rename_merge::{RenameMergeCtx, rename_merge_directory};
 use super::strategy::Replaces;
 use super::transfer_error::{PathRole, PathedVolumeError, WriteFailure};

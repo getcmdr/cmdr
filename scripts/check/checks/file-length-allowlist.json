@@ -301,10 +301,6 @@
       "lines": 1108,
       "reason": "TODO: the admission state machine is still buried under code that never touches its lock (the wire types already live in `manager/wire.rs`, and reordering in `manager/reorder.rs`). Move the two RAII guards (`ManagedTaskGuard`, `InstantTaskGuard`, about 85 lines), the retained-failure block (`FAILURE_CAPACITY`, `record_failure`, `dismiss_failure`, `dismiss_all_failures`, about 110 lines, whose out-of-band lifetime is the one piece of manager state that outlives a record), and the thin free-function facade at the bottom (`list_operations` through `dismiss_all_failed_operations`, about 95 lines) into children of the existing `manager/` directory. That leaves roughly 750 lines: `ManagerInner`, `OpRecord`, and the `spawn_managed` / `run_admission_pass` / `on_settled` / `free_and_remove` / `cancel_if_queued` machinery that genuinely has to share one `Mutex`."
     },
-    "crates/cmdr-operations/src/routing.rs": {
-      "lines": 812,
-      "reason": "TODO: crossed 800 by the own-archive refusal both transfer routes ask. Move the free landing helpers at the top (`landing_parent`, `validate_leaves_for_route`, `transfer_would_land_on_its_source`, about 80 lines with their docs) into a `routing/landing.rs` child beside `destination.rs`, leaving the source-volume resolution and the three routed starts here."
-    },
     "crates/cmdr-operations/src/state.rs": {
       "lines": 859,
       "reason": "Just over: `WriteOperationState` is one struct of per-operation state (each field documented where it's declared) plus the one constructor that lists them all, and the device-barrier tracker (#1145) and an agent's start answers (#1993) tipped it past 800. Its behavior already lives in `state/` children (`activity.rs`, `answers.rs`); what's left is the field list and its initializer, which read worse split."

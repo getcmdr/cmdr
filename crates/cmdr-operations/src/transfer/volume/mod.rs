@@ -43,6 +43,7 @@ mod r#move;
 /// it so the dispatcher and the engine read as the two decisions they are.
 mod move_cross;
 mod move_file;
+mod move_hints;
 mod move_same;
 mod naming;
 mod piped_file;

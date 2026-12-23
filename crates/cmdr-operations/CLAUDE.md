@@ -21,7 +21,7 @@ Each in full, with its why: DETAILS § "Must-knows, in full".
   `WriteCompleteEvent` (analytics WRAPS its driver) and refuses with a typed `MutationError`, ❌ never a sentence.
 - **A spawned op reserves every lane it touches or waits Queued**; the next admits on `on_settled`, ❌ never `Drop`.
 - **The intent's writers are `IntentCell`'s.** Cancel keeps copied files; Rollback VERIFIES before each destructive act
-  (❌ never a batch); cancel beats Pause. A wind-down reversal sees its op only as a `WindDown`.
+  (❌ never a batch); cancel beats Pause. A wind-down reversal sees only a `WindDown`.
 - **A loop parks where it checks cancel** (`stop_or_park_*`, a scan's `ScanPause`), ❌ never hand-rolled. Parking on a
   PERSON owes the `human_wait.rs` clock AND `announce_human_wait`, and answers itself when `state.answers` is set
   (DETAILS § "An agent's write").
@@ -37,7 +37,7 @@ Each in full, with its why: DETAILS § "Must-knows, in full".
   without the twin a delete empties the target. A start's source list, the preview's, and the conflict check's first
   collapse repeats (`wire_paths::distinct_sources`). A native body's path TEXT leaves through `wire_paths::engine_text`,
   ❌ never `display()` (Windows `\`).
-- **An answered move, and any batch rename, skips a folder meeting a folder; a person's move merges.** With
+- **An answered move or a batch rename skips a folder meeting a folder; a person's merges.** With
   `requires_rollbackable`, every `note_not_rollbackable` site refuses BEFORE the act (DETAILS § "An agent's write").
 - **Emit through `OperationEventSink`**; `write-settled` fires once, AFTER the terminal event.
 - **EVERY local write lands via `overwrite::stage_and_land_file`**, its destination announced (`host::Announced`). ❌

@@ -1,10 +1,10 @@
-//! A same-volume move's top-level hints (`preflight.rs::top_level_move_hints`) read each
+//! A same-volume move's top-level hints (`move_hints.rs::top_level_move_hints`) read each
 //! source from its own folder's listing, split by the app path: a POSIX volume's
 //! `/src/sub\a.txt` is the one name `sub\a.txt` in `/src` on every host. On Windows `Path`
 //! read it as `a.txt` in `/src/sub`, so the move listed `/src/sub` (failing the move when
 //! it wasn't there) or took `/src/sub/a.txt`'s hint, another entry's kind.
 
-use super::preflight::top_level_move_hints;
+use super::move_hints::top_level_move_hints;
 use super::rename_merge_test_support::make_state;
 use crate::testing::TestOperations;
 use crate::types::VolumeCopyConfig;
