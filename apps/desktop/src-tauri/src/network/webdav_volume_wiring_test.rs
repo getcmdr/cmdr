@@ -509,7 +509,7 @@ async fn webdav_integration_widening_a_connected_root_applies_live_over_the_same
         panic!("a fixture with its password stored must connect");
     };
     let manager = crate::file_system::volume::manager::get_volume_manager();
-    let narrow = manager.get(volume_id.as_str()).expect("just registered");
+    let narrow = manager.get(&volume_id).expect("just registered");
     let client_before = narrow
         .as_any()
         .downcast_ref::<WebdavVolume>()
@@ -522,7 +522,7 @@ async fn webdav_integration_widening_a_connected_root_applies_live_over_the_same
     let outcome = webdav_volume_wiring::save_without_connecting(edited(&target, "/")).await;
 
     assert_eq!(outcome, SavedServerOutcome::Saved);
-    let wide = manager.get(volume_id.as_str()).expect("still registered");
+    let wide = manager.get(&volume_id).expect("still registered");
     let wide_root = format!("{prefix}/");
     assert_eq!(
         wide.root(),

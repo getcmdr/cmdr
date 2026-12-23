@@ -240,7 +240,7 @@ async fn connecting_a_place_that_is_already_registered_is_refused() {
         .expect_err("a registered volume is mended, never re-dialed");
     assert!(matches!(refusal, SavedPlaceRefusal::AlreadyConnected { .. }));
 
-    manager.unregister(volume_id.as_str());
+    manager.unregister(&volume_id);
 }
 
 // ── Forgetting a server ──────────────────────────────────────────────
@@ -360,10 +360,7 @@ async fn disconnecting_a_connected_place_tells_the_panes_and_keeps_it_saved() {
 
     let (gone_id, _) = crate::volume_broadcast::last_volume_gone().expect("❗ the panes were told");
     assert_eq!(gone_id, volume_id.as_str());
-    assert!(
-        manager.get(volume_id.as_str()).is_none(),
-        "the volume left the registry"
-    );
+    assert!(manager.get(&volume_id).is_none(), "the volume left the registry");
     let place = crate::server_volumes::server_places()
         .into_iter()
         .find(|place| place.id == volume_id)

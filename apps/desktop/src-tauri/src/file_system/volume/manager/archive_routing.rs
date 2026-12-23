@@ -411,10 +411,10 @@ impl VolumeManager {
             return None;
         }
         if self
-            .get(archive_id.as_str())
+            .get(&archive_id)
             .is_some_and(|existing| registered_format(&existing).is_some_and(|registered| registered != format))
         {
-            self.unregister(archive_id.as_str());
+            self.unregister(&archive_id);
         }
         let backing_path = zip_path.clone();
         let parent_is_local = parent.supports_local_fs_access();
@@ -457,7 +457,7 @@ impl VolumeManager {
         }
         self.touch_archive_lru(&archive_id);
 
-        self.get(archive_id.as_str()).map(|volume| ResolvedVolume {
+        self.get(&archive_id).map(|volume| ResolvedVolume {
             volume: Some(volume),
             path: path.to_owned(),
             routed: Some(kind),
@@ -476,7 +476,7 @@ impl VolumeManager {
             super::routing::touch_routed_lru(&mut lru, id, ARCHIVE_LRU_CAP)
         };
         for old in evicted {
-            self.unregister(old.as_str());
+            self.unregister(&old);
         }
     }
 
@@ -497,7 +497,7 @@ impl VolumeManager {
         let stale: Vec<(VolumeId, AppPathBuf)> = ids
             .into_iter()
             .filter_map(|id| {
-                let volume = self.get(id.as_str())?;
+                let volume = self.get(&id)?;
                 let format = registered_format(&volume)?;
                 let root = volume.root().to_owned();
                 (!registration_still_named(&table, &root, format)).then_some((id, root))
@@ -512,7 +512,7 @@ impl VolumeManager {
         stale
             .into_iter()
             .map(|(id, root)| {
-                self.unregister(id.as_str());
+                self.unregister(&id);
                 root
             })
             .collect()
@@ -588,7 +588,7 @@ impl VolumeManager {
             archive_volume_id_over(VolumeRoute::Archive, zip_path, |native| disk.canonicalize(native))
         }));
         for id in ids {
-            if let Some(volume) = self.get(id.as_str())
+            if let Some(volume) = self.get(&id)
                 && let Some(archive) = volume.as_any().downcast_ref::<ArchiveVolume>()
             {
                 archive.forget_parsed_index();

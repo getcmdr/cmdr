@@ -351,7 +351,7 @@ fn a_row_for_a_live_session_nothing_saved_reports_no_pin() {
         .expect("a live volume has a row");
     assert_eq!(row.pinned, Some(false));
 
-    manager.unregister(volume_id.as_str());
+    manager.unregister(&volume_id);
 }
 
 /// A pinned WebDAV server gets the same row, with its own `fs_type`.
@@ -419,7 +419,7 @@ fn a_registered_volume_gets_a_row_under_the_id_its_saved_row_carried() {
         .expect("a live session always has a row, pinned or not");
     assert_eq!(row.connection_state, Some(ConnectionState::Direct));
 
-    manager.unregister(volume_id.as_str());
+    manager.unregister(&volume_id);
 }
 
 /// ❗ **The arm folds BEFORE enrichment**, so a live server reaches the frontend
@@ -454,7 +454,7 @@ async fn a_live_servers_row_comes_out_of_the_pipeline_enriched() {
     );
     assert_eq!(row.connection_state, Some(ConnectionState::Direct));
 
-    manager.unregister(volume_id.as_str());
+    manager.unregister(&volume_id);
 }
 
 /// ❗ **A live session is never a ghost.** `forget_server` drops the saved entry
@@ -489,7 +489,7 @@ fn a_registered_volume_nothing_saved_still_gets_a_row() {
     assert_eq!(row.path, "sftp://test_user_1@198.51.100.46:2222/srv/data");
     assert_eq!(row.fs_type.as_deref(), Some("sftp"));
 
-    manager.unregister(volume_id.as_str());
+    manager.unregister(&volume_id);
 }
 
 // -- Saved SMB shares --

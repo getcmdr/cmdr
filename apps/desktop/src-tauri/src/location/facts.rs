@@ -87,13 +87,13 @@ pub(crate) fn start_root_history() {
     // shared in between is still heard.
     manager.on_identity_conflict(|id| super::last_roots::note_shared(id.as_str()));
     for (id, volume) in manager.list_volumes_with_handles() {
-        if manager.has_shared_identity(id.as_str()) {
+        if manager.has_shared_identity(&id) {
             super::last_roots::note_shared(id.as_str());
         }
         note_live_root(id.as_str(), volume.as_ref());
     }
     manager.on_volume_arrival(|id| {
-        if let Some(volume) = get_volume_manager().get(id.as_str()) {
+        if let Some(volume) = get_volume_manager().get(id) {
             note_live_root(id.as_str(), volume.as_ref());
         }
     });
