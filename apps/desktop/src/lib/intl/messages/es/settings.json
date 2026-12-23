@@ -967,9 +967,9 @@
   "@settings.indexing.enabled.keywords": {
     "sourceHash": "186f2f6"
   },
-  "settings.mediaIndex.privacyNote": "Esto se ejecuta por completo en tu Mac usando el framework Vision integrado de Apple. Tus imágenes nunca salen de tu ordenador y no interviene ningún proveedor de IA ni clave de API.",
+  "settings.mediaIndex.privacyNote": "{platform, select, macos {Esto se ejecuta por completo en tu Mac usando el framework Vision integrado de Apple. Tus imágenes nunca salen de tu ordenador y no interviene ningún proveedor de IA ni clave de API.} windows {Esto se ejecuta por completo en tu PC. Tus imágenes nunca salen de él y no interviene ningún proveedor de IA ni clave de API.} other {Esto se ejecuta por completo en tu ordenador. Tus imágenes nunca salen de él y no interviene ningún proveedor de IA ni clave de API.}}",
   "@settings.mediaIndex.privacyNote": {
-    "sourceHash": "9e5a87f"
+    "sourceHash": "3c0531f"
   },
   "settings.mediaIndex.clip.title": "Búsqueda semántica",
   "@settings.mediaIndex.clip.title": {

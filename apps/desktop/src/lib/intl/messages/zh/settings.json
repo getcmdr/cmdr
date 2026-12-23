@@ -965,9 +965,9 @@
   "@settings.indexing.enabled.keywords": {
     "sourceHash": "186f2f6"
   },
-  "settings.mediaIndex.privacyNote": "这一切完全在你的 Mac 上通过 Apple 内置的 Vision 框架运行。你的图像绝不离开你的电脑，也不涉及任何 AI 提供方或 API 密钥。",
+  "settings.mediaIndex.privacyNote": "{platform, select, macos {这一切完全在你的 Mac 上通过 Apple 内置的 Vision 框架运行。你的图像绝不离开你的电脑，也不涉及任何 AI 提供方或 API 密钥。} windows {这一切完全在你的电脑上运行。你的图像绝不会离开它，也不涉及任何 AI 提供方或 API 密钥。} other {这一切完全在你的电脑上运行。你的图像绝不会离开它，也不涉及任何 AI 提供方或 API 密钥。}}",
   "@settings.mediaIndex.privacyNote": {
-    "sourceHash": "9e5a87f"
+    "sourceHash": "3c0531f"
   },
   "settings.mediaIndex.clip.title": "语义搜索",
   "@settings.mediaIndex.clip.title": {

@@ -231,8 +231,6 @@ const MAC_ONLY_PLAIN_VALUES: Readonly<Record<string, string>> = {
     'the old-macOS notice’s flag; the label is an open row in `docs/notes/windows-port/copy-decisions.md`',
   'main.cliCommand.': '`cliCommand`: macOS only',
   'notifications.permissionDenied': 'only macOS reports notifications as denied (`notifications.rs`)',
-  'settings.mediaIndex.privacyNote':
-    '`imageIndexing`: names the macOS engine (Vision); rewrite it with the Windows engine (#942)',
   'settings.mediaIndex.clip.notSupported':
     '`imageIndexing`: names the macOS engine’s hardware; rewrite it with the Windows engine (#942)',
   'settings.mediaIndex.parallelism.description':

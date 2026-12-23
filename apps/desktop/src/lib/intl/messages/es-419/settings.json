@@ -111,9 +111,9 @@
   "@settings.archives.compressFormat.description": {
     "sourceHash": "538191a"
   },
-  "settings.mediaIndex.privacyNote": "Esto se ejecuta por completo en tu Mac usando el framework Vision integrado de Apple. Tus imágenes nunca salen de tu computadora y no interviene ningún proveedor de IA ni clave de API.",
+  "settings.mediaIndex.privacyNote": "{platform, select, macos {Esto se ejecuta por completo en tu Mac usando el framework Vision integrado de Apple. Tus imágenes nunca salen de tu computadora y no interviene ningún proveedor de IA ni clave de API.} windows {Esto se ejecuta por completo en tu PC. Tus imágenes nunca salen de él y no interviene ningún proveedor de IA ni clave de API.} other {Esto se ejecuta por completo en tu computadora. Tus imágenes nunca salen de ella y no interviene ningún proveedor de IA ni clave de API.}}",
   "@settings.mediaIndex.privacyNote": {
-    "sourceHash": "98b937a"
+    "sourceHash": "f3d07b2"
   },
   "settings.mediaIndex.clip.failed": "La descarga no se completó. Comprueba tu conexión e inténtalo de nuevo.",
   "@settings.mediaIndex.clip.failed": {

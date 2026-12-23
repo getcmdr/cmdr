@@ -964,9 +964,9 @@
   "@settings.indexing.enabled.keywords": {
     "sourceHash": "186f2f6"
   },
-  "settings.mediaIndex.privacyNote": "Všechno běží přímo na vašem Macu pomocí vestavěného frameworku Vision od Applu. Vaše obrázky nikdy neopustí váš počítač a není potřeba žádný poskytovatel AI ani klíč API.",
+  "settings.mediaIndex.privacyNote": "{platform, select, macos {Všechno běží přímo na vašem Macu pomocí vestavěného frameworku Vision od Applu. Vaše obrázky nikdy neopustí váš počítač a není potřeba žádný poskytovatel AI ani klíč API.} windows {Všechno běží přímo na vašem počítači. Vaše obrázky ho nikdy neopustí a není potřeba žádný poskytovatel AI ani klíč API.} other {Všechno běží přímo na vašem počítači. Vaše obrázky ho nikdy neopustí a není potřeba žádný poskytovatel AI ani klíč API.}}",
   "@settings.mediaIndex.privacyNote": {
-    "sourceHash": "9e5a87f"
+    "sourceHash": "3c0531f"
   },
   "settings.mediaIndex.clip.title": "Sémantické hledání",
   "@settings.mediaIndex.clip.title": {

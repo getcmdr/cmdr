@@ -964,9 +964,9 @@
   "@settings.indexing.enabled.keywords": {
     "sourceHash": "186f2f6"
   },
-  "settings.mediaIndex.privacyNote": "Все работает на вашем Mac с помощью встроенной технологии Apple Vision. Изображения не покидают компьютер, поставщик ИИ и API-ключ не нужны.",
+  "settings.mediaIndex.privacyNote": "{platform, select, macos {Все работает на вашем Mac с помощью встроенной технологии Apple Vision. Изображения не покидают компьютер, поставщик ИИ и API-ключ не нужны.} windows {Все работает на вашем компьютере. Изображения его не покидают, поставщик ИИ и API-ключ не нужны.} other {Все работает на вашем компьютере. Изображения его не покидают, поставщик ИИ и API-ключ не нужны.}}",
   "@settings.mediaIndex.privacyNote": {
-    "sourceHash": "9e5a87f"
+    "sourceHash": "3c0531f"
   },
   "settings.mediaIndex.clip.title": "Семантический поиск",
   "@settings.mediaIndex.clip.title": {

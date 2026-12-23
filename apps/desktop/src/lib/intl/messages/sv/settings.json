@@ -968,9 +968,9 @@
   "@settings.indexing.enabled.keywords": {
     "sourceHash": "186f2f6"
   },
-  "settings.mediaIndex.privacyNote": "Det här körs helt på din Mac med Apples inbyggda Vision-ramverk. Dina bilder lämnar aldrig din dator, och ingen AI-leverantör eller API-nyckel är inblandad.",
+  "settings.mediaIndex.privacyNote": "{platform, select, macos {Det här körs helt på din Mac med Apples inbyggda Vision-ramverk. Dina bilder lämnar aldrig din dator, och ingen AI-leverantör eller API-nyckel är inblandad.} windows {Det här körs helt på din dator. Dina bilder lämnar den aldrig, och ingen AI-leverantör eller API-nyckel är inblandad.} other {Det här körs helt på din dator. Dina bilder lämnar den aldrig, och ingen AI-leverantör eller API-nyckel är inblandad.}}",
   "@settings.mediaIndex.privacyNote": {
-    "sourceHash": "9e5a87f"
+    "sourceHash": "3c0531f"
   },
   "settings.mediaIndex.clip.title": "Semantisk sökning",
   "@settings.mediaIndex.clip.title": {

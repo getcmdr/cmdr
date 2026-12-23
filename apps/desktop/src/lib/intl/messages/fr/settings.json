@@ -969,9 +969,9 @@
   "@settings.indexing.enabled.keywords": {
     "sourceHash": "186f2f6"
   },
-  "settings.mediaIndex.privacyNote": "Tout cela fonctionne entièrement sur votre Mac grâce au framework Vision intégré d’Apple. Vos images ne quittent jamais votre ordinateur, et aucun fournisseur d’IA ni clé d’API n’est impliqué.",
+  "settings.mediaIndex.privacyNote": "{platform, select, macos {Tout cela fonctionne entièrement sur votre Mac grâce au framework Vision intégré d’Apple. Vos images ne quittent jamais votre ordinateur, et aucun fournisseur d’IA ni clé d’API n’est impliqué.} windows {Tout cela fonctionne entièrement sur votre PC. Vos images ne le quittent jamais, et aucun fournisseur d’IA ni clé d’API n’est impliqué.} other {Tout cela fonctionne entièrement sur votre ordinateur. Vos images ne le quittent jamais, et aucun fournisseur d’IA ni clé d’API n’est impliqué.}}",
   "@settings.mediaIndex.privacyNote": {
-    "sourceHash": "9e5a87f"
+    "sourceHash": "3c0531f"
   },
   "settings.mediaIndex.clip.title": "Recherche sémantique",
   "@settings.mediaIndex.clip.title": {

@@ -964,9 +964,9 @@
   "@settings.indexing.enabled.keywords": {
     "sourceHash": "186f2f6"
   },
-  "settings.mediaIndex.privacyNote": "Việc này chạy hoàn toàn trên máy Mac của bạn bằng Vision framework tích hợp của Apple. Hình ảnh của bạn không bao giờ rời khỏi máy tính, và không có nhà cung cấp AI hay khóa API nào tham gia.",
+  "settings.mediaIndex.privacyNote": "{platform, select, macos {Việc này chạy hoàn toàn trên máy Mac của bạn bằng Vision framework tích hợp của Apple. Hình ảnh của bạn không bao giờ rời khỏi máy tính, và không có nhà cung cấp AI hay khóa API nào tham gia.} windows {Việc này chạy hoàn toàn trên PC của bạn. Hình ảnh của bạn không bao giờ rời khỏi đó, và không có nhà cung cấp AI hay khóa API nào tham gia.} other {Việc này chạy hoàn toàn trên máy tính của bạn. Hình ảnh của bạn không bao giờ rời khỏi đó, và không có nhà cung cấp AI hay khóa API nào tham gia.}}",
   "@settings.mediaIndex.privacyNote": {
-    "sourceHash": "9e5a87f"
+    "sourceHash": "3c0531f"
   },
   "settings.mediaIndex.clip.title": "Tìm kiếm ngữ nghĩa",
   "@settings.mediaIndex.clip.title": {

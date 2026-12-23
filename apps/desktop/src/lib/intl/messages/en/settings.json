@@ -1160,7 +1160,7 @@
   "@settings.indexing.enabled.keywords": {
     "description": "Search keywords for the “Drive indexing” setting (settings.indexing.enabled.label) in Settings > Indexing > Drive indexing. What it does: turns on background indexing of a drive, which gives instant folder sizes. Never shown. Search already matches its label and description, so add OTHER words people might type: synonyms, everyday words, any count, not a 1:1 translation. Comma-separated; no brand names, protocols, or file formats (those match in every language). Chinese, Japanese, Korean: short, common words, since a query must appear unbroken in one keyword, with no typo tolerance."
   },
-  "settings.mediaIndex.privacyNote": "This runs entirely on your Mac using Apple’s built-in Vision framework. Your images never leave your computer, and no AI provider or API key is involved.",
+  "settings.mediaIndex.privacyNote": "{platform, select, macos {This runs entirely on your Mac using Apple’s built-in Vision framework. Your images never leave your computer, and no AI provider or API key is involved.} windows {This runs entirely on your PC. Your images never leave it, and no AI provider or API key is involved.} other {This runs entirely on your computer. Your images never leave it, and no AI provider or API key is involved.}}",
   "settings.mediaIndex.clip.title": "Semantic search",
   "@settings.mediaIndex.clip.title": {
     "description": "Title of the control (inside the Image search settings card) for the natural-language photo search feature, where you find a photo by describing what’s in it.",
@@ -1270,7 +1270,7 @@
     "screenshot": "settings-image-indexing-on.png"
   },
   "@settings.mediaIndex.privacyNote": {
-    "description": "Privacy reassurance shown in Settings > Indexing > Image indexing, under the master toggle. Clarifies that this AI feature is on-device only, unlike the provider-backed AI features. \"Mac\" is the Apple computer; \"Vision\" is Apple’s framework name (do not translate); \"API key\" is a credential for a cloud AI provider.",
+    "description": "Privacy reassurance shown in Settings > Indexing > Image indexing, under the master toggle. Clarifies that this AI feature is on-device only, unlike the provider-backed AI features. \"API key\" is a credential for a cloud AI provider. In the macOS branch, \"Mac\" is the Apple computer and \"Vision\" is Apple’s framework name (do not translate). The Windows branch (“your PC”) and the Linux branch (“your computer”) name no framework: only the Mac app has an image engine so far, and elsewhere the released app hides this page.",
     "screenshot": "settings-indexing-image-indexing.png"
   },
   "settings.mediaIndex.enabled.label": "Index image contents",

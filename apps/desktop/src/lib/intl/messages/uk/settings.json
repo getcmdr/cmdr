@@ -964,9 +964,9 @@
   "@settings.indexing.enabled.keywords": {
     "sourceHash": "186f2f6"
   },
-  "settings.mediaIndex.privacyNote": "Усе це працює лише на вашому Mac через вбудований фреймворк Vision від Apple. Ваші зображення ніколи не залишають компʼютер, і жоден постачальник ШІ чи ключ API тут не задіяний.",
+  "settings.mediaIndex.privacyNote": "{platform, select, macos {Усе це працює лише на вашому Mac через вбудований фреймворк Vision від Apple. Ваші зображення ніколи не залишають компʼютер, і жоден постачальник ШІ чи ключ API тут не задіяний.} windows {Усе це працює лише на вашому ПК. Ваші зображення ніколи його не залишають, і жоден постачальник ШІ чи ключ API тут не задіяний.} other {Усе це працює лише на вашому компʼютері. Ваші зображення ніколи його не залишають, і жоден постачальник ШІ чи ключ API тут не задіяний.}}",
   "@settings.mediaIndex.privacyNote": {
-    "sourceHash": "9e5a87f"
+    "sourceHash": "3c0531f"
   },
   "settings.mediaIndex.clip.title": "Семантичний пошук",
   "@settings.mediaIndex.clip.title": {

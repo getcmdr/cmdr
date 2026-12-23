@@ -966,9 +966,9 @@
   "@settings.indexing.enabled.keywords": {
     "sourceHash": "186f2f6"
   },
-  "settings.mediaIndex.privacyNote": "Ez teljes egészében a Macen fut az Apple beépített Vision keretrendszerével. A képeid soha nem hagyják el a számítógépedet, és nincs benne AI-szolgáltató vagy API-kulcs.",
+  "settings.mediaIndex.privacyNote": "{platform, select, macos {Ez teljes egészében a Macen fut az Apple beépített Vision keretrendszerével. A képeid soha nem hagyják el a számítógépedet, és nincs benne AI-szolgáltató vagy API-kulcs.} windows {Ez teljes egészében a gépeden fut, és a képeid soha nem hagyják el. Nincs benne AI-szolgáltató vagy API-kulcs.} other {Ez teljes egészében a számítógépeden fut, és a képeid soha nem hagyják el. Nincs benne AI-szolgáltató vagy API-kulcs.}}",
   "@settings.mediaIndex.privacyNote": {
-    "sourceHash": "9e5a87f"
+    "sourceHash": "3c0531f"
   },
   "settings.mediaIndex.clip.title": "Szemantikus keresés",
   "@settings.mediaIndex.clip.title": {
