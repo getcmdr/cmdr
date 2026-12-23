@@ -19,12 +19,18 @@ fn calendar() -> Calendar {
 /// [`shape_answer`] on the pinned calendar and the test budget, with Full Disk Access offered
 /// only when a cell says so.
 fn shape_answer(answer: LiveAnswer, system_dirs_excluded: bool) -> SearchResult {
+    shape_missed(answer, system_dirs_excluded, None)
+}
+
+/// [`shape_answer`] over an index that may have missed changes, for the reason given.
+fn shape_missed(answer: LiveAnswer, system_dirs_excluded: bool, missed: Option<MissedChanges>) -> SearchResult {
     super::shape_answer(
         answer,
         system_dirs_excluded,
         &Shaping {
             calendar: calendar(),
             offer_full_disk_access: false,
+            missed,
         },
         TEST_RESULT_TOKENS,
     )
@@ -556,6 +562,65 @@ fn a_walk_that_added_one_folder_says_folder_not_folders() {
     let result = shape_answer(answer(settled(coverage), 1), true);
     assert!(joined(&result.notes).contains("1 folder it"), "{:?}", result.notes);
     assert!(!joined(&result.notes).contains("1 folders"), "{:?}", result.notes);
+}
+
+// ── Changes the index may have missed (#2152) ────────────────────────────────
+
+/// An index that lost changes can list a file that's gone and lack a new one, so a covered answer
+/// isn't complete, its count is about right rather than a floor, and one sentence says why.
+#[test]
+fn missed_changes_make_a_covered_answer_incomplete_and_its_count_approximate() {
+    for (missed, token) in [
+        (MissedChanges::SignalsLost, "signalsLost"),
+        (MissedChanges::RescanDue, "rescanDue"),
+    ] {
+        let result = shape_missed(
+            LiveAnswer {
+                match_count: 1_240,
+                ..answer(settled(covered("root")), 0)
+            },
+            true,
+            Some(missed),
+        );
+        assert!(!result.coverage.complete, "{token}");
+        assert_eq!(result.coverage.ground_covered, Some(true), "{token}");
+        assert_eq!(result.match_count_human, "~ 1,240 matches", "{token}");
+        assert_eq!(result.notes, [format!("Note: {}", missed.note())], "{token}");
+        let json = serde_json::to_value(&result).expect("the result serializes");
+        assert_eq!(json["coverage"]["missedChanges"], serde_json::json!(token));
+    }
+}
+
+/// Ground nobody read moves a count one way and by any amount, so the floor is what it says.
+#[test]
+fn a_floor_outranks_missed_changes_in_the_count() {
+    let refused = SearchRunCoverage {
+        off_limits: vec!["/private/var/root".to_string()],
+        ..covered("root")
+    };
+    for ending in [settled(refused), AnswerEnding::StillWalking] {
+        let result = shape_missed(answer(ending, 0), true, Some(MissedChanges::SignalsLost));
+        assert_eq!(result.coverage.ground_covered, Some(false));
+        assert!(
+            result.match_count_human.starts_with('≥'),
+            "{}",
+            result.match_count_human
+        );
+    }
+    let capped = SearchRunCoverage {
+        capped: true,
+        ..covered("root")
+    };
+    let result = shape_missed(answer(settled(capped), 0), true, Some(MissedChanges::SignalsLost));
+    assert!(result.match_count_human.starts_with('≥'));
+}
+
+#[test]
+fn an_answer_that_missed_nothing_carries_neither_field() {
+    let result = shape_answer(answer(settled(covered("root")), 0), true);
+    let json = serde_json::to_value(&result).expect("the result serializes");
+    assert!(json["coverage"].get("missedChanges").is_none(), "{json}");
+    assert!(json["coverage"].get("groundCovered").is_none(), "{json}");
 }
 
 // ── The serialized shape ─────────────────────────────────────────────────────

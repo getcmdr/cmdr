@@ -687,6 +687,8 @@ fn standing(freshness: Freshness) -> Standing {
         index: IndexVolumeFact {
             enabled: true,
             freshness: Some(freshness),
+            signals_lost: false,
+            rescans_due: Vec::new(),
         },
         unresolved: Vec::new(),
     }
@@ -743,8 +745,67 @@ fn a_scope_folder_the_index_lacks_is_named_and_vouches_for_nothing() {
 #[test]
 fn a_rescan_that_ends_mid_call_doesnt_vouch_for_the_searches_before_it() {
     let status = |freshness| standing(freshness).index;
+    let area = whole_nas();
     let mut nas = standing(Freshness::Fresh);
-    nas.before_a_search(status(Freshness::Stale));
-    nas.before_a_search(status(Freshness::Fresh));
+    nas.before_a_search(&area, status(Freshness::Stale));
+    nas.before_a_search(&area, status(Freshness::Fresh));
     assert_eq!(nas.index, status(Freshness::Stale));
+}
+
+fn whole_nas() -> Area {
+    Area {
+        index_volume_id: "nas".to_string(),
+        name: "nas name".to_string(),
+        include_paths: None,
+    }
+}
+
+fn rescan_due(path: &str) -> IndexVolumeFact {
+    IndexVolumeFact {
+        rescans_due: vec![path.to_string()],
+        ..standing(Freshness::Fresh).index
+    }
+}
+
+/// A fresh index that lost changes can lack the copy made since, so no copies over it proves
+/// nothing either (#2152).
+#[test]
+fn no_copies_over_an_index_that_missed_changes_says_it_proves_nothing() {
+    let lost = IndexVolumeFact {
+        signals_lost: true,
+        ..standing(Freshness::Fresh).index
+    };
+    for index in [lost, rescan_due("/Volumes/testshare/new")] {
+        let answer = answer_over(
+            Standing {
+                index,
+                ..standing(Freshness::Fresh)
+            },
+            0,
+        );
+        let coverage = &answer["searched"][1]["coverage"];
+        assert_eq!(coverage["authoritative"], false, "{coverage}");
+        assert!(coverage["note"].is_string(), "{coverage}");
+        assert!(answer.get("caveat").is_some());
+    }
+}
+
+/// The rescan ended between two searches: the first one still ran over the rows without it. One
+/// waiting outside the scope touches neither.
+#[test]
+fn a_missed_change_stays_with_the_call_only_where_it_looked() {
+    let clean = || standing(Freshness::Fresh).index;
+    let scoped = Area {
+        include_paths: Some(vec!["/Volumes/testshare/invoices".to_string()]),
+        ..whole_nas()
+    };
+    for (waiting, stays) in [
+        ("/Volumes/testshare/invoices/2026", true),
+        ("/Volumes/testshare/music", false),
+    ] {
+        let mut nas = standing(Freshness::Fresh);
+        nas.before_a_search(&scoped, rescan_due(waiting));
+        nas.before_a_search(&scoped, clean());
+        assert_eq!(nas.index != clean(), stays, "{waiting}");
+    }
 }

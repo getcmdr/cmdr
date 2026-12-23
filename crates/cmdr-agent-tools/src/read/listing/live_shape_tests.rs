@@ -25,6 +25,7 @@ fn unindexed() -> VolumeView {
     VolumeView {
         enabled: false,
         freshness: None,
+        missed: None,
         block: VolumeBlock::new("lan".to_string(), None),
         walked_roots: Vec::new(),
         reach: IndexReach::Connected,

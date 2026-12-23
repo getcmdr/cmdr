@@ -18,7 +18,7 @@ use std::time::Duration;
 
 use cmdr_fs::app_path::PathFlavor;
 use cmdr_search::query::{parse_scope, parse_size};
-use cmdr_search::run::{AnswerEnding, LiveAnswer, SearchRunError};
+use cmdr_search::run::{AnswerEnding, CoverageKind, LiveAnswer, SearchRunError};
 use cmdr_search::translate::iso_date_to_timestamp;
 use cmdr_search::{PatternType, SearchQuery, SearchSort};
 use schemars::JsonSchema;
@@ -29,6 +29,7 @@ use crate::ctx::{CallCtx, ToolAnswer, ToolFailure};
 use crate::host::{Host, LiveSearch, LiveSearchError};
 use crate::json::{self, wire};
 use crate::place::LocationMissResult;
+use crate::read::missed::MissedChanges;
 use crate::tool::{Failure, Tool, WireRefusal};
 
 mod placement;
@@ -247,6 +248,8 @@ impl Tool for SearchTool {
             }
         };
 
+        // Kept for the answer: what the index may have missed is judged on the ground asked about.
+        let ground = placement.include_paths.clone();
         let query = SearchQuery {
             name_pattern: request.pattern,
             pattern_type: match request.pattern_type {
@@ -280,7 +283,11 @@ impl Tool for SearchTool {
             wait_budget(request.max_wait_seconds),
         )
         .await?;
-        let shaping = shaping_of(host, &live);
+        let mut shaping = shaping_of(host, &live, ground.as_deref());
+        if placement.offline.is_some() {
+            // Its own note says the whole index predates whatever changed since.
+            shaping.missed = None;
+        }
         Ok(SearchAnswer::Found(Box::new(Found {
             live,
             system_dirs_excluded: request.exclude_system_dirs != Some(false),
@@ -363,7 +370,8 @@ pub fn shape_ai_search(
     // The answer is already in hand, but a host with no live search answers "unavailable" like `search`.
     host.live_search()
         .ok_or_else(|| ToolFailure::unavailable("liveSearch"))?;
-    let shaping = shaping_of(host, &answer);
+    // The translator's scope isn't handed over, so the whole drive speaks for it.
+    let shaping = shaping_of(host, &answer, None);
     let mut search = shape_answer(answer, system_dirs_excluded, &shaping, host.max_result_tokens());
     // It says the query may not be the one the caller meant, which every other note is
     // downstream of.
@@ -443,8 +451,8 @@ async fn run_live(
 
 /// The host facts an answer is spoken with. Full Disk Access is asked only when a refusal needs
 /// the advice, and a host that supplies no such fact can't promise a grant would help, so it
-/// offers none.
-fn shaping_of(host: &Host, live: &LiveAnswer) -> Shaping {
+/// offers none. `ground`: the scope's paths, `None` for the whole drive.
+fn shaping_of(host: &Host, live: &LiveAnswer, ground: Option<&[String]>) -> Shaping {
     let refused_by_privacy =
         matches!(&live.ending, AnswerEnding::Settled(coverage) if !coverage.permission_denied.is_empty());
     Shaping {
@@ -453,7 +461,19 @@ fn shaping_of(host: &Host, live: &LiveAnswer) -> Shaping {
             && host
                 .disk_access()
                 .is_some_and(|access| !access.holds_full_disk_access()),
+        missed: missed_by(host, live, ground),
     }
+}
+
+/// Why the index's half of `live` may have missed changes. An answer walked off the drive whole
+/// rests on no index, so nothing was missed however the index stands.
+fn missed_by(host: &Host, live: &LiveAnswer, ground: Option<&[String]>) -> Option<MissedChanges> {
+    if matches!(&live.ending, AnswerEnding::Settled(coverage) if coverage.kind == CoverageKind::Live) {
+        return None;
+    }
+    host.index_reads()?
+        .volume_status(&live.target_volume_id)
+        .missed_on(ground)
 }
 
 #[cfg(test)]

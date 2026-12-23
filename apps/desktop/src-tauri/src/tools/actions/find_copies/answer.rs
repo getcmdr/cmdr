@@ -83,12 +83,8 @@ impl Standing {
 
     /// Takes in how the index stands before another search. The worst one stays: a rescan that
     /// ends mid-call doesn't vouch for the searches before it.
-    pub(super) fn before_a_search(&mut self, now: IndexVolumeFact) {
-        if self
-            .index
-            .freshness
-            .is_some_and(|freshness| freshness.is_authoritative())
-        {
+    pub(super) fn before_a_search(&mut self, area: &Area, now: IndexVolumeFact) {
+        if self.index.vouches_for(area.include_paths.as_deref()) {
             self.index = now;
         }
     }
@@ -142,8 +138,12 @@ pub(super) fn shape(
                 reason,
             });
         } else {
-            let coverage = serde_json::to_value(standing.index.coverage(standing.unresolved.is_empty()))
-                .map_err(|e| ToolError::internal(e.to_string()))?;
+            let coverage = serde_json::to_value(
+                standing
+                    .index
+                    .coverage(standing.unresolved.is_empty(), area.include_paths.as_deref()),
+            )
+            .map_err(|e| ToolError::internal(e.to_string()))?;
             if coverage["authoritative"] != true {
                 unsure.push(&area.name);
             }

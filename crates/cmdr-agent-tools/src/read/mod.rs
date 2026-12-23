@@ -9,6 +9,7 @@
 
 mod about;
 pub(crate) mod listing;
+mod missed;
 mod search;
 mod sizes;
 

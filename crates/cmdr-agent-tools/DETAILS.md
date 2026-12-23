@@ -16,9 +16,9 @@ pane-driven handlers, a crate for path-addressed ones".
   `tags.rs`, `content_gate.rs`) and `HostBuilder`.
 - **place/**: `Location`, the one pure resolver over `VolumeFacts`, the miss shape, and the same-share proof. The app
   re-exports it under `crate::location::*` and answers the `VolumeFacts` seam.
-- **read/**: the path-addressed reads: `about_item`, `search`, `sizes.rs` (`folder_sizes`: many sizes, each with its
-  coverage, no live walk), and `listing/` (`list_dir`: the index, one bounded live read, or an offline index, with
-  honest coverage; `stat.rs`: the bounded stat both reuse).
+- **read/**: the path-addressed reads: `about_item`, `search`, `missed.rs` (when a fresh index can't vouch), `sizes.rs`
+  (`folder_sizes`: many sizes, each with its coverage, no live walk), and `listing/` (`list_dir`: the index, one bounded
+  live read, or an offline index, with honest coverage; `stat.rs`: the bounded stat both reuse).
 - **write/**: the write tools (`create_*`, `tag_items`, and `copy`, `move`, `trash`, `rename`, `compress` `_items`, and
   `extract_archive`) and the transfer layer they run on (gate over every end, held destination). **path_fields.rs**:
   path fields off request types.
@@ -555,7 +555,7 @@ pure, so every rule below is unit-tested against fabricated answers with no harn
 ```
 { targetVolumeId, matchCount, matchCountHuman, returned, truncated,
   entries: [{ name, path, parentPath, isDirectory, sizeBytes, sizeHuman, modified, modifiedHuman }],
-  coverage: { complete, stillWalking, foldersFound, capped, hiddenByExcludes,
+  coverage: { complete, missedChanges?, groundCovered?, stillWalking, foldersFound, capped, hiddenByExcludes,
               permissionDenied[], offLimits[], declined[], stillCovering[], unresolvedScopes[],
               abandonedGround, abandonedLocations, failedRoots[] },
   notes: [ "…" ] }
@@ -578,20 +578,46 @@ with when its index was last walked.
   with it.
 - **`coverage.complete` is the one field to read before saying "that's all of them"**: settled, walk finished (or
   nothing to walk), and `permissionDenied` / `offLimits` / `declined` / `stillCovering` / `unresolvedScopes` /
-  `abandonedGround` all clear. It exists because an eight-way conjunction is one a model gets wrong once in ten. The
-  eight stay beside it, because each one is a different sentence to the user.
+  `abandonedGround` all clear, and no `missedChanges`. It exists because a conjunction that long is one a model gets
+  wrong once in ten. The fields stay beside it, because each one is a different sentence to the user.
 - **`capped` and `hiddenByExcludes` deliberately don't clear `complete`.** Neither is ground Cmdr failed to cover: the
   first stopped the rows and not the count, the second is the caller's own filter. Both still make the number a floor,
   which is why `matchCountHuman` wears `≥` for the first and the second always gets a note.
 - **The uncertainty rides INSIDE `matchCountHuman`** (`≥ 1,240 matches` versus `1,240 matches`), because a flag a
-  sibling field carries is a flag the model sheds the moment it restates the number. It is `≥` whenever `complete` is
-  false or the cap was hit.
+  sibling field carries is a flag the model sheds the moment it restates the number. It is `≥` whenever ground went
+  uncovered or the cap was hit, and `~` when missed changes are all that's in doubt, since they put a count off either
+  way. `groundCovered`, present only beside `missedChanges`, tells the two apart for a reader that counts (the rail's
+  line, `apps/desktop/src-tauri/src/agent/line/outcome.rs`).
 - **`sizeHuman` / `modifiedHuman` come from `cmdr_search::query::format_size` and the host's calendar**, the dialog's
   own pair. ❌ Never a second formatter. `iconId` is dropped: a model can't render an icon. An absent size stays absent,
   ❌ never `0` (a NULL logical size is a hardlink-deduped row).
 - **`notes` keeps the authored prose beside the typed flags**, because one line is genuinely actionable copy no flag
   replaces ("granting Cmdr Full Disk Access … opens them"). Same pattern as `SearchPhotosResult::ImageIndexingOff`'s
   `note`. ❌ Not a `summary` field: it never restates what the fields already carry.
+
+## When a fresh index missed changes (`crates/cmdr-agent-tools/src/read/missed.rs`)
+
+The OS sometimes drops change events and names a folder to look through again. Cmdr rescans a deep one within minutes
+and sweeps the boot disk for a near-root one at most once a day, and the badge stays green meanwhile, both by decision
+(`crates/cmdr-index/src/indexing/reconcile/reconciler/rescan/DETAILS.md`). So `fresh` can still list a folder that's
+gone, and an agent that trusts it suggests deleting it (#2020). `IndexVolumeFact::missed_on(ground)` is the one answer
+every read here asks (#2152):
+
+- **`SignalsLost`**: the volume counted a lost signal since its last full scan. Nothing says where, so it covers the
+  whole volume.
+- **`RescanDue`**: a rescan is queued or running at, under, or above the ground asked about. Both ways, because a
+  folder's total and a search under it hold what's below; a sibling folder keeps its certainty.
+- **Who says it**: `list_dir` and `folder_sizes` in `coverage` (`authoritative: false` plus the note, while
+  `indexStatus` stays `fresh`: the badge's own word), the app's `find_copies` through `IndexVolumeFact::coverage`, and
+  both search tools (`complete: false`, `missedChanges`, and the same note).
+- **Who doesn't**: a live read, a volume that lost nothing (byte for byte the answer it always gave), an offline index
+  (its own note says more), and a search that walked its whole scope off the drive (`CoverageKind::Live`).
+- **The order matters**: `list_dir`, `folder_sizes`, and `find_copies` read the index's standing BEFORE its rows, so a
+  rescan that ends in between can't vouch for rows read without it. `search` learns its volume only from the run, so it
+  asks after.
+- **The note names `about_item`**: it asks the disk, answers `notFound` for what's gone, and leaves a cloud-only file's
+  bytes alone. ❌ Not `inspect_file`, whose content read downloads one, and ❌ not the `indexing` tool's rescan: a full
+  walk of a boot disk takes about 20 minutes and a person's yes.
 
 ## `list_dir` (`read/listing/`)
 
@@ -659,8 +685,8 @@ How big each of up to 200 files and folders is, with the coverage each size earn
   `offlineIndex`; `indexStatus`; `authoritative`; `asOf`; `note`), the qualifier rides inside `sizeHuman` (`≥` for a
   lower bound, `~` while the indexer can still move it, motion first), and `sizeIsStale` names a total from an older
   epoch. A folder's `fileCount` and `folderCount` come from the same stats, so they're floors whenever
-  `sizeIsLowerBound` is. `authoritative` means "the size stated is vouched for": a fresh index that holds the row, or a
-  stat just now; a row with no size is never authoritative.
+  `sizeIsLowerBound` is. `authoritative` means "the size stated is vouched for": a fresh index that holds the row and
+  missed no changes there (§ When a fresh index missed changes), or a stat just now that found a size.
 - **`combined`** (more than one path asked, at least one sized) sums the sized rows shown, and wears `≥` when any shown
   row has no size (a floor) or a lower-bound total, `~` when any is moving.
 - **The live stat** (`stat_places`) is one bounded task per volume over all of its waiting paths: the host's runtime,
