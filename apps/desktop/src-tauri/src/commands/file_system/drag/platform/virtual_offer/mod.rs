@@ -51,6 +51,9 @@ pub(super) struct OfferedEntry {
 pub(super) struct OfferPlan {
     pub(super) entries: Vec<OfferedEntry>,
     pub(super) left_out: Vec<usize>,
+    /// The names of links inside a dragged archive folder: a descriptor carries files and
+    /// folders only, so they stay out and the toast names them.
+    pub(super) links_left_out: Vec<String>,
 }
 
 /// `parent` and `name` joined as a descriptor path, or `None` when `name` isn't one name (empty,
@@ -172,6 +175,8 @@ struct ItemOutcome {
 #[derive(Debug, Clone)]
 pub(super) struct OfferOutcomes {
     items: Vec<ItemOutcome>,
+    /// The links the offer left out ([`OfferPlan::links_left_out`]).
+    links_left_out: Vec<String>,
 }
 
 /// The failure toast's counts (`drag-out-session-complete`): top-level items, as macOS counts.
@@ -194,7 +199,10 @@ impl OfferOutcomes {
                 failed: false,
             })
             .collect();
-        Self { items }
+        Self {
+            items,
+            links_left_out: Vec::new(),
+        }
     }
 
     /// Takes in the plan: each item's kind and files, and the items it left out (failed).
@@ -214,6 +222,7 @@ impl OfferOutcomes {
                 item.failed = true;
             }
         }
+        self.links_left_out.extend(plan.links_left_out.iter().cloned());
     }
 
     /// The file at `entry` (of `item`) was read to its end.
@@ -239,6 +248,7 @@ impl OfferOutcomes {
             .iter()
             .filter(|item| item.failed)
             .map(|item| item.leaf.clone())
+            .chain(self.links_left_out.iter().cloned())
             .collect();
         if failures.is_empty() {
             return None;

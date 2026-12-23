@@ -25,6 +25,8 @@ enum LeftOut {
     /// A name in it isn't one a descriptor carries (a `\`, a character Windows can't store),
     /// or a path in it is past `MAX_PATH`.
     Unofferable,
+    /// It's a link in an archive, which has no bytes and which no descriptor carries.
+    Link,
 }
 
 impl std::fmt::Display for LeftOut {
@@ -33,6 +35,7 @@ impl std::fmt::Display for LeftOut {
             Self::VolumeGone => f.write_str("its volume is gone"),
             Self::Read(error) => write!(f, "reading it failed: {}", cmdr_fs::log_error::LogError(error)),
             Self::Unofferable => f.write_str("a name or path in it doesn't fit a file descriptor"),
+            Self::Link => f.write_str("it's a link in an archive"),
         }
     }
 }
@@ -52,13 +55,15 @@ pub(in crate::commands::file_system::drag::platform) async fn plan_offer(
     let mut plan = OfferPlan::default();
     for (index, item) in items.iter().enumerate() {
         let start = plan.entries.len();
-        if let Err(why) = walk_item(resolve, item, index, &mut plan.entries).await {
+        let links = plan.links_left_out.len();
+        if let Err(why) = walk_item(resolve, item, index, &mut plan).await {
             log::info!(
                 target: "drag_out",
                 "leaving a dragged item out of the offer ({why}): {}",
                 LogPrivate::path(item)
             );
             plan.entries.truncate(start);
+            plan.links_left_out.truncate(links);
             plan.left_out.push(index);
         }
     }
@@ -80,18 +85,25 @@ struct OpenFolder {
     entries: std::vec::IntoIter<FileEntry>,
 }
 
-/// Appends `item`'s entries to `entries`.
-async fn walk_item(
-    resolve: &Resolve,
-    item: &AppPath,
-    index: usize,
-    entries: &mut Vec<OfferedEntry>,
-) -> Result<(), LeftOut> {
+/// Appends `item`'s entries to `plan`, and the names of the links it comes without.
+///
+/// ❗ An archive's link is never offered: read as a file it has no bytes, and one failed read
+/// would end the whole drop (`Volume::links_land_last`).
+async fn walk_item(resolve: &Resolve, item: &AppPath, index: usize, plan: &mut OfferPlan) -> Result<(), LeftOut> {
+    let OfferPlan {
+        entries,
+        links_left_out,
+        ..
+    } = plan;
     let volume = resolve(item).ok_or(LeftOut::VolumeGone)?;
     let volume: &dyn Volume = volume.as_ref();
     let leaf = item.file_name().ok_or(LeftOut::Unofferable)?;
     let relative = descriptor_path(&[], &native_units(leaf)?).ok_or(LeftOut::Unofferable)?;
     let meta = volume.get_metadata(item).await?;
+    let links_stay_out = volume.links_land_last();
+    if links_stay_out && meta.is_symlink {
+        return Err(LeftOut::Link);
+    }
     entries.push(OfferedEntry {
         relative: relative.clone(),
         is_dir: meta.is_directory,
@@ -118,6 +130,10 @@ async fn walk_item(
         };
         // The listing already checked the phone or server's name as one name (`FileEntry.name` is typed).
         let name: &AppName = &child.name;
+        if links_stay_out && child.is_symlink {
+            links_left_out.push(name.shown().into_owned());
+            continue;
+        }
         let source = ListedFolder::new(&folder.source)
             .join(name)
             .map_err(|_| LeftOut::Unofferable)?;
