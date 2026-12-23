@@ -708,17 +708,18 @@ impl Volume for ArchiveVolume {
         paths: &'a [AppPathBuf],
     ) -> Pin<Box<dyn Future<Output = Vec<AppPathBuf>> + Send + 'a>> {
         Box::pin(async move {
-            let mut ordered = paths.to_vec();
-            if let Ok(index) = self.index().await {
-                ordered.sort_by_cached_key(|path| {
-                    let position = self
-                        .inner_path(path)
-                        .ok()
-                        .and_then(|inner| index.stream_position(&inner));
-                    (position.is_none(), position)
-                });
-            }
-            ordered
+            let Ok(index) = self.index().await else {
+                return paths.to_vec();
+            };
+            // A path outside this archive names nothing in it, like the root.
+            let inner: Vec<String> = paths
+                .iter()
+                .map(|path| self.inner_path(path).unwrap_or_default())
+                .collect();
+            let inner: Vec<&str> = inner.iter().map(String::as_str).collect();
+            let mut ordered: Vec<_> = index.stream_positions(&inner).into_iter().zip(paths).collect();
+            ordered.sort_by_key(|(position, _)| (position.is_none(), *position));
+            ordered.into_iter().map(|(_, path)| path.clone()).collect()
         })
     }
 

@@ -60,6 +60,8 @@ mod sevenz;
 mod sidecars;
 mod source;
 mod tar;
+mod tar_input;
+mod tar_links;
 mod zip;
 mod zip_times;
 

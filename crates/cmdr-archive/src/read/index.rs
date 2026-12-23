@@ -127,7 +127,7 @@ struct NodeSeed {
 }
 
 /// Where a file comes in a one-pass extract's decode, comparable only within
-/// one archive ([`ArchiveIndex::stream_position`]): the lower comes first.
+/// one call of [`ArchiveIndex::stream_positions`]: the lower comes first.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct StreamPosition(u64, u64);
 
@@ -150,34 +150,57 @@ impl EntryStore {
     /// itself wherever the archive records it exactly, which is every format but
     /// a single compressed file whose header records none or only a first frame's,
     /// and a RAR entry whose header says its size is unknown (`None`: read to the
-    /// stream's end).
+    /// stream's end), or a tar's hard link that leads nowhere (its read fails).
     fn declared_length(&self, size: Option<u64>) -> Option<u64> {
         match self {
             EntryStore::Compressed(store) => store.declared_length(size),
-            // The tree holds `None` only for an entry of unknown size.
-            EntryStore::Rar(_) => size,
-            EntryStore::Zip(_)
-            | EntryStore::Tar(_)
-            | EntryStore::SevenZ(_)
-            | EntryStore::Lha(_)
-            | EntryStore::Cab(_) => Some(size.unwrap_or(0)),
+            // The tree holds `None` only for an entry of unknown size, and for a
+            // tar's hard link that leads nowhere.
+            EntryStore::Rar(_) | EntryStore::Tar(_) => size,
+            EntryStore::Zip(_) | EntryStore::SevenZ(_) | EntryStore::Lha(_) | EntryStore::Cab(_) => {
+                Some(size.unwrap_or(0))
+            }
         }
     }
 
-    /// Where the file at the normalized `inner` comes in a one-pass extract's
-    /// decode (see [`ArchiveIndex::stream_position`]). `None` for a store with
-    /// no one-pass producer (zip, LHA, a single compressed file) and for a path
-    /// the store doesn't hold.
-    fn stream_position(&self, inner: &str) -> Option<StreamPosition> {
+    /// Where each of the normalized `files` (path and size) comes in a one-pass
+    /// extract over all of them (see [`ArchiveIndex::stream_positions`]). `None`
+    /// for a store with no one-pass producer (zip, LHA, a single compressed file)
+    /// and for a path the store doesn't hold.
+    fn stream_positions(&self, files: &[(&str, u64)]) -> Vec<Option<StreamPosition>> {
         let widen = |at: usize| u64::try_from(at).unwrap_or(u64::MAX);
+        let each = |position: &dyn Fn(&str) -> Option<StreamPosition>| -> Vec<Option<StreamPosition>> {
+            files.iter().map(|(path, _)| position(path)).collect()
+        };
         match self {
-            EntryStore::Tar(store) => store.stream_position(inner).map(|offset| StreamPosition(0, offset)),
-            EntryStore::SevenZ(store) => store.stream_position(inner).map(|at| StreamPosition(0, widen(at))),
-            EntryStore::Cab(store) => store
-                .stream_position(inner)
-                .map(|(folder, offset)| StreamPosition(u64::from(folder), u64::from(offset))),
-            EntryStore::Rar(store) => store.stream_position(inner).map(|at| StreamPosition(0, widen(at))),
-            EntryStore::Zip(_) | EntryStore::Compressed(_) | EntryStore::Lha(_) => None,
+            EntryStore::Tar(store) => store
+                .stream_positions(files)
+                .into_iter()
+                .map(|position| position.map(|at| StreamPosition(0, at)))
+                .collect(),
+            EntryStore::SevenZ(store) => {
+                each(&|inner| store.stream_position(inner).map(|at| StreamPosition(0, widen(at))))
+            }
+            EntryStore::Cab(store) => each(&|inner| {
+                store
+                    .stream_position(inner)
+                    .map(|(folder, offset)| StreamPosition(u64::from(folder), u64::from(offset)))
+            }),
+            EntryStore::Rar(store) => {
+                each(&|inner| store.stream_position(inner).map(|at| StreamPosition(0, widen(at))))
+            }
+            EntryStore::Zip(_) | EntryStore::Compressed(_) | EntryStore::Lha(_) => vec![None; files.len()],
+        }
+    }
+
+    /// Why a one-pass extract can't take a file of no
+    /// [declared length](Self::declared_length).
+    fn unsized_member_error(&self) -> ArchiveError {
+        match self {
+            EntryStore::Tar(_) => super::tar::leads_nowhere(),
+            _ => ArchiveError::Unsupported(
+                "a one-pass extract of a file whose size the archive doesn't record".to_string(),
+            ),
         }
     }
 
@@ -567,12 +590,21 @@ impl ArchiveIndex {
             .count()
     }
 
-    /// Where the file at `inner_path` comes in a one-pass extract's decode
-    /// ([`Self::open_members_extract`]): of two files, the one with the lower
-    /// position is yielded first. Read from the index, no I/O. `None` for a
-    /// format with no one-pass extract and for a path that isn't a file here.
-    pub(crate) fn stream_position(&self, inner_path: &str) -> Option<StreamPosition> {
-        self.store.stream_position(normalize_lookup(inner_path))
+    /// Where each of the files at `inner_paths` comes in a one-pass extract over
+    /// all of them ([`Self::open_members_extract`]): of two, the one with the
+    /// lower position is yielded first. Asked for all at once, because which
+    /// names of a tar's hard-linked file are wanted decides when each one comes.
+    /// Read from the index, no I/O. `None` for a format with no one-pass extract
+    /// and for a path that isn't a file here.
+    pub(crate) fn stream_positions(&self, inner_paths: &[&str]) -> Vec<Option<StreamPosition>> {
+        let files: Vec<(&str, u64)> = inner_paths
+            .iter()
+            .map(|path| {
+                let key = normalize_lookup(path);
+                (key, self.nodes.get(key).and_then(|node| node.size).unwrap_or(0))
+            })
+            .collect();
+        self.store.stream_positions(&files)
     }
 
     /// Every FILE node at or under `root` (a file root is just itself), with its
@@ -716,7 +748,8 @@ impl ArchiveIndex {
     /// stream (the planner never routes those here).
     ///
     /// Every member has an exact length: a file the tree can't size (a RAR entry
-    /// of unknown size) refuses the whole request `Unsupported`, ❌ never skipped,
+    /// of unknown size: `Unsupported`; a tar's hard link that leads nowhere:
+    /// `Corrupt`) refuses the whole request, ❌ never skipped,
     /// because a one-pass write declares each member's length up front. Read such
     /// a file alone through [`open_read`](Self::open_read), which declares it
     /// unknown.
@@ -731,9 +764,7 @@ impl ArchiveIndex {
         for root in roots {
             for (path, node) in self.files_under(normalize_lookup(root)) {
                 let Some(size) = self.store.declared_length(node.size) else {
-                    return SubtreeExtractReader::failed(ArchiveError::Unsupported(
-                        "a one-pass extract of a file whose size the archive doesn't record".to_string(),
-                    ));
+                    return SubtreeExtractReader::failed(self.store.unsized_member_error());
                 };
                 wanted
                     .entry(path.to_string())

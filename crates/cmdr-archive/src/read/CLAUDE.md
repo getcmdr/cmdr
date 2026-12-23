@@ -1,11 +1,10 @@
 # Archive reading core
 
-The read-only engine under the `ArchiveVolume` backend: parse an archive's directory into a synthetic tree and
-stream-decompress entries. Every format shares ONE tree + query surface; only parsing and entry reads differ.
+The read-only engine under `ArchiveVolume`: parse an archive's directory into a synthetic tree and stream-decompress
+entries. Every format shares ONE tree + query surface.
 
-**Volume-free by design.** Everything here deals in archive-native types (`ArchiveIndex` / `ArchiveNode` /
-`ArchiveError`); the [volume layer](../volume.rs) maps them onto `FileEntry` / `VolumeError`. Keep this module free of
-the `Volume` trait, capability flags, and any write path.
+**Volume-free by design.** The [volume layer](../volume.rs) maps these archive-native types onto `FileEntry` /
+`VolumeError`. ❌ No `Volume` trait, capability flag, or write path here.
 
 ## Module map
 
@@ -16,24 +15,27 @@ the `Volume` trait, capability flags, and any write path.
   `format_for_name`), which lives in `crates/cmdr-fs/src/archive_format.rs` because `FileEntry.is_archive` reads it.
 - `zip.rs` / `tar.rs` / `sevenz.rs` / `compressed.rs` (a bare `.gz` as a one-file folder) / `lha.rs` / `cab.rs`: per-
   format parse + producer + `EntryStore` arm (LZH, cab: + a sans-IO `*_header.rs`, a `*_codec.rs` seam). `zip_times.rs`:
-  DOS times. `name_{decode,detect,encoding}.rs`: legacy name code pages.
+  DOS times. `name_{decode,detect,encoding}.rs`: legacy name code pages. `tar_{input,links}.rs`: DETAILS § "Hard links
+  in a tar".
 - `source.rs`: the `ArchiveByteSource` seam + `LocalFileSource` / `BytesSource` / `TailCachedSource`.
-- `reader.rs`: `ArchiveEntryReader`, chunked off-executor decompression. `extract.rs`: `SubtreeExtractReader`, the
-  decode-once bulk extract for sequential formats.
+- `reader.rs`: `ArchiveEntryReader`. `extract.rs`: `SubtreeExtractReader`, the decode-once bulk extract for sequential
+  formats.
 - `sidecars.rs`: each format's AppleDouble sidecars and the xattrs they carry.
-- `rar/CLAUDE.md`: RAR (our sans-IO parser, compcol).
+- `rar/CLAUDE.md`: RAR.
 - `name.rs`: `sanitize_entry_name`, the Zip Slip defense, Kani-proven (`name/proofs.rs`). `cache.rs`:
   `ArchiveIndexCache`. `error.rs`: `ArchiveError` (+ `damage.rs`).
 
 ## Must-knows
 
+- **A tar's hard link reads its target's bytes, resolved by RAW name before names decode.** One that leads nowhere has
+  no size and fails its read, ❌ never an empty file.
 - **Zip Slip: `sanitize_entry_name` is the single choke point every entry passes before entering the tree; don't bypass
-  it.** No `Accepted` inner path escapes its root. Don't swap in rc-zip's coarser `Entry::sanitized_name`.
+  it.** Don't swap in rc-zip's coarser `Entry::sanitized_name`.
 - **Format is decided by NAME SUFFIX (`format_for_name`), then confirmed by per-format magic (in `../boundary.rs`).**
-  Longest-suffix wins: `.tar.gz` is a gzip tar, a bare `.gz` a one-file folder.
-- **We drive rc-zip's sans-IO fsm, NOT `rc-zip-tokio`** (it decompresses on the executor).
+  Longest suffix wins.
+- **We drive rc-zip's sans-IO fsm, NOT `rc-zip-tokio`** (it decodes on the executor).
 - **Decompression runs on the passed `Runtime`'s blocking pool**, ❌ never an ambient `spawn_blocking`; reads are
-  chunked, never whole-entry buffered.
+  chunked, ❌ no big entry whole in memory.
 - **Compressed tar, 7z, cab, RAR, and a single compressed file are SEQUENTIAL** (`ArchiveFormat::is_sequential`); plain
   `.tar`, zip, and LZH are random. `Volume::extraction_is_sequential` says `false` for a single file: one read is its
   one decode.
@@ -52,4 +54,4 @@ the `Volume` trait, capability flags, and any write path.
 - **AppleDouble sidecars (`__MACOSX/._x`, a tar's `._x`) pair AFTER the sanitizer and never become nodes**: their xattrs
   ride the item (`item_xattrs`). DETAILS § "AppleDouble sidecars".
 
-Depth, rationale, and tests: `DETAILS.md`. Read it before any non-trivial work here.
+Depth and tests: `DETAILS.md`. Read it before any non-trivial work here.
