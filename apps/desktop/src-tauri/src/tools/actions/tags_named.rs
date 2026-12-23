@@ -52,7 +52,7 @@ pub(super) async fn execute_named<R: Runtime>(
     if names.is_none() {
         super::super::refuse_without_selection(&state, &pane, "tag")?;
     }
-    let paths = super::super::resolve_pane_target_paths(&state, names.as_deref())?;
+    let paths = super::super::pane_target_paths(app, &pane, &state, names.as_deref()).await?;
 
     let mut written = crate::file_system::tags_io::TagWrites::default();
     let applied =

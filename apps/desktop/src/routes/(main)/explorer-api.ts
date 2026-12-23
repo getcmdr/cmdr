@@ -7,7 +7,14 @@ import type { CompareDirectoriesMode } from '#lib/tauri-commands/index.js'
 import type { ListingError } from '#lib/ipc/bindings.js'
 import type { ViewMode } from '#lib/app-status-store.js'
 import type { ToggleableColumn } from '#lib/file-explorer/views/full-list-column-model.js'
-import type { McpSelectMode, McpTabAction, ConfirmDialogType } from '#lib/commands/index.js'
+import type {
+  McpRowNumber,
+  McpSelectMode,
+  McpSelectRows,
+  McpTabAction,
+  ConfirmDialogType,
+} from '#lib/commands/index.js'
+import type { NamedResult } from '#lib/file-explorer/pane/mcp/result-rows.js'
 import type { ActiveTabMove, TabMoveRequest } from '#lib/file-explorer/tabs/tab-operations.js'
 import type { MoveTabResult } from '#lib/file-explorer/tabs/tab-state-manager.svelte.js'
 import type { QuickLookKeyEventPayload } from '#lib/file-explorer/quick-look/quick-look-state.svelte.js'
@@ -287,13 +294,15 @@ export interface ExplorerAPI {
     picked?: FavoriteOpenedEvent,
   ) => Promise<VolumeSelectOutcome>
   handleSelectionAction: (args: SelectionActionArgs) => void
-  handleMcpSelect: (pane: 'left' | 'right', start: number, count: number | 'all', mode: McpSelectMode) => Promise<void>
+  handleMcpSelect: (pane: 'left' | 'right', rows: McpSelectRows, mode: McpSelectMode) => Promise<void>
   /**
    * By-name selection for the MCP `select` tool's `names` mode. Throws when the
    * pane is unavailable or any name isn't in the listing (the MCP adapter
    * forwards the message as the round-trip error).
    */
   handleMcpSelectNames: (pane: 'left' | 'right', names: string[], mode: McpSelectMode) => Promise<void>
+  /** The files each name fits among ALL of a pane's search results. `null` on a pane that shows no results. */
+  findResultPaths: (pane: 'left' | 'right', names: string[]) => NamedResult[] | null
   /**
    * Flush a pane's state to the backend `PaneStateStore` without moving the
    * cursor or changing the selection (the freshness `handleMcpSelect` /
@@ -371,7 +380,7 @@ export interface ExplorerAPI {
    * all apply. `inPlace` routes the current tab instead of opening the results in a tab of their own.
    */
   openSearchSnapshotInPane: (snapshotId: string, pane?: 'left' | 'right', options?: { inPlace: boolean }) => void
-  moveCursor: (pane: 'left' | 'right', to: number | string, by: PaneMoveBy) => Promise<void>
+  moveCursor: (pane: 'left' | 'right', to: McpRowNumber | string, by: PaneMoveBy) => Promise<void>
   scrollTo: (pane: 'left' | 'right', index: number) => void
   refreshPane: () => Promise<void>
   /** Takes the focused pane to the Servers list (the `servers.show` command). */

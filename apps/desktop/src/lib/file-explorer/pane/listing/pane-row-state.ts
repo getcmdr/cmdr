@@ -32,6 +32,18 @@ function refusalTypeOf(error: unknown): string | undefined {
   return refusal.failure?.type ?? refusal.type
 }
 
+/**
+ * The last row revision handed out, in any pane or tab. A row number passed back with an old one
+ * must never match by chance, and a tab switch rebuilds the pane, so one count serves them all. It
+ * starts at the clock: an agent can outlive the app, and the next run's revisions are higher.
+ */
+let lastRevision = Date.now()
+
+/** Whether applying `batch` can put another file on some row. A file that changed in place can't. */
+function movesRows(batch: DirectoryDiffBatch): boolean {
+  return batch.effectiveSortBy !== null || batch.changes.some((change) => change.type !== 'modify')
+}
+
 /** One owner for the pane's applied row space, reconfiguration queue, and async continuations. */
 export function createPaneRowState(deps: {
   getListingId: () => string
@@ -39,8 +51,13 @@ export function createPaneRowState(deps: {
   getOperationActive: () => boolean
   getIncludeHidden?: () => boolean
   onReconfigure?: () => void
+  /** What else decides which file a PANE row number means: the `..` row, search results in place of a listing. */
+  getRowSpace?: () => readonly unknown[]
 }) {
   let sequence = 0
+  /** Counts the moves of this pane's rows: a listing starting or landing, a view change landing, a diff. */
+  let rowMoves = 0
+  let revision: { of: readonly unknown[]; number: number } | undefined
   let generation = 0
   let lifetime = 0
   let workGeneration = 0
@@ -98,6 +115,7 @@ export function createPaneRowState(deps: {
       buffered.delete(sequence)
       effects = applyBatch(next)
       sequence = next.sequence
+      if (movesRows(next)) rowMoves++
     }
     // Preserve each coordinate transformation without fetching the UI once per file.
     if (typeof effects === 'function') effects()
@@ -124,9 +142,22 @@ export function createPaneRowState(deps: {
     )
   }
 
+  /**
+   * Names the rows on screen: the same number means the same files at the same row numbers. What an
+   * agent passes back with a row number (#2284). ❗ Only `rowMoves` may count here, ❌ never
+   * `generation` (it moves as a view change STARTS, with the old rows still up), `sequence` (a
+   * download growing moves it), or anything a cursor or selection write touches.
+   */
+  function getRevision(): number {
+    const of = [deps.getListingId(), rowMoves, ...(deps.getRowSpace?.() ?? [])]
+    if (!revision || of.some((part, at) => part !== revision?.of[at])) revision = { of, number: ++lastRevision }
+    return revision.number
+  }
+
   return {
     getSequence: () => sequence,
     getGeneration: () => generation,
+    getRevision,
     isReady,
     unsettledBy,
     /**
@@ -172,6 +203,7 @@ export function createPaneRowState(deps: {
     reset() {
       deps.onReconfigure?.()
       generation++
+      rowMoves++
       lifetime++
       workGeneration++
       sequence = 0
@@ -186,6 +218,7 @@ export function createPaneRowState(deps: {
       sequence = value
     },
     initialize() {
+      if (!initialized) rowMoves++
       initialized = true
       if (pendingViews === 0) drain()
       notifyReadiness()
@@ -234,6 +267,7 @@ export function createPaneRowState(deps: {
               if (!current()) return false
               const effects = input.install(result)
               sequence = result.sequence
+              rowMoves++
               if (input.includeHidden !== undefined) appliedHidden = input.includeHidden
               if (typeof effects === 'function') effects()
               drain()

@@ -13,6 +13,18 @@ export function rowsUnsettled(message: string): TypedRefusal {
   return new TypedRefusal('rowsUnsettled', message)
 }
 
+/**
+ * The refusal for a row number read off rows the pane no longer shows: it may be another file by now.
+ * Mirrors the pane first, so the state the agent reads next has the rows and revision of now.
+ */
+export async function rowsChanged(paneRef: FilePaneAPI, pane: 'left' | 'right'): Promise<TypedRefusal> {
+  await paneRef.syncStateToMcpNow()
+  return new TypedRefusal(
+    'rowsChanged',
+    `The ${pane} pane's rows changed since you read them, so a row number may be another file now, and nothing happened. Read cmdr://state again and use the row numbers and rowRevision it shows, or name the file instead.`,
+  )
+}
+
 /** The refusal when the rows never held still long enough to mirror. */
 export function mirrorUnchecked(pane: 'left' | 'right'): TypedRefusal {
   return rowsUnsettled(

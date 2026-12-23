@@ -57,8 +57,8 @@ export const selectionHandlers = {
     // MCP `select` tool: range/all selection on a SPECIFIC pane with a typed
     // mode (`replace`/`add`/`subtract`). A round-trip — AWAIT so the adapter's
     // ack fires after the selection landed in the backend's PaneStateStore.
-    const { pane, start, count, mode } = dispatchArgs as CommandArgs['selection.mcpSelect']
-    await explorerRef?.handleMcpSelect(pane, start, count, mode)
+    const { pane, rows, mode } = dispatchArgs as CommandArgs['selection.mcpSelect']
+    await explorerRef?.handleMcpSelect(pane, rows, mode)
   },
 
   'selection.mcpSelectByNames': async ({ explorerRef, dispatchArgs }) => {

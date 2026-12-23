@@ -35,6 +35,7 @@ const FRONTEND_EVENTS: &[&str] = &[
     "mcp-delete",
     "mcp-describe-open-under-cursor",
     "mcp-describe-setting",
+    "mcp-find-results",
     "mcp-get-all-settings",
     "mcp-key",
     "mcp-mkdir",
@@ -70,6 +71,7 @@ const FRONTEND_EVENTS: &[&str] = &[
 const QUESTIONS: &[&str] = &[
     "mcp-describe-open-under-cursor",
     "mcp-describe-setting",
+    "mcp-find-results",
     "mcp-sync-state",
     "tool-ask-requested",
 ];

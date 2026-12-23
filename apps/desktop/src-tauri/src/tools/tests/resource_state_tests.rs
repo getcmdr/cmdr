@@ -325,6 +325,7 @@ fn test_build_pane_yaml() {
         quick_filter: None,
         mount_error: None,
         listing: Default::default(),
+        row_revision: None,
     };
 
     let yaml = build_pane_yaml_with_options(&state, "  ", &StateOptions::default());
@@ -444,6 +445,7 @@ fn test_brief_cursor_detail_respects_loaded_window() {
         quick_filter: None,
         mount_error: None,
         listing: Default::default(),
+        row_revision: None,
     };
 
     let yaml = build_pane_yaml_with_options(&state, "  ", &StateOptions::default());
@@ -1095,4 +1097,30 @@ fn a_filtered_pane_names_its_quick_filter() {
     };
     let yaml = build_pane_yaml_with_options(&plain, "  ", &StateOptions::default());
     assert!(!yaml.contains("quickFilter"));
+}
+
+/// An agent hands the revision back with a row number (#2284), so the pane says which rows it lists.
+/// A compact read lists none: a fresh revision there would vouch for numbers from an older read.
+#[test]
+fn a_pane_shows_its_row_revision_beside_its_rows_only() {
+    let mut state = PaneState {
+        path: "/x".to_string(),
+        row_revision: Some(1_798_023_180_123),
+        ..Default::default()
+    };
+    let yaml = |state: &PaneState, compact: bool| {
+        build_pane_yaml_with_options(
+            state,
+            "  ",
+            &StateOptions {
+                compact,
+                ..Default::default()
+            },
+        )
+    };
+    assert!(yaml(&state, false).contains("\n  rowRevision: 1798023180123\n"));
+    assert!(!yaml(&state, true).contains("rowRevision"));
+
+    state.row_revision = None;
+    assert!(yaml(&state, false).contains("\n  rowRevision: none (name files instead)\n"));
 }

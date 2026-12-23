@@ -63,7 +63,7 @@ export function paneListingOf(pane: {
 export interface PaneMcpSyncDeps {
   paneId: 'left' | 'right'
   /** Which revision of the listing the pane's selection, cursor, and count belong to. */
-  rowState: Pick<PaneRowState, 'capture' | 'matches'>
+  rowState: Pick<PaneRowState, 'capture' | 'matches' | 'getRevision'>
   /**
    * Whether this pane's kind mirrors to the MCP `PaneState` store
    * (`VolumeCapabilities.syncsToMcp`). FilePane supplies this from its derived
@@ -342,8 +342,11 @@ export function createPaneMcpSync(deps: PaneMcpSyncDeps) {
     return withTrailingRow(files, range, { reachesIt: backendStart + fetched === totalCount })
   }
 
-  /** The pane as it is now, around the `files` read for `range`. Synchronous: one revision throughout. */
-  function mirrorOf(files: PaneFileEntry[], range: VisibleRangePayload): PaneState {
+  /**
+   * The pane as it is now, around the `files` read for `range`. Synchronous: one revision throughout.
+   * `rowRevision`: the rows' revision, or `null` when nobody checked that `files` are those rows.
+   */
+  function mirrorOf(files: PaneFileEntry[], range: VisibleRangePayload, rowRevision: number | null): PaneState {
     const hasParent = deps.getHasParent()
     const typeToJump = deps.getTypeToJump()
     // Rows on screen, `..` included. FilePane already folds the parent row and
@@ -395,6 +398,7 @@ export function createPaneMcpSync(deps: PaneMcpSyncDeps) {
       quickFilter: deps.getQuickFilterPattern() || null,
       listing: deps.getListing(),
       mountError: deps.getMountError?.() ?? null,
+      rowRevision,
     }
   }
 
@@ -405,13 +409,17 @@ export function createPaneMcpSync(deps: PaneMcpSyncDeps) {
    */
   async function readMirror(): Promise<PaneState | null> {
     const range = visibleRange()
+    const revision = deps.rowState.getRevision()
+    // An agent passes the revision back with these row numbers, so it only goes out with its own rows.
+    const paired = (files: PaneFileEntry[]) =>
+      deps.rowState.getRevision() === revision ? mirrorOf(files, range, revision) : null
     // No backend rows to be a revision apart from: a search snapshot, an empty or loading listing.
-    if (deps.getSnapshotEntries() !== null || skipMcpFileSync()) return mirrorOf(await buildMcpFileList(range), range)
+    if (deps.getSnapshotEntries() !== null || skipMcpFileSync()) return paired(await buildMcpFileList(range))
     let mirror: PaneState | null = null
     await applyToCurrentRows(deps.rowState, {
       read: () => buildMcpFileList(range),
       apply: (files) => {
-        mirror = mirrorOf(files, range)
+        mirror = paired(files)
       },
     })
     return mirror
@@ -449,7 +457,7 @@ export function createPaneMcpSync(deps: PaneMcpSyncDeps) {
       // ❗ Unless a tool's flush ran meanwhile: the tool reads the mirror right after it, and these
       // rows may not be the ones its selection and cursor belong to.
       const overtaken = flushes.running > 0 || flushes.started !== flushesBefore
-      if (forTool || !overtaken) await update(mirrorOf(files, range))
+      if (forTool || !overtaken) await update(mirrorOf(files, range, null))
       return false
     } catch {
       // The listing went away mid-read, or the store refused. The next push has another go.

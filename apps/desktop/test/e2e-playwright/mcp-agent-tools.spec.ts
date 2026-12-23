@@ -34,8 +34,10 @@ import {
 import {
   ensureMcpClient,
   mcpCall,
+  mcpMoveCursorToRow,
   mcpCallRaw,
   mcpReadResource,
+  mcpRowRevision,
   mcpNavToPath,
   mcpAwaitItem,
   mcpConfirmedCopy,
@@ -140,13 +142,33 @@ test.describe('MCP agent tools', () => {
     await expect(mcpCall('move_cursor', { pane: 'left', filename: 'no-such-file.xyz' })).rejects.toThrow('not found')
 
     // move_cursor: out-of-range index reports the range
-    await expect(mcpCall('move_cursor', { pane: 'left', index: 99999 })).rejects.toThrow('out of range')
+    const rowRevision = await mcpRowRevision('left')
+    await expect(mcpCall('move_cursor', { pane: 'left', index: 99999, rowRevision })).rejects.toThrow('out of range')
+
+    // A row number is only good for the rows it was read from: with no revision, and with one from
+    // before a re-sort, it selects and moves nothing.
+    const sorted = async (order: 'asc' | 'desc') => mcpCall('sort', { pane: 'left', by: 'name', order })
+    const byRow = [
+      ['select', { pane: 'left', start: 1, count: 1 }],
+      ['move_cursor', { pane: 'left', index: 1 }],
+    ] as const
+    for (const [tool, args] of byRow) {
+      expect((await mcpCallRaw(tool, args)).error?.data?.refusal).toBe('invalidParams')
+    }
+    await sorted('desc')
+    try {
+      for (const [tool, args] of byRow) {
+        expect((await mcpCallRaw(tool, { ...args, rowRevision })).error?.data?.refusal).toBe('rowsChanged')
+      }
+    } finally {
+      await sorted('asc')
+    }
 
     // copy with nothing selected: fast invalid_params naming the real cause, not a
     // "frontend may be stalled" ack timeout. A cursor on a real file doesn't change
     // that: the tool never falls back to whatever the row happens to be.
     await mcpCall('select', { pane: 'left', count: 0 })
-    await mcpCall('move_cursor', { pane: 'left', index: 0 })
+    await mcpMoveCursorToRow('left', 0)
     await expect(mcpCall('copy', { pane: 'left' })).rejects.toThrow('Nothing to copy')
     await mcpCall('move_cursor', { pane: 'left', filename: 'file-a.txt' })
     await expect(mcpCall('move', { pane: 'left' })).rejects.toThrow('Nothing to move')

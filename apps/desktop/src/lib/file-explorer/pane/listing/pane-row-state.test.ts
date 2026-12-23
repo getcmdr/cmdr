@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { DirectoryDiffBatch } from '../../types'
 import { createPaneRowState } from './pane-row-state'
 
 function readyRowState(overrides: { loading?: () => boolean; operationActive?: () => boolean } = {}) {
@@ -252,5 +253,108 @@ describe('changeView: a superseding request jumps the queue', () => {
     finishJumper()
     await thirdRun
     expect(third).toHaveBeenCalledOnce()
+  })
+})
+
+/**
+ * #2284: a row number is good for the rows it was read from. An agent hands the revision back with
+ * the number, so it moves whenever a number could mean another file, and never otherwise: a revision
+ * that moves with the cursor would refuse calls about rows that never changed.
+ */
+describe('the revision of the rows', () => {
+  function pane() {
+    const shown = { listingId: 'listing-1', hasParent: true, results: null as object[] | null }
+    const rowState = createPaneRowState({
+      getListingId: () => shown.listingId,
+      getLoading: () => false,
+      getOperationActive: () => false,
+      getRowSpace: () => [shown.hasParent, shown.results],
+    })
+    rowState.initialize()
+    let sequence = 0
+    const receive = (types: string[], effectiveSortBy: string | null = null) => {
+      const batch = { fromSequence: sequence, sequence: ++sequence, changes: types.map((type) => ({ type })) }
+      rowState.receive([{ ...batch, effectiveSortBy } as unknown as DirectoryDiffBatch])
+    }
+    return { shown, rowState, receive }
+  }
+
+  it.each([
+    ['a file added', ['add'], null],
+    ['a file removed', ['remove'], null],
+    ['a file that jumped to another row', ['modify', 'move'], null],
+    ['a re-read that sorted by another column', [], 'modified'],
+  ])('moves with %s', (_what, types, effectiveSortBy) => {
+    const { rowState, receive } = pane()
+    const before = rowState.getRevision()
+    receive(types, effectiveSortBy)
+    expect(rowState.getRevision()).not.toBe(before)
+  })
+
+  it('stays for a file that changed in place: a download growing moves no row', () => {
+    const { rowState, receive } = pane()
+    const before = rowState.getRevision()
+    receive(['modify'])
+    expect(rowState.getSequence()).toBe(1)
+    expect(rowState.getRevision()).toBe(before)
+  })
+
+  it('stays for row work that writes only the selection or the cursor', () => {
+    const { rowState } = pane()
+    const before = rowState.getRevision()
+    rowState.invalidateWork()
+    rowState.beginAsyncWork()()
+    rowState.recheck()
+    expect(rowState.getRevision()).toBe(before)
+  })
+
+  // Sort, quick filter, and hidden files all come through here. Until the answer lands, the old
+  // rows are the ones on screen, and a number read then is an old one after.
+  it('moves as a view change lands, at the sequence the rows already had', async () => {
+    const { rowState } = pane()
+    const before = rowState.getRevision()
+    let answer: (result: { sequence: number }) => void = () => {}
+    const landed = rowState.changeView({
+      request: () => new Promise<{ sequence: number }>((resolve) => (answer = resolve)),
+      install: () => undefined,
+    })
+    await Promise.resolve()
+    const during = rowState.getRevision()
+    answer({ sequence: rowState.getSequence() })
+    await expect(landed).resolves.toBe(true)
+    expect(rowState.getRevision()).not.toBe(before)
+    expect(rowState.getRevision()).not.toBe(during)
+  })
+
+  it('moves with another folder, and again as its rows land', () => {
+    const { shown, rowState } = pane()
+    const before = rowState.getRevision()
+    shown.listingId = 'listing-2'
+    rowState.reset()
+    const loading = rowState.getRevision()
+    rowState.initialize()
+    expect(new Set([before, loading, rowState.getRevision()]).size).toBe(3)
+  })
+
+  it('moves with the `..` row and with the search results a pane shows in place of a listing', () => {
+    const { shown, rowState } = pane()
+    const seen = [rowState.getRevision()]
+    shown.hasParent = false
+    seen.push(rowState.getRevision())
+    shown.results = [{}]
+    seen.push(rowState.getRevision())
+    shown.results = [{}]
+    seen.push(rowState.getRevision())
+    expect(new Set(seen).size).toBe(4)
+    expect(rowState.getRevision()).toBe(seen[3])
+  })
+
+  // Each tab rebuilds its pane, so a count that started over would match another tab's rows.
+  it('never repeats in another pane or tab', () => {
+    const [one, other] = [pane(), pane()]
+    expect(one.rowState.getRevision()).not.toBe(other.rowState.getRevision())
+    one.receive(['add'])
+    other.receive(['add'])
+    expect(one.rowState.getRevision()).not.toBe(other.rowState.getRevision())
   })
 })

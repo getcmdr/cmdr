@@ -589,7 +589,7 @@ pub async fn execute_nav_command_with_params<R: Runtime>(app: &AppHandle<R>, nam
             let index_param = params.get("index");
             let filename_param = params.get("filename");
 
-            let to = match (index_param, filename_param) {
+            let (to, row_revision) = match (index_param, filename_param) {
                 (Some(_), Some(_)) => {
                     return Err(ToolError::invalid_params(
                         "Provide either 'index' or 'filename', not both",
@@ -605,27 +605,32 @@ pub async fn execute_nav_command_with_params<R: Runtime>(app: &AppHandle<R>, nam
                     if index < 0 {
                         return Err(ToolError::invalid_params("index must be >= 0"));
                     }
-                    json!(index)
+                    (json!(index), Some(super::row_revision_param(params, "index")?))
                 }
                 (None, Some(name)) => {
                     let filename = name
                         .as_str()
                         .ok_or_else(|| ToolError::invalid_params("'filename' must be a string"))?;
-                    json!(filename)
+                    (json!(filename), None)
                 }
             };
 
-            if let Some(store) = app.try_state::<PaneStateStore>() {
-                store.set_focused_pane(pane.to_string());
-            }
-
-            mcp_round_trip(
-                app,
-                "mcp-move-cursor",
-                json!({"pane": pane, "to": to}),
-                format!("OK: Moved cursor in {pane} pane to {to}"),
-            )
-            .await
+            let focus = || {
+                if let Some(store) = app.try_state::<PaneStateStore>() {
+                    store.set_focused_pane(pane.to_string());
+                }
+            };
+            let done = format!("OK: Moved cursor in {pane} pane to {to}");
+            let mut payload = json!({"pane": pane, "to": to});
+            let Some(row_revision) = row_revision else {
+                focus();
+                return mcp_round_trip(app, "mcp-move-cursor", payload, done).await;
+            };
+            // A refused row number moves nothing, the focus included, so focus follows the answer.
+            payload["rowRevision"] = json!(row_revision);
+            let answer = mcp_round_trip(app, "mcp-move-cursor", payload, done).await?;
+            focus();
+            Ok(answer)
         }
         "scroll_to" => {
             let pane = params

@@ -102,7 +102,7 @@
     },
     {
       "name": "scroll_to",
-      "description": "Load the file window around an index in a large (paginated) directory so those rows appear in cmdr://state. Needed before move_cursor / select can reach a row outside the currently loaded range.",
+      "description": "Move the cursor to an index in a large (paginated) directory and load the rows around it into cmdr://state. move_cursor and select reach any row by name without it.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -131,7 +131,7 @@
     },
     {
       "name": "move_cursor",
-      "description": "Focus a pane and move its cursor to a row, by zero-based index or by filename (give one). Flushes pane state, so a following copy / move / delete / rename acts on this row. A missing filename or out-of-range index is an honest error, never a silent no-op.",
+      "description": "Focus a pane and move its cursor to a row, by filename (safest) or by index + rowRevision. Flushes pane state, so a following copy / move / delete / rename acts on this row. A missing filename or out-of-range index is an honest error, never a silent no-op.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -146,6 +146,10 @@
           "index": {
             "type": "integer",
             "description": "Zero-based index to move cursor to"
+          },
+          "rowRevision": {
+            "type": "integer",
+            "description": "Required with index, from the same cmdr://state read"
           },
           "filename": {
             "type": "string",
@@ -176,7 +180,7 @@
     },
     {
       "name": "select",
-      "description": "Select files in a pane by names, by an index range (start + count), or all; count=0 clears. Focuses the pane and flushes state, so a following copy / move / delete / compress acts on this selection. names errors if any name isn't in the listing.",
+      "description": "Select files in a pane by names (safest), by an index range (start + count + rowRevision), or all; count=0 clears. Focuses the pane and flushes state, so a following copy / move / delete / compress acts on this selection.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -198,6 +202,10 @@
           "start": {
             "type": "integer",
             "description": "Zero-based start index"
+          },
+          "rowRevision": {
+            "type": "integer",
+            "description": "Required with start, from the same cmdr://state read"
           },
           "count": {
             "type": "integer",

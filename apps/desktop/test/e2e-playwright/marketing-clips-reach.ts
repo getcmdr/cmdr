@@ -19,7 +19,13 @@ import { waitBudget } from './wait-budget.js'
 import { spawnSync } from 'node:child_process'
 import { join } from 'node:path'
 import type { TauriPage } from '@srsholmes/tauri-playwright'
-import { mcpCall, mcpOpenMtpStorageRoot, mcpReadResource, mcpSelectVolume } from '../e2e-shared/mcp-client.js'
+import {
+  mcpCall,
+  mcpMoveCursorToRow,
+  mcpOpenMtpStorageRoot,
+  mcpReadResource,
+  mcpSelectVolume,
+} from '../e2e-shared/mcp-client.js'
 import { expect } from './fixtures.js'
 import { clickButtonByText, dismissAllToasts, ensureExplorerFocused } from './helpers.js'
 import { setSetting } from './marketing-stage.js'
@@ -415,7 +421,7 @@ export async function reachDevices(page: TauriPage, theme: ClipTheme): Promise<v
   await lockBackup(page)
   await mcpCall('move_cursor', { pane: 'right', filename: RESTIC.folder })
   // On `..`, where closing the phone's tab leaves the cursor too, so the loop's seam is clean.
-  await mcpCall('move_cursor', { pane: 'left', index: 0 })
+  await mcpMoveCursorToRow('left', 0)
   await waitRow(page, 'website')
   try {
     const take = await recordWindow(page, { slug: 'reach-devices', theme, label: 'main' })

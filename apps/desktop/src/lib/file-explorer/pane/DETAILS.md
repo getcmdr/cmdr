@@ -2529,6 +2529,15 @@ is worded per mode and promises no more than that.
   selection and cursor it was sent and undoes whatever was written before it. It answers the deadline for the write,
   inside the tool's 5 s round trip: a write after that would change the selection once the agent had already heard it
   didn't work. Out of time is the typed refusal `rowsUnsettled`.
+- **A row number from a tool is checked against the rows' revision** (`PaneRowState.getRevision`, #2284), in the same
+  turn as the write; an old one is the typed refusal `rowsChanged`, with nothing touched. Same revision, same file on
+  every row. It moves when a listing starts or lands, a sort, filter, or hidden-files switch LANDS, a diff adds,
+  removes, or moves a row, the `..` row comes or goes, or the search results are replaced. ❌ Not `generation` (moves as
+  a view change starts, with the old rows still on screen), ❌ not `sequence` (a growing download moves it without
+  moving a row, and an agent could never use a number in that folder), and ❌ not the state's top-level `generation`
+  (every push of either pane, the cursor's included). One count serves every pane and tab, since a tab switch rebuilds
+  the pane, and it starts at the clock, since an agent can outlive the app. `pane-mcp-sync` pushes it only with the rows
+  it names, so a folder that never holds still shows its rows with no revision.
 - **A tool's `select` ends the running operation's hold on that pane's selection** (`operation-hold.svelte.ts`).
   Otherwise the next diff selects the operation's files again after the tool said OK. When the operation ends it finds
   `released` and neither clears nor restores the selection: clearing it left `delete`, `compress`, `change_attributes`,

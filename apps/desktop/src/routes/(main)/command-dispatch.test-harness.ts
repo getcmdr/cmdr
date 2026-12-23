@@ -900,9 +900,9 @@ export const DELEGATE_ROWS: DelegateRow[] = [
   },
   {
     id: 'selection.mcpSelect',
-    args: { pane: 'left', start: 2, count: 5, mode: 'add' },
+    args: { pane: 'left', rows: { start: 2, count: 5, rowRevision: 7 }, mode: 'add' },
     expect: (e) => {
-      expect(e.handleMcpSelect).toHaveBeenCalledExactlyOnceWith('left', 2, 5, 'add')
+      expect(e.handleMcpSelect).toHaveBeenCalledExactlyOnceWith('left', { start: 2, count: 5, rowRevision: 7 }, 'add')
     },
   },
 

@@ -60,6 +60,13 @@ function stillRows(getListingId: () => string, includeHidden = true) {
  * select-mode tests can assert exactly which pane method fired. Reads override
  * the defaults via the config bag.
  */
+/** A range as an agent just read it off the pane. */
+const rowsNow = (ref: ReturnType<typeof buildPaneRef>, start: number, count: number) => ({
+  start,
+  count,
+  rowRevision: ref.getRowState().getRevision(),
+})
+
 /** A real per-pane Backspace-hold claim, so a test can see a held key's repeats routed. */
 function backspaceHoldLatch() {
   let claimed = false
@@ -94,6 +101,7 @@ function buildPaneRef(
     effectiveTotalCount: number
   }> = {},
 ) {
+  const rowState = stillRows(() => overrides.listingId ?? 'listing-1')
   const stub = {
     getListingId: () => overrides.listingId ?? 'listing-1',
     hasParentEntry: () => overrides.hasParent ?? false,
@@ -115,7 +123,7 @@ function buildPaneRef(
     getEffectiveTotalCount: () => overrides.effectiveTotalCount ?? 10,
     isRowStateReady: () => overrides.rowStateReady ?? true,
     getLastSequence: () => overrides.lastSequence ?? 0,
-    getRowState: () => stillRows(() => overrides.listingId ?? 'listing-1'),
+    getRowState: () => rowState,
     getEntriesSnapshot: () => Promise.resolve(overrides.entriesSnapshot ?? []),
     getEntriesCursorIndex: () => overrides.entriesCursorIndex ?? 0,
     // Action / select spies
@@ -277,15 +285,19 @@ describe('handleSelectionAction routing', () => {
 
 /** A diff re-selects a running operation's files from its snapshot, whatever a tool selected since. */
 describe('a tool selecting in a pane whose operation still runs', () => {
+  type Pane = ReturnType<typeof buildPaneRef>
   it.each([
     ['by name', (cmds: ReturnType<typeof create>) => cmds.handleMcpSelectNames('left', ['a.txt'], 'replace')],
-    ['by index', (cmds: ReturnType<typeof create>) => cmds.handleMcpSelect('left', 1, 1, 'add')],
-    ['everything', (cmds: ReturnType<typeof create>) => cmds.handleMcpSelect('left', 0, 'all', 'replace')],
-    ['nothing', (cmds: ReturnType<typeof create>) => cmds.handleMcpSelect('left', 0, 0, 'replace')],
+    [
+      'by index',
+      (cmds: ReturnType<typeof create>, ref: Pane) => cmds.handleMcpSelect('left', rowsNow(ref, 1, 1), 'add'),
+    ],
+    ['everything', (cmds: ReturnType<typeof create>) => cmds.handleMcpSelect('left', 'all', 'replace')],
+    ['nothing', (cmds: ReturnType<typeof create>) => cmds.handleMcpSelect('left', 'none', 'replace')],
   ])('takes the selection over from it (%s)', async (_what, select) => {
     findFileIndicesSpy.mockResolvedValue({ 'a.txt': 2 })
     const ref = buildPaneRef()
-    await select(create(buildAccess({ paneRefs: { left: ref } })))
+    await select(create(buildAccess({ paneRefs: { left: ref } })), ref)
     expect(ref.releaseSelectionFromOperation).toHaveBeenCalledOnce()
   })
 
@@ -303,14 +315,14 @@ describe('handleMcpSelect modes', () => {
     const ref = buildPaneRef()
     ref.selectAll.mockResolvedValue(false)
     const cmds = create(buildAccess({ paneRefs: { left: ref } }))
-    await expect(cmds.handleMcpSelect('left', 0, 'all', 'replace')).rejects.toThrow()
+    await expect(cmds.handleMcpSelect('left', 'all', 'replace')).rejects.toThrow()
     expect(ref.syncStateToMcpNow).not.toHaveBeenCalled()
   })
 
   it('count 0 clears the selection', async () => {
     const ref = buildPaneRef({ selectedIndices: [1, 2] })
     const cmds = create(buildAccess({ paneRefs: { left: ref } }))
-    await cmds.handleMcpSelect('left', 0, 0, 'replace')
+    await cmds.handleMcpSelect('left', 'none', 'replace')
     expect(ref.setSelectedIndices).toHaveBeenCalledWith([])
     expect(ref.selectAll).not.toHaveBeenCalled()
   })
@@ -318,7 +330,7 @@ describe('handleMcpSelect modes', () => {
   it("'all' selects all", async () => {
     const ref = buildPaneRef()
     const cmds = create(buildAccess({ paneRefs: { left: ref } }))
-    await cmds.handleMcpSelect('left', 0, 'all', 'replace')
+    await cmds.handleMcpSelect('left', 'all', 'replace')
     expect(ref.selectAll).toHaveBeenCalledOnce()
     expect(ref.setSelectedIndices).not.toHaveBeenCalled()
   })
@@ -326,7 +338,7 @@ describe('handleMcpSelect modes', () => {
   it('replace mode sets the contiguous range from start', async () => {
     const ref = buildPaneRef({ selectedIndices: [9] })
     const cmds = create(buildAccess({ paneRefs: { left: ref } }))
-    await cmds.handleMcpSelect('left', 2, 3, 'replace')
+    await cmds.handleMcpSelect('left', rowsNow(ref, 2, 3), 'replace')
     expect(ref.setSelectedIndices).toHaveBeenCalledWith([2, 3, 4])
   })
 
@@ -338,21 +350,21 @@ describe('handleMcpSelect modes', () => {
     // here guards both paths from a future "drop the flush" regression.
     const ref = buildPaneRef({ selectedIndices: [9] })
     const cmds = create(buildAccess({ paneRefs: { left: ref } }))
-    await cmds.handleMcpSelect('left', 2, 3, 'replace')
+    await cmds.handleMcpSelect('left', rowsNow(ref, 2, 3), 'replace')
     expect(ref.syncStateToMcpNow).toHaveBeenCalled()
   })
 
   it('add mode unions the range with the current selection', async () => {
     const ref = buildPaneRef({ selectedIndices: [0, 1] })
     const cmds = create(buildAccess({ paneRefs: { left: ref } }))
-    await cmds.handleMcpSelect('left', 2, 2, 'add')
+    await cmds.handleMcpSelect('left', rowsNow(ref, 2, 2), 'add')
     expect(ref.setSelectedIndices).toHaveBeenCalledWith([0, 1, 2, 3])
   })
 
   it('subtract mode removes the range from the current selection', async () => {
     const ref = buildPaneRef({ selectedIndices: [0, 1, 2, 3] })
     const cmds = create(buildAccess({ paneRefs: { left: ref } }))
-    await cmds.handleMcpSelect('left', 1, 2, 'subtract')
+    await cmds.handleMcpSelect('left', rowsNow(ref, 1, 2), 'subtract')
     expect(ref.setSelectedIndices).toHaveBeenCalledWith([0, 3])
   })
 
@@ -363,7 +375,7 @@ describe('handleMcpSelect modes', () => {
   ])('leaves out %s', async (_what, start, count, rows) => {
     const ref = buildPaneRef({ hasParent: true })
     const cmds = create(buildAccess({ paneRefs: { left: ref } }))
-    await cmds.handleMcpSelect('left', start, count, 'replace')
+    await cmds.handleMcpSelect('left', rowsNow(ref, start, count), 'replace')
     expect(ref.setSelectedIndices).toHaveBeenCalledExactlyOnceWith(rows)
   })
 
@@ -373,7 +385,9 @@ describe('handleMcpSelect modes', () => {
   ])('refuses a range of %s, with the selection untouched', async (_what, start, count) => {
     const ref = buildPaneRef({ hasParent: true, selectedIndices: [2] })
     const cmds = create(buildAccess({ paneRefs: { left: ref } }))
-    await expect(cmds.handleMcpSelect('left', start, count, 'replace')).rejects.toThrow('No files at rows')
+    await expect(cmds.handleMcpSelect('left', rowsNow(ref, start, count), 'replace')).rejects.toThrow(
+      'No files at rows',
+    )
     expect(ref.setSelectedIndices).not.toHaveBeenCalled()
   })
 
@@ -381,7 +395,7 @@ describe('handleMcpSelect modes', () => {
     const left = buildPaneRef()
     const right = buildPaneRef()
     const cmds = create(buildAccess({ focusedPane: 'left', paneRefs: { left, right } }))
-    await cmds.handleMcpSelect('right', 0, 1, 'replace')
+    await cmds.handleMcpSelect('right', rowsNow(right, 0, 1), 'replace')
     expect(right.setSelectedIndices).toHaveBeenCalledWith([0])
     expect(left.setSelectedIndices).not.toHaveBeenCalled()
   })

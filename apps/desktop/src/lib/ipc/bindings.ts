@@ -21010,6 +21010,13 @@ export type PaneState = {
    *  as `totalFiles: 0` with no rows.
    */
   listing?: PaneListing
+  /**
+   *  Which rows `files` and every row number here belong to, or `None` when nobody can vouch
+   *  that they belong together (a folder that never held still). It changes when the rows do,
+   *  ❌ never for the cursor or the selection, and an agent passes it back with a row number
+   *  (`pane-row-state.ts` counts it).
+   */
+  rowRevision?: number | null
 }
 
 // The switch that shows a [`TopFolderParent`]'s `..`.
