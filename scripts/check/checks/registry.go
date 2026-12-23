@@ -584,6 +584,17 @@ var AllChecks = []CheckDefinition{
 		Run:         RunOSTestGateReason,
 	},
 	{
+		ID:          "desktop-rust-module-pairs",
+		Nickname:    "module-pairs",
+		DisplayName: "no new two-way module dependencies",
+		App:         AppDesktop,
+		Tech:        "🦀 Rust",
+		IsFast:      true,
+		NotInCI:     "waits for David to add its step beside `tools-module-boundary` in rust-lane.yml (#2051); until then `--fast` and the plain run hold it. Delete this line with that step",
+		Inputs:      inputs(rustAppTreeInputs, runnerDataInputs("module-pairs-allowlist.json")),
+		Run:         RunRustModulePairs,
+	},
+	{
 		ID:          "tools-module-boundary",
 		DisplayName: "the tool layer's boundary",
 		App:         AppDesktop,

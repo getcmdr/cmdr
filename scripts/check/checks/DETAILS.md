@@ -18,13 +18,13 @@ recipe for adding one is § "Adding a new check". Only the layout rules live her
   `{app}-{name}-{part}.go`, each with its own test file: `desktop-rust-cfg-gate-manifest.go` reads the manifests.
 - **An allowlist is a sibling JSON named `<check>-allowlist.json`**, and it's NEVER hand-edited: the owning check
   shrink-wraps it on local runs, so you run the check and commit its rewrite (§ "Allowlist consent"). The shared
-  staleness policy, and why it lives inside each check rather than a meta-check, is § "Allowlist shrink-wrap". Nineteen
-  exist today; `a11y-coverage-allowlist.json` and `ui-primitive-coverage-allowlist.json` are the two with no § of their
-  own (both are exempt-with-reason lists whose checks FAIL on a dead or redundant entry rather than auto-removing it).
-  `macos-availability-selectors.json` is a sibling JSON that isn't an allowlist: it's the SDK's own answer, cached so
-  the Linux CI lanes can enforce it (§ "macOS availability"). Neither is `third-party-vendored.json`, the hand-kept
-  credit list `third-party-notices` merges into its outputs; its loader and validator live in `third-party-vendored.go`
-  (§ "Vendored credits").
+  staleness policy, and why it lives inside each check rather than a meta-check, is § "Allowlist shrink-wrap".
+  Twenty-one exist today; `a11y-coverage-allowlist.json` and `ui-primitive-coverage-allowlist.json` are the two with no
+  § of their own (both are exempt-with-reason lists whose checks FAIL on a dead or redundant entry rather than
+  auto-removing it). `macos-availability-selectors.json` is a sibling JSON that isn't an allowlist: it's the SDK's own
+  answer, cached so the Linux CI lanes can enforce it (§ "macOS availability"). Neither is `third-party-vendored.json`,
+  the hand-kept credit list `third-party-notices` merges into its outputs; its loader and validator live in
+  `third-party-vendored.go` (§ "Vendored credits").
 - **Not every file here is a registry check.** `e2e-durations.go` is embedded in the two E2E checks (§ "E2E test
   duration flagger" has the why), `docs_graph.go` is a shared library behind both `docs-reachable` and the
   `--docs-graph` renderer in `../docs_graph_render.go`, and three files carve the Playwright lane into stages so
@@ -1250,8 +1250,8 @@ Who may change an allowlist, and when. The short form is in `AGENTS.md` § Hard 
   when that's a genuine architectural win, bump otherwise. Every entry carries a `reason` for that call, or
   `TODO: <why it should be split, and how>` when the bump shouldn't stay; the commit says which.
 - **Every other allowlist needs David's explicit consent to loosen**: a new entry, a raised number, a new `exempt`. That
-  covers `module-cycles`, the coverage allowlist, the E2E duration allowlist, and the error-level `docs-reachable` /
-  `desktop-i18n-doc-citations` (connect the orphan, or repoint the citation).
+  covers `module-cycles`, `module-pairs`, the coverage allowlist, the E2E duration allowlist, and the error-level
+  `docs-reachable` / `desktop-i18n-doc-citations` (connect the orphan, or repoint the citation).
 - **Three carve-outs**: an i18n `decisionsBytes` budget rises when new rulings need room (distill first);
   `invariant-density` is mothballed (no lane runs it, its allowlist is hand-bumpable); an `index-crate-isolation`
   ceiling rises when the lead agent (the session that spawned the work, or a solo session) judges the wider surface
@@ -2284,6 +2284,46 @@ crates, holding **16 tangles** at 14 homes.
 - `cmdr-archive`: `read` at 4 (`extract, index, sevenz, tar`). `cmdr-fs`: `volume` at 2 (`friendly_error, types`), from
   a raw component of 8. `cmdr-smb`: **none** — its raw five-module component is all parent ↔ child.
 
+## Two-way module pairs
+
+`desktop-rust-module-pairs` (`IsFast`, app tree only) stops two top-level modules of the app crate from starting to use
+each other. Two modules in such a pair can't be put in layers, understood apart, or moved to a crate without the other.
+The pairs that already exist sit in `module-pairs-allowlist.json`; anything else fails, and the message lists every
+reference on the thinner side, which is the one to cut.
+
+`pnpm check --module-map` prints the whole map: per module, what it uses and what uses it, with reference counts, then
+the pairs, then the circles. It's the raw material for choosing the app crate's layers (#2051), and it proposes none.
+
+**Decision: a source scan, not `module-cycles`' graph.** Why: `module-cycles` works on the finest modules, where `a::x`
+using `b::y` and `b::z` using `a::w` is no circle, so it reports no tangle in the app crate while dozens of pairs exist.
+Its tool also needs an install and about a minute, sees one platform at a time, and draws no edge for an inline
+`crate::a::f()` (§ "The six traps", 6). The scan takes about 0.4 s cold (four-core Linux VM, 1,373 files, 2026-12-23).
+
+**What counts as a use** (`desktop-rust-module-pairs-graph.go`): any path that starts at the crate root, whether spelled
+`crate::`, `$crate::`, or enough `super::`s, in a `use`, inline, in a `{…}` group, or in an attribute string
+(`#[serde(with = "crate::a::wire")]`), plus each use of a `#[macro_export]` macro (`log_error!`), which counts for the
+module that defines it. `lib.rs` isn't a module, so what it wires up is no edge.
+
+**Test-only code is out.** Tests reach across modules on purpose. The scan follows the `mod` tree from `lib.rs`, so a
+`#[cfg(test)] mod` takes its whole subtree out; inside a file, whatever a test-only gate decorates is skipped, down to a
+single `use` or field. The gate decides, never the file name, and `any(test, …)` counts as production.
+
+**Platform-only and feature-gated code is in**, for every platform on every host. Why: evaluating an OS cfg would give
+macOS and Linux different lists, and a pair that only macOS compiles ties the two modules just the same. The price is
+that a pair can have one direction on macOS and the other on Linux.
+
+**Decision: the list holds names, not counts, and no `reason` per entry.** Why: names, so a new pair can't take a cut
+one's place; no counts, since they move with ordinary work; no reasons, since nothing may be added, so the `$comment`
+says it once for all. Local runs drop a pair that's gone, CI warns, and adding one needs David's OK (§ "Allowlist
+consent"). Renaming a module that's in a pair makes the pair look new: rename it in the list, which must not grow.
+
+**A `mod` line whose file can't be found fails the run.** A hole in the map would read as pairs gone, and a local run
+would drop them from the list.
+
+**Blind spots**, all absent from the app crate on 2026-12-23: a glob over the crate root (`use crate::*`, or
+`use super::*` in a top-level module's file) followed by a bare module name, the crate root renamed
+(`use crate as app`), and a path a macro assembles from pieces.
+
 ## Fixture lane coverage
 
 `desktop-fixture-lane-coverage` (`IsFast`, error-level) stops a Docker-gated test from sitting in the tree looking like
@@ -2603,12 +2643,13 @@ Checks by app and tech:
   yet declared for Windows, natively on a Windows host or for `CMDR_WINDOWS_BREAKS_TARGET` elsewhere, written to
   `summary.md` and `errors.md`; it never fails on a break; `docs/tooling/ci.md` § Windows lane), tools-module-boundary
   (`mcp` imports no `agent`, `tools` imports no `mcp`, and `tools` imports only the `agent` modules on its list),
-  rustfmt, clippy, finder-extension-compile (macOS only: both slices of the Swift Finder extension through
-  `build.sh compile`, in the macOS lane), clippy-mimalloc (pre-release lane, macOS only, CI nightly; clippy with
-  `cmdr/mimalloc` in a private target dir, so the global-allocator path macOS doesn't ship can't rot),
-  clippy-e2e-features (slow, local: `-p cmdr` with `virtual-mtp`, `smb-e2e`, and `playwright-e2e` in a private target
-  dir, the E2E builds' feature set, run by name), rustdoc (`cargo doc --all-features --document-private-items` over
-  every first-party member, with every doc lint in `rustdocDeniedLints` denied and any leftover warning failing the
+  module-pairs (no two top-level modules of the app crate start using each other, on a shrink-only list of the pairs
+  that do; § "Two-way module pairs"), rustfmt, clippy, finder-extension-compile (macOS only: both slices of the Swift
+  Finder extension through `build.sh compile`, in the macOS lane), clippy-mimalloc (pre-release lane, macOS only, CI
+  nightly; clippy with `cmdr/mimalloc` in a private target dir, so the global-allocator path macOS doesn't ship can't
+  rot), clippy-e2e-features (slow, local: `-p cmdr` with `virtual-mtp`, `smb-e2e`, and `playwright-e2e` in a private
+  target dir, the E2E builds' feature set, run by name), rustdoc (`cargo doc --all-features --document-private-items`
+  over every first-party member, with every doc lint in `rustdocDeniedLints` denied and any leftover warning failing the
   check too; the vendored fork is skipped because `--all-features` turns on two mutually exclusive arms there; a
   branch-scoped run documents its own crates, § "Rustdoc in a branch-scoped run"), cargo-deny, cargo-machete,
   cargo-udeps (CI-only), fuzz (CI-only and slow: every target in `fuzz/` for `CMDR_FUZZ_SECONDS`, default 60,

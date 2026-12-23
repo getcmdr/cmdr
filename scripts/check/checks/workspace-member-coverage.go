@@ -80,6 +80,10 @@ var rustScannerJurisdictions = map[string]ScannerJurisdiction{
 		AppTreeOnly: true,
 		Why:         "it pins how the app crate's `tools`, `mcp`, and `agent` modules import each other, which no other member has",
 	},
+	"desktop-rust-module-pairs": {
+		AppTreeOnly: true,
+		Why:         "it maps how the app crate's top-level modules use each other; between crates, cargo already refuses a two-way dependency",
+	},
 	"desktop-rust-log-error-macro": {
 		AppTreeOnly: true,
 		Why:         "`log_error!` is a crate-root `macro_rules!` no separate crate can invoke, so a crate has no legal alternative to `log::error!`",

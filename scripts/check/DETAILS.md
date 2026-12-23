@@ -69,6 +69,8 @@ log").
 - **`--graph-format`**: Graph output: `tree` (default, colored terminal), `mermaid`, `dot`
 - **`--docs-graph`**: Render the doc-discoverability tree (rooted at the repo-root `CLAUDE.md`) with per-doc usage, and
   exit
+- **`--module-map`**: Print the app crate's top-level module map (what each module uses, what uses it, the two-way
+  pairs, and the circles) and exit: `checks/DETAILS.md` § "Two-way module pairs"
 - **`--ensure-e2e-binary`**: Build the E2E binary unless the one on disk was built from this tree, print its path as the
   only stdout line (progress on stderr), and exit. The i18n screenshot run starts with it, so it can never launch a
   stale binary. Waits out a warming worktree, skips the main-clone guard (a build writes nothing tracked), and `--fresh`
@@ -734,8 +736,8 @@ EXECUTOR uses a symbol; `TestRunnerCoreCoversWhatTheExecutorReaches` walks packa
 fails when one resolves to a non-core file. A few names are exempt with a reason at the declaration site:
 `NightlyToolchain` (`--print-nightly`), `CargoModulesVersion` (`--print-cargo-modules-version`), `EnsureCargoNextest`
 (`--install-nextest`), `CargoFuzzVersion` (`--print-cargo-fuzz-version`), `ComputeRustTestScope`
-(`--print-rust-test-scope`), `DesktopTestBinary` (`--print-desktop-test-binary`), and `BuildDocGraph` / `DocGraph` (the
-`--docs-graph` renderer), none of which runs during a check.
+(`--print-rust-test-scope`), `DesktopTestBinary` (`--print-desktop-test-binary`), `RenderAppModuleMap` (`--module-map`),
+and `BuildDocGraph` / `DocGraph` (the `--docs-graph` renderer), none of which runs during a check.
 
 **The per-check half (`runner-sources.go`)** is derived from the AST at plan time, because the whole runner is ONE Go
 package and package-level analysis buys nothing. Two rules, no type information:
