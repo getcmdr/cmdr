@@ -163,7 +163,10 @@ parser holds before there is a tree, and the rest bound decoders:
   cap first.
 
 - **Compress asks first** (`ArchiveIndex::check_names`, `MAX_ITEMS`, `MAX_PATH_BYTES`): the same `build_index` pass over
-  a plan's names, so a compress refuses exactly the archives a read would. ❌ Never a second count of either total.
+  a plan's names, so a compress refuses exactly the archives a read would. That pass builds the whole tree (0.35 s for
+  100,000 files, 8 s and over 1 GB near the limits, release build, 2026-12-23), so a count that's never under the tree's
+  (`fits.rs::surely_fits`) lets a plan through first, in milliseconds. ❌ It never refuses one: only the reader's own
+  pass does.
 
 **A path is one shared string.** `Tree` keys its nodes, its child lists, and the format's handle map with one
 `Arc<str>`, and `ArchiveNode` (which owns its `name` and `path`) is built when a caller asks, so a node's path costs one

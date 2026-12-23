@@ -28,7 +28,7 @@ impl ArchiveIndex {
     /// `max_path_bytes`: [`MAX_ITEMS`](Self::MAX_ITEMS) and
     /// [`MAX_PATH_BYTES`](Self::MAX_PATH_BYTES) are a parse's own.
     pub fn check_names<'a>(
-        names: impl IntoIterator<Item = (&'a str, bool)>,
+        names: impl IntoIterator<Item = (&'a str, bool), IntoIter: Clone>,
         format: ArchiveFormat,
         max_items: usize,
         max_path_bytes: usize,
@@ -43,12 +43,15 @@ impl ArchiveIndex {
 
 /// What [`ArchiveIndex::check_names`] runs.
 fn check_names_within<'a>(
-    names: impl IntoIterator<Item = (&'a str, bool)>,
+    names: impl IntoIterator<Item = (&'a str, bool), IntoIter: Clone>,
     format: ArchiveFormat,
     limits: TreeLimits,
 ) -> Result<(), ArchiveError> {
+    let names = names.into_iter();
+    if surely_fits(names.clone(), limits) {
+        return Ok(());
+    }
     let entries: Vec<(RawEntry, ())> = names
-        .into_iter()
         .map(|(name, is_dir)| (RawEntry::named(name, is_dir), ()))
         .collect();
     let layout = match format {
@@ -59,6 +62,47 @@ fn check_names_within<'a>(
         _ => SidecarLayout::None,
     };
     build_index_within(entries, layout, limits).map(|_| ())
+}
+
+/// Whether `names` fit `limits` by a count that's never under the tree's: one pass, nothing
+/// allocated. The tree a check builds costs seconds and a gigabyte near the limits, and an
+/// ordinary compress is far from them.
+///
+/// It counts each name's leading paths that the name before it doesn't share, so every path
+/// in the tree is counted the first time a name brings it, and again only when the names come
+/// back to a folder they left. ❗ A `false` says nothing: it's the reader's own pass that
+/// refuses, ❌ never this count.
+fn surely_fits<'a>(names: impl IntoIterator<Item = (&'a str, bool)>, limits: TreeLimits) -> bool {
+    let is_separator = |byte: &u8| matches!(byte, b'/' | b'\\');
+    // The root is a node, with an empty path. An entry's own name counts too, whole, against
+    // the same budget.
+    let (mut entries, mut nodes, mut path_bytes, mut name_bytes) = (0usize, 1usize, 0usize, 0usize);
+    let mut before: &[u8] = b"";
+    for (name, _) in names {
+        let name = name.as_bytes();
+        let shared = name
+            .iter()
+            .zip(before)
+            .take_while(|(ours, theirs)| ours == theirs)
+            .count();
+        entries += 1;
+        name_bytes += name.len();
+        for end in 1..=name.len() {
+            // A path ends before a separator, or with the name.
+            let ends_here = name.get(end).is_none_or(is_separator) && !is_separator(&name[end - 1]);
+            // Theirs too, when it's as long as this and ends in the same place.
+            let theirs = end <= shared && before.get(end).is_none_or(is_separator);
+            if ends_here && !theirs {
+                nodes += 1;
+                path_bytes += end;
+            }
+        }
+        before = name;
+        if entries.max(nodes) > limits.nodes || name_bytes.max(path_bytes) > limits.path_bytes {
+            return false;
+        }
+    }
+    true
 }
 
 #[cfg(test)]

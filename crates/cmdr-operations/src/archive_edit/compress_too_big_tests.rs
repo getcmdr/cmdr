@@ -117,6 +117,21 @@ async fn a_selection_with_a_path_byte_too_many_is_refused_before_packing_and_one
     }
 }
 
+/// Millions of ordinary files are over both limits. The item count is the one a person can act
+/// on, so it's the one they hear, whichever format they picked.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_selection_past_both_limits_hears_about_the_items() {
+    for name in ["project.zip", "project.7z"] {
+        let limits = ReadLimits {
+            items: ITEMS - 1,
+            path_bytes: PATH_BYTES - 1,
+            ..ReadLimits::default()
+        };
+        let refused = compress(name, limits).await;
+        assert_too_big(refused, ArchiveReadLimit::Items, ITEMS - 1);
+    }
+}
+
 /// A 7z has a limit of its own, on the memory its list of files takes to read. A zip of the same
 /// plan has none.
 #[test]

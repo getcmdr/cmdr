@@ -29,6 +29,11 @@ fn check_names_draws_the_line_where_reading_the_archive_does() {
         ("a\\b.txt", false),
         ("__MACOSX/photos/._2026", false),
         ("empty/", true),
+        // Back in a folder it left, and through empty and `.` parts that name nothing.
+        ("photos/2026/may/dawn.jpg", false),
+        ("photos//2026/./june.jpg", false),
+        // One the reader hides.
+        ("photos/../../escape.txt", false),
     ];
 
     let zip = build_zip(
@@ -42,8 +47,9 @@ fn check_names_draws_the_line_where_reading_the_archive_does() {
         build_index_within(entries, SidecarLayout::MacosxFolder, limits).is_ok()
     };
     let zip_checks = |limits| check_names_within(names, ArchiveFormat::Zip, limits).is_ok();
-    // Root, photos, 2026, may, two photos, a, b.txt, and empty; the sidecar is no item.
-    assert_eq!(smallest_limits(zip_reads).0, 9);
+    // Root, photos, 2026, may, four photos, a, b.txt, and empty; the sidecar and the hidden
+    // entry are no items.
+    assert_eq!(smallest_limits(zip_reads).0, 11);
     assert_eq!(smallest_limits(zip_checks), smallest_limits(zip_reads), "a zip");
 
     // A 7z names a folder without its slash, and has no sidecars to hide.
@@ -68,6 +74,23 @@ fn check_names_draws_the_line_where_reading_the_archive_does() {
     };
     let seven_z_checks = |limits| check_names_within(names, ArchiveFormat::SevenZ, limits).is_ok();
     assert_eq!(smallest_limits(seven_z_checks), smallest_limits(seven_z_reads), "a 7z");
+}
+
+/// The reader's whole pass takes a third of a second for 100,000 files, and more than a second
+/// for 300,000 (a release build, 2026-12-23). So a plan that walks its folders in order, as every
+/// compress's does, is let through on a count alone, up to the limits themselves.
+#[test]
+fn a_plan_in_folder_order_is_counted_to_the_byte_without_the_readers_pass() {
+    let names = [
+        ("photos/", true),
+        ("photos/2026/", true),
+        ("photos/2026/beach.jpg", false),
+        ("photos/2026/dunes.jpg", false),
+        ("photos/notes.txt", false),
+    ];
+    let check = |limits| check_names_within(names, ArchiveFormat::Zip, limits).is_ok();
+    let counted = |limits| surely_fits(names, limits);
+    assert_eq!(smallest_limits(counted), smallest_limits(check));
 }
 
 /// The entry cap a 7z's parser has of its own bites when entries outnumber the tree's nodes.

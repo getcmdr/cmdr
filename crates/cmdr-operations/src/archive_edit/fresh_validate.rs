@@ -141,6 +141,12 @@ pub(super) fn check_readable_size(
     };
     match checked {
         Err(ArchiveError::TooManyItems { max }) => return Err(refused(ArchiveReadLimit::Items, max)),
+        // Millions of files are over both limits, and the pass meets the paths first. A person
+        // can count their items and not their paths' bytes, so that's the one to say. The
+        // root is an item too, so a plan of `items` entries is already one over.
+        Err(ArchiveError::PathsTooLong { .. }) if plan.entries.len() >= limits.items => {
+            return Err(refused(ArchiveReadLimit::Items, limits.items));
+        }
         Err(ArchiveError::PathsTooLong { max }) => return Err(refused(ArchiveReadLimit::PathBytes, max)),
         // The pass has no other answer; a new one is the read-back's to give.
         Err(_) | Ok(()) => {}

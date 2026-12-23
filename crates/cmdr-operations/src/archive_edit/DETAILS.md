@@ -433,20 +433,21 @@ ignored, delete-failure doesn't fail the edit, a recorded year-old temp spared).
   `ArchiveTooBigToOpen`: over 2,000,000 items or 256 MiB of paths, packing it took hours before the stage check failed.
   ❗ It must never be stricter than the reader, so nothing here counts on its own: the names go through the reader's own
   pass (`ArchiveIndex::check_names`: implied folders, the root, and a zip folder's trailing slash count, `__MACOSX`
-  entries don't), under the reader's own constants (`ReadLimits`, which a test shrinks). A 7z has a third limit, on what
-  its header takes to parse (1 GiB, as `sevenz-rust2` charges it), and the other two don't cover it: a path counts about
-  four times over there, so 2,000,000 files with 134-byte paths need some 1.1 GB. `fresh_7z::header_bytes` adds up what
-  the reader charges for the header this writer writes, a few hundred bytes short and never over, pinned against the
-  real parser by `the_header_estimate_is_what_the_reader_charges_and_never_more`. What the plan can't know is the
-  `__MACOSX` names a Mac's xattrs add to a zip; those are the stage check's to catch. The stage check stays as the
-  backstop. SFTP validates through positioned reads; ADB uses bounded, safely quoted device-side Toybox `dd` windows, so
-  neither downloads the staged archive. Cancellation or any mismatch abandons only the owned stage. Local POSIX and SMB
-  publish with their declared atomic replace rename (SMB's is one `ReplaceIfExists` SET_INFO). Backends without one use
-  the existing tracked `DisplacedDestination`: set the original aside, land without force, restore on refusal, and
-  surface `OriginalsKeptAside` if the shared rescue had to keep it under a stable ` (recovered)` name. Stage and aside
-  recovery records carry the real destination volume ID and remain live until landing, deletion, or rescue settles. No
-  sole good copy remains in reapable temp space. After publication, the driver notifies the final archive path (never
-  the hidden stage) and journals that same target.
+  entries don't), under the reader's own constants (`ReadLimits`, which a test shrinks). A selection past both limits
+  hears about the items, the number a person can act on. A 7z has a third limit, on what its header takes to parse (1
+  GiB, as `sevenz-rust2` charges it), and the other two don't cover it: a path counts about four times over there, so
+  2,000,000 files with 134-byte paths need some 1.1 GB. `fresh_7z::header_bytes` adds up what the reader charges for the
+  header this writer writes, a few hundred bytes short and never over, pinned against the real parser by
+  `the_header_estimate_is_what_the_reader_charges_and_never_more`. What the plan can't know is the `__MACOSX` names a
+  Mac's xattrs add to a zip; those are the stage check's to catch. The stage check stays as the backstop. SFTP validates
+  through positioned reads; ADB uses bounded, safely quoted device-side Toybox `dd` windows, so neither downloads the
+  staged archive. Cancellation or any mismatch abandons only the owned stage. Local POSIX and SMB publish with their
+  declared atomic replace rename (SMB's is one `ReplaceIfExists` SET_INFO). Backends without one use the existing
+  tracked `DisplacedDestination`: set the original aside, land without force, restore on refusal, and surface
+  `OriginalsKeptAside` if the shared rescue had to keep it under a stable ` (recovered)` name. Stage and aside recovery
+  records carry the real destination volume ID and remain live until landing, deletion, or rescue settles. No sole good
+  copy remains in reapable temp space. After publication, the driver notifies the final archive path (never the hidden
+  stage) and journals that same target.
 
   **A dropped share is waited for** (the copy's wait, `../transfer/volume_outage.rs`, one outage cap per compress). The
   producer can't resume mid-stream, so the plan is replayable: its entries keep a remote source as a path
