@@ -5,6 +5,7 @@
 use cmdr_fs::app_path::{AppName, PathArithmetic};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::testing::symlink;
+use cmdr_fs::volume::{Volume, VolumeError};
 use cmdr_operation_log::types::SkipReason;
 
 use super::test_support::{Rig, in_replacement, reasons, verdict_for, verdicts};
@@ -228,7 +229,7 @@ async fn a_stat_that_follows_links_still_names_the_link() {
         inner: std::sync::Arc::clone(&rig.left),
     };
     assert!(matches!(
-        cmdr_fs::volume::Volume::get_metadata(&server, &rig.path(Left, "gone")).await,
+        Volume::get_metadata(&server, &rig.path(Left, "gone")).await,
         Err(VolumeError::NotFound(_))
     ));
     rig.engine.volumes().register("root", std::sync::Arc::new(server));
@@ -738,4 +739,107 @@ async fn a_link_the_drive_cannot_hold_never_clears_what_stands_at_its_name() {
         verdict_for(&events, &rig.path(Left, "photos")),
         Some((SourceItemOutcome::Skipped, Some(SkipReason::LinkNotHeld)))
     );
+}
+
+/// The local disk, holding no links: a real stick under a driver that has none (Linux, Windows).
+struct HoldsNoLinks {
+    inner: std::sync::Arc<dyn Volume>,
+}
+
+crate::forward_volume_methods!(impl Volume for HoldsNoLinks, inner => every_other_method {
+    fn as_any(&self) -> &dyn std::any::Any {
+        self
+    }
+    fn create_symlink<'a>(
+        &'a self,
+        _path: &'a cmdr_fs::app_path::AppPath,
+        _target: &'a std::path::Path,
+    ) -> std::pin::Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
+        Box::pin(async { Err(VolumeError::NotSupported) })
+    }
+});
+
+/// A mirror onto a really mounted stick (`CMDR_STICK_MOUNT`) that holds what an earlier run copied
+/// through two links, a folder's and a file's. Where the drive holds no links, all of it stays,
+/// byte for byte, and both are counted. macOS's drivers do hold them, so there the links land, and
+/// what they lead to is still where it was.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore = "needs a mounted stick, named in CMDR_STICK_MOUNT"]
+async fn a_mirror_onto_a_real_stick_keeps_what_an_earlier_run_copied_through_a_link() {
+    let mount = std::env::var_os("CMDR_STICK_MOUNT").expect("CMDR_STICK_MOUNT names a mounted stick");
+    let holds_links = [false].into_iter().chain(cfg!(target_os = "macos").then_some(true));
+    for holds_links in holds_links {
+        let stick = cmdr_fs::testing::TestDir::new_in("mirror_links", std::path::Path::new(&mount));
+        let mut rig = Rig::local_mem().await;
+        let disk = crate::host::testing::scratch_disk_root();
+        rig.right = if holds_links {
+            disk
+        } else {
+            std::sync::Arc::new(HoldsNoLinks { inner: disk })
+        };
+        rig.engine
+            .volumes()
+            .register("right", std::sync::Arc::clone(&rig.right));
+        rig.right_root = crate::testing::app_path_of(&stick);
+        rig.file(Left, "real/deep/one.jpg", b"one").await;
+        rig.file(Left, "notes.txt", b"notes").await;
+        symlink("real", rig.native(Left, "photos")).expect("a folder link");
+        symlink("notes.txt", rig.native(Left, "shortcut")).expect("a file link");
+        rig.file(Right, "photos/deep/one.jpg", b"one").await;
+        rig.file(Right, "shortcut", b"notes").await;
+        rig.file(Right, "gone-from-the-left.txt", b"extra").await;
+
+        let mut steps = Vec::new();
+        for (rel, unit) in [
+            ("photos/deep/one.jpg", Some("photos")),
+            ("photos/deep", Some("photos")),
+            ("photos", Some("photos")),
+            ("shortcut", Some("shortcut")),
+            ("gone-from-the-left.txt", None),
+        ] {
+            let step = rig.delete(Right, rel, SyncDeleteHow::Permanent).await;
+            steps.push(match unit {
+                Some(key) => in_replacement(step, key),
+                None => step,
+            });
+        }
+        for link in ["photos", "shortcut"] {
+            steps.push(copy_into_replacement(&rig, link, link).await);
+        }
+        for rel in ["real", "notes.txt"] {
+            steps.push(rig.copy(Left, rel, false).await);
+        }
+
+        let (events, _) = rig.run(steps).await;
+
+        completed(&events);
+        let what = format!("the drive holds links: {holds_links}");
+        let one = rig.read(Right, "photos/deep/one.jpg").await;
+        assert_eq!(one.as_deref(), Some(&b"one"[..]), "{what}");
+        assert_eq!(
+            rig.read(Right, "shortcut").await.as_deref(),
+            Some(&b"notes"[..]),
+            "{what}"
+        );
+        assert_eq!(rig.read(Right, "real/deep/one.jpg").await.as_deref(), Some(&b"one"[..]));
+        assert_eq!(
+            rig.expect(Right, "gone-from-the-left.txt").await,
+            TargetExpectation::Absent,
+            "a file the left never had still goes"
+        );
+        for link in ["photos", "shortcut"] {
+            assert_eq!(rig.native(Right, link).is_symlink(), holds_links, "{what}: {link}");
+            assert!(rig.native(Left, link).is_symlink(), "{what}: {link}");
+            let (outcome, reason) = verdict_for(&events, &rig.path(Left, link)).expect("a verdict");
+            if holds_links {
+                assert_eq!((outcome, reason), (SourceItemOutcome::Done, None), "{what}: {link}");
+            } else {
+                assert_eq!(
+                    (outcome, reason),
+                    (SourceItemOutcome::Skipped, Some(SkipReason::LinkNotHeld)),
+                    "{what}: {link}"
+                );
+            }
+        }
+    }
 }

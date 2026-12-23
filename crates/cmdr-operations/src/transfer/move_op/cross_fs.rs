@@ -61,7 +61,7 @@ use stop::{Reached, StagedMove, StoppedLanding, discard_staging_tree, leave_stag
 /// Performs cross-filesystem move using atomic staging pattern.
 /// This ensures source files remain intact if the operation fails.
 /// `already_in_place`: see `move_with_rename`.
-pub(super) fn move_with_staging(
+pub(in crate::transfer) fn move_with_staging(
     events: &dyn OperationEventSink,
     operation_id: &str,
     state: &Arc<WriteOperationState>,

@@ -972,6 +972,8 @@ every engine that can meet such a drive: the two local ones (`links_left_out.rs`
 run's included (`volume/link_carry.rs`). **Why**: the copy used to stop at the first link, with an empty folder on the
 stick and the files after the link not copied, and nobody can take a link out of a folder they're copying.
 
+- **A drive is asked, ❌ never judged by its file system's name**: macOS's FAT and exFAT drivers hold links, so on a Mac
+  they land as links and nothing is left out (evidence: the note below).
 - **What a link points at is ❌ never copied in its place** there, so a stick gets the same files whichever engine ran.
   A destination whose BACKEND has no links (SMB, MTP, WebDAV, S3) still follows them, as do volume moves:
   `volume/DETAILS.md` § "A copy carries a link as the link".
