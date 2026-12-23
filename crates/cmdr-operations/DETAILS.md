@@ -1520,10 +1520,10 @@ with it, everything else is done, and the completion names the item and says why
   `transfer/volume/unreached_rows.rs` drop a repeated row (`cmdr_fs::listed_once`: a set lookup per non-ASCII name,
   nothing for ASCII) and count it as unreached. A listed file whose own lookup says `NotFound` counts too
   (`listed_once::out_of_reach`), ❌ never as vanished. It has to be proven: the folder lists the name and a second
-  lookup still says `NotFound`. A refusal, a folder that doesn't answer, and an item that vanished or came back are each
-  met as everywhere else, ❌ never left out as a look-alike. ❗ A new loop over a volume's rows owes
-  `take_out_unreached`: without it a move copied the reachable file twice and removed it, and only the listing knew of
-  the other.
+  lookup still says `NotFound`, and a repeated row repeats when the folder is read again (`still_repeated`). A refusal,
+  a folder that doesn't answer, and an item that vanished or came back are each met as everywhere else, ❌ never left
+  out as a look-alike. ❗ A new loop over a volume's rows owes `take_out_unreached`: without it a move copied the
+  reachable file twice and removed it, and only the listing knew of the other.
 - **A staged tree holds none.** What a cross-filesystem move staged is its own copy, so a row of it that no lookup finds
   ends the move (`move_op/mod.rs`, `LocalMerge`): left out, its original would be removed though nothing landed.
 - **A name taken by one is left out, not written beside.** A landing in a folder that was there before asks

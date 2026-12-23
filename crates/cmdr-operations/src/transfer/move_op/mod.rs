@@ -12,7 +12,7 @@
 //! the STAGED tree and collects skipped children; `same_fs` walks the originals
 //! and needs no skip set), so its contract is written in terms of both.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -23,6 +23,7 @@ use super::super::event_sinks::OperationEventSink;
 use super::super::host::Announced;
 use super::super::ledger::{WrittenFile, WrittenIdentity};
 use super::super::locked_sources::{LockedPlan, Unlocked};
+use super::super::out_of_reach::note_unreached_paths;
 use super::super::overwrite::{rename_no_replace, safe_overwrite_dir};
 use super::super::reversal::{LocalRetries, Recheck, ReversalTally, recheck_local, refusal_reason, try_held_once_more};
 use super::super::state::{WindDown, WriteOperationState};
@@ -31,7 +32,7 @@ use super::super::types::{WriteOperationConfig, WriteOperationError};
 #[cfg(test)]
 use super::super::types::{SourceItemOutcome, WriteOperationType, WriteSourceItemDoneEvent};
 use super::super::validation::{is_real_directory, path_exists_or_is_symlink, refuse_if_cant_tell};
-use cmdr_fs::listed_once::{ListedOnce, is_out_of_reach};
+use cmdr_fs::listed_once::{ListedOnce, is_out_of_reach, still_repeated};
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_operation_log::rollback::ItemResult;
 use cmdr_operation_log::types::SkipReason;
@@ -568,18 +569,21 @@ impl LocalMerge<'_, '_> {
         // folder with it (`out_of_reach.rs`). ❌ Never in a staged tree, which holds only copies
         // this move made: leaving one there would let Phase 4 remove an original that never landed.
         let mut rows = ListedOnce::default();
-        let mut unreached: HashMap<PathBuf, u32> = HashMap::new();
+        let mut repeated = Vec::new();
         let mut entries: Vec<std::io::Result<PathBuf>> = Vec::new();
         for entry in cmdr_fs::dir_read::read_dir(source_dir).with_path(source_dir)? {
             match entry {
                 Ok(entry) if self.staged.is_none() && rows.repeats(entry.file_name_ref()) => {
-                    let items = unreached.entry(entry.path()).or_default();
-                    *items += 1;
-                    self.state.note_unreached(self.original_text(&entry.path()), *items);
+                    repeated.push(entry.file_name());
                 }
                 entry => entries.push(entry.map(|entry| entry.path())),
             }
         }
+        let unreached: Vec<PathBuf> = (still_repeated(source_dir, repeated).iter())
+            // allowed-std-join: the local move engine's native paths
+            .map(|name| source_dir.join(name))
+            .collect();
+        note_unreached_paths(self.state, &unreached);
         Ok(MergingDir {
             source_dir: source_dir.to_path_buf(),
             dest_dir: dest_dir.to_path_buf(),

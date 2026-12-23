@@ -8,7 +8,7 @@
 //! Both are told from a listing alone, ❌ never from a `stat`, which answers for the item that
 //! opens. An ASCII name has one spelling, so it's never asked about.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::ffi::{OsStr, OsString};
 use std::io::{self, ErrorKind};
 use std::path::Path;
@@ -31,6 +31,40 @@ impl ListedOnce {
     pub fn repeats_text(&mut self, name: &str) -> bool {
         self.repeats(OsStr::new(name)) // allowed-native-text: compared with other rows, never a path
     }
+}
+
+/// Those of `repeated`, the names of `folder`'s rows that repeated an earlier one, that a second
+/// listing repeats too. A file replaced while its folder is being read can show up twice, once
+/// before and once after, and that's one item its first row already stands for. Costs a listing
+/// when anything repeated, else nothing. A folder that doesn't answer leaves them all: ❌ never
+/// drop a row over it without a word.
+pub fn still_repeated(folder: &Path, repeated: Vec<OsString>) -> Vec<OsString> {
+    if repeated.is_empty() {
+        return repeated;
+    }
+    let Ok(entries) = crate::dir_read::read_dir(folder) else {
+        return repeated;
+    };
+    let mut rows = ListedOnce::default();
+    let mut extra: HashMap<OsString, usize> = HashMap::new();
+    for entry in entries {
+        match entry {
+            Ok(entry) if rows.repeats(entry.file_name_ref()) => {
+                *extra.entry(entry.file_name()).or_default() += 1;
+            }
+            Ok(_) => {}
+            Err(_) => return repeated,
+        }
+    }
+    let mut confirmed = repeated;
+    confirmed.retain(|name| match extra.get_mut(name) {
+        Some(left) if *left > 0 => {
+            *left -= 1;
+            true
+        }
+        _ => false,
+    });
+    confirmed
 }
 
 /// Whether `path`, which a lookup just didn't find, is an item no path reaches: its folder lists
@@ -96,6 +130,19 @@ mod tests {
         );
         assert!(rows.repeats(OsStr::new(ROW)));
         assert!(!rows.repeats(OsStr::new("a.txt")) && !rows.repeats(OsStr::new("a.txt")));
+    }
+
+    /// An app that saves by replacing its file can make one listing show it twice.
+    #[test]
+    fn a_row_one_listing_repeated_by_chance_is_no_second_item() {
+        let dir = TestDir::new("listed-once-again");
+        std::fs::write(dir.join(ROW), b"x").expect("a file");
+        std::fs::write(dir.join("other"), b"x").expect("a file");
+        assert!(still_repeated(&dir, vec![ROW.into()]).is_empty(), "one file");
+        let _played = PlayedTwin::of(&dir, "other", ROW);
+        assert_eq!(still_repeated(&dir, vec![ROW.into(), ROW.into()]), [ROW], "two of them");
+        let gone = dir.join("gone");
+        assert_eq!(still_repeated(&gone, vec![ROW.into()]), [ROW], "nothing says otherwise");
     }
 
     #[test]

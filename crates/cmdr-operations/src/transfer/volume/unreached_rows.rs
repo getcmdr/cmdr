@@ -9,7 +9,7 @@ use cmdr_fs::entry::FileEntry;
 use cmdr_fs::listed_once::ListedOnce;
 use cmdr_fs::volume::{Volume, VolumeError};
 
-use super::super::super::out_of_reach::out_of_reach_on;
+use super::super::super::out_of_reach::{out_of_reach_on, still_repeated_on};
 use super::super::super::state::WriteOperationState;
 use super::transfer_error::failed_path_text;
 
@@ -44,22 +44,23 @@ pub(crate) async fn take_out_unreached(
     volume: &Arc<dyn Volume>,
     entries: &mut Vec<FileEntry>,
 ) -> Unreached {
-    let mut unreached = Vec::new();
+    let mut unreached: Vec<AppPathBuf> = Vec::new();
     if volume.local_path().is_none() || entries.iter().all(|entry| entry.name.wire().is_ascii()) {
         return Unreached(unreached);
     }
     let mut rows = ListedOnce::default();
-    let mut unread = Vec::new();
+    let (mut repeated, mut unread) = (Vec::new(), Vec::new());
     entries.retain(|entry| {
         let name = entry.name.wire();
         let repeats = rows.repeats_text(&name);
         if repeats {
-            unreached.push(entry.path.as_app_path().to_owned());
+            repeated.push(entry.path.as_app_path().to_owned());
         } else if !name.is_ascii() && entry.size.is_none() && !entry.is_directory && !entry.is_symlink {
             unread.push(entry.path.as_app_path().to_owned());
         }
         !repeats
     });
+    unreached.extend(still_repeated_on(state, volume.as_ref(), repeated).await);
     for path in unread {
         if matches!(volume.entry_kind(&path).await, Err(VolumeError::NotFound(_)))
             && matches!(out_of_reach_on(state, volume.as_ref(), &path).await, Ok(true))

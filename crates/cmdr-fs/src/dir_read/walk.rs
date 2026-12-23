@@ -14,7 +14,7 @@
 //! It yields each path once. A mounted share can list two items under one name, and a folder no
 //! lookup finds ([`crate::listed_once`]); [`Walk::unreached`] names what it couldn't get to.
 
-use std::ffi::OsStr;
+use std::ffi::{OsStr, OsString};
 use std::fmt::{self, Write as _};
 use std::io;
 use std::path::{Path, PathBuf};
@@ -23,7 +23,7 @@ use super::platform::{SizedListing, list_with_sizes};
 use super::{FileType, ReadDir, as_listed, lstat_listed};
 use crate::dir_read::hidden_loops::{Entering, FolderFacts, LoopGuard, Place, too_deep_error};
 use crate::file_identity::{NodeStat, SeenNodes, SizedNode};
-use crate::listed_once::{ListedOnce, is_out_of_reach};
+use crate::listed_once::{ListedOnce, is_out_of_reach, still_repeated};
 use crate::log_error::{ErrorLogText, ErrorText, write_plain};
 use crate::log_private::LogPrivate;
 
@@ -203,11 +203,12 @@ impl Walk {
         let child_depth = depth + 1;
         let mut out = Vec::new();
         let mut rows = ListedOnce::default();
+        let mut repeated = Vec::new();
         for item in listing {
             if let Ok(entry) = &item
                 && rows.repeats(entry.file_name_ref())
             {
-                self.unreached.push(entry.path());
+                repeated.push(entry.file_name());
                 continue;
             }
             out.push(match item {
@@ -233,7 +234,14 @@ impl Walk {
                 }),
             });
         }
+        self.note_repeated(dir, repeated);
         out
+    }
+
+    /// Keeps the rows that name an item no path reaches ([`Self::unreached`]).
+    fn note_repeated(&mut self, dir: &Path, repeated: Vec<OsString>) {
+        let confirmed = still_repeated(dir, repeated);
+        self.unreached.extend(confirmed.into_iter().map(|name| dir.join(name)));
     }
 
     /// `dir` read whole off its bulk listing, or `None` when there's none to have: the ordinary
@@ -253,13 +261,14 @@ impl Walk {
             }
         };
         let mut rows = ListedOnce::default();
+        let mut repeated = Vec::new();
         let mut level = Vec::with_capacity(entries.len());
         for entry in entries {
-            let path = dir.join(&entry.name);
             if rows.repeats(&entry.name) {
-                self.unreached.push(path);
+                repeated.push(entry.name);
                 continue;
             }
+            let path = dir.join(&entry.name);
             let file_type = FileType(entry.kind);
             level.push(Ok(WalkEntry {
                 path,
@@ -270,6 +279,7 @@ impl Walk {
                 listed: Some(entry.node),
             }));
         }
+        self.note_repeated(dir, repeated);
         Some(level)
     }
 

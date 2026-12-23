@@ -7,7 +7,7 @@
 //! `DETAILS.md` § "Two files under one listed name".
 
 use std::collections::HashMap;
-use std::ffi::OsStr;
+use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
@@ -283,6 +283,41 @@ pub(crate) async fn out_of_reach_on(
     asked
         .await
         .unwrap_or_else(|error| Err(std::io::Error::other(error.to_string())))
+}
+
+/// [`cmdr_fs::listed_once::still_repeated`] for `rows`, one folder's on `volume`, off the runtime's
+/// workers. A check that couldn't run leaves them all.
+pub(crate) async fn still_repeated_on(
+    state: &super::state::WriteOperationState,
+    volume: &dyn Volume,
+    rows: Vec<AppPathBuf>,
+) -> Vec<AppPathBuf> {
+    let natives: Option<Vec<PathBuf>> = (rows.iter())
+        .map(|row| super::wire_paths::start_native_on(volume, row).ok())
+        .collect();
+    let (Some(natives), false) = (natives, rows.is_empty()) else {
+        return rows;
+    };
+    let again = move || {
+        let names: Vec<OsString> = (natives.iter())
+            .filter_map(|native| native.file_name().map(OsStr::to_os_string))
+            .collect();
+        match natives[0].parent() {
+            Some(folder) => cmdr_fs::listed_once::still_repeated(folder, names),
+            None => names,
+        }
+    };
+    let Ok(mut confirmed) = state.scope().host().runtime().spawn_blocking(again).await else {
+        return rows;
+    };
+    let mut rows = rows;
+    rows.retain(|row| {
+        let native = super::wire_paths::start_native_on(volume, row).ok();
+        let name = native.as_deref().and_then(Path::file_name);
+        let at = confirmed.iter().position(|left| Some(left.as_os_str()) == name);
+        at.map(|at| confirmed.swap_remove(at)).is_some()
+    });
+    rows
 }
 
 /// What a start that couldn't read its picked `sources` on `volume` reports: the first of them that's

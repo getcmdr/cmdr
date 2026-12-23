@@ -18,7 +18,7 @@ use std::time::Duration;
 
 use cmdr_fs::app_path::AppPathBuf;
 use cmdr_fs::apple_double::SidecarRule;
-use cmdr_fs::listed_once::{ListedOnce, is_out_of_reach};
+use cmdr_fs::listed_once::{ListedOnce, is_out_of_reach, still_repeated};
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::os_junk_files::OsJunkFiles;
 
@@ -457,23 +457,25 @@ impl<E> Walk<'_, '_, E> {
             }) {
                 Some(mut cached) => {
                     let mut rows = ListedOnce::default();
+                    let mut repeated = Vec::new();
                     cached.retain(|entry| {
-                        let repeats = cached_native_name(&entry.name.wire()).is_ok_and(|name| {
-                            let repeats = rows.repeats(&name);
-                            // A sidecar goes with its owner, so it's no item of its own.
-                            if repeats && !is_left_out(ctx, path, device, &name, is_folder(entry)) {
-                                // allowed-std-join: a local walk's native folder and the native name its cached row spells
-                                (ctx.on_out_of_reach)(&path.join(&name));
-                            }
-                            repeats
-                        });
+                        let Ok(name) = cached_native_name(&entry.name.wire()) else {
+                            return true;
+                        };
+                        let repeats = rows.repeats(&name);
+                        // A sidecar goes with its owner, so it's no item of its own.
+                        if repeats && !is_left_out(ctx, path, device, &name, is_folder(entry)) {
+                            repeated.push(name);
+                        }
                         !repeats
                     });
+                    self.note_repeated(path, repeated);
                     Children::Cached(cached.into_iter())
                 }
                 None => {
                     let entries = cmdr_fs::dir_read::read_dir(path).map_err(|e| (ctx.on_io_error)(path, e))?;
                     let mut rows = ListedOnce::default();
+                    let mut repeated = Vec::new();
                     let kept: Vec<PathBuf> = entries
                         .flatten()
                         .filter(|entry| {
@@ -483,12 +485,13 @@ impl<E> Walk<'_, '_, E> {
                         .filter(|entry| {
                             let repeats = rows.repeats(entry.file_name_ref());
                             if repeats {
-                                (ctx.on_out_of_reach)(&entry.path());
+                                repeated.push(entry.file_name());
                             }
                             !repeats
                         })
                         .map(|entry| entry.path())
                         .collect();
+                    self.note_repeated(path, repeated);
                     Children::Disk(kept.into_iter())
                 }
             };
@@ -503,6 +506,14 @@ impl<E> Walk<'_, '_, E> {
         }
         self.tick_after(path);
         Ok(None)
+    }
+
+    /// Tells the caller of the rows of `folder` that name an item no path reaches.
+    fn note_repeated(&self, folder: &Path, repeated: Vec<std::ffi::OsString>) {
+        for name in still_repeated(folder, repeated) {
+            // allowed-std-join: the local walk's native folder and a name its listing gave
+            (self.ctx.on_out_of_reach)(&folder.join(name));
+        }
     }
 
     /// The next entry of `dir` to visit; a cached file is recorded on the way.
