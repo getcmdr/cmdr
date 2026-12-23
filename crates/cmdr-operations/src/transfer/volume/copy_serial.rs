@@ -477,6 +477,7 @@ pub(super) async fn drive_transfer_serial(ctx: SerialCopy<'_>) -> SerialOutcome 
                                         true,
                                         &files,
                                         None,
+                                        None,
                                         &landed,
                                         source_overwrote,
                                     );
@@ -502,6 +503,7 @@ pub(super) async fn drive_transfer_serial(ctx: SerialCopy<'_>) -> SerialOutcome 
                                         false,
                                         &[],
                                         Some(bytes_copied as i64),
+                                        created.source_modified(),
                                         &landed,
                                         source_overwrote,
                                     );
@@ -586,6 +588,7 @@ pub(super) async fn drive_transfer_serial(ctx: SerialCopy<'_>) -> SerialOutcome 
                                         &dest_item_path,
                                         true,
                                         &files,
+                                        None,
                                         None,
                                         // A stopped source reads nothing back:
                                         // a stop never waits on the share.

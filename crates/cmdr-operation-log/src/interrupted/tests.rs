@@ -82,6 +82,7 @@ fn row(overwrote: bool) -> JournalItem {
         dest_identity: None,
         tags: None,
         attributes: None,
+        source_mtime: None,
     }
 }
 

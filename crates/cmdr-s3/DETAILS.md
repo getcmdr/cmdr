@@ -163,7 +163,9 @@ keys and the rights. `integration_test.rs` pins both servers' answers.
   restates the source's date). The operation log records it for each copied file, and an undo rechecks with a HEAD, so
   the two agree with no request at all. ❗ The listing's `LastModified` would not: every file of a folder copy then read
   as edited since, and its undo reversed nothing (#651). A write that sent no date reports `Unknown` (the HEAD falls
-  back to `Last-Modified`, which only the server knows), and the log lists that folder instead. Pinned by
+  back to `Last-Modified`, which only the server knows), and the log lists that folder instead. A server-side copy also
+  reports its SOURCE's date as a HEAD answers it (`StreamWritten::copied_from`), which the undo checks the original
+  against; a streamed copy reads the same date off its GET. Pinned by
   `query_test.rs::a_write_reports_the_date_its_head_will_answer`, `copy_landed_test.rs`, and the shared
   `conformance::assert_landed_time_agrees_with_get_metadata` on both fixtures.
 - **Errors** (`src/volume/errors.rs`): not found (`NoSuchKey`, `NoSuchBucket`, a bodyless 404) is `NotFound(path)`; a

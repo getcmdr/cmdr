@@ -619,6 +619,7 @@ pub async fn move_volumes_with_progress(
                         created_files: std::mem::take(&mut *created.files.lock_ignore_poison()),
                         created_dirs: std::mem::take(&mut *created.dirs.lock_ignore_poison()),
                         bytes,
+                        source_modified: created.source_modified(),
                         overwrote: source_overwrote,
                     });
                     // One barrier per interval, covering every source held since

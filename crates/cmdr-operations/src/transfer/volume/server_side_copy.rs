@@ -138,6 +138,7 @@ pub(super) async fn try_server_side_copy(
             let piped = PipedFile {
                 bytes,
                 landed: landed_at_final_name(&written, staged.target_app(), dest_path),
+                source_modified: written.source_modified(),
             };
             let started_on = StartedOn::now(&[source_volume, dest_volume]);
             match staged.commit(dest_volume, bytes).await {

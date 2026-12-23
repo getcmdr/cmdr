@@ -243,14 +243,15 @@ and the fifth, `operation_originals`, § "A compress's originals must still be t
   landed"). The nullable `tags_before` + `tags_after` BLOB pair (v5) is a tag write's Finder-tags value around the
   write, both set or both NULL, only on a `tag` op's rows (§ "A tag write restores the exact prior value"). The nullable
   `attrs_before` + `attrs_after` TEXT pair (v7) is an attributes change's values, same rules (§ "An attributes change
-  restores the exact prior state"). Directories the op created are **first-class `dir` rows** sequenced after their
-  contents, so a `seq DESC` rollback removes files before the dirs that held them. Names are indexed folded (search)
-  and, unlike dirs, **not interned** — a b-tree handles the massive duplication across a large op fine, and names must
-  stay directly queryable. The nullable `self_dir_id` (v6) is a DIR row's own folder on the op's tree axis (§ "Tree
-  summary"). Indexes: `(op_id, seq)`, `(source_name_folded)`, partial `(dest_name_folded)`, and
-  `(op_id, source_dir_id, source_name_folded)` plus partial `(op_id, dest_dir_id, dest_name_folded)`, which serve "this
-  folder's files of this op, in name order" and which the writer builds after open, outside the ladder (§ "Tree
-  summary").
+  restores the exact prior state"). The nullable `source_mtime` (v9) is a copied file's ORIGINAL's own date, beside
+  `mtime`, which on most rows is the landed copy's (§ "A copy's original must still be there"). Directories the op
+  created are **first-class `dir` rows** sequenced after their contents, so a `seq DESC` rollback removes files before
+  the dirs that held them. Names are indexed folded (search) and, unlike dirs, **not interned** — a b-tree handles the
+  massive duplication across a large op fine, and names must stay directly queryable. The nullable `self_dir_id` (v6) is
+  a DIR row's own folder on the op's tree axis (§ "Tree summary"). Indexes: `(op_id, seq)`, `(source_name_folded)`,
+  partial `(dest_name_folded)`, and `(op_id, source_dir_id, source_name_folded)` plus partial
+  `(op_id, dest_dir_id, dest_name_folded)`, which serve "this folder's files of this op, in name order" and which the
+  writer builds after open, outside the ladder (§ "Tree summary").
 
 ## The writer (`writer.rs`)
 
@@ -766,14 +767,37 @@ Undoing a copy deletes the copy permanently (`Volume::delete`, never the Trash),
 while the original exists. Copy photos off a card, delete them there, then roll the copy back: the undo removed the only
 copy left (#518). So a copied file's inverse is `RemoveCopyIfOriginalStays`: after the copy verifies against its
 snapshot, `original_stays` stats `unit.source_path` on `unit.source_volume_id` and removes the copy only when the
-original is there, a file, at the recorded size.
+original is there, a file, at the recorded size and date.
 
-- **Gone, a directory now, or a different size** ⇒ `SkipReason::OriginalGone`: what was copied exists nowhere else.
+- **Gone, a directory now, or a different size or date** ⇒ `SkipReason::OriginalGone`: what was copied exists nowhere
+  else.
 - **Can't tell** ⇒ `UnverifiablePrecondition`: the source volume isn't registered (the op-level gate refuses that before
-  any item runs, so this is the planner's own floor), the stat errors for any other reason, the backend reports no size,
-  or a `NotFound` lands outside the volume's root (a narrowed remote place, § "What counts as already gone").
-- **Size only, never mtime.** A local copy records the source's preserved mtime, but a volume copy records the
-  destination's own (§ "What a volume leaf's snapshot carries"), which no source matches.
+  any item runs, so this is the planner's own floor), the stat errors for any other reason, the backend reports no size
+  or can't report a date the row recorded, or a `NotFound` lands outside the volume's root (a narrowed remote place, §
+  "What counts as already gone").
+- **The date is the original's OWN, `source_mtime` (v9).** Size alone passed an original saved again at the same size (a
+  database, a disk image, a changed digit), and the undo deleted the only bytes from before the edit (#2222). ❌ Never
+  read the row's `mtime` for it: a volume copy records the destination's own there (§ "What a volume leaf's snapshot
+  carries"), which the original needn't match.
+- **❗ What's recorded has to be what `get_metadata` answers for the original**, or an undo keeps every copy nobody
+  touched. The copy records, at no request per file: the date its read stream reports
+  (`conformance::assert_read_stream_reports_the_listed_date` holds it to the backend's stat), else what a server-side
+  copy says of its source (`StreamWritten::copied_from`), else the listing's (`PipedFile::or_listed_at`). The stream
+  comes first because it dates the very version that was read, where a preview can be minutes old and a share can list a
+  changed file at its old date. On S3 the listing is the UPLOAD time and a stat the stored date, so its server-side copy
+  reports the source's date off the HEAD it makes anyway, and no copy records a listing's. That's why the undo needs no
+  second look at the listing here, as a compress's does (next section): it would cost a listing per changed file.
+- **A row with no date for the original keeps the size check**: the backend dates nothing (some WebDAV servers, a few
+  archives), it's a link landed by a volume copy (no size either: existence alone), or it was written before v9.
+  Refusing those would make them un-undoable. **Before v9, a row with both ends on a local path does tell**: the native
+  engine wrote the original's date to `mtime`, so `original_date` reads it there, going by both volumes' `local_path`,
+  as the engines' own fork does (`native_roots`).
+- **A date that moves on its own keeps the copy.** FAT stores local wall-clock time, so its files can read an hour off
+  after a daylight saving switch, and a phone's after either side changes its time zone. Cmdr can't tell that from an
+  edit exactly an hour later (a script that rewrites a file every hour makes one), so it doesn't try.
+- **An original whose date changed but whose bytes didn't** (a `touch`, a restore from a backup) keeps its copy too, as
+  a compress's does. Dates are whole seconds, so an original saved again at the same size within the second it was last
+  saved in still reads as unchanged.
 - **An original a later logged operation MOVED counts as gone.** The journal isn't consulted: a copy is only ever
   removed against an original seen in place, and a skip is the safe answer.
 - **Order.** The copy is checked first, so a copy already gone stays an idempotent `AlreadyGone` whatever happened to
@@ -782,8 +806,11 @@ original is there, a file, at the recorded size.
 - A `create_file` has no original, and a cross-FS move's rows restore rather than remove, so neither checks. A compress
   checks every original it packed (next section).
 
-Pinned by `crates/cmdr-operations/src/rollback/planner_tests/copy_original_tests.rs`. Copy cells that want their copies
-removed seed the originals with `Rig::put_originals`.
+Pinned by `crates/cmdr-operations/src/copy_original_undo_tests.rs` (real copies over each route, edited and untouched,
+undated, and with their rows aged to before v9),
+`crates/cmdr-operations/src/rollback/planner_tests/copy_original_tests.rs` (the planner's edges), and `store/tests.rs`
+(the v8→v9 step, a crash halfway through it, and an older app). Copy cells that want their copies removed seed the
+originals with `Rig::put_originals`.
 
 ### A compress's originals must still be there
 
@@ -800,8 +827,8 @@ there, unchanged. "Move into the archive" (#2075) relies on this.
 - **A table of its own, ❌ never `operation_items` rows.** The operation didn't change its originals, so the history's
   tree, name search, "Where an item landed", and the reversal's stream must not meet them. Retention drops the rows with
   their operation, and `gc_orphan_dirs` keeps the folders they name.
-- **Gone, another kind of entry now, or another size or date** ⇒ `SkipReason::OriginalGone`. **Stricter than a copy**,
-  which reads the size alone: a compress records the original's own date, so a same-size save counts as changed.
+- **Gone, another kind of entry now, or another size or date** ⇒ `SkipReason::OriginalGone`, as for a copy. **Stricter
+  than a copy** where an original has no date: it can't be proven, so the archive stays.
 - **Can't tell** ⇒ `UnverifiablePrecondition`: the drive left after the gate (which refuses a disconnected one with
   `VolumeUnavailable` before anything runs), a stat that errors, a path outside the volume's root, no date recorded or
   reported, a place the undo can't name, and a journal with no `originals_total` or with fewer rows than it says. ❗

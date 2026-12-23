@@ -212,6 +212,7 @@ fn leaf(seq: i64, name: &str, overwrote: bool) -> JournalItem {
         dest_identity: None,
         tags: None,
         attributes: None,
+        source_mtime: None,
     }
 }
 
