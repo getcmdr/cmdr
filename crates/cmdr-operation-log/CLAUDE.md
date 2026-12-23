@@ -8,16 +8,17 @@ disposable cache. Hosted in `apps/desktop/src-tauri/src/operation_log_host/`.
 
 `handle.rs` (`OperationLog`: journal slot, writer, the `recording.rs` gate; `OpJournal`; at open, the rollback
 reconcile, then `interrupted.rs` ends every op a crash left running), `store/` (the DB, the migration ladder),
-`writer.rs` (+ `writer/prune.rs`), `capture.rs`, `types.rs` (typed tokens), `query.rs`, `retention.rs`, `rollback.rs` (+
-`gate.rs`, `inverse.rs`, `folder_sweep.rs`, `rotation.rs`, `names.rs`, `in_use.rs`, `last_try.rs`, `originals.rs`,
-`copy_links.rs`, `order.rs`, `skips.rs`, `runner.rs`, `self_collision.rs`, `tags.rs`, `attributes.rs`, plus the leaves
-`action_table.rs` and `target.rs`: the PLANNER; its executor is `crates/cmdr-operations/src/rollback.rs`), `tree.rs` (+
-`tree/`: the item tree's axis, roles, per-folder summary, windowed view, THE selection resolver), `tree_backfill.rs`
-(the summary backfill); writer halves in `src/writer/tree_summary.rs`, `backfill.rs`.
+`writer.rs` (+ `writer/prune.rs`), `capture.rs` (+ `capture/open_ops.rs`), `types.rs` (typed tokens), `query.rs`,
+`retention.rs`, `rollback.rs` (+ `gate.rs`, `inverse.rs`, `folder_sweep.rs`, `rotation.rs`, `names.rs`, `in_use.rs`,
+`last_try.rs`, `originals.rs`, `copy_links.rs`, `order.rs`, `skips.rs`, `runner.rs`, `self_collision.rs`, `tags.rs`,
+`attributes.rs`, plus the leaves `action_table.rs` and `target.rs`: the PLANNER; its executor is
+`crates/cmdr-operations/src/rollback.rs`), `tree.rs` (+ `tree/`: the item tree's axis, roles, per-folder summary,
+windowed view, THE selection resolver), `tree_backfill.rs` (the summary backfill); writer halves in
+`src/writer/tree_summary.rs`, `backfill.rs`.
 
 ## Must-knows
 
-Each in full, with its why: DETAILS § "Must-knows, in full".
+In full, with why: DETAILS § "Must-knows, in full".
 
 - **The log never names its host**: the data dir, settings, runtime, and volume lookup come in as values or traits.
 - **DURABLE and MIGRATES; never delete-and-recreate.** Append a `Migration` to `store/migrations.rs`, ❌ NEVER edit or
@@ -25,6 +26,7 @@ Each in full, with its why: DETAILS § "Must-knows, in full".
 - **NO `platform_case` collation**: `name_folded` plus plain b-tree equality keeps the file `sqlite3`-openable.
 - **One writer thread, one cross-volume DB.** `record_items` BLOCKS under backpressure; a DB error drops ONE row and the
   completeness check degrades the op.
+- **The flush timer holds every op's lock**: ❌ it never blocks on the writer.
 - **Classification is typed end to end**, each token mapped ONLY in `types.rs`. Renaming a token is a schema change.
 - **The writer stores terminal state; eligibility is `capture.rs`'s**, and a driver's note beats the per-kind rule.
 - **Capture is the op's `OpJournal`, fixed at `journal_open`** and carried in the engine's op scope (❌ never extend
@@ -42,9 +44,8 @@ Each in full, with its why: DETAILS § "Must-knows, in full".
 - **The journal records what SURVIVES**, whatever the terminal state, never the mid-write partial.
 - **Search spans every `row_role`; retention prunes whole ops only**, ❌ never a `rolling_back` op or its target.
 - **The tree summary moves in its rows' own transaction** (a retraction's too: `retract_source`), written only by the
-  writer (❌ never an outcome by raw SQL on a built op: the reconcile trusts the summary). A summary failure marks the
-  op unbuilt, ❌ never drops a row. A backfill aggregates on its own read connection, ❌ never on the writer thread (it
-  would stall a running copy).
+  writer (❌ never an outcome by raw SQL on a built op). A summary failure marks the op unbuilt, ❌ never drops a row. A
+  backfill aggregates on its own read connection, ❌ never on the writer thread (it would stall a running copy).
 - **❌ No interactive tree read scans an op**: O(expansion + window + toggles), gated by VM-step counts in
   `src/tree/scale_tests.rs`. One selection resolver (`src/tree/selection.rs`) for the view AND the engine.
 

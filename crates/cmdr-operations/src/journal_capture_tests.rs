@@ -12,10 +12,13 @@ use std::time::Duration;
 use super::delete::delete_files_with_progress_inner;
 use super::event_sinks::CollectorEventSink;
 use super::journal;
-use super::state::WriteOperationState;
+use super::state::{ConflictResolutionResponse, WriteOperationState};
 use super::transfer::copy::copy_files_with_progress_inner;
 use super::transfer::move_op::move_files_with_progress_inner;
-use super::types::{WriteOperationConfig, WriteOperationType};
+use super::types::{ConflictResolution, WriteOperationConfig, WriteOperationType};
+
+use cmdr_fs::ignore_poison::IgnorePoison;
+use cmdr_fs::testing::wait_until;
 
 use crate::testing::{TestOperationLog, TestOperations};
 use cmdr_operation_log::store::{open_read_connection, operation_log_db_path, read_operation, read_operation_items};
@@ -90,6 +93,68 @@ fn grouped_copy_journals_leaf_files_and_created_dir_rows() {
         min_dir_seq > max_file_seq,
         "dir rows must follow file rows in seq (files max {max_file_seq}, dirs min {min_dir_seq})"
     );
+}
+
+/// A copy that stands still at a clash has the files before it in the history already, so a crash
+/// while the prompt waits for its person keeps their undo. The journal's flush timer runs on its
+/// real clock here, so this only waits FOR the rows.
+#[test]
+fn a_copy_waiting_on_a_clash_has_its_landed_files_in_the_history() {
+    let (engine, log) = journaled();
+    let work = tempfile::tempdir().expect("work");
+    let (src, dst) = (work.path().join("src"), work.path().join("dst"));
+    std::fs::create_dir_all(&src).expect("mk src");
+    std::fs::create_dir_all(&dst).expect("mk dst");
+    let sources = ["a.txt", "b.txt", "clash.txt"].map(|name| src.join(name));
+    for source in &sources {
+        std::fs::write(source, b"new").expect("write a source");
+    }
+    std::fs::write(dst.join("clash.txt"), b"old").expect("write the file in the way");
+
+    let op_id = "op-clash";
+    let st = state(&engine);
+    journal::open_local_op(
+        st.scope(),
+        &OperationId::from_wire(op_id),
+        OpKind::Copy,
+        Initiator::User,
+        3,
+        Some("root"),
+    );
+    let events = CollectorEventSink::new();
+    let cfg = WriteOperationConfig::default();
+    std::thread::scope(|threads| {
+        let copy = threads.spawn(|| copy_files_with_progress_inner(&events, op_id, &st, &sources, &dst, &cfg));
+        let conn = open_read_connection(log.db()).expect("read conn");
+        wait_until(
+            Duration::from_secs(6),
+            "both landed files to reach the history while the prompt is up",
+            || {
+                !events.conflicts.lock_ignore_poison().is_empty()
+                    && read_operation_items(&conn, op_id, 10).is_ok_and(|items| items.len() == 2)
+            },
+        );
+        let clash = events.conflicts.lock_ignore_poison()[0].conflict_id;
+        assert!(
+            events.conflicts_resolved.lock_ignore_poison().is_empty(),
+            "the copy still waits on its prompt"
+        );
+        st.conflict_slot.answer(
+            clash,
+            ConflictResolutionResponse {
+                resolution: ConflictResolution::Skip,
+                apply_to_all: false,
+            },
+        );
+        copy.join().expect("the copy's thread").expect("copy");
+    });
+    journal::finalize_op(st.scope(), OpKind::Copy, ExecutionStatus::Done);
+
+    let conn = open_read_connection(log.db()).expect("read conn");
+    let row = read_operation(&conn, op_id).expect("read op").expect("op row");
+    assert_eq!(row.rollback_state, RollbackState::Rollbackable);
+    let items = read_operation_items(&conn, op_id, 10).expect("items");
+    assert_eq!(items.len(), 2, "nothing journaled twice: {items:?}");
 }
 
 /// The header-aggregate rider for a same-FS MOVE. A move is journaled at
@@ -232,7 +297,7 @@ fn overwriting_copy_finalizes_not_rollbackable() {
     );
     let events = CollectorEventSink::new();
     let cfg = WriteOperationConfig {
-        conflict_resolution: super::ConflictResolution::Overwrite,
+        conflict_resolution: ConflictResolution::Overwrite,
         ..Default::default()
     };
     copy_files_with_progress_inner(&events, op_id, &st, std::slice::from_ref(&src), &dst, &cfg).expect("copy");

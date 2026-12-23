@@ -1,6 +1,7 @@
 //! Tests for the capture layer: the pure eligibility and completeness logic, and the `WriterJournal` round-trip including the dropped-row
 //! completeness downgrade.
 
+use super::open_ops::RECORD_BATCH;
 use super::*;
 use crate::store::{open_read_connection, operation_log_db_path, read_operation};
 use crate::types::OperationId;
@@ -396,7 +397,7 @@ fn writer_journal_note_coverage_downgrade_reaches_finalize() {
 // ── A crash mid-batch ────────────────────────────────────────────────────────
 
 /// The journal batches an op's rows ([`RECORD_BATCH`] a writer transaction), so a crash
-/// loses the unsent tail: the next launch finds whole batches only, ❌ never part of one,
+/// before the flush timer fires (the clock stands still here) loses the unsent tail: the next launch finds whole batches only, ❌ never part of one,
 /// and ends each op only as rollbackable as rows that might be missing allow (#1968).
 /// A move can't vouch for the rows it lost (a merge or a staged conflict is a note it
 /// never got to write), so it ends unreversible; a copy reverses exactly what it kept,
@@ -407,7 +408,7 @@ fn a_crash_mid_batch_keeps_whole_batches_and_no_move_claims_a_rollback() {
     let path = operation_log_db_path(dir.path());
     drop(crate::store::OperationLogStore::open(&path, &|_| None).expect("store"));
     let writer = OperationLogWriter::spawn(&path).expect("spawn writer");
-    let journal = WriterJournal::new(writer.clone());
+    let journal = WriterJournal::stepped(writer.clone());
     let reached = RECORD_BATCH + RECORD_BATCH / 2;
     for (op_id, kind) in [("op-move", OpKind::Move), ("op-copy", OpKind::Copy)] {
         journal.open(open_op(op_id, kind));
