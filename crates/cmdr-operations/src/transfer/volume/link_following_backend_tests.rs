@@ -474,6 +474,7 @@ async fn stamp_then_sweep_spares_a_link_target(source: Arc<dyn Volume>, root: &P
         &source,
         &album,
         &carried,
+        None,
         &Default::default(),
         &crate::locked_sources::LockedPlan::none(),
     )

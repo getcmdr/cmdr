@@ -515,7 +515,8 @@ fn judge_local(stamp: &Stamp, held: Option<&AttributesPrint>, file: &Path) -> Ve
 }
 
 /// Whether the archive, which holds `held` of the xattrs of the local item at `path`, holds
-/// everything a person would miss of what it wears.
+/// everything a person would miss of what it wears. ❗ The one rule for both ways of moving into an
+/// archive: a compress's originals, and a move into a zip (`held_by_archive.rs`).
 fn archive_holds(path: &Path, flags: UserFlags, held: Option<&AttributesPrint>) -> bool {
     let name = path.file_name().unwrap_or_default();
     let mut flags = missed_flags(name.as_encoded_bytes(), flags);
@@ -591,15 +592,24 @@ pub(crate) async fn holds_local_folder(
     folder: &AppPath,
     native: PathBuf,
 ) -> bool {
-    let held = packed.held.get(folder).copied();
+    holds_local_item(state, packed.held.get(folder).copied(), native).await
+}
+
+/// Whether the archive, which holds `held` of its xattrs, holds everything a person would miss of
+/// what the local item at `native` wears, asked right now. `false` for any doubt; an item that's gone
+/// has nothing left to lose, which its delete finds out.
+pub(crate) async fn holds_local_item(
+    state: &WriteOperationState,
+    held: Option<AttributesPrint>,
+    native: PathBuf,
+) -> bool {
     state
         .scope()
         .host()
         .runtime()
-        .spawn_blocking(move || {
-            cmdr_fs::disk::symlink_metadata(&native).is_ok_and(|metadata| {
-                archive_holds(&native, CarriedMetadata::of_local_stat(&metadata).flags, held.as_ref())
-            })
+        .spawn_blocking(move || match cmdr_fs::disk::symlink_metadata(&native) {
+            Ok(metadata) => archive_holds(&native, CarriedMetadata::of_local_stat(&metadata).flags, held.as_ref()),
+            Err(error) => error.kind() == std::io::ErrorKind::NotFound,
         })
         .await
         .unwrap_or(false)

@@ -96,7 +96,13 @@ pub fn archive_holds_xattrs_at(path: &Path, held: Option<&AttributesPrint>) -> b
             Ok(XattrValue::Longer(_)) | Err(_) => return false,
         }
     }
-    AttributesPrint::of(&xattrs).is_none_or(|now| held == Some(&now))
+    archive_holds_xattrs(&xattrs, held)
+}
+
+/// [`archive_holds_xattrs_at`] for an item whose xattrs are read already: `xattrs` is all of them
+/// that [`may_be_missed`], each with its whole value.
+pub fn archive_holds_xattrs(xattrs: &[Xattr], held: Option<&AttributesPrint>) -> bool {
+    AttributesPrint::of(xattrs).is_none_or(|now| held == Some(&now))
 }
 
 /// Whether somebody could miss an xattr named `name`, depending on its value.

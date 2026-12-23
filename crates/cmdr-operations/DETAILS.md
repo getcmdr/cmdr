@@ -185,8 +185,9 @@ The full top-level inventory is here:
   (Change attributes, the recursive mode, flags, and DOS change: `src/attributes/DETAILS.md`), `tag_rename/` (renaming a
   Finder tag across files, and the dialog's count: `src/tag_rename/CLAUDE.md`).
 - What a moving compress packed, for the delete of its originals: `packed_originals.rs`, `packed_attributes.rs` for what
-  a server's file wears, and `sidecar_pairs.rs` for the `._name` files that go along with them (`src/delete/DETAILS.md`
-  § "Originals a compress packed").
+  a server's file wears, `held_by_archive.rs` for the same question about a move into a zip
+  (`src/archive_edit/DETAILS.md` § "The driver, op by op"), and `sidecar_pairs.rs` for the `._name` files that go along
+  with them (`src/delete/DETAILS.md` § "Originals a compress packed").
 - The in-flight ledgers and what reverses them: `ledger.rs` (`CopyTransaction` and `WrittenFile`, the vocabulary of what
   an operation currently has at the destination, plus the `Drop` panic net) and `reversal.rs` (the policy over it: the
   recheck before each destructive act, and `ReversalTally`), plus `unblocked_removal.rs` (the one removal every reversal
@@ -2216,11 +2217,11 @@ it to both windows, so retention there needs no new event, no new listener, and 
 **Decision: the Retry recipe lives in the backend, not the frontend. Why.** The foreground error dialog retries from its
 birth context (`dialog-state.svelte.ts::retryPropsFrom`), but a background job's row sits in a separate webview that
 never saw how the job began, and the window that started it may be gone, or the start may have come from an agent. The
-manager already outlives both and broadcasts to both. The recipe resets the same four things `retryPropsFrom` does (no
-preview, no pre-known conflicts, the user as initiator, no source binding), and `routing/retry.rs` says so where both
-are visible; ❌ keep the two in step. It's held as a `StartAgain` trait object, never the routing type, so the manager
-never names the routing it would re-enter (one module cycle fewer). Only copy and move carry one: delete, trash,
-compress, and a local same-volume move show Dismiss alone.
+manager already outlives both and broadcasts to both. The recipe resets the same five things `retryPropsFrom` does (no
+preview, no pre-known conflicts, the user as initiator, no source binding, no warning about lost data), and
+`routing/retry.rs` says so where both are visible; ❌ keep the two in step. It's held as a `StartAgain` trait object,
+never the routing type, so the manager never names the routing it would re-enter (one module cycle fewer). Only copy and
+move carry one: delete, trash, compress, and a local same-volume move show Dismiss alone.
 
 **Decision: runtime-only, capped at 20. Why.** The cap and its reasoning mirror `ui_state::terminal_ops::CAPACITY`:
 enough that a user returning from lunch still finds what went wrong, bounded so a long batch session can't grow memory

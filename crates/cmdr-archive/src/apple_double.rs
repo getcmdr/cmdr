@@ -42,7 +42,7 @@ pub(crate) const MAX_SIDECAR_BYTES: u64 = 16 * 1024 * 1024;
 pub const FINDER_INFO_XATTR: &str = "com.apple.FinderInfo";
 
 /// A file's resource fork, as macOS presents it through the xattr calls.
-pub(crate) const RESOURCE_FORK_XATTR: &str = "com.apple.ResourceFork";
+pub const RESOURCE_FORK_XATTR: &str = "com.apple.ResourceFork";
 
 /// Stamped by the kernel on every file a process writes; it ignores a write of
 /// it, so a sidecar copy of it is noise (`cmdr_fs::metadata::carried.rs`).

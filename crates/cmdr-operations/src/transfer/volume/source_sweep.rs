@@ -19,6 +19,9 @@
 //! - **Skipped**: a child a merge conflict resolved to Skip, or one with nothing to
 //!   copy (a broken link). Either was reported as skipped, so it's not counted as
 //!   news. A link to a folder stays with what was skipped behind it.
+//! - **Not held** (a move into a zip only, [`HeldByArchive`]): an original that wears
+//!   something the zip lacks, asked right before it goes. A folder's own tags keep
+//!   the folder, ❌ never what's in it.
 //!
 //! ❌ Never go back to a recursive delete of the source (`remove_tree`): it acts
 //! on what is on disk NOW rather than on what this move carried. For the same
@@ -26,9 +29,11 @@
 //! ([`sweep_carried_source`]), ❌ never one delete blind.
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
+use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
+use super::super::super::held_by_archive::HeldByArchive;
 use super::super::super::locked_sources::{LockedPlan, Unlocked};
 use super::super::super::state::WriteOperationState;
 use super::super::left_in_source::junk_volume_delete_refused;
@@ -120,6 +125,9 @@ impl SourceLedger {
 pub(crate) struct FolderLeftovers {
     pub(crate) appeared: u32,
     pub(crate) changed: u32,
+    /// Originals the zip they went into doesn't hold all of. Always 0 for a move
+    /// between drives.
+    pub(crate) not_held: u32,
     /// Some reading took a `NotFound` as "already gone". A drive that left
     /// answers exactly that way, so a caller that can ask the mount table asks
     /// it before reporting the source removed (`held_sweeps.rs`).
@@ -135,6 +143,9 @@ pub(crate) struct FolderLeftovers {
 /// landed Locked, so nothing goes back on at the destination. Only a local
 /// source has anything to unlock; every other plan is empty.
 ///
+/// `held`: for a move into a zip, what the zip holds of the originals. Each is asked
+/// about right before it goes, so files go one request at a time.
+///
 /// A child that refuses to go keeps its folder alive, and the FIRST such failure
 /// comes out with the child's own path: the leaf is the diagnosis, the folder's
 /// `ENOTEMPTY` would only be its symptom. The sweep keeps going past a failure,
@@ -143,12 +154,14 @@ async fn sweep_moved_folder(
     volume: &Arc<dyn Volume>,
     folder: &AppPath,
     ledger: &SourceLedger,
+    held: Option<&HeldByArchive<'_>>,
     skipped: &HashSet<AppPathBuf>,
     locked: &LockedPlan,
 ) -> Result<FolderLeftovers, PathedVolumeError> {
     let sweep = Sweep {
         volume,
         ledger,
+        held,
         skipped,
         locked,
     };
@@ -197,6 +210,7 @@ async fn sweep_moved_folder(
 struct Sweep<'s> {
     volume: &'s Arc<dyn Volume>,
     ledger: &'s SourceLedger,
+    held: Option<&'s HeldByArchive<'s>>,
     skipped: &'s HashSet<AppPathBuf>,
     locked: &'s LockedPlan,
 }
@@ -332,6 +346,14 @@ impl Sweep<'_> {
                             left.changed += 1;
                             Ok(true)
                         }
+                        Some(_)
+                            if self
+                                .held
+                                .is_some_and(|held| !held.holds_listed_flags(&**self.volume, entry)) =>
+                        {
+                            left.not_held += 1;
+                            Ok(true)
+                        }
                         Some(_) => {
                             doomed_app.push(path_app.into_owned());
                             Ok(false)
@@ -358,13 +380,19 @@ impl Sweep<'_> {
             ..
         } = level;
         let volume = self.volume;
-        let unlocked: Vec<Unlocked> = doomed_app.iter().map(|path| self.locked.unlock_at(path)).collect();
-        let results = volume.delete_files(&doomed_app).await;
-        for ((path, result), unlocked) in doomed_app.iter().zip(results).zip(unlocked) {
-            if result.is_ok() {
-                unlocked.gone();
+        let request_size = self.request_size(doomed_app.len());
+        for (nth, request) in doomed_app.chunks(request_size).enumerate() {
+            let later = &doomed_app[nth * request_size + request.len()..];
+            let going = self.held_among(request, later, left).await?;
+            remains |= going.len() < request.len();
+            let unlocked: Vec<Unlocked> = going.iter().map(|path| self.locked.unlock_at(path)).collect();
+            let results = volume.delete_files(&going).await;
+            for ((path, result), unlocked) in going.iter().zip(results).zip(unlocked) {
+                if result.is_ok() {
+                    unlocked.gone();
+                }
+                note_outcome(result.at_source(path).map(|()| false), &mut remains, &mut first_failure);
             }
-            note_outcome(result.at_source(path).map(|()| false), &mut remains, &mut first_failure);
         }
 
         if remains {
@@ -372,6 +400,14 @@ impl Sweep<'_> {
                 Some(failure) => Err(failure),
                 None => Ok(true),
             };
+        }
+        // Asked only now: what's in the folder doesn't depend on it, and its own tags can change
+        // while the files go.
+        if let Some(held) = self.held
+            && !held.holds_folder(&**volume, &dir_app).await.at_source(&*dir_app)?
+        {
+            left.not_held += 1;
+            return Ok(true);
         }
         // Everything the move carried is gone, so the folder goes too, and the
         // OS junk files it held with it: ❌ never a husk folder in the source.
@@ -441,6 +477,41 @@ fn note_outcome(
     }
 }
 
+/// What a move into a zip asks before anything goes.
+impl Sweep<'_> {
+    /// How many files go in one request. All of a folder's at once, unless each has to be
+    /// asked about first: then as few as the backend takes, so an answer is fresh.
+    fn request_size(&self, files: usize) -> usize {
+        match self.held {
+            Some(_) => self.volume.delete_batch_size().map_or(1, std::num::NonZeroUsize::get),
+            None => files.max(1),
+        }
+    }
+
+    /// The ones among `files` that may go; the others are counted in `left`. `later`: the files
+    /// whose turn comes after them.
+    async fn held_among<'f>(
+        &self,
+        files: &'f [AppPathBuf],
+        later: &[AppPathBuf],
+        left: &mut FolderLeftovers,
+    ) -> Result<Cow<'f, [AppPathBuf]>, PathedVolumeError> {
+        let Some(held) = self.held else {
+            return Ok(Cow::Borrowed(files));
+        };
+        let mut going = Vec::with_capacity(files.len());
+        for (index, file) in files.iter().enumerate() {
+            let next = files[index + 1..].iter().chain(later);
+            if held.holds_file(&**self.volume, file, next).await.at_source(file)? {
+                going.push(file.clone());
+            } else {
+                left.not_held += 1;
+            }
+        }
+        Ok(Cow::Owned(going))
+    }
+}
+
 /// What a move carried out of one top-level source, for the sweep that removes
 /// it once the destination is safe.
 pub(crate) enum CarriedSource {
@@ -497,11 +568,14 @@ pub(crate) async fn stamp_source(
 /// one already deleted isn't listed. The one delete a re-run can't re-check by
 /// listing, the top-level item's own, reads a `NotFound` after a wait as the
 /// delete the drop swallowed (the server performed it), so done.
+///
+/// `held`: what the zip holds, for a move into one; `None` for a move between drives.
 pub(crate) async fn sweep_carried_source(
     state: &Arc<WriteOperationState>,
     volume: &Arc<dyn Volume>,
     source: &AppPath,
     carried: &CarriedSource,
+    held: Option<&HeldByArchive<'_>>,
     skipped: &HashSet<AppPathBuf>,
     locked: &LockedPlan,
 ) -> Result<FolderLeftovers, PathedVolumeError> {
@@ -509,7 +583,7 @@ pub(crate) async fn sweep_carried_source(
     through_outages(state, &[volume], || {
         let after_a_wait = runs > 0;
         runs += 1;
-        sweep_once(volume, source, carried, skipped, locked, after_a_wait)
+        sweep_once(volume, source, carried, held, skipped, locked, after_a_wait)
     })
     .await
 }
@@ -520,10 +594,14 @@ async fn sweep_once(
     volume: &Arc<dyn Volume>,
     source: &AppPath,
     carried: &CarriedSource,
+    held: Option<&HeldByArchive<'_>>,
     skipped: &HashSet<AppPathBuf>,
     locked: &LockedPlan,
     after_a_wait: bool,
 ) -> Result<FolderLeftovers, PathedVolumeError> {
+    if after_a_wait && let Some(held) = held {
+        held.forget_answers();
+    }
     let delete_top_level = || async {
         match volume.delete(source).await {
             Err(VolumeError::NotFound(_)) if after_a_wait => Ok(FolderLeftovers {
@@ -539,21 +617,38 @@ async fn sweep_once(
             // link stays too while something it leads to was left out.
             Ok(EntryKind::Symlink) if left_out_under(skipped, source) => Ok(FolderLeftovers::default()),
             Ok(EntryKind::Symlink) => delete_top_level().await,
-            Ok(_) | Err(VolumeError::NotFound(_)) => sweep_moved_folder(volume, source, ledger, skipped, locked).await,
+            Ok(_) | Err(VolumeError::NotFound(_)) => {
+                sweep_moved_folder(volume, source, ledger, held, skipped, locked).await
+            }
             Err(e) => Err(e).at_source(source),
         },
         CarriedSource::File(before) => {
-            if file_is_unchanged(volume, source, *before).await? {
-                let unlocked = locked.unlock_at(source);
-                let left = delete_top_level().await?;
-                unlocked.gone();
-                Ok(left)
-            } else {
-                Ok(FolderLeftovers {
-                    changed: 1,
+            let now = match look_at_file(volume, source, *before).await? {
+                FileNow::Changed => {
+                    return Ok(FolderLeftovers {
+                        changed: 1,
+                        ..FolderLeftovers::default()
+                    });
+                }
+                FileNow::Unchanged(now) => Some(now),
+                FileNow::Gone => None,
+            };
+            if let (Some(held), Some(now)) = (held, now)
+                && !(held.holds_listed_flags(&**volume, &now)
+                    && held
+                        .holds_file(&**volume, source, std::iter::empty())
+                        .await
+                        .at_source(source)?)
+            {
+                return Ok(FolderLeftovers {
+                    not_held: 1,
                     ..FolderLeftovers::default()
-                })
+                });
             }
+            let unlocked = locked.unlock_at(source);
+            let left = delete_top_level().await?;
+            unlocked.gone();
+            Ok(left)
         }
     }
 }
@@ -574,17 +669,26 @@ pub(super) async fn stamp_file(volume: &Arc<dyn Volume>, file: &AppPath) -> Opti
         .map(|entry| SourceStamp::of(&entry))
 }
 
-/// Whether a top-level source file still looks the way it did before its copy.
-/// A stamp that couldn't be taken proves nothing and keeps the file. A file
-/// already gone answers `true` and leaves the verdict to the delete.
-async fn file_is_unchanged(
+/// How a top-level source file looks now.
+enum FileNow {
+    /// As it did before its copy: its row now. Boxed, for it's far bigger than the other two.
+    Unchanged(Box<FileEntry>),
+    Changed,
+    /// Gone already, which leaves the verdict to the delete.
+    Gone,
+}
+
+/// Looks at a top-level source file again. A stamp that couldn't be taken proves nothing, so the
+/// file counts as changed and stays.
+async fn look_at_file(
     volume: &Arc<dyn Volume>,
     file: &AppPath,
     before: Option<SourceStamp>,
-) -> Result<bool, PathedVolumeError> {
+) -> Result<FileNow, PathedVolumeError> {
     match volume.get_metadata(file).await {
-        Ok(now) => Ok(before == Some(SourceStamp::of(&now))),
-        Err(VolumeError::NotFound(_)) => Ok(true),
+        Ok(now) if before == Some(SourceStamp::of(&now)) => Ok(FileNow::Unchanged(Box::new(now))),
+        Ok(_) => Ok(FileNow::Changed),
+        Err(VolumeError::NotFound(_)) => Ok(FileNow::Gone),
         Err(e) => Err(e).at_source(file),
     }
 }

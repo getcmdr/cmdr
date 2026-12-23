@@ -35,9 +35,10 @@ impl Sweep<'_> {
     ) -> Result<bool, SweepStop> {
         let mut answers = std::mem::take(&mut *self.attributes.lock_ignore_poison());
         let answer = answers
-            .is_plain(
+            .is_held(
                 &**self.volume,
                 path,
+                &|_| None,
                 |most| upcoming.take(most).cloned().collect(),
                 LISTING_STAYS_FRESH,
             )

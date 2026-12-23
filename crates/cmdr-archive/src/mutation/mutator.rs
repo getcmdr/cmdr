@@ -54,14 +54,14 @@ use cmdr_fs::staging::{StagingTemp, temp_sibling_prefix};
 
 pub use super::changeset::{AddEntry, AddSource, Changeset, MutationError};
 pub use super::local_sidecar::{
-    apple_double_would_be_missed, archive_holds_xattrs_at, local_file_sidecar, local_folder_sidecar, may_be_missed,
-    sidecar_holds,
+    apple_double_would_be_missed, archive_holds_xattrs, archive_holds_xattrs_at, local_file_sidecar,
+    local_folder_sidecar, may_be_missed, sidecar_holds,
 };
 use super::plan::{RetainedPlan, plan_retained};
 pub use super::tail::TailRewrite;
 use super::tail::{self, ZipEnd};
 use crate::apple_double;
-pub use crate::apple_double::{AttributesPrint, FINDER_INFO_XATTR, would_be_missed};
+pub use crate::apple_double::{AttributesPrint, FINDER_INFO_XATTR, RESOURCE_FORK_XATTR, would_be_missed};
 
 /// Chunk size for streaming an added file's bytes into the compressor: bounds
 /// peak in-flight memory regardless of the file's size (principle 5 — never
@@ -113,6 +113,11 @@ pub trait MutationHooks: Sync {
     /// write doesn't fire a "Downloaded …" toast. Called for the temp (before
     /// create) and the final archive path (before the rename). No-op by default.
     fn note_pending(&self, _path: &Path) {}
+    /// Hands over the AppleDouble `sidecar` just written for the added item at
+    /// `inner` (as the changeset names it): what the archive holds of that
+    /// item's xattrs ([`sidecar_holds`]). Not called for an item that got none.
+    /// No-op by default.
+    fn on_sidecar(&self, _inner: &str, _sidecar: &[u8]) {}
     /// Announces that the edit landed, once per `apply`, with how: `Some` for
     /// a lean append, whose original bytes up to its central directory sit
     /// unchanged at the start of the new archive ([`TailRewrite`]), `None` for
@@ -360,6 +365,7 @@ fn write_new_entries(
             .and_then(|source| local_folder_sidecar(source))
         {
             write_sidecar(writer, dir, &sidecar, cmdr_fs::rt::wall_now())?;
+            hooks.on_sidecar(dir, &sidecar);
         }
         progress.entries_done += 1;
         hooks.on_progress(*progress);
@@ -379,6 +385,7 @@ fn write_new_entries(
         if let Some(sidecar) = sidecar.filter(|_| !changeset.document) {
             let modified = add_source_mtime(add).unwrap_or_else(cmdr_fs::rt::wall_now);
             write_sidecar(writer, &add.inner_path, &sidecar, modified)?;
+            hooks.on_sidecar(&add.inner_path, &sidecar);
         }
         progress.entries_done += 1;
         hooks.on_progress(*progress);
