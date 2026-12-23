@@ -1,10 +1,10 @@
 //! Waiting out a volume that went away mid-transfer, instead of failing.
 //!
-//! A router restart or a NAS hiccup drops the share for longer than a per-file
-//! few quick tries can bridge, and once a backend marks its session
+//! A router restart or a NAS hiccup drops the share for longer than a few quick
+//! tries can bridge, and once a backend marks its session
 //! `Disconnected` every call fails at once. So a transfer that meets a transport
-//! failure waits, for up to [`OutagePolicy::budget`](super::super::outage_slot::OutagePolicy::budget) (fifteen
-//! minutes), and then runs the work again:
+//! failure waits, for up to `OutagePolicy::budget` (fifteen minutes), and then runs
+//! the work again:
 //!
 //! - **The session reads [`ConnectionState::Disconnected`]**: it reconnects the
 //!   volume itself, on a growing cadence.
@@ -36,7 +36,8 @@
 //!   changed password: [`ConnectionState::NeedsSignIn`] or an auth refusal).
 //! - **Cancelable at once.** Every await races `stop_work`; a Cancel (or a
 //!   sibling's failure draining the window) never waits out a reconnect attempt
-//!   or a sleep, and drops the attempt in flight.
+//!   or a sleep, and drops the attempt in flight. A call that runs again gets a
+//!   few seconds more to answer ([`run_again`]), then it's dropped too.
 //! - **No attempt holds the wait.** Each reconnect gets
 //!   [`OutagePolicy::attempt_timeout`](super::super::outage_slot::OutagePolicy::attempt_timeout)
 //!   (15 s); one that hasn't returned by then is dropped and counts as still
@@ -101,7 +102,8 @@ use cmdr_fs::volume::{ConnectionState, LaneKey, Retirement, Volume, VolumeError}
 #[path = "volume_outage_item.rs"]
 mod item;
 pub(crate) use item::{
-    wait_after_failure, wait_after_failure_announced, wait_after_failure_of, wait_after_shortfall, wait_to_run_again,
+    last_look, run_again, wait_after_failure, wait_after_failure_announced, wait_after_failure_of,
+    wait_after_shortfall, wait_to_run_again,
 };
 
 #[path = "volume_outage_record.rs"]
@@ -247,12 +249,12 @@ where
     Fut: Future<Output = Result<T, E>>,
 {
     let budget = WaitBudget::new();
+    let mut started_on = StartedOn::now(volumes);
+    let mut error = match call().await {
+        Ok(value) => return Ok(value),
+        Err(error) => error,
+    };
     loop {
-        let started_on = StartedOn::now(volumes);
-        let error = match call().await {
-            Ok(value) => return Ok(value),
-            Err(error) => error,
-        };
         match wait_after_failure(state, error.volume_error(), volumes, &started_on, &budget).await {
             OutageEnd::Back => {}
             OutageEnd::Cancelled => return Err(error.into_cancelled()),
@@ -261,6 +263,12 @@ where
                 return Err(error.with_lost_connection(lost));
             }
         }
+        started_on = StartedOn::now(volumes);
+        error = match run_again(state, call()).await {
+            Some(Ok(value)) => return Ok(value),
+            Some(Err(error)) => error,
+            None => return Err(error.into_cancelled()),
+        };
     }
 }
 

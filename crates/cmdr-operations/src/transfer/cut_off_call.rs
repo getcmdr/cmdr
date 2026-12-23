@@ -31,7 +31,9 @@ use std::sync::Arc;
 
 use super::super::state::WriteOperationState;
 use super::retry::WaitBudget;
-use super::volume_outage::{OutageAnnounce, OutageEnd, StartedOn, wait_after_failure, wait_after_failure_announced};
+use super::volume_outage::{
+    OutageAnnounce, OutageEnd, StartedOn, cancelled, run_again, wait_after_failure, wait_after_failure_announced,
+};
 use cmdr_fs::volume::{Volume, VolumeError};
 
 /// What the volume shows about a call the transport cut off, once it's back.
@@ -70,10 +72,18 @@ where
     SF: Future<Output = Result<Settled, VolumeError>>,
 {
     let volumes = [volume];
-    let budget = WaitBudget::new();
+    let budget = WaitBudget::for_one_call();
+    let stopped = || CutOff {
+        error: cancelled(),
+        ended: OutageEnd::Cancelled,
+    };
     loop {
         let mut started_on = StartedOn::now(&volumes);
-        let mut error = match call().await {
+        let answered = match budget.runs_again() {
+            0 => call().await,
+            _ => run_again(state, call()).await.ok_or_else(stopped)?,
+        };
+        let mut error = match answered {
             Ok(()) => return Ok(()),
             Err(refused) if refused.transport_fault().is_none() => {
                 return Err(CutOff {
@@ -96,7 +106,7 @@ where
                 ended => break ended,
             }
             started_on = StartedOn::now(&volumes);
-            match settle().await {
+            match run_again(state, settle()).await.ok_or_else(stopped)? {
                 Ok(Settled::Landed) => {
                     log::info!(
                         target: "copy",

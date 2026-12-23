@@ -2642,13 +2642,16 @@ streaming transfer/delete ops.
   drops under it (`instant_outage.rs`, #571), and that wait reads its budget, Cancel, and Pause from a
   `WriteOperationState` (`Operations::instant_state`). `run_instant` registers it beside the record and the registry
   forgets it with the record, so the queue row's Cancel, a Pause, and the quit's stop reach the wait. Outside a wait
-  nothing reads it: a Cancel can't call back a syscall already sent. A wait can last the outage budget (15 minutes);
-  past the reply deadline the person already reads "still working" (§ "A slow instant mutation says it is still
-  running").
+  nothing reads it: a Cancel can't call back a syscall already sent. A call asked again after a wait is dropped five
+  seconds after a Cancel (`transfer/DETAILS.md` § the outage wait's "Cancelable at once"). A wait can last the outage
+  budget (15 minutes); past the reply deadline the person already reads "still working" (§ "A slow instant mutation says
+  it is still running").
 - **The wait says so, under an id the caller named.** No transfer probe speaks for an instant op, so the managed op
   hands `ride_out_drops` an `OutageAnnounce` (`instant_outage::instant_announce`, over the host's operation sink): the
   wait's start goes out as a `write-progress` with phase `InstantChange`, zero totals, and the activity `Reconnecting`
-  naming the volume, and its end as one with no activity. The command layer mints the operation id up front
+  naming the volume, and its end as one with no activity. A server that reads connected and doesn't answer is still
+  waited for while the call is asked again (`WaitBudget::for_one_call`): that hung ask is most of the wait, and the
+  dialog's left button is Cancel only while the wait is said. The command layer mints the operation id up front
   (`create_directory_managed_as` / `create_file_managed_as` / `rename_managed_as`; the plain names mint their own), and
   `reply_within` puts it on the `StillRunning` reply, so the new-entry dialog binds that operation's session to show the
   wait and cancel it, and the queue row shows the wait line (`apps/desktop/src/lib/file-operations/DETAILS.md` §

@@ -128,12 +128,14 @@ naming the aside (`EditLeftovers`, #1697: the archive's name stays empty until t
 cancel it is, and its `write-cancelled` names a landing it kept or a ` (recovered)` archive it saved
 (`engine.rs::EditLeftovers`, the `LandsWhenBack` and `Rescued` lines a copy's carries), as a failure does beside its
 cause (`NewFilesKept`). A server that didn't answer with its session live is given time the same way, then the same
-settle (`transfer/volume_outage.rs::wait_to_run_again`). Neither shape ever leaves the share without a whole archive: a
-one-step replace never empties the name, and an aside swap keeps the original whole at its aside. Pinned by
-`remote_outage_tests.rs` (a drop at the pull, the upload, and each step of the swap, both shapes, a stale error on the
-move aside, a share that stays gone before and after the move aside, a Cancel in either wait, a refusal that fails at
-once, and a drop at the stat after a refused move aside, which waits and takes the spare temp away:
-`transfer/DETAILS.md` § the aside-first swap, #1696).
+settle (`transfer/volume_outage.rs::wait_to_run_again`). ❗ Clearing a half upload (`outage_wait::clear_stage`) and a
+last look at a cut-off swap run against that same server, so neither may hold a Cancel or a give-up for more than five
+seconds; what they leave stays recorded. Neither shape ever leaves the share without a whole archive: a one-step replace
+never empties the name, and an aside swap keeps the original whole at its aside. Pinned by `remote_outage_tests.rs` (a
+drop at the pull, the upload, and each step of the swap, both shapes, a stale error on the move aside, a silent share's
+Cancel between two uploads and inside one, a share that stays gone before and after the move aside, a Cancel in either
+wait, a refusal that fails at once, and a drop at the stat after a refused move aside, which waits and takes the spare
+temp away: `transfer/DETAILS.md` § the aside-first swap, #1696).
 
 A cancel at ANY point before the swap's landing rename leaves the remote original whole (the local scratch dir and any
 partial remote temp are cleaned up: a RAII `ScratchDir` and the staged write's abandon). Pinned by `remote_tests`

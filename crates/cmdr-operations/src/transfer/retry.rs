@@ -134,21 +134,32 @@ struct StoodStill {
     waiting: Option<OutageSlotGuard>,
     /// This item is a file being copied.
     file: Option<FileInFlight>,
+    /// This item is one short call ([`WaitBudget::for_one_call`]).
+    one_call: bool,
 }
 
 impl WaitBudget {
-    /// For a call: a listing, a rename, a landing.
+    /// For a listing, a landing, a sweep: work that's told apart from its wait
+    /// once it runs again, since it may take long and move.
     pub(crate) fn new() -> Self {
-        Self::holding(None)
+        Self::holding(None, false)
+    }
+
+    /// For one short call (a rename, a new folder) and the looks that settle it.
+    /// It keeps saying it waits while it's asked again of a server that didn't
+    /// answer: the hung ask is most of that wait, and its Cancel is offered only
+    /// while the wait is said (`create-wait.svelte.ts`).
+    pub(super) fn for_one_call() -> Self {
+        Self::holding(None, true)
     }
 
     /// For one file's whole copy, which counts as moving from here until this
     /// drops, except while it waits.
     pub(super) fn for_a_file(state: &WriteOperationState) -> Self {
-        Self::holding(Some(state.outage.file_in_flight()))
+        Self::holding(Some(state.outage.file_in_flight()), false)
     }
 
-    fn holding(file: Option<FileInFlight>) -> Self {
+    fn holding(file: Option<FileInFlight>, one_call: bool) -> Self {
         Self {
             stood_still: Mutex::new(StoodStill {
                 reached: 0,
@@ -162,6 +173,7 @@ impl WaitBudget {
                 pauses_ended: 0,
                 waiting: None,
                 file,
+                one_call,
             }),
         }
     }
@@ -265,7 +277,7 @@ impl WaitBudget {
     }
 
     /// The operation says it waits for `volume_name` until this item moves a
-    /// byte, runs through, or [`Self::stop_waiting_unless_a_file`].
+    /// byte, runs through, or [`Self::stop_waiting_if_it_moves`].
     pub(super) fn say_waiting(&self, state: &WriteOperationState, volume_name: &str) {
         let mut it = self.stood_still.lock_ignore_poison();
         if it.waiting.is_none() {
@@ -273,11 +285,12 @@ impl WaitBudget {
         }
     }
 
-    /// A call's wait is over once it runs again. A file keeps saying it waits
-    /// until a byte moves: its run may hang like the last one.
-    pub(super) fn stop_waiting_unless_a_file(&self) {
+    /// The item runs again: its wait is over, unless the run may hang like the
+    /// last one and nothing else would say so. A file keeps saying it waits until a
+    /// byte moves, one short call until its server `came_back` or answered it.
+    pub(super) fn stop_waiting_if_it_moves(&self, came_back: bool) {
         let mut it = self.stood_still.lock_ignore_poison();
-        if it.file.is_none() {
+        if it.file.is_none() && (came_back || !it.one_call) {
             it.waiting = None;
         }
     }

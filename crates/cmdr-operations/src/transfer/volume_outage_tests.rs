@@ -819,6 +819,47 @@ async fn through_outages_leaves_a_failure_that_is_not_an_outage_alone() {
     assert_eq!(calls.load(Ordering::SeqCst), 1, "a refusal is reported, never re-run");
 }
 
+/// A Cancel during a run again that the server isn't answering ends it within
+/// seconds, not when the backend gives up on the call. One that does answer in
+/// that time is heard: its answer says what happened.
+#[tokio::test(start_paused = true)]
+async fn a_cancel_during_a_hung_run_again_ends_it_within_seconds() {
+    const SECOND: Duration = Duration::from_secs(1);
+    for (answers_after, is_heard) in [(60 * SECOND, false), (2 * SECOND, true)] {
+        let engine = TestOperations::new();
+        let op = engine.register_state("outage-hung", ample_state(&engine));
+        let (_nas, volume) = nas("outage-hung");
+        let calls = AtomicUsize::new(0);
+        let volumes = [&volume];
+        let running = through_outages(op.state(), &volumes, || {
+            let first = calls.fetch_add(1, Ordering::SeqCst) == 0;
+            async move {
+                if first {
+                    return Err(VolumeError::ConnectionTimeout("no answer".into()));
+                }
+                // allowed-test-sleep: virtual time on a `start_paused` runtime.
+                tokio::time::sleep(answers_after).await;
+                Ok(())
+            }
+        });
+        let cancel = async {
+            while calls.load(Ordering::SeqCst) < 2 {
+                // allowed-test-sleep: virtual time on a `start_paused` runtime.
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+            engine.cancel_write_operation(op.id(), false);
+            Instant::now()
+        };
+
+        let (ended, cancelled_at) = tokio::join!(running, cancel);
+
+        assert_eq!(ended.is_ok(), is_heard, "{ended:?}");
+        assert!(is_heard || matches!(ended, Err(VolumeError::Cancelled(_))));
+        let took = cancelled_at.elapsed();
+        assert!(took <= 6 * SECOND, "the cancel took {took:?}");
+    }
+}
+
 #[tokio::test(start_paused = true)]
 async fn through_outages_stops_after_its_outage_cap() {
     let engine = TestOperations::new();

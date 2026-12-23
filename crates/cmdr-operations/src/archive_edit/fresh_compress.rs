@@ -42,7 +42,7 @@ use super::fresh_spool::PausableSpoolStream;
 use super::fresh_validate::{refuse_unholdable_folder_of, validate_stage};
 use super::left_out::LeftOut;
 use super::off_thread::off_thread;
-use super::outage_wait::{Next, StepError, wait_out};
+use super::outage_wait::{Next, StepError, clear_stage, first_or_again, wait_out};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::volume::{
     BackendKind, LaneKey, MutationEvent, StreamLength, StreamWriteProgress, Volume, VolumeError, VolumeId,
@@ -531,7 +531,7 @@ async fn produce_direct(
                 let next = wait_out(state, failed, &volumes, &started_on, &budget, &target.archive_path).await;
                 // The stage goes once the share can take the delete, so after
                 // the wait; one it can't take stays recorded for the sweep.
-                stage.abandon(dest_volume).await;
+                clear_stage(state, stage, dest_volume, &next).await;
                 match next {
                     Next::Again => continue,
                     Next::Stop(ended) => return Err(ended),
@@ -629,7 +629,7 @@ async fn produce_via_spool(
         let started_on = StartedOn::now(&dest_volumes);
         let stage = begin_stage(state, dest_volume.as_ref(), archive_path, target.replace_existing);
         let stage_path = stage.target_app().to_owned();
-        let checked = match upload_spool(
+        let uploading = upload_spool(
             &spool_volume,
             &spool_path,
             &stage,
@@ -638,9 +638,8 @@ async fn produce_via_spool(
             state,
             hooks,
             runs,
-        )
-        .await
-        {
+        );
+        let checked = match first_or_again(state, &budget, uploading).await? {
             Ok(uploaded) => validate_stage(
                 dest_volume,
                 &stage_path,
@@ -657,7 +656,7 @@ async fn produce_via_spool(
             Ok(uploaded) => uploaded,
             Err(failed) => {
                 let next = wait_out(state, failed, &dest_volumes, &started_on, &budget, archive_path).await;
-                stage.abandon(dest_volume).await;
+                clear_stage(state, stage, dest_volume, &next).await;
                 match next {
                     Next::Again => continue,
                     Next::Stop(ended) => return Err(ended),

@@ -56,10 +56,14 @@ use super::super::transfer::retry::WaitBudget;
 use super::super::transfer::staged_write::announce_app_on;
 use super::super::transfer::staged_write::{LandingError, LandingSource, Resumed};
 use super::super::transfer::volume::{ListedName, PathRole, label_of};
-use super::super::transfer::volume_outage::{OutageEnd, StartedOn, lost_connection, wait_to_run_again};
+use super::super::transfer::volume_outage::{
+    OutageEnd, StartedOn, last_look, lost_connection, run_again, wait_to_run_again,
+};
 use super::super::types::WriteOperationError;
 use super::edit_error::EditError;
-use super::outage_wait::{Next, StepError, landing_failure, rerun_through_outages, wait_out};
+use super::outage_wait::{
+    Next, StepError, clear_stage, first_or_again, landing_failure, rerun_through_outages, wait_out,
+};
 use super::remote_tail::{
     RemoteCommit, RemoteCommitProgress, RemoteProgressObserver, TailJob, TailUpload, can_commit_lean, upload_tail,
 };
@@ -262,22 +266,26 @@ async fn place_local_file(
                     continue;
                 }
             }
-        } else if let Err(failed) = upload_archive(
-            parent,
-            &local,
-            (local_file, &local_app),
-            size,
-            &staged,
-            remote_path,
+        } else if let Err(failed) = first_or_again(
             state,
-            progress,
+            &budget,
+            upload_archive(
+                parent,
+                &local,
+                (local_file, &local_app),
+                size,
+                &staged,
+                remote_path,
+                state,
+                progress,
+            ),
         )
-        .await
+        .await?
         {
             let next = wait_out(state, failed, &volumes, &started_on, &budget, remote_path).await;
             // The partial upload goes once the share can take the delete, so
             // after the wait; one it can't take stays recorded for the sweep.
-            staged.abandon(parent).await;
+            clear_stage(state, staged, parent, &next).await;
             match next {
                 Next::Again => continue,
                 Next::Stop(ended) => return Err(ended),
@@ -474,14 +482,18 @@ async fn swap_into_place(
         let ended = wait_to_run_again(state, &volumes, cut_off.error(), &volumes, &started_on, budget).await;
         if ended != OutageEnd::Back {
             let lost = lost_connection(ended, cut_off.error(), &volumes);
-            return match cut_off.give_up(parent).await {
+            // Dropped, what's in the balance stays recorded for the share's next arrival.
+            let unanswered = cut_off.error().clone();
+            let given_up = last_look(state, ended, cut_off.give_up(parent)).await;
+            return match given_up.unwrap_or_else(|| Err(unanswered.into())) {
                 Ok(()) => Swapped::Landed,
                 Err(_) if ended == OutageEnd::Cancelled => Swapped::Ended(EditError::Cancelled),
                 Err(failure) => Swapped::Ended(landing_failure(archive_path, failure, lost)),
             };
         }
         started_on = StartedOn::now(&volumes);
-        match cut_off.resume(parent, Some(source)).await {
+        let resumed = run_again(state, cut_off.resume(parent, Some(source))).await;
+        match resumed.unwrap_or(Resumed::Stopped) {
             Resumed::Landed => return Swapped::Landed,
             Resumed::RunAgain(_) => return Swapped::UploadAgain,
             Resumed::Failed(failure) => return Swapped::Ended(landing_failure(archive_path, failure, None)),

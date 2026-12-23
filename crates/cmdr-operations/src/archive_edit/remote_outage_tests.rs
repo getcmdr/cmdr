@@ -24,12 +24,14 @@ use crate::outage_slot::OutagePolicy;
 use crate::state::WriteOperationState;
 use crate::testing::TestOperations;
 use crate::transfer::outage_volume_test_support::{OutageVolume, RenameDrop};
+use crate::transfer::silent_server_test_support::{Falls, SilentServer};
 use crate::transfer::volume::{FaultyOp, FaultyVolume};
 use crate::types::{KeptAsideReason, RecoveredOriginal, WriteOperationError};
 use cmdr_archive::mutator::{self, AddEntry, AddSource, Changeset, MutationHooks};
 use cmdr_fs::ignore_poison::IgnorePoison as _;
 use cmdr_fs::testing::wait_until_async;
-use cmdr_fs::volume::{InMemoryVolume, Volume, VolumeError};
+use cmdr_fs::volume::host::VolumeHost;
+use cmdr_fs::volume::{BackendKind, InMemoryVolume, Volume, VolumeError};
 
 const NAS_ID: &str = "zip-edit-nas";
 const ARCHIVE: &str = "/share/bundle.zip";
@@ -609,4 +611,63 @@ async fn a_drop_at_the_stat_after_a_refused_move_aside_waits_and_takes_the_temp_
         "nothing was cleared, so nothing is recorded as a landing"
     );
     ran.assert_original_intact().await;
+}
+
+/// A share that stays silent while it reads connected: a Cancel ends the edit in
+/// seconds, between two tries of the upload and inside one, and the archive is as it
+/// was. Clearing the half upload is on that share too, so it mustn't be waited for.
+#[tokio::test(start_paused = true)]
+async fn a_cancel_ends_an_upload_to_a_silent_share_within_seconds() {
+    const SECOND: Duration = Duration::from_secs(1);
+    // The first try times out at 30 s, and the next goes out 250 ms later.
+    for into_the_wait in [Duration::from_millis(100), 10 * SECOND] {
+        let host = VolumeHost::builder().runtime(tokio::runtime::Handle::current()).build();
+        let engine = TestOperations::with(|builder| builder.volume_host(host));
+        let inner = InMemoryVolume::new("Testnas");
+        inner.create_directory(app_path!("/share")).await.unwrap();
+        inner.create_file(archive_app(), &original_zip()).await.unwrap();
+        let nas = SilentServer::new(BackendKind::Smb, "zip-edit-silent", inner);
+        nas.fall_silent_at_write(0, 24 * 60 * 60 * SECOND, Falls::BeforeTheCall);
+        let state = Arc::new(
+            engine
+                .new_operation_state(Duration::from_millis(50))
+                .with_in_flight_ledger(Ledger::for_test()),
+        );
+        let op = engine.register_state("zip-edit-silent", Arc::clone(&state));
+        let editing = pull_apply_upload_swap(
+            Arc::clone(&nas) as Arc<dyn Volume>,
+            NAS_ID,
+            crate::testing::app_path_buf(ARCHIVE),
+            Arc::clone(&state),
+            Default::default(),
+            |working: &Path| -> Result<(), EditError> {
+                let changeset = Changeset {
+                    adds: vec![AddEntry {
+                        inner_path: "added.txt".to_string(),
+                        source: AddSource::Bytes(b"fresh bytes".to_vec()),
+                    }],
+                    ..Default::default()
+                };
+                mutator::apply(working, &changeset, &NoHooks).expect("local mutator apply");
+                Ok(())
+            },
+        );
+        let cancel = async {
+            while state.outage.waiting_for().is_none() {
+                // allowed-test-sleep: virtual time on a `start_paused` runtime.
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+            // allowed-test-sleep: virtual time on a `start_paused` runtime.
+            tokio::time::sleep(into_the_wait).await;
+            engine.cancel_write_operation(op.id(), false);
+            tokio::time::Instant::now()
+        };
+
+        let (edited, cancelled_at) = tokio::join!(editing, cancel);
+
+        assert!(matches!(edited, Err(EditError::Cancelled)), "{into_the_wait:?} in");
+        let took = cancelled_at.elapsed();
+        assert!(took <= 6 * SECOND, "{into_the_wait:?} in: the cancel took {took:?}");
+        assert_eq!(read_all(&*nas.inner, archive_app()).await, Some(original_zip()));
+    }
 }

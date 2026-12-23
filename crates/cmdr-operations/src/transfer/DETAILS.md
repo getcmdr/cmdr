@@ -2693,7 +2693,11 @@ with no session to lose (a local disk, an OS-mounted share, MTP) answers `None` 
   run again on a server that hasn't taken a byte since it let the file down is still part of the wait: its open, write,
   or settle is dropped on the stop too (`FileRun::unless_stopped_while_waiting`), and so is the temp's delete, whose
   temp stays listed for the stop's cleanup. ❗ Only then, and only for a server: a step on a healthy connection stops
-  through its backend (§ "Two tiers of cancel").
+  through its backend (§ "Two tiers of cancel"). Every other call that runs AGAIN after a wait (a listing, a rename, a
+  delete, a new folder, an archive edit's upload) gets five seconds after a stop (`volume_outage::run_again`,
+  `CleanupPolicy::inline_budget`): a server that answers says what happened, and one that doesn't is dropped, ❌ never
+  waited for until its backend gives up (30 s to three minutes). A last look after a wait that ended without the server
+  has the same limit (`volume_outage::last_look`); what it leaves is recorded for the volume's next arrival.
 - **No single attempt holds the wait.** Each `attempt_reconnect` gets `OutagePolicy::attempt_timeout` (15 s, under the
   cadence's 30 s step); one that hasn't returned is dropped and counts as still down, and the next tick dials afresh.
   Without it, one SMB handshake that never returned held a copy for the whole budget after the NAS was back (`#406`).

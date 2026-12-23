@@ -20,12 +20,20 @@ use crate::mutation_error::MutationError;
 use crate::outage_slot::OutagePolicy;
 use crate::testing::TestOperations;
 use crate::transfer::outage_volume_test_support::{OutageVolume, RenameDrop};
+use crate::transfer::silent_server_test_support::SilentServer;
 use cmdr_fs::testing::wait_until_async;
-use cmdr_fs::volume::InMemoryVolume;
+use cmdr_fs::volume::{BackendKind, InMemoryVolume};
 use cmdr_operation_log::types::{Initiator, OperationId};
 
+const SECOND: Duration = Duration::from_secs(1);
 const WAIT: Duration = Duration::from_secs(10);
 const CADENCE: &[Duration] = &[Duration::from_millis(10), Duration::from_millis(20)];
+
+/// Lets `time` go by on a cell's paused clock.
+async fn pass(time: Duration) {
+    // allowed-test-sleep: virtual time on a `start_paused` runtime, so nothing really waits.
+    tokio::time::sleep(time).await;
+}
 
 fn outage_state(engine: &TestOperations, budget: Duration) -> Arc<WriteOperationState> {
     Arc::new(
@@ -471,6 +479,54 @@ async fn cancelling_a_managed_rename_while_it_waits_ends_it_at_once() {
         engine.manager().list().is_empty(),
         "the instant op's record went with it"
     );
+}
+
+/// A NAS that stays silent while it reads connected: the rename keeps saying it
+/// waits, also while it's asked again (that hung ask is most of the wait, and the
+/// dialog offers Cancel only while it's said), and a Cancel ends it in seconds.
+#[tokio::test(start_paused = true)]
+async fn a_rename_on_a_silent_server_says_it_waits_and_cancels_at_any_moment() {
+    let engine = TestOperations::new();
+    let inner = InMemoryVolume::new("Testnas");
+    inner.create_file(app_path!("/a.txt"), b"aaa").await.unwrap();
+    let nas = SilentServer::new(BackendKind::Smb, "instant-silent", inner);
+    nas.fall_silent_for(24 * 60 * 60 * SECOND);
+    let op = engine.register_state(
+        "instant-silent",
+        Arc::new(engine.new_operation_state(Duration::from_millis(50))),
+    );
+    let volume: Arc<dyn Volume> = Arc::clone(&nas) as Arc<dyn Volume>;
+    let renaming = rename_riding_out_drops(
+        op.state(),
+        None,
+        &volume,
+        app_path!("/a.txt"),
+        app_path!("/b.txt"),
+        false,
+    );
+    let cancel = async {
+        while op.state().outage.waiting_for().is_none() {
+            pass(Duration::from_millis(10)).await;
+        }
+        for second in 0..200 {
+            assert_eq!(
+                op.state().outage.waiting_for().as_deref(),
+                Some("Testnas"),
+                "second {second}"
+            );
+            pass(SECOND).await;
+        }
+        engine.cancel_write_operation(op.id(), false);
+        tokio::time::Instant::now()
+    };
+
+    let (renamed, cancelled_at) = tokio::join!(renaming, cancel);
+
+    assert!(matches!(renamed, Err(VolumeError::Cancelled(_))), "{renamed:?}");
+    let took = cancelled_at.elapsed();
+    assert!(took <= 6 * SECOND, "the cancel took {took:?}");
+    assert!(nas.inner.exists(app_path!("/a.txt")).await, "nothing moved");
+    assert_eq!(op.state().outage.waiting_for(), None);
 }
 
 /// An engine whose operations report to `sink`, as the app's do.
