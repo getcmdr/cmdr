@@ -31,7 +31,11 @@ struct Extracted {
 
 impl Extracted {
     async fn of(format: LinksFormat, items: &[LinkItem<'_>], picked: &[&str]) -> Self {
-        let scene = Scene::new(format, items);
+        Self::onto(Scene::new(format, items), picked, ConflictResolution::Skip).await
+    }
+
+    /// The archive of `scene`, out onto whatever it already has there.
+    async fn onto(scene: Scene, picked: &[&str], policy: ConflictResolution) -> Self {
         let log = TestOperationLog::new("archive-links-undo");
         let engine = TestOperations::journaling_into(&log);
         let volumes = FakeVolumes::default();
@@ -52,9 +56,7 @@ impl Extracted {
             picked.len() as u64,
         );
         let events = Arc::new(CollectorEventSink::new());
-        let result = scene
-            .copy_as(OP, picked, scene.disk(), ConflictResolution::Skip, &state, events)
-            .await;
+        let result = scene.copy_as(OP, picked, scene.disk(), policy, &state, events).await;
         result.as_ref().expect("the extract finishes");
         journal::finalize_op(state.scope(), OpKind::Copy, journal::execution_status_from_error(None));
         Self {
@@ -113,6 +115,28 @@ async fn undoing_an_extract_takes_its_links_and_nothing_behind_them() {
             assert_eq!(left, [], "{format:?}: all of it is gone");
         }
         assert_eq!(extracted.scene.around(), around, "{format:?} reached outside");
+    }
+}
+
+/// A link kept beside a taken name: its row still names the link it came from, or the undo would
+/// look for an original that never was and leave the link behind.
+#[tokio::test]
+async fn undoing_an_extract_takes_a_link_that_landed_under_another_name() {
+    for format in [LinksFormat::Zip, LinksFormat::TarGz] {
+        let scene = Scene::new(format, APP);
+        std::fs::create_dir(scene.out("app")).expect("a folder");
+        std::fs::write(scene.out("app/current"), "mine").expect("a file");
+        std::fs::write(scene.out("alone"), "mine").expect("a file");
+        let before = tree(&scene.out(""));
+        let extracted = Extracted::onto(scene, &["app", "alone"], ConflictResolution::Rename).await;
+        let landed = tree(&extracted.scene.out(""));
+        let links = landed.iter().filter(|(_, target)| target.is_some()).count();
+        assert_eq!(links, 3, "{format:?}: {landed:?}");
+
+        let report = extracted.undo().await;
+
+        assert_eq!(report.skipped, 0, "{format:?}: {report:?}");
+        assert_eq!(tree(&extracted.scene.out("")), before, "{format:?}: as it was");
     }
 }
 

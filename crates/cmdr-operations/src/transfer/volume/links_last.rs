@@ -463,6 +463,12 @@ impl LinkPass<'_> {
             kind,
         } = source;
         let made = std::mem::take(&mut *created.files.lock_ignore_poison());
+        // A link picked on its own is its source whole, so its row says where it really landed
+        // (`link (1)` beside a taken name), as a picked file's does.
+        let landed_at = match (&kind, made.first()) {
+            (HeldKind::Link { .. }, Some(link)) => link.path.clone(),
+            _ => landed_at,
+        };
         if let Some((source_id, dest_id)) = self.journal_volumes.as_ref()
             && !made.is_empty()
         {
