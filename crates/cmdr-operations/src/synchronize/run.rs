@@ -293,6 +293,13 @@ impl Runner {
         }
     }
 
+    /// A state for something the run itself puts on `side`: a record of it names the volume it's
+    /// on, which the run's own state has two of.
+    fn state_writing_to(&self, side: SyncSide) -> Arc<WriteOperationState> {
+        let (from, to) = (self.volume_id(side.other()).into(), self.volume_id(side).into());
+        Arc::new(WriteOperationState::child_of(&self.state).with_journal_volumes(from, to))
+    }
+
     /// The run's own progress frame, between parts.
     fn tick(&self, phase: WriteOperationPhase) {
         let frame = self.rebase.lock_ignore_poison().frame(&self.id, phase);

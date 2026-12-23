@@ -31,6 +31,7 @@ use super::super::super::state::{ScanResult, WriteOperationState};
 use super::super::super::types::WriteOperationError;
 use super::super::staged_write::{StagedWrite, WriteStaging, announce_app_on};
 use super::super::volume_outage::through_outages;
+use super::cleanup::clean_abandoned_staged_writes;
 use super::listed_name::{ListedName, listed_path};
 use super::transfer_error::{AtPath, FailureCause, PathRole, PathedVolumeError, failed_path_text};
 use super::unreached_rows::take_out_unreached;
@@ -369,6 +370,10 @@ pub(super) fn not_held(link: &AppPath) -> PathedVolumeError {
 /// READ is the `Err` the copy would stop on, met while the old entry still stands. A
 /// walk ends at the first file or link that lands (nothing after it is opened), and a stopped operation answers `None`: its
 /// caller checks for that before it clears anything.
+///
+/// `state` is the caller's for this question alone, and names both volumes: a scratch link it made
+/// is recorded under it, so one the destination wouldn't let go of is asked about again here, then
+/// in the background, and after a crash by the sweep.
 pub(crate) async fn copy_would_land_nothing(
     state: &Arc<WriteOperationState>,
     source_volume: &Arc<dyn Volume>,
@@ -379,9 +384,9 @@ pub(crate) async fn copy_would_land_nothing(
     others: OtherCopies,
 ) -> Result<Option<SkipReason>, WriteOperationError> {
     let below_place = landing.names().count().saturating_sub(place.names().count());
-    nothing_to_land(state, source_volume, source, dest_volume, (place, below_place), others)
-        .await
-        .map_err(PathedVolumeError::into_write_error)
+    let nothing = nothing_to_land(state, source_volume, source, dest_volume, (place, below_place), others).await;
+    clean_abandoned_staged_writes(dest_volume, state, None).await;
+    nothing.map_err(PathedVolumeError::into_write_error)
 }
 
 /// Whether the link at `link` leads to a folder it sits in, by the rule a walk that met it would

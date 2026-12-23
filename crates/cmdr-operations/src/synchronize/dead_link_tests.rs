@@ -10,15 +10,17 @@ use std::sync::Arc;
 
 use cmdr_fs::app_path::{AppName, PathArithmetic};
 use cmdr_fs::ignore_poison::IgnorePoison;
-use cmdr_fs::testing::symlink;
+use cmdr_fs::testing::{TestDir, symlink};
 use cmdr_fs::volume::VolumeError;
-use cmdr_operation_log::types::SkipReason;
+use cmdr_operation_log::types::{OperationId, SkipReason};
 
 use super::staged_volume_test_support::StagedVolume;
 use super::test_support::{Rig, both_on_this_machine, in_replacement, reasons, settled, verdict_for, verdicts};
 use super::{SyncDeleteHow, SyncSide, SyncStep};
 use crate::event_sinks::CollectorEventSink;
+use crate::in_flight_temps::Ledger;
 use crate::target_binding::TargetExpectation;
+use crate::testing::TestOperations;
 use crate::types::SourceItemOutcome;
 
 use SyncSide::{Left, Right};
@@ -293,6 +295,101 @@ async fn a_target_that_goes_during_the_run_keeps_the_real_entry() {
 
         std::fs::remove_file(rig.native(Right, "first.txt")).expect("the plain copy landed");
         assert_stayed(&rig, &events, ("x", &only_copy), (count, SkipReason::BrokenLink), &what).await;
+    }
+}
+
+/// The scratch link that answers for a new place, and the one that proves the drive holds links, are
+/// gone by the run's end also when the drive turned a delete down.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_scratch_link_the_drive_would_not_remove_at_once_still_goes() {
+    for nth in 1..=SCRATCH_LINKS {
+        let mut rig = at_two_depths().await;
+        rig.file(Left, "real/new.jpg", b"new").await;
+        link(&rig, rig.native(Left, "real"), "x");
+        let only_copy = old_entry(&rig, "x", true).await;
+        let steps = replacing(&rig, "x", &only_copy, &SyncDeleteHow::Permanent, &["x"]).await;
+        let refused = VolumeError::FileInUse("the scratch link".into());
+        let drive = Arc::new(StagedVolume::over(Arc::clone(&rig.right)).failing_scratch_delete(nth, refused));
+        rig.right = Arc::clone(&drive) as _;
+        rig.engine.volumes().register("right", Arc::clone(&rig.right));
+
+        let (events, _) = rig.run(steps).await;
+
+        drive.reached().await;
+        completed(&events, &format!("scratch link {nth}"));
+        assert_eq!(names(&rig), ["x"], "scratch link {nth}: nothing else is there");
+    }
+}
+
+/// The person cancels while a scratch link stands beside the old entry: it goes, and the entry stays.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_cancel_while_a_scratch_link_stands_leaves_only_the_old_entry() {
+    for how in routes() {
+        for nth in 1..=SCRATCH_LINKS {
+            let what = format!("scratch link {nth}, {how:?}");
+            let mut rig = at_two_depths().await;
+            rig.file(Left, "real/new.jpg", b"new").await;
+            link(&rig, rig.native(Left, "real"), "x");
+            let only_copy = old_entry(&rig, "x", true).await;
+            let steps = replacing(&rig, "x", &only_copy, &how, &["x"]).await;
+            let drive = Arc::new(StagedVolume::over(Arc::clone(&rig.right)).holding_scratch_delete(nth));
+            rig.right = Arc::clone(&drive) as _;
+            rig.engine.volumes().register("right", Arc::clone(&rig.right));
+            let (events, started) = rig.start(steps).await;
+            drive.reached().await;
+
+            let id = OperationId::from_wire(started.operation_id);
+            rig.engine.cancel_write_operation(&id, false);
+            drive.release();
+            settled(&events).await;
+
+            assert_eq!(events.cancelled.lock_ignore_poison().len(), 1, "{what}");
+            assert_eq!(names(&rig), ["x"], "{what}: nothing else is there");
+            assert_eq!(
+                rig.read(Right, &only_copy).await.as_deref(),
+                Some(&b"the only copy"[..]),
+                "{what}"
+            );
+        }
+    }
+}
+
+/// How many links one replacement by a link makes on the other side before the old entry goes.
+const SCRATCH_LINKS: usize = 3;
+
+/// The process dies while a scratch link stands beside the old entry. The next launch takes it
+/// away, and never what it leads to.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_scratch_link_a_crash_left_behind_goes_at_the_next_launch() {
+    for nth in 1..=SCRATCH_LINKS {
+        let what = format!("scratch link {nth}");
+        let mut rig = at_two_depths().await;
+        rig.file(Left, "real/new.jpg", b"new").await;
+        link(&rig, rig.native(Left, "real"), "x");
+        let only_copy = old_entry(&rig, "x", true).await;
+        let steps = replacing(&rig, "x", &only_copy, &SyncDeleteHow::Permanent, &["x"]).await;
+        let data_dir = TestDir::new("synchronize_scratch_link");
+        let ledger = rig.engine.stores().ledger().clone();
+        let _ = ledger.launch_in(&data_dir, &rig.engine).wait();
+        let plain = Arc::clone(&rig.right);
+        let drive = Arc::new(StagedVolume::over(Arc::clone(&plain)).holding_scratch_delete(nth));
+        rig.right = Arc::clone(&drive) as _;
+        rig.engine.volumes().register("right", Arc::clone(&rig.right));
+        let _ = rig.start(steps).await;
+        drive.reached().await;
+        ledger.die();
+        assert_eq!(names(&rig).len(), 2, "{what}: it stands beside the old entry");
+
+        let next = TestOperations::new();
+        next.volumes().register("right", plain);
+        let _ = Ledger::for_test().launch_in(&data_dir, &next).wait();
+
+        assert_eq!(names(&rig), ["x"], "{what}");
+        assert_eq!(
+            rig.read(Right, &only_copy).await.as_deref(),
+            Some(&b"the only copy"[..])
+        );
+        assert_eq!(rig.read(Left, "real/new.jpg").await.as_deref(), Some(&b"new"[..]));
     }
 }
 

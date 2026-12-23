@@ -49,6 +49,7 @@ impl Runner {
         let mut why = SkipReason::Drift;
         for batch in batches {
             let (source, dest) = (self.volume(batch.from), self.volume(batch.from.other()));
+            let state = self.state_writing_to(batch.from.other());
             for item in batch.items.iter().filter(|i| i.replacement.as_ref() == Some(unit)) {
                 if self.state.stop_or_park_async().await {
                     return Err(Ending::Cancelled);
@@ -60,9 +61,7 @@ impl Runner {
                     }
                     continue;
                 }
-                match copy_would_land_nothing(&self.state, source, &item.source, dest, unit, &item.landing, others)
-                    .await
-                {
+                match copy_would_land_nothing(&state, source, &item.source, dest, unit, &item.landing, others).await {
                     Ok(Some(reason)) => why = reason,
                     Ok(None) => return Ok(None),
                     Err(WriteOperationError::Cancelled { .. }) => return Err(Ending::Cancelled),
