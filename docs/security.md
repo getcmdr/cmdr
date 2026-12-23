@@ -597,8 +597,8 @@ local socket. There's no port, no token on disk, and no web page can reach it. M
   entitlement outside debug and E2E, and a Linux session with no Secret Service, have no store: grants are off and the
   person is told once. The backend is chosen by the running code's own entitlements, never by an error, and a store that
   can't be read or verified grants nothing.
-- **Release builds drop the HTTP door** (`mcp::HTTP_DOOR`): the only TCP bind refuses, and `mcp.port` / `mcp.token` are
-  never written. Debug and `playwright-e2e` builds keep it for our own tooling.
+- **Release builds drop the HTTP door** (`mcp::server::HTTP_DOOR`): the only TCP bind refuses, and `mcp.port` /
+  `mcp.token` are never written. Debug and `playwright-e2e` builds keep it for our own tooling.
 
 ## MCP direct mode
 

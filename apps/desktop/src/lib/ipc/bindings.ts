@@ -22691,7 +22691,7 @@ export type PlatformCapabilities = {
    */
   cpuDiagnostics: boolean
   /**
-   *  This build carries the MCP server's HTTP door (debug and E2E builds, `mcp::HTTP_DOOR`), so
+   *  This build carries the MCP server's HTTP door (debug and E2E builds, `test_mode::E2E_HONORED`), so
    *  its switch and port setting exist. Release builds reach agents through the socket alone.
    */
   mcpHttpDoor: boolean

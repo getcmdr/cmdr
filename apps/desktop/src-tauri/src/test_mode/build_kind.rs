@@ -4,5 +4,5 @@
 /// (`mcp::config`). Every variable is readable in every build, so a release build ignoring them is
 /// what keeps an environment variable from being a way past a person. The same guard as
 /// `secrets::PLAINTEXT_OVERRIDE_HONORED`. It's also whether the build carries the HTTP door
-/// (`mcp::HTTP_DOOR`): one constant, one value, so the two can't drift.
+/// (`mcp::server::HTTP_DOOR`): one constant, one value, so the two can't drift.
 pub(crate) const E2E_HONORED: bool = cfg!(any(debug_assertions, feature = "playwright-e2e"));
