@@ -3130,3 +3130,11 @@ mapped view. `prepare()` (the crash reporter's setup calls it) installs a vector
   4,096 slots.
 - **`prepare` must run before the first map.** A view made earlier is an ordinary one. The app's crash reporter runs at
   startup, long before a repo opens; a test calls `install_test_handler` first.
+
+**Tests and evidence.** `view_table_test.rs` runs the table's decisions on every host. `windows_test.rs` runs the real
+calls: maps of lengths around a page and an allocation unit, a view swapped for zeros, three readers of 200 views losing
+their file while two threads allocate, and child processes that must still die of `EXCEPTION_ACCESS_VIOLATION`. Its
+`on_a_pulled_drive` cells detach a virtual disk (`testing::detachable_disk`, `diskpart`) under a mapped file: a view of
+ours read as 8 MiB of zeros, and an ordinary view of the same file ended its process with `EXCEPTION_IN_PAGE_ERROR`.
+(Verified on Windows Server 2025 build 26100, CI run 51389860909, 2026-12-23. Not yet run on Windows 10, nor with a USB
+drive.) Without an administrator's token those cells skip themselves; on CI they fail instead.
