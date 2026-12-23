@@ -39,17 +39,25 @@ use super::source::{ArchiveByteSource, SourceRangeReader};
 use super::tar_input::{Member, TarInput, open_archive};
 use super::tar_links::{self, HardLink, Pass, WantedFile, passes};
 use super::tar_pax::PaxRecords;
+use super::tar_sparse::{SegmentBudget, SparseMap, unpacked};
 use crate::apple_double;
 
-/// One tar member's read handle: where its data lives.
+/// One tar member's read handle. A hard link has its target's.
 pub(super) struct TarMember {
+    pub(super) data: Result<Stored, Unreadable>,
+}
+
+/// Where a member's data lives.
+#[derive(Clone)]
+pub(super) struct Stored {
     /// Byte offset of the member's DATA. For a plain `.tar` this is a real file
     /// offset (used for the random-access read). For a compressed tar it's the
     /// offset in the DECOMPRESSED stream, which the prefix decode matches the
     /// member by: unique per member, so the later of two same-named members (the
     /// one the tree keeps) is the one served, where a name match finds the first.
-    /// A hard link has its target's.
-    pub(super) data_offset: Result<u64, Unreadable>,
+    pub(super) offset: u64,
+    /// Where a sparse file's stored bytes go. Without one the data is the file.
+    sparse: Option<Arc<SparseMap>>,
 }
 
 /// Why a member that's listed has no contents to give: it lists with no size, and
@@ -61,6 +69,8 @@ pub(super) enum Unreadable {
     /// Its pax header has a record that can't be read, which may have said
     /// anything about it.
     DamagedRecords,
+    /// A sparse file whose map can't be read, or doesn't add up.
+    DamagedMap,
     /// The rest of a file that starts in another volume of a multi-volume tar.
     Continued,
 }
@@ -74,12 +84,20 @@ impl From<Unreadable> for ArchiveError {
     fn from(why: Unreadable) -> Self {
         let what = match why {
             Unreadable::LeadsNowhere => "a hard link whose target isn't an earlier file of the archive",
+            Unreadable::DamagedMap => "a sparse file whose map of what goes where doesn't add up",
             Unreadable::Continued => "a file that starts in another volume of the archive",
             Unreadable::DamagedRecords => "a pax header holds a record that can't be read",
         };
         ArchiveError::Corrupt(what.to_string())
     }
 }
+
+/// The maps of a one-pass extract's sparse files, by data offset.
+type SparseMaps = HashMap<u64, Arc<SparseMap>>;
+
+/// The record that names a sparse file, whose `path` may be a made-up one
+/// (`d/GNUSparseFile.1234/name`) for tools that don't know sparse files.
+const SPARSE_NAME: &str = "GNU.sparse.name";
 
 /// The tar entry store: the outer codec plus each file's read handle.
 pub(super) struct TarStore {
@@ -100,7 +118,7 @@ impl TarStore {
         let wanted = by_path.into_iter().filter_map(|at| {
             let (path, size) = files[at];
             Some(WantedFile {
-                data_offset: self.members.get(path)?.data_offset.ok()?,
+                data_offset: self.members.get(path)?.data.as_ref().ok()?.offset,
                 size,
                 file: at,
             })
@@ -113,13 +131,13 @@ impl TarStore {
         positions
     }
 
-    /// Where the data of `inner` starts, or why it has none.
-    pub(super) fn data_offset(&self, inner: &str) -> Result<u64, ArchiveError> {
+    /// Where the data of `inner` is, or why it has none.
+    pub(super) fn data(&self, inner: &str) -> Result<&Stored, ArchiveError> {
         let member = self
             .members
             .get(inner)
             .ok_or_else(|| ArchiveError::NotFound(inner.to_string()))?;
-        member.data_offset.map_err(ArchiveError::from)
+        member.data.as_ref().map_err(|why| ArchiveError::from(*why))
     }
 
     /// The one-pass producer for `wanted` (sanitized path → member), each matched
@@ -136,11 +154,16 @@ impl TarStore {
         let mut members: Vec<SubtreeMember> = wanted.into_values().collect();
         // The order `stream_positions` promises for names of one file.
         members.sort_by(|a, b| a.inner_path.cmp(&b.inner_path));
+        let mut maps: SparseMaps = HashMap::new();
         let wanted: Result<Vec<WantedFile<SubtreeMember>>, ArchiveError> = members
             .into_iter()
             .map(|member| {
+                let data = self.data(&member.inner_path)?;
+                if let Some(map) = &data.sparse {
+                    maps.insert(data.offset, Arc::clone(map));
+                }
                 Ok(WantedFile {
-                    data_offset: self.data_offset(&member.inner_path)?,
+                    data_offset: data.offset,
                     size: member.size,
                     file: member,
                 })
@@ -149,7 +172,7 @@ impl TarStore {
         drop(runtime.spawn_blocking(move || match wanted {
             Ok(wanted) => {
                 for pass in passes(wanted) {
-                    if stream_pass(&source, codec, pass, &tx).is_break() {
+                    if stream_pass(&source, codec, pass, &maps, &tx).is_break() {
                         return;
                     }
                 }
@@ -169,16 +192,17 @@ impl TarStore {
         source: Arc<dyn ArchiveByteSource>,
         runtime: &Runtime,
     ) -> Result<ArchiveEntryReader, ArchiveError> {
-        let offset = self.data_offset(inner)?;
+        let data = self.data(inner)?.clone();
         match self.codec {
             TarCodec::Plain => Ok(ArchiveEntryReader::spawn_with(runtime, Some(total), move |tx| {
-                let range = SourceRangeReader::new(source, offset, total);
-                pump_read(range, &tx, Some(total), ArchiveError::from);
+                let stored = data.sparse.as_ref().map_or(total, |map| map.stored());
+                let range = SourceRangeReader::new(source, data.offset, stored);
+                pump_read(unpacked(range, data.sparse), &tx, Some(total), ArchiveError::from);
             })),
             codec => {
                 let target = inner.to_string();
                 Ok(ArchiveEntryReader::spawn_with(runtime, Some(total), move |tx| {
-                    stream_compressed_member(source, codec, &target, offset, total, &tx);
+                    stream_compressed_member(source, codec, &target, data, total, &tx);
                 }))
             }
         }
@@ -199,10 +223,15 @@ pub(super) fn parse(
     let mut xattr_budget = XattrBudget::for_archive();
     let mut undecoded: Vec<UndecodedName> = Vec::new();
     let mut links: Vec<HardLink> = Vec::new();
+    let mut segments = SegmentBudget::for_archive();
 
     let mut entries = archive.entries().map_err(|err| input.faults.classify(err))?;
     while let Some(member) = input.next_member(&mut entries) {
-        let Member { mut entry, records } = member?;
+        let Member {
+            mut entry,
+            records,
+            sparse,
+        } = member?;
         let entry_type = entry.header().entry_type();
 
         // pax/GNU extension headers are metadata the `tar` crate folds into the
@@ -218,13 +247,16 @@ pub(super) fn parse(
         }
 
         let xattrs = pax_xattrs(&records, &mut xattr_budget);
-        let entry_size = entry.size();
+        let stored_size = entry.size();
         let header = entry.header();
 
         // The stand-in for a name that isn't UTF-8 keeps every ASCII byte in
         // place, which is all the trailing `/` and `._` checks below look at;
         // `decode_names` replaces it once the scan has seen every name.
-        let path = records.get("path").map_or_else(|| entry.path_bytes(), Cow::Borrowed);
+        let path = records
+            .get(SPARSE_NAME)
+            .or(records.get("path"))
+            .map_or_else(|| entry.path_bytes(), Cow::Borrowed);
         let name = if path.len() > MAX_ENTRY_PATH_BYTES {
             // The sanitizer quarantines it by its length: hold enough to be too
             // long, not the whole name, and leave it out of the encoding's vote.
@@ -255,34 +287,48 @@ pub(super) fn parse(
         // browsable file: special files carry no data (size 0), and a hard link
         // gets its target's once the scan has seen every entry.
         let is_dir = !is_symlink && !is_link && (entry_type.is_dir() || name.ends_with('/'));
-        let size = if is_dir { 0 } else { entry_size };
         let modified = header.mtime().ok().and_then(|m| i64::try_from(m).ok());
         // Every tar header carries a mode field; a header too damaged to parse
         // one answers `None` rather than a plausible default. Only the low nine
         // bits travel — setuid/setgid/sticky out of an untrusted archive are
         // never worth carrying.
         let mode = header.mode().ok().map(|m| m & 0o777).filter(|m| *m != 0);
-        let data_offset = if records.is_damaged() && !is_dir {
-            Err(Unreadable::DamagedRecords)
-        } else if entry_type.as_byte() == GNU_CONTINUED {
-            Err(Unreadable::Continued)
-        } else {
-            Ok(entry.raw_file_position())
+        let offset = entry.raw_file_position();
+        let map = match sparse {
+            Some(headers) if !is_dir => Some(headers.read_map(stored_size, &mut entry, &mut segments)?.map(Arc::new)),
+            _ => None,
         };
+        let size = match &map {
+            Some(Some(map)) => map.size(),
+            _ if is_dir => 0,
+            _ => stored_size,
+        };
+        let data = match map {
+            _ if is_dir => Ok(None),
+            _ if records.is_damaged() => Err(Unreadable::DamagedRecords),
+            _ if entry_type.as_byte() == GNU_CONTINUED => Err(Unreadable::Continued),
+            Some(None) => Err(Unreadable::DamagedMap),
+            Some(map) => Ok(map),
+            None => Ok(None),
+        }
+        .map(|sparse| Stored { offset, sparse });
         // A forward scan can't come back for a `._name`'s bytes, so a possible
-        // sidecar is read as it passes; the index decides whether it pairs.
-        let sidecar_xattrs = (!is_dir && !is_symlink && apple_double::sibling_sidecar_target(&name).is_some())
-            .then(|| sidecar_xattrs(&mut entry, size, &mut xattr_budget))
-            .flatten();
+        // sidecar is read as it passes; the index decides whether it pairs. A few KB
+        // of metadata is never sparse.
+        let is_whole = data.as_ref().is_ok_and(|data| data.sparse.is_none());
+        let sidecar_xattrs =
+            (!is_dir && !is_symlink && is_whole && apple_double::sibling_sidecar_target(&name).is_some())
+                .then(|| sidecar_xattrs(&mut entry, size, &mut xattr_budget))
+                .flatten();
 
         out.push((
             RawEntry {
                 name,
                 is_dir,
                 is_symlink,
-                size: data_offset.is_ok().then_some(size),
-                // Tar stores no compressed per-entry size; report the plain size.
-                compressed_size: size,
+                size: data.is_ok().then_some(size),
+                // Tar stores no compressed per-entry size; report what it holds.
+                compressed_size: if is_dir { 0 } else { stored_size },
                 modified,
                 // Tar has no per-entry encryption.
                 encrypted: false,
@@ -290,7 +336,7 @@ pub(super) fn parse(
                 xattrs,
                 sidecar_xattrs,
             },
-            TarMember { data_offset },
+            TarMember { data },
         ));
 
         // Bound the index the same way the tree builder bounds nodes: a tar with
@@ -344,22 +390,27 @@ fn sidecar_xattrs(entry: &mut impl Read, size: u64, budget: &mut XattrBudget) ->
     Some(budget.keep(apple_double::parse(&bytes)))
 }
 
-/// Prefix-decodes a compressed tar to the member `target` whose data starts at
-/// `offset` in the decoded stream, and streams its bytes. O(prefix): everything
+/// Prefix-decodes a compressed tar to the member `target` whose data is at `data`
+/// in the decoded stream, and streams its bytes. O(prefix): everything
 /// before the member is decompressed and discarded.
 fn stream_compressed_member(
     source: Arc<dyn ArchiveByteSource>,
     codec: TarCodec,
     target: &str,
-    offset: u64,
+    data: Stored,
     total: u64,
     tx: &ChunkTx,
 ) {
     let walked = for_each_member(source, codec, |entry| {
-        if entry.raw_file_position() != offset {
+        if entry.raw_file_position() != data.offset {
             return skip_unless_closed(entry, || tx.is_closed(), |err| tx.send_err(err));
         }
-        pump_read(entry, tx, Some(total), ArchiveError::from);
+        pump_read(
+            unpacked(entry, data.sparse.clone()),
+            tx,
+            Some(total),
+            ArchiveError::from,
+        );
         ControlFlow::Break(())
     });
     match walked {
@@ -420,6 +471,7 @@ fn stream_pass(
     source: &Arc<dyn ArchiveByteSource>,
     codec: TarCodec,
     mut wanted: Pass<SubtreeMember>,
+    maps: &SparseMaps,
     tx: &SubtreeTx,
 ) -> ControlFlow<()> {
     if wanted.is_empty() {
@@ -429,13 +481,15 @@ fn stream_pass(
     let walked = for_each_member(Arc::clone(source), codec, |entry| {
         // By offset, so a name stored twice serves the member the tree kept,
         // once. A quarantined entry is never wanted (it isn't in the tree).
-        served = match wanted.remove(&entry.raw_file_position()) {
+        let offset = entry.raw_file_position();
+        let map = maps.get(&offset).cloned();
+        served = match wanted.remove(&offset) {
             // Not in the subtree: skip, still one forward pass, pulsing per
             // dropped chunk.
             None => skip_unless_closed(entry, || !tx.pulse(), |err| tx.send_err(err)),
             Some(names) => match <[SubtreeMember; 1]>::try_from(names) {
-                Ok([member]) => stream_member(entry, member, wanted.is_empty(), tx),
-                Err(names) => stream_repeated(entry, names, tx),
+                Ok([member]) => stream_member(entry, map, member, wanted.is_empty(), tx),
+                Err(names) => stream_repeated(unpacked(entry, map), names, tx),
             },
         };
         if wanted.is_empty() {
@@ -450,14 +504,21 @@ fn stream_pass(
     served
 }
 
-/// Streams `entry`'s data as `member`. `is_last` when nothing after it is wanted.
-fn stream_member(entry: &mut impl Read, member: SubtreeMember, is_last: bool, tx: &SubtreeTx) -> ControlFlow<()> {
+/// Streams `entry`'s data, with its holes back by `map`, as `member`. `is_last`
+/// when nothing after it is wanted.
+fn stream_member(
+    entry: &mut impl Read,
+    map: Option<Arc<SparseMap>>,
+    member: SubtreeMember,
+    is_last: bool,
+    tx: &SubtreeTx,
+) -> ControlFlow<()> {
     let size = member.size;
     if !tx.send_member(member) {
         return ControlFlow::Break(()); // consumer gone: stop decoding
     }
     if let Err(err) = pump_chunks(
-        &mut *entry,
+        unpacked(&mut *entry, map),
         Some(size),
         |chunk| tx.send_chunk(chunk),
         ArchiveError::from,
@@ -469,7 +530,8 @@ fn stream_member(entry: &mut impl Read, member: SubtreeMember, is_last: bool, tx
         Delivery::Gone => ControlFlow::Break(()),
         // Nothing past it is wanted: stop here, rather than decode its rest.
         Delivery::Released if is_last => ControlFlow::Continue(()),
-        // A compressed stream can't seek: decode its rest and drop it.
+        // A compressed stream can't seek: decode its rest and drop it. The stored
+        // rest: a hole costs nothing to pass over.
         Delivery::Released => skip_unless_closed(entry, || !tx.pulse(), |err| tx.send_err(err)),
         // A tar member carries no checksum of its own; the codec's frame
         // checks ran as its bytes decoded.
@@ -477,12 +539,12 @@ fn stream_member(entry: &mut impl Read, member: SubtreeMember, is_last: bool, tx
     }
 }
 
-/// Sends `entry`'s data once as each of `names`, out of memory: `passes` puts
+/// Sends `data` once as each of `names`, out of memory: `passes` puts
 /// only files of up to `tar_links::MAX_REPEATED_BYTES` in one pass more than once.
-fn stream_repeated(entry: &mut impl Read, names: Vec<SubtreeMember>, tx: &SubtreeTx) -> ControlFlow<()> {
+fn stream_repeated(contents: impl Read, names: Vec<SubtreeMember>, tx: &SubtreeTx) -> ControlFlow<()> {
     let mut data: Vec<u8> = Vec::new();
     let size = names.first().map_or(0, |member| member.size);
-    let read = entry.take(size).read_to_end(&mut data);
+    let read = contents.take(size).read_to_end(&mut data);
     for member in names {
         if !tx.send_member(member) {
             return ControlFlow::Break(());

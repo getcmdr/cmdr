@@ -1,8 +1,8 @@
 //! What the `tar` parser reads: the decoded stream, walked header by header
 //! ahead of it, so that what a header says is settled before the parser takes it
 //! at its word. Pax records are read here and hidden from it ([`super::tar_pax`]
-//! has why), each member's size is written into its header, and its metadata is
-//! held to a limit.
+//! has why), so are GNU sparse headers, each member's size is written into its
+//! header, and its metadata is held to a limit.
 
 use std::collections::VecDeque;
 use std::io::{self, Read};
@@ -15,6 +15,7 @@ use super::error::ArchiveError;
 use super::format::{TarCodec, open_tar_decoder};
 use super::source::{ArchiveByteSource, SourceReader};
 use super::tar_pax::{Malformed, PaxRecords};
+use super::tar_sparse::{GnuMap, SparseHeaders};
 
 /// The most a tar may put between one member's data and the next's: the headers,
 /// long-name, long-link, and pax records of one member, which are read whole
@@ -36,8 +37,15 @@ const BLOCK: usize = 512;
 /// The magic of GNU tar's own headers, version included.
 const GNU_MAGIC: &[u8; 8] = b"ustar  \0";
 
-/// What the pax header in front of a member said, handed over with the member.
-type Handover = Arc<Mutex<PaxRecords>>;
+/// What a member's headers said beyond what its entry can tell.
+#[derive(Default)]
+struct Said {
+    records: PaxRecords,
+    sparse: Option<SparseHeaders>,
+}
+
+/// It, from the input to the parser's side.
+type Handover = Arc<Mutex<Said>>;
 
 /// The `tar` parser's input: the decoded stream, tapped, with each header set
 /// right before it's handed out. It passes on as many bytes as it reads, so the
@@ -171,16 +179,24 @@ impl TarInput {
         } else {
             claimed
         };
-        header.set_size(size);
-        header.set_cksum();
-        let is_extended = kind.is_gnu_sparse() && header.as_gnu().is_some_and(tar::GnuHeader::is_extended);
-        self.hand_out(header);
-        if is_extended {
-            self.pass_sparse_headers()?;
+        let mut stored = size;
+        let sparse = if kind.is_gnu_sparse() {
+            let map = self.settle_gnu_map(&header)?;
+            // To the parser, a regular file whose data starts with the rest of the map.
+            header.set_entry_type(tar::EntryType::Regular);
+            stored = size.checked_add(map.preamble()).ok_or_else(|| damaged(Malformed))?;
+            Some(map)
+        } else {
+            SparseHeaders::in_pax(&records)
+        };
+        if sparse.is_some() || header.entry_size().ok() != Some(stored) {
+            header.set_size(stored);
+            header.set_cksum();
         }
-        self.passing = padded(size)?;
+        self.hand_out(header);
+        self.passing = padded(stored)?;
         self.metadata_left = MAX_MEMBER_METADATA_BYTES;
-        *self.handover.lock_ignore_poison() = records;
+        *self.handover.lock_ignore_poison() = Said { records, sparse };
         Ok(())
     }
 
@@ -198,20 +214,29 @@ impl TarInput {
         Ok(self.header_at(0).is_none() && (self.is_pax || !ends_here))
     }
 
-    /// Passes on the headers that carry the rest of a GNU sparse file's map,
-    /// which come before its data and outside its size.
-    fn pass_sparse_headers(&mut self) -> io::Result<()> {
-        loop {
+    /// The map of the GNU sparse file whose header was read last. Its header has
+    /// room for four pieces, and says when a block with more follows, which may
+    /// say so again. Those blocks stay ahead: they're the start of its data.
+    fn settle_gnu_map(&mut self, header: &tar::Header) -> io::Result<SparseHeaders> {
+        let Some(gnu) = header.as_gnu() else {
+            return Ok(SparseHeaders::unreadable());
+        };
+        let mut map = GnuMap::new(gnu);
+        let mut has_more = gnu.is_extended();
+        let mut blocks = 0;
+        while has_more {
             self.spend(BLOCK as u64)?;
-            self.look(1)?;
-            let len = self.ahead.len().min(BLOCK);
-            let block: Vec<u8> = self.ahead.drain(..len).collect();
-            self.ready.extend(&block);
-            // Where the block says another one follows.
-            if block.get(504).is_none_or(|more| *more != 1) {
-                return Ok(());
+            self.look(blocks + 1)?;
+            let mut more = tar::GnuExtSparseHeader::new();
+            let mut ahead = self.ahead.iter().skip(blocks * BLOCK);
+            for slot in more.as_mut_bytes() {
+                *slot = *ahead.next().ok_or(io::ErrorKind::UnexpectedEof)?;
             }
+            map.add(&more.sparse);
+            has_more = more.is_extended();
+            blocks += 1;
         }
+        Ok(map.finish((blocks * BLOCK) as u64))
     }
 
     /// Puts `header` in place of the one that was read last.
@@ -248,26 +273,24 @@ impl TarInput {
 
     /// The block `index` blocks ahead, when it's a header whose checksum holds,
     /// summed as unsigned bytes or, like some old writers did, as signed ones.
-    fn header_at(&self, index: usize) -> Option<tar::Header> {
-        let mut bytes = [0u8; BLOCK];
-        let mut ahead = self.ahead.iter().skip(index * BLOCK);
-        for slot in &mut bytes {
-            *slot = *ahead.next()?;
-        }
-        let header = tar::Header::from_byte_slice(&bytes).clone();
+    fn header_at(&mut self, index: usize) -> Option<tar::Header> {
+        let bytes = self
+            .ahead
+            .make_contiguous()
+            .get(index * BLOCK..)?
+            .first_chunk::<BLOCK>()?;
+        let header = tar::Header::from_byte_slice(bytes);
         let claimed = i64::from(header.cksum().ok()?);
-        let summed = |of: fn(u8) -> i64| {
-            let checksum_field = 148..156;
-            let sum: i64 = bytes
-                .iter()
-                .enumerate()
-                .filter(|(at, _)| !checksum_field.contains(at))
-                .map(|(_, byte)| of(*byte))
-                .sum();
-            sum + 8 * i64::from(b' ')
+        let checksum_field = 148..156;
+        let (before, after) = (&bytes[..checksum_field.start], &bytes[checksum_field.end..]);
+        let blanks = 8 * i64::from(b' ');
+        let unsigned: i64 = before.iter().chain(after).map(|byte| i64::from(*byte)).sum();
+        let signed = || -> i64 {
+            let signed = before.iter().chain(after).map(|byte| i64::from(byte.cast_signed()));
+            signed.sum()
         };
-        let holds = claimed == summed(i64::from) || claimed == summed(|byte| i64::from(byte.cast_signed()));
-        holds.then_some(header)
+        let holds = claimed == unsigned + blanks || claimed == signed() + blanks;
+        holds.then(|| header.clone())
     }
 }
 
@@ -277,17 +300,18 @@ fn has_no_data(kind: tar::EntryType) -> bool {
     kind.is_symlink() || kind.is_character_special() || kind.is_block_special() || kind.is_dir() || kind.is_fifo()
 }
 
-/// The size field of `header`. GNU tar's binary form holds more than a file can
-/// have, and the `tar` crate reads only its low eight bytes, so one that says more
-/// is damage here, as `tar -x` has it.
+/// The size field of `header`.
 fn data_size(header: &tar::Header) -> io::Result<u64> {
-    let field = &header.as_old().size;
-    let is_binary = field[0] & 0x80 != 0;
     let size = header.entry_size()?;
-    if (is_binary && field[..4] != [0x80, 0, 0, 0]) || i64::try_from(size).is_err() {
-        return Err(damaged(Malformed));
-    }
-    Ok(size)
+    field_number(&header.as_old().size, size).ok_or_else(|| damaged(Malformed))
+}
+
+/// `number`, which the `tar` crate read from `field`, when it's what the field says
+/// and a file can have it. GNU tar's binary form holds more than that, and the
+/// crate reads only its low eight bytes, so more is damage, as `tar -x` has it.
+pub(super) fn field_number(field: &[u8; 12], number: u64) -> Option<u64> {
+    let is_whole = field[0] & 0x80 == 0 || field[..4] == [0x80, 0, 0, 0];
+    (is_whole && i64::try_from(number).is_ok()).then_some(number)
 }
 
 /// `size` with the padding that fills its last block.
@@ -310,18 +334,21 @@ fn with_known_magic(mut header: tar::Header) -> tar::Header {
     header
 }
 
-/// The parser's side of its input: the faults it met, and the records of the
-/// member it's at.
+/// The parser's side of its input: the faults it met, and what the headers of
+/// the member it's at said.
 pub(super) struct InputState {
     pub(super) faults: InputFaults,
     handover: Handover,
 }
 
-/// One member, and what the pax header in front of it said. ❗ The entry knows
-/// nothing of that: its name and link name are the header's own.
+/// One member, and what its headers said that the entry doesn't know. ❗ Its name
+/// and link name there are the header's own, and its data is what's stored.
 pub(super) struct Member<'a> {
     pub(super) entry: tar::Entry<'a, TarInput>,
+    /// The pax header's records.
     pub(super) records: PaxRecords,
+    /// The map of a sparse file.
+    pub(super) sparse: Option<SparseHeaders>,
 }
 
 impl InputState {
@@ -334,8 +361,8 @@ impl InputState {
             Ok(entry) => entry,
             Err(err) => return Some(Err(self.faults.classify(err).into())),
         };
-        let records = std::mem::take(&mut *self.handover.lock_ignore_poison());
-        Some(Ok(Member { entry, records }))
+        let Said { records, sparse } = std::mem::take(&mut *self.handover.lock_ignore_poison());
+        Some(Ok(Member { entry, records, sparse }))
     }
 }
 
