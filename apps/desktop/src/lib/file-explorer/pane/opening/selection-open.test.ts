@@ -144,6 +144,14 @@ describe('with the setting on', () => {
     expect(m.openSelection).not.toHaveBeenCalled()
   })
 
+  it('steps into an unselected link to a folder under the cursor, leaving the selection alone', async () => {
+    stepIn.add('projects')
+    const link = file('projects', { isSymlink: true })
+    await enter(link)
+    expect(openCursorEntry).toHaveBeenCalledExactlyOnceWith(link)
+    expect(m.openSelection).not.toHaveBeenCalled()
+  })
+
   it('is today’s Enter, refusal included, when no selected row is a file here (a phone, a server)', async () => {
     m.rowHasFileOnThisMac.mockReturnValue(false)
     await enter(selected[0])
@@ -317,6 +325,20 @@ describe('with the setting off', () => {
     arrange()
     await enter(file('a.mkv'))
     expect(openCursorEntry).toHaveBeenCalledOnce()
+    expect(m.addToast).not.toHaveBeenCalled()
+    expect(m.settings[HINT_SEEN]).toBe(false)
+  })
+
+  it('stays quiet and unspent when Enter stepped into a link under the cursor instead of opening a file', async () => {
+    stepIn.add('projects')
+    await enter(file('projects', { isSymlink: true }))
+    expect(m.addToast).not.toHaveBeenCalled()
+    expect(m.settings[HINT_SEEN]).toBe(false)
+  })
+
+  it('stays quiet and unspent when the cursor’s own file has no way to an app', async () => {
+    m.rowHasFileOnThisMac.mockImplementation((_volume: string, path: string) => path !== '/dir/phone.jpg')
+    await enter(file('phone.jpg'))
     expect(m.addToast).not.toHaveBeenCalled()
     expect(m.settings[HINT_SEEN]).toBe(false)
   })

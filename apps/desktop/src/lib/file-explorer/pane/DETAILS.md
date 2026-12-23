@@ -742,7 +742,7 @@ whole design:
     asks about, or a file inside an archive (the viewer shows those) anywhere among them means Enter acts on the
     cursor's row alone. One rule rather than "skip the folders": a half-opened selection looks like a bug.
   - **The cursor's row needn't be selected**, as for F5 and F8: Insert and ⇧↓ leave the cursor one row past the last
-    selected one. The cursor on a folder or `..` still steps in.
+    selected one. The cursor on a folder, a link to one, or `..` still steps in.
   - **Nothing is fetched.** A row `rowHasFileOnThisMac` rejects (a phone, a server) is left out and named; when no row
     passes, Enter does its ordinary refusal or view on the cursor's row.
   - **Above 20 files it asks** (`OpenManyDialog`, no default button, so a held Enter can't answer), and past 1,000 it
@@ -751,7 +751,8 @@ whole design:
   - **What stayed closed is one persistent toast** on the "Opening…" toast's id: how many of how many, then each reason
     with its first three names (`SelectionProblemsToastContent`).
   - **The notice** (`behavior.enterOpensSelectionHintSeen`): the first Enter the setting WOULD have changed raises it,
-    after the ordinary open went out; a selection with a folder leaves it unspent. Toasts never take focus.
+    after the ordinary open went out; a selection with a folder, or a cursor row no app got, leaves it unspent. Toasts
+    never take focus.
 - **❗ Nothing switches exhaustively over `VolumeKind`.** Every consumer is a positive-list comparison, so a new member
   compiles clean everywhere and silently falls out of each list. The five to walk when you add one:
   `pane/file-operations/clipboard-operations.ts` (the system-clipboard refusal — a missed kind puts an unusable scheme
