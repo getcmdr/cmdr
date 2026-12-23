@@ -142,10 +142,13 @@ pub fn is_network_fs_type(fstype: &str) -> bool {
     }
 }
 
-/// One mount in `/proc/self/mountinfo`: where it's mounted, and the device number
+/// One mount in `/proc/<pid>/mountinfo`: where it's mounted, and the device number
 /// (`major:minor`) that names its filesystem. `/proc/mounts` carries no device number.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MountDevice {
+    /// The folder of the filesystem that's mounted there: `/`, unless it's a bind mount of
+    /// something inside.
+    pub root: String,
     /// The mount point path.
     pub mountpoint: String,
     /// The filesystem's device number, `makedev(major, minor)`.
@@ -173,9 +176,10 @@ pub fn parse_mountinfo_from_content(contents: &str) -> Vec<MountDevice> {
             let _mount_id = fields.next()?;
             let _parent_id = fields.next()?;
             let (major, minor) = fields.next()?.split_once(':')?;
-            let _root = fields.next()?;
+            let root = unescape_octal(fields.next()?);
             let mountpoint = unescape_octal(fields.next()?);
             Some(MountDevice {
+                root,
                 mountpoint,
                 device: libc::makedev(major.parse().ok()?, minor.parse().ok()?),
             })

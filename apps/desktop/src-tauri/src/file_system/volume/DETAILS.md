@@ -645,8 +645,9 @@ answer rides on `EjectError::UnmountRefused`, and the MCP `eject` tool repeats i
   different one that took its place mid-scan would have the scan name somebody else's drive's holders, which is worse
   than naming nobody. That `stat` is the ONE sanctioned probe of a mount root in the app, and it's sound only because it
   lives on the thread the budget abandons.
-- **Linux answers `Incomplete`**, having no walk at all: ❌ not an empty `Complete`, which would claim nothing holds the
-  drive.
+- **Linux walks `/proc`** (`eject/platform/open_files.rs`), and names every holder `Unclassified`, or `Cmdr`. A drive
+  nobody was found on answers `Incomplete`, since root or another account may hold it: ❌ not an empty `Complete`, which
+  would claim nothing holds the drive. A GVFS share answers `Complete`, since nobody else can open one.
 - **Windows asks the kernel and the Restart Manager** (`holders/platform/windows/`), § "Windows: who holds the drive"
   below. The rules that follow are macOS's.
 
@@ -1001,11 +1002,18 @@ unmounting, by path, since a share mounted as a guest and with an account is two
 - Decision: **Cmdr looks for holders before it asks `gio`** (`eject/platform/open_files.rs`, a `/proc` walk that never
   touches the share), and refuses as `umount` would. Why: GVFS calls a share busy only while a request to its server is
   running, so `gio` took a share with a file open between two writes, and one with a `cp` running, exited 0, and left
-  the writer with `EIO` (gvfs 1.54.4, Samba 4.19, 2026-12-23). The same walk names the holders in the refusal. Cmdr's own
-  folder listings don't count, or one stuck on a dead share would keep it mounted; its own open files do.
+  the writer with `EIO` (gvfs 1.54.4, Samba 4.19, 2026-12-23). The same walk names the holders in the refusal.
+- **Cmdr's own handles count only when they write.** A viewer window keeps its file open for as long as it's up, and a
+  listing stuck on a dead share never ends, so either would refuse the unmount for good, with a sentence blaming Cmdr.
+  Cutting a reader of ours off loses nothing. (A drive is different: `umount` itself refuses there, so the walk names us.)
+- **A sandbox has its own paths.** Bubblewrap (Flatpak's too) and rootless containers can mount the share, or a folder of
+  it, anywhere, and `/proc/<pid>/fd` then spells it their way. So a process in another mount namespace is matched by
+  where its own `mountinfo` puts GVFS's device (bubblewrap 0.9.0, `--bind … /run/host/gvfs`, 2026-12-23).
 - What the walk can't see: an app that talks to GVFS without FUSE (GNOME Files, or anything opening an `smb://` address)
-  has no open file in `/proc`. `gio` still refuses while such an app has a request running, and an idle one is cut off,
-  as by any other unmount on that desktop. A process that opens a file after the walk and before the unmount, too.
+  has no open file in `/proc`. `gio` still refuses while such an app has a request running, but one between two writes is
+  cut off, as by any other unmount on that desktop (`gio save` fed slowly: "Broken pipe", the file cut short, same setup).
+  A process that opens a file after the walk and before the unmount, too, and one that hides from `/proc`
+  (`PR_SET_DUMPABLE`) or holds a file by a memory mapping alone.
 - ❗ **`gio`'s exit 0 counts only once the folder is gone** from the list, and a list that can't be read (a frozen
   `gvfsd-fuse`) leaves `gio`'s word, which is `gvfsd`'s.
 - **A dead server costs 20 s**: GVFS waits that long for it, then unmounts anyway (same setup, `smbd` stopped). With a

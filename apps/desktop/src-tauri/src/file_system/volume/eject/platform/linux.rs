@@ -88,9 +88,10 @@ pub(crate) fn mount_device(mount_path: &Path) -> Option<u64> {
 /// which no other account can open. A drive can be held by one this walk can't see into, so there
 /// it's "couldn't tell".
 pub(crate) fn pids_holding(mount_path: &Path) -> Option<Vec<u32>> {
-    let pids = open_files::pids_under(mount_path)?;
-    let nobody_else_can_open_it = mount_path.to_str().is_some_and(is_gvfs_share);
-    (nobody_else_can_open_it || !pids.is_empty()).then_some(pids)
+    if mount_path.to_str().is_some_and(is_gvfs_share) {
+        return open_files::pids_using_share(mount_path);
+    }
+    open_files::pids_under(mount_path).filter(|pids| !pids.is_empty())
 }
 
 pub(crate) fn holder(pid: u32) -> Option<VolumeHolder> {

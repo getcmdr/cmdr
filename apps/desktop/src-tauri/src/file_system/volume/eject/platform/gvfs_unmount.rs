@@ -31,7 +31,7 @@ const GONE_CHECK_PAUSE: Duration = Duration::from_millis(250);
 pub(super) fn unmount(share_root: &str, force: bool) -> ToolOutcome {
     let outcome = unmount_with(
         force,
-        || open_files::pids_under(crate::volumes::os_mount_path(share_root)).unwrap_or_default(),
+        || open_files::pids_using_share(crate::volumes::os_mount_path(share_root)).unwrap_or_default(),
         || run_gio(share_root, force),
         || crate::volumes::gvfs_shares::is_mounted(share_root),
         std::thread::sleep,
