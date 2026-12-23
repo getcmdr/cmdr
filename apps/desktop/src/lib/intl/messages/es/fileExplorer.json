@@ -2392,6 +2392,10 @@
   "@fileExplorer.navigation.driveIndex.refusedUpgradeFailed": {
     "sourceHash": "79a31a4"
   },
+  "fileExplorer.navigation.driveIndex.refusedDirectConnectionOff": "Para indexar {name}, Cmdr necesita una conexión directa, pero está desactivada. Desde el menú del recurso compartido, conéctate directamente y luego vuelve a activar la indexación.",
+  "@fileExplorer.navigation.driveIndex.refusedDirectConnectionOff": {
+    "sourceHash": "9c087f9"
+  },
   "fileExplorer.navigation.driveIndex.refusedDisconnected": "Ahora mismo no hay conexión con {name}. Conecta la unidad y luego activa la indexación.",
   "@fileExplorer.navigation.driveIndex.refusedDisconnected": {
     "sourceHash": "ed05e59"

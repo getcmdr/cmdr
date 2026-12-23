@@ -2387,6 +2387,10 @@
   "@fileExplorer.navigation.driveIndex.refusedUpgradeFailed": {
     "sourceHash": "79a31a4"
   },
+  "fileExplorer.navigation.driveIndex.refusedDirectConnectionOff": "{name} indexeléséhez a Cmdrnek közvetlen kapcsolatra van szüksége, az viszont ki van kapcsolva. A megosztás menüjében csatlakozz közvetlenül, majd kapcsold be újra az indexelést.",
+  "@fileExplorer.navigation.driveIndex.refusedDirectConnectionOff": {
+    "sourceHash": "9c087f9"
+  },
   "fileExplorer.navigation.driveIndex.refusedDisconnected": "{name} most nincs csatlakoztatva. Csatlakoztasd, majd kapcsold be az indexelést.",
   "@fileExplorer.navigation.driveIndex.refusedDisconnected": {
     "sourceHash": "ed05e59"

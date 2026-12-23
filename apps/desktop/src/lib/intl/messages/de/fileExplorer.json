@@ -2398,6 +2398,10 @@
   "@fileExplorer.navigation.driveIndex.refusedUpgradeFailed": {
     "sourceHash": "79a31a4"
   },
+  "fileExplorer.navigation.driveIndex.refusedDirectConnectionOff": "Um {name} zu indizieren, braucht Cmdr eine direkte Verbindung, und die ist ausgeschaltet. Verbinde dich über das Menü der Freigabe direkt und schalte dann die Indizierung erneut ein.",
+  "@fileExplorer.navigation.driveIndex.refusedDirectConnectionOff": {
+    "sourceHash": "9c087f9"
+  },
   "fileExplorer.navigation.driveIndex.refusedDisconnected": "{name} ist gerade nicht verbunden. Verbinde das Laufwerk und schalte dann die Indizierung ein.",
   "@fileExplorer.navigation.driveIndex.refusedDisconnected": {
     "sourceHash": "ed05e59"

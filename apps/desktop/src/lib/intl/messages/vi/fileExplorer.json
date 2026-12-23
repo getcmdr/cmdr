@@ -2390,6 +2390,10 @@
   "@fileExplorer.navigation.driveIndex.refusedUpgradeFailed": {
     "sourceHash": "79a31a4"
   },
+  "fileExplorer.navigation.driveIndex.refusedDirectConnectionOff": "Cmdr cần kết nối trực tiếp để lập chỉ mục {name}, nhưng kết nối này đang tắt. Trong menu của mục chia sẻ, hãy kết nối trực tiếp, rồi bật lại lập chỉ mục.",
+  "@fileExplorer.navigation.driveIndex.refusedDirectConnectionOff": {
+    "sourceHash": "9c087f9"
+  },
   "fileExplorer.navigation.driveIndex.refusedDisconnected": "{name} hiện chưa được kết nối. Hãy kết nối, rồi bật lập chỉ mục.",
   "@fileExplorer.navigation.driveIndex.refusedDisconnected": {
     "sourceHash": "ed05e59"

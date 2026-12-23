@@ -2386,6 +2386,10 @@
   "@fileExplorer.navigation.driveIndex.refusedUpgradeFailed": {
     "sourceHash": "79a31a4"
   },
+  "fileExplorer.navigation.driveIndex.refusedDirectConnectionOff": "Чтобы проиндексировать общую папку {name}, Cmdr нужно прямое подключение, а оно выключено. Подключитесь напрямую через меню общей папки, затем снова включите индексацию.",
+  "@fileExplorer.navigation.driveIndex.refusedDirectConnectionOff": {
+    "sourceHash": "9c087f9"
+  },
   "fileExplorer.navigation.driveIndex.refusedDisconnected": "Диск {name} сейчас не подключен. Подключите его, затем включите индексацию.",
   "@fileExplorer.navigation.driveIndex.refusedDisconnected": {
     "sourceHash": "ed05e59"

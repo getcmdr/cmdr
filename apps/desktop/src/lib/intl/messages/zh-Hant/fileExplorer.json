@@ -2383,6 +2383,10 @@
   "@fileExplorer.navigation.driveIndex.refusedUpgradeFailed": {
     "sourceHash": "79a31a4"
   },
+  "fileExplorer.navigation.driveIndex.refusedDirectConnectionOff": "Cmdr 需要直接連線才能為 {name} 建立索引，但直接連線已關閉。請在這個共享資料夾的選單中直接連線，然後再次開啟索引。",
+  "@fileExplorer.navigation.driveIndex.refusedDirectConnectionOff": {
+    "sourceHash": "9c087f9"
+  },
   "fileExplorer.navigation.driveIndex.refusedDisconnected": "{name} 目前沒有連線。請先連線，再開啟索引。",
   "@fileExplorer.navigation.driveIndex.refusedDisconnected": {
     "sourceHash": "ed05e59"

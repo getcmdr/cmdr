@@ -2386,6 +2386,10 @@
   "@fileExplorer.navigation.driveIndex.refusedUpgradeFailed": {
     "sourceHash": "79a31a4"
   },
+  "fileExplorer.navigation.driveIndex.refusedDirectConnectionOff": "Щоб проіндексувати спільну папку «{name}», Cmdr потрібне пряме підʼєднання, а його вимкнено. Підʼєднайтеся напряму через меню спільної папки, а потім знову ввімкніть індексування.",
+  "@fileExplorer.navigation.driveIndex.refusedDirectConnectionOff": {
+    "sourceHash": "9c087f9"
+  },
   "fileExplorer.navigation.driveIndex.refusedDisconnected": "«{name}» зараз не підʼєднано. Підʼєднайте, а потім увімкніть індексування.",
   "@fileExplorer.navigation.driveIndex.refusedDisconnected": {
     "sourceHash": "ed05e59"

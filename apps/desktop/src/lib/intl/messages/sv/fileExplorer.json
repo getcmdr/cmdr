@@ -2390,6 +2390,10 @@
   "@fileExplorer.navigation.driveIndex.refusedUpgradeFailed": {
     "sourceHash": "79a31a4"
   },
+  "fileExplorer.navigation.driveIndex.refusedDirectConnectionOff": "För att indexera {name} behöver Cmdr en direktanslutning, men den är avstängd. Välj att ansluta direkt i den delade mappens meny och slå sedan på indexering igen.",
+  "@fileExplorer.navigation.driveIndex.refusedDirectConnectionOff": {
+    "sourceHash": "9c087f9"
+  },
   "fileExplorer.navigation.driveIndex.refusedDisconnected": "Enheten {name} är inte ansluten just nu. Anslut den och slå sedan på indexering.",
   "@fileExplorer.navigation.driveIndex.refusedDisconnected": {
     "sourceHash": "ed05e59"

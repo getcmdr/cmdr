@@ -2391,6 +2391,10 @@
   "@fileExplorer.navigation.driveIndex.refusedUpgradeFailed": {
     "sourceHash": "79a31a4"
   },
+  "fileExplorer.navigation.driveIndex.refusedDirectConnectionOff": "K indexování sdílené složky {name} potřebuje Cmdr přímé připojení, a to je vypnuté. V nabídce sdílené složky se připojte přímo a pak znovu zapněte indexování.",
+  "@fileExplorer.navigation.driveIndex.refusedDirectConnectionOff": {
+    "sourceHash": "9c087f9"
+  },
   "fileExplorer.navigation.driveIndex.refusedDisconnected": "Umístění {name} teď není připojené. Připojte ho a pak zapněte indexování.",
   "@fileExplorer.navigation.driveIndex.refusedDisconnected": {
     "sourceHash": "ed05e59"
