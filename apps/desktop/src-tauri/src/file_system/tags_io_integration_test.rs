@@ -106,7 +106,7 @@ async fn smb_integration_finder_tags_work_with_no_mount() {
     .unwrap();
     assert_eq!(outcome.updates, vec![(path_of("red.txt"), vec![tag("Red", 6)])]);
     let answer =
-        super::tags_io::enrich_listing(listing.id().to_string(), vec![path_of("red.txt"), path_of("plain.txt")]).await;
+        super::tags_io::enrich_listing(listing.id().clone(), vec![path_of("red.txt"), path_of("plain.txt")]).await;
     assert!(!answer.timed_out);
     assert_eq!(row_tags("red.txt"), vec![tag("Red", 6)]);
     assert_eq!(row_tags("plain.txt"), Vec::new());
@@ -165,7 +165,7 @@ async fn nas_a_seeded_folder_sweeps_and_toggles_with_no_mount() {
         .entries(entries)
         .insert(crate::listing_host::listings(), "nas-tags-no-mount");
 
-    let answer = super::tags_io::enrich_listing(listing.id().to_string(), paths).await;
+    let answer = super::tags_io::enrich_listing(listing.id().clone(), paths).await;
     assert!(!answer.timed_out);
     let shown = listing.entries();
     let red = shown.iter().filter(|entry| entry.tags == vec![tag("Red", 6)]).count();

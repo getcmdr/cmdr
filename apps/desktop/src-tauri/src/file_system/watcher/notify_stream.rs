@@ -7,6 +7,7 @@
 //! and every event path crosses back to the app spelling the listing keys on
 //! (`listing_spelling_of`) before it leaves here.
 
+use cmdr_listing::ListingId;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -38,9 +39,9 @@ pub(super) fn arm(
     path: &Path,
     debounce: Duration,
     deliver: impl Fn(Vec<ListingChange>) + Send + 'static,
-    listing_id: &str,
+    listing_id: &ListingId,
 ) -> Result<ListingStream, String> {
-    let id = listing_id.to_string();
+    let id = listing_id.clone();
     let lost = move || watch_lost(&id);
     let os_dir = watch_os_path(path).map_err(|e| format!("Failed to watch path: {e}"))?;
     let shown = path.to_path_buf();
@@ -83,7 +84,7 @@ pub(super) fn arm(
 /// The backend stopped `listing_id`'s watch: drop its coverage now and re-arm after the
 /// release quiet period (`release.rs`), which re-reads the listing and finds a vanished
 /// folder gone. Without it the listing kept its coverage over a dead watch.
-fn watch_lost(listing_id: &str) {
+fn watch_lost(listing_id: &ListingId) {
     use super::release::{QUIET, mark_released, next_release, schedule_rearm};
     use crate::ignore_poison::RwLockIgnorePoison;
 
@@ -97,7 +98,7 @@ fn watch_lost(listing_id: &str) {
         // run on the backend's own delivery thread.
         mark_released(watch, generation);
     }
-    schedule_rearm(listing_id.to_string(), generation, QUIET);
+    schedule_rearm(listing_id.clone(), generation, QUIET);
 }
 
 impl super::OsWatch for ListingStream {

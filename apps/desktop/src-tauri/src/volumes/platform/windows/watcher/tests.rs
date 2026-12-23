@@ -9,10 +9,11 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use cmdr_fs::app_path::AppPath;
-use cmdr_fs::testing::unique_test_id;
 use cmdr_fs::volume::WatchCoverage;
 use cmdr_fs::volume::path_grammar::{PathFlavor, app_spelling};
 use cmdr_fs::volume::windows_device_change::{self as change, DeviceChange, HandleEvent, LetGoCause, VolumeEvent};
+use cmdr_listing::ListingId;
+use cmdr_listing::testing::unique_listing_id;
 use windows_sys::Win32::Foundation::{HWND, LPARAM};
 use windows_sys::Win32::Storage::FileSystem::GetLogicalDrives;
 use windows_sys::Win32::UI::WindowsAndMessaging::{
@@ -475,15 +476,15 @@ impl Pinned {
 }
 
 /// A pane's real listing watch on `drive`, and the means to wait for it.
-fn watch_listing(drive: &std::path::Path, tag: &str) -> String {
-    let listing = unique_test_id(tag);
+fn watch_listing(drive: &std::path::Path, tag: &str) -> ListingId {
+    let listing = unique_listing_id(tag);
     watch_for_real(&listing);
     start_watching(&listing, drive).expect("arm a real watch");
     listing
 }
 
-fn rearmed(listing: &str) -> bool {
-    coverage_for_listings(&[listing.to_owned()]) == WatchCoverage::EveryWriter
+fn rearmed(listing: &ListingId) -> bool {
+    coverage_for_listings(std::slice::from_ref(listing)) == WatchCoverage::EveryWriter
 }
 
 /// #1363 part 2, #1340: a removal query, sent through the window as Windows sends it, closes

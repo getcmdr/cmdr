@@ -152,7 +152,8 @@ pub fn reset_share_listing_asks() {
 #[tauri::command]
 #[specta::specta]
 pub fn listing_watch_armed(listing_id: String) -> bool {
-    crate::file_system::watcher::coverage_for_listings(&[listing_id]) != cmdr_fs::volume::WatchCoverage::None
+    crate::file_system::watcher::coverage_for_listings(&[cmdr_listing::ListingId::from_wire(listing_id)])
+        != cmdr_fs::volume::WatchCoverage::None
 }
 
 /// Stages one folder's activity for the proactive agent, then makes it act NOW.
@@ -329,8 +330,8 @@ fn stage_rollup(folder: &str) {
 #[tauri::command]
 #[specta::specta]
 pub async fn flush_file_watcher(listing_ids: Vec<String>) -> Result<(), String> {
-    for listing_id in &listing_ids {
-        crate::file_system::watcher::handle_directory_change(listing_id).await;
+    for listing_id in listing_ids {
+        crate::file_system::watcher::handle_directory_change(&cmdr_listing::ListingId::from_wire(listing_id)).await;
     }
     crate::file_system::flush_all_watchers().await;
     Ok(())

@@ -132,7 +132,7 @@ async fn a_listing_refresh_of_dot_git_keeps_the_portal_rows() {
 
     // A new real file, so the re-read differs from the cache and the diff lands.
     std::fs::write(dot_git.join("ORIG_HEAD"), b"0000\n").expect("write ORIG_HEAD");
-    crate::file_system::watcher::handle_directory_change(listing.id().as_str()).await;
+    crate::file_system::watcher::handle_directory_change(listing.id()).await;
 
     let names = listing.entry_names();
     assert!(names.iter().any(|n| n == "ORIG_HEAD"), "the re-read landed: {names:?}");

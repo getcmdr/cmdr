@@ -81,7 +81,12 @@ pub async fn get_attributes_summary(
         move || {
             let rows = selection.normalized().to_indices();
             listings()
-                .selection_entries(&ListingId::new(listing_id), include_hidden, &rows, expected_sequence)
+                .selection_entries(
+                    &ListingId::from_wire(listing_id),
+                    include_hidden,
+                    &rows,
+                    expected_sequence,
+                )
                 .map_err(|error| AttributesSummaryError::Listing { error })
         },
     )

@@ -23,11 +23,6 @@ impl ListingId {
         Self(id.into())
     }
 
-    /// [`from_wire`](Self::from_wire), for the callers that still hold text past the boundary.
-    pub fn new(id: impl Into<String>) -> Self {
-        Self(id.into())
-    }
-
     /// The id as the frontend spells it.
     pub fn as_str(&self) -> &str {
         &self.0

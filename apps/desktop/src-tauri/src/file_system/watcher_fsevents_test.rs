@@ -254,7 +254,7 @@ async fn a_drop_anchored_at_the_volume_root_rereads_the_listing() {
     // The move nobody heard about.
     std::fs::remove_file(dir.join("moved-away.txt")).expect("scratch dir is writable");
 
-    let listing_id = listing.id().to_string();
+    let listing_id = listing.id().clone();
     pump(
         stream::iter(vec![vec![fsevent(Path::new("/"), DROPPED)]]),
         Arc::new(AtomicBool::new(false)),

@@ -108,21 +108,16 @@ async fn cancelled_backend_finishes_cooperatively_without_overwriting_a_replacem
         inner: InMemoryVolume::new("old"),
         gate: Arc::clone(&gate),
     });
-    let id = listing.id().to_string();
+    let id = listing.id().clone();
     let requested = plan(&id, false, None, |_| false).expect("cached");
     let counting = tokio::spawn(async move { count_with(&id, requested, old, &|_| {}).await });
     gate.entered.notified().await;
-    assert!(cancel(listing.id().as_str()));
+    assert!(cancel(listing.id()));
     assert!(counting.await.expect("UI completes").cancelled);
     assert!(!gate.dropped.load(Ordering::SeqCst), "in-flight scan was not dropped");
 
-    let requested = plan(listing.id().as_str(), false, None, |_| false).expect("cached");
-    assert_eq!(
-        count_with(listing.id().as_str(), requested, volume(), &|_| {})
-            .await
-            .counted,
-        1
-    );
+    let requested = plan(listing.id(), false, None, |_| false).expect("cached");
+    assert_eq!(count_with(listing.id(), requested, volume(), &|_| {}).await.counted, 1);
     gate.release.notify_one();
     gate.exited.notified().await;
     let row = listing.entries().pop().expect("row");
@@ -141,7 +136,7 @@ async fn cancellation_during_pending_resolution_completes_the_ui_without_droppin
         .insert(crate::listing_host::listings(), "lifecycle-resolving");
     let gate = Arc::new(Gate::default());
     let resolving_gate = Arc::clone(&gate);
-    let id = listing.id().to_string();
+    let id = listing.id().clone();
     let requested = plan(&id, false, None, |_| false).expect("cached");
     let counting = tokio::spawn(async move {
         count_resolving(
@@ -158,7 +153,7 @@ async fn cancellation_during_pending_resolution_completes_the_ui_without_droppin
         .await
     });
     gate.entered.notified().await;
-    assert!(cancel(listing.id().as_str()));
+    assert!(cancel(listing.id()));
     assert!(
         counting
             .await
@@ -167,7 +162,7 @@ async fn cancellation_during_pending_resolution_completes_the_ui_without_droppin
             .cancelled
     );
     assert!(!gate.dropped.load(Ordering::SeqCst));
-    assert!(!cancel(listing.id().as_str()), "publication ownership is released");
+    assert!(!cancel(listing.id()), "publication ownership is released");
     gate.release.notify_one();
     gate.exited.notified().await;
     assert!(listing.entries()[0].recursive_size.is_none(), "no late walk starts");
@@ -183,7 +178,7 @@ async fn unreadable_and_quickly_cancelled_retries_preserve_a_manual_partial() {
         .entries(vec![FileEntry::test_row("missing", missing_path.clone(), true, false)])
         .insert(crate::listing_host::listings(), "lifecycle-manual");
     let _ = super::publish::publish(
-        listing.id().as_str(),
+        listing.id(),
         &missing_path,
         super::publish::reading(
             &missing_path,
@@ -198,23 +193,21 @@ async fn unreadable_and_quickly_cancelled_retries_preserve_a_manual_partial() {
         ),
         &|_| {},
     );
-    let requested = plan(listing.id().as_str(), false, None, |_| true).expect("cached");
+    let requested = plan(listing.id(), false, None, |_| true).expect("cached");
     let missing: Arc<dyn Volume> = Arc::new(cmdr_local::LocalVolume::local_folder_at(
         "missing",
         dir_app.clone(),
         crate::volume_host::host(),
     ));
     assert_eq!(
-        count_with(listing.id().as_str(), requested, missing, &|_| {})
-            .await
-            .unreadable,
+        count_with(listing.id(), requested, missing, &|_| {}).await.unreadable,
         1
     );
-    let requested = plan(listing.id().as_str(), false, None, |_| true).expect("still retryable");
+    let requested = plan(listing.id(), false, None, |_| true).expect("still retryable");
     assert_eq!(requested.folders.len(), 1);
-    let id = listing.id().to_string();
+    let id = listing.id().clone();
     let outcome = count_resolving(
-        listing.id().as_str(),
+        listing.id(),
         requested,
         async move {
             assert!(cancel(&id));
@@ -226,7 +219,7 @@ async fn unreadable_and_quickly_cancelled_retries_preserve_a_manual_partial() {
     .expect("cancelled");
     assert!(outcome.cancelled);
     assert_eq!(
-        plan(listing.id().as_str(), false, None, |_| true)
+        plan(listing.id(), false, None, |_| true)
             .expect("retryable")
             .folders
             .len(),

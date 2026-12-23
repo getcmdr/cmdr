@@ -50,13 +50,13 @@ pub(super) enum Wrote {
     NoListing,
 }
 
-pub(super) fn listing_is_open(listing_id: &str) -> bool {
-    crate::listing_host::listings().contains(&ListingId::new(listing_id))
+pub(super) fn listing_is_open(listing_id: &ListingId) -> bool {
+    crate::listing_host::listings().contains(listing_id)
 }
 
 /// Writes `stats` onto the folder's cached row, then sends it to the pane. The
 /// row's size is the count's from here on (`jobs::mark_manual`).
-pub(super) fn publish(listing_id: &str, folder: &str, stats: DirStats, sink: Sink<'_>) -> Wrote {
+pub(super) fn publish(listing_id: &ListingId, folder: &str, stats: DirStats, sink: Sink<'_>) -> Wrote {
     // A reading replaces every index field, so it needs nothing from the row it lands on.
     let wrote = write_to_cache(
         listing_id,
@@ -82,7 +82,7 @@ pub(super) fn publish(listing_id: &str, folder: &str, stats: DirStats, sink: Sin
 /// Puts back the sizes a row showed before the count touched it (a walk that
 /// never ran, or couldn't read the folder). The pane re-reads its window from the
 /// cache (`full`), since "no size" isn't a reading an event can carry.
-pub(super) fn restore(listing_id: &str, folder: &str, before: RowSizes, before_manual: bool, sink: Sink<'_>) {
+pub(super) fn restore(listing_id: &ListingId, folder: &str, before: RowSizes, before_manual: bool, sink: Sink<'_>) {
     if before_manual {
         jobs::mark_manual(listing_id, folder);
     } else {
@@ -99,10 +99,8 @@ pub(super) fn restore(listing_id: &str, folder: &str, before: RowSizes, before_m
     }
 }
 
-fn write_to_cache(listing_id: &str, folder: &str, sizes: IndexSizes) -> Wrote {
-    match crate::listing_host::listings()
-        .update_index_sizes(&ListingId::new(listing_id), &[(folder.to_string(), sizes)])
-    {
+fn write_to_cache(listing_id: &ListingId, folder: &str, sizes: IndexSizes) -> Wrote {
+    match crate::listing_host::listings().update_index_sizes(listing_id, &[(folder.to_string(), sizes)]) {
         Ok(0) => Wrote::NoRow,
         Ok(_) => Wrote::Row,
         Err(_) => Wrote::NoListing,

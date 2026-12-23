@@ -1,6 +1,8 @@
 //! The count queue: requests join the running job, waiting rows light up after
 //! the delay, and a cancel puts them back.
 
+use cmdr_listing::testing::test_listing_id;
+
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -28,13 +30,13 @@ async fn esc_during_resolution_finds_the_job_and_prevents_a_walk() {
         .path("/data")
         .entries(vec![folder("/data/a")])
         .insert(crate::listing_host::listings(), "jobs-startup");
-    let id = listing.id().to_string();
-    let requested = plan(listing.id().as_str(), false, None, |_| false).expect("cached");
+    let id = listing.id().clone();
+    let requested = plan(listing.id(), false, None, |_| false).expect("cached");
     let resolved = async move {
         assert!(jobs::cancel(&id), "Esc must find the job before resolving the volume");
         Some(Arc::new(cmdr_fs::volume::InMemoryVolume::new("startup")) as Arc<dyn crate::file_system::volume::Volume>)
     };
-    let outcome = super::count_resolving(listing.id().as_str(), requested, resolved, &|_| {
+    let outcome = super::count_resolving(listing.id(), requested, resolved, &|_| {
         panic!("no row should be published")
     })
     .await
@@ -45,7 +47,7 @@ async fn esc_during_resolution_finds_the_job_and_prevents_a_walk() {
 
 #[test]
 fn cancellation_reserves_publication_until_the_owner_finishes() {
-    let id = "jobs-cancel-reservation";
+    let id = &test_listing_id("jobs-cancel-reservation");
     let Joined::Owner(old) = jobs::enqueue(id, queued(&["/a"]), Instant::now()) else {
         panic!("owner");
     };
@@ -68,14 +70,14 @@ fn restoring_a_manual_partial_preserves_its_ownership() {
         .path("/data")
         .entries(vec![folder("/data/a")])
         .insert(crate::listing_host::listings(), "jobs-manual-restore");
-    jobs::mark_manual(listing.id().as_str(), "/data/a");
-    let Joined::Owner(job) = jobs::enqueue(listing.id().as_str(), queued(&["/data/a"]), Instant::now()) else {
+    jobs::mark_manual(listing.id(), "/data/a");
+    let Joined::Owner(job) = jobs::enqueue(listing.id(), queued(&["/data/a"]), Instant::now()) else {
         panic!("owner");
     };
-    let row = jobs::next(listing.id().as_str(), &job).expect("queued");
-    super::publish::restore(listing.id().as_str(), &row.path, row.before, row.before_manual, &|_| {});
-    assert!(jobs::manual_paths(listing.id().as_str(), super::publish::listing_is_open).contains("/data/a"));
-    jobs::end(listing.id().as_str(), &job);
+    let row = jobs::next(listing.id(), &job).expect("queued");
+    super::publish::restore(listing.id(), &row.path, row.before, row.before_manual, &|_| {});
+    assert!(jobs::manual_paths(listing.id(), super::publish::listing_is_open).contains("/data/a"));
+    jobs::end(listing.id(), &job);
 }
 
 #[tokio::test(start_paused = true)]
@@ -87,12 +89,12 @@ async fn ui_cancellation_does_not_drop_an_in_flight_scan() {
         .insert(crate::listing_host::listings(), "jobs-scan-lifetime");
     let volume: Arc<dyn crate::file_system::volume::Volume> = Arc::new(WedgedVolume::new("lifetime"));
     let weak = Arc::downgrade(&volume);
-    let id = listing.id().to_string();
+    let id = listing.id().clone();
     let sink = move |_| {
         jobs::cancel(&id);
     };
-    let plan = plan(listing.id().as_str(), false, None, |_| false).expect("cached");
-    let outcome = count_with(listing.id().as_str(), plan, volume, &sink).await;
+    let plan = plan(listing.id(), false, None, |_| false).expect("cached");
+    let outcome = count_with(listing.id(), plan, volume, &sink).await;
     assert!(outcome.cancelled, "UI completion is responsive");
     assert!(
         weak.upgrade().is_some(),
@@ -102,7 +104,7 @@ async fn ui_cancellation_does_not_drop_an_in_flight_scan() {
 
 #[test]
 fn a_request_while_a_count_runs_joins_its_queue_without_repeats() {
-    let id = "jobs-join";
+    let id = &test_listing_id("jobs-join");
     let Joined::Owner(job) = jobs::enqueue(id, queued(&["/a", "/b"]), Instant::now()) else {
         panic!("the first request owns the job");
     };
@@ -119,7 +121,7 @@ fn a_request_while_a_count_runs_joins_its_queue_without_repeats() {
 
 #[test]
 fn waiting_rows_light_up_only_after_the_delay() {
-    let id = "jobs-light";
+    let id = &test_listing_id("jobs-light");
     let start = Instant::now();
     let Joined::Owner(job) = jobs::enqueue(id, queued(&["/a", "/b"]), start) else {
         panic!("owner");
@@ -148,9 +150,9 @@ async fn a_cancel_puts_lit_waiting_rows_back_and_stops() {
     let events: Arc<Mutex<Vec<ListingIndexSizesChanged>>> = Arc::default();
     let sink_events = Arc::clone(&events);
     let sink = move |e: ListingIndexSizesChanged| sink_events.lock().expect("test lock").push(e);
-    let plan = plan(listing.id().as_str(), false, None, |_| false).expect("cached");
+    let plan = plan(listing.id(), false, None, |_| false).expect("cached");
     // Esc before the walk starts: the job is already stopped when it runs.
-    let id = listing.id().to_string();
+    let id = listing.id().clone();
     let volume: Arc<dyn crate::file_system::volume::Volume> = Arc::new(cmdr_fs::volume::InMemoryVolume::with_entries(
         "test",
         vec![folder("/data"), folder("/data/a"), folder("/data/b")],

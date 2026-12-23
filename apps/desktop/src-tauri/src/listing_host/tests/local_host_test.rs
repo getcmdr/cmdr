@@ -45,7 +45,7 @@ fn test_listing_watch_coverage_flips_with_watcher_lifecycle() {
 
     // Start the watcher: now covered. A temp dir is local disk, so every writer
     // reaches the OS watcher (a network mount would report `ThisMachineOnly` here).
-    start_watching(listing.id().as_str(), &path).expect("start_watching should succeed on a real temp dir");
+    start_watching(listing.id(), &path).expect("start_watching should succeed on a real temp dir");
     assert_eq!(
         volume.listing_watch_coverage(app),
         WatchCoverage::EveryWriter,
@@ -53,7 +53,7 @@ fn test_listing_watch_coverage_flips_with_watcher_lifecycle() {
     );
 
     // Stop the watcher: back to `None`.
-    stop_watching(listing.id().as_str());
+    stop_watching(listing.id());
     assert_eq!(
         volume.listing_watch_coverage(app),
         WatchCoverage::None,

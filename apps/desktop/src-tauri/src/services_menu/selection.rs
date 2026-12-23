@@ -144,7 +144,7 @@ pub fn resolve() -> Vec<PathBuf> {
             let rows = selection.to_indices();
             crate::listing_host::listings()
                 .selection_snapshot(
-                    &cmdr_listing::ListingId::new(listing_id.clone()),
+                    &cmdr_listing::ListingId::from_wire(listing_id.as_str()),
                     *include_hidden,
                     &rows,
                     *sequence,

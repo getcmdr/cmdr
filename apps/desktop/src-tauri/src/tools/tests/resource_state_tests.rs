@@ -2,6 +2,8 @@
 //! formatting. The public-API checks (resource count, URIs, mime types) live in
 //! `resource_tests.rs`.
 
+use cmdr_listing::testing::test_listing_id;
+
 use crate::search::{format_local_datetime, format_size};
 use crate::tools::resources::panes::{
     build_pane_yaml_with_options, format_file_compact, format_tab_compact, tags_marker,
@@ -60,7 +62,7 @@ fn recent_listing_errors_redact_remote_references_and_identities_with_bare_token
     let errors = [
         RecentListingError {
             at_unix_ms: 1_789_000_000_001,
-            listing_id: "listing-private-server".to_string(),
+            listing_id: test_listing_id("listing-private-server"),
             volume_id: "smb-nas-private-445-client-0123456789abcdef".to_string(),
             path: "sftp://test_user_1:secret@files.example.test:2222/home/test_user_1/report.pdf?token=secret#customer".to_string(),
             message: r#"host="Client Nimbus" share="Private Vault" source=https://10.24.8.3/acme?owner=test_user_1@example.test#customer"#.to_string(),
@@ -69,7 +71,7 @@ fn recent_listing_errors_redact_remote_references_and_identities_with_bare_token
         },
         RecentListingError {
             at_unix_ms: 1_789_000_000_002,
-            listing_id: "listing-webdav".to_string(),
+            listing_id: test_listing_id("listing-webdav"),
             volume_id: "manual-192-168-40-9-1445".to_string(),
             path: "webdav://testnas.local/dav/test_user_1/report.json?owner=test_user_1@example.test#customer".to_string(),
             message: r"Could not list \\testnas.local\Finance\Downloads\report.pdf".to_string(),
