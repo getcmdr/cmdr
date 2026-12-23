@@ -3,7 +3,7 @@
 
 use std::cell::RefCell;
 use std::collections::HashMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use super::super::plan::{AtPath, DefaultApp, Desktop};
 use super::windows_programs::runs_on_windows;
@@ -48,11 +48,11 @@ impl Desktop for Shell {
         }
         let app = match type_default(&extension) {
             Ok(TypeDefault::Handler(id)) => DefaultApp::App(id),
-            Ok(TypeDefault::VerbOnly) => DefaultApp::OneByOne,
+            Ok(TypeDefault::VerbOnly { program }) => DefaultApp::OneByOne { program },
             Ok(TypeDefault::None) => DefaultApp::NoApp,
             Err(refusal) => {
                 log::warn!(target: "file_actions", "The Shell's default-app lookup broke: {refusal:?}");
-                DefaultApp::OneByOne
+                DefaultApp::OneByOne { program: None }
             }
         };
         self.by_extension.borrow_mut().insert(extension, app.clone());
@@ -61,6 +61,10 @@ impl Desktop for Shell {
 
     fn runs(&self, extension: Option<&str>, _path: &Path, app: Option<&str>) -> bool {
         runs_on_windows(extension, app)
+    }
+
+    fn link_target(&self, path: &Path) -> Option<PathBuf> {
+        super::symlink_target(path)
     }
 }
 

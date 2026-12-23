@@ -471,11 +471,16 @@ macOS's menu remembers, and Settings' card hides behind `openWithRules`.
 - **The open rules hold as for one file** (§ "Open rules"): a rule's app comes first, shares a launch with the files
   that go to it by default, and when it's gone its files stay closed (`RuleAppMissing`) while the rest open. ❌ Never the
   default app in its place.
-- **A program never starts from here** (`programs.rs` and `open_selection/platform/windows_programs.rs`, pure): one started by a slip is one thing, twenty are
-  another, and each has its own Gatekeeper, SmartScreen, or UAC question. On macOS that includes anything whose app is a
-  terminal (an executable with no extension, a `.command`), and on Windows a script whose default app is its script host
-  (`.js` with `wscript.exe`), while the same script set to open in an editor is a document. An open rule makes a script
-  a document too, unless its app is a terminal.
+- **A program never starts from here** (`programs.rs` and `open_selection/platform/windows_programs.rs`, pure): one
+  started by a slip is one thing, twenty are another, and each has its own Gatekeeper, SmartScreen, or UAC question. On
+  macOS that includes anything whose app runs what it's handed (a terminal for an executable with no extension or a
+  `.command`, Python Launcher for a `.py`), and on Windows a script whose default app is its script host (`.js` with
+  `wscript.exe`), while the same script set to open in an editor is a document. An open rule makes a script a document
+  too, unless its app is a terminal.
+  - **A link counts as what it leads to** (`Desktop::link_target`): a symbolic link, or a Finder alias, can be called
+    anything, and the OS follows it.
+  - **On Linux a file only `xdg-open` can place is looked at** (`xdg_mime::holds_a_program`), since it goes by content
+    there: an AppImage called `Editor-2.1` would start.
 - **A file that only lives in the cloud** is looked at, ❌ never read, by the plan (a `stat`, LaunchServices' metadata);
   the app that opens it brings it down, as for one file. Linux reads the first 4 KB of a file whose name says nothing
   about its type.
@@ -491,9 +496,10 @@ macOS's menu remembers, and Settings' card hides behind `openWithRules`.
   file. A path with no plain spelling is found while planning, or it would hold back its whole group.
 - **Linux**: `xdg-open` takes one file, so the app's own desktop entry is started
   (`apps/desktop/src-tauri/src/platform/xdg_mime/exec_line.rs`): once with every file for `%F` or `%U`, once per file for
-  `%f` or `%u`, as the Desktop Entry spec has it. What no command here can start (`Terminal=true`, D-Bus only, no app the
-  globs know) goes to `xdg-open` file by file, and so does an app's only file, so the desktop's opener keeps the last
-  word. A started app that quits right away isn't noticed: nothing waits for it.
+  `%f` or `%u`, as the Desktop Entry spec has it. The default app is remembered per MIME type, ❌ never per extension:
+  `a.tar.gz` and `a.gz` are two types. What no command here can start (`Terminal=true`, D-Bus only, no app the globs
+  know, a `%f` inside a quoted argument, where `sh -c` would read a file's name as code) goes to `xdg-open` file by
+  file, and so does an app's only file, so the desktop's opener keeps the last word. A started app that quits right away isn't noticed: nothing waits for it.
 - The `playwright-e2e` build plans for real, then records each file in `crate::open_mock`.
 
 ## Open rules (`open_rules/`)

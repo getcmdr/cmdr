@@ -11,7 +11,7 @@ use crate::ignore_poison::IgnorePoison;
 use crate::platform::macos_at_least;
 use objc2::rc::{Retained, autoreleasepool};
 use objc2_app_kit::{NSWorkspace, NSWorkspaceOpenConfiguration};
-use objc2_foundation::{NSArray, NSBundle, NSString, NSURL};
+use objc2_foundation::{NSArray, NSBundle, NSString, NSURL, NSURLBookmarkResolutionOptions};
 use plist::Value;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -251,6 +251,20 @@ pub fn default_app_for_file(path: &Path) -> Option<PathBuf> {
         let url = nsurl_from_path(path)?;
         let app_url = NSWorkspace::sharedWorkspace().URLForApplicationToOpenURL(&url)?;
         app_url.path().map(|p| PathBuf::from(p.to_string()))
+    })
+}
+
+/// Where the Finder alias at `path` leads, or `None` for anything that's no alias (or a symbolic
+/// link), and for one that leads nowhere right now. Never mounts a drive and never asks anything.
+pub fn alias_target(path: &Path) -> Option<PathBuf> {
+    autoreleasepool(|_| {
+        let url = nsurl_from_path(path)?;
+        if cmdr_local::nsurl::get_bool_resource(&url, "NSURLIsAliasFileKey") != Some(true) {
+            return None;
+        }
+        let quietly = NSURLBookmarkResolutionOptions::WithoutUI | NSURLBookmarkResolutionOptions::WithoutMounting;
+        let target = NSURL::URLByResolvingAliasFileAtURL_options_error(&url, quietly).ok()?;
+        target.path().map(|p| PathBuf::from(p.to_string()))
     })
 }
 

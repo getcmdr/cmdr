@@ -142,21 +142,24 @@ pub(crate) fn default_handler(
     looks_like_text: impl FnOnce() -> bool,
     locale: &DesktopLocale,
 ) -> Option<DefaultHandler> {
-    let (id, entry) = default_entry(env, file_name, looks_like_text)?;
+    let (id, entry) = default_entry(env, &mime_type_of(env, file_name, looks_like_text)?)?;
     let id = id.strip_suffix(".desktop").unwrap_or(&id).to_string();
     let name = entry.name(locale).map_or_else(|| id.clone(), str::to_string);
     Some(DefaultHandler { id, name })
 }
 
-/// How to start the app a file named `file_name` opens with ([`default_handler`]'s pick), or
-/// `None` when there's no app, or no command here can start it: one that runs in a terminal, one
-/// only D-Bus starts, or an `Exec` line that breaks the spec. `xdg-open` still opens those.
-pub(crate) fn default_command(
-    env: &XdgEnv,
-    file_name: &str,
-    looks_like_text: impl FnOnce() -> bool,
-) -> Option<AppCommand> {
-    let (id, _) = default_entry(env, file_name, looks_like_text)?;
+/// The MIME type of a file named `file_name`, `None` when its name doesn't say and it doesn't look
+/// like text.
+pub(crate) fn mime_type_of(env: &XdgEnv, file_name: &str, looks_like_text: impl FnOnce() -> bool) -> Option<String> {
+    globs::mime_type_for_name(&env.mime_dirs(), file_name)
+        .or_else(|| looks_like_text().then(|| "text/plain".to_string()))
+}
+
+/// How to start the app files of `mime_type` open with ([`default_handler`]'s pick), or `None` when
+/// there's no app, or no command here can start it: one that runs in a terminal, one only D-Bus
+/// starts, or an `Exec` line that breaks the spec. `xdg-open` still opens those.
+pub(crate) fn default_command(env: &XdgEnv, mime_type: &str) -> Option<AppCommand> {
+    let (id, _) = default_entry(env, mime_type)?;
     command_of(env, &id)
 }
 
@@ -168,16 +171,9 @@ pub(crate) fn command_of(env: &XdgEnv, id: &str) -> Option<AppCommand> {
     AppCommand::from_entry(id, &entry, &entry_path)
 }
 
-fn default_entry(
-    env: &XdgEnv,
-    file_name: &str,
-    looks_like_text: impl FnOnce() -> bool,
-) -> Option<(String, DesktopEntry)> {
-    let mime_dirs = env.mime_dirs();
-    let mime_type = globs::mime_type_for_name(&mime_dirs, file_name)
-        .or_else(|| looks_like_text().then(|| "text/plain".to_string()))?;
+fn default_entry(env: &XdgEnv, mime_type: &str) -> Option<(String, DesktopEntry)> {
     let lists = read_lists(env);
-    globs::type_chain(&mime_dirs, &mime_type)
+    globs::type_chain(&env.mime_dirs(), mime_type)
         .iter()
         .find_map(|mime_type| explicit_default(env, &lists, mime_type).or_else(|| associated(env, &lists, mime_type)))
 }
@@ -292,23 +288,9 @@ fn id_spellings(id: &str) -> Vec<PathBuf> {
 /// file, a non-regular one (a FIFO is opened non-blocking and never read), or an unreadable one
 /// isn't.
 pub(crate) fn looks_like_text(path: &Path) -> bool {
-    let mut options = std::fs::OpenOptions::new();
-    options.read(true);
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::OpenOptionsExt;
-        options.custom_flags(libc::O_NONBLOCK);
-    }
-    let Ok(file) = options.open(path) else {
+    let Some(head) = read_head(path) else {
         return false;
     };
-    if !file.metadata().is_ok_and(|metadata| metadata.is_file()) {
-        return false;
-    }
-    let mut head = Vec::with_capacity(SNIFF_BYTES);
-    if file.take(SNIFF_BYTES as u64).read_to_end(&mut head).is_err() || head.is_empty() {
-        return false;
-    }
     let text = match std::str::from_utf8(&head) {
         Ok(text) => text,
         // A multi-byte character the read cut in two.
@@ -319,6 +301,32 @@ pub(crate) fn looks_like_text(path: &Path) -> bool {
     };
     text.chars()
         .all(|c| !c.is_control() || matches!(c, '\t' | '\n' | '\r' | '\x0c' | '\x1b'))
+}
+
+/// Whether the file at `path` is a program by its first bytes, whatever it's called: Linux's own
+/// (ELF, an AppImage included), or Windows' (`MZ`), which Wine starts.
+#[cfg(target_os = "linux")]
+pub(crate) fn holds_a_program(path: &Path) -> bool {
+    read_head(path).is_some_and(|head| head.starts_with(b"\x7fELF") || head.starts_with(b"MZ"))
+}
+
+/// The first [`SNIFF_BYTES`] of a regular file, `None` for an empty one, a non-regular one, or one
+/// that can't be read.
+fn read_head(path: &Path) -> Option<Vec<u8>> {
+    let mut options = std::fs::OpenOptions::new();
+    options.read(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.custom_flags(libc::O_NONBLOCK);
+    }
+    let file = options.open(path).ok()?;
+    if !file.metadata().is_ok_and(|metadata| metadata.is_file()) {
+        return None;
+    }
+    let mut head = Vec::with_capacity(SNIFF_BYTES);
+    file.take(SNIFF_BYTES as u64).read_to_end(&mut head).ok()?;
+    (!head.is_empty()).then_some(head)
 }
 
 /// A file's text, read capped. `None`: missing, unreadable, past `max` bytes, or not UTF-8.

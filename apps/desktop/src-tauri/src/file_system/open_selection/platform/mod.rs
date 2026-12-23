@@ -9,7 +9,7 @@
 //! - Linux: `xdg-open` takes one file, so the app's own desktop entry is started with all of them;
 //!   an entry that takes one file is started once per file, as the spec has it.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use super::plan::{AtPath, Desktop, Launch};
 use crate::file_system::default_app::OpenPathError;
@@ -60,6 +60,12 @@ fn stat(path: &Path) -> AtPath {
         // Not allowed to look, or a share that says something else: the app's to say.
         Err(_) => AtPath::File,
     }
+}
+
+/// Where the symbolic link at `path` ends, `None` for anything that's no link.
+fn symlink_target(path: &Path) -> Option<PathBuf> {
+    std::fs::symlink_metadata(path).ok()?.is_symlink().then_some(())?;
+    std::fs::canonicalize(path).ok()
 }
 
 fn rule(path_text: &str) -> RuleOpen {

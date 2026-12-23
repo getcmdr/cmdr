@@ -136,8 +136,9 @@ pub(crate) enum TypeDefault {
     /// The Shell handler [`invoke`] takes files through, by its id.
     Handler(String),
     /// Windows names a default, but none of the type's handlers is it (an old DDE app, a verb
-    /// with no program): only the Shell's own default verb opens it.
-    VerbOnly,
+    /// with no handler): only the Shell's own default verb opens it. `program` is what that verb
+    /// starts, when the registry says.
+    VerbOnly { program: Option<String> },
     /// Nothing is set to open the type.
     None,
 }
@@ -158,11 +159,11 @@ pub(crate) fn type_default(extension: &str) -> Result<TypeDefault, ShellRefusal>
     }
     let found = handlers(extension, ASSOC_FILTER_NONE)?;
     let pairs: Vec<(&str, &str)> = found.iter().map(|h| (h.id.as_str(), h.name.as_str())).collect();
-    Ok(default_index(&pairs, executable.as_deref(), friendly.as_deref())
-        .and_then(|index| found.get(index))
-        .map_or(TypeDefault::VerbOnly, |handler| {
-            TypeDefault::Handler(handler.id.clone())
-        }))
+    let default = default_index(&pairs, executable.as_deref(), friendly.as_deref());
+    Ok(match default.and_then(|index| found.get(index)) {
+        Some(handler) => TypeDefault::Handler(handler.id.clone()),
+        None => TypeDefault::VerbOnly { program: executable },
+    })
 }
 
 /// A handler's own icon at `size`.
