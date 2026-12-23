@@ -10,7 +10,7 @@ use super::*;
 use crate::event_sinks::CollectorEventSink;
 use crate::host::testing::FakeVolumes;
 use crate::rollback::Reversal;
-use crate::testing::{TestOperationLog, TestOperations, app_path_of, app_paths_of};
+use crate::testing::{TestOperationLog, TestOperations, app_path_buf, app_path_bufs};
 use crate::transfer::volume::watched_source::{Moment, WatchedSource};
 use crate::types::ConflictResolution;
 use crate::{OperationIntent, journal};
@@ -18,7 +18,6 @@ use cmdr_fs::volume::InMemoryVolume;
 use cmdr_operation_log::rollback::{RollbackReport, execute_rollback, rollback_operation};
 use cmdr_operation_log::store::{open_read_connection, read_operation, read_operation_items};
 use cmdr_operation_log::types::{EntryType, ExecutionStatus, Initiator, OpKind, OperationId, RollbackState};
-use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 const OP: &str = "op-sweep-stop";
@@ -48,16 +47,10 @@ impl MoveRun {
         let log = TestOperationLog::opened("sweep-stop");
         let memory = Arc::new(InMemoryVolume::new("Src").with_space_info(1_000_000, 900_000));
         for folder in ["/d", "/d/sub1", "/d/sub1/deep", "/d/sub2"] {
-            memory
-                .create_directory(&app_path_of(Path::new(folder)))
-                .await
-                .expect("a folder");
+            memory.create_directory(&app_path_buf(folder)).await.expect("a folder");
         }
         for (path, bytes) in FILES {
-            memory
-                .create_file(&app_path_of(Path::new(path)), bytes)
-                .await
-                .expect("a file");
+            memory.create_file(&app_path_buf(path), bytes).await.expect("a file");
         }
         Self {
             engine: TestOperations::journaling_into(&log),
@@ -98,9 +91,9 @@ impl MoveRun {
             OP,
             &state,
             Arc::clone(&self.source) as Arc<dyn Volume>,
-            &app_paths_of(&[PathBuf::from("/loose.txt"), PathBuf::from("/d")]),
+            &app_path_bufs(["/loose.txt", "/d"]),
             Arc::clone(&self.dest) as Arc<dyn Volume>,
-            &app_path_of(Path::new("/")),
+            &app_path_buf("/"),
             &VolumeCopyConfig {
                 conflict_resolution: on_clash,
                 ..VolumeCopyConfig::default()
@@ -118,7 +111,7 @@ impl MoveRun {
     /// Every file `volume` holds, with its bytes.
     async fn files_on(volume: &InMemoryVolume) -> BTreeMap<String, Vec<u8>> {
         let mut files = BTreeMap::new();
-        let mut stack = vec![app_path_of(Path::new("/"))];
+        let mut stack = vec![app_path_buf("/")];
         while let Some(dir) = stack.pop() {
             for entry in volume.list_directory(&dir, None).await.expect("a listing") {
                 let path = AppPath::from_listed_row(&entry.path.wire())
@@ -228,7 +221,7 @@ async fn a_cancel_anywhere_in_the_sweep_stops_there_and_undoes() {
                 ),
                 "{what}"
             );
-            let folder_stands = run.memory.exists(&app_path_of(Path::new("/d"))).await;
+            let folder_stands = run.memory.exists(&app_path_buf("/d")).await;
             {
                 let cancelled = run.events.cancelled.lock_ignore_poison();
                 assert_eq!(cancelled.len(), 1, "{what}");
@@ -267,11 +260,8 @@ async fn a_cancel_anywhere_in_the_sweep_stops_there_and_undoes() {
 async fn a_renamed_landing_comes_home_under_its_own_name() {
     for nth in 1.. {
         let run = MoveRun::of(None).await;
-        let theirs = app_path_of(Path::new("/d/one.txt"));
-        run.dest
-            .create_directory(&app_path_of(Path::new("/d")))
-            .await
-            .expect("a folder");
+        let theirs = app_path_buf("/d/one.txt");
+        run.dest.create_directory(&app_path_buf("/d")).await.expect("a folder");
         run.dest.create_file(&theirs, b"theirs").await.expect("a file");
 
         let ended = run.cancelled_after(nth, ConflictResolution::Rename).await;
