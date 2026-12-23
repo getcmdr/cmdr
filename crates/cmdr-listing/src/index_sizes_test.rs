@@ -6,6 +6,7 @@
 
 use crate::RowSpan;
 use cmdr_fs::app_path::AppPath;
+use cmdr_fs::testing::test_volume_id;
 use std::collections::VecDeque;
 use std::future::Future;
 use std::pin::Pin;
@@ -16,7 +17,7 @@ use std::time::Duration;
 
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::ignore_poison::{IgnorePoison, RwLockIgnorePoison};
-use cmdr_fs::volume::{InMemoryVolume, ResolvedVolume, RoutedKind, Volume};
+use cmdr_fs::volume::{InMemoryVolume, ResolvedVolume, RoutedKind, Volume, VolumeId};
 
 use super::cached_listing::CachedListing;
 use super::engine::Listings;
@@ -46,7 +47,7 @@ struct ScriptedIndex {
 }
 
 impl ListingIndex for ScriptedIndex {
-    fn enrich(&self, _volume_id: &str, entries: &mut [FileEntry]) {
+    fn enrich(&self, _volume_id: &VolumeId, entries: &mut [FileEntry]) {
         let call = self.calls.fetch_add(1, Ordering::SeqCst) + 1;
         // The size this call answers is what the index held when it was asked.
         let scripted = self.answers.lock_ignore_poison().pop_front();
@@ -63,7 +64,7 @@ impl ListingIndex for ScriptedIndex {
         }
     }
 
-    fn verify_directory(&self, _volume_id: &str, _path: &AppPath) {}
+    fn verify_directory(&self, _volume_id: &VolumeId, _path: &AppPath) {}
 }
 
 /// The test's handles on a held call: wait for it, then let it go.
@@ -109,19 +110,19 @@ struct OneVolume {
 }
 
 impl ListingVolumes for OneVolume {
-    fn get(&self, _volume_id: &str) -> Option<Arc<dyn Volume>> {
+    fn get(&self, _volume_id: &VolumeId) -> Option<Arc<dyn Volume>> {
         Some(Arc::clone(&self.volume))
     }
 
     fn resolve<'a>(
         &'a self,
-        volume_id: &'a str,
+        volume_id: &'a VolumeId,
         path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = ResolvedVolume> + Send + 'a>> {
         Box::pin(async move { self.resolve_local_only(volume_id, path) })
     }
 
-    fn resolve_local_only(&self, _volume_id: &str, path: &AppPath) -> ResolvedVolume {
+    fn resolve_local_only(&self, _volume_id: &VolumeId, path: &AppPath) -> ResolvedVolume {
         ResolvedVolume {
             volume: Some(Arc::clone(&self.volume)),
             path: path.to_owned(),
@@ -132,7 +133,7 @@ impl ListingVolumes for OneVolume {
 
     fn unregistered<'a>(
         &'a self,
-        _volume_id: &'a str,
+        _volume_id: &'a VolumeId,
         _path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Unregistered> + Send + 'a>> {
         Box::pin(async { Unregistered::Gone })
@@ -164,7 +165,7 @@ async fn engine_with(index: Arc<ScriptedIndex>, routed: Option<RoutedKind>) -> L
     let folder = FileEntry::test_row("photos", FOLDER, true, false);
     let listing = CachedListing::new(
         &engine.inner,
-        "sized".to_string(),
+        test_volume_id("sized"),
         crate::testing::app(DIR).to_owned(),
         Prepared::for_test(vec![folder], OverlayRows::Recounted(0)),
         true,

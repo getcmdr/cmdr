@@ -1,5 +1,6 @@
 //! An engine of a test's own, and the fakes it answers its seams with.
 
+use cmdr_fs::testing::test_volume_id;
 use std::collections::{HashMap, HashSet};
 use std::future::Future;
 use std::ops::Deref;
@@ -20,7 +21,7 @@ use std::sync::{Arc, Mutex, RwLock};
 
 use cmdr_fs::app_path::PathArithmetic;
 use cmdr_fs::ignore_poison::{IgnorePoison, RwLockIgnorePoison};
-use cmdr_fs::volume::{ResolvedVolume, RoutedKind, Volume, VolumeError};
+use cmdr_fs::volume::{ResolvedVolume, RoutedKind, Volume, VolumeError, VolumeId};
 
 use super::events::RecordingEvents;
 use crate::host::{
@@ -130,7 +131,7 @@ pub fn request(id: &str, volume_id: &str, path: &str) -> ListingRequest {
     use crate::{DirectorySortMode, ListingId, SortColumn, SortOrder};
     ListingRequest {
         id: ListingId::new(id),
-        volume_id: volume_id.to_string(),
+        volume_id: test_volume_id(volume_id),
         path: app_text(path),
         include_hidden: true,
         sort_by: SortColumn::Name,
@@ -200,7 +201,7 @@ pub fn publish_replacement(
 pub async fn full_refresh(engine: &Listings, volume_id: &str, path: &AppPath, listing_id: &str) {
     engine
         .inner
-        .notify_full_refresh(volume_id.to_string(), path.to_owned(), vec![listing_id.to_string()])
+        .notify_full_refresh(test_volume_id(volume_id), path.to_owned(), vec![listing_id.to_string()])
         .await;
 }
 
@@ -214,7 +215,10 @@ pub async fn decorate(
     path: &AppPath,
     entries: &mut Vec<cmdr_fs::entry::FileEntry>,
 ) -> usize {
-    engine.inner.decorate(volume_id, volume, path, entries).await
+    engine
+        .inner
+        .decorate(&test_volume_id(volume_id), volume, path, entries)
+        .await
 }
 
 /// Builds a [`TestEngine`]. Every seam it isn't told about answers with a
@@ -358,7 +362,7 @@ pub struct FakeVolumes {
 
 /// A container on a registered volume that another volume serves.
 struct FakeRoute {
-    volume_id: String,
+    volume_id: VolumeId,
     boundary: AppPathBuf,
     volume: Arc<dyn Volume>,
     kind: RoutedKind,
@@ -374,7 +378,7 @@ impl FakeVolumes {
     /// `kind` route: what the app's registry does for an archive on a drive.
     pub fn route(&self, volume_id: &str, boundary: &AppPath, volume: Arc<dyn Volume>, kind: RoutedKind) {
         self.routes.write_ignore_poison().push(FakeRoute {
-            volume_id: volume_id.to_string(),
+            volume_id: test_volume_id(volume_id),
             boundary: boundary.to_owned(),
             volume,
             kind,
@@ -388,23 +392,23 @@ impl FakeVolumes {
 }
 
 impl ListingVolumes for FakeVolumes {
-    fn get(&self, volume_id: &str) -> Option<Arc<dyn Volume>> {
-        self.volumes.read_ignore_poison().get(volume_id).cloned()
+    fn get(&self, volume_id: &VolumeId) -> Option<Arc<dyn Volume>> {
+        self.volumes.read_ignore_poison().get(volume_id.as_str()).cloned()
     }
 
     fn resolve<'a>(
         &'a self,
-        volume_id: &'a str,
+        volume_id: &'a VolumeId,
         path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = ResolvedVolume> + Send + 'a>> {
         Box::pin(async move { self.resolve_local_only(volume_id, path) })
     }
 
-    fn resolve_local_only(&self, volume_id: &str, path: &AppPath) -> ResolvedVolume {
+    fn resolve_local_only(&self, volume_id: &VolumeId, path: &AppPath) -> ResolvedVolume {
         let routes = self.routes.read_ignore_poison();
         let route = routes
             .iter()
-            .find(|route| route.volume_id == volume_id && path.starts_with(&route.boundary));
+            .find(|route| route.volume_id == *volume_id && path.starts_with(&route.boundary));
         match route {
             Some(route) => ResolvedVolume {
                 volume: Some(Arc::clone(&route.volume)),
@@ -418,10 +422,10 @@ impl ListingVolumes for FakeVolumes {
 
     fn unregistered<'a>(
         &'a self,
-        volume_id: &'a str,
+        volume_id: &'a VolumeId,
         _path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Unregistered> + Send + 'a>> {
-        let not_connected = self.not_connected.lock_ignore_poison().contains(volume_id);
+        let not_connected = self.not_connected.lock_ignore_poison().contains(volume_id.as_str());
         Box::pin(async move {
             if not_connected {
                 Unregistered::NotConnected
@@ -472,7 +476,7 @@ impl Drop for CountedHold {
 }
 
 impl ForegroundLeases for RecordingLeases {
-    fn hold(&self, volume_id: &str) -> ForegroundHold {
+    fn hold(&self, volume_id: &VolumeId) -> ForegroundHold {
         self.taken.lock_ignore_poison().push(volume_id.to_string());
         self.held.fetch_add(1, Ordering::SeqCst);
         ForegroundHold::new(CountedHold(Arc::clone(&self.held)))

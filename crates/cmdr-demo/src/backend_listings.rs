@@ -68,7 +68,7 @@ impl BackendListings {
 impl ListingHost for BackendListings {
     fn begin_directory_read(&self, volume_id: &VolumeId, parent_path: &AppPath) -> DirectoryRead {
         match self.listings.get() {
-            Some(listings) => listings.begin_directory_read(volume_id.as_str(), parent_path),
+            Some(listings) => listings.begin_directory_read(volume_id, parent_path),
             None => DirectoryRead::undated(),
         }
     }
@@ -81,13 +81,13 @@ impl ListingHost for BackendListings {
         let Some(listings) = self.listings.get() else {
             return;
         };
-        listings.directory_changed(volume_id.as_str(), parent_path, change);
+        listings.directory_changed(volume_id, parent_path, change);
         let Some(feed) = feed else {
             return;
         };
         if feed.sizes.note_moved(parent_path) {
             let (sizes, sink, listings) = (Arc::clone(&feed.sizes), Arc::clone(&feed.sink), listings.clone());
-            let volume_id = volume_id.to_string();
+            let volume_id = volume_id.clone();
             drop(feed.runtime.spawn(async move {
                 // allowed-test-sleep: the gather window is product behavior, not a test wait.
                 time::sleep(SIZES_GATHER).await;
@@ -97,7 +97,7 @@ impl ListingHost for BackendListings {
     }
 
     fn authoritative_listing(&self, volume_id: &VolumeId, path: &AppPath) -> Option<Vec<FileEntry>> {
-        self.listings.get()?.authoritative_listing(volume_id.as_str(), path)
+        self.listings.get()?.authoritative_listing(volume_id, path)
     }
 
     fn volumes_with_open_listings(&self, volume_id_prefix: &str) -> Vec<VolumeId> {
@@ -105,15 +105,12 @@ impl ListingHost for BackendListings {
             .get()
             .map(|l| l.volume_ids_with_listings(volume_id_prefix))
             .unwrap_or_default()
-            .into_iter()
-            .map(VolumeId::from_wire)
-            .collect()
     }
 
     fn open_listing_paths(&self, volume_id: &VolumeId) -> Vec<AppPathBuf> {
         self.listings
             .get()
-            .map(|l| l.open_listing_paths(volume_id.as_str()))
+            .map(|l| l.open_listing_paths(volume_id))
             .unwrap_or_default()
     }
 
@@ -124,9 +121,7 @@ impl ListingHost for BackendListings {
     ) -> Pin<Box<dyn Future<Output = ()> + Send + 'a>> {
         Box::pin(async move {
             if let Some(listings) = self.listings.get() {
-                listings
-                    .refresh_archive_listings(volume_id.as_str(), archive_path)
-                    .await;
+                listings.refresh_archive_listings(volume_id, archive_path).await;
             }
         })
     }

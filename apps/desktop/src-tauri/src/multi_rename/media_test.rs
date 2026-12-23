@@ -2,6 +2,7 @@
 //! file costs, and that a closed sheet stops it. The reader is a stand-in (the
 //! parsers have their own tests in `cmdr-media-meta`), so these pin the loader.
 
+use cmdr_fs::testing::test_volume_id;
 use std::collections::HashMap;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -52,7 +53,7 @@ fn change_file(listing: &TestListingGuard, dir: &Path, name: &str, bytes: &[u8])
         .find(|e| e.name == name)
         .expect("the file lists");
     listing.engine().directory_changed(
-        "root",
+        &test_volume_id("root"),
         &crate::test_support::native_app_path(dir),
         DirectoryChange::Modified(entry),
     );

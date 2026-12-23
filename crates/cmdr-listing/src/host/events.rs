@@ -10,7 +10,7 @@
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
 
 use cmdr_fs::cloud_files::OnlineOnlyFile;
-use cmdr_fs::volume::{ListingProgress, VolumeError};
+use cmdr_fs::volume::{ListingProgress, VolumeError, VolumeId};
 use serde::{Deserialize, Serialize};
 
 use crate::DirectoryDiffBatch;
@@ -23,7 +23,7 @@ pub enum ListingEnd {
     /// The listing is in the cache and the pane can fetch its rows.
     Complete {
         /// The volume the pane asked for, which keys the listing.
-        volume_id: String,
+        volume_id: VolumeId,
         /// The directory as its volume spells it: the path the listing is keyed on.
         path: AppPathBuf,
         /// How many rows the pane shows, from the same filter every later fetch uses.
@@ -53,14 +53,14 @@ pub enum ListingEnd {
     /// The pane moved on before the listing landed. Nothing was cached.
     Cancelled {
         /// The volume the pane asked for.
-        volume_id: String,
+        volume_id: VolumeId,
         /// The directory as the pane asked for it.
         path: AppPathBuf,
     },
     /// The read failed. Nothing was cached.
     Failed {
         /// The volume the pane asked for.
-        volume_id: String,
+        volume_id: VolumeId,
         /// The directory as the pane asked for it.
         path: AppPathBuf,
         /// What the volume answered.
@@ -70,7 +70,7 @@ pub enum ListingEnd {
 
 impl ListingEnd {
     /// The volume the pane asked for.
-    pub fn volume_id(&self) -> &str {
+    pub fn volume_id(&self) -> &VolumeId {
         match self {
             Self::Complete { volume_id, .. } | Self::Cancelled { volume_id, .. } | Self::Failed { volume_id, .. } => {
                 volume_id

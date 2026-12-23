@@ -625,7 +625,7 @@ pub(crate) fn saved_shares_on(
             });
             let saved_account = || user(place.username.as_deref());
             let meta = SavedShareMeta {
-                volume_id: place.volume_id.clone(),
+                volume_id: cmdr_fs::volume::VolumeId::from_wire(place.volume_id.as_str()),
                 status: if mount.is_some() {
                     ServerStatus::Connected
                 } else {

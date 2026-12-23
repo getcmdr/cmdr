@@ -3,12 +3,13 @@
 //! beside it in `file_system/git/overlay_tests.rs`.
 
 use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, PathArithmetic};
+use cmdr_fs::testing::test_volume_id;
 use std::sync::Arc;
 
 use super::overlays::ListingOverlay;
 use crate::testing::{TestEngine, app_text, decorate};
 use cmdr_fs::entry::FileEntry;
-use cmdr_fs::volume::{InMemoryVolume, Volume};
+use cmdr_fs::volume::{InMemoryVolume, Volume, VolumeId};
 
 /// An overlay that contributes one row per name it was built with, for
 /// whatever directory it was pointed at.
@@ -27,7 +28,7 @@ impl ListingOverlay for FixedRows {
         *path == *self.at
     }
 
-    fn extra_entries(&self, _volume_id: &str, _volume: &dyn Volume, path: &AppPath) -> Vec<FileEntry> {
+    fn extra_entries(&self, _volume_id: &VolumeId, _volume: &dyn Volume, path: &AppPath) -> Vec<FileEntry> {
         self.names
             .iter()
             .map(|name| {
@@ -131,7 +132,7 @@ impl ListingOverlay for MarkerInEntries {
         entries.iter().any(|entry| entry.name == MARKER)
     }
 
-    fn extra_entries(&self, _volume_id: &str, _volume: &dyn Volume, path: &AppPath) -> Vec<FileEntry> {
+    fn extra_entries(&self, _volume_id: &VolumeId, _volume: &dyn Volume, path: &AppPath) -> Vec<FileEntry> {
         let name = AppName::from_app_spelling(MARKER_ROW).expect("one plain name");
         vec![FileEntry::new(
             name.to_owned(),
@@ -184,14 +185,17 @@ fn a_handed_over_listing_holding_the_marker_asks_for_a_re_read() {
 
     let with_marker = vec![real_row(MARKER), real_row("data")];
     assert!(
-        engine.inner.prepare_handed_over(volume_id, path, with_marker).is_none(),
+        engine
+            .inner
+            .prepare_handed_over(&test_volume_id(volume_id), path, with_marker)
+            .is_none(),
         "an applicable overlay escalates to a full re-read"
     );
 
     let without_marker = vec![real_row("data")];
     let prepared = engine
         .inner
-        .prepare_handed_over(volume_id, path, without_marker)
+        .prepare_handed_over(&test_volume_id(volume_id), path, without_marker)
         .expect("no overlay applies, so the entries go in as handed over");
     assert_eq!(prepared.len(), 1);
 }

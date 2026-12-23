@@ -13,7 +13,7 @@
 use cmdr_fs::app_path::AppPath;
 
 use cmdr_fs::ignore_poison::IgnorePoison;
-use cmdr_fs::volume::Volume;
+use cmdr_fs::volume::{Volume, VolumeId};
 
 use crate::Inner;
 use crate::listing_id::ListingId;
@@ -24,7 +24,7 @@ pub struct OpenedListing<'a> {
     /// The listing's id; [`ListingObserver::listing_closed`] names it again.
     pub id: &'a ListingId,
     /// The volume the pane asked for, which keys the listing.
-    pub volume_id: &'a str,
+    pub volume_id: &'a VolumeId,
     /// The volume that served the read (for a routed path, the routed one).
     pub volume: &'a dyn Volume,
     /// The directory as the read listed it.

@@ -2,6 +2,7 @@
 //! app from addressing a real, wrong file on someone's server.
 
 use super::*;
+use crate::testing::test_volume_id;
 
 const PREFIX: &str = "sftp://test_user_1@testnas.local:22";
 
@@ -276,13 +277,13 @@ fn an_s3_path_names_the_place_of_its_bucket() {
     assert_eq!(in_bucket.kind, super::super::BackendKind::S3);
     assert_eq!(
         in_bucket.volume_id,
-        super::super::s3_volume_id("127.0.0.1", 14480, "AKIAEXAMPLE", Some("cmdr-test")).as_str()
+        test_volume_id(super::super::s3_volume_id("127.0.0.1", 14480, "AKIAEXAMPLE", Some("cmdr-test")).as_str())
     );
     for root in ["s3://AKIAEXAMPLE@127.0.0.1:14480", "s3://AKIAEXAMPLE@127.0.0.1:14480/"] {
         let account = server_of_path(root).expect("an S3 account path");
         assert_eq!(
             account.volume_id,
-            super::super::s3_volume_id("127.0.0.1", 14480, "AKIAEXAMPLE", None).as_str(),
+            test_volume_id(super::super::s3_volume_id("127.0.0.1", 14480, "AKIAEXAMPLE", None).as_str()),
             "{root}"
         );
     }
@@ -320,7 +321,7 @@ fn an_nfs_path_names_the_place_of_its_export() {
         assert_eq!(server.kind, super::super::BackendKind::Nfs, "{path}");
         assert_eq!(
             server.volume_id,
-            nfs_volume_id("testnas.local", 2049, export).as_str(),
+            test_volume_id(nfs_volume_id("testnas.local", 2049, export).as_str()),
             "{path}"
         );
     }
@@ -350,7 +351,7 @@ fn an_nfs_app_root_and_its_volume_id_agree_through_server_of_path() {
         let server = server_of_path(&format!("{root}/sub/file")).expect("an NFS path");
         assert_eq!(
             server.volume_id,
-            nfs_volume_id("testnas.local", 15481, export).as_str(),
+            test_volume_id(nfs_volume_id("testnas.local", 15481, export).as_str()),
             "{export}"
         );
     }

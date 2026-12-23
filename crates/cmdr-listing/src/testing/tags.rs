@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex};
 
 use cmdr_fs::entry::TagRef;
 use cmdr_fs::ignore_poison::IgnorePoison;
-use cmdr_fs::volume::Volume;
+use cmdr_fs::volume::{Volume, VolumeId};
 
 use crate::host::TagReader;
 
@@ -95,7 +95,7 @@ impl TagReader for FakeTags {
 
     fn read_tags<'a>(
         &'a self,
-        _volume_id: &'a str,
+        _volume_id: &'a VolumeId,
         paths: Vec<String>,
     ) -> Pin<Box<dyn Future<Output = Vec<(String, Vec<TagRef>)>> + Send + 'a>> {
         Box::pin(async move {

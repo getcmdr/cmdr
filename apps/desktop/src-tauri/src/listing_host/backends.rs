@@ -37,27 +37,23 @@ impl ListingHost for AppListings {
     }
 
     fn begin_directory_read(&self, volume_id: &VolumeId, parent_path: &AppPath) -> DirectoryRead {
-        super::listings().begin_directory_read(volume_id.as_str(), parent_path)
+        super::listings().begin_directory_read(volume_id, parent_path)
     }
 
     fn authoritative_listing(&self, volume_id: &VolumeId, path: &AppPath) -> Option<Vec<FileEntry>> {
-        super::listings().authoritative_listing(volume_id.as_str(), path)
+        super::listings().authoritative_listing(volume_id, path)
     }
 
     fn volumes_with_open_listings(&self, volume_id_prefix: &str) -> Vec<VolumeId> {
-        super::listings()
-            .volume_ids_with_listings(volume_id_prefix)
-            .into_iter()
-            .map(VolumeId::from_wire)
-            .collect()
+        super::listings().volume_ids_with_listings(volume_id_prefix)
     }
 
     fn open_listing_paths(&self, volume_id: &VolumeId) -> Vec<AppPathBuf> {
-        super::listings().open_listing_paths(volume_id.as_str())
+        super::listings().open_listing_paths(volume_id)
     }
 
     fn row_xattrs_may_have_changed(&self, volume_id: &VolumeId, parent_path: &AppPath, paths: Vec<AppPathBuf>) {
-        crate::file_system::tags_io::refresh_rows(volume_id.as_str(), parent_path, paths);
+        crate::file_system::tags_io::refresh_rows(volume_id, parent_path, paths);
     }
 
     fn refresh_archive_listings<'a>(
@@ -67,7 +63,7 @@ impl ListingHost for AppListings {
     ) -> Pin<Box<dyn Future<Output = ()> + Send + 'a>> {
         Box::pin(async move {
             super::listings()
-                .refresh_archive_listings(volume_id.as_str(), archive_path)
+                .refresh_archive_listings(volume_id, archive_path)
                 .await
         })
     }

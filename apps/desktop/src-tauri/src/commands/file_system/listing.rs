@@ -16,7 +16,7 @@ use crate::font_metrics::brief_columns::compute_brief_column_text_widths;
 use crate::listing_index_sizes::count::{CountFolderSizesError, FolderSizeCountOutcome};
 use cmdr_brief_columns::{BriefColumnWidths, BriefColumnsError, BriefColumnsIpcError, BriefColumnsQuery};
 use cmdr_fs::deadline::{TimedOut, blocking_typed_result_with_timeout};
-use cmdr_fs::volume::WatchCoverage;
+use cmdr_fs::volume::{VolumeId, WatchCoverage};
 
 use super::expand_tilde;
 
@@ -125,7 +125,7 @@ pub async fn list_directory_start_streaming(
     crate::operations_host::announce_folder_listed(&volume_id, &path);
     listings().start(ListingRequest {
         id: ListingId::new(listing_id.clone()),
-        volume_id,
+        volume_id: VolumeId::from_wire(volume_id),
         path,
         include_hidden,
         sort_by,
@@ -550,7 +550,7 @@ pub async fn set_listing_name_filter(
 /// cache entry, or a watcher that admits it misses writes.
 async fn watcher_backed_listing_path(listing_id: &str) -> Option<AppPathBuf> {
     let (volume_id, path) = listings().location(&ListingId::new(listing_id))?;
-    let resolved = get_volume_manager().resolve(&volume_id, &path).await;
+    let resolved = get_volume_manager().resolve(volume_id.as_str(), &path).await;
     let volume = resolved.volume?;
     let watcher_sees_every_writer =
         volume.local_path().is_none() && volume.listing_watch_coverage(&resolved.path) == WatchCoverage::EveryWriter;

@@ -28,6 +28,7 @@ mod measure;
 mod measure_test;
 mod publish;
 
+use cmdr_fs::volume::VolumeId;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -81,7 +82,7 @@ pub struct FolderSizeCountOutcome {
 /// What a count will walk: the listing's volume and folder, and the folder rows.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct CountPlan {
-    pub volume_id: String,
+    pub volume_id: VolumeId,
     pub dir: AppPathBuf,
     pub folders: Vec<PlannedFolder>,
 }
@@ -115,7 +116,7 @@ pub(crate) fn plan(
         listing_id: listing_id.to_string(),
     };
     let (volume_id, dir) = listings.location(&id).ok_or_else(gone)?;
-    let owned = index_owns(&volume_id);
+    let owned = index_owns(volume_id.as_str());
     let folders = listings
         .with_rows(&id, include_hidden, |rows| {
             rows.iter()
@@ -189,7 +190,7 @@ pub(crate) async fn count(
         plan,
         async move {
             crate::file_system::volume::manager::get_volume_manager()
-                .resolve(&volume_id, &dir)
+                .resolve(volume_id.as_str(), &dir)
                 .await
                 .volume
         },
@@ -254,7 +255,7 @@ async fn count_resolving(
                         job.cancel();
                         finish_cancelled(listing_id, &job, sink);
                         job.finish(FolderSizeCountOutcome { cancelled: true, ..Default::default() });
-                        return Err(CountFolderSizesError::NotConnected { volume_id: requested.volume_id });
+                        return Err(CountFolderSizesError::NotConnected { volume_id: requested.volume_id.to_string() });
                     }
                 }
             }

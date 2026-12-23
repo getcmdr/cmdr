@@ -6,7 +6,7 @@ use cmdr_fs::app_path::AppPath;
 use std::sync::atomic::Ordering;
 
 use cmdr_fs::ignore_poison::RwLockIgnorePoison;
-use cmdr_fs::volume::WatchCoverage;
+use cmdr_fs::volume::{VolumeId, WatchCoverage};
 
 use crate::Inner;
 use crate::cached_listing::CachedListing;
@@ -47,7 +47,7 @@ impl Inner {
     /// `sequence`, ties broken by the latest `created_at`. Both listings receive watcher
     /// events, so they're equally fresh; the tiebreaker is just to keep the result
     /// stable across calls.
-    pub(crate) fn try_get_authoritative_listing(&self, volume_id: &str, path: &AppPath) -> Option<Vec<FileEntry>> {
+    pub(crate) fn try_get_authoritative_listing(&self, volume_id: &VolumeId, path: &AppPath) -> Option<Vec<FileEntry>> {
         // Step 1: find all listings on this (volume_id, path) and pick the most-recently-updated
         // one (highest sequence, ties broken by latest created_at). Read the entries out
         // under the cache lock and drop the lock before crossing any async / volume boundary.
@@ -56,7 +56,7 @@ impl Inner {
             let cache = self.cache.read_ignore_poison();
             let mut best: Option<(&String, &CachedListing, u64, Instant)> = None;
             for (id, listing) in cache.iter() {
-                if listing.volume_id != volume_id || listing.path != key {
+                if listing.volume_id != *volume_id || listing.path != key {
                     continue;
                 }
                 let seq = listing.sequence.load(Ordering::Relaxed);

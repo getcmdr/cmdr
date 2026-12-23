@@ -27,7 +27,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use cmdr_fs::deadline::{BlockingBudget, TimedOut, io_budget, timeout_detached_typed};
-use cmdr_fs::volume::{Volume, VolumeError, XattrReadMode};
+use cmdr_fs::volume::{Volume, VolumeError, VolumeId, XattrReadMode};
 use cmdr_listing::{ListingId, RowFacts};
 use std::time::Duration;
 
@@ -155,7 +155,7 @@ pub(crate) fn volume_of_listing(listing_id: &str) -> Option<String> {
         return None;
     }
     let location = crate::listing_host::listings().location(&ListingId::new(listing_id.to_string()));
-    location.map(|(volume_id, _)| volume_id)
+    location.map(|(volume_id, _)| volume_id.into_unswept())
 }
 
 /// How long a reply waits on `volume_id`: the local tier, or the live-session floor.
@@ -267,7 +267,7 @@ pub async fn enrich_listing(listing_id: String, paths: Vec<String>) -> TimedOut<
 /// Each path goes on as the text a row carries (`AppPath::to_text`, the exact inverse of the
 /// door [`read_and_apply`] reads it back through), ❌ never a lossy spelling, which could name
 /// a sibling.
-pub fn refresh_rows(volume_id: &str, parent: &AppPath, paths: Vec<AppPathBuf>) {
+pub fn refresh_rows(volume_id: &VolumeId, parent: &AppPath, paths: Vec<AppPathBuf>) {
     // Only panes that want tags: no tag I/O otherwise.
     let listings = crate::listing_host::listings();
     let showing = listings.wanting_tags(listings.listings_for_path_on_volume(volume_id, parent));

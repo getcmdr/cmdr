@@ -4,6 +4,7 @@
 //! The seam's own rules live in `crates/cmdr-listing/src/host/overlays_test.rs`;
 //! the walker-exposure consequences in `walker_exposure_tests.rs`.
 
+use cmdr_fs::testing::test_volume_id;
 use std::sync::Arc;
 
 use super::overlay::ResticOverlay;
@@ -64,7 +65,7 @@ async fn a_repo_seen_through_a_routed_volume_gets_no_row() {
 #[test]
 fn the_row_points_at_the_view_and_confirms_the_repo() {
     let volume = InMemoryVolume::new("Share");
-    let rows = ResticOverlay.extra_entries("overlay-seeds", &volume, &app_text(REPO));
+    let rows = ResticOverlay.extra_entries(&test_volume_id("overlay-seeds"), &volume, &app_text(REPO));
 
     assert_eq!(rows.len(), 1);
     assert_eq!(rows[0].name, VIRTUAL_ENTRY_NAME);

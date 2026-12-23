@@ -7,6 +7,7 @@
 //! to overwrite or delete what they can't see. So each case here runs per answer a volume gives
 //! about its two forms.
 
+use cmdr_fs::testing::test_volume_id;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
@@ -62,7 +63,7 @@ fn shows(engine: &TestEngine, forms: UnicodeForms, entries: Vec<FileEntry>) -> T
 }
 
 fn change(engine: &TestEngine, change: DirectoryChange) {
-    engine.directory_changed(VOLUME, &dir(), change);
+    engine.directory_changed(&test_volume_id(VOLUME), &dir(), change);
 }
 
 /// The rows by name, in byte order, so an assertion doesn't rest on how twins sort.

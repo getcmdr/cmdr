@@ -8,6 +8,7 @@
 //! behavior-preservation-checked by the frozen FE golden in
 //! `src/lib/error-messages/__fixtures__/friendly_error_golden.json`.
 
+use crate::testing::test_volume_id;
 use std::path::Path;
 
 use super::volume_error::git_category;
@@ -879,8 +880,8 @@ fn friendly_git_rides_as_git_reason_with_kind_category() {
 #[test]
 fn restricted_empty_root_known_volume_returns_hint() {
     let path = Path::new("/Users/test/Library/Mobile Documents/com~apple~CloudDocs");
-    let listing =
-        listing_error_for_restricted_empty_root("cloud-icloud", path).expect("iCloud volume should produce a hint");
+    let listing = listing_error_for_restricted_empty_root(&test_volume_id("cloud-icloud"), path)
+        .expect("iCloud volume should produce a hint");
     assert!(
         matches!(listing.reason, ListingErrorReason::EmptyRootICloud),
         "iCloud empty root should use the EmptyRootICloud reason, got {:?}",
@@ -900,8 +901,8 @@ fn restricted_empty_root_known_volume_returns_hint() {
 #[test]
 fn restricted_empty_root_unknown_volume_returns_none() {
     let path = Path::new("/some/other/path");
-    assert!(listing_error_for_restricted_empty_root("root", path).is_none());
-    assert!(listing_error_for_restricted_empty_root("cloud-dropbox", path).is_none());
+    assert!(listing_error_for_restricted_empty_root(&test_volume_id("root"), path).is_none());
+    assert!(listing_error_for_restricted_empty_root(&test_volume_id("cloud-dropbox"), path).is_none());
 }
 
 /// Off macOS, the connection-class errnos still classify as transient (read through
