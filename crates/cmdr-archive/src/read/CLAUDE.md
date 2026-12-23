@@ -19,7 +19,8 @@ entries. Every format shares ONE tree + query surface.
   "What a tar's headers say".
 - `source.rs`: the `ArchiveByteSource` seam + `LocalFileSource` / `BytesSource` / `TailCachedSource`.
 - `reader.rs`: `ArchiveEntryReader`. `extract.rs`: `SubtreeExtractReader`, the decode-once bulk extract.
-- `links.rs`: where a link points. `sidecars.rs`: each format's AppleDouble sidecars and their xattrs.
+- `links.rs` (over `link_target.rs`): where a link points. `sidecars.rs`: each format's AppleDouble sidecars and their
+  xattrs.
 - `rar/CLAUDE.md`: RAR.
 - `name.rs`: `sanitize_entry_name`, Kani-proven (`name/proofs.rs`). `cache.rs`: `ArchiveIndexCache`. `error.rs`:
   `ArchiveError` (+ `damage.rs`).

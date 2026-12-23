@@ -50,6 +50,7 @@ mod index;
 mod lha;
 mod lha_codec;
 mod lha_header;
+mod link_target;
 mod links;
 mod name;
 mod name_decode;

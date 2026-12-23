@@ -42,9 +42,8 @@ use super::folder_metadata::SourceFolderDates;
 use super::landing::{DestFolder, NewName, destination_refuses_name, where_it_lands};
 use super::link_carry::ListedLink;
 use super::link_cycle::{Descending, RootLinks, WalkPath, descend_into, skip_link_back_up, walk_root};
-use super::links_last::WaitingLink;
 use super::listed_name::{ListedName, listed_path, shown_under};
-use super::merge_ctx::{CreatedPaths, FileWindow, MergeCtx};
+use super::merge_ctx::{CreatedPaths, FileWindow, MergeCtx, WaitingLink};
 use super::merge_leaves::{
     LeafPool, LeafRow, RefusedChild, RefusedFolder, copy_leaf, copy_link_leaf, leave_out_link, refuse_child,
     skip_if_folder_refused,
