@@ -5,8 +5,8 @@
 
 use std::sync::Arc;
 
-use cmdr_fs::app_path::{AppPathBuf, PathArithmetic, PathFlavor};
-use cmdr_fs::volume::{InMemoryVolume, RoutedKind, Volume};
+use cmdr_fs::app_path::{AppNameBuf, AppPathBuf, PathArithmetic, PathFlavor};
+use cmdr_fs::volume::{BackendKind, InMemoryVolume, RoutedKind, Volume};
 
 use super::own_archive::refuse_landing_on_its_own_archive;
 use crate::types::{TransferLeaves, WriteOperationError};
@@ -110,4 +110,62 @@ async fn an_entry_of_a_nested_archive_is_refused_onto_the_outer_archive() {
             "/docs/outer.zip".to_owned()
         ))
     );
+}
+
+/// A zip names its entries in bytes and a share its files in UTF-16 units (a 7z on a Linux disk
+/// is the reverse), so an entry and the archive it's in spell one name two ways (#1244). The
+/// extract lands on the archive all the same, so it's refused all the same: the archive's own
+/// name, its folder's, and its name inside a folder that merges over its own.
+#[tokio::test]
+async fn an_entry_that_spells_its_archives_name_in_the_other_alphabet_is_refused() {
+    let name = "x\u{10FEFF}.zip";
+    let folder = "d\u{10FEFF}";
+    // The archive's names under `/docs`, which are the entry's inside it too: the entry's first
+    // name is selected and extracted into `/docs`.
+    let cells: [&[&str]; 3] = [&[name], &[folder, "box.zip"], &["sub", name]];
+    for (drive_kind, reader_kind) in [
+        (BackendKind::Smb, BackendKind::Archive),
+        // A double of a 7z's reader: only its alphabet is asked about.
+        (BackendKind::Sftp, BackendKind::Smb),
+    ] {
+        for names in cells {
+            let spelled = |names: &[&str], kind: BackendKind, dir: AppPathBuf| {
+                names.iter().fold(dir, |dir, text| {
+                    let name = AppNameBuf::from_native_text(text, kind.namer()).expect("a plain name");
+                    dir.join(&name).expect("joins")
+                })
+            };
+            let dest = app("/docs");
+            let archive = spelled(names, drive_kind, dest.clone());
+            let entry = spelled(names, reader_kind, archive.clone());
+            let source = spelled(&names[..1], reader_kind, archive);
+            let reader = InMemoryVolume::new("test_archive")
+                .with_lane_key("test_drive")
+                .with_backend_kind(reader_kind);
+            let folder = entry.parent().expect("an entry sits in a folder");
+            reader.create_directory_all(folder).await.expect("its folder seeds");
+            reader
+                .import_file_at(&entry, b"test bytes".to_vec(), None)
+                .await
+                .expect("an entry seeds");
+            let reader: Arc<dyn Volume> = Arc::new(reader);
+            let drive = InMemoryVolume::new("test_drive").with_lane_key("test_drive");
+            let drive: Arc<dyn Volume> = Arc::new(drive.with_backend_kind(drive_kind));
+
+            let refused = refuse_landing_on_its_own_archive(
+                &reader,
+                Some(RoutedKind::Archive),
+                &[source],
+                &drive,
+                &dest,
+                &TransferLeaves::default(),
+            )
+            .await;
+
+            assert!(
+                matches!(refused, Err(WriteOperationError::LandsOnItsOwnArchive { .. })),
+                "{names:?} on {drive_kind:?}: {refused:?}"
+            );
+        }
+    }
 }

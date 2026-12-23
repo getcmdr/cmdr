@@ -4,7 +4,7 @@
 use std::borrow::Cow;
 use std::sync::Arc;
 
-use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, PathArithmetic};
+use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, PathArithmetic, respelled_text};
 use cmdr_fs::archive_format::has_supported_archive_extension;
 use cmdr_fs::volume::{RoutedKind, Volume, VolumeError};
 
@@ -50,6 +50,9 @@ pub(crate) async fn refuse_landing_on_its_own_archive(
         else {
             continue;
         };
+        // Where the extract really puts it: in the drive's own alphabet, as `landing.rs`
+        // spells it. An archive's reader may spell the same name its own way (#1244).
+        let leaf = respelled_text(&leaf, dest_volume.namer());
         let Ok(landing) = app_child(dest, &leaf) else {
             continue;
         };
@@ -85,7 +88,8 @@ async fn lands_on(source: &AppPath, source_volume: &Arc<dyn Volume>, landing: &A
     let Some(below) = archive.strip_prefix(landing) else {
         return false;
     };
-    let Ok(inner) = source.join_relative(&below) else {
+    // Asked of the archive's reader, so in ITS alphabet: `below` is the drive's spelling.
+    let Ok(inner) = source.join_relative(&below.respelled_for(source_volume.namer())) else {
         return true;
     };
     !matches!(source_volume.entry_kind(&inner).await, Err(VolumeError::NotFound(_)))
