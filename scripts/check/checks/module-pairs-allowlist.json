@@ -45,7 +45,6 @@
     "icons <-> platform",
     "icons <-> volumes",
     "intl <-> menu",
-    "intl <-> system_events",
     "listing_host <-> listing_index_sizes",
     "listing_host <-> network",
     "listing_host <-> priority",
