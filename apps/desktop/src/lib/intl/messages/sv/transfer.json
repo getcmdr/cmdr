@@ -75,9 +75,9 @@
   "@transfer.unprovenDuringMove": {
     "sourceHash": "192fa4f"
   },
-  "transfer.notHeldByArchive": "{countText} {count, plural, one {objekt} other {objekt}} blir kvar i {scope, select, manyFolders {{folderName} och andra källmappar} other {{folderName}}}: arkivet innehåller inte {count, plural, one {objektets} other {objektens}} taggar eller andra attribut.",
+  "transfer.notHeldByArchive": "{platform, select, windows {{countText} {count, plural, one {objekt} other {objekt}} blir kvar i {scope, select, manyFolders {{folderName} och andra källmappar} other {{folderName}}}: arkivet innehåller inte {count, plural, one {objektets} other {objektens}} extra data från andra appar (alternativa dataströmmar) eller andra attribut.} other {{countText} {count, plural, one {objekt} other {objekt}} blir kvar i {scope, select, manyFolders {{folderName} och andra källmappar} other {{folderName}}}: arkivet innehåller inte {count, plural, one {objektets} other {objektens}} taggar eller andra attribut.}}",
   "@transfer.notHeldByArchive": {
-    "sourceHash": "14b75bd"
+    "sourceHash": "3aaca35"
   },
   "transfer.durabilityUnconfirmed": "Cmdr kunde inte bekräfta att kopiorna är helt skrivna på {volumeName}. Om enheten kopplades ur eller håller på att gå sönder, kontrollera kopiorna innan du litar på dem.",
   "@transfer.durabilityUnconfirmed": {

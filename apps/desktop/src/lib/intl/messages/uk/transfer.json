@@ -75,9 +75,9 @@
   "@transfer.unprovenDuringMove": {
     "sourceHash": "192fa4f"
   },
-  "transfer.notHeldByArchive": "{count, plural, one {{countText} елемент залишається} few {{countText} елементи залишаються} many {{countText} елементів залишаються} other {{countText} елемента залишаються}} {scope, select, manyFolders {у папці «{folderName}» та інших вихідних папках} other {у папці «{folderName}»}}: в архіві немає {count, plural, one {тегів чи інших атрибутів цього елемента} few {тегів чи інших атрибутів цих елементів} many {тегів чи інших атрибутів цих елементів} other {тегів чи інших атрибутів цих елементів}}.",
+  "transfer.notHeldByArchive": "{platform, select, windows {{count, plural, one {{countText} елемент залишається} few {{countText} елементи залишаються} many {{countText} елементів залишаються} other {{countText} елемента залишаються}} {scope, select, manyFolders {у папці «{folderName}» та інших вихідних папках} other {у папці «{folderName}»}}: до архіву не потрапили додаткові дані інших програм (альтернативні потоки даних) чи інші атрибути {count, plural, one {цього елемента} few {цих елементів} many {цих елементів} other {цих елементів}}.} other {{count, plural, one {{countText} елемент залишається} few {{countText} елементи залишаються} many {{countText} елементів залишаються} other {{countText} елемента залишаються}} {scope, select, manyFolders {у папці «{folderName}» та інших вихідних папках} other {у папці «{folderName}»}}: в архіві немає {count, plural, one {тегів чи інших атрибутів цього елемента} few {тегів чи інших атрибутів цих елементів} many {тегів чи інших атрибутів цих елементів} other {тегів чи інших атрибутів цих елементів}}.}}",
   "@transfer.notHeldByArchive": {
-    "sourceHash": "14b75bd"
+    "sourceHash": "3aaca35"
   },
   "transfer.durabilityUnconfirmed": "Cmdr не вдалося підтвердити, що копії повністю записано на диск «{volumeName}». Якщо диск відʼєднали або він виходить з ладу, перевірте копії, перш ніж на них покладатися.",
   "@transfer.durabilityUnconfirmed": {

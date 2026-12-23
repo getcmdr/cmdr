@@ -75,9 +75,9 @@
   "@transfer.unprovenDuringMove": {
     "sourceHash": "192fa4f"
   },
-  "transfer.notHeldByArchive": "{count, plural, one {{countText} položka zůstává} few {{countText} položky zůstávají} many {{countText} položky zůstává} other {{countText} položek zůstává}} {scope, select, manyFolders {ve složce {folderName} a dalších zdrojových složkách} other {ve složce {folderName}}}: v archivu nejsou {count, plural, one {její} few {jejich} many {jejich} other {jejich}} značky nebo jiné atributy.",
+  "transfer.notHeldByArchive": "{platform, select, windows {{count, plural, one {{countText} položka zůstává} few {{countText} položky zůstávají} many {{countText} položky zůstává} other {{countText} položek zůstává}} {scope, select, manyFolders {ve složce {folderName} a dalších zdrojových složkách} other {ve složce {folderName}}}: v archivu nejsou {count, plural, one {její} few {jejich} many {jejich} other {jejich}} další data z jiných aplikací (alternativní datové proudy) nebo jiné atributy.} other {{count, plural, one {{countText} položka zůstává} few {{countText} položky zůstávají} many {{countText} položky zůstává} other {{countText} položek zůstává}} {scope, select, manyFolders {ve složce {folderName} a dalších zdrojových složkách} other {ve složce {folderName}}}: v archivu nejsou {count, plural, one {její} few {jejich} many {jejich} other {jejich}} značky nebo jiné atributy.}}",
   "@transfer.notHeldByArchive": {
-    "sourceHash": "14b75bd"
+    "sourceHash": "3aaca35"
   },
   "transfer.durabilityUnconfirmed": "Cmdr nedostal potvrzení, že jsou kopie v umístění {volumeName} úplně zapsané. Pokud byl disk odpojen nebo selhává, zkontrolujte je, než se na ně budete spoléhat.",
   "@transfer.durabilityUnconfirmed": {

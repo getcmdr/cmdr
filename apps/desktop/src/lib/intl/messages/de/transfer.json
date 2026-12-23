@@ -75,9 +75,9 @@
   "@transfer.unprovenDuringMove": {
     "sourceHash": "192fa4f"
   },
-  "transfer.notHeldByArchive": "{countText} {count, plural, one {Objekt} other {Objekte}} {count, plural, one {bleibt} other {bleiben}} in {scope, select, manyFolders {{folderName} und weiteren Quellordnern} other {{folderName}}}: Das Archiv enthält {count, plural, one {die Tags oder andere Attribute des Objekts} other {die Tags oder andere Attribute der Objekte}} nicht.",
+  "transfer.notHeldByArchive": "{platform, select, windows {{countText} {count, plural, one {Objekt} other {Objekte}} {count, plural, one {bleibt} other {bleiben}} in {scope, select, manyFolders {{folderName} und weiteren Quellordnern} other {{folderName}}}: Das Archiv enthält {count, plural, one {die Zusatzdaten anderer Apps (alternative Datenströme) oder andere Attribute des Objekts} other {die Zusatzdaten anderer Apps (alternative Datenströme) oder andere Attribute der Objekte}} nicht.} other {{countText} {count, plural, one {Objekt} other {Objekte}} {count, plural, one {bleibt} other {bleiben}} in {scope, select, manyFolders {{folderName} und weiteren Quellordnern} other {{folderName}}}: Das Archiv enthält {count, plural, one {die Tags oder andere Attribute des Objekts} other {die Tags oder andere Attribute der Objekte}} nicht.}}",
   "@transfer.notHeldByArchive": {
-    "sourceHash": "14b75bd"
+    "sourceHash": "3aaca35"
   },
   "transfer.durabilityUnconfirmed": "Cmdr konnte nicht bestätigen, dass die Kopien vollständig auf {volumeName} geschrieben sind. Falls das Laufwerk abgezogen wurde oder Probleme macht, prüfe die Kopien, bevor du dich darauf verlässt.",
   "@transfer.durabilityUnconfirmed": {

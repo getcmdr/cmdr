@@ -21,8 +21,18 @@ pub use platform::holds_extra_stream;
 
 /// [`holds_extra_stream`] for the item at `path` itself, a folder too, ❌ never a link's target.
 /// It opens for attributes alone, so it reads no bytes, blocks nobody, and downloads no
-/// online-only file. `false` for an item it can't open.
+/// online-only file. `false` for an item it can't open: right for a note, ❌ never for a delete,
+/// which asks [`try_holds_extra_stream_at`].
 pub use platform::holds_extra_stream_at;
+
+/// [`holds_extra_stream_at`] for whoever is about to delete the item: an item that can't be opened
+/// or whose streams don't list is an error, ❌ never "none". A drive that has no streams at all (FAT,
+/// exFAT) still answers `false`.
+///
+/// # Errors
+///
+/// When nothing could say.
+pub use platform::try_holds_extra_stream_at;
 
 /// Whether the volume the open `file` is on keeps extra streams; `None` when Windows can't say, and
 /// always on macOS and Linux.

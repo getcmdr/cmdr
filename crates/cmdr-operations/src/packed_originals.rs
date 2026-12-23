@@ -27,6 +27,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use cmdr_archive::mutator::{AttributesPrint, FINDER_INFO_XATTR};
 use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
 use cmdr_fs::entry::{FileEntry, ListedNode};
+use cmdr_fs::extra_streams::try_holds_extra_stream_at;
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::metadata::{CarriedMetadata, DosAttributes, ListedFlags, UserFlags, XattrValue, read_xattr_at};
 use cmdr_fs::os_error::OsErrorClass;
@@ -269,7 +270,7 @@ pub(crate) enum Verdict {
     /// Nothing shows a change, and nothing could have.
     Unproven,
     /// It is, but it wears something a person would miss that the archive doesn't hold: tags, a
-    /// comment, a resource fork, a flag.
+    /// comment, a resource fork, a flag, an extra data stream.
     NotHeld,
     /// Nothing is there any more.
     Gone,
@@ -522,7 +523,21 @@ fn archive_holds(path: &Path, flags: UserFlags, held: Option<&AttributesPrint>) 
     if flags.contains(UserFlags::HIDDEN) && is_hidden_by_finder_info(path) {
         flags = flags.without(UserFlags::HIDDEN);
     }
-    flags.is_empty() && cmdr_archive::mutator::archive_holds_xattrs_at(path, held)
+    flags.is_empty()
+        && holds_no_extra_stream(try_holds_extra_stream_at(path))
+        && cmdr_archive::mutator::archive_holds_xattrs_at(path, held)
+}
+
+/// Whether the item that answered `asked` is without an extra data stream (Windows). No archive has
+/// a place for one, so there's nothing to compare, and an item that couldn't say isn't without.
+fn holds_no_extra_stream(asked: std::io::Result<bool>) -> bool {
+    match asked {
+        Ok(holds) => !holds,
+        Err(error) => {
+            log::debug!(target: "delete", "an original's data streams didn't list: {error}");
+            false
+        }
+    }
 }
 
 /// The `flags` of an item named `name` that a person would miss. Not Hidden on a dot file: its

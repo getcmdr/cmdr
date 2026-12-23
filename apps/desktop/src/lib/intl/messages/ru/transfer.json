@@ -75,9 +75,9 @@
   "@transfer.unprovenDuringMove": {
     "sourceHash": "192fa4f"
   },
-  "transfer.notHeldByArchive": "{count, plural, one {{countText} объект остался} few {{countText} объекта остались} many {{countText} объектов остались} other {{countText} объекта остались}} в {scope, select, manyFolders {папке {folderName} и других исходных папках} other {папке {folderName}}}: в архиве нет {count, plural, one {тегов или других атрибутов этого объекта} few {тегов или других атрибутов этих объектов} many {тегов или других атрибутов этих объектов} other {тегов или других атрибутов этих объектов}}.",
+  "transfer.notHeldByArchive": "{platform, select, windows {{count, plural, one {{countText} объект остался} few {{countText} объекта остались} many {{countText} объектов остались} other {{countText} объекта остались}} в {scope, select, manyFolders {папке {folderName} и других исходных папках} other {папке {folderName}}}: в архив не попали дополнительные данные других приложений (альтернативные потоки данных) или другие атрибуты {count, plural, one {этого объекта} few {этих объектов} many {этих объектов} other {этих объектов}}.} other {{count, plural, one {{countText} объект остался} few {{countText} объекта остались} many {{countText} объектов остались} other {{countText} объекта остались}} в {scope, select, manyFolders {папке {folderName} и других исходных папках} other {папке {folderName}}}: в архиве нет {count, plural, one {тегов или других атрибутов этого объекта} few {тегов или других атрибутов этих объектов} many {тегов или других атрибутов этих объектов} other {тегов или других атрибутов этих объектов}}.}}",
   "@transfer.notHeldByArchive": {
-    "sourceHash": "14b75bd"
+    "sourceHash": "3aaca35"
   },
   "transfer.durabilityUnconfirmed": "Cmdr не удалось подтвердить, что копии полностью записаны на диск {volumeName}. Если диск отсоединили или он выходит из строя, проверьте копии, прежде чем на них полагаться.",
   "@transfer.durabilityUnconfirmed": {
