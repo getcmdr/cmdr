@@ -1577,6 +1577,14 @@
   "@fileOperations.leftovers.originalKept": {
     "sourceHash": "01adbc3"
   },
+  "fileOperations.leftovers.renamedItemHasNewName": "Объект «{nameBefore}» снова доступен, теперь под именем «{nameNow}»: до этого переименование остановилось на полпути, и он остался скрытым.",
+  "@fileOperations.leftovers.renamedItemHasNewName": {
+    "sourceHash": "ff92e50"
+  },
+  "fileOperations.leftovers.renamedItemIsBack": "Объект «{name}» снова доступен под своим именем: до этого переименование остановилось на полпути, и он остался скрытым.",
+  "@fileOperations.leftovers.renamedItemIsBack": {
+    "sourceHash": "ab14c93"
+  },
   "fileOperations.leftovers.stagingFolderKept": "Cmdr нашел файлы незавершенного перемещения на томе {volumeName} и оставил их на месте, в скрытой папке {folderName}.",
   "@fileOperations.leftovers.stagingFolderKept": {
     "sourceHash": "fd848b8"

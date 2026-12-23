@@ -8,7 +8,7 @@ import {
   type OsJunkFiles,
   type ScanPreviewPurpose,
 } from '#lib/ipc/bindings.js'
-import { forwardIpc, listenEvent, throwIpcError } from './ipc-types'
+import { forwardIpc, listenEvent, listenVoidEvent, throwIpcError } from './ipc-types'
 import type {
   ScanPreviewStartResult,
   WriteOperationConfig,
@@ -244,6 +244,20 @@ export const onWriteSettled = listenEvent(() => events.writeSettled)
  * session, or before the drive was unplugged. See `LeftoversKeptEvent`.
  */
 export const onLeftoversKept = listenEvent(() => events.leftoversKept)
+
+/**
+ * Every item that has a name again since the last call, which a batch rename or its undo had left
+ * hidden, oldest first. Draining, so each comes back once.
+ */
+export const takeRenamedItemsBack = forwardIpc(() => commands.takeRenamedItemsBack)
+
+/**
+ * Subscribe to `renamed-items-back-queued`, the nudge that the queue holds something new. It carries
+ * nothing: call `takeRenamedItemsBack` to get it.
+ *
+ * ⚠️ It reaches EVERY window. Subscribe from the main window only.
+ */
+export const onRenamedItemsBackQueued = listenVoidEvent(() => events.renamedItemsBackQueued)
 
 /** Only emitted in Stop conflict resolution mode. */
 export const onWriteConflict = listenEvent(() => events.writeConflict)

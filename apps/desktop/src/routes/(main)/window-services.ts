@@ -37,6 +37,7 @@ import { startRefusedProxyNotice, stopRefusedProxyNotice } from '#lib/refused-pr
 import { startDragOutEventBridge } from '#lib/file-explorer/drag/drag-out-event-bridge.js'
 import { startOsMountNoticeBridge } from '#lib/file-explorer/network/os-mount-notice-bridge.js'
 import { startLeftoverNoticeBridge } from '#lib/file-operations/leftover-notice-bridge.js'
+import { startRenamedItemsBackNotices } from '#lib/file-operations/renamed-items-back.js'
 import { startOpenWithCopyBridge } from '#lib/file-explorer/open-with-copy-bridge.js'
 import { startOpenRuleSetBridge } from '#lib/open-rules/rule-set-bridge.js'
 import { initQuickLookListeners } from '#lib/file-explorer/quick-look/quick-look-state.svelte.js'
@@ -350,6 +351,11 @@ export async function startWindowServices(scope: MountScope, ctx: WindowServices
     // into an info toast. Belongs to no operation, so it has no transfer toast to join.
     async (s) => {
       s.add(await startLeftoverNoticeBridge())
+    },
+    // The notice that an item has a name again which a batch rename had left hidden, found at
+    // launch or when its drive came back. It drains a queue, so nothing found before this is missed.
+    async (s) => {
+      s.add(await startRenamedItemsBackNotices())
     },
     // "Open with" copy notices: `open-with-copy-refused` turns a file inside an archive that
     // couldn't be copied out for the chosen app (too big, damaged) into a warning toast, or, for

@@ -564,7 +564,7 @@ fn apply_message(state: &mut WriterState, msg: WriteMessage) -> std::ops::Contro
             let _ = reply.send(());
         }
         WriteMessage::BackFromPrivateName { back, reply } => {
-            if let Err(e) = apply_back_from_private_name(conn, &back) {
+            if let Err(e) = private_names::apply_back_from_private_name(conn, &back) {
                 log::warn!(target: "operation_log", "a rename's rows don't say where its item is now: {e}");
             }
             let _ = reply.send(());
@@ -793,7 +793,6 @@ pub(crate) use retract::{SourceItem, SourceItems};
 /// Where an item is that was stuck under a batch rename's private name.
 mod private_names;
 pub use private_names::BackFromPrivateName;
-use private_names::apply_back_from_private_name;
 
 /// The writes a tree-summary backfill hands the writer: own folders, then the result.
 mod backfill;

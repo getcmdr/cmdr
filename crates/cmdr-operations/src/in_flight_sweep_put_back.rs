@@ -1,12 +1,63 @@
-//! Keeping bytes the sweep can't put at their own name under one beside it, and saying so.
+//! How the leftover sweep gives bytes a name again: their own when it's free, or a ` (recovered)`
+//! one beside whatever holds it, and says so. ❗ Every rename here refuses a taken name.
 //! `DETAILS.md` § "What the sweep does with each kind".
 
 use std::borrow::Borrow;
 
 use super::notices::announce_original_kept;
-use super::{Outcome, Renaming, RescueNames, Surface, Tell};
+use super::surface::{Renaming, RescueNames, Surface};
+use super::{Outcome, Tell};
 use crate::unique_name::RESCUE_NAME_ATTEMPTS;
 use cmdr_fs::log_private::{LogKind, LogPrivate};
+
+/// Puts an aside back at its own name, the destination having been free.
+pub(super) async fn restore<S: Surface>(
+    surface: &S,
+    aside: &S::Path,
+    destination: &S::Path,
+    tell: Tell<'_>,
+) -> Outcome {
+    match surface.rename_no_replace(aside, destination).await {
+        Renaming::Renamed => {
+            log::info!(
+                target: "copy",
+                "put {} back at {}: the copy that was replacing it never finished",
+                LogPrivate::new(LogKind::Path, S::log_text(aside)),
+                LogPrivate::new(LogKind::Path, S::log_text(destination))
+            );
+            Outcome::Restored
+        }
+        // Something appeared between the read and the rename. The bytes are
+        // still the user's, so they go beside it rather than over it.
+        Renaming::Occupied => recover(surface, aside, destination, Rescued::Aside, tell).await,
+        Renaming::Refused => Outcome::Deferred,
+    }
+}
+
+/// Gives a landing's temp the name it was on its way to, the destination having
+/// been free: the landing rename the crash (or the give-up) cut off.
+pub(super) async fn finish_landing<S: Surface>(
+    surface: &S,
+    temp: &S::Path,
+    destination: &S::Path,
+    tell: Tell<'_>,
+) -> Outcome {
+    match surface.rename_no_replace(temp, destination).await {
+        Renaming::Renamed => {
+            log::info!(
+                target: "copy",
+                "landed {} at {}: its landing was cut off after the way was cleared",
+                LogPrivate::new(LogKind::FilePath, S::log_text(temp)),
+                LogPrivate::new(LogKind::FilePath, S::log_text(destination))
+            );
+            Outcome::Restored
+        }
+        // Something took the name between the read and the rename: the new
+        // bytes go beside it, ❌ never over it.
+        Renaming::Occupied => recover(surface, temp, destination, Rescued::Landing, tell).await,
+        Renaming::Refused => Outcome::Deferred,
+    }
+}
 
 /// Whose bytes [`recover`] is keeping, for the line it logs.
 #[derive(Clone, Copy)]

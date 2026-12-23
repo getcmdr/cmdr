@@ -5584,6 +5584,12 @@ export const commands = {
   undoOperations: (operationIds: string[]) =>
     typedError<UndoReport, string>(__TAURI_INVOKE('undo_operations', { operationIds })),
   /**
+   *  Every item that has a name again since the last call, which a batch rename or its undo had
+   *  left hidden, oldest first. The main window calls it at start and on each
+   *  `renamed-items-back-queued` nudge; the queue drains, so each is told once.
+   */
+  takeRenamedItemsBack: () => __TAURI_INVOKE<RenamedItemBack[]>('take_renamed_items_back'),
+  /**
    *  Send one user message to a thread and stream the answer. `conversation_id` is `None`
    *  to start a fresh thread; the resolved id comes back here, and every event the turn
    *  produces rides `agent::chat::stream` keyed on it.
@@ -7953,6 +7959,7 @@ export const events = {
   quitCalledOff: makeEvent<QuitCalledOff>('quit-called-off'),
   quitRequested: makeEvent<QuitRequested>('quit-requested'),
   refusedProxyQueued: makeEvent<RefusedProxyQueued>('refused-proxy-queued'),
+  renamedItemsBackQueued: makeEvent<RenamedItemsBackQueued>('renamed-items-back-queued'),
   restrictedPathsChanged: makeEvent<RestrictedPathsChangedPayload>('restricted-paths-changed'),
   revealDelivered: makeEvent<RevealDelivered>('reveal-delivered'),
   revealNotShown: makeEvent<RevealNotShown>('reveal-not-shown'),
@@ -23119,6 +23126,31 @@ export type RenameValidityResult = {
    */
   byMove: RenameByMove | null
 }
+
+/**
+ *  An item a batch rename, or its undo, left under a private name has a name again: Cmdr was
+ *  cut off, or the drive went, while two names swapped or a name changed only its case.
+ *
+ *  ❗ Belongs to NO operation, like [`LeftoversKeptEvent`]: the leftover sweep found it
+ *  (`crates/cmdr-operations/src/in_flight_sweep_parked.rs`), often before any window is there
+ *  to hear it. Once per item: the record retires the moment the item has its name.
+ */
+export type RenamedItemBack = {
+  // The name it had before it was hidden (`IMG_1.JPG`).
+  nameBefore: string
+  /**
+   *  The name it has now: that one, the one it was on its way to, or, when both were
+   *  taken, a ` (recovered)` one.
+   */
+  nameNow: string
+}
+
+/**
+ *  Typed `renamed-items-back-queued` event: an item waits in the queue. Carries nothing on
+ *  purpose, like `StateRecoveryQueued`: the main window drains the queue, so each item is told
+ *  once however many nudges and window starts race it.
+ */
+export type RenamedItemsBackQueued = null
 
 /**
  *  Snapshot of mutable repo state for the breadcrumb chip.

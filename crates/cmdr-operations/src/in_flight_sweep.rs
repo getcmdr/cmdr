@@ -668,45 +668,6 @@ async fn settle_kind<S: Surface>(
     }
 }
 
-/// Puts an aside back at its own name, the destination having been free.
-async fn restore<S: Surface>(surface: &S, aside: &S::Path, destination: &S::Path, tell: Tell<'_>) -> Outcome {
-    match surface.rename_no_replace(aside, destination).await {
-        Renaming::Renamed => {
-            log::info!(
-                target: "copy",
-                "put {} back at {}: the copy that was replacing it never finished",
-                LogPrivate::new(LogKind::Path, S::log_text(aside)),
-                LogPrivate::new(LogKind::Path, S::log_text(destination))
-            );
-            Outcome::Restored
-        }
-        // Something appeared between the read and the rename. The bytes are
-        // still the user's, so they go beside it rather than over it.
-        Renaming::Occupied => recover(surface, aside, destination, Rescued::Aside, tell).await,
-        Renaming::Refused => Outcome::Deferred,
-    }
-}
-
-/// Gives a landing's temp the name it was on its way to, the destination having
-/// been free: the landing rename the crash (or the give-up) cut off.
-async fn finish_landing<S: Surface>(surface: &S, temp: &S::Path, destination: &S::Path, tell: Tell<'_>) -> Outcome {
-    match surface.rename_no_replace(temp, destination).await {
-        Renaming::Renamed => {
-            log::info!(
-                target: "copy",
-                "landed {} at {}: its landing was cut off after the way was cleared",
-                LogPrivate::new(LogKind::FilePath, S::log_text(temp)),
-                LogPrivate::new(LogKind::FilePath, S::log_text(destination))
-            );
-            Outcome::Restored
-        }
-        // Something took the name between the read and the rename: the new
-        // bytes go beside it, ❌ never over it.
-        Renaming::Occupied => recover(surface, temp, destination, Rescued::Landing, tell).await,
-        Renaming::Refused => Outcome::Deferred,
-    }
-}
-
 /// Says what the sweep did, so a leftover that survives leaves a trail.
 fn report(tally: &SweepTally) {
     if tally.is_empty() {
@@ -724,13 +685,13 @@ fn report(tally: &SweepTally) {
 mod notices;
 #[path = "in_flight_sweep_parked.rs"]
 mod parked;
-#[path = "in_flight_sweep_rescue.rs"]
-mod rescue;
+#[path = "in_flight_sweep_put_back.rs"]
+mod put_back;
 #[path = "in_flight_sweep_surface.rs"]
 mod surface;
 use notices::{announce_landing_kept, announce_leftovers_kept, announce_replacement_undone};
-use rescue::{Rescued, keep_beside, recover};
-use surface::{LocalSurface, Removal, Renaming, RescueNames, Standing, Surface, VolumeSurface};
+use put_back::{Rescued, finish_landing, keep_beside, recover, restore};
+use surface::{LocalSurface, Removal, Renaming, Standing, Surface, VolumeSurface};
 
 #[cfg(test)]
 #[path = "in_flight_sweep_tests.rs"]

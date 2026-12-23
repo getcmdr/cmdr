@@ -1577,6 +1577,14 @@
   "@fileOperations.leftovers.originalKept": {
     "sourceHash": "01adbc3"
   },
+  "fileOperations.leftovers.renamedItemHasNewName": "{nameBefore} đã trở lại với tên {nameNow}, sau khi một lần đổi tên dừng giữa chừng khiến mục này bị ẩn.",
+  "@fileOperations.leftovers.renamedItemHasNewName": {
+    "sourceHash": "ff92e50"
+  },
+  "fileOperations.leftovers.renamedItemIsBack": "{name} đã trở lại với đúng tên của nó, sau khi một lần đổi tên dừng giữa chừng khiến mục này bị ẩn.",
+  "@fileOperations.leftovers.renamedItemIsBack": {
+    "sourceHash": "ab14c93"
+  },
   "fileOperations.leftovers.stagingFolderKept": "Cmdr tìm thấy các tệp từ một lần di chuyển chưa hoàn tất trên {volumeName} và giữ nguyên chúng ở đó, trong một thư mục ẩn có tên {folderName}.",
   "@fileOperations.leftovers.stagingFolderKept": {
     "sourceHash": "fd848b8"
