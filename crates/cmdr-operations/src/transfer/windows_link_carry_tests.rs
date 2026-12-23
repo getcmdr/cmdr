@@ -17,7 +17,7 @@ use cmdr_local::LocalLink;
 use crate::event_sinks::CollectorEventSink;
 use crate::testing::TestOperations;
 use crate::transfer::copy::copy_files_with_progress_inner;
-use crate::transfer::move_op::test_support::run_cross_fs_move;
+use crate::transfer::move_op::test_support::{run_cross_fs_move, run_cross_fs_move_on};
 use crate::types::{ConflictResolution, WriteOperationConfig};
 
 fn junction(target: &Path, link: &Path) {
@@ -172,4 +172,47 @@ fn a_folder_moved_across_drives_carries_its_symlinks_and_sweeps_them_as_links() 
         return;
     }
     moves_and_sweeps_its_links(true);
+}
+
+/// A drive that can't hold links (FAT, exFAT) has no junctions either: one is left out like any
+/// link, ❌ never copied as the folder it leads to, and a move leaves it, and that folder, alone
+/// (#1843).
+#[test]
+fn a_junction_is_left_out_on_a_drive_that_holds_no_links() {
+    for moving in [false, true] {
+        let engine = TestOperations::new();
+        let fixture = Fixture::new(false);
+        fs::write(fixture.work.join("keep.txt"), b"kept").expect("write");
+        let before = fixture.links_now(&fixture.work, &["j"]);
+        let state = std::sync::Arc::new(engine.new_operation_state(std::time::Duration::ZERO));
+        state
+            .scope()
+            .refuse_links(|| std::io::Error::from(std::io::ErrorKind::Unsupported));
+        let sources = [fixture.work.clone()];
+
+        if moving {
+            run_cross_fs_move_on(&state, &sources, &fixture.dst, ConflictResolution::Stop, "op").expect("it moves");
+        } else {
+            copy_files_with_progress_inner(
+                &CollectorEventSink::new(),
+                "op",
+                &state,
+                &sources,
+                &fixture.dst,
+                &WriteOperationConfig::default(),
+            )
+            .expect("it copies");
+        }
+
+        let landed = fixture.dst.join("work");
+        assert_eq!(
+            fs::read(landed.join("keep.txt")).expect("the file"),
+            b"kept",
+            "moving {moving}"
+        );
+        assert!(fs::symlink_metadata(landed.join("j")).is_err(), "moving {moving}");
+        assert_eq!(fixture.links_now(&fixture.work, &["j"]), before, "moving {moving}");
+        assert!(fixture.outside.join("a.txt").exists(), "what it leads to stays");
+        assert_eq!(fixture.work.join("keep.txt").exists(), !moving);
+    }
 }
