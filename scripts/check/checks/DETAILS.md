@@ -2402,10 +2402,11 @@ The opt-in lane for real-macOS-OS pins, named for what most of them need. `deskt
 `disk-images`, `desktop-rust-disk-images.go`) runs the `#[ignore]`d tests that attach real synthetic APFS and HFS+
 images through `cmdr_fs::testing::disk_images` (`crates/cmdr-fs/DETAILS.md` § "`testing::disk_images`"): the harness's
 own `real_images` tests, the eject pins, the index's presence and vanish pins, the transfer's real-detach pins, the
-delete's nested-mount pins, the unmount approver's pins, and the mapped-file fault recovery's (a file and a repo's pack
-read after a forced detach), and the local lister's parity cells (a mount point's parent, the field fixture on HFS+).
-One cell attaches no image: the index's real-journal rename pin (`cold_drive_tests::moves::real_journal`), here because
-a real `fseventsd` replay is too slow under load for the default lane.
+delete's nested-mount pins, the sync's overwrites under a respelled name, the unmount approver's pins, and the
+mapped-file fault recovery's (a file and a repo's pack read after a forced detach), and the local lister's parity cells
+(a mount point's parent, the field fixture on HFS+). One cell attaches no image: the index's real-journal rename pin
+(`cold_drive_tests::moves::real_journal`), here because a real `fseventsd` replay is too slow under load for the default
+lane.
 
 - **How to run it**: `pnpm check disk-images`, or any `pnpm check --include-slow` on a Mac. It's `IsSlow` because every
   test attaches and detaches disk images, which no default run should do. 11 tests took 48 s (macOS 26.6.2, 2026-09-14);

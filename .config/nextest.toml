@@ -221,6 +221,14 @@ test-group = 'disk-image'
 slow-timeout = { period = "30s", terminate-after = 1 }
 
 [[profile.default.overrides]]
+# A synchronize overwrite across two spellings of one name, on a real HFS+ and a real APFS image
+# (`cmdr-operations`'s `synchronize::real_image`, macOS-only, `#[ignore]`d). Same group and 30 s cap.
+# allowed-unmatched-nextest-filter: macos-only, hdiutil and diskutil have no Linux counterpart
+filter = 'test(synchronize::real_image::)'
+test-group = 'disk-image'
+slow-timeout = { period = "30s", terminate-after = 1 }
+
+[[profile.default.overrides]]
 # Change attributes' mount wall on a real APFS image (`cmdr-operations`'s `attributes::real_image`,
 # macOS-only, `#[ignore]`d): a recursive change of a folder holding a mounted drive changes the
 # folder's own items and never enters the drive. Same group and 30 s cap as the delete's.

@@ -208,6 +208,8 @@ mod control_tests;
 mod look_alike_tests;
 #[cfg(test)]
 mod real_fat_tests;
+#[cfg(all(test, target_os = "macos"))] // Real disk images.
+mod real_image;
 #[cfg(test)]
 mod refused_by_rules_tests;
 #[cfg(test)]

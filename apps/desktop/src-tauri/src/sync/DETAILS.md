@@ -113,7 +113,9 @@ plan (a share that went read-only, a drive swapped), and the confirmation is the
   field can only respell, never redirect. The last name counts too: the engine hands the copy the target's own name for
   each file (`synchronize/start.rs`, `CopyItem::landing_name`). Under the source's, a share macOS mounted (it lists every
   accent decomposed) skipped each changed `café.txt` as "changed since the review", and a server that tells cases apart
-  got a second `Notes.txt` beside `notes.txt`.
+  got a second `Notes.txt` beside `notes.txt`. Pinned on real HFS+ and APFS disks by
+  `crates/cmdr-operations/src/synchronize/real_image.rs`; `an_overwrite_never_takes_the_planned_files_look_alike`
+  (`synchronize/tests.rs`) holds that it lands on the planned file when a look-alike sits beside it.
 - **Space**: the run refuses a shortfall (`space_shortfall` default); the engine's `SpaceShortfall` isn't public yet,
   so there's no "copy anyway".
 
