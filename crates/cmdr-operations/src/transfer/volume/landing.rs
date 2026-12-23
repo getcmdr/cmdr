@@ -3,7 +3,7 @@
 //! the destination wants new names.
 //!
 //! Every engine asks this for every name it's about to write, top level and deep,
-//! so the two rules live here once:
+//! so the three rules live here once:
 //!
 //! - **A look-alike is taken, never free.** A byte-exact destination misses a
 //!   name held in another Unicode form, and a write that believed it free would
@@ -13,7 +13,6 @@
 //!   walks into THAT folder, and the share ends with one.
 //! - **Only a free name gets respelled** ([`Volume::spell_new_name`]): an entry
 //!   that exists is only ever addressed by its stored bytes.
-//!
 //! - **Every name is asked about in the destination's own alphabet**
 //!   (`AppName::respelled_for`): a name holding an escape-range code point as text
 //!   is spelled one way by a byte-named volume and another by a UTF-16 one. A name

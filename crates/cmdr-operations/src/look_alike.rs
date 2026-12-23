@@ -98,8 +98,17 @@ pub(crate) fn folder_and_name(path: &AppPath) -> Option<(&AppPath, Cow<'_, str>)
     Some((path.parent()?, path.file_name()?.native_text()?))
 }
 
+/// [`folder_and_name`] with the name as a listing of the folder spells it, escapes live:
+/// what [`look_alike_in`] compares rows with. ❌ Never the native text: a name holding an
+/// escape-range character would match no row. `None` where `folder_and_name` answers `None`.
+fn folder_and_listed_name(path: &AppPath) -> Option<(&AppPath, Cow<'_, str>)> {
+    folder_and_name(path)?;
+    Some((path.parent()?, path.file_name()?.wire()))
+}
+
 /// `name`'s look-alike in `dir` on `volume`, for a caller whose exact lookup of
-/// `dir/name` just answered `NotFound`.
+/// `dir/name` just answered `NotFound`. `name` is spelled as a listing spells one
+/// (`FileEntry.name`'s `wire()`).
 ///
 /// Free when it can't matter: an ASCII name has one spelling, and a volume that
 /// finds names in any form ([`Volume::matches_names_in_any_unicode_form`]) already
@@ -116,7 +125,7 @@ pub(crate) async fn look_alike_in(volume: &dyn Volume, dir: &AppPath, name: &str
 /// that follows lands on a look-alike or refuses it, so the answer the person
 /// sees is "there", ❌ never "free".
 pub async fn held_in_another_spelling(volume: &dyn Volume, path: &AppPath) -> Result<bool, VolumeError> {
-    let Some((dir, name)) = folder_and_name(path) else {
+    let Some((dir, name)) = folder_and_listed_name(path) else {
         return Ok(false);
     };
     Ok(!matches!(look_alike_in(volume, dir, &name).await?, LookAlike::None))
@@ -289,7 +298,7 @@ impl<'v> ListedFolders<'v> {
         renaming: Option<&AppPath>,
     ) -> Result<NewEntry, VolumeError> {
         let spelled_path = spelled_new_path(self.volume, path);
-        let Some((dir, spelled)) = folder_and_name(&spelled_path) else {
+        let Some((dir, spelled)) = folder_and_listed_name(&spelled_path) else {
             return Ok(NewEntry::Free(spelled_path.clone()));
         };
         let is_renaming = |entry: &FileEntry| {
