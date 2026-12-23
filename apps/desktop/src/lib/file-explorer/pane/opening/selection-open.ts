@@ -78,7 +78,7 @@ export function createSelectionOpen(deps: SelectionOpenDeps): SelectionOpen {
     }
     if (!getSetting('behavior.enterOpensSelection')) {
       deps.openCursorEntry(entry)
-      await pointToTheSettingOnce()
+      await pointToTheSettingOnce(entry)
       return
     }
     if (opening) return
@@ -97,7 +97,7 @@ export function createSelectionOpen(deps: SelectionOpenDeps): SelectionOpen {
     // The rows never settled, and the read said so. Opening the cursor's file alone would look
     // like the setting is off.
     if (entries === null) return
-    const files = await filesForApps(entries, volumeId)
+    const files = (await deps.goesToAnApp(entry)) ? await filesForApps(entries, volumeId) : null
     if (files === null || files.open.length === 0) {
       deps.openCursorEntry(entry)
       return
@@ -135,10 +135,12 @@ export function createSelectionOpen(deps: SelectionOpenDeps): SelectionOpen {
    * spent on someone it wouldn't help. The flag is stamped as the notice goes UP, like every
    * hint's, and Settings > Advanced brings it back.
    */
-  async function pointToTheSettingOnce(): Promise<void> {
+  async function pointToTheSettingOnce(entry: FileEntry): Promise<void> {
     if (getSetting('behavior.enterOpensSelectionHintSeen')) return
     try {
       const volumeId = deps.getVolumeId()
+      // The notice says the cursor's file opened, so it has to be one that could.
+      if (!rowHasFileOnThisMac(volumeId, entry.path) || !(await deps.goesToAnApp(entry))) return
       const entries = await deps.readSelectedEntries({ limit: MAX_FILES_AT_ONCE, quiet: true })
       const files = entries && (await filesForApps(entries, volumeId))
       if (!files || files.open.length < 2) return
