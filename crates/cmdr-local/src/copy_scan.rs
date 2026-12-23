@@ -178,9 +178,10 @@ pub(crate) fn scan_subtree<'a>(
 }
 
 /// Whether `stat_error`, a following `stat` of the selected `path`, is a link whose target is
-/// gone, rather than nothing at `path` at all.
+/// gone, rather than nothing at `path` at all, or a target on a server that's out.
 fn leads_nowhere(stat_error: &std::io::Error, path: &std::path::Path) -> bool {
     stat_error.kind() == std::io::ErrorKind::NotFound
+        && !crate::streams::server_is_out(stat_error)
         && std::fs::symlink_metadata(path).is_ok_and(|link| link.file_type().is_symlink())
 }
 

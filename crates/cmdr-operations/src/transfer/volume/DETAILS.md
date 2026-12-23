@@ -2544,7 +2544,9 @@ one step that knows, the failed open: the source answered `NotFound`, and `Volum
 
 - **Only "gone" counts.** No permission, a dropped connection, or a link loop never answers `NotFound`, and a source
   that vanished has no entry left to be a link, so each still stops the operation. On an SFTP server a loop reads as
-  gone: OpenSSH answers both with `SSH_FX_NO_SUCH_FILE` (verified on 9.6p1, a raw `STAT` of each, 2026-12-23).
+  gone: OpenSSH answers both with `SSH_FX_NO_SUCH_FILE` (verified on 9.6p1, a raw `STAT` of each, 2026-12-23). On
+  Windows a link onto a server that's out would read as gone too, since Rust files `ERROR_BAD_NETPATH` under `NotFound`:
+  `crates/cmdr-local/src/streams/platform/mod.rs::server_is_out` keeps it a lost connection.
 - **A SELECTED one has to survive the scan first.** A following stat finds nothing there, which used to fail the scan of
   everything picked with it. Every backend whose listings show links answers for the link itself instead, as one entry:
   `crates/cmdr-local/src/copy_scan.rs::one_broken_link`, and SFTP's `metadata_or_the_link_impl`.
