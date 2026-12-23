@@ -65,6 +65,63 @@ fn a_preview_that_is_gone_holds_no_stream() {
     );
 }
 
+/// A transfer's finished scan of `source` on `volume_id`.
+async fn finished_scan(engine: &TestOperations, volume_id: &str, source: &Path) -> String {
+    let sink = Arc::new(crate::event_sinks::CollectorScanPreviewSink::new());
+    let started = engine
+        .start_scan_preview(
+            Arc::clone(&sink) as Arc<dyn crate::event_sinks::ScanPreviewEventSink>,
+            uuid::Uuid::new_v4().to_string(),
+            vec![crate::testing::app_path_of(source)],
+            volume_id.to_string(),
+            50,
+            crate::types::ScanPreviewPurpose::Transfer,
+            cmdr_fs::os_junk_files::OsJunkFiles::Skip,
+        )
+        .await
+        .expect("the scan starts");
+    cmdr_fs::testing::wait_until_async(Duration::from_secs(30), "the scan's end", || {
+        !sink.complete.lock().expect("the completions").is_empty()
+    })
+    .await;
+    started.preview_id
+}
+
+/// Every drive but the boot one is scanned through its volume, which counts files and lists none.
+/// The look still asks each item, in a folder too, and nothing the transfer leaves out.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_look_reaches_every_item_on_the_boot_drive_and_on_another() {
+    let dir = TestDir::new("stream_losses_second_drive");
+    let work = dir.join("work");
+    fs::create_dir_all(work.join("sub")).expect("a tree");
+    for name in ["a.txt", "sub/deep.txt", "sub/.DS_Store"] {
+        fs::write(work.join(name), name).expect("a file");
+    }
+    let engine = TestOperations::new();
+    engine.register_local_root();
+    let other = cmdr_local::LocalVolume::local_folder("Data", dir.to_path_buf(), engine.host().volume_host().clone());
+    engine.volumes().register("data-drive", Arc::new(other));
+
+    for volume_id in ["root", "data-drive"] {
+        for (wanted, found) in [
+            ("a.txt", Some("a.txt")),
+            ("deep.txt", Some("deep.txt")),
+            ("sub", Some("sub")),
+            ("work", Some("work")),
+            ("nowhere", None),
+            (".DS_Store", None),
+        ] {
+            let preview = finished_scan(&engine, volume_id, &work).await;
+            let holds = |path: &Path| path.file_name().is_some_and(|name| name == wanted);
+            assert_eq!(
+                engine.first_in_preview(&preview, holds).as_deref(),
+                found,
+                "{wanted} on {volume_id}"
+            );
+        }
+    }
+}
+
 /// The real streams, through the real engines.
 #[cfg(target_os = "windows")] // NTFS' alternate data streams; no other OS has them.
 mod on_ntfs {

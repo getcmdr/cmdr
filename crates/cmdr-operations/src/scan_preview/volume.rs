@@ -237,6 +237,12 @@ pub(crate) async fn run_volume_scan_preview(
             for (path, _) in &batch.per_path {
                 unknown_length_files += volume.unknown_length_files(path).await;
             }
+            // Another disk of this computer (`D:`, a stick): the items are native paths too.
+            let native_tops = volume.local_path().map_or_else(Vec::new, |root| {
+                (sources.iter())
+                    .filter_map(|source| crate::wire_paths::os_key_under(&root, source))
+                    .collect()
+            });
             engine.stores().previews().settle_preview(
                 &preview_id,
                 ScanOutcome::Complete,
@@ -251,6 +257,7 @@ pub(crate) async fn run_volume_scan_preview(
                     )
                     .keeping_files(batch.files)
                     .with_tree(tree)
+                    .on_this_computer_at(native_tops)
                     .leaving_out(state.os_junk),
                 ),
             );

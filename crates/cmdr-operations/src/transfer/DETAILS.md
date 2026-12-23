@@ -673,7 +673,9 @@ there; Cmdr says it, twice:
 - **The dialog's look is per destination drive, then once per scan**: a drive that keeps streams answers with no file
   opened. Otherwise it opens each scanned item for its attributes alone until one holds a stream, keeps that answer with
   the scan (`CachedScanResult::found_stream`), and stops by itself when the scan goes (taken by the transfer, or dropped
-  with the dialog), so nothing has to cancel it.
+  with the dialog), so nothing has to cancel it. Only the boot drive's scan lists its items; every other drive's counts
+  them through its volume (`CachedScanResult::native_tops`), so the look walks those again, only when the destination
+  drops streams.
 - **The chunked fallback counts on every drive**: it copies the file's own bytes alone, NTFS or not.
 - **Gaps**: a folder's streams aren't carried, onto NTFS either (the windows-port plan, § "Windows build state"), and
   only a drive that couldn't hold them counts as a loss. A compress packs none and says nothing.

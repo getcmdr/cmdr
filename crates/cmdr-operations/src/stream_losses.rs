@@ -75,20 +75,15 @@ impl crate::Operations {
 
     /// The name of the first item of `preview_id` that holds an extra stream.
     fn stream_in_preview(&self, preview_id: &str) -> Option<String> {
-        let previews = self.stores().previews();
-        let answer = previews.found_stream(preview_id)?;
+        self.first_in_preview(preview_id, holds_extra_stream_at)
+    }
+
+    /// The name of the first item of `preview_id` that `holds` one, asked of each once and kept.
+    fn first_in_preview(&self, preview_id: &str, holds: impl Fn(&Path) -> bool) -> Option<String> {
+        let answer = self.stores().previews().found_stream(preview_id)?;
         let found = answer.get_or_init(|| {
-            let mut from = 0;
-            while let Some(paths) = previews.local_paths_from(preview_id, from, PATHS_AT_ONCE) {
-                if paths.is_empty() {
-                    break;
-                }
-                from += paths.len();
-                if let Some(found) = paths.into_iter().find(|path| holds_extra_stream_at(path)) {
-                    return Some(found);
-                }
-            }
-            None
+            self.first_listed(preview_id, &holds)
+                .or_else(|| self.first_walked(preview_id, &holds))
         });
         let name = found.as_ref()?.file_name()?;
         Some(
@@ -97,6 +92,49 @@ impl crate::Operations {
                 .shown()
                 .into_owned(),
         )
+    }
+
+    /// [`Self::first_in_preview`] over the files and folders the boot drive's scan listed.
+    fn first_listed(&self, preview_id: &str, holds: &impl Fn(&Path) -> bool) -> Option<PathBuf> {
+        let previews = self.stores().previews();
+        let mut from = 0;
+        while let Some(paths) = previews.local_paths_from(preview_id, from, PATHS_AT_ONCE) {
+            if paths.is_empty() {
+                break;
+            }
+            from += paths.len();
+            if let Some(found) = paths.into_iter().find(|path| holds(path)) {
+                return Some(found);
+            }
+        }
+        None
+    }
+
+    /// [`Self::first_in_preview`] for items on another drive of this computer, whose scan counts
+    /// without listing (`CachedScanResult::from_volume_batch`): walks them again, past what the
+    /// scan left out.
+    fn first_walked(&self, preview_id: &str, holds: &impl Fn(&Path) -> bool) -> Option<PathBuf> {
+        let previews = self.stores().previews();
+        let (tops, os_junk) = previews.native_tops(preview_id)?;
+        // A selected link goes along as the link, and a walk from one goes through it.
+        let (links, tops): (Vec<PathBuf>, Vec<PathBuf>) = tops
+            .into_iter()
+            .partition(|top| cmdr_fs::disk::symlink_metadata(top).is_ok_and(|meta| meta.is_symlink()));
+        let walked = tops.iter().flat_map(|top| {
+            cmdr_fs::dir_read::walk(top)
+                .filter_entry(|entry| {
+                    entry.depth() == 0 || !os_junk.leaves_out(entry.file_name(), entry.file_type().is_dir())
+                })
+                .flatten()
+                .map(cmdr_fs::dir_read::WalkEntry::into_path)
+        });
+        links
+            .into_iter()
+            .chain(walked)
+            .enumerate()
+            .take_while(|(nth, _)| nth % PATHS_AT_ONCE != 0 || previews.found_stream(preview_id).is_some())
+            .map(|(_, path)| path)
+            .find(|path| holds(path))
     }
 }
 

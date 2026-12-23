@@ -94,6 +94,11 @@ pub(super) struct CachedScanResult {
     os_junk: cmdr_fs::os_junk_files::OsJunkFiles,
     /// See [`ScanResult::loops_left_out`].
     loops_left_out: Vec<PathBuf>,
+    /// The top-level items' native paths, for a VOLUME scan of one of this computer's own drives
+    /// (a second disk, a stick). It counted its files without listing them, so what needs each one
+    /// (`stream_losses.rs`) walks again from here. Empty for any other volume and for a local walk,
+    /// whose `files` and `dirs` say it all.
+    native_tops: Vec<PathBuf>,
     /// Which item holds an extra data stream, once a dialog asked (`stream_losses.rs`).
     found_stream: super::stream_losses::FoundStream,
 }
@@ -112,6 +117,11 @@ impl CachedScanResult {
     /// Records the links back up their own path the walk left out.
     pub(super) fn noting_loops(self, loops_left_out: Vec<PathBuf>) -> Self {
         Self { loops_left_out, ..self }
+    }
+
+    /// Carries where a volume scan of this computer's own drive started ([`Self::native_tops`]).
+    pub(super) fn on_this_computer_at(self, native_tops: Vec<PathBuf>) -> Self {
+        Self { native_tops, ..self }
     }
 
     /// Carries the transfer tree a transfer's preview built.
@@ -163,6 +173,7 @@ impl CachedScanResult {
             tree: None,
             os_junk: cmdr_fs::os_junk_files::OsJunkFiles::Include,
             loops_left_out: Vec::new(),
+            native_tops: Vec::new(),
             found_stream: super::stream_losses::FoundStream::default(),
         }
     }
@@ -191,6 +202,7 @@ impl CachedScanResult {
             tree: None,
             os_junk: cmdr_fs::os_junk_files::OsJunkFiles::Include,
             loops_left_out: Vec::new(),
+            native_tops: Vec::new(),
             found_stream: super::stream_losses::FoundStream::default(),
         }
     }

@@ -666,6 +666,14 @@ impl ScanPreviews {
         Some(files.chain(&cached.dirs).skip(from).take(count).cloned().collect())
     }
 
+    /// Where a settled volume scan of this computer's own drive started, and what it left out; `None`
+    /// once the preview is gone.
+    pub(crate) fn native_tops(&self, preview_id: &str) -> Option<(Vec<PathBuf>, OsJunkFiles)> {
+        let previews = self.read();
+        let cached = settled_result(&previews, preview_id)?;
+        Some((cached.native_tops.clone(), cached.os_junk))
+    }
+
     /// Reads the cached totals for `preview_id` without consuming the entry. Keeps
     /// the lock and the map behind the module wall for `get_scan_preview_totals`.
     #[cfg(any(test, feature = "testing"))]
@@ -713,6 +721,7 @@ impl ScanPreviews {
             tree: None,
             os_junk: OsJunkFiles::Include,
             loops_left_out: Vec::new(),
+            native_tops: Vec::new(),
             found_stream: crate::stream_losses::FoundStream::default(),
         };
         self.write().insert(
