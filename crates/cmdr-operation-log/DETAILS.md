@@ -1319,12 +1319,14 @@ created-in-place override below and is the ONE per-item decision: the reversal a
 
 - **copy** → file: `RemoveCopyIfOriginalStays` (delete the copied dest if it's still the node that landed, still matches
   the snapshot, AND its original is still there, § "A copy's original must still be there"); dir: the created dir is
-  `RemoveDirIfEmpty`. A copy of a whole tree removes its copied files, then its created dirs.
+  `RemoveDirIfEmpty`. A copy of a whole tree removes its copied files, then its created dirs. A folder has no snapshot,
+  so it has to be the one that was made (`LinksSinceCopy::reach_the_folder_made`), else it stays (`Drift`).
 - **create_file** → `RemoveFileIfUnchanged` (delete the created file only if unchanged).
 - **compress** (`archive_edit`) → `RemoveArchiveIfOriginalsStay` (delete the net-new archive only if it's unchanged — a
   later zip-edit drifts it, so it's left untouched — AND every original it packed is still there, § "A compress's
   originals must still be there").
-- **create_folder** → `RemoveDirIfEmpty` (remove only if still empty — a file added since ⇒ keep, partial).
+- **create_folder** → `RemoveDirIfEmpty` (remove only if still empty and still the folder that was made — a file added
+  since ⇒ keep, partial).
 - **move / trash / rename** → `RestoreMove` (move the item back FROM where it landed, `dest`, TO its original, `source`,
   and only the node that landed there when the row recorded it, § "A trashed item must still be the one trashed") —
   **except a directory the operation CREATED**, which is removed like a copy's. `record_created_dirs` writes the created

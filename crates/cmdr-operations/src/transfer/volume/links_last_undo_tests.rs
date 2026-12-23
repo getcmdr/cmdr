@@ -213,3 +213,27 @@ async fn two_extracts_at_once_never_write_through_each_others_links() {
         }
     }
 }
+
+/// An empty folder goes only as the one the extract made, as a file does.
+#[tokio::test]
+async fn an_undo_takes_only_the_folders_the_extract_made() {
+    let items = [
+        LinkItem::Dir("app"),
+        LinkItem::Dir("app/kept"),
+        LinkItem::Dir("app/kept/empty"),
+    ];
+    for format in LinksFormat::ALL {
+        let extracted = Extracted::of(format, &items, &["app"]).await;
+        let theirs = extracted.scene.dir.join("outside/app/kept/empty");
+        std::fs::create_dir_all(&theirs).expect("their folders");
+        for swapped in ["app/kept", "app"] {
+            std::fs::remove_dir_all(extracted.scene.out(swapped)).expect("the folder");
+            let behind = extracted.scene.dir.join("outside").join(swapped);
+            std::os::unix::fs::symlink(behind, extracted.scene.out(swapped)).expect("a link");
+        }
+        let around = extracted.scene.around();
+        let report = extracted.undo().await;
+        assert_eq!(extracted.scene.around(), around, "{format:?}: {report:?}");
+        assert!(theirs.is_dir(), "{format:?}");
+    }
+}
