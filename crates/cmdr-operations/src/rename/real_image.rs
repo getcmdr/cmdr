@@ -107,6 +107,8 @@ fn held(dir: &Path) -> Vec<String> {
 async fn a_drive_pulled_in_the_middle_of_a_swap_hides_nothing_once_its_back_elsewhere() {
     let session = DiskImageSession::acquire();
     for relaunches in [false, true] {
+        // Declared first, so the image is ejected before its mount folder goes.
+        let elsewhere = TestDir::new("pulled-drive-elsewhere");
         let image = DiskImage::attach(&session, ImageSpec::Apfs).expect("attach");
         let first_root = image.volumes()[0].mount_point.clone();
         let image = Arc::new(Mutex::new(image));
@@ -131,14 +133,12 @@ async fn a_drive_pulled_in_the_middle_of_a_swap_hides_nothing_once_its_back_else
         engine.volumes().unregister(DRIVE);
         assert!(!dir.exists(), "the drive is gone");
 
-        let elsewhere = TestDir::new("pulled-drive-elsewhere");
-        let mut image = image.lock_ignore_poison();
-        image.reattach().expect("the drive is back");
-        let root = image
-            .remount_volume_at(0, &elsewhere)
-            .expect("mounted elsewhere")
-            .mount_point
-            .clone();
+        let root = {
+            let mut image = image.lock_ignore_poison();
+            image.reattach().expect("the drive is back");
+            let back = image.remount_volume_at(0, &elsewhere).expect("mounted elsewhere");
+            back.mount_point.clone()
+        };
         let dir = in_dir(&root, "d");
         // A pulled APFS drive may have lost its last rename: then there's nothing to put back.
         let was_hidden = hides_one(&dir);
