@@ -21,6 +21,7 @@ use cmdr_operation_log::types::{
 use cmdr_operation_log::writer::{JournalItem, OpenOperation};
 
 use super::scope::OpScope;
+use super::trash_landing::TrashLanding;
 use super::types::{WriteOperationError, WriteOperationType};
 use cmdr_operation_log::types::{SearchCoverage, SearchCoverageReason};
 
@@ -221,7 +222,8 @@ pub(super) fn record_local_leaf(
 }
 
 /// Record the `rollback_unit` row of one top-level item the OS moved to the Trash, with its in-Trash location
-/// `in_trash` as the dest. Without one there's no way back, so the op is noted not rollbackable (#1737).
+/// as the dest. Without one there's no way back, so the op is noted not rollbackable (#1737), with the reason
+/// `landing` gives.
 ///
 /// Also records WHICH node landed there, read with one `lstat` right after the trash, so an undo moves back only
 /// that node: the Trash hands a freed name to the next item trashed under it (`cmdr-operation-log` DETAILS § "A
@@ -231,13 +233,16 @@ pub(super) fn record_trashed(
     scope: &OpScope,
     entry_type: EntryType,
     source: &Path,
-    in_trash: Option<&Path>,
+    landing: &TrashLanding,
     size: Option<i64>,
     mtime: Option<i64>,
 ) {
-    if in_trash.is_none() {
-        note_not_rollbackable(scope, NotRollbackableReason::TrashLocationUnknown);
+    match landing {
+        TrashLanding::At(_) => {}
+        TrashLanding::Unreported => note_not_rollbackable(scope, NotRollbackableReason::TrashLocationUnknown),
+        TrashLanding::MayBeDeleted => note_not_rollbackable(scope, NotRollbackableReason::MayBeDeletedForGood),
     }
+    let in_trash = landing.path();
     let dest_identity = in_trash
         .and_then(|path| Some((path, cmdr_fs::disk::symlink_metadata(path).ok()?)))
         .and_then(|(path, metadata)| NodeIdentity::of_at(&metadata, path));

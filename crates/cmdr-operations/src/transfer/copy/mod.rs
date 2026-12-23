@@ -742,6 +742,7 @@ pub(crate) fn copy_files_with_progress_inner(
                 appeared_during_move: None,
                 top_level_skipped: Some(top_level_skipped),
                 refused: None,
+                may_be_deleted: None,
                 metadata_left_behind: state.metadata_losses.left_behind(operation_id),
                 durability_unconfirmed,
                 locked_kept: None,

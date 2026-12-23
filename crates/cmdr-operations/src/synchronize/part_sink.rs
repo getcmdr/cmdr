@@ -19,8 +19,8 @@ use super::super::skip_counts::ReasonCounts;
 use super::super::state::WriteOperationState;
 use super::super::transfer::volume::failed_path_text;
 use super::super::types::{
-    SourceItemOutcome, WriteCancelledEvent, WriteCompleteEvent, WriteErrorEvent, WriteOperationPhase,
-    WriteOperationType, WriteProgressEvent, WriteSettledEvent, WriteSourceItemDoneEvent,
+    MayBeDeletedItems, SourceItemOutcome, WriteCancelledEvent, WriteCompleteEvent, WriteErrorEvent,
+    WriteOperationPhase, WriteOperationType, WriteProgressEvent, WriteSettledEvent, WriteSourceItemDoneEvent,
 };
 
 /// The run's progress counters: what finished parts and skipped steps counted,
@@ -144,6 +144,11 @@ impl PartSink {
             .lock_ignore_poison()
             .as_ref()
             .map_or(0, |c| c.bytes_processed)
+    }
+
+    /// What the driver's completion said may be deleted for good, once.
+    pub(super) fn take_may_be_deleted(&self) -> Option<MayBeDeletedItems> {
+        self.completed.lock_ignore_poison().as_mut()?.may_be_deleted.take()
     }
 
     /// The files the driver's completion said it left out, one by one inside a folder too, if

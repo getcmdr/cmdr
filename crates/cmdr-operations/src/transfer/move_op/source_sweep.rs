@@ -192,7 +192,8 @@ impl SourceSweep {
 /// the source folder.
 #[derive(Debug)]
 pub(super) struct SweepStopped {
-    pub(super) error: WriteOperationError,
+    /// Boxed: the sweep answers it per item, and it's the largest thing it can say.
+    pub(super) error: Box<WriteOperationError>,
     /// `None` for a stop that speaks for itself (a cancel, which emits its own
     /// event with its own tally).
     pub(super) counts: Option<MoveSourceCounts>,
@@ -227,7 +228,7 @@ impl SourceDrive<'_> {
 /// The stop, with the source tally as it stands: removed, and everything else.
 fn stop(error: WriteOperationError, originals_removed: usize, sources_total: usize) -> SweepStopped {
     SweepStopped {
-        error,
+        error: Box::new(error),
         counts: Some(MoveSourceCounts {
             removed: originals_removed as u32,
             left: sources_total.saturating_sub(originals_removed) as u32,
@@ -308,9 +309,9 @@ pub(super) fn delete_sources_after_move(
             rollback: CancelRollback::none().with_originals_still_in_place(still_in_place as u32),
         });
         SweepStopped {
-            error: WriteOperationError::Cancelled {
+            error: Box::new(WriteOperationError::Cancelled {
                 message: "Operation cancelled by user".into(),
-            },
+            }),
             counts: None,
         }
     };

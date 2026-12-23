@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use super::super::super::super::mutation_error::MutationError;
 use super::super::super::super::types::TrashRefusalKind;
 use super::xdg::{self, Slot};
+use crate::trash_landing::TrashLanding;
 
 /// The XDG trash doesn't say where an item landed; `xdg.rs` reads it back from the
 /// layout, which can be ambiguous, so whether undo can find an item is known only
@@ -18,8 +19,8 @@ pub(crate) fn move_to_trash_with(
     path: &Path,
     _finder: super::super::FinderFallback,
     _person: &dyn super::PersonWait,
-) -> Result<Option<PathBuf>, MutationError> {
-    move_to_trash_sync(path)
+) -> Result<TrashLanding, MutationError> {
+    move_to_trash_sync(path).map(TrashLanding::reported)
 }
 
 /// Moves `path` to the trash via the `trash` crate, and returns where it landed

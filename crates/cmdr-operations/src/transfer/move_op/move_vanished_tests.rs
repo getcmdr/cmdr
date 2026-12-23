@@ -185,7 +185,7 @@ fn a_sweep_stops_when_the_source_drive_left_rather_than_reading_it_as_done() {
     .expect("the sweep stops");
 
     assert!(
-        matches!(stopped.error, WriteOperationError::DeviceDisconnected { .. }),
+        matches!(*stopped.error, WriteOperationError::DeviceDisconnected { .. }),
         "got {:?}",
         stopped.error
     );

@@ -705,6 +705,9 @@ pub enum WriteOperationError {
         codes: Option<String>,
         /// The OS's own words, for the technical-details disclosure ONLY.
         message: cmdr_fs::error_detail::ErrorDetail,
+        /// Every reason with its own count, `reason` first: a mixed batch says each one.
+        #[serde(default)]
+        by_reason: Vec<TrashRefusedReason>,
         /// At least one refused item is online-only (`SF_DATALESS`): its contents
         /// live on the provider's servers, which is the actual reason the trash
         /// wouldn't take it.

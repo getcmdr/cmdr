@@ -515,6 +515,7 @@ pub(super) fn move_with_rename(
         appeared_during_move: None,
         top_level_skipped: Some(top_level_skipped),
         refused: None,
+        may_be_deleted: None,
         metadata_left_behind: None,
         durability_unconfirmed: None,
         locked_kept: locked.kept(),

@@ -172,6 +172,10 @@ token_enum! {
         /// trash when the layout doesn't show it unambiguously), so there's
         /// nowhere recorded to restore it from.
         TrashLocationUnknown => "trash_location_unknown",
+        /// Windows reported a recycle as done and named no Recycle Bin item, so what
+        /// it took may be deleted for good. An answer of its own, apart from
+        /// `TrashLocationUnknown`, whose items are surely in the trash.
+        MayBeDeletedForGood => "may_be_deleted_for_good",
     }
 }
 

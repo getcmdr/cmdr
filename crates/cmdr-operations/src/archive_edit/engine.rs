@@ -368,6 +368,7 @@ pub(super) fn emit_archive_terminal(
             appeared_during_move: left.appeared_during_move,
             top_level_skipped: left.top_level_skipped,
             refused: None,
+            may_be_deleted: None,
             metadata_left_behind: None,
             durability_unconfirmed: None,
             locked_kept: None,

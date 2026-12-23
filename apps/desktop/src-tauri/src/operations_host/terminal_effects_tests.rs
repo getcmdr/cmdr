@@ -93,6 +93,7 @@ fn complete_event(operation_id: &str, operation_type: WriteOperationType) -> Wri
         appeared_during_move: None,
         top_level_skipped: None,
         refused: None,
+        may_be_deleted: None,
         metadata_left_behind: None,
         durability_unconfirmed: None,
         locked_kept: None,

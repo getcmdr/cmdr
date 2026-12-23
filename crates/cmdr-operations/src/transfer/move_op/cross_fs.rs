@@ -809,7 +809,7 @@ pub(super) fn move_with_staging(
                 operation_id,
                 WriteOperationType::Move,
                 state,
-                stopped.error,
+                *stopped.error,
                 stopped.counts,
             );
             let e = event.error.clone();
@@ -835,6 +835,7 @@ pub(super) fn move_with_staging(
         appeared_during_move: leftovers.appeared_during_move(),
         top_level_skipped: Some(left_behind.top_level),
         refused: None,
+        may_be_deleted: None,
         metadata_left_behind: state.metadata_losses.left_behind(operation_id),
         durability_unconfirmed: None,
         locked_kept: locked.kept(),

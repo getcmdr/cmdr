@@ -245,6 +245,7 @@ pub(super) async fn delete_packed_originals(
         appeared_during_move: left.appeared_during_move(),
         top_level_skipped: None,
         refused: None,
+        may_be_deleted: None,
         metadata_left_behind: None,
         durability_unconfirmed: None,
         locked_kept: None,

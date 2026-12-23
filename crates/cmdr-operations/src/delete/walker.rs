@@ -336,6 +336,7 @@ pub(crate) fn delete_files_with_progress_inner(
         appeared_during_move: None,
         top_level_skipped: None,
         refused: None,
+        may_be_deleted: None,
         metadata_left_behind: None,
         durability_unconfirmed: None,
         locked_kept: None,

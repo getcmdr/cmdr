@@ -58,8 +58,9 @@ pub(super) enum VetoTrigger {
     NotRecycling,
     /// The Shell announced another delete after the first.
     SecondAnnouncement,
-    /// The first announcement was a recycle, but the bin no longer takes the item (`bin.rs`).
-    NoLongerFits,
+    /// The first announcement was a recycle, but the bin no longer takes the item, for the
+    /// reason `bin.rs` gives now.
+    NoLongerFits(Bin),
 }
 
 /// What the Shell had said when the sink stopped it, for the log and the refusal's detail.
@@ -82,7 +83,7 @@ impl fmt::Display for Veto {
             VetoTrigger::NotRecycling => "announced without the recycle flag",
             VetoTrigger::SecondAnnouncement if self.same_item => "announced a second time",
             VetoTrigger::SecondAnnouncement => "another item announced",
-            VetoTrigger::NoLongerFits => "announced as a recycle the bin no longer takes",
+            VetoTrigger::NoLongerFits(_) => "announced as a recycle the bin no longer takes",
         };
         write!(f, "{what}, flags {:#x}, first {:#x}", self.flags, self.first_flags)?;
         match self.first_result {
@@ -92,11 +93,26 @@ impl fmt::Display for Veto {
     }
 }
 
+impl Veto {
+    /// Why the Shell wouldn't have recycled an item on a drive `bin.rs` had read a bin for.
+    fn kind(self) -> TrashRefusalKind {
+        if let VetoTrigger::NoLongerFits(bin) = self.trigger {
+            return bin.refusal();
+        }
+        // The Shell's own answer to the item as a whole, before it fell back to a folder's
+        // children, when that says more: something inside is open, or not ours to move.
+        match self.first_result.filter(|hr| hr.is_err()).map(refusal_kind_of) {
+            Some(named @ (TrashRefusalKind::InUse | TrashRefusalKind::NotPermitted)) => named,
+            _ => TrashRefusalKind::BinRefused,
+        }
+    }
+}
+
 impl Refusal {
     /// The typed reason the UI words, from the Shell's code, ❌ never its message.
     pub(super) fn kind(self) -> TrashRefusalKind {
         match self {
-            Self::NoRecycleBin(_) => TrashRefusalKind::NoTrashForVolume,
+            Self::NoRecycleBin(veto) => veto.kind(),
             Self::Refused(hr) => refusal_kind_of(hr),
             Self::Setup(_) => TrashRefusalKind::Other,
         }
@@ -343,10 +359,11 @@ impl IFileOperationProgressSink_Impl for DeleteSink_Impl {
             VetoTrigger::SecondAnnouncement
         } else if dwflags & TSF_DELETE_RECYCLE_IF_POSSIBLE.0 as u32 == 0 {
             VetoTrigger::NotRecycling
-        } else if bin::verdict(&self.asked) != Bin::Takes {
-            VetoTrigger::NoLongerFits
         } else {
-            return Ok(());
+            match bin::verdict(&self.asked) {
+                Bin::Takes => return Ok(()),
+                other => VetoTrigger::NoLongerFits(other),
+            }
         };
         verdict.vetoed = Some(Veto {
             trigger,
