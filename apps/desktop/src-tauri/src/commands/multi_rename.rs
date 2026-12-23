@@ -21,6 +21,7 @@ use crate::multi_rename::session::{MultiRenameOpened, MultiRenamePreview, Previe
 use cmdr_fs::deadline::{
     BlockingBudget, blocking_typed_result_with_timeout, blocking_with_timeout, timeout_detached_typed,
 };
+use cmdr_listing::ListingId;
 use tauri_specta::Event;
 
 /// Opens a session over the pane's selection: `selected_indices` are backend row
@@ -43,7 +44,7 @@ pub async fn open_multi_rename(
         |detail| MultiRenameError::Internal { detail },
         move || {
             app_multi_rename().open(
-                &listing_id,
+                &ListingId::from_wire(listing_id),
                 include_hidden,
                 selected_indices.as_deref(),
                 expected_sequence,

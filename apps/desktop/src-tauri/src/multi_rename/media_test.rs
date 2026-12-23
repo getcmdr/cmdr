@@ -142,7 +142,7 @@ async fn read_through(session_id: &str) {
 fn opening_counts_the_media_files_only() {
     let (_dir, listing) = folder("media-seed", &["a.jpg", "b.MP3", "notes.txt", ".jpg"], &["trip.jpg"]);
     let session = app_multi_rename()
-        .open(listing.id().as_str(), true, None, 0)
+        .open(listing.id(), true, None, 0)
         .expect("the session opens");
 
     let progress = app_multi_rename()
@@ -164,7 +164,7 @@ fn opening_counts_the_media_files_only() {
 fn a_session_without_media_files_is_done_from_the_start() {
     let (_dir, listing) = folder("media-none", &["a.txt"], &[]);
     let session = app_multi_rename()
-        .open(listing.id().as_str(), true, None, 0)
+        .open(listing.id(), true, None, 0)
         .expect("the session opens");
 
     assert!(
@@ -182,7 +182,7 @@ async fn every_media_file_is_read_once_and_progress_ends_with_done() {
     let names: Vec<&str> = files.iter().map(String::as_str).chain(["readme.txt"]).collect();
     let (_dir, listing) = folder("media-all", &names, &[]);
     let session = app_multi_rename()
-        .open(listing.id().as_str(), true, None, 0)
+        .open(listing.id(), true, None, 0)
         .expect("the session opens");
     let (events, calls) = (Events::default(), Calls::default());
 
@@ -216,7 +216,7 @@ async fn the_first_file_goes_first_then_the_rows_on_screen_then_the_rest() {
         &[],
     );
     let session = app_multi_rename()
-        .open(listing.id().as_str(), true, None, 0)
+        .open(listing.id(), true, None, 0)
         .expect("the session opens");
     let (events, calls, gate) = (Events::default(), Calls::default(), Gate::default());
     let held = gate.clone();
@@ -250,7 +250,7 @@ async fn the_first_file_goes_first_then_the_rows_on_screen_then_the_rest() {
 async fn closing_the_sheet_stops_the_read_and_tells_the_read_in_flight() {
     let (_dir, listing) = folder("media-close", &["1.jpg", "2.jpg", "3.jpg"], &[]);
     let session = app_multi_rename()
-        .open(listing.id().as_str(), true, None, 0)
+        .open(listing.id(), true, None, 0)
         .expect("the session opens");
     let (events, calls, gate) = (Events::default(), Calls::default(), Gate::default());
     let held = gate.clone();
@@ -288,7 +288,7 @@ async fn closing_the_sheet_stops_the_read_and_tells_the_read_in_flight() {
 async fn a_file_that_changed_since_it_was_read_reads_again() {
     let (dir, listing) = folder("media-fresh", &["a.jpg", "b.jpg"], &[]);
     let session = app_multi_rename()
-        .open(listing.id().as_str(), true, None, 0)
+        .open(listing.id(), true, None, 0)
         .expect("the session opens");
     let (events, calls) = (Events::default(), Calls::default());
     app_multi_rename()
@@ -326,7 +326,7 @@ async fn a_volume_that_keeps_timing_out_is_given_up_on_after_three_files() {
     let names: Vec<&str> = files.iter().map(String::as_str).collect();
     let (_dir, listing) = folder("media-dead-volume", &names, &[]);
     let session = app_multi_rename()
-        .open(listing.id().as_str(), true, None, 0)
+        .open(listing.id(), true, None, 0)
         .expect("the session opens");
     let (events, calls) = (Events::default(), Calls::default());
 
@@ -356,7 +356,7 @@ async fn a_file_that_reads_resets_the_count_of_failures_in_a_row() {
     let names: Vec<&str> = files.iter().map(String::as_str).collect();
     let (_dir, listing) = folder("media-flaky-volume", &names, &[]);
     let session = app_multi_rename()
-        .open(listing.id().as_str(), true, None, 0)
+        .open(listing.id(), true, None, 0)
         .expect("the session opens");
     let (events, calls) = (Events::default(), Calls::default());
 
@@ -383,7 +383,7 @@ async fn a_file_that_reads_resets_the_count_of_failures_in_a_row() {
 async fn a_volume_that_went_away_reads_nothing_and_every_file_is_unreadable() {
     let (_dir, listing) = folder("media-gone-volume", &["a.jpg", "b.mp3"], &[]);
     let session = app_multi_rename()
-        .open(listing.id().as_str(), true, None, 0)
+        .open(listing.id(), true, None, 0)
         .expect("the session opens");
     let (events, calls) = (Events::default(), Calls::default());
     let gone = Loader {
@@ -413,7 +413,7 @@ async fn a_volume_that_went_away_reads_nothing_and_every_file_is_unreadable() {
 async fn a_file_that_fails_or_panics_counts_as_read_and_the_rest_go_on() {
     let (_dir, listing) = folder("media-unreadable", &["boom.jpg", "late.jpg", "ok.mp3"], &[]);
     let session = app_multi_rename()
-        .open(listing.id().as_str(), true, None, 0)
+        .open(listing.id(), true, None, 0)
         .expect("the session opens");
     let (events, calls) = (Events::default(), Calls::default());
 
@@ -460,7 +460,7 @@ async fn a_reader_that_reads_nothing_settles_every_file_unreadable_without_givin
     let names: Vec<&str> = files.iter().map(String::as_str).collect();
     let (_dir, listing) = folder("media-not-supported", &names, &[]);
     let session = app_multi_rename()
-        .open(listing.id().as_str(), true, None, 0)
+        .open(listing.id(), true, None, 0)
         .expect("the session opens");
     let (events, calls) = (Events::default(), Calls::default());
 
@@ -525,7 +525,7 @@ fn title_mask() -> MultiRenameSpec {
 async fn a_file_changing_under_a_fully_read_preview_makes_it_out_of_date_not_still_reading() {
     let (dir, listing) = folder("media-changed-under", &["song.mp3"], &[]);
     let session = app_multi_rename()
-        .open(listing.id().as_str(), true, None, 0)
+        .open(listing.id(), true, None, 0)
         .expect("the session opens");
     let (events, calls) = (Events::default(), Calls::default());
     app_multi_rename()
@@ -560,7 +560,7 @@ async fn a_file_changing_under_a_fully_read_preview_makes_it_out_of_date_not_sti
 async fn rename_waits_while_a_row_is_still_reading() {
     let (_dir, listing) = folder("media-still-reading", &["song.mp3"], &[]);
     let session = app_multi_rename()
-        .open(listing.id().as_str(), true, None, 0)
+        .open(listing.id(), true, None, 0)
         .expect("the session opens");
 
     // Never started: the file stays `Reading`.
@@ -582,7 +582,7 @@ async fn rename_waits_while_a_row_is_still_reading() {
 async fn the_preview_uses_what_was_read() {
     let (_dir, listing) = folder("media-preview", &["track01.mp3", "track02.mp3"], &[]);
     let session = app_multi_rename()
-        .open(listing.id().as_str(), true, None, 0)
+        .open(listing.id(), true, None, 0)
         .expect("the session opens");
     let titles = HashMap::from([("track01.mp3", "One More Time"), ("track02.mp3", "Aerodynamic")]);
     let (events, calls) = (Events::default(), Calls::default());
@@ -608,7 +608,7 @@ async fn the_preview_uses_what_was_read() {
 async fn field_samples_show_the_token_on_the_rows_asked_and_count_the_whole_session() {
     let (_dir, listing) = folder("media-samples", &["a.mp3", "b.mp3", "c.txt"], &[]);
     let session = app_multi_rename()
-        .open(listing.id().as_str(), true, None, 0)
+        .open(listing.id(), true, None, 0)
         .expect("the session opens");
     let before = app_multi_rename()
         .field_samples(&session.session_id, "=tag.title", &[0])
@@ -657,7 +657,7 @@ async fn field_samples_show_the_token_on_the_rows_asked_and_count_the_whole_sess
 fn field_samples_say_reading_before_the_read_and_refuse_other_tokens() {
     let (_dir, listing) = folder("media-samples-early", &["a.mp3"], &[]);
     let session = app_multi_rename()
-        .open(listing.id().as_str(), true, None, 0)
+        .open(listing.id(), true, None, 0)
         .expect("the session opens");
 
     let samples = app_multi_rename()

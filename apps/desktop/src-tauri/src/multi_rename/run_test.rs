@@ -13,7 +13,7 @@ use super::transform::CaseChange;
 use crate::ignore_poison::IgnorePoison;
 use crate::test_support::{TestDir, wait_until_async};
 use cmdr_fs::volume::DirectoryChange;
-use cmdr_listing::testing::{TestListing, TestListingGuard};
+use cmdr_listing::testing::{TestListing, TestListingGuard, test_listing_id};
 use cmdr_local::reading::list_directory_core;
 use cmdr_operations::testing::CollectorEventSink;
 
@@ -100,7 +100,7 @@ pub(super) async fn settled(events: &CollectorEventSink) {
 async fn the_folder_comes_out_without_diacritics_and_the_rest_is_left_alone() {
     let (dir, listing) = folder("multi-rename-apply", &["Žádost o přezkum.pdf", "plán.txt", "plain.txt"]);
     let session = app_multi_rename()
-        .open(listing.id().as_str(), true, None, 0)
+        .open(listing.id(), true, None, 0)
         .expect("the session opens");
     assert_eq!(session.count, 3);
 
@@ -132,7 +132,7 @@ async fn the_folder_comes_out_without_diacritics_and_the_rest_is_left_alone() {
 async fn a_file_appearing_above_the_selection_never_joins_it() {
     let (dir, listing) = folder("multi-rename-shift", &["b-ä.txt", "c-ö.txt", "d-ü.txt", "e-é.txt"]);
     let session = app_multi_rename()
-        .open(listing.id().as_str(), true, Some(&[0, 1, 2]), 0)
+        .open(listing.id(), true, Some(&[0, 1, 2]), 0)
         .expect("the session opens");
 
     land_file_on_top(&listing, &dir, "a-å.txt");
@@ -164,7 +164,7 @@ fn a_selection_read_at_an_older_sequence_is_refused() {
     land_file_on_top(&listing, &dir, "a.txt");
 
     assert!(matches!(
-        app_multi_rename().open(listing.id().as_str(), true, Some(&[0]), 0),
+        app_multi_rename().open(listing.id(), true, Some(&[0]), 0),
         Err(MultiRenameError::SelectionChanged { .. })
     ));
 }
@@ -173,7 +173,7 @@ fn a_selection_read_at_an_older_sequence_is_refused() {
 fn a_session_file_that_vanished_previews_as_missing() {
     let (dir, listing) = folder("multi-rename-vanished", &["a-ä.txt", "b-ö.txt"]);
     let session = app_multi_rename()
-        .open(listing.id().as_str(), true, None, 0)
+        .open(listing.id(), true, None, 0)
         .expect("the session opens");
 
     remove_file(&listing, &dir, "a-ä.txt");
@@ -195,7 +195,7 @@ fn a_session_file_that_vanished_previews_as_missing() {
 async fn nothing_ready_starts_nothing() {
     let (_dir, listing) = folder("multi-rename-nothing", &["plain.txt"]);
     let session = app_multi_rename()
-        .open(listing.id().as_str(), true, None, 0)
+        .open(listing.id(), true, None, 0)
         .expect("the session opens");
     let preview = app_multi_rename()
         .preview(&session.session_id, &strip_diacritics())
@@ -213,7 +213,7 @@ async fn nothing_ready_starts_nothing() {
 #[test]
 fn a_gone_listing_is_refused() {
     assert!(matches!(
-        app_multi_rename().open("no-such-listing", true, None, 0),
+        app_multi_rename().open(&test_listing_id("no-such-listing"), true, None, 0),
         Err(MultiRenameError::Gone { .. })
     ));
 }
@@ -222,7 +222,7 @@ fn a_gone_listing_is_refused() {
 async fn a_folder_that_changed_since_the_preview_is_refused() {
     let (dir, listing) = folder("multi-rename-stale", &["plán.txt", "zoo-ü.txt"]);
     let session = app_multi_rename()
-        .open(listing.id().as_str(), true, None, 0)
+        .open(listing.id(), true, None, 0)
         .expect("the session opens");
     let preview = app_multi_rename()
         .preview(&session.session_id, &strip_diacritics())
@@ -247,7 +247,7 @@ async fn a_folder_that_changed_since_the_preview_is_refused() {
 async fn a_preview_a_newer_one_replaced_is_refused() {
     let (dir, listing) = folder("multi-rename-replaced", &["plán.txt"]);
     let session = app_multi_rename()
-        .open(listing.id().as_str(), true, None, 0)
+        .open(listing.id(), true, None, 0)
         .expect("the session opens");
     let seen = app_multi_rename()
         .preview(&session.session_id, &strip_diacritics())
@@ -288,7 +288,7 @@ fn the_preview_answers_one_page_and_the_rest_pages_in() {
     let refs: Vec<&str> = names.iter().map(String::as_str).collect();
     let (_dir, listing) = folder("multi-rename-pages", &refs);
     let session = app_multi_rename()
-        .open(listing.id().as_str(), true, None, 0)
+        .open(listing.id(), true, None, 0)
         .expect("the session opens");
 
     let preview = app_multi_rename()
@@ -316,7 +316,7 @@ fn the_preview_answers_one_page_and_the_rest_pages_in() {
 fn a_closed_session_answers_nothing() {
     let (_dir, listing) = folder("multi-rename-closed", &["a.txt"]);
     let session = app_multi_rename()
-        .open(listing.id().as_str(), true, None, 0)
+        .open(listing.id(), true, None, 0)
         .expect("the session opens");
     assert!(app_multi_rename().is_open(&session.session_id));
 
@@ -339,7 +339,7 @@ fn problems_only_pages_through_the_problem_rows_alone() {
     let refs: Vec<&str> = names.iter().map(String::as_str).collect();
     let (_dir, listing) = folder("multi-rename-problems-only", &refs);
     let session = app_multi_rename()
-        .open(listing.id().as_str(), true, None, 0)
+        .open(listing.id(), true, None, 0)
         .expect("the session opens");
     let preview = app_multi_rename()
         .preview(&session.session_id, &strip_diacritics())
@@ -365,7 +365,7 @@ async fn normalizing_renames_a_decomposed_name_to_its_composed_spelling_on_disk(
     let decomposed = "Z\u{030C}adost.pdf";
     let (dir, listing) = folder("multi-rename-normalize", &[decomposed]);
     let session = app_multi_rename()
-        .open(listing.id().as_str(), true, None, 0)
+        .open(listing.id(), true, None, 0)
         .expect("the session opens");
     let spec = MultiRenameSpec {
         remove_diacritics: false,
@@ -408,7 +408,7 @@ async fn a_batch_holding_a_dot_git_category_row_is_refused_as_read_only() {
         .insert(crate::listing_host::listings(), "multi-rename-dot-git");
     crate::file_system::git::wiring::set_virtual_portal_enabled(true);
     let session = app_multi_rename()
-        .open(listing.id().as_str(), true, None, 0)
+        .open(listing.id(), true, None, 0)
         .expect("the session opens");
     let spec = MultiRenameSpec {
         name_mask: "[N]-old".to_string(),
@@ -453,7 +453,7 @@ fn listing_on(volume_id: &str, dir: &Path, tag: &str) -> TestListingGuard {
 /// Previews `name_mask` over every row of `listing` and applies it.
 async fn apply_mask(listing: &TestListingGuard, name_mask: &str) -> Result<(), MultiRenameError> {
     let session = app_multi_rename()
-        .open(listing.id().as_str(), true, None, 0)
+        .open(listing.id(), true, None, 0)
         .expect("the session opens");
     let spec = MultiRenameSpec {
         name_mask: name_mask.to_string(),

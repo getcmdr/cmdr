@@ -422,7 +422,7 @@ mod media {
     /// Opens a sheet session over the folder and reads it through with `loader`.
     async fn read_sheet(listing: &TestListingGuard, loader: Loader) -> String {
         let id = app_multi_rename()
-            .open(listing.id().as_str(), true, None, 0)
+            .open(listing.id(), true, None, 0)
             .expect("the session opens")
             .session_id;
         app_multi_rename()
