@@ -172,6 +172,18 @@ describe('loadMoreOperations', () => {
   })
 
   it('does nothing when there is no more to load', async () => {
+  it('lists no operation twice when new ones pushed the page boundary down', async () => {
+    // Two operations started since the first page: the next page begins with its last two rows.
+    const page1 = fullPage('a')
+    getRecentMock.mockResolvedValueOnce(page1).mockResolvedValueOnce([...page1.slice(-2), row('b-0')])
+
+    await openOperationLog()
+    await loadMoreOperations()
+
+    const ids = operationLogState.entries.map((e) => e.opId)
+    expect(ids).toEqual([...page1.map((e) => e.opId), 'b-0'])
+  })
+
     getRecentMock.mockResolvedValue([row('a')])
     await openOperationLog() // short page → hasMore false
     getRecentMock.mockClear()

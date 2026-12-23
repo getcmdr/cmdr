@@ -169,8 +169,9 @@ export async function openOperationLog(): Promise<void> {
 }
 
 /**
- * Appends the next page. Offset is the current entry count, so pages never
- * overlap. A short read means no more operations exist.
+ * Appends the next page. Offset is the current entry count, so pages overlap only when
+ * operations started since the open pushed the listed ones down; those repeats are left
+ * out. A short read means no more operations exist.
  */
 export async function loadMoreOperations(): Promise<void> {
   if (operationLogState.loadingMore || !operationLogState.hasMore) return
@@ -178,7 +179,8 @@ export async function loadMoreOperations(): Promise<void> {
   operationLogState.loadingMore = true
   try {
     const page = await getRecentOperationLogEntries(OPERATION_LOG_PAGE, operationLogState.entries.length)
-    operationLogState.entries = [...operationLogState.entries, ...page]
+    const listed = operationLogState.entries.map((entry) => entry.opId)
+    operationLogState.entries = [...operationLogState.entries, ...page.filter((row) => !listed.includes(row.opId))]
     operationLogState.hasMore = page.length === OPERATION_LOG_PAGE
   } catch (e) {
     // A failed append leaves what's already shown intact and keeps `hasMore`, so Load
