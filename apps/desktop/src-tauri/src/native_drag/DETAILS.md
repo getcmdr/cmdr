@@ -67,7 +67,14 @@ makes it at its own name, exactly as stored. The OS refuses an occupied name, so
 folder's place, and nothing is written afterwards, so nothing goes through one (the rules:
 `crates/cmdr-operations/src/transfer/volume/DETAILS.md` § "An archive's links land last"). One that can't be made stays
 out and is named by the session's toast beside what failed (`FulfillOutcome::links_left_out`). A link dragged by itself
-is made beside Finder's placeholder and renamed over it. Pinned by `fulfillment_links_test.rs`.
+is made beside Finder's placeholder and renamed over it, and only over that (an empty file), ❌ never another item's file.
+
+**"Last" holds for one dragged item, and a drag may hold several**, each fulfilled by itself: a link among them lands
+before the next item starts, and on a disk that takes `X` and `x` for one name the next may be headed for the same place
+(whether Finder ever hands out two such names isn't known). So every file written and every folder made asks first
+whether a link has the name (`refuse_a_link`, `create_local_dir`), and then fails that item instead of going through it.
+An item that fails takes away only what it made: a folder that already held something stays (`holds_nothing`). Pinned by
+`fulfillment_links_test.rs`.
 
 **Listed names are untrusted**: the folder walk joins each listed child name under the destination only as a
 `ChildName`, so a hostile server or device listing `../x` fails the fulfillment (the cleanup contract below removes what
