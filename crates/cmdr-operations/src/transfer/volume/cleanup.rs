@@ -26,7 +26,7 @@ use super::super::super::types::{
 use super::super::super::unblocked_removal::{NodeKind, RemovalRefused, delete_clearing_blockers};
 use super::super::leftover_cleanup::{LeftBehind, finish_in_background};
 use super::super::recovered_name::KeptNewData;
-use super::held_file::{HeldFile, LinksOnTheWay};
+use super::held_file::{HeldFile, LinksOnTheWay, Unknown};
 use super::listed_name::{ListedName, label_of, listed_path};
 use super::transfer_error::{PathRole, PathedVolumeError};
 use cmdr_fs::entry::FileEntry;
@@ -200,6 +200,7 @@ pub(super) async fn volume_rollback_with_progress(
     // Prune the directories this operation newly created, deepest-first.
     // `created_dirs` is in creation order (shallowest first), so iterating in
     // reverse empties leaves before their parents are tried.
+    links.forget();
     for dir in created_dirs.iter().rev() {
         if wind_down.stop_requested() {
             tally.mark_canceled();
@@ -207,7 +208,10 @@ pub(super) async fn volume_rollback_with_progress(
         }
         let mut retries = 0;
         let result = loop {
-            let result = prune_created_dir_if_empty(&runtime, volume, dir).await;
+            let result = match links.unchanged(&**volume, Some(dir), Unknown::SaysNothing).await {
+                Ok(()) => prune_created_dir_if_empty(&runtime, volume, dir).await,
+                Err(reason) => ItemResult::Skipped(reason),
+            };
             let name = || label_of(dir).unwrap_or_default();
             if !waits
                 .again(WaitPhase::Folders, name, &result, &mut retries, &stop)
@@ -215,6 +219,7 @@ pub(super) async fn volume_rollback_with_progress(
             {
                 break result;
             }
+            links.forget();
         };
         tally.record_named(result, || label_of(dir).unwrap_or_default());
     }

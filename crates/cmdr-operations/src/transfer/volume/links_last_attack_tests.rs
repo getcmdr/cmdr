@@ -814,6 +814,44 @@ async fn nothing_picked_by_itself_goes_through_a_link_that_was_there() {
     runs.join_all().await;
 }
 
+/// Rule 8 where a folder this copy made was swapped while it worked: the undo takes only what the
+/// copy made.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_undo_takes_only_what_the_copy_made_where_it_made_it() {
+    let items = [
+        LinkItem::Dir("d/x/empty"),
+        LinkItem::File("d/x/file", b"7 bytes"),
+        LinkItem::Link("d/x/link", b"evil"),
+        LinkItem::File("d/z", b"last"),
+    ];
+    for format in LinksFormat::ALL {
+        let scene = scene(format, &items);
+        std::fs::create_dir(scene.dir.join("outside/empty")).expect("theirs");
+        let around = scene.around();
+        let engine = TestOperations::new();
+        let state = Arc::new(engine.new_operation_state(Duration::ZERO));
+        let (folder, outside) = (scene.out("d/x"), scene.dir.join("outside"));
+        let stop = Arc::clone(&state);
+        let dest = Arc::new(swapping::SwapsAFolder {
+            inner: scene.disk(),
+            swap: Box::new(move || {
+                std::fs::rename(&folder, folder.with_file_name("moved")).expect("move it away");
+                cmdr_fs::testing::symlink(&outside, &folder).expect("link");
+                stop.intent().set_for_test(OperationIntent::RollingBack);
+                stop.stop_work.cancel();
+            }),
+            after: 2,
+            swapped: AtomicUsize::new(0),
+        });
+        let sink: Arc<dyn OperationEventSink> = Arc::new(CollectorEventSink::new());
+        let _ = scene
+            .copy_with(&["d"], Arc::clone(&dest) as _, ConflictResolution::Stop, &state, sink)
+            .await;
+        assert_eq!(dest.swapped.load(Ordering::Relaxed), 2, "{format:?}: it was swapped");
+        assert_eq!(scene.around(), around, "{format:?}");
+    }
+}
+
 /// Rules 2 and 4 again once a person has answered, however long they took: the folder a link goes
 /// into became a link while they were asked, or the name itself became a folder. Either way what's
 /// there stays as it is, and nothing lands outside.

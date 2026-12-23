@@ -51,7 +51,7 @@ pub(super) async fn reverse_item(
             let redundant = Redundant::WhileEveryOriginalStays(originals.packed);
             remove_file_if_unchanged(volumes, runner, unit, redundant, last_try).await
         }
-        InverseAction::RemoveDirIfEmpty => remove_dir_if_empty(volumes, runner, unit).await,
+        InverseAction::RemoveDirIfEmpty => remove_dir_if_empty(volumes, runner, unit, &mut originals.links).await,
         InverseAction::RestoreMove => restore_move(volumes, runner, unit, last_try).await,
         InverseAction::RestoreTags => restore_tags(volumes, runner, unit).await,
         InverseAction::RestoreAttributes => restore_attributes(volumes, runner, unit).await,
@@ -156,6 +156,7 @@ async fn remove_dir_if_empty(
     volumes: &dyn VolumeLookup,
     runner: &dyn RollbackRunner,
     unit: &RollbackUnit,
+    links: &mut LinksSinceCopy,
 ) -> ItemResult {
     let (vol_id, app) = removal_target(unit);
     let Some(volume) = volumes.get(vol_id) else {
@@ -167,6 +168,9 @@ async fn remove_dir_if_empty(
         return missing_item(&[(&*volume, app)]);
     }
     if let Err(skip) = landed_node_holds(&*volume, app, unit).await {
+        return ItemResult::Skipped(skip);
+    }
+    if let Err(skip) = links.reach_the_folder_made(&*volume, app).await {
         return ItemResult::Skipped(skip);
     }
     // Only remove a directory the undo created if it's still empty — a file added
