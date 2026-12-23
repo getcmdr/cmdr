@@ -153,7 +153,7 @@ pub enum Standing {
         /// Whether the agent reads file contents.
         contents: bool,
     },
-    /// Never seen, pending, expired, removed, or grants off by policy: the baseline applies.
+    /// Never seen, pending, expired, removed, or grants off by policy: no scope, and nothing runs.
     Ungranted,
     /// A person said "Don't allow".
     NotAllowed,

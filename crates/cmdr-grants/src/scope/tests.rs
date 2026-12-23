@@ -470,9 +470,11 @@ fn a_picked_folder_inside_library_is_inside_and_counts_as_lent_library() {
 }
 
 #[test]
-fn the_baseline_is_home_minus_every_lent_folder_and_carve_out_with_no_contents() {
-    let s = ResolvedScope::baseline(world(two_drives_a_share_a_server_and_a_phone()), Arc::new(FakeNever));
-    assert!(!s.contents());
+fn the_home_row_alone_holds_no_lent_folder_no_carve_out_and_no_other_volume() {
+    let s = scope(
+        broad(HomeRow::On { lent: BTreeSet::new() }, |_| {}),
+        world(two_drives_a_share_a_server_and_a_phone()),
+    );
     assert_eq!(
         s.contains(&boot(&format!("{HOME}/Projects/a"))),
         Containment::Inside(LentClass::NotLent)
@@ -704,7 +706,7 @@ fn the_hosts_facts_are_refused_when_a_slip_would_widen_a_scope() {
         id: volume_id("boot-vol"),
         folding: Folding::Folded,
     };
-    // Home a bare root: the baseline would be the whole volume.
+    // Home a bare root: the Home row would be the whole volume.
     assert_eq!(
         HostPlaces::new(boot_volume(), native("/"), vec![], vec![], vec![]).unwrap_err(),
         HostFactsRefused::HomeIsRoot
@@ -780,7 +782,8 @@ fn the_predicate_sees_the_normalized_spelling() {
                 .then_some(NeverKind::AppContainer)
         }
     }
-    let s = ResolvedScope::baseline(world(vec![]), Arc::new(WantsHomePrefix));
+    let mut s = home_scope(&[]);
+    s.never = Arc::new(WantsHomePrefix);
     assert_eq!(
         s.contains(&boot("/System/Volumes/Data/Users/test_user_1/Secret/x")),
         Containment::Never(NeverKind::AppContainer)
@@ -816,7 +819,7 @@ mod for_agent {
 
     const NOW: UnixMillis = UnixMillis(1_000);
 
-    fn scope_of(set: &GrantSet, key: &AgentKey, limits: &GrantLimits) -> ResolvedScope {
+    fn scope_of(set: &GrantSet, key: &AgentKey, limits: &GrantLimits) -> Option<ResolvedScope> {
         ResolvedScope::for_agent(
             set,
             key,
@@ -834,24 +837,24 @@ mod for_agent {
     }
 
     #[test]
-    fn a_granted_agent_gets_its_grants_places_and_everyone_else_the_baseline() {
+    fn a_granted_agent_gets_its_grants_places_and_nobody_else_has_a_scope() {
         let key = strong("a");
         let mut set = GrantSet::new();
         set.insert(drives_grant(&key, Until::Forever)).unwrap();
         set.insert(not_allowed(&strong("denied"))).unwrap();
         set.insert(removed(&strong("gone"))).unwrap();
-        let drive = on("drive-a", "/Volumes/A/x");
-        assert!(inside(&scope_of(&set, &key, &GrantLimits::default()), &drive));
-        for stranger in [strong("nobody"), strong("denied"), strong("gone")] {
-            let s = scope_of(&set, &stranger, &GrantLimits::default());
-            assert_eq!(s.contains(&drive), Containment::Outside);
-            assert!(inside(&s, &boot(&format!("{HOME}/Projects"))), "the baseline");
-            assert!(!s.contents());
+        let granted = scope_of(&set, &key, &GrantLimits::default()).expect("a live grant has a scope");
+        assert!(inside(&granted, &on("drive-a", "/Volumes/A/x")));
+        for stranger in ["nobody", "denied", "gone"] {
+            assert!(
+                scope_of(&set, &strong(stranger), &GrantLimits::default()).is_none(),
+                "{stranger}"
+            );
         }
     }
 
     #[test]
-    fn an_expired_grant_and_a_grants_off_policy_fall_back_to_the_baseline() {
+    fn an_expired_grant_and_a_grants_off_policy_have_no_scope() {
         let key = strong("a");
         let mut set = GrantSet::new();
         set.insert(drives_grant(
@@ -861,11 +864,7 @@ mod for_agent {
             },
         ))
         .unwrap();
-        let drive = on("drive-a", "/Volumes/A/x");
-        assert_eq!(
-            scope_of(&set, &key, &GrantLimits::default()).contains(&drive),
-            Containment::Outside
-        );
+        assert!(scope_of(&set, &key, &GrantLimits::default()).is_none());
         let mut live = GrantSet::new();
         live.insert(allowed(&strong("c"))).unwrap();
         live.insert(drives_grant(&strong("b"), Until::Forever)).unwrap();
@@ -873,9 +872,6 @@ mod for_agent {
             grants_disabled: true,
             ..GrantLimits::default()
         };
-        assert_eq!(
-            scope_of(&live, &strong("b"), &off).contains(&drive),
-            Containment::Outside
-        );
+        assert!(scope_of(&live, &strong("b"), &off).is_none());
     }
 }

@@ -31,17 +31,18 @@ Read `CLAUDE.md` first. The plan is `docs/specs/agent-grants-plan.md` (#1994); t
   so an empty root can't mean "the whole volume" and `~/Documents/../Library` can't hide behind a name that matches. A
   **local path is the realpath spelling** (on-disk case and form, links followed): APFS opens `Documentſ` as `Documents`
   (verified on APFS, `mkdir` + `test -e`, 2026-12-20), so the caller resolves first and the folding is a safety net. A
-  scheme volume's path is the server's, canonicalized by the caller; a case-sensitive Samba share holding `/a/Public`
-  and `/a/PUBLIC` is over-matched by a `Folded` include, which G4a decides (probe the share, or use `Exact` for scheme
-  includes when unsure).
+  scheme volume's path is the server's, canonicalized by the caller. A case-sensitive Samba share can hold `/a/Public`
+  and `/a/PUBLIC`, which a `Folded` include would both match, so the app hands every volume but the boot one in as
+  `Exact` (`apps/desktop/src-tauri/src/grants/DETAILS.md` § "The host's places").
 - **One folding for protected names**: `cmdr_fs::name_fold::fold_name` (NFC, lowercase, `ſ`/`ß`/`ς` folds, the code
   points HFS+ ignores dropped) is what the sensitive gate, `tcc_paths`, and these scopes all compare through.
 - `HostPlaces::new` refuses the host slips that would widen a scope: Home a bare root, a repeated volume id (the boot id
   included), an anchor or carve-out not strictly inside Home.
 - The predicate gets the **normalized** place (no `/System/Volumes/Data`), the same spelling the rules see.
   `leads_inside` is false for a never-grantable place.
-- `ResolvedScope::for_agent(set, key, now, limits, …)` is the public way in: the standing and the scope come from one
-  lookup, so a grant's scope can't be built for an agent that doesn't stand on one.
+- `ResolvedScope::for_agent(set, key, now, limits, …)` is the public way in, and answers `None` for every standing but
+  `Granted`: the standing and the scope come from one lookup, so a scope can't be built for an agent that doesn't stand
+  on a live grant. There's no scope for "everyone else" (David, 2026-12-20: no grant means nothing).
 
 - `HostPlaces` is what the host says is true now: the boot volume (id, folding), Home, each lent folder's physical
   anchors, the carve-outs (macOS `~/Library`, `~/.Trash`), and every other mounted volume (id, class, folding, root).
