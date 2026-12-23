@@ -16,7 +16,9 @@ operations list needed no new kind.
   it may carry the tag, so the outcome says it was left alone. A transport fault (a share that died) stops the walk, so
   a dead share never ends as "found nothing". Spotlight's hits are read the same way, 500 per call: an index can lag a
   fresh write, and `mdfind`'s `cd` query is a superset of the name rule, so the read decides. On a share the OS mounted,
-  a link back up its own path that a row calls a folder is left out like any link (`../mounted_walk.rs`, #2224).
+  a link back up its own path that a row calls a folder is left out like any link (`../mounted_walk.rs`, #2224). Any
+  other link on a share without a direct connection is walked into, and its target's tag renamed with the rest, undoable
+  like them (`../attributes/DETAILS.md` § "Known limits").
 - **Writing (ChangingAttributes)**: per found item, a `Verified` read, `finder_tags::renamed`, a write only when the
   bytes change, the journal row, and the pane nudge. A respell to the same bytes writes nothing.
 

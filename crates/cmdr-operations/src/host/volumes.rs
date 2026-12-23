@@ -107,6 +107,13 @@ pub trait OperationVolumes: VolumeLookup {
         None
     }
 
+    /// The network share the OS mounted at or above `path`, whether or not a volume serves it here
+    /// yet, by the id it would have, with the share's name. For a path off a mount that isn't a
+    /// local disk and that [`share_at`](Self::share_at) doesn't know: it reads the mount table.
+    fn mounted_share_at(&self, _path: &AppPath) -> Option<(String, String)> {
+        None
+    }
+
     /// Makes sure the direct connection serves the share `volume_id`, connecting now if it may
     /// and isn't up, so its links can be told from its folders (`../share_links.rs`). `Ok` means
     /// the id answers with that connection's volume from here on.

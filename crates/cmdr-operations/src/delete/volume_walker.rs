@@ -14,6 +14,7 @@ use super::super::types::{
     CancelRollback, DryRunResult, SourceItemOutcome, WriteCancelledEvent, WriteCompleteEvent, WriteOperationConfig,
     WriteOperationError, WriteOperationPhase, WriteOperationType, WriteProgressEvent, WriteSourceItemDoneEvent,
 };
+use super::after_a_wait::FoldersOnTheWay;
 use super::folder_stayed::{folder_stayed, still_holds_items};
 use super::outage::{EntryStop, Listed, Removed, delete_entry};
 use super::volume_loops;
@@ -279,6 +280,8 @@ pub(super) async fn delete_volume_files_with_progress_probed(
     use std::sync::atomic::Ordering;
 
     // Phase 1: Scan. Recursively enumerate the tree via volume.list_directory().
+    // Before the walk, so a session lost during it counts as a wait too.
+    let mut folders = FoldersOnTheWay::walked(&*volume);
     // Fast path: if the scan preview already enumerated the top-level shape (file
     // vs dir + size per source), reuse it. The per-source `top_level_is_directory`
     // and `total_bytes` flags come from `CachedScanResult::per_path` populated by
@@ -547,6 +550,9 @@ pub(super) async fn delete_volume_files_with_progress_probed(
         // The cooperative boundary, between files (or batches) in the
         // destructive phase. The scan recursion above is NOT gated, so pausing
         // mid-enumeration can't freeze a half-counted "Scanning…".
+        if state.is_stopping_or_paused() {
+            folders.note_a_wait();
+        }
         if state.stop_or_park_async().await {
             events.emit_cancelled(WriteCancelledEvent {
                 operation_id: operation_id.to_string(),
@@ -565,6 +571,10 @@ pub(super) async fn delete_volume_files_with_progress_probed(
         // generic per-step throttle). Zero-cost outside E2E.
         if let Some(pause) = state.scope().host().pacing().copy_throttle() {
             crate::rt::time::sleep(pause).await;
+        }
+
+        for entry in batch {
+            folders.still_lead_to(&*volume, sources, &entry.path).await?;
         }
 
         // A lock the OS would delete through (Windows' read-only file) stops the delete

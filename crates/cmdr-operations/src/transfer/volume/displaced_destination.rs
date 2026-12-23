@@ -25,7 +25,7 @@ use super::super::staged_paths::aside_sibling;
 use super::super::volume_outage::{OutageEnd, OutageFailure, StartedOn, lost_connection, wait_after_failure};
 use super::cleanup::{TreeRemoval, remove_tree};
 use super::transfer_error::{FailedAt, PathRole, PathedVolumeError, failed_path_text};
-use crate::share_links::{WayIn, way_into};
+use crate::share_links::{WayIn, may_hide_links, way_into};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::log_error::LogError;
 use cmdr_fs::log_private::LogPrivate;
@@ -94,8 +94,8 @@ async fn direct_way_out(
     volume: &Arc<dyn Volume>,
     folder: &AppPath,
 ) -> Result<Option<Arc<dyn Volume>>, WriteOperationError> {
-    // Only the OS's mount hides what this asks about; without an id there's no share to name.
-    let Some(volume_id) = state.dest_volume_id().filter(|_| volume.local_path().is_some()) else {
+    // Without an id there's no share to name.
+    let Some(volume_id) = state.dest_volume_id().filter(|_| may_hide_links(&**volume)) else {
         return Ok(None);
     };
     let folders = [folder.to_owned()];

@@ -141,6 +141,8 @@ struct FakeShare {
     root: AppPathBuf,
     direct: Result<Arc<dyn Volume>, LinkDoubt>,
     times_asked: usize,
+    /// Set by [`FakeVolumes::only_mounted`].
+    only_mounted_as: Option<String>,
 }
 
 /// A path prefix [`FakeVolumes`] serves through a route rather than its drive.
@@ -195,7 +197,19 @@ impl FakeVolumes {
             root: root.to_owned(),
             direct,
             times_asked: 0,
+            only_mounted_as: None,
         });
+    }
+
+    /// From now on, the share played under `volume_id` is only mounted: no volume serves it, and
+    /// only the mount table names it, as `label`.
+    pub fn only_mounted(&self, volume_id: &str, label: &str) {
+        let mut shares = self.shares.lock_ignore_poison();
+        if let Some(share) = shares.iter_mut().find(|share| share.volume_id == volume_id) {
+            share.only_mounted_as = Some(label.to_string());
+        }
+        drop(shares);
+        self.unregister(volume_id);
     }
 
     /// How often the share's direct connection was asked for.
@@ -353,8 +367,16 @@ impl OperationVolumes for FakeVolumes {
         let shares = self.shares.lock_ignore_poison();
         shares
             .iter()
-            .find(|share| path.starts_with(&share.root))
+            .find(|share| path.starts_with(&share.root) && share.only_mounted_as.is_none())
             .map(|share| share.volume_id.clone())
+    }
+
+    fn mounted_share_at(&self, path: &AppPath) -> Option<(String, String)> {
+        let shares = self.shares.lock_ignore_poison();
+        shares.iter().find_map(|share| {
+            let label = share.only_mounted_as.clone()?;
+            path.starts_with(&share.root).then(|| (share.volume_id.clone(), label))
+        })
     }
 
     fn connect_share<'a>(&'a self, volume_id: &'a str) -> VolumeAnswer<'a, Result<(), LinkDoubt>> {
@@ -363,7 +385,7 @@ impl OperationVolumes for FakeVolumes {
                 let mut shares = self.shares.lock_ignore_poison();
                 let share = shares
                     .iter_mut()
-                    .find(|share| share.volume_id == volume_id)
+                    .find(|share| share.volume_id == volume_id && share.only_mounted_as.is_none())
                     .ok_or(LinkDoubt::NotReachable)?;
                 share.times_asked += 1;
                 share.direct.clone()?

@@ -493,13 +493,14 @@ impl crate::Operations {
             return Err(refusal);
         }
         // Off a share, never through a link the share hides (`move_links.rs`).
-        let source_volume_id = self
-            .move_source_id(
+        let (source_volume_id, typed_sources) = self
+            .move_sources(
                 source_volume_id,
-                &typed_sources,
+                typed_sources,
                 (&dest_volume_id, &dest_path),
                 &config.leaves,
                 config.accept_hidden_links,
+                expected_sources.is_none() && !config.leaves.is_per_source(),
             )
             .await?;
         // An archive SOURCE routes to the compound move-out op (extract via the copy

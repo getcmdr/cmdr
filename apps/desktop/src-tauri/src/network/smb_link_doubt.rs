@@ -16,6 +16,7 @@ use crate::network::smb_server_address::{
 };
 use crate::network::smb_upgrade::{MOUNT_READ_LIMIT, try_smb_upgrade};
 use crate::volumes::{SmbMountInfo, get_smb_mount_info};
+use cmdr_fs::app_path::{AppPath, PathArithmetic as _};
 use cmdr_fs::volume::ConnectionState;
 use cmdr_operations::LinkDoubt;
 use std::time::Duration;
@@ -93,6 +94,26 @@ async fn connect_to_see_links_within(
         (None, UpgradeError::Refused(_)) => LinkDoubt::SignInNeeded,
         (None, UpgradeError::Network { .. }) => LinkDoubt::NotReachable,
     })
+}
+
+/// The SMB share mounted at `path` or above it, by the id its volume would have and its name: for
+/// one no volume serves yet. Off the mount table, so it never waits for a server.
+pub(crate) fn mounted_share_at(path: &AppPath) -> Option<(String, String)> {
+    let mounts = crate::volumes::smb_mounts()?;
+    let mut at = Some(path);
+    // From the inside out, so a share mounted inside another answers for itself.
+    while let Some(folder) = at {
+        let text = crate::volumes::mount_text_of(folder);
+        if let Some((_, info)) = mounts
+            .iter()
+            .find(|(mount_point, _)| Some(mount_point) == text.as_ref())
+        {
+            let id = cmdr_fs::volume::smb_volume_id(&info.server, info.port, &info.share);
+            return Some((id.into_unswept(), info.share.clone()));
+        }
+        at = folder.parent();
+    }
+    None
 }
 
 /// Which switch keeps the share behind `info` on its OS mount, if one does.

@@ -1432,22 +1432,34 @@ say, over Cmdr's own connection, so `share_links.rs` settles that before anythin
 - `AsAsked`: no share is involved, nothing selected is a folder, or nobody can tell and the person said to go on.
 - `Direct { volume_id, volume }`: the share's direct connection now serves the id, so the VOLUME engines run, which ask
   the server about each folder right before they go in (`hidden_links.rs`, § "A link is a leaf" in
-  `src/delete/DETAILS.md`). A link goes as a link.
+  `src/delete/DETAILS.md`). A link goes as a link. ❗ Run on this `volume`, ❌ never on whatever serves the id a moment
+  later.
 - `FoldersMayBeLinks { why }`, before anything is removed. `why` is a `LinkDoubt`: a switch that's off
   (`is_switched_off`) can't be accepted away; the rest (`ServerTooOld`, `SignInNeeded`, `NotReachable`) can, with
   `accept_hidden_links`, which only a person's press sets. An agent's answers clear it (`held_to_its_answers`).
 
-The app answers two questions for it (`host::OperationVolumes`): `share_at`, from memory, which share a path is on,
-whatever volume id it was addressed with; and `connect_share`, which connects if the switches allow it. The backend says
-whether its server can tell at all (`Volume::tells_links_apart`).
+The app answers three questions for it (`host::OperationVolumes`): `share_at`, from memory, which share a path is on,
+whatever volume id it was addressed with; `mounted_share_at`, off the mount table, for a share no volume serves yet; and
+`connect_share`, which connects if the switches allow it. The backend says whether its server can tell at all
+(`Volume::tells_links_apart`), and whether one of the picked folders may still be a link to the one beside it
+(`Volume::undecided_folder`).
+
+**A share is a share however it's reached.** `~/nas -> /Volumes/photos` names no share in its text, and a delete through
+it went into the share's links unasked. So a local path no share is known at is asked for its mount (one `statfs` per
+folder, nothing more on a local disk), and followed only off a mount that isn't a local disk. Over the direct connection
+the items go by the share's own name (`by_the_shares_name`), but where a source binding, chosen names, or a compress's
+record know them as they came: those get the doubt.
 
 Where each operation asks (files under `src/`):
 
-- **Delete**: `write_start.rs` and `delete/volume_start.rs`.
+- **Delete**: `write_start.rs` and `delete/volume_start.rs`. After a pause or a dropped session, each folder on the way
+  once more, since the walk is as old as the wait (`delete/after_a_wait.rs`).
 - **Move off the share, or into an archive**: `src/routing/move_links.rs`, and an archive's again in
   `archive_edit/copy_into.rs`.
 - **Move on the share, or a rename that runs as a move**: `src/routing/move_links.rs`, only for a folder that meets a
-  folder, since anything else is one rename that carries the link along.
+  folder, since anything else is one rename that carries the link along. A merge that only shows up mid-way asks again
+  (`FolderRemoval::for_a_merge`, `rename_merge.rs::direct_way_through`). A move ONTO a share asks nobody: its staged
+  tree is its own.
 - **Overwrite of a folder**: `overwrite.rs` and `transfer/volume/displaced_destination.rs`, before the swap.
 - **Synchronize**: `synchronize/start.rs`, and each delete's own path again in `run_real_folders.rs`.
 
@@ -1459,13 +1471,23 @@ Where each operation asks (files under `src/`):
   root and the item, and keeps an answer for five seconds.
 - **"Couldn't ask" is never "it's a folder"**: an item that won't say counts as a folder in the selection, and a folder
   that won't say on the way of a synchronize keeps its item.
+- **The person's yes travels in the config** (`accept_hidden_links`), and every place that makes one config out of
+  another carries it, ❌ or the engine asks the same again, forever.
 - **What stays as it was**: copies, a selection of files, local disks, a plain rename, and trash (no share has one).
+- ❗ **A picked FILE can be a link too, and isn't asked about**: through the mount, Samba 4.20 and later delete the file
+  it leads to, and rename that one away (`crates/cmdr-smb/DETAILS.md` § "Which servers name a link"). Asking would mean
+  a question for every file deleted on such a share (#2298).
+- **Change attributes and renaming a tag** still go through a hidden link on a share without a direct connection
+  (`src/attributes/DETAILS.md`): nothing is removed, and History takes it back.
 - **A link that leads back up its own path** has a refusal of its own, `LinkLeadsBack`, with the folder it leads to:
   through the mount nothing can remove it. `SymlinkLoop` stays for a tree too deep to walk.
-- **What nobody closes**: a server too old to say, once the person goes on; and a folder swapped for a link between the
-  server's answer and the listing after it.
+- **What nobody closes**: a server too old to say, once the person goes on; a link to a folder beside it that the share
+  keeps out of its listings, with `wide links` (same section); and a folder swapped for a link between the server's
+  answer and the listing after it. That last one is a moment, about one round trip per folder: SMB names what to list
+  and what to delete by path, so no client can hold the folder it asked about.
 
-Cells: `share_links_tests.rs` (every row, over a played share with and without its connection),
+Cells: `share_links_tests.rs` (every row, over a played share with and without its connection) and
+`share_links_go_on_tests.rs` (after the person's answer, and the other ways onto a share),
 `src/transfer/move_op/move_hidden_link_tests.rs` (the copy-then-remove move, which needs two disks to be reached from a
 start).
 
@@ -1955,10 +1977,9 @@ M8a.
   at the source, counted `SkipCause::Link`. It's decided from the ENTRY's own type, ❌ never from a volume capability.
   Where listings hide links (`BackendKind::listings_mark_links` false: Samba lists a link as what it points to), each
   level's entries, files included, are asked by their own stat first (`hidden_links::mark_every_hidden_link`, one
-  `entry_kind` per entry there, none elsewhere). Samba before 4.22 answers for the target, so nothing marks its links:
-  an accepted limit (`docs/threat-model.md` § "8. Cloud AI providers and prompt injection"). The native engines never
-  follow one: the scan treats a link as a leaf, the copy lands it as a link or refuses `LinksNotSupported` typed on a
-  drive that holds none.
+  `entry_kind` per entry there, none elsewhere). Some links a Samba names to nobody: an accepted limit
+  (`docs/threat-model.md` § "8. Cloud AI providers and prompt injection"). The native engines never follow one: the scan
+  treats a link as a leaf, the copy lands it as a link or refuses `LinksNotSupported` typed on a drive that holds none.
 - **A folder meeting a folder, on a move, is skipped when the start's answers say so**
   (`StartAnswers::skips_folder_merges`, default true; ❌ never inferred from the answers existing, so a windowless
   operation that isn't an agent's says false and merges as a person's does; a batch rename skips too, by a rule of its
