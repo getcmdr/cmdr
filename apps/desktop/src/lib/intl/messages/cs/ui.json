@@ -456,7 +456,7 @@
   "@ui.toolAsk.lightWrite.tag.title": {
     "sourceHash": "23f877d"
   },
-  "ui.toolAsk.lightWrite.tag.body": "Tím se změní značky u {countText} {count, plural, one {položky} few {položek} many {položky} other {položek}}.",
+  "ui.toolAsk.lightWrite.tag.body": "Tím se změní značky u {countText} {count, plural, one {položky} few {položek} many {položky} other {položek}}.",
   "@ui.toolAsk.lightWrite.tag.body": {
     "sourceHash": "0a0dd19"
   },
