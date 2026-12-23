@@ -224,6 +224,8 @@ mod refused_folder_tests;
 #[cfg(test)]
 mod replacement_guard_tests;
 #[cfg(test)]
+mod replacement_moment_tests;
+#[cfg(test)]
 mod replacement_progress_tests;
 #[cfg(test)]
 mod replacement_review_tests;
