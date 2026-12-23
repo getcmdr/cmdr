@@ -448,6 +448,34 @@
   "@ui.toolAsk.pathWrite.undoUnknown": {
     "sourceHash": "dcf00f7"
   },
+  "ui.toolAsk.lightWrite.createFolder.title": "Vytvořit tuto složku?",
+  "@ui.toolAsk.lightWrite.createFolder.title": {
+    "sourceHash": "34ece49"
+  },
+  "ui.toolAsk.lightWrite.createFolder.body": "Tím se vytvoří nová složka s názvem {name} ve složce {folder}.",
+  "@ui.toolAsk.lightWrite.createFolder.body": {
+    "sourceHash": "30752bb"
+  },
+  "ui.toolAsk.lightWrite.createFile.title": "Vytvořit tento soubor?",
+  "@ui.toolAsk.lightWrite.createFile.title": {
+    "sourceHash": "98b7fda"
+  },
+  "ui.toolAsk.lightWrite.createFile.body": "Tím se vytvoří nový prázdný soubor s názvem {name} ve složce {folder}.",
+  "@ui.toolAsk.lightWrite.createFile.body": {
+    "sourceHash": "7fc27fe"
+  },
+  "ui.toolAsk.lightWrite.tag.title": "{count, plural, one {Změnit značky této položky?} few {Změnit značky těchto položek?} many {Změnit značky těchto položek?} other {Změnit značky těchto položek?}}",
+  "@ui.toolAsk.lightWrite.tag.title": {
+    "sourceHash": "23f877d"
+  },
+  "ui.toolAsk.lightWrite.tag.body": "Tím se změní značky Finderu u {countText} {count, plural, one {položky} few {položek} many {položky} other {položek}}.",
+  "@ui.toolAsk.lightWrite.tag.body": {
+    "sourceHash": "7f4b933"
+  },
+  "ui.toolAsk.lightWrite.checkedAfterYes": "Cmdr to zkontroluje, až to povolíte.",
+  "@ui.toolAsk.lightWrite.checkedAfterYes": {
+    "sourceHash": "69c72f9"
+  },
   "ui.toolAsk.rollback.title": "Vrátit změny operace?",
   "@ui.toolAsk.rollback.title": {
     "sourceHash": "40593b0"
