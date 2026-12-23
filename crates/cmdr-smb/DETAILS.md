@@ -1182,8 +1182,8 @@ untouched (it ignores the DOS Hidden bit). Cell: `attributes_integration_test.rs
 - **Evidence** (verified on the Docker guest share, Samba 4.20.6, default `map readonly = no` and
   `store dos attributes = yes`, 2026-10-12): `attributes_integration_test.rs`, which pins Hidden on the write (one-frame
   and streamed), Read-only after it, the rename and the refused delete, the unlock, and the dotfile rule. Through the
-  app's pipeline: `crates/cmdr-operations/tests/backend_suites/smb_flags_test.rs` (onto and off the share, and a
-  rollback of Locked copies). The QNAP answer is unverified.
+  engine: `crates/cmdr-operations/tests/backend_suites/smb_flags_test.rs` (onto and off the share, and a rollback of
+  Locked copies). The QNAP answer is unverified.
 
 ## Changing attributes
 
@@ -1525,7 +1525,7 @@ cancel): `crates/cmdr-fs/DETAILS.md` § "Server-side work".
   pins a 33 MB copy byte-for-byte with under 512 KB on both volumes' wires (`testing::wire_bytes`), the same on the
   main-session fallback, one kept sibling tree across three files, cancel at a checkpoint leaving nothing, and the
   fallback: a share the session can't connect (`share_99`) answering `NotSupported` with the destination untouched. The
-  app's `crates/cmdr-operations/tests/backend_suites/smb_cross_share_test.rs` pins a folder MOVE between two shares
+  engine's `crates/cmdr-operations/tests/backend_suites/smb_cross_share_test.rs` pins a folder MOVE between two shares
   through the real engine with only control frames on the wire. Whether a QNAP allows copychunk across shares is
   unverified; a refusal streams.
 

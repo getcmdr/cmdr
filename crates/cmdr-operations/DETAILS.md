@@ -317,9 +317,9 @@ The full top-level inventory is here:
   refuses a new destination folder for its name before it's made. Fixtures: `testing/` (an engine a test owns, and what
   test cells outside the engine reach beyond its public list), `test_support.rs` (the placeholder conflict, the
   park-window wait, and the queued-operation fixture), and `fat_on_linux_test_support.rs` (a volume that drops trailing
-  periods as Linux's FAT drivers do). Every server backend's cells through this pipeline are a test
-  target of their own, `tests/backend_suites/` (§ "The backend suites"); the few that need the app around the engine are
-  the app's (`apps/desktop/src-tauri/src/operations_host/DETAILS.md` § "Backend suites"). `testing/bench.rs` is the Criterion
+  periods as Linux's FAT drivers do). Every server backend's cells through this pipeline are a test target of their own,
+  `tests/backend_suites/` (§ "The backend suites"); the few that need the app around the engine are the app's
+  (`apps/desktop/src-tauri/src/operations_host/DETAILS.md` § "Backend suites"). `testing/bench.rs` is the Criterion
   bench's door in: thin wrappers over six entry points, each with a no-op sink and an unregistered state on an engine
   the bench owns (`crates/cmdr-operations/benches/transfer_benchmarks.rs`; `docs/tooling/testing.md` § `criterion`). The
   same door serves `examples/smb_vs_macos_bench/bench.rs`, Cmdr's SMB path against the macOS mount on a live share,
@@ -3787,9 +3787,12 @@ the engine through the public list plus `testing`, ❌ never an engine module by
   without them, and the two targets compile side by side. The price is that the suites reach the engine's internals
   through `testing` rather than `pub(crate)`, so `testing` lists what they drive.
 - **The host is `suite_host.rs`**: one engine per process over `FakeVolumes`, a `VolumeHost` whose panes are a real
-  listing engine's (`PaneListings`), SMB at the app's width (`host::testing::APP_SMB_WIDTH`, pinned to the app's setting
-  by `backend_settings.rs`), and a registered volume's reconnect announced as an arrival. Its registry retires a volume
-  it lets go, as the app's does.
+  listing engine's (`PaneListings`), every server at the app's width, and a registered volume's reconnect announced as
+  an arrival. Its registry retires a volume it lets go, as the app's does. ❗ A cell on a live server hardly notices
+  when one of these goes: with the other servers at width 1, no arrival, or no retirement every cell stayed green, and
+  SMB at width 1 took three down (Linux stand-in fixtures, 2026-12-23). So `suite_host_test.rs` pins them with no
+  Docker, and the app holds its settings table to the same widths (`smb_test_support::APP_SMB_WIDTH` and `cmdr-fs`'
+  built-in answer, in the app's own `backend_suites/suite_host.rs`).
 - **❗ A cell whose claim rests on the registry's ROUTING belongs in the app.** `FakeVolumes` routes nothing, so a path
   inside a `.zip` on a server resolves to the server's own volume here and to an `ArchiveVolume` there: a cell that
   passes only because nothing routed proves nothing. The app keeps those, and the cells that need another part of it
@@ -3830,9 +3833,9 @@ can reach: both directions of an actual copy were once broken while `cmdr-sftp`'
   - `network_look_alike_test_support.rs`: an NFD name onto its NFC twin (Skip, Overwrite, folder merge, same-server
     move, bulk rename), new names landing composed, an existing decomposed entry read, downloaded, overwritten, and
     deleted under its own bytes, and an inline rename that never lands on a taken name or its other spelling.
-  - `network_archive_test_support.rs`: a zip on the server browsed and extracted through the copy engine, the routing
-    predicate, a remote edit and its cancel before the swap, files copied into a remote zip, a compress, and a compress
-    onto a look-alike name.
+  - `network_archive_test_support.rs`: a zip on the server browsed and extracted through the copy engine, a remote edit
+    and its cancel before the swap, and a compress. The app's `archive_routing_integration_test.rs` seeds and drives
+    through its helpers.
   - `network_move_drift_test_support.rs`: a folder moved off the server while a file in it is saved over or a new one
     appears (#139). A local destination that edits the server as the first file lands opens the window; the edit stays
     with its new bytes, the rest goes, and `AppearedDuringMove` counts it. The saved-over file changes SIZE, since a

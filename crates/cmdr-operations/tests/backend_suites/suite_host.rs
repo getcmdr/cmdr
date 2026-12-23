@@ -7,8 +7,8 @@
 //! file both sides compile reaches its host through `super::suite_host`, ❌ never through
 //! something only one of them has.
 //!
-//! What it answers is held in place without Docker by `suite_host_test.rs`: a cell on a
-//! live server stays green at the wrong width or with a reconnect nobody hears.
+//! `suite_host_test.rs` holds what it answers in place, with no Docker: nearly every cell on
+//! a live server stays green at a wrong width, or with a reconnect nobody hears.
 //!
 //! ❗ Where this answers less than the app's registry (nothing routes: a `.zip` is a
 //! plain file), a cell that needs the routing stays in the app: `DETAILS.md` § "The
