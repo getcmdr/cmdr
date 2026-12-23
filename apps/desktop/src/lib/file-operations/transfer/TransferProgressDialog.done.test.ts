@@ -124,7 +124,10 @@ afterEach(() => {
   destroyOperationSessions()
 })
 
-async function mountFinished(operationType: 'copy' | 'attributes' = 'copy') {
+async function mountFinished(
+  operationType: 'copy' | 'attributes' = 'copy',
+  counts: { filesDone: number; filesProcessed: number; filesSkipped: number } | null = null,
+) {
   const onComplete = vi.fn()
   const onDoneClosed = vi.fn()
   const target = document.createElement('div')
@@ -166,7 +169,7 @@ async function mountFinished(operationType: 'copy' | 'attributes' = 'copy') {
     operationType,
     phase: operationType === 'attributes' ? 'changing_attributes' : 'copying',
     currentFile: 'a.txt',
-    filesDone: 3,
+    filesDone: counts?.filesDone ?? 3,
     filesTotal: 5,
     bytesDone: 300,
     bytesTotal: 500,
@@ -174,8 +177,8 @@ async function mountFinished(operationType: 'copy' | 'attributes' = 'copy') {
   hooks.complete({
     operationId: 'op-1',
     operationType,
-    filesProcessed: 5,
-    filesSkipped: 1,
+    filesProcessed: counts?.filesProcessed ?? 5,
+    filesSkipped: counts?.filesSkipped ?? 1,
     bytesProcessed: 500,
   })
   await flushPromises()
@@ -220,6 +223,18 @@ describe('TransferProgressDialog, done state', () => {
     const bars = [...target.querySelectorAll('[role="progressbar"]')]
     expect(bars.length).toBeGreaterThan(0)
     for (const bar of bars) expect(bar.getAttribute('aria-valuenow')).toBe(bar.getAttribute('aria-valuemax'))
+
+    void unmount(component)
+  })
+
+  it('fills the bars when a folder of files was skipped as one item', async () => {
+    // The bar's last tick counts the folder's four files; the completion counts one item.
+    const { component, target } = await mountFinished('copy', { filesDone: 5, filesProcessed: 2, filesSkipped: 1 })
+
+    const bars = [...target.querySelectorAll('[role="progressbar"]')]
+    expect(bars.length).toBeGreaterThan(0)
+    for (const bar of bars) expect(bar.getAttribute('aria-valuenow')).toBe(bar.getAttribute('aria-valuemax'))
+    expect(title(target)).toBe('Copied 1 file')
 
     void unmount(component)
   })

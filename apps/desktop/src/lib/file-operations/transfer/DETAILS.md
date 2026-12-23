@@ -1593,11 +1593,12 @@ keep their own flows, and a backgrounded operation has no dialog to keep. It app
   parent (`../../file-explorer/pane/dialogs/dialog-state.svelte.ts`) holds a duplicate's rename editor until then, so it
   doesn't open under the modal.
 - **What it shows**: a past-tense title off `WriteCompleteEvent` that counts what the operation DID, skips excluded
-  ("Copied 1,234 files", "Nothing copied" when all were skipped); both bars full from the completion's own counts, with
-  no rate or time left; the #483 caption; the tree, when it was showing; then `TransferDoneSummary`: size, time, and
-  average speed (time from the snapshot's `startedAt`, the admission stamp, so an adopted dialog has it too; under a
-  second or unknown, the size alone), the conflict skips ("Skipped 12 files that already existed"), and what the OS
-  refused to trash, in the trash toast's own words.
+  ("Copied 1,234 files", "Nothing copied" when all were skipped); both bars full from the completion's own counts (the
+  file bar from the last tick where that's higher: a folder skipped whole is one item in the completion and all its
+  files in the bar), with no rate or time left; the #483 caption; the tree, when it was showing; then
+  `TransferDoneSummary`: size, time, and average speed (time from the snapshot's `startedAt`, the admission stamp, so an
+  adopted dialog has it too; under a second or unknown, the size alone), the conflict skips ("Skipped 12 files that
+  already existed"), and what the OS refused to trash, in the trash toast's own words.
 - **Toasts stay quiet about what the dialog says** (`planCompletionToasts`, shared by the started and adopted arms): no
   plain completion toast and no refused-trash toast while kept open, but one that carries something the dialog doesn't
   (items a move left behind, metadata the destination couldn't keep, Locked items) still raises, and so does the
