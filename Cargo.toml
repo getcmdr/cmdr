@@ -47,6 +47,7 @@ members = [
 ]
 exclude = [
   "benchmarks/smb",
+  "vendor/memmap2",
   "vendor/notify",
   "vendor/notify-debouncer-full",
   "vendor/rc-zip",
@@ -88,6 +89,10 @@ tauri-plugin-playwright = { path = "vendor/tauri-plugin-playwright" }
 # where the app weak-links UniformTypeIdentifiers), where 0.18.0 would panic. Drop this
 # when an rfd release carries the fallback (`vendor/rfd/CMDR-PATCH.md`).
 rfd = { path = "vendor/rfd" }
+# On Windows, a read-only map can come from `cmdr_fs::mapped_file_faults`, so a `gix` read of a
+# pack whose drive was pulled is recovered instead of ending the app (#1475). Only `gix` maps
+# files through this crate (`vendor/memmap2/CMDR-PATCH.md`).
+memmap2 = { path = "vendor/memmap2" }
 
 # Optimized builds cross crate boundaries. Cargo's default (`lto = false`,
 # `codegen-units = 16`) inlines only `#[inline]` and generic functions between
