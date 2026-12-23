@@ -2033,7 +2033,7 @@ the write engine, whose `OperationVolumes` is its supertrait.
 
 ### The public surface is capped
 
-`index-crate-isolation` holds the surface to 11 root promises, 7 `OperationLog` methods, seven public modules, and 102
+`index-crate-isolation` holds the surface to 11 root promises, 8 `OperationLog` methods, seven public modules, and 104
 items in them, with no headroom: measured at the extraction, re-measured when the journal API took `OperationId`,
 tightened when the test-only accessors went behind `cfg(test)`, raised for the item tree's backfill (`tree_backfills`,
 and in `query` the backfill job, its four wire types, `BackfillRegistry`, `BackfillProgress`, and `UnbuiltReason`; start
@@ -2047,14 +2047,16 @@ raised by one for the app's activity view (`query::operations_started_by`): a ke
 neither the offset-paged recent feed nor the single-initiator, end-ordered search answers, and raised by one for the
 waits both reversal families share (`rollback::InUseWaits`; § "An item something else holds"), and raised by three for
 what the runner answers about a move back that's half done and what its row keeps (`rollback::HalfMoved`,
-`store::FileLook`, `store::CameHome`; § "A move back that's half done")
+`store::FileLook`, `store::CameHome`; § "A move back that's half done"), and raised by a method
+and two items for an item a batch rename left hidden (`note_back_from_private_name` with `writer::BackFromPrivateName`,
+and `rollback::HiddenItem`; § "An item that was stuck under a private name")
 (`scripts/check/checks/index-crate-isolation-ceilings.go`). A helper only this crate's tests call stays `#[cfg(test)]`
 (`OperationLogStore::conn` and `schema_version`, `query::coverage_is_complete`), so the count promises nothing to no
 caller. By module:
 
 - **Root**: `OperationLog` (the handle), `OpJournal`, `OpenError`, `new_operation_id`, and the seven modules below. The
-  handle's methods are `detached`, `open`, `set_recording`, `writer`, `spawn_retention`, `journal_open`, and
-  `tree_backfills`; an `OpJournal` records, notes, and finalizes its one operation.
+  handle's methods are `detached`, `open`, `set_recording`, `writer`, `spawn_retention`, `journal_open`,
+  `tree_backfills`, and `note_back_from_private_name`; an `OpJournal` records, notes, and finalizes its one operation.
 - **`store`**: the DB path, `fold_name`, the error type, the row types, the migration ladder, and the low-level reads
   the IPC commands, the MCP tools, the dump tool, and the planner's app-side cells use.
 - **`query`**: the paged history read and indexed name search behind the IPC commands and MCP tools, the item tree's

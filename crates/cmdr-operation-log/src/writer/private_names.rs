@@ -39,10 +39,15 @@ struct Hop {
     from: String,
 }
 
-pub(super) fn apply_back_from_private_name(
-    conn: &mut Connection,
-    back: &BackFromPrivateName,
-) -> Result<(), OperationLogStoreError> {
+/// `BackFromPrivateName` on the writer thread. A failure leaves the rows as they were: an undo then
+/// finds the item missing, or a name taken, and says so.
+pub(super) fn apply(conn: &mut Connection, back: &BackFromPrivateName) {
+    if let Err(e) = follow(conn, back) {
+        log::warn!(target: "operation_log", "a rename's rows don't say where its item is now: {e}");
+    }
+}
+
+fn follow(conn: &mut Connection, back: &BackFromPrivateName) -> Result<(), OperationLogStoreError> {
     let private = fold_name(&back.private);
     let tx = conn.unchecked_transaction()?;
     // An undo journals the same names under an operation of its own, which nothing ever undoes.

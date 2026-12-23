@@ -621,7 +621,8 @@ var surfaceGuardedCrates = []struct {
 		// planner, its `RollbackRunner` / `VolumeLookup` traits, and the fail-safe
 		// verdicts the engine's in-flight reversals share), and `retention`.
 		// `HandleMethods` counts `detached`, `open`, `set_recording`, `writer`,
-		// `spawn_retention`, `journal_open`, and `tree_backfills`; the `testing`-gated `set_journal`
+		// `spawn_retention`, `journal_open`, `tree_backfills`, and
+		// `note_back_from_private_name`; the `testing`-gated `set_journal`
 		// counts apart. Item-by-item:
 		// `crates/cmdr-operation-log/DETAILS.md` § "The public surface is capped".
 		//
@@ -670,13 +671,22 @@ var surfaceGuardedCrates = []struct {
 		// copy; the planner stores the looks and may delete a file on their word, so one type
 		// has to carry them across. `CameHome`, both looks with their time, is a field of the item
 		// row the history reads already answer.
+		//
+		// Raised 102 -> 104 items and 7 -> 8 handle methods on 2026-12-23 for an item a batch
+		// rename left hidden (#2377). `OperationLog::note_back_from_private_name` and its
+		// `writer::BackFromPrivateName`: the write engine's leftover sweep gives such an item a
+		// name long after the rename ended, often before the log opens, and the rename's rows
+		// have to follow or its undo takes another item for it. No open journal can carry it, and
+		// the writer isn't reachable yet, so only the handle can keep it for `open`.
+		// `rollback::HiddenItem`: what the runner writes down before an undo hides an item, whose
+		// two names only the planner knows.
 		Name:       "cmdr-operation-log",
 		HandleType: "OperationLog",
 		Ceilings: surfaceCeilings{
 			RootPromises:   11,
-			HandleMethods:  7,
+			HandleMethods:  8,
 			PublicModules:  7,
-			SubsystemItems: 102,
+			SubsystemItems: 104,
 		},
 	},
 	{
@@ -704,6 +714,11 @@ var surfaceGuardedCrates = []struct {
 		// M7 (#1993) added one more root promise, `CreateOutcome`: a managed create's typed answer
 		// (`Created(path)` or `ArchiveEditStarted(operation id)`), so a caller never guesses from a
 		// string which it got.
+		//
+		// Raised to 132 root promises on 2026-12-23 for `RenamedItemBack` (#2377): what the
+		// host hears when the leftover sweep gave an item back its name that a batch rename had
+		// left hidden. Its own type, ❌ not a `KeptLeftover`: that notice names a drive and is
+		// silent for the startup disk, where this one matters most.
 		//
 		// Raised to 118 root promises, 65 handle methods, and 27 `host` items on 2026-12-20
 		// for a yes scoped to exactly what an agent's question showed (#1993, M8b1 review
@@ -864,7 +879,7 @@ var surfaceGuardedCrates = []struct {
 		Name:       "cmdr-operations",
 		HandleType: "Operations",
 		Ceilings: surfaceCeilings{
-			RootPromises:   131,
+			RootPromises:   132,
 			HandleMethods:  73,
 			PublicModules:  1,
 			SubsystemItems: 27,
