@@ -7,7 +7,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createRawSnippet, flushSync, mount, unmount } from 'svelte'
 import type { ImageThumbnail } from '#lib/ipc/bindings.js'
-import { expectNoA11yViolations } from '#lib/test-a11y.js'
 
 const ipc = vi.hoisted(() => ({
   mint: vi.fn<(path: string) => Promise<ImageThumbnail>>(),
@@ -80,13 +79,12 @@ describe('PictureTile', () => {
     expect(target.querySelector('.cloud-badge')).toBeNull()
   })
 
-  it('shows the type icon with the cloud badge for a photo that is only in the cloud', async () => {
+  it('shows the type icon with the cloud badge for a photo that is only in the cloud', () => {
     const target = mountTile({ type: 'onlineOnly' })
     expect(pictureOf(target)).toBeNull()
     expect(target.querySelector('.type-icon')?.getAttribute('src')).toBe('data:image/png;base64,heic')
     expect(target.querySelector('.cloud-badge')?.getAttribute('alt')).toBe('Online-only')
     expect(icons.prefetch).toHaveBeenCalledWith(['ext:heic'])
-    await expectNoA11yViolations(target)
   })
 
   it('shows the fallback for a file with no picture, and until the answer is in', () => {

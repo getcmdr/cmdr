@@ -67,8 +67,9 @@ fn app_text(path: impl AsRef<Path>) -> String {
     native_app_path(path).wire().into_owned()
 }
 
+/// A path the stand-in answers for. Nothing is ever there.
 fn photo() -> String {
-    app_text(std::env::temp_dir().join("photo.png"))
+    app_text(TestDir::new("thumbnail-stand-in").join("photo.png"))
 }
 
 /// What the scheme handler answers for `token`'s picture.
