@@ -8,6 +8,7 @@
 //!
 //! `DETAILS.md` § "Watching GVFS shares".
 
+use super::gvfs_tracker::{TRACKER_IFACE, TRACKER_NAME, TRACKER_PATH};
 use super::watcher::{emit_volume_mounted, emit_volume_unmounted};
 use crate::file_system::volume::manager::get_volume_manager;
 use crate::ignore_poison::IgnorePoison;
@@ -17,11 +18,6 @@ use log::{debug, error, info};
 use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
-
-/// Who sends the mount signals: `gvfsd`, on the session bus.
-const TRACKER_NAME: &str = "org.gtk.vfs.Daemon";
-const TRACKER_PATH: &str = "/org/gtk/vfs/mounttracker";
-const TRACKER_IFACE: &str = "org.gtk.vfs.MountTracker";
 
 /// How long the session bus gets to take the subscription. A half-configured one (an
 /// address with no daemon behind it) never answers.
