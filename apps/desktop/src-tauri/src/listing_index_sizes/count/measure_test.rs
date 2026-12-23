@@ -41,8 +41,8 @@ fn the_walk_counts_files_folders_and_bytes() {
 }
 
 /// A file with two names counts its bytes once on disk (`physical`), while the running
-/// total counts every name it met. On Windows the link count and node id come through a
-/// handle (`NodeStat`), since no `Metadata` carries them.
+/// total counts every name it met. On Windows the node id comes off the folder's bulk listing,
+/// and the link count through a handle on the repeated file alone.
 #[test]
 fn a_hard_linked_file_counts_its_bytes_once_on_disk() {
     let dir = TestDir::new("measure-hardlink");

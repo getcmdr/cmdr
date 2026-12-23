@@ -78,7 +78,8 @@ runs on; `count/` walks what it can't (SFTP, WebDAV, S3, archives, an excluded f
   walking it there finds nothing, and walking the view would count every snapshot's files. Space on the row is the
   person asking and counts it.
 - **Measuring** (`count/measure.rs`): on a volume with a local path (the Mac's disks, shares mounted under `/Volumes`)
-  our own `dir_read::walk` walk on a blocking thread, bumping the running totals per entry and asking the stop per entry. An
+  our own `dir_read::walk_sizes` walk on a blocking thread, bumping the running totals per entry and asking the stop per
+  entry (on Windows it opens no file, `crates/cmdr-fs/DETAILS.md` § "A size walk lists in bulk"). An
   unreadable subfolder is SKIPPED and counted, and the folder's size becomes a lower bound: `~/Library` gets a number
   instead of nothing. ❌ Not the copy scan there: it reports only when the folder is done, and a copy rightly refuses a
   folder it can't fully read, where a size wants all it can see. Elsewhere `Volume::scan_for_copy_batch_with_boundary`

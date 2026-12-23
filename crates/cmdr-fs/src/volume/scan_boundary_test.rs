@@ -106,7 +106,7 @@ async fn a_stopped_boundary_still_counted_the_entry_it_refused() {
 }
 
 /// `stop()` hands the signal out for a walk that can't `.await` — the local
-/// backend's blocking `dir_read::walk` loop.
+/// backend's blocking `dir_read::walk_sizes` loop.
 #[tokio::test]
 async fn the_boundary_hands_its_stop_to_a_blocking_walk() {
     let signal = TestScanStop::already_stopping();

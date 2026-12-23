@@ -343,8 +343,9 @@ async fn a_copy_scan_of_a_folder_counts_its_tree() {
 /// A tree where one 1 KiB file has three names (hard links) beside a standalone 4 KiB
 /// file. `total_bytes` is the cross-volume write footprint (every link lands as its own
 /// file): 3 * 1024 + 4096 = 7168. `dedup_bytes` is the source's on-disk footprint
-/// (`du`-equivalent, each node once): 1024 + 4096 = 5120. On Windows the link count and
-/// node id come through a handle (`NodeStat`), since no `Metadata` carries them.
+/// (`du`-equivalent, each node once): 1024 + 4096 = 5120. On Windows the node id
+/// comes off the folder's bulk listing, and the link count through a handle on the repeated
+/// names alone.
 #[tokio::test]
 async fn a_copy_scan_counts_a_hard_linked_files_bytes_once_in_its_source_size() {
     use std::fs;

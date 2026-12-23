@@ -10,7 +10,7 @@
 
 use cmdr_fs::app_path::{AppNameBuf, AppPath, AppPathBuf, PathArithmetic};
 use cmdr_fs::apple_double::SidecarRule;
-use cmdr_fs::file_identity::{device_of, first_sighting};
+use cmdr_fs::file_identity::{SeenNodes, device_of};
 use cmdr_fs::os_junk_files::OsJunkFiles;
 use cmdr_fs::volume::{BatchScanResult, CopyScanResult, ScanBoundary, ScanRecorder, ScanStop, VolumeError};
 use std::future::Future;
@@ -76,17 +76,16 @@ pub(crate) fn scan_subtree<'a>(
             // hardlink (the cross-volume write footprint). The set is
             // scoped to this one top-level source; cross-source hardlinks
             // aren't deduped (rare; see `CopyScanResult::dedup_bytes`).
-            // Each file's read comes with its node id and link count
-            // (`WalkEntry::node_stat`, following where the walk follows):
-            // on Windows no `Metadata` carries them, so it opens the
-            // file's handle once to read them.
+            // Each file's size and node come from `WalkEntry::sized`, following
+            // where the walk follows: its own `lstat` on macOS and Linux, its
+            // folder's bulk listing on Windows, where a read per file opens it.
             let mut dedup_bytes = 0u64;
-            let mut seen_inodes: std::collections::HashSet<u64> = std::collections::HashSet::new();
+            let mut seen_nodes = SeenNodes::default();
 
             // The same walk a transfer makes, so the count leaves out what
             // `list_directory_as_source` leaves out. The top level is the
             // person's selection, never filtered.
-            let walk = cmdr_fs::dir_read::walk(&abs_path).filter_entry(|entry| {
+            let walk = cmdr_fs::dir_read::walk_sizes(&abs_path).filter_entry(|entry| {
                 entry.depth() == 0
                     || !(is_walked_sidecar(&sidecars, entry)
                         || os_junk.leaves_out(entry.file_name(), entry.file_type().is_dir()))
@@ -102,18 +101,17 @@ pub(crate) fn scan_subtree<'a>(
                 let ft = entry.file_type();
                 if ft.is_file() {
                     file_count += 1;
-                    let stat = entry.node_stat();
+                    let sized = entry.sized();
                     if let Some(recorder) = &recorder
                         && let Some(at) = names.of(&entry)
                     {
-                        let len = stat.as_ref().map(|stat| stat.metadata().len()).unwrap_or(0);
+                        let len = sized.as_ref().map(|sized| sized.len()).unwrap_or(0);
                         recorder.file(&at, len);
                     }
-                    if let Ok(stat) = stat {
-                        let len = stat.metadata().len();
-                        total_bytes += len;
-                        if first_sighting(&stat, &mut seen_inodes) {
-                            dedup_bytes += len;
+                    if let Ok(sized) = sized {
+                        total_bytes += sized.len();
+                        if entry.is_first_sighting(&sized, &mut seen_nodes) {
+                            dedup_bytes += sized.len();
                         }
                     }
                 } else if ft.is_dir() {
@@ -129,7 +127,7 @@ pub(crate) fn scan_subtree<'a>(
                 } else if ft.is_symlink() && entry.depth() > 0 {
                     // One entry worth no bytes, as `scan_walk` and the preview
                     // count it (a junction too, on Windows). Not a SELECTED link
-                    // (depth 0): `dir_read::walk` walks through it, and the top-level
+                    // (depth 0): the walk goes through it, and the top-level
                     // stat below answers for it.
                     file_count += 1;
                     if let Some(recorder) = &recorder

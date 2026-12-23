@@ -19,6 +19,7 @@ const _: fn(&Path, Follow) -> std::io::Result<Option<FileId>> = file_id_at;
 const _: fn(&Metadata, &Path) -> Option<FileId> = file_id_of_lstat;
 const _: fn(&std::fs::File) -> Option<FileId> = file_id_of_open;
 const _: fn(&Metadata) -> Option<DeviceId> = device_of;
+const _: fn(&std::fs::File) -> Option<DeviceId> = device_of_open;
 const _: fn(&Path) -> Option<DeviceId> = device_at;
 const _: fn(&Metadata) -> Option<u64> = link_count;
 const _: fn(&Path, Follow) -> std::io::Result<super::NodeParts> = read_node;
@@ -40,6 +41,10 @@ pub(super) use imp::file_id_of_open;
 
 /// The device `metadata`'s node lives on, or `None` where this OS's metadata doesn't say.
 pub(super) use imp::device_of;
+
+/// The device an open file or folder lives on, as the ids on it name it, or `None` where the
+/// filesystem doesn't say.
+pub(super) use imp::device_of_open;
 
 /// The device the node at a path lives on, links followed, or `None` when the path can't be
 /// read or this OS gives no device.

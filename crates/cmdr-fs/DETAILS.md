@@ -110,9 +110,10 @@ the next section.
 - `deadline/`: the timeouts and budgets every blocking wait goes through (`Deadline`, `BlockingBudget`, the detaching
   `timeout_detached_*` / `race_detached` helpers, `TimedOut`, `DeadlineError`), shared by the app's IPC commands and the
   subsystems under them. Must-knows in `src/deadline/CLAUDE.md`.
-- `dir_read/`: THE folder reader, walker, and remover (`read_dir`, `walk`, `remove_dir_all`), shaped like `std`'s and
-  `walkdir`'s but with `closedir`'s refusal a logged, typed non-event. `platform/` holds the libc stream (macOS, Linux)
-  and `std`'s (Windows, the browser). § "Reading a folder whose drive can leave".
+- `dir_read/`: THE folder reader, walker, and remover (`read_dir`, `walk`, `walk_sizes`, `remove_dir_all`), shaped like
+  `std`'s and `walkdir`'s but with `closedir`'s refusal a logged, typed non-event. `platform/` holds the libc stream
+  (macOS, Linux), `std`'s (Windows, the browser), and Windows' bulk listing. § "Reading a folder whose drive can leave",
+  § "A size walk lists in bulk".
 - `staging.rs`: `StagingTemp`, the ONLY way to name a scratch file. `src/staging/names.rs` is the one name builder
   behind it (and behind `temp_sibling_name` / `_path` / `_prefix` for the backends that name their own upload temps).
   `StagingClaim` is its in-flight registration alone, by name: the volume engine names its temps and asides as app paths
@@ -659,8 +660,8 @@ allows:
   desktop OS; the `SIGBUS` half (`recover`, `mmap`) is a Unix-only extra of its `platform/` seam, and Windows recovers
   nothing yet (`platform/windows.rs`).
 - **Platform seams with a Windows arm** (`docs/guides/platform-seams.md`): `metadata/platform/`, `durable/platform/`,
-  `file_identity/platform/`, `os_error/platform/`, `entry/platform/` (owner names), `cloud_files/platform/` (the
-  placeholder reader), `file_provider/platform/` (the domain marker), `name_fold/platform/`
+  `file_identity/platform/`, `dir_read/platform/`, `os_error/platform/`, `entry/platform/` (owner names),
+  `cloud_files/platform/` (the placeholder reader), `file_provider/platform/` (the domain marker), `name_fold/platform/`
   (`normalize_for_comparison`), `private_file/platform/` (the owner-only DACL), and `mapped_file_faults/platform/`.
   Which Windows arms are still honest stubs, and the task that owns each: `docs/specs/windows-port-plan.md` § "Windows
   build state".
@@ -753,8 +754,9 @@ listing leaves, so the drop panicked whichever thread was reading: a background 
 it can't panic a release build.
 
 - **`dir_read` is the one reader.** On macOS and Linux it's `opendir` / `readdir` / `closedir` over libc; on Windows and
-  in the browser it wraps `std`'s. The types mirror `std`'s (`DirEntry::path`, `file_name`, `file_type`, `metadata`),
-  with its own `FileType` (dir, file, link, other), because `std`'s can't be built from a `d_type`.
+  in the browser it wraps `std`'s (and a size walk on Windows lists in bulk, § "A size walk lists in bulk"). The types
+  mirror `std`'s (`DirEntry::path`, `file_name`, `file_type`, `metadata`), with its own `FileType` (dir, file, link,
+  other), because `std`'s can't be built from a `d_type`.
 - **A refused close is a non-event.** The stream is released either way (POSIX leaves a failed `closedir`'s stream
   unusable, so there's nothing to retry). `Drop` logs one `warn` on `cmdr_fs::dir_read`; `ReadDir::close` answers the
   refusal as a `CloseError` (its errno and `OsErrorClass`). `EINTR` counts as closed, as `std` agrees. The drive's
@@ -772,6 +774,41 @@ it can't panic a release build.
   removed, never followed; a child that vanished meanwhile is fine.
 - **The test seam is the close itself** (`platform::Closer`): tests swap in one that really closes, then answers
   `ENXIO`, since no test can pull a drive (`src/dir_read/tests.rs`, `walk_tests.rs`).
+
+## A size walk lists in bulk
+
+`dir_read::walk_sizes` is `walk` for a consumer that totals sizes (`cmdr-local`'s `copy_scan`, the app's on-demand
+folder size count): the same entries, whose `WalkEntry::sized` answers the size, the node id, and the link count where
+the read has one. On macOS and Linux that's the file's own `lstat`. On Windows a read per file is an open per file,
+which is most of such a walk's time, so the Windows arm lists each folder through one handle
+(`GetFileInformationByHandleEx(FileIdExtdDirectoryInfo)`, `dir_read/platform/windows.rs`), whose records carry every
+entry's size, attributes, reparse tag, and 128-bit id (#1830). `dir_read/platform/bulk_records.rs` reads the records,
+pure and bounds-checked, so its tests run on every OS.
+
+- **It lists a folder whole or not at all.** Any trouble (a locked folder, a record that makes no sense) discards what
+  it read, and the ordinary listing reads the folder from scratch and words the refusal. A filesystem that refuses the
+  query (`NotOffered`) is asked once per walk, and its files are then read one by one, as `walk` reads them.
+- **Hard links dedup by id alone.** No directory query carries a link count, so `SeenNodes` keeps every listed file's
+  id, and `WalkEntry::is_first_sighting` opens a file only when its id came up before, to confirm it has several names:
+  a server that hands one id to many files must not lose bytes. The folder's own volume serial completes each id
+  (`DeviceId::of_open`), so listed ids compare with `NodeStat`'s, and a walk that crosses servers through DFS keeps
+  their ids apart.
+- **Decision**: every listed file's id stays in memory for the walk, ❌ not a link count asked by name
+  (`GetFileInformationByName`). **Why**: that call is still one per file, the cost this removes, and Windows 10 doesn't
+  have it, so the walk would need this path anyway. The memory is about 10–20 MB per 1,000,000 files with 64-bit ids
+  (NTFS), 20–40 MB with wider ones (ReFS), by the hash table's size, freed when the walk ends (one selected item's walk,
+  for a copy scan).
+- **❗ A listed size is the folder's record of the file, not the file's own.** NTFS updates it when a handle that wrote
+  the file closes, and only under the name it was opened by: a file another program holds open for writing lags, and so
+  does a hard link whose file was last written through another name. Explorer and the pane's own rows read the same
+  records (`crates/cmdr-local/DETAILS.md` § "The Windows sibling"). ❌ So never base a data-safety decision on a listed
+  size; read the file. The copy scan holds to that: the one size it feeds a decision ("overwrite smaller") is a selected
+  FILE's, the walk's root, which `sized` reads off the file; sizes below the root make progress totals and the space
+  check, which a short copy meets again as a full disk.
+- **The folder opens with a trailing separator**: Win32 drops a path's trailing spaces and dots, so a plain `C:\x\new `
+  would open its sibling `C:\x\new`.
+- **Measuring it**: `examples/size_walk_bench.rs`; commands and targets in
+  `docs/notes/windows-port/size-walk-bulk-listing-2026-12.md`.
 
 ## A walk never loops through a link it can't see
 
@@ -819,7 +856,7 @@ link never leads back up its own path") and drag-out's folder fulfillment
 
 `file_identity` is the one place a local identity question is asked: `FileId::of(&metadata)` (device plus a node number
 with 128 bits of room, since a ReFS file id doesn't fit in 64), `device_of` / `device_at`, `link_count`, `same_node` /
-`same_device` / `same_device_at`, and `first_sighting` (the hardlink dedup every size walk shares). No caller reads
+`same_device` / `same_device_at`, and the size totals' hardlink dedup (`first_sighting`, `SeenNodes`). No caller reads
 `st_dev`, `st_ino`, or `st_nlink` itself. The per-OS readers sit behind `file_identity/platform/` (the seam shape in
 `docs/guides/platform-seams.md`): both Unixes read the `stat` the metadata already holds; Windows and the browser answer
 `None` from `Metadata`, because std's stable `Metadata` carries no Windows file id.
@@ -842,18 +879,17 @@ on Windows, since `canonicalize` leaves a loopback or mapped share apart from it
 count read alongside, through the one handle on Windows (metadata, `FileIdInfo`, and `GetFileInformationByHandle`'s
 `nNumberOfLinks`), where `symlink_metadata` plus `FileId::at` would open two; an open that fails falls back to
 `symlink_metadata` with no id or count, so its errors are exactly `symlink_metadata`'s. The drive index reads every
-entry through it (#1466). So does every size walk's hardlink dedup: `first_sighting` takes a `NodeStat` (the copy scan
-walk in `cmdr-operations`' `scan_walker`, `cmdr-local`'s `copy_scan`, and the app's on-demand folder size count). A
-`dir_read::walk` follows its root when that's a link, so its consumers read `WalkEntry::node_stat`, which follows
-exactly where `WalkEntry::metadata` does (`NodeStat::stat` for a followed root, `NodeStat::lstat` below it), ❌ never
-`NodeStat::lstat(entry.path())`: that sized a selected link to a file as the link's own length. Those walks pay one
-handle open per FILE on Windows, since a listing carries no link count (+30% warm, +6% cold on 100,000 small files,
-`ssh mami`, release build, 2026-12-09). A third reader, `FileId::of_open(&file)`, asks an already open handle (Unix: its
-`fstat`), for a caller whose answer must describe the file it holds open, never whatever took the name since: a resumed
-read's source version (`cmdr-local`'s `streams/platform/`). The device has its own path reader, `device_at` /
-`same_device_at`; `cmdr-operations`' `is_same_filesystem` asks it when `Metadata` can't say, which is what lets a
-same-drive move on Windows rename in place. Unix pays one `stat` per read, the same as before. (Verified on Windows 10
-22H2 build 19045, NTFS, `cargo nextest run -p cmdr-fs file_identity`, 2026-11-21.)
+entry through it (#1466), and so does `cmdr-operations`' `scan_walker`, whose hardlink dedup (`first_sighting`) takes a
+`NodeStat`. A `dir_read` walk follows its root when that's a link, so its consumers read `WalkEntry::sized` or
+`WalkEntry::node_stat`, which follow exactly where `WalkEntry::metadata` does (`NodeStat::stat` for a followed root,
+`NodeStat::lstat` below it), ❌ never `NodeStat::lstat(entry.path())`: that sized a selected link to a file as the
+link's own length. The walks that only total sizes skip the handle per file: § "A size walk lists in bulk". A third
+reader, `FileId::of_open(&file)`, asks an already open handle (Unix: its `fstat`), for a caller whose answer must
+describe the file it holds open, never whatever took the name since: a resumed read's source version (`cmdr-local`'s
+`streams/platform/`). The device has its own path reader, `device_at` / `same_device_at`; `cmdr-operations`'
+`is_same_filesystem` asks it when `Metadata` can't say, which is what lets a same-drive move on Windows rename in place.
+Unix pays one `stat` per read, the same as before. (Verified on Windows 10 22H2 build 19045, NTFS,
+`cargo nextest run -p cmdr-fs file_identity`, 2026-11-21.)
 
 **Decision**: on Windows `device_at` names the volume by its mount manager GUID (`GetFinalPathNameByHandleW`,
 `VOLUME_NAME_GUID`), or a file on a share by its server and share; ❌ never the volume serial a `FileId` carries.
@@ -868,8 +904,8 @@ landed; a cloned disk keeps its source's serial too. So a Windows `device_at` co
 the copy-onto-itself guard off and let a move delete its only copy. A data guard never reads `Unknown` as "different": a
 transfer treats it as a name clash and asks, then refuses the replace the person picks (`CantTellIfSameFile`), the rule
 in the module docs; ❌ nor as "same", which duplicated a different file or left a move undone without a word. A walk
-total over-counts instead (`first_sighting`), and `same_filesystem` answers "different", so a move copies and deletes
-rather than renaming across volumes.
+total over-counts instead (`first_sighting`, `SeenNodes`), and `same_filesystem` answers "different", so a move copies
+and deletes rather than renaming across volumes.
 
 **Decision**: `FileId::node_u64` for the stores that keep a 64-bit inode (the index, the operation log's `NodeIdentity`,
 the viewer's pull record). **Why**: a wide id that doesn't fit reads as `None` (unknown), never as a truncated number
@@ -1868,8 +1904,8 @@ nobody listens.
 - **`subtree(path, &scan)`** counts AND records a subtree whose children nobody walked (the trait's per-path default):
   the caller gets an opaque folder with known totals, and the transfer discovers its children live.
 - **`counted(&scan)` + `recorder()`** are for a walk that can't await the boundary per entry: the local backend's
-  blocking `dir_read::walk` (the recorder is `Arc`-held for that closure), and the in-memory and archive batches, which
-  record from their index under a lock. They record each entry themselves and fold the totals in without a second,
+  blocking `dir_read::walk_sizes` (the recorder is `Arc`-held for that closure), and the in-memory and archive batches,
+  which record from their index under a lock. They record each entry themselves and fold the totals in without a second,
   opaque record. ❌ Never `subtree` after recording the entries: the recorder would see the folder twice.
 - `testing::scan_recording::ScanRecording` keeps what a scan reported, for the per-backend cells that pin it.
 

@@ -2,7 +2,7 @@
 
 #[cfg(test)]
 pub(crate) use super::unix::{CLOSEDIR, Closer, remove_dir_all_closing_with};
-pub(crate) use super::unix::{RawEntry, Stream, remove_dir_all};
+pub(crate) use super::unix::{RawEntry, Stream, list_with_sizes, remove_dir_all};
 
 /// This thread's `errno` slot.
 pub(crate) fn errno_slot() -> *mut i32 {

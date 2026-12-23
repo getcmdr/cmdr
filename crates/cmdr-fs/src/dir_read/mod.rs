@@ -25,6 +25,10 @@ mod tests;
 #[path = "walk_tests.rs"]
 mod walk_tests;
 
+#[cfg(test)]
+#[path = "walk_sizes_tests.rs"]
+mod walk_sizes_tests;
+
 use std::ffi::{OsStr, OsString};
 use std::fmt;
 use std::io;
@@ -34,7 +38,7 @@ use std::sync::Arc;
 use crate::log_private::LogPrivate;
 use crate::os_error::OsErrorClass;
 
-pub use walk::{FilterEntry, Walk, WalkEntry, WalkError, walk};
+pub use walk::{FilterEntry, Walk, WalkEntry, WalkError, walk, walk_sizes};
 
 /// What a listed entry is, as the listing (or, where it couldn't say, an `lstat`) answers.
 /// A link is reported as the link, never its target.

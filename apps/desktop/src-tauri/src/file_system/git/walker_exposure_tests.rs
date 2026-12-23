@@ -232,7 +232,7 @@ async fn real_files_under_dot_git_stay_fully_mutable() {
     cleanup(&dir);
 }
 
-/// The copy scan walks with `dir_read::walk` against the resolved path and never asks
+/// The copy scan walks with `dir_read::walk_sizes` against the resolved path and never asks
 /// the volume for a listing, so no virtual entry reaches it. Counting the tree
 /// twice (scan vs. a bare `dir_read::walk`) is the assertion: an extra six would show
 /// up as a difference.

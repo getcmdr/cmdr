@@ -9,6 +9,7 @@ use std::path::Path;
 use std::ptr::NonNull;
 
 use super::super::{Kind, ReadDir};
+use super::SizedListing;
 
 /// Closes a stream and answers the OS's verdict. Production's is [`closedir`]; a test
 /// swaps in one that refuses, since no test can pull a drive.
@@ -119,6 +120,11 @@ impl Stream {
             None => Ok(()),
         }
     }
+}
+
+/// See the re-export in `mod.rs`.
+pub(crate) fn list_with_sizes(_folder: &Path) -> SizedListing {
+    SizedListing::NotOffered
 }
 
 fn kind_of(d_type: u8) -> Option<Kind> {

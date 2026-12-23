@@ -30,6 +30,9 @@
 //! guard holding a path asks them. `DETAILS.md` § "File identity".
 
 mod platform;
+mod seen_nodes;
+
+pub use seen_nodes::{SeenNodes, SizedNode};
 
 #[cfg(any(test, feature = "testing"))]
 mod hidden;
@@ -54,6 +57,13 @@ impl DeviceId {
 
     pub(crate) fn from_raw(raw: u64) -> Self {
         Self(raw)
+    }
+
+    /// The device an open `file` (a folder too) lives on, as the [`FileId`]s on it name it:
+    /// what pairs with the node numbers a bulk listing of that folder carries. `None` where
+    /// the filesystem doesn't say.
+    pub fn of_open(file: &std::fs::File) -> Option<Self> {
+        platform::device_of_open(file)
     }
 }
 
@@ -120,6 +130,15 @@ impl FileId {
             return None;
         }
         Some(id)
+    }
+
+    /// The node a folder's bulk listing numbers `node`, on the folder's `device`
+    /// ([`DeviceId::of_open`]). `None` for a number that names no node: zero (some SMB servers
+    /// answer it for every file, which would make them all one) or all ones (Windows'
+    /// `FILE_INVALID_FILE_ID`, in 64 bits or 128).
+    pub fn from_listing(device: DeviceId, node: u128) -> Option<Self> {
+        let all_ones = node == u128::MAX || node == u128::from(u64::MAX);
+        (node != 0 && !all_ones).then(|| Self::from_parts(device, node))
     }
 
     /// The device the node lives on.

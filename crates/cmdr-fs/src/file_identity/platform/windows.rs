@@ -63,6 +63,18 @@ pub(crate) fn file_id_of_open(file: &std::fs::File) -> Option<FileId> {
     }
 }
 
+/// The volume serial of the ids on an open handle's volume, the same one [`file_id_of_open`]
+/// pairs with a node (❗ not [`device_at`]'s key), whether or not the handle's own id is usable.
+pub(crate) fn device_of_open(file: &std::fs::File) -> Option<DeviceId> {
+    let handle: HANDLE = file.as_raw_handle();
+    let serial = match id_info(handle) {
+        Ok(info) => info.VolumeSerialNumber,
+        Err(code) if refuses_the_class(code) => u64::from(file_index(handle)?.dwVolumeSerialNumber),
+        Err(_) => return None,
+    };
+    Some(DeviceId::from_raw(serial))
+}
+
 /// The volume a path's node lives on, links followed: its mount manager GUID
 /// (`\\?\Volume{…}\`, `GetFinalPathNameByHandleW` with `VOLUME_NAME_GUID`), or for a file on
 /// a share, the share (`\\?\UNC\server\share`, compared without case). `None` for anything
@@ -188,10 +200,9 @@ fn refuses_the_class(code: Option<i32>) -> bool {
     )
 }
 
-/// An id that names one node, or `None` for a zero or all-ones one.
+/// An id that names one node, or `None` for a zero or all-ones one ([`FileId::from_listing`]).
 fn usable(volume: u64, node: u128) -> Option<FileId> {
-    let all_ones = node == u128::MAX || node == u128::from(u64::MAX);
-    (node != 0 && !all_ones).then(|| FileId::from_parts(DeviceId::from_raw(volume), node))
+    FileId::from_listing(DeviceId::from_raw(volume), node)
 }
 
 pub(crate) fn device_of(_metadata: &Metadata) -> Option<DeviceId> {

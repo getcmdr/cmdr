@@ -513,7 +513,9 @@ nearly every method and hide which answers are real.
   write syncs with `FlushFileBuffers` per file through the volume's own `DeviceBarriers`; a cancel closes the handle
   before removing the partial, since Windows won't delete an open file. The copy scan's recorder names a walked entry
   under the caller's app path, its folder's path joined with its own name (`copy_scan.rs::EntryNames`, one
-  `AppNameBuf::from_native_os` per entry, ❌ never the whole native path read back per entry), on both siblings.
+  `AppNameBuf::from_native_os` per entry, ❌ never the whole native path read back per entry), on both siblings. Its
+  sizes come from `dir_read::walk_sizes`: on Windows the folder's own records, no file opened, so a file being written
+  counts at its recorded size (`crates/cmdr-fs/DETAILS.md` § "A size walk lists in bulk").
 - **Decision**: `CreateOrReplace` writes in place on Windows too, ❌ no temp inside the backend. **Why**: the trait's
   contract (`WriteMode::CreateOrReplace`): the engine always stages a user's file under a temp and lands it with the
   atomic replacing rename, so a second stage here would cost a rename per file and protect nothing.

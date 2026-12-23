@@ -12,8 +12,9 @@ use std::fmt::{self, Write as _};
 use std::io;
 use std::path::{Path, PathBuf};
 
+use super::platform::{SizedListing, list_with_sizes};
 use super::{FileType, ReadDir};
-use crate::file_identity::NodeStat;
+use crate::file_identity::{NodeStat, SeenNodes, SizedNode};
 use crate::log_error::{ErrorLogText, ErrorText, write_plain};
 use crate::log_private::LogPrivate;
 
@@ -25,6 +26,21 @@ fn open_default(path: &Path) -> io::Result<ReadDir> {
     super::read_dir(path)
 }
 
+/// Lists one folder with its entries' sizes and ids. Production's is the platform's; a test
+/// swaps in one that answers what it needs.
+type SizedLister = fn(&Path) -> SizedListing;
+
+/// [`walk`] for a walk that totals sizes: the same entries, in the same order, where a file's
+/// [`WalkEntry::sized`] comes off its folder's bulk listing wherever the OS and the filesystem
+/// offer one (Windows), so the walk opens no file. A folder that won't list that way is read as
+/// [`walk`] reads it.
+pub fn walk_sizes<P: AsRef<Path>>(root: P) -> Walk {
+    Walk {
+        with_sizes: Some(list_with_sizes),
+        ..walk(root)
+    }
+}
+
 /// Walks `root` and everything under it, `root` itself first at depth 0.
 pub fn walk<P: AsRef<Path>>(root: P) -> Walk {
     Walk {
@@ -34,6 +50,7 @@ pub fn walk<P: AsRef<Path>>(root: P) -> Walk {
         stack: Vec::new(),
         pending: None,
         open: open_default,
+        with_sizes: None,
     }
 }
 
@@ -48,6 +65,8 @@ pub struct Walk {
     /// The folder just yielded, descended into on the next turn unless skipped.
     pending: Option<(PathBuf, usize)>,
     open: Opener,
+    /// Asked for each folder first, until it answers that it isn't offered here.
+    with_sizes: Option<SizedLister>,
 }
 
 impl Walk {
@@ -82,6 +101,12 @@ impl Walk {
         self
     }
 
+    #[cfg(test)]
+    pub(super) fn listing_sizes_with(mut self, list: SizedLister) -> Self {
+        self.with_sizes = Some(list);
+        self
+    }
+
     fn root_entry(&mut self, root: PathBuf) -> Result<WalkEntry, WalkError> {
         match std::fs::metadata(&root) {
             Ok(meta) => {
@@ -92,6 +117,7 @@ impl Walk {
                     file_type: meta.file_type().into(),
                     followed: true,
                     path_is_symlink: is_link,
+                    listed: None,
                 })
             }
             Err(source) => Err(WalkError {
@@ -103,7 +129,10 @@ impl Walk {
     }
 
     /// Reads `dir` whole. Its stream closes before this returns, a refused close logged.
-    fn read_level(&self, dir: &Path, depth: usize) -> Result<Vec<Result<WalkEntry, WalkError>>, WalkError> {
+    fn read_level(&mut self, dir: &Path, depth: usize) -> Result<Vec<Result<WalkEntry, WalkError>>, WalkError> {
+        if let Some(level) = self.level_with_sizes(dir, depth) {
+            return Ok(level);
+        }
         let listing = (self.open)(dir).map_err(|source| WalkError {
             path: dir.to_path_buf(),
             depth,
@@ -120,6 +149,7 @@ impl Walk {
                         file_type,
                         followed: false,
                         path_is_symlink: file_type.is_symlink(),
+                        listed: None,
                     }),
                     Err(source) => Err(WalkError {
                         path: entry.path(),
@@ -135,6 +165,32 @@ impl Walk {
             });
         }
         Ok(out)
+    }
+
+    /// `dir` read whole off its bulk listing, or `None` when there's none to have: the ordinary
+    /// listing then reads it from scratch and words any refusal.
+    fn level_with_sizes(&mut self, dir: &Path, depth: usize) -> Option<Vec<Result<WalkEntry, WalkError>>> {
+        let entries = match (self.with_sizes?)(dir) {
+            SizedListing::Listed(entries) => entries,
+            SizedListing::Failed => return None,
+            SizedListing::NotOffered => {
+                // The next folder's filesystem would answer the same: no open wasted on asking.
+                self.with_sizes = None;
+                return None;
+            }
+        };
+        let level = entries.into_iter().map(|entry| {
+            let file_type = FileType(entry.kind);
+            Ok(WalkEntry {
+                path: dir.join(entry.name),
+                depth: depth + 1,
+                file_type,
+                followed: false,
+                path_is_symlink: file_type.is_symlink(),
+                listed: Some(entry.node),
+            })
+        });
+        Some(level.collect())
     }
 
     /// Notes `entry` for descent when it's a folder the depth limit lets in.
@@ -229,6 +285,8 @@ pub struct WalkEntry {
     /// Whether `metadata` follows a link: true for the root only.
     followed: bool,
     path_is_symlink: bool,
+    /// What its folder's bulk listing said of it, on a [`walk_sizes`] that got one.
+    listed: Option<SizedNode>,
 }
 
 impl WalkEntry {
@@ -281,6 +339,24 @@ impl WalkEntry {
         } else {
             NodeStat::lstat(&self.path)
         }
+    }
+
+    /// Its size and node, for a walk that totals sizes, following as [`Self::metadata`] does:
+    /// off its folder's bulk listing on a [`walk_sizes`] that got one (no call at all), else
+    /// [`Self::node_stat`]. ❗ A listed size is the folder's record of it, which lags a file
+    /// another program holds open for writing (the root is always read itself): `DETAILS.md` § "A size walk lists in bulk".
+    pub fn sized(&self) -> io::Result<SizedNode> {
+        match self.listed {
+            Some(listed) => Ok(listed),
+            None => Ok(SizedNode::from(&self.node_stat()?)),
+        }
+    }
+
+    /// Whether `sized`, this entry's own, is the first name of its file that a walk keeping
+    /// `seen` meets, so a hard-linked file's bytes count once. A bulk listing carries no link
+    /// count, so this reads the file's own, but only when its node came up before.
+    pub fn is_first_sighting(&self, sized: &SizedNode, seen: &mut SeenNodes) -> bool {
+        seen.first_sighting(sized, || self.node_stat().ok()?.link_count())
     }
 }
 
