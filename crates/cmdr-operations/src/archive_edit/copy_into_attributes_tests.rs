@@ -221,6 +221,25 @@ async fn a_servers_item_the_document_cannot_hold_stays_and_so_does_one_that_cann
     );
 }
 
+/// Explorer hides its thumbnail caches and marks them. Nobody would miss either, so a folder of
+/// photos doesn't stay behind for one (`cmdr_fs::os_junk_files`).
+#[tokio::test]
+async fn a_thumbnail_cache_never_keeps_its_folder() {
+    let rig = Rig::new("out.zip");
+    let server = server(&["/photos/beach.jpg", "/photos/Thumbs.db"], None).await;
+    let cache = on_server("/photos/Thumbs.db");
+    let set = server.inner.write_xattr(&cache, "encryptable", b"").await;
+    set.expect("set the attribute");
+    let mut state = server.inner.read_attributes(&cache).await.expect("read the attributes");
+    state.dos = DosAttributes::HIDDEN | DosAttributes::SYSTEM;
+    server.inner.write_attributes(&cache, &state).await.expect("hide it");
+
+    let done = rig.move_in(Arc::clone(&server) as Arc<dyn Volume>, &["photos"]).await;
+
+    assert!(!server.inner.exists(&on_server("/photos")).await);
+    assert_eq!(stayed(&done), (0, 0, 0));
+}
+
 /// 300 files are a few asks, whether they sit in a folder or were picked one by one.
 #[tokio::test]
 async fn a_server_is_asked_about_many_files_at_once() {
@@ -352,6 +371,7 @@ async fn an_item_with_an_extra_data_stream_stays_on_windows() {
         "docs/web.txt",
         "docs/plain.txt",
         "docs/sub/plain.txt",
+        "docs/Thumbs.db",
         "picked.txt",
     ] {
         rig.write(name, b"same");
@@ -359,14 +379,17 @@ async fn an_item_with_an_extra_data_stream_stays_on_windows() {
     for name in ["docs/tagged.txt", "docs/sub", "picked.txt"] {
         write_stream(&rig.src(name), "extra");
     }
-    write_stream(&rig.src("docs/web.txt"), "Zone.Identifier");
+    for mark in ["Zone.Identifier", "SmartScreen"] {
+        write_stream(&rig.src("docs/web.txt"), mark);
+    }
+    write_stream(&rig.src("docs/Thumbs.db"), "encryptable");
 
     let done = rig.move_in(rig.local(), &["docs", "picked.txt"]).await;
 
     for kept in ["docs/tagged.txt", "docs/sub", "picked.txt"] {
         assert!(rig.src(kept).exists(), "must stay: {kept}");
     }
-    for gone in ["docs/web.txt", "docs/plain.txt", "docs/sub/plain.txt"] {
+    for gone in ["docs/web.txt", "docs/plain.txt", "docs/sub/plain.txt", "docs/Thumbs.db"] {
         assert!(!rig.src(gone).exists(), "must go: {gone}");
     }
     assert_eq!(stayed(&done), (0, 0, 3));

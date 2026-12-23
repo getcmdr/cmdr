@@ -299,9 +299,10 @@ sidecar's 16 MiB. A kept folder's other files still go. Pinned by `packed_attrib
 - **Hidden, Locked, and the other user flags** keep an item too: no archive has a place for them, and
   `CarriedMetadata::worth_keeping` counts them as missed. Off the `lstat` the look already takes, or off the listed row
   (`missed_listed_flags`; SMB's DOS attributes), so neither costs a round trip, except one per picked server folder. ❌
-  Not Hidden on a dot file, whose name hides it already: Samba marks every one. ❌ Nor where Finder Info says it, as on
-  a custom icon's `Icon\r`: a sidecar holds that one. A locked file used to stop the whole delete with a "permission
-  denied".
+  Not Hidden on a dot file, whose name hides it already: Samba marks every one. ❌ Nor on an OS junk file
+  (`cmdr_fs::os_junk_files`): Explorer hides every `Thumbs.db`, which would keep each folder of photos. ❌ Nor where
+  Finder Info says it, as on a custom icon's `Icon\r`: a sidecar holds that one. A locked file used to stop the whole
+  delete with a "permission denied".
 - **What doesn't keep one**: an ACL (who may open it here, meaningless where the archive is extracted, and inherited by
   whole shared folders), a creation date (almost every edited file has an older one, so nothing would ever go), a hard
   link (each name's contents are packed), and a sparse file's holes (they read as the zeros they stand for).
@@ -320,8 +321,9 @@ sidecar's 16 MiB. A kept folder's other files still go. Pinned by `packed_attrib
 - **Windows' alternate data streams** keep an item (#2320): no archive has a place for one, so there's nothing to
   compare. `archive_holds` asks `cmdr_fs::extra_streams::try_holds_extra_stream_at`, ❗ the strict form, where an item
   whose streams couldn't be listed is an error and stays; a FAT or exFAT disk has none, so nothing there stays for one.
-  `Zone.Identifier` never counts. Pinned on the Windows lane by `packed_attributes_tests.rs`. Files on a share Cmdr
-  reads itself have their streams listed as attributes, so the server half covers them.
+  What Windows writes by itself never counts (`is_windows_own` there). Pinned on the Windows lane by
+  `packed_attributes_tests.rs`. Files on a share Cmdr reads itself have their streams listed as attributes, so the
+  server half covers them.
 
 **A folder goes only once a fresh listing shows nothing left in it**, because a WebDAV server deletes a folder with
 whatever it holds. OS junk the compress left out goes with its folder, as in a move.

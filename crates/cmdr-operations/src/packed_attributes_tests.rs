@@ -18,7 +18,7 @@ type Case = (
     bool,
 );
 
-const CASES: [Case; 10] = [
+const CASES: [Case; 12] = [
     ("plain", &[], &[], true),
     (
         "all in the zip",
@@ -49,6 +49,13 @@ const CASES: [Case; 10] = [
         false,
     ),
     ("an empty Finder Info", &[(FINDER_INFO_XATTR, &[0; 32])], &[], true),
+    (
+        "Edge's own mark on a download",
+        &[("SmartScreen", b"Anaheim")],
+        &[],
+        true,
+    ),
+    ("Explorer's on its thumbnail cache", &[("encryptable", b"")], &[], true),
     (
         "only a download mark",
         &[("com.apple.quarantine", b"0083"), ("Zone.Identifier", b"3")],

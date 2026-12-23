@@ -686,9 +686,10 @@ there; Cmdr says it, twice:
 - **Decision: a line, a note, and originals that stay, ❌ no question mid-transfer.** **Why**: the note's own rule (same
   section): a prompt with one answer interrupts every copy to a stick. After a clear warning, moving anyway is the
   person's choice, so nothing asks again.
-- **Decision: `Zone.Identifier` never counts** (`cmdr_fs::extra_streams`): it's Windows' download mark, not a person's
-  data, and on every downloaded file it would turn the note into noise. File Explorer drops it on a stick too. Any other
-  name counts, an empty stream included, since Cmdr can't know what it means to its app.
+- **Decision: what Windows writes by itself never counts** (`cmdr_fs::extra_streams::is_windows_own`): the download mark
+  `Zone.Identifier`, SmartScreen's beside it, and Explorer's on a `Thumbs.db`. None is a person's data. On every
+  downloaded file they'd turn the note into noise and keep the original on every move, and File Explorer drops them on a
+  stick too. Any other name counts, an empty stream included, since Cmdr can't know what it means to its app.
 - **A copy onto NTFS pays one question per operation, ❌ nothing per file.** `DestinationStreams` asks the volume for
   its `FILE_NAMED_STREAMS` flag at the first item (one open, one call), and every later file reads that answer from
   memory. Only a drive that drops streams makes the engine list them, with one call on the handle the copy already

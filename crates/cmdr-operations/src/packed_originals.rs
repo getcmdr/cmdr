@@ -519,7 +519,7 @@ fn judge_local(stamp: &Stamp, held: Option<&AttributesPrint>, file: &Path) -> Ve
 /// archive: a compress's originals, and a move into a zip (`held_by_archive.rs`).
 fn archive_holds(path: &Path, flags: UserFlags, held: Option<&AttributesPrint>) -> bool {
     let name = path.file_name().unwrap_or_default();
-    let mut flags = missed_flags(name.as_encoded_bytes(), flags);
+    let mut flags = missed_flags(&name.to_string_lossy(), flags);
     // Its Finder Info goes into a sidecar like any xattr, so the comparison below answers for it.
     if flags.contains(UserFlags::HIDDEN) && is_hidden_by_finder_info(path) {
         flags = flags.without(UserFlags::HIDDEN);
@@ -542,9 +542,10 @@ fn holds_no_extra_stream(asked: std::io::Result<bool>) -> bool {
 }
 
 /// The `flags` of an item named `name` that a person would miss. Not Hidden on a dot file: its
-/// name hides it already, and Samba marks every one of them.
-fn missed_flags(name: &[u8], flags: UserFlags) -> UserFlags {
-    if name.starts_with(b".") {
+/// name hides it already, and Samba marks every one of them. ❌ Nor on a file the OS made for itself:
+/// Explorer hides every `Thumbs.db`, and one of those would keep a whole folder of photos.
+fn missed_flags(name: &str, flags: UserFlags) -> UserFlags {
+    if name.starts_with('.') || OsJunkFiles::Skip.leaves_out_str(name, false) {
         flags.without(UserFlags::HIDDEN)
     } else {
         flags
@@ -569,7 +570,7 @@ pub(crate) fn missed_listed_flags(row: &FileEntry) -> UserFlags {
             flags
         }
     };
-    missed_flags(row.name.wire().as_bytes(), flags)
+    missed_flags(&row.name.wire(), flags)
 }
 
 /// Whether the local item at `path` is hidden because its Finder Info says so, as the `Icon\r` of

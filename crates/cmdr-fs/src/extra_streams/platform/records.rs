@@ -2,14 +2,14 @@
 //! a header and the stream's full name (`::$DATA` for the file's own bytes, `:tags:$DATA` for a
 //! named one). Pure and bounds-checked, so every OS tests it.
 
-use super::super::ZONE_IDENTIFIER;
+use super::super::is_windows_own;
 
 /// Where `FILE_STREAM_INFO`'s fields sit (asserted against `windows-sys` in the Windows arm).
 pub(super) const NEXT_ENTRY_OFFSET: usize = 0;
 pub(super) const STREAM_NAME_LENGTH: usize = 4;
 pub(super) const STREAM_NAME: usize = 24;
 
-/// Whether `records` name a stream beside the file's own bytes and [`ZONE_IDENTIFIER`]. `None` once
+/// Whether `records` name a stream beside the file's own bytes and Windows' own ([`is_windows_own`]). `None` once
 /// a record makes no sense: what the caller makes of that depends on what it decides.
 pub(super) fn names_an_extra_stream(records: &[u8]) -> Option<bool> {
     let word = |at: usize| -> Option<usize> {
@@ -45,7 +45,7 @@ fn is_extra(name: &[u8]) -> Option<bool> {
         return Some(false);
     }
     let name = text.strip_prefix(':')?.split(':').next()?;
-    Some(!name.is_empty() && !name.eq_ignore_ascii_case(ZONE_IDENTIFIER))
+    Some(!name.is_empty() && !is_windows_own(name))
 }
 
 #[cfg(test)]
@@ -70,7 +70,7 @@ mod tests {
     }
 
     #[test]
-    fn a_named_stream_counts_and_the_files_own_bytes_and_the_download_mark_dont() {
+    fn a_named_stream_counts_and_the_files_own_bytes_and_windows_own_marks_dont() {
         for (names, extra) in [
             (&["::$DATA"][..], false),
             (&["::$DATA", ":Zone.Identifier:$DATA"], false),
@@ -80,6 +80,10 @@ mod tests {
             // A folder has no bytes of its own.
             (&[":tags:$DATA"], true),
             (&["::$DATA", ":Zone.Identifier.bak:$DATA"], true),
+            // What Edge adds to a download, and Explorer to its thumbnail cache.
+            (&["::$DATA", ":Zone.Identifier:$DATA", ":SmartScreen:$DATA"], false),
+            (&["::$DATA", ":encryptable:$DATA"], false),
+            (&["::$DATA", ":SmartScreen:$DATA", ":extra:$DATA"], true),
         ] {
             assert_eq!(names_an_extra_stream(&records(names)), Some(extra), "{names:?}");
         }

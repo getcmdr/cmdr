@@ -388,14 +388,18 @@ fn is_blank_fork(fork: &[u8]) -> bool {
 }
 
 /// Whether a person would miss the xattr `name` with `value` once the item is deleted for good:
-/// [`worth_keeping`], minus where a file was downloaded and macOS 27's second last-used date.
+/// [`worth_keeping`], minus where a file was downloaded, macOS 27's second last-used date, and what
+/// Windows writes by itself.
 /// Narrower than what a sidecar is written for, because every browser download on a Mac says
 /// where it came from, and an ordinary download has to go. ❌ Never the list comparing two files
 /// ignores (`cmdr_fs::metadata`'s `SYSTEM_KEPT`): that one takes names that do say something.
 pub fn would_be_missed(name: &str, value: &[u8]) -> bool {
     // allowed-native-text: an xattr key, not a path
     let download_record = is_download_record(OsStr::new(name));
-    worth_keeping(name, value) && !download_record && !name.starts_with(LAST_USED_PREFIX)
+    worth_keeping(name, value)
+        && !download_record
+        && !name.starts_with(LAST_USED_PREFIX)
+        && !cmdr_fs::extra_streams::is_windows_own(name)
 }
 
 /// What the xattrs of an item that [`would_be_missed`] come to: equal prints mean equal names and
