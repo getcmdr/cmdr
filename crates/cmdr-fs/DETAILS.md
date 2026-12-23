@@ -806,6 +806,10 @@ pure and bounds-checked, so its tests run on every OS.
   size; read the file. The copy scan holds to that: the one size it feeds a decision ("overwrite smaller") is a selected
   FILE's, the walk's root, which `sized` reads off the file; sizes below the root make progress totals and the space
   check, which a short copy meets again as a full disk.
+- **Decision**: a folder's total keeps the recorded sizes, ❌ no second read of files that look busy. **Why**: nothing
+  in a record says that a file is open, so an exact total means an open per file again; the records are what the
+  folder's own rows, Explorer, and `dir` show, so the total equals the rows it stands for; and a transfer that finds
+  more than the scan counted raises its totals and says so (`cmdr-operations`' `raised_totals.rs`).
 - **The folder opens with a trailing separator**: Win32 drops a path's trailing spaces and dots, so a plain `C:\x\new `
   would open its sibling `C:\x\new`.
 - **Measuring it**: `examples/size_walk_bench.rs`; commands and targets in
