@@ -1385,9 +1385,9 @@
   "@fileOperations.cancelRollback.stoppedMovingBack": {
     "sourceHash": "f536342"
   },
-  "fileOperations.cancelRollback.moveAlreadyLanded": "Cmdr зупинився посеред видалення оригіналів, але все переміщене вже в місці призначення й там і залишиться. {count, plural, =1 {Один оригінал досі на старому місці, повністю або частково.} one {{countText} оригінал досі на старому місці, повністю або частково.} few {{countText} оригінали досі на старому місці, повністю або частково.} many {{countText} оригіналів досі на старому місці, повністю або частково.} other {{countText} оригіналу досі на старому місці, повністю або частково.}}",
+  "fileOperations.cancelRollback.moveAlreadyLanded": "Cmdr зупинився, перш ніж видалити всі оригінали. Усе переміщене вже в місці призначення й там і залишиться. {count, plural, =1 {Один оригінал досі на старому місці, повністю або частково.} one {{countText} оригінал досі на старому місці, повністю або частково.} few {{countText} оригінали досі на старому місці, повністю або частково.} many {{countText} оригіналів досі на старому місці, повністю або частково.} other {{countText} оригіналу досі на старому місці, повністю або частково.}}",
   "@fileOperations.cancelRollback.moveAlreadyLanded": {
-    "sourceHash": "bfbdd39"
+    "sourceHash": "fb35f64"
   },
   "fileOperations.cancelRollback.leftBehind": "Cmdr пропускає все, у чому не впевнений, тож ці елементи залишилися там, де були:",
   "@fileOperations.cancelRollback.leftBehind": {

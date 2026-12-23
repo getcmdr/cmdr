@@ -259,8 +259,9 @@ function partialHeadline(operationType: WriteOperationType, reversed: number): s
 }
 
 /**
- * The line for a cross-filesystem move stopped on its last step, while it was
- * deleting the originals of files that had all already arrived.
+ * The line for a move that copies first (between disks or volumes, or into a
+ * zip), stopped before all its originals were gone. It doesn't say when: a move
+ * between volumes removes them in batches while it still copies.
  *
  * The only headline here that reports NO reversal, because none ran and none
  * can: carrying the files home would be a second full transfer across the

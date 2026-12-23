@@ -12,7 +12,7 @@
  * a compile error here rather than a `default` arm quietly wording it as a copy.
  */
 
-import type { OpKind, WriteOperationType } from '#lib/ipc/bindings.js'
+import type { OpKind, WriteOperationPhase, WriteOperationType } from '#lib/ipc/bindings.js'
 import type { TransferOperationType } from '#lib/file-explorer/types.js'
 
 /** Wire type → `OpKind`. A pure spelling change: the two enums have the same arms. */
@@ -61,4 +61,13 @@ export function opKindForWireType(type: WriteOperationType): OpKind {
 /** The `OpKind` a progress dialog's `operationType` names. */
 export function opKindForTransferType(type: TransferOperationType): OpKind {
   return TRANSFER_TO_OP_KIND[type]
+}
+
+/**
+ * Whether an operation is on the last stage of a move that copies first: every file has landed, and
+ * the originals are going, one picked item at a time. A move into a zip is an archive edit, and the
+ * only one that ever deletes; a delete and an undo wear the same phase under other kinds.
+ */
+export function isRemovingOriginals(kind: OpKind, phase: WriteOperationPhase | null): boolean {
+  return (kind === 'move' || kind === 'archiveEdit') && phase === 'deleting'
 }

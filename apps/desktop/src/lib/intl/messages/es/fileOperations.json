@@ -1386,9 +1386,9 @@
   "@fileOperations.cancelRollback.stoppedMovingBack": {
     "sourceHash": "f536342"
   },
-  "fileOperations.cancelRollback.moveAlreadyLanded": "Cmdr se ha detenido mientras eliminaba los originales, pero todo lo que ha movido ya está en el destino y ahí se queda. {count, plural, one {Queda un original donde estaba, entero o en parte.} many {Quedan {countText} originales donde estaban, enteros o en parte.} other {Quedan {countText} originales donde estaban, enteros o en parte.}}",
+  "fileOperations.cancelRollback.moveAlreadyLanded": "Cmdr se ha detenido antes de eliminar todos los originales. Todo lo que ha movido está en el destino y ahí se queda. {count, plural, one {Queda un original donde estaba, entero o en parte.} many {Quedan {countText} originales donde estaban, enteros o en parte.} other {Quedan {countText} originales donde estaban, enteros o en parte.}}",
   "@fileOperations.cancelRollback.moveAlreadyLanded": {
-    "sourceHash": "bfbdd39"
+    "sourceHash": "fb35f64"
   },
   "fileOperations.cancelRollback.leftBehind": "Cmdr omite todo aquello de lo que no está seguro, así que estos elementos se han quedado donde están:",
   "@fileOperations.cancelRollback.leftBehind": {

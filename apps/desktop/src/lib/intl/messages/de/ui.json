@@ -416,17 +416,17 @@
   "@ui.toolAsk.pathWrite.cautionLandsInAutostartInside": {
     "sourceHash": "ca92375"
   },
-  "ui.toolAsk.pathWrite.leavesBehind": "{more, plural, =0 {{first} bleibt am alten Ort.} one {{first} und {moreText} weiteres Objekt bleiben am alten Ort.} other {{first} und {moreText} weitere Objekte bleiben am alten Ort.}} Private Daten, Links und Code, der von selbst startet, kommen bei so einer Bewegung nicht mit.",
+  "ui.toolAsk.pathWrite.leavesBehind": "{more, plural, =0 {{first} bleibt am alten Ort.} one {{first} und {moreText} weiteres Objekt bleiben am alten Ort.} other {{first} und {moreText} weitere Objekte bleiben am alten Ort.}} Private Daten, Links und mancher Code, der von selbst startet, kommen bei so einer Bewegung nicht mit.",
   "@ui.toolAsk.pathWrite.leavesBehind": {
-    "sourceHash": "ddd27f4"
+    "sourceHash": "914195e"
   },
-  "ui.toolAsk.pathWrite.leavesBehindMaybeMore": "{more, plural, =0 {{first} bleibt am alten Ort, und es können noch mehr sein.} one {{first} und {moreText} weiteres Objekt bleiben am alten Ort, und es können noch mehr sein.} other {{first} und {moreText} weitere Objekte bleiben am alten Ort, und es können noch mehr sein.}} Cmdr konnte vorab nicht alles prüfen. Private Daten, Links und Code, der von selbst startet, kommen bei so einer Bewegung nicht mit.",
+  "ui.toolAsk.pathWrite.leavesBehindMaybeMore": "{more, plural, =0 {{first} bleibt am alten Ort, und es können noch mehr sein.} one {{first} und {moreText} weiteres Objekt bleiben am alten Ort, und es können noch mehr sein.} other {{first} und {moreText} weitere Objekte bleiben am alten Ort, und es können noch mehr sein.}} Cmdr konnte vorab nicht alles prüfen. Private Daten, Links und mancher Code, der von selbst startet, kommen bei so einer Bewegung nicht mit.",
   "@ui.toolAsk.pathWrite.leavesBehindMaybeMore": {
-    "sourceHash": "d096f14"
+    "sourceHash": "e1b9227"
   },
-  "ui.toolAsk.pathWrite.mayLeaveBehind": "Einige Objekte bleiben vielleicht, wo sie sind. Cmdr konnte vorab nicht alles prüfen, und private Daten, Links und Code, der von selbst startet, kommen bei so einer Bewegung nicht mit.",
+  "ui.toolAsk.pathWrite.mayLeaveBehind": "Einige Objekte bleiben vielleicht, wo sie sind. Cmdr konnte vorab nicht alles prüfen, und private Daten, Links und mancher Code, der von selbst startet, kommen bei so einer Bewegung nicht mit.",
   "@ui.toolAsk.pathWrite.mayLeaveBehind": {
-    "sourceHash": "c60b273"
+    "sourceHash": "927afc0"
   },
   "ui.toolAsk.pathWrite.clashSkipNoMerge": "Ist der Name eines Ordners oder einer Datei dort schon belegt, bleibt das Objekt, wo es ist.",
   "@ui.toolAsk.pathWrite.clashSkipNoMerge": {

@@ -416,17 +416,17 @@
   "@ui.toolAsk.pathWrite.cautionLandsInAutostartInside": {
     "sourceHash": "ca92375"
   },
-  "ui.toolAsk.pathWrite.leavesBehind": "{more, plural, =0 {{first} blijft staan.} one {{first} en nog {moreText} blijven staan.} other {{first} en nog {moreText} blijven staan.}} Als iets op deze manier wordt verplaatst, gaan privégegevens, links en code die vanzelf start, niet mee.",
+  "ui.toolAsk.pathWrite.leavesBehind": "{more, plural, =0 {{first} blijft staan.} one {{first} en nog {moreText} blijven staan.} other {{first} en nog {moreText} blijven staan.}} Als iets op deze manier wordt verplaatst, gaan privégegevens, links en een deel van de code die vanzelf start, niet mee.",
   "@ui.toolAsk.pathWrite.leavesBehind": {
-    "sourceHash": "ddd27f4"
+    "sourceHash": "914195e"
   },
-  "ui.toolAsk.pathWrite.leavesBehindMaybeMore": "{more, plural, =0 {{first} blijft staan, en misschien is er nog meer.} one {{first} en nog {moreText} blijven staan, en misschien zijn er nog meer.} other {{first} en nog {moreText} blijven staan, en misschien zijn er nog meer.}} Cmdr kon vooraf niet alles controleren. Als iets op deze manier wordt verplaatst, gaan privégegevens, links en code die vanzelf start, niet mee.",
+  "ui.toolAsk.pathWrite.leavesBehindMaybeMore": "{more, plural, =0 {{first} blijft staan, en misschien is er nog meer.} one {{first} en nog {moreText} blijven staan, en misschien zijn er nog meer.} other {{first} en nog {moreText} blijven staan, en misschien zijn er nog meer.}} Cmdr kon vooraf niet alles controleren. Als iets op deze manier wordt verplaatst, gaan privégegevens, links en een deel van de code die vanzelf start, niet mee.",
   "@ui.toolAsk.pathWrite.leavesBehindMaybeMore": {
-    "sourceHash": "d096f14"
+    "sourceHash": "e1b9227"
   },
-  "ui.toolAsk.pathWrite.mayLeaveBehind": "Sommige onderdelen blijven misschien staan. Cmdr kon vooraf niet alles controleren, en als iets op deze manier wordt verplaatst, gaan privégegevens, links en code die vanzelf start, niet mee.",
+  "ui.toolAsk.pathWrite.mayLeaveBehind": "Sommige onderdelen blijven misschien staan. Cmdr kon vooraf niet alles controleren, en als iets op deze manier wordt verplaatst, gaan privégegevens, links en een deel van de code die vanzelf start, niet mee.",
   "@ui.toolAsk.pathWrite.mayLeaveBehind": {
-    "sourceHash": "c60b273"
+    "sourceHash": "927afc0"
   },
   "ui.toolAsk.pathWrite.clashSkipNoMerge": "Een map of bestand waarvan de naam daar al in gebruik is, blijft staan.",
   "@ui.toolAsk.pathWrite.clashSkipNoMerge": {

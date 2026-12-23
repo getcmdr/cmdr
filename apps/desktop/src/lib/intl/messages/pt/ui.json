@@ -416,17 +416,17 @@
   "@ui.toolAsk.pathWrite.cautionLandsInAutostartInside": {
     "sourceHash": "ca92375"
   },
-  "ui.toolAsk.pathWrite.leavesBehind": "{more, plural, =0 {{first} fica onde está.} one {{first} e mais {moreText} ficam onde estão.} many {{first} e mais {moreText} ficam onde estão.} other {{first} e mais {moreText} ficam onde estão.}} Uma movimentação como esta não leva junto dados privados, links nem código que inicia sozinho.",
+  "ui.toolAsk.pathWrite.leavesBehind": "{more, plural, =0 {{first} fica onde está.} one {{first} e mais {moreText} ficam onde estão.} many {{first} e mais {moreText} ficam onde estão.} other {{first} e mais {moreText} ficam onde estão.}} Uma movimentação como esta não leva junto dados privados, links nem parte do código que inicia sozinho.",
   "@ui.toolAsk.pathWrite.leavesBehind": {
-    "sourceHash": "ddd27f4"
+    "sourceHash": "914195e"
   },
-  "ui.toolAsk.pathWrite.leavesBehindMaybeMore": "{more, plural, =0 {{first} fica onde está, e pode haver mais.} one {{first} e mais {moreText} ficam onde estão, e pode haver mais.} many {{first} e mais {moreText} ficam onde estão, e pode haver mais.} other {{first} e mais {moreText} ficam onde estão, e pode haver mais.}} O Cmdr não conseguiu verificar tudo de antemão. Uma movimentação como esta não leva junto dados privados, links nem código que inicia sozinho.",
+  "ui.toolAsk.pathWrite.leavesBehindMaybeMore": "{more, plural, =0 {{first} fica onde está, e pode haver mais.} one {{first} e mais {moreText} ficam onde estão, e pode haver mais.} many {{first} e mais {moreText} ficam onde estão, e pode haver mais.} other {{first} e mais {moreText} ficam onde estão, e pode haver mais.}} O Cmdr não conseguiu verificar tudo de antemão. Uma movimentação como esta não leva junto dados privados, links nem parte do código que inicia sozinho.",
   "@ui.toolAsk.pathWrite.leavesBehindMaybeMore": {
-    "sourceHash": "d096f14"
+    "sourceHash": "e1b9227"
   },
-  "ui.toolAsk.pathWrite.mayLeaveBehind": "Alguns itens podem ficar onde estão. O Cmdr não conseguiu verificar tudo de antemão, e uma movimentação como esta não leva junto dados privados, links nem código que inicia sozinho.",
+  "ui.toolAsk.pathWrite.mayLeaveBehind": "Alguns itens podem ficar onde estão. O Cmdr não conseguiu verificar tudo de antemão, e uma movimentação como esta não leva junto dados privados, links nem parte do código que inicia sozinho.",
   "@ui.toolAsk.pathWrite.mayLeaveBehind": {
-    "sourceHash": "c60b273"
+    "sourceHash": "927afc0"
   },
   "ui.toolAsk.pathWrite.clashSkipNoMerge": "Uma pasta ou um arquivo cujo nome já está em uso lá fica onde está.",
   "@ui.toolAsk.pathWrite.clashSkipNoMerge": {

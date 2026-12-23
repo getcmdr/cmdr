@@ -1386,9 +1386,9 @@
   "@fileOperations.cancelRollback.stoppedMovingBack": {
     "sourceHash": "f536342"
   },
-  "fileOperations.cancelRollback.moveAlreadyLanded": "A Cmdr leállt az eredeti fájlok eltávolítása közben, de amit áthelyezett, az már a célhelyen van, és ott is marad. {count, plural, one {Egy eredeti még a régi helyén van, egészben vagy részben.} other {{countText} eredeti még a régi helyén van, egészben vagy részben.}}",
+  "fileOperations.cancelRollback.moveAlreadyLanded": "A Cmdr leállt, mielőtt minden eredeti fájlt eltávolított volna. Amit áthelyezett, az a célhelyen van, és ott is marad. {count, plural, one {Egy eredeti még a régi helyén van, egészben vagy részben.} other {{countText} eredeti még a régi helyén van, egészben vagy részben.}}",
   "@fileOperations.cancelRollback.moveAlreadyLanded": {
-    "sourceHash": "bfbdd39"
+    "sourceHash": "fb35f64"
   },
   "fileOperations.cancelRollback.leftBehind": "Amiben a Cmdr nem biztos, azt kihagyja, ezért ezek a helyükön maradtak:",
   "@fileOperations.cancelRollback.leftBehind": {

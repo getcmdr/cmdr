@@ -668,9 +668,9 @@
     },
     "screenshot": "tool-ask-pathWriteMoveHoldsPrivateData.png"
   },
-  "ui.toolAsk.pathWrite.leavesBehind": "{more, plural, =0 {{first} stays where it is.} other {{first} and {moreText} more stay where they are.}} A move like this leaves private data, links, and code that runs by itself behind.",
+  "ui.toolAsk.pathWrite.leavesBehind": "{more, plural, =0 {{first} stays where it is.} other {{first} and {moreText} more stay where they are.}} A move like this leaves private data, links, and some code that runs by itself behind.",
   "@ui.toolAsk.pathWrite.leavesBehind": {
-    "description": "A smaller line in the question an AI agent’s move raises (ui.toolAsk.pathWrite.move.title), when the move goes to another drive, server, or cloud folder. Cmdr copies there and then removes the originals, and for an agent it never copies private data (keys, saved logins), links, or things that would start by themselves where they land (git hooks, launch agents). So part of a folder stays in its old place, and this names the first such item and counts the rest. It’s information, not a warning and not a choice: the person can’t say yes or no to this part. “By itself” means without anyone opening it. The singular branch has only one item, so it shows no number.",
+    "description": "A smaller line in the question an AI agent’s move raises (ui.toolAsk.pathWrite.move.title), when the move goes to another drive, server, or cloud folder. Cmdr copies there and then removes the originals, and for an agent it never copies private data (keys, saved logins), links, or some of the things that would start by themselves where they land (git hooks, launch agents). “Some”, because the hooks of a repository that’s new there do go along, and so does what the person allows in this same question. So part of a folder stays in its old place, and this names the first such item and counts the rest. It’s information, not a warning and not a choice: the person can’t say yes or no to this part. “By itself” means without anyone opening it. The singular branch has only one item, so it shows no number.",
     "placeholders": {
       "first": {
         "description": "The first item that stays, a file or a folder. A path, inserted verbatim in this OS's spelling. Do not translate or reformat it."
@@ -683,7 +683,7 @@
       }
     }
   },
-  "ui.toolAsk.pathWrite.leavesBehindMaybeMore": "{more, plural, =0 {{first} stays where it is, and there may be more.} other {{first} and {moreText} more stay where they are, and there may be others.}} Cmdr couldn’t check everything up front. A move like this leaves private data, links, and code that runs by itself behind.",
+  "ui.toolAsk.pathWrite.leavesBehindMaybeMore": "{more, plural, =0 {{first} stays where it is, and there may be more.} other {{first} and {moreText} more stay where they are, and there may be others.}} Cmdr couldn’t check everything up front. A move like this leaves private data, links, and some code that runs by itself behind.",
   "@ui.toolAsk.pathWrite.leavesBehindMaybeMore": {
     "description": "The same line as ui.toolAsk.pathWrite.leavesBehind, when Cmdr didn’t look through the whole folder: it was too big or too slow to list while the person waits, or part of it couldn’t be read. So the number is only what Cmdr found so far, and more items may stay. “Up front” means before asking this question. Say it calmly: nothing is wrong. Keep the last sentence the same as in ui.toolAsk.pathWrite.leavesBehind.",
     "placeholders": {
@@ -698,7 +698,7 @@
       }
     }
   },
-  "ui.toolAsk.pathWrite.mayLeaveBehind": "Some items may stay where they are. Cmdr couldn’t check everything up front, and a move like this leaves private data, links, and code that runs by itself behind.",
+  "ui.toolAsk.pathWrite.mayLeaveBehind": "Some items may stay where they are. Cmdr couldn’t check everything up front, and a move like this leaves private data, links, and some code that runs by itself behind.",
   "@ui.toolAsk.pathWrite.mayLeaveBehind": {
     "description": "The same line as ui.toolAsk.pathWrite.leavesBehindMaybeMore, when Cmdr found nothing that stays in the part it looked at, and couldn’t look at the rest. So it doesn’t know whether anything will stay in the old place. Say it calmly: nothing is wrong. Name the three kinds the same way as in ui.toolAsk.pathWrite.leavesBehind."
   },

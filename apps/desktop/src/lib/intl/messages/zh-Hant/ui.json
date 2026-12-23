@@ -415,17 +415,17 @@
   "@ui.toolAsk.pathWrite.cautionLandsInAutostartInside": {
     "sourceHash": "ca92375"
   },
-  "ui.toolAsk.pathWrite.leavesBehind": "{more, plural, =0 {{first} 會留在原處。} other {{first} 和另外 {moreText} 個項目會留在原處。}}這樣的移動不會帶走私密資料、連結和會自行執行的程式碼。",
+  "ui.toolAsk.pathWrite.leavesBehind": "{more, plural, =0 {{first} 會留在原處。} other {{first} 和另外 {moreText} 個項目會留在原處。}}這樣的移動不會帶走私密資料、連結和部分會自行執行的程式碼。",
   "@ui.toolAsk.pathWrite.leavesBehind": {
-    "sourceHash": "ddd27f4"
+    "sourceHash": "914195e"
   },
-  "ui.toolAsk.pathWrite.leavesBehindMaybeMore": "{more, plural, =0 {{first} 會留在原處，可能還有其他項目。} other {{first} 和另外 {moreText} 個項目會留在原處，可能還有更多。}}Cmdr 沒能事先檢查所有內容。這樣的移動不會帶走私密資料、連結和會自行執行的程式碼。",
+  "ui.toolAsk.pathWrite.leavesBehindMaybeMore": "{more, plural, =0 {{first} 會留在原處，可能還有其他項目。} other {{first} 和另外 {moreText} 個項目會留在原處，可能還有更多。}}Cmdr 沒能事先檢查所有內容。這樣的移動不會帶走私密資料、連結和部分會自行執行的程式碼。",
   "@ui.toolAsk.pathWrite.leavesBehindMaybeMore": {
-    "sourceHash": "d096f14"
+    "sourceHash": "e1b9227"
   },
-  "ui.toolAsk.pathWrite.mayLeaveBehind": "有些項目可能會留在原處。Cmdr 沒能事先檢查所有內容，而這樣的移動不會帶走私密資料、連結和會自行執行的程式碼。",
+  "ui.toolAsk.pathWrite.mayLeaveBehind": "有些項目可能會留在原處。Cmdr 沒能事先檢查所有內容，而這樣的移動不會帶走私密資料、連結和部分會自行執行的程式碼。",
   "@ui.toolAsk.pathWrite.mayLeaveBehind": {
-    "sourceHash": "c60b273"
+    "sourceHash": "927afc0"
   },
   "ui.toolAsk.pathWrite.clashSkipNoMerge": "名稱在那裡已被佔用的資料夾或檔案會留在原處。",
   "@ui.toolAsk.pathWrite.clashSkipNoMerge": {

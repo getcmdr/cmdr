@@ -1387,9 +1387,9 @@
   "@fileOperations.cancelRollback.stoppedMovingBack": {
     "sourceHash": "f536342"
   },
-  "fileOperations.cancelRollback.moveAlreadyLanded": "Cmdr stoppade mitt i borttagningen av originalen, men allt Cmdr flyttade finns redan på målet och stannar där. {count, plural, one {Ett original ligger kvar på sin gamla plats, helt eller delvis.} other {{countText} original ligger kvar på sina gamla platser, helt eller delvis.}}",
+  "fileOperations.cancelRollback.moveAlreadyLanded": "Cmdr stoppade innan alla original hade tagits bort. Allt Cmdr flyttade finns på målet och stannar där. {count, plural, one {Ett original ligger kvar på sin gamla plats, helt eller delvis.} other {{countText} original ligger kvar på sina gamla platser, helt eller delvis.}}",
   "@fileOperations.cancelRollback.moveAlreadyLanded": {
-    "sourceHash": "bfbdd39"
+    "sourceHash": "fb35f64"
   },
   "fileOperations.cancelRollback.leftBehind": "Cmdr hoppar över allt som är osäkert, så det här blev kvar:",
   "@fileOperations.cancelRollback.leftBehind": {

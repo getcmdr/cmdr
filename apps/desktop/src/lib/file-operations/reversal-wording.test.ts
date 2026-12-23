@@ -252,6 +252,8 @@ describe('the running bar agrees with the question that raised it', () => {
 describe('reversalWindowClosed', () => {
   it('closes once a move is removing the originals: everything has landed and nothing can call it back', () => {
     expect(reversalWindowClosed('move', 'deleting')).toBe(true)
+    // A move into a zip.
+    expect(reversalWindowClosed('archiveEdit', 'deleting')).toBe(true)
   })
 
   it.each(['scanning', 'copying', 'flushing', 'rolling_back', null] as const)(

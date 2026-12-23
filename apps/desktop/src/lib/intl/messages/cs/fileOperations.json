@@ -1386,9 +1386,9 @@
   "@fileOperations.cancelRollback.stoppedMovingBack": {
     "sourceHash": "f536342"
   },
-  "fileOperations.cancelRollback.moveAlreadyLanded": "Cmdr se zastavil při odstraňování původních souborů, ale všechno, co přesunul, už je v cíli a zůstane tam. {count, plural, one {Jedna původní položka je pořád na svém místě, zcela nebo zčásti.} few {{countText} původní položky jsou pořád na svém místě, zcela nebo zčásti.} many {{countText} původní položky je pořád na svém místě, zcela nebo zčásti.} other {{countText} původních položek je pořád na svém místě, zcela nebo zčásti.}}",
+  "fileOperations.cancelRollback.moveAlreadyLanded": "Cmdr se zastavil dřív, než odstranil všechny původní soubory. Všechno, co přesunul, je v cíli a zůstane tam. {count, plural, one {Jedna původní položka je pořád na svém místě, zcela nebo zčásti.} few {{countText} původní položky jsou pořád na svém místě, zcela nebo zčásti.} many {{countText} původní položky je pořád na svém místě, zcela nebo zčásti.} other {{countText} původních položek je pořád na svém místě, zcela nebo zčásti.}}",
   "@fileOperations.cancelRollback.moveAlreadyLanded": {
-    "sourceHash": "bfbdd39"
+    "sourceHash": "fb35f64"
   },
   "fileOperations.cancelRollback.leftBehind": "Cmdr přeskočí vše, čím si není jistý, takže tyto položky zůstaly tam, kde jsou:",
   "@fileOperations.cancelRollback.leftBehind": {

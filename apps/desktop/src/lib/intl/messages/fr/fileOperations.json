@@ -1390,9 +1390,9 @@
   "@fileOperations.cancelRollback.stoppedMovingBack": {
     "sourceHash": "f536342"
   },
-  "fileOperations.cancelRollback.moveAlreadyLanded": "Cmdr s’est arrêté pendant la suppression des originaux, mais tout ce qu’il a déplacé est déjà arrivé à destination et y reste. {count, plural, one {Un original est toujours à sa place d’origine, en totalité ou en partie.} many {{countText} originaux sont toujours à leur place d’origine, en totalité ou en partie.} other {{countText} originaux sont toujours à leur place d’origine, en totalité ou en partie.}}",
+  "fileOperations.cancelRollback.moveAlreadyLanded": "Cmdr s’est arrêté avant d’avoir supprimé tous les originaux. Tout ce qu’il a déplacé est arrivé à destination et y reste. {count, plural, one {Un original est toujours à sa place d’origine, en totalité ou en partie.} many {{countText} originaux sont toujours à leur place d’origine, en totalité ou en partie.} other {{countText} originaux sont toujours à leur place d’origine, en totalité ou en partie.}}",
   "@fileOperations.cancelRollback.moveAlreadyLanded": {
-    "sourceHash": "bfbdd39"
+    "sourceHash": "fb35f64"
   },
   "fileOperations.cancelRollback.leftBehind": "Cmdr laisse de côté tout ce dont il n’est pas sûr, donc voici ce qui n’a pas bougé :",
   "@fileOperations.cancelRollback.leftBehind": {

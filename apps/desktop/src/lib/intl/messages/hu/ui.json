@@ -416,17 +416,17 @@
   "@ui.toolAsk.pathWrite.cautionLandsInAutostartInside": {
     "sourceHash": "ca92375"
   },
-  "ui.toolAsk.pathWrite.leavesBehind": "{more, plural, =0 {{first} a helyén marad.} one {{first} és még {moreText} elem a helyén marad.} other {{first} és még {moreText} elem a helyén marad.}} Az ilyen áthelyezés nem viszi magával a bizalmas adatokat, a linkeket és a magától elinduló kódot.",
+  "ui.toolAsk.pathWrite.leavesBehind": "{more, plural, =0 {{first} a helyén marad.} one {{first} és még {moreText} elem a helyén marad.} other {{first} és még {moreText} elem a helyén marad.}} Az ilyen áthelyezés nem viszi magával a bizalmas adatokat, a linkeket és a magától elinduló kód egy részét.",
   "@ui.toolAsk.pathWrite.leavesBehind": {
-    "sourceHash": "ddd27f4"
+    "sourceHash": "914195e"
   },
-  "ui.toolAsk.pathWrite.leavesBehindMaybeMore": "{more, plural, =0 {{first} a helyén marad, és lehet, hogy más is.} one {{first} és még {moreText} elem a helyén marad, és lehet, hogy más is.} other {{first} és még {moreText} elem a helyén marad, és lehet, hogy más is.}} A Cmdr nem tudott mindent előre ellenőrizni. Az ilyen áthelyezés nem viszi magával a bizalmas adatokat, a linkeket és a magától elinduló kódot.",
+  "ui.toolAsk.pathWrite.leavesBehindMaybeMore": "{more, plural, =0 {{first} a helyén marad, és lehet, hogy más is.} one {{first} és még {moreText} elem a helyén marad, és lehet, hogy más is.} other {{first} és még {moreText} elem a helyén marad, és lehet, hogy más is.}} A Cmdr nem tudott mindent előre ellenőrizni. Az ilyen áthelyezés nem viszi magával a bizalmas adatokat, a linkeket és a magától elinduló kód egy részét.",
   "@ui.toolAsk.pathWrite.leavesBehindMaybeMore": {
-    "sourceHash": "d096f14"
+    "sourceHash": "e1b9227"
   },
-  "ui.toolAsk.pathWrite.mayLeaveBehind": "Lehet, hogy néhány elem a helyén marad. A Cmdr nem tudott mindent előre ellenőrizni, és az ilyen áthelyezés nem viszi magával a bizalmas adatokat, a linkeket és a magától elinduló kódot.",
+  "ui.toolAsk.pathWrite.mayLeaveBehind": "Lehet, hogy néhány elem a helyén marad. A Cmdr nem tudott mindent előre ellenőrizni, és az ilyen áthelyezés nem viszi magával a bizalmas adatokat, a linkeket és a magától elinduló kód egy részét.",
   "@ui.toolAsk.pathWrite.mayLeaveBehind": {
-    "sourceHash": "c60b273"
+    "sourceHash": "927afc0"
   },
   "ui.toolAsk.pathWrite.clashSkipNoMerge": "Ha egy mappa vagy fájl neve ott már foglalt, az a helyén marad.",
   "@ui.toolAsk.pathWrite.clashSkipNoMerge": {

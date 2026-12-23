@@ -1387,9 +1387,9 @@
   "@fileOperations.cancelRollback.stoppedMovingBack": {
     "sourceHash": "f536342"
   },
-  "fileOperations.cancelRollback.moveAlreadyLanded": "O Cmdr parou enquanto apagava os originais, mas tudo o que ele moveu já está no destino e fica por lá. {count, plural, one {Um original continua onde estava, inteiro ou em parte.} many {{countText} originais continuam onde estavam, inteiros ou em parte.} other {{countText} originais continuam onde estavam, inteiros ou em parte.}}",
+  "fileOperations.cancelRollback.moveAlreadyLanded": "O Cmdr parou antes de apagar todos os originais. Tudo o que ele moveu está no destino e fica por lá. {count, plural, one {Um original continua onde estava, inteiro ou em parte.} many {{countText} originais continuam onde estavam, inteiros ou em parte.} other {{countText} originais continuam onde estavam, inteiros ou em parte.}}",
   "@fileOperations.cancelRollback.moveAlreadyLanded": {
-    "sourceHash": "bfbdd39"
+    "sourceHash": "fb35f64"
   },
   "fileOperations.cancelRollback.leftBehind": "O Cmdr pula tudo aquilo de que não tem certeza, então estes ficaram onde estão:",
   "@fileOperations.cancelRollback.leftBehind": {

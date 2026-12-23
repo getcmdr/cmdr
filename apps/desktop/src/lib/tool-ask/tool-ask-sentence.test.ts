@@ -211,7 +211,7 @@ describe('askSentence', () => {
     })
 
     describe('a move that copies leaves private data where it is (#2276)', () => {
-      const why = 'A move like this leaves private data, links, and code that runs by itself behind.'
+      const why = 'A move like this leaves private data, links, and some code that runs by itself behind.'
       const note = (first: string | null, more: number, mayBeMore: boolean) =>
         askSentence(pathWrite({ action: 'move', leavesBehind: { first, more, mayBeMore } })).notes?.[0]
 
@@ -235,7 +235,7 @@ describe('askSentence', () => {
 
       it('says some may stay when it found none in the part it looked at', () => {
         expect(note(null, 0, true)).toBe(
-          'Some items may stay where they are. Cmdr couldn’t check everything up front, and a move like this leaves private data, links, and code that runs by itself behind.',
+          'Some items may stay where they are. Cmdr couldn’t check everything up front, and a move like this leaves private data, links, and some code that runs by itself behind.',
         )
       })
 

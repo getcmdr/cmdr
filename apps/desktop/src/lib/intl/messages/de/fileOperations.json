@@ -1390,9 +1390,9 @@
   "@fileOperations.cancelRollback.stoppedMovingBack": {
     "sourceHash": "f536342"
   },
-  "fileOperations.cancelRollback.moveAlreadyLanded": "Cmdr hat beim Entfernen der Originale gestoppt, aber alles, was es bewegt hat, ist schon am Ziel und bleibt dort. {count, plural, one {Ein Original liegt noch ganz oder teilweise am alten Ort.} other {{countText} Originale liegen noch ganz oder teilweise am alten Ort.}}",
+  "fileOperations.cancelRollback.moveAlreadyLanded": "Cmdr hat gestoppt, bevor alle Originale entfernt waren. Alles, was es bewegt hat, ist am Ziel und bleibt dort. {count, plural, one {Ein Original liegt noch ganz oder teilweise am alten Ort.} other {{countText} Originale liegen noch ganz oder teilweise am alten Ort.}}",
   "@fileOperations.cancelRollback.moveAlreadyLanded": {
-    "sourceHash": "bfbdd39"
+    "sourceHash": "fb35f64"
   },
   "fileOperations.cancelRollback.leftBehind": "Cmdr überspringt alles, bei dem es sich nicht sicher ist. Das hier ist deshalb geblieben, wo es ist:",
   "@fileOperations.cancelRollback.leftBehind": {

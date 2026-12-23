@@ -14,6 +14,7 @@
 
 import type { LifecycleStatus, OpKind, RollbackSupport, WriteOperationPhase } from '#lib/ipc/bindings.js'
 import type { MessageKey } from '#lib/intl/keys.gen.js'
+import { isRemovingOriginals } from './op-kind'
 import { isReversalPhase } from './progress-readout'
 
 /**
@@ -151,12 +152,12 @@ export function rollbackBlockedTooltipKey(support: RollbackSupport): MessageKey 
  *
  * The `deleting` phase is the signal because it IS the sweep (`cross_fs.rs`'s
  * `delete_sources_after_move` opens it with an unthrottled 0-of-total tick, the same
- * one that retitles the dialog "Removing the originals…"). Only for a move: a delete
- * wears the phase too, and a copy's reversal deletes what it wrote whatever phase it
- * is in.
+ * one that retitles the dialog "Removing the originals…"). Only for a move, one into a
+ * zip included: a delete wears the phase too, and a copy's reversal deletes what it
+ * wrote whatever phase it is in.
  */
 export function reversalWindowClosed(kind: OpKind, phase: WriteOperationPhase | null): boolean {
-  return kind === 'move' && phase === 'deleting'
+  return isRemovingOriginals(kind, phase)
 }
 
 /** Why a live operation can't roll back right now. */

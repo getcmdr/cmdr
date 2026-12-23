@@ -58,19 +58,19 @@ export function createTransferRollback(inputs: TransferRollbackInputs): Transfer
    *
    *  - the operation's STRATEGY can't reverse at all (`rollbackSupport`, worded
    *    per reason: a move between volumes, one within a volume, a zip rewrite),
-   *  - or it could, and the moment has passed: a move between filesystems on its
-   *    source-deletion phase has already landed every file
-   *    (`../reversal-wording.ts`).
+   *  - or the moment has passed: a move on its source-deletion phase has already
+   *    landed every file (`../reversal-wording.ts`). It goes first, since every
+   *    move that copies ends there and only this one says what Cancel does by
+   *    then: a zip rewrite's reason still speaks of the archive as it was.
    *
    *  Either way the plain Cancel stays live and stays accurate, which is what
    *  every one of these tooltips points at. */
   const blockedTooltip = $derived.by(() => {
-    const support = inputs.rollbackSupport()
-    const strategyKey = support === null ? null : rollbackBlockedTooltipKey(support)
-    if (strategyKey !== null) return tString(strategyKey)
     if (reversalWindowClosed(inputs.opKind(), inputs.phase()))
       return tString('fileOperations.transferProgress.rollbackAlreadyLandedTooltip')
-    return null
+    const support = inputs.rollbackSupport()
+    const strategyKey = support === null ? null : rollbackBlockedTooltipKey(support)
+    return strategyKey === null ? null : tString(strategyKey)
   })
 
   return {

@@ -54,7 +54,7 @@
     import TransferRollbackControls from './TransferRollbackControls.svelte'
     import { createTransferRollback } from './transfer-rollback.svelte'
     import { conflictPolicyCaption } from './conflict-policy-labels'
-    import { opKindForTransferType } from '../op-kind'
+    import { isRemovingOriginals, opKindForTransferType } from '../op-kind'
     import { getMainWindowOperationRows } from '#lib/file-operations/queue/main-window-operations.svelte.js'
     import { hasOtherQueuedWork } from '#lib/file-operations/queue/queue-backlog.js'
     import { loadProgressDialogHeight, saveProgressDialogHeight } from '#lib/app-status-store.js'
@@ -719,8 +719,8 @@
             <!-- The start's one check of the selection (`crates/cmdr-operations/src/preflight.rs`),
                  with its own bar: n of the selected items. -->
             {tString('fileOperations.transferProgress.titlePreparing')}
-        {:else if isMove && phase === 'deleting'}
-            <!-- The closing stage of a move BETWEEN disks: the files are all at
+        {:else if isRemovingOriginals(opKind, phase)}
+            <!-- The closing stage of a move that copies first: the files are all at
                  the destination and the originals are going. It has its own bar
                  (over the top-level sources), so leaving the title on "Moving..."
                  would be the one phase whose name says nothing about what the

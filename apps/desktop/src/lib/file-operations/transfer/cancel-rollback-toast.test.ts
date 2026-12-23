@@ -479,9 +479,8 @@ describe('readCancelRollback', () => {
     })
   })
 
-  describe('a cross-filesystem move stopped while it was clearing the originals', () => {
-    // The whole copy is at the destination and durable by the time this phase
-    // starts, so there is no undo to run and none to report. Staying silent
+  describe('a move that copies first, stopped before all its originals were gone', () => {
+    // What it moved is at the destination and durable, so there is no undo to run and none to report. Staying silent
     // would leave a user who pressed Rollback thinking nothing had happened,
     // while some of their originals were already gone for good.
     const landed = { count: 200 }
@@ -490,7 +489,7 @@ describe('readCancelRollback', () => {
       const readout = readCancelRollback(rollback({ originalsStillInPlace: landed }), 'move')
       expect(readout).toEqual({
         headline:
-          'Cmdr stopped while removing the originals, but everything it moved is already at the destination ' +
+          'Cmdr stopped before all the originals were gone. Everything it moved is at the destination ' +
           'and stays there. 200 originals are still in place, in whole or in part.',
         leftBehind: null,
         reasons: [],
@@ -503,16 +502,19 @@ describe('readCancelRollback', () => {
     it('speaks of a single original in the singular, with no number', () => {
       const readout = readCancelRollback(rollback({ originalsStillInPlace: { count: 1 } }), 'move')
       expect(readout?.headline).toBe(
-        'Cmdr stopped while removing the originals, but everything it moved is already at the destination ' +
+        'Cmdr stopped before all the originals were gone. Everything it moved is at the destination ' +
           'and stays there. One original is still in place, in whole or in part.',
       )
     })
 
-    it('says plainly that a removal was under way, so the user knows some originals went', () => {
+    it('says plainly that originals were going, so the user knows some may be gone', () => {
       // The count alone would leave that to inference. The user needs to read
-      // it, without the line turning into a warning about something wrong.
+      // it, without the line turning into a warning about something wrong, and
+      // without a claim about WHEN it stopped: a move between volumes removes
+      // originals in batches while it still copies.
       const readout = readCancelRollback(rollback({ originalsStillInPlace: landed }), 'move')
-      expect(readout?.headline).toContain('removing the originals')
+      expect(readout?.headline).toContain('before all the originals were gone')
+      expect(readout?.headline).not.toContain('while')
       expect(readout?.level).toBe('info')
     })
 

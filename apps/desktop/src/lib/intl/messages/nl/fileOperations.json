@@ -1387,9 +1387,9 @@
   "@fileOperations.cancelRollback.stoppedMovingBack": {
     "sourceHash": "f536342"
   },
-  "fileOperations.cancelRollback.moveAlreadyLanded": "Cmdr is gestopt tijdens het verwijderen van de originelen, maar alles wat het heeft verplaatst, staat al op de bestemming en blijft daar. {count, plural, one {Eén origineel staat nog geheel of gedeeltelijk op de oude plek.} other {{countText} originelen staan nog geheel of gedeeltelijk op hun oude plek.}}",
+  "fileOperations.cancelRollback.moveAlreadyLanded": "Cmdr is gestopt voordat alle originelen waren verwijderd. Alles wat het heeft verplaatst, staat op de bestemming en blijft daar. {count, plural, one {Eén origineel staat nog geheel of gedeeltelijk op de oude plek.} other {{countText} originelen staan nog geheel of gedeeltelijk op hun oude plek.}}",
   "@fileOperations.cancelRollback.moveAlreadyLanded": {
-    "sourceHash": "bfbdd39"
+    "sourceHash": "fb35f64"
   },
   "fileOperations.cancelRollback.leftBehind": "Cmdr slaat alles over waar het niet zeker van is, dus deze zijn blijven staan:",
   "@fileOperations.cancelRollback.leftBehind": {

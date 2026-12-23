@@ -1383,9 +1383,9 @@
   "@fileOperations.cancelRollback.stoppedMovingBack": {
     "sourceHash": "f536342"
   },
-  "fileOperations.cancelRollback.moveAlreadyLanded": "Cmdr 在移除原文件的过程中停下了，但它移动过的文件都已经在目标位置了，会留在那里。{count, plural, other {还有 {countText} 个原始项目留在原处，可能是完整的，也可能只剩一部分。}}",
+  "fileOperations.cancelRollback.moveAlreadyLanded": "Cmdr 在移除完所有原文件之前停下了。它移动过的文件都已经在目标位置了，会留在那里。{count, plural, other {还有 {countText} 个原始项目留在原处，可能是完整的，也可能只剩一部分。}}",
   "@fileOperations.cancelRollback.moveAlreadyLanded": {
-    "sourceHash": "bfbdd39"
+    "sourceHash": "fb35f64"
   },
   "fileOperations.cancelRollback.leftBehind": "Cmdr 会跳过没有把握的部分，所以这些都保持了原样：",
   "@fileOperations.cancelRollback.leftBehind": {
