@@ -676,7 +676,7 @@
   "@fileOperations.transferProgress.titleReversalDeleting": {
     "sourceHash": "587f4a3"
   },
-  "fileOperations.transferProgress.titleReversalCheckingOriginals": "Đang kiểm tra xem các bản gốc còn ở đó không…",
+  "fileOperations.transferProgress.titleReversalCheckingOriginals": "Đang kiểm tra xem các bản gốc có còn ở đó không…",
   "@fileOperations.transferProgress.titleReversalCheckingOriginals": {
     "sourceHash": "b59198e"
   },
