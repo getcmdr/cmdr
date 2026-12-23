@@ -176,8 +176,8 @@ pub use super::transfer_tree::TransferTreeAncestor;
 // Wire vocabulary only a payload a test builds by hand, or an assertion
 // matches field by field, needs.
 pub use super::types::{
-    AppearedDuringMove, CancelRollback, LostMetadata, LostMetadataClass, MetadataLeftBehind, ProgressAxis,
-    RollbackSupport, SizeEstimate, SourcesGoneNext, TransferWaitReason, TrashRefusalKind,
+    AppearedDuringMove, ArchiveReadLimit, CancelRollback, LostMetadata, LostMetadataClass, MetadataLeftBehind,
+    ProgressAxis, RollbackSupport, SizeEstimate, SourcesGoneNext, TransferWaitReason, TrashRefusalKind,
 };
 
 // The backend suites (`operations_host/backend_suites/`): the volume engine's

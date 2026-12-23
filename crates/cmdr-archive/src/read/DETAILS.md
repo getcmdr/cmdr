@@ -167,6 +167,10 @@ parser holds before there is a tree, and the rest bound decoders:
   100,000 files, 8 s and over 1 GB near the limits, release build, 2026-12-23), so a count that's never under the tree's
   (`fits.rs::surely_fits`) lets a plan through first, in milliseconds. ❌ It never refuses one: only the reader's own
   pass does.
+- **An archive Compress made past these limits is counted, not parsed** (`count.rs`, `ArchiveVolume::count_entries`):
+  its directory is walked entry by entry with none of the caps above, a zip's in 1 MiB stretches and a 7z's as
+  `sevenz-rust2` reads it, under a memory limit its writer names. ❌ Only for an archive this app just wrote: with no
+  caps, a crafted one could take all memory.
 
 **A path is one shared string.** `Tree` keys its nodes, its child lists, and the format's handle map with one
 `Arc<str>`, and `ArchiveNode` (which owns its `name` and `path`) is built when a caller asks, so a node's path costs one

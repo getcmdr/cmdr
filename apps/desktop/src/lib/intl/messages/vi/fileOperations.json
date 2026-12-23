@@ -1112,6 +1112,46 @@
   "@fileOperations.lockedSources.heldToast": {
     "sourceHash": "4764e05"
   },
+  "fileOperations.unopenableArchive.title": "Vẫn tạo tệp nén này?",
+  "@fileOperations.unopenableArchive.title": {
+    "sourceHash": "68d1fbf"
+  },
+  "fileOperations.unopenableArchive.message": "Cmdr sẽ không mở được tệp nén này sau khi tạo, nhưng ứng dụng khác có thể mở được.",
+  "@fileOperations.unopenableArchive.message": {
+    "sourceHash": "7b3b6b5"
+  },
+  "fileOperations.unopenableArchive.items": "Tệp nén sẽ chứa từ {maxText} mục trở lên, tính cả thư mục.",
+  "@fileOperations.unopenableArchive.items": {
+    "sourceHash": "4d03bf8"
+  },
+  "fileOperations.unopenableArchive.pathBytes": "Các đường dẫn trong đó (thư mục và tên) cộng lại sẽ vượt quá khoảng {maxText}.",
+  "@fileOperations.unopenableArchive.pathBytes": {
+    "sourceHash": "9302347"
+  },
+  "fileOperations.unopenableArchive.listMemory": "Để liệt kê nội dung của tệp 7z này sẽ cần hơn khoảng {maxText} bộ nhớ.",
+  "@fileOperations.unopenableArchive.listMemory": {
+    "sourceHash": "6bf6405"
+  },
+  "fileOperations.unopenableArchive.zipOpens": "Cmdr mở được tệp zip chứa cùng các mục này.",
+  "@fileOperations.unopenableArchive.zipOpens": {
+    "sourceHash": "551cd38"
+  },
+  "fileOperations.unopenableArchive.originalsStay": "Nếu bạn vẫn tạo, các bản gốc sẽ nằm nguyên chỗ cũ. Cmdr chỉ xóa chúng sau khi đã đọc lại toàn bộ tệp nén.",
+  "@fileOperations.unopenableArchive.originalsStay": {
+    "sourceHash": "63b102f"
+  },
+  "fileOperations.unopenableArchive.makeZip": "Tạo tệp zip",
+  "@fileOperations.unopenableArchive.makeZip": {
+    "sourceHash": "fe7f06b"
+  },
+  "fileOperations.unopenableArchive.makeAnyway": "Vẫn tạo",
+  "@fileOperations.unopenableArchive.makeAnyway": {
+    "sourceHash": "6031cab"
+  },
+  "fileOperations.unopenableArchive.heldToast": "Một lần nén có câu hỏi cho bạn về tệp nén của nó. Bạn sẽ thấy câu hỏi ngay khi hộp thoại đang mở đóng lại.",
+  "@fileOperations.unopenableArchive.heldToast": {
+    "sourceHash": "d995e22"
+  },
   "fileOperations.transferProgress.progressBytes": "Byte",
   "@fileOperations.transferProgress.progressBytes": {
     "sourceHash": "4d80003"
@@ -1244,6 +1284,10 @@
   "fileOperations.compressMove.keptNotConfirmed": "Các bản gốc vẫn nằm nguyên chỗ cũ: Cmdr chưa xác nhận được là tệp nén đã nằm an toàn trên ổ đĩa.",
   "@fileOperations.compressMove.keptNotConfirmed": {
     "sourceHash": "f1358e4"
+  },
+  "fileOperations.compressMove.keptCannotOpen": "Các bản gốc vẫn nằm nguyên chỗ cũ: Cmdr không mở được tệp nén để kiểm tra xem đã đủ mọi thứ chưa.",
+  "@fileOperations.compressMove.keptCannotOpen": {
+    "sourceHash": "924c3d0"
   },
   "fileOperations.backgroundStart.background": "Chạy nền",
   "@fileOperations.backgroundStart.background": {

@@ -171,6 +171,10 @@
   "@fileOperations.transferProgress.rollbackTooltipStopAndMoveBack": {
     "sourceHash": "3c227c1"
   },
+  "fileOperations.compressMove.keptCannotOpen": "Los originales se quedaron donde estaban: Cmdr no puede abrir el archivo comprimido para comprobar que esté todo.",
+  "@fileOperations.compressMove.keptCannotOpen": {
+    "sourceHash": "671ebf2"
+  },
   "fileOperations.transferProgress.rowsStillSettlingToast": "La lista de aquí todavía se está actualizando, así que no empezó nada. Inténtalo de nuevo en un momento.",
   "@fileOperations.transferProgress.rowsStillSettlingToast": {
     "sourceHash": "d22b221"

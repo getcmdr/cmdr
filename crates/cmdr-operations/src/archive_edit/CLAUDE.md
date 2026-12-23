@@ -6,14 +6,14 @@ are temp+rename rewrites. Up: `../../CLAUDE.md`; mutation: `crates/cmdr-archive/
 ## Module map
 
 - `routing.rs`: inner-path helpers, the write guard, and duplicate pre-check.
-- `driver.rs`: managed lifecycle and delete routing. `engine.rs`: local/remote dispatch; `remote.rs`: pull, apply,
-  upload, swap; `remote_tail.rs`: an add's tail-only upload; `outage_wait.rs`: their outage wait. `edit_error.rs`:
-  shared error leaf. `conflicts.rs`: archive-index resolution.
+- `driver.rs`: managed lifecycle and delete routing. `engine.rs`: dispatch; `remote.rs`: pull, apply, upload, swap;
+  `remote_tail.rs`: an add's tail-only upload; `outage_wait.rs`: their outage wait. `edit_error.rs`: shared error leaf.
+  `conflicts.rs`: archive-index resolution.
 - Per-shape routes: `copy_into.rs` (transfer routing, plus the remote-source pull), `move_out.rs`, `own_archive.rs` (out
   onto its own archive: refused), and `compress.rs`. Fresh creation: `fresh_plan.rs` (sources/identity, `left_out.rs`),
   `fresh_compress.rs` (driver), `fresh_zip.rs` / `fresh_7z.rs` (producers), `fresh_pipeline.rs` (run, join),
-  `fresh_publish.rs` (publish, settle), `fresh_rows.rs` (tree rows), and `fresh_validate.rs` (pre-publish checks).
-  Create and rename routes: `../create.rs` and `../rename.rs`.
+  `fresh_publish.rs` (publish, settle), `fresh_rows.rs` (tree rows), `fresh_validate.rs` (checks), `fresh_openable.rs`
+  (too big). Create, rename: `../create.rs`, `../rename.rs`.
 
 ## Must-knows
 
@@ -29,10 +29,10 @@ are temp+rename rewrites. Up: `../../CLAUDE.md`; mutation: `crates/cmdr-archive/
 - **Routing detection must be PARENT-AWARE**: the seams call the async `OperationVolumes::path_is_inside_archive` /
   `path_crosses_archive_boundary`, ❌ never the sync `std::fs`-only predicates (FALSE for an `smb://` / `mtp://` path).
 - **Fresh compression is seedless and publish-last**: reserve source + destination lanes, stream into a tracked stage,
-  reconcile writer/producer/stat counts, parse it through `ArchiveVolume`, then publish. Local, SMB, SFTP, and ADB
-  generate direct; WebDAV, MTP, and 7z spool. DETAILS § Compress.
-- **Fresh-source name collisions honor the requested policy inside the registered op**: Stop prompts through its
-  conflict slot; every other policy keeps its ordinary meaning.
+  reconcile writer/producer/stat counts, parse it through `ArchiveVolume`, then publish. One too big for Cmdr to open is
+  asked about first and ❗ keeps every original. Local, SMB, SFTP, and ADB generate direct; WebDAV, MTP, and 7z spool.
+  DETAILS § Compress.
+- **Fresh-source name collisions honor the requested policy inside the registered op**; Stop prompts.
 - **`fresh_zip`: EOF is never success** on either queue (`Complete` in, `End` out); join off the async runtime. ONE
   cancellation source (a child of `backend_cancel`) reaches producer, feed, stream, and write callback (`Break`). ❌
   Never race a write against it.
@@ -46,8 +46,7 @@ are temp+rename rewrites. Up: `../../CLAUDE.md`; mutation: `crates/cmdr-archive/
   suppresses a move's source deletion and counts in `skipped_count` (`files_skipped`).
 - **Conflicts are planned INSIDE the op**, against the working copy `run_managed_edit` hands the closure (a remote
   edit's is the pull). Stop-mode prompts per FILE (dirs merge silently), storing the sender BEFORE the emit.
-- **The terminal `files_processed` is `MutationProgress::entries_changed`**, ❌ not `entries_total`: deleting one of
-  three entries reports 1.
+- **The terminal `files_processed` is `MutationProgress::entries_changed`**, ❌ not `entries_total`.
 - **The level rides `CompressSettings` (fresh) or the `Changeset` (existing)**; `None` is six. **So does a compress
   password, ❌ never `VolumeCopyConfig`** (retry recipes clone it), ❌ nor a `{:?}` of `zip`'s `FileOptions`.
 

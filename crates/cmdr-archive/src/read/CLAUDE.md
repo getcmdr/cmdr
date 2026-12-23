@@ -10,8 +10,8 @@ the `Volume` trait, capability flags, and any write path.
 ## Module map
 
 - `index.rs`: `ArchiveIndex` (tree + query surface), `ArchiveNode`, the generic `build_index<H>` seam, and `EntryStore`,
-  the per-format dispatcher. `fits.rs`: would a plan open? `raw.rs`: the parser contract, caps. Nothing imports back
-  from `index` (DETAILS § Layering).
+  the per-format dispatcher. `fits.rs`: would a plan open? `count.rs`: entries without a tree. `raw.rs`: the parser
+  contract, caps. Nothing imports back from `index` (DETAILS § Layering).
 - `format.rs`: `open_decoder` (every codec), plus a re-export of the naming vocabulary (`ArchiveFormat`,
   `format_for_name`), which lives in `crates/cmdr-fs/src/archive_format.rs` because `FileEntry.is_archive` reads it.
 - `zip.rs` / `tar.rs` / `sevenz.rs` / `compressed.rs` (a bare `.gz` as a one-file folder) / `lha.rs` / `cab.rs`: per-
@@ -30,7 +30,7 @@ the `Volume` trait, capability flags, and any write path.
 - **Zip Slip: `sanitize_entry_name` is the single choke point every entry passes before entering the tree; don't bypass
   it.** No `Accepted` inner path escapes its root. Don't swap in rc-zip's coarser `Entry::sanitized_name`.
 - **Format is decided by NAME SUFFIX (`format_for_name`), then confirmed by per-format magic (in `../boundary.rs`).**
-  Longest-suffix wins: `.tar.gz` is a gzip tar, a bare `.gz` a one-file folder.
+  Longest suffix wins: `.tar.gz` is a gzip tar.
 - **We drive rc-zip's sans-IO fsm, NOT `rc-zip-tokio`** (it decompresses on the executor).
 - **Decompression runs on the passed `Runtime`'s blocking pool**, ❌ never an ambient `spawn_blocking`; reads are
   chunked, never whole-entry buffered.

@@ -8,8 +8,9 @@ use crate::operations_host::{
 use cmdr_operations::{
     ConflictId, ConflictResolution, ConflictResolutionOutcome, LockedSourcesAnswer, LockedSourcesAnswerOutcome,
     MUTATION_REPLY_DEADLINE, MutationError, MutationReply, MutationSettled, OperationEventSink, ScanPreviewPurpose,
-    ScanPreviewRefusal, ScanPreviewStartResult, SourcesGoneAnswerOutcome, TrashRoutingAnswer, WriteOperationConfig,
-    WriteOperationError, WriteOperationStartResult, reply_within, trash_routing_for_selection,
+    ScanPreviewRefusal, ScanPreviewStartResult, SourcesGoneAnswerOutcome, TrashRoutingAnswer, UnopenableArchiveAnswer,
+    UnopenableArchiveAnswerOutcome, WriteOperationConfig, WriteOperationError, WriteOperationStartResult, reply_within,
+    trash_routing_for_selection,
 };
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -393,6 +394,22 @@ pub fn continue_without_gone_sources(operation_id: String) -> SourcesGoneAnswerO
 pub fn answer_locked_sources(operation_id: String, answer: LockedSourcesAnswer) -> LockedSourcesAnswerOutcome {
     operations().map_or(LockedSourcesAnswerOutcome::UnknownOperation, |engine| {
         engine.answer_locked_sources(&OperationId::from_wire(operation_id), answer)
+    })
+}
+
+/// Answers a compress that asked, through `write-unopenable-archive`, whether to
+/// make an archive Cmdr couldn't open afterwards: Make it anyway, or a zip instead
+/// where the question offered one. Cancelling instead is the ordinary
+/// `cancel_operation`. The outcome says whether this answer is the one that
+/// reached it.
+#[tauri::command]
+#[specta::specta]
+pub fn answer_unopenable_archive(
+    operation_id: String,
+    answer: UnopenableArchiveAnswer,
+) -> UnopenableArchiveAnswerOutcome {
+    operations().map_or(UnopenableArchiveAnswerOutcome::UnknownOperation, |engine| {
+        engine.answer_unopenable_archive(&OperationId::from_wire(operation_id), answer)
     })
 }
 

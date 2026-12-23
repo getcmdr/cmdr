@@ -19,7 +19,7 @@ use serde::{Deserialize, Serialize};
 use cmdr_operation_log::rollback::SkipBreakdown;
 
 use super::{
-    AttributeSkips, CompareVolumes, ConflictId, KnownSize, LeftOutOfArchive, OperationSnapshot, ProgressAxis,
+    AskedAboutArchive, AttributeSkips, CompareVolumes, ConflictId, KnownSize, LeftOutOfArchive, OperationSnapshot, ProgressAxis,
     RecoveredOriginal, SkipReasonCount, StagedLeftovers, TopLevelSkipped, TransferActivity, TrashRefusalKind,
     WriteOperationError, WriteOperationPhase, WriteOperationType,
 };
@@ -214,6 +214,10 @@ pub struct WriteCompleteEvent {
     /// case, means no reason came up.
     #[serde(default)]
     pub skip_reasons: Vec<SkipReasonCount>,
+    /// What came of a compress that asked about an archive Cmdr couldn't open. `None`, the
+    /// ordinary case and every other operation's, means it never asked. See [`AskedAboutArchive`].
+    #[serde(default)]
+    pub asked_about_archive: Option<AskedAboutArchive>,
 }
 
 impl WriteCompleteEvent {
@@ -249,6 +253,7 @@ impl WriteCompleteEvent {
             attribute_skips: None,
             left_out: None,
             skip_reasons: Vec::new(),
+            asked_about_archive: None,
         }
     }
 }

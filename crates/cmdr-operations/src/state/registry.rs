@@ -122,6 +122,7 @@ impl WriteOperationRegistry {
                 state.conflict_slot.abandon();
                 state.sources_gone.abandon();
                 state.locked_sources.abandon();
+                state.unopenable_archive.abandon();
                 // Wake a paused, parked op so teardown's cancel is observed.
                 state.pause_gate.wake();
             }

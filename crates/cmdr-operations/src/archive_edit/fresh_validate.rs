@@ -1,6 +1,6 @@
 //! Structural validation of a staged fresh ZIP before it may be published:
 //! the three byte counts agree, and the archive reads back as exactly the
-//! planned tree.
+//! planned tree, or holds as many entries when it's too big to list.
 
 use cmdr_fs::app_path::{AppPath, PathArithmetic};
 use std::collections::{BTreeSet, HashMap};
@@ -168,6 +168,21 @@ pub(super) fn check_readable_size(
     Ok(())
 }
 
+/// What a finished archive has to turn out to be before it's published.
+#[derive(Clone, Copy)]
+pub(super) enum ReadsBackAs<'a> {
+    /// This tree, as Cmdr's reader lists it.
+    Tree(&'a ExpectedIndex),
+    /// This many entries, for an archive Cmdr's reader won't list for its size, which the person
+    /// wanted all the same. Less thorough: another name in the right number goes unnoticed. An
+    /// archive that was cut short doesn't.
+    EntryCount {
+        entries: u64,
+        /// What reading a 7z's header may take.
+        sevenz_memory_kib: usize,
+    },
+}
+
 /// Refuses `archive` when its drive would open the folder it goes into under another name, which
 /// puts the archive in the wrong one (`refused_destination.rs`).
 pub(super) async fn refuse_unholdable_folder_of(
@@ -253,7 +268,7 @@ pub(super) async fn validate_stage(
     path: &AppPath,
     writer_bytes: u64,
     producer_bytes: u64,
-    expected: &ExpectedIndex,
+    expected: ReadsBackAs<'_>,
     read_back: ReadBack<'_>,
 ) -> Result<(), StepError> {
     let meta = volume
@@ -282,8 +297,23 @@ pub(super) async fn validate_stage(
     if let Some(password) = read_back.password {
         archive.set_password(password.to_string());
     }
-    let index = archive.index().await.map_err(|error| unreadable(path, error))?;
-    if expected.quarantined > 0 || ExpectedIndex::of_index(&index) != *expected {
+    let as_planned = match expected {
+        ReadsBackAs::Tree(expected) => {
+            let index = archive.index().await.map_err(|error| unreadable(path, error))?;
+            expected.quarantined == 0 && ExpectedIndex::of_index(&index) == *expected
+        }
+        ReadsBackAs::EntryCount {
+            entries,
+            sevenz_memory_kib,
+        } => {
+            let counted = archive
+                .count_entries(sevenz_memory_kib)
+                .await
+                .map_err(|error| unreadable(path, error))?;
+            counted == entries
+        }
+    };
+    if !as_planned {
         return Err(StepError::Ended(EditError::Op(WriteOperationError::WriteError {
             path: failed_path_text(path),
             message: "the staged archive did not read back as the planned entries".into(),

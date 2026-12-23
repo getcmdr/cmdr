@@ -159,6 +159,7 @@ fn every_write_event_name_matches_the_generated_bindings() {
         (wire::WRITE_SOURCE_ITEMS_DONE, "WriteSourceItemsDoneEvent"),
         (wire::WRITE_SOURCES_GONE, "WriteSourcesGoneEvent"),
         (wire::WRITE_LOCKED_SOURCES, "WriteLockedSourcesEvent"),
+        (wire::WRITE_UNOPENABLE_ARCHIVE, "WriteUnopenableArchiveEvent"),
         (wire::SCAN_PROGRESS, "ScanProgressEvent"),
         (wire::SCAN_CONFLICT, "ConflictInfo"),
         (wire::DRY_RUN_COMPLETE, "DryRunResult"),

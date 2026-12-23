@@ -51,7 +51,9 @@ Umbrella-level files:
   asks when some of its sources left while it waited (§ "Sources that left while an operation queued").
 - `locked-sources.svelte.ts` + `LockedSourcesPrompt.svelte` + `LockedSourcesDialog.svelte`: the question a move asks,
   before any byte moves, when some of what it moves is Locked (§ "Locked items in a move").
-- `parked-question.svelte.ts`: what both of those hosts build on: one question per operation, one on screen at a time,
+- `unopenable-archive.svelte.ts` + `UnopenableArchivePrompt.svelte` + `UnopenableArchiveDialog.svelte`: the question a
+  compress asks, before it packs anything, when Cmdr couldn't open its archive (§ "An archive Cmdr couldn't open").
+- `parked-question.svelte.ts`: what those three hosts build on: one question per operation, one on screen at a time,
   held while the window is busy, an answer that never landed leaving it up, and the reconcile against live rows.
 - `RollbackConfirmDialog.svelte` + `reversal-wording.ts`: the question every Rollback goes through, the typed variant
   that decides what it says, and the same variant's catalog keys for the running bar (§ below).
@@ -446,6 +448,26 @@ half (what counts, when it asks, what each answer does): `crates/cmdr-operations
   (`transfer/transfer-complete-toast.ts`).
 
 Pinned by `locked-sources.svelte.test.ts` and `LockedSourcesDialog.svelte.test.ts`.
+
+## An archive Cmdr couldn't open
+
+`unopenable-archive.svelte.ts` is the main window's host for `write-unopenable-archive` (#2306): a person's compress
+would run past a limit of Cmdr's own archive reader, and waits before it packs anything. Backend half (the limits, what
+each answer does, why the originals stay): `crates/cmdr-operations/src/archive_edit/DETAILS.md` § "An archive Cmdr
+couldn't open".
+
+- **The question** says that Cmdr couldn't open the archive though other apps may, which limit it is, as a round number
+  in the person's units (`formatWholeByteSize`), and with "Move into the archive" on, that the originals stay. Make it
+  anyway and Make a zip (only when `canMakeZip`) go through `answerUnopenableArchive`; Cancel, the ×, and Escape are the
+  ordinary `cancelOperation`.
+- **The safe answer is the default button**: Make a zip where it's offered (Cmdr can open it, and it replaces nothing),
+  else Cancel. Unlike the Locked question it may take Return and Escape: neither can cost a file, since nothing was
+  packed yet. It does open on its own, so it passes `opensOnItsOwn`.
+- **When it asks** is the Locked question's rule: behind any dialog but the compress's own progress dialog.
+- **The end says it again** (`transfer/asked-about-archive.ts`, off `askedAboutArchive` on `write-complete`): the
+  completion toast and the done state, and a compress that ran in the background too, which is otherwise quiet.
+
+Pinned by `unopenable-archive.svelte.test.ts` and `UnopenableArchiveDialog.svelte.test.ts`.
 
 ## Letter keys on decision prompts
 

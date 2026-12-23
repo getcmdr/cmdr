@@ -1116,6 +1116,46 @@
   "@fileOperations.lockedSources.heldToast": {
     "sourceHash": "4764e05"
   },
+  "fileOperations.unopenableArchive.title": "Créer quand même cette archive ?",
+  "@fileOperations.unopenableArchive.title": {
+    "sourceHash": "68d1fbf"
+  },
+  "fileOperations.unopenableArchive.message": "Cmdr ne pourrait pas ouvrir cette archive par la suite, mais d’autres apps le pourraient peut-être.",
+  "@fileOperations.unopenableArchive.message": {
+    "sourceHash": "7b3b6b5"
+  },
+  "fileOperations.unopenableArchive.items": "Elle contiendrait {maxText} éléments ou plus, dossiers compris.",
+  "@fileOperations.unopenableArchive.items": {
+    "sourceHash": "4d03bf8"
+  },
+  "fileOperations.unopenableArchive.pathBytes": "Les chemins qu’elle contient (dossiers et noms) totaliseraient plus de {maxText} environ.",
+  "@fileOperations.unopenableArchive.pathBytes": {
+    "sourceHash": "9302347"
+  },
+  "fileOperations.unopenableArchive.listMemory": "Lister le contenu de cette archive 7z demanderait plus de {maxText} de mémoire environ.",
+  "@fileOperations.unopenableArchive.listMemory": {
+    "sourceHash": "6bf6405"
+  },
+  "fileOperations.unopenableArchive.zipOpens": "Cmdr pourrait ouvrir un zip contenant les mêmes éléments.",
+  "@fileOperations.unopenableArchive.zipOpens": {
+    "sourceHash": "551cd38"
+  },
+  "fileOperations.unopenableArchive.originalsStay": "Si vous la créez quand même, les originaux restent à leur place. Cmdr ne les supprime qu’après avoir relu toute l’archive.",
+  "@fileOperations.unopenableArchive.originalsStay": {
+    "sourceHash": "63b102f"
+  },
+  "fileOperations.unopenableArchive.makeZip": "Créer un zip",
+  "@fileOperations.unopenableArchive.makeZip": {
+    "sourceHash": "fe7f06b"
+  },
+  "fileOperations.unopenableArchive.makeAnyway": "Créer quand même",
+  "@fileOperations.unopenableArchive.makeAnyway": {
+    "sourceHash": "6031cab"
+  },
+  "fileOperations.unopenableArchive.heldToast": "Une compression a une question pour vous au sujet de son archive. Vous la verrez dès que la boîte de dialogue ouverte sera fermée.",
+  "@fileOperations.unopenableArchive.heldToast": {
+    "sourceHash": "d995e22"
+  },
   "fileOperations.transferProgress.progressBytes": "Octets",
   "@fileOperations.transferProgress.progressBytes": {
     "sourceHash": "4d80003"
@@ -1249,6 +1289,10 @@
   "fileOperations.compressMove.keptNotConfirmed": "Les originaux sont restés à leur place : Cmdr n’a pas pu confirmer que l’archive est bien enregistrée sur le disque.",
   "@fileOperations.compressMove.keptNotConfirmed": {
     "sourceHash": "f1358e4"
+  },
+  "fileOperations.compressMove.keptCannotOpen": "Les originaux sont restés à leur place : Cmdr ne peut pas ouvrir l’archive pour vérifier que tout y est.",
+  "@fileOperations.compressMove.keptCannotOpen": {
+    "sourceHash": "924c3d0"
   },
   "fileOperations.backgroundStart.background": "En arrière-plan",
   "@fileOperations.backgroundStart.background": {

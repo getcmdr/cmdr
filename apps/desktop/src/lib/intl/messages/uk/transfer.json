@@ -31,6 +31,14 @@
   "@transfer.compress.leftOutWhy": {
     "sourceHash": "7c660aa"
   },
+  "transfer.compress.madeAnyway": "Cmdr не може відкрити цей архів, але інші програми, можливо, зможуть.",
+  "@transfer.compress.madeAnyway": {
+    "sourceHash": "7dcf90e"
+  },
+  "transfer.compress.madeZip": "Це zip-архів: {name}.",
+  "@transfer.compress.madeZip": {
+    "sourceHash": "840d8f5"
+  },
   "transfer.movedPhrase": "{kind, select, both {{filesText} {files, plural, one {файл} few {файли} many {файлів} other {файлу}} і {foldersText} {folders, plural, one {папку} few {папки} many {папок} other {папки}}} foldersOnly {{foldersText} {folders, plural, one {папку} few {папки} many {папок} other {папки}}} other {{filesText} {files, plural, one {файл} few {файли} many {файлів} other {файлу}}}}",
   "@transfer.movedPhrase": {
     "sourceHash": "e43d866"

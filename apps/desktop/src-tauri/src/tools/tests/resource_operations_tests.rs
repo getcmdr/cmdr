@@ -2,10 +2,11 @@
 //! join of registry membership/status and the live progress cache).
 
 use crate::tools::resources::operations::{OperationRow, build_operations_yaml};
-use cmdr_operations::testing::{SourcesGoneNext, TransferWaitReason};
+use cmdr_operations::testing::{ArchiveReadLimit, SourcesGoneNext, TransferWaitReason};
 use cmdr_operations::{
     ConflictId, KnownSize, LifecycleStatus, OperationSnapshot, OperationStatus, TransferActivity, WriteConflictEvent,
     WriteLockedSourcesEvent, WriteOperationError, WriteOperationPhase, WriteOperationType, WriteSourcesGoneEvent,
+    WriteUnopenableArchiveEvent,
 };
 
 fn clash(conflict_id: u64, destination_size: Option<KnownSize>) -> WriteConflictEvent {
@@ -107,6 +108,7 @@ fn running_op_shows_status_progress_speed_and_eta() {
         tree: None,
         pending_sources_gone: None,
         pending_locked_sources: None,
+        pending_unopenable_archive: None,
     }];
     let yaml = build_operations_yaml(&rows, 14_000);
     assert!(yaml.contains("- operationId: op-1"), "yaml: {yaml}");
@@ -142,6 +144,7 @@ fn a_size_estimate_reads_as_the_bytes_written_and_says_so() {
         tree: None,
         pending_sources_gone: None,
         pending_locked_sources: None,
+        pending_unopenable_archive: None,
     };
     let yaml = build_operations_yaml(&[row(live.clone())], 14_000);
     assert!(
@@ -192,6 +195,7 @@ fn operation_summaries_and_current_file_render_verbatim() {
             tree: None,
             pending_sources_gone: None,
             pending_locked_sources: None,
+            pending_unopenable_archive: None,
         }],
         10_500,
     );
@@ -222,6 +226,7 @@ fn paused_op_keeps_its_progress_but_reports_paused() {
         tree: None,
         pending_sources_gone: None,
         pending_locked_sources: None,
+        pending_unopenable_archive: None,
     }];
     let yaml = build_operations_yaml(&rows, 12_000);
     assert!(yaml.contains("- operationId: op-2"), "yaml: {yaml}");
@@ -239,6 +244,7 @@ fn queued_op_has_status_but_no_progress_fields() {
         tree: None,
         pending_sources_gone: None,
         pending_locked_sources: None,
+        pending_unopenable_archive: None,
     }];
     let yaml = build_operations_yaml(&rows, 12_000);
     assert!(yaml.contains("- operationId: op-3"), "yaml: {yaml}");
@@ -261,6 +267,7 @@ fn a_running_paused_queued_mix_renders_every_row() {
             tree: None,
             pending_sources_gone: None,
             pending_locked_sources: None,
+            pending_unopenable_archive: None,
         },
         OperationRow {
             snapshot: snapshot("op-pause", LifecycleStatus::Paused),
@@ -269,6 +276,7 @@ fn a_running_paused_queued_mix_renders_every_row() {
             tree: None,
             pending_sources_gone: None,
             pending_locked_sources: None,
+            pending_unopenable_archive: None,
         },
         OperationRow {
             snapshot: snapshot("op-queue", LifecycleStatus::Queued),
@@ -277,6 +285,7 @@ fn a_running_paused_queued_mix_renders_every_row() {
             tree: None,
             pending_sources_gone: None,
             pending_locked_sources: None,
+            pending_unopenable_archive: None,
         },
     ];
     let yaml = build_operations_yaml(&rows, 12_000);
@@ -302,6 +311,7 @@ fn an_operation_parked_on_a_clash_says_which_clash_and_how_to_answer_it() {
         tree: None,
         pending_sources_gone: None,
         pending_locked_sources: None,
+        pending_unopenable_archive: None,
     }];
     let yaml = build_operations_yaml(&rows, 12_000);
     assert!(yaml.contains("pendingConflict:"), "yaml: {yaml}");
@@ -330,6 +340,7 @@ fn a_look_alike_clash_says_the_names_only_look_the_same() {
         tree: None,
         pending_sources_gone: None,
         pending_locked_sources: None,
+        pending_unopenable_archive: None,
     }];
     let yaml = build_operations_yaml(&rows, 12_000);
     assert!(yaml.contains("destinationIsLookAlike: true"), "yaml: {yaml}");
@@ -348,6 +359,7 @@ fn a_refused_name_says_so_and_how_to_answer_it() {
         tree: None,
         pending_sources_gone: None,
         pending_locked_sources: None,
+        pending_unopenable_archive: None,
     }];
     let yaml = build_operations_yaml(&rows, 12_000);
     assert!(yaml.contains("refusedName: tooLong"), "yaml: {yaml}");
@@ -366,6 +378,7 @@ fn a_size_the_backend_could_not_read_says_unknown_rather_than_zero() {
         tree: None,
         pending_sources_gone: None,
         pending_locked_sources: None,
+        pending_unopenable_archive: None,
     }];
     let yaml = build_operations_yaml(&rows, 12_000);
     assert!(yaml.contains("destinationSize: unknown"), "yaml: {yaml}");
@@ -383,6 +396,7 @@ fn a_partly_counted_folder_size_reads_as_a_floor() {
         tree: None,
         pending_sources_gone: None,
         pending_locked_sources: None,
+        pending_unopenable_archive: None,
     }];
     let yaml = build_operations_yaml(&rows, 12_000);
     assert!(yaml.contains("destinationSize: ≥"), "yaml: {yaml}");
@@ -407,6 +421,7 @@ fn a_queued_operation_asking_about_sources_that_left_says_how_many_and_how_to_an
             next: SourcesGoneNext::AwaitingAnswer,
         }),
         pending_locked_sources: None,
+        pending_unopenable_archive: None,
     }];
     let yaml = build_operations_yaml(&rows, 12_000);
     assert!(yaml.contains("pendingSourcesGone:"), "yaml: {yaml}");
@@ -433,6 +448,7 @@ fn a_move_asking_about_locked_items_says_how_many_and_how_to_answer() {
             locked_count: 3,
             locked_sample: vec!["/src/contract.pdf".to_string()],
         }),
+        pending_unopenable_archive: None,
     }];
     let yaml = build_operations_yaml(&rows, 12_000);
     assert!(yaml.contains("pendingLockedSources:"), "yaml: {yaml}");
@@ -442,6 +458,35 @@ fn a_move_asking_about_locked_items_says_how_many_and_how_to_answer() {
         yaml.contains("queue_move_locked") && yaml.contains("skip_locked"),
         "yaml: {yaml}"
     );
+}
+
+#[test]
+fn a_compress_asking_about_its_archive_says_only_the_person_can_answer() {
+    let rows = vec![OperationRow {
+        snapshot: snapshot("op-1", LifecycleStatus::Running),
+        progress: None,
+        pending_conflict: None,
+        tree: None,
+        pending_sources_gone: None,
+        pending_locked_sources: None,
+        pending_unopenable_archive: Some(WriteUnopenableArchiveEvent {
+            operation_id: "op-1".to_string(),
+            operation_type: WriteOperationType::Compress,
+            archive_path: "/out/photos.zip".to_string(),
+            limit: ArchiveReadLimit::Items,
+            max: 2_000_000,
+            can_make_zip: false,
+            originals_stay: false,
+        }),
+    }];
+    let yaml = build_operations_yaml(&rows, 12_000);
+    assert!(yaml.contains("pendingUnopenableArchive:"), "yaml: {yaml}");
+    assert!(yaml.contains("\"/out/photos.zip\""), "yaml: {yaml}");
+    assert!(
+        yaml.contains("limit: items") && yaml.contains("max: 2000000"),
+        "yaml: {yaml}"
+    );
+    assert!(yaml.contains("only the person can say yes"), "yaml: {yaml}");
 }
 
 #[test]
@@ -460,6 +505,7 @@ fn a_retained_failure_says_why_it_stopped() {
         tree: None,
         pending_sources_gone: None,
         pending_locked_sources: None,
+        pending_unopenable_archive: None,
     }];
     let yaml = build_operations_yaml(&rows, 12_000);
     assert!(yaml.contains("status: failed"), "yaml: {yaml}");
@@ -475,6 +521,7 @@ fn a_live_operation_carries_no_error_line() {
         tree: None,
         pending_sources_gone: None,
         pending_locked_sources: None,
+        pending_unopenable_archive: None,
     }];
     assert!(!build_operations_yaml(&rows, 12_000).contains("error:"));
 }
@@ -488,6 +535,7 @@ fn an_operation_that_is_not_asking_anything_carries_no_conflict_block() {
         tree: None,
         pending_sources_gone: None,
         pending_locked_sources: None,
+        pending_unopenable_archive: None,
     }];
     assert!(!build_operations_yaml(&rows, 12_000).contains("pendingConflict"));
 }
@@ -509,6 +557,7 @@ fn stalled_row(waiting_on: TransferWaitReason, still_for_seconds: u32, in_flight
         tree: None,
         pending_sources_gone: None,
         pending_locked_sources: None,
+        pending_unopenable_archive: None,
     }]
 }
 
@@ -587,6 +636,7 @@ fn a_backend_that_cannot_classify_its_wait_says_nothing_rather_than_moving() {
         tree: None,
         pending_sources_gone: None,
         pending_locked_sources: None,
+        pending_unopenable_archive: None,
     }];
     assert!(!build_operations_yaml(&rows, 12_000).contains("waitingOn"));
 }
@@ -604,6 +654,7 @@ fn scanning_op_has_no_bogus_numbers() {
         tree: None,
         pending_sources_gone: None,
         pending_locked_sources: None,
+        pending_unopenable_archive: None,
     }];
     let yaml = build_operations_yaml(&rows, 10_500);
     assert!(yaml.contains("progress: scanning"), "yaml: {yaml}");

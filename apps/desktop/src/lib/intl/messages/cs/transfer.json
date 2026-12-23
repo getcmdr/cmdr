@@ -31,6 +31,14 @@
   "@transfer.compress.leftOutWhy": {
     "sourceHash": "7c660aa"
   },
+  "transfer.compress.madeAnyway": "Cmdr tento archiv nedokáže otevřít, jiné aplikace ale možná ano.",
+  "@transfer.compress.madeAnyway": {
+    "sourceHash": "7dcf90e"
+  },
+  "transfer.compress.madeZip": "Archiv je zip: {name}.",
+  "@transfer.compress.madeZip": {
+    "sourceHash": "840d8f5"
+  },
   "transfer.movedPhrase": "{kind, select, both {{filesText} {files, plural, one {soubor} few {soubory} many {souboru} other {souborů}} a {foldersText} {folders, plural, one {složka} few {složky} many {složky} other {složek}}} foldersOnly {{foldersText} {folders, plural, one {složka} few {složky} many {složky} other {složek}}} other {{filesText} {files, plural, one {soubor} few {soubory} many {souboru} other {souborů}}}}",
   "@transfer.movedPhrase": {
     "sourceHash": "e43d866"

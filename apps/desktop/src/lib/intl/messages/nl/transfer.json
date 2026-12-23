@@ -31,6 +31,14 @@
   "@transfer.compress.leftOutWhy": {
     "sourceHash": "7c660aa"
   },
+  "transfer.compress.madeAnyway": "Cmdr kan dit archief niet openen, andere apps misschien wel.",
+  "@transfer.compress.madeAnyway": {
+    "sourceHash": "7dcf90e"
+  },
+  "transfer.compress.madeZip": "Het archief is een zip: {name}.",
+  "@transfer.compress.madeZip": {
+    "sourceHash": "840d8f5"
+  },
   "transfer.movedPhrase": "{kind, select, both {{filesText} {files, plural, one {bestand} other {bestanden}} en {foldersText} {folders, plural, one {map} other {mappen}}} foldersOnly {{foldersText} {folders, plural, one {map} other {mappen}}} other {{filesText} {files, plural, one {bestand} other {bestanden}}}}",
   "@transfer.movedPhrase": {
     "sourceHash": "e43d866"

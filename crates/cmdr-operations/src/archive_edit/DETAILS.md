@@ -229,6 +229,32 @@ ignored, delete-failure doesn't fail the edit, a recorded year-old temp spared).
   leaves the leftover in place until an edit more than 24 h after the crash — mtime alone can't tell "my own crash
   seconds ago" from "another instance uploading now."
 
+## An archive Cmdr couldn't open
+
+(`fresh_openable.rs`, `../unopenable_archive.rs`; Decision/Why, David 2026-12-23, #2306: warn clearly, then let the
+person go on). The limits protect the computer's memory from crafted archives, and another app may well open what's past
+them, so ❌ don't raise them, and don't keep a person from making one.
+
+- **A person is asked before a byte is packed**: `write-unopenable-archive` names the limit, and the compress parks on
+  `state.unopenable_archive` like a move on its Locked question. "Make it anyway" goes on; no is the ordinary cancel.
+  Only a 7z has the third limit, so where that's the one it runs into and a zip of the same items would open, "Make a
+  zip" is on offer too (`can_make_zip`): the same plan as a zip beside the 7z's name, numbered past anything there
+  (`free_zip_beside`), ❌ never over it, since nobody was asked about replacing that. Never offered for a 7z that
+  encrypts its filenames: a zip's stay readable. A name the archive can't hold is refused first, so nobody says yes only
+  to be turned down.
+- **An agent's compress stops with `ArchiveTooBigToOpen`** (`unopenable_archive::may_ask`: a person's own operation,
+  with no `StartAnswers`), and no tool answers a person's question: `cmdr://state` shows it as
+  `pendingUnopenableArchive`, whose only way out there is cancel.
+- **It's still checked before it gets its name, less thoroughly** (`ReadsBackAs::EntryCount`): the three byte counts
+  agree, and its directory is walked entry by entry (`ArchiveVolume::count_entries`), no tree built. One that was cut
+  short fails that; an entry under a wrong name wouldn't. A 7z's header is read with the memory its writer says it needs
+  (`fresh_7z::memory_to_read_back_kib`), not the reader's limit.
+- ❗ **Its originals stay, "Move into the archive" or not**: nothing read them back. `run` keeps no `PackedOriginals`
+  for it, so even a delete that names this compress keeps them all, and the frontend doesn't start one.
+- The completion says how it went on (`asked_about_archive`), so nobody wonders later why Cmdr can't open it.
+
+Pinned by `compress_too_big_tests.rs`, with small `ReadLimits`.
+
 ## The driver, op by op
 
 - **Driver shape.** `archive_edit_start(events, request, interval)` mirrors the volume-delete branch: a deferred async
@@ -455,25 +481,25 @@ ignored, delete-failure doesn't fail the edit, a recorded year-old temp spared).
   the stage's set comparison can't see it, because one entry shadows the other and both read back as one node. Two
   folders at one path merge and pass.
 
-  **An archive Cmdr couldn't open is refused from the plan too** (`fresh_validate::check_readable_size`, #2238), as
-  `ArchiveTooBigToOpen`: over 2,000,000 items or 256 MiB of paths, packing it took hours before the stage check failed.
-  ❗ It must never be stricter than the reader, so nothing here counts on its own: the names go through the reader's own
-  pass (`ArchiveIndex::check_names`: implied folders, the root, and a zip folder's trailing slash count, `__MACOSX`
-  entries don't), under the reader's own constants (`ReadLimits`, which a test shrinks). A selection past both limits
-  hears about the items, the number a person can act on. A 7z has a third limit, on what its header takes to parse (1
-  GiB, as `sevenz-rust2` charges it), and the other two don't cover it: a path counts about four times over there, so
-  2,000,000 files with 134-byte paths need some 1.1 GB. `fresh_7z::header_bytes` adds up what the reader charges for the
-  header this writer writes, a few hundred bytes short and never over, pinned against the real parser by
-  `the_header_estimate_is_what_the_reader_charges_and_never_more`. What the plan can't know is the `__MACOSX` names a
-  Mac's xattrs add to a zip; those are the stage check's to catch. The stage check stays as the backstop. SFTP validates
-  through positioned reads; ADB uses bounded, safely quoted device-side Toybox `dd` windows, so neither downloads the
-  staged archive. Cancellation or any mismatch abandons only the owned stage. Local POSIX and SMB publish with their
-  declared atomic replace rename (SMB's is one `ReplaceIfExists` SET_INFO). Backends without one use the existing
-  tracked `DisplacedDestination`: set the original aside, land without force, restore on refusal, and surface
-  `OriginalsKeptAside` if the shared rescue had to keep it under a stable ` (recovered)` name. Stage and aside recovery
-  records carry the real destination volume ID and remain live until landing, deletion, or rescue settles. No sole good
-  copy remains in reapable temp space. After publication, the driver notifies the final archive path (never the hidden
-  stage) and journals that same target.
+  **An archive Cmdr couldn't open is found out from the plan too** (`fresh_validate::check_readable_size`, #2238): over
+  2,000,000 items or 256 MiB of paths, packing it took hours before the stage check failed. What happens then: § "An
+  archive Cmdr couldn't open". ❗ It must never be stricter than the reader, so nothing here counts on its own: the
+  names go through the reader's own pass (`ArchiveIndex::check_names`: implied folders, the root, and a zip folder's
+  trailing slash count, `__MACOSX` entries don't), under the reader's own constants (`ReadLimits`, which a test
+  shrinks). A selection past both limits hears about the items, the number a person can act on. A 7z has a third limit,
+  on what its header takes to parse (1 GiB, as `sevenz-rust2` charges it), and the other two don't cover it: a path
+  counts about four times over there, so 2,000,000 files with 134-byte paths need some 1.1 GB. `fresh_7z::header_bytes`
+  adds up what the reader charges for the header this writer writes, a few hundred bytes short and never over, pinned
+  against the real parser by `the_header_estimate_is_what_the_reader_charges_and_never_more`. What the plan can't know
+  is the `__MACOSX` names a Mac's xattrs add to a zip; those are the stage check's to catch. The stage check stays as
+  the backstop. SFTP validates through positioned reads; ADB uses bounded, safely quoted device-side Toybox `dd`
+  windows, so neither downloads the staged archive. Cancellation or any mismatch abandons only the owned stage. Local
+  POSIX and SMB publish with their declared atomic replace rename (SMB's is one `ReplaceIfExists` SET_INFO). Backends
+  without one use the existing tracked `DisplacedDestination`: set the original aside, land without force, restore on
+  refusal, and surface `OriginalsKeptAside` if the shared rescue had to keep it under a stable ` (recovered)` name.
+  Stage and aside recovery records carry the real destination volume ID and remain live until landing, deletion, or
+  rescue settles. No sole good copy remains in reapable temp space. After publication, the driver notifies the final
+  archive path (never the hidden stage) and journals that same target.
 
   **A dropped share is waited for** (the copy's wait, `../transfer/volume_outage.rs`, one outage cap per compress). The
   producer can't resume mid-stream, so the plan is replayable: its entries keep a remote source as a path

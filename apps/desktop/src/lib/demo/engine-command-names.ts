@@ -135,6 +135,7 @@ export const LISTING_ENGINE_COMMANDS = [
   'resolve_write_conflict',
   'continue_without_gone_sources',
   'answer_locked_sources',
+  'answer_unopenable_archive',
   'get_volume_space',
   // `operations_host/commands/instant.rs`'s `NAMES`
   'create_directory',

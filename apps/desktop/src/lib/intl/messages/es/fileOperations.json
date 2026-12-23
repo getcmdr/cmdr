@@ -1112,6 +1112,46 @@
   "@fileOperations.lockedSources.heldToast": {
     "sourceHash": "4764e05"
   },
+  "fileOperations.unopenableArchive.title": "¿Crear este archivo comprimido de todos modos?",
+  "@fileOperations.unopenableArchive.title": {
+    "sourceHash": "68d1fbf"
+  },
+  "fileOperations.unopenableArchive.message": "Cmdr no podría abrir después este archivo comprimido, aunque puede que otras apps sí.",
+  "@fileOperations.unopenableArchive.message": {
+    "sourceHash": "7b3b6b5"
+  },
+  "fileOperations.unopenableArchive.items": "Contendría {maxText} elementos o más, carpetas incluidas.",
+  "@fileOperations.unopenableArchive.items": {
+    "sourceHash": "4d03bf8"
+  },
+  "fileOperations.unopenableArchive.pathBytes": "Las rutas que contiene (carpetas y nombres) sumarían en total más de unos {maxText}.",
+  "@fileOperations.unopenableArchive.pathBytes": {
+    "sourceHash": "9302347"
+  },
+  "fileOperations.unopenableArchive.listMemory": "Listar el contenido de este archivo comprimido 7z requeriría más de aproximadamente {maxText} de memoria.",
+  "@fileOperations.unopenableArchive.listMemory": {
+    "sourceHash": "6bf6405"
+  },
+  "fileOperations.unopenableArchive.zipOpens": "Cmdr sí podría abrir un zip con los mismos elementos.",
+  "@fileOperations.unopenableArchive.zipOpens": {
+    "sourceHash": "551cd38"
+  },
+  "fileOperations.unopenableArchive.originalsStay": "Si lo creas de todos modos, los originales se quedan donde están. Cmdr solo los elimina después de volver a leer el archivo comprimido entero.",
+  "@fileOperations.unopenableArchive.originalsStay": {
+    "sourceHash": "63b102f"
+  },
+  "fileOperations.unopenableArchive.makeZip": "Crear un zip",
+  "@fileOperations.unopenableArchive.makeZip": {
+    "sourceHash": "fe7f06b"
+  },
+  "fileOperations.unopenableArchive.makeAnyway": "Crear de todos modos",
+  "@fileOperations.unopenableArchive.makeAnyway": {
+    "sourceHash": "6031cab"
+  },
+  "fileOperations.unopenableArchive.heldToast": "Una compresión tiene una pregunta para ti sobre su archivo comprimido. La verás en cuanto se cierre el diálogo que está abierto.",
+  "@fileOperations.unopenableArchive.heldToast": {
+    "sourceHash": "d995e22"
+  },
   "fileOperations.transferProgress.progressBytes": "Bytes",
   "@fileOperations.transferProgress.progressBytes": {
     "sourceHash": "4d80003",
@@ -1245,6 +1285,10 @@
   "fileOperations.compressMove.keptNotConfirmed": "Los originales se han quedado donde estaban: Cmdr no ha podido confirmar que el archivo comprimido esté a salvo en la unidad.",
   "@fileOperations.compressMove.keptNotConfirmed": {
     "sourceHash": "f1358e4"
+  },
+  "fileOperations.compressMove.keptCannotOpen": "Los originales se han quedado donde estaban: Cmdr no puede abrir el archivo comprimido para comprobar que esté todo.",
+  "@fileOperations.compressMove.keptCannotOpen": {
+    "sourceHash": "924c3d0"
   },
   "fileOperations.backgroundStart.background": "En segundo plano",
   "@fileOperations.backgroundStart.background": {

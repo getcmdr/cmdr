@@ -24,6 +24,7 @@ use cmdr_operations::{
     ScanPreviewErrorEvent, ScanPreviewEventSink, ScanPreviewProgressEvent, ScanProgressEvent, WriteCancelledEvent,
     WriteCompleteEvent, WriteConflictResolvedEvent, WriteErrorEvent, WriteLockedSourcesEvent, WriteProgressEvent,
     WriteSettledEvent, WriteSourceItemDoneEvent, WriteSourceItemsDoneEvent, WriteSourcesGoneEvent,
+    WriteUnopenableArchiveEvent,
 };
 
 /// Logs a terminal event that didn't go out: the frontend's view then waits for an ending that
@@ -138,6 +139,11 @@ impl OperationEventSink for TauriEventSink {
     fn emit_locked_sources(&self, event: WriteLockedSourcesEvent) {
         self.flush_items();
         let _ = wire::WriteLockedSources(event).emit(&self.app);
+        crate::ui_state::terminal_ops::note_parked();
+    }
+    fn emit_unopenable_archive(&self, event: WriteUnopenableArchiveEvent) {
+        self.flush_items();
+        let _ = wire::WriteUnopenableArchive(event).emit(&self.app);
         crate::ui_state::terminal_ops::note_parked();
     }
     fn emit_scan_progress(&self, event: ScanProgressEvent) {

@@ -54,6 +54,9 @@ pub enum HumanWaitSource {
     /// access to control Finder" prompt is up until the person answers it
     /// (`delete/trash/platform/macos/finder.rs`, cmdr-reports#164).
     FinderPrompt,
+    /// A compress is asking whether to make an archive Cmdr couldn't open
+    /// (`super::unopenable_archive`).
+    UnopenableArchive,
 }
 
 impl HumanWaitSource {
@@ -64,6 +67,7 @@ impl HumanWaitSource {
             Self::VolumeOutage => 2,
             Self::LockedQuestion => 3,
             Self::FinderPrompt => 4,
+            Self::UnopenableArchive => 5,
         }
     }
 }
@@ -71,7 +75,7 @@ impl HumanWaitSource {
 #[derive(Debug)]
 struct ClockState {
     /// Which sources are waiting right now, indexed by [`HumanWaitSource::index`].
-    waiting: [bool; 5],
+    waiting: [bool; 6],
     /// When the current union interval opened, or `None` while nobody waits.
     since: Option<Instant>,
     /// Every closed interval, added up.
@@ -88,7 +92,7 @@ impl HumanWaitClock {
     pub fn new() -> Self {
         Self {
             inner: Mutex::new(ClockState {
-                waiting: [false; 5],
+                waiting: [false; 6],
                 since: None,
                 total: Duration::ZERO,
             }),

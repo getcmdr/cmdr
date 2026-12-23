@@ -1,5 +1,6 @@
-//! A compress whose archive Cmdr couldn't open afterwards (#2238): refused from the plan, at
-//! exactly the reader's limits, for a zip and a 7z alike. The limits here are small ones handed
+//! A compress whose archive Cmdr couldn't open afterwards, at exactly the reader's limits, for a
+//! zip and a 7z alike: an agent's is refused from the plan (#2238), a person is asked before a
+//! byte is packed (#2306). The limits here are small ones handed
 //! in; that they're counted as the reader counts is `cmdr-archive`'s
 //! `check_names_draws_the_line_where_reading_the_archive_does`.
 
@@ -8,9 +9,14 @@ use super::fresh_plan::{FreshPlan, PlannedEntry, PlannedSource};
 use super::fresh_validate::check_readable_size;
 use super::left_out::LeftOut;
 use super::test_support::*;
-use crate::types::{ArchiveReadLimit, CompressFormat, CompressSettings, ReadLimits, WriteOperationPhase};
+use crate::types::{
+    ArchivePassword, ArchiveReadLimit, AskedAboutArchive, CompressEncryption, CompressFormat, CompressSettings,
+    ReadLimits, UnopenableArchiveAnswer, UnopenableArchiveAnswerOutcome, WriteOperationConfig,
+    WriteUnopenableArchiveEvent,
+};
 use cmdr_fs::os_junk_files::OsJunkFiles;
 use cmdr_fs::volume::InMemoryVolume;
+use cmdr_operation_log::types::{Initiator, OperationId};
 
 /// `project/` with a file, an empty one, and `sub/` with a file: with the archive's own root,
 /// six items.
@@ -20,63 +26,174 @@ const PATH_BYTES: usize = 7 + 18 + 17 + 11 + 20;
 /// The same as a zip spells them, which the reader counts too: its two folders end in a slash.
 const ZIP_NAME_BYTES: usize = PATH_BYTES + 2;
 
-/// Compresses the tree above to `name` under `read_limits`: what it was refused with, if it
-/// was, once the refusal is seen to have cost nothing.
+/// One compress of the tree above, and what came of it.
+struct Compress {
+    engine: TestOperations,
+    events: Arc<CollectorEventSink>,
+    source: cmdr_fs::testing::TestDir,
+    dest: cmdr_fs::testing::TestDir,
+    operation_id: OperationId,
+}
+
+/// What a compress is started with, beyond its name.
+#[derive(Default)]
+struct Settings {
+    read_limits: ReadLimits,
+    /// `None` is a person.
+    agent: bool,
+    moves_originals: bool,
+    encryption: Option<CompressEncryption>,
+    /// Files at the destination before it starts.
+    there: &'static [&'static str],
+}
+
+impl Compress {
+    async fn start(name: &str, settings: Settings) -> Self {
+        let source = cmdr_fs::testing::TestDir::new("compress_too_big_source");
+        std::fs::create_dir_all(source.join("project/sub")).expect("mkdir");
+        std::fs::write(source.join("project/readme.txt"), b"notes").expect("a file");
+        std::fs::write(source.join("project/empty.txt"), b"").expect("an empty file");
+        std::fs::write(source.join("project/sub/deep.txt"), b"nested").expect("a nested file");
+        let dest = cmdr_fs::testing::TestDir::new("compress_too_big_dest");
+        for there in settings.there {
+            std::fs::write(dest.join(there), b"was here").expect("a file at the destination");
+        }
+
+        let engine = TestOperations::new();
+        let boot_volume = crate::local_disk::folder_volume(
+            "Test root",
+            cmdr_fs::mount_layout::boot_volume_root(),
+            crate::host::testing::pane_order_host(),
+        );
+        let volume_id = unique_lane_id();
+        engine
+            .volumes()
+            .register(&volume_id, Arc::clone(&boot_volume) as Arc<dyn Volume>);
+        let events = Arc::new(CollectorEventSink::new());
+        let started = engine
+            .compress_start_leaving_out(
+                Arc::clone(&events) as Arc<dyn OperationEventSink>,
+                boot_volume,
+                vec![crate::testing::app_path_of(&source.join("project"))],
+                crate::testing::app_path_of(&dest.join(name)),
+                volume_id.clone(),
+                ConflictResolution::Overwrite,
+                0,
+                CompressSettings {
+                    read_limits: settings.read_limits,
+                    remember_originals_on: settings.moves_originals.then_some(volume_id),
+                    encryption: settings.encryption,
+                    ..CompressSettings::default()
+                },
+                None,
+                if settings.agent {
+                    Initiator::Agent
+                } else {
+                    Initiator::User
+                },
+                OsJunkFiles::Include,
+                None,
+            )
+            .await
+            .expect("start compress");
+        Self {
+            engine,
+            events,
+            source,
+            dest,
+            operation_id: OperationId::from_wire(started.operation_id),
+        }
+    }
+
+    async fn settled(&self) {
+        wait_until_async(Duration::from_secs(20), "the compress to settle", || {
+            !self.events.settled.lock_ignore_poison().is_empty()
+        })
+        .await;
+    }
+
+    /// Waits for the question, and sees that it came before anything was packed.
+    async fn asked(&self) -> WriteUnopenableArchiveEvent {
+        wait_until_async(Duration::from_secs(20), "the question", || {
+            self.engine.pending_unopenable_archive(&self.operation_id).is_some()
+        })
+        .await;
+        assert!(!self.packed(), "asked before packing a byte");
+        let asked = self.events.unopenable_archives.lock_ignore_poison().clone();
+        assert_eq!(asked.len(), 1, "one question");
+        assert_eq!(
+            self.engine.pending_unopenable_archive(&self.operation_id).as_ref(),
+            asked.first()
+        );
+        asked[0].clone()
+    }
+
+    async fn answer(&self, answer: UnopenableArchiveAnswer) -> WriteCompleteEvent {
+        assert_eq!(
+            self.engine.answer_unopenable_archive(&self.operation_id, answer),
+            UnopenableArchiveAnswerOutcome::Answered
+        );
+        self.settled().await;
+        let complete = self.events.complete.lock_ignore_poison();
+        complete
+            .first()
+            .cloned()
+            .unwrap_or_else(|| panic!("must complete: {:?}", self.events.errors.lock_ignore_poison()))
+    }
+
+    fn packed(&self) -> bool {
+        let progress = self.events.progress.lock_ignore_poison();
+        progress
+            .iter()
+            .any(|event| event.phase == WriteOperationPhase::Compressing)
+    }
+
+    /// The names at the destination, in order.
+    fn landed(&self) -> Vec<String> {
+        let mut names: Vec<String> = cmdr_fs::dir_read::read_dir(&*self.dest)
+            .expect("list dest")
+            .map(|entry| entry.expect("an entry").file_name().to_string_lossy().into_owned())
+            .collect();
+        names.sort();
+        names
+    }
+
+    fn originals_are_all_there(&self) -> bool {
+        ["readme.txt", "empty.txt", "sub/deep.txt"]
+            .iter()
+            .all(|name| self.source.join("project").join(name).exists())
+    }
+
+    fn landed_path(&self, name: &str) -> String {
+        crate::testing::app_path_of(&self.dest.join(name)).wire().into_owned()
+    }
+}
+
+/// An agent's compress to `name` under `read_limits`: what it was refused with, if it was, once
+/// the refusal is seen to have cost nothing and to have asked nobody.
 async fn compress(name: &str, read_limits: ReadLimits) -> Option<WriteOperationError> {
-    use cmdr_local::LocalVolume;
-
-    let source = cmdr_fs::testing::TestDir::new("compress_too_big_source");
-    std::fs::create_dir_all(source.join("project/sub")).expect("mkdir");
-    std::fs::write(source.join("project/readme.txt"), b"notes").expect("a file");
-    std::fs::write(source.join("project/empty.txt"), b"").expect("an empty file");
-    std::fs::write(source.join("project/sub/deep.txt"), b"nested").expect("a nested file");
-    let dest = cmdr_fs::testing::TestDir::new("compress_too_big_dest");
-
-    let engine = TestOperations::new();
-    let events = Arc::new(CollectorEventSink::new());
-    engine
-        .compress_start_leaving_out(
-            Arc::clone(&events) as Arc<dyn OperationEventSink>,
-            Arc::new(LocalVolume::local_folder(
-                "src",
-                source.to_path_buf(),
-                crate::host::testing::pane_order_host(),
-            )),
-            vec![crate::testing::app_path_of(&source.join("project"))],
-            crate::testing::app_path_of(&dest.join(name)),
-            unique_lane_id(),
-            ConflictResolution::Overwrite,
-            0,
-            CompressSettings {
-                read_limits,
-                ..CompressSettings::default()
-            },
-            None,
-            cmdr_operation_log::types::Initiator::User,
-            OsJunkFiles::Include,
-            None,
-        )
-        .await
-        .expect("start compress");
-    wait_until_async(Duration::from_secs(20), "the compress to settle", || {
-        !events.complete.lock_ignore_poison().is_empty() || !events.errors.lock_ignore_poison().is_empty()
-    })
-    .await;
-
-    let refused = events
-        .errors
-        .lock_ignore_poison()
-        .first()
-        .map(|event| event.error.clone());
-    let packed = events
-        .progress
-        .lock_ignore_poison()
-        .iter()
-        .any(|event| event.phase == WriteOperationPhase::Compressing);
-    let landed = cmdr_fs::dir_read::read_dir(&*dest).expect("list dest").count();
+    let settings = Settings {
+        read_limits,
+        agent: true,
+        ..Settings::default()
+    };
+    let compress = Compress::start(name, settings).await;
+    compress.settled().await;
+    assert!(compress.events.unopenable_archives.lock_ignore_poison().is_empty());
+    let errors = compress.events.errors.lock_ignore_poison();
+    let refused = errors.first().map(|event| event.error.clone());
+    let (packed, landed) = (compress.packed(), compress.landed());
     match refused {
-        Some(_) => assert_eq!((packed, landed), (false, 0), "refused before packing a byte: {name}"),
-        None => assert_eq!((packed, landed), (true, 1), "the archive is made: {name}"),
+        Some(_) => assert_eq!(
+            (packed, landed.len()),
+            (false, 0),
+            "refused before packing a byte: {name}"
+        ),
+        None => assert_eq!(
+            (packed, landed),
+            (true, vec![name.to_string()]),
+            "the archive is made: {name}"
+        ),
     }
     refused
 }
@@ -179,4 +296,302 @@ fn a_compress_is_held_to_the_readers_own_limits() {
         (limits.items, limits.path_bytes, limits.sevenz_header_bytes),
         (2_000_000, 256 * 1024 * 1024, 1024 * 1024 * 1024)
     );
+}
+
+/// One limit of the reader's, short of what the tree above needs, for each format it holds in.
+fn each_limit() -> Vec<(&'static str, ArchiveReadLimit, usize, ReadLimits)> {
+    let limits = ReadLimits::default();
+    let items = ReadLimits {
+        items: ITEMS - 1,
+        ..limits
+    };
+    let paths = |path_bytes| ReadLimits { path_bytes, ..limits };
+    let list_memory = ReadLimits {
+        sevenz_header_bytes: 1,
+        ..limits
+    };
+    vec![
+        ("project.zip", ArchiveReadLimit::Items, ITEMS - 1, items),
+        ("project.7z", ArchiveReadLimit::Items, ITEMS - 1, items),
+        (
+            "project.zip",
+            ArchiveReadLimit::PathBytes,
+            ZIP_NAME_BYTES - 1,
+            paths(ZIP_NAME_BYTES - 1),
+        ),
+        (
+            "project.7z",
+            ArchiveReadLimit::PathBytes,
+            PATH_BYTES - 1,
+            paths(PATH_BYTES - 1),
+        ),
+        ("project.7z", ArchiveReadLimit::ListMemory, 1, list_memory),
+    ]
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_person_can_make_an_archive_past_each_limit_anyway() {
+    for (name, limit, max, read_limits) in each_limit() {
+        let settings = Settings {
+            read_limits,
+            ..Settings::default()
+        };
+        let compress = Compress::start(name, settings).await;
+        let question = compress.asked().await;
+        assert_eq!((question.limit, question.max), (limit, max as u64), "{name}");
+        assert_eq!(question.archive_path, compress.landed_path(name));
+        assert!(!question.originals_stay, "nobody asked to move them");
+        assert_eq!(
+            question.can_make_zip,
+            limit == ArchiveReadLimit::ListMemory,
+            "{name} {limit:?}"
+        );
+
+        let done = compress.answer(UnopenableArchiveAnswer::MakeAnyway).await;
+
+        assert_eq!(done.asked_about_archive, Some(AskedAboutArchive::MadeAnyway));
+        assert_eq!(compress.landed(), [name], "the archive and nothing else");
+        // For the reader another app has: it holds everything.
+        let path = compress.dest.join(name);
+        if name.ends_with(".zip") {
+            assert_eq!(
+                read_entry(&path, "project/sub/deep.txt").as_deref(),
+                Some(&b"nested"[..])
+            );
+        } else {
+            let archive = sevenz_rust2::Archive::open(&path).expect("another app opens it");
+            assert_eq!(archive.files.len(), ITEMS - 1, "every entry, the root aside");
+        }
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_no_ends_the_compress_with_nothing_made() {
+    for (name, _, _, read_limits) in each_limit() {
+        let settings = Settings {
+            read_limits,
+            ..Settings::default()
+        };
+        let compress = Compress::start(name, settings).await;
+        compress.asked().await;
+        compress.engine.cancel_write_operation(&compress.operation_id, false);
+        compress.settled().await;
+        assert_eq!(compress.events.cancelled.lock_ignore_poison().len(), 1);
+        assert!(compress.events.errors.lock_ignore_poison().is_empty());
+        assert_eq!((compress.packed(), compress.landed().len()), (false, 0), "{name}");
+        assert_eq!(
+            compress
+                .engine
+                .answer_unopenable_archive(&compress.operation_id, UnopenableArchiveAnswer::MakeAnyway),
+            UnopenableArchiveAnswerOutcome::UnknownOperation,
+            "an answer after the no changes nothing"
+        );
+    }
+}
+
+/// The items fit a zip, so that's on offer: Cmdr opens it, and nothing that's there is replaced.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_7z_past_its_own_limit_can_be_a_zip_instead() {
+    for (there, made) in [(&[][..], "project.zip"), (&["project.zip"][..], "project (1).zip")] {
+        let settings = Settings {
+            read_limits: ReadLimits {
+                sevenz_header_bytes: 1,
+                ..ReadLimits::default()
+            },
+            moves_originals: true,
+            there,
+            ..Settings::default()
+        };
+        let compress = Compress::start("project.7z", settings).await;
+        assert!(compress.asked().await.can_make_zip);
+
+        let done = compress.answer(UnopenableArchiveAnswer::MakeZip).await;
+
+        assert_eq!(
+            done.asked_about_archive,
+            Some(AskedAboutArchive::MadeZip {
+                path: compress.landed_path(made)
+            })
+        );
+        let deep = read_entry(&compress.dest.join(made), "project/sub/deep.txt");
+        assert_eq!(deep.as_deref(), Some(&b"nested"[..]), "a whole zip");
+        assert_eq!(
+            compress.landed().len(),
+            there.len() + 1,
+            "no 7z, and nothing in the way"
+        );
+        for there in there {
+            assert_eq!(
+                std::fs::read(compress.dest.join(there)).expect("still there"),
+                b"was here"
+            );
+        }
+        let kept = compress
+            .engine
+            .stores()
+            .packed_originals()
+            .of(compress.operation_id.as_str());
+        assert!(kept.is_some(), "Cmdr read this one back, so its originals may go");
+    }
+}
+
+/// The number of items holds a zip back too, and a zip can't hide its names.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_zip_isnt_offered_where_it_wouldnt_do() {
+    let hides_names = CompressEncryption {
+        password: ArchivePassword::new("test-secret-1".into()).expect("a password"),
+        encrypt_filenames: true,
+    };
+    let list_memory = ReadLimits {
+        sevenz_header_bytes: 1,
+        ..ReadLimits::default()
+    };
+    let both = ReadLimits {
+        path_bytes: PATH_BYTES,
+        ..list_memory
+    };
+    for (read_limits, encryption) in [(list_memory, Some(hides_names)), (both, None)] {
+        let settings = Settings {
+            read_limits,
+            encryption,
+            ..Settings::default()
+        };
+        let compress = Compress::start("project.7z", settings).await;
+        assert!(!compress.asked().await.can_make_zip);
+        let refused = compress
+            .engine
+            .answer_unopenable_archive(&compress.operation_id, UnopenableArchiveAnswer::MakeZip);
+        assert_eq!(refused, UnopenableArchiveAnswerOutcome::NotAsking);
+        assert!(
+            compress
+                .engine
+                .pending_unopenable_archive(&compress.operation_id)
+                .is_some(),
+            "the question stands"
+        );
+        compress.answer(UnopenableArchiveAnswer::MakeAnyway).await;
+        assert_eq!(compress.landed(), ["project.7z"]);
+    }
+}
+
+/// ❗ "Move into the archive" takes originals away because Cmdr read them back out of the archive.
+/// Here it can't, so none go, not even when a delete names this compress.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn every_original_stays_when_cmdr_cant_open_the_archive() {
+    for (name, _, _, read_limits) in each_limit() {
+        let settings = Settings {
+            read_limits,
+            moves_originals: true,
+            ..Settings::default()
+        };
+        let compress = Compress::start(name, settings).await;
+        assert!(compress.asked().await.originals_stay, "the question says so");
+        compress.answer(UnopenableArchiveAnswer::MakeAnyway).await;
+
+        let events = Arc::new(CollectorEventSink::new());
+        compress
+            .engine
+            .delete_files_start(
+                Arc::clone(&events) as Arc<dyn OperationEventSink>,
+                vec![crate::testing::app_path_of(&compress.source.join("project"))],
+                WriteOperationConfig {
+                    packed_by: Some(compress.operation_id.to_string()),
+                    ..WriteOperationConfig::default()
+                },
+                None,
+                Initiator::User,
+                None,
+            )
+            .await
+            .expect("start the delete");
+        wait_until_async(Duration::from_secs(20), "the delete to settle", || {
+            !events.settled.lock_ignore_poison().is_empty()
+        })
+        .await;
+        assert!(compress.originals_are_all_there(), "{name}");
+    }
+}
+
+/// The names are checked before the question, so nobody says yes only to be turned down.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[cfg(unix)] // A Windows name can't hold a backslash.
+async fn a_name_the_archive_cant_hold_is_refused_without_asking() {
+    let engine = TestOperations::new();
+    let volume = Arc::new(InMemoryVolume::new("Share").with_lane_key(unique_lane_id()));
+    let app_path = crate::testing::app_path_buf;
+    volume.create_directory(&app_path("/docs")).await.expect("a folder");
+    volume
+        .create_file(&app_path("/docs/x\\..\\..\\..\\y.txt"), b"notes")
+        .await
+        .expect("a file");
+    let volume_id = unique_lane_id();
+    engine
+        .volumes()
+        .register(&volume_id, Arc::clone(&volume) as Arc<dyn Volume>);
+    let events = Arc::new(CollectorEventSink::new());
+    engine
+        .compress_start_leaving_out(
+            Arc::clone(&events) as Arc<dyn OperationEventSink>,
+            volume,
+            vec![app_path("/docs")],
+            app_path("/docs.zip"),
+            volume_id,
+            ConflictResolution::Overwrite,
+            0,
+            CompressSettings {
+                read_limits: ReadLimits {
+                    items: 1,
+                    ..ReadLimits::default()
+                },
+                ..CompressSettings::default()
+            },
+            None,
+            Initiator::User,
+            OsJunkFiles::Include,
+            None,
+        )
+        .await
+        .expect("start compress");
+    wait_until_async(Duration::from_secs(20), "the compress to settle", || {
+        !events.settled.lock_ignore_poison().is_empty()
+    })
+    .await;
+    assert!(events.unopenable_archives.lock_ignore_poison().is_empty());
+    let errors = events.errors.lock_ignore_poison();
+    assert!(
+        matches!(errors[0].error, WriteOperationError::ArchiveEntryNameRefused { .. }),
+        "{errors:?}"
+    );
+}
+
+/// An archive Cmdr won't list is still held to its size and its number of entries, so one that
+/// was cut short on the way never gets its name.
+#[tokio::test]
+async fn an_archive_cut_short_after_packing_is_refused_though_nobody_can_open_it() {
+    use super::fresh_validate::{ReadBack, ReadsBackAs, validate_stage};
+
+    let whole = zip_bytes(&[("docs/a.txt", b"a"), ("docs/b.txt", b"b")]);
+    let volume: Arc<dyn Volume> = Arc::new(InMemoryVolume::new("stage"));
+    let check = |name: &'static str, entries| {
+        let (volume, path) = (Arc::clone(&volume), crate::testing::app_path_buf(name));
+        async move {
+            let size = volume.get_metadata(&path).await.expect("stat").size.expect("a size");
+            let expected = ReadsBackAs::EntryCount {
+                entries,
+                sevenz_memory_kib: 1024,
+            };
+            validate_stage(&volume, &path, size, size, expected, ReadBack::ZIP)
+                .await
+                .is_ok()
+        }
+    };
+    for (name, bytes) in [("/whole.zip", &whole[..]), ("/cut.zip", &whole[..whole.len() - 1])] {
+        volume
+            .create_file(&crate::testing::app_path_buf(name), bytes)
+            .await
+            .expect("a stage");
+    }
+    assert!(check("/whole.zip", 2).await);
+    assert!(!check("/whole.zip", 3).await, "an entry is missing");
+    assert!(!check("/cut.zip", 2).await, "the end is missing");
 }

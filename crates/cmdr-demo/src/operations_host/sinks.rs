@@ -11,6 +11,7 @@ use cmdr_operations::{
     ScanPreviewCompleteEvent, ScanPreviewErrorEvent, ScanPreviewEventSink, ScanPreviewProgressEvent, ScanProgressEvent,
     WriteCancelledEvent, WriteCompleteEvent, WriteConflictResolvedEvent, WriteErrorEvent, WriteLockedSourcesEvent,
     WriteProgressEvent, WriteSettledEvent, WriteSourceItemDoneEvent, WriteSourceItemsDoneEvent, WriteSourcesGoneEvent,
+    WriteUnopenableArchiveEvent,
 };
 
 use super::wire::{self, emit};
@@ -62,6 +63,9 @@ impl OperationEventSink for DemoOperationSink {
     }
     fn emit_locked_sources(&self, event: WriteLockedSourcesEvent) {
         emit(&*self.sink, wire::WRITE_LOCKED_SOURCES, &event);
+    }
+    fn emit_unopenable_archive(&self, event: WriteUnopenableArchiveEvent) {
+        emit(&*self.sink, wire::WRITE_UNOPENABLE_ARCHIVE, &event);
     }
     fn emit_scan_progress(&self, event: ScanProgressEvent) {
         emit(&*self.sink, wire::SCAN_PROGRESS, &event);

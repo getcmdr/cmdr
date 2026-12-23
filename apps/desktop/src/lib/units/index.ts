@@ -38,6 +38,7 @@ import { getFileSizeFormat } from '#lib/settings/reactive-settings.svelte.js'
 import {
   formatDriveFigure,
   formatFileSizeWithFormat,
+  formatWholeTieredSize,
   formatSizePairWithFormat,
   formatTieredSize,
   type SizePair,
@@ -94,6 +95,19 @@ export function formatDriveSize(byteCount: number, driveBytes: number): string {
  */
 export function formatByteSizeTiered(byteCount: number): TieredSize {
   return formatTieredSize(byteCount, getFileSizeFormat())
+}
+
+/**
+ * A size as a whole number of its unit ("268 MB", or "256 MiB" in binary units), for a limit
+ * that's round to begin with. See `formatWholeTieredSize`.
+ */
+export function formatWholeByteSize(byteCount: number): string {
+  return formatWholeByteSizeTiered(byteCount).text
+}
+
+/** {@link formatWholeByteSize}, plus the size tier to color it by. */
+export function formatWholeByteSizeTiered(byteCount: number): TieredSize {
+  return formatWholeTieredSize(byteCount, getFileSizeFormat())
 }
 
 /**

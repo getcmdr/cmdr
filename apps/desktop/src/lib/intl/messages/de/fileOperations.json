@@ -1115,6 +1115,46 @@
   "@fileOperations.lockedSources.heldToast": {
     "sourceHash": "4764e05"
   },
+  "fileOperations.unopenableArchive.title": "Dieses Archiv trotzdem erstellen?",
+  "@fileOperations.unopenableArchive.title": {
+    "sourceHash": "68d1fbf"
+  },
+  "fileOperations.unopenableArchive.message": "Cmdr könnte dieses Archiv danach nicht öffnen, andere Apps vielleicht schon.",
+  "@fileOperations.unopenableArchive.message": {
+    "sourceHash": "7b3b6b5"
+  },
+  "fileOperations.unopenableArchive.items": "Es würde {maxText} oder mehr Objekte enthalten, Ordner mitgezählt.",
+  "@fileOperations.unopenableArchive.items": {
+    "sourceHash": "4d03bf8"
+  },
+  "fileOperations.unopenableArchive.pathBytes": "Die Pfade darin (Ordner und Namen) würden zusammen mehr als etwa {maxText} ergeben.",
+  "@fileOperations.unopenableArchive.pathBytes": {
+    "sourceHash": "9302347"
+  },
+  "fileOperations.unopenableArchive.listMemory": "Um den Inhalt dieses 7z-Archivs aufzulisten, wären mehr als etwa {maxText} Arbeitsspeicher nötig.",
+  "@fileOperations.unopenableArchive.listMemory": {
+    "sourceHash": "6bf6405"
+  },
+  "fileOperations.unopenableArchive.zipOpens": "Ein Zip mit denselben Objekten könnte Cmdr öffnen.",
+  "@fileOperations.unopenableArchive.zipOpens": {
+    "sourceHash": "551cd38"
+  },
+  "fileOperations.unopenableArchive.originalsStay": "Wenn du es trotzdem erstellst, bleiben die Originale, wo sie sind. Cmdr entfernt sie erst, wenn es das ganze Archiv zurückgelesen hat.",
+  "@fileOperations.unopenableArchive.originalsStay": {
+    "sourceHash": "63b102f"
+  },
+  "fileOperations.unopenableArchive.makeZip": "Zip erstellen",
+  "@fileOperations.unopenableArchive.makeZip": {
+    "sourceHash": "fe7f06b"
+  },
+  "fileOperations.unopenableArchive.makeAnyway": "Trotzdem erstellen",
+  "@fileOperations.unopenableArchive.makeAnyway": {
+    "sourceHash": "6031cab"
+  },
+  "fileOperations.unopenableArchive.heldToast": "Beim Komprimieren ist eine Frage zum Archiv aufgekommen. Du siehst die Frage, sobald der offene Dialog geschlossen ist.",
+  "@fileOperations.unopenableArchive.heldToast": {
+    "sourceHash": "d995e22"
+  },
   "fileOperations.transferProgress.progressBytes": "Bytes",
   "@fileOperations.transferProgress.progressBytes": {
     "sourceHash": "4d80003",
@@ -1249,6 +1289,10 @@
   "fileOperations.compressMove.keptNotConfirmed": "Die Originale sind geblieben, wo sie waren: Cmdr konnte nicht bestätigen, dass das Archiv sicher auf dem Laufwerk gespeichert ist.",
   "@fileOperations.compressMove.keptNotConfirmed": {
     "sourceHash": "f1358e4"
+  },
+  "fileOperations.compressMove.keptCannotOpen": "Die Originale sind geblieben, wo sie waren: Cmdr kann das Archiv nicht öffnen und deshalb nicht prüfen, ob alles darin ist.",
+  "@fileOperations.compressMove.keptCannotOpen": {
+    "sourceHash": "924c3d0"
   },
   "fileOperations.backgroundStart.background": "Im Hintergrund",
   "@fileOperations.backgroundStart.background": {

@@ -31,6 +31,14 @@
   "@transfer.compress.leftOutWhy": {
     "sourceHash": "7c660aa"
   },
+  "transfer.compress.madeAnyway": "A Cmdr nem tudja megnyitni ezt az archívumot, más appok viszont talán igen.",
+  "@transfer.compress.madeAnyway": {
+    "sourceHash": "7dcf90e"
+  },
+  "transfer.compress.madeZip": "Az archívum egy zip: {name}.",
+  "@transfer.compress.madeZip": {
+    "sourceHash": "840d8f5"
+  },
   "transfer.movedPhrase": "{kind, select, both {{filesText} {files, plural, one {fájl} other {fájl}} és {foldersText} {folders, plural, one {mappa} other {mappa}}} foldersOnly {{foldersText} {folders, plural, one {mappa} other {mappa}}} other {{filesText} {files, plural, one {fájl} other {fájl}}}}",
   "@transfer.movedPhrase": {
     "sourceHash": "e43d866"

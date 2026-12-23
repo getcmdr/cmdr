@@ -211,6 +211,8 @@ mod sources_gone_slot;
 mod start_answers_tests;
 #[cfg(not(target_family = "wasm"))]
 mod start_clock;
+mod unopenable_archive;
+mod unopenable_archive_slot;
 #[cfg(not(target_family = "wasm"))]
 use start_clock::StartClock;
 mod state;
@@ -326,16 +328,17 @@ pub use reversibility::{PlannedWrite, Reversibility, ReversibilityQuery, Reversi
 
 // The wire vocabulary: payloads, configs, and typed outcomes.
 pub use types::{
-    ClashAnswer, CompareVolumes, CompressEncryption, ConflictCompareVerdict, ConflictId, ConflictInfo,
-    ConflictResolution, ConflictResolutionOutcome, DryRunResult, HomeFolderAction, KnownSize, LeftoversKeptEvent,
-    LifecycleStatus, LockedSourcesAnswer, LockedSourcesAnswerOutcome, OperationStatus, ReadOnlySide, RetryOutcome,
-    ScanPreviewCancelledEvent, ScanPreviewCompleteEvent, ScanPreviewErrorEvent, ScanPreviewProgressEvent,
-    ScanPreviewPurpose, ScanPreviewRefusal, ScanPreviewStartResult, ScanProgressEvent, SourceItemOutcome,
-    SourcesGoneAnswerOutcome, TransferActivity, TransferLeaves, VolumeCopyConfig, WriteCancelledEvent,
-    WriteCompleteEvent, WriteConflictCompareProgressEvent, WriteConflictComparedEvent, WriteConflictEvent,
-    WriteConflictResolvedEvent, WriteErrorEvent, WriteLockedSourcesEvent, WriteOperationConfig, WriteOperationError,
-    WriteOperationPhase, WriteOperationStartResult, WriteOperationType, WriteProgressEvent, WriteSettledEvent,
-    WriteSourceItemDoneEvent, WriteSourceItemsDoneEvent, WriteSourcesGoneEvent,
+    AskedAboutArchive, ClashAnswer, CompareVolumes, CompressEncryption, ConflictCompareVerdict, ConflictId,
+    ConflictInfo, ConflictResolution, ConflictResolutionOutcome, DryRunResult, HomeFolderAction, KnownSize,
+    LeftoversKeptEvent, LifecycleStatus, LockedSourcesAnswer, LockedSourcesAnswerOutcome, OperationStatus,
+    ReadOnlySide, RetryOutcome, ScanPreviewCancelledEvent, ScanPreviewCompleteEvent, ScanPreviewErrorEvent,
+    ScanPreviewProgressEvent, ScanPreviewPurpose, ScanPreviewRefusal, ScanPreviewStartResult, ScanProgressEvent,
+    SourceItemOutcome, SourcesGoneAnswerOutcome, TransferActivity, TransferLeaves, UnopenableArchiveAnswer,
+    UnopenableArchiveAnswerOutcome, VolumeCopyConfig, WriteCancelledEvent, WriteCompleteEvent,
+    WriteConflictCompareProgressEvent, WriteConflictComparedEvent, WriteConflictEvent, WriteConflictResolvedEvent,
+    WriteErrorEvent, WriteLockedSourcesEvent, WriteOperationConfig, WriteOperationError, WriteOperationPhase,
+    WriteOperationStartResult, WriteOperationType, WriteProgressEvent, WriteSettledEvent, WriteSourceItemDoneEvent,
+    WriteSourceItemsDoneEvent, WriteSourcesGoneEvent, WriteUnopenableArchiveEvent,
 };
 // What an agent's operation answers by itself, and the skip list it settles with
 // (`types/start_answers.rs`).

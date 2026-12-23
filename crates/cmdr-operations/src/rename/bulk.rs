@@ -335,6 +335,7 @@ impl crate::Operations {
                         attribute_skips: None,
                         left_out: None,
                         skip_reasons: Vec::new(),
+                        asked_about_archive: None,
                     });
                     super::super::journal::finalize_op(state_for_task.scope(), OpKind::Rename, ExecutionStatus::Done);
                 }

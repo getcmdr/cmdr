@@ -78,6 +78,8 @@
     import type { SourcesGoneFixture } from './fixtures/sources-gone'
     import LockedSourcesDialog from '../file-operations/LockedSourcesDialog.svelte'
     import type { LockedSourcesFixture } from './fixtures/locked-sources'
+    import UnopenableArchiveDialog from '../file-operations/UnopenableArchiveDialog.svelte'
+    import type { UnopenableArchiveFixture } from './fixtures/unopenable-archive'
     import ChangeAttributesDialog from '../file-operations/attributes/ChangeAttributesDialog.svelte'
     import type { ChangeAttributesFixture } from './fixtures/attributes'
     import { getAppLogger } from '#lib/logging/logger.js'
@@ -128,6 +130,7 @@
         | { kind: 'tool-ask'; props: ToolAskFixture }
         | { kind: 'sources-gone'; props: SourcesGoneFixture }
         | { kind: 'locked-sources'; props: LockedSourcesFixture }
+        | { kind: 'unopenable-archive'; props: UnopenableArchiveFixture }
         | { kind: 'change-attributes'; props: ChangeAttributesFixture }
         | { kind: 'acknowledgements' }
         | { kind: 'commercial-reminder' }
@@ -297,6 +300,11 @@
         'locked-sources': (id) =>
             withFixture(fixtureRecords['locked-sources'][id], (f) => ({
                 kind: 'locked-sources',
+                props: f,
+            })),
+        'unopenable-archive': (id) =>
+            withFixture(fixtureRecords['unopenable-archive'][id], (f) => ({
+                kind: 'unopenable-archive',
                 props: f,
             })),
         'change-attributes': (id) =>
@@ -512,6 +520,14 @@
                 answering={false}
                 onMoveAnyway={closeGalleryDialog}
                 onSkip={closeGalleryDialog}
+                onCancel={closeGalleryDialog}
+            />
+        {:else if shown.kind === 'unopenable-archive'}
+            <UnopenableArchiveDialog
+                {...shown.props}
+                answering={false}
+                onMakeAnyway={closeGalleryDialog}
+                onMakeZip={closeGalleryDialog}
                 onCancel={closeGalleryDialog}
             />
         {:else if shown.kind === 'change-attributes'}

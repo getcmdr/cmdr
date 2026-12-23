@@ -1111,6 +1111,46 @@
   "@fileOperations.lockedSources.heldToast": {
     "sourceHash": "4764e05"
   },
+  "fileOperations.unopenableArchive.title": "仍要创建这个压缩文件吗？",
+  "@fileOperations.unopenableArchive.title": {
+    "sourceHash": "68d1fbf"
+  },
+  "fileOperations.unopenableArchive.message": "创建后，Cmdr 将无法打开这个压缩文件，不过其他 App 也许可以。",
+  "@fileOperations.unopenableArchive.message": {
+    "sourceHash": "7b3b6b5"
+  },
+  "fileOperations.unopenableArchive.items": "它会包含 {maxText} 个或更多项目（文件夹也算在内）。",
+  "@fileOperations.unopenableArchive.items": {
+    "sourceHash": "4d03bf8"
+  },
+  "fileOperations.unopenableArchive.pathBytes": "其中的路径（文件夹和名称）加起来会超过大约 {maxText}。",
+  "@fileOperations.unopenableArchive.pathBytes": {
+    "sourceHash": "9302347"
+  },
+  "fileOperations.unopenableArchive.listMemory": "列出这个 7z 里的内容，需要超过大约 {maxText} 的内存。",
+  "@fileOperations.unopenableArchive.listMemory": {
+    "sourceHash": "6bf6405"
+  },
+  "fileOperations.unopenableArchive.zipOpens": "如果用同样的项目制作 zip，Cmdr 就能打开。",
+  "@fileOperations.unopenableArchive.zipOpens": {
+    "sourceHash": "551cd38"
+  },
+  "fileOperations.unopenableArchive.originalsStay": "如果仍要创建，原文件会留在原处。Cmdr 只有在把整个压缩文件重新读取一遍之后，才会移除原文件。",
+  "@fileOperations.unopenableArchive.originalsStay": {
+    "sourceHash": "63b102f"
+  },
+  "fileOperations.unopenableArchive.makeZip": "制作 zip",
+  "@fileOperations.unopenableArchive.makeZip": {
+    "sourceHash": "fe7f06b"
+  },
+  "fileOperations.unopenableArchive.makeAnyway": "仍要创建",
+  "@fileOperations.unopenableArchive.makeAnyway": {
+    "sourceHash": "6031cab"
+  },
+  "fileOperations.unopenableArchive.heldToast": "一项压缩操作有个关于压缩文件的问题要问你。当前打开的对话框一关闭，你就会看到。",
+  "@fileOperations.unopenableArchive.heldToast": {
+    "sourceHash": "d995e22"
+  },
   "fileOperations.transferProgress.progressBytes": "字节",
   "@fileOperations.transferProgress.progressBytes": {
     "sourceHash": "4d80003"
@@ -1242,6 +1282,10 @@
   "fileOperations.compressMove.keptNotConfirmed": "原文件留在了原处：Cmdr 无法确认压缩文件是否已安全保存到磁盘上。",
   "@fileOperations.compressMove.keptNotConfirmed": {
     "sourceHash": "f1358e4"
+  },
+  "fileOperations.compressMove.keptCannotOpen": "原文件留在了原处：Cmdr 无法打开这个压缩文件，没法检查内容是否齐全。",
+  "@fileOperations.compressMove.keptCannotOpen": {
+    "sourceHash": "924c3d0"
   },
   "fileOperations.backgroundStart.background": "后台运行",
   "@fileOperations.backgroundStart.background": {

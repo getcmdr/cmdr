@@ -15,6 +15,8 @@
  *   it back (`crates/cmdr-operations/src/archive_edit/fresh_validate.rs`), so a
  *   completion is a written, checked archive. A cancel, an error, or a closed
  *   window never reaches here, and every one of those keeps the originals.
+ * - Cmdr can open the archive. One the person had made anyway wasn't read back in full, so
+ *   nothing vouches for what's in it.
  * - nothing was left out: a skipped link or special file isn't in the archive,
  *   so its original must stay, and with it every other one (half a selection
  *   gone is harder to reason about than all of it kept).
@@ -41,6 +43,8 @@ const log = getAppLogger('fileExplorer')
 export type KeptOriginals =
   /** `skipped` entries (links, special files) never went into the archive. */
   | { kind: 'keep'; reason: 'leftOut'; skipped: number }
+  /** Cmdr can't open the archive, so it never read the originals back out of it. */
+  | { kind: 'keep'; reason: 'cannotOpen' }
   /** The archive landed, but its flush to the disk wasn't confirmed. A compress ends as an
    *  error there today (`fresh_pipeline.rs`), so this holds only if it ever completes instead. */
   | { kind: 'keep'; reason: 'notConfirmedOnDisk' }
@@ -74,12 +78,18 @@ export interface CompressMoveDeps {
 /** Pure: whether a completed operation's originals go, stay, or were never in question. */
 export function compressedSourcesFate(
   props: Pick<TransferProgressPropsData, 'operationType' | 'compressMovesSources'>,
-  payload: Pick<TransferCompletePayload, 'filesSkipped' | 'topLevelSkipped' | 'durabilityUnconfirmed'>,
+  payload: Pick<
+    TransferCompletePayload,
+    'filesSkipped' | 'topLevelSkipped' | 'durabilityUnconfirmed' | 'askedAboutArchive'
+  >,
 ): CompressedSourcesFate {
   if (props.operationType !== 'compress' || props.compressMovesSources !== true) return { kind: 'untouched' }
   const topLevel = payload.topLevelSkipped
   const skipped = Math.max(payload.filesSkipped, topLevel ? topLevel.files + topLevel.folders : 0)
   if (skipped > 0) return { kind: 'keep', reason: 'leftOut', skipped }
+  // ❗ The backend keeps no record of such a compress either, so a delete that named it would keep
+  // them all (`crates/cmdr-operations/src/archive_edit/fresh_compress.rs`).
+  if (payload.askedAboutArchive?.kind === 'madeAnyway') return { kind: 'keep', reason: 'cannotOpen' }
   if (payload.durabilityUnconfirmed) return { kind: 'keep', reason: 'notConfirmedOnDisk' }
   return { kind: 'remove' }
 }
@@ -109,6 +119,9 @@ export async function removeCompressedSources(
   // there now, and one that names an unknown one keeps everything.
   const packedBy = operationId ?? ''
   const { sourcePaths, sourceFolderPath, sourceVolumeId, sourcePaneSide, initiator } = props
+  // The person may have settled for a zip under another name.
+  const archivePath =
+    payload.askedAboutArchive?.kind === 'madeZip' ? payload.askedAboutArchive.path : props.destinationPath
   // Inside an archive there's no trash, so nothing to ask, as for F8.
   const isArchive = pathCrossesArchiveBoundary(sourceFolderPath)
   const cloud = isArchive ? NO_ONLINE_ONLY : await deps.cloudRouting(sourcePaths)
@@ -161,7 +174,7 @@ export async function removeCompressedSources(
     // stray Enter must never answer a permanent delete.
     opensOnItsOwn: true,
     packedBy,
-    ...(props.destinationPath ? { archiveName: lastName(props.destinationPath) } : {}),
+    ...(archivePath ? { archiveName: lastName(archivePath) } : {}),
   })
 }
 
@@ -196,7 +209,15 @@ export const KEPT_ORIGINALS_TOAST = { level: 'warn', timeoutMs: 10000 } as const
 
 /** Why a moving compress kept its originals, as its warning toast says it. */
 export function keptOriginalsMessage(kept: KeptOriginals): string {
-  return kept.reason === 'leftOut'
-    ? tString('fileOperations.compressMove.keptLeftOut', { countText: formatNumber(kept.skipped), count: kept.skipped })
-    : tString('fileOperations.compressMove.keptNotConfirmed')
+  switch (kept.reason) {
+    case 'leftOut':
+      return tString('fileOperations.compressMove.keptLeftOut', {
+        countText: formatNumber(kept.skipped),
+        count: kept.skipped,
+      })
+    case 'cannotOpen':
+      return tString('fileOperations.compressMove.keptCannotOpen')
+    case 'notConfirmedOnDisk':
+      return tString('fileOperations.compressMove.keptNotConfirmed')
+  }
 }

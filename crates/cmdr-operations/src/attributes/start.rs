@@ -203,6 +203,7 @@ async fn drive(op: Admitted) {
             attribute_skips: (walker.skips.total() > 0).then_some(walker.skips),
             left_out: None,
             skip_reasons: Vec::new(),
+            asked_about_archive: None,
             ..WriteCompleteEvent::all_skipped(operation_id.as_str(), OP_TYPE, 0)
         }
     });

@@ -722,6 +722,7 @@ pub(super) async fn delete_volume_files_with_progress_probed(
         attribute_skips: None,
         left_out: None,
         skip_reasons: Vec::new(),
+        asked_about_archive: None,
     });
 
     Ok(())

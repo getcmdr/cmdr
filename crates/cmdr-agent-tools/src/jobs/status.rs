@@ -243,6 +243,9 @@ enum Question {
     SourcesGone,
     /// A move met Locked items: `queue skip_locked`, `queue_move_locked`, or `cancel`.
     LockedSources,
+    /// A person's compress would make an archive Cmdr couldn't open. Only they can say yes, in
+    /// Cmdr's window; `queue cancel` ends it.
+    UnopenableArchive,
 }
 
 impl Question {
@@ -251,6 +254,7 @@ impl Question {
             Self::Conflict => "conflict",
             Self::SourcesGone => "sourcesGone",
             Self::LockedSources => "lockedSources",
+            Self::UnopenableArchive => "unopenableArchive",
         }
     }
 }
@@ -342,6 +346,8 @@ fn pending_question(ops: &Operations, id: &OperationId) -> Option<Question> {
         Some(Question::SourcesGone)
     } else if ops.pending_locked_sources(id).is_some() {
         Some(Question::LockedSources)
+    } else if ops.pending_unopenable_archive(id).is_some() {
+        Some(Question::UnopenableArchive)
     } else {
         None
     }

@@ -97,6 +97,7 @@ fn yaml_for(tree: TransferTreeView) -> String {
         pending_conflict: None,
         pending_sources_gone: None,
         pending_locked_sources: None,
+        pending_unopenable_archive: None,
         tree: Some(tree),
     }];
     build_operations_yaml(&rows, 12_000)

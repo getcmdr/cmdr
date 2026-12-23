@@ -11,7 +11,8 @@ use cmdr_operation_log::types::{Initiator, OperationId};
 use cmdr_operations::{
     CONFLICT_CHECK_BUDGET, ConflictId, ConflictResolution, ConflictResolutionOutcome, HomeFolderAction,
     LockedSourcesAnswer, LockedSourcesAnswerOutcome, ScanPreviewPurpose, SourceItemInput, SourcesGoneAnswerOutcome,
-    TrashRoutingAnswer, VolumeCopyConfig, WriteOperationConfig,
+    TrashRoutingAnswer, UnopenableArchiveAnswer, UnopenableArchiveAnswerOutcome, VolumeCopyConfig,
+    WriteOperationConfig,
 };
 use serde::Deserialize;
 use serde_json::Value;
@@ -38,6 +39,7 @@ pub(super) const NAMES: &[&str] = &[
     "resolve_write_conflict",
     "continue_without_gone_sources",
     "answer_locked_sources",
+    "answer_unopenable_archive",
     "get_volume_space",
 ];
 
@@ -234,6 +236,12 @@ impl DemoOperations {
                     e.answer_locked_sources(&OperationId::from_wire(a.operation_id), a.answer);
                 ok(outcome)
             }
+            "answer_unopenable_archive" => {
+                let a: UnopenableArchiveArgs = parse(command, args)?;
+                let outcome: UnopenableArchiveAnswerOutcome =
+                    e.answer_unopenable_archive(&OperationId::from_wire(a.operation_id), a.answer);
+                ok(outcome)
+            }
             // The page has one volume, so every path's space is its space.
             "get_volume_space" => {
                 let _: PathArgs = parse(command, args)?;
@@ -356,6 +364,13 @@ struct ResolveConflictArgs {
 struct LockedArgs {
     operation_id: String,
     answer: LockedSourcesAnswer,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct UnopenableArchiveArgs {
+    operation_id: String,
+    answer: UnopenableArchiveAnswer,
 }
 
 #[derive(Deserialize)]

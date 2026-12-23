@@ -114,6 +114,7 @@ const ONE_FILE: TransferCompletePayload = {
   attributeSkips: null,
   leftOut: null,
   skipReasons: [],
+  askedAboutArchive: null,
 }
 
 /** One file went, one the OS turned down and left in the pane. */

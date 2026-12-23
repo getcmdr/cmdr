@@ -28,7 +28,10 @@ import type {
   TreeRowState,
   TreeWindow,
   WriteLockedSourcesEvent,
+  UnopenableArchiveAnswer,
+  UnopenableArchiveAnswerOutcome,
   WriteSourcesGoneEvent,
+  WriteUnopenableArchiveEvent,
 } from '#lib/ipc/bindings.js'
 import { popContextMenu } from './in-page-menus'
 
@@ -53,7 +56,10 @@ export type {
   TreeRowState,
   TreeWindow,
   WriteLockedSourcesEvent,
+  UnopenableArchiveAnswer,
+  UnopenableArchiveAnswerOutcome,
   WriteSourcesGoneEvent,
+  WriteUnopenableArchiveEvent,
 }
 
 /** Snapshot of every operation the manager currently tracks (queued, running,
@@ -108,6 +114,15 @@ export const onWriteLockedSources = listenEvent(() => events.writeLockedSources)
 /** Answers a move's Locked-items question: unlock them for the move, or skip
  *  them. The outcome says whether this answer is the one that reached it. */
 export const answerLockedSources = forwardIpc(() => commands.answerLockedSources)
+
+/** A person's compress would make an archive Cmdr couldn't open afterwards. It
+ *  waits, before it packs anything, for `answerUnopenableArchive` or a cancel. */
+export const onWriteUnopenableArchive = listenEvent(() => events.writeUnopenableArchive)
+
+/** Answers that question: make the archive anyway, or a zip instead where the
+ *  question offered one. The outcome says whether this answer is the one that
+ *  reached it. */
+export const answerUnopenableArchive = forwardIpc(() => commands.answerUnopenableArchive)
 
 /** Cancel several operations at once (the "Cancel selected" action). Same
  *  keep-partials semantics as `cancelOperation`. */

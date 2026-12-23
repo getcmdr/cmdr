@@ -833,11 +833,19 @@ var surfaceGuardedCrates = []struct {
 		// `find_stream_left_behind` looks through the finished preview's items, which only the
 		// engine holds, and the look has to end when an operation takes them. No existing verb
 		// reads a preview's paths, and `naming_in_folder` answers for a folder alone.
+		//
+		// Raised to 129 root promises and 72 methods on 2026-12-23 for asking about an
+		// archive Cmdr couldn't open (#2306): `answer_unopenable_archive` and
+		// `pending_unopenable_archive`, the answer and the late-arriving read every parked
+		// question has, and the four types that cross the wire (`WriteUnopenableArchiveEvent`,
+		// `UnopenableArchiveAnswer`, `UnopenableArchiveAnswerOutcome`, and `AskedAboutArchive`
+		// on the completion). Folding it into the Locked question's verbs would let one
+		// question take the other's answer.
 		Name:       "cmdr-operations",
 		HandleType: "Operations",
 		Ceilings: surfaceCeilings{
-			RootPromises:   125,
-			HandleMethods:  70,
+			RootPromises:   129,
+			HandleMethods:  72,
 			PublicModules:  1,
 			SubsystemItems: 27,
 		},

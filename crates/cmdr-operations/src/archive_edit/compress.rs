@@ -13,7 +13,10 @@ use cmdr_fs::volume::Volume;
 
 /// Picks the concrete remote spelling that the overwrite warning referred to.
 /// One equivalent spelling is the target; several are ambiguous and refused.
-async fn archive_landing(parent: &dyn Volume, target: AppPathBuf) -> Result<(AppPathBuf, bool), WriteOperationError> {
+pub(super) async fn archive_landing(
+    parent: &dyn Volume,
+    target: AppPathBuf,
+) -> Result<(AppPathBuf, bool), WriteOperationError> {
     if parent.exists(&target).await {
         return Ok((target, true));
     }

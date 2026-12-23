@@ -16,6 +16,7 @@ use super::super::types::{CompressFormat, CompressSettings, WriteOperationError}
 use super::edit_error::EditError;
 use super::engine::MutatorHooks;
 use super::fresh_7z::{SevenZOptions, produce_7z};
+use super::fresh_openable::Openable;
 use super::fresh_plan::{FreshPlan, RemoteFeed};
 use super::fresh_rows::CompressRows;
 use super::fresh_validate::ReadBack;
@@ -258,6 +259,8 @@ pub(super) struct ProducerRuns {
     /// The level and password every run writes with. The password is shared,
     /// ❌ never moved out: a run a dropped share cut off runs again.
     pub(super) settings: CompressSettings,
+    /// What the check settled about the archive before the packing.
+    pub(super) openable: Openable,
     /// Where a zip's producer notes the xattrs its sidecars hold, when the compress moves its
     /// sources.
     pub(super) held: Option<HeldXattrs>,

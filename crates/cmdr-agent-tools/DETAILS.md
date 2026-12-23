@@ -176,9 +176,10 @@ is the crate's, so the app's callers read `crate::location::facts::now()` until 
     call the next try "the rest".
   - **The wait.** Subscribe first, read, then `select!` over the signal (bounded by the deadline) and the call's Stop;
     each wake re-reads once. It returns when the op settles, is unknown, is paused, or parks on a question
-    (`pendingQuestion`: `conflict`, `sourcesGone`, `lockedSources`, the engine's armed slots), with `waited` only when
-    the deadline (`timedOut`) or the Stop (`cancelled`) ended it. A closed signal falls back to waiting out the
-    deadline, ❌ never a spin. `waitSeconds` caps at 55, under an MCP client's usual minute.
+    (`pendingQuestion`: `conflict`, `sourcesGone`, `lockedSources`, `unopenableArchive`, the engine's armed slots; the
+    last is only the person's to answer), with `waited` only when the deadline (`timedOut`) or the Stop (`cancelled`)
+    ended it. A closed signal falls back to waiting out the deadline, ❌ never a spin. `waitSeconds` caps at 55, under
+    an MCP client's usual minute.
   - **No wrong zero**: a total the scan hasn't counted is `null`, and a count the source doesn't keep (the journal has
     no skip count) is left out. Sizes carry `…Human` twins and progress a `spoken` line.
 

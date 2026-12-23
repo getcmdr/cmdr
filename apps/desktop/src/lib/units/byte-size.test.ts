@@ -13,6 +13,7 @@ import {
   unitLabel,
   formatExactBytes,
   formatSizePairWithFormat,
+  formatWholeTieredSize,
 } from './byte-size'
 import { _setCatalogForTests } from '#lib/intl/messages.svelte.js'
 import driveFigureCases from './drive-figure-cases.json'
@@ -222,6 +223,16 @@ describe('unitLabel', () => {
     expect(unitLabel('kB', 'si')).toBe('kB')
     expect(unitLabel('MB', 'si')).toBe('MB')
     expect(unitLabel('GB', 'si')).toBe('GB')
+  })
+})
+
+describe('formatWholeTieredSize', () => {
+  it('says a limit that’s round to begin with as a round number, in either kind of units', () => {
+    const [mib256, gib1] = [256 * 1024 ** 2, 1024 ** 3]
+    expect(formatWholeTieredSize(mib256, 'si')).toEqual({ text: '268 MB', tier: 2 })
+    expect(formatWholeTieredSize(mib256, 'binary')).toEqual({ text: '256 MiB', tier: 2 })
+    expect(formatWholeTieredSize(gib1, 'si')).toEqual({ text: '1 GB', tier: 3 })
+    expect(formatWholeTieredSize(gib1, 'binary')).toEqual({ text: '1 GiB', tier: 3 })
   })
 })
 

@@ -2889,7 +2889,8 @@
     "confidence": "high",
     "sources": "ms (path → útvonal)",
     "exceptions": {
-      "errors.write.archiveTooBigToOpen.message.pathBytes": "the sentence names what a path is made of (the items' and their folders' names), so nobody reads it as the files' size"
+      "errors.write.archiveTooBigToOpen.message.pathBytes": "the sentence names what a path is made of (the items' and their folders' names), so nobody reads it as the files' size",
+      "fileOperations.unopenableArchive.pathBytes": "the sentence names what a path is made of (the items' and their folders' names), so nobody reads it as the files' size"
     }
   },
   "pattern": {

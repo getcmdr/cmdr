@@ -12,6 +12,7 @@ import { tString } from '#lib/intl/messages.svelte.js'
 import { formatInteger } from '#lib/intl/number-format.js'
 import { joinSentences } from '#lib/intl/sentence-join.js'
 import { attributeSkipSentences } from '../attributes/attributes-outcome'
+import { askedAboutArchiveSentences } from './asked-about-archive'
 import { leftOutSentences } from './compress-left-out'
 import { trashedPhrase } from './transfer-complete-toast'
 import { skipReasonSentences, unexplainedSkips } from './skip-reasons'
@@ -48,14 +49,14 @@ export function doneTitle(
 /** What was left out, a line each: "Skipped 12 files that already existed", then a counted sentence
  *  per reason the engine gave. Empty with nothing skipped. A Change attributes run says why its
  *  items stayed on one line (it has no "already existed"), and a compress which items its archive
- *  is missing. */
+ *  is missing, and how it went on after asking about an archive Cmdr can't open. */
 export function doneSkippedLines(event: WriteCompleteEvent): string[] {
   if (event.operationType === 'attributes') {
     const sentences = attributeSkipSentences(event.attributeSkips)
     return sentences.length > 0 ? [joinSentences(sentences)] : []
   }
   if (event.operationType === 'compress') {
-    const sentences = leftOutSentences(event.leftOut)
+    const sentences = [...leftOutSentences(event.leftOut), ...askedAboutArchiveSentences(event.askedAboutArchive)]
     return sentences.length > 0 ? [joinSentences(sentences)] : []
   }
   const counted = countedSkips(event)
