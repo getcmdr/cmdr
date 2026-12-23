@@ -6,7 +6,6 @@ use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use cmdr_fs::volume::Volume;
 
 use super::super::super::host::EngineHost;
-use super::super::super::source_binding::SourceFingerprint;
 use super::super::super::state::IntentCell;
 use super::plan::{RenamePlanStep, build_execution_plan, settle_remote_conflicts};
 use super::recorder::BulkRenameRecorder;
@@ -197,9 +196,10 @@ async fn unique_remote_temporary_path(volume: &dyn Volume, source: &AppPath, row
     None
 }
 
-/// Whether the row's source on `volume` is still the file the preflight recorded.
-/// The recorded normalized path is part of the fingerprint, so a row pointing at a
-/// different path than the one it was accepted for can never match.
+/// Whether the row's source on `volume` is still the file the preflight recorded, re-read the
+/// way the preflight read it. ❗ Never `SourceFingerprint::capture_remote` outright: a drive
+/// or share the OS mounted is fingerprinted off the disk (`SourceFingerprint::read_on`), and
+/// the two kinds never match, so every row would pass for changed and stay as it is.
 async fn remote_fingerprint_matches(volume: &dyn Volume, row: &BulkRenameRow) -> bool {
-    SourceFingerprint::capture_remote(volume, &row.source).await.as_ref() == Some(&row.expected_fingerprint)
+    row.expected_fingerprint.still_holds_on(volume, &row.source).await
 }

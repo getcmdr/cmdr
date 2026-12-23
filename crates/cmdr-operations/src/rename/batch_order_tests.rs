@@ -379,10 +379,16 @@ async fn a_chain_cancelled_partway_keeps_every_item_apart_and_undoes() {
 }
 
 /// The same batches through the disk's own renames, undone too: the names a chain, a swap, or a
-/// cycle shares belong to real files and folders there.
+/// cycle shares belong to real files and folders there. On the startup disk, and on a drive or
+/// share mounted beside it, whose items a caller fingerprints the same way (`read_on`): the
+/// engine once re-read those another way, took every item for changed, and renamed nothing.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn on_the_disk_names_that_depend_on_each_other_land_and_undo_puts_each_one_back() {
-    for batch in BATCHES {
+    for (volume_id, batch) in ["root", "mounted-drive"]
+        .into_iter()
+        .flat_map(|id| BATCHES.iter().map(move |b| (id, b)))
+    {
+        let what = format!("{} on {volume_id}", batch.label);
         let dir = TestDir::new("batch_order_disk");
         for name in batch.before {
             match name.strip_suffix('/') {
@@ -407,14 +413,16 @@ async fn on_the_disk_names_that_depend_on_each_other_land_and_undo_puts_each_one
             .collect();
         let log = TestOperationLog::opened("batch-order-disk");
         let engine = TestOperations::journaling_into(&log);
-        engine.register_local_root();
+        engine
+            .volumes()
+            .register(volume_id, crate::host::testing::scratch_disk_root());
         let events = Arc::new(CollectorEventSink::new());
         let started = engine
-            .start_renames(events.clone(), "root".to_string(), rows, Initiator::User, None)
+            .start_renames(events.clone(), volume_id.to_string(), rows, Initiator::User, None)
             .await
             .expect("the batch starts");
         settled(&events).await;
-        assert_eq!(held_on_disk(&dir), batch.after, "{}", batch.label);
+        assert_eq!(held_on_disk(&dir), batch.after, "{what}");
 
         let ran = Ran {
             engine,
@@ -423,8 +431,8 @@ async fn on_the_disk_names_that_depend_on_each_other_land_and_undo_puts_each_one
             operation: started.operation.operation_id,
             swaps_left_out: started.swaps_left_out,
         };
-        assert_eq!(ran.undo().await, 0, "{}: undo left something", batch.label);
-        assert_eq!(held_on_disk(&dir), before, "{}: after undo", batch.label);
+        assert_eq!(ran.undo().await, 0, "{what}: undo left something");
+        assert_eq!(held_on_disk(&dir), before, "{what}: after undo");
     }
 }
 
