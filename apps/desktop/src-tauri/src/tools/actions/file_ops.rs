@@ -415,6 +415,7 @@ async fn execute_create<R: Runtime>(
     // holds another folder by the time it creates, so a `nav_to_path` in between can't carry the
     // create somewhere unchecked.
     let checked_folder = refuse_a_protected_target(app, params, name).await?;
+    ctx.refuse_if_the_pane_moved(&checked_folder, &[])?;
     let payload = ctx.stamp(direct_create_payload(name, pane, &checked_folder));
     mcp_round_trip(app, event, payload, format!("OK: Created {noun} {name}.")).await
 }

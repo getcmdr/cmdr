@@ -53,6 +53,7 @@ pub(super) async fn execute_named<R: Runtime>(
         super::super::refuse_without_selection(&state, &pane, "tag")?;
     }
     let paths = super::super::pane_target_paths(app, &pane, &state, names.as_deref()).await?;
+    ctx.refuse_if_the_pane_moved(&state.path, &paths)?;
 
     let mut written = crate::file_system::tags_io::TagWrites::default();
     let applied =

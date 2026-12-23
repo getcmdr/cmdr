@@ -335,11 +335,45 @@ fn rule_6_contents_need_a_grant_with_contents() {
 }
 
 #[test]
-fn rule_7_a_light_write_in_an_inside_pane_is_allowed() {
+fn rule_7_a_pane_write_runs_only_when_undo_can_reverse_it() {
+    // Nothing to judge: a create with no name, which opens a dialog.
     assert_eq!(
         admit_socket(GRANTED, &plain(Access::LightWrite, Reach::Pane)),
         Verdict::Allow
     );
+    let on = |access, write| admit_socket(GRANTED, &facts(access, Reach::Pane, Some(true), Some(write)));
+    assert_eq!(on(Access::LightWrite, CLEAN), Verdict::Allow);
+    // `tag`: its own plan says whether this one asks.
+    assert_eq!(on(Access::Sensitive, CLEAN), Verdict::Ask);
+    for access in [Access::LightWrite, Access::Sensitive] {
+        for short in [
+            WriteJudgement {
+                history_on: false,
+                ..CLEAN
+            },
+            WriteJudgement {
+                reversibility: Reversibility::NotRollbackable,
+                ..CLEAN
+            },
+            WriteJudgement {
+                reversibility: Reversibility::Unknown,
+                ..CLEAN
+            },
+            WriteJudgement { outside: true, ..CLEAN },
+        ] {
+            assert_eq!(on(access, short), refused(Refusal::NeedsPerson), "{access:?} {short:?}");
+        }
+        assert_eq!(
+            on(
+                access,
+                WriteJudgement {
+                    never: Some("credentials"),
+                    ..CLEAN
+                }
+            ),
+            refused(Refusal::Protected("credentials"))
+        );
+    }
 }
 
 #[test]

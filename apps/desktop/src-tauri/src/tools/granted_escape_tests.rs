@@ -1,16 +1,21 @@
 //! Ways out of a grant, tried from the agent's side: what it can put in its own folders (links, files
-//! that say they're a repository) and what it can send (empty fields, a volume beside them). Each cell holds the same two promises: nothing outside changes, and no answer
+//! that say they're a repository), what it can send (empty fields, a volume beside them), and a window
+//! that moves meanwhile. Each cell holds the same two promises: nothing outside changes, and no answer
 //! differs for a place outside that's there and one that isn't.
 
 use std::os::unix::fs::symlink;
 
 use cmdr_agent_tools::place::VolumeKind;
 use serde_json::json;
+use tauri::Manager;
 
+use super::tests::{pane_facts, row, stand, tab};
 use super::*;
 use crate::tools::ToolError;
 use crate::tools::ask::ToolAskResponse;
-use crate::tools::grant_rig::{Given, Rig, rig, rig_with, token};
+use crate::tools::grant_rig::{Given, Rig, Shown, Window, rig, rig_with, token};
+use crate::ui_state::PaneStateStore;
+use crate::ui_state::pane_state::TabHistory;
 
 /// What `Documents/guess` can be while an agent asks: not there, a file, a folder.
 async fn answers_while_guess_is(rig: &Rig, tool: &str, params: Value) -> Vec<Result<Value, ToolError>> {
@@ -241,6 +246,238 @@ async fn no_spelling_of_a_place_outside_tells_whether_its_there() {
         rig.touched.under(&rig.home("Documents")),
         Vec::<std::path::PathBuf>::new()
     );
+}
+
+// ── A window that moved, or that says something else ────────────────────────
+
+/// The window as `change` leaves it, while the mirror still shows both panes in Work.
+fn moved(rig: &Rig, focused: &'static str, change: impl FnOnce(&mut PaneState, &mut PaneState)) {
+    stand(rig, change);
+    let store = rig.app.state::<PaneStateStore>();
+    rig.window(Window::Shows(Box::new(Shown {
+        focused,
+        left: store.get_left(),
+        right: store.get_right(),
+    })));
+    stand(rig, |_, _| {});
+}
+
+/// The mirror trails the window by a debounce, and a create in the pane writes with nobody asked.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_pane_that_moved_a_moment_ago_is_judged_where_it_is() {
+    let rig = rig("moved", Given::home(&[]));
+    let documents = rig.text("Documents");
+    moved(&rig, "left", |left, _| left.path = documents.clone());
+    for (tool, event, params) in [
+        ("mkdir", "mcp-mkdir", json!({ "pane": "left", "name": "new" })),
+        ("mkfile", "mcp-mkfile", json!({ "pane": "left", "name": "new" })),
+        ("refresh", "mcp-refresh", json!({})),
+        ("list_pane_files", "none", json!({})),
+        ("delete", "mcp-delete", json!({ "pane": "left" })),
+    ] {
+        let heard = rig.heard(event);
+        assert_eq!(token(&rig.refusal(tool, params).await), "paneOutsideGrant", "{tool}");
+        assert!(heard.lock().expect("no poison").is_empty(), "{tool} reached the window");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_window_that_contradicts_its_mirror_or_cant_say_is_unknown() {
+    let rig = rig("lies", Given::home(&[]));
+    stand(&rig, |_, _| {});
+    for window in [Window::SaysLeftIsAt(rig.text("Work/reports")), Window::Breaks] {
+        rig.window(window);
+        let refused = rig.refusal("mkdir", json!({ "pane": "left", "name": "new" })).await;
+        assert_eq!(token(&refused), "paneUnknown");
+    }
+}
+
+/// `sort` and `set_view_mode` name a pane, and the backend took that for focus moving there, which it
+/// didn't: the next tool with no pane of its own then acted on the person's other one.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_tool_with_no_pane_of_its_own_is_judged_by_the_pane_the_window_acts_on() {
+    let rig = rig("focus", Given::home(&[]));
+    let documents = rig.text("Documents");
+    moved(&rig, "right", |_, right| right.path = documents.clone());
+    let keys = rig.heard("mcp-key");
+    for tool in [
+        "nav_to_parent",
+        "nav_back",
+        "nav_forward",
+        "refresh",
+        "open_under_cursor",
+        "list_pane_files",
+    ] {
+        assert_eq!(token(&rig.refusal(tool, json!({})).await), "paneOutsideGrant", "{tool}");
+    }
+    assert!(keys.lock().expect("no poison").is_empty());
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_tool_that_takes_a_pane_needs_that_pane_inside() {
+    let rig = rig("takes-a-pane", Given::home(&[]));
+    stand(&rig, |_, right| right.path = rig.text("Documents"));
+    for (tool, params) in [
+        ("sort", json!({ "pane": "right", "by": "tags", "order": "asc" })),
+        ("set_view_mode", json!({ "pane": "right", "mode": "full" })),
+    ] {
+        assert_eq!(token(&rig.refusal(tool, params).await), "paneOutsideGrant", "{tool}");
+    }
+}
+
+/// Two calls at once, each judged by one step back: both steps together land outside.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn two_steps_back_at_once_are_judged_one_after_the_other() {
+    use tauri::Listener;
+    let rig = rig("two-steps", Given::home(&[]));
+    let trail = [rig.text("Documents"), rig.text("Work"), rig.text("Work/reports")];
+    let at = std::sync::Arc::new(std::sync::Mutex::new(2_usize));
+    let show = {
+        let (handle, trail) = (rig.app.handle().clone(), trail.clone());
+        move |at: usize| {
+            let store = handle.state::<PaneStateStore>();
+            let mut left = store.get_right();
+            left.path = trail[at].clone();
+            left.tabs = vec![tab("a", &trail[at], true)];
+            left.tabs[0].history = Some(TabHistory {
+                back: at.checked_sub(1).map(|back| trail[back].clone()),
+                forward: None,
+            });
+            store.set_left(left);
+        }
+    };
+    stand(&rig, |_, _| {});
+    show(2);
+    let (steps, step) = (at.clone(), show);
+    rig.app.listen_any("mcp-key", move |_| {
+        let mut at = steps.lock().expect("no poison");
+        *at = at.saturating_sub(1);
+        step(*at);
+    });
+    let (first, second) = tokio::join!(rig.call("nav_back", json!({})), rig.call("nav_back", json!({})));
+    assert_eq!([&first, &second].iter().filter(|answer| answer.is_ok()).count(), 1);
+    assert_eq!(
+        *at.lock().expect("no poison"),
+        1,
+        "the pane is in Work: {first:?} {second:?}"
+    );
+}
+
+/// The pane stands on a link, so its own path says nothing about whose folder it shows.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_entry_in_a_pane_on_a_link_is_judged_in_the_folder_the_link_leads_to() {
+    let rig = rig("pane-on-link", Given::home(&[]));
+    symlink(rig.home(""), rig.home("Work/home")).expect("a link");
+    std::fs::remove_dir(rig.home("Downloads")).expect("an empty folder");
+    stand(&rig, |left, _| {
+        left.path = rig.text("Work/home");
+        left.files = vec![row(&rig.text("Work/home/Documents"))];
+    });
+    let heard = rig.heard("mcp-mkdir");
+    for name in ["Downloads", "Documents", ".ssh"] {
+        let refused = rig.refusal("mkdir", json!({ "pane": "left", "name": name })).await;
+        assert_eq!(token(&refused), "paneOutsideGrant", "{name}");
+    }
+    assert!(heard.lock().expect("no poison").is_empty());
+}
+
+/// Undo is what lets a write run with nobody asked, in a pane too.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_pane_write_that_undo_cant_reverse_never_runs_unasked() {
+    let rig = rig("pane-no-undo", Given::home(&[]));
+    rig.log.log().set_recording(false);
+    stand(&rig, |_, _| {});
+    for (tool, event) in [("mkdir", "mcp-mkdir"), ("mkfile", "mcp-mkfile")] {
+        let heard = rig.heard(event);
+        let refused = rig.refusal(tool, json!({ "pane": "left", "name": "new" })).await;
+        assert_eq!(token(&refused), "needsPerson", "{tool}");
+        assert!(heard.lock().expect("no poison").is_empty(), "{tool}");
+    }
+    let facts = pane_facts(
+        &rig,
+        "tag",
+        json!({ "pane": "left", "action": "clear", "names": ["reports"] }),
+    )
+    .await;
+    assert_eq!(
+        admit(rig.ctx().caller(), &facts),
+        Verdict::Refuse(Refusal::NeedsPerson),
+        "a tag asks nobody either"
+    );
+}
+
+/// The handler acts after a push of its own, so it holds the pane to what was judged.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_pane_that_moves_after_the_judgement_gets_nothing() {
+    let rig = rig("moves-after", Given::home(&[]));
+    stand(&rig, |_, _| {});
+    let mut facts = pane_facts(&rig, "mkdir", json!({ "pane": "left", "name": "new" })).await;
+    let held = judge_the_pane(
+        rig.app.handle(),
+        &rig.ctx(),
+        "mkdir",
+        &json!({ "pane": "left", "name": "new" }),
+        &mut facts,
+    )
+    .await
+    .expect("judged");
+    assert_eq!(admit(rig.ctx().caller(), &facts), Verdict::Allow);
+    let ctx = rig.ctx().holding(held);
+    assert_eq!(ctx.refuse_if_the_pane_moved(&rig.text("Work"), &[]), Ok(()));
+    for (folder, items) in [
+        (rig.text("Documents"), vec![]),
+        (rig.text("Work"), vec![rig.text("Work/reports")]),
+    ] {
+        let refused = ctx
+            .refuse_if_the_pane_moved(&folder, &items)
+            .expect_err("not what was judged");
+        assert_eq!(token(&refused), "paneMoved");
+    }
+    let tag = json!({ "pane": "left", "names": ["reports"], "action": "clear" });
+    let held = judge_the_pane(rig.app.handle(), &rig.ctx(), "tag", &tag, &mut facts)
+        .await
+        .expect("judged");
+    let ctx = rig.ctx().holding(held);
+    let changes = |path: &str| ctx.refuse_if_the_pane_moved(&rig.text("Work"), &[rig.text(path)]);
+    assert_eq!(changes("Work/reports"), Ok(()));
+    assert!(changes("Work/other").is_err(), "an entry nobody judged");
+    let unjudged = rig.ctx().refuse_if_the_pane_moved(&rig.text("Work"), &[]);
+    assert!(unjudged.is_err(), "a grant with no judgement to hold it to");
+}
+
+/// The window reopens the volume it's told, so it's told the one that was judged: an id sent empty beside
+/// a name, or a name a favorite shares, could mean another.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_volume_that_was_judged_is_the_one_the_window_gets() {
+    let rig = rig_with(
+        "judged-volume",
+        |_| Given {
+            places: cmdr_grants::GrantPlaces::Broad {
+                places: cmdr_grants::BroadPlaces {
+                    home: cmdr_grants::HomeRow::On {
+                        lent: Default::default(),
+                    },
+                    external_drives: true,
+                    ..cmdr_grants::BroadPlaces::NONE
+                },
+            },
+            contents: false,
+        },
+        |mounts| mounts.known("usb", VolumeKind::Local, "usb"),
+    );
+    stand(&rig, |_, _| {});
+    let host = hosted::host(rig.app.handle());
+    let door = ScopedDoor::open(rig.scope(), &host).await.expect("a door");
+    for asked in [
+        json!({ "pane": "left", "volumeId": "", "name": "Test usb" }),
+        json!({ "pane": "left", "name": "Test usb" }),
+        json!({ "pane": "left", "volumeId": "usb", "name": "Documents" }),
+    ] {
+        assert_eq!(
+            with_the_judged_volume(&door, "select_volume", asked),
+            json!({ "pane": "left", "volumeId": "usb" })
+        );
+    }
 }
 
 // ── Servers ─────────────────────────────────────────────────────────────────

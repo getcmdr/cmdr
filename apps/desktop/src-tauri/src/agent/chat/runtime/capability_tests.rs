@@ -46,6 +46,7 @@ const FRONTEND_EVENTS: &[&str] = &[
     "mcp-nav-to-path",
     "mcp-open-search-dialog",
     "mcp-open-under-cursor",
+    "mcp-panes-now",
     "mcp-refresh",
     "mcp-rename",
     "mcp-scroll-to",
@@ -72,6 +73,7 @@ const QUESTIONS: &[&str] = &[
     "mcp-describe-open-under-cursor",
     "mcp-describe-setting",
     "mcp-find-results",
+    "mcp-panes-now",
     "mcp-sync-state",
     "tool-ask-requested",
 ];

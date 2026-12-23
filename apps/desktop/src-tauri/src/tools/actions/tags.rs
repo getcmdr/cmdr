@@ -77,6 +77,8 @@ async fn execute_tag_macos<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx, params
         super::refuse_without_selection(&state, &pane, "tag")?;
     }
     let paths = super::pane_target_paths(app, &pane, &state, names.as_deref()).await?;
+    // This writes with nobody asked, and the selection or the folder can have changed since it was judged.
+    ctx.refuse_if_the_pane_moved(&state.path, &paths)?;
 
     let volume_id = state.volume_id.as_deref();
     let mut written = crate::file_system::tags_io::TagWrites::default();

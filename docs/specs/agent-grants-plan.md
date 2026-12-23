@@ -323,7 +323,10 @@ For `Socket { standing }`, in order:
    covers its destination (§ 5).
 6. `ReadContents` → Allow when `Granted { contents: true }`, else Refuse `contentsNotGranted`. (The door already refused
    any input outside the scope.)
-7. `LightWrite` with `reach: Pane` (the pane `mkdir`, `mkfile`, `tag`) → Allow: the pane is inside (rule 5).
+7. `LightWrite` with `reach: Pane` (the pane `mkdir`, `mkfile`, `tag`) → Allow when what it writes by itself is judged
+   inside and `FullyRollbackable` with history on, as rule 8 judges a path tool's; else Refuse `needsPerson` (a pane
+   tool has no question to ask with; `create_folder` does). With no name to create, it opens a dialog and there's
+   nothing to judge.
 8. `LightWrite` or `Sensitive` with `reach: Inputs`, no judgement yet → `PlanFirst`. With a judgement:
    - any place `Never` → Refuse `protected` (with `kind`);
    - any place `Outside` → the plan never ran (below): `Queue` when the verb can queue (copy, move, extract, compress,
@@ -391,10 +394,10 @@ Every table entry declares `reach` (required, so a new tool can't forget):
 The classification for today's 82 entries (G4a writes it; a name that surprises its builder on reading the handler moves
 to `Unscoped` with a reason, never to a looser value):
 
-- **Nothing**: `toggle_hidden`, `set_view_mode`, `sort`, `switch_pane`, `swap_panes`, `quit`, `set_setting`, `indexing`,
-  `eject`, `remove_manual_server`, `propose_server`, `open_search_dialog`, `memory_diagnostics`, `cpu_diagnostics`,
-  `tool_details`, `use_tool`, `nothing_to_suggest`, `memory_write`, `memory_edit`, `dialog_confirm`, `resolve_conflict`,
-  `queue_move_locked`, `connect_to_server`.
+- **Nothing**: `toggle_hidden`, `switch_pane`, `swap_panes`, `quit`, `set_setting`, `indexing`, `eject`,
+  `remove_manual_server`, `open_search_dialog`, `memory_diagnostics`, `cpu_diagnostics`, `tool_details`, `use_tool`,
+  `nothing_to_suggest`, `memory_write`, `memory_edit`, `dialog_confirm`, `resolve_conflict`, `queue_move_locked`,
+  `connect_to_server`.
 - **Inputs**: `nav_to_path`, `dialog` (its file-viewer `path`; opening without one uses the cursor file, so for a socket
   caller the dispatch fills `path` from the focused pane's cursor first and the door judges it like a given one; its
   close never reaches `agent-grant` or `tool-ask`, G6a), `propose_sync`, `list_dir`, `folder_sizes`, `inspect_file`,
@@ -404,15 +407,17 @@ to `Unscoped` with a reason, never to a looser value):
 - **Pane**: `select_volume`, `nav_to_parent`, `nav_back`, `nav_forward`, `scroll_to`, `move_cursor`,
   `open_under_cursor`, `multi_rename` (no path field; it works on the pane's listing), `select`, `copy`, `move`,
   `compress`, `delete`, `change_attributes`, `rename`, `mkdir`, `mkfile`, `tag`, `refresh`, `tab`,
-  `go_to_latest_download`, `list_pane_files`.
+  `go_to_latest_download`, `list_pane_files`, `sort`, and `set_view_mode` (both name a pane; G4a3 moved them here from
+  `Nothing`).
 - **Filters**: `search`, `operations_list`, `operations_get`, `operation_status`, `queue`, `list_volumes`, `app_state`,
   `read_resource`, `await`, `connect_volume`, `upgrade_smb_to_direct`, `favorites`.
 - **Unscoped**: `compare_folders`, `propose_suggestions`, and `unlock` (they answer past their path fields; G4a3 moved
   them here from `Inputs`), `about_item` (its card names the Library data, repo root, and copy source around its path;
   G4b5 filters those rows, then it's `Inputs` again), `ai_search` (runs a search anywhere; `DevOnly` refuses it first),
   `find_copies` and `search_photos` (matches anywhere, unfiltered), `important_folders`, `list_suggestions`,
-  `get_suggestion_group` (Cmdr's own sweeps name places anywhere), `operations_rollback` (undoes any operation, writing
-  and naming wherever it touched, until G10).
+  `get_suggestion_group` (Cmdr's own sweeps name places anywhere), `propose_server` (it says which servers are saved,
+  and rewrites a waiting suggestion by its id; G4a3 moved it here from `Nothing`), `operations_rollback` (undoes any
+  operation, writing and naming wherever it touched, until G10).
 - **New in G6a**: `request_access` (`reach: Nothing`, `access: GrantRequest`; § 9).
 
 ### 6. Unattended writes and the queue
@@ -1054,6 +1059,10 @@ carry `reach` (the build refuses it otherwise), so tell the #1993 builders in fl
     and `mkfile` write; every tab a `close` could land on; the whole volume for `select_volume`. `tab reopen` and a
     folder-wide tag rename are `paneUnknown`. The window now tells Rust one step of each tab's history (`TabHistory`).
   - `Sensitive` tools over path fields refuse `needsPerson` before anything is looked at, until G9a.
+  - A repository's history under `.git`, a backup's snapshots, and a RAR archive with a link beside it that could be a
+    later part are outside every grant: what they show can be kept elsewhere. For David: whether a repository wholly
+    inside a grant should open.
+  - No answer says what a link leads to (`list_dir`, `list_pane_files`, `propose_rename_plan`, `multi_rename`).
 - **For later milestones** (found here, not built):
   - **G4b1**: `CallCtx.scope` carries the scope; the search scope's `!` parts come through unjudged, as given.
   - **G4b3**: `cmdr://logs` can name a place a refusal kept quiet about, so it has to stay refused for socket callers,

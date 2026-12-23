@@ -20,8 +20,11 @@ function asRecord(payload: unknown): Record<string, unknown> {
  */
 export function parseToolOpenGate(raw: Record<string, unknown>): ToolOpenGate | undefined {
   if (raw.gate === undefined) return undefined
-  const { expectedPath } = asRecord(raw.gate)
-  return typeof expectedPath === 'string' ? { expectedPath } : { mayLaunch: false }
+  const gate = asRecord(raw.gate)
+  if (typeof gate.expectedPath === 'string') return { expectedPath: gate.expectedPath }
+  // Sent at all, it holds the open to one entry: one this can't read matches none.
+  if ('onlyPath' in gate) return { mayLaunch: false, onlyPath: typeof gate.onlyPath === 'string' ? gate.onlyPath : '' }
+  return { mayLaunch: false }
 }
 
 export async function listenForOpenUnderCursor(ctx: McpListenerContext): Promise<void> {

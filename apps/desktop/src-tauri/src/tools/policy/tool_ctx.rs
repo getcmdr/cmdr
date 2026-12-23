@@ -10,7 +10,7 @@ use cmdr_grants::Standing;
 use serde_json::Value;
 use tokio_util::sync::CancellationToken;
 
-use super::{Caller, direct_mode};
+use super::{Caller, ToolError, direct_mode, refusal_tokens};
 use crate::agent::types::TurnOrigin;
 use crate::grants::scope::AgentScope;
 use crate::grants::{AgentCall, Lookup};
@@ -39,6 +39,31 @@ pub struct ToolCtx {
     scope: Option<AgentScope>,
     /// The places the path door resolved for this call, under a scope.
     walked: WalkedPlaces,
+    /// What a pane tool's judgement was about, under a scope.
+    held: Option<HeldPane>,
+}
+
+/// The pane a granted call was judged by, as the window said it stood: the folder, and the entries there the
+/// call acts on (by name; for `open_under_cursor` the one path). The window can move before the handler acts,
+/// so a handler that changes something holds it to this.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(in crate::tools) struct HeldPane {
+    folder: String,
+    items: Vec<String>,
+}
+
+impl HeldPane {
+    pub(in crate::tools) fn new(folder: String, items: Vec<String>) -> Self {
+        Self { folder, items }
+    }
+
+    pub(in crate::tools) fn folder(&self) -> &str {
+        &self.folder
+    }
+
+    pub(in crate::tools) fn items(&self) -> &[String] {
+        &self.items
+    }
 }
 
 impl ToolCtx {
@@ -51,6 +76,7 @@ impl ToolCtx {
             agent: None,
             scope: None,
             walked: WalkedPlaces::default(),
+            held: None,
         }
     }
 
@@ -101,6 +127,43 @@ impl ToolCtx {
     /// The same call, with the places the door resolved for it.
     pub(in crate::tools) fn having_walked(&self, walked: WalkedPlaces) -> Self {
         Self { walked, ..self.clone() }
+    }
+
+    /// The same call, with the pane it was judged by.
+    pub(in crate::tools) fn holding(self, held: Option<HeldPane>) -> Self {
+        Self { held, ..self }
+    }
+
+    /// The pane this call was judged by, under a grant.
+    pub(in crate::tools) fn held(&self) -> Option<&HeldPane> {
+        self.held.as_ref()
+    }
+
+    /// Refuses a granted call whose pane isn't where it was judged any more, or that would act on an
+    /// entry nobody judged: `paths` are the ones it's about to change there. Nothing for any other caller.
+    ///
+    /// # Errors
+    ///
+    /// `paneMoved`.
+    pub(in crate::tools) fn refuse_if_the_pane_moved(&self, folder: &str, paths: &[String]) -> Result<(), ToolError> {
+        let as_judged = match &self.held {
+            Some(held) => {
+                let name_of = |path: &str| path.trim_end_matches('/').rsplit('/').next().map(str::to_string);
+                held.folder == folder
+                    && paths
+                        .iter()
+                        .all(|path| name_of(path).is_some_and(|name| held.items.contains(&name)))
+            }
+            // Under a grant with no judgement to hold it to, nothing says it's inside.
+            None => self.scope.is_none(),
+        };
+        if as_judged {
+            return Ok(());
+        }
+        Err(ToolError::refused(
+            refusal_tokens::PANE_MOVED,
+            "The pane moved to another folder, or its selection changed, while this was starting, so nothing happened. Check where it is and ask again.",
+        ))
     }
 
     /// Whether an answer may say what a link leads to. ❌ Not to a caller with a scope: it can put a link to
