@@ -22,8 +22,8 @@ use super::super::transfer::left_in_source::LeftInSource;
 use super::super::transfer::originals_progress::OriginalsProgress;
 use super::super::transfer::volume::pull_path_to_local;
 use super::super::transfer::volume::{
-    CarriedSource, Removals, Swept, failed_path_text, label_of, leftover_folder_name, source_not_removed, stamp_source,
-    sweep_carried_source,
+    CarriedSource, Removals, Sparing, Swept, failed_path_text, label_of, leftover_folder_name, source_not_removed,
+    stamp_source, sweep_carried_source,
 };
 use super::super::types::ReadOnlySide;
 use super::super::types::{
@@ -263,9 +263,11 @@ impl MaterializedSources {
                 &self.source_volume,
                 path,
                 carried,
-                Some(&held),
-                &nothing_skipped,
-                &crate::locked_sources::LockedPlan::none(),
+                Sparing {
+                    held: Some(&held),
+                    skipped: &nothing_skipped,
+                    locked: &crate::locked_sources::LockedPlan::none(),
+                },
                 // A zip edit has no undo, so nothing asks which files went.
                 &Removals::default(),
             )

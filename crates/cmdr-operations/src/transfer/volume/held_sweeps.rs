@@ -30,7 +30,7 @@ use super::listed_name::label_of;
 use super::local_mounts::LocalMounts;
 use super::removals::Removals;
 use super::source_ledger::CarriedSource;
-use super::source_sweep::{Swept, leftover_folder_name, sweep_carried_source};
+use super::source_sweep::{Sparing, Swept, leftover_folder_name, sweep_carried_source};
 use super::transfer_error::{PathRole, failed_path_text, map_volume_error, source_not_removed};
 use crate::rt::Instant;
 use cmdr_fs::ignore_poison::IgnorePoison;
@@ -261,9 +261,11 @@ impl HeldSweeps {
             &self.source_volume,
             &held.source,
             &held.carried,
-            None,
-            &held.skipped,
-            &self.locked,
+            Sparing {
+                held: None,
+                skipped: &held.skipped,
+                locked: &self.locked,
+            },
             &removals,
         )
         .await;

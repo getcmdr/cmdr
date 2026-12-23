@@ -543,9 +543,19 @@ impl Sweep<'_> {
     }
 }
 
-/// Removes one moved top-level source from what the move carried, sparing
-/// `skipped` (a merge's Skips) and whatever appeared or changed since, and
-/// unlocking what `locked` says the person agreed to. Answers what stayed.
+/// What one move's sweeps ask about an original before it goes.
+#[derive(Clone, Copy)]
+pub(crate) struct Sparing<'s> {
+    /// What the zip holds, for a move into one; `None` for a move between drives.
+    pub(crate) held: Option<&'s HeldByArchive<'s>>,
+    /// A merge's Skips, which stay.
+    pub(crate) skipped: &'s HashSet<AppPathBuf>,
+    /// What the person agreed to unlock.
+    pub(crate) locked: &'s LockedPlan,
+}
+
+/// Removes one moved top-level source from what the move carried, but for what
+/// `sparing` keeps and whatever appeared or changed since. Answers what stayed.
 ///
 /// A share that drops under the sweep is waited for, and the sweep runs again
 /// from the top (`../volume_outage.rs::through_outages`). That's safe because
@@ -557,18 +567,15 @@ impl Sweep<'_> {
 ///
 /// Each run stops at a Cancel, and a Pause ends one too: the next starts from the
 /// top on the Resume. `removals` collects what went, for a move that stops here.
-///
-/// `held`: what the zip holds, for a move into one; `None` for a move between drives.
 pub(crate) async fn sweep_carried_source(
     state: &Arc<WriteOperationState>,
     volume: &Arc<dyn Volume>,
     source: &AppPath,
     carried: &CarriedSource,
-    held: Option<&HeldByArchive<'_>>,
-    skipped: &HashSet<AppPathBuf>,
-    locked: &LockedPlan,
+    sparing: Sparing<'_>,
     removals: &Removals,
 ) -> Result<Swept, PathedVolumeError> {
+    let Sparing { held, skipped, locked } = sparing;
     let sweep = Sweep {
         state,
         volume,

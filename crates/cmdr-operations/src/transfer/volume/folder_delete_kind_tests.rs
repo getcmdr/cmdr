@@ -22,7 +22,7 @@ use cmdr_fs::volume::{InMemoryVolume, Volume, VolumeError};
 use tokio_util::sync::CancellationToken;
 
 use super::cleanup::{TreeRemoval, remove_tree, volume_rollback_with_progress};
-use super::{CarriedSource, stamp_source, sweep_carried_source};
+use super::{CarriedSource, Sparing, stamp_source, sweep_carried_source};
 use crate::event_sinks::CollectorEventSink;
 use crate::ledger::WrittenFile;
 use crate::locked_sources::LockedPlan;
@@ -153,9 +153,11 @@ async fn a_moves_source_sweep_deletes_its_folders_as_folders() {
         &volume,
         app_path!("/d"),
         &carried,
-        None,
-        &Default::default(),
-        &LockedPlan::none(),
+        Sparing {
+            held: None,
+            skipped: &Default::default(),
+            locked: &LockedPlan::none(),
+        },
         &Default::default(),
     )
     .await
