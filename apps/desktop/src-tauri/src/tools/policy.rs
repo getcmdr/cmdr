@@ -457,13 +457,6 @@ impl ToolCtx {
 /// `pnpm dev` app fully. `1` is the only value that asks.
 const DIRECT_MODE_ENV: &str = "CMDR_MCP_DIRECT_MODE";
 
-/// Whether this build honors the environment's say at all: direct mode, and `CMDR_MCP_ENABLED`
-/// (`mcp::config`). Every variable is readable in every build, so a release build ignoring them is
-/// what keeps an environment variable from being a way past a person. The same guard as
-/// `secrets::PLAINTEXT_OVERRIDE_HONORED`. It's also whether the build carries the HTTP door
-/// (`mcp::HTTP_DOOR`): one constant, one value, so the two can't drift.
-pub(crate) const E2E_HONORED: bool = cfg!(any(debug_assertions, feature = "playwright-e2e"));
-
 /// A test's say on direct mode, so it can show what direct mode changes without touching the
 /// process environment other tests read.
 #[cfg(test)]
@@ -477,7 +470,7 @@ pub fn direct_mode() -> bool {
         return true;
     }
     direct_mode_from(
-        E2E_HONORED,
+        test_mode::E2E_HONORED,
         test_mode::automated_run(),
         env_asks_for_direct_mode(std::env::var(DIRECT_MODE_ENV).ok().as_deref()),
     )
@@ -493,9 +486,9 @@ fn env_asks_for_direct_mode(value: Option<&str>) -> bool {
     value == Some("1")
 }
 
-/// Pure core of [`direct_mode`]. `e2e_honored` is [`E2E_HONORED`], passed in so tests can cover the
-/// release arm, where it's always off. Any run counts, `capture` included: it's an E2E run that
-/// also takes screenshots.
+/// Pure core of [`direct_mode`]. `e2e_honored` is [`test_mode::E2E_HONORED`], passed in so tests
+/// can cover the release arm, where it's always off. Any run counts, `capture` included: it's an
+/// E2E run that also takes screenshots.
 fn direct_mode_from(e2e_honored: bool, run: AutomatedRun, env_asks: bool) -> bool {
     e2e_honored && (run != AutomatedRun::None || env_asks)
 }

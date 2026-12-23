@@ -17,7 +17,7 @@ fn is_dev_sibling(e2e_honored: bool, peer_exe: &Path, own_exe: &Path) -> bool {
 pub(super) fn is_our_dev_sibling(peer_exe: &Path) -> bool {
     std::env::current_exe()
         .ok()
-        .is_some_and(|own| is_dev_sibling(crate::tools::policy::E2E_HONORED, peer_exe, &own))
+        .is_some_and(|own| is_dev_sibling(crate::test_mode::E2E_HONORED, peer_exe, &own))
 }
 
 #[cfg(test)]
