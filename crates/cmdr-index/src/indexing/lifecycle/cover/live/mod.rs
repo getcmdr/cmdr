@@ -211,11 +211,8 @@ struct VolumeClaims {
     /// How many of `roots` are [`Mode::Exclusive`], so "is this whole volume
     /// spoken for" is a counter read rather than a scan.
     exclusive: usize,
-    /// Whether a manual "Rescan now" is waiting for this volume's ground.
-    ///
-    /// One bit, not a queue: the request carries nothing but "this volume wants a
-    /// full walk", so a second click describes the same work, and a queue would
-    /// mean one truncating rebuild per click.
+    /// Whether a full walk is waiting for this volume's ground. One bit, not a queue: a
+    /// second "Rescan now" describes the same work, ❌ not one more rebuild.
     owes_a_rescan: bool,
     /// The waiters that asked a walking holder for its ground, still being served.
     /// A holder leaving hands what it gave up to these before anything else can
@@ -251,11 +248,9 @@ fn yields_to_a_waiting_person(holder: &Holder) -> bool {
 impl VolumeClaims {
     /// Whether any held root would cover `root`'s ground, in either direction.
     ///
-    /// A requested root overlaps a held one in EITHER direction — a descendant of
-    /// a live root is already being walked, and an ancestor of one would walk
-    /// straight through it. The second case shouldn't arise from a coverage
-    /// answer (a frontier node's ancestors are listed, or they'd be the frontier
-    /// instead), which is exactly why it's handled rather than assumed.
+    /// A descendant of a live root is already being walked, and an ancestor of one would
+    /// walk straight through it. A coverage answer shouldn't produce the second (a frontier
+    /// node's ancestors are listed), which is why it's handled rather than assumed.
     fn overlapping(&self, root: &str) -> bool {
         self.overlapping_holder(root, any_holder)
     }
@@ -715,10 +710,8 @@ pub(in crate::indexing) fn a_rescan_can_start(volume_id: &str) -> bool {
 
 /// Whether somebody is part way through being handed ground on this volume.
 ///
-/// Test-only, and the one moment a preemption test has to line itself up against:
-/// between "the holder has been asked" and "the holder has let go" there is
-/// nothing else observable, by design — the handover happens inside the release's
-/// own critical section.
+/// Test-only: the one moment a preemption test can line itself up against, since the
+/// handover happens inside the release's own critical section.
 #[cfg(test)]
 pub(in crate::indexing) fn somebody_is_asking_for_ground(volume_id: &str) -> bool {
     in_flight()
@@ -730,10 +723,9 @@ pub(in crate::indexing) fn somebody_is_asking_for_ground(volume_id: &str) -> boo
 /// Which of `frontier`'s roots a WALK on this volume is covering RIGHT NOW.
 ///
 /// The same overlap rule [`Claim::take`] would apply, asked without taking
-/// anything — so a caller can find out that the ground it wants is spoken for
-/// before it commits to a walk that would take none of it. ❌ Not a reservation
-/// and not a promise: the answer can go stale the moment it's read, which is why
-/// `Claim::take` stays the authority and reports what it left behind.
+/// anything, so a caller learns that its ground is spoken for before it commits to
+/// a walk that would take none of it. ❌ Not a reservation: the answer can go stale
+/// the moment it's read, so `Claim::take` stays the authority.
 ///
 /// ⚠️ Only [`Holder::Walking`] answers, and that's what makes the question honest
 /// rather than a proxy for "is anything held". A scan takes the volume root as a
@@ -750,6 +742,15 @@ pub(in crate::indexing) fn ground_being_walked(volume_id: &str, frontier: &[Stri
         .filter(|root| claimed.overlapping_holder(root, walking_holder))
         .cloned()
         .collect()
+}
+
+/// Whether ANYBODY holds ground one of `frontier`'s roots needs, a whole-volume run included:
+/// what a first index waits on (`completion_retry`). ❌ A search asks [`ground_being_walked`].
+pub(in crate::indexing::lifecycle) fn ground_is_held(volume_id: &str, frontier: &[String]) -> bool {
+    in_flight()
+        .lock_ignore_poison()
+        .get(volume_id)
+        .is_some_and(|claimed| frontier.iter().any(|root| claimed.overlapping(root)))
 }
 
 /// How much walking the walks holding `frontier` have done, as one number.

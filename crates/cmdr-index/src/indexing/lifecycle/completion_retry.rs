@@ -120,11 +120,12 @@ pub(in crate::indexing::lifecycle) fn arm(volume_id: &str, now: u64) {
         });
 }
 
-/// Have the walk that holds any of `left` resume this volume when it ends. Asked by a
+/// Have whoever holds any of `left` (a walk, or a whole-volume rebuild the last stop
+/// cancelled) resume this volume when it ends. Asked by a
 /// machine that just armed its ladder with `left` still to walk; a no-op when nobody holds
 /// it.
 pub(in crate::indexing::lifecycle) fn wait_for_the_ground(volume_id: &str, left: &[String]) {
-    let held = || !cover::ground_being_walked(volume_id, left).is_empty();
+    let held = || cover::ground_is_held(volume_id, left);
     if !held() {
         return;
     }

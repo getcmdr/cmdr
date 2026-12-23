@@ -594,6 +594,7 @@ pub(crate) use bootstrap::{NoCoverContext, context_for_walk};
 /// Wider than the rest of the table's vocabulary because it is a parameter of
 /// [`start`], which the handle calls.
 pub(crate) use live::WalkFor;
+pub(in crate::indexing::lifecycle) use live::ground_is_held;
 #[cfg(test)]
 pub(in crate::indexing) use live::somebody_is_asking_for_ground;
 pub(in crate::indexing) use live::{
