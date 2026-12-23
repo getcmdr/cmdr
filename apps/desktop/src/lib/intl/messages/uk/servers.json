@@ -111,6 +111,10 @@
   "@servers.paneState.tryAgain": {
     "sourceHash": "d8b8392"
   },
+  "servers.paneState.switchOnDirect": "Увімкнути й відкрити",
+  "@servers.paneState.switchOnDirect": {
+    "sourceHash": "81bf294"
+  },
   "servers.paneState.disconnect": "Відʼєднати",
   "@servers.paneState.disconnect": {
     "sourceHash": "acfc5be"
@@ -158,6 +162,14 @@
   "servers.refusal.unreachable": "Cmdr не вдалося звʼязатися із сервером {host}.",
   "@servers.refusal.unreachable": {
     "sourceHash": "6fcba90"
+  },
+  "servers.refusal.directConnectionOffForAll": "Прямі підʼєднання до спільних папок SMB вимкнено, а спільна папка «{share}» використовується лише в Cmdr, тож інакше її не відкрити.",
+  "@servers.refusal.directConnectionOffForAll": {
+    "sourceHash": "1337985"
+  },
+  "servers.refusal.directConnectionOffForShare": "Пряме підʼєднання до спільної папки «{share}» вимкнено, а використовується вона лише в Cmdr, тож інакше її не відкрити.",
+  "@servers.refusal.directConnectionOffForShare": {
+    "sourceHash": "8497a77"
   },
   "servers.refusal.localNetworkHint": "Якщо сервер увімкнено, перевірте, чи дозволено Cmdr доступ у розділі «{localNetwork}».",
   "@servers.refusal.localNetworkHint": {

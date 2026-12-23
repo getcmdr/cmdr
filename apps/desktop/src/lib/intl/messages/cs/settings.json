@@ -1651,9 +1651,9 @@
   "@settings.network.directSmbConnection.label": {
     "sourceHash": "407c4f1"
   },
-  "settings.network.directSmbConnection.description": "{platform, select, macos {Když je volba zapnutá, Cmdr se ke sdíleným složkám SMB připojuje přímo, takže operace se soubory jsou rychlejší. Systémové připojení zůstává k dispozici Finderu a dalším aplikacím.} windows {Když je volba zapnutá, Cmdr se ke sdíleným složkám SMB připojuje přímo, takže operace se soubory jsou rychlejší. Systémové připojení zůstává k dispozici Průzkumníku souborů a dalším aplikacím.} other {Když je volba zapnutá, Cmdr se ke sdíleným složkám SMB připojuje přímo, takže operace se soubory jsou rychlejší. Systémové připojení zůstává k dispozici vašemu správci souborů a dalším aplikacím.}}",
+  "settings.network.directSmbConnection.description": "{platform, select, macos {Když je volba zapnutá, Cmdr se ke sdíleným složkám SMB připojuje přímo, takže operace se soubory jsou rychlejší. Systémové připojení zůstává k dispozici Finderu a dalším aplikacím. Když volbu vypnete, přímá připojení se hned ukončí, i během přenosu.} windows {Když je volba zapnutá, Cmdr se ke sdíleným složkám SMB připojuje přímo, takže operace se soubory jsou rychlejší. Systémové připojení zůstává k dispozici Průzkumníku souborů a dalším aplikacím. Když volbu vypnete, přímá připojení se hned ukončí, i během přenosu.} other {Když je volba zapnutá, Cmdr se ke sdíleným složkám SMB připojuje přímo, takže operace se soubory jsou rychlejší. Systémové připojení zůstává k dispozici vašemu správci souborů a dalším aplikacím. Když volbu vypnete, přímá připojení se hned ukončí, i během přenosu.}}",
   "@settings.network.directSmbConnection.description": {
-    "sourceHash": "06e2844"
+    "sourceHash": "6e64162"
   },
   "settings.network.directSmbConnection.keywords": "přímé, rychlé, připojení, síť, výkon",
   "@settings.network.directSmbConnection.keywords": {

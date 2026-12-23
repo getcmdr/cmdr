@@ -1651,9 +1651,9 @@
   "@settings.network.directSmbConnection.label": {
     "sourceHash": "407c4f1"
   },
-  "settings.network.directSmbConnection.description": "{platform, select, macos {Khi bật mục này, Cmdr kết nối trực tiếp tới các mục chia sẻ SMB để thao tác tệp nhanh hơn. Bản gắn kết hệ thống vẫn giữ cho Finder và các ứng dụng khác.} windows {Khi bật mục này, Cmdr kết nối trực tiếp tới các mục chia sẻ SMB để thao tác tệp nhanh hơn. Kết nối hệ thống vẫn giữ cho File Explorer và các ứng dụng khác.} other {Khi bật mục này, Cmdr kết nối trực tiếp tới các mục chia sẻ SMB để thao tác tệp nhanh hơn. Bản gắn kết hệ thống vẫn giữ cho trình quản lý tệp của bạn và các ứng dụng khác.}}",
+  "settings.network.directSmbConnection.description": "{platform, select, macos {Khi bật mục này, Cmdr kết nối trực tiếp tới các mục chia sẻ SMB để thao tác tệp nhanh hơn. Bản gắn kết hệ thống vẫn giữ cho Finder và các ứng dụng khác. Khi tắt mục này, các kết nối trực tiếp sẽ đóng ngay, kể cả trong lúc đang truyền tệp.} windows {Khi bật mục này, Cmdr kết nối trực tiếp tới các mục chia sẻ SMB để thao tác tệp nhanh hơn. Kết nối hệ thống vẫn giữ cho File Explorer và các ứng dụng khác. Khi tắt mục này, các kết nối trực tiếp sẽ đóng ngay, kể cả trong lúc đang truyền tệp.} other {Khi bật mục này, Cmdr kết nối trực tiếp tới các mục chia sẻ SMB để thao tác tệp nhanh hơn. Bản gắn kết hệ thống vẫn giữ cho trình quản lý tệp của bạn và các ứng dụng khác. Khi tắt mục này, các kết nối trực tiếp sẽ đóng ngay, kể cả trong lúc đang truyền tệp.}}",
   "@settings.network.directSmbConnection.description": {
-    "sourceHash": "06e2844"
+    "sourceHash": "6e64162"
   },
   "settings.network.directSmbConnection.keywords": "trực tiếp, nhanh, kết nối, mạng, hiệu năng, tốc độ, mục chia sẻ",
   "@settings.network.directSmbConnection.keywords": {

@@ -1653,9 +1653,9 @@
   "@settings.network.directSmbConnection.label": {
     "sourceHash": "407c4f1"
   },
-  "settings.network.directSmbConnection.description": "{platform, select, macos {Ha be van kapcsolva, a Cmdr közvetlenül kapcsolódik az SMB-megosztásokhoz, így gyorsabbak a fájlműveletek. A rendszercsatolás megmarad a Findernek és más appoknak.} windows {Ha be van kapcsolva, a Cmdr közvetlenül kapcsolódik az SMB-megosztásokhoz, így gyorsabbak a fájlműveletek. A rendszerkapcsolat megmarad a Fájlkezelőnek és más appoknak.} other {Ha be van kapcsolva, a Cmdr közvetlenül kapcsolódik az SMB-megosztásokhoz, így gyorsabbak a fájlműveletek. A rendszercsatolás megmarad a fájlkezelődnek és más appoknak.}}",
+  "settings.network.directSmbConnection.description": "{platform, select, macos {Ha be van kapcsolva, a Cmdr közvetlenül kapcsolódik az SMB-megosztásokhoz, így gyorsabbak a fájlműveletek. A rendszercsatolás megmarad a Findernek és más appoknak. Kikapcsoláskor a közvetlen kapcsolatok azonnal lezárulnak, még átvitel közben is.} windows {Ha be van kapcsolva, a Cmdr közvetlenül kapcsolódik az SMB-megosztásokhoz, így gyorsabbak a fájlműveletek. A rendszerkapcsolat megmarad a Fájlkezelőnek és más appoknak. Kikapcsoláskor a közvetlen kapcsolatok azonnal lezárulnak, még átvitel közben is.} other {Ha be van kapcsolva, a Cmdr közvetlenül kapcsolódik az SMB-megosztásokhoz, így gyorsabbak a fájlműveletek. A rendszercsatolás megmarad a fájlkezelődnek és más appoknak. Kikapcsoláskor a közvetlen kapcsolatok azonnal lezárulnak, még átvitel közben is.}}",
   "@settings.network.directSmbConnection.description": {
-    "sourceHash": "06e2844"
+    "sourceHash": "6e64162"
   },
   "settings.network.directSmbConnection.keywords": "közvetlen, gyors, kapcsolat, kapcsolódás, csatlakozás, hálózat, teljesítmény, sebesség",
   "@settings.network.directSmbConnection.keywords": {

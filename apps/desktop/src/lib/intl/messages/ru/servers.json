@@ -111,6 +111,10 @@
   "@servers.paneState.tryAgain": {
     "sourceHash": "d8b8392"
   },
+  "servers.paneState.switchOnDirect": "Включить и открыть",
+  "@servers.paneState.switchOnDirect": {
+    "sourceHash": "81bf294"
+  },
   "servers.paneState.disconnect": "Отключиться",
   "@servers.paneState.disconnect": {
     "sourceHash": "acfc5be"
@@ -158,6 +162,14 @@
   "servers.refusal.unreachable": "Cmdr не удалось связаться с сервером {host}.",
   "@servers.refusal.unreachable": {
     "sourceHash": "6fcba90"
+  },
+  "servers.refusal.directConnectionOffForAll": "Прямые подключения к общим папкам SMB выключены, а общая папка «{share}» используется только в Cmdr, поэтому открыть ее по-другому нельзя.",
+  "@servers.refusal.directConnectionOffForAll": {
+    "sourceHash": "1337985"
+  },
+  "servers.refusal.directConnectionOffForShare": "Прямое подключение к общей папке «{share}» выключено, а используется она только в Cmdr, поэтому открыть ее по-другому нельзя.",
+  "@servers.refusal.directConnectionOffForShare": {
+    "sourceHash": "8497a77"
   },
   "servers.refusal.localNetworkHint": "Если сервер включен, проверьте разрешение для Cmdr в разделе {localNetwork}.",
   "@servers.refusal.localNetworkHint": {

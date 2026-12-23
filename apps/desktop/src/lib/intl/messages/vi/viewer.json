@@ -592,5 +592,9 @@
   "viewer.error.deviceDisconnected": "Đã mất kết nối với ổ đĩa, điện thoại hoặc máy chủ chứa tệp này. Khi kết nối trở lại, hãy thử lại.",
   "@viewer.error.deviceDisconnected": {
     "sourceHash": "7ab9d80"
+  },
+  "viewer.error.directConnectionOff": "Kết nối trực tiếp đã được tắt, nên Cmdr đã dừng đọc tệp này. Hãy thử lại để đọc mà không dùng kết nối trực tiếp.",
+  "@viewer.error.directConnectionOff": {
+    "sourceHash": "2ea9de4"
   }
 }

@@ -591,5 +591,9 @@
   "viewer.error.deviceDisconnected": "Диск, телефон або сервер із цим файлом відʼєднався. Щойно він знову підʼєднається, спробуйте ще раз.",
   "@viewer.error.deviceDisconnected": {
     "sourceHash": "7ab9d80"
+  },
+  "viewer.error.directConnectionOff": "Прямі підʼєднання було вимкнено, тому Cmdr зупинив читання цього файлу. Спробуйте ще раз, уже без прямого підʼєднання.",
+  "@viewer.error.directConnectionOff": {
+    "sourceHash": "2ea9de4"
   }
 }

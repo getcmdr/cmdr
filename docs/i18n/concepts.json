@@ -268,7 +268,7 @@
     "match": ["cmdr closes", "cmdr closed", "closing cmdr", "then closes", "closes afterwards", "closing in"],
     "note": "Not a window or dialog closing: use the verb Windows uses when an app closes.",
     "sense": "Cmdr itself shutting down, narrated with Cmdr as the subject in the Windows branch (\"then closes\", \"Cmdr closed unexpectedly\").",
-    "notMatch": ["closed the connection"]
+    "notMatch": ["closed the connection", "closed its direct connection", "closed the one"]
   },
   "app-switcher": {
     "distinct": ["volume-switcher"],
@@ -815,7 +815,16 @@
     "distinct": ["dismiss", "cancel", "quit"],
     "en": "Close",
     "match": ["close", "closes", "closed", "closing"],
-    "notMatch": ["close its connection", "closed the connection", "stay closed", "its closing", "closed to cmdr"],
+    "notMatch": [
+      "close its connection",
+      "closed the connection",
+      "closed its direct connection",
+      "closed the one",
+      "closes the direct connections",
+      "stay closed",
+      "its closing",
+      "closed to cmdr"
+    ],
     "sense": "Closing a window, dialog, tab, or file."
   },
   "cloud-ai": {

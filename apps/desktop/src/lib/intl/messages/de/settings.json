@@ -1655,9 +1655,9 @@
   "@settings.network.directSmbConnection.label": {
     "sourceHash": "407c4f1"
   },
-  "settings.network.directSmbConnection.description": "{platform, select, macos {Wenn das eingeschaltet ist, verbindet sich Cmdr direkt mit SMB-Freigaben, für schnellere Dateivorgänge. Die Systemeinbindung bleibt für den Finder und andere Apps erhalten.} windows {Wenn das eingeschaltet ist, verbindet sich Cmdr direkt mit SMB-Freigaben, für schnellere Dateivorgänge. Die Systemverbindung bleibt für den Datei-Explorer und andere Apps erhalten.} other {Wenn das eingeschaltet ist, verbindet sich Cmdr direkt mit SMB-Freigaben, für schnellere Dateivorgänge. Die Systemeinbindung bleibt für deinen Dateimanager und andere Apps erhalten.}}",
+  "settings.network.directSmbConnection.description": "{platform, select, macos {Wenn das eingeschaltet ist, verbindet sich Cmdr direkt mit SMB-Freigaben, für schnellere Dateivorgänge. Die Systemeinbindung bleibt für den Finder und andere Apps erhalten. Wenn du das ausschaltest, trennt Cmdr die direkten Verbindungen sofort, auch mitten in einer Übertragung.} windows {Wenn das eingeschaltet ist, verbindet sich Cmdr direkt mit SMB-Freigaben, für schnellere Dateivorgänge. Die Systemverbindung bleibt für den Datei-Explorer und andere Apps erhalten. Wenn du das ausschaltest, trennt Cmdr die direkten Verbindungen sofort, auch mitten in einer Übertragung.} other {Wenn das eingeschaltet ist, verbindet sich Cmdr direkt mit SMB-Freigaben, für schnellere Dateivorgänge. Die Systemeinbindung bleibt für deinen Dateimanager und andere Apps erhalten. Wenn du das ausschaltest, trennt Cmdr die direkten Verbindungen sofort, auch mitten in einer Übertragung.}}",
   "@settings.network.directSmbConnection.description": {
-    "sourceHash": "06e2844"
+    "sourceHash": "6e64162"
   },
   "settings.network.directSmbConnection.keywords": "direkt, schnell, Verbindung, verbinden, Netzwerk, Freigabe, Leistung, Geschwindigkeit",
   "@settings.network.directSmbConnection.keywords": {

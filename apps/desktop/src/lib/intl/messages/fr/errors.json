@@ -2473,6 +2473,10 @@
   "@errors.write.sourceNotRemoved.suggestion": {
     "sourceHash": "8d2fc8b"
   },
+  "errors.write.sourceNotRemoved.directConnectionOff": "La connexion directe de Cmdr à {volumeName} a été désactivée avant la fin du déplacement.",
+  "@errors.write.sourceNotRemoved.directConnectionOff": {
+    "sourceHash": "ed2d8ce"
+  },
   "errors.write.newFilesKept.landing.one": "Le fichier {name} est complet sur {volumeName}, sous un nom temporaire, et recevra son vrai nom la prochaine fois que Cmdr se connectera à {volumeName}.",
   "@errors.write.newFilesKept.landing.one": {
     "sourceHash": "ae7aea2"
@@ -3097,9 +3101,25 @@
   "@errors.listing.smbEncryptionRequired.suggestion": {
     "sourceHash": "c91f084"
   },
+  "errors.listing.smbDirectConnectionOff.title": "Connexion directe désactivée",
+  "@errors.listing.smbDirectConnectionOff.title": {
+    "sourceHash": "97d4b7b"
+  },
+  "errors.listing.smbDirectConnectionOff.explanation": "Les connexions directes ont été désactivées, Cmdr a donc fermé celle qui lui servait à lire `{path}`.",
+  "@errors.listing.smbDirectConnectionOff.explanation": {
+    "sourceHash": "da9dc58"
+  },
+  "errors.listing.smbDirectConnectionOff.suggestion": "Ouvrez à nouveau ce dossier pour y accéder sans connexion directe. Si le partage n’est plus connecté, ouvrez-le depuis **Serveurs**, où vous pouvez réactiver les connexions directes.",
+  "@errors.listing.smbDirectConnectionOff.suggestion": {
+    "sourceHash": "cfeaac2"
+  },
   "errors.volume.encryptionRequired": "La connexion à ce partage ne peut pas être chiffrée et l’option « Toujours exiger le chiffrement SMB » est activée dans Cmdr.",
   "@errors.volume.encryptionRequired": {
     "sourceHash": "9db2055"
+  },
+  "errors.volume.directConnectionOff": "Les connexions directes viennent d’être désactivées, la modification n’a donc pas été faite. Réessayez pour la faire sans connexion directe.",
+  "@errors.volume.directConnectionOff": {
+    "sourceHash": "db42da3"
   },
   "errors.volume.negotiationInvalid": "Le serveur n’a pas confirmé les réglages de sécurité convenus avec Cmdr, donc Cmdr a fermé la connexion.",
   "@errors.volume.negotiationInvalid": {
@@ -3120,6 +3140,18 @@
   "errors.write.smbEncryptionRequired.suggestion": "{platform, select, windows {Identifiez-vous avec un compte plutôt qu’en tant qu’invité, ou activez le chiffrement SMB sur le serveur. Vous pouvez aussi désactiver « Toujours exiger le chiffrement SMB » dans les Paramètres.} linuxGnome {Identifiez-vous avec un compte plutôt qu’en tant qu’invité, ou activez le chiffrement SMB sur le serveur. Vous pouvez aussi désactiver « Toujours exiger le chiffrement SMB » dans les Préférences.} linuxKde {Identifiez-vous avec un compte plutôt qu’en tant qu’invité, ou activez le chiffrement SMB sur le serveur. Vous pouvez aussi désactiver « Toujours exiger le chiffrement SMB » dans « Configurer Cmdr ».} other {Identifiez-vous avec un compte plutôt qu’en tant qu’invité, ou activez le chiffrement SMB sur le serveur. Vous pouvez aussi désactiver « Toujours exiger le chiffrement SMB » dans les Réglages.}}",
   "@errors.write.smbEncryptionRequired.suggestion": {
     "sourceHash": "a7fe1d2"
+  },
+  "errors.write.directConnectionOff.title": "Les connexions directes ont été désactivées",
+  "@errors.write.directConnectionOff.title": {
+    "sourceHash": "d80d7cc"
+  },
+  "errors.write.directConnectionOff.message": "Cmdr a fermé sa connexion directe à {volumeName}, l’opération s’est donc arrêtée en cours de route. Ce qui était déjà fait reste fait, et rien d’autre n’a été touché.",
+  "@errors.write.directConnectionOff.message": {
+    "sourceHash": "ab71284"
+  },
+  "errors.write.directConnectionOff.suggestion": "Pour faire le reste, relancez l’opération. Si le partage {volumeName} n’est plus connecté, ouvrez-le d’abord depuis Serveurs.",
+  "@errors.write.directConnectionOff.suggestion": {
+    "sourceHash": "337c9d1"
   },
   "errors.listing.smbNegotiationInvalid.title": "Le serveur n’a pas confirmé cette connexion",
   "@errors.listing.smbNegotiationInvalid.title": {

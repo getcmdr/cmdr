@@ -1658,9 +1658,9 @@
   "@settings.network.directSmbConnection.label": {
     "sourceHash": "407c4f1"
   },
-  "settings.network.directSmbConnection.description": "{platform, select, macos {Quand cette option est activée, Cmdr se connecte directement aux partages SMB pour des opérations sur les fichiers plus rapides. Le montage système reste disponible pour le Finder et les autres apps.} windows {Quand cette option est activée, Cmdr se connecte directement aux partages SMB pour des opérations sur les fichiers plus rapides. La connexion système reste disponible pour l’Explorateur de fichiers et les autres apps.} other {Quand cette option est activée, Cmdr se connecte directement aux partages SMB pour des opérations sur les fichiers plus rapides. Le montage système reste disponible pour votre gestionnaire de fichiers et les autres apps.}}",
+  "settings.network.directSmbConnection.description": "{platform, select, macos {Quand cette option est activée, Cmdr se connecte directement aux partages SMB pour des opérations sur les fichiers plus rapides. Le montage système reste disponible pour le Finder et les autres apps. Désactiver cette option ferme aussitôt les connexions directes, même pendant un transfert.} windows {Quand cette option est activée, Cmdr se connecte directement aux partages SMB pour des opérations sur les fichiers plus rapides. La connexion système reste disponible pour l’Explorateur de fichiers et les autres apps. Désactiver cette option ferme aussitôt les connexions directes, même pendant un transfert.} other {Quand cette option est activée, Cmdr se connecte directement aux partages SMB pour des opérations sur les fichiers plus rapides. Le montage système reste disponible pour votre gestionnaire de fichiers et les autres apps. Désactiver cette option ferme aussitôt les connexions directes, même pendant un transfert.}}",
   "@settings.network.directSmbConnection.description": {
-    "sourceHash": "06e2844"
+    "sourceHash": "6e64162"
   },
   "settings.network.directSmbConnection.keywords": "direct, directement, rapide, connexion, réseau, partage, performances, vitesse",
   "@settings.network.directSmbConnection.keywords": {

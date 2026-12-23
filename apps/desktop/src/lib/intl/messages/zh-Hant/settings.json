@@ -1652,9 +1652,9 @@
   "@settings.network.directSmbConnection.label": {
     "sourceHash": "407c4f1"
   },
-  "settings.network.directSmbConnection.description": "{platform, select, macos {開啟後，Cmdr 會直接連接到 SMB 共享，讓檔案操作更快。系統裝載仍會保留，供 Finder 和其他 App 使用。} windows {開啟後，Cmdr 會直接連接到 SMB 共享，讓檔案操作更快。系統連線仍會保留，供檔案總管和其他 App 使用。} other {開啟後，Cmdr 會直接連接到 SMB 共享，讓檔案操作更快。系統掛載仍會保留，供你的檔案管理程式和其他 App 使用。}}",
+  "settings.network.directSmbConnection.description": "{platform, select, macos {開啟後，Cmdr 會直接連接到 SMB 共享，讓檔案操作更快。系統裝載仍會保留，供 Finder 和其他 App 使用。關閉後，這些直接連線會立即中斷，即使正在傳輸也一樣。} windows {開啟後，Cmdr 會直接連接到 SMB 共享，讓檔案操作更快。系統連線仍會保留，供檔案總管和其他 App 使用。關閉後，這些直接連線會立即中斷，即使正在傳輸也一樣。} other {開啟後，Cmdr 會直接連接到 SMB 共享，讓檔案操作更快。系統掛載仍會保留，供你的檔案管理程式和其他 App 使用。關閉後，這些直接連線會立即中斷，即使正在傳輸也一樣。}}",
   "@settings.network.directSmbConnection.description": {
-    "sourceHash": "06e2844"
+    "sourceHash": "6e64162"
   },
   "settings.network.directSmbConnection.keywords": "直接, 快速, 連線, 網路, 效能, 速度",
   "@settings.network.directSmbConnection.keywords": {

@@ -2473,6 +2473,10 @@
   "@errors.write.sourceNotRemoved.suggestion": {
     "sourceHash": "8d2fc8b"
   },
+  "errors.write.sourceNotRemoved.directConnectionOff": "Die direkte Verbindung von Cmdr zu {volumeName} wurde ausgeschaltet, bevor das Bewegen fertig war.",
+  "@errors.write.sourceNotRemoved.directConnectionOff": {
+    "sourceHash": "ed2d8ce"
+  },
   "errors.write.newFilesKept.landing.one": "{name} liegt vollständig auf {volumeName}, vorerst unter einem temporären Namen. Den richtigen Namen bekommt die Datei, wenn Cmdr sich das nächste Mal mit {volumeName} verbindet.",
   "@errors.write.newFilesKept.landing.one": {
     "sourceHash": "ae7aea2"
@@ -3097,9 +3101,25 @@
   "@errors.listing.smbEncryptionRequired.suggestion": {
     "sourceHash": "c91f084"
   },
+  "errors.listing.smbDirectConnectionOff.title": "Direkte Verbindung ausgeschaltet",
+  "@errors.listing.smbDirectConnectionOff.title": {
+    "sourceHash": "97d4b7b"
+  },
+  "errors.listing.smbDirectConnectionOff.explanation": "Direkte Verbindungen wurden ausgeschaltet, deshalb hat Cmdr die Verbindung getrennt, über die es `{path}` gelesen hat.",
+  "@errors.listing.smbDirectConnectionOff.explanation": {
+    "sourceHash": "da9dc58"
+  },
+  "errors.listing.smbDirectConnectionOff.suggestion": "Navigiere erneut zu diesem Ordner, um ihn ohne direkte Verbindung zu öffnen. Wenn die Freigabe nicht mehr verbunden ist, öffne sie unter **Server**. Dort kannst du direkte Verbindungen wieder einschalten.",
+  "@errors.listing.smbDirectConnectionOff.suggestion": {
+    "sourceHash": "cfeaac2"
+  },
   "errors.volume.encryptionRequired": "Die Verbindung zu dieser Freigabe lässt sich nicht verschlüsseln und in Cmdr ist „SMB-Verschlüsselung immer verlangen“ eingeschaltet.",
   "@errors.volume.encryptionRequired": {
     "sourceHash": "9db2055"
+  },
+  "errors.volume.directConnectionOff": "Direkte Verbindungen wurden gerade ausgeschaltet, deshalb ist das nicht passiert. Versuche es noch einmal, dann läuft es ohne direkte Verbindung.",
+  "@errors.volume.directConnectionOff": {
+    "sourceHash": "db42da3"
   },
   "errors.volume.negotiationInvalid": "Der Server hat die Sicherheitseinstellungen, die mit Cmdr vereinbart waren, nicht bestätigt, deshalb hat Cmdr die Verbindung getrennt.",
   "@errors.volume.negotiationInvalid": {
@@ -3120,6 +3140,18 @@
   "errors.write.smbEncryptionRequired.suggestion": "{platform, select, windows {Melde dich mit einem Konto statt als Gast an oder schalte die SMB-Verschlüsselung auf dem Server ein. Du kannst „SMB-Verschlüsselung immer verlangen“ auch in den Einstellungen ausschalten.} linuxGnome {Melde dich mit einem Konto statt als Gast an oder schalte die SMB-Verschlüsselung auf dem Server ein. Du kannst „SMB-Verschlüsselung immer verlangen“ auch in den Einstellungen ausschalten.} linuxKde {Melde dich mit einem Konto statt als Gast an oder schalte die SMB-Verschlüsselung auf dem Server ein. Du kannst „SMB-Verschlüsselung immer verlangen“ auch unter „Cmdr einrichten“ ausschalten.} other {Melde dich mit einem Konto statt als Gast an oder schalte die SMB-Verschlüsselung auf dem Server ein. Du kannst „SMB-Verschlüsselung immer verlangen“ auch in den Einstellungen ausschalten.}}",
   "@errors.write.smbEncryptionRequired.suggestion": {
     "sourceHash": "a7fe1d2"
+  },
+  "errors.write.directConnectionOff.title": "Direkte Verbindungen wurden ausgeschaltet",
+  "@errors.write.directConnectionOff.title": {
+    "sourceHash": "d80d7cc"
+  },
+  "errors.write.directConnectionOff.message": "Cmdr hat die direkte Verbindung zu {volumeName} getrennt, deshalb wurde der Vorgang mittendrin gestoppt. Was schon erledigt war, bleibt erledigt, und alles andere ist unberührt.",
+  "@errors.write.directConnectionOff.message": {
+    "sourceHash": "ab71284"
+  },
+  "errors.write.directConnectionOff.suggestion": "Um den Rest zu erledigen, starte den Vorgang noch einmal. Wenn {volumeName} nicht mehr verbunden ist, öffne die Freigabe zuerst unter „Server“.",
+  "@errors.write.directConnectionOff.suggestion": {
+    "sourceHash": "337c9d1"
   },
   "errors.listing.smbNegotiationInvalid.title": "Der Server hat diese Verbindung nicht bestätigt",
   "@errors.listing.smbNegotiationInvalid.title": {

@@ -2473,6 +2473,10 @@
   "@errors.write.sourceNotRemoved.suggestion": {
     "sourceHash": "8d2fc8b"
   },
+  "errors.write.sourceNotRemoved.directConnectionOff": "Прямое подключение Cmdr к общей папке {volumeName} было выключено раньше, чем завершилось перемещение.",
+  "@errors.write.sourceNotRemoved.directConnectionOff": {
+    "sourceHash": "ed2d8ce"
+  },
   "errors.write.newFilesKept.landing.one": "Файл «{name}» уже полностью записан на том {volumeName} под временным именем и получит свое настоящее имя, когда Cmdr в следующий раз подключится туда.",
   "@errors.write.newFilesKept.landing.one": {
     "sourceHash": "ae7aea2"
@@ -3097,9 +3101,25 @@
   "@errors.listing.smbEncryptionRequired.suggestion": {
     "sourceHash": "c91f084"
   },
+  "errors.listing.smbDirectConnectionOff.title": "Прямое подключение выключено",
+  "@errors.listing.smbDirectConnectionOff.title": {
+    "sourceHash": "97d4b7b"
+  },
+  "errors.listing.smbDirectConnectionOff.explanation": "Прямые подключения были выключены, поэтому Cmdr закрыл подключение, через которое читал данные по пути `{path}`.",
+  "@errors.listing.smbDirectConnectionOff.explanation": {
+    "sourceHash": "da9dc58"
+  },
+  "errors.listing.smbDirectConnectionOff.suggestion": "Откройте эту папку снова, уже без прямого подключения. Если общая папка больше не подключена, откройте ее из списка **Серверы**: там можно снова включить прямые подключения.",
+  "@errors.listing.smbDirectConnectionOff.suggestion": {
+    "sourceHash": "cfeaac2"
+  },
   "errors.volume.encryptionRequired": "Подключение к этой общей папке нельзя зашифровать, а в Cmdr включен параметр «Всегда требовать шифрование SMB».",
   "@errors.volume.encryptionRequired": {
     "sourceHash": "9db2055"
+  },
+  "errors.volume.directConnectionOff": "Прямые подключения только что были выключены, поэтому операция не выполнена. Попробуйте еще раз, уже без прямого подключения.",
+  "@errors.volume.directConnectionOff": {
+    "sourceHash": "db42da3"
   },
   "errors.volume.negotiationInvalid": "Сервер не подтвердил параметры безопасности, согласованные с Cmdr, поэтому Cmdr закрыл соединение.",
   "@errors.volume.negotiationInvalid": {
@@ -3120,6 +3140,18 @@
   "errors.write.smbEncryptionRequired.suggestion": "{platform, select, windows {Войдите с учетной записью, а не как гость, или включите шифрование SMB на сервере. Настройку «Всегда требовать шифрование SMB» также можно выключить в параметрах.} linuxGnome {Войдите с учетной записью, а не как гость, или включите шифрование SMB на сервере. Параметр «Всегда требовать шифрование SMB» также можно выключить в параметрах.} linuxKde {Войдите с учетной записью, а не как гость, или включите шифрование SMB на сервере. Параметр «Всегда требовать шифрование SMB» также можно выключить в окне «Настроить Cmdr».} other {Войдите с учетной записью, а не как гость, или включите шифрование SMB на сервере. Параметр «Всегда требовать шифрование SMB» также можно выключить в настройках.}}",
   "@errors.write.smbEncryptionRequired.suggestion": {
     "sourceHash": "a7fe1d2"
+  },
+  "errors.write.directConnectionOff.title": "Прямые подключения выключены",
+  "@errors.write.directConnectionOff.title": {
+    "sourceHash": "d80d7cc"
+  },
+  "errors.write.directConnectionOff.message": "Cmdr закрыл прямое подключение к общей папке {volumeName}, поэтому операция остановилась на полпути. То, что уже выполнено, таким и останется, а остальное не тронуто.",
+  "@errors.write.directConnectionOff.message": {
+    "sourceHash": "ab71284"
+  },
+  "errors.write.directConnectionOff.suggestion": "Чтобы сделать остальное, запустите операцию снова. Если общая папка {volumeName} больше не подключена, сначала откройте ее из списка «Серверы».",
+  "@errors.write.directConnectionOff.suggestion": {
+    "sourceHash": "337c9d1"
   },
   "errors.listing.smbNegotiationInvalid.title": "Сервер не подтвердил это соединение",
   "@errors.listing.smbNegotiationInvalid.title": {

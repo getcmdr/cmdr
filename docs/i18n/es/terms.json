@@ -1053,7 +1053,7 @@
   },
   "direct-connection": {
     "chosen": "conexión directa",
-    "accept": ["directamente"],
+    "accept": ["directamente", "conexiones directas"],
     "forms": "Try connecting directly → Intentar conectar directamente; macOS's connection → la conexión del sistema",
     "confidence": "high",
     "sources": "catalog (fileExplorer.navigation.connectDirectly, fileExplorer.pane.connectedDirectlyToast)",

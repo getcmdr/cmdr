@@ -2473,6 +2473,10 @@
   "@errors.write.sourceNotRemoved.suggestion": {
     "sourceHash": "8d2fc8b"
   },
+  "errors.write.sourceNotRemoved.directConnectionOff": "De directe verbinding van Cmdr met {volumeName} werd uitgezet voordat het verplaatsen klaar was.",
+  "@errors.write.sourceNotRemoved.directConnectionOff": {
+    "sourceHash": "ed2d8ce"
+  },
   "errors.write.newFilesKept.landing.one": "{name} staat volledig op {volumeName}, nog onder een tijdelijke naam, en krijgt de juiste naam de volgende keer dat Cmdr verbinding maakt met {volumeName}.",
   "@errors.write.newFilesKept.landing.one": {
     "sourceHash": "ae7aea2"
@@ -3097,9 +3101,25 @@
   "@errors.listing.smbEncryptionRequired.suggestion": {
     "sourceHash": "c91f084"
   },
+  "errors.listing.smbDirectConnectionOff.title": "Directe verbinding uitgezet",
+  "@errors.listing.smbDirectConnectionOff.title": {
+    "sourceHash": "97d4b7b"
+  },
+  "errors.listing.smbDirectConnectionOff.explanation": "Directe verbindingen zijn uitgezet, dus Cmdr heeft de verbinding verbroken waarmee `{path}` werd gelezen.",
+  "@errors.listing.smbDirectConnectionOff.explanation": {
+    "sourceHash": "da9dc58"
+  },
+  "errors.listing.smbDirectConnectionOff.suggestion": "Ga opnieuw naar deze map om hem zonder directe verbinding te openen. Is de gedeelde map niet meer verbonden, open hem dan via **Servers**, waar je directe verbindingen weer kunt aanzetten.",
+  "@errors.listing.smbDirectConnectionOff.suggestion": {
+    "sourceHash": "cfeaac2"
+  },
   "errors.volume.encryptionRequired": "De verbinding met deze gedeelde map kan niet worden versleuteld en in Cmdr staat ‘Altijd SMB-versleuteling vereisen’ aan.",
   "@errors.volume.encryptionRequired": {
     "sourceHash": "9db2055"
+  },
+  "errors.volume.directConnectionOff": "Directe verbindingen zijn net uitgezet, dus dit is niet gebeurd. Probeer het opnieuw om het zonder directe verbinding te doen.",
+  "@errors.volume.directConnectionOff": {
+    "sourceHash": "db42da3"
   },
   "errors.volume.negotiationInvalid": "De server bevestigde de beveiligingsinstellingen die met Cmdr waren afgesproken niet, dus Cmdr verbrak de verbinding.",
   "@errors.volume.negotiationInvalid": {
@@ -3120,6 +3140,18 @@
   "errors.write.smbEncryptionRequired.suggestion": "{platform, select, windows {Meld je aan met een account in plaats van als gast, of zet SMB-versleuteling aan op de server. Je kunt ‘Altijd SMB-versleuteling vereisen’ ook uitzetten in Instellingen.} linuxGnome {Log in met een account in plaats van als gast, of zet SMB-versleuteling aan op de server. Je kunt ‘Altijd SMB-versleuteling vereisen’ ook uitzetten in Voorkeuren.} linuxKde {Log in met een account in plaats van als gast, of zet SMB-versleuteling aan op de server. Je kunt ‘Altijd SMB-versleuteling vereisen’ ook uitzetten in ‘Cmdr configureren’.} other {Log in met een account in plaats van als gast, of zet SMB-versleuteling aan op de server. Je kunt ‘Altijd SMB-versleuteling vereisen’ ook uitzetten in Instellingen.}}",
   "@errors.write.smbEncryptionRequired.suggestion": {
     "sourceHash": "a7fe1d2"
+  },
+  "errors.write.directConnectionOff.title": "Directe verbindingen zijn uitgezet",
+  "@errors.write.directConnectionOff.title": {
+    "sourceHash": "d80d7cc"
+  },
+  "errors.write.directConnectionOff.message": "Cmdr heeft de directe verbinding met {volumeName} verbroken, dus de bewerking is halverwege gestopt. Wat al klaar was, blijft zo, en de rest is onaangeroerd.",
+  "@errors.write.directConnectionOff.message": {
+    "sourceHash": "ab71284"
+  },
+  "errors.write.directConnectionOff.suggestion": "Start de bewerking opnieuw om de rest te doen. Is {volumeName} niet meer verbonden, open de gedeelde map dan eerst via Servers.",
+  "@errors.write.directConnectionOff.suggestion": {
+    "sourceHash": "337c9d1"
   },
   "errors.listing.smbNegotiationInvalid.title": "De server bevestigde deze verbinding niet",
   "@errors.listing.smbNegotiationInvalid.title": {

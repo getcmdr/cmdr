@@ -619,3 +619,5 @@ Locale-side fixes translators found, beyond the stale and missing keys the check
 - File-clash comparison batch (#1739, one translator, `--lang all`): `i18n:brief` wrote the same 168 KB brief 13 times,
   one per language directory; one shared copy would do. The new `difference` concept took 13 `terms-patch.json` files,
   written with a small shell helper: again a case for `i18n:apply-terms --lang all --patch <file keyed by tag>`. (all)
+- Switched-off direct connections batch (#2336, four translators): a sentence added to a per-OS value needs every branch
+  retyped, so three of them scripted it; an "append to each branch" form in `values.json` would do. (all)

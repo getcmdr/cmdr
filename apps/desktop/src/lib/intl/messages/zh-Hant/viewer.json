@@ -591,5 +591,9 @@
   "viewer.error.deviceDisconnected": "存放這個檔案的磁碟機、手機或伺服器已經斷線。等它重新連上後，再試一次。",
   "@viewer.error.deviceDisconnected": {
     "sourceHash": "7ab9d80"
+  },
+  "viewer.error.directConnectionOff": "直接連線已關閉，所以 Cmdr 停止讀取這個檔案。再試一次，Cmdr 就會不透過直接連線來讀取它。",
+  "@viewer.error.directConnectionOff": {
+    "sourceHash": "2ea9de4"
   }
 }

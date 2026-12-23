@@ -835,6 +835,10 @@
   "@errors.write.originalsKeptAside.replaceInterrupted.message.many": {
     "sourceHash": "cf06ca7"
   },
+  "errors.write.sourceNotRemoved.directConnectionOff": "La conexión directa de Cmdr con {volumeName} se desactivó antes de que terminara el movimiento.",
+  "@errors.write.sourceNotRemoved.directConnectionOff": {
+    "sourceHash": "691b69b"
+  },
   "errors.write.newFilesKept.rescued.one": "Cmdr guardó un archivo nuevo completo en {volumeName} como {name}, porque el archivo no pudo recibir su nombre definitivo. Compruébalo y después ponle el nombre que quieras.",
   "@errors.write.newFilesKept.rescued.one": {
     "sourceHash": "fcd51f6"
@@ -1143,6 +1147,14 @@
   "@errors.listing.smbEncryptionRequired.suggestion": {
     "sourceHash": "c7798cd"
   },
+  "errors.listing.smbDirectConnectionOff.explanation": "Se desactivaron las conexiones directas, así que Cmdr cerró la que estaba usando para leer `{path}`.",
+  "@errors.listing.smbDirectConnectionOff.explanation": {
+    "sourceHash": "55cd517"
+  },
+  "errors.volume.directConnectionOff": "Se acaban de desactivar las conexiones directas, así que el cambio no se hizo. Inténtalo de nuevo para hacerlo sin conexión directa.",
+  "@errors.volume.directConnectionOff": {
+    "sourceHash": "10a1f98"
+  },
   "errors.write.smbEncryptionRequired.suggestion": "{platform, select, windows {Inicia sesión con una cuenta en vez de como invitado, o activa el cifrado SMB en el servidor. También puedes desactivar “Requerir siempre cifrado SMB” en Configuración.} linuxGnome {Inicia sesión con una cuenta en vez de como invitado, o activa el cifrado SMB en el servidor. También puedes desactivar “Requerir siempre cifrado SMB” en Preferencias.} linuxKde {Inicia sesión con una cuenta en vez de como invitado, o activa el cifrado SMB en el servidor. También puedes desactivar “Requerir siempre cifrado SMB” en Configurar Cmdr.} other {Inicia sesión con una cuenta en vez de como invitado, o activa el cifrado SMB en el servidor. También puedes desactivar “Requerir siempre cifrado SMB” en Configuración.}}",
   "@errors.write.smbEncryptionRequired.suggestion": {
     "sourceHash": "836c7ae"
@@ -1154,6 +1166,14 @@
   "errors.volume.negotiationInvalid": "El servidor no confirmó la configuración de seguridad que acordó con Cmdr, así que Cmdr cerró la conexión.",
   "@errors.volume.negotiationInvalid": {
     "sourceHash": "b259e98"
+  },
+  "errors.write.directConnectionOff.title": "Se desactivaron las conexiones directas",
+  "@errors.write.directConnectionOff.title": {
+    "sourceHash": "f44be1f"
+  },
+  "errors.write.directConnectionOff.message": "Cmdr cerró su conexión directa con {volumeName}, así que la operación se detuvo a medias. Lo que ya estaba hecho se mantiene, y no se tocó nada más.",
+  "@errors.write.directConnectionOff.message": {
+    "sourceHash": "c33edef"
   },
   "errors.listing.smbNegotiationInvalid.explanation": "El servidor no confirmó la configuración de seguridad que acordó con Cmdr, así que Cmdr cerró la conexión y no abrió `{path}`. Puede deberse a un servidor que no funciona bien o a que alguien esté manipulando la conexión.",
   "@errors.listing.smbNegotiationInvalid.explanation": {

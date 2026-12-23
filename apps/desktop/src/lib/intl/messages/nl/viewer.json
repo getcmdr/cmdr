@@ -595,5 +595,9 @@
   "viewer.error.deviceDisconnected": "De schijf, telefoon of server waarop dit bestand staat, is losgekoppeld. Probeer het opnieuw zodra die er weer is.",
   "@viewer.error.deviceDisconnected": {
     "sourceHash": "7ab9d80"
+  },
+  "viewer.error.directConnectionOff": "Directe verbindingen zijn uitgezet, dus Cmdr is gestopt met het lezen van dit bestand. Probeer het opnieuw om het zonder directe verbinding te lezen.",
+  "@viewer.error.directConnectionOff": {
+    "sourceHash": "2ea9de4"
   }
 }

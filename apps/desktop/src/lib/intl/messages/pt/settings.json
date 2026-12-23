@@ -1654,9 +1654,9 @@
   "@settings.network.directSmbConnection.label": {
     "sourceHash": "407c4f1"
   },
-  "settings.network.directSmbConnection.description": "{platform, select, macos {Com isto ativado, o Cmdr se conecta diretamente a compartilhamentos SMB para operações de arquivo mais rápidas. A montagem do sistema continua disponível para o Finder e outros apps.} windows {Com isto ativado, o Cmdr se conecta diretamente a compartilhamentos SMB para operações de arquivo mais rápidas. A conexão do sistema continua disponível para o Explorador de Arquivos e outros apps.} other {Com isto ativado, o Cmdr se conecta diretamente a compartilhamentos SMB para operações de arquivo mais rápidas. A montagem do sistema continua disponível para o seu gerenciador de arquivos e outros apps.}}",
+  "settings.network.directSmbConnection.description": "{platform, select, macos {Com isto ativado, o Cmdr se conecta diretamente a compartilhamentos SMB para operações de arquivo mais rápidas. A montagem do sistema continua disponível para o Finder e outros apps. Desativar esta opção fecha as conexões diretas na hora, mesmo durante uma transferência.} windows {Com isto ativado, o Cmdr se conecta diretamente a compartilhamentos SMB para operações de arquivo mais rápidas. A conexão do sistema continua disponível para o Explorador de Arquivos e outros apps. Desativar esta opção fecha as conexões diretas na hora, mesmo durante uma transferência.} other {Com isto ativado, o Cmdr se conecta diretamente a compartilhamentos SMB para operações de arquivo mais rápidas. A montagem do sistema continua disponível para o seu gerenciador de arquivos e outros apps. Desativar esta opção fecha as conexões diretas na hora, mesmo durante uma transferência.}}",
   "@settings.network.directSmbConnection.description": {
-    "sourceHash": "06e2844"
+    "sourceHash": "6e64162"
   },
   "settings.network.directSmbConnection.keywords": "direto, direta, rápido, conexão, conectar, rede, desempenho, compartilhamento",
   "@settings.network.directSmbConnection.keywords": {

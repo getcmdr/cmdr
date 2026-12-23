@@ -594,5 +594,9 @@
   "viewer.error.deviceDisconnected": "Disk, telefon nebo server s tímto souborem se odpojil. Až se zase připojí, zkuste to znovu.",
   "@viewer.error.deviceDisconnected": {
     "sourceHash": "7ab9d80"
+  },
+  "viewer.error.directConnectionOff": "Přímá připojení byla vypnuta, takže Cmdr zastavil čtení tohoto souboru. Zkuste to znovu a soubor se přečte bez přímého připojení.",
+  "@viewer.error.directConnectionOff": {
+    "sourceHash": "2ea9de4"
   }
 }

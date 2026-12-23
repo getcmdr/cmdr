@@ -2473,6 +2473,10 @@
   "@errors.write.sourceNotRemoved.suggestion": {
     "sourceHash": "8d2fc8b"
   },
+  "errors.write.sourceNotRemoved.directConnectionOff": "Přímé připojení Cmdru ke sdílené složce {volumeName} bylo vypnuto dřív, než se přesun dokončil.",
+  "@errors.write.sourceNotRemoved.directConnectionOff": {
+    "sourceHash": "ed2d8ce"
+  },
   "errors.write.newFilesKept.landing.one": "Soubor {name} je v umístění {volumeName} celý pod dočasným názvem a vlastní název dostane, až se Cmdr k umístění {volumeName} příště připojí.",
   "@errors.write.newFilesKept.landing.one": {
     "sourceHash": "ae7aea2"
@@ -3097,9 +3101,25 @@
   "@errors.listing.smbEncryptionRequired.suggestion": {
     "sourceHash": "c91f084"
   },
+  "errors.listing.smbDirectConnectionOff.title": "Přímé připojení vypnuto",
+  "@errors.listing.smbDirectConnectionOff.title": {
+    "sourceHash": "97d4b7b"
+  },
+  "errors.listing.smbDirectConnectionOff.explanation": "Přímá připojení byla vypnuta, takže Cmdr ukončil to, přes které četl položku `{path}`.",
+  "@errors.listing.smbDirectConnectionOff.explanation": {
+    "sourceHash": "da9dc58"
+  },
+  "errors.listing.smbDirectConnectionOff.suggestion": "Přejděte do této složky znovu a otevře se bez přímého připojení. Pokud už sdílená složka není připojená, otevřete ji ze seznamu **Servery**, kde můžete přímá připojení znovu zapnout.",
+  "@errors.listing.smbDirectConnectionOff.suggestion": {
+    "sourceHash": "cfeaac2"
+  },
   "errors.volume.encryptionRequired": "Připojení k této sdílené složce zašifrovat nejde a v Cmdru je zapnutá volba „Vždy vyžadovat šifrování SMB“.",
   "@errors.volume.encryptionRequired": {
     "sourceHash": "9db2055"
+  },
+  "errors.volume.directConnectionOff": "Přímá připojení byla právě vypnuta, takže se to neprovedlo. Zkuste to znovu a proběhne to bez přímého připojení.",
+  "@errors.volume.directConnectionOff": {
+    "sourceHash": "db42da3"
   },
   "errors.volume.negotiationInvalid": "Server nepotvrdil nastavení zabezpečení, na kterém se s Cmdrem dohodl, takže Cmdr připojení ukončil.",
   "@errors.volume.negotiationInvalid": {
@@ -3120,6 +3140,18 @@
   "errors.write.smbEncryptionRequired.suggestion": "{platform, select, windows {Přihlaste se pomocí účtu místo připojení jako host, nebo zapněte šifrování SMB na serveru. Volbu „Vždy vyžadovat šifrování SMB“ můžete také vypnout v Nastavení.} linuxGnome {Přihlaste se pomocí účtu místo připojení jako host, nebo zapněte šifrování SMB na serveru. Volbu „Vždy vyžadovat šifrování SMB“ můžete také vypnout v Předvolbách.} linuxKde {Přihlaste se pomocí účtu místo připojení jako host, nebo zapněte šifrování SMB na serveru. Volbu „Vždy vyžadovat šifrování SMB“ můžete také vypnout v okně Nastavit Cmdr.} other {Přihlaste se pomocí účtu místo připojení jako host, nebo zapněte šifrování SMB na serveru. Volbu „Vždy vyžadovat šifrování SMB“ můžete také vypnout v Nastavení.}}",
   "@errors.write.smbEncryptionRequired.suggestion": {
     "sourceHash": "a7fe1d2"
+  },
+  "errors.write.directConnectionOff.title": "Přímá připojení byla vypnuta",
+  "@errors.write.directConnectionOff.title": {
+    "sourceHash": "d80d7cc"
+  },
+  "errors.write.directConnectionOff.message": "Cmdr ukončil přímé připojení ke sdílené složce {volumeName}, takže se operace zastavila v půlce. Co už bylo hotové, zůstává hotové, a ničeho jiného se Cmdr nedotkl.",
+  "@errors.write.directConnectionOff.message": {
+    "sourceHash": "ab71284"
+  },
+  "errors.write.directConnectionOff.suggestion": "Zbytek dokončíte tak, že operaci spustíte znovu. Pokud už sdílená složka {volumeName} není připojená, nejdřív ji otevřete ze seznamu Servery.",
+  "@errors.write.directConnectionOff.suggestion": {
+    "sourceHash": "337c9d1"
   },
   "errors.listing.smbNegotiationInvalid.title": "Server toto připojení nepotvrdil",
   "@errors.listing.smbNegotiationInvalid.title": {

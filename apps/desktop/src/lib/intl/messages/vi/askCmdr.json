@@ -537,6 +537,10 @@
   "@askCmdr.tool.outcome.connection.unreachable": {
     "sourceHash": "80aae90"
   },
+  "askCmdr.tool.outcome.connection.directConnectionOff": "kết nối trực tiếp đang tắt",
+  "@askCmdr.tool.outcome.connection.directConnectionOff": {
+    "sourceHash": "22ecb94"
+  },
   "askCmdr.tool.outcome.connection.notSaved": "không phải máy chủ đã lưu",
   "@askCmdr.tool.outcome.connection.notSaved": {
     "sourceHash": "1ac6950"
