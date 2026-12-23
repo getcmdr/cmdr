@@ -52,8 +52,8 @@ thousand items through a cross-process proxy, or an item on a dead share, is exa
 
 ## Unloading
 
-`DllCanUnloadNow` says yes at zero `Alive`s and server locks. The surrogate then exits by itself. Always saying no would
-be simpler and would leave a `dllhost.exe` running, holding files an update must replace.
+`DllCanUnloadNow` says yes at zero `Alive`s and zero server locks, two counts of their own. The surrogate then exits by
+itself. Always saying no would be simpler and would leave a `dllhost.exe` running, holding files an update must replace.
 
 ## The build
 

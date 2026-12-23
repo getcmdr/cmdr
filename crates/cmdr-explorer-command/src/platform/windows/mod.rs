@@ -3,7 +3,8 @@
 //!
 //! Who owns what: `windows-core`'s `#[implement]` writes each object's vtables and its
 //! `AddRef`/`Release`, and an interface value releases on drop. So no reference is counted by
-//! hand here; the one hand-kept count is [`Alive`], how many objects still need this DLL.
+//! hand here. Two counts are kept: [`Alive`], how many objects still need this DLL, and the
+//! server locks COM asks for ([`LOCKS`]).
 
 mod command;
 mod factory;
@@ -21,8 +22,12 @@ use windows_core::{GUID, HRESULT, Interface, Result};
 /// `scripts/windows-package`'s tests. ❌ Never reuse it for a different interface contract.
 pub(crate) const CLSID_OPEN_IN_CMDR: GUID = GUID::from_u128(0x2a727818_6e26_41d3_ad9c_90380fc9e147);
 
-/// How many objects and server locks are alive, which is what `DllCanUnloadNow` answers from.
+/// How many objects are alive. `DllCanUnloadNow` answers from this and [`LOCKS`].
 static ALIVE: AtomicUsize = AtomicUsize::new(0);
+
+/// How many `LockServer` locks are held. ❌ Not part of [`ALIVE`]: the caller balances these, so an
+/// unlock too many would free the DLL under a live object.
+static LOCKS: AtomicUsize = AtomicUsize::new(0);
 
 /// Held as a field by every COM object here: the DLL stays loaded while one exists. Counting in
 /// `new` and `Drop` alone is what keeps the count right.
@@ -81,7 +86,7 @@ unsafe extern "system" fn DllGetClassObject(
 /// COM asks whether the surrogate may drop the DLL (and, with nothing else loaded, exit).
 #[unsafe(no_mangle)]
 extern "system" fn DllCanUnloadNow() -> HRESULT {
-    if ALIVE.load(Ordering::SeqCst) == 0 {
+    if ALIVE.load(Ordering::SeqCst) == 0 && LOCKS.load(Ordering::SeqCst) == 0 {
         S_OK
     } else {
         S_FALSE

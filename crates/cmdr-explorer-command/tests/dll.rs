@@ -435,3 +435,20 @@ fn com_gets_the_answers_it_expects_from_a_server() {
     }
     dll.unload();
 }
+
+/// An unlock with no lock to undo must not eat into the objects' own count: that would call the DLL
+/// free with an object still alive, and once the last one goes, busy for good.
+#[test]
+fn an_unlock_without_a_lock_leaves_the_object_count_alone() {
+    let dll = Loaded::new();
+    {
+        let factory = dll.factory();
+        // SAFETY: a live factory, no outer object.
+        let command: IExplorerCommand = unsafe { factory.CreateInstance(None::<&IUnknown>) }.unwrap();
+        // SAFETY: a live factory.
+        unsafe { factory.LockServer(false) }.unwrap();
+        drop(command);
+        assert_eq!((dll.can_unload_now)(), S_FALSE, "the factory is still alive");
+    }
+    dll.unload();
+}

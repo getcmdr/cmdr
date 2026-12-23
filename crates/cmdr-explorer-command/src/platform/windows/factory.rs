@@ -9,7 +9,7 @@ use windows::Win32::UI::Shell::IExplorerCommand;
 use windows_core::{BOOL, GUID, IUnknown, Interface, Ref, Result, implement};
 
 use super::command::OpenInCmdr;
-use super::{ALIVE, Alive, guarded};
+use super::{Alive, LOCKS, guarded};
 
 #[implement(IClassFactory, Agile = false)]
 pub(super) struct Factory {
@@ -41,16 +41,12 @@ impl IClassFactory_Impl for Factory_Impl {
         })
     }
 
-    /// Keeps the DLL loaded with no object alive. An unlock without its lock changes nothing,
-    /// where wrapping below zero would pin the DLL for good.
+    /// Keeps the DLL loaded with no object alive. An unlock without its lock changes nothing.
     fn LockServer(&self, lock: BOOL) -> Result<()> {
         if lock.as_bool() {
-            ALIVE.fetch_add(1, Ordering::SeqCst);
+            LOCKS.fetch_add(1, Ordering::SeqCst);
         } else {
-            // This factory holds one itself, so an honest count is at least two here.
-            let _ = ALIVE.try_update(Ordering::SeqCst, Ordering::SeqCst, |count| {
-                (count > 1).then(|| count - 1)
-            });
+            let _ = LOCKS.try_update(Ordering::SeqCst, Ordering::SeqCst, |count| count.checked_sub(1));
         }
         Ok(())
     }
