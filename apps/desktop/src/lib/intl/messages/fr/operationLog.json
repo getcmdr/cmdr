@@ -240,9 +240,9 @@
   "@operationLog.skipReason.vanished": {
     "sourceHash": "a715fb0"
   },
-  "operationLog.skipReason.originalGone": "L’original n’existe plus, Cmdr a donc conservé cette copie plutôt que de supprimer la seule qui reste.",
+  "operationLog.skipReason.originalGone": "L’original n’existe plus ou a changé depuis la copie. Cette copie est peut-être la seule qui reste, Cmdr l’a donc conservée.",
   "@operationLog.skipReason.originalGone": {
-    "sourceHash": "014fcaa"
+    "sourceHash": "998d671"
   },
   "operationLog.skipReason.archiveOriginalGone": "{path} n’existe plus ou a changé depuis que Cmdr a créé cette archive. Elle contient peut-être la seule copie, Cmdr l’a donc conservée.",
   "@operationLog.skipReason.archiveOriginalGone": {

@@ -242,9 +242,9 @@
   "@operationLog.skipReason.vanished": {
     "sourceHash": "a715fb0"
   },
-  "operationLog.skipReason.originalGone": "Het origineel is weg, dus Cmdr heeft deze kopie behouden in plaats van de enige die nog over is te verwijderen.",
+  "operationLog.skipReason.originalGone": "Het origineel is weg of is gewijzigd sinds het kopiëren. Misschien is deze kopie de enige die nog over is, dus Cmdr heeft die behouden.",
   "@operationLog.skipReason.originalGone": {
-    "sourceHash": "014fcaa"
+    "sourceHash": "998d671"
   },
   "operationLog.skipReason.archiveOriginalGone": "{path} is weg of is gewijzigd sinds Cmdr dit archief heeft gemaakt. Misschien bevat dit archief de enige kopie, dus Cmdr heeft het behouden.",
   "@operationLog.skipReason.archiveOriginalGone": {
