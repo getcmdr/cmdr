@@ -2907,19 +2907,21 @@ leaves the aside recorded for the volume's next arrival, whose sweep puts it bac
 the replacement whole); the temp, never the only copy, goes with the abandoned-write cleanup. ❗ Every original left at
 its aside this way is named by the operation's failure (`WriteOperationError::OriginalsKeptAside` around its cause) or
 its cancel's `recovered`: `DisplacedDestination::keep_for_arrival` notes it on `WriteOperationState::kept_originals`,
-and each terminal takes them (`recovered_name::take_kept_originals`). Without it the name stayed empty and the failure
-said only "lost the connection" (#1697). Each `RecoveredOriginal` carries a typed `KeptAsideReason`, set where it was
-kept, so the dialog picks its copy without reading the cause: `InUse` for one something else held through every try (§
-"Putting an original back that something holds"), whose copy says so and that Cmdr puts it back by itself;
-`ReplaceInterrupted` for every original left at its aside for the sweep (`keep_for_arrival`, and
-`DisplacedDestination::restore` when the share doesn't answer), whose copy says Cmdr puts it back by itself;
-`FolderTookName` for one kept beside a taken name under ` (recovered)` (the local `keep_as_recovered_sibling`, and
-`restore`'s refused rename), whose copy says to rename it back. Decision/Why: the auto-restore claim holds on every
-route (the Overwrite swap, the zip edit's remote swap, and the MTP-safe publish all set aside through
-`DisplacedDestination`, recorded with a home in the app's ledger), and the sweep never clobbers: a name taken meanwhile
-keeps the original beside it under ` (recovered)`. ❗ One sub-case reads "the connection dropped" though the share
-answered: a name that refuses both the landing and the put-back (`put_the_original_back`, the safe-replace grid's
-`OrigTakesNothing` arm); its auto-restore advice still holds. Pinned by
+and each terminal takes them (`recovered_name::take_kept_originals`). ❗ Dropping a `DisplacedDestination` nobody
+settled does the same, since a Cancel or a last look's time limit can drop a put-back half-way; one dropped while its
+aside is being deleted keeps the record and reports nothing, because its replacement landed. Without it the name stayed
+empty and the failure said only "lost the connection" (#1697). Each `RecoveredOriginal` carries a typed
+`KeptAsideReason`, set where it was kept, so the dialog picks its copy without reading the cause: `InUse` for one
+something else held through every try (§ "Putting an original back that something holds"), whose copy says so and that
+Cmdr puts it back by itself; `ReplaceInterrupted` for every original left at its aside for the sweep
+(`keep_for_arrival`, and `DisplacedDestination::restore` when the share doesn't answer), whose copy says Cmdr puts it
+back by itself; `FolderTookName` for one kept beside a taken name under ` (recovered)` (the local
+`keep_as_recovered_sibling`, and `restore`'s refused rename), whose copy says to rename it back. Decision/Why: the
+auto-restore claim holds on every route (the Overwrite swap, the zip edit's remote swap, and the MTP-safe publish all
+set aside through `DisplacedDestination`, recorded with a home in the app's ledger), and the sweep never clobbers: a
+name taken meanwhile keeps the original beside it under ` (recovered)`. ❗ One sub-case reads "the connection dropped"
+though the share answered: a name that refuses both the landing and the put-back (`put_the_original_back`, the
+safe-replace grid's `OrigTakesNothing` arm); its auto-restore advice still holds. Pinned by
 `volume/displaced_destination_tests.rs::{an_original_the_dropped_share_kept_at_its_aside_is_named_as_an_interrupted_replace, an_original_whose_name_a_folder_took_is_named_as_folder_took_name}`,
 `swap_outage_tests.rs`, `archive_edit/remote_outage_tests.rs`, and `copy/copy_failure_tests.rs`. ❌ Don't loosen any
 proof to "something is at the name": a file claimed by mistake enters the rollback ledger as ours, and an undo deletes

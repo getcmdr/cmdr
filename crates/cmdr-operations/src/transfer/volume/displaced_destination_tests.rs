@@ -18,8 +18,9 @@ use crate::in_flight_temps::Ledger;
 use crate::outage_slot::OutagePolicy;
 use crate::testing::TestOperations;
 use crate::transfer::outage_volume_test_support::{OutageVolume, RenameDrop};
+use crate::transfer::silent_server_test_support::SilentServer;
 use cmdr_fs::testing::wait_until_async;
-use cmdr_fs::volume::InMemoryVolume;
+use cmdr_fs::volume::{BackendKind, InMemoryVolume};
 
 const NAS_ID: &str = "displaced-destination-nas";
 const ORIGINAL: &str = "/photos/holiday.jpg";
@@ -383,6 +384,50 @@ async fn a_folder_aside_the_share_cant_classify_keeps_its_record() {
         share.records(&crate::testing::std_view(&aside)),
         "❗ and its record waits for the share's next sweep"
     );
+}
+
+/// A put-back the operation stopped waiting for (a Cancel's last look at a server
+/// that isn't answering): the original is at its aside, so its record goes to the
+/// share's next arrival and the operation's end names where it is. ❌ Never
+/// dropped in silence: nobody would know until the next launch.
+#[tokio::test(start_paused = true)]
+async fn a_put_back_cut_short_reports_the_original_and_keeps_its_record() {
+    let share = share("displaced-cut-short", Meanwhile::ComesBack).await;
+    let displaced = share.displace().await.expect("the rename aside works").expect("a file");
+    let aside = displaced.aside_app().to_owned();
+    let silent = SilentServer::new(BackendKind::Sftp, "displaced-silent", InMemoryVolume::new("Testnas"));
+    silent.fall_silent_for(Duration::from_secs(60 * 60));
+    let silent: Arc<dyn Volume> = silent;
+
+    let cut_short = tokio::time::timeout(Duration::from_secs(5), displaced.put_back(&silent)).await;
+
+    assert!(cut_short.is_err(), "the server never answered");
+    assert!(
+        share.records(&crate::testing::std_view(&aside)),
+        "its record waits for the share"
+    );
+    let kept = take_kept_originals(&share.state);
+    assert_eq!(kept.len(), 1, "{kept:?}");
+    assert_eq!(kept[0].path, ORIGINAL);
+    assert_eq!(kept[0].kept_at, aside.as_str());
+}
+
+/// The same while the aside is being deleted after its replacement landed: the
+/// record stays, and nobody is told their file is missing, since it was replaced.
+#[tokio::test(start_paused = true)]
+async fn a_discard_cut_short_keeps_the_record_and_reports_nothing() {
+    let share = share("displaced-discard-cut-short", Meanwhile::ComesBack).await;
+    let displaced = share.displace().await.expect("the rename aside works").expect("a file");
+    let aside = displaced.aside_app().to_owned();
+    let silent = SilentServer::new(BackendKind::Sftp, "displaced-silent", InMemoryVolume::new("Testnas"));
+    silent.fall_silent_for(Duration::from_secs(60 * 60));
+    let silent: Arc<dyn Volume> = silent;
+
+    let cut_short = tokio::time::timeout(Duration::from_secs(5), displaced.discard(&silent)).await;
+
+    assert!(cut_short.is_err(), "the server never answered");
+    assert!(share.records(&crate::testing::std_view(&aside)));
+    assert!(take_kept_originals(&share.state).is_empty());
 }
 
 /// An aside is minted BESIDE its original by the app path's own split, on every host: a
