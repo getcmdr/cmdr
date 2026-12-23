@@ -268,34 +268,37 @@ The full top-level inventory is here:
   `skip_counts.rs` (types in `src/types/skipped.rs`) counts what a person reads: items per typed reason, and the
   top-level sources that landed nothing. Cancellation and durability: `cancellable.rs`, `rollback.rs`, `durability.rs`.
   `rollback.rs` wears two hats: the history dialog's reversal, and the executor the operation-log engine injects (its
-  two in-place acts, a tag undo's xattr write and an attributes undo, in `rollback/in_place_acts.rs`).
-  `dispatch_rollback` takes the Operation log tree's `RollbackSelection` (`None` = the whole operation, which MCP and
-  undo always pass) and hands it to the log's gate and its executor, which normalize it and only drop rows from the
-  stream (`crates/cmdr-operation-log/DETAILS.md` § "The selection").
+  two in-place acts, a tag undo's xattr write and an attributes undo, in `rollback/in_place_acts.rs`). `put_back.rs` (+
+  `put_back_waits.rs`) tries again when something holds an original this operation set aside (`src/transfer/DETAILS.md`
+  § "Putting an original back that something holds"). `trash_landing.rs` says where a trashed item is, as far as the OS
+  told (`src/delete/DETAILS.md`). `dispatch_rollback` takes the Operation log tree's `RollbackSelection` (`None` = the
+  whole operation, which MCP and undo always pass) and hands it to the log's gate and its executor, which normalize it
+  and only drop rows from the stream (`crates/cmdr-operation-log/DETAILS.md` § "The selection").
 - Vocabulary and edges: `types.rs` (+ `types/events.rs`, every event payload the app broadcasts, and `types/errors.rs`,
   `WriteOperationError` with the typed payloads its variants carry, and `types/kept_aside.rs`, `RecoveredOriginal` and
-  its `KeptAsideReason`, and `src/types/conflict_compare.rs`, what comparing a clash's files puts on the wire — all
-  re-exported through `types`), `event_sinks.rs` (the collector sinks and the event builders), `host/` (the seams the
-  app answers, § "The engine's host"), `error_classification.rs`, `transfer_sides.rs` (the two volumes a transfer runs
-  between, the mount-table question, and the one boundary that words a stop; tests in `transfer_sides_tests.rs`),
-  `target_names.rs` (the new NAME a renamed source takes in a move, § "Renames that run as moves"), `mutation_error.rs`
-  (the typed refusal an instant mutation returns), `instant_outage.rs` (an instant op's wait for a share that drops
-  under its call, § "Managed instant ops"), `name_rules.rs` (which names a folder's filesystem takes, and the create and
-  rename check by it, § "Names the destination takes"), `mutation_reply.rs` (its reply within the deadline, and the late
-  settle, § "A slow instant mutation says it is still running"), `validation.rs` (+ `validation_path_length.rs`, the
-  path and name length limits), `leaf_validation.rs` (the one check of a transfer's `TransferLeaves`,
-  `src/transfer/DETAILS.md` § "Named destinations"), `free_space.rs` (the copy's free-space pre-flight, § "The
-  free-space pre-flight"), `eta.rs` (+ `eta_cost_model.rs`), `raised_totals.rs` (§ "A total never sits below what's
-  done"). Journaling: `journal.rs` (with a volume transfer's rows in `journal_volume_transfer.rs`, and which original
-  each came from in `journal_landed_from.rs`; every row's ends stored as app text through `journal_split.rs`:
-  `journal_split` for a `std::path` end, `journal_split_app` for an end the volume engine joined typed, where a `\` is a
-  name character even on Windows; why in `crates/cmdr-operation-log/DETAILS.md`'s escape-mark notes; a test's `root`
-  that undoes is `host::testing::scratch_disk_root`, the drive on Windows, ❌ never a bare `/`; a both-local transfer
-  between two volumes journals each row under a volume that reaches it, `OpScope::local_ids_for`, since Windows' `root`
-  is the system drive alone, #1351; a local delete or trash outside `root`'s own root journals under the registered
-  volume holding it, `local_start::one_local_side`, #1433; a finished local op's `items_done` is the larger of the
-  status cache's and its terminal event's count, `local_start::CompletionTally`, since delete and trash move the cache
-  only on a throttled frame), `journal_search.rs`, `journal_archive.rs` (an archive edit's own open and finalize),
+  its `KeptAsideReason`, `src/types/trashed_items.rs`, what a trash couldn't take and what it may have deleted for good,
+  and `src/types/conflict_compare.rs`, what comparing a clash's files puts on the wire — all re-exported through
+  `types`), `event_sinks.rs` (the collector sinks and the event builders), `host/` (the seams the app answers, § "The
+  engine's host"), `error_classification.rs`, `transfer_sides.rs` (the two volumes a transfer runs between, the
+  mount-table question, and the one boundary that words a stop; tests in `transfer_sides_tests.rs`), `target_names.rs`
+  (the new NAME a renamed source takes in a move, § "Renames that run as moves"), `mutation_error.rs` (the typed refusal
+  an instant mutation returns), `instant_outage.rs` (an instant op's wait for a share that drops under its call, §
+  "Managed instant ops"), `name_rules.rs` (which names a folder's filesystem takes, and the create and rename check by
+  it, § "Names the destination takes"), `mutation_reply.rs` (its reply within the deadline, and the late settle, § "A
+  slow instant mutation says it is still running"), `validation.rs` (+ `validation_path_length.rs`, the path and name
+  length limits), `leaf_validation.rs` (the one check of a transfer's `TransferLeaves`, `src/transfer/DETAILS.md` §
+  "Named destinations"), `free_space.rs` (the copy's free-space pre-flight, § "The free-space pre-flight"), `eta.rs` (+
+  `eta_cost_model.rs`), `raised_totals.rs` (§ "A total never sits below what's done"). Journaling: `journal.rs` (with a
+  volume transfer's rows in `journal_volume_transfer.rs`, and which original each came from in `journal_landed_from.rs`;
+  every row's ends stored as app text through `journal_split.rs`: `journal_split` for a `std::path` end,
+  `journal_split_app` for an end the volume engine joined typed, where a `\` is a name character even on Windows; why in
+  `crates/cmdr-operation-log/DETAILS.md`'s escape-mark notes; a test's `root` that undoes is
+  `host::testing::scratch_disk_root`, the drive on Windows, ❌ never a bare `/`; a both-local transfer between two
+  volumes journals each row under a volume that reaches it, `OpScope::local_ids_for`, since Windows' `root` is the
+  system drive alone, #1351; a local delete or trash outside `root`'s own root journals under the registered volume
+  holding it, `local_start::one_local_side`, #1433; a finished local op's `items_done` is the larger of the status
+  cache's and its terminal event's count, `local_start::CompletionTally`, since delete and trash move the cache only on
+  a throttled frame), `journal_search.rs`, `journal_archive.rs` (an archive edit's own open and finalize),
   `journal_landed.rs` (which node each landed item is, and a volume transfer's landed dates, read for its rows;
   `crates/cmdr-operation-log/DETAILS.md` § "A landed item must still be the node that landed"). The scratch dir archive
   edits stage local bytes in: `scratch_dir.rs` (the remote edit itself is `archive_edit/remote.rs`). Entry points:
