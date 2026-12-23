@@ -99,7 +99,7 @@ pub enum LinkPointsAt {
 
 /// What [`ArchiveIndex::link_target_from_headers`] knows without reading anything.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum HeaderTarget {
+pub(crate) enum HeaderTarget {
     /// The whole answer, as [`ArchiveIndex::link_target`] gives it.
     Said(Option<LinkPointsAt>),
     /// The target is the entry's data: ask [`ArchiveIndex::link_target`].
@@ -113,7 +113,7 @@ pub(super) type TargetsInData = OnceCell<HashMap<String, Arc<str>>>;
 impl ArchiveIndex {
     /// [`Self::link_target`] as far as the parse already knows, with no I/O, so a caller
     /// opens no source for a format that keeps targets in its headers.
-    pub fn link_target_from_headers(&self, inner_path: &str) -> Result<HeaderTarget, ArchiveError> {
+    pub(crate) fn link_target_from_headers(&self, inner_path: &str) -> Result<HeaderTarget, ArchiveError> {
         let node = self
             .get(inner_path)
             .ok_or_else(|| ArchiveError::NotFound(inner_path.to_string()))?;
