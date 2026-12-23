@@ -22,8 +22,9 @@
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ItemOutcome {
     /// The item streamed to its Finder destination. `is_dir` distinguishes a
-    /// file from a folder for the selection-split count.
-    Succeeded { is_dir: bool },
+    /// file from a folder for the selection-split count. `links_left_out` names the links
+    /// inside a dragged archive folder that couldn't come along, which the toast names too.
+    Succeeded { is_dir: bool, links_left_out: Vec<String> },
     /// The item failed (device unplugged, read error, unwritable dest, …). The
     /// partial destination has already been cleaned up by the fulfillment
     /// service; `leaf` is the filename to name in the failure toast.
@@ -39,7 +40,8 @@ pub struct SessionSummary {
     pub files_succeeded: usize,
     /// Top-level folders that landed successfully.
     pub folders_succeeded: usize,
-    /// Leaf names of items that failed. Empty on a fully-successful session.
+    /// Leaf names of items that failed, and of links a landed folder came without. Empty on a
+    /// fully-successful session.
     pub failures: Vec<String>,
 }
 
@@ -60,8 +62,14 @@ pub fn summarize(outcomes: &[ItemOutcome]) -> SessionSummary {
 
     for outcome in outcomes {
         match outcome {
-            ItemOutcome::Succeeded { is_dir: true } => folders_succeeded += 1,
-            ItemOutcome::Succeeded { is_dir: false } => files_succeeded += 1,
+            ItemOutcome::Succeeded { is_dir, links_left_out } => {
+                if *is_dir {
+                    folders_succeeded += 1;
+                } else {
+                    files_succeeded += 1;
+                }
+                failures.extend(links_left_out.iter().cloned());
+            }
             ItemOutcome::Failed { leaf } => failures.push(leaf.clone()),
         }
     }
@@ -77,11 +85,17 @@ pub fn summarize(outcomes: &[ItemOutcome]) -> SessionSummary {
 mod tests {
     use super::*;
 
+    fn landed(is_dir: bool) -> ItemOutcome {
+        ItemOutcome::Succeeded {
+            is_dir,
+            links_left_out: Vec::new(),
+        }
+    }
     fn file() -> ItemOutcome {
-        ItemOutcome::Succeeded { is_dir: false }
+        landed(false)
     }
     fn folder() -> ItemOutcome {
-        ItemOutcome::Succeeded { is_dir: true }
+        landed(true)
     }
     fn failed(leaf: &str) -> ItemOutcome {
         ItemOutcome::Failed { leaf: leaf.to_string() }
@@ -135,5 +149,15 @@ mod tests {
             !summary.is_empty(),
             "a session where everything failed still surfaces a failure toast"
         );
+    }
+
+    #[test]
+    fn a_folder_that_came_without_a_link_counts_as_a_folder_and_names_the_link() {
+        let summary = summarize(&[ItemOutcome::Succeeded {
+            is_dir: true,
+            links_left_out: vec!["current".to_string()],
+        }]);
+        assert_eq!(summary.folders_succeeded, 1);
+        assert_eq!(summary.failures, vec!["current".to_string()]);
     }
 }

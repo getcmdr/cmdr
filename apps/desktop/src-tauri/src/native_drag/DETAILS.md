@@ -62,6 +62,13 @@ might be real, because nothing tells it from a loop. Pinned by
 `a_hidden_link_back_up_the_dragged_folder_is_left_out`,
 `a_share_with_no_node_ids_stops_the_drag_past_the_depth_backstop`, and `a_ninth_link_down_one_path_stops_the_drag`.
 
+**An archive's links are made last** (`make_links`): the walk sets each aside, and once every file and folder is in,
+makes it at its own name, exactly as stored. The OS refuses an occupied name, so a link never takes a file's or a
+folder's place, and nothing is written afterwards, so nothing goes through one (the rules:
+`crates/cmdr-operations/src/transfer/volume/DETAILS.md` § "An archive's links land last"). One that can't be made stays
+out and is named by the session's toast beside what failed (`FulfillOutcome::links_left_out`). A link dragged by itself
+is made beside Finder's placeholder and renamed over it. Pinned by `fulfillment_links_test.rs`.
+
 **Listed names are untrusted**: the folder walk joins each listed child name under the destination only as a
 `ChildName`, so a hostile server or device listing `../x` fails the fulfillment (the cleanup contract below removes what
 it created) instead of writing outside the Finder-chosen folder. The mechanism and why:
