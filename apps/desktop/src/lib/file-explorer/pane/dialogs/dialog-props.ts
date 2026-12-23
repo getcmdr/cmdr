@@ -19,6 +19,7 @@ import type {
   MetadataLeftBehind,
   DurabilityUnconfirmed,
   LockedKept,
+  RecoveredOriginal,
   SkipReasonCount,
   OutOfReach,
   TopLevelSkipped,
@@ -187,6 +188,9 @@ export interface TransferCompletePayload {
   /** What stayed behind because no path on this computer reaches it. `null` when everything was in
    *  reach, which is the ordinary case. */
   outOfReach: OutOfReach | null
+  /** The entries a synchronize run kept under another name while it replaced one kind with the
+   *  other. Absent on every other ending. */
+  keptAside?: RecoveredOriginal[]
 }
 
 /**

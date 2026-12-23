@@ -1407,6 +1407,14 @@
   "@fileOperations.cancelRollback.recoveredOriginal": {
     "sourceHash": "f0df327"
   },
+  "fileOperations.replacement.unfinished": "{path} är tillbaka, eftersom ersättningen inte blev klar. Den del av mappen som hade kommit fram ligger nu på {keptAt}.",
+  "@fileOperations.replacement.unfinished": {
+    "sourceHash": "ce40176"
+  },
+  "fileOperations.replacement.leftOver": "{path} är ersatt. Det som blev kvar av det gamla objektet ligger nu på {keptAt}.",
+  "@fileOperations.replacement.leftOver": {
+    "sourceHash": "bbc6909"
+  },
   "fileOperations.cancelRollback.reason.drift.named": "{name} lämnades som den är: den ändrades efter att Cmdr lade den där.",
   "@fileOperations.cancelRollback.reason.drift.named": {
     "sourceHash": "e227f3b"
@@ -1498,6 +1506,10 @@
   "fileOperations.leftovers.unfinishedLandingKept": "Cmdr hittade en ofullständig kopia av {fileName} på {volumeName} som inte har den storlek den ska ha, så Cmdr behöll den som {keptName} i stället för att slutföra den.",
   "@fileOperations.leftovers.unfinishedLandingKept": {
     "sourceHash": "92ebd0a"
+  },
+  "fileOperations.leftovers.replacementUndone": "Cmdr lade tillbaka {name} på {volumeName}, eftersom ersättningen inte blev klar. Den del av mappen som hade kommit fram heter nu {keptName}.",
+  "@fileOperations.leftovers.replacementUndone": {
+    "sourceHash": "f635ae0"
   },
   "fileOperations.leftovers.stagingFolderKept": "Cmdr hittade filer från en avbruten flytt på {volumeName} och lät dem ligga kvar, i en dold mapp som heter {folderName}.",
   "@fileOperations.leftovers.stagingFolderKept": {

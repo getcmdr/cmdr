@@ -1405,6 +1405,14 @@
   "@fileOperations.cancelRollback.recoveredOriginal": {
     "sourceHash": "f0df327"
   },
+  "fileOperations.replacement.unfinished": "{path} đã trở lại chỗ cũ, vì việc thay thế chưa hoàn tất. Phần đã sao chép được của thư mục giờ nằm ở {keptAt}.",
+  "@fileOperations.replacement.unfinished": {
+    "sourceHash": "ce40176"
+  },
+  "fileOperations.replacement.leftOver": "{path} đã được thay thế. Phần còn lại của mục cũ giờ nằm ở {keptAt}.",
+  "@fileOperations.replacement.leftOver": {
+    "sourceHash": "bbc6909"
+  },
   "fileOperations.cancelRollback.reason.drift.named": "Giữ nguyên {name}: mục này đã thay đổi sau khi Cmdr đưa nó tới đó.",
   "@fileOperations.cancelRollback.reason.drift.named": {
     "sourceHash": "e227f3b"
@@ -1496,6 +1504,10 @@
   "fileOperations.leftovers.unfinishedLandingKept": "Cmdr tìm thấy trên {volumeName} một bản sao chưa hoàn chỉnh của {fileName} có kích cỡ không đúng như mong đợi, nên Cmdr giữ nó lại với tên {keptName} thay vì làm cho xong.",
   "@fileOperations.leftovers.unfinishedLandingKept": {
     "sourceHash": "92ebd0a"
+  },
+  "fileOperations.leftovers.replacementUndone": "Cmdr đã đưa trở lại {name} trên {volumeName}, vì việc thay thế chưa hoàn tất. Phần đã sao chép được của thư mục giờ có tên {keptName}.",
+  "@fileOperations.leftovers.replacementUndone": {
+    "sourceHash": "f635ae0"
   },
   "fileOperations.leftovers.stagingFolderKept": "Cmdr tìm thấy các tệp từ một lần di chuyển chưa hoàn tất trên {volumeName} và giữ nguyên chúng ở đó, trong một thư mục ẩn có tên {folderName}.",
   "@fileOperations.leftovers.stagingFolderKept": {

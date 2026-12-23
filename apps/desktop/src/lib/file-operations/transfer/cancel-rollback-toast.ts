@@ -15,7 +15,7 @@
  */
 
 import { formatNumber } from '#lib/file-explorer/selection/selection-info-utils.js'
-import { pathParam, tString } from '#lib/intl/messages.svelte.js'
+import { tString } from '#lib/intl/messages.svelte.js'
 import { getAppLogger } from '#lib/logging/logger.js'
 import { getOperationLogDetail } from '#lib/tauri-commands/index.js'
 import { addToast } from '#lib/ui/toast/index.js'
@@ -24,7 +24,6 @@ import type { MessageKey } from '#lib/intl/keys.gen.js'
 import type { NonErrorToastLevel } from '#lib/ui/toast/index.js'
 import type {
   CancelRollback,
-  RecoveredOriginal,
   SkipBreakdown,
   SkipReason,
   StagedLeftoverFate,
@@ -33,6 +32,7 @@ import type {
   WriteOperationType,
 } from '#lib/ipc/bindings.js'
 import { whenOperationSettled } from '../settled-operations'
+import { keptAsideLine } from './kept-aside-lines'
 import CancelRollbackToastContent from './CancelRollbackToastContent.svelte'
 
 const log = getAppLogger('transfer')
@@ -46,7 +46,7 @@ export interface CancelRollbackReadout {
   leftBehind: string | null
   /** One line per typed reason, in the order the backend grouped them. */
   reasons: string[]
-  /** One line per original that had to keep a recovered sibling name. */
+  /** One line per entry left under another name, whether or not a reversal ran. */
   recovered: string[]
   /** One line per fate of Cmdr's own unfinished writes that stayed at the
    *  destination. Empty whenever the cleanup cleared them, which is the
@@ -234,14 +234,6 @@ function stagedLine(staged: StagedLeftovers): string {
   })
 }
 
-/** Name both paths when an original could not take its old name back. */
-function recoveredLine(recovered: RecoveredOriginal): string {
-  return tString('fileOperations.cancelRollback.recoveredOriginal', {
-    path: pathParam(recovered.path),
-    keptAt: pathParam(recovered.keptAt),
-  })
-}
-
 /** The count line for a reversal that finished, with nothing left behind. */
 function cleanHeadline(operationType: WriteOperationType, reversed: number): string {
   const key: MessageKey = movesItemsBack(operationType)
@@ -377,7 +369,7 @@ export function readCancelRollback(
 ): CancelRollbackReadout | null {
   const { outcome, reversed, skips, stagedLeftovers, originalsStillInPlace } = rollback
   const staged = stagedLeftovers.map(stagedLine)
-  const recovered = rollback.recovered.map(recoveredLine)
+  const recovered = rollback.recovered.map(keptAsideLine)
   if (outcome === 'notRolledBack') return readNothingReversed(originalsStillInPlace, staged, recovered)
   if (outcome === 'rolledBack') return readCompletedReversal(operationType, reversed, staged, recovered)
 

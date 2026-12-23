@@ -77,8 +77,8 @@ Umbrella-level files:
   shows its letter through `Button`'s `keyHint`) (§ "Letter keys on decision prompts"). `test-button-label.ts` is the
   tests' way to read such a button's label without its chip.
 - `leftover-notice-bridge.ts`: words the engine-wide `leftovers-kept` event, one toast per kind (a move's staging folder
-  kept on a drive, an unfinished landing kept under a ` (recovered)` name). BE: `crates/cmdr-operations/DETAILS.md` §
-  "What the sweep does with each kind".
+  kept on a drive, an unfinished landing kept under a ` (recovered)` name, a replacement a quit cut off and Cmdr undid).
+  BE: `crates/cmdr-operations/DETAILS.md` § "What the sweep does with each kind".
 
 ## S3 cost line
 

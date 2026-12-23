@@ -3857,7 +3857,7 @@
   },
   "put-back": {
     "chosen": "Восстановить",
-    "accept": ["восстан", "возвращ", "вернут", "верни"],
+    "accept": ["восстан", "возвращ", "вернул", "вернут", "верни"],
     "forms": "Put back N files → Восстановлено: N файлов; Nothing to put back → Нечего восстанавливать",
     "confidence": "high",
     "sources": "macOS Finder LocalizableMerged N153.1 Put Back → «Восстановить»; macOS live Put Back → «Восстановить»"

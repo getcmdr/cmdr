@@ -131,6 +131,7 @@ function completed(over: Partial<TransferCompletePayload> = {}): TransferComplet
     leftOut: null,
     skipReasons: [],
     outOfReach: null,
+    keptAside: [],
     ...over,
   }
 }

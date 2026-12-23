@@ -2565,6 +2565,14 @@
   "@errors.write.originalsKeptAside.replaceInterrupted.suggestion.many": {
     "sourceHash": "0ffe4b0"
   },
+  "errors.write.originalsKeptAside.replacementUnfinished": "{path} staat er weer, omdat de vervanging niet is voltooid. Het deel van de map dat al was aangekomen, staat nu op {keptAt}.",
+  "@errors.write.originalsKeptAside.replacementUnfinished": {
+    "sourceHash": "ce40176"
+  },
+  "errors.write.originalsKeptAside.leftOfReplaced": "{path} is vervangen. Wat er over was van het oude onderdeel, staat nu op {keptAt}.",
+  "@errors.write.originalsKeptAside.leftOfReplaced": {
+    "sourceHash": "bbc6909"
+  },
   "errors.write.sourceNotRemoved.title": "De kopie is aangekomen, maar het origineel staat er nog",
   "@errors.write.sourceNotRemoved.title": {
     "sourceHash": "ac5a888"

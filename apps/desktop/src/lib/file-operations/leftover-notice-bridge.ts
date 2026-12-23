@@ -5,7 +5,9 @@
  * came back carrying the working folder of a move that never finished, and Cmdr
  * left every file inside it exactly where it was; or a file on its way to its
  * name wasn't the size it should be, so Cmdr kept it under a ` (recovered)`
- * name rather than finish it.
+ * name rather than finish it; or a synchronize run was replacing a file with a
+ * folder when it was cut off, so Cmdr put the file back and moved what had
+ * landed of the folder beside it.
  *
  * **Why this isn't part of a transfer's own toasts.** It belongs to no
  * operation. The move that made the folder ended in an earlier session, or
@@ -58,6 +60,7 @@ function keptName(kept: KeptLeftover): string {
     case 'stagingFolder':
       return kept.folderName
     case 'unfinishedLanding':
+    case 'replacementUndone':
       return kept.keptName
   }
 }
@@ -70,6 +73,12 @@ function noticeText(volumeName: string, kept: KeptLeftover): string {
       return tString('fileOperations.leftovers.unfinishedLandingKept', {
         volumeName,
         fileName: kept.fileName,
+        keptName: kept.keptName,
+      })
+    case 'replacementUndone':
+      return tString('fileOperations.leftovers.replacementUndone', {
+        name: kept.name,
+        volumeName,
         keptName: kept.keptName,
       })
   }

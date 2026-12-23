@@ -54,6 +54,7 @@ function completeWith(finderMayTrash: string[]) {
     leftOut: null,
     skipReasons: [],
     outOfReach: null,
+    keptAside: [],
   }
 }
 

@@ -8,6 +8,10 @@
  * the share interrupted is put back by Cmdr's own sweep (the in-flight ledger, on
  * the share's next arrival, a listing of its folder, or the next launch). A mixed
  * list takes the folder set, whose advice (rename them back) is safe for both.
+ *
+ * What a synchronize run keeps of a type replacement (`replacementSentences`) reads the other way
+ * round: the original is under its name, or its full replacement is, so the news is why the run
+ * stopped, and where the rest is comes after it.
  */
 
 import type { RecoveredOriginal } from '#lib/file-explorer/types.js'
@@ -19,6 +23,21 @@ export interface KeptAsideSentences {
   moved: string
   /** What happens next, opening the suggestion. */
   next: string
+}
+
+/** A type replacement's parts, a sentence each, for the end of the message. */
+export function replacementSentences(recovered: RecoveredOriginal[]): string[] {
+  return recovered.flatMap((entry) => {
+    const paths = { path: pathHtml(entry.path), keptAt: pathHtml(entry.keptAt) }
+    if (entry.reason === 'replacementUnfinished') return [w('originalsKeptAside.replacementUnfinished', paths)]
+    if (entry.reason === 'leftOfReplaced') return [w('originalsKeptAside.leftOfReplaced', paths)]
+    return []
+  })
+}
+
+/** The entries whose own name is empty or taken, which the sentences below are about. */
+export function offTheirNames(recovered: RecoveredOriginal[]): RecoveredOriginal[] {
+  return recovered.filter(({ reason }) => reason === 'folderTookName' || reason === 'replaceInterrupted')
 }
 
 /** Picks the sentence set by the originals' typed reasons. */

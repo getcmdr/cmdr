@@ -2565,6 +2565,14 @@
   "@errors.write.originalsKeptAside.replaceInterrupted.suggestion.many": {
     "sourceHash": "0ffe4b0"
   },
+  "errors.write.originalsKeptAside.replacementUnfinished": "Soubor {path} je zpátky na svém místě, protože jeho nahrazení se nedokončilo. Část složky, která už dorazila, je teď v umístění {keptAt}.",
+  "@errors.write.originalsKeptAside.replacementUnfinished": {
+    "sourceHash": "ce40176"
+  },
+  "errors.write.originalsKeptAside.leftOfReplaced": "Nahrazení položky {path} je hotové. Co zbylo z původní položky, je teď v umístění {keptAt}.",
+  "@errors.write.originalsKeptAside.leftOfReplaced": {
+    "sourceHash": "bbc6909"
+  },
   "errors.write.sourceNotRemoved.title": "Kopie dorazila, ale původní položka zůstala",
   "@errors.write.sourceNotRemoved.title": {
     "sourceHash": "ac5a888"

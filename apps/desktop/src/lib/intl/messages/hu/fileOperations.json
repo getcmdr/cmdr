@@ -1406,6 +1406,14 @@
   "@fileOperations.cancelRollback.recoveredOriginal": {
     "sourceHash": "f0df327"
   },
+  "fileOperations.replacement.unfinished": "Ez a fájl visszakerült a helyére, mert a cseréje nem fejeződött be: {path}. Ami a mappából már megérkezett, most itt van: {keptAt}.",
+  "@fileOperations.replacement.unfinished": {
+    "sourceHash": "ce40176"
+  },
+  "fileOperations.replacement.leftOver": "Ennek a cseréje kész: {path}. Ami a régiből megmaradt, most itt van: {keptAt}.",
+  "@fileOperations.replacement.leftOver": {
+    "sourceHash": "bbc6909"
+  },
   "fileOperations.cancelRollback.reason.drift.named": "„{name}” változatlan maradt: módosult, miután a Cmdr odatette.",
   "@fileOperations.cancelRollback.reason.drift.named": {
     "sourceHash": "e227f3b"
@@ -1497,6 +1505,10 @@
   "fileOperations.leftovers.unfinishedLandingKept": "A Cmdr talált egy félbemaradt másolatot ezen a meghajtón: {volumeName}. A fájl („{fileName}”) mérete eltér a várttól, ezért a Cmdr nem fejezte be, hanem ezen a néven megtartotta: {keptName}.",
   "@fileOperations.leftovers.unfinishedLandingKept": {
     "sourceHash": "92ebd0a"
+  },
+  "fileOperations.leftovers.replacementUndone": "A Cmdr visszahelyezte ezt a fájlt: {name}. A cseréje nem fejeződött be ezen a meghajtón: {volumeName}. Ami a mappából már megérkezett, annak a neve most {keptName}.",
+  "@fileOperations.leftovers.replacementUndone": {
+    "sourceHash": "f635ae0"
   },
   "fileOperations.leftovers.stagingFolderKept": "A Cmdr egy félbemaradt áthelyezés fájljait találta ezen a meghajtón: {volumeName}. A helyükön hagyta őket, egy rejtett, „{folderName}” nevű mappában.",
   "@fileOperations.leftovers.stagingFolderKept": {

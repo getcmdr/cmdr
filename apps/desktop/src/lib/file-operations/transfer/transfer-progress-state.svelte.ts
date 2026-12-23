@@ -155,6 +155,7 @@ function completionPayload(event: WriteCompleteEvent): TransferCompletePayload {
     leftOut: event.leftOut ?? null,
     skipReasons: event.skipReasons ?? [],
     outOfReach: event.outOfReach ?? null,
+    keptAside: event.keptAside ?? [],
   }
 }
 
