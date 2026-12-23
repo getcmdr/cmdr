@@ -9283,6 +9283,8 @@ export type ArchiveFailureKind =
    *  another app may open it.
    */
   | 'tooLarge'
+  // The entry is a link, which has no contents of its own.
+  | 'link'
   // The archive entry could not be read for another archive-specific reason.
   | 'unreadable'
 

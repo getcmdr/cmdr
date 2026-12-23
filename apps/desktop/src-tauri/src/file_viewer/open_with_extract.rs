@@ -340,7 +340,7 @@ impl From<&ViewerError> for OpenWithCopyRefusal {
                 ..
             } => Self::ArchiveTooLarge,
             ViewerError::Archive {
-                failure: ArchiveFailureKind::Unsupported | ArchiveFailureKind::Unreadable,
+                failure: ArchiveFailureKind::Unsupported | ArchiveFailureKind::Link | ArchiveFailureKind::Unreadable,
                 ..
             } => Self::ArchiveUnreadable,
             ViewerError::Io { .. }

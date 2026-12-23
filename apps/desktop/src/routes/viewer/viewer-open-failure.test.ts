@@ -131,6 +131,14 @@ describe('handleOpenFailure copy', () => {
     })
   })
 
+  // #2314: it read as a damaged archive.
+  it('says a link in an archive is a link, with no Retry', () => {
+    expect(copyFor({ kind: 'archive', failure: 'link', message: 'no bytes' })).toEqual({
+      message: 'This is a link, so there’s nothing in it to show. Open what it points to instead.',
+      canRetry: false,
+    })
+  })
+
   // cmdr-reports#110: an SMB sharing violation read as "Couldn't read this file".
   it('says a file in use is open somewhere else, and offers Retry for once it is closed', () => {
     expect(copyFor({ kind: 'fileInUse' })).toEqual({ message: tString('errors.volume.fileInUse'), canRetry: true })

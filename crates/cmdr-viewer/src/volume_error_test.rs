@@ -202,6 +202,26 @@ fn an_archive_too_large_to_read_says_so() {
     }
 }
 
+/// #2314: a link in an archive has no bytes, which is no reason to call the archive damaged.
+#[test]
+fn a_link_in_an_archive_says_its_a_link() {
+    let mapped = map_volume_error(
+        VolumeError::NoContent("/tmp/cmdr-viewer-test/a.zip/link".into()),
+        Some(RoutedKind::Archive),
+        app("/tmp/cmdr-viewer-test/a.zip/link"),
+    );
+    assert!(
+        matches!(
+            mapped,
+            ViewerError::Archive {
+                failure: ArchiveFailureKind::Link,
+                ..
+            }
+        ),
+        "got {mapped:?}"
+    );
+}
+
 /// getcmdr/cmdr#1934: a read that failed inside an archive (a cloud stub its provider
 /// didn't deliver, a file that came up short) read as "may be damaged", with no Retry.
 /// It's a plain `Io` on every route now, and damaged bytes stay `Archive`.

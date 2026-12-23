@@ -47,6 +47,10 @@
   "@viewer.error.archiveTooLarge": {
     "sourceHash": "1ca3bcf"
   },
+  "viewer.error.archiveLink": "Это ссылка, в ней самой показывать нечего. Откройте то, на что она указывает.",
+  "@viewer.error.archiveLink": {
+    "sourceHash": "49c45df"
+  },
   "viewer.error.coldStorage": "Этот файл находится в архивном хранилище, поэтому показать его можно будет только после восстановления. Восстановите файл в консоли поставщика хранилища и откройте его снова.",
   "@viewer.error.coldStorage": {
     "sourceHash": "236cd1b"

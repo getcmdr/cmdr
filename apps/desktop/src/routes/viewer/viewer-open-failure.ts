@@ -62,6 +62,8 @@ export function viewerErrorCopy(ve: ViewerError): OpenFailure {
 
 function archiveFailure(ve: Extract<ViewerError, { kind: 'archive' }>): OpenFailure {
   // An archive that's too large may be fine, so it never reads as damaged.
+  // A link in an archive has nothing to show, and the archive is fine.
+  if (ve.failure === 'link') return { message: tString('viewer.error.archiveLink'), canRetry: false }
   const key = ve.failure === 'tooLarge' ? 'viewer.error.archiveTooLarge' : 'viewer.error.archiveUnreadable'
   return { message: tString(key), canRetry: false }
 }
