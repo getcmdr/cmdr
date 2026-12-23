@@ -349,6 +349,10 @@ pub(crate) fn plain(path: &Path) -> Option<PathBuf> {
 
 /// An OS, for the rules that differ per OS: a value, so every OS's rules run in every OS's tests.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(
+    not(test),
+    allow(dead_code, reason = "a build runs on one OS, and only tests name the others")
+)]
 pub(crate) enum Os {
     Macos,
     Windows,
