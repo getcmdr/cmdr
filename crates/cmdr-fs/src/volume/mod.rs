@@ -991,7 +991,7 @@ pub trait Volume: Send + Sync {
     /// never fail the mutation that already succeeded.
     fn notify_mutation<'a>(
         &'a self,
-        volume_id: &'a str,
+        volume_id: &'a VolumeId,
         parent_path: &'a AppPath,
         mutation: MutationEvent,
     ) -> Pin<Box<dyn Future<Output = ()> + Send + 'a>> {

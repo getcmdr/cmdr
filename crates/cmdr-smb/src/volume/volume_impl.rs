@@ -26,7 +26,7 @@ use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::{
     BatchScanResult, ConnectionLiveness, CopyScanResult, EntryKind, LaneKey, MutationEvent, ScanBoundary, ScanConflict,
     ServerCopyProgress, SourceItemInfo, SpaceInfo, StreamLength, StreamWriteProgress, StreamWritten, Volume,
-    VolumeError, VolumeRandomReader, VolumeReadStream, WatchCoverage, WriteMode, XattrAnswer, XattrNames,
+    VolumeError, VolumeId, VolumeRandomReader, VolumeReadStream, WatchCoverage, WriteMode, XattrAnswer, XattrNames,
     XattrReadMode,
 };
 use cmdr_fs::volume::{ListingProgress, ListingWatch, Presence, Retirement};
@@ -398,7 +398,7 @@ impl Volume for SmbVolume {
 
     fn notify_mutation<'a>(
         &'a self,
-        _volume_id: &'a str,
+        _volume_id: &'a VolumeId,
         parent_path: &'a AppPath,
         mutation: MutationEvent,
     ) -> Pin<Box<dyn Future<Output = ()> + Send + 'a>> {

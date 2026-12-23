@@ -372,7 +372,7 @@ pub(crate) async fn settle(
     let wait = async {
         loop {
             match news.recv().await {
-                Ok(item) if item.volume_id == volume_id => match item.connection {
+                Ok(item) if item.volume_id.as_str() == volume_id => match item.connection {
                     VolumeConnection::Connected => return Settled::Live,
                     VolumeConnection::NeedsCredentials => return Settled::NeedsCredentials,
                     VolumeConnection::NeedsHostKeyApproval => return Settled::NeedsApproval,

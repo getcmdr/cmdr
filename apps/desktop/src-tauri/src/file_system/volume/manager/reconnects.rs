@@ -14,6 +14,7 @@
 //! once per reconnect and a superseded volume never announces its successor's
 //! id.
 
+use cmdr_fs::volume::VolumeId;
 use std::sync::{Arc, LazyLock};
 
 use cmdr_fs::volume::host::events::{SecurityRefusal, VolumeConnection, VolumeEventSink};
@@ -24,7 +25,7 @@ use super::get_volume_manager;
 /// One connection transition a backend reported, as the backend-side sink saw it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ConnectionNews {
-    pub volume_id: String,
+    pub volume_id: VolumeId,
     pub connection: VolumeConnection,
 }
 
@@ -53,19 +54,19 @@ impl ArrivalOnReconnect {
 }
 
 impl VolumeEventSink for ArrivalOnReconnect {
-    fn connection_changed(&self, volume_id: &str, connection: VolumeConnection) {
+    fn connection_changed(&self, volume_id: &VolumeId, connection: VolumeConnection) {
         if connection == VolumeConnection::Connected {
             get_volume_manager().announce_reconnected(volume_id);
         }
         // Nobody listening is the usual case, not a problem.
         let _ = CONNECTION_NEWS.send(ConnectionNews {
-            volume_id: volume_id.to_string(),
+            volume_id: volume_id.clone(),
             connection,
         });
         self.inner.connection_changed(volume_id, connection);
     }
 
-    fn security_refusal(&self, volume_id: &str, refusal: SecurityRefusal) {
+    fn security_refusal(&self, volume_id: &VolumeId, refusal: SecurityRefusal) {
         self.inner.security_refusal(volume_id, refusal);
     }
 }

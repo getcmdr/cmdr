@@ -243,7 +243,7 @@ impl MtpConnectionManager {
                 .listings()
                 .volumes_with_open_listings(&device_id)
                 .iter()
-                .filter_map(|volume_id| cmdr_fs::volume::mtp_ids::storage_id_of_volume(volume_id))
+                .filter_map(cmdr_fs::volume::mtp_ids::storage_id_of_volume)
                 .collect();
             storage_ids.sort_unstable();
             storage_ids.dedup();
@@ -302,7 +302,7 @@ impl MtpConnectionManager {
         if self
             .host()
             .listings()
-            .authoritative_listing(volume_id.as_str(), &listing_path)
+            .authoritative_listing(&volume_id, &listing_path)
             .is_none()
         {
             return false;
@@ -376,10 +376,7 @@ impl MtpConnectionManager {
         let host_path = &listing_path;
         // Dated before anything this read waits on, so a pane patch that lands
         // while the device answers isn't undone by the older entries (#1415).
-        let read = self
-            .host()
-            .listings()
-            .begin_directory_read(volume_id.as_str(), host_path);
+        let read = self.host().listings().begin_directory_read(&volume_id, host_path);
 
         // ❗ Before the re-read, or the 5-second listing cache answers with
         // exactly the entries the event says are out of date. It keys on the
@@ -394,11 +391,9 @@ impl MtpConnectionManager {
             }
         };
 
-        self.host().listings().directory_changed(
-            volume_id.as_str(),
-            host_path,
-            DirectoryChange::Replaced { entries, read },
-        );
+        self.host()
+            .listings()
+            .directory_changed(&volume_id, host_path, DirectoryChange::Replaced { entries, read });
     }
 
     /// The device says something changed and can't say where, so every pane on

@@ -149,9 +149,7 @@ async fn maybe_refresh_archive_listings(host: &VolumeHost, volume_id: &VolumeId,
         .file_name()
         .is_some_and(|name| has_supported_archive_extension(&name.wire()));
     if is_archive {
-        host.listings()
-            .refresh_archive_listings(volume_id.as_str(), archive_path)
-            .await;
+        host.listings().refresh_archive_listings(volume_id, archive_path).await;
     }
 }
 
@@ -248,7 +246,7 @@ where
                 events.len(),
                 LogPrivate::dir_path(parent_path)
             );
-            listings.directory_changed(volume_id.as_str(), parent_path, DirectoryChange::FullRefresh);
+            listings.directory_changed(volume_id, parent_path, DirectoryChange::FullRefresh);
             continue;
         }
 
@@ -267,17 +265,13 @@ where
                     };
                     match stat_for().await {
                         Some(entry) => {
-                            listings.directory_changed(volume_id.as_str(), parent_path, DirectoryChange::Added(entry));
+                            listings.directory_changed(volume_id, parent_path, DirectoryChange::Added(entry));
                         }
                         None => misses.note(&entry_path),
                     }
                 }
                 FileNotifyAction::Removed => {
-                    listings.directory_changed(
-                        volume_id.as_str(),
-                        parent_path,
-                        DirectoryChange::Removed(file_name_only),
-                    );
+                    listings.directory_changed(volume_id, parent_path, DirectoryChange::Removed(file_name_only));
                 }
                 FileNotifyAction::Modified => {
                     let Some(entry_path) = to_display_path(anchor, filename) else {
@@ -285,11 +279,7 @@ where
                     };
                     match stat_for().await {
                         Some(entry) => {
-                            listings.directory_changed(
-                                volume_id.as_str(),
-                                parent_path,
-                                DirectoryChange::Modified(entry),
-                            );
+                            listings.directory_changed(volume_id, parent_path, DirectoryChange::Modified(entry));
                         }
                         None => misses.note(&entry_path),
                     }
@@ -310,24 +300,20 @@ where
                         match stat_for().await {
                             Some(new_entry) => {
                                 listings.directory_changed(
-                                    volume_id.as_str(),
+                                    volume_id,
                                     parent_path,
                                     DirectoryChange::Renamed { old_name, new_entry },
                                 );
                             }
                             None => {
                                 // Couldn't stat new name: emit remove + skip add
-                                listings.directory_changed(
-                                    volume_id.as_str(),
-                                    parent_path,
-                                    DirectoryChange::Removed(old_name),
-                                );
+                                listings.directory_changed(volume_id, parent_path, DirectoryChange::Removed(old_name));
                             }
                         }
                     } else {
                         // Got new name without old name, treating as add
                         if let Some(entry) = stat_for().await {
-                            listings.directory_changed(volume_id.as_str(), parent_path, DirectoryChange::Added(entry));
+                            listings.directory_changed(volume_id, parent_path, DirectoryChange::Added(entry));
                         }
                     }
                     // A temp+rename swap over the backing `.zip` (the editor /
@@ -341,7 +327,7 @@ where
 
         // If we have a dangling old name with no new name, treat as remove
         if let Some(old_name) = pending_old_name {
-            listings.directory_changed(volume_id.as_str(), parent_path, DirectoryChange::Removed(old_name));
+            listings.directory_changed(volume_id, parent_path, DirectoryChange::Removed(old_name));
         }
 
         // Another client's tag: the stat above can't tell, since a tag moves neither the
@@ -352,7 +338,7 @@ where
             .filter_map(|(_, filename)| to_display_path(anchor, filename))
             .collect();
         if !retagged.is_empty() {
-            listings.row_xattrs_may_have_changed(volume_id.as_str(), parent_path, retagged);
+            listings.row_xattrs_may_have_changed(volume_id, parent_path, retagged);
         }
     }
     misses
@@ -438,7 +424,7 @@ pub(super) async fn run_smb_watcher(
     // no-op when the volume isn't indexed or is already Stale, which is why
     // there's no "is this worth reporting?" branch here.
     let mark_stale = || {
-        host.indexing().watch_gap(volume_id.as_str(), WatchGap::WatcherStopped);
+        host.indexing().watch_gap(&volume_id, WatchGap::WatcherStopped);
     };
 
     let mut client = match crate::connection::connect_volume_client(config).await {
@@ -511,7 +497,7 @@ pub(super) async fn run_smb_watcher(
         );
         if let Some(root) = to_display_path(anchor, &anchor.share_root) {
             host.listings()
-                .directory_changed(volume_id.as_str(), &root, DirectoryChange::FullRefresh);
+                .directory_changed(&volume_id, &root, DirectoryChange::FullRefresh);
         }
         // Any directory may have changed unseen, so no remembered spelling
         // correction can be trusted to still name its entry.
@@ -522,8 +508,7 @@ pub(super) async fn run_smb_watcher(
         // can't recover, so the index may have drifted. Mark it Stale (the
         // index's overflow policy; the watcher itself keeps running — a
         // different path from a disconnect).
-        host.indexing()
-            .watch_gap(volume_id.as_str(), WatchGap::EventsOverflowed);
+        host.indexing().watch_gap(&volume_id, WatchGap::EventsOverflowed);
     })
     .await;
     let WatchEnd::Lost { error: e, watcher } = end else {
@@ -541,7 +526,7 @@ pub(super) async fn run_smb_watcher(
     // trusted. Flip it Stale (the `WatcherDied` freshness seam). A later
     // reconnect respawns the watcher but does NOT restore Fresh — only a rescan
     // does (the "admittedly stale" model).
-    host.indexing().watch_gap(volume_id.as_str(), WatchGap::WatcherStopped);
+    host.indexing().watch_gap(&volume_id, WatchGap::WatcherStopped);
     let _ = watcher.close().await;
     // Before the reconnect below, whose new watcher names this session to the
     // server so it frees the watch handle at once.

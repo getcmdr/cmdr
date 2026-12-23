@@ -10,7 +10,7 @@ use std::collections::HashSet;
 
 use cmdr_fs::os_junk_files::OsJunkFiles;
 use cmdr_fs::volume::host::listings::ListingHost;
-use cmdr_fs::volume::{CopyScanResult, ListingProgress, ScanRecorder, Volume, VolumeError};
+use cmdr_fs::volume::{CopyScanResult, ListingProgress, ScanRecorder, Volume, VolumeError, VolumeId};
 
 /// Totals returned by `scan_subtree_with_oracle`.
 ///
@@ -80,7 +80,7 @@ pub(super) async fn scan_subtree_with_oracle(
     let scan = OracleScan {
         listings,
         volume,
-        volume_id,
+        volume_id: VolumeId::from_wire(volume_id),
         is_cancelled,
         pause,
         on_progress,
@@ -110,7 +110,7 @@ pub(super) async fn scan_subtree_with_oracle(
 struct OracleScan<'s> {
     listings: &'s dyn ListingHost,
     volume: &'s dyn Volume,
-    volume_id: &'s str,
+    volume_id: VolumeId,
     is_cancelled: &'s (dyn Fn() -> bool + Sync),
     pause: Option<&'s super::scan_bridge::ScanPause>,
     on_progress: Option<&'s (dyn Fn(ListingProgress) + Sync)>,
@@ -184,7 +184,7 @@ impl OracleScan<'_> {
         }
         // Load entries from oracle or the volume itself. The listing's own
         // progress reports stand on the baseline too.
-        let entries: Vec<FileEntry> = match self.listings.authoritative_listing(self.volume_id, path) {
+        let entries: Vec<FileEntry> = match self.listings.authoritative_listing(&self.volume_id, path) {
             Some(e) => e,
             None => {
                 let listing_progress = |p: ListingProgress| self.report(baseline, p);

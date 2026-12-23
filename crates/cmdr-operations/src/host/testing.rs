@@ -28,7 +28,7 @@ use cmdr_fs::volume::SupportedDates;
 use cmdr_fs::volume::app_paths::RootMove;
 use cmdr_fs::volume::host::VolumeHost;
 use cmdr_fs::volume::host::listings::ListingHost;
-use cmdr_fs::volume::{DirectoryChange, ResolvedVolume, RoutedKind, Volume};
+use cmdr_fs::volume::{DirectoryChange, ResolvedVolume, RoutedKind, Volume, VolumeId};
 use cmdr_listing::testing::TestEngine;
 use cmdr_listing::{DirectorySortMode, EffectiveSort, SortColumn, SortOrder, TagReads, sort_entries};
 use cmdr_operation_log::rollback::VolumeLookup;
@@ -544,19 +544,19 @@ impl PaneOrderListings {
 }
 
 impl ListingHost for PaneOrderListings {
-    fn directory_changed(&self, _volume_id: &str, _parent_path: &AppPath, _change: DirectoryChange) {}
+    fn directory_changed(&self, _volume_id: &VolumeId, _parent_path: &AppPath, _change: DirectoryChange) {}
 
-    fn authoritative_listing(&self, _volume_id: &str, _path: &AppPath) -> Option<Vec<FileEntry>> {
+    fn authoritative_listing(&self, _volume_id: &VolumeId, _path: &AppPath) -> Option<Vec<FileEntry>> {
         None
     }
 
-    fn volumes_with_open_listings(&self, _volume_id_prefix: &str) -> Vec<String> {
+    fn volumes_with_open_listings(&self, _volume_id_prefix: &str) -> Vec<VolumeId> {
         Vec::new()
     }
 
     fn refresh_archive_listings<'a>(
         &'a self,
-        _volume_id: &'a str,
+        _volume_id: &'a VolumeId,
         _archive_path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = ()> + Send + 'a>> {
         Box::pin(async {})
@@ -622,24 +622,32 @@ impl PaneListings {
 }
 
 impl ListingHost for PaneListings {
-    fn directory_changed(&self, volume_id: &str, parent_path: &AppPath, change: DirectoryChange) {
-        self.panes.directory_changed(volume_id, parent_path, change);
+    fn directory_changed(&self, volume_id: &VolumeId, parent_path: &AppPath, change: DirectoryChange) {
+        self.panes.directory_changed(volume_id.as_str(), parent_path, change);
     }
 
-    fn authoritative_listing(&self, volume_id: &str, path: &AppPath) -> Option<Vec<FileEntry>> {
-        self.panes.authoritative_listing(volume_id, path)
+    fn authoritative_listing(&self, volume_id: &VolumeId, path: &AppPath) -> Option<Vec<FileEntry>> {
+        self.panes.authoritative_listing(volume_id.as_str(), path)
     }
 
-    fn volumes_with_open_listings(&self, volume_id_prefix: &str) -> Vec<String> {
-        self.panes.volume_ids_with_listings(volume_id_prefix)
+    fn volumes_with_open_listings(&self, volume_id_prefix: &str) -> Vec<VolumeId> {
+        self.panes
+            .volume_ids_with_listings(volume_id_prefix)
+            .into_iter()
+            .map(VolumeId::from_wire)
+            .collect()
     }
 
     fn refresh_archive_listings<'a>(
         &'a self,
-        volume_id: &'a str,
+        volume_id: &'a VolumeId,
         archive_path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = ()> + Send + 'a>> {
-        Box::pin(async move { self.panes.refresh_archive_listings(volume_id, archive_path).await })
+        Box::pin(async move {
+            self.panes
+                .refresh_archive_listings(volume_id.as_str(), archive_path)
+                .await
+        })
     }
 
     fn sort_listing(&self, entries: &mut [FileEntry]) {

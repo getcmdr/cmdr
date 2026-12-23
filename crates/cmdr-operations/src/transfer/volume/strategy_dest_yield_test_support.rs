@@ -10,6 +10,7 @@
 //! `strategy_test_support.rs`.
 
 use cmdr_fs::app_path::AppPath;
+use cmdr_fs::testing::test_volume_id;
 use std::future::Future;
 use std::ops::ControlFlow;
 use std::pin::Pin;
@@ -152,18 +153,25 @@ impl Volume for ForegroundBusyDest {
     fn foreground_pending<'a>(&'a self) -> Pin<Box<dyn Future<Output = bool> + Send + 'a>> {
         self.probes.fetch_add(1, Ordering::SeqCst);
         Box::pin(async move {
-            cmdr_fs::volume::host::activity::volume_busy_for_user(&*self.share, BUSY_DEST_SHARE, BUSY_DEST_QUIET_WINDOW)
+            cmdr_fs::volume::host::activity::volume_busy_for_user(
+                &*self.share,
+                &test_volume_id(BUSY_DEST_SHARE),
+                BUSY_DEST_QUIET_WINDOW,
+            )
         })
     }
     fn wait_until_foreground_idle<'a>(&'a self) -> Pin<Box<dyn Future<Output = ()> + Send + 'a>> {
         self.waits.fetch_add(1, Ordering::SeqCst);
         // The same wait `SmbVolume` takes, over the same composed rule: it resolves
         // on the scripted change, never on a tick.
-        Box::pin(cmdr_fs::volume::host::activity::wait_until_volume_free(
-            &*self.share,
-            BUSY_DEST_SHARE,
-            BUSY_DEST_QUIET_WINDOW,
-        ))
+        Box::pin(async move {
+            cmdr_fs::volume::host::activity::wait_until_volume_free(
+                &*self.share,
+                &test_volume_id(BUSY_DEST_SHARE),
+                BUSY_DEST_QUIET_WINDOW,
+            )
+            .await;
+        })
     }
     fn write_is_single_shot<'a>(&'a self, length: StreamLength) -> Pin<Box<dyn Future<Output = bool> + Send + 'a>> {
         let single_shot = length

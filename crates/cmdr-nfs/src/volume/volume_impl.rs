@@ -17,7 +17,7 @@ use cmdr_fs::volume::http_session::HttpBackend;
 use cmdr_fs::volume::{
     BackendKind, BatchScanResult, ConnectionState, CopyScanResult, DirectoryCreation, EntryKind, LaneKey,
     ListingProgress, MutationEvent, Retirement, ScanBoundary, ScanConflict, SignInShape, SourceItemInfo, SpaceInfo,
-    StreamLength, StreamWriteProgress, StreamWritten, Volume, VolumeError, VolumeReadStream, WatchCoverage,
+    StreamLength, StreamWriteProgress, StreamWritten, Volume, VolumeError, VolumeId, VolumeReadStream, WatchCoverage,
     WriteAccess, WriteMode, patching, scan_walk,
 };
 use tokio_util::sync::CancellationToken;
@@ -285,7 +285,7 @@ impl Volume for NfsVolume {
 
     fn notify_mutation<'a>(
         &'a self,
-        _volume_id: &'a str,
+        _volume_id: &'a VolumeId,
         parent_path: &'a AppPath,
         mutation: MutationEvent,
     ) -> Pin<Box<dyn Future<Output = ()> + Send + 'a>> {

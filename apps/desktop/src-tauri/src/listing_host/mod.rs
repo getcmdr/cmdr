@@ -41,7 +41,7 @@ pub(crate) mod volumes;
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use std::sync::{Arc, OnceLock};
 
-use cmdr_fs::volume::DirectoryChange;
+use cmdr_fs::volume::{DirectoryChange, VolumeId};
 
 use tauri::AppHandle;
 
@@ -183,9 +183,9 @@ pub(crate) fn engine_reporting_to(events: Arc<dyn ListingEvents>) -> Listings {
 /// 4. The panes (`Listings::directory_changed`).
 ///
 /// The coupling is one-directional: listing → indexer, never the reverse.
-pub(crate) fn directory_changed(volume_id: &str, parent_path: &AppPath, change: DirectoryChange) {
+pub(crate) fn directory_changed(volume_id: &VolumeId, parent_path: &AppPath, change: DirectoryChange) {
     #[cfg(any(target_os = "macos", target_os = "linux"))]
-    crate::index_host::index().apply_directory_change(volume_id, parent_path, &change);
+    crate::index_host::index().apply_directory_change(volume_id.as_str(), parent_path, &change);
 
     // The badges cache local folders by their native path; a folder with none (a
     // scheme path) holds no badge.
@@ -196,7 +196,7 @@ pub(crate) fn directory_changed(volume_id: &str, parent_path: &AppPath, change: 
 
     crate::file_system::restic::snapshot_watch::directory_changed(volume_id, parent_path, &change);
 
-    listings().directory_changed(volume_id, parent_path, change);
+    listings().directory_changed(volume_id.as_str(), parent_path, change);
 }
 
 /// Every cached listing whose path `which` accepts, as `(volume id, path)`: what a
@@ -223,7 +223,7 @@ pub(crate) fn listings_where(which: impl Fn(&AppPath) -> bool) -> Vec<(String, A
 /// the panes without a manual reload. Over-selecting costs a re-read and nothing more.
 pub(crate) fn refresh_listings_where(which: impl Fn(&AppPath) -> bool) {
     for (volume_id, path) in listings_where(which) {
-        directory_changed(&volume_id, &path, DirectoryChange::FullRefresh);
+        directory_changed(&VolumeId::from_wire(volume_id), &path, DirectoryChange::FullRefresh);
     }
 }
 

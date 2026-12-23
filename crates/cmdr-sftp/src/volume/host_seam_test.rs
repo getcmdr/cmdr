@@ -49,11 +49,7 @@ async fn a_mutation_reports_exactly_one_change_naming_its_parent() {
 
     for name in ["a.txt", "b.txt", "c.txt"] {
         volume
-            .notify_mutation(
-                volume.volume_id().as_str(),
-                parent,
-                MutationEvent::Deleted(name.to_string()),
-            )
+            .notify_mutation(volume.volume_id(), parent, MutationEvent::Deleted(name.to_string()))
             .await;
     }
 

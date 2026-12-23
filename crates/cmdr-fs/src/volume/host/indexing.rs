@@ -21,6 +21,8 @@
 //!
 //! [`ListingHost::directory_changed`]: super::listings::ListingHost::directory_changed
 
+use crate::volume::VolumeId;
+
 /// How a live watch lost continuity.
 ///
 /// Each means "the index can no longer trust that it has seen every change", and
@@ -49,7 +51,7 @@ pub trait IndexNotifier: Send + Sync {
     /// just as blind as one that died mid-stream. Cheap and idempotent — it's a
     /// no-op for a volume that isn't indexed or is already known stale — so ❌
     /// don't try to work out first whether it's worth reporting.
-    fn watch_gap(&self, volume_id: &str, gap: WatchGap);
+    fn watch_gap(&self, volume_id: &VolumeId, gap: WatchGap);
 
     /// `volume_id` is serving again after a reconnect, so any index the user had
     /// enabled for it can pick back up.
@@ -60,7 +62,7 @@ pub trait IndexNotifier: Send + Sync {
     ///
     /// Reconnecting does NOT make a stale index fresh again; only a rescan does.
     /// This asks the index to resume, not to forget the gap it was told about.
-    fn resume_after_reconnect(&self, volume_id: &str);
+    fn resume_after_reconnect(&self, volume_id: &VolumeId);
 
     /// Live watching on every storage of `device_id` broke at once, and here's
     /// how.
@@ -113,8 +115,8 @@ pub trait IndexNotifier: Send + Sync {
 pub(super) struct NoIndexNotifier;
 
 impl IndexNotifier for NoIndexNotifier {
-    fn watch_gap(&self, _volume_id: &str, _gap: WatchGap) {}
-    fn resume_after_reconnect(&self, _volume_id: &str) {}
+    fn watch_gap(&self, _volume_id: &VolumeId, _gap: WatchGap) {}
+    fn resume_after_reconnect(&self, _volume_id: &VolumeId) {}
 }
 
 #[cfg(any(test, feature = "testing"))]
@@ -124,7 +126,7 @@ pub use recording::RecordingIndexNotifier;
 mod recording {
     use std::sync::Mutex;
 
-    use super::{IndexNotifier, WatchGap};
+    use super::{IndexNotifier, VolumeId, WatchGap};
     use crate::ignore_poison::IgnorePoison;
 
     /// An [`IndexNotifier`] that remembers what it was
@@ -174,7 +176,7 @@ mod recording {
     }
 
     impl IndexNotifier for RecordingIndexNotifier {
-        fn watch_gap(&self, volume_id: &str, gap: WatchGap) {
+        fn watch_gap(&self, volume_id: &VolumeId, gap: WatchGap) {
             self.gaps.lock_ignore_poison().push((volume_id.to_string(), gap));
         }
 
@@ -182,7 +184,7 @@ mod recording {
             self.device_gaps.lock_ignore_poison().push((device_id.to_string(), gap));
         }
 
-        fn resume_after_reconnect(&self, volume_id: &str) {
+        fn resume_after_reconnect(&self, volume_id: &VolumeId) {
             self.resumes.lock_ignore_poison().push(volume_id.to_string());
         }
 

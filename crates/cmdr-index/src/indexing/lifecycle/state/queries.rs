@@ -132,7 +132,7 @@ pub(crate) fn registered_mtp_volume_ids_for_device(device_id: &str) -> Vec<Strin
 pub(super) fn mtp_volume_ids_on(reg: &Registry, device_id: &str) -> Vec<String> {
     reg.lock_ignore_poison()
         .keys()
-        .filter(|vid| cmdr_fs::volume::mtp_ids::device_id_of_volume(vid) == Some(device_id))
+        .filter(|vid| cmdr_fs::volume::mtp_ids::device_id_of_volume(*vid) == Some(device_id))
         .cloned()
         .collect()
 }

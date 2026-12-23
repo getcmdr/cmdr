@@ -18,7 +18,7 @@ use cmdr_fs::volume::{
     BackendKind, BatchScanResult, CopyScanResult, DirectoryCreation, LaneKey, ListingProgress, MutationEvent,
     RenameWork, Retirement, ScanBoundary, ScanConflict, ServerCopyProgress, ShareLink, ShareLinkExpiry, SignInShape,
     SourceItemInfo, SpaceInfo, StreamLength, StreamWriteProgress, StreamWritten, SubtreeTally, Volume, VolumeError,
-    VolumeReadStream, WatchCoverage, WriteMode,
+    VolumeId, VolumeReadStream, WatchCoverage, WriteMode,
 };
 use cmdr_fs::volume::{patching, scan_walk};
 use tokio_util::sync::CancellationToken;
@@ -435,7 +435,7 @@ impl Volume for S3Volume {
     /// ❗ No watcher, so this patch is what keeps a pane honest after a copy.
     fn notify_mutation<'a>(
         &'a self,
-        _volume_id: &'a str,
+        _volume_id: &'a VolumeId,
         parent_path: &'a AppPath,
         mutation: MutationEvent,
     ) -> Pin<Box<dyn Future<Output = ()> + Send + 'a>> {

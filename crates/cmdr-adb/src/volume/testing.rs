@@ -47,7 +47,7 @@ pub fn detached_volume() -> AdbVolume {
         paths,
         inner: Arc::new(AdbVolumeInner {
             connection: cmdr_fs::volume::ConnectionReporter::new(
-                adb_volume_id(FIXTURE_SERIAL).as_str(),
+                &adb_volume_id(FIXTURE_SERIAL),
                 &host,
                 ConnectionState::Connected,
             ),

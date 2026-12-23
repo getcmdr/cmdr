@@ -448,8 +448,8 @@ impl VolumeManager {
         if self.register_if_absent(&archive_id, archive.clone())
             && parent_is_local
             && crate::file_system::watcher::app_handle_present()
+            && let Some(volume_id) = self.registered_id(volume_id)
         {
-            let volume_id = volume_id.to_owned();
             let watched = archive.clone();
             // Fire and forget: the watch lives on the volume, and a late arm
             // only means an edit in its first moments goes unheard.

@@ -177,7 +177,7 @@ impl NfsVolume {
             name: name.to_string(),
             root,
             inner: Arc::new_cyclic(|me| NfsVolumeInner {
-                session: HttpSession::new(me, volume_id.as_str(), &host, Some(client), auto_reconnect)
+                session: HttpSession::new(me, &volume_id, &host, Some(client), auto_reconnect)
                     .with_silence_timings(silence),
                 volume_id,
                 params: std::sync::RwLock::new(params),
