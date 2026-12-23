@@ -498,6 +498,10 @@
   "@fileExplorer.network.browser.hostStillMounted": {
     "sourceHash": "cffde55"
   },
+  "fileExplorer.network.browser.hostKept": "{platform, select, windows {Một số mục chia sẻ trên {hostName} vẫn đang được kết nối, nên Cmdr đã giữ lại máy chủ này.} other {Một số mục chia sẻ trên {hostName} vẫn đang được gắn kết, nên Cmdr đã giữ lại máy chủ này.}}",
+  "@fileExplorer.network.browser.hostKept": {
+    "sourceHash": "d34c1dd"
+  },
   "fileExplorer.network.forgotPassword": "Đã quên mật khẩu đã lưu cho {hostName}",
   "@fileExplorer.network.forgotPassword": {
     "sourceHash": "6b53741"

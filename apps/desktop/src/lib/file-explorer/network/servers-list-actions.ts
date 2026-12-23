@@ -233,21 +233,29 @@ export function createServerRowActions(deps: ServerRowActionDeps): ServerRowActi
 
   /**
    * Unmounts every share of `host`, for a Forget that would otherwise see it come right
-   * back. Answers whether none is left; one that stayed (a file open on it) says so, and why
-   * where the backend can tell.
+   * back. Answers whether none is left; one that stayed says so, and why where the backend
+   * can tell.
+   *
+   * ❗ "Close what's using them" only where no share said why it stayed: each reason brings its
+   * own way out, and an administrator's share isn't in use at all.
    */
   async function unmountAllOf(host: NetworkHost, label: string): Promise<boolean> {
+    let reasonsSaid = false
     try {
       const { kept } = await disconnectNetworkHost(host)
       if (!(await smbHostHasMounts(host))) return true
       sayWhatStayed(kept)
+      reasonsSaid = kept.length > 0
     } catch (e) {
       log.warn('Unmounting the shares of {host} before forgetting it broke down: {error}', {
         host: host.name,
         error: e,
       })
     }
-    addToast(tString('fileExplorer.network.browser.hostStillMounted', { hostName: label }), { level: 'error' })
+    const hostKept = reasonsSaid
+      ? tString('fileExplorer.network.browser.hostKept', { hostName: label })
+      : tString('fileExplorer.network.browser.hostStillMounted', { hostName: label })
+    addToast(hostKept, { level: 'error' })
     return false
   }
 

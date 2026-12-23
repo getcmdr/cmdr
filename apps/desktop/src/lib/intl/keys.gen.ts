@@ -3061,6 +3061,7 @@ export type MessageKey =
   | 'fileExplorer.network.browser.cannotRemoveDiscovered'
   | 'fileExplorer.network.browser.disconnectAndForgetButton'
   | 'fileExplorer.network.browser.disconnected'
+  | 'fileExplorer.network.browser.hostKept'
   | 'fileExplorer.network.browser.hostRemoveFailed'
   | 'fileExplorer.network.browser.hostRemoved'
   | 'fileExplorer.network.browser.hostStillMounted'

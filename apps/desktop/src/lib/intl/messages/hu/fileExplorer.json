@@ -497,6 +497,10 @@
   "@fileExplorer.network.browser.hostStillMounted": {
     "sourceHash": "cffde55"
   },
+  "fileExplorer.network.browser.hostKept": "{platform, select, windows {Ennek a gépnek még csatlakoztatva van néhány megosztása: {hostName}. Ezért a Cmdr megtartotta a gépet.} other {Ennek a gépnek még csatolva van néhány megosztása: {hostName}. Ezért a Cmdr megtartotta a gépet.}}",
+  "@fileExplorer.network.browser.hostKept": {
+    "sourceHash": "d34c1dd"
+  },
   "fileExplorer.network.forgotPassword": "Elfelejtett mentett jelszó ehhez: {hostName}",
   "@fileExplorer.network.forgotPassword": {
     "sourceHash": "6b53741"

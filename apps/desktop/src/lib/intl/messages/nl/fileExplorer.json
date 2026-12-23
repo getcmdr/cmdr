@@ -502,6 +502,10 @@
   "@fileExplorer.network.browser.hostStillMounted": {
     "sourceHash": "cffde55"
   },
+  "fileExplorer.network.browser.hostKept": "{platform, select, windows {Een paar gedeelde mappen van {hostName} zijn nog verbonden, dus Cmdr heeft de server laten staan.} other {Een paar gedeelde mappen van {hostName} zijn nog aangekoppeld, dus Cmdr heeft de server laten staan.}}",
+  "@fileExplorer.network.browser.hostKept": {
+    "sourceHash": "d34c1dd"
+  },
   "fileExplorer.network.forgotPassword": "Opgeslagen wachtwoord voor {hostName} vergeten",
   "@fileExplorer.network.forgotPassword": {
     "sourceHash": "6b53741"

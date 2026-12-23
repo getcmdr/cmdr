@@ -497,6 +497,10 @@
   "@fileExplorer.network.browser.hostStillMounted": {
     "sourceHash": "cffde55"
   },
+  "fileExplorer.network.browser.hostKept": "{platform, select, windows {Některé sdílené složky hostitele {hostName} jsou pořád připojené, takže Cmdr tohoto hostitele ponechal.} other {Některé sdílené složky hostitele {hostName} jsou pořád připojené, takže Cmdr tohoto hostitele ponechal.}}",
+  "@fileExplorer.network.browser.hostKept": {
+    "sourceHash": "d34c1dd"
+  },
   "fileExplorer.network.forgotPassword": "Uložené heslo pro {hostName} bylo zapomenuto",
   "@fileExplorer.network.forgotPassword": {
     "sourceHash": "6b53741"

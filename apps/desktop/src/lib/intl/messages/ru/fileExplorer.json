@@ -497,6 +497,10 @@
   "@fileExplorer.network.browser.hostStillMounted": {
     "sourceHash": "cffde55"
   },
+  "fileExplorer.network.browser.hostKept": "{platform, select, windows {Некоторые общие папки хоста {hostName} еще подключены, поэтому Cmdr оставил этот хост в списке.} other {Некоторые общие папки хоста {hostName} еще подключены, поэтому Cmdr оставил этот хост в списке.}}",
+  "@fileExplorer.network.browser.hostKept": {
+    "sourceHash": "d34c1dd"
+  },
   "fileExplorer.network.forgotPassword": "Сохраненный пароль для {hostName} забыт",
   "@fileExplorer.network.forgotPassword": {
     "sourceHash": "6b53741"

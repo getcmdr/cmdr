@@ -498,6 +498,10 @@
   "@fileExplorer.network.browser.hostStillMounted": {
     "sourceHash": "cffde55"
   },
+  "fileExplorer.network.browser.hostKept": "{platform, select, windows {Alguns compartilhamentos de {hostName} ainda estão conectados, então o Cmdr manteve esse host.} other {Alguns compartilhamentos de {hostName} ainda estão montados, então o Cmdr manteve esse host.}}",
+  "@fileExplorer.network.browser.hostKept": {
+    "sourceHash": "d34c1dd"
+  },
   "fileExplorer.network.forgotPassword": "Senha salva de {hostName} esquecida",
   "@fileExplorer.network.forgotPassword": {
     "sourceHash": "6b53741"

@@ -498,6 +498,10 @@
   "@fileExplorer.network.browser.hostStillMounted": {
     "sourceHash": "cffde55"
   },
+  "fileExplorer.network.browser.hostKept": "{platform, select, windows {Några delade mappar på {hostName} är fortfarande anslutna, så Cmdr behöll servern.} other {Några delade mappar på {hostName} är fortfarande monterade, så Cmdr behöll servern.}}",
+  "@fileExplorer.network.browser.hostKept": {
+    "sourceHash": "d34c1dd"
+  },
   "fileExplorer.network.forgotPassword": "Glömde det sparade lösenordet för {hostName}",
   "@fileExplorer.network.forgotPassword": {
     "sourceHash": "6b53741"

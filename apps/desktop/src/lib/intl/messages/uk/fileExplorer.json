@@ -497,6 +497,10 @@
   "@fileExplorer.network.browser.hostStillMounted": {
     "sourceHash": "cffde55"
   },
+  "fileExplorer.network.browser.hostKept": "{platform, select, windows {Деякі спільні папки сервера «{hostName}» досі підʼєднані, тож Cmdr залишив цей сервер.} other {Деякі спільні папки сервера «{hostName}» досі змонтовані, тож Cmdr залишив цей сервер.}}",
+  "@fileExplorer.network.browser.hostKept": {
+    "sourceHash": "d34c1dd"
+  },
   "fileExplorer.network.forgotPassword": "Збережений пароль для сервера «{hostName}» забуто",
   "@fileExplorer.network.forgotPassword": {
     "sourceHash": "6b53741"
