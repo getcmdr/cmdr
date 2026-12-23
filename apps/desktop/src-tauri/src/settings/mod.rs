@@ -4,6 +4,7 @@ pub(crate) mod agent_access;
 mod ai_gates;
 mod archive_extensions;
 mod ask_cmdr;
+pub(crate) mod go_to_latest_shortcut;
 pub mod loader;
 mod restricted_shortcuts;
 pub mod store_watch;

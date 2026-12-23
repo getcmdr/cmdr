@@ -360,8 +360,8 @@ Every new or moved Linux key against those five plus IBus and GTK:
 - The global go-to-latest-download hotkey (`behavior.fileSystemWatching.globalGoToLatestShortcut.binding`) defaults per
   OS: `⌃⌥⌘J` on macOS, `Ctrl+Alt+Super+J` on Windows and Linux (shown `Ctrl+Alt+Win+J` on Windows), the same physical
   chord in each OS's spelling. It's the decided exception to "no `Ctrl+Alt+<letter>`" (§ The rule): the Super key keeps
-  it clear of AltGr. Rust mirrors the default in `downloads::runtime::DEFAULT_BINDINGS`. Unverified against Windows' own
-  Win+Ctrl+Alt combos; `Win+Alt+J` is a simpler candidate to try there.
+  it clear of AltGr. Rust mirrors the default in `settings::go_to_latest_shortcut::DEFAULT_BINDINGS`. Unverified against
+  Windows' own Win+Ctrl+Alt combos; `Win+Alt+J` is a simpler candidate to try there.
 - The search dialog's mode chips `⌥A`/`⌥F`/`⌥R` are `Alt+A`/`Alt+F`/`Alt+R` off macOS, and its popover and scope keys
   (`⌥S`/`⌥M`/`⌥I`, `⌥C`/`⌥V`) likewise: one per-OS table, `lib/query-ui/query-keys.ts`, which the chips render and the
   routers match. Off macOS the in-page bar is inert under the dialog, so it never takes them (§ Reservations behind the
