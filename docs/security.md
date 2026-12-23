@@ -589,6 +589,10 @@ local socket. There's no port, no token on disk, and no web page can reach it. M
 - **What it may do**: today's rule for an outside client off direct mode, whatever the environment says: a person
   confirms anything `Sensitive`, and content reads refuse. The identity level is recorded and logged for grants
   (getcmdr/cmdr#1994), which will decide by it.
+- **What a grant will hold it to**: the dispatch already judges a granted agent's every path and pane against what the
+  person allowed, before anything outside is looked at, and answers a missing and an existing place outside alike
+  (`apps/desktop/src-tauri/src/tools/DETAILS.md` § Scopes). No build can make a grant yet, so this holds in tests only
+  and the line above is what every agent gets.
 - **Where grants live, per OS** (`apps/desktop/src-tauri/src/grants/DETAILS.md`): on a macOS release build, one data
   protection keychain item in our access group, readable and writable only by code carrying the group (Cmdr's signed
   app, not `Contents/Helpers/cmdr` and not another program as the person), so a program as the person can't forge,
