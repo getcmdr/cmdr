@@ -94,8 +94,8 @@ plan (a share that went read-only, a drive swapped), and the confirmation is the
   that can't be emptied whole (a row the person kept, entries the walk left out: `acts_whole` false) is held back with
   its removal, never half-removed, and counted (`heldBack`); so is a copy that would land under an entry of another
   kind that stays, and a replacement with no copy left. A plain delete of a conflict's file side still lands the
-  copies beneath it, as a unit. `bind_sources` drops a unit's removal when every copy into it changed at its source;
-  the engine checks the same again right before (`crates/cmdr-operations/DETAILS.md` § "Synchronize").
+  copies beneath it, as a unit. `bind_sources` leaves a unit out whole when any copy into it changed at its source, since
+  the engine would take the rest for a complete replacement; it checks each again right before (`crates/cmdr-operations/DETAILS.md` § "Synchronize").
 - **No step a plan never makes**: `steps::mode_takes` refuses a write in compare-only and a DEFAULT action outside the
   mode's promise (a planner bug; a person's change may go past it), beside the guards; a draft that meets one counts it
   and the start refuses (`guardRefused`, `ActionOutsideMode`).
