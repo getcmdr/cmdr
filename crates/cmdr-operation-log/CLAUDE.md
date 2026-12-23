@@ -1,34 +1,34 @@
 # Operation log (`cmdr-operation-log`)
 
-The durable, cross-volume journal of every file mutation: the base for rollback/undo, indexed name search, and
-retention. **The app's first durable DB** (`operation-log.db`, Time Machine-backed); every other on-disk store is a
-disposable cache. Hosted in `apps/desktop/src-tauri/src/operation_log_host/`.
+The durable, cross-volume journal of every file mutation: the base for undo and name search. **The app's first durable
+DB** (`operation-log.db`, Time Machine-backed); every other store is a cache. Hosted in
+`apps/desktop/src-tauri/src/operation_log_host/`.
 
 ## Module map
 
 `handle.rs` (`OperationLog`: journal slot, writer, the `recording.rs` gate; `OpJournal`; at open, the rollback
-reconcile, then `interrupted.rs` ends what a crash left running), `store/` (the DB, the migration ladder), `writer.rs`
-(+ `writer/prune.rs`), `capture.rs` (+ `capture/open_ops.rs`), `types.rs` (typed tokens), `query.rs`, `retention.rs`, `rollback.rs` (+ `gate.rs`,
-`inverse.rs`, `folder_sweep.rs`, `rotation.rs`, `names.rs`, `in_use.rs`, `came_home.rs`, `last_try.rs`, `originals.rs`,
-`copy_links.rs`, `order.rs`, `skips.rs`, `runner.rs`, `self_collision.rs`, `tags.rs`, `attributes.rs`, plus the leaves
-`action_table.rs` and `target.rs`: the PLANNER; its executor is `crates/cmdr-operations/src/rollback.rs`), `tree.rs` (+
-`tree/`: the item tree's axis, roles, per-folder summary, windowed view, selection), `tree_backfill.rs`; writer halves
-in `src/writer/`.
+reconcile, then `interrupted.rs` ends what a crash left running), `store/` (the DB, migrations), `writer.rs` (+
+`writer/prune.rs`), `capture.rs` (+ `capture/open_ops.rs`), `types.rs` (typed tokens), `query.rs`, `retention.rs`,
+`rollback.rs` (+ `gate.rs`, `inverse.rs`, `folder_sweep.rs`, `rotation.rs`, `names.rs`, `in_use.rs`, `came_home.rs`,
+`last_try.rs`, `originals.rs`, `copy_links.rs`, `order.rs`, `skips.rs`, `runner.rs`, `self_collision.rs`, `tags.rs`,
+`attributes.rs`, plus the leaves `action_table.rs` and `target.rs`: the PLANNER; executor:
+`crates/cmdr-operations/src/rollback.rs`), `tree.rs` (+ `tree/`: the item tree's axis, roles, per-folder summary,
+windowed view, selection), `tree_backfill.rs`; writer halves in `src/writer/`.
 
 ## Must-knows
 
-In full, with why: DETAILS § "Must-knows, in full".
+Each in full: DETAILS § "Must-knows, in full".
 
 - **The log never names its host**: the data dir, settings, runtime, and volume lookup come in as values or traits.
 - **DURABLE and MIGRATES; never delete-and-recreate.** Append a `Migration` to `store/migrations.rs`, ❌ NEVER edit or
   renumber a shipped step. A downgrade is refused; only an unparseable file is rebuilt (typed sqlite code).
 - **NO `platform_case` collation**: `name_folded` plus plain b-tree equality keeps the file `sqlite3`-openable.
-- **One writer thread, one cross-volume DB.** `record_items` BLOCKS under backpressure; a DB error drops ONE row and the
-  completeness check degrades the op.
-- **The flush timer holds every op's lock**: ❌ it never blocks on the writer.
+- **One writer thread, one DB.** `record_items` BLOCKS under backpressure; a DB error drops ONE row and the completeness
+  check degrades the op.
+- **The flush timer holds every op's lock**: ❌ never let it block.
 - **Classification is typed end to end**, each token mapped ONLY in `types.rs`. Renaming a token is a schema change.
 - **The writer stores terminal state; eligibility is `capture.rs`'s**, and a driver's note beats the per-kind rule.
-- **Capture is the op's `OpJournal`, fixed at `journal_open`** and carried in the engine's op scope (❌ never extend
+- **Capture is the op's `OpJournal`, fixed at `journal_open`** and carried in the op's scope (❌ never extend
   `OperationEventSink`). Recording is decided ONCE per op, at open (❌ never mid-op).
 - **A multi-operation undo reverses NEWEST FIRST** (`undo_order`); callers pass ids in APPLY order.
 - **Rollback FAILS SAFE**: recheck each item against its snapshot AND its restore target (a copy: its original, with no
