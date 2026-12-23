@@ -117,13 +117,6 @@ impl Rig {
                 .is_some_and(|row| row.execution_status == ExecutionStatus::Done)
         })
         .await;
-        // The row reads done a moment before the engine lets the operation go, and a rollback asks
-        // the engine first: until then it's refused as still running, with nobody asked.
-        let engine = self.host.engine().expect("the rig has an engine");
-        wait_until_async(WAIT, "the operation to leave the queue", || {
-            !engine.list_operations().iter().any(|op| op.operation_id == id)
-        })
-        .await;
         self.log.writer().flush_blocking().expect("the journal drains");
         id
     }

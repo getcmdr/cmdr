@@ -1692,7 +1692,7 @@ the optional seams), what each seam's contract is, and where Cmdr answers it: `s
 
 ## The public surface is capped
 
-`index-crate-isolation` holds this crate to 126 root promises, 71 `Operations` methods, one public module (`host`), and
+`index-crate-isolation` holds this crate to 126 root promises, 72 `Operations` methods, one public module (`host`), and
 27 public items inside it (`scripts/check/checks/index-crate-isolation-ceilings.go`). The numbers are exactly what the
 crate exposes, measured with no headroom, so an addition has to be argued for. Everything counted exists for a named
 caller.
@@ -1769,7 +1769,7 @@ Root promises (126), by who needs them:
   and the two payloads `EngineEvents` takes (`WriteConflictCompareProgressEvent`, `WriteConflictComparedEvent`).
 - **`host`** (1): the public module below.
 
-`Operations` methods (70), grouped by caller below. The two `testing`-gated ones (`render_live_transfer_dump` and
+`Operations` methods (72), grouped by caller below. The two `testing`-gated ones (`render_live_transfer_dump` and
 `route_archive_copy_into`) count apart. Each IPC command, MCP tool, and quit step is a one-line pass-through, so the
 verbs read one-to-one:
 
@@ -1801,9 +1801,10 @@ verbs read one-to-one:
   `a_move_leaves_behind` (what one that copies would leave, information a yes changes nothing about, so it's ❌ not an
   answer of the first), and `move_merges_folders` (whether its folders merge at all) (§ "An agent's write: answers at
   start").
-- **The queue and one operation's controls**: `list_operations`, `latest_operation_progress`, `get_operation_status`,
-  `operations_need_volume`, `cancel_operation`, `cancel_operations`, `cancel_write_operation`, `pause_operation`,
-  `resume_operation`, `pause_all`, `resume_all`, `move_queued_operation`, `place_queued_operation`,
+- **The queue and one operation's controls**: `list_operations`, `operation_left_the_list` (an ended operation leaves
+  the list a moment after its end is announced: `operations_rollback` waits for it), `latest_operation_progress`,
+  `get_operation_status`, `operations_need_volume`, `cancel_operation`, `cancel_operations`, `cancel_write_operation`,
+  `pause_operation`, `resume_operation`, `pause_all`, `resume_all`, `move_queued_operation`, `place_queued_operation`,
   `retry_failed_operation`, `dismiss_failed_operation`, `dismiss_all_failed_operations`, `resolve_write_conflict`,
   `pending_write_conflict`, `retry_conflict_compare`, `continue_without_gone_sources`, `pending_sources_gone`,
   `answer_locked_sources`, `pending_locked_sources` (the two parked questions, each an answer plus a read for a surface

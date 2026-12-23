@@ -845,11 +845,16 @@ var surfaceGuardedCrates = []struct {
 		// `a_move_leaves_behind` and its answer `LeftBehind` (what stays, and whether the bounded
 		// look covered everything). `protected_a_move_carries` can't answer it: what that one
 		// finds becomes permission, and what stays must ❌ never turn into a yes that takes it.
+		//
+		// Raised to 72 methods on 2026-12-23 for `operation_left_the_list` (#2342): resolves
+		// once the engine let go of an operation. Its end is announced a moment before, so an
+		// agent that takes it back right away has to wait, and only the engine knows when the
+		// record goes. A caller polling `list_operations` would be the alternative.
 		Name:       "cmdr-operations",
 		HandleType: "Operations",
 		Ceilings: surfaceCeilings{
 			RootPromises:   126,
-			HandleMethods:  71,
+			HandleMethods:  72,
 			PublicModules:  1,
 			SubsystemItems: 27,
 		},
