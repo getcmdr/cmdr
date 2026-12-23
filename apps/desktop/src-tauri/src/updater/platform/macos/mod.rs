@@ -1,9 +1,7 @@
 //! macOS: the update syncs into the running `.app` bundle, which the next launch runs.
 
 pub(crate) mod bundle_location;
-// Crate-visible for `running_bundle`, which `dock/`, `cli/`, `analytics/`, and
-// `install_location` need to decide what this copy is. Nothing else outside `updater` reaches in.
-pub(crate) mod installer;
+mod installer;
 // `lib.rs::setup` calls it on the first launch after an update (#1019).
 pub(crate) mod local_network_refresh;
 
@@ -25,7 +23,7 @@ pub(crate) fn current_install() -> Result<InstallKind, NotUpdatable> {
 /// Classifies the running bundle (`bundle_location::classify`); `None` outside a bundle, where the
 /// check gate (`skip_reason`) has already stopped the process from getting here.
 pub(crate) fn write_blocker() -> Option<BundleWriteBlocker> {
-    let bundle = installer::running_bundle().ok()?;
+    let bundle = crate::install_location::running_bundle().ok()?;
     let blocker = bundle_location::classify(&bundle);
     if let Some(reason) = blocker {
         log::warn!("Can't install updates into {}: {reason}", LogPrivate::dir_path(&bundle));
@@ -35,7 +33,7 @@ pub(crate) fn write_blocker() -> Option<BundleWriteBlocker> {
 
 /// Walks up from the executable's own path; no filesystem access.
 pub(crate) fn bundle_path() -> Option<PathBuf> {
-    installer::running_bundle().ok()
+    crate::install_location::running_bundle().ok()
 }
 
 /// Extracts the tarball and syncs it into the running bundle (`installer::install`).

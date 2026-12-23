@@ -93,7 +93,7 @@ mod install_id;
 mod after_update;
 // Is this copy of Cmdr in an Applications folder? Shared by the Dock pin and the reveal handler,
 // which must not disagree about it. macOS-only, like both of them and the `running_bundle()` it
-// asks.
+// holds, which the updater asks too.
 #[cfg(target_os = "macos")]
 mod install_location;
 mod instance_lock;

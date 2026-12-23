@@ -51,7 +51,7 @@ pub(crate) use imp::install_bundle;
 /// returns once the AppImage is replaced. Refused on macOS, where nothing is ever staged.
 pub(crate) use imp::hand_off;
 
-/// macOS's own pieces, which only same-OS code asks for (`running_bundle` for `dock/`, `cli/`,
-/// `analytics/`, and `install_location`; the post-update Local Network refresh for `lib.rs`).
+/// macOS's own piece, which only same-OS code asks for: the post-update Local Network refresh, for
+/// `lib.rs`.
 #[cfg(target_os = "macos")]
-pub(crate) use imp::{installer, local_network_refresh};
+pub(crate) use imp::local_network_refresh;

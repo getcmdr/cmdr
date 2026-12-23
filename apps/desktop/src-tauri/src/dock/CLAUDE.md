@@ -35,7 +35,7 @@ frontend; every decision that has to look at the machine is here.
   The rule is `crate::install_location`, ❌ not `bundle_location::classify`, which answers a
   different question (can the updater write here).
 - **A dev build switches the whole feature off for free**: it runs out of `target/` with no `.app`
-  ancestor, so `running_bundle()` fails and the state is `NotABundle`.
+  ancestor, so `install_location::running_bundle()` fails and the state is `NotABundle`.
 - **The write is only half of it.** The Dock holds `persistent-apps` in memory and re-reads it at
   start, so a write nobody follows with a restart is invisible until the next login.
 - **Cmdr is already in David's own Dock**, so his manual check needs him to drag it out first.

@@ -122,7 +122,7 @@ the app being open, never the person at the keyboard (same caveat as the session
 
 `install_channel.rs` probes once per process, on the first beat, in `spawn_blocking` under a 2 s timeout (the app may
 run from a hung network mount), and caches the answer, timeout included. Dev builds and non-macOS report `null` without
-probing. No `.app` bundle around `current_exe()` (`updater::platform::installer::running_bundle`) → `null`. Otherwise
+probing. No `.app` bundle around `current_exe()` (`install_location::running_bundle`) → `null`. Otherwise
 `"homebrew"` when `/opt/homebrew/Caskroom/cmdr` or `/usr/local/Caskroom/cmdr` is a dir, else `"direct"`. `cmdr` is the
 token of the official cask (`docs/guides/homebrew-cask.md`), and a third-party tap cask's Caskroom dir carries no tap
 prefix either, so installs from the retired `vdavid/tap` count too. The

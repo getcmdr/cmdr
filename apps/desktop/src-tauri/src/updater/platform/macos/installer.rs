@@ -97,7 +97,7 @@ fn staging_dir() -> PathBuf {
 /// succeed. Calling `check_for_update`/`install_update` from such a build only produced
 /// noisy auto-error-reports without any chance of installing anything.
 pub fn is_running_from_app_bundle() -> bool {
-    running_bundle().is_ok()
+    crate::install_location::running_bundle().is_ok()
 }
 
 /// Extracts the tarball at `tarball_path` and syncs its contents into the running app bundle.
@@ -111,7 +111,7 @@ pub fn install(
     // Resolved (and vetted) before extraction: unpacking ~63 MB into staging only to find the
     // destination unwritable is work nobody gets anything for. The frontend gates on the same
     // classification one step earlier; this arm is what keeps a direct caller honest.
-    let bundle_path = running_bundle()?;
+    let bundle_path = crate::install_location::running_bundle()?;
     if let Some(blocker) = bundle_location::classify(&bundle_path) {
         log::info!("Not installing: {} is {blocker}", LogPrivate::dir_path(&bundle_path));
         return Err(UpdateInstallError::Unwritable { blocker });
@@ -229,29 +229,6 @@ fn refuse_unless_newer(staged_app: &Path, current: &str) -> Result<semver::Versi
         ));
     }
     Ok(staged_version)
-}
-
-/// Finds the running app's `.app` bundle path by walking up from `current_exe()`.
-///
-/// Crate-visible rather than `pub(super)`: `dock/` needs the same answer to decide whether a Dock
-/// tile could point at this copy.
-pub(crate) fn running_bundle() -> Result<PathBuf, String> {
-    let exe = std::env::current_exe().map_err(|e| format!("Couldn't get current exe: {e}"))?;
-    find_app_bundle_above(&exe).ok_or_else(|| format!("Couldn't find .app bundle in path: {}", exe.display()))
-}
-
-/// Pure walk: returns the closest ancestor of `start` whose own segment ends in `.app`,
-/// or `None` if no such ancestor exists. Split out from [`running_bundle`] so it can
-/// be unit-tested without touching `current_exe()`.
-fn find_app_bundle_above(start: &Path) -> Option<PathBuf> {
-    let mut path = start;
-    while path.parent().is_some() {
-        if path.extension().is_some_and(|ext| ext == "app") {
-            return Some(path.to_path_buf());
-        }
-        path = path.parent()?;
-    }
-    None
 }
 
 /// The top-level entries of `Contents/` the sync writes first, in this order, the binary last to keep
