@@ -19,11 +19,13 @@ mod churn;
 #[cfg(test)]
 pub(super) mod gate;
 mod hold;
-// `cardinality`, `route`, and `throttle` are `pub(super)`: `reconciler.rs`
-// re-exports the sweep record from one, holds a `RescanThrottle` field of another,
+// `cardinality`, `due`, `route`, and `throttle` are `pub(super)`: `reconciler.rs`
+// re-exports the owed ground and the sweep record from two, holds a `RescanThrottle`
+// field of another,
 // and its routing tests name the cardinality threshold. The rest of the scheduler
 // is private to this module.
 pub(super) mod cardinality;
+pub(super) mod due;
 pub(super) mod route;
 mod settle;
 pub(super) mod throttle;
@@ -484,15 +486,16 @@ pub(super) fn start_next_rescan(drain: RescanDrain, writer: &IndexWriter) {
                 // `pending` lock, and `picked` is already out of the set, so a
                 // concurrent sweep can't disagree about either.
                 adopt_picked_holds(&volume_id, &picked, &dropped);
+                // Retain the active path in a shared slot so the removal-storm drop rule can
+                // see the in-flight rescan (it's no longer in `pending_rescans`). Under the
+                // same lock, so `due::rescans_due` never finds the anchor in neither.
+                *active_rescan_path.lock_ignore_poison() = Some(picked.clone());
                 picked
             }
             None => return,
         }
     };
     rescan_active.store(true, Ordering::Relaxed);
-    // Retain the active path in a shared slot so the removal-storm drop rule can
-    // see the in-flight rescan (it's no longer in `pending_rescans`).
-    *active_rescan_path.lock_ignore_poison() = Some(path.clone());
 
     let writer = writer.clone();
     let pending_for_task = Arc::clone(&pending_rescans);
