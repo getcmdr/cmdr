@@ -32,6 +32,8 @@ impl IndexReads for AppIndexReads {
         IndexVolumeFact {
             enabled: status.enabled,
             freshness: status.freshness,
+            signals_lost: status.coalesced_signals_since_sweep > 0,
+            rescans_due: status.rescans_due,
         }
     }
 

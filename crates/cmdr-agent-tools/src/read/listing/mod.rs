@@ -25,7 +25,8 @@
 //!
 //! Every result carries a typed [`Coverage`] block so the model can voice the
 //! index's honesty (spec §2.4): the freshness token (`fresh` / `scanning` /
-//! `stale` / `off`, only `fresh` authoritative), a typed "no index" / "not in
+//! `stale` / `off`, only `fresh` authoritative, and only with no changes missed
+//! there, `read/missed.rs`), a typed "no index" / "not in
 //! index" state instead of a wrong empty listing, and each size's exact-vs-
 //! lower-bound / stale / updating flags straight from `DirStats`.
 //!
@@ -57,6 +58,7 @@ use crate::ctx::{CallCtx, ToolAnswer};
 use crate::host::{Host, IndexReads};
 use crate::json::{self, wire};
 use crate::place::{Location, LocationInput, LocationMissResult, Via, resolve};
+use crate::read::missed::MissedChanges;
 use crate::tool::{Failure, Tool};
 
 mod gate;
@@ -206,6 +208,8 @@ pub(crate) struct VolumeView {
     pub enabled: bool,
     /// The index's freshness token, or `None` when the path resolves to no volume.
     pub freshness: Option<Freshness>,
+    /// Why the index may have missed changes at the folder listed, however fresh it is.
+    pub missed: Option<MissedChanges>,
     /// The part of this view the model sees: the volume's id and how full it is.
     pub block: VolumeBlock,
     /// The ground a walker holds right now, so a folder it's moving can say so.

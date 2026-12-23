@@ -6,7 +6,7 @@ use cmdr_index::Freshness;
 use cmdr_index::store::{DirStats, EntryRow};
 
 /// How one volume's index stands right now.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct IndexVolumeFact {
     /// An index is registered (and kept live) for the volume. Registered isn't indexed: a
     /// search's walk stands an instance up on a drive nothing has scanned, so read it with
@@ -14,6 +14,12 @@ pub struct IndexVolumeFact {
     pub enabled: bool,
     /// The index's freshness, `None` when it has none.
     pub freshness: Option<Freshness>,
+    /// The OS lost track of changes somewhere on the volume since its last full scan, and Cmdr
+    /// waits for the next one instead of rescanning. A fresh index can be wrong anywhere then.
+    pub signals_lost: bool,
+    /// The folders a rescan is queued or running for, as absolute app paths. A fresh index can
+    /// be wrong at, under, or above one.
+    pub rescans_due: Vec<String>,
 }
 
 /// The host's drive index, read by volume id. A volume the host doesn't serve (a saved share

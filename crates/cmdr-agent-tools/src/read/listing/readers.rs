@@ -49,13 +49,14 @@ pub(crate) async fn answer_read(
 
     for reader in readers.iter().filter(|r| r.live) {
         let index_id = reader.index.volume_id.as_str();
+        // Before the rows: a rescan that ends in between doesn't vouch for rows read without it.
+        let mut view = connected_view(host, index, reader);
         let rows = index
             .list_children(index_id, &reader.location.path)
             .map_err(Failure::internal)?;
         if let Some(rows) = rows {
             // Resolved ONCE, then asked per row: without the walked ground, a folder
             // mid-walk reads as a settled floor.
-            let mut view = connected_view(host, index, reader);
             view.walked_roots = index.walked_roots(index_id);
             return Ok(stamped(
                 answer_from_index(index, &shaping, &reader.location, index_id, &rows, &view, opts)?,
@@ -92,6 +93,7 @@ pub(crate) async fn answer_read(
             let view = VolumeView {
                 enabled: false,
                 freshness: None,
+                missed: None,
                 block: volume_block(host, &reader.location.volume_id),
                 walked_roots: Vec::new(),
                 reach: IndexReach::Offline {
@@ -123,6 +125,7 @@ fn volume_block(host: &Host, volume_id: &str) -> VolumeBlock {
 fn connected_view(host: &Host, index: &dyn IndexReads, reader: &ResolvedLocation) -> VolumeView {
     let status = index.volume_status(&reader.index.volume_id);
     VolumeView {
+        missed: status.missed_on(Some(std::slice::from_ref(&reader.location.path))),
         enabled: status.enabled,
         freshness: status.freshness,
         block: volume_block(host, &reader.location.volume_id),

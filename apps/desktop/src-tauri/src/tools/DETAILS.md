@@ -1740,7 +1740,8 @@ miss carries no `problem` key, so the repeat breaker never refuses the retry.
 `crates/cmdr-agent-tools/src/read/listing/source.rs::coverage` is the single builder for index freshness honesty: it reuses `status_token` +
 `Freshness::is_authoritative` (never re-derives the tokens; the app's `find_copies` reaches it through
 `IndexVolumeFact::coverage`) and attaches a plain-language note when a read isn't
-authoritative or the path isn't indexed. `authoritative` needs both a `fresh` index AND a row for the folder: a fresh
+authoritative or the path isn't indexed. `authoritative` needs a `fresh` index, a row for the folder, AND no changes
+missed there (`crates/cmdr-agent-tools/DETAILS.md` § "When a fresh index missed changes"): a fresh
 volume vouches for nothing it doesn't list (a model once read `authoritative: true` beside "isn't in the drive index"
 and trusted the bool). `SizeStats::from_dir_stats` carries the exact-vs-lower-bound / stale /
 has-symlinks flags verbatim from `DirStats`. Importance staleness is `asOfGeneration < recomputeGeneration`. These are
@@ -1867,8 +1868,8 @@ suggested-ops reads (group summaries from `list_suggestions`, the op page from `
 ⚠️ **`search` reports `matchCount`, which is NOT the `total` the rest of this list reports.** Everywhere else `total` is
 what the page was cut from, so `returned == total` means "you saw everything". A search's engine stops emitting rows at
 the row cap while the count keeps rising, so `matchCount` can exceed `returned` by orders of magnitude with nothing
-wrong; `coverage.capped` says which, and `matchCountHuman` wears a `≥` so the caveat can't be shed when the number is
-restated.
+wrong; `coverage.capped` says which, and `matchCountHuman` wears a `≥` (or a `~`, when the index may have missed
+changes) so the caveat can't be shed when the number is restated.
 
 **Why a size cut on top of the row caps:** a row cap can't bound a payload. `image_facts` at 200 paths × 2,000
 characters is ~100k estimated tokens, and a `list_dir` on a 20k-entry folder had no cap at all. A result that doesn't
