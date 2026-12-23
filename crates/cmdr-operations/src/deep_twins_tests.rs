@@ -373,6 +373,37 @@ async fn a_delete_never_says_done_over_a_folder_that_stayed() {
     assert!(error.contains("old"), "{error}");
 }
 
+/// Picked itself, a file no lookup finds is there all the same, ❌ never "already gone".
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn no_delete_or_trash_calls_a_file_no_lookup_finds_already_gone() {
+    for volume in ["root", "smb-1", "trash"] {
+        let share = Share::unreachable("deep-twins-picked-alone");
+        share.register_own_volume();
+        let events = Arc::new(CollectorEventSink::new());
+        let (picked, config) = (
+            vec![app_path_of(&share.old().join(ROW))],
+            WriteOperationConfig::default(),
+        );
+        let sink = Arc::clone(&events) as _;
+        if volume == "trash" {
+            let start = (share.engine).trash_files_start(sink, picked, None, config, Initiator::User, None);
+            start.await.expect("it starts");
+        } else {
+            let start =
+                (share.engine).delete_files_start(sink, picked, config, Some(volume.into()), Initiator::User, None);
+            start.await.expect("it starts");
+        }
+        settled(&events).await;
+        share.assert_the_other_one_stayed();
+        assert_eq!(completed(&events).already_gone, None, "{volume}");
+        assert_says(&events, ROW, 1, 0, 0);
+        assert!(
+            !events.source_items_done.lock_ignore_poison()[0].source_removed,
+            "{volume}"
+        );
+    }
+}
+
 impl Share {
     fn assert_not_reported_gone(&self, events: &CollectorEventSink) {
         let picked = app_path_of(&self.picked()).wire().into_owned();

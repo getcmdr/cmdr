@@ -38,8 +38,8 @@ export function composeOutOfReachToast(
   if (!outOfReach) return null
   const { unreached, namesTaken } = outOfReach
   const sentences: string[] = []
-  // A delete's and a move's items stay behind with their folders; a copy or an archive lacks them.
-  const stays = operationType === 'delete' || operationType === 'move'
+  // What a delete, a trash, or a move leaves stays with its folder; a copy or an archive lacks it.
+  const stays = operationType === 'delete' || operationType === 'trash' || operationType === 'move'
   if (unreached) {
     sentences.push(tString(stays ? 'transfer.outOfReach.stayed' : 'transfer.outOfReach.leftOut', itemParams(unreached)))
   }
