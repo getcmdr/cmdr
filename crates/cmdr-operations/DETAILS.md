@@ -2906,13 +2906,13 @@ copy), every removal in it is skipped (`Drift`), since removing the old entry wi
 delete nobody asked for. **A link whose target is gone lands nothing either, nor does a folder holding only those**, so
 a unit whose every holding copy is one the copy would leave out is held back whole the same way (`BrokenLink`): the
 folder a now-broken link used to lead to may be the only copy left of it (`run_removal.rs::replacements_held_back`,
-asking `link_carry.rs::copy_would_land_nothing`, whose walk of a folder ends at the first file). **A link that can't be
-READ ends the run there, before any delete** (a loop, no permission, a server that's out past the wait), because its
-copy would stop the run with the old entry already gone. Pinned by `src/synchronize/broken_link_tests.rs`. ❗ A plain
-FILE isn't opened ahead: one that can't be read still stops the run after its unit's deletes. After the deletes, the run
-reads each unit's place once: a copy into a unit whose place isn't empty (a removal held back, a folder kept) is skipped
-as held back (`TargetChanged`) and counted in the run's `files_skipped`, ❌ never run into the file still there (the
-copy engine would fail the part on the file in its way).
+asking `link_carry.rs::copy_would_land_nothing`, whose walk of a folder ends at the first file). **A file or link that
+can't be READ ends the run there, before any delete** (a loop, no permission, a server that's out past the wait),
+because its copy would stop the run with the old entry already gone. Pinned by `src/synchronize/broken_link_tests.rs`.
+❗ One open per unit, the first thing that lands: a later file of the same unit that can't be read still stops the run
+after the deletes. After the deletes, the run reads each unit's place once: a copy into a unit whose place isn't empty
+(a removal held back, a folder kept) is skipped as held back (`TargetChanged`) and counted in the run's `files_skipped`,
+❌ never run into the file still there (the copy engine would fail the part on the file in its way).
 
 **The per-item re-check, right before each item acts.** A delete's item against its expectation (gone already is `Done`,
 `source_removed: true`, as `delete/already_gone.rs` answers; changed is `Skipped(TargetChanged)`). A copy's source

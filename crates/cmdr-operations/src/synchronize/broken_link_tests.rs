@@ -262,6 +262,52 @@ async fn a_link_that_cannot_be_read_stops_the_run_before_its_folder_goes() {
     assert_eq!(rig.read(Right, "photos/one.jpg").await.as_deref(), Some(&b"one"[..]));
 }
 
+/// A plain file that won't open is the same loss: picked itself, or the first one in the
+/// folder that would take a file's place.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_file_that_cannot_be_read_stops_the_run_before_what_it_replaces_goes() {
+    use crate::transfer::volume::{FaultyOp, FaultyVolume};
+    use cmdr_fs::volume::VolumeError;
+    for (unreadable, key, theirs) in [("notes", "notes", "notes/one.jpg"), ("d/a.txt", "d", "d")] {
+        let rig = Rig::local_mem().await;
+        rig.file(Left, unreadable, b"mine").await;
+        rig.file(Right, theirs, b"theirs").await;
+        let mut steps = vec![in_replacement(
+            rig.delete(Right, theirs, SyncDeleteHow::Permanent).await,
+            key,
+        )];
+        if theirs != key {
+            steps.push(in_replacement(
+                rig.delete(Right, key, SyncDeleteHow::Permanent).await,
+                key,
+            ));
+        }
+        steps.push(copy_into_replacement(&rig, key, key).await);
+        let refused = rig.path(Left, unreadable);
+        let disk = FollowsLinks {
+            inner: std::sync::Arc::clone(&rig.left),
+        };
+        let source = FaultyVolume::wrapping(std::sync::Arc::new(disk))
+            .failing_call_at(
+                FaultyOp::OpenReadStream,
+                rig.native(Left, unreadable),
+                1,
+                VolumeError::PermissionDenied {
+                    path: refused.wire().into_owned(),
+                    raw_os_error: None,
+                },
+            )
+            .arc();
+        rig.engine.volumes().register("root", source.clone());
+
+        let (events, _) = rig.run(steps).await;
+
+        assert!(source.fault_fired(FaultyOp::OpenReadStream), "{key}");
+        assert_eq!(events.errors.lock_ignore_poison().len(), 1, "{key}: it says so");
+        assert_eq!(rig.read(Right, theirs).await.as_deref(), Some(&b"theirs"[..]), "{key}");
+    }
+}
+
 /// A link to a folder that's there copies as that folder, so it still replaces what
 /// stands on the other side.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

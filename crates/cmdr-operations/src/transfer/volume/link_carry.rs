@@ -170,11 +170,7 @@ impl LinkCarry {
         dest_volume: &Arc<dyn Volume>,
         link: &AppPath,
     ) -> Result<Option<SkipReason>, PathedVolumeError> {
-        let opened = through_outages(state, &[source_volume], || async {
-            source_volume.open_read_stream(link).await.map(drop).at_source(link)
-        })
-        .await;
-        let Err(failure) = opened else {
+        let Err(failure) = opens(state, source_volume, link).await else {
             return Ok(None);
         };
         if let Ok(Some(_)) = self.target_of_listed(state, source_volume, dest_volume, link).await {
@@ -214,9 +210,9 @@ pub(super) fn leads_nowhere(link: &AppPath, text: String) -> PathedVolumeError {
 /// An empty folder is something to land.
 ///
 /// For a caller about to clear the destination FOR that copy (a synchronize run's
-/// type replacement), before anything goes. So a link or a folder that can't be READ
-/// is the `Err` the copy would stop on, met while the old entry still stands. A walk
-/// ends at the first thing that lands, and a stopped operation answers `None`: its
+/// type replacement), before anything goes. So a file, link, or folder that can't be
+/// READ is the `Err` the copy would stop on, met while the old entry still stands. A
+/// walk ends at the first file or link that lands (nothing after it is opened), and a stopped operation answers `None`: its
 /// caller checks for that before it clears anything.
 pub(crate) async fn copy_would_land_nothing(
     state: &Arc<WriteOperationState>,
@@ -228,6 +224,18 @@ pub(crate) async fn copy_would_land_nothing(
     nothing_to_land(state, source_volume, source, dest_volume, dest_folder)
         .await
         .map_err(PathedVolumeError::into_write_error)
+}
+
+/// Opens `file` for reading and lets it go again: whether a copy could start on it.
+async fn opens(
+    state: &Arc<WriteOperationState>,
+    source_volume: &Arc<dyn Volume>,
+    file: &AppPath,
+) -> Result<(), PathedVolumeError> {
+    through_outages(state, &[source_volume], || async {
+        source_volume.open_read_stream(file).await.map(drop).at_source(file)
+    })
+    .await
 }
 
 /// [`copy_would_land_nothing`], naming what couldn't be read.
@@ -245,7 +253,7 @@ async fn nothing_to_land(
     })
     .await?;
     let mut pending = match kind {
-        EntryKind::File => return Ok(None),
+        EntryKind::File => return opens(state, source_volume, source).await.map(|()| None),
         EntryKind::Symlink => return links.lands_nothing(state, source_volume, dest_volume, source).await,
         EntryKind::Directory => vec![source.to_owned()],
     };
@@ -271,7 +279,7 @@ async fn nothing_to_land(
             } else if entry.is_directory {
                 pending.push(path.into_owned());
             } else if !state.os_junk.leaves_out_str(&entry.name.wire(), false) {
-                return Ok(None);
+                return opens(state, source_volume, &path).await.map(|()| None);
             }
         }
     }
