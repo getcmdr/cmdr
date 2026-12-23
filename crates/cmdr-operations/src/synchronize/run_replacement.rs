@@ -1,9 +1,11 @@
 //! One type replacement, as one step: a folder where the plan copies a file, or the reverse,
-//! whose old entry goes for good. ❗ However it ends, the old entry or its full replacement is
-//! there under its name.
+//! after the plain copies. ❗ However one whose old entry goes for good ends, that entry or its full
+//! replacement is there under its name.
 //!
 //! 1. Whether the copies would land anything is asked again, since the run may have worked for hours
-//!    since its start.
+//!    since its start. A link is now followed from its new place too: whatever this run copies for
+//!    it to lead to is there. An old entry bound for the trash or the dated folder then goes there,
+//!    and its copies land (`Runner::replace_by_route`): the rest is about one that goes for good.
 //! 2. The old entry is looked at again, whole. Anything the review didn't name in it, that changed
 //!    since, or that no path reaches, holds the replacement back, and nothing is touched.
 //! 3. It goes aside, recorded in the in-flight ledger, so a crash from here on is the sweep's to
@@ -30,7 +32,8 @@ use super::super::super::state::WriteOperationState;
 use super::super::super::target_binding::TargetExpectation;
 use super::super::super::transfer::recovered_name::take_kept_originals;
 use super::super::super::transfer::volume::{
-    DisplacedDestination, PathRole, PathedVolumeError, WriteFailure, displace_destination_as, failed_path_text,
+    DisplacedDestination, OtherCopies, PathRole, PathedVolumeError, WriteFailure, displace_destination_as,
+    failed_path_text,
 };
 use super::super::super::transfer::volume_outage::through_outages;
 use super::super::super::types::{
@@ -114,10 +117,16 @@ impl Runner {
         }
         // Asked again, now that it's this one's turn: the run may have copied for hours since the
         // start, and a link may lead somewhere else by now, or its target be gone.
-        match self.why_it_lands_nothing(unit.batches.iter(), &unit.place).await {
+        match self
+            .why_it_lands_nothing(unit.batches.iter(), &unit.place, OtherCopies::Landed)
+            .await
+        {
             Ok(None) => {}
             Ok(Some(why)) => return self.leave_old(unit, &Differences::default(), why).await,
             Err(ending) => return Some(ending),
+        }
+        if !unit.for_good {
+            return self.replace_by_route(unit, held).await;
         }
         let is_directory = match self.look_again(unit).await {
             Ok(Look::AsReviewed { is_directory }) => Some(is_directory),
@@ -195,6 +204,29 @@ impl Runner {
         };
         self.kept_aside.extend(take_kept_originals(&state));
         ended
+    }
+
+    /// The old entry goes to the trash or into the dated folder under its own name, for History to
+    /// put back from there, then the copies land in the empty place.
+    async fn replace_by_route(&mut self, unit: &Replacement, held: &HashMap<AppPathBuf, SkipReason>) -> Option<Ending> {
+        for item in &unit.deletes {
+            if self.state.stop_or_park_async().await {
+                return Some(Ending::Cancelled);
+            }
+            if let Some(ending) = self.delete(item).await {
+                return Some(ending);
+            }
+        }
+        let cleared = self.cleared(unit).await;
+        for batch in &unit.batches {
+            if self.state.stop_or_park_async().await {
+                return Some(Ending::Cancelled);
+            }
+            if let Some(ending) = self.copy(batch, &cleared, held).await {
+                return Some(ending);
+            }
+        }
+        None
     }
 
     /// Leaves the old entry as it is: every removal is skipped, for its own reason or `why`, and

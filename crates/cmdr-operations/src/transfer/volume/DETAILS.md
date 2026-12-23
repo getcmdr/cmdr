@@ -2607,7 +2607,8 @@ follows links: a destination that can't hold them, any cross-volume move, a copy
   selected or nested: the destination hasn't got that item, and the link is the person's way to it. An item no path
   reaches (`../../../DETAILS.md` § "Two files under one listed name") counts, though it's on no list of skipped paths.
 - **Someone about to clear the place FOR the copy asks first**: `link_carry.rs::copy_would_land_nothing`, which a
-  synchronize run's replacement does (`../../../DETAILS.md` § "Synchronize").
+  synchronize run's replacement does (`../../../DETAILS.md` § "Synchronize"). Its answer is stricter than the copy's: a
+  link that would land and lead nowhere counts as nothing (#2388).
 - **Not covered**: an ADB phone, whose open answers for the link itself, so the gone target shows only mid-read, with no
   errno. `/sdcard` holds no links.
 

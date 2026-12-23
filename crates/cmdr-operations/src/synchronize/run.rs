@@ -9,8 +9,8 @@
 //! (`run_replacement.rs`). So a copy never meets a cross-type clash, which no
 //! configured policy may resolve (`conflict::resolution_for_clash`). A replacement
 //! starts only when one of its copies still has its reviewed source, and its copies
-//! run only once the place is empty (else they're skipped as held back). One whose
-//! old entry goes to the trash or into the dated folder runs among the plain steps.
+//! run only once the place is empty (else they're skipped as held back). An old
+//! entry bound for the trash or the dated folder goes there first, in that same step.
 //! Copies then run batched per (direction, destination folder, overwrite), each
 //! batch ONE call into the cross-volume copy engine, so streaming, conflict
 //! handling, and the temp+rename overwrite are the engine's own.
@@ -209,7 +209,7 @@ impl Runner {
         };
         self.tick(first_phase);
         // A replacement is one unit: when none of its copies would land anything
-        // (each source changed, or holds nothing but links whose target is gone),
+        // (each source changed, or holds nothing but links that lead nowhere),
         // nothing of the old entry goes. One that can't be read ends the run here,
         // ❌ never after the old entry went.
         let held = match self.replacements_held_back(plan).await {
