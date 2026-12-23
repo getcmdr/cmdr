@@ -38,7 +38,7 @@ pub(super) fn an_indexed_drive(volume_id: &'static str) -> ColdDrive {
 }
 
 /// The drive turned on, its first index completed.
-fn indexed(drive: ColdDrive) -> ColdDrive {
+pub(super) fn indexed(drive: ColdDrive) -> ColdDrive {
     let drive = with_its_proof_row(drive);
     cmdr_fs::testing::wait_until(
         std::time::Duration::from_secs(20),

@@ -186,6 +186,12 @@ async fn finish_the_scan(params: ScanCompletion) {
         Ok(Ok(summary)) => (summary, true),
         Ok(Err(ScanError::Cancelled(partial))) => (partial, false),
         unfinished => {
+            // A stopped volume hears nothing of how its walk ended either; the block below
+            // the completion gate says why.
+            if work.cancel.is_cancelled() {
+                log::info!("Scan: '{volume_id}' was stopped, and its walk broke off after that");
+                return;
+            }
             report_unfinished_scan(&unfinished, events.as_ref(), &volume_id, &freshness);
             return;
         }
@@ -205,6 +211,10 @@ async fn finish_the_scan(params: ScanCompletion) {
         log::warn!("Scan completion: '{volume_id}' stopped being listed, so its scan claims nothing");
         // Whatever it deleted on the way out is what the rebuild marker is for.
         crate::indexing::deletes::note_the_drive_left(&volume_id, &writer);
+        // The stop reported the volume already, and the id can be a new life's by now.
+        if work.cancel.is_cancelled() {
+            return;
+        }
         apply_freshness_event_on(
             &freshness,
             events.as_ref(),
