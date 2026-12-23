@@ -227,12 +227,14 @@ impl SelectorIndex for DriveIndex {
                     volume_id: volume_id.to_string(),
                     path: selector.root.path.clone(),
                 })?;
-        // Only a non-root volume needs one: the boot volume's index stores absolute paths
-        // already. Same rule the search module's volume loader follows, and it keeps the
+        // The same rule the search module's volume loader follows: `root` starts at the boot
+        // disk's own root (`C:/` on Windows, none where that's `/`), which also keeps the
         // volume-manager lookup off the common path.
-        let mount_root = (volume_id != cmdr_index::ROOT_VOLUME_ID)
-            .then(|| crate::search::volumes::registry_mount_root(volume_id))
-            .flatten();
+        let mount_root = if volume_id == cmdr_index::ROOT_VOLUME_ID {
+            crate::search::volumes::boot_mount_root()
+        } else {
+            crate::search::volumes::registry_mount_root(volume_id)
+        };
         let compiled = selector.compile()?;
 
         pool.with_conn(|conn| walk(conn, selector, &compiled, &read_root, mount_root.as_deref()))
