@@ -9294,7 +9294,7 @@ SOFTWARE.
 
 Covers: memmap2 0.9.11
 
-Text from: `LICENSE-MIT`
+Text from: `vendor/memmap2/LICENSE-MIT`
 
 ```text
 Copyright (c) 2020 Yevhenii Reizner
