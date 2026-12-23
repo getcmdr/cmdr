@@ -2,7 +2,7 @@
 
 use rusqlite::{Connection, OptionalExtension};
 
-use super::OperationLogStoreError;
+use super::{OperationLogStoreError, OperationRow};
 use crate::types::OperationAgent;
 
 /// The agent `op_id` is credited to, or `None`: a person's operation, Ask Cmdr's, or one from
@@ -19,6 +19,21 @@ pub(super) fn read(conn: &Connection, op_id: &str) -> Result<Option<OperationAge
             })
         })
         .optional()?)
+}
+
+/// Put each row's agent on it. ❌ Never fails the read it's part of: a rollback reads its
+/// operation through this, and who did something decides nothing about undoing it. What can't
+/// be read logs once and reads as no agent.
+pub(super) fn fill(conn: &Connection, rows: &mut [OperationRow]) {
+    for row in rows {
+        match read(conn, &row.op_id) {
+            Ok(agent) => row.agent = agent,
+            Err(e) => {
+                log::warn!(target: "operation_log", "couldn't read which agent did {}: {e}", row.op_id);
+                return;
+            }
+        }
+    }
 }
 
 /// Credit `op_id` to `agent`; the first credit stands. The operation's row has to exist (a
