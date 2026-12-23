@@ -389,8 +389,10 @@ for.
   first try's `NotFound` counts as done, unjournaled, once the link-aware `entry_kind` agrees nothing is there (a
   backend whose delete follows a dangling link answers `NotFound` for a link that stays, and that stays a failure). One
   extra request, only on that failure path. After an outage wait, the re-check's gone still counts as DELETED
-  (journaled): the cut-off delete may have been ours (`outage.rs`). An SMB delete that took a `._` sidecar the walk also
-  listed answers that walk's later delete of it `Ok` itself: `crates/cmdr-smb/DETAILS.md` § "AppleDouble sidecars".
+  (journaled): the cut-off delete may have been ours (`outage.rs`). A caller that checks each file itself (a synchronize
+  run's replacement) deletes through `checked_file.rs`, which waits and journals the same way. An SMB delete that took a
+  `._` sidecar the walk also listed answers that walk's later delete of it `Ok` itself: `crates/cmdr-smb/DETAILS.md` §
+  "AppleDouble sidecars".
 - Frontend counterpart (the "already gone" toast and its setting):
   `apps/desktop/src/lib/file-operations/delete/DETAILS.md`.
 

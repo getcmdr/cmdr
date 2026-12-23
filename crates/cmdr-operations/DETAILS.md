@@ -201,10 +201,11 @@ The full top-level inventory is here:
   turning into a landing before its way is cleared, and back), `in_flight_claim.rs` (the engine's one claim: the only
   code that opens, replays, and truncates a ledger file), `in_flight_log_writer.rs` (the thread that writes the log, so
   no record is file I/O on an async worker), `in_flight_sweep.rs` (what a launch and a returning drive DO with one), and
-  `in_flight_sweep_surface.rs` (the filesystem primitives those rules act through), `in_flight_sweep_notices.rs` (what
-  they tell the person). § "What the sweep does with each kind" and § "Who claims the ledger" below hold the rules;
-  `src/transfer/DETAILS.md` § "Which path space a recorded partial lives in" holds the path-space decisions, and §
-  "Testing the in-flight temp ledger" below the rules it imposes on tests.
+  `in_flight_sweep_surface.rs` (the filesystem primitives those rules act through), `in_flight_sweep_rescue.rs` (keeping
+  bytes beside a taken name), `in_flight_sweep_notices.rs` (what they tell the person). § "What the sweep does with each
+  kind" and § "Who claims the ledger" below hold the rules; `src/transfer/DETAILS.md` § "Which path space a recorded
+  partial lives in" holds the path-space decisions, and § "Testing the in-flight temp ledger" below the rules it imposes
+  on tests.
 - **`tests.rs` is the SHARED-vocabulary suite only**: the intent machine, the config the frontend sends, the `io::Error`
   conversion, and `no_spawn_async_sync_in_the_engine` — a fail-closed whole-tree scanner (the root must exist and at
   least 300 files must be scanned) that excludes itself by the filename `tests.rs`, so ❗ moving it to another file

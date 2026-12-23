@@ -9,6 +9,7 @@
 //! oracle-aware fast path, trash, and the volume-delete preview-reuse path.
 
 pub(crate) mod already_gone;
+mod checked_file;
 #[cfg(not(target_family = "wasm"))]
 pub(crate) mod cloud_trash;
 mod folder_stayed;
@@ -24,7 +25,8 @@ mod volume_walker;
 #[cfg(not(target_family = "wasm"))]
 mod walker;
 
-pub(crate) use volume_walker::{delete_checked_file, delete_volume_files_with_progress_inner, first_locked_path};
+pub(crate) use checked_file::{delete_checked_file, first_locked_path};
+pub(crate) use volume_walker::delete_volume_files_with_progress_inner;
 #[cfg(not(target_family = "wasm"))]
 pub(crate) use walker::delete_files_with_progress_inner;
 
