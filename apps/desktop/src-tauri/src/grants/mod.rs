@@ -6,7 +6,7 @@
 //! later milestones.
 
 mod lookup;
-mod platform;
+pub(crate) mod platform;
 pub(crate) mod scope;
 pub(crate) mod store;
 mod view;

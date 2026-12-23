@@ -2,12 +2,22 @@
 //! the rules themselves take an [`Os`] as a value (`../scope.rs`), so every OS's run in every OS's
 //! tests.
 
-use super::scope::Os;
-
 #[cfg_attr(target_os = "macos", path = "macos.rs")]
 #[cfg_attr(target_os = "linux", path = "linux.rs")]
 #[cfg_attr(target_os = "windows", path = "windows.rs")]
 mod imp;
+
+/// An OS, for the rules that differ per OS: a value, so every OS's rules run in every OS's tests.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(
+    not(test),
+    allow(dead_code, reason = "a build runs on one OS, and only tests name the others")
+)]
+pub(crate) enum Os {
+    Macos,
+    Windows,
+    Linux,
+}
 
 const _: fn() -> Os = this_os;
 
