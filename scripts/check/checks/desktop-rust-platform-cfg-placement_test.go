@@ -260,3 +260,46 @@ func TestParseCfgPredicate(t *testing.T) {
 		}
 	}
 }
+
+// rustc counts a `const _: fn(..) = f;` as a use of `f`, so in a seam it hides a function
+// nothing calls (#1481). The app's seams pin in `fn _signatures()` instead.
+func TestPlatformCfg_RefusesASeamPinThatCountsAsAUse(t *testing.T) {
+	pinned := `
+const _: fn() -> u64 = current;
+#[cfg(unix)]
+const _: unsafe fn(
+    *const u8,
+) -> u64 = interrupted;
+const _: bool = CAN_WEDGE;
+const _: () = {
+    let _: fn() = start;
+};
+`
+	_, _, err := runPlatformCfgPlacementOn(t, map[string]string{"memory/platform/mod.rs": pinned}, nil, true)
+	if err == nil {
+		t.Fatal("expected the four `const _` pins refused")
+	}
+	for _, line := range []string{"mod.rs:2", "mod.rs:4", "mod.rs:7", "mod.rs:8"} {
+		if !strings.Contains(err.Error(), "memory/platform/"+line) {
+			t.Errorf("expected %s named, got: %v", line, err)
+		}
+	}
+}
+
+func TestPlatformCfg_AllowsPinsThatAreNoUse(t *testing.T) {
+	files := map[string]string{
+		// The seams' shape, a compile-time assertion, and prose about the refused one.
+		"memory/platform/mod.rs": `
+// Not const _: fn() -> u64 = current;
+fn _signatures() {
+    let _: fn() -> u64 = current;
+}
+const _: () = assert!(LIMIT > 0);
+`,
+		// Outside a seam's facade a use can be the point: it keeps code built on every OS.
+		"watcher/release.rs": "const _: fn() = hold_drive;\n",
+	}
+	if _, _, err := runPlatformCfgPlacementOn(t, files, nil, true); err != nil {
+		t.Fatalf("expected a pass, got: %v", err)
+	}
+}

@@ -1184,6 +1184,17 @@ raising one needs David's OK (§ "Allowlist consent"). Zero isn't the target eve
 exists only on macOS (Quick Look, the Services menu) is a fair entry, and counting it keeps each new one a deliberate
 call rather than a habit.
 
+**Signature pins**: it also refuses, strict with no allowlist, every `const _` but an `assert!` in a `platform/mod.rs`
+of the app. rustc counts what one names as used, so `dead_code` stays quiet about a seam function nothing calls (#1481);
+the pins belong in `fn _signatures()`. A `const _` anywhere else passes: there the use can be the point
+(`file_system/watcher/release.rs` keeps Windows' doors built on macOS and Linux).
+
+**Decision**: this check carries it rather than one of its own. **Why**: it's the same convention over the same files.
+
+**Decision**: the crates' seams stay out. **Why**: their 44 facades hold 188 such pins, and they hide little. Dropping
+every one surfaced two documented stubs, `carries_xattr` on Windows and `network_generation` on Linux (clippy for both
+targets, 2026-12-23); a crate's `pub` functions never warn either way.
+
 ## OS-gated tests say why
 
 `desktop-rust-os-test-gate-reason` (`IsFast`, app and crates) holds test code to `docs/testing.md` § "A test runs on

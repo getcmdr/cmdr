@@ -45,8 +45,8 @@ pub(super) use imp::system_memory_info;
   names the re-exported item, not `imp::…` (`unused_qualifications` flags the qualified form).
 - ❌ **Not `const _: fn(..) = f;`.** rustc counts that as a use of `f`, so a seam fn nothing calls never warns, on any
   OS. #1481 was a Windows drive watcher nothing started. An `_`-named fn nobody calls pins the signature without being a
-  use (verified with rustc 1.100 on a two-function crate, 2026-11-25). The crates under `crates/` still carry the
-  `const _` form.
+  use (verified with rustc 1.100 on a two-function crate, 2026-11-25). `desktop-rust-platform-cfg-placement` refuses the
+  `const _` form in the app's seams; the crates under `crates/` still carry it.
 - **The contract's docs sit on the `pub use` lines.** Each arm's fns carry only how that OS answers.
 - **Arm fns are `pub(crate)`.** A `pub(super)` item can't be re-exported at `pub(crate)` (E0364), and the arm module
   itself is private, so nothing outside the seam can reach past `mod.rs` anyway.
