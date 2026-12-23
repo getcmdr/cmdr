@@ -31,6 +31,7 @@ use std::sync::Arc;
 
 use super::super::super::state::WriteOperationState;
 use super::super::super::transfer_tree::{NodeId, TreeLevel, TreeOrder};
+use super::super::super::twin_names::lands_beside_unreached;
 use super::super::super::types::SkipCause;
 use super::super::dest_name_index::DestNameIndex;
 use super::super::transfer_driver::SourceProgress;
@@ -499,6 +500,7 @@ impl<'a> Walk<'a, '_> {
         if !unreached.is_empty() {
             unreached.note(state);
             created.record_unreached(unreached.len());
+            state.note_out_of_reach_skips(unreached.len());
             progress.skip_leaves(unreached.len(), 0, None);
         }
         // An OS junk file the person asked to leave out is no part of the transfer:
@@ -669,6 +671,23 @@ impl<'a> Walk<'a, '_> {
                     );
                     continue;
                 }
+            }
+            // A name the folder lists for an item no lookup finds: taken, and nothing can replace it,
+            // so the child stays out, ❌ never a second one that looks the same.
+            if !level_made_here
+                && pool
+                    .drive(lands_beside_unreached(state, dest_volume.as_ref(), join_dir, &name.app))
+                    .await
+                    .at_destination(dest_path_app)?
+            {
+                let is_folder = merges_as_a_directory(entry);
+                let child_row = tree_level.child(&name_text, is_folder, entry.size.unwrap_or(0));
+                state.note_name_taken_out_of_reach(failed_path_text(&child_source), &failed_path_text(join_dir));
+                state.note_out_of_reach_skips(1);
+                let skipped_bytes = if is_folder { 0 } else { entry.size.unwrap_or(0) };
+                created.record_skip(child_source, skipped_bytes);
+                progress.skip_leaf(skipped_bytes, child_row);
+                continue;
             }
             let (child_dest, dest_hit) = pool
                 .drive(where_it_lands(

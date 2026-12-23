@@ -1225,7 +1225,7 @@ pub async fn copy_volumes_with_progress(
             already_gone: None,
             attribute_skips: None,
             left_out: None,
-            out_of_reach: None,
+            out_of_reach: state.out_of_reach([]),
         });
 
         return Ok(());

@@ -24,10 +24,8 @@ interface Counts {
 /** The counts without what couldn't be reached, which the engine counts as skipped: the skip
  *  wordings say a file was at the destination already, and these never were. */
 export function countsWithinReach(input: Counts & { outOfReach?: OutOfReach | null }): Counts {
-  const { filesProcessed, filesSkipped, outOfReach } = input
-  const left = (outOfReach?.unreached?.itemCount ?? 0) + (outOfReach?.namesTaken?.itemCount ?? 0)
-  const counted = Math.min(left, filesSkipped)
-  return { filesProcessed: Math.max(0, filesProcessed - counted), filesSkipped: filesSkipped - counted }
+  const left = Math.min(input.outOfReach?.skippedFiles ?? 0, input.filesSkipped)
+  return { filesProcessed: Math.max(0, input.filesProcessed - left), filesSkipped: input.filesSkipped - left }
 }
 
 /** The warning, or `null` when everything was in reach. */

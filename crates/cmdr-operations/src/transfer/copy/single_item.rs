@@ -27,6 +27,8 @@ use super::settle::{
     JournalDestUnder, PerFileCtx, record_file_done, settle_landed_leaf, skip_folder_if_refused, skip_if_refused,
 };
 
+use super::unreached_landing::skip_if_left_out;
+
 use crate::conflict::{ApplyToAll, IncomingItem, resolve_conflict};
 use crate::error_classification::IoResultExt;
 use crate::event_sinks::OperationEventSink;
@@ -50,7 +52,7 @@ use cmdr_fs::file_identity::Sameness;
 /// `source` with as many trailing components dropped as `dest_path` has below
 /// `blocking`. Counting components rather than comparing names keeps it right
 /// for a copy that lands under a different top-level name.
-fn incoming_folder_for(source: &Path, dest_path: &Path, blocking: &Path) -> PathBuf {
+pub(super) fn incoming_folder_for(source: &Path, dest_path: &Path, blocking: &Path) -> PathBuf {
     dest_path
         .strip_prefix(blocking)
         .ok()
@@ -215,6 +217,7 @@ pub(in crate::transfer) fn copy_single_item(
 
     if skipped_subtrees.iter().any(|root| dest_path.starts_with(root)) {
         let _ = fs::symlink_metadata(source).with_path(source)?;
+        state.count_if_left_out(source);
         record_file_done(
             &progress_ctx,
             source,
@@ -234,6 +237,20 @@ pub(in crate::transfer) fn copy_single_item(
         source,
         &dest_path,
         dest_root,
+        write_weight,
+        &progress_ctx,
+        files_done,
+        bytes_done,
+        skipped_subtrees,
+    )? {
+        return Ok(verdict);
+    }
+
+    if let Some(verdict) = skip_if_left_out(
+        source,
+        &dest_path,
+        dest_root,
+        created_dirs,
         write_weight,
         &progress_ctx,
         files_done,

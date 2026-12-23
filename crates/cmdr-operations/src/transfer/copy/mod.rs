@@ -42,6 +42,7 @@ mod rollback;
 mod scanned_dirs;
 mod settle;
 mod single_item;
+mod unreached_landing;
 
 use cmdr_fs::log_private::LogPrivate;
 pub(super) use folder_metadata::apply_created_dirs_metadata;
@@ -260,6 +261,9 @@ pub(crate) fn copy_files_with_progress_inner(
     );
     let tree = state.transfer_tree.reporter();
     let loops_left_out = scan_result.note_loops_left_out(&state.skips);
+
+    // What no path reaches stays out of the copy, and the completion names it.
+    scan_result.note_out_of_reach(state);
 
     // Pre-flight free-space check, before anything is written.
     log::debug!(
@@ -724,11 +728,12 @@ pub(crate) fn copy_files_with_progress_inner(
                 bytes_done
             );
 
+            let unreached = state.unreached_as_skipped();
             events.emit_complete(WriteCompleteEvent {
                 operation_id: operation_id.to_string(),
                 operation_type: WriteOperationType::Copy,
-                files_processed: files_done + loops_left_out,
-                files_skipped: outcome.files_skipped + loops_left_out,
+                files_processed: files_done + loops_left_out + unreached,
+                files_skipped: outcome.files_skipped + loops_left_out + unreached,
                 bytes_processed: bytes_done,
                 appeared_during_move: None,
                 top_level_skipped: Some(top_level_skipped),
@@ -739,7 +744,7 @@ pub(crate) fn copy_files_with_progress_inner(
                 already_gone: None,
                 attribute_skips: None,
                 left_out: None,
-                out_of_reach: None,
+                out_of_reach: state.out_of_reach([]),
             });
             Ok(())
         }

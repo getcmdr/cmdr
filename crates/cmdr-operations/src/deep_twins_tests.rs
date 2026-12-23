@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
+use cmdr_fs::app_path::AppPathBuf;
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::os_junk_files::OsJunkFiles;
 use cmdr_fs::testing::{PlayedTwin, TestDir, wait_until_async};
@@ -122,7 +123,9 @@ fn really_in(dir: &Path) -> Vec<String> {
 /// The completion's word about what stayed: how many of each kind, and how many moved folders are
 /// still in their old place. Each kind is one `row`, in the folder `old`.
 fn assert_says(events: &CollectorEventSink, row: &str, unreached: u32, taken: u32, folders_kept: u32) {
-    let said = completed(events).out_of_reach.expect("it says what stayed");
+    let complete = completed(events);
+    let said = complete.out_of_reach.expect("it says what stayed");
+    assert_eq!(said.skipped_files, complete.files_skipped, "each skip is one of these");
     for (items, expected) in [(said.unreached, unreached), (said.names_taken, taken)] {
         assert_eq!(items.as_ref().map_or(0, |items| items.item_count), expected);
         for item in items.into_iter().flat_map(|items| items.named) {
@@ -297,6 +300,239 @@ async fn a_move_to_another_server_takes_the_reachable_twin_once_and_leaves_the_o
         };
         assert_eq!(landed, expected, "{label}");
         assert_says(&events, ROW, 1, 0, 1);
+    }
+}
+
+// Copy and merge.
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_copy_takes_the_reachable_twin_once_and_says_what_it_left_out() {
+    for preview in [false, true] {
+        let share = Share::twins("deep-twins-copy");
+        let preview = match preview {
+            true => Some(share.previewed("root", ScanPreviewPurpose::Transfer).await),
+            false => None,
+        };
+        let events = share
+            .copy_picked("root", &share.out(), ConflictResolution::Rename, preview)
+            .await;
+        share.assert_the_other_one_stayed();
+        assert_eq!(really_in(&share.out().join("letters/old")), [ROW, "plain.txt"]);
+        assert_says(&events, ROW, 1, 0, 0);
+        let complete = completed(&events);
+        assert_eq!((complete.files_processed, complete.files_skipped), (3, 1));
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_copy_goes_on_past_folders_and_files_it_cannot_reach() {
+    let folders = Share::twin_folders("deep-twins-copy-folders");
+    let events = folders
+        .copy_picked("root", &folders.out(), ConflictResolution::Stop, None)
+        .await;
+    let into = folders.out().join("letters/old");
+    assert_eq!(really_in(&into), [FOLDER_ROW, "plain.txt"]);
+    let inside = std::fs::read_to_string(into.join(FOLDER_ROW).join("inside.txt"));
+    assert_eq!(inside.expect("it's there"), FOLDER_ROW, "the one that opens");
+    assert_says(&events, FOLDER_ROW, 1, 0, 0);
+
+    let alone = Share::unreachable("deep-twins-copy-alone");
+    let events = alone
+        .copy_picked("root", &alone.out(), ConflictResolution::Stop, None)
+        .await;
+    assert_eq!(really_in(&alone.out().join("letters/old")), ["plain.txt"]);
+    assert_says(&events, ROW, 1, 0, 0);
+}
+
+/// A folder that's there already lists a look-alike no lookup finds, of a file and of a folder.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_merging_copy_adds_no_look_alike() {
+    for row in [ROW, FOLDER_ROW] {
+        let (share, into) = Share::merging_onto_unreachable("deep-twins-copy-into", row);
+        let events = share
+            .copy_picked("root", &share.out(), ConflictResolution::Overwrite, None)
+            .await;
+        assert_eq!(
+            really_in(&into),
+            ["plain.txt", HIDDEN],
+            "{row}: no second one beside it"
+        );
+        assert_says(&events, row, 0, 1, 0);
+        assert_eq!(completed(&events).files_skipped, 1, "{row}");
+    }
+}
+
+/// Every file of a folder the destination can't take stays out, and it's said once.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_merging_copy_leaves_a_whole_folder_out_and_says_it_once() {
+    let (share, into) = Share::merging_onto_unreachable("deep-twins-copy-into-many", FOLDER_ROW);
+    std::fs::write(share.old().join(FOLDER_ROW).join("second.txt"), b"two").expect("a file");
+    std::fs::create_dir(share.old().join(FOLDER_ROW).join("empty")).expect("a folder");
+    let events = share
+        .copy_picked("root", &share.out(), ConflictResolution::Overwrite, None)
+        .await;
+    assert_eq!(really_in(&into), ["plain.txt", HIDDEN]);
+    assert_says(&events, FOLDER_ROW, 0, 1, 0);
+    assert_eq!(completed(&events).files_skipped, 2);
+}
+
+/// The clash with an item a lookup does find is still an ordinary one.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_merging_copy_still_replaces_the_twin_that_opens() {
+    let mut share = Share::new("deep-twins-copy-over");
+    std::fs::write(share.old().join(ROW), b"incoming").expect("a file to bring");
+    let into = share.out().join("letters/old");
+    std::fs::create_dir_all(&into).expect("a folder to merge into");
+    std::fs::write(into.join(ROW), b"composed").expect("the reachable one");
+    share.hide(&into, ROW);
+    let events = share
+        .copy_picked("root", &share.out(), ConflictResolution::Overwrite, None)
+        .await;
+    assert_eq!(std::fs::read(into.join(ROW)).expect("it's there"), b"incoming");
+    assert_eq!(std::fs::read(into.join(HIDDEN)).expect("it's there"), b"decomposed");
+    assert_eq!(completed(&events).out_of_reach, None);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_copy_to_a_server_takes_the_reachable_twin_once() {
+    let share = Share::twins("deep-twins-copy-server");
+    let server = share.server();
+    let events = share
+        .copy_picked("server", Path::new("/"), ConflictResolution::Rename, None)
+        .await;
+    assert_eq!(on_server(&server, "/letters/old").await, [ROW, "plain.txt"]);
+    assert_says(&events, ROW, 1, 0, 0);
+    let complete = completed(&events);
+    assert_eq!((complete.files_processed, complete.files_skipped), (3, 1));
+}
+
+/// From a server onto the mount, through the volume engine's own landing.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn nothing_off_a_server_lands_beside_a_file_no_lookup_finds() {
+    for copies in [true, false] {
+        for row in [ROW, FOLDER_ROW] {
+            let mut share = Share::new("deep-twins-from-server");
+            let into = share.out().join("letters/old");
+            std::fs::create_dir_all(&into).expect("a folder to merge into");
+            share.hide(&into, row);
+            let server = share.server();
+            server
+                .create_directory_all(&app_path_buf("/letters/old"))
+                .await
+                .expect("a folder");
+            let incoming = if row == ROW {
+                format!("/letters/old/{ROW}")
+            } else {
+                let folder = app_path_buf(&format!("/letters/old/{FOLDER_ROW}"));
+                server.create_directory(&folder).await.expect("a folder");
+                format!("/letters/old/{FOLDER_ROW}/inside.txt")
+            };
+            server
+                .create_file(&app_path_buf(&incoming), b"incoming")
+                .await
+                .expect("a file to bring");
+            let events = share.transfer_from_server(copies).await;
+            assert_eq!(really_in(&into), [HIDDEN], "{row}: no second one beside it");
+            assert!(server.exists(&app_path_buf(&incoming)).await, "{row}: the source stays");
+            assert_says(&events, row, 0, 1, u32::from(!copies));
+        }
+    }
+}
+
+async fn on_server(server: &InMemoryVolume, dir: &str) -> Vec<String> {
+    let rows = server.list_directory(&app_path_buf(dir), None).await.expect("it lists");
+    let mut names: Vec<String> = rows.iter().map(|entry| entry.name.wire().into_owned()).collect();
+    names.sort();
+    names
+}
+
+impl Share {
+    /// `letters/old` holding `row`, beside an `out/letters/old` that lists `row` for an item no
+    /// lookup finds.
+    fn merging_onto_unreachable(label: &str, row: &str) -> (Self, PathBuf) {
+        let mut share = Self::new(label);
+        if row == ROW {
+            std::fs::write(share.old().join(row), b"incoming").expect("a file to bring");
+        } else {
+            std::fs::create_dir(share.old().join(row)).expect("a folder to bring");
+            std::fs::write(share.old().join(row).join("inside.txt"), b"incoming").expect("a file");
+        }
+        let into = share.out().join("letters/old");
+        std::fs::create_dir_all(&into).expect("a folder to merge into");
+        share.hide(&into, row);
+        (share, into)
+    }
+
+    async fn copy_picked(
+        &self,
+        to: &str,
+        into: &Path,
+        resolution: ConflictResolution,
+        preview_id: Option<String>,
+    ) -> Arc<CollectorEventSink> {
+        let into = if to == "root" {
+            app_path_of(into).wire().into_owned()
+        } else {
+            into.to_string_lossy().into_owned()
+        };
+        let config = VolumeCopyConfig {
+            conflict_resolution: resolution,
+            preview_id,
+            ..VolumeCopyConfig::default()
+        };
+        self.copy(("root", app_path_of(&self.picked())), (to, into), config)
+            .await
+    }
+
+    async fn copy(
+        &self,
+        (from, picked): (&str, AppPathBuf),
+        (to, into): (&str, String),
+        config: VolumeCopyConfig,
+    ) -> Arc<CollectorEventSink> {
+        let events = Arc::new(CollectorEventSink::new());
+        let sink = Arc::clone(&events) as _;
+        let start = (self.engine).start_volume_copy(
+            sink,
+            from.into(),
+            vec![picked],
+            to.into(),
+            into,
+            config,
+            Initiator::User,
+            None,
+        );
+        start.await.expect("it starts");
+        settled(&events).await;
+        events
+    }
+
+    /// The server's `/letters`, into `out/`.
+    async fn transfer_from_server(&self, copies: bool) -> Arc<CollectorEventSink> {
+        let picked = app_path_buf("/letters");
+        let into = app_path_of(&self.out()).wire().into_owned();
+        let config = VolumeCopyConfig {
+            conflict_resolution: ConflictResolution::Overwrite,
+            ..VolumeCopyConfig::default()
+        };
+        if copies {
+            return self.copy(("server", picked), ("root", into), config).await;
+        }
+        let events = Arc::new(CollectorEventSink::new());
+        let sink = Arc::clone(&events) as _;
+        let start = (self.engine).start_volume_move(
+            sink,
+            "server".into(),
+            vec![picked],
+            "root".into(),
+            into,
+            config,
+            Initiator::User,
+            None,
+        );
+        start.await.expect("it starts");
+        settled(&events).await;
+        events
     }
 }
 

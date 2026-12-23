@@ -829,15 +829,14 @@ pub(super) fn move_with_staging(
         }
     };
 
+    let unreached = state.unreached_as_skipped();
     // Emit completion. The move succeeded; anything the sweep left behind rides
     // along as typed data, so the toast can say what stayed and where.
     events.emit_complete(WriteCompleteEvent {
         operation_id: operation_id.to_string(),
         operation_type: WriteOperationType::Move,
-        files_processed: files_done + already_in_place - locked_skipped_files
-            + loops_left_out
-            + state.unreached_count(),
-        files_skipped: files_skipped + locked_skipped_files + loops_left_out + state.unreached_count(),
+        files_processed: files_done + already_in_place - locked_skipped_files + loops_left_out + unreached,
+        files_skipped: files_skipped + locked_skipped_files + loops_left_out + unreached,
         bytes_processed: bytes_done,
         appeared_during_move: leftovers.appeared_during_move(),
         // The STAGING phase's verdict, which is where a conflict is resolved.

@@ -491,7 +491,7 @@ pub(super) fn move_with_rename(
         operation_id: operation_id.to_string(),
         operation_type: WriteOperationType::Move,
         files_processed: files_done + already_in_place + from_kept_folders - kept_folders + state.out_of_reach_count(),
-        files_skipped: files_skipped + state.unreached_count(),
+        files_skipped: files_skipped + state.unreached_as_skipped(),
         bytes_processed: 0, // Rename doesn't track bytes
         appeared_during_move: None,
         top_level_skipped: Some(top_level_skipped),

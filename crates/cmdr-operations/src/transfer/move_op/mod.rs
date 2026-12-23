@@ -672,6 +672,7 @@ impl LocalMerge<'_, '_> {
                 // The lookup calls the name free, and the folder lists it for an item no path reaches.
                 let into = crate::wire_paths::engine_text(&dir.dest_dir);
                 state.note_name_taken_out_of_reach(self.original_text(&source_child), &into);
+                state.note_out_of_reach_skips(1);
                 self.leave(source_child);
                 continue;
             } else {
