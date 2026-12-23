@@ -5,6 +5,7 @@
  * anchor it, and picks the row highlighted on open.
  */
 
+import type { PlacementRect } from '#lib/ui/anchored-placement.js'
 import type { MenuSection } from '#lib/ui/menu-types.js'
 import { tString } from '#lib/intl/messages.svelte.js'
 import type { EnterAction } from './archive-enter-policy'
@@ -36,20 +37,24 @@ export function enterMenuHighlight(action: EnterAction): EnterMenuChoice {
 }
 
 /**
- * A viewport point to anchor the menu at: just below the left edge of the cursor row (found
- * by its `is-under-cursor` class within the pane; ❌ never `aria-selected`, which marks MARKED
- * rows). Falls back to the pane's center, then to the origin — both only when the row can't be
- * located, which shouldn't happen for a real Enter.
+ * The viewport rect to hang the menu off: the cursor row, top to bottom, so the menu opens below
+ * the row or above it and never covers it. Its left edge sits a bit in from the row's, which is
+ * where the menu starts. The row is found by its `is-under-cursor` class within the pane (❌ never
+ * `aria-selected`, which marks MARKED rows). Falls back to the pane's center, then to the origin,
+ * each as a rect with no size: both only when the row can't be located, which shouldn't happen for
+ * a real Enter.
  */
-export function enterMenuAnchor(paneEl: HTMLElement | null): { x: number; y: number } {
+export function enterMenuAnchor(paneEl: HTMLElement | null): PlacementRect {
   const row = paneEl?.querySelector('.file-entry.is-under-cursor')
   if (row) {
-    const rect = row.getBoundingClientRect()
-    return { x: rect.left + 16, y: rect.bottom }
+    const { left, top, right, bottom } = row.getBoundingClientRect()
+    return { left: left + 16, top, right, bottom }
   }
   if (paneEl) {
     const rect = paneEl.getBoundingClientRect()
-    return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
+    const x = rect.left + rect.width / 2
+    const y = rect.top + rect.height / 2
+    return { left: x, top: y, right: x, bottom: y }
   }
-  return { x: 0, y: 0 }
+  return { left: 0, top: 0, right: 0, bottom: 0 }
 }

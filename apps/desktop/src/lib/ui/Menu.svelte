@@ -144,6 +144,7 @@
         if (anchor.kind === 'point') {
             return { rect: { left: anchor.x, right: anchor.x, top: anchor.y, bottom: anchor.y }, gap: 0 }
         }
+        if (anchor.kind === 'rect') return { rect: anchor.rect, gap: 0 }
         return { rect: anchor.element.getBoundingClientRect(), gap: ANCHOR_GAP }
     }
 

@@ -2675,7 +2675,8 @@ Verified end to end: cursor on row 32 whose rect was `left 4, bottom 198` produc
 ### Where it opens, and what it never does
 
 - **On the cursor row**: `left + 16`, `bottom`, off the row's own DOM id. The same inset
-  `enter-menu.ts::enterMenuAnchor` uses, so the two keyboard-opened popups land in the same place.
+  `enter-menu.ts::enterMenuAnchor` uses, so the two keyboard-opened popups land in the same place below the row. (The
+  Enter menu hangs off the row's whole rect, so near the window's bottom it opens above the row, ❌ never over it.)
 - ❗ **The row lookup is scoped to the pane element.** Both list views give rows `id="file-<index>"`, so a two-pane
   window holds two `file-3` elements; `document.getElementById` would return the LEFT pane's row whichever pane asked.
 - **Row not rendered** (scrolled away with the scrollbar, or a scattered selection in a 10k listing): the pane's scroll
