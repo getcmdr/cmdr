@@ -35,7 +35,7 @@
 //!
 //! The why and the evidence: `DETAILS.md` § "Mapped-file faults".
 
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU64, Ordering, fence};
 
 mod image_ranges;
 mod platform;
@@ -55,14 +55,25 @@ pub use platform::recover;
 /// How many times a recovery put zeros where a file was: a page on Unix, a batch on Windows.
 static GENERATION: AtomicU64 = AtomicU64::new(0);
 
-/// Moves each time dead mapped memory is replaced with zeros.
+/// Moves each time dead mapped memory is about to be replaced with zeros.
 ///
 /// Read it before and after an operation that reads through a mapping: if it moved, some page
 /// read in between may have been zeros, so the answer can't be trusted. The counter is
 /// process-wide, because the fault can land on a thread the operation doesn't own (`gix` runs its
 /// status walk on threads it spawns itself).
 pub fn generation() -> u64 {
+    // The reads this answers for come before the look. A load alone keeps back only what follows it,
+    // so on ARM64 an earlier read of a mapping could still come after.
+    fence(Ordering::SeqCst);
     GENERATION.load(Ordering::SeqCst)
+}
+
+/// Moves [`generation`], for a handler about to put zeros where a file was. ❗ Before the zeros, so
+/// whoever reads one finds the generation moved. Async-signal-safe: one atomic add and a barrier.
+fn announce_zeros() {
+    GENERATION.fetch_add(1, Ordering::SeqCst);
+    // On ARM64 the add's own store may otherwise be seen after what comes next.
+    fence(Ordering::SeqCst);
 }
 
 /// Readies `recover`: reads the page size and, on macOS, starts tracking every loaded image's
@@ -77,7 +88,7 @@ pub fn prepare() {
 /// recovery without a disk image. ❌ Never called outside a test.
 #[cfg(any(test, feature = "testing"))]
 pub fn simulate_recovery() {
-    GENERATION.fetch_add(1, Ordering::SeqCst);
+    announce_zeros();
 }
 
 /// A fault handler for a test process that has no crash reporter: on Unix it calls `recover` and,

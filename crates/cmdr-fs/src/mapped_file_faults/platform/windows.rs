@@ -14,7 +14,6 @@
 use std::ffi::c_void;
 use std::os::windows::io::RawHandle;
 use std::ptr::{NonNull, null, null_mut};
-use std::sync::atomic::Ordering;
 use std::sync::{Once, OnceLock};
 
 use windows_sys::Win32::Foundation::{
@@ -32,7 +31,6 @@ use windows_sys::Win32::System::Memory::{
 use windows_sys::Win32::System::SystemInformation::{GetSystemInfo, SYSTEM_INFO};
 use windows_sys::Win32::System::Threading::{GetCurrentProcess, SwitchToThread};
 
-use super::super::GENERATION;
 use super::view_table::{Backing, ReadFault, Swap, ViewMemory, ViewTable};
 
 /// Every view that can be recovered. A repo maps two files per pack and a few more; one past the last
@@ -253,7 +251,7 @@ impl ViewMemory for ProcessMemory<'_> {
     }
 
     fn announce_zeros(&self) {
-        GENERATION.fetch_add(1, Ordering::SeqCst);
+        super::super::announce_zeros();
     }
 
     fn yield_now(&self) {

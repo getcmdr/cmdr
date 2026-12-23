@@ -3054,15 +3054,18 @@ Cmdr (`CRASH-33865`: a status walk decoding a mapped pack half a second after a 
 to switch mapping off (GitHub #488 lists what was checked).
 
 **What happens instead.** The crash reporter's handler calls `mapped_file_faults::recover` first. On a SIGBUS whose
-address sits in a read-only, non-executable, file-backed region outside every loaded image, it maps one page of
-anonymous zeros over the faulting page with `MAP_FIXED`, bumps `generation()`, and returns. The load re-executes and
-reads zeros; a decoder sees corrupt data and errors out through its own path. Everything else goes on to the crash
-report.
+address sits in a read-only, non-executable, file-backed region outside every loaded image, it bumps `generation()`,
+maps one page of anonymous zeros over the faulting page with `MAP_FIXED`, and returns. The load re-executes and reads
+zeros; a decoder sees corrupt data and errors out through its own path. Everything else goes on to the crash report.
 
 - **Sound because nothing unwinds.** No `longjmp`, no skipped Rust frame: the faulting instruction runs again on valid
   memory. A reader that must not trust zeros compares `generation()` before and after (`cmdr-git`'s `fault_guard.rs`);
   the counter is process-wide because the fault lands on whatever thread read the page, often one the reader doesn't
   own.
+- **❗ The generation moves before the zeros are there**, ❌ never after: another thread can read them, and finish its
+  answer, without ever faulting. Both sides carry a full barrier (`announce_zeros`, `generation`), since ARM64 may
+  otherwise order the reads of a mapping, or its replacement, around the counter (by reading the architecture's rules;
+  no test can show it).
 - **❗ Never a page of a loaded image.** Zeros in a code page execute as garbage, which is worse than the crash, so it
   must still crash and be reported. macOS fills a lock-free range table from `_dyld_register_func_for_add_image` at
   `prepare()` (normal context: the crash reporter's `install`), covering our binary, every dylib, and the shared cache;
