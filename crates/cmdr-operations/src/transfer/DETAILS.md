@@ -346,6 +346,26 @@ volume copy Stop/Rollback, and cross-volume move cancellation all attach it. It 
 can reverse cleanly while another writer occupies the original name, and a plain Stop runs no reversal at all. The
 frontend therefore breaks either silent/clean reading and names both paths at `info` level.
 
+### Putting an original back that something holds
+
+An Overwrite sets the original aside first, and a cancel or a refused landing renames it home. A scanner or another app
+that opened it meanwhile refuses that rename (Windows mostly, and any share). `../put_back.rs` tries again at the three
+places an original goes home: `DisplacedEntry::restore`, `overwrite.rs` after a refused landing, and
+`DisplacedDestination::restore`.
+
+- **The waits are the undo's** (`InUseWaits`), with ONE allowance for the whole operation (`put_back_waits.rs`, on the
+  operation's state and shared with a synchronize run's parts), so a thousand held files wait no longer than two.
+- **A cancel ends the waiting at once**, and nothing of the operation waits after it. A wind-down that BEGAN with the
+  cancel still waits, since the cancel is what sends the original home; a second stop, a quit, or a backend abort ends
+  that too. Each original is still tried once.
+- **❌ Never a forced rename.** A file that took the name during the wait stays, and the original keeps a ` (recovered)`
+  name beside it.
+- **Held throughout**: it stays at its aside with its record, so the next launch or arrival of the drive puts it back,
+  and the ending names it with `KeptAsideReason::InUse`.
+
+❌ A cancel never rolls back what was copied: only what Cmdr itself set aside goes home. Pinned by
+`../put_back_tests.rs`.
+
 ### No partial ever wears a final name
 
 Every write stages, local and volume alike (§ "Local copies stage", § "File writes are staged"), so a write still in
@@ -598,8 +618,9 @@ route it through `overwrite::safe_overwrite_dir`; the copy's folder→file case 
   engine's landing rescue uses, continuing the house ` (N)` series when that name is taken), and
   `copy/mod.rs::fail_keeping_displaced_aside` wraps the failure in `WriteOperationError::OriginalsKeptAside` so the
   dialog names every path; a stop attaches the same paths to `CancelRollback::recovered` through
-  `stop_keeping_displaced_aside`, so its toast names them too. The wrapped `cause` is the failure that actually stopped
-  the copy, so a full disk still reads as a full disk. Pinned by
+  `stop_keeping_displaced_aside`, so its toast names them too. A Rollback stopped partway takes that same road: the
+  folder may still hold what wasn't undone, and discarding the aside there deleted the user's file. The wrapped `cause`
+  is the failure that actually stopped the copy, so a full disk still reads as a full disk. Pinned by
   `copy/copy_failure_tests.rs::{a_failed_folder_over_file_overwrite_keeps_the_users_file_beside_the_folder, a_failed_folder_over_file_overwrite_names_the_recovered_path}`
   and `folder_over_file_rollback_tests.rs::a_stopped_folder_over_file_overwrite_keeps_the_users_file_beside_the_folder`.
   The local MOVE engine has no such stretch: a same-FS move replaces across types with one rename inside
@@ -2778,15 +2799,17 @@ its aside this way is named by the operation's failure (`WriteOperationError::Or
 its cancel's `recovered`: `DisplacedDestination::keep_for_arrival` notes it on `WriteOperationState::kept_originals`,
 and each terminal takes them (`recovered_name::take_kept_originals`). Without it the name stayed empty and the failure
 said only "lost the connection" (#1697). Each `RecoveredOriginal` carries a typed `KeptAsideReason`, set where it was
-kept, so the dialog picks its copy without reading the cause: `ReplaceInterrupted` for every original left at its aside
-for the sweep (`keep_for_arrival`, and `DisplacedDestination::restore` when the share doesn't answer), whose copy says
-Cmdr puts it back by itself; `FolderTookName` for one kept beside a taken name under ` (recovered)` (the local
-`keep_as_recovered_sibling`, and `restore`'s refused rename), whose copy says to rename it back. Decision/Why: the
-auto-restore claim holds on every route (the Overwrite swap, the zip edit's remote swap, and the MTP-safe publish all
-set aside through `DisplacedDestination`, recorded with a home in the app's ledger), and the sweep never clobbers: a
-name taken meanwhile keeps the original beside it under ` (recovered)`. ❗ One sub-case reads "the connection dropped"
-though the share answered: a name that refuses both the landing and the put-back (`put_the_original_back`, the
-safe-replace grid's `OrigTakesNothing` arm); its auto-restore advice still holds. Pinned by
+kept, so the dialog picks its copy without reading the cause: `InUse` for one something else held through every try (§
+"Putting an original back that something holds"), whose copy says so and that Cmdr puts it back by itself;
+`ReplaceInterrupted` for every original left at its aside for the sweep (`keep_for_arrival`, and
+`DisplacedDestination::restore` when the share doesn't answer), whose copy says Cmdr puts it back by itself;
+`FolderTookName` for one kept beside a taken name under ` (recovered)` (the local `keep_as_recovered_sibling`, and
+`restore`'s refused rename), whose copy says to rename it back. Decision/Why: the auto-restore claim holds on every
+route (the Overwrite swap, the zip edit's remote swap, and the MTP-safe publish all set aside through
+`DisplacedDestination`, recorded with a home in the app's ledger), and the sweep never clobbers: a name taken meanwhile
+keeps the original beside it under ` (recovered)`. ❗ One sub-case reads "the connection dropped" though the share
+answered: a name that refuses both the landing and the put-back (`put_the_original_back`, the safe-replace grid's
+`OrigTakesNothing` arm); its auto-restore advice still holds. Pinned by
 `volume/displaced_destination_tests.rs::{an_original_the_dropped_share_kept_at_its_aside_is_named_as_an_interrupted_replace, an_original_whose_name_a_folder_took_is_named_as_folder_took_name}`,
 `swap_outage_tests.rs`, `archive_edit/remote_outage_tests.rs`, and `copy/copy_failure_tests.rs`. ❌ Don't loosen any
 proof to "something is at the name": a file claimed by mistake enters the rollback ledger as ours, and an undo deletes

@@ -1376,7 +1376,8 @@ the temp; on a failure INSIDE it the original goes back to its name, and only wh
   wait that ends without the share settles what one stat can (gone: retire; there: put the file back now) and otherwise
   keeps the record for the share's next arrival, whose sweep restores the file (`../../in_flight_sweep.rs`, which reads
   an aside FIRST so one that never happened retires). The put-back (`DisplacedDestination::restore`) classifies the same
-  way before it rescues. ❌ Retiring the record on the raw error left the user's file under a scratch name nothing knew
+  way before it rescues, and tries again while something holds the original (`../DETAILS.md` § "Putting an original back
+  that something holds"). ❌ Retiring the record on the raw error left the user's file under a scratch name nothing knew
   about. Pinned by `displaced_destination_tests.rs`.
 - Pinned by `conflict_tests.rs::file_overwrite_keeps_the_original_and_writes_at_its_name`,
   `../staged_write_tests.rs::a_swap_moves_the_original_aside_first_and_never_renames_with_force`, and
