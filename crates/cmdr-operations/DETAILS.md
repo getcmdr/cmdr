@@ -73,17 +73,17 @@ Pre-flight scans reuse cached listings when the source volume reports `WatchCove
   ledger. § "What the sweep does with each kind".
 - **Every mutation journals through its `OpScope`**; a VOLUME op passes its REAL volume id. Bulk rename journals each
   hop as it lands: ❌ never batch to the end, nor put a rotation temp in `in_flight_temps` as a `Temp` (its sweep
-  DELETES one). A single rename journals its source's size and mtime on every volume (one `get_metadata` probe off the
-  local disk), or the planner can't verify the undo and skips it as `unverifiablePrecondition`. A copy or move onto a
-  local disk also journals the node each item landed as (`journal_landed.rs`), which an undo and "Tell me about this"
-  hold the item to. It's read off an `lstat` the engine holds anyway, AFTER the item's last date write: APFS lowers a
-  birth time to an earlier modified time (verified on macOS 27.0.1: `touch -t` on a fresh file moved its `stat -f %B`
-  back with it, 2026-11-13), so a node read before the dates go on would make every undo read the file as a stranger. A
-  stat that fails records none, ❌ never fails the operation. Accepted cost: a volume transfer landing on a local disk
-  reads each landed file's node one `node_identity` call at a time after its source (`LandedReadBack::nodes`), estimated
-  1–2 s for 50,000 files off a share, against a copy that takes minutes (by reading, 2026-11-14); one blocking batch per
-  source is the fix if it ever shows. `crates/cmdr-operation-log/DETAILS.md` § "A landed item must still be the node
-  that landed".
+  DELETES one; it's a `Parked` item, § "An item parked under a private name"). A single rename journals its source's
+  size and mtime on every volume (one `get_metadata` probe off the local disk), or the planner can't verify the undo and
+  skips it as `unverifiablePrecondition`. A copy or move onto a local disk also journals the node each item landed as
+  (`journal_landed.rs`), which an undo and "Tell me about this" hold the item to. It's read off an `lstat` the engine
+  holds anyway, AFTER the item's last date write: APFS lowers a birth time to an earlier modified time (verified on
+  macOS 27.0.1: `touch -t` on a fresh file moved its `stat -f %B` back with it, 2026-11-13), so a node read before the
+  dates go on would make every undo read the file as a stranger. A stat that fails records none, ❌ never fails the
+  operation. Accepted cost: a volume transfer landing on a local disk reads each landed file's node one `node_identity`
+  call at a time after its source (`LandedReadBack::nodes`), estimated 1–2 s for 50,000 files off a share, against a
+  copy that takes minutes (by reading, 2026-11-14); one blocking batch per source is the fix if it ever shows.
+  `crates/cmdr-operation-log/DETAILS.md` § "A landed item must still be the node that landed".
 - **A transfer carries both volumes as typed sides** (`transfer_sides.rs`), captured at start: a vanished drive can't be
   named later. A drive that LEFT is the mount table's answer, ❌ never an errno.
 - **Free space: `free_space.rs`**, `statvfs` first, slow NSURL only on a shortfall; a shortfall is the person's call
@@ -195,13 +195,15 @@ The full top-level inventory is here:
   `Volume::clear_blockers` after its plain removal is refused, never by a volume's own `delete`, which is also F8's).
   That recheck shares `verify_snapshot` + `SkipReason` with the operation-log history engine — ❌ never a batch or a
   fork of either, so one reversal can't quietly grow a laxer rule than the other; only the `Drop` net is unconditional.
-  The persisted leftover ledger is eight files: `in_flight_records.rs` (what a record IS: its kind, its path space, and
+  The persisted leftover ledger is eleven files: `in_flight_records.rs` (what a record IS: its kind, its path space, and
   what that kind needs), `in_flight_record_lines.rs` (how a line holds one: the live tag, each shape's read),
   `in_flight_temps.rs` (the log and the store, and what an operation records), `in_flight_landing.rs` (a staged temp
-  turning into a landing before its way is cleared, and back), `in_flight_claim.rs` (the engine's one claim: the only
+  turning into a landing before its way is cleared, and back), `in_flight_parked.rs` (the items a batch rename holds
+  under a private name, § "An item parked under a private name"), `in_flight_claim.rs` (the engine's one claim: the only
   code that opens, replays, and truncates a ledger file), `in_flight_log_writer.rs` (the thread that writes the log, so
-  no record is file I/O on an async worker), `in_flight_sweep.rs` (what a launch and a returning drive DO with one), and
-  `in_flight_sweep_surface.rs` (the four filesystem primitives those rules act through). § "What the sweep does with
+  no record is file I/O on an async worker), `in_flight_sweep.rs` (what a launch and a returning drive DO with one),
+  `in_flight_sweep_parked.rs` (the same for a parked item), `in_flight_sweep_put_back.rs` (how bytes get a name again),
+  and `in_flight_sweep_surface.rs` (the four filesystem primitives those rules act through). § "What the sweep does with
   each kind" and § "Who claims the ledger" below hold the rules; `src/transfer/DETAILS.md` § "Which path space a
   recorded partial lives in" holds the path-space decisions, and § "Testing the in-flight temp ledger" below the rules
   it imposes on tests.
@@ -3870,22 +3872,57 @@ reverse (`restore_move` needs `ItemOutcome::Done` rows). The operation log's sta
 makes a partially-applied batch reversible.
 
 **Why a rotation's temp hop gets its own row.** A cycle rotates through one same-directory temporary, and a case-only
-rename does the same two-hop. Mid-rotation, one file's real name exists only at a `.cmdr-bulk-rename-*` path. Recording
-`source → temp` as its own rollback unit means a crash there leaves the file findable by name and reversible in the
+rename does the same two-hop. Recording `source → temp` as its own rollback unit makes the batch reversible in the
 ordinary reverse-order replay. Consequence to expect: a two-file swap journals three rows, and a case-only rename two.
 An in-process restore records its reversal hops too, so the log stays a faithful list and the reversals cancel out under
 replay.
 
-**The temp is NEVER an `in_flight_temps` `Temp`**, tempting as the shape looks. That ledger's next-launch sweep calls
-`remove_file` on a `Temp`, which is right for the half-written `.cmdr-tmp-*` partials it exists for and destroys data
-here: a rotation temp holds a COMPLETE user file under a private name.
+❗ The rows don't bring an item back after a crash: the log keeps up to 511 of them in memory until the batch ends
+(`RECORD_BATCH`), so a crash inside a small batch loses them all.
 
-**A rotation whose server went leaves its file to the ledger as a `VolumeAside`** (`rename/bulk/remote.rs`), the kind
-that only ever gives a file its name back: to its own one, or the one it was on its way to once another file of the
-rotation has its own, or beside a taken one as ` (recovered)`. The restore the rotation tries itself fails with the
-connection, and a dotfile with a UUID for a name is a lost file to whoever looks for it. It's recorded only then, so a
-rotation that goes through writes nothing extra, and also when the first hop's answer never came, since the sweep finds
-nothing to do if it never happened. Pinned by the app's `network/smb_switched_off_edits_test.rs`.
+## An item parked under a private name
+
+Mid-rotation, one item's real name exists only at a `.cmdr-bulk-rename-*` path: hidden, under a name nobody knows. A
+crash there, or a drive that goes, would leave it so. So the ledger holds a record of it while it's there
+(`src/in_flight_parked.rs`, `ItemKind::Parked`), with BOTH its names: the one it was parked from and the one it was on
+its way to.
+
+- **Written down before it moves** (`ParkedItems::park_local` / `park_on`), or it doesn't move: a ledger that keeps a
+  log and lost the line answers `NotOnDisk`, and the row ends `Failed`. The batch's local and remote engines and the
+  undo (`RollbackRunner::about_to_hide`, answered by `ReversalRunner`) all go through it.
+- **Whoever parked it says how it ended**: `landed` (it's off the name, or never went) or `leave` (it may still be
+  there). A first hop that was refused leaves it unless the item still answers at its old name, since the reply can be
+  lost after the rename was made.
+- **`release` hands the left ones to the sweep once the operation's journal is finalized**, and the sweep tries at once
+  where the drive serves: whatever refused the put-back may be over. ❌ Not earlier: the sweep writes into the finished
+  operation's rows.
+- **Only rotations pay.** A batch in which no name depends on another writes no record. One that does costs a confirmed
+  line per rotation (`docs/notes/parked-rename-records-2026-12-23.md`).
+
+**What the sweep does with one** (`src/in_flight_sweep_parked.rs`): its old name if that's free, else its new one if
+that is (a crash right before the last step of a swap), else a ` (recovered)` name beside the old one. Every rename
+refuses a taken name, nothing is ever deleted, and an answer the drive can't give defers. A record on the startup disk
+whose FOLDER isn't there defers too: a drive under the disk's own path (`/Volumes/USB`) leaves no folder behind. In the
+middle of a three-way cycle both names are taken (the old one by the item that moved in, the new one by the one that
+hasn't left), so that item ends up ` (recovered)`: the sweep moves only what was hidden, ❌ never the other items to
+finish the cycle.
+
+**The history follows** (`OperationLog::note_back_from_private_name`): `crates/cmdr-operation-log/DETAILS.md` § "An item
+that was stuck under a private name".
+
+**The person hears it once** (`EngineEvents::renamed_item_back`): the name before and the name now, on every disk, with
+no drive's name. At launch no window listens yet, so the app queues it
+(`apps/desktop/src-tauri/src/operations_host/renamed_items_back.rs`).
+
+**❌ Never an `ItemKind::Temp`**, tempting as the shape looks: the next launch's sweep calls `remove_file` on a `Temp`,
+which is right for a half-written `.cmdr-tmp-*` partial and destroys data here. ❌ And never found by its name alone:
+only a record says whose it is, and the kind check is a strict parse of the name (`is_bulk_rename_temp_name`).
+
+Pinned by `src/rename/batch_order_tests/cut_off_tests.rs` (the app dies before and after every step of a swap, a
+three-way cycle, and a case change, and of their undo; the drive there at launch or back later; a drive that goes and
+comes back in one run; a long batch whose first rows reached the log), `src/rename/bulk/case_only_tests.rs` (the
+two-step case change, on Linux too), `src/in_flight_sweep_parked_tests.rs` (one cell per state of the folder), and the
+app's `network/smb_switched_off_edits_test.rs`.
 
 **Skips are log entries, not rollback units.** Non-landing rows are journaled with `ItemOutcome::Skipped` / `Failed` so
 the operation log stops claiming a smaller batch than the one that ran (they were dropped entirely before). They never
@@ -3895,7 +3932,7 @@ a rollback's own `rollback_skip_reason`), and `restore_move` refuses the rest de
 
 ## What the sweep does with each kind
 
-The persisted ledger records four shapes of thing, and exactly one of them is disposable. The rules run from three
+The persisted ledger records five shapes of thing, and exactly one of them is disposable. The rules run from three
 places — the engine's ledger claim at launch, the volume registry's arrival announcement (a registration, or a
 registered volume reconnecting in place), and a pane listing the folder a waiting aside or landing sits in
 (`OperationVolumes::on_folder_listed`, those two kinds only, once per record per session; why a listing may write at
@@ -3933,6 +3970,8 @@ plugged in at launch.
   (`AlreadyGone`). A record can name an aside that never happened (a rename aside the transport cut off is recorded
   because it MAY have, `transfer/volume/displaced_destination.rs`), and without the read its restore would refuse and
   defer at every arrival.
+- **A parked item** (`.cmdr-bulk-rename-*`) is a whole file or folder a batch rename holds under a private name. ❌
+  Never removed, and nothing replaces it: it gets a name back (§ "An item parked under a private name").
 - **A staging directory** (`.cmdr-staging-<op>`) is a cross-filesystem move's half-built tree. ❌ Only ever
   `remove_dir`, never recursively: a destination that left the mount table returns before Phase 5, and if it left before
   Phase 3 that folder holds the whole staged tree on a drive that comes back later, with the originals possibly already

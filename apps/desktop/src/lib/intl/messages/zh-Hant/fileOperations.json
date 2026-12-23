@@ -1495,6 +1495,14 @@
   "@fileOperations.leftovers.unfinishedLandingKept": {
     "sourceHash": "92ebd0a"
   },
+  "fileOperations.leftovers.renamedItemHasNewName": "{nameBefore} 已經找回來了，現在的名稱是 {nameNow}。之前重新命名時中途停了下來，它就一直是隱藏的。",
+  "@fileOperations.leftovers.renamedItemHasNewName": {
+    "sourceHash": "ff92e50"
+  },
+  "fileOperations.leftovers.renamedItemIsBack": "{name} 已經找回來了，用的還是原本的名稱。之前重新命名時中途停了下來，它就一直是隱藏的。",
+  "@fileOperations.leftovers.renamedItemIsBack": {
+    "sourceHash": "ab14c93"
+  },
   "fileOperations.leftovers.stagingFolderKept": "Cmdr 在 {volumeName} 上找到一次還沒完成的移動留下的檔案，沒有動它們，全都留在名為「{folderName}」的隱藏資料夾裡。",
   "@fileOperations.leftovers.stagingFolderKept": {
     "sourceHash": "fd848b8"

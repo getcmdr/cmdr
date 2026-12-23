@@ -36,6 +36,8 @@ Some notes here are load-bearing rather than historical. Those are grouped below
 
 - `fat-folder-names-on-linux-2026-12-23.md`: what Linux's vfat, exfat, and ntfs3 drivers make of a folder named `dir.`,
   and how to boot a kernel that has them where the machine's own doesn't (#2296).
+- `parked-rename-records-2026-12-23.md`: what writing down each item a batch rename parks costs: nothing for a batch
+  without a swap, less than 0.1 ms per swap.
 - `move-start-200k-2026-12-13.md`: a same-disk move of 200,000 files, engine start to first rename and a Cancel's
   landing, before and after the start's passes collapsed into one (#1952), then the per-item costs (rename loop and pass
   profiles, batched events, bulk ACL reads, #1968), with the per-stage split and the harness to rerun it.

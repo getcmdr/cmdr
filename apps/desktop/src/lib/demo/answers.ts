@@ -195,6 +195,8 @@ export const appAnswers = {
   }),
   // The demo paints the house font only (`system`), and its engine keeps widths in memory: nothing to prune.
   pruneFontMetrics: () => 0,
+  // The demo's ledger lives as long as the page, so no crash leaves it an item to bring back.
+  takeRenamedItemsBack: empty,
   takeStateRecoveries: empty,
   takeLaunchSecurityNotices: empty,
   // Nothing in the demo writes a list to disk, so nothing is ever left unsaved.

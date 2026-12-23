@@ -1499,6 +1499,14 @@
   "@fileOperations.leftovers.unfinishedLandingKept": {
     "sourceHash": "92ebd0a"
   },
+  "fileOperations.leftovers.renamedItemHasNewName": "{nameBefore} is terug als {nameNow}, nadat een naamwijziging die halverwege stopte, het onderdeel verborgen had achtergelaten.",
+  "@fileOperations.leftovers.renamedItemHasNewName": {
+    "sourceHash": "ff92e50"
+  },
+  "fileOperations.leftovers.renamedItemIsBack": "{name} is terug onder de eigen naam, nadat een naamwijziging die halverwege stopte, het onderdeel verborgen had achtergelaten.",
+  "@fileOperations.leftovers.renamedItemIsBack": {
+    "sourceHash": "ab14c93"
+  },
   "fileOperations.leftovers.stagingFolderKept": "Cmdr heeft op {volumeName} bestanden gevonden waarvan het verplaatsen niet is voltooid, en heeft ze allemaal laten staan, in een verborgen map met de naam {folderName}.",
   "@fileOperations.leftovers.stagingFolderKept": {
     "sourceHash": "fd848b8"

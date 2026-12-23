@@ -626,10 +626,9 @@ fn a_skipped_row_reaches_the_journal_instead_of_vanishing() {
     assert_eq!(rows[0].dest_name.as_deref(), Some("taken.txt"));
 }
 
-/// A case-only rename goes through a private temp name. If the temp hop isn't
-/// journaled, a crash between the two renames leaves the file at a
-/// `.cmdr-bulk-rename-*` name that no journal, no ledger, and no sweep knows about,
-/// so nothing can ever find it again.
+/// A case-only rename goes through a private temp name, and both its hops are journaled,
+/// so an undo can replay them. ❗ They don't bring the file back after a crash, which
+/// loses the rows of a small batch: the ledger's record does (`case_only_tests.rs`).
 ///
 /// macOS-only, like `execution_plan_keeps_a_temporary_step_for_case_only_renames`
 /// above: `normalize_for_comparison` folds case only where the filesystem does, so
@@ -638,7 +637,7 @@ fn a_skipped_row_reaches_the_journal_instead_of_vanishing() {
 /// journal there, and asserting for one describes a filesystem Cmdr doesn't run on.
 #[cfg(target_os = "macos")]
 #[test]
-fn a_case_only_rename_journals_its_temp_hop_so_a_crash_leaves_it_findable() {
+fn a_case_only_rename_journals_its_temp_hop() {
     let bed = LandingJournal::new("case_only_temp");
     let tmp = create_test_dir("case_only_temp_files");
     let source = tmp.join("screenshot.png");
@@ -664,7 +663,7 @@ fn a_case_only_rename_journals_its_temp_hop_so_a_crash_leaves_it_findable() {
             .dest_name
             .as_deref()
             .is_some_and(|name| name.starts_with(".cmdr-bulk-rename-"))),
-        "the temp hop names the temp, so recovery can find the file: {rows:?}"
+        "the temp hop names the temp: {rows:?}"
     );
 }
 
