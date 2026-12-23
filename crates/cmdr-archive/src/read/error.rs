@@ -140,12 +140,13 @@ impl From<std::io::Error> for ArchiveError {
         // means a truncated archive, not a live I/O fault, so classify it as
         // Corrupt rather than Io.
         // A decoder refusing a memory limit before allocating (the xz reader's
-        // `new_mem_limit`) says so with `OutOfMemory`. A decoder or the tar
+        // `new_mem_limit`) says so with `OutOfMemory`; one with an errno is the
+        // system's (`ENOMEM` from a read), a fault. A decoder or the tar
         // parser refusing bytes its source delivered fine carries the
         // `DamagedStream` mark, whatever kind its author picked.
         if err.kind() == std::io::ErrorKind::UnexpectedEof {
             Self::Corrupt(err.to_string())
-        } else if err.kind() == std::io::ErrorKind::OutOfMemory {
+        } else if err.kind() == std::io::ErrorKind::OutOfMemory && err.raw_os_error().is_none() {
             Self::TooLarge(err.to_string())
         } else if DamagedStream::marks(&err) {
             Self::Corrupt(err.to_string())

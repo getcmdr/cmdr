@@ -305,7 +305,12 @@ impl ArchiveByteSource for LocalArchiveFile {
         }
         match LocalArchiveFile::open(&path, &native) {
             Ok(part) => Ok(Some(Arc::new(part))),
-            Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(None),
+            // This file is gone from its place too: its drive left, and took the part along.
+            // That's a fault of the drive, ❌ never a part someone has to put back.
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
+                let own = crate::boundary::native_of(&self.path).map_err(std::io::Error::other)?;
+                std::fs::metadata(own).map(|_| None)
+            }
             Err(err) => Err(err),
         }
     }
