@@ -33,7 +33,7 @@ import {
   waitForTransferUiToSettle,
 } from './helpers.js'
 import { defaultKey } from './helpers/registry-keys.js'
-import { ensureMcpClient, mcpCall, mcpNavToPath } from '../e2e-shared/mcp-client.js'
+import { ensureMcpClient, mcpCall, mcpMoveCursorToRow, mcpNavToPath, mcpRowRevision } from '../e2e-shared/mcp-client.js'
 import {
   closeSearchDialog,
   openSearchDialog,
@@ -163,7 +163,7 @@ async function openFixtureFolder(page: TauriPage): Promise<void> {
   await mcpNavToPath('left', sourceDir())
   await expect.poll(() => rowCells(page), { timeout: waitBudget(10_000) }).not.toBeNull()
   // Row 0 is `..`; the folder holds one file.
-  await mcpCall('move_cursor', { pane: 'left', index: 1 })
+  await mcpMoveCursorToRow('left', 1)
   await expect.poll(() => cursorRowName(page), { timeout: waitBudget(5000) }).toMatch(/^caf/)
 }
 
@@ -208,7 +208,7 @@ test.describe('The escape catch-all: a non-UTF-8 name shows as U+FFFD everywhere
         await mcpCall('set_view_mode', { pane: 'left', mode })
         await expect.poll(() => leftViewMode(page), { timeout: waitBudget(5000) }).toBe(mode)
         // Row 0 is `..`; the folder holds one file.
-        await mcpCall('move_cursor', { pane: 'left', index: 1 })
+        await mcpMoveCursorToRow('left', 1)
         await expect.poll(() => cursorRowName(page), { timeout: waitBudget(5000) }).toMatch(/^caf/)
         await expect.poll(() => rowCells(page), { timeout: waitBudget(5000) }).toEqual(drawn[mode])
         if (mode === 'brief') {
@@ -290,7 +290,7 @@ test.describe('The escape catch-all: a non-UTF-8 name shows as U+FFFD everywhere
     await mcpNavToPath('right', copyDir())
 
     // By position, as the cursor was put there: row 0 is `..`, row 1 the one file.
-    await mcpCall('select', { pane: 'left', start: 1, count: 1 })
+    await mcpCall('select', { pane: 'left', start: 1, count: 1, rowRevision: await mcpRowRevision('left') })
     await mcpCall('copy', { pane: 'left' })
     await mcpCall('dialog_confirm', { type: 'transfer-confirmation' })
     // The folder holds the raw name and nothing else: no U+FFFD look-alike beside it. Polled as

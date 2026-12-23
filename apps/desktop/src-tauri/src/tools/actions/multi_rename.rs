@@ -5,7 +5,7 @@
 //!   `MultiRenameSpec`'s own, so a field the sheet gains is a schema line here, not a mapping.
 //!   Unset, a knob takes the sheet's blank value (`[N]` / `[E]`, nothing replaced, case as is).
 //! - **The files are the pane's, resolved the way every pane tool does it**
-//!   (`resolve_pane_target_paths`): `names`, else the selection, else the cursor item.
+//!   (`pane_target_paths`): `names`, else the selection, else the cursor item.
 //! - **The preview is the sheet's own** (`multi_rename::plan::preview_names`), against the
 //!   folder's entries as the pane's listing holds them, so a row's status here is the status
 //!   the sheet would show. A dry run pages it with `start` / `limit`.
@@ -25,9 +25,7 @@ use serde::Serialize;
 use serde_json::{Value, json};
 use tauri::{AppHandle, Manager, Runtime};
 
-use super::{
-    ToolError, ToolResult, fit_to_result_budget, flush_pane_state, resolve_pane_target_paths, target_pane_state,
-};
+use super::{ToolError, ToolResult, fit_to_result_budget, flush_pane_state, pane_target_paths, target_pane_state};
 use crate::agent::AgentDb;
 use crate::agent::store::proposals::{GroupIntent, NewGroup, NewRename, NewSweep, OpSnapshot};
 use crate::commands::wire_path::read_on_volume;
@@ -560,7 +558,7 @@ pub async fn execute_multi_rename<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx,
         .volume_id
         .clone()
         .ok_or_else(|| ToolError::internal("The pane's volume isn't available yet"))?;
-    let paths = resolve_pane_target_paths(&state, request.names.as_deref())?;
+    let paths = pane_target_paths(app, &pane, &state, request.names.as_deref()).await?;
     let folder = read_on_volume(&state.path)
         .map_err(|why| ToolError::internal(format!("The pane's folder isn't a place Cmdr can name: {why}")))?;
     let names: Vec<String> = paths

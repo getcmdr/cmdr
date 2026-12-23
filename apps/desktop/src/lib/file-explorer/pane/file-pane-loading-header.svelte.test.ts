@@ -14,6 +14,8 @@ import FilePane from './FilePane.svelte'
 import { LISTING_LOADING_DELAY_MS } from './listing/listing-presentation.svelte'
 import { WAIT_REVEAL_AFTER_MS } from '#lib/ui/wait-reveal.js'
 import { waitForUpdates, useMountTarget, type ListenRecorder } from './integration-test-utils'
+import type { SearchResultEntry } from '#lib/ipc/bindings.js'
+import { getOrCreate, replaceSnapshotEntries, type SearchSnapshot } from '#lib/search/snapshot-store.svelte.js'
 import type { FilePaneAPI } from './types'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
@@ -351,6 +353,30 @@ describe('FilePane when search results replace the folder', () => {
     diffs.send?.({ listingId: folderListing, batches: [batch] })
     await waitForUpdates()
     expect(pane.getSelectedIndices()).toEqual([1])
+    await unmount(component)
+  })
+
+  // #2284: an agent passes the revision back with a row number, and row 0 is another file after this.
+  it('gives the rows a new revision when the results on screen are replaced, and none for a cursor move', async () => {
+    const entry = (name: string): SearchResultEntry => ({
+      name,
+      path: `/${name}`,
+      parentPath: '/',
+      isDirectory: false,
+      size: 1,
+      modifiedAt: 1_700_000_000,
+      iconId: 'ext:txt',
+      shownSize: { logical: null, physical: null, smart: null, onDiskDiffers: false },
+    })
+    getOrCreate('sr-1', { id: 'sr-1', entries: [entry('a.txt')], totalCount: 1, label: 'x' } as SearchSnapshot)
+    const { component, pane } = await openResultsOverFolder(true)
+    const revision = () => pane.getRowState().getRevision()
+    const before = revision()
+    await pane.setCursorIndex(0)
+    pane.setSelectedIndices([0])
+    expect(revision()).toBe(before)
+    replaceSnapshotEntries('sr-1', [entry('b.txt'), entry('a.txt')], 2)
+    expect(revision()).not.toBe(before)
     await unmount(component)
   })
 

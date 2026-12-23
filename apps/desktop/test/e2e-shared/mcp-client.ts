@@ -199,17 +199,42 @@ function mtpVolumePathIn(state: string, storageName: string): string {
   throw new Error(`MTP volume "${storageName}" not found in cmdr://state`)
 }
 
-/** The `path:` a pane's block reports in a `cmdr://state` read, without a trailing slash. */
-function panePathIn(state: string, pane: 'left' | 'right'): string | undefined {
+/** What a pane's block says for `field` in a `cmdr://state` read. */
+function paneFieldIn(state: string, pane: 'left' | 'right', field: string): string | undefined {
   const lines = state.split('\n')
   const start = lines.indexOf(`${pane}:`)
   if (start === -1) return undefined
   for (const line of lines.slice(start + 1)) {
-    // An unindented line is the next top-level block: the pane reported no path.
+    // An unindented line is the next top-level block: the pane reported no such field.
     if (!line.startsWith(' ')) return undefined
-    if (line.startsWith('  path: ')) return line.slice('  path: '.length).replace(/\/+$/, '')
+    if (line.startsWith(`  ${field}: `)) return line.slice(`  ${field}: `.length)
   }
   return undefined
+}
+
+/** The `path:` a pane's block reports in a `cmdr://state` read, without a trailing slash. */
+function panePathIn(state: string, pane: 'left' | 'right'): string | undefined {
+  return paneFieldIn(state, pane, 'path')?.replace(/\/+$/, '')
+}
+
+/** The revision a pane's row numbers belong to right now, which `select` and `move_cursor` want beside one. */
+export async function mcpRowRevision(pane: 'left' | 'right'): Promise<number> {
+  const shown = paneFieldIn(await mcpReadResource('cmdr://state'), pane, 'rowRevision')
+  const revision = Number(shown)
+  if (!Number.isInteger(revision)) throw new Error(`The ${pane} pane vouches for no row numbers: ${String(shown)}`)
+  return revision
+}
+
+/**
+ * Moves the cursor to a row by its number, for a row no name reaches (`..`, a name that isn't
+ * text). The spec knows which row it wants whatever moved, so an old revision is read again.
+ */
+export async function mcpMoveCursorToRow(pane: 'left' | 'right', index: number): Promise<void> {
+  for (let tries = 1; ; tries++) {
+    const { error } = await mcpCallRaw('move_cursor', { pane, index, rowRevision: await mcpRowRevision(pane) })
+    if (!error) return
+    if (error.data?.refusal !== 'rowsChanged' || tries === 5) throw new Error(`MCP error: ${error.message}`)
+  }
 }
 
 /**

@@ -32,7 +32,8 @@
     import DialogManager from './dialogs/DialogManager.svelte'
     import { openInEditorOrExplain } from './opening/editor-open'
     import { type ViewMode } from '#lib/app-status-store.js'
-    import type { CommandId, McpSelectMode, McpTabAction, ConfirmDialogType } from '#lib/commands/index.js'
+    import type { NamedResult } from './mcp/result-rows'
+    import type { CommandId, McpRowNumber, McpSelectMode, McpSelectRows, McpTabAction, ConfirmDialogType } from '#lib/commands/index.js'
     import type { SelectionActionArgs } from '../../../routes/(main)/explorer-api'
     import type { QuickLookKeyEventPayload } from '../quick-look/quick-look-state.svelte'
     import {
@@ -1265,13 +1266,13 @@
         return paneCommands.getFocusedPaneEntries()
     }
 
-    /** Move cursor to a specific index or filename. Used by MCP move_cursor tool.
+    /** Move cursor to a specific row or filename. Used by MCP move_cursor tool.
      *  Body in `move-cursor.ts`: throws when the target doesn't exist (filename
      *  not in the listing, index out of range, pane unavailable). The
      *  `cursor.moveTo` dispatch awaits this, so the exception reaches the MCP
      *  adapter's try/catch and the tool reports the real failure instead of a
      *  false-positive "OK: Moved cursor". */
-    export async function moveCursor(pane: 'left' | 'right', to: number | string, by: PaneMoveBy) {
+    export async function moveCursor(pane: 'left' | 'right', to: McpRowNumber | string, by: PaneMoveBy) {
         await moveCursorToTarget(pane, to, by, {
             getPaneRef,
             setFocusedPane: (p) => {
@@ -1432,16 +1433,18 @@
 
     export async function handleMcpSelect(
         pane: 'left' | 'right',
-        start: number,
-        count: number | 'all',
+        rows: McpSelectRows,
         mode: McpSelectMode,
     ): Promise<void> {
-        // Focus follows the selection (same as `moveCursor`). The backend already
-        // set ITS focused-pane store; without the FE following, a subsequent
+        // Focus follows the selection (same as `moveCursor`). The backend sets
+        // ITS focused-pane store too; without the FE following, a subsequent
         // focused-pane operation (copy/delete) acts on the previously-focused
         // pane while the backend pre-check validates against the selected one.
-        explorerState.setFocusedPane(pane)
-        await paneCommands.handleMcpSelect(pane, start, count, mode)
+        await paneCommands.handleMcpSelect(pane, rows, mode, () => { explorerState.setFocusedPane(pane) })
+    }
+
+    export function findResultPaths(pane: 'left' | 'right', names: string[]): NamedResult[] | null {
+        return paneCommands.findResultPaths(pane, names)
     }
 
     export async function handleMcpSelectNames(

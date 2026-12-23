@@ -227,6 +227,12 @@ pub struct PaneState {
     /// as `totalFiles: 0` with no rows.
     #[serde(default)]
     pub listing: PaneListing,
+    /// Which rows `files` and every row number here belong to, or `None` when nobody can vouch
+    /// that they belong together (a folder that never held still). It changes when the rows do,
+    /// ❌ never for the cursor or the selection, and an agent passes it back with a row number
+    /// (`pane-row-state.ts` counts it).
+    #[serde(default)]
+    pub row_revision: Option<u64>,
 }
 
 impl PaneState {
@@ -524,6 +530,7 @@ mod tests {
             quick_filter: None,
             mount_error: None,
             listing: Default::default(),
+            row_revision: None,
         };
 
         store.set_left(state.clone());

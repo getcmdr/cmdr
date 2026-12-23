@@ -317,6 +317,12 @@ pub(crate) fn build_pane_yaml_with_options(state: &PaneState, indent: &str, opts
         // YAML still shows the section exists.
         lines.push(format!("{}files: <omitted: compact=true>", indent));
     } else {
+        // Beside the rows it names, never in a compact read: a fresh revision with no rows would
+        // vouch for row numbers read off an older list.
+        lines.push(match state.row_revision {
+            Some(revision) => format!("{indent}rowRevision: {revision}"),
+            None => format!("{indent}rowRevision: none (name files instead)"),
+        });
         lines.push(format!("{}files:", indent));
 
         let is_full_mode = state.view_mode == "full";

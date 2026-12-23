@@ -72,6 +72,31 @@ describe('a tool naming files among search results', () => {
     expect(setCursorIndex).not.toHaveBeenCalled()
   })
 
+  // `tag` and `multi_rename` read the names off the loaded rows, up to 100: with the second
+  // `notes.txt` further down, they acted on the first.
+  it('answers every place a name sits, however far down, a cut list with the real count', () => {
+    results.entries = [
+      ...Array.from({ length: 150 }, (_unused, n) => result(`/a/${String(n)}.txt`)),
+      ...['/a/notes.txt', '/z/notes.txt', '/z/notes.txt'].map(result),
+      ...Array.from({ length: 4000 }, (_unused, n) => result(`/m/${String(n)}/index.js`)),
+    ]
+    const { commands } = setup()
+    const found = commands.findResultPaths('left', ['notes.txt', '149.txt', 'gone.txt', 'index.js'])
+    expect(found?.slice(0, 3)).toEqual([
+      { total: 2, paths: ['/a/notes.txt', '/z/notes.txt'] },
+      { total: 1, paths: ['/a/149.txt'] },
+      { total: 0, paths: [] },
+    ])
+    expect(found?.[3].total).toBe(4000)
+    expect(found?.[3].paths).toHaveLength(20)
+  })
+
+  it('has no such answer for a pane that shows a folder', () => {
+    const { ref, commands } = setup()
+    ref.getCurrentPath = () => '/a'
+    expect(commands.findResultPaths('left', ['notes.txt'])).toBeNull()
+  })
+
   it('says which names no result has', async () => {
     const { ref, commands, setSelectedIndices } = setup()
     await expect(commands.handleMcpSelectNames('left', ['gone.txt'], 'replace')).rejects.toThrow(

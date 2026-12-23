@@ -21,7 +21,7 @@ import { waitBudget } from './wait-budget.js'
 import { test, expect } from './fixtures.js'
 import { recreateFixtures } from '../e2e-shared/fixtures.js'
 import { restoreFixtureTree } from '../e2e-shared/fixture-manifest.js'
-import { ensureMcpClient, mcpCall, mcpNavToPath } from '../e2e-shared/mcp-client.js'
+import { ensureMcpClient, mcpCall, mcpMoveCursorToRow, mcpNavToPath } from '../e2e-shared/mcp-client.js'
 import {
   clearOpenedPaths,
   dispatchMenuCommand,
@@ -98,7 +98,7 @@ test.describe('Open terminal here', () => {
   test("opens the pane's own folder from the `..` row, not the parent", async ({ tauriPage }) => {
     // Standing on `..` means "I'm looking at this folder", the same reading
     // Copy path takes. The parent would be a surprise.
-    await mcpCall('move_cursor', { pane: 'left', index: 0 })
+    await mcpMoveCursorToRow('left', 0)
 
     await dispatchMenuCommand(tauriPage, 'file.openTerminalHere')
 

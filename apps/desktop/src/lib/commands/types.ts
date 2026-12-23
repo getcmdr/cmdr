@@ -57,6 +57,18 @@ export type SortColumn = 'name' | 'extension' | 'size' | 'modified' | 'created' 
 /** Selection mode for the MCP `select` tool. */
 export type McpSelectMode = 'replace' | 'add' | 'subtract'
 
+/**
+ * A row a tool names by number. The number alone says nothing: the pane checks `rowRevision`
+ * against its own rows (`PaneRowState.getRevision`) and refuses an old one.
+ */
+export interface McpRowNumber {
+  index: number
+  rowRevision: number
+}
+
+/** What the MCP `select` tool selects without naming files. */
+export type McpSelectRows = 'all' | 'none' | { start: number; count: number; rowRevision: number }
+
 /** Fire-and-forget tab action for the MCP `tab` tool. `move` is separate: see `McpTabMoveArgs`. */
 export type McpTabAction = 'new' | 'close' | 'close_others' | 'activate' | 'reopen' | 'set_pinned'
 
@@ -117,9 +129,9 @@ export type ConfirmDialogType =
 export interface CommandArgsOverrides {
   'view.setMode': { pane: PaneId; mode: ViewMode; fromMenu: boolean }
   'sort.set': { pane: PaneId; column: SortColumn; order: 'asc' | 'desc' }
-  'selection.mcpSelect': { pane: PaneId; start: number; count: number | 'all'; mode: McpSelectMode }
+  'selection.mcpSelect': { pane: PaneId; rows: McpSelectRows; mode: McpSelectMode }
   'selection.mcpSelectByNames': { pane: PaneId; names: string[]; mode: McpSelectMode }
-  'cursor.moveTo': { pane: PaneId; to: number | string }
+  'cursor.moveTo': { pane: PaneId; to: McpRowNumber | string }
   'cursor.scrollTo': { pane: PaneId; index: number }
   'volume.selectByName': { pane: PaneId; name?: string; volumeId?: string; mcpRequestId?: string }
   'tab.mcpAction':

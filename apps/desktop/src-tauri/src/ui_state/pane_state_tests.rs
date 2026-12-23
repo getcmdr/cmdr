@@ -48,6 +48,7 @@ fn test_pane_state_store_update_left() {
         quick_filter: None,
         mount_error: None,
         listing: Default::default(),
+        row_revision: None,
     };
 
     store.set_left(state.clone());
@@ -119,6 +120,7 @@ fn test_pane_state_cursor_index_bounds() {
         quick_filter: None,
         mount_error: None,
         listing: Default::default(),
+        row_revision: None,
     };
 
     store.set_left(state);
@@ -277,6 +279,7 @@ fn test_empty_file_list() {
         quick_filter: None,
         mount_error: None,
         listing: Default::default(),
+        row_revision: None,
     };
 
     let json = serde_json::to_value(&state).unwrap();
@@ -322,6 +325,7 @@ fn test_large_file_count() {
         quick_filter: None,
         mount_error: None,
         listing: Default::default(),
+        row_revision: None,
     };
 
     // Should serialize reasonably fast. CPU time this thread spent, ❌ never wall time: a

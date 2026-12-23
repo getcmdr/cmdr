@@ -3,7 +3,7 @@
 //!
 //! Thin adapter over `file_system::tags_io` (`toggle_color` / `apply_merge`) — the same
 //! primitives the context-menu tag toggle uses. It resolves target paths off the
-//! pane state (names, else the pane's selection, via `resolve_pane_target_paths`), then
+//! pane state (names, else the pane's selection, via `pane_target_paths`), then
 //! patches the cached listing so the panes re-render the colored dots (reusing
 //! `Listings::apply_row_facts` (`RowFacts::Tags`), the enrich path).
 //!
@@ -76,7 +76,7 @@ async fn execute_tag_macos<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx, params
     if names.is_none() {
         super::refuse_without_selection(&state, &pane, "tag")?;
     }
-    let paths = super::resolve_pane_target_paths(&state, names.as_deref())?;
+    let paths = super::pane_target_paths(app, &pane, &state, names.as_deref()).await?;
 
     let volume_id = state.volume_id.as_deref();
     let mut written = crate::file_system::tags_io::TagWrites::default();

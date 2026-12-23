@@ -79,8 +79,8 @@ mcp_tools! {
     },
     "scroll_to" => {
         id: ScrollTo,
-        brief: "Load the rows around an index in a large folder.",
-        desc: "Load the file window around an index in a large (paginated) directory so those rows appear in cmdr://state. Needed before move_cursor / select can reach a row outside the currently loaded range.",
+        brief: "Move the cursor to an index in a large folder and load the rows around it.",
+        desc: "Move the cursor to an index in a large (paginated) directory and load the rows around it into cmdr://state. move_cursor and select reach any row by name without it.",
         schema: schemas::scroll_to_schema(),
         subject: SubjectSpec::Pane,
         access: Access::AppState,
@@ -92,8 +92,8 @@ mcp_tools! {
     // ── Cursor ──────────────────────────────────────────────────────────────
     "move_cursor" => {
         id: MoveCursor,
-        brief: "Move a pane's cursor to a row, by index or filename.",
-        desc: "Focus a pane and move its cursor to a row, by zero-based index or by filename (give one). Flushes pane state, so a following copy / move / delete / rename acts on this row. A missing filename or out-of-range index is an honest error, never a silent no-op.",
+        brief: "Move a pane's cursor to a row, by filename or index.",
+        desc: "Focus a pane and move its cursor to a row, by filename (safest) or by index + rowRevision. Flushes pane state, so a following copy / move / delete / rename acts on this row. A missing filename or out-of-range index is an honest error, never a silent no-op.",
         schema: schemas::move_cursor_schema(),
         subject: SubjectSpec::Pane,
         access: Access::AppState,
@@ -118,7 +118,7 @@ mcp_tools! {
     "select" => {
         id: Select,
         brief: "Select files in a pane by name, by index range, or all of them.",
-        desc: "Select files in a pane by names, by an index range (start + count), or all; count=0 clears. Focuses the pane and flushes state, so a following copy / move / delete / compress acts on this selection. names errors if any name isn't in the listing.",
+        desc: "Select files in a pane by names (safest), by an index range (start + count + rowRevision), or all; count=0 clears. Focuses the pane and flushes state, so a following copy / move / delete / compress acts on this selection.",
         schema: schemas::select_schema(),
         subject: SubjectSpec::Pane,
         access: Access::AppState,

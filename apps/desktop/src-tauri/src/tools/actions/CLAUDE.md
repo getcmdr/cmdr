@@ -27,8 +27,9 @@ which calls these by path. Up: `../CLAUDE.md`.
   `resource_round_trip`: DETAILS.md.
 - **`move_cursor`, `select`, `nav_to_path`, `select_volume` flush the MCP state push before replying**; `tag` and the
   dialog openers call `flush_pane_state`. ❌ Don't drop it: a `copy` would read stale state and reject "Nothing to copy".
+- **Resolve names with `pane_target_paths`, ❌ never `row_named` alone.** Row numbers need `rowRevision`.
 - **Read filesystem path params through `user_path_param` / `expand_user_path`, ❌ never raw `params.get(...)`.** Agents
-  routinely send `~/Downloads`, and a literal `~` fails validation or silently never matches, burning the full timeout.
+  send `~/Downloads`, and a literal `~` never matches.
   Validate existence via `validate_path_exists`, ❌ never bare `Path::exists()` (blocks forever on a hung mount). The
   `search` / `ai_search` `scope` param is the exception: it handles `~` itself.
 - **An answer to a name clash must NAME the clash, and report what the answer DID.** `resolve_conflict` requires the

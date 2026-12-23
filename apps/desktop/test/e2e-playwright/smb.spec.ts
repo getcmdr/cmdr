@@ -43,6 +43,7 @@ import {
 import {
   initMcpClient,
   mcpCall,
+  mcpMoveCursorToRow,
   mcpCallRaw,
   mcpReadResource,
   mcpSelectVolume,
@@ -499,7 +500,7 @@ describeSmb('SMB share browsing', () => {
       .toBeGreaterThan(0)
 
     // `..` by its index: a file list's `move_cursor` finds rows by name in the backend listing, which has no `..`.
-    await mcpCall('move_cursor', { pane: 'left', index: 0 })
+    await mcpMoveCursorToRow('left', 0)
     await mcpCall('open_under_cursor', {})
 
     await expect
@@ -556,7 +557,7 @@ describeSmb('SMB share browsing', () => {
       )
       .toBeTruthy()
 
-    await mcpCall('move_cursor', { pane: 'left', index: 0 })
+    await mcpMoveCursorToRow('left', 0)
     await mcpCall('open_under_cursor', {})
 
     await expect
@@ -612,7 +613,7 @@ describeSmb('SMB share browsing', () => {
         .toBeTruthy()
 
       // Up out of the share: its server's share list, the cursor on the share.
-      await mcpCall('move_cursor', { pane: 'left', index: 0 })
+      await mcpMoveCursorToRow('left', 0)
       await mcpCall('open_under_cursor', {})
       await expect
         .poll(
@@ -628,7 +629,7 @@ describeSmb('SMB share browsing', () => {
       expect((await paneRows('left')).path).toBe(`smb://${address}`)
 
       // Up out of the share list: the Servers list, the cursor on the server.
-      await mcpCall('move_cursor', { pane: 'left', index: 0 })
+      await mcpMoveCursorToRow('left', 0)
       await mcpCall('open_under_cursor', {})
       await expect
         .poll(async () => (await serverRowUnderCursor('left'))?.startsWith(`${name}  protocol=smb`), {
@@ -923,7 +924,7 @@ describeSmb('SMB authentication', () => {
       .toBeTruthy()
 
     // Back on the Servers list, the server's row says who it's listed as.
-    await mcpCall('move_cursor', { pane: 'left', index: 0 })
+    await mcpMoveCursorToRow('left', 0)
     await mcpCall('open_under_cursor', {})
     await expect
       .poll(async () => serverRowUnderCursor('left'), { timeout: waitBudget(15000) })

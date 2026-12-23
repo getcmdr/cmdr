@@ -107,7 +107,7 @@ describe('who moved the panes', () => {
     const setCursorIndex = vi.fn(() => Promise.resolve())
     const pane = {
       whenLoadSettles: () => Promise.resolve(),
-      getRowState: () => ({ unsettledBy: () => [] }),
+      getRowState: () => ({ unsettledBy: () => [], getRevision: () => 7 }),
       setPendingCursorName: () => {},
       isInNetworkView: () => false,
       getCursorRowCount: () => 3,
@@ -142,7 +142,7 @@ describe('who moved the panes', () => {
   it("a tool's `move_cursor` leaves the rail alone, and still moves the store and the cursor", async () => {
     rail.focus()
     const { deps, setCursorIndex } = moveCursorDeps()
-    await moveCursorToTarget('right', 1, 'tool', deps)
+    await moveCursorToTarget('right', { index: 1, rowRevision: 7 }, 'tool', deps)
     expect(deps.setFocusedPane).toHaveBeenCalledExactlyOnceWith('right')
     expect(setCursorIndex).toHaveBeenCalledExactlyOnceWith(1)
     expect(document.activeElement).toBe(rail)
@@ -150,7 +150,7 @@ describe('who moved the panes', () => {
 
   it("a person's reveal takes focus from the rail", async () => {
     rail.focus()
-    await moveCursorToTarget('right', 1, 'person', moveCursorDeps().deps)
+    await moveCursorToTarget('right', { index: 1, rowRevision: 7 }, 'person', moveCursorDeps().deps)
     expect(document.activeElement).toBe(list)
   })
 

@@ -25,10 +25,15 @@ import { createPaneCommands } from './pane-commands'
 
 type Commands = ReturnType<typeof createPaneCommands>
 
+let shown: ReturnType<typeof createBusyFolder>
+/** A range as an agent just read it off the pane. */
+const rowsNow = (start: number, count: number) => ({ start, count, rowRevision: shown.rowState.getRevision() })
+
 const NAMES = ['draft.txt', 'kept.txt', 'list.txt', 'plan.txt', 'zebra.txt']
 
 function setup(options: Partial<Parameters<typeof createBusyFolder>[0]> = {}) {
   const folder = createBusyFolder({ names: NAMES, hasParent: true, ...options })
+  shown = folder
   ipc.findFileIndex.mockImplementation(folder.findFileIndex)
   ipc.findFileIndices.mockImplementation(folder.findFileIndices)
   ipc.getSelectionSnapshot.mockImplementation(folder.getSelectionSnapshot)
@@ -144,9 +149,8 @@ describe('select while the pane re-sorts', () => {
   const EVERYTHING = ['draft.txt', 'kept.txt', 'list.txt', 'plan.txt', 'zebra.txt']
   it.each([
     ['by name', (c: Commands) => c.handleMcpSelectNames('left', ['list.txt'], 'replace'), ['list.txt']],
-    ['by index', (c: Commands) => c.handleMcpSelect('left', 3, 1, 'replace'), ['list.txt']],
-    ['everything', (c: Commands) => c.handleMcpSelect('left', 0, 'all', 'replace'), EVERYTHING],
-    ['nothing', (c: Commands) => c.handleMcpSelect('left', 0, 0, 'replace'), []],
+    ['everything', (c: Commands) => c.handleMcpSelect('left', 'all', 'replace'), EVERYTHING],
+    ['nothing', (c: Commands) => c.handleMcpSelect('left', 'none', 'replace'), []],
   ])('keeps what it selected (%s): the re-sort lands with the selection it was sent', async (_what, select, left) => {
     const { folder, commands } = setup({ selected: ['kept.txt'] })
     folder.resortFor(250)
@@ -161,18 +165,87 @@ describe('select while the pane re-sorts', () => {
       folder.resortFor(50)
       return selectAll()
     })
-    await finishing(commands.handleMcpSelect('left', 0, 'all', 'replace'))
+    await finishing(commands.handleMcpSelect('left', 'all', 'replace'))
     expect(folder.selectedNames()).toEqual(EVERYTHING)
   })
 
   it.each([
-    ['by index', (c: Commands) => c.handleMcpSelect('left', 3, 1, 'replace')],
-    ['nothing', (c: Commands) => c.handleMcpSelect('left', 0, 0, 'replace')],
+    ['by index', (c: Commands) => c.handleMcpSelect('left', rowsNow(3, 1), 'replace')],
+    ['nothing', (c: Commands) => c.handleMcpSelect('left', 'none', 'replace')],
   ])('refuses with a token when the re-sort outlasts the tool (%s)', async (_what, select) => {
     const { folder, commands } = setup({ selected: ['kept.txt'] })
     folder.resortFor(8000)
     await expect(finishing(select(commands))).rejects.toMatchObject({ refusal: 'rowsUnsettled' })
     expect(folder.selectedNames()).toEqual(['kept.txt'])
+  })
+})
+
+/**
+ * #2284: an agent read `list.txt` at row 3 and selected row 3. Whatever moved the rows in between,
+ * row 3 is another file, and its next copy, move, or delete is about the wrong one.
+ */
+describe('select by row number', () => {
+  const MOVES: [string, (folder: ReturnType<typeof createBusyFolder>) => void][] = [
+    [
+      'a file was added',
+      (folder) => {
+        folder.change({ insert: 'aardvark.txt' })
+      },
+    ],
+    [
+      'a file went',
+      (folder) => {
+        folder.change({ remove: 'draft.txt' })
+      },
+    ],
+    [
+      'a re-sort landed',
+      (folder) => {
+        folder.resortFor(50)
+      },
+    ],
+    [
+      'the pane shows another folder',
+      (folder) => {
+        folder.leave()
+      },
+    ],
+  ]
+  it.each(MOVES)('selects nothing once %s', async (_what, move) => {
+    const { folder, commands, syncStateToMcpNow } = setup()
+    folder.pane.setSelectedIndices([2])
+    const read = rowsNow(3, 1)
+    const focus = vi.fn()
+    move(folder)
+    const before = folder.selectedNames()
+    await expect(finishing(commands.handleMcpSelect('left', read, 'replace', focus))).rejects.toMatchObject({
+      refusal: 'rowsChanged',
+    })
+    expect(folder.selectedNames()).toEqual(before)
+    expect(focus).not.toHaveBeenCalled()
+    expect(syncStateToMcpNow).toHaveBeenCalledOnce()
+  })
+
+  it('selects the rows the agent read while they stand, whatever the cursor and selection did', async () => {
+    const { folder, commands } = setup()
+    const read = rowsNow(3, 1)
+    folder.pane.setSelectedIndices([1, 2])
+    await folder.pane.setCursorIndex(4)
+    const focus = vi.fn()
+    await finishing(commands.handleMcpSelect('left', read, 'replace', focus))
+    expect(folder.selectedNames()).toEqual(['list.txt'])
+    expect(focus).toHaveBeenCalledOnce()
+  })
+
+  // The backend is a change ahead for a moment. The pane still shows the rows the agent read, and
+  // carries the selection to the same file when it hears.
+  it('selects the file the agent saw when the pane hears of a change only after', async () => {
+    const { folder, commands } = setup({ paneHears: 'afterRefusal' })
+    const read = rowsNow(3, 1)
+    folder.change({ insert: 'aardvark.txt' })
+    await finishing(commands.handleMcpSelect('left', read, 'replace'))
+    await folder.getSelectionSnapshot(folder.pane.getListingId(), true, [], 0).catch(() => {})
+    expect(folder.selectedNames()).toEqual(['list.txt'])
   })
 })
 
@@ -185,7 +258,7 @@ describe('a tool whose caller stopped waiting', () => {
     ref.whenLoadSettles = () => later(6000)
     for (const select of [
       () => commands.handleMcpSelectNames('left', ['list.txt'], 'replace'),
-      () => commands.handleMcpSelect('left', 3, 1, 'replace'),
+      () => commands.handleMcpSelect('left', rowsNow(3, 1), 'replace'),
     ]) {
       await expect(finishing(select())).rejects.toMatchObject({ refusal: 'rowsUnsettled' })
     }

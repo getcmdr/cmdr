@@ -76,10 +76,30 @@ class Mcp:
         return self.rpc("tools/call", {"name": tool, "arguments": arguments})
 
 
-def move(mcp: Mcp, row: int) -> float:
+def row_revision(mcp: Mcp) -> int:
+    """The left pane's `rowRevision`, which `move_cursor` wants beside a row number."""
+    answer = mcp.rpc("resources/read", {"uri": "cmdr://state"})
+    state = answer["result"]["contents"][0]["text"]
+    for line in state.split("\nleft:\n", 1)[1].splitlines():
+        if not line.startswith(" "):
+            break
+        if line.startswith("  rowRevision: "):
+            shown = line.removeprefix("  rowRevision: ")
+            if shown.isdigit():
+                return int(shown)
+            break
+    raise SystemExit("The left pane shows no row revision: its folder keeps changing, so pick one that holds still.")
+
+
+def move(mcp: Mcp, row: int, revision: int) -> float:
     started = time.perf_counter()
-    mcp.call("move_cursor", {"pane": "left", "index": row})
-    return (time.perf_counter() - started) * 1000
+    answer = mcp.call("move_cursor", {"pane": "left", "index": row, "rowRevision": revision})
+    took = (time.perf_counter() - started) * 1000
+    # A refusal is quick and moves nothing, so it would read as a fast move.
+    refusal = answer.get("error", {}).get("data", {}).get("refusal")
+    if refusal is not None:
+        raise SystemExit(f"move_cursor refused row {row} ({refusal}): the folder changed under the run, so run it again.")
+    return took
 
 
 def block(mcp: Mcp, first: int, moves: int) -> list[float]:
@@ -90,8 +110,9 @@ def block(mcp: Mcp, first: int, moves: int) -> list[float]:
     in both arms and hide the thing being measured.
     """
     mcp.call("scroll_to", {"pane": "left", "index": first})
-    move(mcp, first)
-    return [move(mcp, first + step) for step in range(moves)]
+    revision = row_revision(mcp)
+    move(mcp, first, revision)
+    return [move(mcp, first + step, revision) for step in range(moves)]
 
 
 def main() -> None:
