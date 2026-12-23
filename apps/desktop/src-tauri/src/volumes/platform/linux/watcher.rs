@@ -347,8 +347,8 @@ fn register_volume_with_manager(volume_path: &str) {
 /// Keyed by root (which works even after the mount is gone, when
 /// `volume_id_for_mount`'s SMB branch can no longer recover the right ID), and
 /// it unregisters only when that was the volume's LAST mount: one CIFS share can
-/// be mounted at two paths and both derive one ID. Falls back to deriving the ID
-/// from the path if no entry claims the root.
+/// be mounted at two paths and both derive one ID. A root no entry claims takes
+/// nothing with it.
 ///
 /// Answers the volume's id only when the volume itself is gone, for `volume-unmounted` to name:
 /// with the path alone, only a pane under it moves (the volume may still serve from another root).
@@ -384,15 +384,12 @@ fn unregister_volume_from_manager(volume_path: &str) -> Option<String> {
                 volume_path = LogPrivate::dir_path(volume_path),
             );
         }
-        RootRemoval::Unknown => {
-            let volume_id = super::volume_id_for_mount(volume_path);
-            manager.unregister(&volume_id);
-            debug!(
-                "Unregistered volume: {} ({})",
-                volume_id,
-                LogPrivate::dir_path(volume_path)
-            );
-        }
+        // ❌ Never `unregister` by the ID derived from the path: a GVFS folder's name still
+        // gives the share's ID, and the share may be serving from its other mount.
+        RootRemoval::Unknown => debug!(
+            "{volume_path} unmounted; no volume was registered there",
+            volume_path = LogPrivate::dir_path(volume_path),
+        ),
     }
     None
 }
@@ -462,6 +459,26 @@ pcloud /home/rin/pCloudDrive fuse.pcloud rw,relatime,user_id={someone_else},grou
 
         let serving = get_volume_manager().get(&id).expect("the share is still registered");
         assert!(Arc::ptr_eq(&serving, &direct), "the direct session was replaced");
+    }
+
+    /// A share mounted twice (as a guest and as an account) is one volume, and at launch only
+    /// one of its mounts is registered. The other one going is no news about the volume.
+    #[test]
+    fn an_unregistered_second_mount_going_leaves_the_share_registered() {
+        use crate::file_system::volume::manager::get_volume_manager;
+        use crate::file_system::volume::manager::test_support::{RetiringVolume, TestVolumeRegistration};
+
+        let as_guest = "/run/user/1000/gvfs/smb-share:server=testnas.local,share=mounted-twice";
+        let as_account = "/run/user/1000/gvfs/smb-share:server=testnas.local,share=mounted-twice,user=test_user_1";
+        let id = super::super::volume_id_for_mount(as_guest);
+        assert_eq!(id, super::super::volume_id_for_mount(as_account), "one share, one id");
+        let (volume, is_retired) = RetiringVolume::at(as_guest);
+        let _registered = TestVolumeRegistration::install(&id, volume);
+
+        assert_eq!(unregister_volume_from_manager(as_account), None);
+
+        assert!(get_volume_manager().get(&id).is_some(), "still mounted as a guest");
+        assert!(!is_retired());
     }
 
     /// Regression anchor for the self-feeding watch: an inotify watch on
