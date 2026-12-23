@@ -96,6 +96,10 @@
   "@fileOperations.trash.undoPartlyGone": {
     "sourceHash": "acece5b"
   },
+  "fileOperations.trash.mayBeGone": "{count, plural, one {Windows talade inte om var {names} hamnade. Objektet kan vara raderat permanent. Titta i Papperskorgen.} other {Windows talade inte om var {names} hamnade. Objekten kan vara raderade permanent. Titta i Papperskorgen.}}",
+  "@fileOperations.trash.mayBeGone": {
+    "sourceHash": "a97eeb1"
+  },
   "fileOperations.trash.noTrashHere": "{platform, select, windows {Den här enheten kan inte använda Papperskorgen.} other {Det finns ingen papperskorg på den här enheten.}}",
   "@fileOperations.trash.noTrashHere": {
     "sourceHash": "cff83da"
@@ -1406,6 +1410,10 @@
   "fileOperations.cancelRollback.recoveredOriginal": "Cmdr behöll originalet från {path} på {keptAt}.",
   "@fileOperations.cancelRollback.recoveredOriginal": {
     "sourceHash": "f0df327"
+  },
+  "fileOperations.cancelRollback.recoveredOriginalInUse": "Originalet från {path} användes, kanske av en annan app, så Cmdr behöll det på {keptAt}. Cmdr lägger tillbaka det automatiskt, senast nästa gång Cmdr startar.",
+  "@fileOperations.cancelRollback.recoveredOriginalInUse": {
+    "sourceHash": "dff7b99"
   },
   "fileOperations.cancelRollback.reason.drift.named": "{name} lämnades som den är: den ändrades efter att Cmdr lade den där.",
   "@fileOperations.cancelRollback.reason.drift.named": {

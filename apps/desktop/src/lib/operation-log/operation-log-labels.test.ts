@@ -234,6 +234,10 @@ describe('rollbackRefusalNotice', () => {
         'trashLocationUnknown',
         'The system didn’t say where in the trash these items went, so Cmdr can’t put them back. You can still restore them from the trash yourself.',
       ],
+      [
+        'mayBeDeletedForGood',
+        'Windows didn’t say where it put some of these items, so they may be deleted for good and Cmdr can’t put them back. Look in the Recycle Bin.',
+      ],
     ]
     for (const [reason, notice] of cases) {
       expect(tString(rollbackRefusalNotice({ kind: 'notRollbackable', detail: reason }))).toBe(notice)
@@ -250,6 +254,7 @@ describe('rollbackRefusalNotice', () => {
       'directoryMerge',
       'stagedConflictResolved',
       'trashLocationUnknown',
+      'mayBeDeletedForGood',
     ]
     for (const reason of reasons) {
       const sentence = tString(rollbackRefusalNotice({ kind: 'notRollbackable', detail: reason })).toLowerCase()

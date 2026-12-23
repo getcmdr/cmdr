@@ -45,6 +45,9 @@ const SENTENCE_FOR: Record<SkipReason, SkipSentence | null> = {
   failed: null,
   locked: null,
   inUse: null,
+  movedCopyInUse: null,
+  movedCopyStays: null,
+  bothKept: null,
   unreadablePath: null,
 }
 

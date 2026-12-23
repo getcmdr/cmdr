@@ -96,6 +96,10 @@
   "@fileOperations.trash.undoPartlyGone": {
     "sourceHash": "acece5b"
   },
+  "fileOperations.trash.mayBeGone": "{count, plural, =1 {Система Windows не повідомила, куди потрапив елемент: {names}. Можливо, його видалено остаточно. Подивіться в Кошику.} one {Система Windows не повідомила, куди потрапили елементи: {names}. Можливо, їх видалено остаточно. Подивіться в Кошику.} few {Система Windows не повідомила, куди потрапили елементи: {names}. Можливо, їх видалено остаточно. Подивіться в Кошику.} many {Система Windows не повідомила, куди потрапили елементи: {names}. Можливо, їх видалено остаточно. Подивіться в Кошику.} other {Система Windows не повідомила, куди потрапили елементи: {names}. Можливо, їх видалено остаточно. Подивіться в Кошику.}}",
+  "@fileOperations.trash.mayBeGone": {
+    "sourceHash": "a97eeb1"
+  },
   "fileOperations.trash.noTrashHere": "{platform, select, windows {На цьому диску немає Кошика.} other {На цьому диску немає Смітника.}}",
   "@fileOperations.trash.noTrashHere": {
     "sourceHash": "cff83da"
@@ -1404,6 +1408,10 @@
   "fileOperations.cancelRollback.recoveredOriginal": "Cmdr зберіг оригінал {path} під іншою назвою: {keptAt}.",
   "@fileOperations.cancelRollback.recoveredOriginal": {
     "sourceHash": "f0df327"
+  },
+  "fileOperations.cancelRollback.recoveredOriginalInUse": "Оригінал {path} щось використовувало, можливо, інша програма, тож Cmdr зберіг його під іншою назвою: {keptAt}. Cmdr сам поверне його на місце, найпізніше під час наступного запуску.",
+  "@fileOperations.cancelRollback.recoveredOriginalInUse": {
+    "sourceHash": "dff7b99"
   },
   "fileOperations.cancelRollback.reason.drift.named": "Залишено як є: {name}. Цей елемент змінили вже після того, як Cmdr його туди помістив.",
   "@fileOperations.cancelRollback.reason.drift.named": {

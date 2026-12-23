@@ -175,7 +175,8 @@
     "sources": "macOS AppKit (Engedélyezés, Engedélyezés mindenképp); AOSP SystemUI usb_debugging_allow = Engedélyezés; ms (allow → engedélyez)",
     "exceptions": {
       "ui.toolAsk.decline": "Don’t allow is the safe button, and the settled deny word is Elutasítás (macOS AppKit; askCmdr.renameReview.deny)",
-      "activity.security.rejectionReason": "other {It wasn’t allowed in} is about access, not a permission switch: Nem kapott hozzáférést (the access ruling) reads naturally where engedélyez would not."
+      "activity.security.rejectionReason": "other {It wasn’t allowed in} is about access, not a permission switch: Nem kapott hozzáférést (the access ruling) reads naturally where engedélyez would not.",
+      "operationLog.skipReason.movedCopyStays": "“Allowed to delete it” is the person's own right on the drive or server, not a grant they give, so the language's word for having a right."
     }
   },
   "already-exists": {
@@ -3452,7 +3453,11 @@
     ],
     "confidence": "high",
     "sources": "catalog (fileOperations.transferProgress.*); descriptive (no Tier-1 hit)",
-    "decision": "A Műveletnapló"
+    "decision": "A Műveletnapló",
+    "exceptions": {
+      "operationLog.skipReason.movedCopyInUse": "An instruction, so the imperative with its prefix split off: görgesd vissza.",
+      "operationLog.skipReason.movedCopyStays": "An instruction, so the imperative with its prefix split off: görgesd vissza."
+    }
   },
   "root-folder": {
     "chosen": "gyökérmappa",
@@ -3590,6 +3595,9 @@
       "chosen": "kijelölés",
       "accept": ["kijelöl", "kiválaszt", "válassz", "válaszd", "jelöld ki", "jelölj ki"],
       "note": "Windows prose says select for picking a command or option, where macOS says choose: válaszd a **Tulajdonságok** parancsot. Marking files stays kijelölés."
+    },
+    "exceptions": {
+      "errors.write.trashRefused.suggestion.binRefused": "Windows prose: “select Tools > Check” presses a button in the drive's Properties, it doesn't mark files."
     }
   },
   "send": {

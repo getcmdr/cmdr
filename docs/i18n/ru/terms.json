@@ -4622,7 +4622,8 @@
       "fileOperations.delete.symlinkNoticeMany": "«В выделенном» refers to the marked files (the base ruling «выделение»), not to picking a menu row, which is what the windows form «выбрать» covers.",
       "operationLog.dialog.checkedCount": "Items ticked by checkbox in the Operation log’s item tree: list-item choosing like the queue, so «выбранные / выбрано», never «выделенные» (nothing in a pane is marked). «Выбрано: {selectedText} из {selectableText}», like `queue.toolbar.selectedCount`.",
       "fileOperations.rollbackConfirm.bodyUndoByRestoringAttributesSelected": "Items ticked by checkbox in the Operation log’s item tree: list-item choosing like the queue, so «выбранные / выбрано», never «выделенные» (nothing in a pane is marked).",
-      "operationLog.rollback.rollbackableNoticeAttributesBack": "Items ticked by checkbox in the Operation log’s item tree: list-item choosing like the queue, so «выбранные / выбрано», never «выделенные» (nothing in a pane is marked)."
+      "operationLog.rollback.rollbackableNoticeAttributesBack": "Items ticked by checkbox in the Operation log’s item tree: list-item choosing like the queue, so «выбранные / выбрано», never «выделенные» (nothing in a pane is marked).",
+      "errors.write.trashRefused.suggestion.binRefused": "Windows prose: “select Tools > Check” presses a button in the drive's Properties, it doesn't mark files."
     },
     "decision": "Selection: выделение",
     "windows": {

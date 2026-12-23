@@ -143,7 +143,8 @@
     "chosen": "Autoriser",
     "confidence": "high",
     "exceptions": {
-      "servers.refusal.reservedPortRequired": "quotes Synology DSM’s French label for the NFS insecure option verbatim: « Permettre les connexions à partir des ports non privilégiés » (kb.synology.com/fr-fr, file_share_privilege_nfs)"
+      "servers.refusal.reservedPortRequired": "quotes Synology DSM’s French label for the NFS insecure option verbatim: « Permettre les connexions à partir des ports non privilégiés » (kb.synology.com/fr-fr, file_share_privilege_nfs)",
+      "operationLog.skipReason.movedCopyStays": "“Allowed to delete it” is the person's own right on the drive or server, not a grant they give, so the language's word for having a right."
     },
     "forms": "button Autoriser; allow all → Tout autoriser; settings label `Autoriser <objet>` (Autoriser l’IA dans le cloud); conjugated in prose (Autorisez-la dans Réglages > IA); Android’s own dialog button is Autoriser, quoted bare",
     "sources": "macOS Finder (\"Autoriser quand même\"); AOSP SystemUI usb_debugging_allow = Autoriser"
@@ -1227,7 +1228,10 @@
       "settings.indexing.overriddenBadge": "The badge sits inside the Indexation section, so it drops du disque to stay three words: Désactivé avec l'indexation.",
       "settings.indexing.silencedDrives.label": "The prompts ask whether to index a drive; Demandes d'indexation names them without stacking disque.",
       "commands.handler.openTerminalHere.commandPromptNetworkFolder": "Windows-only toast: names a drive the way Windows does (Map network drive), the ruling's windows form.",
-      "errors.eject.timedOut": "Its windows branch keeps the sentence Windows already showed, since only the Linux wording changed."
+      "errors.eject.timedOut": "Its windows branch keeps the sentence Windows already showed, since only the Linux wording changed.",
+      "errors.mutation.trashBinRefused": "Windows-only message: names a drive the way Windows does, the ruling's windows form.",
+      "errors.write.trashRefused.message.binRefused": "Windows-only message: names a drive the way Windows does, the ruling's windows form.",
+      "errors.write.trashRefused.suggestion.binRefused": "Windows-only message: names a drive the way Windows does, the ruling's windows form."
     },
     "forms": "masculine (le disque, ce disque); network drive → disque réseau",
     "sources": "macOS Finder (Disque de démarrage, Disques externes)",
@@ -2465,7 +2469,12 @@
     "chosen": "original",
     "confidence": "high",
     "forms": "the originals → les originaux",
-    "sources": "macOS Finder PE117 (…the original could not be deleted): l’original; catalog (errors.write.destinationNotFound.message.copy, errors.write.deviceDisconnected.sided.destination.copy)"
+    "sources": "macOS Finder PE117 (…the original could not be deleted): l’original; catalog (errors.write.destinationNotFound.message.copy, errors.write.deviceDisconnected.sided.destination.copy)",
+    "exceptions": {
+      "operationLog.skipReason.bothKept": "“Its original place” is the everyday phrase for where it was, not the original file.",
+      "operationLog.skipReason.movedCopyInUse": "“Its original place” is the everyday phrase for where it was, not the original file.",
+      "operationLog.skipReason.movedCopyStays": "“Its original place” is the everyday phrase for where it was, not the original file."
+    }
   },
   "outdated": {
     "accept": ["obsolescence"],
@@ -2873,7 +2882,8 @@
       "ai.secretError.removeBody": "windows branch: Credential Manager’s own button for an entry reads Supprimer",
       "compare.text.row.removed": "A diff's removed line: the line is gone from the text, which French diff tools write supprimé (git fr « supprimées », Double Commander); same word as operationLog.tree.statusRemoved.",
       "compare.text.notice.coarse": "A diff's removed block, paired with « ajouté »: French diff tools write supprimé (git fr); nothing on disk is involved, so the delete/remove line doesn't apply.",
-      "settings.sync.noTrashTarget.description": "“removes files” here deletes them (the sync’s removal), so the delete verb supprimer"
+      "settings.sync.noTrashTarget.description": "“removes files” here deletes them (the sync’s removal), so the delete verb supprimer",
+      "operationLog.skipReason.movedCopyStays": "Cmdr couldn't delete a file, so the delete verb, not taking an entry off a list."
     },
     "forms": "take off a list without deleting anything (a favorite, a folder from indexing, a tag, an attachment)",
     "sources": "catalog (Retirer la pièce jointe)"

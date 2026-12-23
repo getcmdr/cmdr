@@ -121,12 +121,17 @@ function folderRollup(tally: TreeTally): TreeRowStatus | null {
  * and it's every row's accessible description, so a keyboard or screen-reader user
  * hears what a pointer user would hover for. Empty when there's nothing to add.
  */
-export function treeRowTips(row: OperationTreeRow, kind: OpKind): string[] {
+export function treeRowTips(row: OperationTreeRow, kind: OpKind, mayBeDeletedForGood = false): string[] {
   const tips: string[] = []
   if (row.role === 'contents') tips.push(tString('operationLog.tree.comesBackWithFolder'))
   if (row.skipReason !== null) tips.push(skipReasonText(row, row.skipReason, kind))
   else if (row.outcome === 'skipped') tips.push(tString('operationLog.tree.operationSkipped'))
   if (row.outcome === 'failed') tips.push(tString('operationLog.tree.operationUnfinished'))
+  // Windows said it recycled this one and named no place for it (`mayBeDeletedForGood` is the
+  // operation's own reason for offering no undo).
+  if (mayBeDeletedForGood && row.outcome === 'done' && row.role !== 'contents' && row.otherEnd === null) {
+    tips.push(tString('operationLog.tree.mayBeDeletedForGood'))
+  }
   if (row.unexpandable !== null) tips.push(tString(unexpandableNotice(row.unexpandable)))
   if (row.otherEnd !== null) {
     const path = displayPath(row.otherEnd)
@@ -171,6 +176,9 @@ const SKIP_REASON_NOTICES: Record<SkipReason, MessageKey> = {
   failed: 'operationLog.skipReason.failed',
   locked: 'operationLog.skipReason.locked',
   inUse: 'operationLog.skipReason.inUse',
+  movedCopyInUse: 'operationLog.skipReason.movedCopyInUse',
+  movedCopyStays: 'operationLog.skipReason.movedCopyStays',
+  bothKept: 'operationLog.skipReason.bothKept',
   unreadablePath: 'operationLog.skipReason.unreadablePath',
   targetChanged: 'operationLog.skipReason.targetChanged',
   nameRefused: 'operationLog.skipReason.nameRefused',

@@ -39,6 +39,7 @@ import { raiseTrashRefusedToast } from '#lib/file-operations/delete/trash-refuse
 import { offersAskFinder } from '#lib/file-operations/delete/ask-finder.js'
 import AttributesCompleteToastContent from '#lib/file-operations/attributes/AttributesCompleteToastContent.svelte'
 import { attributesCompleteToastId } from '#lib/file-operations/attributes/attributes-undo.js'
+import { raiseMayBeDeletedToast } from '#lib/file-operations/delete/may-be-deleted-toast.js'
 import { maybeShowAlreadyGoneToast } from '#lib/file-operations/delete/already-gone-toast.js'
 import { deleteItemCount } from '#lib/file-operations/delete/delete-dialog-utils.js'
 import { isOperationLogRecording } from '#lib/operation-log/recording.js'
@@ -297,7 +298,7 @@ export function createDialogState(deps: DialogStateDeps) {
   ): void {
     if (op === 'trash' && settledOperationId) {
       // With the operation log off, the trash was never journaled: no Undo, and nothing for Edit > Undo trash.
-      const undoable = isOperationLogRecording()
+      const undoable = isOperationLogRecording() && trashed.canBePutBack
       // A trash that found every item already gone moved nothing: no Undo to remember.
       if (undoable && trashed.itemCount > 0) rememberTrashForUndo(settledOperationId, trashed)
       if (message !== null) {
@@ -342,6 +343,7 @@ export function createDialogState(deps: DialogStateDeps) {
       appearedDuringMove,
       topLevelSkipped,
       refused,
+      mayBeDeleted,
       metadataLeftBehind,
       lockedKept,
       durabilityUnconfirmed,
@@ -408,12 +410,15 @@ export function createDialogState(deps: DialogStateDeps) {
       {
         sourcePaths: props?.sourcePaths ?? [],
         itemCount: filesProcessed,
+        // With an item nobody can find, the operation log can't undo the trash either.
+        canBePutBack: mayBeDeleted === null,
       },
       askFinderAction(props, refused),
     )
     if (plan.outOfReach !== null) addToast(plan.outOfReach, OUT_OF_REACH_TOAST)
     // Last, so it lands newest: the items a delete or trash found already gone.
     maybeShowAlreadyGoneToast(alreadyGone)
+    raiseMayBeDeletedToast(mayBeDeleted)
   }
 
   /** Opens the error dialog, claiming the failure so the corner chip and the

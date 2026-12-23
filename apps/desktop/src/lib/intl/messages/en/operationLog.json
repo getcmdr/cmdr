@@ -257,6 +257,12 @@
     "screenshot": "operation-log-more-pages.png",
     "screenshotNote": "The operation log dialog, pictured here with entries in it. Your string belongs to the item tree on the right: a column header, a row’s status, or the line under the tree that explains the row under the cursor, so this screenshot may not show it."
   },
+  "operationLog.tree.mayBeDeletedForGood": "Windows didn’t say where it put this, so it may be deleted for good. Look in the Recycle Bin.",
+  "@operationLog.tree.mayBeDeletedForGood": {
+    "description": "Under the item tree of a move to the Recycle Bin, for the row under the cursor, and read by screen readers: this is one of the items Windows reported as done without saying where in the bin it is. Only Windows shows it.",
+    "screenshot": "operation-log-more-pages.png",
+    "screenshotNote": "The operation log dialog, pictured here with entries in it. Your string belongs to the item tree on the right: a column header, a row’s status, or the line under the tree that explains the row under the cursor, so this screenshot may not show it."
+  },
   "operationLog.tree.backfilling": "Reading this operation’s items…",
   "@operationLog.tree.backfilling": {
     "description": "Shown in the Operation log’s item tree, in place of the rows, while Cmdr prepares an older operation’s items for the first time. A progress bar joins it when that takes long. The apostrophe is a curly typographic apostrophe (U+2019).",
@@ -453,6 +459,24 @@
   "operationLog.skipReason.inUse": "This was in use, maybe by another app, so Cmdr left it.",
   "@operationLog.skipReason.inUse": {
     "description": "Why a rollback skipped one item: something else was using it (another app had it open, or the server or system was still busy with it), and still was after Cmdr tried several times. Cmdr can’t tell who, hence “maybe”. Rolling back the rest later tries it again. Shown under the item tree for the row under the cursor, and read by screen readers.",
+    "screenshot": "operation-log-more-pages.png",
+    "screenshotNote": "The operation log dialog, pictured here with entries in it. Your string is the line under the item tree that explains why a rollback skipped the row under the cursor, so this screenshot may not show it."
+  },
+  "operationLog.skipReason.movedCopyInUse": "This is back in its original place, but the moved copy was in use, so it’s still there too. Close the app that’s using it, then roll back the rest.",
+  "@operationLog.skipReason.movedCopyInUse": {
+    "description": "Why a rollback of a move held one item back: Cmdr copied the file back to where it was moved from, but couldn't delete the copy at the place it had been moved to, because something was using it. So the file is in both places. “Roll back the rest” is the button that finishes it (operationLog.dialog.rollBackRest). Shown under the item tree for the row under the cursor, and read by screen readers; the row also shows where the other copy is.",
+    "screenshot": "operation-log-more-pages.png",
+    "screenshotNote": "The operation log dialog, pictured here with entries in it. Your string is the line under the item tree that explains why a rollback skipped the row under the cursor, so this screenshot may not show it."
+  },
+  "operationLog.skipReason.movedCopyStays": "This is back in its original place, but Cmdr couldn’t remove the moved copy, so it’s still there too. Check that you’re allowed to delete it, then roll back the rest.",
+  "@operationLog.skipReason.movedCopyStays": {
+    "description": "Like operationLog.skipReason.movedCopyInUse, when the copy couldn't be deleted for another reason, mostly missing permission on the drive or server. Shown under the item tree for the row under the cursor, and read by screen readers; the row also shows where the other copy is.",
+    "screenshot": "operation-log-more-pages.png",
+    "screenshotNote": "The operation log dialog, pictured here with entries in it. Your string is the line under the item tree that explains why a rollback skipped the row under the cursor, so this screenshot may not show it."
+  },
+  "operationLog.skipReason.bothKept": "This is back in its original place, and the moved copy is still there too. One of them has changed since, or Cmdr couldn’t check, so it kept both. Delete the one you don’t need.",
+  "@operationLog.skipReason.bothKept": {
+    "description": "Why a later rollback of a move still left an item in both places: an earlier rollback brought the file back and couldn't delete the moved copy. Before deleting it now, Cmdr checks that both files are still the same as then. One was edited or replaced, or it couldn't be checked, so Cmdr deleted neither. Shown under the item tree for the row under the cursor, and read by screen readers; the row also shows where the other copy is.",
     "screenshot": "operation-log-more-pages.png",
     "screenshotNote": "The operation log dialog, pictured here with entries in it. Your string is the line under the item tree that explains why a rollback skipped the row under the cursor, so this screenshot may not show it."
   },
@@ -811,6 +835,12 @@
   "operationLog.rollback.refusalTrashLocationUnknown": "{platform, select, windows {Windows didn’t say where in the Recycle Bin these items went, so Cmdr can’t put them back. You can still restore them from the Recycle Bin yourself.} other {The system didn’t say where in the trash these items went, so Cmdr can’t put them back. You can still restore them from the trash yourself.}}",
   "@operationLog.rollback.refusalTrashLocationUnknown": {
     "description": "Shown on a row of the Operation log for a move-to-trash operation whose items Cmdr can’t restore: the operating system (mostly Linux) didn’t report where in the trash each item landed, so Cmdr has no location to move them back from. The items are still in the system trash, and the person can restore them there with their desktop’s own trash window. Apostrophes are curly typographic apostrophes (U+2019).",
+    "screenshot": "operation-log-more-pages.png",
+    "screenshotNote": "The operation log dialog, pictured here with entries in it. Your string belongs to one of its other states (loading, empty, or a load error), which render in this same dialog in place of the list."
+  },
+  "operationLog.rollback.refusalMayBeDeletedForGood": "Windows didn’t say where it put some of these items, so they may be deleted for good and Cmdr can’t put them back. Look in the Recycle Bin.",
+  "@operationLog.rollback.refusalMayBeDeletedForGood": {
+    "description": "Shown on a row of the Operation log for a move to the Recycle Bin that Cmdr can't undo: Windows reported some items as done without saying where in the bin they are, so they may be in the bin or deleted for good. Only Windows shows it.",
     "screenshot": "operation-log-more-pages.png",
     "screenshotNote": "The operation log dialog, pictured here with entries in it. Your string belongs to one of its other states (loading, empty, or a load error), which render in this same dialog in place of the list."
   },

@@ -152,6 +152,10 @@
   "@operationLog.tree.otherEndTo": {
     "sourceHash": "ea4bf38"
   },
+  "operationLog.tree.mayBeDeletedForGood": "Система Windows не повідомила, куди потрапив цей елемент. Можливо, його видалено остаточно. Подивіться в Кошику.",
+  "@operationLog.tree.mayBeDeletedForGood": {
+    "sourceHash": "fd27422"
+  },
   "operationLog.tree.backfilling": "Читання елементів цієї операції…",
   "@operationLog.tree.backfilling": {
     "sourceHash": "45f623f"
@@ -267,6 +271,18 @@
   "operationLog.skipReason.inUse": "Цей елемент щось використовувало, можливо, інша програма, тож Cmdr його залишив.",
   "@operationLog.skipReason.inUse": {
     "sourceHash": "1840a6f"
+  },
+  "operationLog.skipReason.movedCopyInUse": "Цей елемент знову на початковому місці, але переміщену копію щось використовувало, тож вона теж лишилася. Закрийте програму, яка її використовує, і відкотіть решту.",
+  "@operationLog.skipReason.movedCopyInUse": {
+    "sourceHash": "70c1adf"
+  },
+  "operationLog.skipReason.movedCopyStays": "Цей елемент знову на початковому місці, але Cmdr не вдалося прибрати переміщену копію, тож вона теж лишилася. Перевірте, чи дозволено вам її видаляти, і відкотіть решту.",
+  "@operationLog.skipReason.movedCopyStays": {
+    "sourceHash": "e61173a"
+  },
+  "operationLog.skipReason.bothKept": "Цей елемент знову на початковому місці, і переміщена копія теж лишилася. Щось із них відтоді змінилося, або Cmdr не зміг це перевірити, тож залишив обидва файли. Видаліть той, який вам не потрібен.",
+  "@operationLog.skipReason.bothKept": {
+    "sourceHash": "7afd3cf"
   },
   "operationLog.skipReason.unreadablePath": "Cmdr не вдалося точно визначити за журналом операцій, де розташований цей елемент, тож Cmdr залишив його як є.",
   "@operationLog.skipReason.unreadablePath": {
@@ -479,6 +495,10 @@
   "operationLog.rollback.refusalTrashLocationUnknown": "{platform, select, windows {Система Windows не повідомила, куди саме у Кошику потрапили ці елементи, тож Cmdr не може повернути їх назад. Але ви можете самостійно відновити їх із Кошика.} other {Система не повідомила, куди саме у Смітнику потрапили ці елементи, тож Cmdr не може повернути їх назад. Але ви можете самостійно відновити їх зі Смітника.}}",
   "@operationLog.rollback.refusalTrashLocationUnknown": {
     "sourceHash": "aaeec90"
+  },
+  "operationLog.rollback.refusalMayBeDeletedForGood": "Система Windows не повідомила, куди потрапили деякі з цих елементів. Можливо, їх видалено остаточно, і Cmdr не може повернути їх назад. Подивіться в Кошику.",
+  "@operationLog.rollback.refusalMayBeDeletedForGood": {
+    "sourceHash": "b1c56b7"
   },
   "operationLog.rollback.refusalVolumeUnavailable": "Підʼєднайте диск, який використовувала ця операція, а потім спробуйте ще раз.",
   "@operationLog.rollback.refusalVolumeUnavailable": {

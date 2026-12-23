@@ -27,6 +27,7 @@ import type {
   MountedVolumeAction,
   StagedLeftovers,
   TrashRefusalKind,
+  TrashRefusedReason,
 } from '#lib/ipc/bindings.js'
 import { fdaIsMissing } from '#lib/onboarding/fda-status.svelte.js'
 import type { ProgressAtStop } from '#lib/tauri-commands/index.js'
@@ -383,10 +384,15 @@ export function getErrorDisplayMeta(error: WriteOperationError): ErrorDisplayMet
   // The kept files don't change why it stopped, so the cause decides.
   if (error.type === 'new_files_kept') return getErrorDisplayMeta(error.cause)
   if (error.type === 'folder_stayed' && !error.holdsItems) return getErrorDisplayMeta(error.cause)
-  // Another app holds the items open (Windows): closing them there lets the same trash
-  // through, the same way out as `file_in_use`.
-  if (error.type === 'trash_refused' && error.reason === 'inUse') return errorDisplayMetaMap.file_in_use
+  if (error.type === 'trash_refused' && fixedElsewhere(error.reason)) return errorDisplayMetaMap.file_in_use
   return errorDisplayMetaMap[error.type]
+}
+
+/** Windows' refusals with a fix made elsewhere, after which the same trash goes through, the same
+ *  way out as `file_in_use`: closing the item in the app that holds it, raising the bin's limit,
+ *  or emptying a damaged bin. */
+function fixedElsewhere(reason: TrashRefusalKind): boolean {
+  return reason === 'inUse' || reason === 'pastBinLimit' || reason === 'binRefused'
 }
 
 /**
@@ -609,8 +615,18 @@ export function mayBeAPermissionGrantAway(reason: TrashRefusalKind): boolean {
   return reason === 'notPermitted' || reason === 'noTrashForVolume'
 }
 
+/** Each reason a trash was refused for, with its count, the strongest first. */
+export function trashRefusedReasons(refused: {
+  reason: TrashRefusalKind
+  itemCount: number
+  byReason?: TrashRefusedReason[]
+}): TrashRefusedReason[] {
+  const { reason, itemCount, byReason } = refused
+  return byReason !== undefined && byReason.length > 0 ? byReason : [{ reason, itemCount }]
+}
+
 /**
- * The sentence naming how many items the OS turned down, and why.
+ * The sentence naming how many items the OS turned down for one reason.
  *
  * Two surfaces share it: the error dialog for a batch where NOTHING went, and
  * the toast beside a batch that took some items and had to leave the rest
@@ -631,11 +647,12 @@ function liveShortcut(commandId: 'file.deletePermanently' | 'file.rename'): stri
   return shortcutAsText(commandId, 'errorMessage')
 }
 
-/** A refused trash's advice; the four reasons that offer deleting permanently name its live key. */
+/** A refused trash's advice; the five reasons that offer deleting permanently name its live key. */
 function trashRefusedSuggestion(reason: TrashRefusalKind): string {
   if (
     reason !== 'trashNotWritable' &&
     reason !== 'noTrashForVolume' &&
+    reason !== 'pastBinLimit' &&
     reason !== 'nameNotRecyclable' &&
     reason !== 'cloudDriveRefused'
   ) {
@@ -655,7 +672,16 @@ function trashRefusedSuggestion(reason: TrashRefusalKind): string {
  * "Technical details" that held the only useful part.
  */
 function trashRefusedMessage(error: Extract<WriteOperationError, { type: 'trash_refused' }>): FriendlyErrorMessage {
-  const suggestion = trashRefusedSuggestion(error.reason)
+  const reasons = trashRefusedReasons(error)
+  const [strongest, ...others] = reasons.map(({ reason, itemCount }) => ({
+    kept: trashRefusedCountSentence(reason, itemCount),
+    advice: trashRefusedSuggestion(reason),
+  }))
+  // Several reasons in one batch: each keeps its own advice right behind it, since "close
+  // them" and "raise the limit" are about different items. The strongest one's comes last, in
+  // the dialog's own place for advice.
+  const message = joinSentences([...others.flatMap(({ kept, advice }) => [kept, advice]), strongest.kept])
+  const suggestion = strongest.advice
   // ❗ `onlineOnly` overrides the reason. An evicted cloud file refuses as 513
   // (`notPermitted`) as readily as 3328 (`noTrashForVolume`), so the reason can't
   // tell the two apart, and sending someone to System Settings to grant Full Disk
@@ -666,7 +692,7 @@ function trashRefusedMessage(error: Extract<WriteOperationError, { type: 'trash_
     hasCapability('fullDiskAccess') && fdaIsMissing() && !error.onlineOnly && mayBeAPermissionGrantAway(error.reason)
   return {
     title: w('trashRefused.title'),
-    message: trashRefusedCountSentence(error.reason, error.itemCount),
+    message,
     suggestion: offerGrant ? `${suggestion} ${w('trashRefused.suggestion.noFullDiskAccess')}` : suggestion,
   }
 }

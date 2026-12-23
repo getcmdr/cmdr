@@ -19,8 +19,8 @@ Per catalog area, each renderable key is one of these:
 
 Coverage is PARTIAL by design. Uncoupled keys are expected, not bugs.
 
-**Total: 4889 / 7429 keys have a screenshot (66%):** 2416 direct (33%), 2198 representative (30%), and 275 not shown
-(4%). 2301 remain uncoupled, and 239 are native surfaces a webview capture cannot reach.
+**Total: 4907 / 7449 keys have a screenshot (66%):** 2416 direct (32%), 2216 representative (30%), and 275 not shown
+(4%). 2303 remain uncoupled, and 239 are native surfaces a webview capture cannot reach.
 
 | Area            | Direct | Representative | Not shown | Uncoupled | Native | Total | Any % |
 | --------------- | -----: | -------------: | --------: | --------: | -----: | ----: | ----: |
@@ -28,7 +28,7 @@ Coverage is PARTIAL by design. Uncoupled keys are expected, not bugs.
 | activity        |      0 |              0 |         0 |        57 |      0 |    57 |    0% |
 | adb             |      3 |              0 |         0 |        19 |      0 |    22 |   14% |
 | ai              |      1 |            177 |         0 |         0 |      0 |   178 |  100% |
-| askCmdr         |    176 |            364 |         7 |        53 |      0 |   600 |   91% |
+| askCmdr         |    176 |            366 |         7 |        53 |      0 |   602 |   91% |
 | commandPalette  |      3 |              2 |         0 |         2 |      0 |     7 |   71% |
 | commands        |    269 |              5 |        32 |       104 |      0 |   410 |   75% |
 | common          |      8 |              1 |         1 |         9 |      0 |    19 |   53% |
@@ -36,10 +36,10 @@ Coverage is PARTIAL by design. Uncoupled keys are expected, not bugs.
 | crashReporter   |     12 |             12 |         0 |         0 |      0 |    24 |  100% |
 | downloads       |      7 |              6 |         2 |        21 |      0 |    36 |   42% |
 | errorReporter   |     12 |              0 |         4 |        43 |      0 |    59 |   27% |
-| errors          |    237 |            589 |         0 |         0 |      0 |   826 |  100% |
+| errors          |    237 |            600 |         0 |         0 |      0 |   837 |  100% |
 | feedback        |      8 |              6 |         0 |         2 |      0 |    16 |   88% |
 | fileExplorer    |    189 |             70 |        12 |       437 |      0 |   708 |   38% |
-| fileOperations  |    182 |            135 |        10 |       183 |      0 |   510 |   64% |
+| fileOperations  |    182 |            135 |        10 |       185 |      0 |   512 |   64% |
 | goToPath        |      5 |              7 |         0 |         2 |      0 |    14 |   86% |
 | indexing        |     39 |             13 |         0 |        17 |      0 |    69 |   75% |
 | licensing       |     53 |             36 |         1 |        26 |      0 |   116 |   78% |
@@ -50,7 +50,7 @@ Coverage is PARTIAL by design. Uncoupled keys are expected, not bugs.
 | multiRename     |     78 |              0 |        12 |       147 |      0 |   237 |   38% |
 | notifications   |      0 |              0 |         0 |         1 |      0 |     1 |    0% |
 | onboarding      |     81 |             66 |        12 |        25 |      0 |   184 |   86% |
-| operationLog    |     31 |             95 |         0 |         0 |      0 |   126 |  100% |
+| operationLog    |     31 |            100 |         0 |         0 |      0 |   131 |  100% |
 | queryUi         |     36 |            130 |         0 |         0 |      0 |   166 |  100% |
 | queue           |     22 |             23 |         1 |         5 |      0 |    51 |   90% |
 | search          |      8 |             56 |         0 |         0 |      0 |    64 |  100% |

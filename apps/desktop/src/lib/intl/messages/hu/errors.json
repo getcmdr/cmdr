@@ -1841,6 +1841,14 @@
   "@errors.write.trashRefused.message.nameNotRecyclable": {
     "sourceHash": "c67a5c2"
   },
+  "errors.write.trashRefused.message.pastBinLimit": "{count, plural, one {# elem túl nagy a Lomtárhoz, ezért a helyén maradt.} other {# elem túl nagy a Lomtárhoz, ezért a helyükön maradtak.}}",
+  "@errors.write.trashRefused.message.pastBinLimit": {
+    "sourceHash": "a0423e7"
+  },
+  "errors.write.trashRefused.message.binRefused": "{count, plural, one {A meghajtó Lomtára nem fogadott be # elemet, ezért a Cmdr a helyén hagyta.} other {A meghajtó Lomtára nem fogadott be # elemet, ezért a Cmdr a helyükön hagyta őket.}}",
+  "@errors.write.trashRefused.message.binRefused": {
+    "sourceHash": "35af99e"
+  },
   "errors.write.trashRefused.message.inUse": "{count, plural, one {Egy másik appban meg van nyitva # elem, ezért a helyén maradt.} other {Egy másik appban meg van nyitva # elem, ezért a helyükön maradtak.}}",
   "@errors.write.trashRefused.message.inUse": {
     "sourceHash": "4768e4e"
@@ -1888,6 +1896,18 @@
   "errors.write.trashRefused.suggestion.nameNotRecyclableWithoutKey": "A Windows összetéveszti valami mással az olyan nevet, amely pontra vagy szóközre végződik, vagy foglalt, például „aux”. Előbb nevezd át az elemeket, vagy töröld őket a Végleges törlés paranccsal.",
   "@errors.write.trashRefused.suggestion.nameNotRecyclableWithoutKey": {
     "sourceHash": "718552f"
+  },
+  "errors.write.trashRefused.suggestion.pastBinLimitWithKey": "Emeld meg a korlátot a Lomtár tulajdonságainál, aztán próbáld újra. Vagy töröld az elemeket véglegesen ezzel: {deletePermanentlyKey}.",
+  "@errors.write.trashRefused.suggestion.pastBinLimitWithKey": {
+    "sourceHash": "d97136c"
+  },
+  "errors.write.trashRefused.suggestion.pastBinLimitWithoutKey": "Emeld meg a korlátot a Lomtár tulajdonságainál, aztán próbáld újra. Vagy töröld az elemeket a Végleges törlés paranccsal.",
+  "@errors.write.trashRefused.suggestion.pastBinLimitWithoutKey": {
+    "sourceHash": "d0e2878"
+  },
+  "errors.write.trashRefused.suggestion.binRefused": "Lehet, hogy sérült a Lomtár. Ürítsd ki a Windowsban, aztán próbáld újra. Ha ez nem segít, ellenőrizd a meghajtót: nyisd meg a tulajdonságait, majd válaszd az Eszközök > Ellenőrzés gombot. Ha mappáról van szó, lehet, hogy valami meg van nyitva belőle egy másik appban.",
+  "@errors.write.trashRefused.suggestion.binRefused": {
+    "sourceHash": "2eb2d77"
   },
   "errors.write.trashRefused.message.cloudDriveRefused": "{count, plural, one {A felhőtárhelyed nem engedte, hogy a Cmdr a Kukába helyezzen # elemet.} other {A felhőtárhelyed nem engedte, hogy a Cmdr a Kukába helyezzen # elemet.}}",
   "@errors.write.trashRefused.message.cloudDriveRefused": {
@@ -2565,6 +2585,22 @@
   "@errors.write.originalsKeptAside.replaceInterrupted.suggestion.many": {
     "sourceHash": "0ffe4b0"
   },
+  "errors.write.originalsKeptAside.inUse.message.one": "Az eredeti fájlod használatban volt, talán egy másik app használta, ezért a Cmdr nem tudta visszatenni ide: {path}. Biztonságban van itt: {keptAt}.",
+  "@errors.write.originalsKeptAside.inUse.message.one": {
+    "sourceHash": "ca7f026"
+  },
+  "errors.write.originalsKeptAside.inUse.message.many": "{count, plural, one {# eredeti fájlod használatban volt, talán egy másik app használta, ezért a Cmdr nem tudta visszaállítani a nevét. Biztonságban van; az alábbi technikai részletek megmutatják, hol.} other {# eredeti fájlod használatban volt, talán egy másik app használta őket, ezért a Cmdr nem tudta visszaállítani a nevüket. Biztonságban vannak; az alábbi technikai részletek mindegyiket felsorolják.}}",
+  "@errors.write.originalsKeptAside.inUse.message.many": {
+    "sourceHash": "01dd932"
+  },
+  "errors.write.originalsKeptAside.inUse.suggestion.one": "Zárd be az appot, amelyik használja. A Cmdr magától visszateszi a fájlodat, legkésőbb a következő indulásakor. Ha most ellenőriznéd, nyisd meg: {keptAt}.",
+  "@errors.write.originalsKeptAside.inUse.suggestion.one": {
+    "sourceHash": "a804083"
+  },
+  "errors.write.originalsKeptAside.inUse.suggestion.many": "Zárd be az appot, amelyik használja őket. A Cmdr magától visszateszi a fájljaidat, legkésőbb a következő indulásakor. Ha most ellenőriznéd őket, az alábbi technikai részletekben látod, melyik fájl hol van.",
+  "@errors.write.originalsKeptAside.inUse.suggestion.many": {
+    "sourceHash": "095b03c"
+  },
   "errors.write.sourceNotRemoved.title": "A másolat célba ért, de az eredeti a helyén maradt",
   "@errors.write.sourceNotRemoved.title": {
     "sourceHash": "ac5a888"
@@ -2856,6 +2892,14 @@
   "errors.mutation.trashRefused": "{platform, select, macos {A macOS nem engedte ezt a Kukába helyezni.} windows {A Windows nem engedte ezt a Lomtárba helyezni.} other {A Cmdr nem tudta ezt a Kukába helyezni.}}",
   "@errors.mutation.trashRefused": {
     "sourceHash": "7ad59d2"
+  },
+  "errors.mutation.trashPastBinLimit": "Ez túl nagy a Lomtárhoz, ezért a helyén maradt. Emeld meg a korlátot a Lomtár tulajdonságainál, vagy töröld véglegesen.",
+  "@errors.mutation.trashPastBinLimit": {
+    "sourceHash": "e223b31"
+  },
+  "errors.mutation.trashBinRefused": "A meghajtó Lomtára ezt nem fogadta be, ezért a Cmdr a helyén hagyta. Lehet, hogy sérült a Lomtár: ürítsd ki a Windowsban, aztán próbáld újra.",
+  "@errors.mutation.trashBinRefused": {
+    "sourceHash": "72f3ad6"
   },
   "errors.serverRequest.unreachable": "A Cmdr nem érte el a szerverét. Ellenőrizd az internetkapcsolatot, és próbáld újra.",
   "@errors.serverRequest.unreachable": {

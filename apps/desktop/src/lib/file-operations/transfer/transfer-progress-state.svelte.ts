@@ -147,6 +147,7 @@ function completionPayload(event: WriteCompleteEvent): TransferCompletePayload {
     appearedDuringMove: event.appearedDuringMove ?? null,
     topLevelSkipped: event.topLevelSkipped ?? null,
     refused: event.refused ?? null,
+    mayBeDeleted: event.mayBeDeleted ?? null,
     metadataLeftBehind: event.metadataLeftBehind ?? null,
     lockedKept: event.lockedKept ?? null,
     durabilityUnconfirmed: event.durabilityUnconfirmed ?? null,

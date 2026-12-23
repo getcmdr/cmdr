@@ -95,6 +95,10 @@
   "@fileOperations.trash.undoPartlyGone": {
     "sourceHash": "acece5b"
   },
+  "fileOperations.trash.mayBeGone": "{count, plural, one {Windows no indicó dónde puso {names}, así que puede que se haya eliminado permanentemente. Mira en la Papelera de reciclaje.} many {Windows no indicó dónde puso {names}, así que puede que se hayan eliminado permanentemente. Mira en la Papelera de reciclaje.} other {Windows no indicó dónde puso {names}, así que puede que se hayan eliminado permanentemente. Mira en la Papelera de reciclaje.}}",
+  "@fileOperations.trash.mayBeGone": {
+    "sourceHash": "a97eeb1"
+  },
   "fileOperations.trash.noTrashHere": "{platform, select, windows {Esta unidad no tiene Papelera de reciclaje.} other {Esta unidad no tiene papelera.}}",
   "@fileOperations.trash.noTrashHere": {
     "sourceHash": "cff83da"
@@ -1405,6 +1409,10 @@
   "fileOperations.cancelRollback.recoveredOriginal": "Cmdr ha conservado el original de “{path}” en “{keptAt}”.",
   "@fileOperations.cancelRollback.recoveredOriginal": {
     "sourceHash": "f0df327"
+  },
+  "fileOperations.cancelRollback.recoveredOriginalInUse": "El original de “{path}” estaba en uso, quizá por otra app, así que Cmdr lo conservó en “{keptAt}”. Cmdr lo devuelve a su lugar por sí solo, como muy tarde la próxima vez que se inicie.",
+  "@fileOperations.cancelRollback.recoveredOriginalInUse": {
+    "sourceHash": "dff7b99"
   },
   "fileOperations.cancelRollback.reason.drift.named": "{name} se ha quedado como está: ha cambiado después de que Cmdr terminara de escribir ahí.",
   "@fileOperations.cancelRollback.reason.drift.named": {

@@ -2445,6 +2445,25 @@
     "screenshot": "ask-cmdr-chat.png",
     "screenshotNote": "A line in the Ask Cmdr thread, under a reply like the one pictured here, saying how a rename went and offering to undo it. This screenshot doesn’t show that line."
   },
+  "askCmdr.renameUndo.skipReason.bothNames.named": "{name} is there under both names now. Delete the one you don’t need.",
+  "@askCmdr.renameUndo.skipReason.bothNames.named": {
+    "description": "One line of a partial undo result in the Ask Cmdr chat thread, for renamed items (files or folders) on a server where a rename copies the file and then removes the old one: Cmdr put the old name back, but the item under the new name is still there too, because it was in use, couldn't be deleted, or changed since. This version is for exactly ONE item, so the line names it. Sentence case; the apostrophe is U+2019.",
+    "placeholders": {
+      "name": "The file’s or folder’s own name, e.g. invoice-2026.pdf. Never translate it: it is the real name on disk."
+    },
+    "screenshot": "ask-cmdr-chat.png",
+    "screenshotNote": "A line in the Ask Cmdr thread, under a reply like the one pictured here, saying how a rename went and offering to undo it. This screenshot doesn’t show that line."
+  },
+  "askCmdr.renameUndo.skipReason.bothNames.counted": "{count, plural, one {{countText} item is there under both names now. Delete the one you don’t need.} other {{countText} items are there under both names now. Delete the ones you don’t need.}}",
+  "@askCmdr.renameUndo.skipReason.bothNames.counted": {
+    "description": "One line of a partial undo result in the Ask Cmdr chat thread, for renamed items (files or folders) on a server where a rename copies the file and then removes the old one: Cmdr put the old name back, but the item under the new name is still there too, because it was in use, couldn't be deleted, or changed since. This version is for two or more items, so the line counts them. Sentence case; the apostrophe is U+2019.",
+    "placeholders": {
+      "countText": "How many items this reason applies to, ready to drop into the sentence (e.g. 1,234). Two or more in English, but keep the one branch: languages like Russian use their “one” form for 21, 101, and so on.",
+      "count": "The same number of items (decides whether the noun is singular or plural)."
+    },
+    "screenshot": "ask-cmdr-chat.png",
+    "screenshotNote": "A line in the Ask Cmdr thread, under a reply like the one pictured here, saying how a rename went and offering to undo it. This screenshot doesn’t show that line."
+  },
   "askCmdr.renameUndo.refusedBatches": "Cmdr couldn’t undo {countText} {count, plural, one {batch} other {batches}}. The operation log has the details.",
   "@askCmdr.renameUndo.refusedBatches": {
     "description": "Extra line of a partial undo result, shown when whole batches could not be reversed at all (already undone, or a drive they need is disconnected). 'The operation log' is Cmdr's history of file changes; use whatever your locale calls that feature. A 'batch' is one reviewed group of renames the user approved. Sentence case; the apostrophe is U+2019.",

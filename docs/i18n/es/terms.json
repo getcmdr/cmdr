@@ -2727,7 +2727,8 @@
       "compare.text.row.removed": "A diff status word: the line is gone from the right file's text, not taken out of a list, so eliminado (as git es and the sibling operationLog.tree.statusRemoved Eliminado); Quitado reads as a list edit.",
       "compare.text.notice.coarse": "Same diff sense as compare.text.row.removed: a block of deleted lines, un bloque eliminado.",
       "askCmdr.tool.trashItems.done": "Removing FILES to the trash, not a list edit: eliminación, as the delete verb (forms: removing files is eliminar).",
-      "askCmdr.tool.trashItems.tried": "Removing FILES to the trash, not a list edit: eliminar (forms: removing files is eliminar)."
+      "askCmdr.tool.trashItems.tried": "Removing FILES to the trash, not a list edit: eliminar (forms: removing files is eliminar).",
+      "operationLog.skipReason.movedCopyStays": "Cmdr couldn't delete a file, so the delete verb, not taking an entry off a list."
     },
     "avoid": [
       {

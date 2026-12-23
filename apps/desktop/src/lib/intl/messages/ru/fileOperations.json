@@ -96,6 +96,10 @@
   "@fileOperations.trash.undoPartlyGone": {
     "sourceHash": "acece5b"
   },
+  "fileOperations.trash.mayBeGone": "{count, plural, =1 {Система Windows не сообщила, куда попал объект: {names}. Возможно, он удален безвозвратно. Посмотрите в Корзине.} one {Система Windows не сообщила, куда попали объекты: {names}. Возможно, они удалены безвозвратно. Посмотрите в Корзине.} few {Система Windows не сообщила, куда попали объекты: {names}. Возможно, они удалены безвозвратно. Посмотрите в Корзине.} many {Система Windows не сообщила, куда попали объекты: {names}. Возможно, они удалены безвозвратно. Посмотрите в Корзине.} other {Система Windows не сообщила, куда попали объекты: {names}. Возможно, они удалены безвозвратно. Посмотрите в Корзине.}}",
+  "@fileOperations.trash.mayBeGone": {
+    "sourceHash": "a97eeb1"
+  },
   "fileOperations.trash.noTrashHere": "{platform, select, windows {На этом диске нет Корзины.} other {На этом диске нет Корзины.}}",
   "@fileOperations.trash.noTrashHere": {
     "sourceHash": "cff83da"
@@ -1404,6 +1408,10 @@
   "fileOperations.cancelRollback.recoveredOriginal": "Cmdr сохранил оригинал из {path} как {keptAt}.",
   "@fileOperations.cancelRollback.recoveredOriginal": {
     "sourceHash": "f0df327"
+  },
+  "fileOperations.cancelRollback.recoveredOriginalInUse": "Оригинал из {path} использовался, возможно, другим приложением, поэтому Cmdr сохранил его как {keptAt}. Cmdr сам вернет его на место, самое позднее при следующем запуске.",
+  "@fileOperations.cancelRollback.recoveredOriginalInUse": {
+    "sourceHash": "dff7b99"
   },
   "fileOperations.cancelRollback.reason.drift.named": "Оставлено как есть: {name}. Объект изменился после того, как Cmdr его записал.",
   "@fileOperations.cancelRollback.reason.drift.named": {

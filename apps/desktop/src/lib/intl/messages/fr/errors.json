@@ -1841,6 +1841,14 @@
   "@errors.write.trashRefused.message.nameNotRecyclable": {
     "sourceHash": "c67a5c2"
   },
+  "errors.write.trashRefused.message.pastBinLimit": "{count, plural, one {# élément est trop volumineux pour la Corbeille, donc cet élément est resté à sa place.} many {# éléments sont trop volumineux pour la Corbeille, donc ces éléments sont restés à leur place.} other {# éléments sont trop volumineux pour la Corbeille, donc ces éléments sont restés à leur place.}}",
+  "@errors.write.trashRefused.message.pastBinLimit": {
+    "sourceHash": "a0423e7"
+  },
+  "errors.write.trashRefused.message.binRefused": "{count, plural, one {La Corbeille de ce lecteur n’a pas accepté # élément, donc Cmdr l’a laissé à sa place.} many {La Corbeille de ce lecteur n’a pas accepté # éléments, donc Cmdr les a laissés à leur place.} other {La Corbeille de ce lecteur n’a pas accepté # éléments, donc Cmdr les a laissés à leur place.}}",
+  "@errors.write.trashRefused.message.binRefused": {
+    "sourceHash": "35af99e"
+  },
   "errors.write.trashRefused.message.inUse": "{count, plural, one {Une autre app garde # élément ouvert, donc cet élément est resté à sa place.} many {Une autre app garde # éléments ouverts, donc ces éléments sont restés à leur place.} other {Une autre app garde # éléments ouverts, donc ces éléments sont restés à leur place.}}",
   "@errors.write.trashRefused.message.inUse": {
     "sourceHash": "4768e4e"
@@ -1888,6 +1896,18 @@
   "errors.write.trashRefused.suggestion.nameNotRecyclableWithoutKey": "Windows confond avec autre chose un nom qui se termine par un point ou un espace, ou un nom réservé comme « aux ». Renommez d’abord les éléments, ou supprimez-les avec la commande « Supprimer définitivement ».",
   "@errors.write.trashRefused.suggestion.nameNotRecyclableWithoutKey": {
     "sourceHash": "718552f"
+  },
+  "errors.write.trashRefused.suggestion.pastBinLimitWithKey": "Augmentez la limite dans les Propriétés de la Corbeille, puis réessayez. Ou supprimez les éléments définitivement avec {deletePermanentlyKey}.",
+  "@errors.write.trashRefused.suggestion.pastBinLimitWithKey": {
+    "sourceHash": "d97136c"
+  },
+  "errors.write.trashRefused.suggestion.pastBinLimitWithoutKey": "Augmentez la limite dans les Propriétés de la Corbeille, puis réessayez. Ou supprimez les éléments avec la commande « Supprimer définitivement ».",
+  "@errors.write.trashRefused.suggestion.pastBinLimitWithoutKey": {
+    "sourceHash": "d0e2878"
+  },
+  "errors.write.trashRefused.suggestion.binRefused": "La Corbeille est peut-être endommagée. Videz-la dans Windows, puis réessayez. Si cela ne suffit pas, vérifiez le lecteur : ouvrez ses Propriétés, puis sélectionnez Outils > Vérifier. S’il s’agit d’un dossier, un élément à l’intérieur est peut-être ouvert dans une autre app.",
+  "@errors.write.trashRefused.suggestion.binRefused": {
+    "sourceHash": "2eb2d77"
   },
   "errors.write.trashRefused.message.cloudDriveRefused": "{count, plural, one {Votre service cloud n’a pas laissé Cmdr placer # élément dans la corbeille.} many {Votre service cloud n’a pas laissé Cmdr placer # éléments dans la corbeille.} other {Votre service cloud n’a pas laissé Cmdr placer # éléments dans la corbeille.}}",
   "@errors.write.trashRefused.message.cloudDriveRefused": {
@@ -2565,6 +2585,22 @@
   "@errors.write.originalsKeptAside.replaceInterrupted.suggestion.many": {
     "sourceHash": "0ffe4b0"
   },
+  "errors.write.originalsKeptAside.inUse.message.one": "Votre fichier original était utilisé, peut-être par une autre app, donc Cmdr n’a pas pu le remettre dans {path}. Il est en sécurité dans {keptAt}.",
+  "@errors.write.originalsKeptAside.inUse.message.one": {
+    "sourceHash": "ca7f026"
+  },
+  "errors.write.originalsKeptAside.inUse.message.many": "{count, plural, one {# de vos fichiers originaux était utilisé, peut-être par une autre app, donc Cmdr n’a pas pu le remettre sous son nom. Il est en sécurité ; les détails techniques ci-dessous indiquent où il se trouve.} many {# de vos fichiers originaux étaient utilisés, peut-être par une autre app, donc Cmdr n’a pas pu les remettre sous leurs noms. Ils sont en sécurité ; les détails techniques ci-dessous les listent tous.} other {# de vos fichiers originaux étaient utilisés, peut-être par une autre app, donc Cmdr n’a pas pu les remettre sous leurs noms. Ils sont en sécurité ; les détails techniques ci-dessous les listent tous.}}",
+  "@errors.write.originalsKeptAside.inUse.message.many": {
+    "sourceHash": "01dd932"
+  },
+  "errors.write.originalsKeptAside.inUse.suggestion.one": "Fermez l’app qui l’utilise. Cmdr remet votre fichier en place tout seul, au plus tard à son prochain démarrage. Pour le vérifier dès maintenant, ouvrez {keptAt}.",
+  "@errors.write.originalsKeptAside.inUse.suggestion.one": {
+    "sourceHash": "a804083"
+  },
+  "errors.write.originalsKeptAside.inUse.suggestion.many": "Fermez l’app qui les utilise. Cmdr remet vos fichiers en place tout seul, au plus tard à son prochain démarrage. Pour les vérifier dès maintenant, consultez les détails techniques ci-dessous : ils indiquent où se trouve chaque fichier.",
+  "@errors.write.originalsKeptAside.inUse.suggestion.many": {
+    "sourceHash": "095b03c"
+  },
   "errors.write.sourceNotRemoved.title": "La copie est arrivée, mais l’original est toujours là",
   "@errors.write.sourceNotRemoved.title": {
     "sourceHash": "ac5a888"
@@ -2856,6 +2892,14 @@
   "errors.mutation.trashRefused": "{platform, select, macos {macOS a refusé de placer cet élément dans la corbeille.} windows {Windows a refusé de déplacer cet élément vers la Corbeille.} other {Cmdr n’a pas pu placer cet élément dans la corbeille.}}",
   "@errors.mutation.trashRefused": {
     "sourceHash": "7ad59d2"
+  },
+  "errors.mutation.trashPastBinLimit": "Cet élément est trop volumineux pour la Corbeille, il est donc resté à sa place. Augmentez la limite dans les Propriétés de la Corbeille, ou supprimez-le définitivement.",
+  "@errors.mutation.trashPastBinLimit": {
+    "sourceHash": "e223b31"
+  },
+  "errors.mutation.trashBinRefused": "La Corbeille de ce lecteur n’a pas accepté cet élément, Cmdr l’a donc laissé à sa place. La Corbeille est peut-être endommagée : videz-la dans Windows, puis réessayez.",
+  "@errors.mutation.trashBinRefused": {
+    "sourceHash": "72f3ad6"
   },
   "errors.serverRequest.unreachable": "Cmdr n’a pas pu joindre son serveur. Vérifiez votre connexion Internet et réessayez.",
   "@errors.serverRequest.unreachable": {

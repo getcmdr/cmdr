@@ -14,6 +14,7 @@
  * success, and it must name the reason rather than a reason class.
  */
 
+import { raiseMayBeDeletedToast } from '#lib/file-operations/delete/may-be-deleted-toast.js'
 import { formatNumber } from '#lib/file-explorer/selection/selection-info-utils.js'
 import { pathParam, tString } from '#lib/intl/messages.svelte.js'
 import { getAppLogger } from '#lib/logging/logger.js'
@@ -126,6 +127,10 @@ const REASON_KEYS: Record<SkipReason, { named: MessageKey; counted: MessageKey }
   // Only a transfer leaves an item out for having no contents to copy; a reversal copies nothing.
   noContent: null,
   brokenLink: null,
+  // Only the journal's undo of a FINISHED move copies a file home from another place.
+  movedCopyInUse: null,
+  movedCopyStays: null,
+  bothKept: null,
 }
 
 /** What happened to the items one reason applies to: named when it's the only
@@ -234,9 +239,14 @@ function stagedLine(staged: StagedLeftovers): string {
   })
 }
 
-/** Name both paths when an original could not take its old name back. */
+/** Name both paths when an original could not take its old name back. One something else still held
+ *  goes back by itself later, so its line says that too. */
 function recoveredLine(recovered: RecoveredOriginal): string {
-  return tString('fileOperations.cancelRollback.recoveredOriginal', {
+  const key: MessageKey =
+    recovered.reason === 'inUse'
+      ? 'fileOperations.cancelRollback.recoveredOriginalInUse'
+      : 'fileOperations.cancelRollback.recoveredOriginal'
+  return tString(key, {
     path: pathParam(recovered.path),
     keptAt: pathParam(recovered.keptAt),
   })
@@ -414,6 +424,7 @@ const CANCEL_ROLLBACK_TOAST_ID = 'cancel-rollback'
 
 /** Say what the reversal after a cancel managed, when there's anything to say. */
 export function raiseCancelRollbackToast(event: WriteCancelledEvent): void {
+  raiseMayBeDeletedToast(event.rollback.mayBeDeleted ?? null)
   const readout = readCancelRollback(event.rollback, event.operationType)
   if (readout === null) return
   addToast(CancelRollbackToastContent, {

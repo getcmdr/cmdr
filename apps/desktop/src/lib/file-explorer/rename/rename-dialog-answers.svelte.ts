@@ -7,6 +7,7 @@
  * like any other save.
  */
 
+import { raiseMayBeDeletedToast } from '#lib/file-operations/delete/may-be-deleted-toast.js'
 import { refreshListing, moveToTrash, type RenameValidityResult } from '#lib/tauri-commands/index.js'
 import { asMutationError } from '#lib/file-operations/mutation-error.js'
 import { renderMutationError } from '#lib/file-operations/mutation-error-messages.js'
@@ -57,7 +58,10 @@ export function createRenameDialogAnswers(deps: RenameDialogAnswersDeps) {
   function trashThenRename(target: RenameTarget, trimmedName: string, sessionId: RenameSessionId, volumeId: string) {
     const conflictPath = joinPath(target.parentPath, trimmedName)
     void moveToTrash(conflictPath, target.initiator)
-      .then(() => performRename(target, trimmedName, true, volumeId))
+      .then((mayBeDeleted) => {
+        raiseMayBeDeletedToast(mayBeDeleted)
+        return performRename(target, trimmedName, true, volumeId)
+      })
       .then((result) => {
         deps.land(result, target, trimmedName, sessionId)
       })

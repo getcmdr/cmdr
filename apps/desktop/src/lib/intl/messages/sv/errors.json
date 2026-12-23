@@ -1841,6 +1841,14 @@
   "@errors.write.trashRefused.message.nameNotRecyclable": {
     "sourceHash": "c67a5c2"
   },
+  "errors.write.trashRefused.message.pastBinLimit": "{count, plural, one {# objekt är för stort för Papperskorgen, så det stannade där det var.} other {# objekt är för stora för Papperskorgen, så de stannade där de var.}}",
+  "@errors.write.trashRefused.message.pastBinLimit": {
+    "sourceHash": "a0423e7"
+  },
+  "errors.write.trashRefused.message.binRefused": "{count, plural, one {Papperskorgen på den här enheten tog inte emot # objekt, så Cmdr lät det ligga kvar.} other {Papperskorgen på den här enheten tog inte emot # objekt, så Cmdr lät dem ligga kvar.}}",
+  "@errors.write.trashRefused.message.binRefused": {
+    "sourceHash": "35af99e"
+  },
   "errors.write.trashRefused.message.inUse": "{count, plural, one {En annan app har # objekt öppet, så det stannade där det var.} other {En annan app har # objekt öppna, så de stannade där de var.}}",
   "@errors.write.trashRefused.message.inUse": {
     "sourceHash": "4768e4e"
@@ -1888,6 +1896,18 @@
   "errors.write.trashRefused.suggestion.nameNotRecyclableWithoutKey": "Windows förväxlar ett namn som slutar med en punkt eller ett mellanslag, eller ett reserverat namn som ”aux”, med något annat. Byt namn på objekten först, eller radera dem med kommandot Radera permanent.",
   "@errors.write.trashRefused.suggestion.nameNotRecyclableWithoutKey": {
     "sourceHash": "718552f"
+  },
+  "errors.write.trashRefused.suggestion.pastBinLimitWithKey": "Höj gränsen i Papperskorgens Egenskaper och försök igen. Eller radera objekten permanent med {deletePermanentlyKey}.",
+  "@errors.write.trashRefused.suggestion.pastBinLimitWithKey": {
+    "sourceHash": "d97136c"
+  },
+  "errors.write.trashRefused.suggestion.pastBinLimitWithoutKey": "Höj gränsen i Papperskorgens Egenskaper och försök igen. Eller radera objekten med kommandot Radera permanent.",
+  "@errors.write.trashRefused.suggestion.pastBinLimitWithoutKey": {
+    "sourceHash": "d0e2878"
+  },
+  "errors.write.trashRefused.suggestion.binRefused": "Papperskorgen kan vara skadad. Töm den i Windows och försök igen. Om det inte hjälper kan du kontrollera enheten: öppna dess Egenskaper och välj Verktyg > Kontrollera. Om det är en mapp kan något i den vara öppet i en annan app.",
+  "@errors.write.trashRefused.suggestion.binRefused": {
+    "sourceHash": "2eb2d77"
   },
   "errors.write.trashRefused.message.cloudDriveRefused": "{count, plural, one {Din molntjänst lät inte Cmdr flytta # objekt till papperskorgen.} other {Din molntjänst lät inte Cmdr flytta # objekt till papperskorgen.}}",
   "@errors.write.trashRefused.message.cloudDriveRefused": {
@@ -2565,6 +2585,22 @@
   "@errors.write.originalsKeptAside.replaceInterrupted.suggestion.many": {
     "sourceHash": "0ffe4b0"
   },
+  "errors.write.originalsKeptAside.inUse.message.one": "Din originalfil användes, kanske av en annan app, så Cmdr kunde inte lägga tillbaka den på {path}. Den ligger tryggt på {keptAt}.",
+  "@errors.write.originalsKeptAside.inUse.message.one": {
+    "sourceHash": "ca7f026"
+  },
+  "errors.write.originalsKeptAside.inUse.message.many": "{count, plural, one {# av dina originalfiler användes, kanske av en annan app, så Cmdr kunde inte lägga tillbaka den under sitt namn. Den är i säkerhet; de tekniska detaljerna nedan visar var den ligger.} other {# av dina originalfiler användes, kanske av en annan app, så Cmdr kunde inte lägga tillbaka dem under sina namn. De är i säkerhet; de tekniska detaljerna nedan listar varenda en.}}",
+  "@errors.write.originalsKeptAside.inUse.message.many": {
+    "sourceHash": "01dd932"
+  },
+  "errors.write.originalsKeptAside.inUse.suggestion.one": "Stäng appen som använder den. Cmdr lägger tillbaka din fil automatiskt, senast nästa gång Cmdr startar. Vill du kolla den nu, öppna {keptAt}.",
+  "@errors.write.originalsKeptAside.inUse.suggestion.one": {
+    "sourceHash": "a804083"
+  },
+  "errors.write.originalsKeptAside.inUse.suggestion.many": "Stäng appen som använder dem. Cmdr lägger tillbaka dina filer automatiskt, senast nästa gång Cmdr startar. Vill du kolla dem nu visar de tekniska detaljerna nedan var varje fil ligger.",
+  "@errors.write.originalsKeptAside.inUse.suggestion.many": {
+    "sourceHash": "095b03c"
+  },
   "errors.write.sourceNotRemoved.title": "Kopian kom fram, men originalet ligger kvar",
   "@errors.write.sourceNotRemoved.title": {
     "sourceHash": "ac5a888"
@@ -2856,6 +2892,14 @@
   "errors.mutation.trashRefused": "{platform, select, macos {macOS nekade flytten till papperskorgen.} windows {Windows nekade flytten till Papperskorgen.} other {Cmdr kunde inte flytta det här till papperskorgen.}}",
   "@errors.mutation.trashRefused": {
     "sourceHash": "7ad59d2"
+  },
+  "errors.mutation.trashPastBinLimit": "Det här är för stort för Papperskorgen, så det stannade där det var. Höj gränsen i Papperskorgens Egenskaper, eller radera det permanent.",
+  "@errors.mutation.trashPastBinLimit": {
+    "sourceHash": "e223b31"
+  },
+  "errors.mutation.trashBinRefused": "Papperskorgen på den här enheten tog inte emot det här, så Cmdr lät det ligga kvar. Papperskorgen kan vara skadad: töm den i Windows och försök igen.",
+  "@errors.mutation.trashBinRefused": {
+    "sourceHash": "72f3ad6"
   },
   "errors.serverRequest.unreachable": "Cmdr nådde inte sin server. Kontrollera din internetanslutning och försök igen.",
   "@errors.serverRequest.unreachable": {

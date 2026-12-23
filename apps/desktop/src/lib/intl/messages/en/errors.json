@@ -2762,6 +2762,24 @@
     "screenshot": "error-message-example.png",
     "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
   },
+  "errors.write.trashRefused.message.pastBinLimit": "{count, plural, one {# item is too big for the Recycle Bin, so it stayed where it was.} other {# items are too big for the Recycle Bin, so they stayed where they were.}}",
+  "@errors.write.trashRefused.message.pastBinLimit": {
+    "description": "Explanation when files or folders are bigger than the size limit Windows' Recycle Bin has on their drive. Windows would have deleted them for good without asking, so Cmdr stopped it. Only Windows shows it, so use Windows' own name for the Recycle Bin in your language. Two surfaces share it: the error panel below, when nothing at all could go to the Recycle Bin, and a brief warning toast when some items went and these ones stayed behind. One message can also name several reasons, one sentence each. So it has to stand alone as one sentence, and never says \"of the items you picked\" or \"the rest\". Plain text, raw errors.* string with a plural block on {count}: write one whole sentence per plural category your language uses, with # where the number goes (Cmdr formats it). A CLDR \"one\" isn't \"exactly one\" in every language (Russian \"one\" also covers 21), so keep # in each branch.",
+    "placeholders": {
+      "count": "how many top-level items stayed, a raw number that picks the plural branch and shows as # (for example 7)"
+    },
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "errors.write.trashRefused.message.binRefused": "{count, plural, one {The Recycle Bin on this drive didn’t take # item, so Cmdr left it where it was.} other {The Recycle Bin on this drive didn’t take # items, so Cmdr left them where they were.}}",
+  "@errors.write.trashRefused.message.binRefused": {
+    "description": "Explanation when the drive has a Recycle Bin but Windows wouldn't move the items into it, mostly because the bin is damaged. Windows would have deleted them for good without asking, so Cmdr stopped it. Only Windows shows it, so use Windows' own name for the Recycle Bin in your language. Two surfaces share it: the error panel below, when nothing at all could go to the Recycle Bin, and a brief warning toast when some items went and these ones stayed behind. One message can also name several reasons, one sentence each. So it has to stand alone as one sentence, and never says \"of the items you picked\" or \"the rest\". Plain text, raw errors.* string with a plural block on {count}: write one whole sentence per plural category your language uses, with # where the number goes (Cmdr formats it). A CLDR \"one\" isn't \"exactly one\" in every language (Russian \"one\" also covers 21), so keep # in each branch.",
+    "placeholders": {
+      "count": "how many top-level items stayed, a raw number that picks the plural branch and shows as # (for example 7)"
+    },
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
   "errors.write.trashRefused.message.inUse": "{count, plural, one {Another app has # item open, so it stayed where it was.} other {Another app has # items open, so they stayed where they were.}}",
   "@errors.write.trashRefused.message.inUse": {
     "description": "Explanation when another program holds the items open in a way that stops them from moving to the trash (on Windows, the Recycle Bin), so they stayed where they were. Only Windows reports this today. Two surfaces share it: the error panel below, when nothing at all could go to the trash, and a brief warning toast when some items went and these ones stayed behind. So it has to stand alone as one sentence. Plain text, raw errors.* string with a plural block. Each sentence is a plural block on {count}: write one whole sentence per plural category your language uses, with # where the number goes (Cmdr formats it for your language). A CLDR \"one\" isn't \"exactly one\" in every language (Russian \"one\" also covers 21), so keep # in each branch. It has to read right whether the OS turned down all of the items or only some, so it never says \"of the items you picked\" or \"the rest\". \"app\" means any other program on this computer, not Cmdr.",
@@ -2841,6 +2859,27 @@
   "errors.write.trashRefused.suggestion.nameNotRecyclableWithoutKey": "Windows takes a name that ends in a period or space, or one it reserves, like “aux”, for something else. Rename the items first, or delete them with the Delete permanently command.",
   "@errors.write.trashRefused.suggestion.nameNotRecyclableWithoutKey": {
     "description": "The keyless sibling of errors.write.trashRefused.suggestion.nameNotRecyclableWithKey, shown on Windows when no key runs Delete permanently (the user removed it), so it names the command instead of a key; keep the two worded alike. Plain text. \"Delete permanently\" is the name of Cmdr’s command as the command palette and the menu show it (commands.fileDeletePermanently.label); use the same name.",
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "errors.write.trashRefused.suggestion.pastBinLimitWithKey": "Raise the limit in the Recycle Bin’s Properties, then try again. Or delete the items permanently with {deletePermanentlyKey}.",
+  "@errors.write.trashRefused.suggestion.pastBinLimitWithKey": {
+    "description": "Recovery suggestion under errors.write.trashRefused.message.pastBinLimit, shown only on Windows. Plain text. \"Properties\" is the item in the Recycle Bin's right-click menu in Windows, where its maximum size is set; use Windows' own word. When no key runs Delete permanently, the suggestion reads \"errors.write.trashRefused.suggestion.pastBinLimitWithoutKey\" instead.",
+    "placeholders": {
+      "deletePermanentlyKey": "the key that runs Delete permanently right now, e.g. \"Shift+F8\"; do NOT translate the key names"
+    },
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "errors.write.trashRefused.suggestion.pastBinLimitWithoutKey": "Raise the limit in the Recycle Bin’s Properties, then try again. Or delete the items with the Delete permanently command.",
+  "@errors.write.trashRefused.suggestion.pastBinLimitWithoutKey": {
+    "description": "The keyless sibling of errors.write.trashRefused.suggestion.pastBinLimitWithKey, so it names the command instead of a key; keep the two worded alike. Plain text. \"Delete permanently\" is the name of Cmdr's command as the menu shows it (commands.fileDeletePermanently.label); use the same name.",
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "errors.write.trashRefused.suggestion.binRefused": "The bin may be damaged. Empty it in Windows, then try again. If that doesn’t help, check the drive: open its Properties, then select Tools > Check. If it’s a folder, something inside may be open in another app.",
+  "@errors.write.trashRefused.suggestion.binRefused": {
+    "description": "Recovery suggestion under errors.write.trashRefused.message.binRefused, shown only on Windows. Plain text. \"Properties\", \"Tools\", and \"Check\" are the names Windows shows in a drive's Properties window; use Windows' own words. ❌ It must not suggest deleting permanently: the bin can be repaired.",
     "screenshot": "error-message-example.png",
     "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
   },
@@ -4011,6 +4050,48 @@
     "screenshot": "error-message-example.png",
     "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
   },
+  "errors.write.originalsKeptAside.inUse.message.one": "Your original file was in use, maybe by another app, so Cmdr couldn’t put it back at {path}. It’s safe at {keptAt}.",
+  "@errors.write.originalsKeptAside.inUse.message.one": {
+    "description": "Body of the copy error dialog (title: errors.write.originalsKeptAside.title) when the copy or move stopped, Cmdr wanted to put the user's original file back under its name, and something still held it (another app had it open, or the system or server was busy with it) after several tries. Cmdr can't tell who, hence \"maybe\". The original waits under a temporary name next to where it belongs. Plain text. It has to be clear the original still exists and where it is.",
+    "placeholders": {
+      "path": {
+        "description": "The full path the user's file had, which is empty for now, inserted verbatim. Do not translate or reformat it."
+      },
+      "keptAt": {
+        "description": "The full path where the user's original is now (a temporary name ending in .cmdr-temp- and an ID), inserted verbatim. Do not translate or reformat it."
+      }
+    },
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "errors.write.originalsKeptAside.inUse.message.many": "{count, plural, one {# of your original files was in use, maybe by another app, so Cmdr couldn’t put it back under its name. It’s safe; the technical details below say where it is.} other {# of your original files were in use, maybe by another app, so Cmdr couldn’t put them back under their names. They’re safe; the technical details below list every one.}}",
+  "@errors.write.originalsKeptAside.inUse.message.many": {
+    "description": "The same message as errors.write.originalsKeptAside.inUse.message.one, for several files. Plain text, raw errors.* string with a plural block on {count}: write one whole sentence per plural category your language uses, with # where the number goes (Cmdr formats it). A CLDR \"one\" isn't \"exactly one\" in every language (Russian \"one\" also covers 21), so keep # in each branch. It's used for two or more files, but write every category your language has.",
+    "placeholders": {
+      "count": {
+        "description": "How many originals were in use, a raw number that picks the plural branch and shows as #. Always two or more."
+      }
+    },
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "errors.write.originalsKeptAside.inUse.suggestion.one": "Close the app that’s using it. Cmdr puts your file back by itself, at the latest the next time it starts. To check it now, open {keptAt}.",
+  "@errors.write.originalsKeptAside.inUse.suggestion.one": {
+    "description": "Recovery suggestion under errors.write.originalsKeptAside.inUse.message.one. Cmdr moves the original back to its own name automatically: at the next launch, or earlier when the drive or share reconnects. \"It starts\" is Cmdr starting. Plain text.",
+    "placeholders": {
+      "keptAt": {
+        "description": "The full path where the user's original is now (a temporary name ending in .cmdr-temp- and an ID), inserted verbatim. Do not translate or reformat it."
+      }
+    },
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "errors.write.originalsKeptAside.inUse.suggestion.many": "Close the app that’s using them. Cmdr puts your files back by itself, at the latest the next time it starts. To check them now, see the technical details below for where each file is.",
+  "@errors.write.originalsKeptAside.inUse.suggestion.many": {
+    "description": "The same suggestion as errors.write.originalsKeptAside.inUse.suggestion.one, for several files. Plain text.",
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
   "errors.write.sourceNotRemoved.title": "The copy arrived, but the original stayed",
   "errors.write.sourceNotRemoved.message": "Everything arrived at {landedAt}, but Cmdr couldn’t remove the original at {path}, so it’s in both places now. Nothing was lost.",
   "errors.write.sourceNotRemoved.suggestion": "To finish the move, delete the original yourself.",
@@ -4511,6 +4592,18 @@
   "errors.mutation.trashRefused": "{platform, select, macos {macOS wouldn’t move this to the Trash.} windows {Windows wouldn’t move this to the Recycle Bin.} other {Cmdr couldn’t move this to the Trash.}}",
   "@errors.mutation.trashRefused": {
     "description": "Shown when the operating system turned down a move to the trash and Cmdr can't say more. Deliberately short: the technical reason appears separately under \"Technical details\". \"macOS\" and \"Windows\" are OS names and stay as-is. Each branch names its own OS's trash: the Trash on macOS and Linux (use your language's settled term), and the Recycle Bin, Windows' own name for it, on Windows. Inline one-line message under the name field in Cmdr's Rename / New folder / New file flow, or in a brief toast. Plain text, one sentence, no markdown. Cmdr never uses the words \"error\" or \"failed\" in messages people read. The screenshot shows the macOS wording.",
+    "screenshot": "mkdir-confirmation-too-long.png",
+    "screenshotNote": "This one is NOT the error panel. Your string is the single red line under the name field in the Rename / New folder / New file box, exactly where the validation message sits in this screenshot (which shows a DIFFERENT message). One sentence, plain text, no markdown, and it has to fit a narrow dialog."
+  },
+  "errors.mutation.trashPastBinLimit": "This is too big for the Recycle Bin, so it stayed where it was. Raise the limit in the Recycle Bin’s Properties, or delete it permanently.",
+  "@errors.mutation.trashPastBinLimit": {
+    "description": "Shown when one single item couldn't go to the Recycle Bin because it's bigger than the bin's size limit. Only Windows shows it. \"Properties\" is the item in the Recycle Bin's right-click menu in Windows. The one-item sibling of errors.write.trashRefused.message.pastBinLimit. Inline message or a brief toast. Plain text, no markdown.",
+    "screenshot": "mkdir-confirmation-too-long.png",
+    "screenshotNote": "This one is NOT the error panel. Your string is the single red line under the name field in the Rename / New folder / New file box, exactly where the validation message sits in this screenshot (which shows a DIFFERENT message). One sentence, plain text, no markdown, and it has to fit a narrow dialog."
+  },
+  "errors.mutation.trashBinRefused": "The Recycle Bin on this drive didn’t take this, so Cmdr left it where it was. The bin may be damaged: empty it in Windows, then try again.",
+  "@errors.mutation.trashBinRefused": {
+    "description": "Shown when one single item couldn't go to the Recycle Bin because the bin on its drive didn't take it, mostly because it's damaged. Only Windows shows it. The one-item sibling of errors.write.trashRefused.message.binRefused. Inline message or a brief toast. Plain text, no markdown.",
     "screenshot": "mkdir-confirmation-too-long.png",
     "screenshotNote": "This one is NOT the error panel. Your string is the single red line under the name field in the Rename / New folder / New file box, exactly where the validation message sits in this screenshot (which shows a DIFFERENT message). One sentence, plain text, no markdown, and it has to fit a narrow dialog."
   },

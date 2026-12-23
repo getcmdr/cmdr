@@ -1841,6 +1841,14 @@
   "@errors.write.trashRefused.message.nameNotRecyclable": {
     "sourceHash": "c67a5c2"
   },
+  "errors.write.trashRefused.message.pastBinLimit": "{count, plural, other {有 # 個項目太大，資源回收筒放不下，所以它們留在原處。}}",
+  "@errors.write.trashRefused.message.pastBinLimit": {
+    "sourceHash": "a0423e7"
+  },
+  "errors.write.trashRefused.message.binRefused": "{count, plural, other {這個磁碟機上的資源回收筒沒有收下 # 個項目，所以 Cmdr 把它們留在原處。}}",
+  "@errors.write.trashRefused.message.binRefused": {
+    "sourceHash": "35af99e"
+  },
   "errors.write.trashRefused.message.inUse": "{count, plural, other {有 # 個項目正被另一個 App 開著，所以留在原處。}}",
   "@errors.write.trashRefused.message.inUse": {
     "sourceHash": "4768e4e"
@@ -1888,6 +1896,18 @@
   "errors.write.trashRefused.suggestion.nameNotRecyclableWithoutKey": "Windows 會把以句點或空格結尾的名稱，或是「aux」這類保留名稱，當成別的東西。請先重新命名這些項目，或用「永久刪除」指令把它們刪除。",
   "@errors.write.trashRefused.suggestion.nameNotRecyclableWithoutKey": {
     "sourceHash": "718552f"
+  },
+  "errors.write.trashRefused.suggestion.pastBinLimitWithKey": "請在資源回收筒的「內容」裡調高上限，然後再試一次。也可以用 {deletePermanentlyKey} 把這些項目永久刪除。",
+  "@errors.write.trashRefused.suggestion.pastBinLimitWithKey": {
+    "sourceHash": "d97136c"
+  },
+  "errors.write.trashRefused.suggestion.pastBinLimitWithoutKey": "請在資源回收筒的「內容」裡調高上限，然後再試一次。也可以用「永久刪除」指令把這些項目刪除。",
+  "@errors.write.trashRefused.suggestion.pastBinLimitWithoutKey": {
+    "sourceHash": "d0e2878"
+  },
+  "errors.write.trashRefused.suggestion.binRefused": "資源回收筒可能已損壞。請在 Windows 裡清空它，然後再試一次。如果還是不行，請檢查磁碟機：開啟它的「內容」，然後選工具 > 檢查。如果是資料夾，可能裡面有東西正被另一個 App 開著。",
+  "@errors.write.trashRefused.suggestion.binRefused": {
+    "sourceHash": "2eb2d77"
   },
   "errors.write.trashRefused.message.cloudDriveRefused": "{count, plural, other {你的雲端硬碟不讓 Cmdr 把 # 個項目移至垃圾桶。}}",
   "@errors.write.trashRefused.message.cloudDriveRefused": {
@@ -2565,6 +2585,22 @@
   "@errors.write.originalsKeptAside.replaceInterrupted.suggestion.many": {
     "sourceHash": "0ffe4b0"
   },
+  "errors.write.originalsKeptAside.inUse.message.one": "你原本的檔案當時正在使用中，可能是另一個 App 在用，所以 Cmdr 沒辦法把它放回 {path}。它完好地保存在 {keptAt}。",
+  "@errors.write.originalsKeptAside.inUse.message.one": {
+    "sourceHash": "ca7f026"
+  },
+  "errors.write.originalsKeptAside.inUse.message.many": "{count, plural, other {你有 # 個原本的檔案當時正在使用中，可能是另一個 App 在用，所以 Cmdr 沒辦法把它們放回原本的名稱下。它們都完好無缺，下面的技術詳細資訊裡每一個都列出來了。}}",
+  "@errors.write.originalsKeptAside.inUse.message.many": {
+    "sourceHash": "01dd932"
+  },
+  "errors.write.originalsKeptAside.inUse.suggestion.one": "請關閉正在使用它的 App。Cmdr 會自己把檔案放回原處，最晚在下次啟動時。想現在就看看的話，可以開啟 {keptAt}。",
+  "@errors.write.originalsKeptAside.inUse.suggestion.one": {
+    "sourceHash": "a804083"
+  },
+  "errors.write.originalsKeptAside.inUse.suggestion.many": "請關閉正在使用它們的 App。Cmdr 會自己把檔案放回原處，最晚在下次啟動時。想現在就看看的話，下面的技術詳細資訊裡寫了每個檔案在哪裡。",
+  "@errors.write.originalsKeptAside.inUse.suggestion.many": {
+    "sourceHash": "095b03c"
+  },
   "errors.write.sourceNotRemoved.title": "副本已經送達，但原本的檔案還在原處",
   "@errors.write.sourceNotRemoved.title": {
     "sourceHash": "ac5a888"
@@ -2856,6 +2892,14 @@
   "errors.mutation.trashRefused": "{platform, select, macos {macOS 不肯把這個項目移至垃圾桶。} windows {Windows 不肯把這個項目移到資源回收筒。} other {Cmdr 無法把這個項目移至垃圾桶。}}",
   "@errors.mutation.trashRefused": {
     "sourceHash": "7ad59d2"
+  },
+  "errors.mutation.trashPastBinLimit": "這個項目太大，資源回收筒放不下，所以留在原處。請在資源回收筒的「內容」裡調高上限，或是把它永久刪除。",
+  "@errors.mutation.trashPastBinLimit": {
+    "sourceHash": "e223b31"
+  },
+  "errors.mutation.trashBinRefused": "這個磁碟機上的資源回收筒沒有收下這個項目，所以 Cmdr 把它留在原處。資源回收筒可能已損壞：請在 Windows 裡清空它，然後再試一次。",
+  "@errors.mutation.trashBinRefused": {
+    "sourceHash": "72f3ad6"
   },
   "errors.serverRequest.unreachable": "Cmdr 無法連線到它的伺服器。請檢查網際網路連線，然後再試一次。",
   "@errors.serverRequest.unreachable": {

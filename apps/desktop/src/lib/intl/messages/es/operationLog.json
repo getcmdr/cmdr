@@ -152,6 +152,10 @@
   "@operationLog.tree.otherEndTo": {
     "sourceHash": "ea4bf38"
   },
+  "operationLog.tree.mayBeDeletedForGood": "Windows no indicó dónde puso este elemento, así que puede que se haya eliminado permanentemente. Mira en la Papelera de reciclaje.",
+  "@operationLog.tree.mayBeDeletedForGood": {
+    "sourceHash": "fd27422"
+  },
   "operationLog.tree.backfilling": "Leyendo los elementos de esta operación…",
   "@operationLog.tree.backfilling": {
     "sourceHash": "45f623f"
@@ -267,6 +271,18 @@
   "operationLog.skipReason.inUse": "Esto estaba en uso, quizá por otra app, así que Cmdr lo dejó como estaba.",
   "@operationLog.skipReason.inUse": {
     "sourceHash": "1840a6f"
+  },
+  "operationLog.skipReason.movedCopyInUse": "Este elemento está de nuevo en su lugar original, pero la copia movida estaba en uso, así que también sigue allí. Cierra la app que la está usando y luego revierte el resto.",
+  "@operationLog.skipReason.movedCopyInUse": {
+    "sourceHash": "70c1adf"
+  },
+  "operationLog.skipReason.movedCopyStays": "Este elemento está de nuevo en su lugar original, pero Cmdr no pudo eliminar la copia movida, así que también sigue allí. Comprueba que tienes permiso para eliminarla y luego revierte el resto.",
+  "@operationLog.skipReason.movedCopyStays": {
+    "sourceHash": "e61173a"
+  },
+  "operationLog.skipReason.bothKept": "Este elemento está de nuevo en su lugar original y la copia movida también sigue allí. Uno de los dos cambió desde entonces, o Cmdr no pudo comprobarlo, así que conservó ambos. Elimina el que no necesites.",
+  "@operationLog.skipReason.bothKept": {
+    "sourceHash": "7afd3cf"
   },
   "operationLog.skipReason.unreadablePath": "Cmdr no pudo saber por el registro de operaciones dónde está exactamente este elemento, así que lo dejó como estaba.",
   "@operationLog.skipReason.unreadablePath": {
@@ -479,6 +495,10 @@
   "operationLog.rollback.refusalTrashLocationUnknown": "{platform, select, windows {Windows no indicó en qué parte de la Papelera de reciclaje acabaron estos elementos, así que Cmdr no puede devolverlos a su sitio. Aun así, puedes restaurarlos por tu cuenta desde la Papelera de reciclaje.} other {El sistema no indicó en qué parte de la papelera acabaron estos elementos, así que Cmdr no puede devolverlos a su sitio. Aun así, puedes restaurarlos por tu cuenta desde la papelera.}}",
   "@operationLog.rollback.refusalTrashLocationUnknown": {
     "sourceHash": "aaeec90"
+  },
+  "operationLog.rollback.refusalMayBeDeletedForGood": "Windows no indicó dónde puso algunos de estos elementos, así que puede que se hayan eliminado permanentemente y Cmdr no puede devolverlos a su lugar. Mira en la Papelera de reciclaje.",
+  "@operationLog.rollback.refusalMayBeDeletedForGood": {
+    "sourceHash": "b1c56b7"
   },
   "operationLog.rollback.refusalVolumeUnavailable": "Conecta la unidad que usó esta operación y vuelve a intentarlo.",
   "@operationLog.rollback.refusalVolumeUnavailable": {

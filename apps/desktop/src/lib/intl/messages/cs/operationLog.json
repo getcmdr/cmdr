@@ -152,6 +152,10 @@
   "@operationLog.tree.otherEndTo": {
     "sourceHash": "ea4bf38"
   },
+  "operationLog.tree.mayBeDeletedForGood": "Systém Windows nesdělil, kam se tato položka dostala. Možná je trvale smazaná. Podívejte se do koše.",
+  "@operationLog.tree.mayBeDeletedForGood": {
+    "sourceHash": "fd27422"
+  },
   "operationLog.tree.backfilling": "Načítají se položky této operace…",
   "@operationLog.tree.backfilling": {
     "sourceHash": "45f623f"
@@ -267,6 +271,18 @@
   "operationLog.skipReason.inUse": "Položku něco používalo, možná jiná aplikace, proto ji Cmdr nechal na místě.",
   "@operationLog.skipReason.inUse": {
     "sourceHash": "1840a6f"
+  },
+  "operationLog.skipReason.movedCopyInUse": "Tato položka je zpátky na původním místě, ale přesunutou kopii něco používalo, takže tam zůstala také. Zavřete aplikaci, která ji používá, a pak použijte Vrátit zbývající změny.",
+  "@operationLog.skipReason.movedCopyInUse": {
+    "sourceHash": "70c1adf"
+  },
+  "operationLog.skipReason.movedCopyStays": "Tato položka je zpátky na původním místě, ale přesunutou kopii se Cmdr nepodařilo odebrat, takže tam zůstala také. Zkontrolujte, jestli ji smíte smazat, a pak použijte Vrátit zbývající změny.",
+  "@operationLog.skipReason.movedCopyStays": {
+    "sourceHash": "e61173a"
+  },
+  "operationLog.skipReason.bothKept": "Tato položka je zpátky na původním místě a přesunutá kopie tam zůstala také. Jedna z nich se od té doby změnila, nebo to Cmdr nemohl zkontrolovat, takže nechal obě. Smažte tu, kterou nepotřebujete.",
+  "@operationLog.skipReason.bothKept": {
+    "sourceHash": "7afd3cf"
   },
   "operationLog.skipReason.unreadablePath": "Cmdr z historie operací nepoznal, kde přesně tato položka je, takže ji nechal beze změny.",
   "@operationLog.skipReason.unreadablePath": {
@@ -480,6 +496,10 @@
   "operationLog.rollback.refusalTrashLocationUnknown": "{platform, select, windows {Systém Windows nesdělil, kde v koši tyto položky skončily, takže je Cmdr nemůže vrátit zpět. Z koše je ale můžete obnovit sami.} other {Systém nesdělil, kde v koši tyto položky skončily, takže je Cmdr nemůže vrátit zpět. Z koše je ale můžete obnovit sami.}}",
   "@operationLog.rollback.refusalTrashLocationUnknown": {
     "sourceHash": "aaeec90"
+  },
+  "operationLog.rollback.refusalMayBeDeletedForGood": "Systém Windows nesdělil, kam se některé z těchto položek dostaly. Možná jsou trvale smazané a Cmdr je nemůže vrátit zpět. Podívejte se do koše.",
+  "@operationLog.rollback.refusalMayBeDeletedForGood": {
+    "sourceHash": "b1c56b7"
   },
   "operationLog.rollback.refusalVolumeUnavailable": "Připojte disk, který tato operace používala, a zkuste to znovu.",
   "@operationLog.rollback.refusalVolumeUnavailable": {

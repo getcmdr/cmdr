@@ -96,6 +96,10 @@
   "@fileOperations.trash.undoPartlyGone": {
     "sourceHash": "acece5b"
   },
+  "fileOperations.trash.mayBeGone": "{count, plural, one {Systém Windows nesdělil, kam se dostala tato položka: {names}. Možná je trvale smazaná. Podívejte se do koše.} few {Systém Windows nesdělil, kam se dostaly tyto položky: {names}. Možná jsou trvale smazané. Podívejte se do koše.} many {Systém Windows nesdělil, kam se dostaly tyto položky: {names}. Možná jsou trvale smazané. Podívejte se do koše.} other {Systém Windows nesdělil, kam se dostaly tyto položky: {names}. Možná jsou trvale smazané. Podívejte se do koše.}}",
+  "@fileOperations.trash.mayBeGone": {
+    "sourceHash": "a97eeb1"
+  },
   "fileOperations.trash.noTrashHere": "{platform, select, windows {Tato jednotka nemá koš.} other {Tento disk nemá koš.}}",
   "@fileOperations.trash.noTrashHere": {
     "sourceHash": "cff83da"
@@ -1405,6 +1409,10 @@
   "fileOperations.cancelRollback.recoveredOriginal": "Původní položku z cesty {path} Cmdr uchoval v umístění {keptAt}.",
   "@fileOperations.cancelRollback.recoveredOriginal": {
     "sourceHash": "f0df327"
+  },
+  "fileOperations.cancelRollback.recoveredOriginalInUse": "Původní položku z cesty {path} něco používalo, možná jiná aplikace, takže ji Cmdr uchoval v umístění {keptAt}. Cmdr ji sám vrátí na místo, nejpozději při příštím spuštění.",
+  "@fileOperations.cancelRollback.recoveredOriginalInUse": {
+    "sourceHash": "dff7b99"
   },
   "fileOperations.cancelRollback.reason.drift.named": "Cmdr nechal položku „{name}“ beze změny: změnila se poté, co ji tam zapsal.",
   "@fileOperations.cancelRollback.reason.drift.named": {

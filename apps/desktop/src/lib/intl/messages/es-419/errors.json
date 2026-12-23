@@ -567,6 +567,14 @@
   "@errors.write.trashRefused.message.nameNotRecyclable": {
     "sourceHash": "a7c98dd"
   },
+  "errors.write.trashRefused.message.pastBinLimit": "{count, plural, one {# elemento es demasiado grande para la Papelera de reciclaje, así que se quedó donde estaba.} many {# elementos son demasiado grandes para la Papelera de reciclaje, así que se quedaron donde estaban.} other {# elementos son demasiado grandes para la Papelera de reciclaje, así que se quedaron donde estaban.}}",
+  "@errors.write.trashRefused.message.pastBinLimit": {
+    "sourceHash": "c1f2703"
+  },
+  "errors.write.trashRefused.message.binRefused": "{count, plural, one {La Papelera de reciclaje de esta unidad no admitió # elemento, así que Cmdr lo dejó donde estaba.} many {La Papelera de reciclaje de esta unidad no admitió # elementos, así que Cmdr los dejó donde estaban.} other {La Papelera de reciclaje de esta unidad no admitió # elementos, así que Cmdr los dejó donde estaban.}}",
+  "@errors.write.trashRefused.message.binRefused": {
+    "sourceHash": "092ab47"
+  },
   "errors.write.trashRefused.message.inUse": "{count, plural, one {Otra app tiene abierto # elemento, así que se quedó donde estaba.} many {Otra app tiene abiertos # elementos, así que se quedaron donde estaban.} other {Otra app tiene abiertos # elementos, así que se quedaron donde estaban.}}",
   "@errors.write.trashRefused.message.inUse": {
     "sourceHash": "fa2092d"
@@ -978,6 +986,14 @@
   "errors.volume.sourceChanged": "El archivo “{path}” cambió mientras Cmdr hacía la copia, así que Cmdr no guardó nada. Vuelve a intentarlo para copiar la versión nueva.",
   "@errors.volume.sourceChanged": {
     "sourceHash": "899c296"
+  },
+  "errors.mutation.trashPastBinLimit": "Esto es demasiado grande para la Papelera de reciclaje, así que se quedó donde estaba. Aumenta el límite en las Propiedades de la Papelera de reciclaje o elimínalo permanentemente.",
+  "@errors.mutation.trashPastBinLimit": {
+    "sourceHash": "bfea8aa"
+  },
+  "errors.mutation.trashBinRefused": "La Papelera de reciclaje de esta unidad no admitió esto, así que Cmdr lo dejó donde estaba. Puede que esté dañada: vacíala en Windows e inténtalo de nuevo.",
+  "@errors.mutation.trashBinRefused": {
+    "sourceHash": "70e7b2e"
   },
   "errors.eject.unmountRefusedBySystem": "{platform, select, macos {macOS todavía está usando algo ahí. Espera un minuto y vuelve a intentarlo.} windows {Windows todavía está usando algo ahí. Espera un minuto y vuelve a intentarlo.} other {Esta computadora todavía está usando algo ahí. Espera un minuto y vuelve a intentarlo.}}",
   "@errors.eject.unmountRefusedBySystem": {

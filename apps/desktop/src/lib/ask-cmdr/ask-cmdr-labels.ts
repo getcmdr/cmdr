@@ -515,6 +515,11 @@ export function evidenceSourceLabel(source: RenameEvidenceSource): string {
   return tString(EVIDENCE_KEYS[source])
 }
 
+const BOTH_NAMES: { named: MessageKey; counted: MessageKey } = {
+  named: 'askCmdr.renameUndo.skipReason.bothNames.named',
+  counted: 'askCmdr.renameUndo.skipReason.bothNames.counted',
+}
+
 /**
  * Per reason an undo can leave a file alone: the line that NAMES the one file it applies
  * to, and the line that COUNTS them when it applies to several. Two keys rather than one
@@ -557,6 +562,10 @@ const SKIP_REASON_KEYS: Record<SkipReason, { named: MessageKey; counted: Message
     named: 'askCmdr.renameUndo.skipReason.inUse.named',
     counted: 'askCmdr.renameUndo.skipReason.inUse.counted',
   },
+  // On a store that renames by copying (S3), the old name can be back while the new one stays.
+  movedCopyInUse: BOTH_NAMES,
+  movedCopyStays: BOTH_NAMES,
+  bothKept: BOTH_NAMES,
   // Only a REMOVAL meets a lock it can't clear, and a rename's undo renames back.
   locked: null,
   // Only undoing a copy or a compress checks an original, and a rename's undo renames back.

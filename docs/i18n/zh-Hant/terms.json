@@ -3614,7 +3614,8 @@
     "decision": "Selection",
     "exceptions": {
       "viewer.copy.readTooLong": "A smaller selection of text: 選少一點.",
-      "viewer.saveAs.tooLong": "Same as viewer.copy.readTooLong: 選少一點."
+      "viewer.saveAs.tooLong": "Same as viewer.copy.readTooLong: 選少一點.",
+      "errors.write.trashRefused.suggestion.binRefused": "Windows prose: “select Tools > Check” presses a button in the drive's Properties, it doesn't mark files."
     },
     "forms": "select all → 全選; the selected files → 所選 / 選取的; the selection (the set) → 選取範圍; recent selections (past queries) → 最近的選取",
     "sources": "AP-TW (已選取^0個項目（共^1個）), MS"
@@ -4821,6 +4822,12 @@
     "windows": {
       "chosen": "內容",
       "note": "File Explorer's right-click command and window: 選取**內容**; its tabs 「安全性」 and 工具 > 檢查 (MS TBX Properties UI element → 內容, Security → 安全性)"
+    },
+    "exceptions": {
+      "errors.mutation.trashPastBinLimit": "Windows-only message: Windows' own word for Properties, the ruling's windows form.",
+      "errors.write.trashRefused.suggestion.binRefused": "Windows-only message: Windows' own word for Properties, the ruling's windows form.",
+      "errors.write.trashRefused.suggestion.pastBinLimitWithKey": "Windows-only message: Windows' own word for Properties, the ruling's windows form.",
+      "errors.write.trashRefused.suggestion.pastBinLimitWithoutKey": "Windows-only message: Windows' own word for Properties, the ruling's windows form."
     }
   },
   "powershell": {

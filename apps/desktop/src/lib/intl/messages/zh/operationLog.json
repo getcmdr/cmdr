@@ -151,6 +151,10 @@
   "@operationLog.tree.otherEndTo": {
     "sourceHash": "ea4bf38"
   },
+  "operationLog.tree.mayBeDeletedForGood": "Windows 没有告知把这一项放到了哪里，所以它可能已被彻底删除。请到回收站里看看。",
+  "@operationLog.tree.mayBeDeletedForGood": {
+    "sourceHash": "fd27422"
+  },
   "operationLog.tree.backfilling": "正在读取这项操作的项目…",
   "@operationLog.tree.backfilling": {
     "sourceHash": "45f623f"
@@ -266,6 +270,18 @@
   "operationLog.skipReason.inUse": "这一项当时正在使用中，可能是另一个 App 在用，所以 Cmdr 没有动它。",
   "@operationLog.skipReason.inUse": {
     "sourceHash": "1840a6f"
+  },
+  "operationLog.skipReason.movedCopyInUse": "这一项已经回到原来的位置，但移动过去的副本当时正在使用中，所以也还在。请关闭正在使用它的 App，然后回滚其余项目。",
+  "@operationLog.skipReason.movedCopyInUse": {
+    "sourceHash": "70c1adf"
+  },
+  "operationLog.skipReason.movedCopyStays": "这一项已经回到原来的位置，但 Cmdr 没能移除移动过去的副本，所以它也还在。请确认系统允许你删除它，然后回滚其余项目。",
+  "@operationLog.skipReason.movedCopyStays": {
+    "sourceHash": "e61173a"
+  },
+  "operationLog.skipReason.bothKept": "这一项已经回到原来的位置，移动过去的副本也还在。其中一份后来有了改动，或者 Cmdr 无法核对，所以两份都保留了下来。请删除你不需要的那份。",
+  "@operationLog.skipReason.bothKept": {
+    "sourceHash": "7afd3cf"
   },
   "operationLog.skipReason.unreadablePath": "Cmdr 无法从操作日志确定这一项的确切位置，所以没有动它。",
   "@operationLog.skipReason.unreadablePath": {
@@ -478,6 +494,10 @@
   "operationLog.rollback.refusalTrashLocationUnknown": "{platform, select, windows {Windows 没有告知这些项目被放到了回收站中的哪个位置，所以 Cmdr 无法把它们放回原处。你仍然可以自己从回收站中恢复它们。} other {系统没有告知这些项目被放到了废纸篓中的哪个位置，所以 Cmdr 无法把它们放回原处。你仍然可以自己从废纸篓中恢复它们。}}",
   "@operationLog.rollback.refusalTrashLocationUnknown": {
     "sourceHash": "aaeec90"
+  },
+  "operationLog.rollback.refusalMayBeDeletedForGood": "Windows 没有告知把其中一些项目放到了哪里，所以它们可能已被彻底删除，Cmdr 也无法把它们放回原处。请到回收站里看看。",
+  "@operationLog.rollback.refusalMayBeDeletedForGood": {
+    "sourceHash": "b1c56b7"
   },
   "operationLog.rollback.refusalVolumeUnavailable": "请连接这项操作用过的驱动器，然后重试。",
   "@operationLog.rollback.refusalVolumeUnavailable": {

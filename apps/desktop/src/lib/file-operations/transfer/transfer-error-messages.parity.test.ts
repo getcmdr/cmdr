@@ -1680,22 +1680,38 @@ const cases: Case[] = [
     },
   },
   {
-    // A mixed list takes the folder copy: "rename them back" is safe for both.
-    name: 'originals_kept_aside (many, one folder and one dropped share)',
+    name: 'originals_kept_aside (one, still in use)',
+    error: {
+      type: 'originals_kept_aside',
+      cause: { type: 'source_not_found', path: '/src/thing/b.txt' },
+      recovered: [{ path: '/dst/a.txt', keptAt: '/dst/a.txt.cmdr-temp-1', reason: 'inUse' }],
+    },
+    expected: {
+      title: 'Your file is under a new name',
+      message:
+        'Your original file was in use, maybe by another app, so Cmdr couldn’t put it back at /dst/a.txt. It’s safe at /dst/a.txt.cmdr-temp-1. The file or folder you tried to copy no longer exists.',
+      suggestion:
+        'Close the app that’s using it. Cmdr puts your file back by itself, at the latest the next time it starts. To check it now, open /dst/a.txt.cmdr-temp-1. It may have been moved, renamed, or deleted. Try refreshing the file list.',
+    },
+  },
+  {
+    // Each reason says its own sentences, what the person has to act on first.
+    name: 'originals_kept_aside (many, one per reason)',
     error: {
       type: 'originals_kept_aside',
       cause: { type: 'source_not_found', path: '/src/thing/b.txt' },
       recovered: [
         { path: '/dst/one', keptAt: '/dst/one (recovered)', reason: 'folderTookName' },
         { path: '/dst/two', keptAt: '/dst/two.cmdr-temp-1', reason: 'replaceInterrupted' },
+        { path: '/dst/three', keptAt: '/dst/three.cmdr-temp-2', reason: 'inUse' },
       ],
     },
     expected: {
       title: 'Your file is under a new name',
       message:
-        'Folders took the names of 2 of your files, so those files are now under new names. Nothing was thrown away; the technical details below list every one. The file or folder you tried to copy no longer exists.',
+        'A folder took the name /dst/one, so your file is now at /dst/one (recovered). Nothing was thrown away. Your original file was in use, maybe by another app, so Cmdr couldn’t put it back at /dst/three. It’s safe at /dst/three.cmdr-temp-2. The connection dropped while Cmdr was replacing /dst/two, so your original file is now at /dst/two.cmdr-temp-1. Nothing was thrown away. The file or folder you tried to copy no longer exists.',
       suggestion:
-        'Check the details below for where each file is. Once you’ve moved the folders out of the way, you can rename them back. It may have been moved, renamed, or deleted. Try refreshing the file list.',
+        'Open /dst/one (recovered) to check it. Once you’ve moved the folder out of the way, you can rename your file back. Close the app that’s using it. Cmdr puts your file back by itself, at the latest the next time it starts. To check it now, open /dst/three.cmdr-temp-2. Cmdr puts it back by itself the next time it reaches the share. To check it now, open /dst/two.cmdr-temp-1. It may have been moved, renamed, or deleted. Try refreshing the file list.',
     },
   },
   {

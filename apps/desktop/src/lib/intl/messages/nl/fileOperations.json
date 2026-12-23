@@ -96,6 +96,10 @@
   "@fileOperations.trash.undoPartlyGone": {
     "sourceHash": "acece5b"
   },
+  "fileOperations.trash.mayBeGone": "{count, plural, one {Windows heeft niet doorgegeven waar {names} terecht is gekomen, dus misschien is het definitief verwijderd. Kijk in de prullenbak.} other {Windows heeft niet doorgegeven waar {names} terecht zijn gekomen, dus misschien zijn ze definitief verwijderd. Kijk in de prullenbak.}}",
+  "@fileOperations.trash.mayBeGone": {
+    "sourceHash": "a97eeb1"
+  },
   "fileOperations.trash.noTrashHere": "{platform, select, windows {Deze schijf heeft geen prullenbak.} other {Deze schijf heeft geen prullenmand.}}",
   "@fileOperations.trash.noTrashHere": {
     "sourceHash": "cff83da"
@@ -1406,6 +1410,10 @@
   "fileOperations.cancelRollback.recoveredOriginal": "Cmdr heeft het origineel van {path} bewaard in {keptAt}.",
   "@fileOperations.cancelRollback.recoveredOriginal": {
     "sourceHash": "f0df327"
+  },
+  "fileOperations.cancelRollback.recoveredOriginalInUse": "Het origineel van {path} was in gebruik, misschien door een andere app, dus Cmdr heeft het bewaard in {keptAt}. Cmdr zet het vanzelf terug, uiterlijk de volgende keer dat Cmdr start.",
+  "@fileOperations.cancelRollback.recoveredOriginalInUse": {
+    "sourceHash": "dff7b99"
   },
   "fileOperations.cancelRollback.reason.drift.named": "{name} ongemoeid gelaten: daar is iets aan gewijzigd nadat Cmdr er klaar mee was.",
   "@fileOperations.cancelRollback.reason.drift.named": {

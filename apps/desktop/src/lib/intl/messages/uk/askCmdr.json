@@ -1474,6 +1474,14 @@
   "@askCmdr.renameUndo.skipReason.inUse.counted": {
     "sourceHash": "0c90f3c"
   },
+  "askCmdr.renameUndo.skipReason.bothNames.named": "Тепер є під обома назвами: {name}. Видаліть зайве.",
+  "@askCmdr.renameUndo.skipReason.bothNames.named": {
+    "sourceHash": "d58791f"
+  },
+  "askCmdr.renameUndo.skipReason.bothNames.counted": "{count, plural, one {Тепер під обома назвами є {countText} елемент. Видаліть зайве.} few {Тепер під обома назвами є {countText} елементи. Видаліть зайве.} many {Тепер під обома назвами є {countText} елементів. Видаліть зайве.} other {Тепер під обома назвами є {countText} елемента. Видаліть зайве.}}",
+  "@askCmdr.renameUndo.skipReason.bothNames.counted": {
+    "sourceHash": "da36b30"
+  },
   "askCmdr.renameUndo.refusedBatches": "Cmdr не вдалося відмінити {countText} {count, plural, one {пакет} few {пакети} many {пакетів} other {пакета}}. Деталі є в журналі операцій.",
   "@askCmdr.renameUndo.refusedBatches": {
     "sourceHash": "16fde72"
