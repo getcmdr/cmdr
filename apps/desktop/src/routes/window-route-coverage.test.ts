@@ -8,8 +8,8 @@
  * forever — so the only way to catch it is by reading the sources.
  *
  * The guards here: the reactive-settings layer, the language and formatting
- * sync, the right-click owner, the custom theme, dates in restricted windows,
- * and the store-access classification.
+ * sync, the accent's place in the init order, the right-click owner, the custom
+ * theme, dates in restricted windows, and the store-access classification.
  *
  * Sibling guard: `window-settings.test.ts` pins the route → settings-access
  * classification the root layout's init reads.
@@ -42,6 +42,12 @@ const WINDOW_GATE_CALL = 'initWindowSettings('
 
 /** What such a window must call to follow the UI language and the OS's formats. */
 const LANGUAGE_SYNC_CALL = 'initWindowLanguageSync('
+
+/** Where a window starts following the accent: a call, or the main window's init step. */
+const ACCENT_START_RE = /await initAccentColor\(|run: initAccentColor\b/
+
+/** Where a window waits for its settings, alone or beside another load. */
+const SETTINGS_AWAIT_RE = /await (?:Promise\.all\(\[)?initWindowSettings\(/
 
 /** What draws a date in its age tiers: the tooltip builder anywhere, and in markup the shared component or the tier classes. */
 const BUILDS_DATE_TOOLTIP_RE = /(?<!function )buildDateTooltip\(/
@@ -218,6 +224,24 @@ describe('window route coverage', () => {
         `\`onMount\`, keep the returned teardown, and call it from \`onDestroy\`. See ` +
         `\`#lib/settings/window-settings.ts\`.`,
     ).toEqual([])
+  })
+
+  it('loads the settings before the accent in every window, so the App color is the one picked', () => {
+    // `initAccentColor()` reads `appearance.appColor` when it runs, and the settings arriving
+    // later fire no change. A window that starts the accent first can paint the OS accent for
+    // someone who picked Cmdr gold, the App palettes of the sizes and dates included.
+    const routeFiles = readdirSync(routesRoot, { recursive: true, encoding: 'utf8' })
+    const followsAccent = routeFiles.filter(
+      (file) => file.endsWith('.svelte') && ACCENT_START_RE.test(sourceOf(path.join(routesRoot, file))),
+    )
+    expect(followsAccent.length).toBeGreaterThan(1)
+
+    const accentFirst = followsAccent.filter((file) => {
+      const source = sourceOf(path.join(routesRoot, file))
+      const settings = source.search(SETTINGS_AWAIT_RE)
+      return settings === -1 || source.search(ACCENT_START_RE) < settings
+    })
+    expect(accentFirst, `Await \`${WINDOW_GATE_CALL})\` before starting \`initAccentColor()\`.`).toEqual([])
   })
 
   it("owns the right-click in every window, so WebKit's Reload / Inspect Element menu never shows", () => {

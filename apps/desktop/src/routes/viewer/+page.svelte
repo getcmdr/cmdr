@@ -1150,17 +1150,16 @@
             if (closeRequested) closeWindow()
         }, 0)
 
-        await initAccentColor()
-
-        await initGlassMaterial()
-        await initDisplayAccessibility()
-
         // Seeds the store AND the reactive layer that `<Size>` and friends read.
         // `window-settings.ts` knows the viewer has no store capability (see
         // `src-tauri/capabilities/CLAUDE.md` § viewer), so it takes the restricted
         // path: the backend snapshot plus cross-window change events. Non-throwing;
         // falls back to registry defaults.
+        // First, since the accent reads `appearance.appColor` once and no change event follows.
         await initWindowSettings()
+        await initAccentColor()
+        await initGlassMaterial()
+        await initDisplayAccessibility()
         // This webview has its own i18n runtime, so it needs its own language and
         // formatting sync: without it the viewer sits on the webview's tag and
         // formats sizes and dates differently from the main pane.

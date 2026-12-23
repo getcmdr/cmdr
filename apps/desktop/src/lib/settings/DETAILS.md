@@ -367,6 +367,9 @@ or Image indexing's per-network-drive rows read "no network drives" and its prog
   the snapshot silently reads as its registry default. `appearance.dateColors` is deliberately not in there: no
   restricted window shows a colored date, and `window-route-coverage.test.ts` fails when one starts to.
 
+- **`initWindowSettings()` comes before `initAccentColor()`.** The accent reads `appearance.appColor` when it starts,
+  and the settings landing later fire no change, so the other order can leave Cmdr gold's owner with the system's accent
+  and the App tiers mixed from it. `window-route-coverage.test.ts` fails on it.
 - Three guards: `apps/desktop/src/routes/window-route-coverage.test.ts` walks each route's import graph and fails if a
   window that reaches `reactive-settings.svelte` isn't initialized, and fails a page that calls `initWindowSettings()`
   without `initWindowLanguageSync()` (the shape of the viewer's wrong-locale formatting bug); `window-settings.test.ts`
