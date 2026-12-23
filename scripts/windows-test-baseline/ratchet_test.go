@@ -170,6 +170,32 @@ no Recycle Bin</system-err></flakyFailure></testcase>
 	}
 }
 
+// nextest types a timeout, so output that only mentions one can't pass for it: an abort says it aborted. The markup is
+// what cargo-nextest 0.9.154 writes.
+func TestACauseWithoutAPanicIsReadFromNextestsOwnWords(t *testing.T) {
+	r, err := readReport(writeJUnit(t, `<testsuites><testsuite name="cmdr-fs">
+    <testcase name="aborts"><flakyFailure message="process aborted with signal 6 (SIGABRT)" type="test abort">process aborted with signal 6 (SIGABRT)<system-err>the connection timeout is 30 s</system-err></flakyFailure></testcase>
+    <testcase name="exits"><flakyFailure type="test failure with exit code 3"><system-err></system-err></flakyFailure></testcase>
+    <testcase name="hangs"><flakyFailure type="test timeout"><system-out>running 1 test</system-out></flakyFailure></testcase>
+    <testcase name="refuses"><failure message="Error: &quot;bad drive&quot;" type="test failure with exit code 101">Error: &quot;bad drive&quot;</failure><system-err>a timeout setting</system-err></testcase>
+  </testsuite></testsuites>`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var summary strings.Builder
+	writeVerdict(&summary, nil, judge(nil, r))
+	for _, want := range []string{
+		"`aborts`: process aborted with signal 6 (SIGABRT)\n",
+		"`exits`: test failure with exit code 3\n",
+		"`hangs`: timed out\n",
+		"`refuses`: Error: \"bad drive\"\n",
+	} {
+		if !strings.Contains(summary.String(), want) {
+			t.Errorf("missing %q in:\n%s", want, summary.String())
+		}
+	}
+}
+
 func TestAListedFailureThatPassesOnARetryStillFails(t *testing.T) {
 	list := []listEntry{entry("a", statusFails)}
 	r := runOf(nil, nil, nil)

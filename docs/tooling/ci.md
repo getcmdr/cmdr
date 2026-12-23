@@ -908,7 +908,7 @@ later PR happened to fix it.
   after everything below it, while the run was ~5 min on four cores, so handing binaries to run-only shards would have
   saved about what the hand-off costs. Split by crate, neither runner compiles the other's tests.
 - **Retries and flakes**: nextest runs with `--retries 2`. A test that fails a try and then passes is green, and the
-  ratchet names it loudly with its failed try's panic (a `::warning` per test and a "Passed on a retry" section in the
+  ratchet names it loudly with why its first try failed (a `::warning` per test and a "Passed on a retry" section in the
   summary) so someone fixes it or lists it `flaky`; it never blocks a landing. A `fails` entry that failed any try still
   counts as failing. Retries cost little: the 238 known failures took 67 s of test time in all (run 44941795618), and
   the slowest passing cells (7–8 s against the 8 s cap: the `cmdr-index` disconnect storms) are the ones a busy runner

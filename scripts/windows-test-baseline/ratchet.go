@@ -187,11 +187,11 @@ func sortFailures(failures []failure) {
 	})
 }
 
-// causeOf is what a failure's text says went wrong, as `: <its first panic line>`, or "" when it says nothing.
+// causeOf is what went wrong, as `: <its first panic line>`, or nextest's own word for a failure with no panic.
 func causeOf(f failure) string {
 	line := firstPanic(f.Text)
-	if line == "" && strings.Contains(f.Text, "timeout") {
-		line = "timed out"
+	if line == "" {
+		line = f.Said
 	}
 	if line == "" {
 		return ""

@@ -185,14 +185,20 @@ func firstPanic(text string) string {
 	lines := strings.Split(text, "\n")
 	for j, line := range lines {
 		if strings.Contains(line, "panicked at") && strings.HasSuffix(line, ":") && j+1 < len(lines) {
-			msg := strings.ReplaceAll(strings.TrimSpace(lines[j+1]), "\t", " ")
-			if len(msg) > 200 {
-				msg = strings.ToValidUTF8(msg[:200], "")
-			}
-			return msg
+			return oneLine(lines[j+1])
 		}
 	}
 	return ""
+}
+
+// oneLine is the first line of text, tabs flattened, at most 200 bytes.
+func oneLine(text string) string {
+	line, _, _ := strings.Cut(strings.TrimSpace(text), "\n")
+	line = strings.ReplaceAll(strings.TrimSpace(line), "\t", " ")
+	if len(line) > 200 {
+		line = strings.ToValidUTF8(line[:200], "")
+	}
+	return line
 }
 
 // ── The JUnit report ──────────────────────────────────────────────────────
@@ -238,6 +244,8 @@ type testID struct {
 type failure struct {
 	ID   testID
 	Text string
+	// Said is nextest's own word for the first failed try, for a failure whose text holds no panic (`saidBy`).
+	Said string
 }
 
 // report is one run: every test that ran, the ones that failed, and the passes that skipped themselves.
@@ -294,14 +302,18 @@ func readReport(path string) (report, error) {
 			problems := append(append([]junitProblem{}, c.Failures...), c.Errors...)
 			if len(problems) == 0 {
 				if tries := append(append([]junitProblem{}, c.FlakyFailures...), c.FlakyErrors...); len(tries) > 0 {
-					r.Flaky = append(r.Flaky, failure{ID: id, Text: problemsText(tries)})
+					r.Flaky = append(r.Flaky, failure{ID: id, Text: problemsText(tries), Said: saidBy(tries[0])})
 				}
 				if skippedItself(c.SystemOut + "\n" + c.SystemErr) {
 					r.SelfSkipped = append(r.SelfSkipped, id)
 				}
 				continue
 			}
-			r.Failures = append(r.Failures, failure{ID: id, Text: problemsText(problems) + c.SystemOut + "\n" + c.SystemErr})
+			r.Failures = append(r.Failures, failure{
+				ID:   id,
+				Text: problemsText(problems) + c.SystemOut + "\n" + c.SystemErr,
+				Said: saidBy(problems[0]),
+			})
 		}
 	}
 	return r, nil
@@ -314,6 +326,18 @@ func problemsText(problems []junitProblem) string {
 		fmt.Fprintf(&text, "%s\n%s\n%s\n%s\n%s\n", p.Type, p.Message, p.Text, p.SystemOut, p.SystemErr)
 	}
 	return text.String()
+}
+
+// saidBy is what nextest itself says about one failed try: a timeout by its type (❌ never by the word in the test's
+// output, which any test that mentions one prints), else its message, else its type (`test failure with exit code 3`).
+func saidBy(p junitProblem) string {
+	if p.Type == "test timeout" {
+		return "timed out"
+	}
+	if p.Message != "" {
+		return oneLine(p.Message)
+	}
+	return oneLine(p.Type)
 }
 
 // crateOf turns nextest's suite name (`cmdr-fs`, `cmdr-fs::lib`, `cmdr::bin/Cmdr`) into the crate.
