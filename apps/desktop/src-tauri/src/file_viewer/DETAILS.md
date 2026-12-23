@@ -218,7 +218,7 @@ the reasons; the shape:
   under the path is `mount_id_for_path` (else the default volume), since the menu carries paths only and a route rides
   on its parent drive's volume.
 - **A pull that can't finish launches nothing and says why.** `launch_paths` answers a `RefusedCopy` (the row, plus a
-  typed `OpenWithCopyRefusal`: `tooLarge { cap }`, `notEnoughSpace { needed }`, `needsPassword { container, wrongAttempt }`, `archiveUnreadable`, `unreadable`, mapped from the
+  typed `OpenWithCopyRefusal`: `tooLarge { cap }`, `notEnoughSpace { needed }`, `needsPassword { container, wrongAttempt }`, `archiveUnreadable`, `archiveTooLarge`, `unreadable`, mapped from the
   `ViewerError` variant, ❌ never its message), and an `OpenWithCopySource` (`archive` / `repoHistory`) taken from the
   resolved `RoutedKind`, which `extract_routed_into` hands back with its failure (`RoutedPullFailure`) so the too-big
   toast can name where the file sits. The archive reasons only ever come from an archive: a portal read that breaks

@@ -270,6 +270,11 @@ fn every_other_pull_failure_lands_on_a_refusal_the_toast_can_word() {
             archive(ArchiveFailureKind::Unreadable),
             OpenWithCopyRefusal::ArchiveUnreadable,
         ),
+        // #2239: it may be fine, so it never reads as a damaged one.
+        (
+            archive(ArchiveFailureKind::TooLarge),
+            OpenWithCopyRefusal::ArchiveTooLarge,
+        ),
         (
             ViewerError::Io { message: "EIO".into() },
             OpenWithCopyRefusal::Unreadable,

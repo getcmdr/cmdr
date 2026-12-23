@@ -51,6 +51,10 @@
   "@fileExplorer.openWith.copyRefused.notEnoughSpace": {
     "sourceHash": "c024a6a"
   },
+  "fileExplorer.openWith.copyRefused.archiveTooLarge": "No se pudo sacar {fileName} de su archivo comprimido para abrirlo en {appName}. El archivo comprimido es demasiado grande para que Cmdr lo lea, pero puede que esté en perfecto estado: prueba a abrirlo con otra app.",
+  "@fileExplorer.openWith.copyRefused.archiveTooLarge": {
+    "sourceHash": "2b85bef"
+  },
   "fileExplorer.openWith.notOnThisMac": "{platform, select, macos {{appName} no puede abrir este archivo, porque no es un archivo normal de tu Mac. Presiona {viewKey} para verlo en Cmdr.} windows {{appName} no puede abrir este archivo, porque no es un archivo normal de tu PC. Presiona {viewKey} para verlo en Cmdr.} other {{appName} no puede abrir este archivo, porque no es un archivo normal de tu computadora. Presiona {viewKey} para verlo en Cmdr.}}",
   "@fileExplorer.openWith.notOnThisMac": {
     "sourceHash": "d5778f7"

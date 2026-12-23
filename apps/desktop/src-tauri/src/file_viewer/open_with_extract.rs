@@ -40,12 +40,12 @@ use std::sync::{LazyLock, RwLock};
 
 use serde::{Deserialize, Serialize};
 
-use super::ViewerError;
 #[cfg(any(target_os = "macos", target_os = "windows", test))]
 use super::materialize::{MaterializedFile, RoutedPullFailure, TempSpot, extract_routed_into};
 #[cfg(any(target_os = "macos", target_os = "windows", test))]
 use super::open_with_copies::{SweepPolicy, record_pull, sweep_launch_folders};
 use super::open_with_copies::{left_by_an_earlier_run, reap_launch_folders};
+use super::{ArchiveFailureKind, ViewerError};
 #[cfg(any(target_os = "macos", target_os = "windows", test))]
 use crate::file_system::volume::RoutedKind;
 #[cfg(any(target_os = "macos", target_os = "windows", test))]
@@ -316,6 +316,9 @@ pub enum OpenWithCopyRefusal {
     },
     /// The archive is damaged or uses something this build can't decode.
     ArchiveUnreadable,
+    /// The archive is past what Cmdr spends on reading one. It may be fine, and another
+    /// app may open it.
+    ArchiveTooLarge,
     /// Anything else: the source went away or couldn't be read.
     Unreadable,
 }
@@ -332,7 +335,14 @@ impl From<&ViewerError> for OpenWithCopyRefusal {
                 container: *container,
                 wrong_attempt: *wrong_attempt,
             },
-            ViewerError::Archive { .. } => Self::ArchiveUnreadable,
+            ViewerError::Archive {
+                failure: ArchiveFailureKind::TooLarge,
+                ..
+            } => Self::ArchiveTooLarge,
+            ViewerError::Archive {
+                failure: ArchiveFailureKind::Unsupported | ArchiveFailureKind::Unreadable,
+                ..
+            } => Self::ArchiveUnreadable,
             ViewerError::Io { .. }
             | ViewerError::NotFound { .. }
             | ViewerError::IsDirectory

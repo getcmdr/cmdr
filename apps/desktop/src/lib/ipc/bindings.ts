@@ -20040,6 +20040,11 @@ export type OpenWithCopyRefusal =
   | { kind: 'needsPassword'; container: LockedContainer; wrongAttempt: boolean }
   // The archive is damaged or uses something this build can't decode.
   | { kind: 'archiveUnreadable' }
+  /**
+   *  The archive is past what Cmdr spends on reading one. It may be fine, and another
+   *  app may open it.
+   */
+  | { kind: 'archiveTooLarge' }
   // Anything else: the source went away or couldn't be read.
   | { kind: 'unreadable' }
 

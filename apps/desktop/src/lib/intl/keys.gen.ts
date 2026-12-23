@@ -3093,6 +3093,7 @@ export type MessageKey =
   | 'fileExplorer.open.ruleSet.messageEnterBrowsesWithoutKey'
   | 'fileExplorer.open.ruleSet.settings'
   | 'fileExplorer.open.ruleSet.stopped'
+  | 'fileExplorer.openWith.copyRefused.archiveTooLarge'
   | 'fileExplorer.openWith.copyRefused.archiveUnreadable'
   | 'fileExplorer.openWith.copyRefused.notEnoughSpace'
   | 'fileExplorer.openWith.copyRefused.tooLarge'

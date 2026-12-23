@@ -171,6 +171,7 @@ describe('the open-with refusal notice', () => {
     ['too large', { kind: 'tooLarge', cap: TWO_GIB }],
     ['out of disk space', { kind: 'notEnoughSpace', needed: TWO_GIB }],
     ['a damaged archive', { kind: 'archiveUnreadable' }],
+    ['an archive too large to read', { kind: 'archiveTooLarge' }],
     ['anything else', { kind: 'unreadable' }],
   ])('names the file and the app when it is %s', (_label, reason) => {
     emitRefused(refused(reason))
@@ -179,6 +180,14 @@ describe('the open-with refusal notice', () => {
     const [message] = addToast.mock.calls[0]
     expect(message).toContain('holiday.mov')
     expect(message).toContain('QuickTime Player')
+  })
+
+  it('says an archive too large to read may be fine, never that it is damaged', () => {
+    emitRefused(refused({ kind: 'archiveTooLarge' }))
+
+    const [message] = addToast.mock.calls[0]
+    expect(message).toContain('it may be fine')
+    expect(message).not.toContain('damaged')
   })
 
   it('says the limit a file is over, so the person knows what "too big" means', () => {

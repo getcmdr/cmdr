@@ -209,6 +209,8 @@ function noticeText({ fileName, appName, reason, source }: WordedNotice): string
       })
     case 'archiveUnreadable':
       return tString('fileExplorer.openWith.copyRefused.archiveUnreadable', { fileName, appName })
+    case 'archiveTooLarge':
+      return tString('fileExplorer.openWith.copyRefused.archiveTooLarge', { fileName, appName })
     case 'unreadable':
       return tString('fileExplorer.openWith.copyRefused.unreadable', { fileName, appName })
     default: {
