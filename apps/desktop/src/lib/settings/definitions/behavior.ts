@@ -678,7 +678,8 @@ export const behaviorSettings: SettingDefinitionSource[] = [
     type: 'string',
     // Each OS's own spelling of the same physical chord (Control, Option or Alt, Command or the
     // Windows / Super key, J). Windows and Linux keep the macOS chord until they get their own
-    // key; the Rust startup read mirrors these (`downloads::runtime::DEFAULT_BINDINGS`).
+    // key; the Rust startup read mirrors these
+    // (`settings::go_to_latest_shortcut::DEFAULT_BINDINGS`).
     default: platformDefault({ macos: '⌃⌥⌘J', windows: 'Ctrl+Alt+Super+J', linux: 'Ctrl+Alt+Super+J' }),
     component: 'text-input',
     hidden: true,
