@@ -544,11 +544,7 @@ async fn a_scope_reads_quotes_and_escapes_as_the_search_parser_does() {
         let typed = typed_params_over(fields("search"), &params, &disk())
             .await
             .unwrap_or_else(|err| panic!("{scope}: {err:?}"));
-        let read = cmdr_search::query::parse_scope(
-            typed["scope"].as_str().expect("a scope"),
-            None,
-            cmdr_fs::app_path::PathFlavor::HOST,
-        );
+        let read = cmdr_search::query::parse_scope(typed["scope"].as_str().expect("a scope"), None, PathFlavor::HOST);
         assert_eq!(read.include_paths, includes, "{scope}");
         assert_eq!(read.exclude_patterns, excludes, "{scope}");
     }
