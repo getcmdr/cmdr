@@ -452,8 +452,10 @@ pub(super) async fn a_cancelled_download_leaves_nothing_behind(remote: Arc<dyn V
 /// `max_write`, 8 MiB on the fixture's Samba).
 pub(super) const STAGED_ON_EVERY_BACKEND: usize = 12 * 1024 * 1024;
 
-/// An upload SMB lands single-shot, straight at the final name.
-pub(super) const FITS_ONE_SMB_WRITE: usize = CANCEL_PAYLOAD_BYTES;
+/// An upload SMB lands single-shot, straight at the final name: under the 512 KiB smb2
+/// sends as one frame on a connection that hasn't measured its uplink yet, and enough of
+/// the gated source's 64 KiB chunks that two of them leave it mid-body.
+pub(super) const FITS_ONE_SMB_WRITE: usize = 256 * 1024;
 
 /// A name another writer takes WHILE our upload is on the wire is never
 /// replaced, and our bytes don't vanish without a word.
