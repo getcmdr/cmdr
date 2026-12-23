@@ -24,7 +24,9 @@ use super::super::super::types::{KeptAsideReason, RecoveredOriginal};
 use super::super::recovered_name::{rescue_out_of_temp_space, take_kept_originals};
 use super::super::retry::WaitBudget;
 use super::super::staged_paths::aside_sibling;
-use super::super::volume_outage::{OutageEnd, OutageFailure, StartedOn, lost_connection, wait_after_failure};
+use super::super::volume_outage::{
+    OutageEnd, OutageFailure, StartedOn, cancelled, last_look, lost_connection, run_again, wait_after_failure,
+};
 use super::cleanup::{TreeRemoval, remove_tree};
 use super::transfer_error::{FailedAt, PathRole, PathedVolumeError, failed_path_text};
 use cmdr_fs::ignore_poison::IgnorePoison;
@@ -141,14 +143,21 @@ pub(crate) async fn displace_destination(
     let budget = WaitBudget::new();
     loop {
         let started_on = StartedOn::now(&volumes);
-        let mut error = match volume
-            .rename(&displaced.original_app, &displaced.aside_app, false)
-            .await
-        {
+        let renaming = volume.rename(&displaced.original_app, &displaced.aside_app, false);
+        let renamed = match budget.runs_again() {
+            0 => renaming.await,
+            _ => run_again(state, renaming).await.unwrap_or_else(|| Err(cancelled())),
+        };
+        let mut error = match renamed {
             Ok(()) => return Ok(Some(displaced)),
             Err(VolumeError::NotFound(_)) => {
                 displaced.forget();
                 return Ok(None);
+            }
+            // Stopped before the server answered: it may have moved.
+            Err(stopped) if budget.runs_again() > 0 && matches!(stopped, VolumeError::Cancelled(_)) => {
+                last_look(state, OutageEnd::Cancelled, settle_unfinished_aside(displaced, volume)).await;
+                return Err(PathedVolumeError::new(PathRole::Destination, original_app, stopped));
             }
             Err(refused) if refused.transport_fault().is_none() => {
                 displaced.forget();
@@ -164,7 +173,10 @@ pub(crate) async fn displace_destination(
                 ended => break ended,
             }
             started_on = StartedOn::now(&volumes);
-            match volume.get_metadata(&displaced.aside_app).await {
+            let Some(looked) = run_again(state, volume.get_metadata(&displaced.aside_app)).await else {
+                break OutageEnd::Cancelled;
+            };
+            match looked {
                 Ok(_) => return Ok(Some(displaced)),
                 Err(VolumeError::NotFound(_)) => break OutageEnd::Back,
                 Err(stat) if stat.transport_fault().is_some() => error = stat,
@@ -180,7 +192,7 @@ pub(crate) async fn displace_destination(
             // The aside isn't there, so the rename never happened: run it again.
             continue;
         }
-        settle_unfinished_aside(displaced, volume).await;
+        last_look(state, ended, settle_unfinished_aside(displaced, volume)).await;
         let failure = PathedVolumeError::new(PathRole::Destination, original_app, error);
         return Err(match ended {
             OutageEnd::Cancelled => failure.into_cancelled(),

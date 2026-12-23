@@ -15,7 +15,9 @@ use super::super::transfer::retry::WaitBudget;
 use super::super::transfer::staged_write::{
     CutOffLanding, CutOffPublish, LandingError, PublishError, Republished, Resumed,
 };
-use super::super::transfer::volume_outage::{LostConnection, OutageEnd, StartedOn, lost_connection, wait_to_run_again};
+use super::super::transfer::volume_outage::{
+    LostConnection, OutageEnd, StartedOn, last_look, lost_connection, run_again, wait_to_run_again,
+};
 use super::edit_error::EditError;
 use super::outage_wait::{landing_failure, publish_failure};
 use cmdr_fs::volume::{Volume, VolumeError};
@@ -70,13 +72,22 @@ pub(super) async fn publish_stage(
     loop {
         let ended = wait_to_run_again(state, &volumes, cut_off.error(), &volumes, &started_on, budget).await;
         if ended != OutageEnd::Back {
-            let lost = lost_connection(ended, cut_off.error(), &volumes);
-            return cut_off
-                .give_up(dest_volume, archive_path, ended == OutageEnd::Cancelled, lost)
-                .await;
+            let cancelled = ended == OutageEnd::Cancelled;
+            let error = cut_off.error().clone();
+            let lost = lost_connection(ended, &error, &volumes);
+            let given_up = cut_off.give_up(dest_volume, archive_path, cancelled, lost.clone());
+            // Dropped, what's in the balance stays recorded for the share's next arrival.
+            return match last_look(state, ended, given_up).await {
+                Some(published) => published,
+                None if cancelled => Published::Ended(EditError::Cancelled),
+                None => Published::Ended(landing_failure(archive_path, error.into(), lost)),
+            };
         }
         started_on = StartedOn::now(&volumes);
-        match cut_off.resume(dest_volume, archive_path).await {
+        let Some(settled) = run_again(state, cut_off.resume(dest_volume, archive_path)).await else {
+            return Published::Ended(EditError::Cancelled);
+        };
+        match settled {
             Settled::Done(published) => return published,
             Settled::CutOff(again) => cut_off = again,
         }

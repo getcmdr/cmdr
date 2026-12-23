@@ -11,10 +11,10 @@ use std::sync::Arc;
 use super::super::state::WriteOperationState;
 use super::super::transfer::recovered_name::FinalizeFailure;
 use super::super::transfer::retry::WaitBudget;
-use super::super::transfer::staged_write::PublishFailure;
+use super::super::transfer::staged_write::{PublishFailure, StagedWrite};
 use super::super::transfer::volume::{PathRole, map_failure_after_wait, map_finalize_failure};
 use super::super::transfer::volume_outage::{
-    LostConnection, OutageAnnounce, OutageEnd, StartedOn, lost_connection, wait_after_failure,
+    LostConnection, OutageAnnounce, OutageEnd, StartedOn, lost_connection, run_again, wait_after_failure,
     wait_after_failure_announced,
 };
 use super::super::types::WriteOperationError;
@@ -118,6 +118,24 @@ async fn wait_out_announcing(
     })
 }
 
+/// Clears the stage a failed step left, once the wait after it is over, so the
+/// share can take the delete. A stop, or a share that didn't come back, cuts that
+/// short: the stage stays recorded, and the edit's end cleans it up.
+pub(super) async fn clear_stage(
+    state: &Arc<WriteOperationState>,
+    stage: StagedWrite,
+    dest_volume: &Arc<dyn Volume>,
+    next: &Next,
+) {
+    let clearing = stage.abandon(dest_volume);
+    match next {
+        Next::Again => drop(run_again(state, clearing).await),
+        Next::Stop(_) => {
+            drop(crate::rt::time::timeout(state.cleanup_policy.inline_budget, clearing).await);
+        }
+    }
+}
+
 /// Runs `read`, one read of `path` on the SOURCE volume of a walk no transfer
 /// probe speaks for (a compress's planning walk), and when it fails on the
 /// transport while the volume is out, waits for it (announced on `announce`)
@@ -145,7 +163,7 @@ where
     let budget = WaitBudget::new();
     loop {
         let started_on = StartedOn::now(&volumes);
-        let error = match read().await {
+        let error = match first_or_again(state, &budget, read()).await? {
             Ok(value) => return Ok(value),
             Err(error) => error,
         };
@@ -173,7 +191,7 @@ where
     let budget = WaitBudget::new();
     loop {
         let started_on = StartedOn::now(volumes);
-        let failed = match step().await {
+        let failed = match first_or_again(state, &budget, step()).await? {
             Ok(value) => return Ok(value),
             Err(failed) => failed,
         };
@@ -181,6 +199,19 @@ where
             Next::Again => {}
             Next::Stop(ended) => return Err(ended),
         }
+    }
+}
+
+/// Runs `step`, cut short by a stop when it's a run again
+/// (`volume_outage::run_again`).
+pub(super) async fn first_or_again<T>(
+    state: &Arc<WriteOperationState>,
+    budget: &WaitBudget,
+    step: impl Future<Output = T>,
+) -> Result<T, EditError> {
+    match budget.runs_again() {
+        0 => Ok(step.await),
+        _ => run_again(state, step).await.ok_or(EditError::Cancelled),
     }
 }
 

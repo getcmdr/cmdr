@@ -28,8 +28,8 @@ use cmdr_fs::ignore_poison::IgnorePoison;
 /// the file never had before starts it over (`transfer/retry.rs`).
 ///
 /// Fifteen minutes: long enough to ride out a router restart, a NAS waking its
-/// disks, a Synology reboot or DSM update, or a laptop roaming between access points (the outages users report,
-/// `#398`), and short enough that a person who walked away comes back to an
+/// disks, a Synology reboot or DSM update, or a laptop roaming between access
+/// points (the outages users report, `#398`), and short enough that a person who walked away comes back to an
 /// honest failure rather than a dialog that waits forever. Nobody has to wait it
 /// out: Cancel works throughout.
 pub(crate) const OUTAGE_WAIT_BUDGET: Duration = Duration::from_secs(15 * 60);

@@ -5,6 +5,7 @@
 //! every caller asks after a failure, and the wait for a server that still reads
 //! connected and didn't answer.
 
+use std::future::Future;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -219,8 +220,49 @@ async fn wait_after(
         announce_wait(state, announce);
     }
     let ended = back_off(state, budget, delay).await;
-    budget.stop_waiting_unless_a_file();
+    budget.stop_waiting_if_it_moves(came_back);
     ended
+}
+
+/// Runs a call AGAIN, after a wait: `None` when the work stopped and the call
+/// didn't answer within the inline budget of that (`CleanupPolicy::inline_budget`,
+/// five seconds). The server just let one call hang until the backend gave up on it, which
+/// takes up to three minutes, and a Cancel mustn't wait for the next one to do the
+/// same. The few seconds are for a server that does answer: its answer says what
+/// happened.
+///
+/// ❗ Only for a run again. A first call on a healthy connection stops through its
+/// backend. A dropped call may still reach the server, so the caller reports or
+/// records what it can't tell, as it does for a Cancel between two runs.
+pub(crate) async fn run_again<T>(state: &WriteOperationState, call: impl Future<Output = T>) -> Option<T> {
+    let stopped = async {
+        state.stop_work.cancelled().await;
+        crate::rt::time::sleep(state.cleanup_policy.inline_budget).await;
+    };
+    tokio::select! {
+        biased;
+        answered = call => Some(answered),
+        () = stopped => None,
+    }
+}
+
+/// One last look at a server once the wait for it `ended`, which it mustn't turn
+/// into another wait: `None` when it doesn't answer within the inline budget. A
+/// wait that ended because there's no server to wait for (a phone, a local disk)
+/// lets the look run to its end.
+pub(crate) async fn last_look<T>(
+    state: &WriteOperationState,
+    ended: OutageEnd,
+    look: impl Future<Output = T>,
+) -> Option<T> {
+    match ended {
+        OutageEnd::Cancelled | OutageEnd::GaveUp { .. } => {
+            crate::rt::time::timeout(state.cleanup_policy.inline_budget, look)
+                .await
+                .ok()
+        }
+        OutageEnd::Back | OutageEnd::NotWaitable => Some(look.await),
+    }
 }
 
 /// The item's budget is spent: the server is lost.

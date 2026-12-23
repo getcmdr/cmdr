@@ -25,7 +25,9 @@ use super::super::super::transfer_tree::NodeId;
 use super::super::retry::WaitBudget;
 use super::super::staged_write::{LandingError, Resumed, StagedWrite, announce_app_on};
 use super::super::transfer_driver::SourceProgress;
-use super::super::volume_outage::{self, OutageEnd, OutageFailure, StartedOn, lost_connection, wait_to_run_again};
+use super::super::volume_outage::{
+    self, OutageEnd, OutageFailure, StartedOn, last_look, lost_connection, run_again, wait_to_run_again,
+};
 use super::folder_metadata::{FolderMetadata, SourceFolderDates};
 use super::merge::copy_directory_streaming;
 use super::merge_ctx::{CreatedPaths, MergeCtx};
@@ -335,14 +337,18 @@ async fn land_member(
         let ended = wait_to_run_again(state, &volumes, cut_off.error(), &volumes, &started_on, &budget).await;
         if ended != OutageEnd::Back {
             let lost = lost_connection(ended, cut_off.error(), &volumes);
-            return match cut_off.give_up(dest_volume).await {
+            // Dropped, what's in the balance stays recorded for the volume's next arrival.
+            let unanswered = cut_off.error().clone();
+            let given_up = last_look(state, ended, cut_off.give_up(dest_volume)).await;
+            return match given_up.unwrap_or_else(|| Err(unanswered.into())) {
                 Ok(()) => Ok(()),
                 Err(_) if ended == OutageEnd::Cancelled => Err(volume_outage::cancelled()).at_destination(dest_path),
                 Err(failure) => Err(PathedVolumeError::from_landing(failure, dest_path).with_lost_connection(lost)),
             };
         }
         started_on = StartedOn::now(&volumes);
-        match cut_off.resume(dest_volume, None).await {
+        let resumed = run_again(state, cut_off.resume(dest_volume, None)).await;
+        match resumed.unwrap_or(Resumed::Stopped) {
             Resumed::Landed => return Ok(()),
             Resumed::RunAgain(error) => return Err(error).at_destination(dest_path),
             Resumed::Failed(failure) => return Err(PathedVolumeError::from_landing(failure, dest_path)),
