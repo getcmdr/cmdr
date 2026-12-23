@@ -53,12 +53,12 @@ Depth behind `CLAUDE.md`. The durable journal, its schema, and the rollback engi
 
 ## Layout
 
-~900 × 640 by default, resizable (`fillBody`): the list takes 300 px on the left, the detail the rest, each with one
-scroller (the list's and the tree's own `ColumnList` viewports). Under 640 px the list stacks above the detail, measured
-with `useInlineSize` (Cmdr's WebKit floor predates container queries; `.stylelintrc.mjs` bans them). The Tab order
-follows the DOM: the list, Load more, the tree, then the footer's Close and the rollback button (primary last, the macOS
-order), pinned in `OperationLogDialog.a11y.test.ts`. Checkboxes, the disclosure, and the header box are pointer targets
-only (`tabindex=-1`): the grids keep focus.
+~900 × 640 by default, resizable (`fillBody`): the list takes 344 px on the left (who, when, and the longest state fit
+on one line in every language), the detail the rest, each with one scroller (the list's and the tree's own `ColumnList`
+viewports). Under 640 px the list stacks above the detail, measured with `useInlineSize` (Cmdr's WebKit floor predates
+container queries; `.stylelintrc.mjs` bans them). The Tab order follows the DOM: the list, Load more, the tree, then the
+footer's Close and the rollback button (primary last, the macOS order), pinned in `OperationLogDialog.a11y.test.ts`.
+Checkboxes, the disclosure, and the header box are pointer targets only (`tabindex=-1`): the grids keep focus.
 
 Deviations from the mockup, each for a reason:
 
