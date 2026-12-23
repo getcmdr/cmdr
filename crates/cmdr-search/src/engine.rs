@@ -600,7 +600,9 @@ pub fn home_relative_parent(path: &str, home_dir: Option<&str>) -> String {
     match path.rfind('/') {
         Some(0) => "/".to_string(),
         Some(pos) => {
-            let parent = &path[..pos];
+            // A drive's root keeps its slash, as `/` does: `C:` names no folder.
+            let is_drive = matches!(&path.as_bytes()[..pos], [letter, b':'] if letter.is_ascii_alphabetic());
+            let parent = if is_drive { &path[..=pos] } else { &path[..pos] };
             // Replace home dir prefix with ~ (a no-op for a prefixed non-root path,
             // whose mount root is never the home dir). Only at a component
             // boundary: home `/Users/test_user` is no ancestor of `/Users/test_userid`.

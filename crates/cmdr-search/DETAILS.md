@@ -60,6 +60,7 @@ Desktop behavior moved on purpose in exactly these places, each a red-first comm
 6. **A live run's terminal coverage carries `hiddenInSystemDirs`** (getcmdr/cmdr-reports#132), the matches only the
    system tier hid, so the dialog can offer them back. Additive: every live-trace golden gained the field, at `0`, and
    no answer moved.
+7. **A row at a drive's root sits in `C:/`**, ❌ never `C:`, which Windows reads as the drive's current directory.
 
 ## Performance across the crate edge
 

@@ -140,6 +140,14 @@ fn no_home_or_a_root_level_entry_keeps_the_literal_parent() {
     assert_eq!(home_relative_parent("/file.txt", Some("/Users/test_user")), "/");
 }
 
+/// `C:` names no folder (Windows reads it as the drive's current directory), so an entry at
+/// a drive's root sits in `C:/`, as one at `/` sits in `/`.
+#[test]
+fn an_entry_at_a_drives_root_sits_in_the_drives_root() {
+    assert_eq!(home_relative_parent("C:/file.txt", None), "C:/");
+    assert_eq!(home_relative_parent("C:/x/file.txt", None), "C:/x");
+}
+
 // ── Icon ID derivation ───────────────────────────────────────────
 
 #[test]
