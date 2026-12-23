@@ -74,6 +74,10 @@ The mockup's map, every key a fixed registry command in `Main window/Operation l
 (`#lib/commands/sources/operation-log.ts`, so Settings and the Help window list them) read through
 `eventMatchesCommand`, beside the two pure cursor modules:
 
+- **Opening** puts focus on the list once the first page lands with operations in it, so the arrows work without a Tab.
+  It happens once, and only while focus still rests where `ModalDialog` parked it (or hasn't reached a dialog yet): a
+  control someone moved to during a slow load keeps it. With no list to focus (empty, or the read didn't work), focus
+  stays on the overlay, where Escape works.
 - **The list**: ↑ ↓ Home End PgUp PgDn are the grid's own (`list-cursor.ts`), the cursor IS the pick. → and Enter
   (`operationLog.goToItems`) focus the tree. A tree with no rows yet (settling, loading, backfilling) remembers the ask
   for that operation (`treeFocusFor`) and takes focus when its rows arrive; moving the list cursor drops it.

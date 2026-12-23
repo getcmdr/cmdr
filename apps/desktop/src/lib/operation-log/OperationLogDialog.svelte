@@ -181,6 +181,24 @@
     }
 
     /**
+     * Opening puts focus on the list, so the arrow keys work without a Tab: once, when the
+     * first page lands with operations in it. Only from the dialog's own resting place
+     * (`ModalDialog` parks focus on the overlay) or from outside any dialog (the page landed
+     * before that); a control someone already moved to keeps focus.
+     */
+    let openingFocusSettled = false
+    $effect(() => {
+        if (openingFocusSettled || operationLogState.loading) return
+        openingFocusSettled = true
+        if (entries.length === 0) return
+        untrack(() => {
+            const focused = document.activeElement
+            const dialogWithFocus = focused?.closest('.modal-overlay') ?? null
+            if (dialogWithFocus === null || dialogWithFocus === focused) focusOperationList()
+        })
+    })
+
+    /**
      * → or Enter in the list. A tree that has no rows yet (the cursor is settling, or it's
      * loading) remembers the ask for its operation and takes focus once its rows arrive;
      * the ask goes if the list cursor moves on first.
