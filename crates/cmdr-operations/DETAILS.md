@@ -3096,8 +3096,10 @@ synchronize run's `Drift`, `TargetChanged`, `UnverifiablePrecondition`, or `DirN
 and move's `NameRefused`, which a synchronize run passes on. `None` for every other skip, the local engine's refused
 name included.
 
-A folder is `NameRefused` only when nothing of it landed and every skip in it was a refused name
-(`CreatedPaths::skip_reason`), its own name being fine. So the frontend's sentence says "a name", ❌ never "its name".
+A folder is `Skipped` when no file of it landed and something was left out (`CreatedPaths::left_anything_out`: a skipped
+child, or a refused folder, even an empty one). It is `NameRefused` only when nothing of it landed and every skip in it
+was a refused name (`CreatedPaths::skip_reason`), its own name being fine. So the frontend's sentence says "a name", ❌
+never "its name".
 
 **Decision: the outcome rides on that event rather than a sibling one.** **Why**: "this source is finished with" and
 "how it ended" are one fact. Split across two events, every consumer wanting a per-source verdict — the queue's gradual

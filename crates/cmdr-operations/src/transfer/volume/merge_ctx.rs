@@ -187,15 +187,14 @@ pub(super) struct CreatedPaths {
     pub files: Mutex<Vec<WrittenFile<AppPathBuf>>>,
     pub dirs: Mutex<Vec<AppPathBuf>>,
     // Children a DEEP merge resolved to Skip (a conflict the user/policy
-    // declined). Invisible to the top-level driver, so tallied here; the
-    // move-out op reads the count to keep a not-fully-extracted source in the
-    // archive (see `skipped_file_count`).
+    // declined). Invisible to the top-level driver, so tallied here.
     pub skipped_files: std::sync::atomic::AtomicUsize,
     pub skipped_bytes: std::sync::atomic::AtomicU64,
     // The SOURCE path of each skipped child. A skipped child never landed at
     // the destination, so the source copy is the only one: a MOVE sweeps its
     // source folder while preserving exactly these (see
-    // `skipped_source_paths`).
+    // `skipped_source_paths`), and a move out of an archive keeps the whole
+    // source there while any is left (`left_anything_out`).
     pub skipped_sources: Mutex<Vec<AppPathBuf>>,
     // How many of `skipped_sources` the destination refused by NAME
     // (`refused_item.rs`), which is the reason a folder that landed nothing
@@ -322,9 +321,16 @@ impl CreatedPaths {
         self.overwrote_files.load(std::sync::atomic::Ordering::Relaxed) > 0
     }
 
-    /// How many children this copy skipped (deep merge Skips). `0` means the
-    /// whole subtree landed; the move-out op keys its per-source archive delete
-    /// on this.
+    /// Whether anything of the source stayed behind. ❌ Not the same as
+    /// [`skipped_file_count`](Self::skipped_file_count) being over zero: a
+    /// folder left out for its name holds no file when it's empty, or when its
+    /// files couldn't be counted. The move-out op deletes from the archive only
+    /// what left nothing out.
+    pub(super) fn left_anything_out(&self) -> bool {
+        !self.skipped_sources.lock_ignore_poison().is_empty()
+    }
+
+    /// How many FILES this copy skipped (deep merge Skips).
     pub(super) fn skipped_file_count(&self) -> usize {
         self.skipped_files.load(std::sync::atomic::Ordering::Relaxed)
     }

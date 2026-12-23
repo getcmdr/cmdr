@@ -431,11 +431,11 @@ pub(super) async fn drive_transfer_serial(ctx: SerialCopy<'_>) -> SerialOutcome 
                             // replaced a file (a swap or in place), OR a
                             // deep-merge child replaced a dest file.
                             let source_overwrote = replaces.overwrites() || created.any_overwrote();
-                            // A folder whose every file was declined landed
-                            // nothing: that's a skip, the way the local engine
-                            // reports one (`DETAILS.md` § "Per-source outcomes").
+                            // A folder that landed no file and left something
+                            // out is a skip, the way the local engine reports
+                            // one (`DETAILS.md` § "Per-source outcomes").
                             let verdict = if source_is_dir
-                                && created.skipped_file_count() > 0
+                                && created.left_anything_out()
                                 && created.files.lock_ignore_poison().is_empty()
                             {
                                 SourceVerdict::Skipped(created.skip_reason())
@@ -512,12 +512,11 @@ pub(super) async fn drive_transfer_serial(ctx: SerialCopy<'_>) -> SerialOutcome 
                                     .push(WrittenFile::volume_at(landed_path, bytes_copied));
                             }
                             // Fold this source's deep-merge skips into the op-wide
-                            // tally; a source that landed with ZERO skips is fully
+                            // tally; a source that left nothing out is fully
                             // extracted, so the out-of-zip move op may drop it.
-                            let source_skipped = created.skipped_file_count();
-                            deep_skipped_files.fetch_add(source_skipped, Ordering::Relaxed);
+                            deep_skipped_files.fetch_add(created.skipped_file_count(), Ordering::Relaxed);
                             deep_skipped_bytes.fetch_add(created.skipped_byte_count(), Ordering::Relaxed);
-                            if source_skipped == 0 {
+                            if !created.left_anything_out() {
                                 events.note_source_landed_clean(&source_path);
                             }
                             // A copy leaves its source exactly where it was.

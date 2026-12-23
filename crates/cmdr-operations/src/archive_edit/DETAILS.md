@@ -553,7 +553,8 @@ ignored, delete-failure doesn't fail the edit, a recorded year-old temp spared).
   each file, and the destination's `Volume::flush_writes` barrier confirms them before the delete; a refusal deletes
   nothing, and a clean extract then completes with `durability_unconfirmed`) AND won't be rolled back, so a crash or
   cancel never loses both copies. **Partial-move policy: per-source convergence.** The batch drops exactly the top-level
-  sources that extracted with ZERO deep skips: a source with a skipped child stays in the archive (deleting its subtree
+  sources that extracted with nothing left out (`CreatedPaths::left_anything_out`, ❌ never a zero file count: an empty
+  folder left out for its name holds no file): a source with a skipped child stays in the archive (deleting its subtree
   would drop the un-landed child — the partial-merge-skip hazard); a HARD error deletes the durable PREFIX so a retry
   moves only the remainder; CANCEL and ROLLBACK delete nothing (cancel matches the plain cross-volume move, whose
   source-delete never runs on cancel; rollback removes the dest copies, so nothing durable remains). The delete stays

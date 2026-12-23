@@ -298,6 +298,51 @@ async fn a_source_left_out_for_its_name_carries_the_reason() {
     }
 }
 
+/// A folder holding nothing but an empty folder with a refused name was left out too, though
+/// no FILE stayed behind: every driver says so, and none calls the source landed clean (a
+/// move out of an archive deletes what is).
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_folder_left_with_only_an_empty_refused_folder_is_left_out_for_its_name() {
+    for driver in [Driver::SerialCopy, Driver::ConcurrentCopy, Driver::CrossVolumeMove] {
+        let engine = TestOperations::new();
+        let state = Arc::new(engine.new_operation_state(Duration::from_millis(50)));
+        let events = Arc::new(ConflictResponderSink::new(&state, ConflictResolution::Skip, false));
+        let source = Arc::new(InMemoryVolume::new("Source").with_space_info(10_000_000, 10_000_000));
+        let shell = app_path!("/shell").to_owned();
+        source.create_directory(&shell).await.unwrap();
+        source
+            .create_directory(&child(&shell, &long_name("empty")))
+            .await
+            .unwrap();
+        let mut paths = vec![shell.clone()];
+        if driver != Driver::SerialCopy {
+            for name in ["a.txt", "b.txt"] {
+                let path = child(app_path!("/"), name);
+                source.create_file(&path, b"lands").await.unwrap();
+                paths.push(path);
+            }
+        }
+        let seeded = Seeded {
+            source,
+            paths,
+            files: Vec::new(),
+            refusals: 1,
+        };
+
+        run(driver, &state, Arc::clone(&events), &seeded, &capped_dest().await)
+            .await
+            .unwrap();
+
+        assert_eq!(
+            verdict(&events, &shell),
+            Some((SourceItemOutcome::Skipped, Some(SkipReason::NameRefused))),
+            "{driver:?}"
+        );
+        let clean = events.inner.landed_clean.lock_ignore_poison().clone();
+        assert!(!clean.contains(&shell), "{driver:?}: {clean:?}");
+    }
+}
+
 /// A folder's skips share one reason or it reports none: a refused name beside a child
 /// left out for something else isn't the whole answer.
 #[test]

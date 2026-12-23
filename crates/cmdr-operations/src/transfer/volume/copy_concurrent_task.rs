@@ -65,6 +65,9 @@ pub(super) struct CopyTaskSuccess {
     pub(super) source_path: AppPathBuf,
     pub(super) skipped_count: usize,
     pub(super) skipped_bytes: u64,
+    /// `CreatedPaths::left_anything_out`: `false` means the whole subtree landed
+    /// durably (the move op may drop it from the archive).
+    pub(super) left_anything_out: bool,
     /// Why a folder that landed nothing was left out, where one typed reason
     /// covers every skip in it (`CreatedPaths::skip_reason`).
     pub(super) skip_reason: Option<SkipReason>,
@@ -289,8 +292,7 @@ pub(super) async fn run_copy_task(task: CopyTask) -> Result<CopyTaskEnd, Box<Cop
     drop(leaf_permit);
     let created_files = std::mem::take(&mut *created.files.lock_ignore_poison());
     let created_dirs = std::mem::take(&mut *created.dirs.lock_ignore_poison());
-    // Deep-merge skips in this source's subtree; `0` means the whole subtree
-    // landed durably (the move op may drop it from the archive).
+    // Deep-merge skips in this source's subtree.
     let task_skipped_count = created.skipped_file_count();
     let task_skipped_bytes = created.skipped_byte_count();
     // The destination refused this source's OWN name (a deep one is its
@@ -355,6 +357,7 @@ pub(super) async fn run_copy_task(task: CopyTask) -> Result<CopyTaskEnd, Box<Cop
             source_path,
             skipped_count: task_skipped_count,
             skipped_bytes: task_skipped_bytes,
+            left_anything_out: created.left_anything_out(),
             skip_reason: created.skip_reason(),
         })),
         // A failure (incl. a mid-stream cancel, and a landing that couldn't

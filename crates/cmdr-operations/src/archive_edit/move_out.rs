@@ -43,7 +43,7 @@ impl crate::Operations {
     ///
     /// **Partial-move policy: per-source convergence.** The copy engine reports
     /// (via `note_source_landed_clean`) each top-level source that extracted with
-    /// zero deep skips; the batch `{ delete }` drops exactly those. So:
+    /// nothing left out; the batch `{ delete }` drops exactly those. So:
     /// - A source with a deep-merge skip stays in the archive — deleting its subtree
     ///   would drop the un-landed child (the partial-merge-skip hazard). The DEEP
     ///   skip is what the copy engine now counts (`CreatedPaths::skipped_file_count`);
@@ -246,7 +246,7 @@ impl crate::Operations {
                     // loss). This is the per-source refinement of the old all-or-nothing
                     // batch: still ONE O(archive) rewrite, but over the converged subset.
                     // `suppress` collected the top-level sources that extracted in FULL
-                    // (every file durably written, zero deep skips) via its
+                    // (every file durably written, nothing left out) via its
                     // `note_source_landed_clean` override.
                     // "Durably" is the destination's closing barrier, which a copy
                     // that stopped on an error never ran. So it runs here, for the
@@ -442,7 +442,7 @@ pub(super) struct SuppressTerminalsSink {
     inner: Arc<dyn OperationEventSink>,
     captured_complete: Mutex<Option<WriteCompleteEvent>>,
     /// Top-level sources that extracted in FULL (every file durably written,
-    /// zero deep skips), collected via `note_source_landed_clean`. The compound
+    /// nothing left out), collected via `note_source_landed_clean`. The compound
     /// op deletes exactly these from the archive.
     landed_clean: Mutex<Vec<AppPathBuf>>,
 }

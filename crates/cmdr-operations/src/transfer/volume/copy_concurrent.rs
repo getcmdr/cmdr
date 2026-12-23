@@ -602,19 +602,20 @@ impl Settlements {
             source_path: done_source,
             skipped_count: task_skipped_count,
             skipped_bytes: task_skipped_bytes,
+            left_anything_out,
             skip_reason,
         } = success;
-        // A folder whose every file was declined landed nothing: a skip, the
+        // A folder that landed no file and left something out is a skip, the
         // way the local engine reports one. A copy leaves its source in place.
-        let verdict = if source_is_dir && task_skipped_count > 0 && created_files.is_empty() {
+        let verdict = if source_is_dir && left_anything_out && created_files.is_empty() {
             SourceVerdict::Skipped(skip_reason)
         } else {
             SourceVerdict::Done
         };
         emit_source_outcome(&*ctx.events, ctx.operation_id, &done_source, verdict, false);
 
-        // Fold this source's deep-merge skips into the op-wide tally, and — when
-        // the source landed with ZERO skips — record it as fully extracted so
+        // Fold this source's deep-merge skips into the op-wide tally, and, when
+        // the source landed with nothing left out, record it as fully extracted so
         // the out-of-zip move op may drop it.
         ctx.cells
             .deep_skipped_files
@@ -622,7 +623,7 @@ impl Settlements {
         ctx.cells
             .deep_skipped_bytes
             .fetch_add(task_skipped_bytes, Ordering::Relaxed);
-        if task_skipped_count == 0 {
+        if !left_anything_out {
             ctx.events.note_source_landed_clean(&done_source);
         }
         // Record what the op wrote for rollback.

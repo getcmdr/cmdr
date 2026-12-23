@@ -157,6 +157,9 @@ impl OperationEventSink for ConflictResponderSink {
     fn emit_scan_conflict(&self, _c: ConflictInfo) {}
     fn emit_dry_run_complete(&self, _r: DryRunResult) {}
     fn emit_settled(&self, _e: WriteSettledEvent) {}
+    fn note_source_landed_clean(&self, source: &cmdr_fs::app_path::AppPath) {
+        self.inner.note_source_landed_clean(source);
+    }
 }
 
 /// Waits for the prompt an operation is parked on and hands back its
