@@ -21,18 +21,26 @@ fn seams() -> Vec<(&'static str, &'static str, &'static [&'static str])> {
     const WATCHER: &str = "crate::volumes::start_volume_watcher(app)";
     const LOOK: &str = "crate::system_look::observe_changes(app.clone())";
     vec![
-        ("platform/startup/macos.rs", include_str!("macos.rs"), &[WATCHER, LOOK]),
-        ("platform/startup/linux.rs", include_str!("linux.rs"), &[WATCHER, LOOK]),
         (
-            "platform/startup/windows.rs",
-            include_str!("windows.rs"),
+            "platform_startup/platform/macos.rs",
+            include_str!("platform/macos.rs"),
+            &[WATCHER, LOOK],
+        ),
+        (
+            "platform_startup/platform/linux.rs",
+            include_str!("platform/linux.rs"),
+            &[WATCHER, LOOK],
+        ),
+        (
+            "platform_startup/platform/windows.rs",
+            include_str!("platform/windows.rs"),
             &[WATCHER, LOOK],
         ),
         (
             "lib.rs",
-            include_str!("../../lib.rs"),
+            include_str!("../lib.rs"),
             &[
-                "platform::startup::install(app.handle())",
+                "platform_startup::install(app.handle())",
                 "crash_reporter::init(app.handle())",
                 // Windows' taskbar and toast identity, before any window exists.
                 "platform::claim_app_identity(&context.config().identifier)",
@@ -40,17 +48,17 @@ fn seams() -> Vec<(&'static str, &'static str, &'static [&'static str])> {
         ),
         (
             "crash_reporter/mod.rs",
-            include_str!("../../crash_reporter/mod.rs"),
+            include_str!("../crash_reporter/mod.rs"),
             &["platform::install_native_crash_hooks("],
         ),
         (
             "tauri_builder.rs",
-            include_str!("../../tauri_builder.rs"),
+            include_str!("../tauri_builder.rs"),
             &["crate::commands::file_system::install_drop_target(&webview)"],
         ),
         (
             "updater/mod.rs",
-            include_str!("../../updater/mod.rs"),
+            include_str!("../updater/mod.rs"),
             &["install_kind::current()"],
         ),
     ]

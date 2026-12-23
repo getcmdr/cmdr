@@ -144,10 +144,10 @@ only the index (fixes the cheapest store and leaves every store holding user int
 ## Windows: drive arrival and removal
 
 `platform/windows/watcher/` (task 39a): a drive arriving or leaving reaches the volume list, the panes, and the index by
-subscription, and Windows' "Safely remove" goes through while Cmdr shows the drive. `platform/startup/windows.rs`
+subscription, and Windows' "Safely remove" goes through while Cmdr shows the drive. `platform_startup/platform/windows.rs`
 starts it. Nothing did until #1481, and no lint said so. Now a seam fn nothing calls warns on every OS, because its pin
 isn't a use (`docs/guides/platform-seams.md` § The shape), and
-`apps/desktop/src-tauri/src/platform/startup/seams_test.rs` pins each install-at-startup call in its OS's file.
+`apps/desktop/src-tauri/src/platform_startup/seams_test.rs` pins each install-at-startup call in its OS's file.
 
 - **Shape.** A `drive-events` thread owns a hidden top-level window (`window.rs`); a `drive-events-worker` thread does
   every read (`worker.rs`). The window reads nothing from a drive (a dead network drive would hang the procedure, and

@@ -1,6 +1,6 @@
 //! Platform identity: which OS this is, and which version. Shared by the diagnostics and
 //! analytics pipelines (crash reports, error reports, the heartbeat). Each OS's startup
-//! installers sit beside it in `startup/`.
+//! installers are `platform_startup/`.
 //!
 //! Also what this OS lets Cmdr offer (`PlatformCapabilities`), how its own apps behave
 //! (`PlatformConventions`), and the init script that tells every webview all three
@@ -21,8 +21,6 @@ pub(crate) use frontend::init_script as frontend_init_script;
 #[cfg_attr(target_os = "linux", path = "linux/mod.rs")]
 #[cfg_attr(target_os = "windows", path = "windows/mod.rs")]
 mod imp;
-
-pub(crate) mod startup;
 
 // Pure text, so its tests run on every OS.
 #[cfg(any(target_os = "windows", test))]
