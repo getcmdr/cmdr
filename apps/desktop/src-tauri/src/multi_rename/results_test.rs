@@ -22,7 +22,7 @@ fn keep_names() -> MultiRenameSpec {
 fn the_desktop_offers_results_on_every_session() {
     let (_dir, listing) = folder("multi-rename-results-offered", &["a.txt"]);
     let session = app_multi_rename()
-        .open(listing.id().as_str(), true, None, 0)
+        .open(listing.id(), true, None, 0)
         .expect("the session opens");
     assert!(session.results_available, "the sheet enables Results on the desktop");
     app_multi_rename().close(&session.session_id);
@@ -32,7 +32,7 @@ fn the_desktop_offers_results_on_every_session() {
 async fn a_name_typed_in_the_results_file_is_the_one_the_rename_uses() {
     let (dir, listing) = folder("multi-rename-results", &["a.txt", "b.txt"]);
     let session = app_multi_rename()
-        .open(listing.id().as_str(), true, None, 0)
+        .open(listing.id(), true, None, 0)
         .expect("the session opens");
     let preview = app_multi_rename()
         .preview(&session.session_id, &keep_names())
@@ -74,7 +74,7 @@ async fn a_name_typed_in_the_results_file_is_the_one_the_rename_uses() {
 async fn an_edit_read_back_after_the_preview_shown_never_sneaks_into_its_rename() {
     let (dir, listing) = folder("multi-rename-results-unseen", &["a.txt"]);
     let session = app_multi_rename()
-        .open(listing.id().as_str(), true, None, 0)
+        .open(listing.id(), true, None, 0)
         .expect("the session opens");
     let shown = app_multi_rename()
         .preview(&session.session_id, &keep_names())
@@ -103,7 +103,7 @@ async fn an_edit_read_back_after_the_preview_shown_never_sneaks_into_its_rename(
 async fn results_with_nowhere_to_write_is_refused_and_the_sheet_goes_on() {
     let (dir, listing) = folder("multi-rename-results-nowhere", &["a.txt"]);
     let session = app_multi_rename()
-        .open(listing.id().as_str(), true, None, 0)
+        .open(listing.id(), true, None, 0)
         .expect("the session opens");
     let path = results_path(&session.session_id).expect("tests have a cache folder");
     let results_dir = path.parent().expect("the file sits in a folder");
@@ -151,7 +151,7 @@ async fn results_with_nowhere_to_write_is_refused_and_the_sheet_goes_on() {
 fn reading_back_before_results_wrote_anything_is_refused() {
     let (_dir, listing) = folder("multi-rename-results-none", &["a.txt"]);
     let session = app_multi_rename()
-        .open(listing.id().as_str(), true, None, 0)
+        .open(listing.id(), true, None, 0)
         .expect("the session opens");
 
     assert!(matches!(
@@ -165,7 +165,7 @@ fn reading_back_before_results_wrote_anything_is_refused() {
 fn a_results_file_the_user_deleted_reads_back_as_gone() {
     let (_dir, listing) = folder("multi-rename-results-deleted", &["a.txt"]);
     let session = app_multi_rename()
-        .open(listing.id().as_str(), true, None, 0)
+        .open(listing.id(), true, None, 0)
         .expect("the session opens");
     let preview = app_multi_rename()
         .preview(&session.session_id, &keep_names())
@@ -186,7 +186,7 @@ fn a_results_file_the_user_deleted_reads_back_as_gone() {
 fn using_the_settings_again_drops_the_edits_and_the_file() {
     let (_dir, listing) = folder("multi-rename-results-clear", &["a.txt"]);
     let session = app_multi_rename()
-        .open(listing.id().as_str(), true, None, 0)
+        .open(listing.id(), true, None, 0)
         .expect("the session opens");
     let preview = app_multi_rename()
         .preview(&session.session_id, &keep_names())
@@ -216,7 +216,7 @@ fn using_the_settings_again_drops_the_edits_and_the_file() {
 fn closing_the_sheet_removes_its_results_file() {
     let (_dir, listing) = folder("multi-rename-results-close", &["a.txt"]);
     let session = app_multi_rename()
-        .open(listing.id().as_str(), true, None, 0)
+        .open(listing.id(), true, None, 0)
         .expect("the session opens");
     let preview = app_multi_rename()
         .preview(&session.session_id, &keep_names())
