@@ -251,7 +251,7 @@ pub struct InMemoryVolume {
     /// that turns an unanswered stat into a confident "not a directory" is what
     /// routes a folder into a destructive file-shaped branch. Set via
     /// [`Self::set_stat_failing`]. Empty by default.
-    stat_failing: RwLock<HashSet<AppPathBuf>>,
+    stat_failing: RwLock<HashMap<AppPathBuf, VolumeError>>,
     /// What [`Volume::connection_state`] reports. `None` (the default) is a
     /// volume with no session at all; `Some` lets a test drive a code path gated
     /// on a live remote session without a server.
@@ -340,7 +340,7 @@ impl InMemoryVolume {
             holds_links: false,
             refuses_links: false,
             delete_batches: std::sync::Mutex::new(Vec::new()),
-            stat_failing: RwLock::new(HashSet::new()),
+            stat_failing: RwLock::new(HashMap::new()),
             connection_state: None,
             backend_kind: BackendKind::Local,
             own_alphabet_only: false,
@@ -616,12 +616,23 @@ impl InMemoryVolume {
     /// front of code that has to decide what to do without one.
     pub fn set_stat_failing(&self, path: &(impl FixturePath + ?Sized)) {
         let normalized = self.normalize(&path.fixture_path()).into_owned();
-        self.stat_failing.write_ignore_poison().insert(normalized);
+        let error = VolumeError::IoError {
+            message: crate::error_detail::ErrorDetail::at_path("Stat unavailable for ", shown(&normalized)),
+            raw_os_error: None,
+        };
+        self.set_stat_answering(path, error);
     }
 
-    /// Whether `path`'s stat is configured to fail.
-    fn stat_fails_for(&self, normalized: &AppPath) -> bool {
-        self.stat_failing.read_ignore_poison().contains(normalized)
+    /// [`Self::set_stat_failing`] with the answer of the caller's choice, such as the
+    /// fault of a dropped connection.
+    pub fn set_stat_answering(&self, path: &(impl FixturePath + ?Sized), error: VolumeError) {
+        let normalized = self.normalize(&path.fixture_path()).into_owned();
+        self.stat_failing.write_ignore_poison().insert(normalized, error);
+    }
+
+    /// What `path`'s stat is configured to answer.
+    fn stat_error_for(&self, normalized: &AppPath) -> Option<VolumeError> {
+        self.stat_failing.read_ignore_poison().get(normalized).cloned()
     }
 
     /// The stat body behind `get_metadata` and `is_directory`: answers `f` over the
@@ -640,11 +651,8 @@ impl InMemoryVolume {
         })?;
 
         let normalized = self.normalize(path);
-        if self.stat_fails_for(&normalized) {
-            return Err(VolumeError::IoError {
-                message: crate::error_detail::ErrorDetail::at_path("Stat unavailable for ", shown(&normalized)),
-                raw_os_error: None,
-            });
+        if let Some(error) = self.stat_error_for(&normalized) {
+            return Err(error);
         }
 
         entries

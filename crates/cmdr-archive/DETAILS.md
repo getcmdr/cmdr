@@ -420,7 +420,9 @@ An `ArchiveVolume` is never constructed here directly in production — it's min
   path's zero-I/O fast filter (no archive-extension component ⇒ no I/O at all). The host's `VolumeManager` keeps only
   what needs its registry (minting and registering the `ArchiveVolume`, the LRU, the content watch and its coverage
   probe, the archive-in-snapshot nesting, the route dispatcher); its `resolve` and both boundary predicates are thin
-  calls into these two functions. Tests: `src/confirmer_test.rs`, on `InMemoryVolume` parents.
+  calls into these two functions. A parent whose connection fails under the metadata question answers with its fault
+  (`VolumeError::transport_fault`), ❌ never "no archive": the host leaves that path undecided. Tests:
+  `src/confirmer_test.rs`, on `InMemoryVolume` parents.
   - **Refuse-typed when the primitive is missing.** If `read_range` is `NotSupported` (a backend without a positioned
     read) or hits a transient remote fault, we can't rule the file out, so we route it anyway. The archive layer then
     re-attempts the read while parsing and surfaces it typed (`NotSupported` → `ArchiveUnreadable`; a read fault stays

@@ -18,7 +18,8 @@ use crate::foreign_path::Listed;
 use crate::host::{ForegroundHold, ForegroundLeases, ListingEnd, ListingEvents, OpenedListing, Unregistered};
 use crate::listing_id::ListingId;
 use crate::pipeline::ReadBy;
-use crate::stall::{ListingRead, ReadOutcome, StallWatch, read_until_answered};
+use crate::route_question::{AskAgain, RouteQuestion, ask_until_answered};
+use crate::stall::{ListingRead, ReadOutcome, Silence, StallWatch, read_until_answered};
 use cmdr_fs::benchmark;
 use cmdr_fs::volume::{ListingPhase, ListingProgress, VolumeError};
 use cmdr_sort::{DirectorySortMode, SortColumn, SortOrder};
@@ -246,26 +247,6 @@ impl Inner {
             return Ok(());
         }
 
-        // Resolve the volume, routing a `.zip`-crossing path to its read-only
-        // `ArchiveVolume`. The cache still keys on the FE-provided `volume_id` (the
-        // parent drive), so the downstream re-read sites re-resolve the same archive
-        // from `(volume_id, path)` — eviction-safe (see `refresh.rs`).
-        let resolved = self.volumes.resolve(volume_id, path).await;
-        let is_routed = resolved.is_routed();
-        let routed = resolved.routed;
-        let volume = match resolved.volume {
-            Some(volume) => volume,
-            // Nothing serves this ID. Before calling it gone, ask the host once
-            // whether the mount under `path` IS this volume and nobody had
-            // registered it, and if not, why it's missing: a listed phone or saved
-            // server nobody connected is `NotConnected`, any other id `NotFound`,
-            // as an unmount race is.
-            None => match self.volumes.unregistered(volume_id, path).await {
-                Unregistered::Adopted(adopted) => adopted,
-                Unregistered::NotConnected => return Err(VolumeError::NotConnected(path.wire().into_owned())),
-                Unregistered::Gone => return Err(VolumeError::NotFound(path.wire().into_owned())),
-            },
-        };
         // Read directory entries via Volume abstraction. Each read runs in its own
         // tokio task, raced against the cancel, so the pane stays responsive even
         // when filesystem I/O blocks (slow or stuck network drives). A read that goes
@@ -275,32 +256,87 @@ impl Inner {
         let read_start = crate::rt::now();
         let on_stalled =
             |on, cloud_file: Option<&cmdr_fs::cloud_files::OnlineOnlyFile>| events.stalled(&id, on, cloud_file);
-        let cloud_file = crate::stalled_on::cloud_file_behind(&self.runtime, &self.mounts, &volume, path).await;
         let on_progress: Arc<dyn Fn(ListingProgress) + Send + Sync> = {
             let events = Arc::clone(events);
             let id = id.clone();
             Arc::new(move |progress| events.progress(&id, progress))
         };
-        let gate_key = crate::stall::gate_key_for(volume_id, routed, volume.as_ref());
-        let outcome = read_until_answered(
-            ListingRead {
-                runtime: &self.runtime,
-                mounts: &self.mounts,
-                on_stalled: &on_stalled,
-                on_progress,
-                listing_id,
-                volume_id,
-                gate_key: &gate_key,
-                volume: &volume,
-                path,
-                cloud_file,
-                cancel: session.cancel(),
-            },
-            session.stall(),
-        )
-        .await;
+        let question = RouteQuestion {
+            runtime: &self.runtime,
+            volumes: &self.volumes,
+            mounts: &self.mounts,
+            on_stalled: &|on| on_stalled(on, None),
+            listing_id,
+            volume_id,
+            path,
+            cancel: session.cancel(),
+        };
+        let mut silence = Silence::from_now();
+        let mut ask_again = AskAgain::new(&session.stall().policy);
+        let (volume, is_routed, outcome) = loop {
+            // Resolve the volume, routing a `.zip`-crossing path to its read-only
+            // `ArchiveVolume`. The cache still keys on the FE-provided `volume_id` (the
+            // parent drive), so the downstream re-read sites re-resolve the same archive
+            // from `(volume_id, path)` — eviction-safe (see `refresh.rs`).
+            let Some(resolved) = ask_until_answered(&question, &mut silence, session.stall()).await else {
+                benchmark::log_event("read_directory_with_progress CANCELLED (during the route)");
+                events.finished(&id, cancelled());
+                return Ok(());
+            };
+            let is_routed = resolved.is_routed();
+            let undecided = resolved.unconfirmed.is_some();
+            let routed = resolved.routed;
+            let volume = match resolved.volume {
+                Some(volume) => volume,
+                // Nothing serves this ID. Before calling it gone, ask the host once
+                // whether the mount under `path` IS this volume and nobody had
+                // registered it, and if not, why it's missing: a listed phone or saved
+                // server nobody connected is `NotConnected`, any other id `NotFound`,
+                // as an unmount race is.
+                None => match self.volumes.unregistered(volume_id, path).await {
+                    Unregistered::Adopted(adopted) => adopted,
+                    Unregistered::NotConnected => {
+                        return Err(VolumeError::NotConnected(path.wire().into_owned()));
+                    }
+                    Unregistered::Gone => return Err(VolumeError::NotFound(path.wire().into_owned())),
+                },
+            };
+            let cloud_file = crate::stalled_on::cloud_file_behind(&self.runtime, &self.mounts, &volume, path).await;
+            let gate_key = crate::stall::gate_key_for(volume_id, routed, volume.as_ref());
+            let outcome = read_until_answered(
+                ListingRead {
+                    runtime: &self.runtime,
+                    mounts: &self.mounts,
+                    on_stalled: &on_stalled,
+                    on_progress: Arc::clone(&on_progress),
+                    listing_id,
+                    volume_id,
+                    gate_key: &gate_key,
+                    volume: &volume,
+                    path,
+                    cloud_file,
+                    cancel: session.cancel(),
+                },
+                &mut silence,
+                session.stall(),
+            )
+            .await;
+            if undecided
+                && let ReadOutcome::Refused(error) = &outcome
+                && ask_again.after(error, path, session.cancel()).await
+            {
+                silence.heard();
+                continue;
+            }
+            break (volume, is_routed, outcome);
+        };
         let listed = match outcome {
             ReadOutcome::Listed(listed) => listed,
+            // A cancel that landed while the listing waited to ask the route again.
+            ReadOutcome::Refused(_) if session.cancel().is_cancelled() => {
+                events.finished(&id, cancelled());
+                return Ok(());
+            }
             ReadOutcome::Refused(error) => return Err(error),
             ReadOutcome::Cancelled => {
                 benchmark::log_event("read_directory_with_progress CANCELLED (during read_dir)");

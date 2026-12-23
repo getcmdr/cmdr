@@ -20,7 +20,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic, RelativeAppPathBuf};
 use cmdr_fs::archive_format::{AddedKind, ArchiveExtensions, NameVerdict, archive_boundary_candidates_at_in};
 use cmdr_fs::rt::Runtime;
-use cmdr_fs::volume::Volume;
+use cmdr_fs::volume::{TransportFault, Volume};
 
 use super::boundary::{ARCHIVE_MAGIC_PREFIX_LEN, bytes_match_archive_magic, file_matches_archive_magic, native_of};
 use super::read::ArchiveFormat;
@@ -125,24 +125,32 @@ impl ArchiveConfirmer {
     /// direct-SMB parent never reads through its possibly-hung OS mount. No
     /// archive-named component means no I/O at all. An added name's bytes decode on
     /// `runtime`'s blocking pool.
+    ///
+    /// # Errors
+    ///
+    /// The fault that kept `parent` from saying (the connection dropped, a timeout): the
+    /// boundary is neither confirmed nor ruled out, so ❌ never treat it as no archive.
     pub async fn confirm_on_parent(
         &self,
         parent: &dyn Volume,
         path: &AppPath,
         runtime: &Runtime,
-    ) -> Option<(AppPathBuf, RelativeAppPathBuf, ArchiveFormat)> {
+    ) -> Result<Option<(AppPathBuf, RelativeAppPathBuf, ArchiveFormat)>, TransportFault> {
         if parent.supports_local_fs_access() {
-            return self.confirm_on_disk(path);
+            return Ok(self.confirm_on_disk(path));
         }
         for (archive, inner) in archive_boundary_candidates_at_in(&self.table, path) {
-            let meta = parent.get_metadata(&archive).await.ok()?;
+            let meta = match parent.get_metadata(&archive).await {
+                Ok(meta) => meta,
+                Err(error) => return error.transport_fault().map_or(Ok(None), Err),
+            };
             if meta.is_directory {
                 continue;
             }
-            let format = self.remote_file_format(parent, &archive, &meta, runtime).await?;
-            return Some((archive, inner, format));
+            let format = self.remote_file_format(parent, &archive, &meta, runtime).await;
+            return Ok(format.map(|format| (archive, inner, format)));
         }
-        None
+        Ok(None)
     }
 
     /// The format `archive_path` on a REMOTE `parent` is confirmed as, when it's a
