@@ -34,7 +34,7 @@ pub(crate) enum GroupFact {
 pub(crate) struct Facts {
     pub os: Os,
     pub group: GroupFact,
-    /// `tools::policy::E2E_HONORED`: a debug or `playwright-e2e` build.
+    /// `test_mode::E2E_HONORED`: a debug or `playwright-e2e` build.
     pub e2e_honored: bool,
     /// Linux only: a Secret Service answered a write-read-delete probe.
     pub secret_service: bool,

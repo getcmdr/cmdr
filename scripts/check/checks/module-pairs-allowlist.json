@@ -50,7 +50,6 @@
     "file_system <-> volume_broadcast",
     "file_system <-> volume_host",
     "file_system <-> volumes",
-    "grants <-> tools",
     "icons <-> platform",
     "icons <-> volumes",
     "install_location <-> updater",
