@@ -632,7 +632,7 @@ The rules at this edge:
   OS spellings (home, tabs, mounts) or feeds the shell takes `app_text::native_plain`.
 - **The route gate reads the app path too** (`routes_over_its_parent`, over `app_path_routes_over_its_parent`): no
   route serves text that's no app path.
-- **One reading of app text for every layer**: `apps/desktop/src-tauri/src/app_text.rs` (`parse`, `native`, `routes_over_its_parent`) is what
+- **One reading of app text for every layer**: `apps/desktop/src-tauri/src/app_text.rs` (`parse`, `native`) is what
   `wire_path` reads through, and what the subsystems that get rows as `String`s use below the command edge (the sync
   badges' cache, a favorite's folder, the About card's probe and route, the icons, the Dock menu's names), ❌ never a
   `Path::new` of a row. `parse_on_volume` reads text that may be ANY volume's (a journal row, a card's place, an index
