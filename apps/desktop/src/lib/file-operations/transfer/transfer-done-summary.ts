@@ -12,15 +12,28 @@ import { tString } from '#lib/intl/messages.svelte.js'
 import { formatInteger } from '#lib/intl/number-format.js'
 import { joinSentences } from '#lib/intl/sentence-join.js'
 import { attributeSkipSentences } from '../attributes/attributes-outcome'
+import { leftOutSentences } from './compress-left-out'
+import { trashedPhrase } from './transfer-complete-toast'
 
 /** Below this, a duration rounds to nothing worth reading and an average speed
  *  divides by noise. */
 const MIN_TIMED_MS = 1_000
 
 /** "Copied 1,234 files": what the operation DID, so the skips stay out of the
- *  count (they get their own line). */
-export function doneTitle(operationType: TransferOperationType, event: WriteCompleteEvent): string {
-  const count = Math.max(0, event.filesProcessed - event.filesSkipped)
+ *  count (they get their own line). A trash names files and folders when the counts of the
+ *  picked items are known. */
+export function doneTitle(
+  operationType: TransferOperationType,
+  event: WriteCompleteEvent,
+  { fileCount, folderCount }: { fileCount?: number; folderCount?: number } = {},
+): string {
+  if (operationType === 'trash') {
+    const phrase = trashedPhrase(event.filesProcessed, fileCount, folderCount)
+    if (phrase !== null) return tString('transfer.trashSplit', { phrase })
+  }
+  // A compress counts what it packed; what it left out was never among it.
+  const skipped = operationType === 'compress' ? 0 : event.filesSkipped
+  const count = Math.max(0, event.filesProcessed - skipped)
   if (operationType === 'tag') {
     return tString('fileOperations.transferProgress.titleDoneTagRename', { count, countText: formatInteger(count) })
   }
@@ -32,10 +45,15 @@ export function doneTitle(operationType: TransferOperationType, event: WriteComp
 }
 
 /** "Skipped 12 files that already existed", or `null` with nothing skipped. A Change attributes
- *  run says why its items stayed, per reason (it has no "already existed"). */
+ *  run says why its items stayed, per reason (it has no "already existed"), and a compress which
+ *  items its archive is missing. */
 export function doneSkippedLine(event: WriteCompleteEvent): string | null {
   if (event.operationType === 'attributes') {
     const sentences = attributeSkipSentences(event.attributeSkips)
+    return sentences.length > 0 ? joinSentences(sentences) : null
+  }
+  if (event.operationType === 'compress') {
+    const sentences = leftOutSentences(event.leftOut)
     return sentences.length > 0 ? joinSentences(sentences) : null
   }
   if (event.filesSkipped <= 0) return null

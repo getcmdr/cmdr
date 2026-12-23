@@ -1,7 +1,11 @@
 {
-  "transfer.trash": "{platform, select, windows {Переміщено в Кошик {countText} {count, plural, one {файл} few {файли} many {файлів} other {файлу}}} other {Переміщено в Смітник {countText} {count, plural, one {файл} few {файли} many {файлів} other {файлу}}}}",
+  "transfer.trash": "{platform, select, windows {Переміщено в Кошик {countText} {count, plural, one {елемент} few {елементи} many {елементів} other {елемента}}} other {Переміщено в Смітник {countText} {count, plural, one {елемент} few {елементи} many {елементів} other {елемента}}}}",
   "@transfer.trash": {
-    "sourceHash": "a8e88f3"
+    "sourceHash": "af7bd37"
+  },
+  "transfer.trashSplit": "{platform, select, windows {Переміщено в Кошик {phrase}} other {Переміщено в Смітник {phrase}}}",
+  "@transfer.trashSplit": {
+    "sourceHash": "fa012c3"
   },
   "transfer.delete": "Видалення завершено: {countText} {count, plural, one {файл} few {файли} many {файлів} other {файлу}}",
   "@transfer.delete": {
@@ -14,6 +18,18 @@
   "transfer.compress.fileOnly": "Заархівовано {countText} {count, plural, one {файл} few {файли} many {файлів} other {файлу}}.",
   "@transfer.compress.fileOnly": {
     "sourceHash": "af9d928"
+  },
+  "transfer.compress.leftOut": "В архіві немає {count, plural, one {{countText} елемента} few {{countText} елементів} many {{countText} елементів} other {{countText} елемента}}: {names}.",
+  "@transfer.compress.leftOut": {
+    "sourceHash": "6195df3"
+  },
+  "transfer.compress.leftOutMore": "{count, plural, one {ще {countText}} few {ще {countText}} many {ще {countText}} other {ще {countText}}}",
+  "@transfer.compress.leftOutMore": {
+    "sourceHash": "6276706"
+  },
+  "transfer.compress.leftOutWhy": "{reason, select, link {Cmdr не додає посилань до архівів.} special {Cmdr не додає спеціальних файлів до архівів.} other {Cmdr не додає посилань і спеціальних файлів до архівів.}}",
+  "@transfer.compress.leftOutWhy": {
+    "sourceHash": "7c660aa"
   },
   "transfer.movedPhrase": "{kind, select, both {{filesText} {files, plural, one {файл} few {файли} many {файлів} other {файлу}} і {foldersText} {folders, plural, one {папку} few {папки} many {папок} other {папки}}} foldersOnly {{foldersText} {folders, plural, one {папку} few {папки} many {папок} other {папки}}} other {{filesText} {files, plural, one {файл} few {файли} many {файлів} other {файлу}}}}",
   "@transfer.movedPhrase": {

@@ -133,7 +133,8 @@ describe('the sentences around a trash', () => {
       expect(tString(key as MessageKey), key).toBe(text)
     }
     const place = platform === 'windows' ? 'the Recycle Bin' : 'trash'
-    expect(tString('transfer.trash', count)).toBe(`Moved 3 files to ${place}`)
+    expect(tString('transfer.trash', count)).toBe(`Moved 3 items to ${place}`)
+    expect(tString('transfer.trashSplit', { phrase: '1 folder' })).toBe(`Moved 1 folder to ${place}`)
     expect(tString('fileOperations.transferDialog.titleVerbOnly', { verb: 'trash' })).toBe(
       platform === 'windows' ? 'Move to the Recycle Bin' : 'Move to trash',
     )

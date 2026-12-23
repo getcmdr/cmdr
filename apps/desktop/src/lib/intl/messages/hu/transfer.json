@@ -1,7 +1,11 @@
 {
-  "transfer.trash": "{platform, select, windows {{countText} {count, plural, one {fájl} other {fájl}} áthelyezve a Lomtárba} other {{countText} {count, plural, one {fájl} other {fájl}} áthelyezve a Kukába}}",
+  "transfer.trash": "{platform, select, windows {{countText} {count, plural, one {elem} other {elem}} áthelyezve a Lomtárba} other {{countText} {count, plural, one {elem} other {elem}} áthelyezve a Kukába}}",
   "@transfer.trash": {
-    "sourceHash": "a8e88f3"
+    "sourceHash": "af7bd37"
+  },
+  "transfer.trashSplit": "{platform, select, windows {{phrase} áthelyezve a Lomtárba} other {{phrase} áthelyezve a Kukába}}",
+  "@transfer.trashSplit": {
+    "sourceHash": "fa012c3"
   },
   "transfer.delete": "Törlés kész: {countText} {count, plural, one {fájl} other {fájl}}",
   "@transfer.delete": {
@@ -14,6 +18,18 @@
   "transfer.compress.fileOnly": "{countText} {count, plural, one {fájl} other {fájl}} tömörítve.",
   "@transfer.compress.fileOnly": {
     "sourceHash": "af9d928"
+  },
+  "transfer.compress.leftOut": "{countText} {count, plural, one {elem} other {elem}} nincs az archívumban: {names}.",
+  "@transfer.compress.leftOut": {
+    "sourceHash": "6195df3"
+  },
+  "transfer.compress.leftOutMore": "{count, plural, one {további {countText}} other {további {countText}}}",
+  "@transfer.compress.leftOutMore": {
+    "sourceHash": "6276706"
+  },
+  "transfer.compress.leftOutWhy": "{reason, select, link {A Cmdr nem tesz linkeket archívumba.} special {A Cmdr nem tesz speciális fájlokat archívumba.} other {A Cmdr nem tesz sem linkeket, sem speciális fájlokat archívumba.}}",
+  "@transfer.compress.leftOutWhy": {
+    "sourceHash": "7c660aa"
   },
   "transfer.movedPhrase": "{kind, select, both {{filesText} {files, plural, one {fájl} other {fájl}} és {foldersText} {folders, plural, one {mappa} other {mappa}}} foldersOnly {{foldersText} {folders, plural, one {mappa} other {mappa}}} other {{filesText} {files, plural, one {fájl} other {fájl}}}}",
   "@transfer.movedPhrase": {

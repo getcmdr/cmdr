@@ -282,6 +282,7 @@
                 sourceVolumeId={deleteDialogProps.sourceVolumeId}
                 startedBy={startedByWhenGuarded(deleteDialogProps.initiator, deleteDialogProps.guard)}
                 opensOnItsOwn={deleteDialogProps.opensOnItsOwn}
+                archiveName={deleteDialogProps.archiveName}
                 onConfirm={onDeleteConfirm}
                 onConfirmInBackground={onTrashInBackground}
                 registerConfirmer={registerDeleteConfirmer}

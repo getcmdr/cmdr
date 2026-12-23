@@ -262,6 +262,7 @@ describe('steering the operation that IS running', () => {
       durabilityUnconfirmed: null,
       alreadyGone: null,
       attributeSkips: null,
+      leftOut: null,
     })
 
     expect(dialogs.startTransferProgress(copyProps())).toBe('started')

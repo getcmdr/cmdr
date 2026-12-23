@@ -1,7 +1,11 @@
 {
-  "transfer.trash": "{platform, select, windows {已将 {countText} {count, plural, other {个文件}}移到回收站} other {已将 {countText} {count, plural, other {个文件}}移到废纸篓}}",
+  "transfer.trash": "{platform, select, windows {已将 {countText} {count, plural, other {个项目}}移到回收站} other {已将 {countText} {count, plural, other {个项目}}移到废纸篓}}",
   "@transfer.trash": {
-    "sourceHash": "a8e88f3"
+    "sourceHash": "af7bd37"
+  },
+  "transfer.trashSplit": "{platform, select, windows {已将 {phrase}移到回收站} other {已将 {phrase}移到废纸篓}}",
+  "@transfer.trashSplit": {
+    "sourceHash": "fa012c3"
   },
   "transfer.delete": "删除完成：{countText} {count, plural, other {个文件}}",
   "@transfer.delete": {
@@ -14,6 +18,18 @@
   "transfer.compress.fileOnly": "已压缩 {countText} {count, plural, other {个文件}}。",
   "@transfer.compress.fileOnly": {
     "sourceHash": "af9d928"
+  },
+  "transfer.compress.leftOut": "有 {countText} {count, plural, other {个项目}}不在压缩文件中：{names}。",
+  "@transfer.compress.leftOut": {
+    "sourceHash": "6195df3"
+  },
+  "transfer.compress.leftOutMore": "{count, plural, other {另外 {countText} 个}}",
+  "@transfer.compress.leftOutMore": {
+    "sourceHash": "6276706"
+  },
+  "transfer.compress.leftOutWhy": "{reason, select, link {Cmdr 不会把链接放进压缩文件。} special {Cmdr 不会把特殊文件放进压缩文件。} other {Cmdr 不会把链接和特殊文件放进压缩文件。}}",
+  "@transfer.compress.leftOutWhy": {
+    "sourceHash": "7c660aa"
   },
   "transfer.movedPhrase": "{kind, select, both {{filesText} {files, plural, other {个文件}}和 {foldersText} {folders, plural, other {个文件夹}}} foldersOnly {{foldersText} {folders, plural, other {个文件夹}}} other {{filesText} {files, plural, other {个文件}}}}",
   "@transfer.movedPhrase": {

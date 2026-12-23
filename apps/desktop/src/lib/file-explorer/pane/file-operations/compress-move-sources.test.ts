@@ -35,6 +35,7 @@ function compressProps(overrides: Partial<TransferProgressPropsData> = {}): Tran
 function completed(overrides: Partial<TransferCompletePayload> = {}): TransferCompletePayload {
   return {
     filesProcessed: 12,
+    leftOut: null,
     filesSkipped: 0,
     bytesProcessed: 4096,
     appearedDuringMove: null,
@@ -232,7 +233,9 @@ describe('removeCompressedSources', () => {
     const deps = makeDeps()
     await removeCompressedSources(compressProps({ sourceVolumeId: 'stick-1' }), completed(), 'op-compress', deps)
 
-    expect(deps.confirmDelete).toHaveBeenCalledWith(expect.objectContaining({ opensOnItsOwn: true }))
+    expect(deps.confirmDelete).toHaveBeenCalledWith(
+      expect.objectContaining({ opensOnItsOwn: true, archiveName: 'src.zip' }),
+    )
   })
 
   it('says the originals are inside an archive when they are, and never asks about cloud files there', async () => {

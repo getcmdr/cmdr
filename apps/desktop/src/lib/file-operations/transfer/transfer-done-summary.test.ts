@@ -31,6 +31,30 @@ describe('doneTitle', () => {
   })
 })
 
+describe('a compress that left items out', () => {
+  const done = event({
+    operationType: 'compress',
+    filesProcessed: 2,
+    filesSkipped: 2,
+    leftOut: { itemCount: 2, names: ['latest', 'pipe'], reason: 'linksAndSpecialFiles' },
+  })
+
+  it('counts what it packed, never less for what it left out', () => {
+    expect(doneTitle('compress', done)).toBe('Compressed 2 files')
+  })
+
+  it('names what the archive is missing, which never already existed', () => {
+    expect(doneSkippedLine(done)).toBe(
+      '2 items aren’t in the archive: latest and pipe. Cmdr doesn’t put links or special files into archives.',
+    )
+  })
+})
+
+it('a trash names the files and folders it took', () => {
+  const done = event({ operationType: 'trash', filesProcessed: 2, filesSkipped: 0 })
+  expect(doneTitle('trash', done, { fileCount: 1, folderCount: 1 })).toBe('Moved 1 file and 1 folder to trash')
+})
+
 describe('doneSkippedLine', () => {
   it('names why the skips happened', () => {
     expect(doneSkippedLine(event({ filesSkipped: 12 }))).toBe('Skipped 12 files that already existed')

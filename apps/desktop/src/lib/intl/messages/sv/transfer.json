@@ -1,7 +1,11 @@
 {
-  "transfer.trash": "{platform, select, windows {Flyttade {countText} {count, plural, one {fil} other {filer}} till Papperskorgen} other {Flyttade {countText} {count, plural, one {fil} other {filer}} till papperskorgen}}",
+  "transfer.trash": "{platform, select, windows {Flyttade {countText} {count, plural, one {objekt} other {objekt}} till Papperskorgen} other {Flyttade {countText} {count, plural, one {objekt} other {objekt}} till papperskorgen}}",
   "@transfer.trash": {
-    "sourceHash": "a8e88f3"
+    "sourceHash": "af7bd37"
+  },
+  "transfer.trashSplit": "{platform, select, windows {Flyttade {phrase} till Papperskorgen} other {Flyttade {phrase} till papperskorgen}}",
+  "@transfer.trashSplit": {
+    "sourceHash": "fa012c3"
   },
   "transfer.delete": "Radering klar: {countText} {count, plural, one {fil} other {filer}}",
   "@transfer.delete": {
@@ -14,6 +18,18 @@
   "transfer.compress.fileOnly": "Komprimerade {countText} {count, plural, one {fil} other {filer}}.",
   "@transfer.compress.fileOnly": {
     "sourceHash": "af9d928"
+  },
+  "transfer.compress.leftOut": "{countText} {count, plural, one {objekt} other {objekt}} finns inte i arkivet: {names}.",
+  "@transfer.compress.leftOut": {
+    "sourceHash": "6195df3"
+  },
+  "transfer.compress.leftOutMore": "{count, plural, one {{countText} till} other {{countText} till}}",
+  "@transfer.compress.leftOutMore": {
+    "sourceHash": "6276706"
+  },
+  "transfer.compress.leftOutWhy": "{reason, select, link {Cmdr lägger inte länkar i arkiv.} special {Cmdr lägger inte specialfiler i arkiv.} other {Cmdr lägger inte länkar eller specialfiler i arkiv.}}",
+  "@transfer.compress.leftOutWhy": {
+    "sourceHash": "7c660aa"
   },
   "transfer.movedPhrase": "{kind, select, both {{filesText} {files, plural, one {fil} other {filer}} och {foldersText} {folders, plural, one {mapp} other {mappar}}} foldersOnly {{foldersText} {folders, plural, one {mapp} other {mappar}}} other {{filesText} {files, plural, one {fil} other {filer}}}}",
   "@transfer.movedPhrase": {

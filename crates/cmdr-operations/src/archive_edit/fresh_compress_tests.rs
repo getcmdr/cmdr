@@ -121,7 +121,7 @@ async fn backend_refusal_unblocks_a_producer_parked_by_pause() {
             unix_mode: None,
         }],
         source_bytes: 3,
-        skipped: 0,
+        left_out: LeftOut::default(),
         sidecars: true,
     };
     let destination: Arc<dyn Volume> = Arc::new(RefuseAfterProducerProgress {
@@ -798,7 +798,7 @@ fn plan_of(names: &[&str]) -> FreshPlan {
             })
             .collect(),
         source_bytes: 0,
-        skipped: 0,
+        left_out: LeftOut::default(),
         sidecars: true,
     }
 }

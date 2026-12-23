@@ -1,6 +1,10 @@
 {
-  "transfer.trash": "{platform, select, windows {Moved {countText} {count, plural, one {file} other {files}} to the Recycle Bin} other {Moved {countText} {count, plural, one {file} other {files}} to the Bin}}",
+  "transfer.trash": "{platform, select, windows {Moved {countText} {count, plural, one {item} other {items}} to the Recycle Bin} other {Moved {countText} {count, plural, one {item} other {items}} to the Bin}}",
   "@transfer.trash": {
-    "sourceHash": "a8e88f3"
+    "sourceHash": "af7bd37"
+  },
+  "transfer.trashSplit": "{platform, select, windows {Moved {phrase} to the Recycle Bin} other {Moved {phrase} to the Bin}}",
+  "@transfer.trashSplit": {
+    "sourceHash": "fa012c3"
   }
 }

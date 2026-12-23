@@ -16180,6 +16180,32 @@ export type LatestDownload = {
 }
 
 /**
+ *  What a compress left out of its new archive, so nobody takes the archive for a complete copy.
+ *  Typed, never a sentence: the FE words it.
+ */
+export type LeftOutOfArchive = {
+  // How many items, a folder with everything in it counting once.
+  itemCount: number
+  // The names of the first few, in the order the compress met them.
+  names: string[]
+  reason: LeftOutReason
+}
+
+// Why a compress left items out, over all of them.
+export type LeftOutReason =
+  // Every one is a symbolic link, which Cmdr doesn't pack.
+  | 'links'
+  // Every one is a socket, a pipe, or a device.
+  | 'specialFiles'
+  // Some of each.
+  | 'linksAndSpecialFiles'
+  /**
+   *  At least one for another reason: a name no archive can hold, a second item of one name the
+   *  person chose to skip, or one an agent may not touch.
+   */
+  | 'other'
+
+/**
  *  A drive or server came back carrying something an unfinished transfer left,
  *  and Cmdr kept it rather than finish or remove it ([`KeptLeftover`] says
  *  what, and where).
@@ -31862,6 +31888,11 @@ export type WriteCompleteEvent = {
    *  nothing. See [`AttributeSkips`].
    */
   attributeSkips?: AttributeSkips | null
+  /**
+   *  What a compress left out of its new archive. `None`, the ordinary case and every other
+   *  operation's, means it packed everything. See [`LeftOutOfArchive`].
+   */
+  leftOut?: LeftOutOfArchive | null
 }
 
 /**

@@ -1,7 +1,11 @@
 {
-  "transfer.trash": "{platform, select, windows {Перемещено в Корзину: {countText} {count, plural, one {файл} few {файла} many {файлов} other {файла}}} other {Перемещено в Корзину: {countText} {count, plural, one {файл} few {файла} many {файлов} other {файла}}}}",
+  "transfer.trash": "{platform, select, windows {Перемещено в Корзину: {countText} {count, plural, one {объект} few {объекта} many {объектов} other {объекта}}} other {Перемещено в Корзину: {countText} {count, plural, one {объект} few {объекта} many {объектов} other {объекта}}}}",
   "@transfer.trash": {
-    "sourceHash": "a8e88f3"
+    "sourceHash": "af7bd37"
+  },
+  "transfer.trashSplit": "{platform, select, windows {Перемещено в Корзину: {phrase}} other {Перемещено в Корзину: {phrase}}}",
+  "@transfer.trashSplit": {
+    "sourceHash": "fa012c3"
   },
   "transfer.delete": "Удаление завершено: {countText} {count, plural, one {файл} few {файла} many {файлов} other {файла}}",
   "@transfer.delete": {
@@ -14,6 +18,18 @@
   "transfer.compress.fileOnly": "Сжато: {countText} {count, plural, one {файл} few {файла} many {файлов} other {файла}}.",
   "@transfer.compress.fileOnly": {
     "sourceHash": "af9d928"
+  },
+  "transfer.compress.leftOut": "В архиве нет {count, plural, one {{countText} объекта} few {{countText} объектов} many {{countText} объектов} other {{countText} объекта}}: {names}.",
+  "@transfer.compress.leftOut": {
+    "sourceHash": "6195df3"
+  },
+  "transfer.compress.leftOutMore": "{count, plural, one {еще {countText}} few {еще {countText}} many {еще {countText}} other {еще {countText}}}",
+  "@transfer.compress.leftOutMore": {
+    "sourceHash": "6276706"
+  },
+  "transfer.compress.leftOutWhy": "{reason, select, link {Cmdr не помещает ссылки в архивы.} special {Cmdr не помещает специальные файлы в архивы.} other {Cmdr не помещает ссылки и специальные файлы в архивы.}}",
+  "@transfer.compress.leftOutWhy": {
+    "sourceHash": "7c660aa"
   },
   "transfer.movedPhrase": "{kind, select, both {{filesText} {files, plural, one {файл} few {файла} many {файлов} other {файла}} и {foldersText} {folders, plural, one {папка} few {папки} many {папок} other {папки}}} foldersOnly {{foldersText} {folders, plural, one {папка} few {папки} many {папок} other {папки}}} other {{filesText} {files, plural, one {файл} few {файла} many {файлов} other {файла}}}}",
   "@transfer.movedPhrase": {

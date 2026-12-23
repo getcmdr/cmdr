@@ -224,6 +224,15 @@
     },
     "screenshot": "delete-confirmation-trash-many.png"
   },
+  "fileOperations.delete.filesPart": "{countText} {count, plural, one {file} other {files}}",
+  "@fileOperations.delete.filesPart": {
+    "description": "The files part of the delete-dialog count phrase when Cmdr itself asks about the originals of an archive it just made, so nothing is selected any more: \"Delete 2 files and 1 folder\". Same place and same grammatical case as fileOperations.delete.selectedFilesPart, without \"selected\".",
+    "placeholders": {
+      "countText": "how many files (plain number, not grouped)",
+      "count": "the same number of files (drives the singular/plural noun)"
+    },
+    "screenshot": "delete-confirmation-trash-many.png"
+  },
   "fileOperations.delete.foldersPart": "{countText} {count, plural, one {folder} other {folders}}",
   "@fileOperations.delete.foldersPart": {
     "description": "The folders part of the delete-dialog count phrase, e.g. '1 folder' or '2 folders'. Combined with the files part by fileOperations.shared.andJoin, and the joined phrase is the object of the dialog title's verb (“Delete 2 folders and 1 file?”), so use the case that object takes.",
@@ -232,6 +241,16 @@
       "count": "the same number of folders (drives the singular/plural noun)"
     },
     "screenshot": "delete-confirmation-trash-many.png"
+  },
+  "fileOperations.delete.nowInArchive": "{count, plural, one {It’s} other {They’re}} in “{archiveName}” now.",
+  "@fileOperations.delete.nowInArchive": {
+    "description": "First line of the delete dialog when Cmdr asks before deleting the originals of an archive it just made (the user chose \"Move into the archive\"). The dialog can open minutes later, so this reminds the user why it's asking. \"It\" / \"They\" are the files and folders the title counts (\"Delete 1 file and 1 folder\").",
+    "placeholders": {
+      "archiveName": "the name of the archive, e.g. holiday.zip (a name, not a path)",
+      "count": "how many files and folders the title counts, together (decides singular or plural)"
+    },
+    "screenshot": "delete-confirm.png",
+    "screenshotNote": "The delete confirmation dialog, pictured here. Your string is an extra line at the top of its body."
   },
   "fileOperations.delete.symlinkNoticeSingle": "{platform, select, windows {This item is a link. Only the link will be deleted, not what it points to.} other {This item is a symlink. Only the link will be deleted, not its target.}}",
   "@fileOperations.delete.symlinkNoticeSingle": {

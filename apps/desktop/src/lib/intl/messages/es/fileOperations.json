@@ -151,9 +151,17 @@
   "@fileOperations.delete.selectedFilesPart": {
     "sourceHash": "c444d06"
   },
+  "fileOperations.delete.filesPart": "{countText} {count, plural, one {archivo} many {archivos} other {archivos}}",
+  "@fileOperations.delete.filesPart": {
+    "sourceHash": "76ef0a6"
+  },
   "fileOperations.delete.foldersPart": "{countText} {count, plural, one {carpeta} many {carpetas} other {carpetas}}",
   "@fileOperations.delete.foldersPart": {
     "sourceHash": "9bd56b2"
+  },
+  "fileOperations.delete.nowInArchive": "{count, plural, one {Ahora está} many {Ahora están} other {Ahora están}} en “{archiveName}”.",
+  "@fileOperations.delete.nowInArchive": {
+    "sourceHash": "0d99ef6"
   },
   "fileOperations.delete.symlinkNoticeSingle": "{platform, select, windows {Este elemento es un enlace. Solo se eliminará el enlace, no aquello a lo que apunta.} other {Este elemento es un enlace simbólico. Solo se eliminará el enlace, no su destino.}}",
   "@fileOperations.delete.symlinkNoticeSingle": {

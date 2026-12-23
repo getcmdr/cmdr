@@ -151,9 +151,17 @@
   "@fileOperations.delete.selectedFilesPart": {
     "sourceHash": "c444d06"
   },
+  "fileOperations.delete.filesPart": "{countText} 个{count, plural, other {文件}}",
+  "@fileOperations.delete.filesPart": {
+    "sourceHash": "76ef0a6"
+  },
   "fileOperations.delete.foldersPart": "{countText} 个{count, plural, other {文件夹}}",
   "@fileOperations.delete.foldersPart": {
     "sourceHash": "9bd56b2"
+  },
+  "fileOperations.delete.nowInArchive": "{count, plural, other {现在已在}}“{archiveName}”中。",
+  "@fileOperations.delete.nowInArchive": {
+    "sourceHash": "0d99ef6"
   },
   "fileOperations.delete.symlinkNoticeSingle": "{platform, select, windows {这个项目是链接。只会删除链接本身，不会删除它指向的内容。} other {这个项目是符号链接。只会删除链接本身，不会删除它指向的目标。}}",
   "@fileOperations.delete.symlinkNoticeSingle": {

@@ -71,7 +71,7 @@ afterEach(() => {
 describe('a live OS language change', () => {
   it('re-resolves and re-renders open markup when the answer moves', async () => {
     const { component, applied, text } = await mountFollowing('system')
-    expect(text()).toBe('Moved 1 file to trash')
+    expect(text()).toBe('Moved 1 item to trash')
 
     onEvent?.({ locales: { ui: TEST_LANG, format: 'en-US' } })
     flushSync()
@@ -91,7 +91,7 @@ describe('a live OS language change', () => {
     flushSync()
 
     expect(applied).not.toHaveBeenCalled()
-    expect(text()).toBe('Moved 1 file to trash')
+    expect(text()).toBe('Moved 1 item to trash')
     await unmount(component)
   })
 
@@ -104,7 +104,7 @@ describe('a live OS language change', () => {
     flushSync()
 
     expect(applied).toHaveBeenCalledTimes(1)
-    expect(text()).toBe('Moved 1 file to trash')
+    expect(text()).toBe('Moved 1 item to trash')
     await unmount(component)
   })
 
@@ -119,7 +119,7 @@ describe('a live OS language change', () => {
 
     expect(applied).toHaveBeenCalledTimes(1)
     expect(getFormatLocale()).toBe('en-SE')
-    expect(text()).toBe('Moved 1 file to trash')
+    expect(text()).toBe('Moved 1 item to trash')
     await unmount(component)
   })
 

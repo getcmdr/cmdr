@@ -13,7 +13,8 @@
  * skipped clashing files, the skipped count appears as a suffix (skips are
  * always file-level because folders always merge). When the per-type split is
  * unknown (a top-level kind probe came back partial), it falls back to the
- * file-count wording. Trash and delete keep the historic short wording.
+ * file-count wording. Trash splits the same way, falling back to "items", and
+ * delete keeps the historic short wording.
  *
  * Two restructurings ICU needs (raw counts alone can't express the wording):
  *  - The "N files and M folders" join omits a zero part. ICU plural branches are
@@ -38,6 +39,7 @@ import type {
   AttributeSkips,
   DurabilityUnconfirmed,
   LockedKept,
+  LeftOutOfArchive,
   LostMetadataClass,
   MetadataLeftBehind,
   TopLevelSkipped,
@@ -45,6 +47,7 @@ import type {
 } from '#lib/ipc/bindings.js'
 import type { TransferOperationType } from '#lib/file-explorer/types.js'
 import type { NonErrorToastLevel } from '#lib/ui/toast/index.js'
+import { leftOutSentences } from './compress-left-out'
 import { trashRefusedCountSentence } from './transfer-error-messages'
 import { attributeSkipSentences, attributesOutcome } from '../attributes/attributes-outcome'
 
@@ -87,6 +90,8 @@ export interface TransferCompleteToastInput {
   /** What a Change attributes run left as it was, per typed reason. Its sentences follow the
    *  count; the done state says them too, so a kept-open dialog's toast stays quiet. */
   attributeSkips?: AttributeSkips | null
+  /** What a compress left out of its new archive. Adds which items, and why. */
+  leftOut?: LeftOutOfArchive | null
 }
 
 /** Composes the copy/move/trash/delete completion toast from catalog keys. */
@@ -120,8 +125,8 @@ export interface CompletionToastContext {
 
 /**
  * Plans the toasts for a completed operation. A trash the OS refused part of, or a copy whose
- * files aren't confirmed on the disk, takes the level down to `warn`: nothing about either may
- * read as a clean success. `info` for the all-skipped case (nothing moved; a neutral outcome),
+ * files aren't confirmed on the disk, or an archive that's missing items, takes the level down to
+ * `warn`: nothing about any of them may read as a clean success. `info` for the all-skipped case (nothing moved; a neutral outcome),
  * `success` everywhere else, including mixed. `keptOpen`: the progress dialog stays on its done
  * state, which says the counts, the skips, and what the OS refused, so only a completion toast
  * carrying something more still speaks. `doneToasts` off (the person's "Show a notification when a
@@ -138,7 +143,9 @@ export function planCompletionToasts(
   const refused = composeTrashRefusedToast(input.refused)
   const durability = composeDurabilityUnconfirmedToast(input.durabilityUnconfirmed)
   const allSkipped = input.filesSkipped > 0 && input.filesSkipped === input.filesProcessed
-  const level: NonErrorToastLevel = refused !== null || durability !== null ? 'warn' : allSkipped ? 'info' : 'success'
+  const incomplete = leftOutSentences(input.leftOut).length > 0
+  const level: NonErrorToastLevel =
+    refused !== null || durability !== null || incomplete ? 'warn' : allSkipped ? 'info' : 'success'
   const kept = composeKeptOriginalsToast(input)
   const saysOnlyCounts = !completionToastCarriesMore(input)
   const quiet =
@@ -322,17 +329,52 @@ function leftBehindSentences(left: AppearedDuringMove | null | undefined): strin
   return sentences
 }
 
-/** Compress's sentence: the items packed, split by kind when both counts are known. */
-function composeCompressOutcome(
+/** Compress's sentences: the items packed, split by kind when both counts are known, then what the
+ *  archive is missing. */
+function composeCompressOutcome({
+  fileCount,
+  folderCount,
+  filesProcessed,
+  topLevelSkipped,
+  leftOut,
+}: TransferCompleteToastInput): string {
+  const missing = leftOutSentences(leftOut)
+  if (fileCount !== undefined && folderCount !== undefined) {
+    const phrase = describeCounts(
+      fileCount - (topLevelSkipped?.files ?? 0),
+      folderCount - (topLevelSkipped?.folders ?? 0),
+    )
+    if (phrase !== null) return joinSentences([tString('transfer.compress.split', { phrase }), ...missing])
+    // Everything picked was left out: that's the whole story.
+    if (missing.length > 0) return joinSentences(missing)
+  }
+  return joinSentences([
+    tString('transfer.compress.fileOnly', { countText: formatNumber(filesProcessed), count: filesProcessed }),
+    ...missing,
+  ])
+}
+
+/** Trash's sentence: "1 file and 1 folder" when Cmdr can tell which of them went. */
+function composeTrashOutcome({ fileCount, folderCount, filesProcessed }: TransferCompleteToastInput): string {
+  const phrase = trashedPhrase(filesProcessed, fileCount, folderCount)
+  return phrase === null
+    ? tString('transfer.trash', { countText: formatNumber(filesProcessed), count: filesProcessed })
+    : tString('transfer.trashSplit', { phrase })
+}
+
+/**
+ * The files and folders among `trashed` top-level items, as a phrase. `null` when that isn't known:
+ * no counts, or a mix the OS refused part of.
+ */
+export function trashedPhrase(
+  trashed: number,
   fileCount: number | undefined,
   folderCount: number | undefined,
-  filesProcessed: number,
-): string {
-  if (fileCount !== undefined && folderCount !== undefined) {
-    const phrase = describeCounts(fileCount, folderCount)
-    if (phrase !== null) return tString('transfer.compress.split', { phrase })
-  }
-  return tString('transfer.compress.fileOnly', { countText: formatNumber(filesProcessed), count: filesProcessed })
+): string | null {
+  if (fileCount === undefined || folderCount === undefined || trashed > fileCount + folderCount) return null
+  if (folderCount === 0) return describeCounts(trashed, 0)
+  if (fileCount === 0) return describeCounts(0, trashed)
+  return trashed === fileCount + folderCount ? describeCounts(fileCount, folderCount) : null
 }
 
 /** The outcome sentence itself: what went, and what was skipped on the way. */
@@ -366,14 +408,14 @@ function composeOutcome(input: TransferCompleteToastInput): string {
   }
 
   if (operationType === 'trash') {
-    return tString('transfer.trash', { countText: formatNumber(filesProcessed), count: filesProcessed })
+    return composeTrashOutcome(input)
   }
   if (operationType === 'delete') {
     return tString('transfer.delete', { countText: formatNumber(filesProcessed), count: filesProcessed })
   }
-  // Compress packs sources into ONE new zip and never skips, so it gets its own
-  // dedicated wording rather than the copy/move "Copied/Moved" verb select.
-  if (operationType === 'compress') return composeCompressOutcome(fileCount, folderCount, filesProcessed)
+  // Compress packs sources into ONE new archive, so it gets its own dedicated wording
+  // rather than the copy/move "Copied/Moved" verb select.
+  if (operationType === 'compress') return composeCompressOutcome(input)
 
   const verb = verbParam(operationType)
 

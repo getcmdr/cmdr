@@ -11,6 +11,7 @@
         getSymlinkNotice,
         MAX_VISIBLE_ITEMS,
         deleteItemCount,
+        describedByIds,
         type CloudOnlineOnlyExtent,
         type DeleteItems,
         type DeleteSourceItem,
@@ -25,6 +26,7 @@
     import S3CostLine from '../S3CostLine.svelte'
     import ScanRateLine from '../ScanRateLine.svelte'
     import { scanFileTotal } from '../scan-progress'
+    import InArchiveLine from './InArchiveLine.svelte'
     import S3VersionsNote from './S3VersionsNote.svelte'
     import { costRequestFor } from '../s3-cost-line'
     import { useShortenMiddle } from '#lib/utils/shorten-middle-action.js'
@@ -88,6 +90,8 @@
         /** It opened by itself after the person's own work ended: the same guard, naming nobody. A
          *  held Shift never upgrades it either. */
         opensOnItsOwn?: boolean
+        /** The archive these items were just packed into, for a dialog Cmdr opened by itself. */
+        archiveName?: string
         onCancel: () => void
     }
 
@@ -108,6 +112,7 @@
         registerConfirmer,
         startedBy,
         opensOnItsOwn = false,
+        archiveName,
         onCancel,
     }: Props = $props()
 
@@ -155,12 +160,10 @@
     const homeFolderRefusal = $derived(scan.homeFolderRefusal)
     /** The refusal's words, the same the error dialog shows for a start that skipped this dialog. */
     const refusalText = $derived(
-        homeFolderRefusal
-            ? homeFolderMessage(homeFolderRefusal.path, homeFolderRefusal.relation, 'delete')
-            : null,
+        homeFolderRefusal ? homeFolderMessage(homeFolderRefusal.path, homeFolderRefusal.relation, 'delete') : null,
     )
 
-    const dialogTitle = $derived(generateDeleteTitle(items, isFromCursor))
+    const dialogTitle = $derived(generateDeleteTitle(items, isFromCursor, archiveName !== undefined))
     /** The selection's top-level files and real folders, the walk's denominator when no folder is in it. A link to a folder
      *  counts as a file: the walk counts the link, never descends. */
     const selectionCounts = $derived({ fileCount: items.fileCount, folderCount: items.folderCount })
@@ -177,13 +180,11 @@
     )
     const confirmVariant = $derived<'primary' | 'danger'>(isPermanent ? 'danger' : 'primary')
     const dialogRole = $derived<'dialog' | 'alertdialog'>(isPermanent && !refusalText ? 'alertdialog' : 'dialog')
-    // `delete-warning-text` only exists while a banner renders, so point
-    // `aria-describedby` at the banner's condition, not at `isPermanent`.
     const hasWarningBanner = $derived(isArchive || trashOffInSettings || routedForOnlineOnly || !supportsTrash)
     /** The items sit inside a signed app or code package, which any edit leaves unsigned. */
     const pathCrossesSignedPackage = $derived(isArchive && isInsideSignedPackage(sourceFolderPath))
     const describedBy = $derived(
-        refusalText ? 'delete-refusal-text' : hasWarningBanner ? 'delete-warning-text' : undefined,
+        describedByIds({ refusal: refusalText !== null, inArchive: archiveName !== undefined, warning: hasWarningBanner }),
     )
 
     // True once a confirm dispatched: the op then consumes the scan, so teardown must NOT free it.
@@ -409,6 +410,9 @@
                 </div>
             </div>
         {:else}
+        {#if archiveName !== undefined}
+            <InArchiveLine {archiveName} count={deleteItemCount(items)} />
+        {/if}
         <!-- Warning banner: archive deletes are permanent (no Trash inside a zip);
              a selection holding online-only cloud content says so in its own words,
              since the person pressed Trash and got a delete; so does a trash turned off

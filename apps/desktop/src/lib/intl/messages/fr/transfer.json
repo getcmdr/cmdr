@@ -1,7 +1,11 @@
 {
-  "transfer.trash": "{platform, select, windows {{count, plural, one {{countText} fichier déplacé} many {{countText} fichiers déplacés} other {{countText} fichiers déplacés}} vers la Corbeille} other {{count, plural, one {{countText} fichier placé} many {{countText} fichiers placés} other {{countText} fichiers placés}} dans la corbeille}}",
+  "transfer.trash": "{platform, select, windows {{count, plural, one {{countText} élément déplacé} many {{countText} éléments déplacés} other {{countText} éléments déplacés}} vers la Corbeille} other {{count, plural, one {{countText} élément placé} many {{countText} éléments placés} other {{countText} éléments placés}} dans la corbeille}}",
   "@transfer.trash": {
-    "sourceHash": "a8e88f3"
+    "sourceHash": "af7bd37"
+  },
+  "transfer.trashSplit": "{platform, select, windows {Déplacé vers la Corbeille : {phrase}} other {Placé dans la corbeille : {phrase}}}",
+  "@transfer.trashSplit": {
+    "sourceHash": "fa012c3"
   },
   "transfer.delete": "Suppression terminée : {countText} {count, plural, one {fichier} many {fichiers} other {fichiers}}",
   "@transfer.delete": {
@@ -14,6 +18,18 @@
   "transfer.compress.fileOnly": "{count, plural, one {{countText} fichier compressé} many {{countText} fichiers compressés} other {{countText} fichiers compressés}}.",
   "@transfer.compress.fileOnly": {
     "sourceHash": "af9d928"
+  },
+  "transfer.compress.leftOut": "{count, plural, one {{countText} élément n’est pas} many {{countText} éléments ne sont pas} other {{countText} éléments ne sont pas}} dans l’archive : {names}.",
+  "@transfer.compress.leftOut": {
+    "sourceHash": "6195df3"
+  },
+  "transfer.compress.leftOutMore": "{count, plural, one {{countText} autre} many {{countText} autres} other {{countText} autres}}",
+  "@transfer.compress.leftOutMore": {
+    "sourceHash": "6276706"
+  },
+  "transfer.compress.leftOutWhy": "{reason, select, link {Cmdr n’ajoute pas les liens aux archives.} special {Cmdr n’ajoute pas les fichiers spéciaux aux archives.} other {Cmdr n’ajoute ni les liens ni les fichiers spéciaux aux archives.}}",
+  "@transfer.compress.leftOutWhy": {
+    "sourceHash": "7c660aa"
   },
   "transfer.movedPhrase": "{kind, select, both {{filesText} {files, plural, one {fichier} many {fichiers} other {fichiers}} et {foldersText} {folders, plural, one {dossier} many {dossiers} other {dossiers}}} foldersOnly {{foldersText} {folders, plural, one {dossier} many {dossiers} other {dossiers}}} other {{filesText} {files, plural, one {fichier} many {fichiers} other {fichiers}}}}",
   "@transfer.movedPhrase": {

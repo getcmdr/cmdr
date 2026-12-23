@@ -1,7 +1,11 @@
 {
-  "transfer.trash": "{platform, select, windows {{countText} {count, plural, one {bestand} other {bestanden}} naar de prullenbak verplaatst} other {{countText} {count, plural, one {bestand} other {bestanden}} naar de prullenmand verplaatst}}",
+  "transfer.trash": "{platform, select, windows {{countText} {count, plural, one {onderdeel} other {onderdelen}} naar de prullenbak verplaatst} other {{countText} {count, plural, one {onderdeel} other {onderdelen}} naar de prullenmand verplaatst}}",
   "@transfer.trash": {
-    "sourceHash": "a8e88f3"
+    "sourceHash": "af7bd37"
+  },
+  "transfer.trashSplit": "{platform, select, windows {{phrase} naar de prullenbak verplaatst} other {{phrase} naar de prullenmand verplaatst}}",
+  "@transfer.trashSplit": {
+    "sourceHash": "fa012c3"
   },
   "transfer.delete": "Verwijderen voltooid: {countText} {count, plural, one {bestand} other {bestanden}}",
   "@transfer.delete": {
@@ -14,6 +18,18 @@
   "transfer.compress.fileOnly": "{countText} {count, plural, one {bestand} other {bestanden}} gecomprimeerd.",
   "@transfer.compress.fileOnly": {
     "sourceHash": "af9d928"
+  },
+  "transfer.compress.leftOut": "{countText} {count, plural, one {onderdeel zit} other {onderdelen zitten}} niet in het archief: {names}.",
+  "@transfer.compress.leftOut": {
+    "sourceHash": "6195df3"
+  },
+  "transfer.compress.leftOutMore": "{count, plural, one {nog {countText}} other {nog {countText}}}",
+  "@transfer.compress.leftOutMore": {
+    "sourceHash": "6276706"
+  },
+  "transfer.compress.leftOutWhy": "{reason, select, link {Cmdr neemt geen links op in archieven.} special {Cmdr neemt geen speciale bestanden op in archieven.} other {Cmdr neemt geen links of speciale bestanden op in archieven.}}",
+  "@transfer.compress.leftOutWhy": {
+    "sourceHash": "7c660aa"
   },
   "transfer.movedPhrase": "{kind, select, both {{filesText} {files, plural, one {bestand} other {bestanden}} en {foldersText} {folders, plural, one {map} other {mappen}}} foldersOnly {{foldersText} {folders, plural, one {map} other {mappen}}} other {{filesText} {files, plural, one {bestand} other {bestanden}}}}",
   "@transfer.movedPhrase": {

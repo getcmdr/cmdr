@@ -59,6 +59,7 @@ mod fresh_publish;
 mod fresh_rows;
 mod fresh_validate;
 mod fresh_zip;
+mod left_out;
 mod move_out;
 mod outage_wait;
 mod own_archive;

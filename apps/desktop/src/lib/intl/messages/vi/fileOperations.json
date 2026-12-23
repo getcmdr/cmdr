@@ -152,9 +152,17 @@
   "@fileOperations.delete.selectedFilesPart": {
     "sourceHash": "c444d06"
   },
+  "fileOperations.delete.filesPart": "{countText} {count, plural, other {tệp}}",
+  "@fileOperations.delete.filesPart": {
+    "sourceHash": "76ef0a6"
+  },
   "fileOperations.delete.foldersPart": "{countText} {count, plural, other {thư mục}}",
   "@fileOperations.delete.foldersPart": {
     "sourceHash": "9bd56b2"
+  },
+  "fileOperations.delete.nowInArchive": "{count, plural, other {Giờ đã nằm trong}} “{archiveName}”.",
+  "@fileOperations.delete.nowInArchive": {
+    "sourceHash": "0d99ef6"
   },
   "fileOperations.delete.symlinkNoticeSingle": "{platform, select, windows {Mục này là một liên kết. Chỉ liên kết bị xóa, không phải nơi nó trỏ tới.} other {Mục này là một liên kết mềm. Chỉ liên kết bị xóa, không phải đích của nó.}}",
   "@fileOperations.delete.symlinkNoticeSingle": {

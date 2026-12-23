@@ -297,6 +297,7 @@ impl crate::Operations {
                                     locked_kept: None,
                                     already_gone: None,
                                     attribute_skips: None,
+                                    left_out: None,
                                 });
                                 ExecutionStatus::Done
                             }
@@ -368,6 +369,7 @@ impl crate::Operations {
                                     locked_kept: None,
                                     already_gone: None,
                                     attribute_skips: None,
+                                    left_out: None,
                                 });
                                 ExecutionStatus::Done
                             }

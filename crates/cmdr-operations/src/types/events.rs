@@ -19,8 +19,9 @@ use serde::{Deserialize, Serialize};
 use cmdr_operation_log::rollback::SkipBreakdown;
 
 use super::{
-    AttributeSkips, CompareVolumes, ConflictId, KnownSize, OperationSnapshot, ProgressAxis, RecoveredOriginal,
-    StagedLeftovers, TransferActivity, TrashRefusalKind, WriteOperationError, WriteOperationPhase, WriteOperationType,
+    AttributeSkips, CompareVolumes, ConflictId, KnownSize, LeftOutOfArchive, OperationSnapshot, ProgressAxis,
+    RecoveredOriginal, StagedLeftovers, TransferActivity, TrashRefusalKind, WriteOperationError, WriteOperationPhase,
+    WriteOperationType,
 };
 
 // ============================================================================
@@ -202,6 +203,10 @@ pub struct WriteCompleteEvent {
     /// nothing. See [`AttributeSkips`].
     #[serde(default)]
     pub attribute_skips: Option<AttributeSkips>,
+    /// What a compress left out of its new archive. `None`, the ordinary case and every other
+    /// operation's, means it packed everything. See [`LeftOutOfArchive`].
+    #[serde(default)]
+    pub left_out: Option<LeftOutOfArchive>,
 }
 
 impl WriteCompleteEvent {
@@ -223,6 +228,7 @@ impl WriteCompleteEvent {
             locked_kept: None,
             already_gone: None,
             attribute_skips: None,
+            left_out: None,
         }
     }
 }
@@ -346,7 +352,8 @@ pub struct AlreadyGone {
 ///
 /// A folder counts here only when NOTHING under it landed. One refused child
 /// leaves its folder `Done`, because the folder did partly arrive.
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, specta::Type)]
+// DEFAULT-OK: nothing skipped, true of an operation that skipped nothing
+#[derive(Debug, Default, Clone, Copy, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct TopLevelSkipped {
     pub files: usize,
