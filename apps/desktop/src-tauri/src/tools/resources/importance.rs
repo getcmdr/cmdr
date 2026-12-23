@@ -368,15 +368,17 @@ pub(crate) fn snapshot_top(
     Ok(folders)
 }
 
-/// Folders scoring at or above `threshold` across the requested scope, near-duplicates
-/// folded, capped. Returns the (capped) list and whether more existed than the cap.
+/// Folders whose [`agent_score`] is at or above `threshold` across the requested scope,
+/// near-duplicates folded, capped. Returns the (capped) list and whether more existed than the cap.
 pub(crate) fn snapshot_threshold(
     data_dir: &Path,
     threshold: f64,
     scope: RankedScope<'_>,
     now_secs: u64,
 ) -> Result<(Vec<RankedFolder>, bool), String> {
-    let (mut folders, window_cut) = read_folded(data_dir, scope, THRESHOLD_ROW_CAP, Some(threshold))?;
+    // The next score up that an agent can read, and the lowest exact one that rounds to it.
+    let reads_as = (threshold * 10.0 - 1e-9).ceil() / 10.0;
+    let (mut folders, window_cut) = read_folded(data_dir, scope, THRESHOLD_ROW_CAP, Some(reads_as - 0.05))?;
     let truncated = window_cut || folders.len() > THRESHOLD_ROW_CAP;
     folders.truncate(THRESHOLD_ROW_CAP);
     annotate_why(&mut folders, now_secs);
@@ -459,9 +461,19 @@ pub(crate) fn snapshot_overview(data_dir: &Path) -> Vec<VolumeOverview> {
 
 // ── Builders (pure over the snapshot + injected clock) ───────────────────────
 
-/// Format a `0.0..=1.0` score to three decimals.
+/// A score as an agent gets it, to one decimal, in a view and in a tool's answer alike.
+///
+/// ❗ Never finer. Up to ten visits add a hundredth each, and an agent can read everything else the score is
+/// made of, so a second decimal is the count (`docs/security.md` § Folder-importance visit signal). The
+/// rows' order still goes by the exact score. A threshold compares with THIS ([`snapshot_threshold`]):
+/// against the exact one, a caller finds it digit by digit.
+pub(crate) fn agent_score(score: f64) -> f64 {
+    (score * 10.0).round() / 10.0
+}
+
+/// [`agent_score`], spoken.
 fn format_score(score: f64) -> String {
-    format!("{score:.3}")
+    format!("{:.1}", agent_score(score))
 }
 
 /// The camelCase label for a floor reason.
@@ -705,7 +717,7 @@ fn build_on(boot: &BootDisk, data_dir: &Path, facts: &VolumeFacts, q: &Query, no
             Ok((folders, truncated)) => {
                 let folders = as_the_app_names_them(folders);
                 let scope = scope_label(asked);
-                let header = format!("Folders scoring at or above {}{scope}:", format_score(value));
+                let header = format!("Folders scoring at or above {value}{scope}:");
                 let note = truncated.then(|| {
                     format!(
                         "Showing the top {THRESHOLD_ROW_CAP}; more folders match. Raise the threshold to narrow the list."
