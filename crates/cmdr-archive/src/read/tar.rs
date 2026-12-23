@@ -61,12 +61,20 @@ pub(super) enum Unreadable {
     /// Its pax header has a record that can't be read, which may have said
     /// anything about it.
     DamagedRecords,
+    /// The rest of a file that starts in another volume of a multi-volume tar.
+    Continued,
 }
+
+/// The kind of an entry that holds the archive's label (`tar -V`).
+const GNU_VOLUME_LABEL: u8 = b'V';
+/// The kind of a file's rest in a later volume (`tar -M`).
+const GNU_CONTINUED: u8 = b'M';
 
 impl From<Unreadable> for ArchiveError {
     fn from(why: Unreadable) -> Self {
         let what = match why {
             Unreadable::LeadsNowhere => "a hard link whose target isn't an earlier file of the archive",
+            Unreadable::Continued => "a file that starts in another volume of the archive",
             Unreadable::DamagedRecords => "a pax header holds a record that can't be read",
         };
         ArchiveError::Corrupt(what.to_string())
@@ -199,11 +207,12 @@ pub(super) fn parse(
 
         // pax/GNU extension headers are metadata the `tar` crate folds into the
         // real entry; if one leaks through as its own entry type (a global pax
-        // header does), skip it: it has no browsable content.
+        // header does), skip it: it has no browsable content. Nor does a label.
         if entry_type.is_pax_global_extensions()
             || entry_type.is_pax_local_extensions()
             || entry_type.is_gnu_longname()
             || entry_type.is_gnu_longlink()
+            || entry_type.as_byte() == GNU_VOLUME_LABEL
         {
             continue;
         }
@@ -255,6 +264,8 @@ pub(super) fn parse(
         let mode = header.mode().ok().map(|m| m & 0o777).filter(|m| *m != 0);
         let data_offset = if records.is_damaged() && !is_dir {
             Err(Unreadable::DamagedRecords)
+        } else if entry_type.as_byte() == GNU_CONTINUED {
+            Err(Unreadable::Continued)
         } else {
             Ok(entry.raw_file_position())
         };

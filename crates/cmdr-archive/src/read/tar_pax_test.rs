@@ -296,3 +296,28 @@ async fn an_empty_path_record_leaves_the_headers_name() {
     );
     assert_eq!(archive.read("a").await.as_deref(), Ok(b"contents".as_slice()));
 }
+
+/// A later volume of a multi-volume tar starts with the rest of the file the one
+/// before it ends in. bsdtar extracts it as the file; GNU tar refuses, and so do we.
+#[tokio::test]
+async fn the_rest_of_a_file_from_another_volume_never_passes_for_the_file() {
+    let tar = tar_of(&[member(b'M', "big", "", "the rest"), file("next", "next")]);
+    for codec in CODECS {
+        let archive = open(codec, &tar);
+        archive.assert_unreadable("big");
+        assert_eq!(archive.read("next").await.as_deref(), Ok(b"next".as_slice()));
+    }
+}
+
+#[test]
+fn a_volume_label_is_no_file() {
+    let tar = tar_of(&[member(b'V', "my backup", "", ""), file("a", "a")]);
+    let index = parse(TarCodec::Plain, &tar).expect("opens");
+    let names: Vec<String> = index
+        .list("")
+        .expect("the root lists")
+        .into_iter()
+        .map(|node| node.name)
+        .collect();
+    assert_eq!(names, ["a"]);
+}
