@@ -104,10 +104,11 @@ From RARLAB's technote (<https://www.rarlab.com/technote.htm>, verified 2026-11-
   nanoseconds drop (the tree keeps seconds). **Modes**: host OS Unix only, low nine bits, `0o000` reads as `None` (as
   tar and 7z read it); a Windows host records no mode.
 - **Links**: redirection types 1–3 (Unix symlink, Windows symlink, junction) and unknown types list as symlinks of size
-  0 and extract to nothing; any data they carry never reaches a reader (a listed size the read didn't deliver failed a
-  folder copy `SourceChanged`). Types 4–5 (hard link, file copy) list as files and read their target's bytes, resolved
-  once at parse (`walk::resolve_link`) by SANITIZED name to the latest EARLIER entry under it, which must be a regular
-  file. A later entry, a link, a directory, or itself reads `Corrupt`. ❌ A target is never joined onto a path.
+  0 with no bytes to read; any data they carry never reaches a reader (a listed size the read didn't deliver failed a
+  folder copy `SourceChanged`). Their target is the record's (`../DETAILS.md` § Links), and an absolute Windows one
+  (types 2 and 3) is `Unreadable`. Types 4–5 (hard link, file copy) list as files and read their target's bytes,
+  resolved once at parse (`walk::resolve_link`) by SANITIZED name to the latest EARLIER entry under it, which must be a
+  regular file. A later entry, a link, a directory, or itself reads `Corrupt`. ❌ A target is never joined onto a path.
 - **Service headers** (`CMT`, `QO`, `ACL`, `STM`, `RR`) are parsed for their bounds and never become nodes. The
   quick-open record is a possible future speedup only: the technote warns that listing and extraction must read the same
   headers, so it'd have to serve both.

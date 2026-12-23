@@ -19,7 +19,7 @@ entries. Every format shares ONE tree + query surface.
   "What a tar's headers say".
 - `source.rs`: the `ArchiveByteSource` seam + `LocalFileSource` / `BytesSource` / `TailCachedSource`.
 - `reader.rs`: `ArchiveEntryReader`. `extract.rs`: `SubtreeExtractReader`, the decode-once bulk extract.
-- `sidecars.rs`: each format's AppleDouble sidecars and their xattrs.
+- `links.rs`: where a link points. `sidecars.rs`: each format's AppleDouble sidecars and their xattrs.
 - `rar/CLAUDE.md`: RAR.
 - `name.rs`: `sanitize_entry_name`, the Zip Slip defense, Kani-proven (`name/proofs.rs`). `cache.rs`:
   `ArchiveIndexCache`. `error.rs`: `ArchiveError` (+ `damage.rs`).
@@ -29,13 +29,11 @@ entries. Every format shares ONE tree + query surface.
 - **A tar's pax records reach `Member::records`, ❌ never the `tar` crate's `Entry`.**
 - **A tar's hard link reads its target's bytes, resolved by RAW name before names decode.** What a tar can't give
   (`Unreadable`) fails its read, ❌ never an empty file.
+- **A link has no bytes** (`IsALink`); its target is an attacker's text, ❌ never joined or opened. DETAILS § Links.
 - **Zip Slip: `sanitize_entry_name` is the single choke point every entry passes before entering the tree; don't bypass
   it.** Don't swap in rc-zip's coarser `Entry::sanitized_name`.
-- **Format is decided by NAME SUFFIX (`format_for_name`), then confirmed by per-format magic (in `../boundary.rs`).**
-  Longest suffix wins.
 - **We drive rc-zip's sans-IO fsm, NOT `rc-zip-tokio`** (executor-bound).
-- **Decompression runs on the passed `Runtime`'s blocking pool**, ❌ never an ambient `spawn_blocking`; reads are
-  chunked, ❌ no big entry whole in memory.
+- **Decompression runs on the passed `Runtime`'s blocking pool**, ❌ never an ambient `spawn_blocking`, in chunks.
 - **Compressed tar, 7z, cab, RAR, and a single compressed file are SEQUENTIAL** (`ArchiveFormat::is_sequential`); plain
   `.tar`, zip, and LZH are random. `Volume::extraction_is_sequential` says `false` for a single file: one read is its
   one decode.

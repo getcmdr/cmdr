@@ -12,7 +12,7 @@ use cmdr_archive::test_fixtures::{LinkItem, LinksFormat};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::volume::Volume;
 
-use super::test_support::{Change, FoldingDisk, Scene, tree};
+use super::super::links_last_test_support::{Change, FoldingDisk, Scene, tree};
 use crate::event_sinks::{CollectorEventSink, SinkDecorator};
 use crate::host::{Grounds, OperationEventSink, ProtectedEntries};
 use crate::state::OperationIntent;
@@ -163,24 +163,29 @@ fn holds(format: LinksFormat, attack: &str) -> bool {
 }
 
 /// Every attack and policy, onto nothing and onto what each earlier extract left, three
-/// times over: the third meets the links of the first two.
+/// times over: the third meets the links of the first two. Each in its own scene, all at
+/// once: they mostly wait for the disk.
 async fn no_archive_reaches_outside(format: LinksFormat, disk: usize) {
-    let mut links_made = 0;
+    let mut runs = tokio::task::JoinSet::new();
     for (attack, items) in attacks().into_iter().filter(|(attack, _)| holds(format, attack)) {
         for policy in MAIN_POLICIES {
-            let scene = scene(format, &items);
-            let (disk, dest) = disks(&scene)[disk].clone();
-            let around = scene.around();
-            for round in 1..=3 {
-                let ran = scene.copy(&[""], Arc::clone(&dest), policy).await;
-                let what = format!("{attack}, {format:?}, {disk}, {policy:?}, round {round}");
-                assert_eq!(scene.around(), around, "{what}");
-                assert!(ran.result.is_ok(), "{what}: {:?}", ran.result);
-            }
-            let made = tree(&scene.out(""));
-            links_made += made.iter().filter(|(_, target)| target.is_some()).count();
+            let items = items.clone();
+            runs.spawn(async move {
+                let scene = scene(format, &items);
+                let (disk, dest) = disks(&scene)[disk].clone();
+                let around = scene.around();
+                for round in 1..=3 {
+                    let ran = scene.copy(&[""], Arc::clone(&dest), policy).await;
+                    let what = format!("{attack}, {format:?}, {disk}, {policy:?}, round {round}");
+                    assert_eq!(scene.around(), around, "{what}");
+                    assert!(ran.result.is_ok(), "{what}: {:?}", ran.result);
+                }
+                let made = tree(&scene.out(""));
+                made.iter().filter(|(_, target)| target.is_some()).count()
+            });
         }
     }
+    let links_made: usize = runs.join_all().await.into_iter().sum();
     assert!(links_made > 20, "the attacks do make links: {links_made}");
 }
 
@@ -224,7 +229,8 @@ async fn picking_the_entries_one_by_one_reaches_no_further_on_a_folding_disk() {
 }
 
 async fn picking_one_by_one(disk: usize) {
-    let picked: [(&[&str], Vec<LinkItem<'_>>); 3] = [
+    let mut runs = tokio::task::JoinSet::new();
+    let picked: [(&'static [&'static str], Vec<LinkItem<'static>>); 3] = [
         (
             &["X", "x"],
             vec![LinkItem::Link("X", b"OUT"), LinkItem::File("x/file", b"evil")],
@@ -248,19 +254,24 @@ async fn picking_one_by_one(disk: usize) {
     for (sources, items) in picked {
         for format in LinksFormat::ALL {
             for policy in MAIN_POLICIES {
-                let scene = scene(format, &items);
-                let around = scene.around();
-                let mut backwards = sources.to_vec();
-                backwards.reverse();
-                for sources in [sources, &backwards, sources] {
-                    let dest = Arc::clone(&disks(&scene)[disk].1);
-                    let ran = scene.copy(sources, dest, policy).await;
-                    assert_eq!(scene.around(), around, "{sources:?}, {format:?}, {policy:?}");
-                    assert!(ran.result.is_ok(), "{:?}", ran.result);
-                }
+                let items = items.clone();
+                runs.spawn(async move {
+                    let scene = scene(format, &items);
+                    let around = scene.around();
+                    let mut backwards = sources.to_vec();
+                    backwards.reverse();
+                    for sources in [sources, &backwards, sources] {
+                        let dest = Arc::clone(&disks(&scene)[disk].1);
+                        let ran = scene.copy(sources, dest, policy).await;
+                        let what = format!("{sources:?}, {format:?}, {policy:?}");
+                        assert_eq!(scene.around(), around, "{what}");
+                        assert!(ran.result.is_ok(), "{what}: {:?}", ran.result);
+                    }
+                });
             }
         }
     }
+    runs.join_all().await;
 }
 
 /// Rule 3: on a disk where the two are one name, the file of the same extract stays, even
@@ -380,23 +391,29 @@ async fn a_folder_never_goes_through_a_link_that_was_there() {
         LinkItem::File("d/x/new", b"evil"),
         LinkItem::Link("d/x/link", b"evil"),
     ];
+    let mut runs = tokio::task::JoinSet::new();
     for format in LinksFormat::ALL {
         for policy in POLICIES {
             for planted in ["x", "X"] {
                 for disk in [0, 1] {
-                    let scene = scene(format, &items);
-                    std::fs::create_dir(scene.out("d")).expect("mkdir");
-                    cmdr_fs::testing::symlink(scene.dir.join("outside"), scene.out("d").join(planted)).expect("link");
-                    let around = scene.around();
-                    let dest = Arc::clone(&disks(&scene)[disk].1);
-                    let ran = scene.copy(&["d"], dest, policy).await;
-                    let what = format!("{format:?}, {policy:?}, {planted}, disk {disk}");
-                    assert!(ran.result.is_ok(), "{what}: {:?}", ran.result);
-                    assert_eq!(scene.around(), around, "{what}");
+                    let items = items.clone();
+                    runs.spawn(async move {
+                        let scene = scene(format, &items);
+                        std::fs::create_dir(scene.out("d")).expect("mkdir");
+                        cmdr_fs::testing::symlink(scene.dir.join("outside"), scene.out("d").join(planted))
+                            .expect("link");
+                        let around = scene.around();
+                        let dest = Arc::clone(&disks(&scene)[disk].1);
+                        let ran = scene.copy(&["d"], dest, policy).await;
+                        let what = format!("{format:?}, {policy:?}, {planted}, disk {disk}");
+                        assert!(ran.result.is_ok(), "{what}: {:?}", ran.result);
+                        assert_eq!(scene.around(), around, "{what}");
+                    });
                 }
             }
         }
     }
+    runs.join_all().await;
 }
 
 /// Rule 5, and an extract beside this one: a link lands in a folder's place after the walk
@@ -601,6 +618,90 @@ async fn a_stop_or_an_undo_at_any_point_touches_nothing_outside() {
             }
         }
     }
+}
+
+/// The same between two links, where only the links are left to do: the stop makes no
+/// further one, and the undo takes back the ones that are in.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_stop_or_an_undo_between_two_links_ends_there() {
+    let items = [
+        LinkItem::File("d/file", b"1"),
+        LinkItem::Link("d/a", b"OUT"),
+        LinkItem::Link("d/b", b"OUT/file"),
+        LinkItem::Link("d/c", b"OUT/sub"),
+    ];
+    for format in LinksFormat::ALL {
+        for picked in [&["d"][..], &["d/a", "d/b", "d/c", "d/file"]] {
+            for intent in [OperationIntent::Stopped, OperationIntent::RollingBack] {
+                let scene = scene(format, &items);
+                let around = scene.around();
+                let engine = TestOperations::new();
+                let state = Arc::new(engine.new_operation_state(Duration::ZERO));
+                let dest = Arc::new(stopping::StopsAtTheSecondLink {
+                    inner: scene.disk(),
+                    state: Arc::clone(&state),
+                    intent,
+                    made: AtomicUsize::new(0),
+                });
+                let sink: Arc<dyn OperationEventSink> = Arc::new(CollectorEventSink::new());
+                let _ = scene
+                    .copy_with(picked, Arc::clone(&dest) as _, ConflictResolution::Stop, &state, sink)
+                    .await;
+
+                let what = format!("{format:?} {picked:?}, {intent:?}");
+                assert_eq!(dest.made.load(Ordering::Relaxed), 2, "{what}: the third was never made");
+                assert_eq!(scene.around(), around, "{what}");
+                let left = tree(&scene.out(""));
+                if intent == OperationIntent::RollingBack {
+                    assert_eq!(left, [], "{what}: the links are taken back too");
+                } else {
+                    let links = left.iter().filter(|(_, target)| target.is_some()).count();
+                    assert!((1..=2).contains(&links), "{what}: {left:?}");
+                }
+            }
+        }
+    }
+}
+
+mod stopping {
+    use super::*;
+    use cmdr_fs::app_path::AppPath;
+    use cmdr_fs::volume::VolumeError;
+    use cmdr_local::LocalVolume;
+    use std::future::Future;
+    use std::path::Path;
+    use std::pin::Pin;
+
+    /// A disk on which the person stops the copy as its second link is made.
+    pub(super) struct StopsAtTheSecondLink {
+        pub(super) inner: Arc<LocalVolume>,
+        pub(super) state: Arc<crate::state::WriteOperationState>,
+        pub(super) intent: OperationIntent,
+        pub(super) made: AtomicUsize,
+    }
+
+    crate::forward_volume_methods!(impl Volume for StopsAtTheSecondLink, inner => every_other_method {
+        fn as_any(&self) -> &dyn std::any::Any {
+            self
+        }
+        fn local_path(&self) -> Option<cmdr_fs::app_path::AppPathBuf> {
+            None
+        }
+        fn create_symlink<'a>(
+            &'a self,
+            path: &'a AppPath,
+            target: &'a Path,
+        ) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
+            Box::pin(async move {
+                let made = self.inner.create_symlink(path, target).await;
+                if self.made.fetch_add(1, Ordering::Relaxed) == 1 {
+                    self.state.intent().set_for_test(self.intent);
+                    self.state.stop_work.cancel();
+                }
+                made
+            })
+        }
+    });
 }
 
 /// An agent gets no links out of an archive, however it picks them, and hears which.
