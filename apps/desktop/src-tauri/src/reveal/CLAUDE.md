@@ -39,7 +39,7 @@ jump list (`../shell_open/`).
   com.apple.finder` opens the FILE. `DETAILS.md` § "Cmdr's own Show in Finder".
 - **A dangling key breaks reveal machine-wide** (macOS 26.6, 2026-09-09), and nothing of ours runs at uninstall. So a
   non-production build never writes it, a copy outside an Applications folder can't take it, and Settings warns to switch it off
-  before uninstalling. The Homebrew cask does NOT clear it (#1848).
+  before uninstalling (`homebrew.rs` words it for `brew uninstall`). The Homebrew cask does NOT clear it (#1848).
   ❗ The gate blocks TAKING, ❌ never giving up. `DETAILS.md` § "The uninstall problem".
 - **Not a stored setting.** The state reads through to the OS every time.
 - **The pane move is `crate::tools::go_to_in_pane`**, after `open_tab_in_pane` when a move wants a tab. ❌ Don't grow a

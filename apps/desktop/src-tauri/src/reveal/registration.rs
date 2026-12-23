@@ -52,6 +52,10 @@ pub struct RevealHandlerStatus {
     pub state: RevealHandlerState,
     /// Why the switch won't take a yes, or `None` when the user may operate it.
     pub blocked_by: Option<RevealHandlerBlocker>,
+    /// Whether Homebrew installed this copy, so the warning can name `brew uninstall`. Asked
+    /// only while Cmdr holds the key, when there's a warning to word: `false` otherwise, and
+    /// whenever it isn't certain (`super::homebrew`).
+    pub installed_by_homebrew: bool,
 }
 
 /// Why Cmdr won't take the `NSFileViewer` key right now.
@@ -94,14 +98,22 @@ pub struct RevealRegistration<P: ViewerPreference> {
     /// What the machine says about where this copy sits, before the never-block-off rule
     /// in [`Self::blocked_by`] has its say.
     install_blocker: Option<RevealHandlerBlocker>,
+    /// Whether Homebrew installed this copy (`commands.rs` asks `super::homebrew`).
+    installed_by_homebrew: fn() -> bool,
 }
 
 impl<P: ViewerPreference> RevealRegistration<P> {
-    pub fn new(prefs: P, own_bundle_id: Option<String>, install_blocker: Option<RevealHandlerBlocker>) -> Self {
+    pub fn new(
+        prefs: P,
+        own_bundle_id: Option<String>,
+        install_blocker: Option<RevealHandlerBlocker>,
+        installed_by_homebrew: fn() -> bool,
+    ) -> Self {
         Self {
             prefs,
             own_bundle_id,
             install_blocker,
+            installed_by_homebrew,
         }
     }
 
@@ -110,6 +122,7 @@ impl<P: ViewerPreference> RevealRegistration<P> {
         let state = self.state();
         RevealHandlerStatus {
             blocked_by: self.blocked_by(&state),
+            installed_by_homebrew: matches!(state, RevealHandlerState::Registered) && (self.installed_by_homebrew)(),
             state,
         }
     }
@@ -343,7 +356,7 @@ mod tests {
 
     /// A copy installed in an Applications folder: nothing standing in the way.
     fn ours(prefs: &FakePreference) -> RevealRegistration<&FakePreference> {
-        RevealRegistration::new(prefs, Some(OURS.to_string()), None)
+        RevealRegistration::new(prefs, Some(OURS.to_string()), None, || false)
     }
 
     /// The same copy, running from `~/Downloads`, a mounted disk image, or Gatekeeper's
@@ -353,6 +366,7 @@ mod tests {
             prefs,
             Some(OURS.to_string()),
             Some(RevealHandlerBlocker::NotInApplications),
+            || false,
         )
     }
 
@@ -361,6 +375,7 @@ mod tests {
         RevealHandlerStatus {
             state,
             blocked_by: None,
+            installed_by_homebrew: false,
         }
     }
 
@@ -369,6 +384,7 @@ mod tests {
         RevealHandlerStatus {
             state,
             blocked_by: Some(RevealHandlerBlocker::NotInApplications),
+            installed_by_homebrew: false,
         }
     }
 
@@ -389,6 +405,22 @@ mod tests {
     fn our_own_bundle_id_reads_as_registered() {
         let prefs = FakePreference::holding(OURS);
         assert_eq!(ours(&prefs).status(), unblocked(RevealHandlerState::Registered));
+    }
+
+    /// Asked only when there's a warning to word, so nobody else's Settings reads the Caskroom.
+    #[test]
+    fn homebrew_is_asked_about_only_while_the_key_is_ours() {
+        let through_homebrew = |prefs| RevealRegistration::new(prefs, Some(OURS.to_string()), None, || true);
+        let ours = FakePreference::holding(OURS);
+        assert!(through_homebrew(&ours).status().installed_by_homebrew);
+        assert!(!through_homebrew(&ours).set_enabled(false).installed_by_homebrew);
+        assert!(through_homebrew(&ours).set_enabled(true).installed_by_homebrew);
+
+        for prefs in [FakePreference::default(), FakePreference::holding(THEIRS)] {
+            let asked = || -> bool { panic!("asked with no warning to word") };
+            let status = RevealRegistration::new(&prefs, Some(OURS.to_string()), None, asked).status();
+            assert!(!status.installed_by_homebrew);
+        }
     }
 
     #[test]
@@ -466,7 +498,7 @@ mod tests {
 
     /// A debug build, or a dev, worktree, or E2E instance: [`own_bundle_id`] said `None`.
     fn not_production(prefs: &FakePreference) -> RevealRegistration<&FakePreference> {
-        RevealRegistration::new(prefs, None, None)
+        RevealRegistration::new(prefs, None, None, || false)
     }
 
     /// The status every operation on a non-production build answers.
@@ -474,6 +506,7 @@ mod tests {
         RevealHandlerStatus {
             state,
             blocked_by: Some(RevealHandlerBlocker::NotProductionBuild),
+            installed_by_homebrew: false,
         }
     }
 
@@ -528,7 +561,8 @@ mod tests {
         // A dev build runs from `target/`, so both reasons hold. The row names the one no
         // move would fix.
         let prefs = FakePreference::default();
-        let registration = RevealRegistration::new(&prefs, None, Some(RevealHandlerBlocker::NotInApplications));
+        let registration =
+            RevealRegistration::new(&prefs, None, Some(RevealHandlerBlocker::NotInApplications), || false);
 
         assert_eq!(
             registration.status(),

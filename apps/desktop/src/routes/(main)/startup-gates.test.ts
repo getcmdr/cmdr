@@ -157,7 +157,11 @@ beforeEach(() => {
   mocks.getMacosMajorVersion.mockResolvedValue(15)
   mocks.getLaunchDayCount.mockResolvedValue(9)
   mocks.getDockPinState.mockResolvedValue({ kind: 'offerable' })
-  mocks.getRevealHandlerState.mockResolvedValue({ state: { kind: 'notRegistered' }, blockedBy: null })
+  mocks.getRevealHandlerState.mockResolvedValue({
+    state: { kind: 'notRegistered' },
+    blockedBy: null,
+    installedByHomebrew: false,
+  })
   mocks.forceSave.mockResolvedValue(true)
   mocks.startIndexingAfterFdaDecision.mockResolvedValue(undefined)
   mocks.notifyOnboardingComplete.mockResolvedValue(undefined)
@@ -607,6 +611,7 @@ describe('maybeOfferRevealHandler', () => {
     mocks.getRevealHandlerState.mockResolvedValue({
       state: { kind: 'heldByOtherApp', bundleId: 'com.cocoatech.PathFinder', displayName: 'Path Finder' },
       blockedBy: null,
+      installedByHomebrew: false,
     })
 
     await maybeOfferRevealHandler(ctx)

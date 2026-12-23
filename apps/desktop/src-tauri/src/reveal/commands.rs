@@ -6,16 +6,31 @@
 //! from outside Cmdr, and a stored flag would show the user a switch that disagrees with
 //! their Mac. `DETAILS.md` § "Not a stored setting".
 
+use std::path::Path;
 use std::time::Duration;
 
 use cmdr_fs::deadline::blocking_with_timeout;
 
 use super::finder_extension::{FinderExtensionStatus, for_this_copy};
+use super::homebrew;
 use super::registration::{GlobalDomain, RevealHandlerBlocker, RevealHandlerStatus, RevealRegistration, own_bundle_id};
 
 /// Build the registration state machine over the real global domain.
 fn registration() -> RevealRegistration<GlobalDomain> {
-    RevealRegistration::new(GlobalDomain, own_bundle_id(), install_blocker())
+    RevealRegistration::new(GlobalDomain, own_bundle_id(), install_blocker(), installed_by_homebrew)
+}
+
+/// Homebrew's default prefixes: Apple silicon, then Intel. A custom one isn't looked for.
+const HOMEBREW_PREFIXES: [&str; 2] = ["/opt/homebrew", "/usr/local"];
+
+/// Whether Homebrew installed the copy this process runs from (`homebrew.rs` holds the rule).
+fn installed_by_homebrew() -> bool {
+    let Ok(bundle) = crate::updater::platform::installer::running_bundle() else {
+        return false;
+    };
+    let caskrooms = HOMEBREW_PREFIXES.map(|prefix| Path::new(prefix).join("Caskroom"));
+    let quarantine = xattr::get(&bundle, "com.apple.quarantine").ok().flatten();
+    homebrew::installed(&bundle, &caskrooms, quarantine.as_deref())
 }
 
 /// Whether this copy of Cmdr is one we're willing to write into a machine-wide key.

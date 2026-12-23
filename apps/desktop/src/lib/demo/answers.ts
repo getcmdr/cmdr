@@ -207,7 +207,7 @@ export const appAnswers = {
 
   // Nudges and integrations with the rest of macOS: none apply in a browser
   getLaunchDayCount: () => 1,
-  getRevealHandlerState: () => ({ state: { kind: 'notRegistered' }, blockedBy: null }),
+  getRevealHandlerState: () => ({ state: { kind: 'notRegistered' }, blockedBy: null, installedByHomebrew: false }),
   getDockPinState: () => ({ kind: 'alreadyPinned' }),
   // A page can't be a login item, so "Open Cmdr at login" shows greyed with its reason.
   getOpenAtLogin: () => 'unavailable',

@@ -28,7 +28,11 @@ const ready: RevealNudgeInputs = {
   ledger: emptyNudgeLedger(),
   now: NOW,
   launchDayCount: REVEAL_NUDGE_AFTER_DAYS,
-  handlerStatus: { state: { kind: 'notRegistered' }, blockedBy: null } satisfies RevealHandlerStatus,
+  handlerStatus: {
+    state: { kind: 'notRegistered' },
+    blockedBy: null,
+    installedByHomebrew: false,
+  } satisfies RevealHandlerStatus,
 }
 
 describe('shouldShowRevealNudge', () => {
@@ -60,9 +64,12 @@ describe('shouldShowRevealNudge', () => {
   })
 
   it('says nothing when reveals already land here', () => {
-    expect(shouldShowRevealNudge({ ...ready, handlerStatus: { state: { kind: 'registered' }, blockedBy: null } })).toBe(
-      false,
-    )
+    expect(
+      shouldShowRevealNudge({
+        ...ready,
+        handlerStatus: { state: { kind: 'registered' }, blockedBy: null, installedByHomebrew: false },
+      }),
+    ).toBe(false)
   })
 
   /**
@@ -76,7 +83,9 @@ describe('shouldShowRevealNudge', () => {
       bundleId: 'com.cocoatech.PathFinder',
       displayName: 'Path Finder',
     }
-    expect(shouldShowRevealNudge({ ...ready, handlerStatus: { state, blockedBy: null } })).toBe(false)
+    expect(
+      shouldShowRevealNudge({ ...ready, handlerStatus: { state, blockedBy: null, installedByHomebrew: false } }),
+    ).toBe(false)
   })
 
   /**
@@ -92,7 +101,11 @@ describe('shouldShowRevealNudge', () => {
    * write it: a deleted build left holding the key breaks reveal machine-wide.
    */
   it('says nothing from a build that is not a released one', () => {
-    const handlerStatus: RevealHandlerStatus = { state: { kind: 'notRegistered' }, blockedBy: 'notProductionBuild' }
+    const handlerStatus: RevealHandlerStatus = {
+      state: { kind: 'notRegistered' },
+      blockedBy: 'notProductionBuild',
+      installedByHomebrew: false,
+    }
     expect(shouldShowRevealNudge({ ...ready, handlerStatus })).toBe(false)
   })
 
@@ -103,7 +116,11 @@ describe('shouldShowRevealNudge', () => {
    * switch refuses there too; offering would be offering a click that's refused.
    */
   it('says nothing from a copy that is not installed in an Applications folder', () => {
-    const handlerStatus: RevealHandlerStatus = { state: { kind: 'notRegistered' }, blockedBy: 'notInApplications' }
+    const handlerStatus: RevealHandlerStatus = {
+      state: { kind: 'notRegistered' },
+      blockedBy: 'notInApplications',
+      installedByHomebrew: false,
+    }
     expect(shouldShowRevealNudge({ ...ready, handlerStatus })).toBe(false)
   })
 

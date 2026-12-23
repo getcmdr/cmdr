@@ -319,11 +319,21 @@ rather than closing it.
   in both directions would strand somebody registered from a copy they're about to delete, which is precisely the
   dangling key the gate exists to prevent.
 - **The warning.** The Settings row says "Before you uninstall Cmdr, switch this off" while, and only while, the switch
-  is on. Before that it's friction on a decision nobody has made.
+  is on. Before that it's friction on a decision nobody has made. A copy Homebrew installed gets "You installed Cmdr with
+  Homebrew, so switch this off before you run “brew uninstall”" instead (`installed_by_homebrew`, #1848).
+- **How Cmdr knows Homebrew installed it** (`homebrew.rs`). Two signs, both needed, and any doubt keeps the general
+  warning: `<prefix>/Caskroom/cmdr/<version>/Cmdr.app` is a link to the running bundle (either default prefix), and the
+  bundle's `com.apple.quarantine` names "Homebrew Cask" as what downloaded it. **Why not the Caskroom alone**: somebody
+  who installed with Homebrew and later dragged a downloaded copy over it still has the Caskroom entry, linking to the
+  same path. **Why the mark survives our updates**: the updater syncs into the bundle, so the bundle folder and its
+  xattrs stay. Read off Homebrew's source (`cask/artifact/moved.rb`, `extend/os/mac/cask/quarantine.rb` at `35cfee0`,
+  2026-12-23), ❗ not yet seen on a Mac. It says no, so shows the general warning, for a custom prefix, a cleared mark
+  (`xattr -d`), and `brew install --adopt` over a hand-installed copy. A few local file reads, only while the switch is
+  on, and no process.
 - **Not the Homebrew cask.** Homebrew declined an `uninstall script` that cleared the key (no cask edits a global
   preference, and the script would also run on `brew reinstall` and `--greedy` upgrades, switching the setting off for
-  people who want it). So `brew uninstall cmdr` leaves a dangling key when the switch was on; getcmdr/cmdr#1848 tracks
-  what to do about it.
+  people who want it). So `brew uninstall cmdr` leaves a dangling key when the switch was on, and the warning above is
+  what covers it (#1848).
 
 **Decision: no self-heal for a key that's already dangling.** Considered and declined: a Cmdr that notices the key names
 a missing app and clears it would be reaching into machine-wide state on behalf of an app it isn't, for a user who never
