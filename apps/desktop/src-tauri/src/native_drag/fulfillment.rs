@@ -48,7 +48,7 @@
 //! deadlock. It doesn't, by construction — there is no `run_on_main_thread`
 //! anywhere below.
 
-use cmdr_fs::app_path::{AppPath, AppPathBuf, ListedFolder};
+use cmdr_fs::app_path::{AppPath, AppPathBuf, ListedFolder, Namer};
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::volume::link_walk::{Descending, RootLinks, WalkPath, descend_into, walk_root};
 use std::path::{Path, PathBuf};
@@ -339,8 +339,8 @@ async fn fulfill_directory(volume: &dyn Volume, source: &AppPath, dest_path: &Pa
 ///
 /// Each listed name joins twice: under the SOURCE folder as an app name (the volume's own
 /// spelling, so a name holding an escape reaches the volume as itself), and under the
-/// Finder-side folder as the native name it decodes to (`AppName::to_native`), ❌ never its
-/// app text handed to `std::path`.
+/// Finder-side folder as the native name it decodes to (`AppName::to_native`, once spelled in
+/// this disk's alphabet: a share's differs), ❌ never its app text handed to `std::path`.
 async fn populate_directory(volume: &dyn Volume, source: &AppPath, dest_path: &Path) -> Result<(), FulfillError> {
     let mut walk = DragWalk {
         volume,
@@ -372,7 +372,7 @@ async fn populate_directory(volume: &dyn Volume, source: &AppPath, dest_path: &P
             || FulfillError::from_volume_error(&NotAChildName(entry.name.wire().into_owned()).into(), &folder.dest);
         let name = entry.name.as_app_name();
         let child_source = ListedFolder::new(&folder.source).join(name).map_err(|_| refused())?;
-        let native_name = name.to_native().map_err(|_| refused())?;
+        let native_name = name.respelled_for(Namer::HOST).to_native().map_err(|_| refused())?;
         let child_dest = ChildName::new(&native_name).map_err(|_| refused())?.under(&folder.dest);
         if entry.is_directory {
             opening = Some(FolderToOpen {
