@@ -102,3 +102,81 @@ async fn a_replay_that_falls_back_over_budget_leaves_the_writer_committing() {
     writer.shutdown();
     drop(work);
 }
+
+/// Index two files on a folder-rooted volume, then hand a replay batch a removal for
+/// one of them, with the volume renamed away first or the file really removed.
+fn replay_a_removal(volume_id: &str, rename_the_root: bool) -> Vec<String> {
+    use super::super::replay::flush_replay_batch;
+    use crate::indexing::reconcile::reconciler::reconcile_subtree;
+
+    let parent = tempfile::Builder::new()
+        .prefix("cmdr_test_")
+        .tempdir_in(std::env::current_dir().expect("cwd"))
+        .expect("tempdir in cwd");
+    let old_root = parent.path().join("Old");
+    std::fs::create_dir(&old_root).expect("create the volume root");
+    for name in ["one.txt", "two.txt"] {
+        std::fs::write(old_root.join(name), name).expect("write a file on the volume");
+    }
+    let db_dir = tempfile::tempdir().expect("temp dir");
+    let db_path = db_dir.path().join("replay.db");
+    IndexStore::open(&db_path).expect("open store");
+    let writer = IndexWriter::spawn(&db_path, crate::NoopEventSink::shared()).expect("spawn writer");
+    let conn = IndexStore::open_read_connection(&db_path).expect("read connection");
+    let space = IndexPathSpace::mount_rooted(native_text(&old_root).into_owned());
+    let work = VolumeWork::for_test(volume_id);
+    reconcile_subtree(&old_root, &space, &conn, &writer, &work, None).expect("index the volume");
+    writer.flush_blocking().expect("flush the first pass");
+
+    if rename_the_root {
+        std::fs::rename(&old_root, parent.path().join("New")).expect("rename the volume root");
+    } else {
+        std::fs::remove_file(old_root.join("one.txt")).expect("remove a file");
+    }
+    let path = native_text(&old_root.join("one.txt")).to_string();
+    let event = make_event(
+        &path,
+        SINCE + 1,
+        watcher::FsEventFlags {
+            item_removed: true,
+            item_is_file: true,
+            ..Default::default()
+        },
+    );
+    flush_replay_batch(
+        &mut std::collections::HashMap::from([(path, event)]),
+        &space,
+        &conn,
+        &writer,
+        &work,
+        &mut std::collections::HashSet::new(),
+        &mut false,
+        &mut std::collections::HashSet::new(),
+        None,
+    );
+    writer.flush_blocking().expect("flush the batch");
+    let mut names: Vec<String> = IndexStore::list_children_on(ROOT_ID, &conn)
+        .expect("list the root")
+        .into_iter()
+        .map(|row| row.name)
+        .collect();
+    names.sort();
+    writer.shutdown();
+    names
+}
+
+/// The replay's half of the same gate as the live loop's (#553): a volume renamed away
+/// from its root keeps its rows, and a real removal still deletes one.
+#[test]
+fn a_replay_batch_deletes_only_on_a_volume_still_at_its_root() {
+    assert_eq!(
+        replay_a_removal("replay-renamed-root", true),
+        vec!["one.txt".to_string(), "two.txt".to_string()],
+        "nothing stat'd at the old root says anything about the files"
+    );
+    assert_eq!(
+        replay_a_removal("replay-still-rooted", false),
+        vec!["two.txt".to_string()],
+        "a real removal is still a delete"
+    );
+}

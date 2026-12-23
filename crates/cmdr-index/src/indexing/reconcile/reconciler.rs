@@ -298,37 +298,15 @@ impl EventReconciler {
         }
     }
 
-    /// Send the deletes this batch gathered, but only if the drive is still listed.
-    ///
-    /// ⚠️ **The presence read comes AFTER the events were stat'd**, which is the whole
-    /// point: a drive that went away mid-batch makes every stat fail, and those
-    /// failures are indistinguishable from real removals. One read per batch, ❌ never
-    /// per event — a storm is tens of thousands of events and would be that many
-    /// mount-table reads.
-    ///
-    /// A batch it drops is not lost work: nothing was deleted, so the rows stay and
-    /// the index is marked for a rebuild through the delete generation instead.
+    /// Send the deletes this batch gathered, if the volume is still where its events were
+    /// stat'd. The gate and what each refusal means: [`deletes::send_event_batch`].
     pub(crate) fn flush_deletes(&mut self, writer: &IndexWriter) {
-        if self.pending_deletes.is_empty() {
-            return;
-        }
-        if !self.work.drive_is_listed() {
-            log::info!(
-                "Reconciler: '{}' stopped being listed, so {} went unsent rather than deleting rows against a drive that left",
-                self.volume_id,
-                pluralize(self.pending_deletes.len() as u64, "gathered delete"),
-            );
-            self.pending_deletes.clear();
-            // The batches already sent are the ones nothing can take back.
-            deletes::note_the_drive_left(self.work.volume_id(), writer);
-            return;
-        }
-        // A `Some(true)` here is also the presence half of the delete generation's reset.
-        deletes::drive_seen(self.work.volume_id());
-        for message in self.pending_deletes.drain(..) {
-            let _ = writer.send(message);
-        }
-        deletes::batch_sent(self.work.volume_id());
+        deletes::send_event_batch(
+            std::mem::take(&mut self.pending_deletes),
+            &self.work,
+            &self.space,
+            writer,
+        );
     }
 
     /// Tell this reconciler how much of its volume the loop behind it answers for.

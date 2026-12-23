@@ -299,7 +299,7 @@ pub(in crate::indexing) async fn run_replay_event_loop(
             {
                 origin_dirs.extend(paths);
             }
-            send_replay_deletes(event_deletes, &work, &writer);
+            deletes::send_event_batch(event_deletes, &work, &space, &writer);
             if let Some(anchor) = escalation {
                 defer_replay_rescan(&mut pending_rescans, native_text(&anchor).to_string());
             }
@@ -673,36 +673,6 @@ pub(in crate::indexing) async fn run_replay_event_loop(
 
 // ── Helpers ──────────────────────────────────────────────────────────
 
-/// Send a replay batch's gathered deletes, but only if the drive is still listed.
-///
-/// ⚠️ **The presence read comes AFTER the batch's events were stat'd.** A drive that
-/// went away makes every stat fail, and those failures are indistinguishable from
-/// real removals — a cold-start replay of a journal recorded before the drive left is
-/// exactly the shape that would reap a whole index. One read per batch, ❌ never per
-/// event. Nothing is lost when it drops a batch: no row is deleted, and the delete
-/// generation is what marks the index for a rebuild instead.
-fn send_replay_deletes(deletes_to_send: Vec<WriteMessage>, work: &VolumeWork, writer: &IndexWriter) {
-    if deletes_to_send.is_empty() {
-        return;
-    }
-    if !work.drive_is_listed() {
-        log::info!(
-            "Replay: '{}' stopped being listed, so {} went unsent rather than deleting rows against a drive that left",
-            work.volume_id(),
-            pluralize(deletes_to_send.len() as u64, "gathered delete"),
-        );
-        // The batches already sent are the ones nothing can take back.
-        deletes::note_the_drive_left(work.volume_id(), writer);
-        return;
-    }
-    // A `Some(true)` here is also the presence half of the delete generation's reset.
-    deletes::drive_seen(work.volume_id());
-    for message in deletes_to_send {
-        let _ = writer.send(message);
-    }
-    deletes::batch_sent(work.volume_id());
-}
-
 /// Defer a rescan anchor into the replay-phase pending set. Shared by
 /// must_scan_sub_dirs events and missing-parent escalations: both are the same
 /// "go look here" signal, deferred identically during replay (no live queueing
@@ -736,7 +706,7 @@ pub(super) fn flush_replay_batch(
     mut commits: Option<&mut ReplayCommits>,
 ) -> usize {
     let count = pending.len();
-    // Gathered across the whole drain, so one presence read covers it.
+    // Gathered across the whole drain, so one gate (`deletes::send_event_batch`) covers it.
     let mut batch_deletes = Vec::new();
     for (_path, event) in pending.drain() {
         let mut escalation: Option<std::path::PathBuf> = None;
@@ -761,6 +731,6 @@ pub(super) fn flush_replay_batch(
             commits.note_processed();
         }
     }
-    send_replay_deletes(batch_deletes, work, writer);
+    deletes::send_event_batch(batch_deletes, work, space, writer);
     count
 }

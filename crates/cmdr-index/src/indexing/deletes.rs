@@ -23,8 +23,11 @@ use std::path::Path;
 use std::sync::{LazyLock, Mutex};
 
 use cmdr_fs::ignore_poison::IgnorePoison;
+use cmdr_fs::pluralize::pluralize;
 
+use crate::indexing::IndexPathSpace;
 use crate::indexing::events::IndexEvent;
+use crate::indexing::hold::VolumeWork;
 use crate::indexing::store::{INDEX_NEEDS_REBUILD_KEY, IndexStore, IndexStoreError};
 use crate::indexing::volume::VolumeId;
 use crate::indexing::writer::{IndexWriter, WriteMessage};
@@ -42,6 +45,65 @@ struct Counts {
 
 /// Every volume's count. A volume that has sent none has no entry.
 static DELETES: LazyLock<Mutex<HashMap<VolumeId, Counts>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+
+/// Send a batch of deletes decided from filesystem EVENTS, or drop it when the volume
+/// isn't where they were stat'd. The one gate both event senders share: the live loop
+/// (`EventReconciler::flush_deletes`) and the cold-start replay (`flush_replay_batch`).
+///
+/// ⚠️ **Both reads come AFTER the batch's events were stat'd**, which is the whole point:
+/// a drive that went away or was renamed mid-batch makes every stat fail, and those
+/// failures are indistinguishable from real removals. One of each per batch, ❌ never per
+/// event: a storm is tens of thousands of events, and would be that many mount-table reads.
+///
+/// - **The drive isn't mounted any more** (`VolumeWork::drive_is_listed`): the rows stay,
+///   and the index is marked for a rebuild if earlier batches went out ([`note_the_drive_left`]).
+/// - **The volume's root is gone from the path this index watches** ([`root_is_gone`]): the
+///   drive was renamed, which leaves it mounted, so the read above can't tell (#553). The
+///   rows stay, and ❌ nothing is marked: the restart at the new root lists every folder
+///   anyway, and a rebuild is the cost this avoids.
+pub(crate) fn send_event_batch(
+    batch: Vec<WriteMessage>,
+    work: &VolumeWork,
+    space: &IndexPathSpace,
+    writer: &IndexWriter,
+) {
+    if batch.is_empty() {
+        return;
+    }
+    let volume_id = work.volume_id();
+    let unsent = pluralize(batch.len() as u64, "gathered delete");
+    if !work.drive_is_listed() {
+        log::info!(
+            "'{volume_id}' stopped being listed, so {unsent} went unsent rather than deleting rows against a drive that left"
+        );
+        // The batches already sent are the ones nothing can take back.
+        note_the_drive_left(volume_id, writer);
+        return;
+    }
+    if root_is_gone(space) {
+        log::info!("'{volume_id}' isn't at the path its index watches any more, so {unsent} went unsent");
+        return;
+    }
+    // A `Some(true)` here is also the presence half of the delete generation's reset.
+    drive_seen(volume_id);
+    for message in batch {
+        let _ = writer.send(message);
+    }
+    batch_sent(volume_id);
+}
+
+/// Whether nothing exists at the volume's root any more. ❗ Only a definite "not found"
+/// says so: a permission wall, an I/O error, or a stalled mount is no answer, and a real
+/// removal must still reach the index.
+fn root_is_gone(space: &IndexPathSpace) -> bool {
+    let root = space.volume_root_string();
+    // allowed-native-text: read the way the events' own paths are, which this answers for.
+    let root = Path::new(&root);
+    matches!(
+        cmdr_fs::dir_read::as_listed(root).symlink_metadata(),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound
+    )
+}
 
 /// Record that a batch of deletes went out for `volume_id`.
 ///
