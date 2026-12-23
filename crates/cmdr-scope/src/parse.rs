@@ -19,7 +19,8 @@ pub enum LineProblem {
     NothingToExclude,
     /// Two `!` in a row. A name that starts with one is written `\!name`.
     RepeatedExclude,
-    /// A `\` before a character that takes none, or at the end of the line. A literal one is `\\`.
+    /// A `\` before a character that takes none, at the end of the line, or before a `u{…}` that
+    /// names no character a name can hold. A literal one is `\\`.
     UnknownEscape,
     /// A `[` with no `]` after it.
     UnclosedVolumeName,
@@ -33,15 +34,14 @@ pub enum LineProblem {
     RelativePath,
     /// Two slashes in a row.
     EmptyPathPart,
-    /// A `/` at the end of a name or a glob (`dist/`). gitignore reads it as "folders only", which a
-    /// scope can't say yet, so it's kept free. `dist` covers the folder and what's in it.
-    SlashAfterPattern,
+    /// A Windows drive at the start (`C:/Users`). A drive is written by its name: `[C:]/Users`.
+    DriveLetter,
     /// A `.` or `..` in a path.
     DotPathPart,
 }
 
-/// What a `\` can stand before, besides any blank. With those, every character the grammar reads or
-/// trims, so any name without a line break can be written.
+/// What a `\` can stand before, besides any blank and a `u{…}`: with those, every character the grammar
+/// reads or trims, so any name can be written.
 const ESCAPABLE: &str = "\\!#@[]*?~";
 
 /// Read a scope's text into its rules, or every line that can't be used.
@@ -110,10 +110,7 @@ fn read_chars(line: &str) -> Result<Vec<Char>, LineProblem> {
             break;
         }
         let next = if c == '\\' {
-            let c = chars
-                .next()
-                .filter(|&c| ESCAPABLE.contains(c) || c.is_whitespace())
-                .ok_or(LineProblem::UnknownEscape)?;
+            let c = read_escape(&mut chars).ok_or(LineProblem::UnknownEscape)?;
             Char { c, escaped: true }
         } else {
             Char { c, escaped: false }
@@ -127,6 +124,23 @@ fn read_chars(line: &str) -> Result<Vec<Char>, LineProblem> {
         read.push(next);
     }
     Ok(read)
+}
+
+/// The character an escape stands for, read from after its `\`, or `None` when it's no escape.
+fn read_escape(chars: &mut std::str::Chars<'_>) -> Option<char> {
+    let c = chars.next()?;
+    if c != 'u' {
+        return (ESCAPABLE.contains(c) || c.is_whitespace()).then_some(c);
+    }
+    // `\u{a}`, a character by its number: the one way to write a line break. No name holds a `/` or a
+    // NUL, so those stay refused.
+    let (code, rest) = chars.as_str().strip_prefix('{')?.split_once('}')?;
+    if code.len() > 6 || !code.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return None;
+    }
+    let c = char::from_u32(u32::from_str_radix(code, 16).ok()?)?;
+    *chars = rest.chars();
+    (!matches!(c, '/' | '\0')).then_some(c)
 }
 
 fn trimmed(chars: &[Char]) -> &[Char] {
@@ -146,6 +160,9 @@ fn parse_target(chars: &[Char]) -> Result<Target, LineProblem> {
     if first.is('@') {
         return parse_set(after);
     }
+    if matches!(chars, [drive, colon, slash, ..] if drive.c.is_ascii_alphabetic() && colon.is(':') && slash.is('/')) {
+        return Err(LineProblem::DriveLetter);
+    }
     let shape = if first.is('[') {
         let (label, path) = split_volume(after)?;
         anchored(Place::Volume(label), path)?
@@ -157,10 +174,8 @@ fn parse_target(chars: &[Char]) -> Result<Target, LineProblem> {
         floating(chars)?
     };
     // A literal path names one entry whatever kind it is, so a `/` after it adds nothing.
-    if !matches!(shape, Shape::Folder { .. }) && chars.last().is_some_and(|last| last.is('/')) {
-        return Err(LineProblem::SlashAfterPattern);
-    }
-    Ok(Target::Pattern(Pattern(shape)))
+    let folders_only = !matches!(shape, Shape::Folder { .. }) && chars.last().is_some_and(|last| last.is('/'));
+    Ok(Target::Pattern(Pattern { shape, folders_only }))
 }
 
 /// Read a set's name, after its `@`.
