@@ -175,7 +175,7 @@ export function planCompletionToasts(
   const quiet =
     (keptOpen && saysOnlyCounts) ||
     (!doneToasts && level === 'success' && saysOnlyCounts && !saysWhyItSkipped(input)) ||
-    nothingWent(input, kept, outOfReach)
+    ((input.keptAside?.length ?? 0) === 0 && nothingWent(input, kept, outOfReach))
   return {
     message: quiet ? null : composeTransferCompleteToast(input),
     level,
