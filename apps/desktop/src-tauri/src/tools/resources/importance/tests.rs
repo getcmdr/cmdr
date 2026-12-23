@@ -8,6 +8,8 @@
 use std::path::Path;
 
 use super::*;
+use crate::location::resolve::{IndexSources, VolumeFact};
+use crate::tools::resources::volumes::VolumeKind;
 use cmdr_index::importance::testing::{ImportanceWriter, WeightRow, importance_db_path};
 use cmdr_index::importance::{FolderSignals, PathClass, SignalSet, Weights};
 
@@ -433,7 +435,12 @@ fn under_reads_only_that_subtree_through_the_snapshot() {
     paths.sort_unstable();
     assert_eq!(paths, vec!["/Users/test/Documents", "/Users/test/Documents/tax"]);
 
-    let text = build_importance_resource(dir.path(), &query("top=5&under=/Users/test/Documents"), now);
+    let text = build_importance_resource(
+        dir.path(),
+        &VolumeFacts::default(),
+        &query("top=5&under=/Users/test/Documents"),
+        now,
+    );
     assert!(!text.contains("/Users/test/projects"), "outside `under`: {text}");
     assert!(
         text.contains("under '/Users/test/Documents'"),
@@ -523,14 +530,22 @@ fn dispatch_routes_each_mode() {
     );
 
     // No query ⇒ overview.
-    assert!(build_importance_resource(dir.path(), &query(""), now).contains("?path="));
+    assert!(build_importance_resource(dir.path(), &VolumeFacts::default(), &query(""), now).contains("?path="));
     // ?path= ⇒ path block.
-    let scored = build_importance_resource(dir.path(), &query("path=/Users/test/proj"), now);
+    let scored = build_importance_resource(
+        dir.path(),
+        &VolumeFacts::default(),
+        &query("path=/Users/test/proj"),
+        now,
+    );
     assert!(scored.contains("scored"), "path mode: {scored}");
     // ?top= ⇒ ranked.
-    assert!(build_importance_resource(dir.path(), &query("top=5"), now).contains("/Users/test/proj"));
+    assert!(
+        build_importance_resource(dir.path(), &VolumeFacts::default(), &query("top=5"), now)
+            .contains("/Users/test/proj")
+    );
     // A malformed number is a helpful message, not a panic.
-    assert!(build_importance_resource(dir.path(), &query("top=abc"), now).contains("top"));
+    assert!(build_importance_resource(dir.path(), &VolumeFacts::default(), &query("top=abc"), now).contains("top"));
 }
 
 /// A parsed query, as the door hands it to the builder when nothing in it moved.
@@ -569,7 +584,7 @@ async fn tilde_in_a_path_expands_to_home() {
         .await
         .expect("the door reads it");
     assert_eq!(q.get("path"), Some(&downloads));
-    let text = build_importance_resource(dir.path(), &q, now);
+    let text = build_importance_resource(dir.path(), &VolumeFacts::default(), &q, now);
     assert!(text.contains("status: scored"), "~/Downloads is scored: {text}");
     assert!(text.contains(&format!("path: {downloads}")), "{text}");
 }
@@ -659,7 +674,15 @@ fn a_path_with_a_drive_letter_finds_its_score() {
     let now = 1_000_000;
     let dir = tempfile::tempdir().expect("temp dir");
     write_windows_dbs(dir.path(), now);
-    let path_text = |path: &str| build_on(&windows_boot(), dir.path(), &query(&format!("path={path}")), now);
+    let path_text = |path: &str| {
+        build_on(
+            &windows_boot(),
+            dir.path(),
+            &VolumeFacts::default(),
+            &query(&format!("path={path}")),
+            now,
+        )
+    };
 
     let scored = path_text("C:/Users/test_user_1/Documents");
     assert!(scored.contains("status: scored"), "{scored}");
@@ -679,7 +702,7 @@ fn a_ranking_under_a_drive_letter_reads_that_disk_and_names_rows_with_it() {
     let now = 1_000_000;
     let dir = tempfile::tempdir().expect("temp dir");
     write_windows_dbs(dir.path(), now);
-    let ranked = |q: &str| build_on(&windows_boot(), dir.path(), &query(q), now);
+    let ranked = |q: &str| build_on(&windows_boot(), dir.path(), &VolumeFacts::default(), &query(q), now);
 
     for q in [
         "top=5&under=C:/Users/test_user_1",
@@ -706,6 +729,93 @@ fn a_ranking_under_a_drive_letter_reads_that_disk_and_names_rows_with_it() {
     assert!(!whole_disk.contains("drive-e"), "{whole_disk}");
     let share = ranked("top=5&volume=drive-e&under=/Users");
     assert!(share.contains("drive-e  /Users/test_user_1/Documents"), "{share}");
+}
+
+/// The boot disk at `boot_root`, and a drive connected at `drive_root`.
+fn a_boot_disk_and_a_drive(boot_root: &str, drive_root: &str) -> VolumeFacts {
+    let volume = |id: &str, root: &str| VolumeFact {
+        id: id.to_string(),
+        name: id.to_string(),
+        kind: VolumeKind::Local,
+        root: root.to_string(),
+        live: true,
+        connection_state: None,
+        earlier_roots: Vec::new(),
+        index: IndexSources::none(id),
+        share: None,
+    };
+    VolumeFacts {
+        volumes: vec![volume("root", boot_root), volume("drive-e", drive_root)],
+        mount_areas: vec!["/Volumes".to_string()],
+    }
+}
+
+/// A folder on a connected drive or share, as the panes name it, reads that volume's store.
+/// The store starts at the volume's root, so the whole path is in no row of any store.
+#[test]
+fn a_folder_on_another_drive_finds_its_score() {
+    let now = 1_000_000;
+    let dir = tempfile::tempdir().expect("temp dir");
+    write_db(
+        dir.path(),
+        "root",
+        &[("/projects", scored_signals(PathClass::ProjectRoot, now))],
+        now,
+    );
+    write_db(
+        dir.path(),
+        "drive-e",
+        &[("/projects/cmdr", scored_signals(PathClass::ProjectRoot, now))],
+        now,
+    );
+    for (boot, drive_root) in [(posix_boot(), "/Volumes/backup"), (windows_boot(), "E:/")] {
+        let facts = a_boot_disk_and_a_drive(&boot.root, drive_root);
+        let read = |q: &str| build_on(&boot, dir.path(), &facts, &query(q), now);
+        let drive = drive_root.trim_end_matches('/');
+
+        let scored = read(&format!("path={drive}/projects/cmdr"));
+        assert!(scored.contains("status: scored"), "{scored}");
+        assert!(scored.contains("volume: drive-e"), "{scored}");
+        assert!(scored.contains(&format!("path: {drive}/projects/cmdr")), "{scored}");
+        let floored = read(&format!("path={drive}/projects/node_modules"));
+        assert!(floored.contains("nameDenylisted"), "{floored}");
+        for name in ["Library", "ProgramData"] {
+            let own = read(&format!("path={drive}/{name}/x"));
+            assert!(
+                own.contains("status: unscored"),
+                "the drive's own {name} is the user's: {own}"
+            );
+        }
+
+        let ranked = read(&format!("top=5&under={drive}/projects"));
+        assert!(ranked.contains("drive-e  /projects/cmdr"), "{ranked}");
+        assert!(ranked.contains(&format!("under '{drive}/projects'")), "{ranked}");
+        assert!(!ranked.contains("root  "), "another disk's folder: {ranked}");
+
+        // The boot disk's folder of the same name is still the boot disk's.
+        let boot_folder = format!("{}/projects", boot.root.trim_end_matches('/'));
+        let on_boot = read(&format!("path={boot_folder}"));
+        assert!(on_boot.contains("volume: root"), "{on_boot}");
+    }
+}
+
+/// A cloud folder is a volume of its own that the BOOT disk's store scores, so it reads there.
+#[test]
+fn a_volume_with_no_store_of_its_own_reads_the_boot_disks() {
+    let now = 1_000_000;
+    let dir = tempfile::tempdir().expect("temp dir");
+    write_db(
+        dir.path(),
+        "root",
+        &[("/Users/test/Cloud/plans", scored_signals(PathClass::UserContent, now))],
+        now,
+    );
+    let facts = a_boot_disk_and_a_drive("/", "/Users/test/Cloud");
+    let read = |q: &str| build_on(&posix_boot(), dir.path(), &facts, &query(q), now);
+    let scored = read("path=/Users/test/Cloud/plans");
+    assert!(scored.contains("status: scored"), "{scored}");
+    let ranked = read("top=5&under=/Users/test/Cloud");
+    assert!(ranked.contains("root  /Users/test/Cloud/plans"), "{ranked}");
 }
 
 /// `Library` or `tmp` at the top of a drive or a share is the user's own, with or without the

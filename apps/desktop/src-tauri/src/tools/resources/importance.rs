@@ -33,6 +33,7 @@ use cmdr_index::importance::{
 use cmdr_index::{IndexVolumeKind, ROOT_VOLUME_ID};
 
 use crate::go_to_path::AppHost;
+use crate::location::resolve::{LocationInput, VolumeFacts, resolve};
 use crate::location::store_path::{from_store_path, to_store_path};
 use crate::tools::ToolError;
 use crate::tools::agent_path::read_path;
@@ -111,6 +112,31 @@ impl BootDisk {
             None => as_sent(),
         }
     }
+}
+
+/// A folder on a volume other than the boot disk, as that volume's store keeps it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct OnAnotherDisk {
+    volume_id: String,
+    in_store: String,
+}
+
+/// Where `app_path` sits when a connected drive or share holds it (`/Volumes/backup/photos`,
+/// `E:/photos`), by the resolver the `folder_importance` tool asks. `None` on the boot disk,
+/// for a path no connected volume holds, and for a volume with no store of its own (a cloud
+/// folder the boot disk's store scores).
+fn on_another_disk(data_dir: &Path, facts: &VolumeFacts, app_path: &str) -> Option<OnAnotherDisk> {
+    let input = LocationInput {
+        volume_id: None,
+        path: app_path.to_string(),
+    };
+    let placed = resolve(facts, &input).ok()?;
+    let volume_id = placed.location.volume_id;
+    if volume_id == ROOT_VOLUME_ID || !scored_volume_ids(data_dir).contains(&volume_id) {
+        return None;
+    }
+    let in_store = to_store_path(&placed.location.path, &placed.root)?;
+    Some(OnAnotherDisk { volume_id, in_store })
 }
 
 // ── Snapshots (the reads; data dir + clock enter here) ───────────────────────
@@ -228,7 +254,10 @@ fn kind_token(volume_id: &str) -> Option<&'static str> {
     })
 }
 
-/// Look one folder up across every scored volume: the first volume with a stored
+/// Look up a folder that [`on_another_disk`] didn't place: the boot disk's, or one spelled
+/// as a store keeps it (a share's `/documents`, connected or not).
+///
+/// It asks every scored volume: the first volume with a stored
 /// row wins (absolute paths are volume-distinct, so at most one matches). `path` is an
 /// app path, read in each store's spelling ([`BootDisk`]). With no
 /// stored row anywhere, the floored-vs-unscored classification is volume-independent
@@ -709,16 +738,19 @@ pub(crate) async fn typed_query(query: Option<&str>, host: &AppHost) -> Result<Q
     Ok(q)
 }
 
-/// Render the mode `q` asks for ([`typed_query`]'s answer). `now_secs` is injected so the
-/// `?path=` recency breakdown is deterministic under test.
-pub(crate) fn build_importance_resource(data_dir: &Path, q: &Query, now_secs: u64) -> String {
-    build_on(&BootDisk::here(), data_dir, q, now_secs)
+/// Render the mode `q` asks for ([`typed_query`]'s answer). `facts` place a path on a connected
+/// drive or share ([`on_another_disk`]). `now_secs` is injected so the `?path=` recency breakdown is deterministic under test.
+pub(crate) fn build_importance_resource(data_dir: &Path, facts: &VolumeFacts, q: &Query, now_secs: u64) -> String {
+    build_on(&BootDisk::here(), data_dir, facts, q, now_secs)
 }
 
 /// [`build_importance_resource`] on an explicit boot disk, so every OS tests a `C:/` one.
-fn build_on(boot: &BootDisk, data_dir: &Path, q: &Query, now_secs: u64) -> String {
+fn build_on(boot: &BootDisk, data_dir: &Path, facts: &VolumeFacts, q: &Query, now_secs: u64) -> String {
     if let Some(path) = q.get("path") {
-        let snapshot = snapshot_path(data_dir, boot, path, now_secs);
+        let snapshot = match on_another_disk(data_dir, facts, path) {
+            Some(place) => snapshot_path_on(data_dir, &place.volume_id, &place.in_store, now_secs),
+            None => snapshot_path(data_dir, boot, path, now_secs),
+        };
         return build_path_text(path, &snapshot);
     }
 
@@ -728,7 +760,15 @@ fn build_on(boot: &BootDisk, data_dir: &Path, q: &Query, now_secs: u64) -> Strin
         under: q.get("under").map(String::as_str),
         among: None,
     };
-    let (volume, under) = boot.store_scope(asked.volume, asked.under);
+    // `under` with a `volume` is that store's own path already ([`typed_query`]).
+    let elsewhere = asked
+        .under
+        .filter(|_| asked.volume.is_none())
+        .and_then(|under| on_another_disk(data_dir, facts, under));
+    let (volume, under) = match elsewhere {
+        Some(place) => (Some(place.volume_id), Some(place.in_store)),
+        None => boot.store_scope(asked.volume, asked.under),
+    };
     let in_store = RankedScope {
         volume: volume.as_deref(),
         under: under.as_deref(),
