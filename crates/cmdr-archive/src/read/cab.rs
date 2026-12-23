@@ -272,7 +272,7 @@ pub(super) fn parse_in(
     }
 
     let continuity = Continuity::of(&files, header.folder_count);
-    let encoding = ByteEncoding::shared_by(
+    let encoding = ByteEncoding::plainly_shared_by(
         files
             .iter()
             .filter(|file| file.attributes & ATTR_NAME_IS_UTF == 0)

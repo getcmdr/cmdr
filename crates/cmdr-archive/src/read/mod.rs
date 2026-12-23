@@ -69,6 +69,8 @@ mod gated_source;
 #[cfg(test)]
 mod multiformat_test;
 #[cfg(test)]
+mod name_lists;
+#[cfg(test)]
 mod name_memory_test;
 #[cfg(test)]
 mod sequential_producers_test;

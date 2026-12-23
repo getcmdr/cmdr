@@ -7,6 +7,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use super::*;
 use crate::read::name::QuarantineReason;
+use crate::read::name_lists::{EUROPEAN, EUROPEAN_READ_AS_JAPANESE, JAPANESE, JAPANESE_READ_AS_LATIN, encoded};
 use crate::test_fixtures::{
     CAB_FILE1, CAB_FILE2, CAB_GCAB_README, CAB_QUANTUM_BLOCK, CAB_QUANTUM_TEXT, CAB_QUANTUM_ZEROS_LEN, CabFixtureFile,
     CabFixtureFolder, CabFixtureMethod, CabFixtureOptions, cab_archive, cab_fixture, cab_gcab_lines,
@@ -214,6 +215,60 @@ fn shift_jis_names_decode_whole_even_with_a_backslash_trail_byte() {
     // libarchive's expectation, `test_read_format_cab_filename.c`.
     assert_eq!(names(&index, ""), ["表だよ"]);
     assert_eq!(names(&index, "表だよ"), ["一覧表.txt", "漢字.txt"]);
+}
+
+/// An accented byte and the letter after it are often one clean Shift_JIS
+/// character, so each of these cabinets, all written by `lcab`, used to list its
+/// one name as Japanese, a letter short (#2215).
+#[tokio::test]
+async fn an_accented_name_alone_in_a_cabinet_never_reads_as_japanese() {
+    for (fixture, name, data) in [
+        ("lcab-bokmal", "bokmål.txt", "norsk\n"),
+        ("lcab-portugues", "português.txt", "lusofono\n"),
+        ("lcab-espanol", "español.txt", "hispano\n"),
+        ("lcab-ubersicht", "Übersicht.pdf", "deutsch\n"),
+    ] {
+        let (index, source) = index_of(cab_fixture(fixture)).expect("parses");
+        assert_eq!(names(&index, ""), [name], "{fixture}");
+        assert_eq!(
+            read_all(&index, source, name).await.expect("reads"),
+            data.as_bytes(),
+            "{fixture}"
+        );
+    }
+}
+
+/// How `name`, encoded in `encoding`, lists when it's alone in a cabinet.
+fn listed_alone(name: &str, encoding: &'static encoding_rs::Encoding) -> String {
+    let bytes = encoded(name, encoding);
+    let file = CabFixtureFile {
+        name: &bytes,
+        ..CabFixtureFile::new("", b"")
+    };
+    let cab = cab_archive(
+        &[CabFixtureFolder {
+            method: CabFixtureMethod::Stored,
+            files: vec![file],
+        }],
+        &CabFixtureOptions::default(),
+    );
+    let (index, _) = index_of(&cab).expect("parses");
+    names(&index, "").concat()
+}
+
+#[test]
+fn european_and_japanese_names_each_alone_read_right_but_for_the_known_ones() {
+    for (list, encoding, misread) in [
+        (EUROPEAN, encoding_rs::WINDOWS_1252, EUROPEAN_READ_AS_JAPANESE),
+        (JAPANESE, encoding_rs::SHIFT_JIS, JAPANESE_READ_AS_LATIN),
+    ] {
+        let wrong: Vec<&str> = list
+            .iter()
+            .copied()
+            .filter(|name| listed_alone(name, encoding) != *name)
+            .collect();
+        assert_eq!(wrong, misread, "{}", encoding.name());
+    }
 }
 
 #[test]

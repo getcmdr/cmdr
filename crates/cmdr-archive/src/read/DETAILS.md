@@ -657,13 +657,13 @@ bytes, ended by a zero byte.
   private error type downcast at the pump (`classify_read_error`), as compcol's own errors are downcast in
   `lha_codec::classify`. ❌ Never by message.
 - **Names: decoded once the walk has seen every header**, so an archive's names read in one encoding (`NameDecoder`,
-  over the archive-wide choice in `name_encoding.rs`, which cabinets share): a UTF-16 name wins, then a recorded code
-  page (UTF-8, 932, 437, 1252), then UTF-8 if every remaining name is valid UTF-8, then Shift_JIS if every one decodes
-  cleanly as it (LHA was above all the Japanese archiver), else each header's OS default: CP437 for MS-DOS, OS/2, and
-  level 0, Windows-1252 otherwise. `0xFF` (the folder separator in level 1 to 3 folder headers, and a level 0/1 quirk in
-  names) becomes `/` BEFORE decoding, which is safe because `0xFF` is never part of a UTF-8 or Shift_JIS character,
-  while `\` is split only AFTER decoding, by the sanitizer, because it's a Shift_JIS trail byte (`表` is `95 5C`).
-  Tradeoff: a European name that happens to decode cleanly as Shift_JIS reads as kanji. Then every name passes
+  over the archive-wide choice in `name_encoding.rs`, `ByteEncoding::shared_by`): a UTF-16 name wins, then a recorded
+  code page (UTF-8, 932, 437, 1252), then UTF-8 if every remaining name is valid UTF-8, then Shift_JIS if every one
+  decodes cleanly as it (LHA was above all the Japanese archiver), else each header's OS default: CP437 for MS-DOS,
+  OS/2, and level 0, Windows-1252 otherwise. `0xFF` (the folder separator in level 1 to 3 folder headers, and a level
+  0/1 quirk in names) becomes `/` BEFORE decoding, which is safe because `0xFF` is never part of a UTF-8 or Shift_JIS
+  character, while `\` is split only AFTER decoding, by the sanitizer, because it's a Shift_JIS trail byte (`表` is
+  `95 5C`). Tradeoff: a European name that happens to decode cleanly as Shift_JIS reads as kanji. Then every name passes
   `sanitize_entry_name`.
 - **What a member records**: a link (Unix mode `S_IFLNK`) names its target after a `|` in its own name, which the
   listing drops; mode is the low nine bits, `None` when no Unix mode was recorded (a DOS attribute byte isn't one); a
@@ -721,9 +721,11 @@ data blocks decode to.
   here. The one-pass extract refuses a wanted unreadable file before decoding anything, so a copy lands nothing rather
   than a part.
 - **Names**: UTF-8 when `_A_NAME_IS_UTF` is set; else the cabinet's own code page, decided once (`name_encoding.rs`):
-  UTF-8 if every such name is, else Shift_JIS if every one decodes cleanly, else Windows-1252 (the ANSI code page
-  makecab wrote outside East Asia). `\` separates folders and is split by the sanitizer only after decoding, so a
-  Shift_JIS trail byte never cuts a name.
+  UTF-8 if every such name is, else Shift_JIS by the rule tars use (`ByteEncoding::plainly_shared_by`, § "Filename
+  encoding"), else Windows-1252 (the ANSI code page makecab wrote outside East Asia). So a cabinet whose only Japanese
+  names are half-width katakana or rarer kanji reads as Windows-1252, the price of `bokm\xE5l` never reading as `bokm虱`
+  (#2215). `\` separates folders and is split by the sanitizer only after decoding, so a Shift_JIS trail byte never cuts
+  a name.
 - **What a file records**: a DOS date and time, the writer's wall clock, read like a zip's (`zip_times`; makecab writes
   local time, gcab 1.6 writes UTC, so a gcab cabinet lists hours off outside UTC, as in 7-Zip); DOS attributes only, so
   `mode` is `None`; no compressed size of its own (it's a range of its folder's stream), so 0.
@@ -794,11 +796,12 @@ single-byte flip of a small archive. `lha_header_test.rs` pins the parser's `Nee
 `../volume_lha_test.rs` drives the `Volume` trait on a local and a remote parent.
 
 `cab_test.rs` reads libarchive's cabinet fixtures (`test-fixtures/cab/`, BSD-2: makecab's stored, MSZIP, and LZX
-cabinets, plus its LZX, name, two-folder, multi-cabinet, and regression cases) and one gcab-made MSZIP cabinet (four
-blocks, a UTF-8 name), provenance on `test_fixtures::cab_fixture`; `7z x` CRCs and libarchive's own expectations were
-the oracle. `test_fixtures::cab_archive` writes what no tool does on demand (Quantum folders from compcol's test
-vectors, reserve areas, continuation flags, unknown methods, hostile blocks), with an independently written checksum. It
-pins the one-pass extract (one decode per folder, overlapping files), bounded chunks, every hostile case typed, and
-every prefix and byte flip of the makecab fixtures. `cab_header_test.rs` pins the parsers' `NeedBytes` contract, the
-name caps, the compression field, and the checksum; `../volume_cab_test.rs` drives the `Volume` trait (the one-pass
-extract included) on a local and a remote parent.
+cabinets, plus its LZX, name, two-folder, multi-cabinet, and regression cases), one gcab-made MSZIP cabinet (four
+blocks, a UTF-8 name), and four lcab-made ones holding one Windows-1252 name each, provenance on
+`test_fixtures::cab_fixture`; `7z x` CRCs and libarchive's own expectations were the oracle.
+`test_fixtures::cab_archive` writes what no tool does on demand (Quantum folders from compcol's test vectors, reserve
+areas, continuation flags, unknown methods, hostile blocks), with an independently written checksum. It pins the
+one-pass extract (one decode per folder, overlapping files), bounded chunks, every hostile case typed, and every prefix
+and byte flip of the makecab fixtures. `cab_header_test.rs` pins the parsers' `NeedBytes` contract, the name caps, the
+compression field, and the checksum; `../volume_cab_test.rs` drives the `Volume` trait (the one-pass extract included)
+on a local and a remote parent.
