@@ -438,9 +438,9 @@ macOS's menu remembers, and Settings' card hides behind `openWithRules`.
   to tell them apart: the wording is the OS's. A spawn failure is `LaunchRefused { errno }`, the deadline `TimedOut`.
 - Why it waits: a spawned-and-forgotten `open` hides every refusal, and Enter on a stranded share did nothing at all
   (ERR-NHM5T).
-- Windows has no opener program: `ShellExecuteExW`'s default verb (`../platform/windows/shell.rs`) runs on its own 8 MB
-  thread in a COM apartment (`on_shell_thread`, which logs an answer that lands after the deadline), under the same
-  15 s deadline, with `SEE_MASK_NOASYNC | SEE_MASK_FLAG_NO_UI`. The item is pinned ONCE as an ID list
+- Windows has no opener program: `ShellExecuteExW`'s default verb (`../platform/windows/shell.rs::open_with_default_app`,
+  called by the Windows `launch` in `default_app.rs`) runs on its own 8 MB thread in a COM apartment (`on_shell_thread`,
+  which logs an answer that lands after the deadline), under the same 15 s deadline, with `SEE_MASK_NOASYNC | SEE_MASK_FLAG_NO_UI`. The item is pinned ONCE as an ID list
   (`SHParseDisplayName`, then `SEE_MASK_INVOKEIDLIST`): a path handed on as text gets searched, so an extensionless
   `report` that vanished could start `report.exe` beside it. It starts in the item's own folder (`lpDirectory`), as
   File Explorer does, so a `.bat` or `.exe` doesn't run in Cmdr's working folder. The Win32 error code is

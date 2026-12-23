@@ -1,20 +1,13 @@
 //! Each OS's own startup installers: the observers, watchers, and native hooks the setup hook
-//! starts once and that no other OS has. A platform seam (`docs/guides/platform-seams.md`).
+//! starts once and that no other OS has, one arm per OS in `platform/`.
 //!
 //! Only order-free work goes here. A step whose position in the setup hook is part of its
 //! contract stays on the spine in `lib.rs`, where its ordering comment can be read at the call.
+//!
+//! Apart from `crate::platform`, which every module may ask: the installers start the volume
+//! watcher, the mouse, the Services menu, and more, which all build on it.
 
-use tauri::AppHandle;
-
-#[cfg_attr(target_os = "macos", path = "macos.rs")]
-#[cfg_attr(target_os = "linux", path = "linux.rs")]
-#[cfg_attr(target_os = "windows", path = "windows.rs")]
-mod imp;
-
-/// Every arm answers with this signature (`docs/guides/platform-seams.md` § The shape).
-fn _signatures() {
-    let _: fn(&AppHandle) = install;
-}
+mod platform;
 
 #[cfg(test)]
 mod seams_test;
@@ -25,4 +18,4 @@ mod seams_test;
 /// (the volume watcher emits), before the MTP hotplug watcher (an earlier session may have left
 /// `ptpcamerad` suppressed), before the first volume list goes out, and before the menu bar is
 /// built (macOS decides the Services submenu from the send types registered by then).
-pub(crate) use imp::install;
+pub(crate) use platform::install;

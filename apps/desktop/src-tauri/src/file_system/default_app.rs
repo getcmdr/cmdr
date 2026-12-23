@@ -220,12 +220,66 @@ async fn launch(path: String, _app: Option<std::path::PathBuf>) -> Result<(), Op
     run_opener("xdg-open", Vec::new(), path).await
 }
 
-/// The Shell's default verb, under [`OPEN_TIMEOUT`] (`platform::shell::launch_default_app`).
+/// The Shell's default verb (`platform::shell::open_with_default_app`), under [`OPEN_TIMEOUT`].
 /// No open rules on Windows yet, so `_app` is always `None` (#729's O4 launches it through the
-/// rule app's Shell handler).
+/// rule app's Shell handler). Its steps are fns inside it, so its one `cfg` gates them too.
 #[cfg(all(target_os = "windows", not(feature = "playwright-e2e")))]
 async fn launch(path: String, _app: Option<std::path::PathBuf>) -> Result<(), OpenPathError> {
-    crate::platform::shell::launch_default_app(path, OPEN_TIMEOUT).await
+    use crate::platform::shell::{self, ShellRefusal, ShellWait, on_shell_thread};
+    use crate::platform::windows_shell_path::{ShellLaunchPaths, shell_launch_paths};
+    use std::time::Duration;
+    use windows_sys::Win32::Foundation::ERROR_CANCELLED;
+
+    /// Enter's default-app open (`file_system::default_app`) for the wire text `path`: the Shell's
+    /// paths first ([`OpenPathError::NoPlainPath`], nothing launched, for a path with no faithful
+    /// plain form), then [`shell::open_with_default_app`] on a Shell thread, waited on for at most
+    /// `deadline`. A cancelled UAC prompt or a dismissed picker is [`OpenPathError::Cancelled`].
+    async fn launch_default_app(path: String, deadline: Duration) -> Result<(), OpenPathError> {
+        let paths = shell_paths_of(&path)?;
+        let wait = on_shell_thread("open-default-app", deadline, move || {
+            shell::open_with_default_app(&paths)
+        })
+        .await;
+        let answer = match wait {
+            ShellWait::Answered(Ok(())) => Ok(()),
+            ShellWait::Answered(Err(ShellRefusal::Win32(ERROR_CANCELLED))) => Err(OpenPathError::Cancelled),
+            ShellWait::Answered(Err(ShellRefusal::Win32(code))) => Err(OpenPathError::NotOpened {
+                exit_code: i32::try_from(code).ok(),
+            }),
+            ShellWait::Answered(Err(ShellRefusal::Other(_) | ShellRefusal::NoHandler)) => {
+                Err(OpenPathError::NotOpened { exit_code: None })
+            }
+            // No errno to carry: neither an apartment's `HRESULT` nor a gone thread is one.
+            ShellWait::NoApartment(_) | ShellWait::NoThread => Err(OpenPathError::LaunchRefused { errno: None }),
+            ShellWait::TimedOut => Err(OpenPathError::TimedOut),
+        };
+        if answer.is_err() {
+            log::info!(
+                target: "file_actions",
+                "The Shell didn't open {}: {wait:?}",
+                cmdr_fs::log_private::LogPrivate::path(&path)
+            );
+        }
+        answer
+    }
+
+    /// The Shell's paths for the wire text `path`: [`OpenPathError::NoPlainPath`] for a path whose
+    /// plain form would name another file or runs too long, [`OpenPathError::NotOnThisMac`] for text
+    /// that names no Windows file at all (a scheme path).
+    fn shell_paths_of(path: &str) -> Result<ShellLaunchPaths, OpenPathError> {
+        use cmdr_fs::app_path::NativeRefusal;
+
+        let app_path = crate::wire_path::app_path(path)
+            .ok()
+            .flatten()
+            .ok_or(OpenPathError::NotOnThisMac)?;
+        shell_launch_paths(&app_path).map_err(|why| match why {
+            NativeRefusal::NotPlainSafe(_) => OpenPathError::NoPlainPath,
+            _ => OpenPathError::NotOnThisMac,
+        })
+    }
+
+    launch_default_app(path, OPEN_TIMEOUT).await
 }
 
 /// E2E: record the open request instead of launching an external app, so the suite
