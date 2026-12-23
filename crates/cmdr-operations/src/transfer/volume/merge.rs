@@ -50,6 +50,7 @@ use super::rename_merge::merges_as_a_directory;
 use super::strategy::Replaces;
 use super::strategy::{LandingName, staging_for};
 use super::transfer_error::{AtPath, PathRole, PathedVolumeError, failed_path_text};
+use super::unreached_rows::take_out_unreached;
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::volume::{DirectoryCreation, Volume, VolumeError};
 
@@ -493,6 +494,13 @@ impl<'a> Walk<'a, '_> {
             ))
             .await?;
         let ((dest_index, made_here), mut entries) = level;
+        // What no path reaches stays where it is; the scan counted each as one entry.
+        let unreached = take_out_unreached(source_volume, &mut entries).await;
+        if !unreached.is_empty() {
+            unreached.note(state);
+            created.record_unreached(unreached.len());
+            progress.skip_leaves(unreached.len(), 0, None);
+        }
         // An OS junk file the person asked to leave out is no part of the transfer:
         // never copied, and never in the tree or the totals the scan already left
         // it out of. A move's sweep removes it with its folder (`source_sweep.rs`).

@@ -92,12 +92,19 @@ pub(super) struct CachedScanResult {
     /// leaves out something else isn't a hit: its totals and file list would
     /// name files it won't write, or miss ones it will.
     os_junk: cmdr_fs::os_junk_files::OsJunkFiles,
+    /// See [`ScanResult::out_of_reach`].
+    out_of_reach: Vec<PathBuf>,
 }
 
 impl CachedScanResult {
     /// Records what the walk left out.
     pub(super) fn leaving_out(self, os_junk: cmdr_fs::os_junk_files::OsJunkFiles) -> Self {
         Self { os_junk, ..self }
+    }
+
+    /// Records what the walk couldn't reach.
+    pub(super) fn without_reaching(self, out_of_reach: Vec<PathBuf>) -> Self {
+        Self { out_of_reach, ..self }
     }
 
     /// Carries a volume scan's kept files along, for `cached_cost_facts`.
@@ -153,6 +160,7 @@ impl CachedScanResult {
             scanned_files: None,
             tree: None,
             os_junk: cmdr_fs::os_junk_files::OsJunkFiles::Include,
+            out_of_reach: Vec::new(),
         }
     }
 
@@ -179,6 +187,7 @@ impl CachedScanResult {
             scanned_files: None,
             tree: None,
             os_junk: cmdr_fs::os_junk_files::OsJunkFiles::Include,
+            out_of_reach: Vec::new(),
         }
     }
 }
@@ -301,9 +310,23 @@ pub(super) struct ScanResult<K = PathBuf> {
     /// The transfer tree a transfer's preview built, `None` when this result
     /// came from anywhere else.
     pub tree: Option<TreeModel>,
+    /// What the walk left out because no path reaches it, a path per row
+    /// (`WalkContext::on_out_of_reach`). Whoever acts on this result owes
+    /// [`Self::note_out_of_reach`].
+    pub out_of_reach: Vec<PathBuf>,
 }
 
 impl ScanResult {
+    /// Tells the operation what the walk couldn't reach, so its completion names it.
+    pub(super) fn note_out_of_reach(&self, state: &super::state::WriteOperationState) {
+        let mut rows: std::collections::HashMap<&PathBuf, u32> = std::collections::HashMap::new();
+        for path in &self.out_of_reach {
+            let items = rows.entry(path).or_default();
+            *items += 1;
+            state.note_unreached(crate::wire_paths::engine_text(path), *items);
+        }
+    }
+
     /// The transfer's live tree for what this local walk found, with `files`
     /// put in its order: the order the copy starts them in, so the rows below
     /// the active one really are next. The tree is the preview's, or built here

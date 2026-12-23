@@ -287,6 +287,13 @@ fn list_directory_core_impl(
 ) -> Result<Vec<FileEntry>, std::io::Error> {
     benchmark::log_event("list_directory_core START");
     let path = dir.os();
+    // Only the `read_dir` lister meets a test's played share.
+    #[cfg(any(test, feature = "testing"))]
+    let pick = if cmdr_fs::testing::plays_twins_in(path) {
+        Pick::Forced(Lister::ReadDir)
+    } else {
+        pick
+    };
     let overall_start = std::time::Instant::now();
 
     // Read once per listing, never per entry: at a volume root only (see this

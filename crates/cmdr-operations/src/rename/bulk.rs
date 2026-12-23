@@ -333,6 +333,7 @@ impl crate::Operations {
                         locked_kept: None,
                         already_gone: None,
                         attribute_skips: None,
+                        out_of_reach: None,
                     });
                     super::super::journal::finalize_op(state_for_task.scope(), OpKind::Rename, ExecutionStatus::Done);
                 }

@@ -6,6 +6,9 @@
 //! at most one open folder stream, however deep it goes. Entries come in the order the OS
 //! lists them. The root is followed when it's a link (as `walkdir`'s default); a link
 //! below it never is.
+//!
+//! It yields each path once. A mounted share can list two items under one name, and a folder no
+//! lookup finds ([`crate::listed_once`]); [`Walk::unreached`] names what it couldn't get to.
 
 use std::ffi::OsStr;
 use std::fmt::{self, Write as _};
@@ -15,6 +18,7 @@ use std::path::{Path, PathBuf};
 use super::platform::{SizedListing, list_with_sizes};
 use super::{FileType, ReadDir};
 use crate::file_identity::{NodeStat, SeenNodes, SizedNode};
+use crate::listed_once::{ListedOnce, is_listed};
 use crate::log_error::{ErrorLogText, ErrorText, write_plain};
 use crate::log_private::LogPrivate;
 
@@ -51,6 +55,7 @@ pub fn walk<P: AsRef<Path>>(root: P) -> Walk {
         pending: None,
         open: open_default,
         with_sizes: None,
+        unreached: Vec::new(),
     }
 }
 
@@ -67,6 +72,7 @@ pub struct Walk {
     open: Opener,
     /// Asked for each folder first, until it answers that it isn't offered here.
     with_sizes: Option<SizedLister>,
+    unreached: Vec<PathBuf>,
 }
 
 impl Walk {
@@ -93,6 +99,27 @@ impl Walk {
         if self.pending.take().is_none() {
             self.stack.pop();
         }
+    }
+
+    /// The items the walk couldn't get to so far, by the path their row spells: a second row under
+    /// one name (that path opens the first), and a folder its own path doesn't find. A caller that
+    /// has to account for every item asks when the walk is done. A FILE no lookup finds is yielded,
+    /// and its metadata read fails.
+    pub fn unreached(&self) -> &[PathBuf] {
+        &self.unreached
+    }
+
+    /// `level` without the rows whose path is an earlier row's.
+    fn each_path_once(&mut self, mut level: Vec<Result<WalkEntry, WalkError>>) -> Vec<Result<WalkEntry, WalkError>> {
+        let mut rows = ListedOnce::default();
+        level.retain(|row| match row {
+            Ok(entry) if rows.repeats(entry.file_name()) => {
+                self.unreached.push(entry.path.clone());
+                false
+            }
+            _ => true,
+        });
+        level
     }
 
     #[cfg(all(unix, test))]
@@ -170,6 +197,10 @@ impl Walk {
     /// `dir` read whole off its bulk listing, or `None` when there's none to have: the ordinary
     /// listing then reads it from scratch and words any refusal.
     fn level_with_sizes(&mut self, dir: &Path, depth: usize) -> Option<Vec<Result<WalkEntry, WalkError>>> {
+        #[cfg(any(test, feature = "testing"))]
+        if crate::testing::plays_twins_in(dir) {
+            return None;
+        }
         let entries = match (self.with_sizes?)(dir) {
             SizedListing::Listed(entries) => entries,
             SizedListing::Failed => return None,
@@ -219,7 +250,13 @@ impl Iterator for Walk {
             }
             if let Some((dir, depth)) = self.pending.take() {
                 match self.read_level(&dir, depth) {
-                    Ok(level) => self.stack.push(level.into_iter()),
+                    Ok(level) => {
+                        let level = self.each_path_once(level);
+                        self.stack.push(level.into_iter());
+                    }
+                    Err(e) if depth > 0 && e.source.kind() == io::ErrorKind::NotFound && is_listed(&dir) => {
+                        self.unreached.push(dir);
+                    }
                     Err(e) => return Some(Err(e)),
                 }
                 continue;
@@ -254,6 +291,11 @@ impl<P> FilterEntry<P> {
     /// As [`Walk::skip_current_dir`].
     pub fn skip_current_dir(&mut self) {
         self.walk.skip_current_dir();
+    }
+
+    /// As [`Walk::unreached`]. ❗ What `keep` would have refused is named too.
+    pub fn unreached(&self) -> &[PathBuf] {
+        self.walk.unreached()
     }
 }
 

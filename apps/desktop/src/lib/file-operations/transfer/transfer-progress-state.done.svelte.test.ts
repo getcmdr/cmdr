@@ -48,6 +48,7 @@ const PAYLOAD = {
   durabilityUnconfirmed: null,
   alreadyGone: null,
   attributeSkips: null,
+  outOfReach: null,
 }
 
 function complete(): void {

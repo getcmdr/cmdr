@@ -501,6 +501,7 @@ impl ScanPreviews {
             dedup_bytes: typed.dedup_bytes,
             per_path,
             tree: typed.tree,
+            out_of_reach: typed.out_of_reach,
         })
     }
 
@@ -569,6 +570,7 @@ impl ScanPreviews {
             dedup_bytes: cached.dedup_bytes,
             per_path: cached.per_path,
             tree: cached.tree,
+            out_of_reach: cached.out_of_reach,
         })
     }
 }
@@ -674,6 +676,7 @@ impl ScanPreviews {
         total_bytes: u64,
     ) {
         let result = CachedScanResult {
+            out_of_reach: Vec::new(),
             purpose: ScanPreviewPurpose::Transfer,
             sources: stored_keys(&sources).expect("a seed's sources are app paths"),
             files: Vec::new(),

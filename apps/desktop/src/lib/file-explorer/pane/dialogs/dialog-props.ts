@@ -18,6 +18,7 @@ import type {
   MetadataLeftBehind,
   DurabilityUnconfirmed,
   LockedKept,
+  OutOfReach,
   TopLevelSkipped,
   TrashRefusedItems,
   OpKind,
@@ -175,6 +176,9 @@ export interface TransferCompletePayload {
   /** What a Change attributes run left as it was, per typed reason. `null` on every other ending
    *  and on a run that changed everything it reached. */
   attributeSkips: AttributeSkips | null
+  /** What stayed behind because no path on this computer reaches it. `null` when everything was in
+   *  reach, which is the ordinary case. */
+  outOfReach: OutOfReach | null
 }
 
 /**

@@ -40,11 +40,13 @@ import type {
   LockedKept,
   LostMetadataClass,
   MetadataLeftBehind,
+  OutOfReach,
   TopLevelSkipped,
   TrashRefusedItems,
 } from '#lib/ipc/bindings.js'
 import type { TransferOperationType } from '#lib/file-explorer/types.js'
 import type { NonErrorToastLevel } from '#lib/ui/toast/index.js'
+import { composeOutOfReachToast, countsWithinReach } from './out-of-reach-toast'
 import { trashRefusedCountSentence } from './transfer-error-messages'
 import { attributeSkipSentences, attributesOutcome } from '../attributes/attributes-outcome'
 
@@ -87,6 +89,10 @@ export interface TransferCompleteToastInput {
   /** What a Change attributes run left as it was, per typed reason. Its sentences follow the
    *  count; the done state says them too, so a kept-open dialog's toast stays quiet. */
   attributeSkips?: AttributeSkips | null
+  /** What stayed behind because this computer can't look its name up. It never counts as skipped
+   *  here ("already at the target" would be untrue), and a folder it kept never counts as moved:
+   *  a warning of its own names it (`out-of-reach-toast.ts`). */
+  outOfReach?: OutOfReach | null
 }
 
 /** Composes the copy/move/trash/delete completion toast from catalog keys. */
@@ -108,6 +114,9 @@ export interface CompletionToastPlan {
   /** What a "Move into the archive" delete kept because it changed, or may have, since the archive
    *  was made, or `null`. Raised whatever the dialog does, for the same reason. */
   kept: string | null
+  /** The items no path on this computer reaches, so they stayed where they are, or `null`. Raised
+   *  whatever the dialog does: each may be the only copy. */
+  outOfReach: string | null
 }
 
 /** Where a completion lands: what else on screen already says it, and what the person asked for. */
@@ -137,8 +146,11 @@ export function planCompletionToasts(
 ): CompletionToastPlan {
   const refused = composeTrashRefusedToast(input.refused)
   const durability = composeDurabilityUnconfirmedToast(input.durabilityUnconfirmed)
-  const allSkipped = input.filesSkipped > 0 && input.filesSkipped === input.filesProcessed
-  const level: NonErrorToastLevel = refused !== null || durability !== null ? 'warn' : allSkipped ? 'info' : 'success'
+  const outOfReach = composeOutOfReachToast(input.operationType, input.outOfReach)
+  const { filesProcessed, filesSkipped } = countsWithinReach(input)
+  const allSkipped = filesSkipped > 0 && filesSkipped === filesProcessed
+  const warns = refused !== null || durability !== null || outOfReach !== null
+  const level: NonErrorToastLevel = warns ? 'warn' : allSkipped ? 'info' : 'success'
   const kept = composeKeptOriginalsToast(input)
   const saysOnlyCounts = !completionToastCarriesMore(input)
   const quiet =
@@ -147,7 +159,8 @@ export function planCompletionToasts(
       level === 'success' &&
       saysOnlyCounts &&
       attributeSkipSentences(input.attributeSkips).length === 0) ||
-    nothingWent(input, kept)
+    nothingWent(input, kept) ||
+    (outOfReach !== null && filesProcessed === 0)
   return {
     message: quiet ? null : composeTransferCompleteToast(input),
     level,
@@ -155,6 +168,7 @@ export function planCompletionToasts(
     refused: keptOpen && !offersAskFinder(input.refused?.finderMayTrash) ? null : refused,
     durability,
     kept,
+    outOfReach,
   }
 }
 
@@ -356,7 +370,8 @@ function composeTagOutcome(filesProcessed: number, filesSkipped: number): string
 }
 
 /** The outcome sentence itself: what went, and what was skipped on the way. */
-function composeOutcome(input: TransferCompleteToastInput): string {
+function composeOutcome(all: TransferCompleteToastInput): string {
+  const input = { ...all, ...countsWithinReach(all) }
   const { operationType, filesProcessed, filesSkipped, fileCount, folderCount } = input
 
   if (operationType === 'tag') return composeTagOutcome(filesProcessed, filesSkipped)
@@ -410,7 +425,7 @@ function composeTransferOutcome(input: TransferCompleteToastInput): string {
   // to "nothing was skipped".
   if (fileCount !== undefined && folderCount !== undefined) {
     const movedFiles = fileCount - (topLevelSkipped?.files ?? filesSkipped)
-    const movedFolders = folderCount - (topLevelSkipped?.folders ?? 0)
+    const movedFolders = folderCount - (topLevelSkipped?.folders ?? 0) - (input.outOfReach?.foldersKept ?? 0)
     const phrase = describeCounts(movedFiles, movedFolders)
 
     if (phrase === null) {

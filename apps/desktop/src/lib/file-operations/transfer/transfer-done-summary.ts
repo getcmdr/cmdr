@@ -12,6 +12,7 @@ import { tString } from '#lib/intl/messages.svelte.js'
 import { formatInteger } from '#lib/intl/number-format.js'
 import { joinSentences } from '#lib/intl/sentence-join.js'
 import { attributeSkipSentences } from '../attributes/attributes-outcome'
+import { countsWithinReach } from './out-of-reach-toast'
 
 /** Below this, a duration rounds to nothing worth reading and an average speed
  *  divides by noise. */
@@ -20,7 +21,8 @@ const MIN_TIMED_MS = 1_000
 /** "Copied 1,234 files": what the operation DID, so the skips stay out of the
  *  count (they get their own line). */
 export function doneTitle(operationType: TransferOperationType, event: WriteCompleteEvent): string {
-  const count = Math.max(0, event.filesProcessed - event.filesSkipped)
+  const { filesProcessed, filesSkipped } = countsWithinReach(event)
+  const count = Math.max(0, filesProcessed - filesSkipped)
   if (operationType === 'tag') {
     return tString('fileOperations.transferProgress.titleDoneTagRename', { count, countText: formatInteger(count) })
   }
@@ -38,23 +40,25 @@ export function doneSkippedLine(event: WriteCompleteEvent): string | null {
     const sentences = attributeSkipSentences(event.attributeSkips)
     return sentences.length > 0 ? joinSentences(sentences) : null
   }
-  if (event.filesSkipped <= 0) return null
+  // What couldn't be reached was never there already: the warning toast says it (`out-of-reach-toast.ts`).
+  const { filesSkipped } = countsWithinReach(event)
+  if (filesSkipped <= 0) return null
   if (event.operationType === 'tag') {
     return tString('fileOperations.transferProgress.tagRenameSkipped', {
-      count: event.filesSkipped,
-      countText: formatInteger(event.filesSkipped),
+      count: filesSkipped,
+      countText: formatInteger(filesSkipped),
     })
   }
   // A synchronize run skips for many reasons, and a file that was there already isn't one of them.
   if (event.operationType === 'sync') {
     return tString('fileOperations.transferTree.skippedCount', {
-      count: event.filesSkipped,
-      countText: formatInteger(event.filesSkipped),
+      count: filesSkipped,
+      countText: formatInteger(filesSkipped),
     })
   }
   return tString('fileOperations.transferProgress.doneSkipped', {
-    count: event.filesSkipped,
-    countText: formatInteger(event.filesSkipped),
+    count: filesSkipped,
+    countText: formatInteger(filesSkipped),
   })
 }
 

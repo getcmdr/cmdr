@@ -1,0 +1,341 @@
+//! A folder holding two files under one listed name, two levels below what the person picked
+//! (#2283). Whatever no path reaches stays where it is, the operation goes on with the rest, and
+//! the completion says which item stayed and why.
+//!
+//! The mount is played (`cmdr_fs::testing::PlayedTwin`), so each engine meets it on every OS. The
+//! real thing: `mounted_twins_test.rs`. The starts' own refusals: `twin_names_tests.rs`.
+
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::time::Duration;
+
+use cmdr_fs::ignore_poison::IgnorePoison;
+use cmdr_fs::testing::{PlayedTwin, TestDir, wait_until_async};
+use cmdr_fs::volume::{InMemoryVolume, Volume};
+use cmdr_operation_log::types::Initiator;
+
+use crate::event_sinks::CollectorEventSink;
+use crate::testing::{TestOperations, app_path_buf, app_path_of};
+use crate::transfer::move_op::test_support::run_cross_fs_move;
+use crate::types::{ConflictResolution, VolumeCopyConfig, WriteCompleteEvent};
+
+/// What the mount lists for a server's `café.txt`, in either form.
+const ROW: &str = "cafe\u{301}.txt";
+/// What the mount lists for a server's folder `café`, in either form.
+const FOLDER_ROW: &str = "cafe\u{301}";
+/// The disk's name for the file (or folder) only its listing shows.
+const HIDDEN: &str = "the-other-one";
+
+/// The longest a completion may take before the test gives up: a cap, ❌ never a measure.
+const PATIENCE: Duration = Duration::from_secs(60);
+
+/// `share/letters/old/`, holding `plain.txt` and what the cell adds, beside an empty `out/`.
+struct Share {
+    engine: TestOperations,
+    twins: Vec<PlayedTwin>,
+    root: TestDir,
+}
+
+impl Share {
+    fn new(label: &str) -> Self {
+        let root = TestDir::new(label);
+        std::fs::create_dir_all(root.join("share/letters/old")).expect("the share");
+        std::fs::create_dir_all(root.join("out")).expect("another folder");
+        std::fs::write(root.join("share/letters/old/plain.txt"), b"plain").expect("a file");
+        let engine = TestOperations::new();
+        engine.register_local_root();
+        Self {
+            engine,
+            twins: Vec::new(),
+            root,
+        }
+    }
+
+    /// Two files under one name in `letters/old`.
+    fn twins(label: &str) -> Self {
+        let mut share = Self::new(label);
+        std::fs::write(share.old().join(ROW), b"composed").expect("the reachable one");
+        share.hide(&share.old(), ROW);
+        share
+    }
+
+    /// Two folders under one name in `letters/old`, each with a file.
+    fn twin_folders(label: &str) -> Self {
+        let mut share = Self::new(label);
+        for folder in [FOLDER_ROW, HIDDEN] {
+            std::fs::create_dir(share.old().join(folder)).expect("a folder");
+            std::fs::write(share.old().join(folder).join("inside.txt"), folder).expect("a file");
+        }
+        share.twins.push(PlayedTwin::of(&share.old(), HIDDEN, FOLDER_ROW));
+        share
+    }
+
+    /// One file no lookup finds in `letters/old`.
+    fn unreachable(label: &str) -> Self {
+        let mut share = Self::new(label);
+        share.hide(&share.old(), ROW);
+        share
+    }
+
+    /// Puts a file in `dir` that lists as `row` and no lookup reaches.
+    fn hide(&mut self, dir: &Path, row: &str) {
+        std::fs::write(dir.join(HIDDEN), b"decomposed").expect("the other one");
+        self.twins.push(PlayedTwin::of(dir, HIDDEN, row));
+    }
+
+    fn old(&self) -> PathBuf {
+        self.root.join("share/letters/old")
+    }
+
+    fn picked(&self) -> PathBuf {
+        self.root.join("share/letters")
+    }
+
+    fn out(&self) -> PathBuf {
+        self.root.join("out")
+    }
+
+    /// The file only the listing shows is where it was, untouched.
+    fn assert_the_other_one_stayed(&self) {
+        let other = std::fs::read(self.old().join(HIDDEN)).expect("the other file is still there");
+        assert_eq!(other, b"decomposed");
+    }
+}
+
+/// Every name really in `dir`, sorted, a played one under its own.
+fn really_in(dir: &Path) -> Vec<String> {
+    #[allow(
+        clippy::disallowed_methods,
+        reason = "past the played listing, on a test's own folder"
+    )]
+    let mut names: Vec<String> = std::fs::read_dir(dir)
+        .expect("the folder")
+        .map(|entry| entry.expect("an entry").file_name().to_string_lossy().into_owned())
+        .collect();
+    names.sort();
+    names
+}
+
+/// The completion's word about what stayed: how many of each kind, and how many moved folders are
+/// still in their old place. Each kind is one `row`, in the folder `old`.
+fn assert_says(events: &CollectorEventSink, row: &str, unreached: u32, taken: u32, folders_kept: u32) {
+    let said = completed(events).out_of_reach.expect("it says what stayed");
+    for (items, expected) in [(said.unreached, unreached), (said.names_taken, taken)] {
+        assert_eq!(items.as_ref().map_or(0, |items| items.item_count), expected);
+        for item in items.into_iter().flat_map(|items| items.named) {
+            assert_eq!((item.name.as_str(), item.folder_name.as_str()), (row, "old"));
+        }
+    }
+    assert_eq!(said.folders_kept, folders_kept);
+}
+
+fn completed(events: &CollectorEventSink) -> WriteCompleteEvent {
+    assert_eq!(events.errors.lock_ignore_poison().len(), 0, "{:?}", events.errors);
+    assert_eq!(events.conflicts.lock_ignore_poison().len(), 0, "nothing to ask about");
+    events
+        .complete
+        .lock_ignore_poison()
+        .first()
+        .cloned()
+        .expect("it completes")
+}
+
+async fn settled(events: &Arc<CollectorEventSink>) {
+    let waiting = Arc::clone(events);
+    wait_until_async(PATIENCE, "the operation settles", move || {
+        !waiting.settled.lock_ignore_poison().is_empty()
+    })
+    .await;
+}
+
+#[test]
+fn a_move_to_another_disk_takes_the_reachable_twin_once_and_leaves_the_other() {
+    for resolution in [
+        ConflictResolution::Rename,
+        ConflictResolution::Overwrite,
+        ConflictResolution::Skip,
+    ] {
+        let share = Share::twins("deep-twins-move");
+        let events = run_cross_fs_move(&share.engine, &[share.picked()], &share.out(), resolution, "move-twins")
+            .expect("the move completes");
+        share.assert_the_other_one_stayed();
+        assert_eq!(
+            really_in(&share.out().join("letters/old")),
+            [ROW, "plain.txt"],
+            "{resolution:?}: each file once"
+        );
+        assert_eq!(really_in(&share.old()), [HIDDEN], "{resolution:?}");
+        assert_says(&events, ROW, 1, 0, 1);
+    }
+}
+
+#[test]
+fn a_move_to_another_disk_goes_on_past_two_folders_under_one_name() {
+    let share = Share::twin_folders("deep-twins-move-folders");
+    let events = run_cross_fs_move(
+        &share.engine,
+        &[share.picked()],
+        &share.out(),
+        ConflictResolution::Stop,
+        "move-twin-folders",
+    )
+    .expect("the move completes");
+    assert_eq!(really_in(&share.old()), [HIDDEN], "the other folder stays, whole");
+    assert_eq!(really_in(&share.old().join(HIDDEN)), ["inside.txt"]);
+    let moved = share.out().join("letters/old").join(FOLDER_ROW).join("inside.txt");
+    assert_eq!(std::fs::read_to_string(moved).expect("it moved"), FOLDER_ROW);
+    assert_says(&events, FOLDER_ROW, 1, 0, 1);
+}
+
+#[test]
+fn a_move_to_another_disk_goes_on_past_a_file_no_lookup_finds() {
+    let share = Share::unreachable("deep-twins-move-unreachable");
+    let events = run_cross_fs_move(
+        &share.engine,
+        &[share.picked()],
+        &share.out(),
+        ConflictResolution::Stop,
+        "move-unreachable",
+    )
+    .expect("the move completes");
+    share.assert_the_other_one_stayed();
+    assert_eq!(really_in(&share.out().join("letters/old")), ["plain.txt"]);
+    assert_eq!(really_in(&share.old()), [HIDDEN]);
+    assert_says(&events, ROW, 1, 0, 1);
+}
+
+/// A move on the same share that merges: `out/` already holds a `letters/old`.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_merging_move_on_the_same_share_goes_on_past_a_pair() {
+    for resolution in [
+        ConflictResolution::Rename,
+        ConflictResolution::Overwrite,
+        ConflictResolution::Skip,
+    ] {
+        let share = Share::twins("deep-twins-move-merge");
+        std::fs::create_dir_all(share.out().join("letters/old")).expect("a folder to merge into");
+        let events = share.move_picked("root", "root", &share.out(), resolution).await;
+        share.assert_the_other_one_stayed();
+        assert_eq!(really_in(&share.old()), [HIDDEN], "{resolution:?}");
+        assert_eq!(
+            really_in(&share.out().join("letters/old")),
+            [ROW, "plain.txt"],
+            "{resolution:?}"
+        );
+        assert_says(&events, ROW, 1, 0, 1);
+    }
+}
+
+/// The same, where the folder it merges into holds a look-alike no lookup finds.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_merging_move_adds_no_look_alike() {
+    let mut share = Share::new("deep-twins-move-into");
+    std::fs::write(share.old().join(ROW), b"incoming").expect("a file to bring");
+    let into = share.out().join("letters/old");
+    std::fs::create_dir_all(&into).expect("a folder to merge into");
+    share.hide(&into, ROW);
+    let events = share
+        .move_picked("root", "root", &share.out(), ConflictResolution::Overwrite)
+        .await;
+    assert_eq!(really_in(&into), ["plain.txt", HIDDEN], "no second one beside it");
+    assert_eq!(really_in(&share.old()), [ROW], "what didn't move stayed");
+    assert_says(&events, ROW, 0, 1, 1);
+}
+
+/// The staged move's last step merges too.
+#[test]
+fn a_move_from_another_disk_adds_no_look_alike() {
+    let mut share = Share::new("deep-twins-move-staged-into");
+    std::fs::write(share.old().join(ROW), b"incoming").expect("a file to bring");
+    let into = share.out().join("letters/old");
+    std::fs::create_dir_all(&into).expect("a folder to merge into");
+    share.hide(&into, ROW);
+    let events = run_cross_fs_move(
+        &share.engine,
+        &[share.picked()],
+        &share.out(),
+        ConflictResolution::Overwrite,
+        "move-staged-into",
+    )
+    .expect("the move completes");
+    assert_eq!(really_in(&into), ["plain.txt", HIDDEN], "no second one beside it");
+    assert_eq!(std::fs::read(share.old().join(ROW)).expect("it stayed"), b"incoming");
+    assert_says(&events, ROW, 0, 1, 1);
+}
+
+/// To another server: the volume engine reads the mount through its local volume.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_move_to_another_server_takes_the_reachable_twin_once_and_leaves_the_other() {
+    for (label, share) in [
+        ("two files", Share::twins("deep-twins-move-server")),
+        (
+            "one no lookup finds",
+            Share::unreachable("deep-twins-move-server-alone"),
+        ),
+    ] {
+        let server = share.server();
+        let events = share
+            .move_picked("root", "server", Path::new("/"), ConflictResolution::Rename)
+            .await;
+        share.assert_the_other_one_stayed();
+        assert_eq!(really_in(&share.old()), [HIDDEN], "{label}");
+        let mut landed: Vec<String> = server
+            .list_directory(&app_path_buf("/letters/old"), None)
+            .await
+            .expect("it lists")
+            .into_iter()
+            .map(|entry| entry.name.wire().into_owned())
+            .collect();
+        landed.sort();
+        let expected: &[&str] = if label == "two files" {
+            &[ROW, "plain.txt"]
+        } else {
+            &["plain.txt"]
+        };
+        assert_eq!(landed, expected, "{label}");
+        assert_says(&events, ROW, 1, 0, 1);
+    }
+}
+
+impl Share {
+    /// Another server, which keeps names byte for byte.
+    fn server(&self) -> Arc<InMemoryVolume> {
+        let server = Arc::new(InMemoryVolume::new("server").with_space_info(10_000_000, 10_000_000));
+        self.engine.volumes().register("server", Arc::clone(&server) as _);
+        server
+    }
+
+    async fn move_picked(
+        &self,
+        from: &str,
+        to: &str,
+        into: &Path,
+        resolution: ConflictResolution,
+    ) -> Arc<CollectorEventSink> {
+        let events = Arc::new(CollectorEventSink::new());
+        let into = if to == "root" {
+            app_path_of(into).wire().into_owned()
+        } else {
+            into.to_string_lossy().into_owned()
+        };
+        let config = VolumeCopyConfig {
+            conflict_resolution: resolution,
+            ..VolumeCopyConfig::default()
+        };
+        (self.engine)
+            .start_volume_move(
+                Arc::clone(&events) as _,
+                from.into(),
+                vec![app_path_of(&self.picked())],
+                to.into(),
+                into,
+                config,
+                Initiator::User,
+                None,
+            )
+            .await
+            .expect("it starts");
+        settled(&events).await;
+        events
+    }
+}

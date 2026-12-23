@@ -106,6 +106,7 @@ export function createBackgroundOperations(deps: BackgroundOperationsDeps) {
             durabilityUnconfirmed: event.durabilityUnconfirmed ?? null,
             alreadyGone: event.alreadyGone ?? null,
             attributeSkips: event.attributeSkips ?? null,
+            outOfReach: event.outOfReach ?? null,
           },
           operationId,
         )
