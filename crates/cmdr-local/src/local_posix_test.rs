@@ -10,6 +10,7 @@ use crate::test_support::at;
 use cmdr_fs::app_path;
 use cmdr_fs::app_path::AppPath;
 use cmdr_fs::testing::TestDir;
+use cmdr_fs::testing::test_volume_id;
 use cmdr_fs::volume::host::VolumeHost;
 use cmdr_fs::volume::{MutationEvent, UnwritableReason, Volume, WatchCoverage, WriteAccess};
 use std::path::Path;
@@ -300,10 +301,18 @@ async fn a_local_mutation_reports_one_change_to_its_host() {
 
     std::fs::write(dir.join("landed.txt"), b"x").expect("writing the new file");
     volume
-        .notify_mutation("vol", volume.root(), MutationEvent::Created("landed.txt".to_string()))
+        .notify_mutation(
+            &test_volume_id("vol"),
+            volume.root(),
+            MutationEvent::Created("landed.txt".to_string()),
+        )
         .await;
     volume
-        .notify_mutation("vol", volume.root(), MutationEvent::Deleted("gone.txt".to_string()))
+        .notify_mutation(
+            &test_volume_id("vol"),
+            volume.root(),
+            MutationEvent::Deleted("gone.txt".to_string()),
+        )
         .await;
 
     let changes = listings.changes();

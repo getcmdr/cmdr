@@ -93,7 +93,7 @@ mod posix_tests {
     use crate::LocalPosixVolume;
     use cmdr_fs::app_path::{AppNameBuf, AppPathBuf};
     use cmdr_fs::entry::FileEntry;
-    use cmdr_fs::testing::TestDir;
+    use cmdr_fs::testing::{TestDir, test_volume_id};
     use cmdr_fs::volume::DirectoryChange;
     use cmdr_fs::volume::host::VolumeHost;
     use cmdr_fs::volume::host::listings::RecordingListings;
@@ -169,7 +169,7 @@ mod posix_tests {
             .into_owned();
 
         f.volume
-            .notify_mutation("vol", f.volume.root(), MutationEvent::Created(escaped))
+            .notify_mutation(&test_volume_id("vol"), f.volume.root(), MutationEvent::Created(escaped))
             .await;
 
         for (_, _, change) in f.listings.changes() {
@@ -191,7 +191,7 @@ mod posix_tests {
 
         f.volume
             .notify_mutation(
-                "vol",
+                &test_volume_id("vol"),
                 f.volume.root(),
                 MutationEvent::Created(f.listed.name.wire().into_owned()),
             )

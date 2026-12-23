@@ -17,7 +17,7 @@ use crate::transfer::volume::{PathRole, failed_path_text, listed_path, map_volum
 use cmdr_fs::dir_read::hidden_loops::Place;
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::ignore_poison::IgnorePoison;
-use cmdr_fs::volume::{EntryKind, Volume, VolumeError};
+use cmdr_fs::volume::{EntryKind, Volume, VolumeError, VolumeId};
 
 /// Entry collected during the volume scan phase. `progress_bytes` is the
 /// progress contribution: equals the size for the first occurrence of an inode
@@ -119,9 +119,10 @@ pub(super) async fn scan_volume_recursive(
 ) -> Result<(), WriteOperationError> {
     use std::sync::atomic::Ordering;
 
+    let volume_id = VolumeId::from_wire(volume_id);
     let scan = DeleteScan {
         volume,
-        volume_id,
+        volume_id: &volume_id,
         state,
         events,
         operation_id,
@@ -258,7 +259,7 @@ pub(super) async fn scan_volume_recursive(
 /// What every folder of one delete scan reads and reports to.
 struct DeleteScan<'s> {
     volume: &'s Arc<dyn Volume>,
-    volume_id: &'s str,
+    volume_id: &'s VolumeId,
     state: &'s Arc<WriteOperationState>,
     events: &'s dyn OperationEventSink,
     operation_id: &'s str,

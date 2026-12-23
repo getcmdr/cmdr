@@ -8,6 +8,8 @@
 //! That split is what keeps a backend crate free of `tauri` and free of English.
 //! ❌ Never put a user-facing sentence in an event a backend emits.
 
+use crate::volume::VolumeId;
+
 /// How a volume's connection to its server stands right now.
 ///
 /// A typed value rather than a string on purpose: the host maps each variant to
@@ -83,14 +85,14 @@ pub trait VolumeEventSink: Send + Sync {
     /// A superseded instance (one whose volume id a newer instance now owns)
     /// must stay silent: its news would describe a volume that no longer exists
     /// under that id, and the frontend would show a healthy share as dropped.
-    fn connection_changed(&self, volume_id: &str, connection: VolumeConnection);
+    fn connection_changed(&self, volume_id: &VolumeId, connection: VolumeConnection);
 
     /// The backend refused something on `volume_id` for the user's safety.
     ///
     /// Report every one: unlike [`connection_changed`](Self::connection_changed), the host
     /// coalesces repeats itself. A superseded instance reports too, since a refused reply is a
     /// fact about the server, not about who owns the id now.
-    fn security_refusal(&self, volume_id: &str, refusal: SecurityRefusal) {
+    fn security_refusal(&self, volume_id: &VolumeId, refusal: SecurityRefusal) {
         let _ = (volume_id, refusal);
     }
 }
@@ -99,7 +101,7 @@ pub trait VolumeEventSink: Send + Sync {
 pub(super) struct NoVolumeEvents;
 
 impl VolumeEventSink for NoVolumeEvents {
-    fn connection_changed(&self, _volume_id: &str, _connection: VolumeConnection) {}
+    fn connection_changed(&self, _volume_id: &VolumeId, _connection: VolumeConnection) {}
 }
 
 #[cfg(any(test, feature = "testing"))]
@@ -109,7 +111,7 @@ pub use recording::RecordingVolumeEvents;
 mod recording {
     use std::sync::Mutex;
 
-    use super::{SecurityRefusal, VolumeConnection, VolumeEventSink};
+    use super::{SecurityRefusal, VolumeConnection, VolumeEventSink, VolumeId};
     use crate::ignore_poison::IgnorePoison;
 
     /// A [`VolumeEventSink`] that remembers every
@@ -139,13 +141,13 @@ mod recording {
     }
 
     impl VolumeEventSink for RecordingVolumeEvents {
-        fn connection_changed(&self, volume_id: &str, connection: VolumeConnection) {
+        fn connection_changed(&self, volume_id: &VolumeId, connection: VolumeConnection) {
             self.transitions
                 .lock_ignore_poison()
                 .push((volume_id.to_string(), connection));
         }
 
-        fn security_refusal(&self, volume_id: &str, refusal: SecurityRefusal) {
+        fn security_refusal(&self, volume_id: &VolumeId, refusal: SecurityRefusal) {
             self.refusals
                 .lock_ignore_poison()
                 .push((volume_id.to_string(), refusal));

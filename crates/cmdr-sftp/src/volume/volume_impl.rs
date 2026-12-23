@@ -25,7 +25,7 @@ use cmdr_fs::volume::scan_walk;
 use cmdr_fs::volume::{
     BatchScanResult, CopyScanResult, DirectoryCreation, EntryKind, LaneKey, ListingProgress, MutationEvent, Retirement,
     ScanBoundary, ScanConflict, SignInShape, SourceItemInfo, SpaceInfo, StreamLength, StreamWriteProgress,
-    StreamWritten, Volume, VolumeError, VolumeReadStream, WatchCoverage, WriteMode,
+    StreamWritten, Volume, VolumeError, VolumeId, VolumeReadStream, WatchCoverage, WriteMode,
 };
 
 use crate::auth::AuthRungUsed;
@@ -436,7 +436,7 @@ impl Volume for SftpVolume {
     /// destination pane honest after a copy.
     fn notify_mutation<'a>(
         &'a self,
-        _volume_id: &'a str,
+        _volume_id: &'a VolumeId,
         parent_path: &'a AppPath,
         mutation: MutationEvent,
     ) -> Pin<Box<dyn Future<Output = ()> + Send + 'a>> {

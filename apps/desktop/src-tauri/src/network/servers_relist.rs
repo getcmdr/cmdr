@@ -19,10 +19,10 @@ use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
 use cmdr_fs::app_path::AppPathBuf;
-use cmdr_fs::volume::{DirectoryChange, DirectoryRead};
+use cmdr_fs::volume::{DirectoryChange, DirectoryRead, VolumeId};
 
 use crate::network::share_list_path::NetworkPath;
-use crate::network::share_list_volume::{NETWORK_VOLUME_ID, SmbServerVolume};
+use crate::network::share_list_volume::SmbServerVolume;
 
 /// How long the inputs stay quiet before the list re-lists: a browse resolving a dozen
 /// hosts, or a mount that changes the volume list twice, is one re-list.
@@ -72,7 +72,7 @@ impl Relist {
 
 /// The Servers list on a registered volume: the app's `network`, or a test's own id.
 pub(crate) struct AppServersList {
-    pub volume_id: String,
+    pub volume_id: VolumeId,
 }
 
 impl AppServersList {
@@ -80,7 +80,7 @@ impl AppServersList {
     /// as the listing host seam hands it back: what a change is reported under.
     fn shown_at(&self) -> Vec<AppPathBuf> {
         let mut paths: Vec<AppPathBuf> = crate::listing_host::listings()
-            .open_listing_paths(&self.volume_id)
+            .open_listing_paths(self.volume_id.as_str())
             .into_iter()
             .filter(|path| {
                 matches!(
@@ -135,7 +135,7 @@ fn app_relist() -> &'static Arc<Relist> {
     static RELIST: OnceLock<Arc<Relist>> = OnceLock::new();
     RELIST.get_or_init(|| {
         Relist::new(Arc::new(AppServersList {
-            volume_id: NETWORK_VOLUME_ID.to_string(),
+            volume_id: cmdr_fs::volume::network_volume_id(),
         }))
     })
 }

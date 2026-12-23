@@ -8,6 +8,7 @@
 #![cfg(test)]
 
 use cmdr_fs::app_path::AppPathBuf;
+use cmdr_fs::testing::test_volume_id;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -67,10 +68,7 @@ impl Repo {
             .await;
 
         let volume_id = cmdr_fs::testing::unique_test_id(tag);
-        get_volume_manager().register(
-            &cmdr_fs::testing::test_volume_id(&volume_id),
-            Arc::clone(&drive) as Arc<dyn Volume>,
-        );
+        get_volume_manager().register(&test_volume_id(&volume_id), Arc::clone(&drive) as Arc<dyn Volume>);
         let latest_file = repo
             .join(VIRTUAL_ENTRY_NAME)
             .join("latest")
@@ -279,7 +277,7 @@ async fn a_parents_own_change_report_relists_the_pane() {
 
     repo.back_up_again().await;
     crate::listing_host::directory_changed(
-        &repo.volume_id,
+        &test_volume_id(&repo.volume_id),
         &crate::test_support::native_app_path(repo.repo.join("snapshots")),
         DirectoryChange::FullRefresh,
     );
@@ -332,7 +330,11 @@ async fn only_a_pane_on_the_snapshots_root_arms_a_watch() {
 
 /// A change reported through the composer, as a share's own watcher reports it.
 fn report(volume_id: &str, parent: &Path, change: DirectoryChange) {
-    crate::listing_host::directory_changed(volume_id, &crate::test_support::native_app_path(parent), change);
+    crate::listing_host::directory_changed(
+        &test_volume_id(volume_id),
+        &crate::test_support::native_app_path(parent),
+        change,
+    );
 }
 
 fn entry_in(parent: &Path, name: &str, is_dir: bool) -> FileEntry {

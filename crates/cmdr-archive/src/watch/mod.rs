@@ -23,6 +23,7 @@
 //! [`active_watch_count`] observes the live-handle count, so a test can see that
 //! a watch really did arm.
 
+use cmdr_fs::volume::VolumeId;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -117,7 +118,7 @@ impl Drop for ArchiveContentWatch {
 pub(crate) fn start_watch(
     archive_path: PathBuf,
     shown_at: AppPathBuf,
-    parent_volume_id: String,
+    parent_volume_id: VolumeId,
     cache: Arc<ArchiveIndexCache>,
     host: VolumeHost,
 ) -> Option<ArchiveContentWatch> {
@@ -133,7 +134,7 @@ pub(crate) fn start_watch(
 fn arm_stream(
     archive_path: PathBuf,
     shown_at: AppPathBuf,
-    parent_volume_id: String,
+    parent_volume_id: VolumeId,
     cache: Arc<ArchiveIndexCache>,
     host: VolumeHost,
 ) -> Option<WatchStream> {
@@ -165,7 +166,7 @@ pub fn watch_for_real(archive_path: &Path) {
 fn arm_notify_stream(
     archive_path: PathBuf,
     shown_at: AppPathBuf,
-    parent_volume_id: String,
+    parent_volume_id: VolumeId,
     cache: Arc<ArchiveIndexCache>,
     host: VolumeHost,
 ) -> Option<Debouncer<RecommendedWatcher, NoCache>> {

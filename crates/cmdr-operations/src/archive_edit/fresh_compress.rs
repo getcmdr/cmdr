@@ -41,8 +41,8 @@ use super::left_out::LeftOut;
 use super::outage_wait::{Next, StepError, wait_out};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::volume::{
-    BackendKind, LaneKey, MutationEvent, StreamLength, StreamWriteProgress, Volume, VolumeError, VolumeReadStream,
-    WriteMode,
+    BackendKind, LaneKey, MutationEvent, StreamLength, StreamWriteProgress, Volume, VolumeError, VolumeId,
+    VolumeReadStream, WriteMode,
 };
 use cmdr_operation_log::types::{ArchiveSubkind, ExecutionStatus, Initiator};
 
@@ -272,7 +272,7 @@ pub(super) async fn start(
                 if let (Some(parent), Some(name)) = (parent, label_of(archive_app)) {
                     dest_volume
                         .notify_mutation(
-                            &parent_volume_id,
+                            &VolumeId::from_wire(parent_volume_id.as_str()),
                             &parent,
                             if net_new {
                                 MutationEvent::Created(name)

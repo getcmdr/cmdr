@@ -702,7 +702,7 @@ fn rename_descriptor(
 /// as the byte `E9`) stats another file, finds nothing, and leaves the pane stale until the
 /// watcher re-reads it.
 async fn notify_rename_in_listing(host: &host::EngineHost, volume_id: &str, from: &AppPath, to: &AppPath) {
-    use cmdr_fs::volume::MutationEvent;
+    use cmdr_fs::volume::{MutationEvent, VolumeId};
 
     // Plain `get`, not `resolve`: a rename INSIDE an archive is rejected upstream,
     // so this only ever runs for a normal file (incl. the `.zip` file itself),
@@ -717,6 +717,7 @@ async fn notify_rename_in_listing(host: &host::EngineHost, volume_id: &str, from
     else {
         return;
     };
+    let volume_id = &VolumeId::from_wire(volume_id);
     let (from_name, to_name) = (from_name.wire().into_owned(), to_name.wire().into_owned());
     if from_parent == to_parent {
         // Same-directory rename

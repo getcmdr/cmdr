@@ -1,5 +1,6 @@
 //! What the seams promise a backend, independent of any backend.
 
+use crate::testing::test_volume_id;
 use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
@@ -24,13 +25,19 @@ fn a_detached_host_answers_every_seam() {
     let host = VolumeHost::detached();
     let path = app("/somewhere/else");
 
-    host.listings()
-        .directory_changed("vol", path, DirectoryChange::Removed("gone.txt".to_string()));
+    host.listings().directory_changed(
+        &test_volume_id("vol"),
+        path,
+        DirectoryChange::Removed("gone.txt".to_string()),
+    );
     assert!(
-        host.listings().authoritative_listing("vol", path).is_none(),
+        host.listings()
+            .authoritative_listing(&test_volume_id("vol"), path)
+            .is_none(),
         "nothing is showing anything, so the oracle must miss rather than claim an empty directory"
     );
-    host.events().connection_changed("vol", VolumeConnection::Disconnected);
+    host.events()
+        .connection_changed(&test_volume_id("vol"), VolumeConnection::Disconnected);
     assert!(host.credentials().credentials("server", None).is_none());
     assert!(
         host.credentials()
@@ -50,16 +57,17 @@ fn a_detached_host_answers_every_seam() {
         "no pane is open, so a targeted refresh has nothing to aim at"
     );
     assert!(
-        host.listings().open_listing_paths("vol").is_empty(),
+        host.listings().open_listing_paths(&test_volume_id("vol")).is_empty(),
         "no pane is open, so a poller has nothing to ask about"
     );
-    host.indexing().watch_gap("vol", WatchGap::WatcherStopped);
-    host.indexing().resume_after_reconnect("vol");
+    host.indexing()
+        .watch_gap(&test_volume_id("vol"), WatchGap::WatcherStopped);
+    host.indexing().resume_after_reconnect(&test_volume_id("vol"));
     host.indexing().device_object_changed("device", 42);
     host.indexing().device_object_removed("device", 42);
     host.indexing().device_watch_gap("device", WatchGap::ConnectionReset);
     assert!(
-        activity::volume_idle_for(host.activity(), "vol", Duration::from_millis(500)),
+        activity::volume_idle_for(host.activity(), &test_volume_id("vol"), Duration::from_millis(500)),
         "with no user around, bulk work must never stand aside"
     );
     host.analytics().record("something_happened", &[("outcome", "fine")]);
@@ -124,25 +132,29 @@ fn what_a_backend_reports_reaches_the_installed_seam() {
         .activity(Arc::new(BusyVolumes::new().is_busy("share")))
         .build();
 
-    host.listings()
-        .directory_changed("share", app("/share/open"), DirectoryChange::FullRefresh);
+    host.listings().directory_changed(
+        &test_volume_id("share"),
+        app("/share/open"),
+        DirectoryChange::FullRefresh,
+    );
     host.events()
-        .connection_changed("share", VolumeConnection::NeedsCredentials);
-    host.indexing().watch_gap("share", WatchGap::EventsOverflowed);
-    host.indexing().resume_after_reconnect("share");
+        .connection_changed(&test_volume_id("share"), VolumeConnection::NeedsCredentials);
+    host.indexing()
+        .watch_gap(&test_volume_id("share"), WatchGap::EventsOverflowed);
+    host.indexing().resume_after_reconnect(&test_volume_id("share"));
     host.analytics().record("smb_connected", &[]);
 
     assert_eq!(listings.change_count(), 1);
     assert_eq!(listings.changes()[0].0, "share");
     assert!(
         host.listings()
-            .authoritative_listing("share", app("/share/open"))
+            .authoritative_listing(&test_volume_id("share"), app("/share/open"))
             .is_some_and(|entries| entries.is_empty()),
         "a pane IS showing this directory, so the oracle hits"
     );
     assert!(
         host.listings()
-            .authoritative_listing("share", app("/share/elsewhere"))
+            .authoritative_listing(&test_volume_id("share"), app("/share/elsewhere"))
             .is_none(),
         "a directory no pane is showing has to miss, so the caller asks the protocol"
     );
@@ -178,12 +190,12 @@ fn the_change_counter_separates_per_mutation_from_per_entry() {
     let entries: Vec<String> = (0..250).map(|i| format!("file-{i}.txt")).collect();
 
     // Compliant: the whole directory is one piece of news.
-    listings.directory_changed("share", dir, DirectoryChange::FullRefresh);
+    listings.directory_changed(&test_volume_id("share"), dir, DirectoryChange::FullRefresh);
     assert_eq!(listings.change_count(), 1, "250 entries, one change");
 
     // What a per-entry regression would look like, so the guard is known to bite.
     for name in &entries {
-        listings.directory_changed("share", dir, DirectoryChange::Removed(name.clone()));
+        listings.directory_changed(&test_volume_id("share"), dir, DirectoryChange::Removed(name.clone()));
     }
     assert_eq!(
         listings.change_count(),
@@ -213,7 +225,7 @@ fn a_replaced_directory_is_one_change_however_many_entries_it_carries() {
         .collect();
 
     listings.directory_changed(
-        "share",
+        &test_volume_id("share"),
         dir,
         DirectoryChange::Replaced {
             entries,
@@ -244,11 +256,11 @@ fn open_listings_are_answered_by_volume_id_prefix() {
 
     let mut open = listings.volumes_with_open_listings("mtp-0-1");
     open.sort();
-    assert_eq!(open, ["mtp-0-1:131073", "mtp-0-1:65537"]);
+    assert_eq!(open, ["mtp-0-1:131073", "mtp-0-1:65537"].map(test_volume_id));
 
     assert_eq!(
         listings.volumes_with_open_listings("mtp-0-2"),
-        ["mtp-0-2:65537"],
+        [test_volume_id("mtp-0-2:65537")],
         "a listing the oracle can answer for is by definition one a pane is showing"
     );
     assert!(listings.volumes_with_open_listings("mtp-0-3").is_empty());

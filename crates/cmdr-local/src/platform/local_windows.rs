@@ -35,8 +35,8 @@ use cmdr_fs::volume::host::VolumeHost;
 use cmdr_fs::volume::{
     BatchScanResult, CopyScanResult, EntryKind, ListingProgress, MountClass, MutationEvent, NodeIdentity, Presence,
     ScanBoundary, ScanConflict, SourceItemInfo, SourceVersion, SpaceInfo, StreamLength, StreamWriteProgress,
-    StreamWritten, SupportedDates, UnicodeForms, Volume, VolumeError, VolumeReadStream, WatchCoverage, WriteAccess,
-    WriteMode,
+    StreamWritten, SupportedDates, UnicodeForms, Volume, VolumeError, VolumeId, VolumeReadStream, WatchCoverage,
+    WriteAccess, WriteMode,
 };
 use tokio::task::spawn_blocking;
 
@@ -399,7 +399,7 @@ impl Volume for LocalWindowsVolume {
 
     fn notify_mutation<'a>(
         &'a self,
-        volume_id: &'a str,
+        volume_id: &'a VolumeId,
         parent_path: &'a AppPath,
         mutation: MutationEvent,
     ) -> Pin<Box<dyn Future<Output = ()> + Send + 'a>> {

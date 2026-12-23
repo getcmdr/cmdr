@@ -15,7 +15,7 @@ use std::pin::Pin;
 
 use crate::app_path::{AppPath, AppPathBuf};
 use crate::entry::FileEntry;
-use crate::volume::{DirectoryChange, DirectoryRead, WatchCoverage};
+use crate::volume::{DirectoryChange, DirectoryRead, VolumeId, WatchCoverage};
 
 /// The pane listings, from a backend's point of view.
 ///
@@ -33,7 +33,7 @@ pub trait ListingHost: Send + Sync {
     /// writes that came in through `Volume::write_from_stream`. Watchers on
     /// network and device protocols are lossy under load, so a pane that waited
     /// for the watcher event would show a stale directory after a copy.
-    fn directory_changed(&self, volume_id: &str, parent_path: &AppPath, change: DirectoryChange);
+    fn directory_changed(&self, volume_id: &VolumeId, parent_path: &AppPath, change: DirectoryChange);
 
     /// The backend is about to re-read `parent_path` on `volume_id` itself, to
     /// report it as [`DirectoryChange::Replaced`]: call right before the read,
@@ -43,7 +43,7 @@ pub trait ListingHost: Send + Sync {
     /// isn't undone by the older entries. One call per re-read, ❌ never per
     /// entry. The default dates nothing ([`DirectoryRead::undated`]), the right
     /// answer for a host with no panes.
-    fn begin_directory_read(&self, _volume_id: &str, _parent_path: &AppPath) -> DirectoryRead {
+    fn begin_directory_read(&self, _volume_id: &VolumeId, _parent_path: &AppPath) -> DirectoryRead {
         DirectoryRead::undated()
     }
 
@@ -60,7 +60,7 @@ pub trait ListingHost: Send + Sync {
     /// watch can silently miss changes says so by reporting anything other than
     /// [`WatchCoverage::EveryWriter`] from `Volume::listing_watch_coverage`, and
     /// the oracle then declines for it.
-    fn authoritative_listing(&self, volume_id: &str, path: &AppPath) -> Option<Vec<FileEntry>>;
+    fn authoritative_listing(&self, volume_id: &VolumeId, path: &AppPath) -> Option<Vec<FileEntry>>;
 
     /// The volume ids under `volume_id_prefix` that a pane is currently showing,
     /// each listed once.
@@ -76,7 +76,7 @@ pub trait ListingHost: Send + Sync {
     /// level above the volumes it serves. Order is unspecified. An empty answer
     /// means nothing is open, so there is nothing to aim a targeted refresh at —
     /// ❌ never read it as "the device is gone".
-    fn volumes_with_open_listings(&self, volume_id_prefix: &str) -> Vec<String>;
+    fn volumes_with_open_listings(&self, volume_id_prefix: &str) -> Vec<VolumeId>;
 
     /// The directories on `volume_id` a pane is currently showing, each once,
     /// in the spelling the volume keys listings under (`Volume::listing_path`).
@@ -88,7 +88,7 @@ pub trait ListingHost: Send + Sync {
     /// unspecified.
     ///
     /// The default answers nothing, the right answer for a host with no panes.
-    fn open_listing_paths(&self, _volume_id: &str) -> Vec<AppPathBuf> {
+    fn open_listing_paths(&self, _volume_id: &VolumeId) -> Vec<AppPathBuf> {
         Vec::new()
     }
 
@@ -99,7 +99,7 @@ pub trait ListingHost: Send + Sync {
     /// Apart from [`directory_changed`](Self::directory_changed) because a re-stat
     /// can't see it: a tag lands with no new size, and on a QNAP no new date either.
     /// The default does nothing, the right answer for a host with no panes.
-    fn row_xattrs_may_have_changed(&self, _volume_id: &str, _parent_path: &AppPath, _paths: Vec<AppPathBuf>) {}
+    fn row_xattrs_may_have_changed(&self, _volume_id: &VolumeId, _parent_path: &AppPath, _paths: Vec<AppPathBuf>) {}
 
     /// The archive file at `archive_path` on `volume_id` changed, so re-read
     /// every open pane at or INSIDE it.
@@ -118,7 +118,7 @@ pub trait ListingHost: Send + Sync {
     )]
     fn refresh_archive_listings<'a>(
         &'a self,
-        volume_id: &'a str,
+        volume_id: &'a VolumeId,
         archive_path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = ()> + Send + 'a>>;
 
@@ -166,19 +166,19 @@ pub trait ListingHost: Send + Sync {
 pub(super) struct NoListings;
 
 impl ListingHost for NoListings {
-    fn directory_changed(&self, _volume_id: &str, _parent_path: &AppPath, _change: DirectoryChange) {}
+    fn directory_changed(&self, _volume_id: &VolumeId, _parent_path: &AppPath, _change: DirectoryChange) {}
 
-    fn authoritative_listing(&self, _volume_id: &str, _path: &AppPath) -> Option<Vec<FileEntry>> {
+    fn authoritative_listing(&self, _volume_id: &VolumeId, _path: &AppPath) -> Option<Vec<FileEntry>> {
         None
     }
 
-    fn volumes_with_open_listings(&self, _volume_id_prefix: &str) -> Vec<String> {
+    fn volumes_with_open_listings(&self, _volume_id_prefix: &str) -> Vec<VolumeId> {
         Vec::new()
     }
 
     fn refresh_archive_listings<'a>(
         &'a self,
-        _volume_id: &'a str,
+        _volume_id: &'a VolumeId,
         _archive_path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = ()> + Send + 'a>> {
         Box::pin(async {})
@@ -193,8 +193,9 @@ mod recording {
     use std::sync::Mutex;
     use std::sync::atomic::{AtomicUsize, Ordering};
 
-    use super::{AppPath, AppPathBuf, DirectoryChange, FileEntry, Future, ListingHost, Pin, WatchCoverage};
+    use super::{AppPath, AppPathBuf, DirectoryChange, FileEntry, Future, ListingHost, Pin, VolumeId, WatchCoverage};
     use crate::ignore_poison::IgnorePoison;
+    use crate::testing::test_volume_id;
 
     /// A [`ListingHost`] that remembers what it was told, so
     /// a backend's test can assert on the pane updates it produced.
@@ -318,46 +319,46 @@ mod recording {
             self.full_disk_access_pending
         }
 
-        fn row_xattrs_may_have_changed(&self, _volume_id: &str, _parent_path: &AppPath, paths: Vec<AppPathBuf>) {
+        fn row_xattrs_may_have_changed(&self, _volume_id: &VolumeId, _parent_path: &AppPath, paths: Vec<AppPathBuf>) {
             self.retagged.lock_ignore_poison().extend(paths);
         }
 
-        fn directory_changed(&self, volume_id: &str, parent_path: &AppPath, change: DirectoryChange) {
+        fn directory_changed(&self, volume_id: &VolumeId, parent_path: &AppPath, change: DirectoryChange) {
             self.changes
                 .lock_ignore_poison()
                 .push((volume_id.to_string(), parent_path.to_owned(), change));
         }
 
-        fn authoritative_listing(&self, volume_id: &str, path: &AppPath) -> Option<Vec<FileEntry>> {
+        fn authoritative_listing(&self, volume_id: &VolumeId, path: &AppPath) -> Option<Vec<FileEntry>> {
             self.authoritative_lookups.fetch_add(1, Ordering::Relaxed);
             self.watched
                 .lock_ignore_poison()
                 .iter()
-                .find(|(vid, dir, _)| vid == volume_id && dir == path)
+                .find(|(vid, dir, _)| vid == volume_id.as_str() && dir == path)
                 .map(|(_, _, entries)| entries.clone())
         }
 
-        fn volumes_with_open_listings(&self, volume_id_prefix: &str) -> Vec<String> {
+        fn volumes_with_open_listings(&self, volume_id_prefix: &str) -> Vec<VolumeId> {
             self.open_volumes
                 .lock_ignore_poison()
                 .iter()
                 .filter(|id| id.starts_with(volume_id_prefix))
-                .cloned()
+                .map(|id| test_volume_id(id))
                 .collect()
         }
 
-        fn open_listing_paths(&self, volume_id: &str) -> Vec<AppPathBuf> {
+        fn open_listing_paths(&self, volume_id: &VolumeId) -> Vec<AppPathBuf> {
             self.open_paths
                 .lock_ignore_poison()
                 .iter()
-                .filter(|(vid, _)| vid == volume_id)
+                .filter(|(vid, _)| vid == volume_id.as_str())
                 .map(|(_, path)| path.clone())
                 .collect()
         }
 
         fn refresh_archive_listings<'a>(
             &'a self,
-            volume_id: &'a str,
+            volume_id: &'a VolumeId,
             archive_path: &'a AppPath,
         ) -> Pin<Box<dyn Future<Output = ()> + Send + 'a>> {
             self.archive_refreshes

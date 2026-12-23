@@ -261,15 +261,11 @@ async fn a_mutation_event_names_a_child_by_its_listed_row_text() {
 
     let before = listings.change_count();
     volume
-        .notify_mutation(
-            volume.volume_id.as_str(),
-            dir,
-            MutationEvent::Created(listed.to_string()),
-        )
+        .notify_mutation(&volume.volume_id, dir, MutationEvent::Created(listed.to_string()))
         .await;
     volume
         .notify_mutation(
-            volume.volume_id.as_str(),
+            &volume.volume_id,
             dir,
             MutationEvent::Renamed {
                 from: "dir-old".to_string(),

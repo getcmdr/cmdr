@@ -32,7 +32,7 @@ use std::time::Duration;
 
 use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, PathArithmetic};
 use cmdr_fs::restic_view::{VIRTUAL_ENTRY_NAME, restic_route_candidates};
-use cmdr_fs::volume::{BackendKind, DirectoryChange, Volume};
+use cmdr_fs::volume::{BackendKind, DirectoryChange, Volume, VolumeId};
 use cmdr_listing::ListingId;
 use cmdr_listing::host::{ListingObserver, OpenedListing};
 use notify_debouncer_full::notify::{self, RecommendedWatcher, RecursiveMode, event::EventKind};
@@ -179,7 +179,7 @@ pub(crate) fn repo_a_listing_watches(volume_id: &str, volume: &dyn Volume, path:
 /// SMB share reports every change on the share, so counting changes beside the
 /// repo (restic's own `data/` and `index/` writes, a busy folder next door)
 /// would re-read `snapshots/` back to back: polling at network speed.
-pub(crate) fn directory_changed(volume_id: &str, parent_path: &AppPath, change: &DirectoryChange) {
+pub(crate) fn directory_changed(volume_id: &VolumeId, parent_path: &AppPath, change: &DirectoryChange) {
     let overflow = matches!(change, DirectoryChange::FullRefresh);
     let key = {
         let state = STATE.lock_ignore_poison();
@@ -190,7 +190,7 @@ pub(crate) fn directory_changed(volume_id: &str, parent_path: &AppPath, change: 
             .watches
             .keys()
             .find(|key| {
-                key.volume_id == volume_id
+                key.volume_id == volume_id.as_str()
                     && key.snapshots_dir().is_some_and(|snapshots| {
                         if overflow {
                             snapshots.starts_with(parent_path)

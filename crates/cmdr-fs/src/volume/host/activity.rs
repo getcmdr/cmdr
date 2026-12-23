@@ -44,6 +44,8 @@ use std::time::Duration;
 
 use tokio::sync::watch;
 
+use crate::volume::VolumeId;
+
 /// What the user is doing right now, as far as a backend needs to know.
 ///
 /// Cmdr answers this from the app's foreground-activity tracker; a test or a
@@ -61,7 +63,7 @@ pub trait UserActivity: Send + Sync {
     /// [`volume_busy_for_user`] rather than reading it alone, or a foreground
     /// operation that outlives the caller's window stops counting while the user
     /// is still waiting on it.
-    fn volume_quiet_for(&self, volume_id: &str) -> Option<Duration>;
+    fn volume_quiet_for(&self, volume_id: &VolumeId) -> Option<Duration>;
 
     /// How many foreground operations are in flight on `volume_id` right now.
     ///
@@ -76,7 +78,7 @@ pub trait UserActivity: Send + Sync {
     /// loop; giving back is what starts the quiet window at the moment the
     /// operation ENDED, and it's what [`volume_busy_for_user`] leans on to read the
     /// two halves separately without ever reporting free mid-operation.
-    fn volume_foreground_leases(&self, volume_id: &str) -> usize;
+    fn volume_foreground_leases(&self, volume_id: &VolumeId) -> usize;
 
     /// A subscription that fires whenever either half of `volume_id`'s signal
     /// moves, so a waiter can sleep on the event instead of asking on a tick.
@@ -84,7 +86,7 @@ pub trait UserActivity: Send + Sync {
     /// ❗ Every write to either half has to bump it — a lease taken, a lease given
     /// back, a fresh timestamp. A host that moves a signal without bumping leaves
     /// [`wait_until_volume_free`] parked past the moment it should have resumed.
-    fn watch_volume(&self, volume_id: &str) -> ActivityWatch;
+    fn watch_volume(&self, volume_id: &VolumeId) -> ActivityWatch;
 }
 
 /// A live subscription to one volume's activity, handed out by
@@ -130,7 +132,7 @@ impl ActivityWatch {
 ///
 /// ❗ The decaying half alone. Reach for [`volume_busy_for_user`] unless you
 /// specifically want the timestamp.
-pub fn volume_idle_for(activity: &dyn UserActivity, volume_id: &str, threshold: Duration) -> bool {
+pub fn volume_idle_for(activity: &dyn UserActivity, volume_id: &VolumeId, threshold: Duration) -> bool {
     activity
         .volume_quiet_for(volume_id)
         .is_none_or(|quiet| quiet >= threshold)
@@ -149,7 +151,7 @@ pub fn volume_idle_for(activity: &dyn UserActivity, volume_id: &str, threshold: 
 /// while the user is waiting. That leans on an implementor refreshing its
 /// timestamp whenever it hands out a lease, which is the contract
 /// [`volume_foreground_leases`](UserActivity::volume_foreground_leases) states.
-pub fn volume_busy_for_user(activity: &dyn UserActivity, volume_id: &str, quiet_window: Duration) -> bool {
+pub fn volume_busy_for_user(activity: &dyn UserActivity, volume_id: &VolumeId, quiet_window: Duration) -> bool {
     activity.volume_foreground_leases(volume_id) > 0 || !volume_idle_for(activity, volume_id, quiet_window)
 }
 
@@ -171,7 +173,7 @@ pub fn volume_busy_for_user(activity: &dyn UserActivity, volume_id: &str, quiet_
 /// Cancellation belongs to the caller: this only ever resolves when the volume is
 /// free, so a caller that must also unblock on a cancel or a cap races it in a
 /// `select!` (`crates/cmdr-operations/src/transfer/checkpoint_stream.rs` does both).
-pub async fn wait_until_volume_free(activity: &dyn UserActivity, volume_id: &str, quiet_window: Duration) {
+pub async fn wait_until_volume_free(activity: &dyn UserActivity, volume_id: &VolumeId, quiet_window: Duration) {
     loop {
         // Take the watch BEFORE reading the signals. Anything that moves from here
         // on is recorded on it, so the wait below can't sleep through a release
@@ -197,7 +199,7 @@ pub async fn wait_until_volume_free(activity: &dyn UserActivity, volume_id: &str
 
 /// How much of `quiet_window` is still to run before `volume_id` counts as quiet,
 /// or `None` when it already does.
-fn time_until_quiet(activity: &dyn UserActivity, volume_id: &str, quiet_window: Duration) -> Option<Duration> {
+fn time_until_quiet(activity: &dyn UserActivity, volume_id: &VolumeId, quiet_window: Duration) -> Option<Duration> {
     let quiet_for = activity.volume_quiet_for(volume_id)?;
     quiet_window.checked_sub(quiet_for).filter(|left| !left.is_zero())
 }
@@ -209,15 +211,15 @@ fn time_until_quiet(activity: &dyn UserActivity, volume_id: &str, quiet_window: 
 pub(super) struct AlwaysIdle;
 
 impl UserActivity for AlwaysIdle {
-    fn volume_quiet_for(&self, _volume_id: &str) -> Option<Duration> {
+    fn volume_quiet_for(&self, _volume_id: &VolumeId) -> Option<Duration> {
         None
     }
 
-    fn volume_foreground_leases(&self, _volume_id: &str) -> usize {
+    fn volume_foreground_leases(&self, _volume_id: &VolumeId) -> usize {
         0
     }
 
-    fn watch_volume(&self, _volume_id: &str) -> ActivityWatch {
+    fn watch_volume(&self, _volume_id: &VolumeId) -> ActivityWatch {
         ActivityWatch::never()
     }
 }
@@ -233,7 +235,7 @@ mod scripted {
 
     use tokio::sync::watch;
 
-    use super::{ActivityWatch, UserActivity};
+    use super::{ActivityWatch, UserActivity, VolumeId};
     use crate::ignore_poison::IgnorePoison;
 
     /// One volume's scripted state, plus the change counter a waiter subscribes to.
@@ -333,15 +335,19 @@ mod scripted {
     }
 
     impl UserActivity for BusyVolumes {
-        fn volume_quiet_for(&self, volume_id: &str) -> Option<Duration> {
-            self.read(volume_id, |scripted| scripted.busy.then_some(Duration::ZERO), None)
+        fn volume_quiet_for(&self, volume_id: &VolumeId) -> Option<Duration> {
+            self.read(
+                volume_id.as_str(),
+                |scripted| scripted.busy.then_some(Duration::ZERO),
+                None,
+            )
         }
 
-        fn volume_foreground_leases(&self, volume_id: &str) -> usize {
-            self.read(volume_id, |scripted| scripted.leases, 0)
+        fn volume_foreground_leases(&self, volume_id: &VolumeId) -> usize {
+            self.read(volume_id.as_str(), |scripted| scripted.leases, 0)
         }
 
-        fn watch_volume(&self, volume_id: &str) -> ActivityWatch {
+        fn watch_volume(&self, volume_id: &VolumeId) -> ActivityWatch {
             // Subscribing creates the entry when it's missing, so a watch taken
             // before the first `takes_a_lease` still sees it.
             let mut volumes = self.volumes.lock_ignore_poison();
@@ -352,6 +358,7 @@ mod scripted {
 
 #[cfg(test)]
 mod tests {
+    use crate::testing::test_volume_id;
     use std::sync::Arc;
     use std::sync::atomic::{AtomicUsize, Ordering};
     use std::time::Duration;
@@ -359,7 +366,7 @@ mod tests {
     use tokio::sync::watch;
 
     use super::{
-        ActivityWatch, AlwaysIdle, BusyVolumes, UserActivity, volume_busy_for_user, volume_idle_for,
+        ActivityWatch, AlwaysIdle, BusyVolumes, UserActivity, VolumeId, volume_busy_for_user, volume_idle_for,
         wait_until_volume_free,
     };
 
@@ -373,10 +380,14 @@ mod tests {
     #[test]
     fn an_operation_in_flight_is_busy_even_with_a_quiet_timestamp() {
         let listing_running = BusyVolumes::new().holds_a_lease("smb://testshare/media");
-        assert!(volume_idle_for(&listing_running, "smb://testshare/media", ANY_WINDOW));
+        assert!(volume_idle_for(
+            &listing_running,
+            &test_volume_id("smb://testshare/media"),
+            ANY_WINDOW
+        ));
         assert!(volume_busy_for_user(
             &listing_running,
-            "smb://testshare/media",
+            &test_volume_id("smb://testshare/media"),
             ANY_WINDOW
         ));
     }
@@ -387,10 +398,13 @@ mod tests {
     #[test]
     fn a_fresh_timestamp_is_busy_even_with_nothing_in_flight() {
         let just_navigated = BusyVolumes::new().is_busy("smb://testshare/media");
-        assert_eq!(just_navigated.volume_foreground_leases("smb://testshare/media"), 0);
+        assert_eq!(
+            just_navigated.volume_foreground_leases(&test_volume_id("smb://testshare/media")),
+            0
+        );
         assert!(volume_busy_for_user(
             &just_navigated,
-            "smb://testshare/media",
+            &test_volume_id("smb://testshare/media"),
             ANY_WINDOW
         ));
     }
@@ -401,7 +415,11 @@ mod tests {
     fn a_volume_is_free_once_both_halves_are_clear() {
         let activity = BusyVolumes::new().holds_a_lease("smb://testshare/media");
         activity.releases_a_lease("smb://testshare/media");
-        assert!(!volume_busy_for_user(&activity, "smb://testshare/media", ANY_WINDOW));
+        assert!(!volume_busy_for_user(
+            &activity,
+            &test_volume_id("smb://testshare/media"),
+            ANY_WINDOW
+        ));
     }
 
     /// The scope guarantee survives the composition: a listing on one share must
@@ -409,14 +427,22 @@ mod tests {
     #[test]
     fn a_lease_on_one_volume_leaves_every_other_volume_free() {
         let activity = BusyVolumes::new().holds_a_lease("smb://testshare/media");
-        assert!(!volume_busy_for_user(&activity, "smb://testshare/backups", ANY_WINDOW));
+        assert!(!volume_busy_for_user(
+            &activity,
+            &test_volume_id("smb://testshare/backups"),
+            ANY_WINDOW
+        ));
     }
 
     /// A host with no signals reports free, so a bench or a CLI tool runs at the
     /// protocol's real speed rather than standing aside for a user who isn't there.
     #[test]
     fn a_host_that_tracks_nothing_is_never_busy() {
-        assert!(!volume_busy_for_user(&AlwaysIdle, "smb://testshare/media", ANY_WINDOW));
+        assert!(!volume_busy_for_user(
+            &AlwaysIdle,
+            &test_volume_id("smb://testshare/media"),
+            ANY_WINDOW
+        ));
     }
 
     /// A free volume doesn't park at all, and a host that tracks nothing never
@@ -424,8 +450,13 @@ mod tests {
     /// would hang a bench forever.
     #[tokio::test(start_paused = true)]
     async fn a_free_volume_never_parks() {
-        wait_until_volume_free(&AlwaysIdle, "smb://testshare/media", ANY_WINDOW).await;
-        wait_until_volume_free(&BusyVolumes::new(), "smb://testshare/media", ANY_WINDOW).await;
+        wait_until_volume_free(&AlwaysIdle, &test_volume_id("smb://testshare/media"), ANY_WINDOW).await;
+        wait_until_volume_free(
+            &BusyVolumes::new(),
+            &test_volume_id("smb://testshare/media"),
+            ANY_WINDOW,
+        )
+        .await;
     }
 
     /// THE reason this is a wait and not a poll: the park ends on the EVENT of the
@@ -442,8 +473,12 @@ mod tests {
             releasing.releases_a_lease(volume_id);
         });
 
-        wait_until_volume_free(&*activity, volume_id, ANY_WINDOW).await;
-        assert!(!volume_busy_for_user(&*activity, volume_id, ANY_WINDOW));
+        wait_until_volume_free(&*activity, &test_volume_id(volume_id), ANY_WINDOW).await;
+        assert!(!volume_busy_for_user(
+            &*activity,
+            &test_volume_id(volume_id),
+            ANY_WINDOW
+        ));
     }
 
     /// A second listing starting while the first ends must re-park rather than let
@@ -464,8 +499,8 @@ mod tests {
             scripted.releases_a_lease(volume_id);
         });
 
-        wait_until_volume_free(&*activity, volume_id, ANY_WINDOW).await;
-        assert_eq!(activity.volume_foreground_leases(volume_id), 0);
+        wait_until_volume_free(&*activity, &test_volume_id(volume_id), ANY_WINDOW).await;
+        assert_eq!(activity.volume_foreground_leases(&test_volume_id(volume_id)), 0);
     }
 
     /// A host that releases its lease at the WORST possible moment: the instant
@@ -481,11 +516,11 @@ mod tests {
     }
 
     impl UserActivity for ReleasesWhileBeingRead {
-        fn volume_quiet_for(&self, _volume_id: &str) -> Option<Duration> {
+        fn volume_quiet_for(&self, _volume_id: &VolumeId) -> Option<Duration> {
             None
         }
 
-        fn volume_foreground_leases(&self, _volume_id: &str) -> usize {
+        fn volume_foreground_leases(&self, _volume_id: &VolumeId) -> usize {
             let held = self.leases.swap(0, Ordering::SeqCst);
             if held > 0 {
                 self.changes.send_modify(|version| *version += 1);
@@ -493,7 +528,7 @@ mod tests {
             held
         }
 
-        fn watch_volume(&self, _volume_id: &str) -> ActivityWatch {
+        fn watch_volume(&self, _volume_id: &VolumeId) -> ActivityWatch {
             ActivityWatch::on(self.changes.subscribe())
         }
     }
@@ -508,7 +543,7 @@ mod tests {
         // the timeout fires immediately if the wakeup was dropped.
         tokio::time::timeout(
             Duration::from_secs(60),
-            wait_until_volume_free(&activity, "smb://testshare/media", ANY_WINDOW),
+            wait_until_volume_free(&activity, &test_volume_id("smb://testshare/media"), ANY_WINDOW),
         )
         .await
         .expect("a lease released between the read and the await must still wake the park");
@@ -523,16 +558,16 @@ mod tests {
     }
 
     impl UserActivity for QuietSince {
-        fn volume_quiet_for(&self, _volume_id: &str) -> Option<Duration> {
+        fn volume_quiet_for(&self, _volume_id: &VolumeId) -> Option<Duration> {
             self.reads.fetch_add(1, Ordering::SeqCst);
             Some(self.since.elapsed())
         }
 
-        fn volume_foreground_leases(&self, _volume_id: &str) -> usize {
+        fn volume_foreground_leases(&self, _volume_id: &VolumeId) -> usize {
             0
         }
 
-        fn watch_volume(&self, _volume_id: &str) -> ActivityWatch {
+        fn watch_volume(&self, _volume_id: &VolumeId) -> ActivityWatch {
             ActivityWatch::on(self.changes.subscribe())
         }
     }
@@ -554,7 +589,7 @@ mod tests {
         };
 
         let started = tokio::time::Instant::now();
-        wait_until_volume_free(&activity, "smb://testshare/media", window).await;
+        wait_until_volume_free(&activity, &test_volume_id("smb://testshare/media"), window).await;
 
         assert_eq!(
             started.elapsed(),
@@ -586,7 +621,11 @@ mod tests {
             scripted.goes_quiet(volume_id);
         });
 
-        wait_until_volume_free(&*activity, volume_id, ANY_WINDOW).await;
-        assert!(!volume_busy_for_user(&*activity, volume_id, ANY_WINDOW));
+        wait_until_volume_free(&*activity, &test_volume_id(volume_id), ANY_WINDOW).await;
+        assert!(!volume_busy_for_user(
+            &*activity,
+            &test_volume_id(volume_id),
+            ANY_WINDOW
+        ));
     }
 }

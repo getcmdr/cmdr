@@ -39,6 +39,7 @@
 //! what lets an app-side backend test assert on the real listing cache without
 //! standing a Tauri app up.
 
+use cmdr_fs::volume::VolumeId;
 use std::sync::{Arc, OnceLock};
 
 use tauri::AppHandle;
@@ -60,7 +61,7 @@ const BACKEND_STATE_DIR: &str = "backend-state";
 struct SilentVolumeEvents;
 
 impl VolumeEventSink for SilentVolumeEvents {
-    fn connection_changed(&self, _volume_id: &str, _connection: VolumeConnection) {}
+    fn connection_changed(&self, _volume_id: &VolumeId, _connection: VolumeConnection) {}
 }
 
 /// Wires every seam but the frontend event channel and the state directory,
@@ -146,6 +147,7 @@ pub fn host() -> VolumeHost {
 
 #[cfg(test)]
 mod tests {
+    use cmdr_fs::testing::test_volume_id;
     use cmdr_fs::volume::host::settings::BackendSettings;
 
     use super::*;
@@ -159,14 +161,14 @@ mod tests {
         let _secrets = crate::test_support::isolate_secrets();
         let host = host();
         host.listings().directory_changed(
-            "test://volume-host/detached",
+            &test_volume_id("test://volume-host/detached"),
             cmdr_fs::app_path::AppPath::from_normalized("/nowhere").expect("canonical"),
             cmdr_fs::volume::DirectoryChange::FullRefresh,
         );
         assert!(
             host.listings()
                 .authoritative_listing(
-                    "test://volume-host/detached",
+                    &test_volume_id("test://volume-host/detached"),
                     cmdr_fs::app_path::AppPath::from_normalized("/nowhere").expect("canonical"),
                 )
                 .is_none()
@@ -178,7 +180,7 @@ mod tests {
         );
         assert!(cmdr_fs::volume::host::activity::volume_idle_for(
             host.activity(),
-            "test://volume-host/detached",
+            &test_volume_id("test://volume-host/detached"),
             std::time::Duration::from_millis(1)
         ));
         assert!(host.settings().max_concurrent_operations("ftp") >= 1);

@@ -1,6 +1,7 @@
 //! A volume with no client behind it, for the cells that exercise the path
 //! translation and the state machine without a server.
 
+use cmdr_fs::testing::test_volume_id;
 use std::sync::Arc;
 
 use cmdr_fs::app_path::{AppPathBuf, RelativeAppPath};
@@ -34,8 +35,8 @@ pub(super) fn make_test_volume_with(bucket: Option<&str>, host: VolumeHost) -> S
         root: place.root,
         app_root: place.app,
         inner: Arc::new_cyclic(|me| S3VolumeInner {
-            session: HttpSession::new(me, "s3-test", &host, None, true),
-            volume_id: cmdr_fs::testing::test_volume_id("s3-test"),
+            session: HttpSession::new(me, &test_volume_id("s3-test"), &host, None, true),
+            volume_id: test_volume_id("s3-test"),
             params: std::sync::RwLock::new(params),
             ledger: super::upload_ledger::UploadLedger::at(host.state_dir("s3")),
             host,

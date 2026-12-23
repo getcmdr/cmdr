@@ -26,7 +26,7 @@ use cmdr_fs::entry::FileEntry;
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::host::listings::ListingHost;
-use cmdr_fs::volume::{BatchScanResult, CopyScanResult, EntryKind, ScanRecorder, Volume};
+use cmdr_fs::volume::{BatchScanResult, CopyScanResult, EntryKind, ScanRecorder, Volume, VolumeId};
 
 /// The path a volume scan's failure names when the backend's error carries none
 /// of its own (a `NotFound` does): the one source, or the folder a multi-item
@@ -350,6 +350,7 @@ pub(crate) async fn run_oracle_aware_batch_scan(
     // backends leave them `None` (no dedup, source == write footprint).
     let mut seen_inodes: HashSet<u64> = HashSet::new();
 
+    let pane_id = VolumeId::from_wire(volume_id);
     for parent in &group_order {
         if is_cancelled() {
             return Err(cmdr_fs::volume::VolumeError::Cancelled(
@@ -367,7 +368,7 @@ pub(crate) async fn run_oracle_aware_batch_scan(
             .get(parent)
             .expect("group_order tracks every parent inserted into groups");
 
-        if let Some(cached_entries) = listings.authoritative_listing(volume_id, parent) {
+        if let Some(cached_entries) = listings.authoritative_listing(&pane_id, parent) {
             files = None;
             log::debug!(
                 "scan-preview: oracle hit for parent {} ({} cached entries, {} selected children)",
@@ -605,7 +606,7 @@ pub(crate) fn entry_in_parent_listing(
     volume_id: &str,
     source: &AppPath,
 ) -> Option<FileEntry> {
-    let entries = listings.authoritative_listing(volume_id, source.parent()?)?;
+    let entries = listings.authoritative_listing(&VolumeId::from_wire(volume_id), source.parent()?)?;
     let name = source.file_name()?;
     entries
         .iter()

@@ -364,7 +364,7 @@ macro_rules! forward_volume_methods {
     };
     (@one $i:ident $w:tt, notify_mutation) => {
         $crate::forward_volume_methods!(@async $i $w, 'a, notify_mutation(
-            volume_id: &'a str,
+            volume_id: &'a ::cmdr_fs::volume::VolumeId,
             parent_path: &'a ::cmdr_fs::app_path::AppPath,
             mutation: ::cmdr_fs::volume::MutationEvent
         ) -> ());
