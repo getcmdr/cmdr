@@ -2,7 +2,6 @@
 //! under its name (#2350): on the local disk, a server, and an object store, both ways round.
 
 use std::sync::Arc;
-use std::sync::atomic::{AtomicUsize, Ordering};
 
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::testing::{TestDir, wait_until_async};
@@ -12,6 +11,7 @@ use super::SyncSide::Right;
 use super::replacement_test_support::{Shape, Swap, World, full, unreadable};
 use super::test_support::{WAIT, settled};
 use crate::carry::carry;
+use crate::carry::tests::StopsAfter;
 use crate::event_sinks::CollectorEventSink;
 use crate::in_flight_temps::{self, ItemKind, Ledger, VolumeHome};
 use crate::testing::TestOperations;
@@ -304,8 +304,7 @@ async fn a_restart_gathers_a_folder_that_was_half_set_aside() {
         destination: place.clone(),
     };
     let old = DisplacedDestination::recorded(&Arc::new(state), &place, true, kind).await;
-    let asked = AtomicUsize::new(0);
-    let after_one = || asked.fetch_add(1, Ordering::SeqCst) >= 1;
+    let after_one = StopsAfter::files(1);
     let stopped = carry(&**swap.rig.volume(swap.to), &place, old.aside_app(), &after_one).await;
     assert!(stopped.is_err(), "{stopped:?}");
     assert_eq!(swap.names().await.len(), 2, "it's at both names");

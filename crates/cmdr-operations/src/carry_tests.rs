@@ -26,6 +26,25 @@ fn object_store() -> InMemoryVolume {
         .with_copy_within()
 }
 
+/// Stops a carry once `left` files went.
+pub(crate) struct StopsAfter(std::sync::atomic::AtomicUsize);
+
+impl StopsAfter {
+    pub(crate) fn files(left: usize) -> Self {
+        Self(std::sync::atomic::AtomicUsize::new(left))
+    }
+}
+
+impl Along for StopsAfter {
+    fn stops(&self) -> bool {
+        self.0.load(std::sync::atomic::Ordering::SeqCst) == 0
+    }
+
+    fn moved(&self, _file: &AppPath) {
+        self.0.fetch_sub(1, std::sync::atomic::Ordering::SeqCst);
+    }
+}
+
 async fn there(volume: &dyn Volume, path: &str) -> bool {
     volume.get_metadata(&app_path_buf(path)).await.is_ok()
 }
@@ -37,7 +56,7 @@ async fn a_folder_arrives_whole() {
     for volume in [InMemoryVolume::new("Disk"), object_store()] {
         let volume = holding_a_folder(volume).await;
 
-        let carried = carry(&*volume, app_path!("/d"), app_path!("/kept"), TO_THE_END).await;
+        let carried = carry(&*volume, app_path!("/d"), app_path!("/kept"), &ToTheEnd).await;
 
         assert_eq!(carried.expect("carried"), Carried::Whole);
         assert!(there(&*volume, "/kept/a.txt").await && there(&*volume, "/kept/deep/b.txt").await);
@@ -52,7 +71,7 @@ async fn a_taken_name_is_refused() {
         let volume = holding_a_folder(volume).await;
         volume.create_directory(app_path!("/kept")).await.expect("a folder");
 
-        let carried = carry(&*volume, app_path!("/d"), app_path!("/kept"), TO_THE_END).await;
+        let carried = carry(&*volume, app_path!("/d"), app_path!("/kept"), &ToTheEnd).await;
 
         assert!(matches!(carried, Err(VolumeError::AlreadyExists(_))), "{carried:?}");
         assert!(there(&*volume, "/d/a.txt").await && !there(&*volume, "/kept/a.txt").await);
@@ -63,8 +82,7 @@ async fn a_taken_name_is_refused() {
 #[tokio::test]
 async fn a_carry_cut_off_halfway_goes_home_whole() {
     let volume = holding_a_folder(object_store()).await;
-    let asked = std::sync::atomic::AtomicUsize::new(0);
-    let after_one = || asked.fetch_add(1, std::sync::atomic::Ordering::SeqCst) >= 1;
+    let after_one = StopsAfter::files(1);
     let stopped = carry(&*volume, app_path!("/d"), app_path!("/kept"), &after_one).await;
     assert!(matches!(stopped, Err(VolumeError::Cancelled(_))), "{stopped:?}");
     assert!(
@@ -72,7 +90,7 @@ async fn a_carry_cut_off_halfway_goes_home_whole() {
         "it's at both names"
     );
 
-    let back = carry_back(&*volume, app_path!("/kept"), app_path!("/d")).await;
+    let back = carry_back(&*volume, app_path!("/kept"), app_path!("/d"), &ToTheEnd).await;
 
     assert_eq!(back.expect("back"), Carried::Whole);
     assert!(there(&*volume, "/d/a.txt").await && there(&*volume, "/d/deep/b.txt").await);
@@ -83,7 +101,7 @@ async fn a_carry_cut_off_halfway_goes_home_whole() {
 #[tokio::test]
 async fn going_home_keeps_what_took_a_name() {
     let volume = holding_a_folder(object_store()).await;
-    carry(&*volume, app_path!("/d"), app_path!("/kept"), TO_THE_END)
+    carry(&*volume, app_path!("/d"), app_path!("/kept"), &ToTheEnd)
         .await
         .expect("carried");
     volume.create_directory(app_path!("/d")).await.expect("a folder");
@@ -92,7 +110,7 @@ async fn going_home_keeps_what_took_a_name() {
         .await
         .expect("a file");
 
-    let back = carry_back(&*volume, app_path!("/kept"), app_path!("/d")).await;
+    let back = carry_back(&*volume, app_path!("/kept"), app_path!("/d"), &ToTheEnd).await;
 
     assert_eq!(back.expect("back"), Carried::InPart);
     let newer = volume.get_metadata(app_path!("/d/a.txt")).await.expect("there");
@@ -110,7 +128,7 @@ async fn a_refused_rename_stays_a_refusal() {
     let disk = holding_a_folder(InMemoryVolume::new("Disk")).await;
     let volume = FaultyVolume::wrapping(disk).failing_call(FaultyOp::Rename, 1, VolumeError::NotSupported);
 
-    let carried = carry(&volume, app_path!("/d"), app_path!("/kept"), TO_THE_END).await;
+    let carried = carry(&volume, app_path!("/d"), app_path!("/kept"), &ToTheEnd).await;
 
     assert!(matches!(carried, Err(VolumeError::NotSupported)), "{carried:?}");
     assert!(there(&volume, "/d/a.txt").await && !there(&volume, "/kept").await);
@@ -125,7 +143,7 @@ async fn an_entry_kept_beside_its_name_says_what_it_is() {
         let volume = &volume;
         async move {
             let from: &AppPath = &app_path_buf(from);
-            let kept = keep_beside(volume, from, app_path!("/v1.2"), beside).await;
+            let kept = keep_beside(volume, from, app_path!("/v1.2"), beside, &ToTheEnd).await;
             kept.map(|kept| kept.wire().into_owned())
         }
     };
@@ -192,7 +210,7 @@ async fn a_file_too_big_to_rename_is_copied_then_deleted() {
         let inner = holding_a_folder(InMemoryVolume::new("Store")).await;
         let volume = BigObjects { inner, short_by };
 
-        let carried = carry(&volume, app_path!("/d/a.txt"), app_path!("/a"), TO_THE_END).await;
+        let carried = carry(&volume, app_path!("/d/a.txt"), app_path!("/a"), &ToTheEnd).await;
 
         assert_eq!(carried.is_ok(), arrives, "{carried:?}");
         assert_eq!(
