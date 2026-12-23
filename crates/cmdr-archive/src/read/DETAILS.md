@@ -400,8 +400,9 @@ every name (`name_decode.rs`, for both formats):
 - **Measured** with `chardetng` 0.1.17 on 2026-12-23. No Western name is lost to the detector: 4.9 million words alone,
   and 4.2 million tars of one to ten made-up names (words of 32 languages in Latin letters, from `wordfreq` 3.1.1 and
   Ubuntu 24.04's word lists: one language a tar, or several in one name), all that read right without it still do. How
-  often a tar of names in one encoding reads right, and in brackets how often it lists real-looking names that are wrong
-  (40,000 tars each, words from `wordfreq` and `jieba`); the rest is gibberish:
+  often a tar of names in one encoding reads right, and in brackets how often most of its names look real and are wrong,
+  because they read as Japanese, as another recognized encoding, or as UTF-8 by accident (40,000 tars each, words from
+  `wordfreq` and `jieba`); the rest is gibberish:
 
   | Encoding                | 1 name     | 2 names      | 4 names      | 10 names |
   | ----------------------- | ---------- | ------------ | ------------ | -------- |
@@ -426,16 +427,19 @@ every name (`name_decode.rs`, for both formats):
     clean Shift_JIS: rarer GBK characters, or DOS Cyrillic capitals (about a quarter of capitalized Russian words in
     IBM866 when alone, under 1% of tars of four, none of ten).
   - One or two names can still be taken for the wrong one of the recognized encodings, and so can Greek ones: the
-    "wrong" columns below. From four names on it's one in a hundred tars or fewer.
+    brackets in the table. From four names on it's under 2% of tars, from ten on hardly any.
+  - In a cabinet or a tar whose path mixes encodings (a Latin-1 folder holding files with UTF-8 names), the whole path
+    reads in the shared one.
   - Names in any other encoding (Polish, Hungarian, Turkish, Greek, and Vietnamese code pages) read as Windows-1252.
   - A short EUC-JP name can be valid UTF-8, and stays that: `表` is `C9 BD`, also `ɽ`.
 - **Two files never share a row** (`name_decode::keep_apart`). Decoding can give two names one path: a raw `\xE9` beside
   a UTF-8 `é`, or the two spellings Shift_JIS, GBK, Big5, and EUC-JP have for some characters (`€` is `80` and `A2 E3`
   in GBK; windows-1252, the Cyrillic encodings, and EUC-KR have none, checked over every byte sequence of `encoding_rs`
   0.8.44, 2026-12-23). The tree keeps one row per path, so the other file would vanish from the listing and from an
-  extract. It's numbered instead (`é (1).txt`), names that were text already keeping theirs. The same bytes twice stay
-  one row: that's a tar holding two versions of a file. Folders that decode alike merge, which loses nothing. It costs
-  nothing in an archive whose names are all UTF-8, and it holds hashes, not paths, up to the tree's own node cap.
+  extract. It's numbered instead (`é (1).txt`). A name that was text already keeps its own, unless a decoded folder has
+  its path. The same bytes twice stay one row: that's a tar holding two versions of a file. Folders that decode alike
+  merge, which loses nothing. It costs nothing in an archive whose names are all UTF-8, and it holds hashes, not paths,
+  up to the tree's own node cap.
 - **Decoding never makes a separator**: where a name reads cleanly, no character that takes a non-ASCII byte is an ASCII
   one in any of these encodings (same check). The sanitizer sees the decoded name either way, so a `\` or a `..` in it
   is judged as text.
