@@ -358,6 +358,59 @@ fn execution_plan_blocks_the_rows_that_only_lead_into_a_cycle() {
     }
 }
 
+/// ❗ Every batch of four rows there is (each wants a name of the four or a free one, and runs or
+/// not), a file with two rows among them: the plan ends, and names each row that runs and changes
+/// its name exactly once. A cycle's rows hand each other their names.
+#[test]
+fn execution_plan_gives_every_row_of_any_small_batch_one_step() {
+    let names = ["a", "b", "c", "d", "x"];
+    for sources in [["a", "b", "c", "d"], ["a", "b", "c", "a"]] {
+        for batch in 0..names.len().pow(4) * 16 {
+            let (wanted, runs) = (batch / 16, batch % 16);
+            let rows: Vec<BulkRenameRow> = sources
+                .iter()
+                .enumerate()
+                .map(|(row, from)| planning_row(from, names[wanted / names.len().pow(row as u32) % names.len()]))
+                .collect();
+            let active: Vec<bool> = (0..rows.len()).map(|row| runs >> row & 1 == 1).collect();
+
+            let mut planned = Vec::new();
+            for step in build_execution_plan(&rows, &active) {
+                match step {
+                    RenamePlanStep::Direct(row) | RenamePlanStep::CaseOnly(row) | RenamePlanStep::Blocked(row) => {
+                        planned.push(row);
+                    }
+                    RenamePlanStep::Cycle(cycle) => {
+                        for (at, row) in cycle.iter().enumerate() {
+                            let next = cycle[(at + 1) % cycle.len()];
+                            assert_eq!(rows[*row].destination, rows[next].source, "{rows:?} {active:?}");
+                        }
+                        planned.extend(cycle);
+                    }
+                }
+            }
+            planned.sort_unstable();
+            let to_run: Vec<usize> = (0..rows.len())
+                .filter(|row| active[*row] && rows[*row].source != rows[*row].destination)
+                .collect();
+            assert_eq!(planned, to_run, "{rows:?} {active:?}");
+        }
+    }
+}
+
+/// A file with two rows onto one name of a swap: which of them swaps is the first one's to have,
+/// ❌ never a hash's, so the same batch ends the same way every time.
+#[test]
+fn execution_plan_is_the_same_every_time() {
+    let rows = [planning_row("a", "b"), planning_row("a", "b"), planning_row("b", "a")];
+    for _ in 0..64 {
+        assert_eq!(
+            build_execution_plan(&rows, &[true; 3]),
+            vec![RenamePlanStep::Cycle(vec![0, 2]), RenamePlanStep::Blocked(1)]
+        );
+    }
+}
+
 #[cfg(target_os = "macos")]
 #[test]
 fn execution_plan_keeps_a_temporary_step_for_case_only_renames() {

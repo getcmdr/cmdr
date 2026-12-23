@@ -113,9 +113,12 @@ pub(super) fn build_execution_plan(rows: &[BulkRenameRow], active: &[bool]) -> V
         }
     }
 
-    let source_to_index: HashMap<String, usize> = remaining
-        .iter()
-        .map(|index| (key(&rows[*index].source), *index))
+    // Highest row first, so where two rows share a source the first of them keeps it, ❌ never
+    // whichever the set hands out last.
+    let source_to_index: HashMap<String, usize> = (0..rows.len())
+        .rev()
+        .filter(|index| remaining.contains(index))
+        .map(|index| (key(&rows[index].source), index))
         .collect();
     let mut blocked = Vec::new();
     while let Some(start) = remaining.iter().min().copied() {
