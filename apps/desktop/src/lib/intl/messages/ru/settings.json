@@ -4406,9 +4406,9 @@
   "@settings.behavior.keepRunningInBackground.label": {
     "sourceHash": "19e5dce"
   },
-  "settings.behavior.keepRunningInBackground.description": "{platform, select, macos {Передачи файлов и индексация продолжаются, а Cmdr остается в строке меню. Чтобы остановить Cmdr, выберите там «Завершить Cmdr» или нажмите ⌘Q.} windows {Передачи файлов и индексация продолжаются, а Cmdr остается в области уведомлений. Чтобы остановить Cmdr, выберите там «Выйти из Cmdr» или нажмите Ctrl+Q.} other {Передачи файлов и индексация продолжаются, а Cmdr остается в системном лотке. Чтобы остановить Cmdr, выберите там «Завершить Cmdr» или нажмите Ctrl+Q.}}",
+  "settings.behavior.keepRunningInBackground.description": "{platform, select, macos {Передачи файлов и индексация продолжаются, а Cmdr остается в строке меню. Чтобы остановить Cmdr, выберите там «Завершить Cmdr» или нажмите ⌘Q.} windows {Передачи файлов и индексация продолжаются, а Cmdr остается в области уведомлений. Чтобы остановить Cmdr, выберите там «Выйти из Cmdr».} other {Передачи файлов и индексация продолжаются, а Cmdr остается в системном лотке. Чтобы остановить Cmdr, выберите там «Завершить Cmdr».}}",
   "@settings.behavior.keepRunningInBackground.description": {
-    "sourceHash": "125ce42"
+    "sourceHash": "73af373"
   },
   "settings.behavior.keepRunningInBackground.keywords": "фон, фоновый режим, в фоне, трей, лоток, значок, не закрывать, закрыть окно, работать без окна, выход, завершить",
   "@settings.behavior.keepRunningInBackground.keywords": {

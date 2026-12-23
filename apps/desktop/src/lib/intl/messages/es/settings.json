@@ -4411,9 +4411,9 @@
   "@settings.behavior.keepRunningInBackground.label": {
     "sourceHash": "19e5dce"
   },
-  "settings.behavior.keepRunningInBackground.description": "{platform, select, macos {Las transferencias y la indexación continúan, y Cmdr se queda en la barra de menús. Para salir, elige Salir de Cmdr ahí o pulsa ⌘Q.} windows {Las transferencias y la indexación continúan, y Cmdr se queda en el área de notificación. Para salir, elige Salir de Cmdr ahí o pulsa Ctrl+Q.} other {Las transferencias y la indexación continúan, y Cmdr se queda en la bandeja del sistema. Para salir, elige Salir de Cmdr ahí o pulsa Ctrl+Q.}}",
+  "settings.behavior.keepRunningInBackground.description": "{platform, select, macos {Las transferencias y la indexación continúan, y Cmdr se queda en la barra de menús. Para salir, elige Salir de Cmdr ahí o pulsa ⌘Q.} windows {Las transferencias y la indexación continúan, y Cmdr se queda en el área de notificación. Para salir, elige Salir de Cmdr ahí.} other {Las transferencias y la indexación continúan, y Cmdr se queda en la bandeja del sistema. Para salir, elige Salir de Cmdr ahí.}}",
   "@settings.behavior.keepRunningInBackground.description": {
-    "sourceHash": "125ce42"
+    "sourceHash": "73af373"
   },
   "settings.behavior.keepRunningInBackground.keywords": "fondo, bandeja, icono, minimizar, ocultar, cerrar ventana, seguir abierto, dejar abierto, salir",
   "@settings.behavior.keepRunningInBackground.keywords": {

@@ -93,6 +93,10 @@ pub const COPY_PATH_ACCELERATOR: Accelerator = split("Cmd+Alt+C", "Ctrl+Shift+C"
 pub const SHOW_IN_FILE_MANAGER_KEY: &str = "menu.file.showInFileManager";
 pub const SHOW_IN_FILE_MANAGER_ACCELERATOR: Accelerator = split("Alt+Cmd+O", "Ctrl+Shift+E", "Ctrl+Shift+E");
 
+/// The key beside Quit in the menu bar item's own menu (a tray icon on Windows and Linux), a
+/// reminder of the app's shortcut. Nothing off macOS, where `app.quit` has no key (#2158).
+pub const TRAY_QUIT_ACCELERATOR: Accelerator = macos("Cmd+Q");
+
 /// The display-only shortcut `MENU_BAR` gives `menu_id` on `platform`, if any.
 ///
 /// The spec is the fallback answer, so it's what the desktop's `MenuState::set_item_label` composes

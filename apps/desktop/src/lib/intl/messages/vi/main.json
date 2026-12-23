@@ -287,13 +287,13 @@
   "@main.backgroundClose.title": {
     "sourceHash": "392c177"
   },
-  "main.backgroundClose.body": "{platform, select, macos {Việc truyền tệp và lập chỉ mục vẫn tiếp tục. Để mở lại Cmdr, hãy bấm vào biểu tượng của Cmdr trên thanh menu. Muốn dừng hẳn, hãy chọn Thoát Cmdr ở đó hoặc nhấn ⌘Q.} windows {Việc truyền tệp và lập chỉ mục vẫn tiếp tục. Để mở lại Cmdr, hãy bấm vào biểu tượng của Cmdr trong khu vực thông báo. Muốn dừng hẳn, hãy chọn Thoát Cmdr ở đó hoặc nhấn Ctrl+Q.} other {Việc truyền tệp và lập chỉ mục vẫn tiếp tục. Để mở lại Cmdr, hãy bấm vào biểu tượng của Cmdr trong khay hệ thống. Muốn dừng hẳn, hãy chọn Thoát Cmdr ở đó hoặc nhấn Ctrl+Q.}}",
+  "main.backgroundClose.body": "{platform, select, macos {Việc truyền tệp và lập chỉ mục vẫn tiếp tục. Để mở lại Cmdr, hãy bấm vào biểu tượng của Cmdr trên thanh menu. Muốn dừng hẳn, hãy chọn Thoát Cmdr ở đó hoặc nhấn ⌘Q.} windows {Việc truyền tệp và lập chỉ mục vẫn tiếp tục. Để mở lại Cmdr, hãy bấm vào biểu tượng của Cmdr trong khu vực thông báo. Muốn dừng hẳn, hãy chọn Thoát Cmdr ở đó.} other {Việc truyền tệp và lập chỉ mục vẫn tiếp tục. Để mở lại Cmdr, hãy bấm vào biểu tượng của Cmdr trong khay hệ thống. Muốn dừng hẳn, hãy chọn Thoát Cmdr ở đó.}}",
   "@main.backgroundClose.body": {
-    "sourceHash": "7883cc6"
+    "sourceHash": "77e1ed1"
   },
-  "main.backgroundClose.bodyAgents": "{platform, select, macos {Cmdr vẫn chạy để tác nhân có thể kết nối, còn việc truyền tệp và lập chỉ mục vẫn tiếp tục. Để mở lại Cmdr, hãy bấm vào biểu tượng của Cmdr trên thanh menu. Muốn dừng hẳn, hãy chọn Thoát Cmdr ở đó hoặc nhấn ⌘Q.} windows {Cmdr vẫn chạy để tác nhân có thể kết nối, còn việc truyền tệp và lập chỉ mục vẫn tiếp tục. Để mở lại Cmdr, hãy bấm vào biểu tượng của Cmdr trong khu vực thông báo. Muốn dừng hẳn, hãy chọn Thoát Cmdr ở đó hoặc nhấn Ctrl+Q.} other {Cmdr vẫn chạy để tác nhân có thể kết nối, còn việc truyền tệp và lập chỉ mục vẫn tiếp tục. Để mở lại Cmdr, hãy bấm vào biểu tượng của Cmdr trong khay hệ thống. Muốn dừng hẳn, hãy chọn Thoát Cmdr ở đó hoặc nhấn Ctrl+Q.}}",
+  "main.backgroundClose.bodyAgents": "{platform, select, macos {Cmdr vẫn chạy để tác nhân có thể kết nối, còn việc truyền tệp và lập chỉ mục vẫn tiếp tục. Để mở lại Cmdr, hãy bấm vào biểu tượng của Cmdr trên thanh menu. Muốn dừng hẳn, hãy chọn Thoát Cmdr ở đó hoặc nhấn ⌘Q.} windows {Cmdr vẫn chạy để tác nhân có thể kết nối, còn việc truyền tệp và lập chỉ mục vẫn tiếp tục. Để mở lại Cmdr, hãy bấm vào biểu tượng của Cmdr trong khu vực thông báo. Muốn dừng hẳn, hãy chọn Thoát Cmdr ở đó.} other {Cmdr vẫn chạy để tác nhân có thể kết nối, còn việc truyền tệp và lập chỉ mục vẫn tiếp tục. Để mở lại Cmdr, hãy bấm vào biểu tượng của Cmdr trong khay hệ thống. Muốn dừng hẳn, hãy chọn Thoát Cmdr ở đó.}}",
   "@main.backgroundClose.bodyAgents": {
-    "sourceHash": "17d4812"
+    "sourceHash": "5b78706"
   },
   "main.backgroundClose.gotIt": "Đã hiểu",
   "@main.backgroundClose.gotIt": {

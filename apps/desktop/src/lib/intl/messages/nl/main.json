@@ -287,13 +287,13 @@
   "@main.backgroundClose.title": {
     "sourceHash": "392c177"
   },
-  "main.backgroundClose.body": "{platform, select, macos {Je overdrachten en het indexeren lopen door. Klik op het symbool van Cmdr in de menubalk om Cmdr weer te openen. Kies daar ‘Stop Cmdr’ of druk op ⌘Q om Cmdr te stoppen.} windows {Je overdrachten en het indexeren lopen door. Klik op het symbool van Cmdr in het systeemvak om Cmdr weer te openen. Kies daar ‘Sluit Cmdr af’ of druk op Ctrl+Q om Cmdr af te sluiten.} other {Je overdrachten en het indexeren lopen door. Klik op het symbool van Cmdr in het systeemvak om Cmdr weer te openen. Kies daar ‘Stop Cmdr’ of druk op Ctrl+Q om Cmdr te stoppen.}}",
+  "main.backgroundClose.body": "{platform, select, macos {Je overdrachten en het indexeren lopen door. Klik op het symbool van Cmdr in de menubalk om Cmdr weer te openen. Kies daar ‘Stop Cmdr’ of druk op ⌘Q om Cmdr te stoppen.} windows {Je overdrachten en het indexeren lopen door. Klik op het symbool van Cmdr in het systeemvak om Cmdr weer te openen. Kies daar ‘Sluit Cmdr af’ om Cmdr af te sluiten.} other {Je overdrachten en het indexeren lopen door. Klik op het symbool van Cmdr in het systeemvak om Cmdr weer te openen. Kies daar ‘Stop Cmdr’ om Cmdr te stoppen.}}",
   "@main.backgroundClose.body": {
-    "sourceHash": "7883cc6"
+    "sourceHash": "77e1ed1"
   },
-  "main.backgroundClose.bodyAgents": "{platform, select, macos {Cmdr blijft actief zodat een agent erbij kan, en je overdrachten en het indexeren lopen door. Klik op het symbool van Cmdr in de menubalk om Cmdr weer te openen. Kies daar ‘Stop Cmdr’ of druk op ⌘Q om Cmdr te stoppen.} windows {Cmdr blijft actief zodat een agent erbij kan, en je overdrachten en het indexeren lopen door. Klik op het symbool van Cmdr in het systeemvak om Cmdr weer te openen. Kies daar ‘Sluit Cmdr af’ of druk op Ctrl+Q om Cmdr af te sluiten.} other {Cmdr blijft actief zodat een agent erbij kan, en je overdrachten en het indexeren lopen door. Klik op het symbool van Cmdr in het systeemvak om Cmdr weer te openen. Kies daar ‘Stop Cmdr’ of druk op Ctrl+Q om Cmdr te stoppen.}}",
+  "main.backgroundClose.bodyAgents": "{platform, select, macos {Cmdr blijft actief zodat een agent erbij kan, en je overdrachten en het indexeren lopen door. Klik op het symbool van Cmdr in de menubalk om Cmdr weer te openen. Kies daar ‘Stop Cmdr’ of druk op ⌘Q om Cmdr te stoppen.} windows {Cmdr blijft actief zodat een agent erbij kan, en je overdrachten en het indexeren lopen door. Klik op het symbool van Cmdr in het systeemvak om Cmdr weer te openen. Kies daar ‘Sluit Cmdr af’ om Cmdr af te sluiten.} other {Cmdr blijft actief zodat een agent erbij kan, en je overdrachten en het indexeren lopen door. Klik op het symbool van Cmdr in het systeemvak om Cmdr weer te openen. Kies daar ‘Stop Cmdr’ om Cmdr te stoppen.}}",
   "@main.backgroundClose.bodyAgents": {
-    "sourceHash": "17d4812"
+    "sourceHash": "5b78706"
   },
   "main.backgroundClose.gotIt": "Begrepen",
   "@main.backgroundClose.gotIt": {

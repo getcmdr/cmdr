@@ -4422,9 +4422,9 @@
   "@settings.behavior.keepRunningInBackground.label": {
     "sourceHash": "19e5dce"
   },
-  "settings.behavior.keepRunningInBackground.description": "{platform, select, macos {Übertragungen und Indizierung laufen weiter, und Cmdr bleibt in der Menüleiste. Zum Beenden wähle dort „Cmdr beenden“ oder drücke ⌘Q.} windows {Übertragungen und Indizierung laufen weiter, und Cmdr bleibt im Infobereich. Zum Beenden wähle dort „Cmdr beenden“ oder drücke Strg+Q.} other {Übertragungen und Indizierung laufen weiter, und Cmdr bleibt im Systemabschnitt der Kontrollleiste. Zum Beenden wähle dort „Cmdr beenden“ oder drücke Strg+Q.}}",
+  "settings.behavior.keepRunningInBackground.description": "{platform, select, macos {Übertragungen und Indizierung laufen weiter, und Cmdr bleibt in der Menüleiste. Zum Beenden wähle dort „Cmdr beenden“ oder drücke ⌘Q.} windows {Übertragungen und Indizierung laufen weiter, und Cmdr bleibt im Infobereich. Zum Beenden wähle dort „Cmdr beenden“.} other {Übertragungen und Indizierung laufen weiter, und Cmdr bleibt im Systemabschnitt der Kontrollleiste. Zum Beenden wähle dort „Cmdr beenden“.}}",
   "@settings.behavior.keepRunningInBackground.description": {
-    "sourceHash": "125ce42"
+    "sourceHash": "73af373"
   },
   "settings.behavior.keepRunningInBackground.keywords": "Hintergrund, Menüleiste, Infobereich, Systemabschnitt, Tray, Taskleiste, Statusleiste, Fenster schließen, weiterlaufen, offen lassen, beenden, aktiv bleiben",
   "@settings.behavior.keepRunningInBackground.keywords": {

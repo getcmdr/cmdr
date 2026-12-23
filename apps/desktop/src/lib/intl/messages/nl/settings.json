@@ -4426,9 +4426,9 @@
   "@settings.behavior.keepRunningInBackground.label": {
     "sourceHash": "19e5dce"
   },
-  "settings.behavior.keepRunningInBackground.description": "{platform, select, macos {Overdrachten en het indexeren lopen door, en Cmdr blijft in de menubalk. Kies daar ‘Stop Cmdr’ of druk op ⌘Q om Cmdr te stoppen.} windows {Overdrachten en het indexeren lopen door, en Cmdr blijft in het systeemvak. Kies daar ‘Sluit Cmdr af’ of druk op Ctrl+Q om Cmdr af te sluiten.} other {Overdrachten en het indexeren lopen door, en Cmdr blijft in het systeemvak. Kies daar ‘Stop Cmdr’ of druk op Ctrl+Q om Cmdr te stoppen.}}",
+  "settings.behavior.keepRunningInBackground.description": "{platform, select, macos {Overdrachten en het indexeren lopen door, en Cmdr blijft in de menubalk. Kies daar ‘Stop Cmdr’ of druk op ⌘Q om Cmdr te stoppen.} windows {Overdrachten en het indexeren lopen door, en Cmdr blijft in het systeemvak. Kies daar ‘Sluit Cmdr af’ om Cmdr af te sluiten.} other {Overdrachten en het indexeren lopen door, en Cmdr blijft in het systeemvak. Kies daar ‘Stop Cmdr’ om Cmdr te stoppen.}}",
   "@settings.behavior.keepRunningInBackground.description": {
-    "sourceHash": "125ce42"
+    "sourceHash": "73af373"
   },
   "settings.behavior.keepRunningInBackground.keywords": "achtergrond, menubalk, systeemvak, systeembalk, meldingsgebied, venster sluiten, blijven draaien, actief, open laten, stoppen, afsluiten",
   "@settings.behavior.keepRunningInBackground.keywords": {

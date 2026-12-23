@@ -4419,9 +4419,9 @@
   "@settings.behavior.keepRunningInBackground.label": {
     "sourceHash": "19e5dce"
   },
-  "settings.behavior.keepRunningInBackground.description": "{platform, select, macos {Överföringar och indexering fortsätter och Cmdr stannar i menyraden. Välj Avsluta där eller tryck på ⌘Q för att stänga av Cmdr helt.} windows {Överföringar och indexering fortsätter och Cmdr stannar i meddelandefältet. Välj Avsluta där eller tryck på Ctrl+Q för att stänga av Cmdr helt.} other {Överföringar och indexering fortsätter och Cmdr stannar i systembrickan. Välj Avsluta där eller tryck på Ctrl+Q för att stänga av Cmdr helt.}}",
+  "settings.behavior.keepRunningInBackground.description": "{platform, select, macos {Överföringar och indexering fortsätter och Cmdr stannar i menyraden. Välj Avsluta där eller tryck på ⌘Q för att stänga av Cmdr helt.} windows {Överföringar och indexering fortsätter och Cmdr stannar i meddelandefältet. Välj Avsluta där för att stänga av Cmdr helt.} other {Överföringar och indexering fortsätter och Cmdr stannar i systembrickan. Välj Avsluta där för att stänga av Cmdr helt.}}",
   "@settings.behavior.keepRunningInBackground.description": {
-    "sourceHash": "125ce42"
+    "sourceHash": "73af373"
   },
   "settings.behavior.keepRunningInBackground.keywords": "bakgrund, menyrad, systemfält, systembricka, meddelandefält, stäng fönster, fortsätt köra, håll öppen, igång, avsluta",
   "@settings.behavior.keepRunningInBackground.keywords": {

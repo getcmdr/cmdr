@@ -4409,9 +4409,9 @@
   "@settings.behavior.keepRunningInBackground.label": {
     "sourceHash": "19e5dce"
   },
-  "settings.behavior.keepRunningInBackground.description": "{platform, select, macos {传输和索引会继续进行，Cmdr 会留在菜单栏中。要停止它，在那里选择“退出 Cmdr”，或按 ⌘Q。} windows {传输和索引会继续进行，Cmdr 会留在通知区域中。要停止它，在那里选择“退出 Cmdr”，或按 Ctrl+Q。} other {传输和索引会继续进行，Cmdr 会留在系统托盘中。要停止它，在那里选择“退出 Cmdr”，或按 Ctrl+Q。}}",
+  "settings.behavior.keepRunningInBackground.description": "{platform, select, macos {传输和索引会继续进行，Cmdr 会留在菜单栏中。要停止它，在那里选择“退出 Cmdr”，或按 ⌘Q。} windows {传输和索引会继续进行，Cmdr 会留在通知区域中。要停止它，在那里选择“退出 Cmdr”。} other {传输和索引会继续进行，Cmdr 会留在系统托盘中。要停止它，在那里选择“退出 Cmdr”。}}",
   "@settings.behavior.keepRunningInBackground.description": {
-    "sourceHash": "125ce42"
+    "sourceHash": "73af373"
   },
   "settings.behavior.keepRunningInBackground.keywords": "托盘、常驻、驻留、不退出、保持打开、关窗口、状态栏、最小化、后台",
   "@settings.behavior.keepRunningInBackground.keywords": {

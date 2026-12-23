@@ -707,9 +707,9 @@
   "@settings.behavior.textEditorHintSeen.descriptionWithoutKey": {
     "sourceHash": "8bbbe01"
   },
-  "settings.behavior.keepRunningInBackground.description": "{platform, select, macos {Las transferencias y la indexación continúan, y Cmdr se queda en la barra de menús. Para salir, elige Salir de Cmdr ahí o presiona ⌘Q.} windows {Las transferencias y la indexación continúan, y Cmdr se queda en el área de notificación. Para salir, elige Salir de Cmdr ahí o presiona Ctrl+Q.} other {Las transferencias y la indexación continúan, y Cmdr se queda en la bandeja del sistema. Para salir, elige Salir de Cmdr ahí o presiona Ctrl+Q.}}",
+  "settings.behavior.keepRunningInBackground.description": "{platform, select, macos {Las transferencias y la indexación continúan, y Cmdr se queda en la barra de menús. Para salir, elige Salir de Cmdr ahí o presiona ⌘Q.} windows {Las transferencias y la indexación continúan, y Cmdr se queda en el área de notificación. Para salir, elige Salir de Cmdr ahí.} other {Las transferencias y la indexación continúan, y Cmdr se queda en la bandeja del sistema. Para salir, elige Salir de Cmdr ahí.}}",
   "@settings.behavior.keepRunningInBackground.description": {
-    "sourceHash": "4466d60"
+    "sourceHash": "11bbdff"
   },
   "settings.behavior.keepRunningInBackground.keywords": "fondo, bandeja, ícono, minimizar, ocultar, cerrar ventana, seguir abierto, dejar abierto, salir",
   "@settings.behavior.keepRunningInBackground.keywords": {

@@ -4409,9 +4409,9 @@
   "@settings.behavior.keepRunningInBackground.label": {
     "sourceHash": "19e5dce"
   },
-  "settings.behavior.keepRunningInBackground.description": "{platform, select, macos {Việc truyền tệp và lập chỉ mục vẫn tiếp tục, và Cmdr ở lại trên thanh menu. Muốn dừng hẳn, hãy chọn Thoát Cmdr ở đó hoặc nhấn ⌘Q.} windows {Việc truyền tệp và lập chỉ mục vẫn tiếp tục, và Cmdr ở lại trong khu vực thông báo. Muốn dừng hẳn, hãy chọn Thoát Cmdr ở đó hoặc nhấn Ctrl+Q.} other {Việc truyền tệp và lập chỉ mục vẫn tiếp tục, và Cmdr ở lại trong khay hệ thống. Muốn dừng hẳn, hãy chọn Thoát Cmdr ở đó hoặc nhấn Ctrl+Q.}}",
+  "settings.behavior.keepRunningInBackground.description": "{platform, select, macos {Việc truyền tệp và lập chỉ mục vẫn tiếp tục, và Cmdr ở lại trên thanh menu. Muốn dừng hẳn, hãy chọn Thoát Cmdr ở đó hoặc nhấn ⌘Q.} windows {Việc truyền tệp và lập chỉ mục vẫn tiếp tục, và Cmdr ở lại trong khu vực thông báo. Muốn dừng hẳn, hãy chọn Thoát Cmdr ở đó.} other {Việc truyền tệp và lập chỉ mục vẫn tiếp tục, và Cmdr ở lại trong khay hệ thống. Muốn dừng hẳn, hãy chọn Thoát Cmdr ở đó.}}",
   "@settings.behavior.keepRunningInBackground.description": {
-    "sourceHash": "125ce42"
+    "sourceHash": "73af373"
   },
   "settings.behavior.keepRunningInBackground.keywords": "nền, khay, biểu tượng, đóng cửa sổ, ẩn cửa sổ, vẫn chạy, luôn mở, thoát, chạy ngầm",
   "@settings.behavior.keepRunningInBackground.keywords": {

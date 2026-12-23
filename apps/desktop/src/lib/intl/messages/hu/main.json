@@ -287,13 +287,13 @@
   "@main.backgroundClose.title": {
     "sourceHash": "392c177"
   },
-  "main.backgroundClose.body": "{platform, select, macos {Az átvitelek és az indexelés folytatódnak. A Cmdr újbóli megnyitásához kattints az ikonjára a menüsorban. A leállításához válaszd ott a „Kilépés a Cmdrből” elemet, vagy nyomd meg a ⌘Q billentyűkombinációt.} windows {Az átvitelek és az indexelés folytatódnak. A Cmdr újbóli megnyitásához kattints az ikonjára az értesítési területen. A leállításához válaszd ott a „Kilépés a Cmdrből” elemet, vagy nyomd meg a Ctrl+Q billentyűkombinációt.} other {Az átvitelek és az indexelés folytatódnak. A Cmdr újbóli megnyitásához kattints az ikonjára a rendszertálcán. A leállításához válaszd ott a „Kilépés a Cmdrből” elemet, vagy nyomd meg a Ctrl+Q billentyűkombinációt.}}",
+  "main.backgroundClose.body": "{platform, select, macos {Az átvitelek és az indexelés folytatódnak. A Cmdr újbóli megnyitásához kattints az ikonjára a menüsorban. A leállításához válaszd ott a „Kilépés a Cmdrből” elemet, vagy nyomd meg a ⌘Q billentyűkombinációt.} windows {Az átvitelek és az indexelés folytatódnak. A Cmdr újbóli megnyitásához kattints az ikonjára az értesítési területen. A leállításához válaszd ott a „Kilépés a Cmdrből” elemet.} other {Az átvitelek és az indexelés folytatódnak. A Cmdr újbóli megnyitásához kattints az ikonjára a rendszertálcán. A leállításához válaszd ott a „Kilépés a Cmdrből” elemet.}}",
   "@main.backgroundClose.body": {
-    "sourceHash": "7883cc6"
+    "sourceHash": "77e1ed1"
   },
-  "main.backgroundClose.bodyAgents": "{platform, select, macos {A Cmdr tovább fut, hogy egy ágens elérhesse, az átvitelek és az indexelés pedig folytatódnak. A Cmdr újbóli megnyitásához kattints az ikonjára a menüsorban. A leállításához válaszd ott a „Kilépés a Cmdrből” elemet, vagy nyomd meg a ⌘Q billentyűkombinációt.} windows {A Cmdr tovább fut, hogy egy ágens elérhesse, az átvitelek és az indexelés pedig folytatódnak. A Cmdr újbóli megnyitásához kattints az ikonjára az értesítési területen. A leállításához válaszd ott a „Kilépés a Cmdrből” elemet, vagy nyomd meg a Ctrl+Q billentyűkombinációt.} other {A Cmdr tovább fut, hogy egy ágens elérhesse, az átvitelek és az indexelés pedig folytatódnak. A Cmdr újbóli megnyitásához kattints az ikonjára a rendszertálcán. A leállításához válaszd ott a „Kilépés a Cmdrből” elemet, vagy nyomd meg a Ctrl+Q billentyűkombinációt.}}",
+  "main.backgroundClose.bodyAgents": "{platform, select, macos {A Cmdr tovább fut, hogy egy ágens elérhesse, az átvitelek és az indexelés pedig folytatódnak. A Cmdr újbóli megnyitásához kattints az ikonjára a menüsorban. A leállításához válaszd ott a „Kilépés a Cmdrből” elemet, vagy nyomd meg a ⌘Q billentyűkombinációt.} windows {A Cmdr tovább fut, hogy egy ágens elérhesse, az átvitelek és az indexelés pedig folytatódnak. A Cmdr újbóli megnyitásához kattints az ikonjára az értesítési területen. A leállításához válaszd ott a „Kilépés a Cmdrből” elemet.} other {A Cmdr tovább fut, hogy egy ágens elérhesse, az átvitelek és az indexelés pedig folytatódnak. A Cmdr újbóli megnyitásához kattints az ikonjára a rendszertálcán. A leállításához válaszd ott a „Kilépés a Cmdrből” elemet.}}",
   "@main.backgroundClose.bodyAgents": {
-    "sourceHash": "17d4812"
+    "sourceHash": "5b78706"
   },
   "main.backgroundClose.gotIt": "Értem",
   "@main.backgroundClose.gotIt": {

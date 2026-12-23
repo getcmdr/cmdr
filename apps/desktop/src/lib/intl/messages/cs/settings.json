@@ -4409,9 +4409,9 @@
   "@settings.behavior.keepRunningInBackground.label": {
     "sourceHash": "19e5dce"
   },
-  "settings.behavior.keepRunningInBackground.description": "{platform, select, macos {Přenosy a indexování pokračují a Cmdr zůstane v řádku nabídek. Ukončíte ho tamtéž volbou „Ukončit Cmdr“ nebo stisknutím ⌘Q.} windows {Přenosy a indexování pokračují a Cmdr zůstane v oznamovací oblasti. Ukončíte ho tamtéž volbou „Ukončit Cmdr“ nebo stisknutím Ctrl+Q.} other {Přenosy a indexování pokračují a Cmdr zůstane v systémové liště. Ukončíte ho tamtéž volbou „Ukončit Cmdr“ nebo stisknutím Ctrl+Q.}}",
+  "settings.behavior.keepRunningInBackground.description": "{platform, select, macos {Přenosy a indexování pokračují a Cmdr zůstane v řádku nabídek. Ukončíte ho tamtéž volbou „Ukončit Cmdr“ nebo stisknutím ⌘Q.} windows {Přenosy a indexování pokračují a Cmdr zůstane v oznamovací oblasti. Ukončíte ho tamtéž volbou „Ukončit Cmdr“.} other {Přenosy a indexování pokračují a Cmdr zůstane v systémové liště. Ukončíte ho tamtéž volbou „Ukončit Cmdr“.}}",
   "@settings.behavior.keepRunningInBackground.description": {
-    "sourceHash": "125ce42"
+    "sourceHash": "73af373"
   },
   "settings.behavior.keepRunningInBackground.keywords": "pozadí, lišta, tray, ikona, zavřít okno, neukončovat, stále spuštěný, nechat zapnutý, oznamovací oblast, systémová lišta, řádek nabídek, ukončit",
   "@settings.behavior.keepRunningInBackground.keywords": {

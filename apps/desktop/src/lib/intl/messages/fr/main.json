@@ -287,13 +287,13 @@
   "@main.backgroundClose.title": {
     "sourceHash": "392c177"
   },
-  "main.backgroundClose.body": "{platform, select, macos {Vos transferts et l’indexation continuent. Pour rouvrir Cmdr, cliquez sur son icône dans la barre des menus. Pour arrêter Cmdr, choisissez-y « Quitter Cmdr » ou appuyez sur ⌘Q.} windows {Vos transferts et l’indexation continuent. Pour rouvrir Cmdr, cliquez sur son icône dans la zone de notification. Pour arrêter Cmdr, choisissez-y « Quitter Cmdr » ou appuyez sur Ctrl+Q.} other {Vos transferts et l’indexation continuent. Pour rouvrir Cmdr, cliquez sur son icône dans la barre d’état système. Pour arrêter Cmdr, choisissez-y « Quitter Cmdr » ou appuyez sur Ctrl+Q.}}",
+  "main.backgroundClose.body": "{platform, select, macos {Vos transferts et l’indexation continuent. Pour rouvrir Cmdr, cliquez sur son icône dans la barre des menus. Pour arrêter Cmdr, choisissez-y « Quitter Cmdr » ou appuyez sur ⌘Q.} windows {Vos transferts et l’indexation continuent. Pour rouvrir Cmdr, cliquez sur son icône dans la zone de notification. Pour arrêter Cmdr, choisissez-y « Quitter Cmdr ».} other {Vos transferts et l’indexation continuent. Pour rouvrir Cmdr, cliquez sur son icône dans la barre d’état système. Pour arrêter Cmdr, choisissez-y « Quitter Cmdr ».}}",
   "@main.backgroundClose.body": {
-    "sourceHash": "7883cc6"
+    "sourceHash": "77e1ed1"
   },
-  "main.backgroundClose.bodyAgents": "{platform, select, macos {Cmdr reste actif pour qu’un agent puisse le joindre, et vos transferts et l’indexation continuent. Pour rouvrir Cmdr, cliquez sur son icône dans la barre des menus. Pour arrêter Cmdr, choisissez-y « Quitter Cmdr » ou appuyez sur ⌘Q.} windows {Cmdr reste actif pour qu’un agent puisse le joindre, et vos transferts et l’indexation continuent. Pour rouvrir Cmdr, cliquez sur son icône dans la zone de notification. Pour arrêter Cmdr, choisissez-y « Quitter Cmdr » ou appuyez sur Ctrl+Q.} other {Cmdr reste actif pour qu’un agent puisse le joindre, et vos transferts et l’indexation continuent. Pour rouvrir Cmdr, cliquez sur son icône dans la barre d’état système. Pour arrêter Cmdr, choisissez-y « Quitter Cmdr » ou appuyez sur Ctrl+Q.}}",
+  "main.backgroundClose.bodyAgents": "{platform, select, macos {Cmdr reste actif pour qu’un agent puisse le joindre, et vos transferts et l’indexation continuent. Pour rouvrir Cmdr, cliquez sur son icône dans la barre des menus. Pour arrêter Cmdr, choisissez-y « Quitter Cmdr » ou appuyez sur ⌘Q.} windows {Cmdr reste actif pour qu’un agent puisse le joindre, et vos transferts et l’indexation continuent. Pour rouvrir Cmdr, cliquez sur son icône dans la zone de notification. Pour arrêter Cmdr, choisissez-y « Quitter Cmdr ».} other {Cmdr reste actif pour qu’un agent puisse le joindre, et vos transferts et l’indexation continuent. Pour rouvrir Cmdr, cliquez sur son icône dans la barre d’état système. Pour arrêter Cmdr, choisissez-y « Quitter Cmdr ».}}",
   "@main.backgroundClose.bodyAgents": {
-    "sourceHash": "17d4812"
+    "sourceHash": "5b78706"
   },
   "main.backgroundClose.gotIt": "D’accord",
   "@main.backgroundClose.gotIt": {

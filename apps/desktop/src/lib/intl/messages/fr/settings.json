@@ -4424,9 +4424,9 @@
   "@settings.behavior.keepRunningInBackground.label": {
     "sourceHash": "19e5dce"
   },
-  "settings.behavior.keepRunningInBackground.description": "{platform, select, macos {Les transferts et l’indexation continuent, et Cmdr reste dans la barre des menus. Pour arrêter Cmdr, choisissez-y « Quitter Cmdr » ou appuyez sur ⌘Q.} windows {Les transferts et l’indexation continuent, et Cmdr reste dans la zone de notification. Pour arrêter Cmdr, choisissez-y « Quitter Cmdr » ou appuyez sur Ctrl+Q.} other {Les transferts et l’indexation continuent, et Cmdr reste dans la barre d’état système. Pour arrêter Cmdr, choisissez-y « Quitter Cmdr » ou appuyez sur Ctrl+Q.}}",
+  "settings.behavior.keepRunningInBackground.description": "{platform, select, macos {Les transferts et l’indexation continuent, et Cmdr reste dans la barre des menus. Pour arrêter Cmdr, choisissez-y « Quitter Cmdr » ou appuyez sur ⌘Q.} windows {Les transferts et l’indexation continuent, et Cmdr reste dans la zone de notification. Pour arrêter Cmdr, choisissez-y « Quitter Cmdr ».} other {Les transferts et l’indexation continuent, et Cmdr reste dans la barre d’état système. Pour arrêter Cmdr, choisissez-y « Quitter Cmdr ».}}",
   "@settings.behavior.keepRunningInBackground.description": {
-    "sourceHash": "125ce42"
+    "sourceHash": "73af373"
   },
   "settings.behavior.keepRunningInBackground.keywords": "arrière-plan, tâche de fond, barre d’état, zone de notification, icône, fermer la fenêtre, rester ouvert, continuer, quitter, minimiser",
   "@settings.behavior.keepRunningInBackground.keywords": {

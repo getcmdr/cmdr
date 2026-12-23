@@ -4411,9 +4411,9 @@
   "@settings.behavior.keepRunningInBackground.label": {
     "sourceHash": "19e5dce"
   },
-  "settings.behavior.keepRunningInBackground.description": "{platform, select, macos {Az átvitelek és az indexelés folytatódnak, a Cmdr pedig a menüsorban marad. A leállításához válaszd ott a „Kilépés a Cmdrből” elemet, vagy nyomd meg a ⌘Q billentyűkombinációt.} windows {Az átvitelek és az indexelés folytatódnak, a Cmdr pedig az értesítési területen marad. A leállításához válaszd ott a „Kilépés a Cmdrből” elemet, vagy nyomd meg a Ctrl+Q billentyűkombinációt.} other {Az átvitelek és az indexelés folytatódnak, a Cmdr pedig a rendszertálcán marad. A leállításához válaszd ott a „Kilépés a Cmdrből” elemet, vagy nyomd meg a Ctrl+Q billentyűkombinációt.}}",
+  "settings.behavior.keepRunningInBackground.description": "{platform, select, macos {Az átvitelek és az indexelés folytatódnak, a Cmdr pedig a menüsorban marad. A leállításához válaszd ott a „Kilépés a Cmdrből” elemet, vagy nyomd meg a ⌘Q billentyűkombinációt.} windows {Az átvitelek és az indexelés folytatódnak, a Cmdr pedig az értesítési területen marad. A leállításához válaszd ott a „Kilépés a Cmdrből” elemet.} other {Az átvitelek és az indexelés folytatódnak, a Cmdr pedig a rendszertálcán marad. A leállításához válaszd ott a „Kilépés a Cmdrből” elemet.}}",
   "@settings.behavior.keepRunningInBackground.description": {
-    "sourceHash": "125ce42"
+    "sourceHash": "73af373"
   },
   "settings.behavior.keepRunningInBackground.keywords": "háttér, menüsor, tálca, rendszertálca, értesítési terület, ablak bezárása, futva hagyás, tovább fut, nyitva marad, kilépés",
   "@settings.behavior.keepRunningInBackground.keywords": {

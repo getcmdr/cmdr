@@ -287,13 +287,13 @@
   "@main.backgroundClose.title": {
     "sourceHash": "392c177"
   },
-  "main.backgroundClose.body": "{platform, select, macos {Přenosy a indexování pokračují. Cmdr znovu otevřete kliknutím na jeho ikonu v řádku nabídek. Ukončíte ho tamtéž volbou „Ukončit Cmdr“ nebo stisknutím ⌘Q.} windows {Přenosy a indexování pokračují. Cmdr znovu otevřete kliknutím na jeho ikonu v oznamovací oblasti. Ukončíte ho tamtéž volbou „Ukončit Cmdr“ nebo stisknutím Ctrl+Q.} other {Přenosy a indexování pokračují. Cmdr znovu otevřete kliknutím na jeho ikonu v systémové liště. Ukončíte ho tamtéž volbou „Ukončit Cmdr“ nebo stisknutím Ctrl+Q.}}",
+  "main.backgroundClose.body": "{platform, select, macos {Přenosy a indexování pokračují. Cmdr znovu otevřete kliknutím na jeho ikonu v řádku nabídek. Ukončíte ho tamtéž volbou „Ukončit Cmdr“ nebo stisknutím ⌘Q.} windows {Přenosy a indexování pokračují. Cmdr znovu otevřete kliknutím na jeho ikonu v oznamovací oblasti. Ukončíte ho tamtéž volbou „Ukončit Cmdr“.} other {Přenosy a indexování pokračují. Cmdr znovu otevřete kliknutím na jeho ikonu v systémové liště. Ukončíte ho tamtéž volbou „Ukončit Cmdr“.}}",
   "@main.backgroundClose.body": {
-    "sourceHash": "7883cc6"
+    "sourceHash": "77e1ed1"
   },
-  "main.backgroundClose.bodyAgents": "{platform, select, macos {Cmdr dál běží, aby se k němu agent mohl připojit, a přenosy a indexování pokračují. Cmdr znovu otevřete kliknutím na jeho ikonu v řádku nabídek. Ukončíte ho tamtéž volbou „Ukončit Cmdr“ nebo stisknutím ⌘Q.} windows {Cmdr dál běží, aby se k němu agent mohl připojit, a přenosy a indexování pokračují. Cmdr znovu otevřete kliknutím na jeho ikonu v oznamovací oblasti. Ukončíte ho tamtéž volbou „Ukončit Cmdr“ nebo stisknutím Ctrl+Q.} other {Cmdr dál běží, aby se k němu agent mohl připojit, a přenosy a indexování pokračují. Cmdr znovu otevřete kliknutím na jeho ikonu v systémové liště. Ukončíte ho tamtéž volbou „Ukončit Cmdr“ nebo stisknutím Ctrl+Q.}}",
+  "main.backgroundClose.bodyAgents": "{platform, select, macos {Cmdr dál běží, aby se k němu agent mohl připojit, a přenosy a indexování pokračují. Cmdr znovu otevřete kliknutím na jeho ikonu v řádku nabídek. Ukončíte ho tamtéž volbou „Ukončit Cmdr“ nebo stisknutím ⌘Q.} windows {Cmdr dál běží, aby se k němu agent mohl připojit, a přenosy a indexování pokračují. Cmdr znovu otevřete kliknutím na jeho ikonu v oznamovací oblasti. Ukončíte ho tamtéž volbou „Ukončit Cmdr“.} other {Cmdr dál běží, aby se k němu agent mohl připojit, a přenosy a indexování pokračují. Cmdr znovu otevřete kliknutím na jeho ikonu v systémové liště. Ukončíte ho tamtéž volbou „Ukončit Cmdr“.}}",
   "@main.backgroundClose.bodyAgents": {
-    "sourceHash": "17d4812"
+    "sourceHash": "5b78706"
   },
   "main.backgroundClose.gotIt": "Rozumím",
   "@main.backgroundClose.gotIt": {

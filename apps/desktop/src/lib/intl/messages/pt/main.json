@@ -287,13 +287,13 @@
   "@main.backgroundClose.title": {
     "sourceHash": "392c177"
   },
-  "main.backgroundClose.body": "{platform, select, macos {Suas transferências e a indexação continuam. Para abrir o Cmdr de novo, clique no ícone dele na barra de menus. Para encerrar, escolha “Encerrar Cmdr” ali ou pressione ⌘Q.} windows {Suas transferências e a indexação continuam. Para abrir o Cmdr de novo, clique no ícone dele na área de notificação. Para sair, escolha “Sair do Cmdr” ali ou pressione Ctrl+Q.} other {Suas transferências e a indexação continuam. Para abrir o Cmdr de novo, clique no ícone dele na bandeja do sistema. Para encerrar, escolha “Encerrar Cmdr” ali ou pressione Ctrl+Q.}}",
+  "main.backgroundClose.body": "{platform, select, macos {Suas transferências e a indexação continuam. Para abrir o Cmdr de novo, clique no ícone dele na barra de menus. Para encerrar, escolha “Encerrar Cmdr” ali ou pressione ⌘Q.} windows {Suas transferências e a indexação continuam. Para abrir o Cmdr de novo, clique no ícone dele na área de notificação. Para sair, escolha “Sair do Cmdr” ali.} other {Suas transferências e a indexação continuam. Para abrir o Cmdr de novo, clique no ícone dele na bandeja do sistema. Para encerrar, escolha “Encerrar Cmdr” ali.}}",
   "@main.backgroundClose.body": {
-    "sourceHash": "7883cc6"
+    "sourceHash": "77e1ed1"
   },
-  "main.backgroundClose.bodyAgents": "{platform, select, macos {O Cmdr segue rodando para que um agente consiga acessá-lo, e suas transferências e a indexação continuam. Para abrir o Cmdr de novo, clique no ícone dele na barra de menus. Para encerrar, escolha “Encerrar Cmdr” ali ou pressione ⌘Q.} windows {O Cmdr segue rodando para que um agente consiga acessá-lo, e suas transferências e a indexação continuam. Para abrir o Cmdr de novo, clique no ícone dele na área de notificação. Para sair, escolha “Sair do Cmdr” ali ou pressione Ctrl+Q.} other {O Cmdr segue rodando para que um agente consiga acessá-lo, e suas transferências e a indexação continuam. Para abrir o Cmdr de novo, clique no ícone dele na bandeja do sistema. Para encerrar, escolha “Encerrar Cmdr” ali ou pressione Ctrl+Q.}}",
+  "main.backgroundClose.bodyAgents": "{platform, select, macos {O Cmdr segue rodando para que um agente consiga acessá-lo, e suas transferências e a indexação continuam. Para abrir o Cmdr de novo, clique no ícone dele na barra de menus. Para encerrar, escolha “Encerrar Cmdr” ali ou pressione ⌘Q.} windows {O Cmdr segue rodando para que um agente consiga acessá-lo, e suas transferências e a indexação continuam. Para abrir o Cmdr de novo, clique no ícone dele na área de notificação. Para sair, escolha “Sair do Cmdr” ali.} other {O Cmdr segue rodando para que um agente consiga acessá-lo, e suas transferências e a indexação continuam. Para abrir o Cmdr de novo, clique no ícone dele na bandeja do sistema. Para encerrar, escolha “Encerrar Cmdr” ali.}}",
   "@main.backgroundClose.bodyAgents": {
-    "sourceHash": "17d4812"
+    "sourceHash": "5b78706"
   },
   "main.backgroundClose.gotIt": "Entendi",
   "@main.backgroundClose.gotIt": {

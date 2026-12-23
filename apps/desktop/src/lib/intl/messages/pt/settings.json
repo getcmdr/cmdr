@@ -4412,9 +4412,9 @@
   "@settings.behavior.keepRunningInBackground.label": {
     "sourceHash": "19e5dce"
   },
-  "settings.behavior.keepRunningInBackground.description": "{platform, select, macos {As transferências e a indexação continuam, e o Cmdr fica na barra de menus. Para encerrar, escolha “Encerrar Cmdr” ali ou pressione ⌘Q.} windows {As transferências e a indexação continuam, e o Cmdr fica na área de notificação. Para sair, escolha “Sair do Cmdr” ali ou pressione Ctrl+Q.} other {As transferências e a indexação continuam, e o Cmdr fica na bandeja do sistema. Para encerrar, escolha “Encerrar Cmdr” ali ou pressione Ctrl+Q.}}",
+  "settings.behavior.keepRunningInBackground.description": "{platform, select, macos {As transferências e a indexação continuam, e o Cmdr fica na barra de menus. Para encerrar, escolha “Encerrar Cmdr” ali ou pressione ⌘Q.} windows {As transferências e a indexação continuam, e o Cmdr fica na área de notificação. Para sair, escolha “Sair do Cmdr” ali.} other {As transferências e a indexação continuam, e o Cmdr fica na bandeja do sistema. Para encerrar, escolha “Encerrar Cmdr” ali.}}",
   "@settings.behavior.keepRunningInBackground.description": {
-    "sourceHash": "125ce42"
+    "sourceHash": "73af373"
   },
   "settings.behavior.keepRunningInBackground.keywords": "fundo, bandeja, área de notificação, barra de menus, fechar janela, continuar aberto, residente, minimizar, encerrar, sair",
   "@settings.behavior.keepRunningInBackground.keywords": {
