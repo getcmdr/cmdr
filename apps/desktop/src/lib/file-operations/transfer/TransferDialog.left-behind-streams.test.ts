@@ -3,7 +3,7 @@
  * store some items' extra data (#1841), and never blocks the transfer over it.
  */
 
-import { describe, expect, it, onTestFinished, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { withPlatform } from '#lib/platform/test-platform.js'
 import type { TransferConfirmPayload, TransferConfirmer } from '#lib/file-explorer/pane/dialogs/dialog-props.js'
 import {
@@ -13,6 +13,8 @@ import {
   mountDialog,
   scanCompleteCb,
 } from './test-transfer-dialog-harness'
+// ❗ After the harness, whose IPC doubles this module has to find.
+import { TIME_TO_NOTICE_MS } from './transfer-left-behind-streams.svelte.js'
 
 /** A destination on the harness's `ext` volume. */
 const EXT_DEST = '/Volumes/External/dest'
@@ -65,6 +67,15 @@ describe('whether the person was warned', () => {
   const LINE = 'ads.txt'
   let press: TransferConfirmer | null = null
 
+  // How long the line has been there is what counts, so no test leaves that to the clock: this
+  // one ticks in small steps, however long the machine takes over each.
+  beforeEach(() => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
+  })
+
   function mountMove(operationType: 'copy' | 'move' = 'move') {
     onTestFinished(withPlatform('windows'))
     const onConfirm = vi.fn<(payload: TransferConfirmPayload) => void>()
@@ -88,6 +99,12 @@ describe('whether the person was warned', () => {
     })
   }
 
+  /** The person looks at the line for as long as it takes to count. */
+  async function lineIsNoticed(): Promise<void> {
+    await lineShows()
+    await vi.advanceTimersByTimeAsync(TIME_TO_NOTICE_MS)
+  }
+
   const enter = (target: HTMLElement) =>
     target
       .querySelector('input')
@@ -103,9 +120,17 @@ describe('whether the person was warned', () => {
   it('is a yes for a move confirmed with the line on screen', async () => {
     findStreamLeftBehindMock.mockResolvedValueOnce(LINE)
     const { target, onConfirm } = mountMove()
-    await lineShows()
+    await lineIsNoticed()
     enter(target)
     expect((await confirmed(onConfirm)).warnedOfLostStreams).toBe(true)
+  })
+
+  it('is a no when Enter was on its way as the line came up', async () => {
+    findStreamLeftBehindMock.mockResolvedValueOnce(LINE)
+    const { target, onConfirm } = mountMove()
+    await lineShows()
+    enter(target)
+    expect((await confirmed(onConfirm)).warnedOfLostStreams).toBeUndefined()
   })
 
   it('is a no while the look is still running, even when it finds something a moment later', async () => {
@@ -135,7 +160,7 @@ describe('whether the person was warned', () => {
   it('is a no when a tool presses Confirm, whatever the dialog shows', async () => {
     findStreamLeftBehindMock.mockResolvedValueOnce(LINE)
     const { onConfirm } = mountMove()
-    await lineShows()
+    await lineIsNoticed()
     await press?.(undefined)
     expect((await confirmed(onConfirm)).warnedOfLostStreams).toBeUndefined()
   })
@@ -143,7 +168,7 @@ describe('whether the person was warned', () => {
   it('has nothing to say for a copy, which loses nothing', async () => {
     findStreamLeftBehindMock.mockResolvedValueOnce(LINE)
     const { target, onConfirm } = mountMove('copy')
-    await lineShows()
+    await lineIsNoticed()
     enter(target)
     expect((await confirmed(onConfirm)).warnedOfLostStreams).toBeUndefined()
   })

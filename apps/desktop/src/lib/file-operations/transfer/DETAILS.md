@@ -1192,12 +1192,14 @@ typed destination settles; a yellow line under the path box names one such item,
 loses the data. ❌ Never blocks Confirm, and ❌ never waits: a person faster than the answer hears it from the
 completion toast. It asks nothing on macOS and Linux, in rename mode, or for a compress.
 
-**A move tells the backend whether the line was on screen** (`warnedOfLostStreams`, #2325), and without that word the
-backend keeps every original that would lose something. `TransferDialog` takes `streamsLine` at the PRESS and sends the
-word only if the same warning still stands at the dispatch: a line that shows up while the confirm waits warned nobody,
-and neither did one about another drive. ❗ Everything else is "not warned", so it has no opt-out to forget: "Skip
-confirmation", a paste, a drag, an MCP `dialog_confirm` (a tool pressed, nobody read it), and a Retry (`retryPropsFrom`
-drops it). Pinned by `TransferDialog.left-behind-streams.test.ts`.
+**A move tells the backend whether the person had seen the line** (`warnedOfLostStreams`, #2325), and without that word
+the backend keeps every original that would lose something. The line counts once it has been on screen for a second
+without a break (`createNoticedLine`), in a move's own words: an Enter already on its way when the line comes up
+confirmed nothing about it. `TransferDialog` takes it at the PRESS and sends the word only if the same warning still
+stands at the dispatch: a line that shows up while the confirm waits warned nobody, and neither did one about another
+drive. ❗ Everything else is "not warned", so it has no opt-out to forget: "Skip confirmation", a paste, a drag, an MCP
+`dialog_confirm` (a tool pressed, nobody read it), and a Retry (`retryPropsFrom` drops it). Pinned by
+`TransferDialog.left-behind-streams.test.ts`.
 
 ## When the dialog can't find out
 

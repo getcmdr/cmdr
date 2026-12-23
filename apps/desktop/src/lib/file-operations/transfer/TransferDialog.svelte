@@ -18,7 +18,7 @@
     import { createTransferDestNameRules } from './transfer-dest-name-rules.svelte'
     import { formatInteger } from '#lib/intl/number-format.js'
     import { namePortabilitySummary } from './transfer-name-portability'
-    import { createTransferLeftBehindStreams } from './transfer-left-behind-streams.svelte'
+    import { createNoticedLine, createTransferLeftBehindStreams } from './transfer-left-behind-streams.svelte'
     import { conflictPolicyFromMcpName } from './conflict-policy'
     import {
         dispatchedConflictPolicy,
@@ -610,9 +610,10 @@
     } as const
     const targetRefusal = $derived(pathError || !destExists.refusal ? null : tString(REFUSAL_KEY[destExists.refusal]))
 
-    /** The line about extra data the destination can't store, as it's on screen: what the person was
-     *  told by the time they confirmed. */
+    /** The line about extra data the destination can't store, as it's on screen. */
     const streamsLine = $derived(pathError || targetRefusal ? null : leftBehindStreams.warning)
+    /** What the person was told a move loses. A copy's line says nothing about losing anything. */
+    const toldOfLoss = createNoticedLine(() => (activeOperationType === 'move' ? streamsLine : null))
 
     // Inline path warning beneath the box (red path error always wins). Copy/move:
     // "folder will be created" (backend auto-creates via `create_directory_all`),
@@ -944,9 +945,8 @@
      */
     function confirmFromUser(options: ConfirmOptions = {}) {
         if (targetRefusal) return
-        // Taken at the press: a line that shows up while the confirm waits warned nobody, and a
-        // copy's line says nothing about losing anything.
-        void handleConfirm(options, activeOperationType === 'move' ? streamsLine : null)
+        // Taken at the press: a line that shows up while the confirm waits warned nobody.
+        void handleConfirm(options, toldOfLoss.current)
     }
 
     function handleKeydown(event: KeyboardEvent) {
