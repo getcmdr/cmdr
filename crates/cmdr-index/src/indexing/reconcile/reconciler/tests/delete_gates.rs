@@ -249,6 +249,106 @@ fn a_removal_event_whose_drive_left_deletes_nothing() {
     );
 }
 
+/// A volume rooted at a folder, indexed with two files, renamed away (or not) before
+/// its events are processed: what a drive rename looks like to the watch still
+/// running on the old mount point. The filesystem stays mounted, so the presence read
+/// can't tell.
+///
+/// `events` names what the watch reports afterwards, relative to the OLD root (`""` is
+/// the root itself). Reports the names the index still holds under the root.
+fn live_events_after(volume_id: &str, rename_the_root: bool, remove: Option<&str>, events: &[&str]) -> Vec<String> {
+    let parent = non_excluded_tempdir();
+    let old_root = parent.path().join("Old");
+    std::fs::create_dir(&old_root).expect("create the volume root");
+    for name in ["one.txt", "two.txt"] {
+        std::fs::write(old_root.join(name), name).expect("write a file on the volume");
+    }
+    let space = IndexPathSpace::mount_rooted(native_text(&old_root).into_owned());
+    let (writer, _db_dir, conn) = setup_test_writer();
+    let work = VolumeWork::for_test(volume_id);
+    reconcile_subtree(&old_root, &space, &conn, &writer, &work, None).expect("index the volume");
+    writer.flush_blocking().expect("flush the first pass");
+    assert_eq!(
+        indexed_children(&conn, "/"),
+        vec!["one.txt".to_string(), "two.txt".to_string()],
+        "precondition: both files are indexed"
+    );
+
+    if let Some(name) = remove {
+        std::fs::remove_file(old_root.join(name)).expect("remove a file");
+    }
+    if rename_the_root {
+        std::fs::rename(&old_root, parent.path().join("New")).expect("rename the volume root");
+    }
+
+    let mut reconciler = EventReconciler::new_for(
+        volume_id.to_string(),
+        space,
+        work.child(crate::indexing::hold::HoldKind::LiveLoop),
+    );
+    reconciler.switch_to_live();
+    let mut origins = HashSet::new();
+    for (index, relative) in events.iter().enumerate() {
+        let (path, flags) = match *relative {
+            "" => (
+                old_root.clone(),
+                FsEventFlags {
+                    item_renamed: true,
+                    item_is_dir: true,
+                    ..Default::default()
+                },
+            ),
+            name => (old_root.join(name), removed_file_flags()),
+        };
+        reconciler.process_live_event(
+            &make_event(&native_text(&path), 7 + index as u64, flags),
+            &conn,
+            &writer,
+            &mut origins,
+        );
+    }
+    reconciler.flush_deletes(&writer);
+    writer.flush_blocking().expect("flush the batch");
+    assert_eq!(
+        deletes::outstanding(volume_id),
+        u64::from(!rename_the_root && remove.is_some()),
+        "a dropped batch was never sent, so the index owes no rebuild for it"
+    );
+
+    let names = indexed_children(&conn, "/");
+    writer.shutdown();
+    deletes::forget(volume_id);
+    names
+}
+
+/// A renamed volume keeps its index (#553): its root is gone from the path this index
+/// watches, so nothing stat'd there says anything about the files. The root's own
+/// event used to delete every row, and a file's event its row.
+#[test]
+fn a_volume_renamed_away_from_its_root_keeps_every_row() {
+    let both = vec!["one.txt".to_string(), "two.txt".to_string()];
+    assert_eq!(
+        live_events_after("gate-test-renamed-root", true, None, &[""]),
+        both,
+        "the root's own event deletes nothing"
+    );
+    assert_eq!(
+        live_events_after("gate-test-renamed-file", true, None, &["one.txt"]),
+        both,
+        "and neither does an event for a file inside"
+    );
+}
+
+/// The control: on a volume still at its root, a file that really went loses its row.
+#[test]
+fn a_removal_on_a_volume_still_at_its_root_deletes_its_row() {
+    assert_eq!(
+        live_events_after("gate-test-still-rooted", false, Some("one.txt"), &["one.txt"]),
+        vec!["two.txt".to_string()],
+        "a real removal is still a delete"
+    );
+}
+
 /// What makes a listing whole, decided on the ERRNO and ❌ never on a message.
 ///
 /// A child that vanished between `readdir` and `stat` is genuinely absent, so the
