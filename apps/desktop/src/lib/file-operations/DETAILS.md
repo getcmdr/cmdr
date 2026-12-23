@@ -211,6 +211,10 @@ catalog keys.
   and the percentage until a real total lands — the same answer `hasBytesRow` gives the size axis, and the same one the
   corner chip gives a scanning operation. Both callers gate the whole readout on the phase anyway; this is here so a
   third surface that forgets can't invent "(0%)" over an operation that's moving.
+- **100% means finished.** Both bars, and their percentages, stop at 99% while bytes OR files are left
+  (`progress-readout.ts::shownFraction`): one big file landing early leaves 99.8% of the bytes done with most of the
+  files to come, and rounding that to a full bar reads as finished or stuck. The corner chip measures through the same
+  function. The dialog's done view passes `finished`, which lifts the cap: a skipped file can stay uncounted for good.
 - **A size estimate shows the bytes WRITTEN, and says it's an estimate.** A transfer holding a file whose length shows
   only at its end (a single `.gz`) carries `sizeEstimate` on its progress: the bar and the time left then run on the
   compressed bytes read (`bytesDone` / `bytesTotal`), and the size cell shows `sizeEstimate.bytesWritten` against its

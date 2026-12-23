@@ -786,6 +786,7 @@
                     filesDone={done.event.filesProcessed}
                     filesTotal={Math.max(filesTotal, done.event.filesProcessed)}
                     countKind={progressCountKind(opKind, phase)}
+                    finished
                 />
             </div>
             <TransferDoneSummary event={done.event} elapsedMs={done.elapsedMs} />

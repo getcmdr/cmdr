@@ -33,8 +33,9 @@
     import { sizeDisplayText } from '#lib/ui/size-display.js'
     import Trans from '#lib/intl/Trans.svelte'
     import { tString } from '#lib/intl/messages.svelte.js'
-    import { calculatePercentage, formatNumber } from '#lib/file-explorer/selection/selection-info-utils.js'
+    import { formatNumber } from '#lib/file-explorer/selection/selection-info-utils.js'
     import { formatDuration, formatFilesPerSecond, seconds, type Seconds } from '#lib/units/index.js'
+    import { isAllWorkDone, shownFraction } from './progress-readout'
     import type { StallNotice, TransferWaitLine } from './transfer/transfer-stall'
     import type { SizeEstimate } from '#lib/ipc/bindings.js'
 
@@ -71,6 +72,9 @@
         sizeEstimate?: SizeEstimate | null
         /** The count row's noun: trash moves items, everything else files. */
         countKind?: 'files' | 'items'
+        /** The operation is over, so no bar holds back at 99% for work that's
+         *  left: a file it skipped can stay uncounted for good. */
+        finished?: boolean
         /** `compact` is a Transfers-window row, `comfortable` the dialog. */
         density?: 'comfortable' | 'compact'
     }
@@ -88,14 +92,18 @@
         outgrewTotals = false,
         sizeEstimate = null,
         countKind = 'files',
+        finished = false,
         density = 'comfortable',
     }: Props = $props()
 
     const isCompact = $derived(density === 'compact')
 
     const hasBytesRow = $derived(bytesTotal > 0)
-    const bytePercent = $derived(calculatePercentage(bytesDone, bytesTotal))
-    const filePercent = $derived(calculatePercentage(filesDone, filesTotal))
+    /** Each bar's fill, which its percentage rounds from, so the two can't disagree. Both
+     *  stop at 99% while bytes OR files are left (`shownFraction`). */
+    const allDone = $derived(finished || isAllWorkDone({ bytesDone, bytesTotal, filesDone, filesTotal }))
+    const byteFraction = $derived(shownFraction({ done: bytesDone, total: bytesTotal, allDone }))
+    const fileFraction = $derived(shownFraction({ done: filesDone, total: filesTotal, allDone }))
 
     /** Whether the count bar has a denominator to measure against.
      *
@@ -206,7 +214,7 @@
     {#if hasBytesRow}
         <span class="bar-label">{tString('fileOperations.transferProgress.progressBytes')}</span>
         <ProgressBar
-            value={bytesDone / bytesTotal}
+            value={byteFraction}
             size={isCompact ? 'sm' : 'md'}
             ariaLabel={tString('fileOperations.transferProgress.sizeProgressAria')}
             ariaValuetext={sizeValueText}
@@ -223,7 +231,7 @@
         {:else}
             <span class="amount"><Size bytes={shownDone} rounded /> / <Size bytes={shownTotal} rounded /></span>
         {/if}
-        <span class="percent">({formatNumber(bytePercent)}%)</span>
+        <span class="percent">({formatNumber(Math.round(byteFraction * 100))}%)</span>
         <span class="rate">
             {#if byteRate !== null}<Trans key="fileOperations.shared.byteRate" snippets={{ size: byteRateSize }} />{/if}
         </span>
@@ -237,13 +245,13 @@
          five-column grid holds its shape and nothing shifts when one lands. -->
     {#if hasCountFraction}
         <ProgressBar
-            value={filesDone / filesTotal}
+            value={fileFraction}
             size={isCompact ? 'sm' : 'md'}
             ariaLabel={tString('fileOperations.transferProgress.fileProgressAria')}
             ariaValuetext={countValueText}
         />
         <span class="amount">{formatNumber(filesDone)} / {formatNumber(filesTotal)}</span>
-        <span class="percent">({formatNumber(filePercent)}%)</span>
+        <span class="percent">({formatNumber(Math.round(fileFraction * 100))}%)</span>
     {:else}
         <span></span>
         <span class="amount">{formatNumber(filesDone)}</span>

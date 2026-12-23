@@ -128,6 +128,29 @@ export function progressCountKind(kind: OpKind, phase: WriteOperationPhase | nul
   return kind === 'move' && phase === 'deleting' ? 'items' : 'files'
 }
 
+/** What a bar tops out at while work is left. The Dock and taskbar bar holds the same line (`shell_progress/aggregate.rs`). */
+const UNFINISHED_FRACTION_CAP = 0.99
+
+/** Whether every byte and every file counted is done. An axis with no total has nothing to wait for. */
+export function isAllWorkDone(work: {
+  bytesDone: number
+  bytesTotal: number
+  filesDone: number
+  filesTotal: number
+}): boolean {
+  return work.bytesDone >= work.bytesTotal && work.filesDone >= work.filesTotal
+}
+
+/**
+ * How full a progress bar is, 0–1, and what its percentage rounds from. Full means finished: while
+ * work is left it stops at 99%, since one big file landing early can leave 99.8% (or all) of the
+ * bytes done with most of the files to come, and a full bar would read as finished or stuck.
+ */
+export function shownFraction({ done, total, allDone }: { done: number; total: number; allDone: boolean }): number {
+  if (total <= 0) return 0
+  return Math.min(allDone ? 1 : UNFINISHED_FRACTION_CAP, Math.max(0, done / total))
+}
+
 /**
  * Share of the gap to the latest backend value that the display ETA closes per
  * tick. Real changes still propagate fast (progress ticks land every ~200 ms,
