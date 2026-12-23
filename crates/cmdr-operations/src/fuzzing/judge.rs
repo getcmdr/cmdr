@@ -43,7 +43,7 @@ pub(crate) fn leniency(world: &World, sides: &Sides) -> Leniency {
 /// The terminal event a step's operation emitted.
 #[derive(Clone, Debug)]
 pub(crate) enum Terminal {
-    Complete(WriteCompleteEvent),
+    Complete(Box<WriteCompleteEvent>),
     Cancelled(WriteCancelledEvent),
     Failed(WriteErrorEvent),
 }

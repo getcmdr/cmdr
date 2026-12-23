@@ -147,10 +147,7 @@ export function planCompletionToasts(
   const refused = composeTrashRefusedToast(input.refused)
   const durability = composeDurabilityUnconfirmedToast(input.durabilityUnconfirmed)
   const outOfReach = composeOutOfReachToast(input.operationType, input.outOfReach)
-  const { filesProcessed, filesSkipped } = countsWithinReach(input)
-  const allSkipped = filesSkipped > 0 && filesSkipped === filesProcessed
-  const warns = refused !== null || durability !== null || outOfReach !== null
-  const level: NonErrorToastLevel = warns ? 'warn' : allSkipped ? 'info' : 'success'
+  const level = completionLevel(input, refused !== null || durability !== null || outOfReach !== null)
   const kept = composeKeptOriginalsToast(input)
   const saysOnlyCounts = !completionToastCarriesMore(input)
   const quiet =
@@ -159,8 +156,7 @@ export function planCompletionToasts(
       level === 'success' &&
       saysOnlyCounts &&
       attributeSkipSentences(input.attributeSkips).length === 0) ||
-    nothingWent(input, kept) ||
-    (outOfReach !== null && filesProcessed === 0)
+    nothingWent(input, kept, outOfReach)
   return {
     message: quiet ? null : composeTransferCompleteToast(input),
     level,
@@ -184,12 +180,28 @@ function composeKeptOriginalsToast(
   return sentences.length > 0 ? joinSentences(sentences) : null
 }
 
-/** Whether the count would be a zero another toast explains: every item stayed, or was already gone. */
+/** `warn` beside a warning of its own, `info` when every item was skipped, else `success`. */
+function completionLevel(
+  input: Pick<TransferCompleteToastInput, 'filesProcessed' | 'filesSkipped' | 'outOfReach'>,
+  warns: boolean,
+): NonErrorToastLevel {
+  if (warns) return 'warn'
+  const { filesProcessed, filesSkipped } = countsWithinReach(input)
+  return filesSkipped > 0 && filesSkipped === filesProcessed ? 'info' : 'success'
+}
+
+/** Whether the count would be a zero another toast explains: every item stayed, was out of reach,
+ *  or was already gone. */
 function nothingWent(
-  input: Pick<TransferCompleteToastInput, 'filesProcessed' | 'alreadyGone'>,
+  input: Pick<TransferCompleteToastInput, 'filesProcessed' | 'filesSkipped' | 'alreadyGone' | 'outOfReach'>,
   kept: string | null,
+  outOfReach: string | null,
 ): boolean {
-  return (kept !== null && input.filesProcessed === 0) || everyItemWasAlreadyGone(input.alreadyGone)
+  return (
+    (kept !== null && input.filesProcessed === 0) ||
+    (outOfReach !== null && countsWithinReach(input).filesProcessed === 0) ||
+    everyItemWasAlreadyGone(input.alreadyGone)
+  )
 }
 
 /** A delete or trash that found every one of its items already gone: nothing left for it to do. */

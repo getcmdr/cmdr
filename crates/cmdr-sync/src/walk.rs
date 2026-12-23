@@ -34,7 +34,6 @@
 //! Why each choice: `DETAILS.md` § "The walk".
 
 use std::collections::VecDeque;
-use std::ffi::OsStr;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
@@ -278,7 +277,7 @@ impl<'a> SideWalk<'a> {
             };
             // A mounted share can list two items under one name, or one its own lookup misses: no
             // act on that row would meet the item (`cmdr_fs::listed_once`).
-            let no_path = on_disk && (listed.repeats(OsStr::new(&*entry.name.wire())) || is_unstatted(&entry));
+            let no_path = on_disk && (listed.repeats_text(&entry.name.wire()) || is_unstatted(&entry));
             let (node, listed_node) = sync_node(entry);
             if no_path {
                 unreached.push(nodes.len());

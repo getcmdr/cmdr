@@ -109,19 +109,6 @@ impl Walk {
         &self.unreached
     }
 
-    /// `level` without the rows whose path is an earlier row's.
-    fn each_path_once(&mut self, mut level: Vec<Result<WalkEntry, WalkError>>) -> Vec<Result<WalkEntry, WalkError>> {
-        let mut rows = ListedOnce::default();
-        level.retain(|row| match row {
-            Ok(entry) if rows.repeats(entry.file_name()) => {
-                self.unreached.push(entry.path.clone());
-                false
-            }
-            _ => true,
-        });
-        level
-    }
-
     #[cfg(all(unix, test))]
     pub(super) fn opening_with(mut self, open: Opener) -> Self {
         self.open = open;
@@ -155,7 +142,8 @@ impl Walk {
         }
     }
 
-    /// Reads `dir` whole. Its stream closes before this returns, a refused close logged.
+    /// Reads `dir` whole, each path once ([`Self::unreached`] keeps the rest). Its stream closes
+    /// before this returns, a refused close logged.
     fn read_level(&mut self, dir: &Path, depth: usize) -> Result<Vec<Result<WalkEntry, WalkError>>, WalkError> {
         if let Some(level) = self.level_with_sizes(dir, depth) {
             return Ok(level);
@@ -167,7 +155,14 @@ impl Walk {
         })?;
         let child_depth = depth + 1;
         let mut out = Vec::new();
+        let mut rows = ListedOnce::default();
         for item in listing {
+            if let Ok(entry) = &item
+                && rows.repeats(entry.file_name_ref())
+            {
+                self.unreached.push(entry.path());
+                continue;
+            }
             out.push(match item {
                 Ok(entry) => match entry.file_type() {
                     Ok(file_type) => Ok(WalkEntry {
@@ -210,18 +205,25 @@ impl Walk {
                 return None;
             }
         };
-        let level = entries.into_iter().map(|entry| {
+        let mut rows = ListedOnce::default();
+        let mut level = Vec::with_capacity(entries.len());
+        for entry in entries {
+            let path = dir.join(&entry.name);
+            if rows.repeats(&entry.name) {
+                self.unreached.push(path);
+                continue;
+            }
             let file_type = FileType(entry.kind);
-            Ok(WalkEntry {
-                path: dir.join(entry.name),
+            level.push(Ok(WalkEntry {
+                path,
                 depth: depth + 1,
                 file_type,
                 followed: false,
                 path_is_symlink: file_type.is_symlink(),
                 listed: Some(entry.node),
-            })
-        });
-        Some(level.collect())
+            }));
+        }
+        Some(level)
     }
 
     /// Notes `entry` for descent when it's a folder the depth limit lets in.
@@ -250,10 +252,7 @@ impl Iterator for Walk {
             }
             if let Some((dir, depth)) = self.pending.take() {
                 match self.read_level(&dir, depth) {
-                    Ok(level) => {
-                        let level = self.each_path_once(level);
-                        self.stack.push(level.into_iter());
-                    }
+                    Ok(level) => self.stack.push(level.into_iter()),
                     Err(e) if depth > 0 && e.source.kind() == io::ErrorKind::NotFound && is_listed(&dir) => {
                         self.unreached.push(dir);
                     }

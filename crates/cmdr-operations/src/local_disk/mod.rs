@@ -238,9 +238,9 @@ pub(crate) fn first_out_of_reach(
     }
 }
 
-/// The non-ASCII names a folder lists (`cmdr_local::ListedNames`).
+/// The non-ASCII names a folder lists.
 #[cfg(not(target_family = "wasm"))]
-pub(crate) use cmdr_local::ListedNames;
+pub(crate) use cmdr_local::TwinNames as ListedNames;
 
 /// No local disk, so no listing of one.
 #[cfg(target_family = "wasm")]
