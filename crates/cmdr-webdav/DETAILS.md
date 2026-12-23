@@ -528,6 +528,17 @@ remove (verified on Nextcloud 35, a share with permissions 5, `curl`, 2026-12-23
 its trash would keep both files. ❗ The same rights on any other server are refused as `PermissionDenied`, and do leave
 the two empty temps.
 
+**A no-clobber MOVE looks first, and doesn't ask** (`refuse_if_taken`, for `rename(force = false)` and a folder going
+back in `delete_aside.rs`). `Overwrite: F` still goes out and still decides, but a server that ignores it would replace
+what's at the name, a whole folder included, and a copy's conflict check may be hours old by its landing. So a
+`Depth: 0` PROPFIND goes out beside the source's own: one request more per MOVE, no round trip more. None where the
+refusal is known (a Nextcloud, a folder that showed it to a new file), and none for a name that differs from the source
+by case alone, which may be the source itself. What's left on a server that ignores the header is the one round trip
+between that look and the MOVE.
+
+**Rejected: asking the question there too.** It would put two scratch files in every folder a copy, move, or rename
+touches, on servers that behave, and a no would have to refuse every upload to a server that takes them today.
+
 **Rejected**: proving `If-None-Match` the same way and keeping the direct PUT where it holds. A PUT that dies half-way
 would leave a partial at the person's name, with nothing to say whose it is.
 

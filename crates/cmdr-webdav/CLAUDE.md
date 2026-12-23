@@ -37,8 +37,8 @@ The WebDAV backend: a `Volume` over one `reqwest` client and one account, shaped
   cookies".
 - ❗ **Redirects are off**: a followed MOVE would resend `Destination` elsewhere.
 - ❗ **The engine owns staging**: only `CreateNew` stages here.
-- ❌ **No PUT to a user's name on `If-None-Match`'s word**: nginx replaces the file. DETAILS § "A new file never
-  replaces one".
+- ❌ **Neither `If-None-Match` nor `Overwrite: F` counts unproven**: nginx's PUT replaces the file. DETAILS § "A new
+  file never replaces one".
 - ❗ **A PUT whose byte count disagrees with its `Content-Length` fails and removes its target**: hyper truncates.
   `fetched` guards the size, `handed` drives progress; ❌ never collapse them.
 - ❗ **A PUT of unknown length: its 2xx proves nothing** (ask the stored length back), and a failing source CUTS the

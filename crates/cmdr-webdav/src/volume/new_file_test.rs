@@ -190,6 +190,71 @@ async fn a_forbidden_move_is_no_permission_and_isnt_remembered() {
     volume.create_file(&path, b"ours").await.expect("allowed by now");
 }
 
+/// ❗ The same loss by a rename, a move, or a copy's landing: a server that ignores
+/// `Overwrite: F` would replace the file, or the whole folder, at a taken name.
+#[tokio::test]
+async fn a_rename_onto_a_taken_name_is_refused_where_overwrite_is_ignored() {
+    let (server, volume) = like_nginx().await;
+    server.ignore_overwrite();
+    server.put_file("ours.txt", b"ours");
+    server.put_file("notes.txt", b"theirs");
+    server.put_node("our folder", true);
+    server.put_node("album", true);
+    server.put_file("album/a.jpg", b"theirs");
+
+    for (from, to) in [
+        ("ours.txt", "notes.txt"),
+        ("ours.txt", "album"),
+        ("our folder", "album"),
+    ] {
+        let renamed = volume
+            .rename(&in_tree(&volume, from), &in_tree(&volume, to), false)
+            .await;
+        assert!(
+            matches!(renamed, Err(VolumeError::AlreadyExists(_))),
+            "{from} onto {to}: got {renamed:?}"
+        );
+    }
+    volume
+        .rename(&in_tree(&volume, "ours.txt"), &in_tree(&volume, "free.txt"), false)
+        .await
+        .expect("a free name");
+
+    assert_eq!(server.file("notes.txt").as_deref(), Some(b"theirs".as_slice()));
+    assert_eq!(server.file("album/a.jpg").as_deref(), Some(b"theirs".as_slice()));
+    assert_eq!(server.file("free.txt").as_deref(), Some(b"ours".as_slice()));
+}
+
+/// What that look costs: one request beside the source's own, and nothing where the
+/// server's refusal is known.
+#[tokio::test]
+async fn a_rename_looks_first_only_where_the_server_hasnt_shown_its_refusal() {
+    let (server, volume) = like_nginx().await;
+    server.put_file("a.txt", b"a");
+    let rename = async |from: &str, to: &str| {
+        let before = server.methods().len();
+        volume
+            .rename(&in_tree(&volume, from), &in_tree(&volume, to), false)
+            .await
+            .expect("a free name");
+        let sent = server.methods().split_off(before);
+        // What follows the MOVE is the listing patch's.
+        sent.into_iter().take_while(|method| method != "MOVE").count()
+    };
+
+    assert_eq!(rename("a.txt", "b.txt").await, 2, "the source, and the name");
+    assert_eq!(
+        rename("b.txt", "B.txt").await,
+        1,
+        "a name that may be the source itself is the server's to judge"
+    );
+    volume
+        .create_file(&in_tree(&volume, "new.txt"), b"")
+        .await
+        .expect("which asks about `Overwrite`");
+    assert_eq!(rename("B.txt", "c.txt").await, 1, "the source alone");
+}
+
 /// A name that can't be looked up isn't free.
 #[tokio::test]
 async fn a_name_the_server_wont_answer_for_is_left_alone() {

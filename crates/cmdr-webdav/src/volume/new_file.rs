@@ -133,6 +133,13 @@ impl WebdavVolume {
         }
     }
 
+    /// Whether a MOVE under `Overwrite: F` is known to leave a taken name alone in
+    /// `remote`'s folder. ❌ Never asks: a plain "not shown yet" is `false`.
+    pub(super) fn is_known_to_refuse_a_taken_name(&self, remote: &str) -> bool {
+        let (folder, _) = split(remote);
+        self.keeps_dates() || self.inner.overwrite_guards.shown_in(folder) == Some(true)
+    }
+
     /// Gives the uploaded `temp` the name `remote`, unless something holds it by
     /// now. ❗ A refusal takes only the temp away.
     pub(super) async fn land_new(

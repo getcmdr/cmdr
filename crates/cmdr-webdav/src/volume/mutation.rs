@@ -3,7 +3,7 @@
 //!
 //! A taken name is the SERVER's to refuse, ❌ never only a check of ours: `MKCOL`
 //! and `Overwrite: F` are judged where the write happens, and a stat-then-write
-//! leaves a window.
+//! leaves a window. ❗ Some servers get either wrong, so both look first too.
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use std::sync::Arc;
@@ -11,6 +11,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::log_private::LogPrivate;
+use cmdr_fs::name_fold::fold_name;
 use cmdr_fs::os_error::OsErrorClass;
 use cmdr_fs::pluralize::pluralize_with;
 use cmdr_fs::volume::host::listings::ListingHost;
@@ -127,7 +128,8 @@ impl WebdavVolume {
     }
 
     /// One MOVE. `Overwrite: F` unless forced, so the server refuses an
-    /// occupied destination atomically (412 → `AlreadyExists`).
+    /// occupied destination atomically (412 → `AlreadyExists`), after a look of
+    /// ours for a server that doesn't ([`Self::refuse_if_taken`]).
     ///
     /// ❗ A forced MOVE deletes a destination collection, tree and all, before
     /// it moves anything (RFC 4918 § 9.9.3), so one that holds something is
@@ -139,7 +141,17 @@ impl WebdavVolume {
         let remote_from = self.to_remote_path(from)?;
         let remote_to = self.to_remote_path(to)?;
         let client = self.clone_client().await?;
-        let is_collection = self.stat(&client, &remote_from).await?.is_collection;
+        // ❗ Beside the source's own stat, so the look costs a request and no wait. The
+        // name may be the source itself under another case, which is the server's to judge.
+        let look = async {
+            if force || fold_name(&remote_from) == fold_name(&remote_to) {
+                return Ok(());
+            }
+            self.refuse_if_taken(&client, &remote_to).await
+        };
+        let (source, free) = tokio::join!(self.stat(&client, &remote_from), look);
+        let is_collection = source?.is_collection;
+        free?;
         let mut onto_a_folder = false;
         if force && remote_from != remote_to {
             match self.propfind(&client, &remote_to, false, Depth::One).await {
@@ -174,6 +186,18 @@ impl WebdavVolume {
         };
         self.send(&client, request, &remote_to, attempted).await?;
         patch_renamed(self, from, to).await;
+        Ok(())
+    }
+
+    /// `AlreadyExists` when something holds `remote`, right before a MOVE that may not
+    /// replace it. ❗ For a server that ignores `Overwrite: F`: there the MOVE replaces
+    /// what's at the name, a whole folder included, and a copy's own conflict check may
+    /// be hours old by its landing. No look where the server is known to refuse. One
+    /// that can't tell leaves it to the MOVE, as before.
+    pub(super) async fn refuse_if_taken(&self, client: &WebdavClient, remote: &str) -> Result<(), VolumeError> {
+        if !self.is_known_to_refuse_a_taken_name(remote) && self.stat(client, remote).await.is_ok() {
+            return Err(VolumeError::AlreadyExists(remote.to_string()));
+        }
         Ok(())
     }
 }

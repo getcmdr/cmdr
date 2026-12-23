@@ -98,8 +98,9 @@ async fn webdav_integration_a_new_folder_on_a_taken_name_changes_nothing() {
     clean_deep(remote.as_ref(), &dir).await;
 }
 
-/// ❗ The server answers the landing `MOVE` with 501, after someone else saved a file
-/// at the name: the copy used to go again straight onto that name, and replace it.
+/// ❗ A server that answers the landing `MOVE` with 501, and someone else saving a file
+/// at the name meanwhile: the copy used to go again straight onto that name, and
+/// replace it.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 #[ignore = "needs the WebDAV fixture stack: apps/desktop/test/webdav-servers/start.sh (webdav-fixture)"]
 async fn webdav_integration_a_copy_that_cant_move_never_replaces_a_file_saved_meanwhile() {
@@ -116,6 +117,7 @@ async fn webdav_integration_a_copy_that_cant_move_never_replaces_a_file_saved_me
     let direct = connect(WebdavFixture::Stock).await;
     let theirs_at = cmdr_operations::testing::std_view(direct.root()).join(dir.file_name().expect("a name"));
 
+    // ❗ In this order: the premise below reads the proxy's running count.
     for someone_saves in [true, false] {
         let source = gated_upload(self_describing_bytes(STAGED_ON_EVERY_BACKEND, "ours")).await;
         let running = start_copy(
@@ -141,7 +143,13 @@ async fn webdav_integration_a_copy_that_cant_move_never_replaces_a_file_saved_me
         source.gate.add_permits(10_000);
         running.settle().await;
 
-        assert!(proxy.refused() >= 1, "the premise: the landing was refused");
+        // A name taken by then stops the landing before its `MOVE`; the race after the
+        // 501 is `copy_landing_race_tests.rs`'s, where it can be timed.
+        assert_eq!(
+            proxy.refused() >= 1,
+            !someone_saves,
+            "the premise: the landing was refused"
+        );
         {
             let errors = running.events.errors.lock_ignore_poison();
             let error = &errors.first().expect("the copy says it couldn't place the file").error;

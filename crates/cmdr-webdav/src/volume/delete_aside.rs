@@ -179,7 +179,8 @@ impl WebdavVolume {
     }
 
     /// A MOVE of `from` (with whether it's a collection) that never replaces
-    /// anything (`Overwrite: F`), its refusal judged against `named`.
+    /// anything (`Overwrite: F`), its refusal judged against `named`. ❗ Onto a name
+    /// others know too, it looks first (`refuse_if_taken`); a fresh aside's needs none.
     async fn move_without_replacing(
         &self,
         client: &WebdavClient,
@@ -187,6 +188,9 @@ impl WebdavVolume {
         to: &str,
         (named, attempted): (&str, Attempted),
     ) -> Result<(), VolumeError> {
+        if attempted == Attempted::MovingToAFreeName {
+            self.refuse_if_taken(client, to).await?;
+        }
         let request = client
             .request(method("MOVE"), client.url_for(from, collection))
             .header("Destination", client.url_for(to, collection).as_str())
