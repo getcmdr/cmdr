@@ -30,8 +30,8 @@ use crate::reversibility::TransferShape;
 use crate::transfer::volume::{ListedName, listed_path};
 use crate::types::{ClashAnswer, SKIP_LIST_CAP, SkipCause, SkippedItem, SkippedItems, StartAnswers};
 
-/// What an agent's move would leave where it is, as far as a bounded look could tell.
-// DEFAULT-OK: ❌ no `Default`: "nothing stays" is a claim, made by name ([`LeftBehind::nothing`]).
+/// What an agent's move would leave where it is, as far as a bounded look could tell. ❌ No
+/// `Default`: "nothing stays" is a claim, made by name ([`LeftBehind::nothing`]).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LeftBehind {
     /// The entries that stay, by path (the first of them named, all of them counted): a private
@@ -69,7 +69,6 @@ pub(crate) struct WalkLimits {
     pub(crate) time: Duration,
 }
 
-// DEFAULT-OK: the production limits, one place for both.
 impl Default for WalkLimits {
     fn default() -> Self {
         Self {
