@@ -2946,13 +2946,18 @@ a unit whose every holding copy is one the copy would leave out is held back who
 folder a now-broken link used to lead to may be the only copy left of it (`run_removal.rs::replacements_held_back`,
 asking `link_carry.rs::copy_would_land_nothing`, whose walk of a folder ends at the first file). **So is one whose copy
 is a link back up its own path** (`NoContent`), where the link would be followed: it would land everything around it
-once more. **A file or link that can't be READ ends the run there, before any delete** (a loop, no permission, a server
-that's out past the wait), because its copy would stop the run with the old entry already gone. Pinned by
-`src/synchronize/broken_link_tests.rs`. ❗ One open per unit, the first thing that lands: a later file of the same unit
-that can't be read still stops the run after the deletes. After the deletes, the run reads each unit's place once: a
-copy into a unit whose place isn't empty (a removal held back, a folder kept) is skipped as held back (`TargetChanged`)
-and counted in the run's `files_skipped`, ❌ never run into the file still there (the copy engine would fail the part on
-the file in its way).
+once more. **And one whose copy leads to what the removal takes** (`NoContent`): the entry itself, something in it, or,
+for a link the copy follows, a folder holding it (`photos` moved to a backup drive with a link left behind, then
+mirrored there: the only copy went, and a link to nothing took its place). Both ends are compared where they really are
+(`Volume::resolved_path`, folded names), where the two sides' paths share a namespace
+(`link_carry.rs::share_one_namespace`). **Not covered**: two sides on one server whose backend answers no
+`resolved_path` (an NFS export, a direct SMB connection with no mount on this machine). **A file or link that can't be
+READ ends the run there, before any delete** (a loop, no permission, a server that's out past the wait), because its
+copy would stop the run with the old entry already gone. Pinned by `src/synchronize/broken_link_tests.rs`. ❗ One open
+per unit, the first thing that lands: a later file of the same unit that can't be read still stops the run after the
+deletes. After the deletes, the run reads each unit's place once: a copy into a unit whose place isn't empty (a removal
+held back, a folder kept) is skipped as held back (`TargetChanged`) and counted in the run's `files_skipped`, ❌ never
+run into the file still there (the copy engine would fail the part on the file in its way).
 
 **The per-item re-check, right before each item acts.** A delete's item against its expectation (gone already is `Done`,
 `source_removed: true`, as `delete/already_gone.rs` answers; changed is `Skipped(TargetChanged)`). A copy's source

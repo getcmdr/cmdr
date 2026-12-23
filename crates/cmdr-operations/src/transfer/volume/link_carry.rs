@@ -31,6 +31,7 @@ use super::listed_name::{ListedName, listed_path};
 use super::transfer_error::{AtPath, FailureCause, PathRole, PathedVolumeError};
 use cmdr_fs::log_error::LogError;
 use cmdr_fs::log_private::LogPrivate;
+use cmdr_fs::name_fold::fold_name;
 use cmdr_fs::volume::link_walk::{Descending, RootLinks, descend_into, walk_root};
 use cmdr_fs::volume::{EntryKind, Volume, VolumeError};
 use cmdr_operation_log::types::SkipReason;
@@ -214,17 +215,19 @@ pub(super) fn leads_nowhere(link: &AppPath, text: String) -> PathedVolumeError {
     skip
 }
 
-/// Why a copy of `source` into `dest_folder` would land nothing at all, or `None` when
-/// something would arrive: `source` is a link whose target is gone (and the destination
-/// can't hold the link itself), or a folder holding at least one link the copy leaves out
-/// and no file. An empty folder is something to land.
+/// Why a copy of `source` into `place`, once what stands there is gone, would land nothing at
+/// all, or `None` when something would arrive: `source` is a link whose target is gone (and the
+/// destination can't hold the link itself), or a folder holding at least one link the copy leaves
+/// out and no file. An empty folder is something to land.
 ///
 /// It goes where the copy's walk goes, by the same rule (`cmdr_fs::volume::link_walk`): into
 /// a folder a link leads to, and ❌ never into a link back up its own path, which the copy
 /// leaves out. A walk that went there would find a file the copy won't land, and the old entry
 /// would go for nothing. A `source` that is itself such a link counts as landing nothing too,
 /// though a copy that selects one follows it: that lands everything around it once more, which is
-/// no replacement for what stands there.
+/// no replacement for what stands there. **So does a link into `place` itself** ([`goes_with`]),
+/// even where the link could be stored: clearing the place takes what the link leads to, often
+/// the only copy (`photos` moved to a backup drive, with a link left where it was).
 ///
 /// For a caller about to clear the destination FOR that copy (a synchronize run's
 /// type replacement), before anything goes. So a file, link, or folder that can't be
@@ -236,9 +239,9 @@ pub(crate) async fn copy_would_land_nothing(
     source_volume: &Arc<dyn Volume>,
     source: &AppPath,
     dest_volume: &Arc<dyn Volume>,
-    dest_folder: &AppPath,
+    place: &AppPath,
 ) -> Result<Option<SkipReason>, WriteOperationError> {
-    nothing_to_land(state, source_volume, source, dest_volume, dest_folder)
+    nothing_to_land(state, source_volume, source, dest_volume, place)
         .await
         .map_err(PathedVolumeError::into_write_error)
 }
@@ -255,6 +258,46 @@ async fn leads_back_up(volume: &dyn Volume, link: &AppPath) -> bool {
         descend_into(volume, link, true, None, &here, folder, &mut root_links).await,
         Ok(Descending::LoopsBack)
     )
+}
+
+/// Whether a path on `a` and one on `b` can be compared: one volume, or two whose paths are both
+/// this machine's own (a disk, and a share mounted here even while Cmdr talks to it directly).
+pub(crate) fn share_one_namespace(a: &Arc<dyn Volume>, b: &Arc<dyn Volume>) -> bool {
+    let on_this_machine = |volume: &dyn Volume| volume.local_path().is_some() || volume.paths_are_os_visible();
+    Arc::ptr_eq(a, b) || (on_this_machine(&**a) && on_this_machine(&**b))
+}
+
+/// Where the entry at `place` really is, for a link on `source_volume` to be held to: `None` where
+/// a path on one volume says nothing about the other. The entry itself isn't followed, since a
+/// link there is all that goes.
+async fn real_place(
+    source_volume: &Arc<dyn Volume>,
+    dest_volume: &Arc<dyn Volume>,
+    place: &AppPath,
+) -> Option<AppPathBuf> {
+    if !share_one_namespace(source_volume, dest_volume) {
+        return None;
+    }
+    let (folder, name) = (place.parent()?, place.file_name()?);
+    // A share's direct connection can't say, and its paths are the mount's own.
+    let folder = dest_volume
+        .resolved_path(folder)
+        .await
+        .unwrap_or_else(|| folder.to_owned());
+    folder.join(name).ok()
+}
+
+/// Whether clearing `place` ([`real_place`]) takes what the link at `link` leads to, or, for a link
+/// the copy follows (`followed`), whether that's a folder `place` sits in, which would land
+/// everything around the place inside it. Names compare folded, as the run's own roots do: a
+/// look-alike held back costs a skip, one missed costs the file.
+async fn goes_with(source_volume: &dyn Volume, link: &AppPath, followed: bool, place: &AppPath) -> bool {
+    let Some(to) = source_volume.resolved_path(link).await else {
+        return false;
+    };
+    let either_holds_the_other =
+        to.same_root(place) && to.names().zip(place.names()).all(|(a, b)| fold_name(a) == fold_name(b));
+    either_holds_the_other && (followed || to.names().count() >= place.names().count())
 }
 
 /// Opens `file` for reading and lets it go again: whether a copy could start on it.
@@ -275,17 +318,32 @@ async fn nothing_to_land(
     source_volume: &Arc<dyn Volume>,
     source: &AppPath,
     dest_volume: &Arc<dyn Volume>,
-    dest_folder: &AppPath,
+    place: &AppPath,
 ) -> Result<Option<SkipReason>, PathedVolumeError> {
+    // The folder the entry sits in is there as long as the entry is.
+    let Some(dest_folder) = place.parent() else {
+        return Ok(None);
+    };
     // Selects nothing: each link is asked about where the walk meets it.
     let links = LinkCarry::for_copy(state, source_volume, &[], dest_volume, dest_folder).await;
+    let cleared = real_place(source_volume, dest_volume, place).await;
+    let lands_as = async |link: &AppPath| -> Result<LandsAs, PathedVolumeError> {
+        let lands = links.lands_as(state, source_volume, dest_volume, link).await?;
+        let followed = matches!(lands, LandsAs::Folder);
+        match &cleared {
+            Some(place) if goes_with(&**source_volume, link, followed, place).await => {
+                Ok(LandsAs::Nothing(SkipReason::NoContent))
+            }
+            _ => Ok(lands),
+        }
+    };
     let kind = through_outages(state, &[source_volume], || async {
         source_volume.entry_kind(source).await.at_source(source)
     })
     .await?;
     let mut pending = match kind {
         EntryKind::File => return opens(state, source_volume, source).await.map(|()| None),
-        EntryKind::Symlink => match links.lands_as(state, source_volume, dest_volume, source).await? {
+        EntryKind::Symlink => match lands_as(source).await? {
             LandsAs::Something => return Ok(None),
             LandsAs::Nothing(reason) => return Ok(Some(reason)),
             LandsAs::Folder if leads_back_up(&**source_volume, source).await => {
@@ -311,7 +369,7 @@ async fn nothing_to_land(
         for entry in &entries {
             let path = listed_path(entry).at_source(&*folder)?;
             let is_folder = if entry.is_symlink {
-                match links.lands_as(state, source_volume, dest_volume, &path).await? {
+                match lands_as(&path).await? {
                     LandsAs::Something => return Ok(None),
                     LandsAs::Nothing(reason) => {
                         why = why.or(Some(reason));

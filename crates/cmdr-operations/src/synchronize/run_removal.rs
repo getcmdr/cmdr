@@ -6,7 +6,7 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
+use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use cmdr_fs::volume::{EntryKind, Volume, VolumeError};
 use cmdr_operation_log::types::SkipReason;
 
@@ -51,11 +51,7 @@ impl Runner {
                     }
                     continue;
                 }
-                // The folder the replaced entry sits in, which is there as long as it is.
-                let Some(folder) = unit.parent() else {
-                    return Ok(None);
-                };
-                match copy_would_land_nothing(&self.state, source, &item.source, dest, folder).await {
+                match copy_would_land_nothing(&self.state, source, &item.source, dest, unit).await {
                     Ok(Some(reason)) => why = reason,
                     Ok(None) => return Ok(None),
                     Err(WriteOperationError::Cancelled { .. }) => return Err(Ending::Cancelled),

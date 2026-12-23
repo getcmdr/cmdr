@@ -1,6 +1,6 @@
 //! The local disk behind a stat that answers for what a link LEADS TO, as an SFTP
 //! server's does: a broken link is there for `entry_kind` and nowhere for
-//! `get_metadata`, `exists`, and `presence`.
+//! `get_metadata`, `exists`, and `presence`. And the same disk behind a server that names no nodes.
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use cmdr_fs::entry::FileEntry;
@@ -40,5 +40,23 @@ crate::forward_volume_methods!(impl Volume for FollowsLinks, inner => every_othe
     }
     fn presence<'a>(&'a self, path: &'a AppPath) -> Pin<Box<dyn Future<Output = Presence> + Send + 'a>> {
         Box::pin(async move { Presence::of(&self.get_metadata(path).await) })
+    }
+});
+
+/// `inner` (the local disk), as a server that names no nodes answers for it (SFTP): only
+/// `resolved_path` says where a link leads.
+pub(crate) struct NamesNoNodes {
+    pub(crate) inner: Arc<dyn Volume>,
+}
+
+crate::forward_volume_methods!(impl Volume for NamesNoNodes, inner => every_other_method {
+    fn as_any(&self) -> &dyn std::any::Any {
+        self
+    }
+    fn reached_node<'a>(
+        &'a self,
+        _path: &'a AppPath,
+    ) -> Pin<Box<dyn Future<Output = Option<cmdr_fs::file_identity::FileId>> + Send + 'a>> {
+        Box::pin(async { None })
     }
 });

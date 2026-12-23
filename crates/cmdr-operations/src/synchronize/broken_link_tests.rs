@@ -2,6 +2,7 @@
 //! counted, everything else arrives, and it never costs what stands on the other
 //! side, though a mirror's deletes run before its copies.
 
+use cmdr_fs::app_path::{AppName, PathArithmetic};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::testing::symlink;
 use cmdr_operation_log::types::SkipReason;
@@ -11,8 +12,8 @@ use super::{SyncDeleteHow, SyncSide, SyncStep};
 use crate::event_sinks::CollectorEventSink;
 use crate::source_binding::SourceFingerprint;
 use crate::target_binding::TargetExpectation;
-use crate::transfer::volume::follows_links_test_support::FollowsLinks;
-use crate::types::SourceItemOutcome;
+use crate::transfer::volume::follows_links_test_support::{FollowsLinks, NamesNoNodes};
+use crate::types::{SourceItemOutcome, WriteOperationError};
 
 use SyncSide::{Left, Right};
 
@@ -444,10 +445,17 @@ async fn a_file_stays_when_the_folder_replacing_it_holds_only_links_that_land_no
 }
 
 /// The same for the replacing entry itself: a link back up its own path would land a copy of
-/// everything around it, which nobody picked, so what stands in its place stays.
+/// everything around it, which nobody picked, so what stands in its place stays. A share the OS
+/// mounted calls that link a folder.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_file_or_folder_stays_when_the_link_replacing_it_leads_back_up() {
-    for target in ["..", "."] {
+    use cmdr_fs::testing::{FolderIds, hide_links_under};
+    for (target, hidden) in [
+        ("..", None),
+        (".", None),
+        ("..", Some(FolderIds::Kept)),
+        ("..", Some(FolderIds::MadeUpPerPath)),
+    ] {
         for replaces_folder in [false, true] {
             let rig = Rig::local_mem().await;
             rig.file(Left, "beside.txt", b"beside").await;
@@ -455,6 +463,7 @@ async fn a_file_or_folder_stays_when_the_link_replacing_it_leads_back_up() {
             symlink(target, rig.native(Left, "d/up")).expect("a link back up");
             let only_copy = if replaces_folder { "d/up/only.txt" } else { "d/up" };
             rig.file(Right, only_copy, b"the only copy").await;
+            let _hidden = hidden.map(|ids| hide_links_under(&rig.native(Left, ""), ids));
             let steps = vec![
                 in_replacement(rig.delete(Right, only_copy, SyncDeleteHow::Permanent).await, "d/up"),
                 copy_into_replacement(&rig, "d/up", "d/up").await,
@@ -464,7 +473,7 @@ async fn a_file_or_folder_stays_when_the_link_replacing_it_leads_back_up() {
             let (events, _) = rig.run(steps).await;
 
             completed(&events);
-            let what = format!("a link to {target}, replacing a folder: {replaces_folder}");
+            let what = format!("a link to {target}, hidden: {hidden:?}, replacing a folder: {replaces_folder}");
             assert_eq!(
                 rig.read(Right, only_copy).await.as_deref(),
                 Some(&b"the only copy"[..]),
@@ -482,5 +491,159 @@ async fn a_file_or_folder_stays_when_the_link_replacing_it_leads_back_up() {
                 "{what}"
             );
         }
+    }
+}
+
+/// The same on a server that names no nodes (SFTP), where the link is asked where it leads by
+/// path: as the replacing entry, and as all there is in the folder that replaces. A link to
+/// another folder still replaces, and beside other items a loop never stops the run.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_server_that_names_no_nodes_loses_nothing_to_a_link_back_up_either() {
+    for (target, key, stays) in [
+        ("..", "d/up", true),
+        ("..", "d", true),
+        (".", "d/up", true),
+        ("../elsewhere", "d/up", false),
+        ("../elsewhere", "d", false),
+    ] {
+        let rig = Rig::local_mem().await;
+        rig.file(Left, "beside.txt", b"beside").await;
+        rig.file(Left, "elsewhere/real.txt", b"real").await;
+        rig.mkdir(Left, "d").await;
+        symlink(target, rig.native(Left, "d/up")).expect("a link");
+        symlink("..", rig.native(Left, "elsewhere/loop")).expect("a link back up");
+        rig.file(Right, key, b"the only copy").await;
+        let steps = vec![
+            in_replacement(rig.delete(Right, key, SyncDeleteHow::Permanent).await, key),
+            copy_into_replacement(&rig, key, key).await,
+            rig.copy(Left, "elsewhere", false).await,
+        ];
+        let server = NamesNoNodes {
+            inner: std::sync::Arc::clone(&rig.left),
+        };
+        rig.engine.volumes().register("root", std::sync::Arc::new(server));
+
+        let (events, _) = rig.run(steps).await;
+
+        completed(&events);
+        let what = format!("{key}, through a link to {target}");
+        assert_eq!(rig.read(Right, key).await.is_some(), stays, "{what}");
+        let landed = rig.read(Right, "d/up/real.txt").await;
+        assert_eq!(landed.is_some(), !stays, "{what}");
+        assert!(rig.read(Right, "elsewhere/real.txt").await.is_some(), "{what}");
+        assert_eq!(rig.read(Right, "elsewhere/loop/beside.txt").await, None, "{what}");
+    }
+}
+
+/// Both sides on this machine's disk, the right one as a volume of its own (`apart`: a backup
+/// drive, which holds links) or on the left's (a copy inside one volume follows them).
+async fn both_on_this_machine(apart: bool) -> Rig {
+    let mut rig = Rig::local_mem().await;
+    let beside = rig.left_root.parent().expect("a scratch folder").to_owned();
+    rig.right_root = beside
+        .join(&AppName::from_listed_text("R").expect("a plain name"))
+        .expect("joins");
+    if apart {
+        rig.right = crate::host::testing::scratch_disk_root();
+        rig.engine
+            .volumes()
+            .register("right", std::sync::Arc::clone(&rig.right));
+    } else {
+        rig.right = std::sync::Arc::clone(&rig.left);
+        rig.right_id = "root";
+    }
+    rig.mkdir(Right, "").await;
+    rig
+}
+
+/// `photos` moved to the backup drive, with a link left where it was: the mirror would remove the
+/// photos for a link that leads to them. The link may lead to the entry itself, or into it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn what_a_link_leads_to_never_goes_to_make_room_for_the_link() {
+    for apart in [false, true] {
+        for (target, only_copy) in [("x", "x"), ("x", "x/in/one.jpg"), ("x/in", "x/in/one.jpg")] {
+            let rig = both_on_this_machine(apart).await;
+            rig.file(Right, only_copy, b"the only copy").await;
+            symlink(rig.native(Right, target), rig.native(Left, "x")).expect("a link to the other side");
+            let mut steps = Vec::new();
+            for rel in ["x/in/one.jpg", "x/in", "x"] {
+                if only_copy.starts_with(rel) {
+                    steps.push(in_replacement(
+                        rig.delete(Right, rel, SyncDeleteHow::Permanent).await,
+                        "x",
+                    ));
+                }
+            }
+            steps.push(copy_into_replacement(&rig, "x", "x").await);
+
+            let (events, _) = rig.run(steps).await;
+
+            completed(&events);
+            let what = format!("a link to {target}, volumes apart: {apart}");
+            assert_eq!(
+                rig.read(Right, only_copy).await.as_deref(),
+                Some(&b"the only copy"[..]),
+                "{what}"
+            );
+            assert_eq!(
+                verdict_for(&events, &rig.path(Left, "x")),
+                Some((SourceItemOutcome::Skipped, Some(SkipReason::NoContent))),
+                "{what}"
+            );
+        }
+    }
+}
+
+/// A link to the folder that holds the replaced entry lands a copy of that folder where links are
+/// followed, so the entry stays. Stored as a link it leads to the same folder, so it replaces,
+/// as a link to anything else on the other side does.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_link_to_the_other_sides_folder_replaces_only_where_nothing_is_lost() {
+    for (target, apart, stays) in [
+        ("", false, true),
+        ("", true, false),
+        ("other", false, false),
+        ("other", true, false),
+        // Only the whole name counts.
+        ("x-ray", false, false),
+    ] {
+        let rig = both_on_this_machine(apart).await;
+        rig.file(Right, "x", b"the old file").await;
+        rig.file(Right, "other/real.txt", b"real").await;
+        rig.file(Right, "x-ray/real.txt", b"real").await;
+        symlink(rig.native(Right, target), rig.native(Left, "x")).expect("a link to the other side");
+        let steps = vec![
+            in_replacement(rig.delete(Right, "x", SyncDeleteHow::Permanent).await, "x"),
+            copy_into_replacement(&rig, "x", "x").await,
+        ];
+
+        let (events, _) = rig.run(steps).await;
+
+        completed(&events);
+        let what = format!("a link to {target:?}, volumes apart: {apart}");
+        assert_eq!(rig.read(Right, "x").await.is_some(), stays, "{what}");
+        if !target.is_empty() {
+            assert!(rig.read(Right, "x/real.txt").await.is_some(), "{what}");
+        }
+    }
+}
+
+/// The link's text may spell the place another way than the disk does.
+#[cfg(target_os = "macos")]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_link_that_spells_the_place_in_another_case_or_form_is_still_told() {
+    for (name, spelled) in [("Photos", "pHOTOS"), ("caf\u{e9}", "cafe\u{301}")] {
+        let rig = both_on_this_machine(false).await;
+        rig.file(Right, name, b"the only copy").await;
+        symlink(rig.native(Right, spelled), rig.native(Left, name)).expect("a link to the other side");
+        let steps = vec![
+            in_replacement(rig.delete(Right, name, SyncDeleteHow::Permanent).await, name),
+            copy_into_replacement(&rig, name, name).await,
+        ];
+
+        let (events, _) = rig.run(steps).await;
+
+        completed(&events);
+        assert!(rig.read(Right, name).await.is_some(), "{name} through {spelled}");
     }
 }
