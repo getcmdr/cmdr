@@ -164,7 +164,8 @@
      * The shown operation moved on (it ended, a reversal started or ended), so its tree reads
      * again: the outcomes changed, and it goes read-only while a reversal runs. An ending takes
      * the picks with it: they described a state that's gone, and "Roll back the rest" is the
-     * natural next press.
+     * natural next press. The reversal's id counts too: a retry that began and ended between
+     * two reads leaves the same state behind, over other outcomes.
      */
     let shownBefore: OperationRow | undefined
     $effect(() => {
@@ -172,7 +173,11 @@
         const now = op
         shownBefore = now
         if (now === undefined || before?.opId !== now.opId) return
-        if (before.executionStatus === now.executionStatus && before.rollbackState === now.rollbackState) return
+        const same =
+            before.executionStatus === now.executionStatus &&
+            before.rollbackState === now.rollbackState &&
+            before.inverseOpId === now.inverseOpId
+        if (same) return
         untrack(() => {
             if (tree.opId === now.opId) tree.refresh({ resetSelection: now.rollbackState !== 'rollingBack' })
         })

@@ -122,15 +122,29 @@ const catchUp = createCoalesced<null>(async () => {
   await Promise.all(ended.map((entry) => refreshOperation(entry.opId)))
 })
 
+/**
+ * What a fresh read makes of a listed row: the journal's word, except for which reversal is
+ * rolling it back. The journal names one only once it runs, so while it waits in the queue a
+ * read finds none, or an earlier try's, and the row would lose the Pause and Cancel of the
+ * undo just asked for. So the one the row names stays until the read names one that's live.
+ */
+function adopt(entry: OperationRow, fresh: OperationRow): OperationRow {
+  if (entry.rollbackState !== 'rollingBack' || fresh.rollbackState !== 'rollingBack') return fresh
+  const namesALiveOne = live?.some((op) => op.operationId === fresh.inverseOpId) === true
+  return namesALiveOne ? fresh : { ...fresh, inverseOpId: entry.inverseOpId ?? fresh.inverseOpId }
+}
+
 /** Read the listed rows again, leaving the list itself (its length and order) as it is. */
 async function rereadListed(): Promise<void> {
   try {
     // One page more than what's listed: operations that started meanwhile push these down.
     const limit = operationLogState.entries.length + OPERATION_LOG_PAGE
     const fresh = await getRecentOperationLogEntries(limit, 0)
-    operationLogState.entries = operationLogState.entries.map(
-      (entry) => fresh.find((row) => row.opId === entry.opId) ?? entry,
-    )
+    const freshById = new Map(fresh.map((row) => [row.opId, row]))
+    operationLogState.entries = operationLogState.entries.map((entry) => {
+      const read = freshById.get(entry.opId)
+      return read === undefined ? entry : adopt(entry, read)
+    })
   } catch (e) {
     log.warn("Couldn't re-read the listed operations: {error}", { error: e })
   }
@@ -226,7 +240,7 @@ async function refreshOperation(opId: string): Promise<void> {
     const detail = await getOperationLogDetail(opId, 0, 0)
     if (detail === null) return
     operationLogState.entries = operationLogState.entries.map((entry) =>
-      entry.opId === opId ? detail.operation : entry,
+      entry.opId === opId ? adopt(entry, detail.operation) : entry,
     )
   } catch (e) {
     // The row keeps what it showed; reopening the dialog reads it fresh.

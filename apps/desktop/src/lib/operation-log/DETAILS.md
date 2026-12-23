@@ -242,10 +242,11 @@ promise that the rest will come back.
 
 **When nothing came back, the dialog says that instead.** A pass that skipped every item also lands on
 `partiallyRolledBack`, which keeps the explanation on screen and admits another try, but nothing was "partly" rolled
-back. The row's `nothingRolledBack` (journal truth, `crates/cmdr-operation-log/src/store/mod.rs`) makes the badge
-"Nothing rolled back" and the press a fresh "Roll back" rather than "the rest"; the counted notice says what was
-skipped, as ever. ❌ Never word the state without it: the label functions take both (`RollbackStanding`). The badge
-avoids "Couldn't roll back", one word away from the permanent "Can't roll back".
+back. The row's `nothingRolledBack` (journal truth, `crates/cmdr-operation-log/src/store/brought_back.rs`) makes the
+badge "Nothing rolled back" and the press a fresh "Roll back" rather than "the rest"; the counted notice says what was
+skipped, as ever. A pass that kept every file but swept an empty folder away did change something, so it stays "Partly
+rolled back". ❌ Never word the state without it: the label functions take both (`RollbackStanding`). The badge avoids
+"Couldn't roll back", one word away from the permanent "Can't roll back".
 
 ### Decision: the confirmation is worded by the inverse, not by the operation
 
@@ -357,13 +358,17 @@ listed rows up to it (`catchUp`). Nothing polls, and no event was added:
 - **A reversal started elsewhere** (an agent's, the queue's) names no operation in the snapshot, so its first sight
   reads the listed rows once more, which finds the one that's rolling back. While it waits in the queue the journal has
   no row for it, so `inverseOpId` is `null` and the row is read again at each event until it runs.
+- **A row keeps the reversal it names** until a read names a live one (`adopt`): the journal names a reversal only once
+  it runs, so a read while it waits finds none, or an earlier try's, and the undo someone just asked for would lose its
+  Cancel exactly while it's still free to stop.
 - **The flip in step 4** runs a pass too: a quick reversal can be over, event and all, before its dispatch answers. So
   do the first page and "Load more", for what ended during the read; the dialog subscribes before it reads.
 - **One pass at a time** (`createCoalesced`), or a slow older answer could land over a newer one.
 
 The list keeps its length and order, so the cursor and the scroll stay put; operations that start meanwhile wait for the
-next open. The dialog watches the shown row's two states and re-reads its tree when either moves; an ending drops the
-picks, which described a state that's gone. `RollbackControls` only follows the live reversal and reports nothing back.
+next open. The dialog watches the shown row's two states and its reversal's id (a retry can begin and end between two
+reads, leaving the same state over other outcomes) and re-reads its tree when any moves; an ending drops the picks,
+which described a state that's gone. `RollbackControls` only follows the live reversal and reports nothing back.
 
 What can still be missed: a reversal started elsewhere that is over so quickly that the backend's registration snapshot
 is dropped as stale (`crates/cmdr-operations/src/manager.rs`, `emit_changed`). The row then says "Can roll back" until

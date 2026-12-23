@@ -125,6 +125,9 @@ function queueSays(...operations: OperationSnapshot[]): void {
 
 const shown = (opId: string) => operationLogState.entries.find((entry) => entry.opId === opId)
 
+/** Every read the last event set off has answered: the double answers in microtasks, so one macrotask is past them all. */
+const settled = () => new Promise<void>((resolve) => setTimeout(resolve))
+
 let view: ReturnType<typeof mount> | null = null
 
 async function openWith(rows: OperationRow[]): Promise<HTMLElement> {
@@ -281,6 +284,136 @@ describe('a rollback of a row that isn’t picked', () => {
       expect(shown('copy')?.rollbackState).toBe('rolledBack')
     })
   })
+})
+
+it('reads the picked row’s items again after a second try that began and ended between two reads', async () => {
+  const partly = { rollbackState: 'partiallyRolledBack' as const }
+  await openWith([row('copy', { ...partly, nothingRolledBack: true, inverseOpId: 'first-try' })])
+  backend.getOperationLogTree.mockClear()
+  // The state reads the same before and after; what came back doesn't.
+  journal('copy', { nothingRolledBack: false, inverseOpId: 'second-try' })
+  queueSays(queued('second-try', { reverses: 'copy' }))
+  queueSays()
+  await vi.waitFor(() => {
+    expect(shown('copy')?.nothingRolledBack).toBe(false)
+  })
+  await vi.waitFor(() => {
+    expect(backend.getOperationLogTree).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('the reversal a rolling-back row names, which its Pause and Cancel command', () => {
+  /** The journal names a reversal only once it runs, so while it waits a read finds none, or an earlier try's. */
+  const waiting = (inverseOpId: string | null) => ({ rollbackState: 'rollingBack' as const, inverseOpId })
+
+  it('stays the one just dispatched, when a read from before its answer lands after it', async () => {
+    await openWith([row('picked'), row('copy')])
+    let land: () => void = () => {}
+    backend.getRecentOperationLogEntries.mockImplementationOnce(() => {
+      const page = backend.journal
+      return new Promise((resolve) => {
+        land = () => {
+          resolve(page)
+        }
+      })
+    })
+    journal('copy', waiting(null))
+    queueSays(queued('undo', { status: 'queued', reverses: 'copy' }))
+    await vi.waitFor(() => {
+      expect(backend.getRecentOperationLogEntries).toHaveBeenCalledTimes(2)
+    })
+    markOperationRollingBack('copy', 'undo')
+    land()
+    await settled()
+    expect(shown('copy')).toMatchObject({ rollbackState: 'rollingBack', inverseOpId: 'undo' })
+  })
+
+  it.each([
+    { title: 'none', inJournal: null },
+    { title: 'an earlier try', inJournal: 'first-try' },
+  ])('stays the waiting one when the journal still names $title', async ({ inJournal }) => {
+    await openWith([
+      row('picked'),
+      row('copy', { rollbackState: 'partiallyRolledBack', inverseOpId: inJournal }),
+      row('b'),
+    ])
+    journal('copy', waiting(inJournal))
+    // The dispatch answers before the queue's own event arrives.
+    queueSays()
+    markOperationRollingBack('copy', 'undo')
+    await settled()
+    const undo = queued('undo', { status: 'queued', reverses: 'copy' })
+    queueSays(undo)
+    // A reversal of another operation starts, so every listed row is read again.
+    journal('b', { rollbackState: 'rollingBack', inverseOpId: 'undo-b' })
+    queueSays(undo, queued('undo-b', { reverses: 'copy' }))
+    await vi.waitFor(() => {
+      expect(shown('b')?.rollbackState).toBe('rollingBack')
+    })
+    await settled()
+    expect(shown('copy')).toMatchObject({ rollbackState: 'rollingBack', inverseOpId: 'undo' })
+
+    journal('copy', { rollbackState: 'rolledBack', inverseOpId: 'undo' })
+    queueSays()
+    await vi.waitFor(() => {
+      expect(shown('copy')?.rollbackState).toBe('rolledBack')
+    })
+  })
+})
+
+it('keeps a rollback just dispatched over a read from before it', async () => {
+  await openWith([row('picked'), running('copy')])
+  let answer: (detail: unknown) => void = () => {}
+  backend.getOperationLogDetail.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        answer = resolve
+      }),
+  )
+  journal('copy', { executionStatus: 'done', rollbackState: 'rollbackable' })
+  const before = backend.journal.find((entry) => entry.opId === 'copy')
+  queueSays()
+  await vi.waitFor(() => {
+    expect(backend.getOperationLogDetail).toHaveBeenCalledTimes(1)
+  })
+  journal('copy', { rollbackState: 'rollingBack', inverseOpId: 'undo' })
+  queueSays(queued('undo', { reverses: 'copy' }))
+  markOperationRollingBack('copy', 'undo')
+  answer({ operation: before, items: [], totalItems: 0 })
+  await settled()
+  expect(shown('copy')?.rollbackState).toBe('rollingBack')
+
+  journal('copy', { rollbackState: 'rolledBack' })
+  queueSays()
+  await vi.waitFor(() => {
+    expect(shown('copy')?.rollbackState).toBe('rolledBack')
+  })
+})
+
+it('reads a busy queue’s hundreds of updates in a few passes, and only the rows that ended', async () => {
+  await openWith([row('picked'), running('copy'), ...Array.from({ length: 40 }, (_, i) => row(`old-${String(i)}`))])
+  const others = Array.from({ length: 300 }, (_, i) => queued(`other-${String(i)}`))
+  for (let left = others.length; left >= 0; left--) queueSays(queued('copy'), ...others.slice(0, left))
+  await settled()
+  expect(backend.getOperationLogDetail).not.toHaveBeenCalled()
+  expect(backend.getRecentOperationLogEntries).toHaveBeenCalledTimes(1)
+
+  journal('copy', { executionStatus: 'done' })
+  for (let left = others.length; left >= 0; left--) queueSays(...others.slice(0, left))
+  await vi.waitFor(() => {
+    expect(shown('copy')?.executionStatus).toBe('done')
+  })
+  await settled()
+  expect(backend.getOperationLogDetail.mock.calls.length).toBeLessThanOrEqual(2)
+})
+
+it('leaves a row the journal no longer has as it was, with the cursor on it', async () => {
+  const target = await openWith([running('gone'), row('older')])
+  backend.journal = backend.journal.filter((entry) => entry.opId !== 'gone')
+  queueSays()
+  await settled()
+  expect(operationLogState.entries.map((entry) => entry.opId)).toEqual(['gone', 'older'])
+  expect(target.querySelector('#op-head-gone')).not.toBeNull()
 })
 
 it('never puts an older answer over a newer one', async () => {
