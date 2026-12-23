@@ -614,6 +614,32 @@ fn both_spellings_of_a_lone_files_sidecar_go_with_it() {
     assert_eq!(entries(&path), []);
 }
 
+/// A sidecar whose item is gone (another tool deleted that one alone) isn't the
+/// attributes of whatever is renamed to its name, and the renamed item's own can
+/// take the name.
+#[test]
+fn a_rename_clears_the_sidecars_left_behind_at_its_new_name() {
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let path = zip_of(
+        tmp.path(),
+        &[
+            stored("a.txt", "a"),
+            stored("__MACOSX/._a.txt", "a's"),
+            stored("__MACOSX/._b.txt", "of a file long gone"),
+            stored("dir/c.txt", "c"),
+            stored(r"__MACOSX\new\._c.txt", "of a folder long gone"),
+        ],
+    );
+
+    edit(&path, &renaming("a.txt", "b.txt"));
+    edit(&path, &renaming("dir", "new"));
+
+    assert_eq!(
+        entries(&path),
+        holding(&[("b.txt", "a"), ("__MACOSX/._b.txt", "a's"), ("new/c.txt", "c")])
+    );
+}
+
 // ---- Odd encodings ------------------------------------------------------------
 
 /// `表示` in Shift-JIS holds a `0x5C` byte (`\`) inside `表`, which is no

@@ -139,6 +139,13 @@ impl Picks {
             }
         }
         for (from, to) in &changeset.renames {
+            let to = to.trim_matches('/');
+            // Nothing is listed there, so a sidecar there has lost its item, and
+            // the renamed one would wear it, or fail to bring its own.
+            if item_at(&tree.index, to).is_none() {
+                picks.gone_sidecars.insert(apple_double::sidecar_entry_name(to));
+                picks.gone_folders.insert(sidecar_folder(to));
+            }
             match finder.find(from)? {
                 Item::File(entry) => files.push((entry, trimmed(from), Some(trimmed(to)))),
                 Item::Folder => picks.rename_folder(trimmed(from), trimmed(to)),

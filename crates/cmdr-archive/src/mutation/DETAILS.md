@@ -253,6 +253,8 @@ as if all went well and changed nothing, an Overwrite left the old file behind t
   since the hidden file would outrank it, and so is the archive-root `mimetype`, which is written first. The hidden
   file's sidecar does go in an Overwrite: the tree reads the last sidecar at a path, so it would dress the new file in
   the hidden one's xattrs.
+- **A rename clears the sidecars left behind at its new name**, as an add does: nothing is listed there, so they lost
+  their item, and the renamed one would wear them, or fail the edit when it brings its own.
 - **A rename changes the parts that differ and nothing else** (`read::renamed_entry_name`): `dir\a.txt` becomes
   `new\a.txt`. So two spellings of one path stay two names under a renamed folder, and a `\` zip stays one.
 - **A path under a replaced file is looked up with that file gone**, since the copy-into planner plans against that view
