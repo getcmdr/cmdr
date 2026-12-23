@@ -48,7 +48,7 @@ pub(crate) fn server_is_out(err: &io::Error) -> bool {
     OsErrorClass::of_io(err).is_some_and(OsErrorClass::is_transport)
 }
 
-#[cfg(all(test, windows))]
+#[cfg(all(test, windows))] // Win32 error codes, meaningless elsewhere.
 mod windows_error_test {
     use super::*;
 
