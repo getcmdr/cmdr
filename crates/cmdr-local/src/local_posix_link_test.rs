@@ -65,6 +65,31 @@ async fn test_read_link_target_of_something_missing_is_not_found() {
     ));
 }
 
+/// A target no link on this disk holds is "can't hold it", so one hostile link in an archive is a
+/// skipped item and never the end of the copy: an empty one, one with a NUL, and one longer than
+/// the disk stores. The last is told apart from a link whose OWN path is too long.
+#[tokio::test]
+async fn test_create_symlink_says_a_target_this_disk_refuses_is_not_supported() {
+    use std::os::unix::ffi::OsStrExt as _;
+
+    let test_dir = TestDir::new("refused_targets");
+    let volume = LocalPosixVolume::local_folder("Test", test_dir.to_path_buf(), VolumeHost::detached());
+    let too_long = vec![b'a'; 100_000];
+    for target in [b"".as_slice(), b"a\0b", &too_long] {
+        let target = Path::new(std::ffi::OsStr::from_bytes(target));
+        let made = volume.create_symlink(app_path!("/link"), target).await;
+        assert!(matches!(made, Err(VolumeError::NotSupported)), "{made:?}");
+        assert!(test_dir.join("link").symlink_metadata().is_err(), "nothing lands");
+    }
+
+    let long_name = app_path::AppPathBuf::from_native(Path::new(&format!("/{}", "n".repeat(300)))).unwrap();
+    let made = volume.create_symlink(&long_name, Path::new("t")).await;
+    assert!(
+        made.is_err() && !matches!(made, Err(VolumeError::NotSupported)),
+        "the link's own name is what's too long: {made:?}"
+    );
+}
+
 /// What `<path>/..` names: the cells of `crates/cmdr-fs/DETAILS.md` § "Typed `..`: the volume answers it"
 /// on a real disk. `x/link -> ../real/dir`, `x/abs -> <dir>/real/dir`, and a plain folder `x/plain`.
 mod dot_dot {
