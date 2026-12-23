@@ -199,10 +199,7 @@ impl<'a> ScopedDoor<'a> {
         let folder = cmdr_fs::app_path::app_text::read_on_volume(folder).ok()?;
         let name = cmdr_fs::app_path::AppName::from_listed_text(name).ok()?;
         let entry = folder.join(&name).ok()?;
-        Some(match entry.to_native() {
-            Ok(native) => self.scope.judge(&native).containment,
-            Err(_) => self.scope.judge_on_volume(&entry),
-        })
+        Some(self.judge(&entry))
     }
 
     /// Whether the call at `pointer` acts on `place` itself: no volume it names beside it would have the
@@ -362,11 +359,15 @@ impl<'a> ScopedDoor<'a> {
     }
 
     fn contains_folder(&self, folder: &AppPath) -> bool {
-        let containment = match folder.to_native() {
-            Ok(native) => self.scope.judge(&native).containment,
-            Err(_) => self.scope.judge_on_volume(folder),
-        };
-        matches!(containment, Containment::Inside(_))
+        matches!(self.judge(folder), Containment::Inside(_))
+    }
+
+    /// What the scope says about a place by its text, on this computer or on a server.
+    fn judge(&self, path: &AppPath) -> Containment {
+        match crate::app_text::native(&path.wire()) {
+            Some(native) => self.scope.judge(&native).containment,
+            None => self.scope.judge_on_volume(path),
+        }
     }
 }
 
@@ -489,7 +490,7 @@ fn on_disk(place: &Path) -> Result<PathBuf, VolumeError> {
 fn respelled(place: &Path) -> std::borrow::Cow<'_, Path> {
     let could_alias = |name: &std::ffi::OsStr| {
         let name = name.to_string_lossy();
-        !name.is_ascii() || (cfg!(windows) && name.contains('~'))
+        !name.is_ascii() || (PathFlavor::HOST == PathFlavor::Windows && name.contains('~'))
     };
     if let (Some(folder), Some(name)) = (place.parent(), place.file_name())
         && folder.file_name().is_some_and(could_alias)

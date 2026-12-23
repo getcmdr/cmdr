@@ -452,7 +452,7 @@
   "@ui.toolAsk.lightWrite.createFolder.title": {
     "sourceHash": "34ece49"
   },
-  "ui.toolAsk.lightWrite.createFolder.body": "Ezzel új mappát hozol létre „{name}” néven, itt: {folder}.",
+  "ui.toolAsk.lightWrite.createFolder.body": "Ez létrehoz egy új mappát „{name}” néven, itt: {folder}.",
   "@ui.toolAsk.lightWrite.createFolder.body": {
     "sourceHash": "30752bb"
   },
@@ -460,7 +460,7 @@
   "@ui.toolAsk.lightWrite.createFile.title": {
     "sourceHash": "98b7fda"
   },
-  "ui.toolAsk.lightWrite.createFile.body": "Ezzel új, üres fájlt hozol létre „{name}” néven, itt: {folder}.",
+  "ui.toolAsk.lightWrite.createFile.body": "Ez létrehoz egy új, üres fájlt „{name}” néven, itt: {folder}.",
   "@ui.toolAsk.lightWrite.createFile.body": {
     "sourceHash": "7fc27fe"
   },
