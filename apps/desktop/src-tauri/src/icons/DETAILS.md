@@ -133,7 +133,9 @@ The finite set: Downloads, Desktop, Documents, Movies, Music, Pictures, Public, 
 Applications and the Trash. Detected by canonical path, NOT by name: a folder merely named "Downloads" under
 `~/Projects/` is not the real one and stays `dir`. The real paths are resolved once at startup via the `dirs` crate
 (`/Applications` and `~/.Trash` are hardcoded; `dirs` has no entry for them). `classify` is a lexical-path `HashMap`
-lookup with no disk I/O (no `canonicalize`, which would block on a dead mount), so it's cheap per entry during listing.
+lookup with no disk I/O (no `canonicalize`, which would block on a dead mount). A listing's row goes through
+`icon_id_for_row_path`, which rules out nearly every folder by its last name before the lookup: hashing an `AppPath` walks
+every name in it (0.2 µs per folder row against 0.02 µs, 100,000 rows, Linux x86-64 release build, 2026-12-23).
 
 `get_icons` re-keys each uncached `special:*` id to its real path, fetches via the 8 MB `fetch_path_icons` thread (the
 real folder can be iCloud-synced and descend into `fileproviderd`; see `file_system/CLAUDE.md` § Gotchas), then caches
