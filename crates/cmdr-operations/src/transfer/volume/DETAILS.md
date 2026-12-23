@@ -73,6 +73,10 @@ Where a symbol lives and who calls it: `codegraph_search` / `codegraph_explore`.
   a one-call move asks for what it would carry).
 - **`link_carry.rs` decides which symlinks a copy lands as symlinks** (§ "A copy carries a link as the link"), read by
   `preflight.rs`, `strategy.rs`, and `merge.rs`; `stream_pipe.rs::land_link` lands one.
+- **`links_last.rs` makes the links of an archive once the copy's last file and folder are in** (§ "An archive's links
+  land last"). `links_last_tests.rs` pins what a person sees, `links_last_attack_tests.rs` the safety rules,
+  `links_last_undo_tests.rs` the undo and two extracts at once, on `links_last_test_support.rs`'s real disk and a
+  folding one.
 - **`link_cycle.rs` stops the merge walk following a link back up its own path** (§ "A followed link never leads back up
   its own path").
 - **`refused_item.rs` turns a failure into the refused-name question** for the item its caller owns (a merge walker's
@@ -2677,6 +2681,8 @@ nested, whatever it points at. `link_carry.rs` decides; `stream_pipe.rs::land_li
 - **Not carried**: the link's own date and mode. Nothing here can set them through the `Volume` trait without following
   the link, and an `apply_metadata` that followed would stamp the target.
 
+A stranger's archive is the exception to WHEN a link lands (§ "An archive's links land last").
+
 Pinned by `link_carry_tests.rs`, `conformance::assert_a_link_lands_verbatim` (local, in-memory, and the SFTP Docker
 cell), `operations_host/restic_copy_out_tests.rs` (a real repo, both destination shapes), and
 `crates/cmdr-operations/tests/backend_suites/sftp_transfer_semantics_test.rs::sftp_integration_a_copy_onto_the_server_lands_links_as_links`.
@@ -2700,7 +2706,8 @@ none):
 | Several selected files of a sequential archive       | a link is never batched                          | the pass                                                    |
 | Move out of a zip                                    | the same copy                                    | the pass; the zip loses a source only once its links landed |
 | "Extract here"                                       | the same copy, into the folder it makes          | the pass                                                    |
-| Drag out to another app                              | `native_drag/fulfillment.rs` walks by itself     | its own last step, into the folder it just made             |
+| Drag out to another app, macOS                       | `native_drag/fulfillment.rs` walks by itself     | its own last step, into the folder it just made             |
+| Drag out to another app, Windows                     | left out of the offer, named in the toast        | none: a file descriptor carries files and folders only      |
 | Copy from an archive into another zip                | a counted skip: our zips hold no links           | none                                                        |
 | An agent's copy                                      | left out, counted `link`, as before              | none                                                        |
 
@@ -2722,6 +2729,23 @@ none):
 7. **What stood there from an earlier extract** is a leaf to the walk, whatever it points at (`../DETAILS.md` §
    "Symlinks are opaque to a move"): a folder meeting it is a type clash, a file replaces the link itself.
 8. **Undo and a stop take links first** (they landed last), each as the link, checked by its target.
+
+**Each rule's test**, which fails without it (`links_last_attack_tests.rs` unless named):
+
+1. `every_link_is_made_after_the_last_file_and_folder`, and the `no_*_reaches_outside*` matrix: every crafted archive,
+   in every format, on a plain disk and one that folds case and accents, under four answers to a clash.
+2. `a_link_never_takes_a_folders_place`.
+3. `a_link_never_replaces_what_this_extract_just_wrote`.
+4. `a_folder_that_became_a_link_gets_no_link_and_no_date`.
+5. `a_link_that_turns_up_where_a_folder_goes_is_not_entered`,
+   `two_extracts_at_once_never_write_through_each_others_links` (`links_last_undo_tests.rs`).
+6. `nothing_is_ever_set_on_a_link`.
+7. `a_folder_never_goes_through_a_link_that_was_there`.
+8. `a_stop_or_an_undo_at_any_point_touches_nothing_outside`, `a_stop_or_an_undo_between_two_links_ends_there`, and from
+   the history `links_last_undo_tests.rs`: `undoing_an_extract_takes_its_links_and_nothing_behind_them`,
+   `an_undo_spares_what_took_a_links_place_and_never_goes_through_a_newer_link`.
+
+Agents: `an_agents_copy_makes_no_links`. A move: `../../archive_edit/move_out_links_tests.rs`.
 
 **When it can't be made** the link is left out, counted, and named by its reason at the end, and a move keeps the whole
 source in the zip: the destination holds no links, the target can't be read (`cmdr-archive` `read/DETAILS.md` §

@@ -153,8 +153,16 @@ risk.
     `pdf-extract`/`lopdf`, `image` headers only, `kamadak-exif`, `gix`). Heavy decoding of images and previews runs in
     Apple frameworks, and Quick Look and Vision run out of process.
   - **Archive paths**: one choke point sanitizes every entry name when the archive is indexed (no `..`, absolute paths
-    clamped, depth capped), entry counts are capped, symlinks and hardlinks are never recreated as links, setuid bits
-    are stripped, and decompression streams in small chunks (`crates/cmdr-archive/CLAUDE.md`).
+    clamped, depth capped), entry counts are capped, setuid bits are stripped, and decompression streams in small chunks
+    (`crates/cmdr-archive/CLAUDE.md`).
+  - **Links in an archive** come out as links, exactly as stored, wherever they point: a link does harm only when
+    something goes through it. So Cmdr makes an archive's links after every file and folder of the operation, never in
+    place of a folder and never in place of anything the same extract wrote, asks again that every folder on the way is
+    a real one before a link is made in it or its date is set, sets no date, mode, or quarantine mark on a link, treats
+    one already at the destination as a leaf, and takes links away by themselves on a stop or an undo. One that can't be
+    made is left out and named, never replaced by a stand-in file. A tar's hard link lands as a file of its own, never
+    as a second name. The rules, each route, and their tests: `crates/cmdr-operations/src/transfer/volume/DETAILS.md` §
+    "An archive's links land last". An agent's copy or extract makes no links at all.
   - **PDF parsing** in `inspect_file` runs under panic containment with size and time caps (`docs/security.md` § Cloud
     AI egress, the `inspect_file` item).
   - **Copy and delete** don't descend into symlinks, copy a link as a link, and write through temp+rename
@@ -170,15 +178,22 @@ risk.
     "verified" (`crates/cmdr-about/DETAILS.md`). The signature is read through the Security framework on a bounded pool
     thread, and its one check covers the main executable only (`apps/desktop/src-tauri/src/about/DETAILS.md` § The code
     signature).
-  - **Fuzzing**: fuzz targets cover archive names and indexes, PDF, image headers, the card's quarantine and WhereFroms
-    decoders, and the S3, WebDAV, NFS, and ADB wire parsers, on demand (`pnpm check fuzz`) and in the slow CI lane
-    nightly (`fuzz/DETAILS.md`, which also lists the findings and the one open upstream issue).
+  - **Fuzzing**: fuzz targets cover archive names, indexes, and links, PDF, image headers, the card's quarantine and
+    WhereFroms decoders, and the S3, WebDAV, NFS, and ADB wire parsers, on demand (`pnpm check fuzz`) and in the slow CI
+    lane nightly (`fuzz/DETAILS.md`, which also lists the findings and the one open upstream issue).
 - **Residual risk**:
   - **Parsers run in Cmdr's process, unsandboxed, with Full Disk Access.** A memory-safety bug in a native dependency or
     Apple framework (ImageIO is a classic target) reached through a downloaded file would run with the user's full file
     access. Low likelihood, high impact; the main mitigation is staying current on macOS and dependencies. Accepted for
     the CRA (2026-10-16): only ImageIO (in the image index, off by default) and the zstd decoder for zip entries parse
     untrusted bytes natively, the rest is Rust, and the viewer renders images and PDFs in WebKit's sandboxed process.
+  - **A link from an archive stays on the disk after the extract**, as with every other tool. It can point anywhere, so
+    a program that later writes to a path under it (an extractor that follows links, a script) writes where it leads.
+    Cmdr's own later copies and extracts don't. Accepted: it's what the archive says, and an app doesn't open without
+    its links.
+  - **A local process that swaps a folder for a link in the instant between Cmdr's look and its write** isn't seen: the
+    write opens by path. It already runs as the user. Another extract of Cmdr's can't do it, since no link takes a
+    folder's place. Low.
   - **Decompression bombs** are bounded by disk space and cancelation, not by a ratio cap. Low impact.
   - **Filenames aren't stripped of control and bidi characters**, so a name can look like something else in a log line
     or a confirmation. Low.
