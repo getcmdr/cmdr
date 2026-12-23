@@ -16,7 +16,7 @@ use super::super::super::target_binding::TargetExpectation;
 use super::super::super::transfer::volume::copy_would_land_nothing;
 use super::super::super::types::{SourceItemOutcome, WriteOperationError, WriteOperationPhase};
 use super::super::part_sink::PartSink;
-use super::{CopyBatch, DeleteItem, Ending, Plan, Runner};
+use super::{CopyBatch, DeleteItem, DeleteVia, Ending, Plan, Runner};
 
 impl Runner {
     /// The replacements that would land nothing, each with why the old entry stays:
@@ -196,4 +196,12 @@ pub(super) async fn trash_one(
     Err(WriteOperationError::TrashNotSupported {
         path: crate::wire_paths::engine_text(&path),
     })
+}
+
+/// The phase a delete reports under.
+pub(super) fn phase_of(item: &DeleteItem) -> WriteOperationPhase {
+    match item.via {
+        DeleteVia::Trash => WriteOperationPhase::Trashing,
+        DeleteVia::Permanent | DeleteVia::Aside { .. } => WriteOperationPhase::Deleting,
+    }
 }

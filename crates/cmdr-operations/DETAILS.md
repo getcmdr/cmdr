@@ -3197,14 +3197,15 @@ delete frees on one counts on the other. A folder copied as one step carries its
 listed name"; changed is `Skipped(TargetChanged)`). A copy's source against its fingerprint
 (`SourceFingerprint::still_holds_on`, the expectation picking the namespace, so capture it with `read_local` on a volume
 with a `local_path()` and `read_remote` otherwise, on the full path) and its landing against its expectation, both for
-every item of a batch right before the batch starts. The window that leaves before a later item of a big batch writes is
-closed at the write itself: the target binding (§ "Binding the targets") is on the run's state, so every clash asks
-again inside the resolver. A source that changes after its batch started is copied as it is then; that writes newer
-bytes, never over anything unreviewed. A mismatch skips the item with its typed `skip_reason`, and the run goes on. A
-skip the copy engine decided keeps the engine's own reason (`NameRefused`, `NoContent`, `BrokenLink`, `LinkNotHeld`).
-Without one, a file reads as `TargetChanged` (the engine skips one with no reason only for a clash at its landing), and
-a folder only when the binding skipped a clash inside it. Any other folder says no reason (`None`): its children stayed
-behind for several, and nothing there changed.
+every item of a batch right before the batch starts, together with the folders the batch lands in
+(`src/synchronize/run_landing_folder.rs`: each one the review saw, or one still to make). The window that leaves before
+a later item of a big batch writes is closed at the write itself: the target binding (§ "Binding the targets") is on the
+run's state, so every clash asks again inside the resolver. A source that changes after its batch started is copied as
+it is then; that writes newer bytes, never over anything unreviewed. A mismatch skips the item with its typed
+`skip_reason`, and the run goes on. A skip the copy engine decided keeps the engine's own reason (`NameRefused`,
+`NoContent`, `BrokenLink`, `LinkNotHeld`). Without one, a file reads as `TargetChanged` (the engine skips one with no
+reason only for a clash at its landing), and a folder only when the binding skipped a clash inside it. Any other folder
+says no reason (`None`): its children stayed behind for several, and nothing there changed.
 
 **Decision: each part runs on a state of its own that obeys the run's controls (`WriteOperationState::child_of`).**
 **Why**: a state carries its journal (through its `OpScope`) and the per-transfer facts the drivers read off it: the

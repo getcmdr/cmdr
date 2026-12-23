@@ -109,6 +109,53 @@ async fn an_old_folder_holding_a_file_no_path_reaches_stays_whole() {
     }
 }
 
+/// The folder around the old entry is a link somewhere else by the time of the run, to a folder that
+/// holds just what the person reviewed. That one was never theirs to replace anything in: nothing in
+/// it moves, not even aside and back.
+#[cfg(unix)] // Making a link needs Developer Mode on Windows.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_old_entry_behind_a_folder_that_became_a_link_never_moves() {
+    const NESTED: &str = "trip/photos";
+    let rig = Rig::local_mem().await;
+    rig.file(Left, "trip/photos/one.jpg", b"old one").await;
+    rig.file(Right, NESTED, b"the new file").await;
+    let mut copy = rig.copy(Right, NESTED, false).await;
+    if let SyncStep::Copy {
+        target, replacement, ..
+    } = &mut copy
+    {
+        (*target, *replacement) = (TargetExpectation::Absent, Some(NESTED.into()));
+    }
+    let mut steps = Vec::new();
+    for rel in [NESTED, "trip/photos/one.jpg"] {
+        steps.push(in_replacement(
+            rig.delete(Left, rel, SyncDeleteHow::Permanent).await,
+            NESTED,
+        ));
+    }
+    steps.push(copy);
+    let (trip, elsewhere) = (rig.native(Left, "trip"), rig.native(Left, "elsewhere"));
+    std::fs::rename(&trip, &elsewhere).expect("moved");
+    symlink("elsewhere", &trip).expect("a link");
+    let touched = || std::fs::metadata(&elsewhere).and_then(|m| m.modified()).expect("stat");
+    let before = touched();
+
+    let (events, _) = rig.run(steps).await;
+
+    completion(&events);
+    assert_eq!(touched(), before, "nothing in it was renamed");
+    assert_eq!(
+        std::fs::read(elsewhere.join("photos/one.jpg")).expect("it's there"),
+        b"old one"
+    );
+    for at in [rig.path(Left, NESTED), rig.path(Right, NESTED)] {
+        assert_eq!(
+            verdict_for(&events, &at),
+            Some((SourceItemOutcome::Skipped, Some(SkipReason::TargetChanged)))
+        );
+    }
+}
+
 /// The twin turned up after the run started, so only the look right before the set-aside can see
 /// it: one path, listed twice.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

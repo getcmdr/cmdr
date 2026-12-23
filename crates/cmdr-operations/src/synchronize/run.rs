@@ -567,6 +567,9 @@ impl Runner {
         // Asked before anything looks at the landings: a drive that drops the period of `dir.`
         // would answer for `dir`.
         let (names, refused) = self.refused_by_name(batch).await;
+        if self.left_out_with_its_landing(&*dest_volume, batch).await {
+            return None;
+        }
         let mut kept: Vec<&CopyItem> = Vec::with_capacity(batch.items.len());
         for item in &batch.items {
             if self.state.stop_or_park_async().await {
@@ -739,6 +742,8 @@ impl Runner {
     }
 }
 
+#[path = "run_landing_folder.rs"]
+mod landing_folder;
 #[path = "run_out_of_reach.rs"]
 mod out_of_reach;
 #[path = "run_real_folders.rs"]
@@ -754,12 +759,4 @@ mod space;
 
 use real_folders::RealFolders;
 use refused_folder::{refused_folder, refuses_the_name_of};
-use removal::{no_longer_held, trash_one};
-
-/// The phase a delete reports under.
-fn phase_of(item: &DeleteItem) -> WriteOperationPhase {
-    match item.via {
-        DeleteVia::Trash => WriteOperationPhase::Trashing,
-        DeleteVia::Permanent | DeleteVia::Aside { .. } => WriteOperationPhase::Deleting,
-    }
-}
+use removal::{no_longer_held, phase_of, trash_one};
