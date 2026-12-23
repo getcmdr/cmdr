@@ -39,6 +39,7 @@ func TestDiskImageLaneRunsTheRealImagePaths(t *testing.T) {
 		"volumes::platform::imp::unmount_approver::real_image::",
 		"volumes::platform::imp::rename_real_image::",
 		"cold_drive_tests::moves::real_journal::",
+		"cold_drive_tests::off_on::real_journal::",
 		"mapped_file_faults::real_image::",
 		"fault_guard_real_image::",
 		"reading_parity_test::real_image::",

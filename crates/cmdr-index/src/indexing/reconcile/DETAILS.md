@@ -285,8 +285,12 @@ per batch, after the events were stat'd and after the presence read, the gate st
 "not found" drops the batch; any other answer is no answer, and a real removal must still land. ❌ A dropped batch marks
 nothing for a rebuild: no row was lost, and the restart at the new root (`../lifecycle/DETAILS.md` § "A drive whose
 mount point moved") lists every folder anyway. The listing-based gates don't need the question, since a root that's gone
-doesn't list. Whether macOS delivers an event for a real volume's old mount point on a rename is unverified; a
-folder-rooted volume gets one.
+doesn't list. A real volume rename does reach the old watch: FSEvents delivers the old mount point's own path twice,
+first as a renamed folder and then with no item flags, and nothing under the new name. The old mount point is already
+"not found" when `diskutil rename` returns, so both events find the root gone (verified on macOS 27.0.1, APFS and HFS+
+disk images, `cold_drive_tests::moves::real_journal::a_renamed_apfs_volume_leaves_nothing_at_its_old_mount_point` and
+its HFS+ twin, 2026-12-23). ⚠️ The question is about the PATH: another drive mounted at the old name before the batch
+goes out answers "still here".
 
 **Why the walks take `VolumeWork` and not a bare token.** `reconcile_subtree`, `run_local_reconcile`, and
 `stitch::{down_to, directory}` take the work itself, which carries both the stop signal and the gate's answer — so

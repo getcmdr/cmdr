@@ -458,3 +458,69 @@ fn an_automatic_rescan_that_meets_a_walk_runs_when_it_ends() {
     );
     wait_for_a_finished_walk(&drive, scans + 1);
 }
+
+/// The writer a stopped walk still holds is closed by the time the stop returns, so nothing
+/// it does on its way out can reach the drive's next life. That's what lets a journal
+/// replay run without waiting for it
+/// (`watch::event_loop::tests::replay::a_replay_under_an_old_walk_catches_up_on_its_own`).
+#[test]
+fn a_stopped_walk_has_no_writer_left() {
+    let drive = an_indexed_drive("cover-off-on-writer-test");
+    let _gate = hold_a_rescan_open(&drive);
+    let mut old_writer = None;
+    state::with_running_manager(drive.volume_id, |mgr| old_writer = Some(mgr.writer.clone()));
+    let old_writer = old_writer.expect("a running drive has a writer");
+
+    turn_off(&drive);
+    assert!(
+        old_writer
+            .send(crate::indexing::writer::WriteMessage::BumpCurrentEpoch)
+            .is_err(),
+        "a write from the old life has nowhere to go"
+    );
+}
+
+/// The headline case on REAL FSEvents: off and on during a rescan ends with a walked drive
+/// that a real stream keeps current, and what was deleted while nothing listened is gone.
+///
+/// `#[ignore]`d for the reason `moves::real_journal` is, and in the same lane
+/// (`pnpm check disk-images`).
+#[cfg(target_os = "macos")]
+mod real_journal {
+    use super::*;
+
+    /// Past any delivery a busy `fseventsd` was seen to make (`moves::real_journal`).
+    const PATIENCE: Duration = Duration::from_secs(60);
+
+    #[test]
+    #[ignore = "real fseventsd deliveries; runs in the opt-in macOS disk-image lane"]
+    fn off_and_on_during_a_rescan_ends_with_a_drive_fsevents_keeps_current() {
+        let drive = ColdDrive::watched_for_real("cover-off-on-real-journal-test");
+        std::fs::create_dir_all(drive.tree.path().join("scope")).expect("dirs");
+        std::fs::write(drive.tree.path().join("scope/doomed.txt"), "x").expect("file");
+        let drive = indexed(drive);
+        assert!(drive.is_indexed(&drive.path("scope/doomed.txt")), "precondition");
+        let gate = hold_a_rescan_open(&drive);
+        let scans = drive.scans_started();
+
+        turn_off(&drive);
+        turn_on(&drive);
+        assert_eq!(state::get_freshness(drive.volume_id), Some(Freshness::Stale));
+        // Changes nobody watches: the waiting drive has no stream yet.
+        std::fs::remove_file(drive.tree.path().join("scope/doomed.txt")).expect("delete");
+        std::fs::write(drive.tree.path().join("scope/while-waiting.txt"), "x").expect("file");
+
+        gate.release();
+        cmdr_fs::testing::wait_until(PATIENCE, "the drive to get its walk and finish it", || {
+            drive.scans_started() == scans + 1 && state::get_freshness(drive.volume_id) == Some(Freshness::Fresh)
+        });
+        assert!(drive.is_indexed(&drive.path("scope/while-waiting.txt")));
+        assert!(
+            !drive.is_indexed(&drive.path("scope/doomed.txt")),
+            "a deleted file is gone"
+        );
+        until_the_watcher_delivers(&drive.tree.path().join("scope"), "live", PATIENCE, |name| {
+            drive.is_indexed(&drive.path(&format!("scope/{name}")))
+        });
+    }
+}

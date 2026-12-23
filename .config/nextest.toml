@@ -276,14 +276,15 @@ test-group = 'disk-image'
 slow-timeout = { period = "30s", terminate-after = 1 }
 
 [[profile.default.overrides]]
-# The real-journal rename pin (`cmdr-index`'s `cold_drive_tests::moves::real_journal`,
-# macOS-only, `#[ignore]`d): no image, but it runs in the disk-image lane because
-# that's the opt-in macOS lane for real-OS pins. It waits on a REAL `fseventsd`
-# replay (60 s budget) and a real delivery (60 s), after a 20 s first index; a busy
-# daemon took the replay past 30 s in 2026-10 (#418). 150 s keeps those budgets the
+# The real-journal pins (`cmdr-index`'s `cold_drive_tests::moves::real_journal`, a renamed
+# drive on a folder and on real images, and `cold_drive_tests::off_on::real_journal`, a
+# drive turned off and on mid-rescan; macOS-only, `#[ignore]`d): in the disk-image lane
+# because that's the opt-in macOS lane for real-OS pins. The slowest waits on a REAL
+# `fseventsd` replay (60 s budget) and a real delivery (60 s), after a 20 s first index; a
+# busy daemon took the replay past 30 s in 2026-10 (#418). 150 s keeps those budgets the
 # authority. Measured 1.2 s at load 8 (macOS 27.0.1, 2026-10-19).
 # allowed-unmatched-nextest-filter: macos-only, the FSEvents journal has no Linux counterpart
-filter = 'test(cold_drive_tests::moves::real_journal::)'
+filter = 'test(cold_drive_tests::moves::real_journal::) | test(cold_drive_tests::off_on::real_journal::)'
 test-group = 'disk-image'
 slow-timeout = { period = "150s", terminate-after = 1 }
 
