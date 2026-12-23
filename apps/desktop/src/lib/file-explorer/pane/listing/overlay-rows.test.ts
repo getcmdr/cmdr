@@ -11,8 +11,8 @@ vi.mock('#lib/tauri-commands/index.js', async () => ({
   ).asListingLookupError,
   ...ipc,
 }))
-const announceRowsStillSettling = vi.hoisted(() => vi.fn())
-vi.mock('../file-operations/operation-start-gate', () => ({ announceRowsStillSettling }))
+const announceSelectionUnchanged = vi.hoisted(() => vi.fn())
+vi.mock('../file-operations/operation-start-gate', () => ({ announceSelectionUnchanged }))
 vi.mock('#lib/settings/reactive-settings.svelte.js', () => ({ getShowVirtualGitPortal: () => true }))
 
 import { createBusyFolder } from './busy-folder.test-fixtures'
@@ -144,7 +144,7 @@ describe('applyBesideOverlayRows', () => {
     await vi.advanceTimersByTimeAsync(5000)
     await expect(done).resolves.toBe(false)
     expect(apply).not.toHaveBeenCalled()
-    expect(announceRowsStillSettling).toHaveBeenCalledOnce()
+    expect(announceSelectionUnchanged).toHaveBeenCalledOnce()
   })
 
   it('asks for no second look in a folder with no view row, however busy', async () => {
@@ -175,7 +175,7 @@ describe('applyBesideOverlayRows', () => {
       await expect(done).resolves.toBe(false)
     }
     expect(apply).not.toHaveBeenCalled()
-    expect(announceRowsStillSettling).not.toHaveBeenCalled()
+    expect(announceSelectionUnchanged).not.toHaveBeenCalled()
   })
 
   it.each([

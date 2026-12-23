@@ -121,6 +121,22 @@ export function announceRowsStillSettling(
 }
 
 /**
+ * The same news for a press that only SELECTS (select all, invert, select the same kind): nobody
+ * asked for anything to start, so it says the selection didn't change (#2285). `heldBy` picks the
+ * words as in `announceRowsStillSettling`.
+ */
+export function announceSelectionUnchanged(heldBy: readonly RowsUnsettledBy[] = []): void {
+  log.info("Not selecting: the pane's rows moved or didn't settle in time (held by: {heldBy})", {
+    heldBy: heldBy.length > 0 ? heldBy.join(', ') : 'nothing; the rows moved',
+  })
+  if (neverGotReady(heldBy)) {
+    addToast(tString('fileExplorer.selection.neverReadyToast'), { level: 'warn' })
+  } else {
+    addToast(tString('fileExplorer.selection.stillUpdatingToast'), { level: 'info' })
+  }
+}
+
+/**
  * The entry-point gate: refuses and announces when a dialog is on screen, and
  * returns whether the caller should stop.
  *

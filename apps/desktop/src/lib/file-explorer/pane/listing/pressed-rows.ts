@@ -23,7 +23,7 @@ import {
   toBackendCursorIndex,
   toBackendSelectionOrCursor,
 } from '#lib/file-operations/transfer/transfer-dialog-utils.js'
-import { announceRowsStillSettling } from '../file-operations/operation-start-gate'
+import { announceRowsStillSettling, announceSelectionUnchanged } from '../file-operations/operation-start-gate'
 
 /**
  * How long a press waits for the pane's rows to settle before saying why nothing
@@ -59,8 +59,8 @@ export interface PressOptions {
   deadline?: number
   /** The MCP round-trip the refusal fails. */
   mcpRequestId?: string
-  /** `false` when the caller words its own refusal. */
-  announce?: boolean
+  /** `false` when the caller words its own refusal, `'selection'` for a press that only selects. */
+  announce?: boolean | 'selection'
 }
 
 /** A cursor-row read's options: a press's, minus the fallback (the cursor IS the target). */
@@ -131,7 +131,8 @@ async function readSettledRows<T>(
 ): Promise<PressedRead<T>> {
   const deadline = options.deadline ?? Date.now() + ROW_SETTLE_BUDGET_MS
   const refuse = (): PressedRead<T> => {
-    if (options.announce !== false) announceRowsStillSettling(options.mcpRequestId)
+    if (options.announce === 'selection') announceSelectionUnchanged()
+    else if (options.announce !== false) announceRowsStillSettling(options.mcpRequestId)
     return { kind: 'refused' }
   }
 

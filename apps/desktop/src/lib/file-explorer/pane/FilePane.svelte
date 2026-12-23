@@ -1225,7 +1225,7 @@
      * A snapshot pane has no listing to re-read and mirrors its rows synchronously.
      */
     export async function selectSameKind(): Promise<void> {
-        const cursorEntry = await refreshCursorEntry()
+        const cursorEntry = await refreshCursorEntry({ announce: 'selection' })
         const target = sameKindTargetFor(cursorEntry)
         if (!target) return
         const entries = await getEntriesSnapshot()
