@@ -5,11 +5,13 @@
 
 use std::sync::Arc;
 
+use cmdr_fs::app_path::PathArithmetic;
 use cmdr_fs::ignore_poison::IgnorePoison;
-use cmdr_fs::testing::TestDir;
+use cmdr_fs::testing::{TestDir, wait_until_async};
 use cmdr_fs::volume::Volume;
 
 use super::replacement_test_support::{PLACE, Shape, Swap, WORLDS, World};
+use super::test_support::{WAIT, in_memory};
 use crate::in_flight_temps::{ItemKind, Ledger};
 use crate::testing::TestOperations;
 use crate::transfer::volume::displace_destination_as;
@@ -109,6 +111,82 @@ async fn what_a_quit_left_of_an_old_folder_is_named() {
 
     swap.assert_new_is_there("the clean-up").await;
     assert_eq!(notices(&next), [original_kept()]);
+}
+
+/// The drive isn't there at launch, or another one answers to its ID (a drive with no ID of its own
+/// goes by where it's mounted). Nothing is settled, and nothing forgotten, until it's back.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_drive_that_is_not_there_yet_keeps_its_records() {
+    for shape in [Shape::FolderForAFile, Shape::FileForAFolder] {
+        for another_drive in [false, true] {
+            let what = format!("{shape:?}, another drive: {another_drive}");
+            let mut swap = Swap::new(World::Server, shape).await;
+            let data_dir = TestDir::new("synchronize_sweep_away");
+            cut_off(&mut swap, &data_dir).await;
+            let before = swap.names().await;
+
+            let other: Arc<dyn Volume> = Arc::new(in_memory("Another"));
+            let there: &[(&str, &Arc<dyn Volume>)] = if another_drive {
+                &[(swap.rig.right_id, &other)]
+            } else {
+                &[]
+            };
+            let (next, ledger) = launch(there, &data_dir);
+            assert_eq!(swap.names().await, before, "{what}");
+            next.volumes().register(swap.rig.right_id, Arc::clone(&swap.rig.right));
+            next.volumes().reconnected(swap.rig.right_id);
+            wait_until_async(WAIT, "the drive's records to settle", || ledger.live_paths().is_empty()).await;
+
+            swap.assert_put_back(&what).await;
+        }
+    }
+}
+
+/// An external drive comes back at another place (`/Volumes/Backup 1`), where the record's paths
+/// lead nowhere. The records wait for it to be back at its own.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_drive_that_comes_back_elsewhere_keeps_its_records() {
+    let mount = TestDir::new("synchronize_sweep_elsewhere");
+    let (backup, elsewhere) = (mount.join("Backup"), mount.join("Backup 1"));
+    std::fs::create_dir(&backup).expect("a mount");
+    std::fs::write(backup.join(PLACE), b"the old file").expect("the old file");
+    let drive = |at: &std::path::Path| -> Arc<dyn Volume> {
+        Arc::new(cmdr_local::LocalVolume::local_folder(
+            "Backup",
+            at.to_str().expect("utf-8"),
+            cmdr_fs::volume::host::VolumeHost::detached(),
+        ))
+    };
+    let data_dir = TestDir::new("synchronize_sweep_elsewhere_data");
+    let ledger = Ledger::recording_in(&data_dir);
+    let engine = TestOperations::new();
+    let state = engine
+        .new_operation_state(std::time::Duration::ZERO)
+        .with_journal_volumes("backup".into(), "backup".into())
+        .with_in_flight_ledger(ledger.clone());
+    let place = crate::testing::app_path_of(&backup.join(PLACE));
+    let kind = |destination| ItemKind::HeldForFolder {
+        destination,
+        expected_size: 10,
+    };
+    let aside = displace_destination_as(&Arc::new(state), &drive(&backup), &place, false, kind).await;
+    let aside = aside.expect("set aside").expect("it was there").aside_app().to_owned();
+    std::fs::create_dir(backup.join(PLACE)).expect("the folder on its way");
+    ledger.die();
+    std::fs::rename(&backup, &elsewhere).expect("mounted elsewhere");
+
+    let (_, ledger) = launch(&[("backup", &drive(&elsewhere))], &data_dir);
+    assert_eq!(ledger.live_paths().len(), 1, "the record waits");
+    ledger.die();
+    std::fs::rename(&elsewhere, &backup).expect("back at its own place");
+    launch(&[("backup", &drive(&backup))], &data_dir);
+
+    let name = aside.file_name().expect("a name").shown().into_owned();
+    assert!(!backup.join(name).exists(), "nothing keeps its scratch name");
+    assert_eq!(
+        std::fs::read(backup.join(PLACE)).expect("the old file"),
+        b"the old file"
+    );
 }
 
 /// Two runs left a record for one place: a file set aside for a folder, and that folder's part set

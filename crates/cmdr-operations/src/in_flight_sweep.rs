@@ -65,7 +65,7 @@ use super::{ItemHome, ItemKind, Ledger, Record, RecordedTemp, SweepTally, Tracke
 use crate::host::EngineHost;
 use crate::transfer_sides::root_is_listed;
 use crate::unique_name::RESCUE_NAME_ATTEMPTS;
-use cmdr_fs::app_path::{AppPath, Namer};
+use cmdr_fs::app_path::{AppPath, Namer, PathArithmetic};
 use cmdr_fs::log_private::{LogKind, LogPrivate};
 
 /// Settles the records an earlier run left that the local filesystem can answer
@@ -439,6 +439,11 @@ async fn locate(host: &EngineHost, item: &TrackedItem) -> Located {
             let Some(volume) = resolved.volume.filter(|_| !is_routed) else {
                 return Located::Unreachable;
             };
+            // An external drive that came back at another place (`/Volumes/Backup 1`), where this path
+            // leads nowhere: it waits for the drive to be back at its own.
+            if volume.local_path().is_some() && !resolved.path.starts_with(volume.root()) {
+                return Located::Unreachable;
+            }
             let drive_name = Some(volume.name().to_string());
             Located::Volume(At {
                 surface: VolumeSurface(volume),
@@ -597,6 +602,11 @@ async fn settle_kind<S: Surface>(
                 return Outcome::LeftAlone;
             };
             let aside = match surface.standing_at(path).await {
+                // A drive with no ID of its own goes by where it's mounted, so another one can answer
+                // for it. Forgetting the record then would leave the file under a scratch name.
+                Standing::Missing if drive_name.is_some() && surface.has_no_folder(path).await => {
+                    return Outcome::Deferred;
+                }
                 Standing::Missing => return Outcome::AlreadyGone,
                 Standing::Unknown => return Outcome::Deferred,
                 aside => aside,
