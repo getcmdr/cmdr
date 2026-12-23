@@ -271,6 +271,7 @@ impl HeldSweeps {
         journal::record_volume_transfer_source(
             self.state.scope(),
             src_vol,
+            self.source_volume.namer(),
             &held.source,
             dst_vol,
             &held.landed,

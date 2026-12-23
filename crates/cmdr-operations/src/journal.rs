@@ -11,7 +11,7 @@ use std::fs::Metadata;
 use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
-use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
+use cmdr_fs::app_path::{AppPath, AppPathBuf, Namer, PathArithmetic};
 use cmdr_fs::volume::{DEFAULT_VOLUME_ID, LandedModified, NodeIdentity};
 use cmdr_operation_log::capture::FinalizeInputs;
 use cmdr_operation_log::types::RowRole;
@@ -339,6 +339,7 @@ pub(super) fn record_in_place_change(
 pub(super) fn record_volume_transfer_source(
     scope: &OpScope,
     source_volume_id: &str,
+    source_namer: Namer,
     source_app: &AppPath,
     dest_volume_id: &str,
     dest_app: &AppPath,
@@ -362,7 +363,7 @@ pub(super) fn record_volume_transfer_source(
                 // A selected link is its own one leaf, with nothing to join.
                 Some(rel) if rel.is_empty() => Some(journal_split_app(source_app)),
                 Some(rel) => source_app
-                    .join_relative(&rel)
+                    .join_relative(&rel.respelled_for(source_namer))
                     .ok()
                     .map(|source| journal_split_app(&source)),
                 None => None,

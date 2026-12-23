@@ -272,8 +272,10 @@ the decisions it rests on, and how it's kept that way (§ "Keeping it that way")
   one. Both steps are injective, so two names never become one. Rejected: respelling inside each backend's own path
   translation, which would give one server name two app spellings, and two rows. ❗ Comparing names from two volumes
   needs one alphabet too: `scan_walk::conflicts_against` and `cmdr-sync`'s `pair_names` respell both sides into bytes
-  first. Pinned over generated names by `src/app_path/respell_test.rs`, and end to end for every pair of backend kinds
-  by `crates/cmdr-operations/src/transfer/volume/cross_alphabet_names_tests.rs`.
+  first. ❗ And a tail read off one volume's path crosses before it joins the other's: the journal rebases a landed file
+  onto its original (`record_volume_transfer_source`), and the own-archive refusal looks for the archive's place inside
+  itself (`own_archive.rs`). Pinned over generated names by `src/app_path/respell_test.rs`, and end to end for every
+  pair of backend kinds by `crates/cmdr-operations/src/transfer/volume/cross_alphabet_names_tests.rs`.
 - **A path written out as TEXT is `to_text`, read back with `from_text`** (#1524, Gotcha/Why): with escapes live
   (`ESCAPES_LIVE`) both are the value's own spelling and every name round-trips, any bytes included. The pair stays the
   named way text leaves and comes back (`as_str` / `into_string` are banned exits): while escapes were off, every door

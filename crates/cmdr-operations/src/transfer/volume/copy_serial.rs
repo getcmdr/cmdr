@@ -471,6 +471,7 @@ pub(super) async fn drive_transfer_serial(ctx: SerialCopy<'_>) -> SerialOutcome 
                                     journal::record_volume_transfer_source(
                                         state.scope(),
                                         src_vol,
+                                        source_volume.namer(),
                                         &source_path,
                                         dst_vol,
                                         &landed_path,
@@ -496,6 +497,7 @@ pub(super) async fn drive_transfer_serial(ctx: SerialCopy<'_>) -> SerialOutcome 
                                     journal::record_volume_transfer_source(
                                         state.scope(),
                                         src_vol,
+                                        source_volume.namer(),
                                         &source_path,
                                         dst_vol,
                                         &landed_path,
@@ -581,6 +583,7 @@ pub(super) async fn drive_transfer_serial(ctx: SerialCopy<'_>) -> SerialOutcome 
                                     journal::record_volume_transfer_source(
                                         state.scope(),
                                         src_vol,
+                                        source_volume.namer(),
                                         &source_path,
                                         dst_vol,
                                         &dest_item_path,
