@@ -131,13 +131,15 @@ export async function focusWindow(page: TauriPage, label: string): Promise<void>
 /**
  * Keeps the arrival flash out of the shots: every section these runs visit arrives through the
  * deep link that plays it, and a translator's reference should show the plain page. Lasts as long
- * as the Settings window does.
+ * as the Settings window does. ❌ Not an injected `<style>`: Tauri's CSP carries a nonce, so the
+ * webview drops one without it, silently, and the glow was in the pictures at whatever strength the
+ * shutter caught.
  */
 export async function hideSettingsFlash(page: TauriPage): Promise<void> {
   await page.evaluate(`(function() {
-    var style = document.createElement('style');
-    style.textContent = '.settings-flash::after { display: none; }';
-    document.head.appendChild(style);
+    var sheet = new CSSStyleSheet();
+    sheet.replaceSync('.settings-flash::after { display: none; }');
+    document.adoptedStyleSheets = document.adoptedStyleSheets.concat(sheet);
   })()`)
 }
 
