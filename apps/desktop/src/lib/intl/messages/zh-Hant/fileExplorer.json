@@ -495,6 +495,10 @@
   "@fileExplorer.network.browser.hostStillMounted": {
     "sourceHash": "cffde55"
   },
+  "fileExplorer.network.browser.hostKept": "{platform, select, windows {{hostName} 還有一些已連線的共享資料夾，所以 Cmdr 保留了這部主機。} other {{hostName} 還有一些已裝載的共享資料夾，所以 Cmdr 保留了這部主機。}}",
+  "@fileExplorer.network.browser.hostKept": {
+    "sourceHash": "d34c1dd"
+  },
   "fileExplorer.network.forgotPassword": "已忘記 {hostName} 儲存的密碼",
   "@fileExplorer.network.forgotPassword": {
     "sourceHash": "6b53741"

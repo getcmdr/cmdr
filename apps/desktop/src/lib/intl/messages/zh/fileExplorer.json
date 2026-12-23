@@ -495,6 +495,10 @@
   "@fileExplorer.network.browser.hostStillMounted": {
     "sourceHash": "cffde55"
   },
+  "fileExplorer.network.browser.hostKept": "{platform, select, windows {{hostName} 还有一些已连接的共享，所以 Cmdr 保留了它。} other {{hostName} 还有一些已装载的共享，所以 Cmdr 保留了它。}}",
+  "@fileExplorer.network.browser.hostKept": {
+    "sourceHash": "d34c1dd"
+  },
   "fileExplorer.network.forgotPassword": "已清除 {hostName} 保存的密码",
   "@fileExplorer.network.forgotPassword": {
     "sourceHash": "6b53741"
