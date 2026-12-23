@@ -153,6 +153,8 @@ path door calls it with an agent's scope as the check, so a name past the scope'
 - **`CallCtx.walked` holds the places the door already walked.** `list_dir`'s gate skips its own walk for one of those,
   or for a place below one. The Full Disk Access question was asked on the way, and `after_denial` still answers a
   refusal.
+- **With a scope, a link's row says only that it's a link** (`LinkRows`): the caller can put a link to anywhere in its
+  own folder, so "a folder is behind it" would be an answer about a place outside.
 - **`CallCtx.scope`** is the agent's scope, `None` for every caller without a grant. The tools that must filter by it
   read it here (#1994's G4b).
 

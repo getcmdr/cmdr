@@ -151,6 +151,7 @@ async fn an_offset_past_the_cap_is_refused_before_anything_is_read() {
         view: &unindexed(),
         cancel: &CancellationToken::new(),
         walked: &crate::WalkedPlaces::default(),
+        links: LinkRows::Followed,
         cfg: LIVE_READ,
     })
     .await
@@ -168,5 +169,38 @@ async fn an_offset_past_the_cap_is_refused_before_anything_is_read() {
     assert!(
         refusal.message().contains("subfolder"),
         "the refusal names the next move"
+    );
+}
+
+/// A caller with a scope reads that a row is a link, and ❌ never whether a folder is behind it: a link in
+/// its own folder can lead anywhere. A dead link and one to a folder outside are one row.
+#[test]
+fn an_unfollowed_link_row_doesnt_say_whether_a_folder_is_behind_it() {
+    let link = |target_is_dir: bool| {
+        let entries = vec![
+            entry("zebra.txt", false, Some(1)),
+            FileEntry {
+                modified_at: Some(1_700_000_000),
+                ..FileEntry::test_row("link", "/x/link", target_is_dir, true)
+            },
+        ];
+        let by = |links| {
+            wire(&build_live_list_dir(
+                &at("/x"),
+                entries.clone(),
+                &unindexed(),
+                &ListOptions::default(),
+                false,
+                &Shaping { links, ..shaping() },
+            ))
+        };
+        (by(LinkRows::Unfollowed), by(LinkRows::Followed))
+    };
+    let ((to_folder, followed), (dead, _)) = (link(true), link(false));
+    assert_eq!(to_folder, dead);
+    assert_eq!(to_folder["children"][0]["isSymlink"], true);
+    assert_eq!(
+        followed["children"][0]["isDirectory"], true,
+        "a caller no scope limits still reads it"
     );
 }

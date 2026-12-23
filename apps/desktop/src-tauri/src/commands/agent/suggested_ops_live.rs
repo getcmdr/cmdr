@@ -245,6 +245,7 @@ mod tests {
             modified: Some(1_700_000_000),
             inode: Some(12),
             is_directory: false,
+            is_link: false,
         });
         assert_eq!(
             serde_json::to_value(SuggestedOpLiveFact {
@@ -264,6 +265,7 @@ mod tests {
             modified: None,
             inode: None,
             is_directory: true,
+            is_link: false,
         });
         assert_eq!(
             serde_json::to_value(folder).unwrap(),
@@ -285,6 +287,7 @@ mod tests {
             modified: Some(1),
             inode: Some(inode),
             is_directory: false,
+            is_link: false,
         }
     }
 

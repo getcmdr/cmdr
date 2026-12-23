@@ -31,14 +31,13 @@ use cmdr_fs::volume::{RoutedKind, Volume, VolumeError};
 use tokio_util::sync::CancellationToken;
 
 use cmdr_index::Freshness;
-use cmdr_search::translate::LocalDays;
 
 use super::gate::gate;
 pub(crate) use super::gate::{GatePolicy, LiveTarget};
 pub(crate) use super::live_miss::{LIVE_READ, LiveMiss, LiveReadConfig, OtherVolume, PrivacyGate, Stall};
 use super::{
-    ChildEntry, Coverage, ListDirRefusal, ListDirResult, ListOptions, ListSource, Reading, RowKind, Shaping, SizeClaim,
-    VolumeView, sort_and_page,
+    ChildEntry, Coverage, LinkRows, ListDirRefusal, ListDirResult, ListOptions, ListSource, Reading, Shaping,
+    SizeClaim, VolumeView, sort_and_page,
 };
 use crate::budget::fit_to_result_budget;
 use crate::ctx::WalkedPlaces;
@@ -306,6 +305,7 @@ pub(crate) struct LiveAsk<'a> {
     pub view: &'a VolumeView,
     pub cancel: &'a CancellationToken,
     pub walked: &'a WalkedPlaces,
+    pub links: LinkRows,
     pub cfg: LiveReadConfig,
 }
 
@@ -346,7 +346,7 @@ pub(crate) async fn answer_live(ask: LiveAsk<'_>) -> Result<Reading, Failure<Lis
             ask.view,
             ask.opts,
             rows.from_archive,
-            &Shaping::of(ask.host),
+            &Shaping::of(ask.host, ask.links),
         )))),
         Err(miss) => Ok(Reading::Missed(miss.into_result(
             location,
@@ -447,7 +447,7 @@ pub(crate) fn build_live_list_dir(
     entries.truncate(LIVE_ENTRY_CAP);
     let children: Vec<ChildEntry> = entries
         .into_iter()
-        .map(|entry| child_from_entry(entry, shaping.days))
+        .map(|entry| child_from_entry(entry, shaping))
         .collect();
     let page = sort_and_page(children, opts, &shaping.names, shaping.folders_first);
     let total = page.total;
@@ -472,7 +472,8 @@ pub(crate) fn build_live_list_dir(
 
 /// Map a live listing's entry into the model-facing child shape. A file's size is
 /// its own; a folder's is unknown, since a recursive total needs the index.
-fn child_from_entry(entry: FileEntry, days: &dyn LocalDays) -> ChildEntry {
+fn child_from_entry(entry: FileEntry, shaping: &Shaping<'_>) -> ChildEntry {
+    let kind = shaping.links.kind(entry.is_directory, entry.is_symlink);
     let size = if entry.is_directory {
         SizeClaim::unknown()
     } else {
@@ -480,10 +481,10 @@ fn child_from_entry(entry: FileEntry, days: &dyn LocalDays) -> ChildEntry {
     };
     ChildEntry::new(
         entry.listed_name().into_owned(),
-        RowKind::of(entry.is_directory, entry.is_symlink),
+        kind,
         size,
         entry.modified_at,
-        days,
+        shaping.days,
     )
 }
 

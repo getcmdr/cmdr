@@ -103,6 +103,12 @@ impl ToolCtx {
         Self { walked, ..self.clone() }
     }
 
+    /// Whether an answer may say what a link leads to. ❌ Not to a caller with a scope: it can put a link to
+    /// anywhere in a folder of its own, and what the row says about it is what's there outside.
+    pub(crate) fn reads_through_links(&self) -> bool {
+        self.scope.is_none()
+    }
+
     /// The same call, with what a person agreed to.
     pub(in crate::tools) fn having_asked(self, asked: Option<AskFacts>) -> Self {
         Self { asked, ..self }
