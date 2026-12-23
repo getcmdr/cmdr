@@ -1,7 +1,8 @@
 //! The app's side of the proxy routing in `cmdr-http`: the launch's warm-up, and telling the person,
-//! once per launch, that a proxy setting Cmdr can't use is why it isn't connecting (#2340). Cmdr refuses such a connection rather than going around the proxy
-//! (`crates/cmdr-http/DETAILS.md` § "A broken address in a variable"), and to AI, the updater, and
-//! the server backends that looks like any other connection that didn't work.
+//! once per launch, that a proxy setting Cmdr can't use is why it isn't connecting (#2340). Cmdr
+//! refuses such a connection rather than going around the proxy (`crates/cmdr-http/DETAILS.md` § "A
+//! broken address in a variable"), and to AI, the updater, and the server backends that looks like
+//! any other connection that didn't work.
 //!
 //! `cmdr-http` reports every refusal; the first one becomes the notice. The main window drains it
 //! through `take_refused_proxy`, at start and on the [`RefusedProxyQueued`] nudge, since the launch's
