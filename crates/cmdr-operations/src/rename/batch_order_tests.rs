@@ -213,6 +213,13 @@ const BATCHES: &[Batch] = &[
         swapped: 2,
     },
     Batch {
+        label: "a swap of two folders, which no row can tell apart",
+        before: &["a/", "b/", "x"],
+        renames: &[("a", "b"), ("b", "a"), ("x", "y")],
+        after: &["a=b", "b=a", "y=x"],
+        swapped: 2,
+    },
+    Batch {
         label: "a three-way cycle",
         before: &["a/", "b/", "c", "x"],
         renames: &[("a", "b"), ("b", "c"), ("c", "a"), ("x", "y")],
@@ -433,6 +440,54 @@ async fn on_the_disk_names_that_depend_on_each_other_land_and_undo_puts_each_one
         };
         assert_eq!(ran.undo().await, 0, "{what}: undo left something");
         assert_eq!(held_on_disk(&dir), before, "{what}: after undo");
+    }
+}
+
+/// ❗ A drive or share the OS mounted refuses what the startup disk refuses: an item saved over
+/// since the review, and a name taken since. The rest of the
+/// batch goes through, and the ending counts the ones that stayed.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn on_the_disk_an_edited_item_and_a_taken_name_stay_and_are_counted() {
+    for volume_id in ["root", "mounted-drive"] {
+        let dir = TestDir::new("batch_refusals_disk");
+        for name in ["edited", "first", "fine"] {
+            std::fs::write(dir.join(name), name).expect("seed");
+        }
+        let rows = [("edited", "edited 2"), ("first", "taken"), ("fine", "fine 2")]
+            .iter()
+            .enumerate()
+            .map(|(index, (from, to))| BulkRenameRow {
+                row_id: index.to_string(),
+                expected_fingerprint: crate::SourceFingerprint::capture_local(&dir.join(from)).expect("a fingerprint"),
+                source: app_path_of(&dir.join(from)),
+                destination: app_path_of(&dir.join(to)),
+            })
+            .collect();
+        std::fs::write(dir.join("edited"), "saved over").expect("an edit");
+        std::fs::write(dir.join("taken"), "a newcomer").expect("a newcomer");
+        let engine = TestOperations::new();
+        engine
+            .volumes()
+            .register(volume_id, crate::host::testing::scratch_disk_root());
+        let events = Arc::new(CollectorEventSink::new());
+
+        engine
+            .start_renames(events.clone(), volume_id.to_string(), rows, Initiator::User, None)
+            .await
+            .expect("the batch starts");
+        settled(&events).await;
+
+        assert_eq!(
+            held_on_disk(&dir),
+            ["edited=saved over", "fine 2=fine", "first=first", "taken=a newcomer"],
+            "{volume_id}"
+        );
+        let complete = events.complete.lock_ignore_poison();
+        assert_eq!(
+            (complete[0].files_processed, complete[0].files_skipped),
+            (3, 2),
+            "{volume_id}"
+        );
     }
 }
 
