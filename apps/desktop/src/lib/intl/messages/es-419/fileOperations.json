@@ -227,6 +227,14 @@
   "@fileOperations.cancelRollback.stayed": {
     "sourceHash": "faeaf03"
   },
+  "fileOperations.replacement.unfinished": "{path} vuelve a estar en su lugar, porque su reemplazo no se completó. La parte de la carpeta que ya había llegado está ahora en {keptAt}.",
+  "@fileOperations.replacement.unfinished": {
+    "sourceHash": "cc5976a"
+  },
+  "fileOperations.replacement.leftOver": "Se reemplazó {path}. Lo que quedaba del elemento anterior está ahora en {keptAt}.",
+  "@fileOperations.replacement.leftOver": {
+    "sourceHash": "4aa1107"
+  },
   "fileOperations.cancelRollback.reason.drift.named": "{name} se quedó como está: cambió después de que Cmdr terminara de escribir ahí.",
   "@fileOperations.cancelRollback.reason.drift.named": {
     "sourceHash": "62ce66c"
@@ -294,6 +302,10 @@
   "fileOperations.leftovers.unfinishedLandingKept": "Cmdr encontró en {volumeName} una copia sin terminar de {fileName} que no tiene el tamaño que debería, así que la conservó como {keptName} en lugar de terminarla.",
   "@fileOperations.leftovers.unfinishedLandingKept": {
     "sourceHash": "b1ada7c"
+  },
+  "fileOperations.leftovers.replacementUndone": "Cmdr devolvió {name} a su lugar en {volumeName}, porque su reemplazo no se completó. La parte de la carpeta que ya había llegado se llama ahora {keptName}.",
+  "@fileOperations.leftovers.replacementUndone": {
+    "sourceHash": "ceb1242"
   },
   "fileOperations.leftovers.stagingFolderKept": "Cmdr encontró archivos de un movimiento sin terminar en {volumeName} y los conservó donde estaban, en una carpeta oculta llamada {folderName}.",
   "@fileOperations.leftovers.stagingFolderKept": {

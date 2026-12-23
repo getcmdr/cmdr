@@ -4238,6 +4238,34 @@
     "screenshot": "error-message-example.png",
     "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
   },
+  "errors.write.originalsKeptAside.replacementUnfinished": "{path} is back, because its replacement wasn’t finished. The part of the folder that had arrived is now at {keptAt}.",
+  "@errors.write.originalsKeptAside.replacementUnfinished": {
+    "description": "Last sentences of the error dialog’s body when a synchronize run stopped partway (a full disk, a file that couldn’t be read). The sentences before it say what stopped the run. The run was replacing a FILE with a FOLDER of the same name, and not all of the folder arrived, so Cmdr put the old file back under its own name and moved the part of the folder that had arrived to a name ending in \"(unfinished)\", always in English. Same words as fileOperations.replacement.unfinished. Plain text. It has to be clear that nothing was lost.",
+    "placeholders": {
+      "path": {
+        "description": "The old file’s full path, which it has again, inserted verbatim. Do not translate or reformat it."
+      },
+      "keptAt": {
+        "description": "The full path where that part of the folder is now, inserted verbatim. Do not translate or reformat it."
+      }
+    },
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "errors.write.originalsKeptAside.leftOfReplaced": "{path} is replaced. What stayed of the old one is now at {keptAt}.",
+  "@errors.write.originalsKeptAside.leftOfReplaced": {
+    "description": "Last sentences of the error dialog’s body when a synchronize run stopped partway. The sentences before it say what stopped the run. The run had already replaced a file with a folder of the same name, or a folder with a file: the new item is complete and has the name. Something of the old one wasn’t removed, and Cmdr keeps it under a name ending in \"(recovered)\", always in English. Same words as fileOperations.replacement.leftOver. Plain text. It has to be clear that nothing was lost.",
+    "placeholders": {
+      "path": {
+        "description": "The full path the old item had and the new one has now, inserted verbatim. Do not translate or reformat it."
+      },
+      "keptAt": {
+        "description": "The full path where the rest of the old item is now, inserted verbatim. Do not translate or reformat it."
+      }
+    },
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
   "errors.write.sourceNotRemoved.title": "The copy arrived, but the original stayed",
   "errors.write.sourceNotRemoved.message": "Everything arrived at {landedAt}, but Cmdr couldn’t remove the original at {path}, so it’s in both places now. Nothing was lost.",
   "errors.write.sourceNotRemoved.suggestion": "To finish the move, delete the original yourself.",

@@ -1467,6 +1467,14 @@
   "@fileOperations.cancelRollback.recoveredOriginalInUse": {
     "sourceHash": "dff7b99"
   },
+  "fileOperations.replacement.unfinished": "{path} 已經放回原處，因為取代沒有完成。資料夾裡已經複製過來的部分現在在 {keptAt}。",
+  "@fileOperations.replacement.unfinished": {
+    "sourceHash": "ce40176"
+  },
+  "fileOperations.replacement.leftOver": "{path} 已經取代好了。舊項目剩下的部分現在在 {keptAt}。",
+  "@fileOperations.replacement.leftOver": {
+    "sourceHash": "bbc6909"
+  },
   "fileOperations.cancelRollback.reason.drift.named": "{name} 維持原樣：它在 Cmdr 放好之後有過更動。",
   "@fileOperations.cancelRollback.reason.drift.named": {
     "sourceHash": "e227f3b"
@@ -1558,6 +1566,10 @@
   "fileOperations.leftovers.unfinishedLandingKept": "Cmdr 在 {volumeName} 上找到 {fileName} 的一個不完整副本，它的大小跟應有的不一樣，所以 Cmdr 沒有把它補完，而是保留成 {keptName}。",
   "@fileOperations.leftovers.unfinishedLandingKept": {
     "sourceHash": "92ebd0a"
+  },
+  "fileOperations.leftovers.replacementUndone": "Cmdr 已把 {name} 放回 {volumeName} 上的原處，因為取代沒有完成。資料夾裡已經複製過來的部分現在叫 {keptName}。",
+  "@fileOperations.leftovers.replacementUndone": {
+    "sourceHash": "f635ae0"
   },
   "fileOperations.leftovers.stagingFolderKept": "Cmdr 在 {volumeName} 上找到一次還沒完成的移動留下的檔案，沒有動它們，全都留在名為「{folderName}」的隱藏資料夾裡。",
   "@fileOperations.leftovers.stagingFolderKept": {

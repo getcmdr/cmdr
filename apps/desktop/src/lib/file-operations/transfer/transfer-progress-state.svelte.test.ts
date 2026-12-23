@@ -158,6 +158,7 @@ describe('createTransferProgressState: progress + complete', () => {
         skipReasons: [],
         outOfReach: null,
         askedAboutArchive: null,
+        keptAside: [],
       },
       { keptOpen: false },
     )
@@ -954,6 +955,7 @@ describe('createTransferProgressState: disposal', () => {
         skipReasons: [],
         outOfReach: null,
         askedAboutArchive: null,
+        keptAside: [],
       },
       { keptOpen: false },
     )

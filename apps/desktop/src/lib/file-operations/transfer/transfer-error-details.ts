@@ -107,7 +107,9 @@ const variantDetailFormatters: VariantDetailFormatters = {
   // Every renamed file, because the message only names one of them, and the
   // details block is the only place a user with several can find the rest.
   originals_kept_aside: (error) => [
-    ...error.recovered.map((entry) => `Kept ${entry.path} at: ${entry.keptAt}`),
+    ...error.recovered.map(
+      ({ path, keptAt, reason }) => `Kept ${reason === 'replacementUnfinished' ? 'part of ' : ''}${path} at: ${keptAt}`,
+    ),
     ...causeLines(error.cause),
   ],
   // Every group of kept files with its count, since the message names only one

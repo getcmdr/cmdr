@@ -1470,6 +1470,14 @@
   "@fileOperations.cancelRollback.recoveredOriginalInUse": {
     "sourceHash": "dff7b99"
   },
+  "fileOperations.replacement.unfinished": "Soubor {path} je zpátky na svém místě, protože jeho nahrazení se nedokončilo. Část složky, která už dorazila, je teď v umístění {keptAt}.",
+  "@fileOperations.replacement.unfinished": {
+    "sourceHash": "ce40176"
+  },
+  "fileOperations.replacement.leftOver": "Nahrazení položky {path} je hotové. Co zbylo z původní položky, je teď v umístění {keptAt}.",
+  "@fileOperations.replacement.leftOver": {
+    "sourceHash": "bbc6909"
+  },
   "fileOperations.cancelRollback.reason.drift.named": "Cmdr nechal položku „{name}“ beze změny: změnila se poté, co ji tam zapsal.",
   "@fileOperations.cancelRollback.reason.drift.named": {
     "sourceHash": "e227f3b"
@@ -1561,6 +1569,10 @@
   "fileOperations.leftovers.unfinishedLandingKept": "Cmdr našel v umístění {volumeName} nedokončenou kopii souboru {fileName}, která nemá správnou velikost, takže ji místo dokončení ponechal jako {keptName}.",
   "@fileOperations.leftovers.unfinishedLandingKept": {
     "sourceHash": "92ebd0a"
+  },
+  "fileOperations.leftovers.replacementUndone": "Cmdr vrátil soubor {name} na jeho místo v umístění {volumeName}, protože jeho nahrazení se nedokončilo. Část složky, která už dorazila, se teď jmenuje {keptName}.",
+  "@fileOperations.leftovers.replacementUndone": {
+    "sourceHash": "f635ae0"
   },
   "fileOperations.leftovers.stagingFolderKept": "Cmdr našel na svazku {volumeName} soubory z nedokončeného přesunu a nechal je na místě, ve skryté složce {folderName}.",
   "@fileOperations.leftovers.stagingFolderKept": {

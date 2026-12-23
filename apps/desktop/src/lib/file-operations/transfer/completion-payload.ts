@@ -21,5 +21,6 @@ export function completionPayload(event: WriteCompleteEvent): TransferCompletePa
     skipReasons: event.skipReasons ?? [],
     outOfReach: event.outOfReach ?? null,
     askedAboutArchive: event.askedAboutArchive ?? null,
+    keptAside: event.keptAside ?? [],
   }
 }

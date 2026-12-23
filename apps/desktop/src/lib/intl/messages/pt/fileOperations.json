@@ -1471,6 +1471,14 @@
   "@fileOperations.cancelRollback.recoveredOriginalInUse": {
     "sourceHash": "dff7b99"
   },
+  "fileOperations.replacement.unfinished": "{path} está de volta, porque a substituição não foi concluída. A parte da pasta que já havia chegado agora está em {keptAt}.",
+  "@fileOperations.replacement.unfinished": {
+    "sourceHash": "ce40176"
+  },
+  "fileOperations.replacement.leftOver": "A substituição de {path} foi concluída. O que restou do item antigo agora está em {keptAt}.",
+  "@fileOperations.replacement.leftOver": {
+    "sourceHash": "bbc6909"
+  },
   "fileOperations.cancelRollback.reason.drift.named": "{name} ficou como está: mudou depois que o Cmdr colocou lá.",
   "@fileOperations.cancelRollback.reason.drift.named": {
     "sourceHash": "e227f3b"
@@ -1562,6 +1570,10 @@
   "fileOperations.leftovers.unfinishedLandingKept": "O Cmdr encontrou em {volumeName} uma cópia incompleta de {fileName} que não tem o tamanho que deveria, então manteve essa cópia como {keptName} em vez de concluí-la.",
   "@fileOperations.leftovers.unfinishedLandingKept": {
     "sourceHash": "92ebd0a"
+  },
+  "fileOperations.leftovers.replacementUndone": "O Cmdr colocou {name} de volta em {volumeName}, porque a substituição não foi concluída. A parte da pasta que já havia chegado agora se chama {keptName}.",
+  "@fileOperations.leftovers.replacementUndone": {
+    "sourceHash": "f635ae0"
   },
   "fileOperations.leftovers.stagingFolderKept": "O Cmdr encontrou arquivos de uma movimentação incompleta no disco {volumeName} e deixou tudo onde está, em uma pasta oculta chamada {folderName}.",
   "@fileOperations.leftovers.stagingFolderKept": {

@@ -1467,6 +1467,14 @@
   "@fileOperations.cancelRollback.recoveredOriginalInUse": {
     "sourceHash": "dff7b99"
   },
+  "fileOperations.replacement.unfinished": "{path} 已经放回原处，因为替换没有完成。文件夹里已经拷贝过来的部分现在在 {keptAt}。",
+  "@fileOperations.replacement.unfinished": {
+    "sourceHash": "ce40176"
+  },
+  "fileOperations.replacement.leftOver": "{path} 已经替换好了。旧项目剩下的部分现在在 {keptAt}。",
+  "@fileOperations.replacement.leftOver": {
+    "sourceHash": "bbc6909"
+  },
   "fileOperations.cancelRollback.reason.drift.named": "保留了 {name}：Cmdr 放好之后它有改动。",
   "@fileOperations.cancelRollback.reason.drift.named": {
     "sourceHash": "e227f3b"
@@ -1558,6 +1566,10 @@
   "fileOperations.leftovers.unfinishedLandingKept": "Cmdr 在 {volumeName} 上发现了 {fileName} 的一个不完整副本，它的大小和应有的不一样，所以 Cmdr 没有把它补完，而是把它保留为 {keptName}。",
   "@fileOperations.leftovers.unfinishedLandingKept": {
     "sourceHash": "92ebd0a"
+  },
+  "fileOperations.leftovers.replacementUndone": "Cmdr 已把 {name} 放回 {volumeName} 上的原处，因为替换没有完成。文件夹里已经拷贝过来的部分现在叫 {keptName}。",
+  "@fileOperations.leftovers.replacementUndone": {
+    "sourceHash": "f635ae0"
   },
   "fileOperations.leftovers.stagingFolderKept": "Cmdr 在 {volumeName} 上发现了一次没完成的移动留下的文件，并把它们都留在了原处，也就是在一个名为 {folderName} 的隐藏文件夹里。",
   "@fileOperations.leftovers.stagingFolderKept": {

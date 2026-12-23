@@ -907,6 +907,14 @@
   "@errors.write.sourceNotRemoved.directConnectionOff": {
     "sourceHash": "691b69b"
   },
+  "errors.write.originalsKeptAside.replacementUnfinished": "{path} vuelve a estar en su lugar, porque su reemplazo no se completó. La parte de la carpeta que ya había llegado está ahora en {keptAt}.",
+  "@errors.write.originalsKeptAside.replacementUnfinished": {
+    "sourceHash": "cc5976a"
+  },
+  "errors.write.originalsKeptAside.leftOfReplaced": "Se reemplazó {path}. Lo que quedaba del elemento anterior está ahora en {keptAt}.",
+  "@errors.write.originalsKeptAside.leftOfReplaced": {
+    "sourceHash": "4aa1107"
+  },
   "errors.write.newFilesKept.rescued.one": "Cmdr guardó un archivo nuevo completo en {volumeName} como {name}, porque el archivo no pudo recibir su nombre definitivo. Compruébalo y después ponle el nombre que quieras.",
   "@errors.write.newFilesKept.rescued.one": {
     "sourceHash": "fcd51f6"
