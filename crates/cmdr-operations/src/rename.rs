@@ -27,6 +27,7 @@ use super::look_alike::{NewEntry, place_new_entry};
 use super::manager::{OperationDescriptor, OperationSummaryText};
 use super::mutation_error::MutationError;
 use super::routed_writes::{route_serving, routed_mutation_refusal};
+use super::target_names::FolderClash;
 use super::types::{ReadOnlySide, WriteOperationType};
 use cmdr_archive::mutator::Changeset;
 use cmdr_fs::log_error::LogError;
@@ -502,10 +503,13 @@ struct VolumeSnapshot {
 }
 
 /// Starts the background move a rename that copies runs as
-/// (`routing::start_rename_by_move`): `from` moves into `to`'s folder under
-/// `to`'s name. A confirmed replace (`force`) runs under Overwrite; anything
-/// else asks on a clash, which only a race can bring, since the name was
-/// checked free just above.
+/// (`routing/renames.rs`): `from` moves into `to`'s folder under `to`'s name. A
+/// confirmed replace (`force`) runs under Overwrite.
+///
+/// Anything else meets a clash only by a race, since the name was checked free just
+/// above. A person's then asks, and a folder merges, as their moves do. ❗ An agent's
+/// answers for itself (`StartAnswers`): nobody may be there to ask, so what met the taken
+/// name stays where it is, and two folders never merge, `force` or not.
 async fn start_rename_as_move(
     engine: &super::Operations,
     from: &AppPath,
@@ -521,21 +525,30 @@ async fn start_rename_as_move(
             detail: "the operation manager isn't ready to start a move".into(),
         })?;
     let parent = to.parent().ok_or(MutationError::CantRenameVolumeRoot)?;
+    let by_agent = initiator != Initiator::User;
     let config = super::types::VolumeCopyConfig {
         conflict_resolution: if force {
             super::types::ConflictResolution::Overwrite
         } else {
             super::types::ConflictResolution::Stop
         },
+        answers: (by_agent && !force).then(super::types::StartAnswers::skipping_clashes),
         ..super::types::VolumeCopyConfig::default()
+    }
+    .held_to_its_answers();
+    let folder_clash = if by_agent {
+        FolderClash::Skip
+    } else {
+        FolderClash::Merge
     };
     engine
-        .start_rename_by_move(
+        .start_renames_by_move(
             events,
             volume_id.to_string(),
             vec![(from.to_owned(), app_name_of(to))],
             parent.wire().into_owned(),
             config,
+            folder_clash,
             initiator,
             None,
         )
@@ -775,5 +788,7 @@ async fn notify_rename_in_listing(host: &host::EngineHost, volume_id: &str, from
 mod batch_order_tests;
 #[cfg(test)]
 mod replace_tests;
+#[cfg(test)]
+mod single_as_move_tests;
 #[cfg(test)]
 mod tests;

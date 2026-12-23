@@ -661,9 +661,12 @@ question (`refuse_unasked_ground`), `hold_sources` (the sources as planned, for 
   first passes `gate::check_agent_name` (`validate_plain_leaf` plus no `\` and no byte-escape code point:
   `nameNotPlain`), which keeps the gate's path really `folder/name`. Case-only renames and chains/swaps inside one call
   are allowed (the engine's batch executor orders them); a name something else holds is `alreadyExists`, two rows onto
-  one name too. ❌ Never `force`. One row runs `rename_managed_as` (instant, `renamed`), several `start_renames` with
-  the answers an agent's move starts with (`transfer::answers_for`), for where the batch runs as a move. The new names
-  ride `WriteIntent::new_names`, so the question lists old and new (`PathWriteItem::new_name`) and the start renames to
+  one name too. ❌ Never `force`. One row whose rename is one call runs `rename_managed_as` (instant, `renamed`).
+  Several rows, or one that copies (`Volume::rename_work`: an object store's folder or big file), run `start_renames`
+  with the answers an agent's move starts with (`transfer::answers_for`), so a rename that runs as a move waits for
+  nobody, merges no folder, and answers `started` with the operation that really runs. A lone copying row re-asks
+  whether its name is taken right before it starts, so it refuses where the one-call rename would. The new names ride
+  `WriteIntent::new_names`, so the question lists old and new (`PathWriteItem::new_name`) and the start renames to
   exactly them. A FOLDER's new name also asks about the ground ABOVE it (`gated`: `cautions_under` on the landing, the
   anchored rules' `lies_above`): `~/.config/fsh` renamed to `fish` plants what's in `conf.d` where the shell runs it,
   and no rule on the new path alone sees that. It's a `LandsInProtected` caution, so a person's yes covers exactly it

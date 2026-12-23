@@ -1376,9 +1376,11 @@ one delete per object, which needs a scan, byte progress, pause, cancel, conflic
   started it: that folder stays where it is, in the skip list. It's carried by itself, ❌ not as a `StartAnswers` for a
   person's batch, which would also change how links, protected files, and Locked items are answered. An agent's tool
   passes its own `StartAnswers` to `start_renames`, so its batch never waits for a person; a review approved in the app
-  passes none. A single rename (`start_rename_by_move`) keeps its config's policy, and merges. ❗ A swap (`a ↔ b`) is
-  left out: it would need a temporary name, and a move onto a FOLDER that's still there merges into it.
-  `RenamesStarted::swaps_left_out` counts its rows; the review's apply (`apply_bulk_rename`) hands the count to the
+  passes none. A single rename a person starts (`start_rename_as_move`, or the dialog's `start_rename_by_move`) keeps
+  its config's policy, and merges; one with an agent's initiator answers for itself and never merges
+  (`rename/single_as_move_tests.rs`), and `rename_items` sends its lone copying row through `start_renames` too. ❗ A
+  swap (`a ↔ b`) is left out: it would need a temporary name, and a move onto a FOLDER that's still there merges into
+  it. `RenamesStarted::swaps_left_out` counts its rows; the review's apply (`apply_bulk_rename`) hands the count to the
   thread's result line ("Skipped 2 renames that swap names…"), while an approval through the suggested-ops bridge only
   logs it. An all-one-call batch keeps the executor.
 - **A same-volume move** routes itself (`move_same.rs`), and so does the **operation log's undo**: a same-volume restore

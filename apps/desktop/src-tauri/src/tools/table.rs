@@ -1033,7 +1033,7 @@ mcp_tools! {
     "rename_items" => {
         id: RenameItems,
         brief: "Rename items by path; a person confirms.",
-        desc: "Rename up to 10,000 items (one volume) by path: renames is a list of {path, newName}, each new name one plain name in the item's own folder. A person confirms first; with nobody to ask, what needs a yes is refused (needsPerson). A taken name is refused (alreadyExists); swaps and chains work; nothing is replaced. Credentials, Cmdr's data, and program-start places are refused (protected, writeProtected). Several renames start an operation (operation_status). operations_rollback undoes it. dryRun plans only.",
+        desc: "Rename up to 10,000 items (one volume) by path: renames is a list of {path, newName}, each new name one plain name in the item's own folder. A person confirms first; with nobody to ask, what needs a yes is refused (needsPerson). A taken name is refused (alreadyExists); swaps and chains work; nothing is replaced. Credentials, Cmdr's data, and program-start places are refused (protected, writeProtected). Several renames, or one that has to copy (a folder on S3), start an operation (operation_status). operations_rollback undoes it. dryRun plans only.",
         schema: cmdr_agent_tools::schemas::rename_items(),
         subject: SubjectSpec::None,
         access: Access::Sensitive,
