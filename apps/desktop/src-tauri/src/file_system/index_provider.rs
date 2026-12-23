@@ -117,10 +117,18 @@ impl VolumeProvider for AppVolumeProvider {
     }
 
     fn ensure_direct_smb(&self, volume_id: &str) -> EnsureDirectSmbFut<'_> {
-        use crate::network::smb_connect_directly::{UpgradeResult, connect_directly};
+        use crate::network::smb_connect_directly::{
+            DirectConnectionOff, UpgradeResult, connect_directly_unless_switched_off,
+        };
         let volume_id = volume_id.to_string();
         Box::pin(async move {
-            match connect_directly(&volume_id).await {
+            // ❌ Never `connect_directly`: turning drive indexing back on, or a reconnect, resumes a
+            // share's index with nobody asking for a direct connection.
+            let answer = match connect_directly_unless_switched_off(&volume_id).await {
+                Ok(answer) => answer,
+                Err(DirectConnectionOff) => return Err(SmbUpgradeRefusal::DirectConnectionOff),
+            };
+            match answer {
                 UpgradeResult::Success => Ok(()),
                 UpgradeResult::CredentialsNeeded { .. } => Err(SmbUpgradeRefusal::CredentialsNeeded),
                 UpgradeResult::NetworkError { reason, display_name } => Err(SmbUpgradeRefusal::Failed(

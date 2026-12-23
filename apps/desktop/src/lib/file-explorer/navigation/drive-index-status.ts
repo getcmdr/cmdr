@@ -373,6 +373,9 @@ export function driveIndexRefusalMessageKey(reason: DriveIndexRefusal): MessageK
       return null
     case 'upgrade_failed':
       return 'fileExplorer.navigation.driveIndex.refusedUpgradeFailed'
+    // A person's own switch, so it says where to connect rather than what's wrong.
+    case 'direct_connection_off':
+      return 'fileExplorer.navigation.driveIndex.refusedDirectConnectionOff'
     case 'not_connected':
     case 'disconnected':
       return 'fileExplorer.navigation.driveIndex.refusedDisconnected'

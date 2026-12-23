@@ -2942,6 +2942,7 @@ export type MessageKey =
   | 'fileExplorer.navigation.driveIndex.menuStop'
   | 'fileExplorer.navigation.driveIndex.queuedBehindScan'
   | 'fileExplorer.navigation.driveIndex.refusedCloudDrive'
+  | 'fileExplorer.navigation.driveIndex.refusedDirectConnectionOff'
   | 'fileExplorer.navigation.driveIndex.refusedDisconnected'
   | 'fileExplorer.navigation.driveIndex.refusedGeneric'
   | 'fileExplorer.navigation.driveIndex.refusedIndexingOff'

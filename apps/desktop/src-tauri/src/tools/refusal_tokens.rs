@@ -168,6 +168,9 @@ pub(crate) const DEVICE_DISCONNECT_REFUSED: RefusalToken = RefusalToken("deviceD
 /// `different_container`: `unlock`: the password prompt that's up asks about another archive than the one named.
 pub(crate) const DIFFERENT_CONTAINER: RefusalToken = RefusalToken("different_container");
 
+/// `directConnectionOff`: A person switched Cmdr's direct SMB connections off, for this share or for all of them, and only a person can connect it directly.
+pub(crate) const DIRECT_CONNECTION_OFF: RefusalToken = RefusalToken("directConnectionOff");
+
 /// `directModeOff`: An outside client needs direct mode for this tool.
 pub(crate) const DIRECT_MODE_OFF: RefusalToken = RefusalToken("directModeOff");
 
@@ -492,6 +495,7 @@ pub(crate) const ALL: &[RefusalToken] = &[
     DEVICE_DISCONNECT_REFUSED,
     DIALOG_OPEN,
     DIFFERENT_CONTAINER,
+    DIRECT_CONNECTION_OFF,
     DIRECT_MODE_OFF,
     EMPTY_ARCHIVE,
     ENCRYPTED,

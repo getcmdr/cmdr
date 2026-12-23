@@ -131,6 +131,10 @@ pub enum SmbUpgradeRefusal {
     /// The share needs credentials the user hasn't supplied. The frontend's
     /// "Sign in" flow owns collecting them; indexing stays off until it does.
     CredentialsNeeded,
+    /// A person switched the host's direct connections off, for this share or for
+    /// all of them, so the host didn't dial. Indexing stays off until they switch
+    /// it back on or connect the share themselves.
+    DirectConnectionOff,
     /// The upgrade failed for any other reason (network, auth, a session that
     /// wouldn't come up). The diagnostic is log-only.
     Failed(Diagnostic),

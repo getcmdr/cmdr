@@ -57,9 +57,10 @@ SMB mounts are automatically upgraded to `SmbVolume` (direct smb2 connection) in
 
 All three paths check the `network.directSmbConnection` setting (global `AtomicBool`), and so does
 `smb_upgrade::register_smb_volume` at act time, which also covers a mount Cmdr made itself (the Servers list, a saved
-share). Both are best-effort. Failures log a
-warning and the volume stays as `LocalPosixVolume`. The "Connect directly" UI action (`upgrade_to_smb_volume` command)
-and the MCP `upgrade_smb_to_direct` tool provide manual upgrade paths.
+share). All are best-effort: a failure logs a warning and the volume stays as `LocalPosixVolume`. The "Connect directly"
+UI action (`upgrade_to_smb_volume` command) is the manual path, and the only one that connects a switched-off share; the
+MCP `upgrade_smb_to_direct` tool and the indexer respect the switches (`network/DETAILS.md` § "The per-share
+direct-connection switch").
 
 ### Every upgrade decides at ACT time, never at trigger time
 

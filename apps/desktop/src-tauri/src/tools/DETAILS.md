@@ -569,7 +569,9 @@ question in front of a person and waits up to five minutes; with nobody there, s
 
 ## The `Session` tier
 
-`upgrade_smb_to_direct` moves a share that's already mounted to a direct session.
+`upgrade_smb_to_direct` moves a share that's already mounted to a direct session, and refuses `directConnectionOff` while a
+person keeps direct connections switched off, for the share or for all of them: no question goes up for this tier, so ❌ it
+never overrides a switch.
 `connect_volume` connects a saved place without taking a pane over; `select_volume` on one (a pinned server or share in
 `cmdr://state`) switches a pane to it, and the pane brings it to life itself (`place-connect.svelte.ts`, through
 `servers/connect-flow.ts`), with the sign-in sheet for anything missing. Handler and rules: § Connecting a saved place.

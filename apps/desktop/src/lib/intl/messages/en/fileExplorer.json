@@ -3766,6 +3766,13 @@
       "name": "the share’s display name (e.g. Backups)"
     }
   },
+  "fileExplorer.navigation.driveIndex.refusedDirectConnectionOff": "Cmdr needs a direct connection to index {name}, and that’s switched off. Connect directly from the share’s menu, then turn on indexing again.",
+  "@fileExplorer.navigation.driveIndex.refusedDirectConnectionOff": {
+    "description": "Toast shown when turning on indexing for an SMB share doesn’t go through because the person switched Cmdr’s own direct connection off, either in Settings (“Connect directly to SMB shares”, settings.network.directSmbConnection.label) or for this one share (“Use Cmdr’s fast direct connection”, fileExplorer.navigation.useDirectConnection). “The share’s menu” is the submenu of its row in the volume switcher, which offers “Connect directly now” (fileExplorer.navigation.connectDirectlyNow) or that checkbox. Nothing is wrong; avoid the words “error” and “failed”.",
+    "placeholders": {
+      "name": "the share’s display name (e.g. Backups)"
+    }
+  },
   "fileExplorer.navigation.driveIndex.refusedDisconnected": "{name} isn’t connected right now. Connect it, then turn on indexing.",
   "@fileExplorer.navigation.driveIndex.refusedDisconnected": {
     "description": "Shown when indexing for a drive can’t start because it isn’t connected right now, as a toast after a refused \"turn on indexing\" or as the note in the drive’s index menu (in place of its actions): an SMB share whose session dropped or that’s offline, an unplugged drive, or a phone that hasn’t been connected yet (for example, still waiting for the person to allow USB debugging on it).",

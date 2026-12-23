@@ -750,10 +750,10 @@ fn apply_choice(opt_outs: &mut Vec<ShareRef>, server_name: &str, share: &str, en
 /// the user turned it off.
 ///
 /// ❗ **Every upgrade nobody clicked for must ask this**, under
-/// `smb_upgrade::lock_volume_upgrade` and right before dialing. Today that's one place,
-/// `smb_upgrade::register_smb_volume`, which the startup pass, the mount watcher, the
-/// pane-open upgrade, and Cmdr's own mount all funnel through. A trigger that bypasses it makes the switch do
-/// nothing.
+/// `smb_upgrade::lock_volume_upgrade` and right before dialing. `smb_upgrade::register_smb_volume`
+/// does for the startup pass, the mount watcher, the pane-open upgrade, and Cmdr's own mount, and
+/// `smb_connect_directly::connect_directly_unless_switched_off` for an agent's tool and the indexer.
+/// A trigger that bypasses both makes the switch do nothing.
 ///
 /// `server_names` takes every spelling the caller has for the server (the `statfs`
 /// name and the address it resolved to, say); any one of them matching counts.

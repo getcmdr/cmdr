@@ -230,6 +230,12 @@ describe('driveIndexRefusalMessageKey', () => {
     expect(driveIndexRefusalMessageKey('disconnected')).toBe('fileExplorer.navigation.driveIndex.refusedDisconnected')
   })
 
+  it('names the switch when a person keeps direct connections off, not a share out of reach', () => {
+    expect(driveIndexRefusalMessageKey('direct_connection_off')).toBe(
+      'fileExplorer.navigation.driveIndex.refusedDirectConnectionOff',
+    )
+  })
+
   it('returns null for credentials_needed (routes to the reconnect flow, no toast)', () => {
     expect(driveIndexRefusalMessageKey('credentials_needed')).toBeNull()
   })
