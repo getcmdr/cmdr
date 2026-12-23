@@ -58,11 +58,11 @@ pub fn holds_extra_stream(file: &File) -> bool {
 
 /// See the re-export in `../mod.rs`.
 pub fn holds_extra_stream_at(path: &Path) -> bool {
-    open_for_attributes(path).is_ok_and(|item| holds_extra_stream(&item))
+    open_item_itself(path).is_ok_and(|item| holds_extra_stream(&item))
 }
 
 pub(crate) fn keeps_extra_streams(path: &Path) -> Option<bool> {
-    volume_of_open_keeps_extra_streams(&open_for_attributes(path).ok()?)
+    volume_of_open_keeps_extra_streams(&open_where_it_leads(path).ok()?)
 }
 
 /// `FILE_NAMED_STREAMS`: the volume keeps alternate data streams (NTFS, ReFS, most SMB servers;
@@ -91,12 +91,22 @@ pub fn volume_of_open_keeps_extra_streams(file: &File) -> Option<bool> {
 }
 
 /// The item itself (a folder too, a link as the link), shared with everyone, its bytes unread.
-fn open_for_attributes(path: &Path) -> std::io::Result<File> {
+fn open_item_itself(path: &Path) -> std::io::Result<File> {
+    open_for_attributes(path, FILE_FLAG_OPEN_REPARSE_POINT)
+}
+
+/// What `path` leads to, links followed: ❗ a junction or a volume's folder mount (`C:\mnt\stick`)
+/// sits on one volume and holds another's files, and only the other can say what they keep.
+fn open_where_it_leads(path: &Path) -> std::io::Result<File> {
+    open_for_attributes(path, 0)
+}
+
+fn open_for_attributes(path: &Path, links: u32) -> std::io::Result<File> {
     let mut options = OpenOptions::new();
     options
         .access_mode(FILE_READ_ATTRIBUTES)
         .share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE)
-        .custom_flags(FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT);
+        .custom_flags(FILE_FLAG_BACKUP_SEMANTICS | links);
     crate::disk::open_with(&options, path)
 }
 

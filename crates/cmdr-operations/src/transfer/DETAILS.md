@@ -668,6 +668,8 @@ there; Cmdr says it, twice:
   its `FILE_NAMED_STREAMS` flag at the first item (one open, one call), and every later file reads that answer from
   memory. Only a drive that drops streams makes the engine list them, with one call on the handle the copy already
   opened (`FileStreamInfo`; a folder and the chunked fallback open one). A volume that can't say is taken to keep them.
+  ❗ The destination is asked where it LEADS: a stick mounted in a folder of `C:`, or behind a junction there, would
+  otherwise answer as `C:`, and a move would lose the data without a word.
 - **The dialog's look is per destination drive, then once per scan**: a drive that keeps streams answers with no file
   opened. Otherwise it opens each scanned item for its attributes alone until one holds a stream, keeps that answer with
   the scan (`CachedScanResult::found_stream`), and stops by itself when the scan goes (taken by the transfer, or dropped
