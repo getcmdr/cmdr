@@ -324,6 +324,40 @@ fn execution_plan_uses_one_temporary_step_per_cycle() {
     );
 }
 
+/// ❗ Two rows onto one name of a cycle: following the second one never leads back to it.
+#[test]
+fn execution_plan_blocks_the_rows_that_only_lead_into_a_cycle() {
+    let rows = |renames: &[(&str, &str)]| -> Vec<BulkRenameRow> {
+        renames.iter().map(|(from, to)| planning_row(from, to)).collect()
+    };
+    for (renames, plan) in [
+        (
+            &[("a", "b"), ("b", "a"), ("c", "a")][..],
+            vec![RenamePlanStep::Cycle(vec![0, 1]), RenamePlanStep::Blocked(2)],
+        ),
+        (
+            &[("c", "a"), ("a", "b"), ("b", "a")],
+            vec![RenamePlanStep::Cycle(vec![1, 2]), RenamePlanStep::Blocked(0)],
+        ),
+        (
+            &[("d", "c"), ("a", "b"), ("c", "a"), ("b", "a"), ("x", "y")],
+            vec![
+                RenamePlanStep::Direct(4),
+                RenamePlanStep::Cycle(vec![1, 3]),
+                RenamePlanStep::Blocked(0),
+                RenamePlanStep::Blocked(2),
+            ],
+        ),
+    ] {
+        let rows = rows(renames);
+        assert_eq!(
+            build_execution_plan(&rows, &vec![true; rows.len()]),
+            plan,
+            "{renames:?}"
+        );
+    }
+}
+
 #[cfg(target_os = "macos")]
 #[test]
 fn execution_plan_keeps_a_temporary_step_for_case_only_renames() {

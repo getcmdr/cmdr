@@ -20,7 +20,7 @@ use std::sync::Arc;
 
 use serde::Deserialize;
 
-use super::names::{check_transfer_names, own_names, plain_name};
+use super::names::{check_rename_names, check_transfer_names, own_names};
 use super::place::GroupPlacer;
 pub(super) use super::problem::GroupProblem;
 use super::problem::PlaceField;
@@ -698,10 +698,10 @@ fn plan_renames(renames: Vec<RenameInput>) -> Result<Vec<NewRename>, GroupProble
     if renames.len() > MAX_PATHS {
         return Err(GroupProblem::TooManyPaths { sent: renames.len() });
     }
+    check_rename_names(renames.iter().map(|rename| rename.new_name.as_str()))?;
     renames
         .into_iter()
         .map(|rename| {
-            plain_name(&rename.new_name)?;
             Ok(NewRename {
                 source_path: absolute_path(rename.path)?,
                 new_name: rename.new_name,

@@ -444,6 +444,7 @@ fn bulk_rename_local(rows: &[BulkRenameRow], intent: &IntentCell, recorder: &Bul
                 rename_local_case_only(&rows[index], &ends[index], &mut outcomes[index], recorder);
             }
             RenamePlanStep::Cycle(indices) => rename_local_cycle(rows, &ends, &indices, &mut outcomes, recorder),
+            RenamePlanStep::Blocked(index) => outcomes[index] = BulkRenameOutcome::Skipped,
         }
     }
     BulkRenameRun::settled(rows, outcomes, false, recorder)

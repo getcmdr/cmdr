@@ -9,8 +9,10 @@
 //! an approval that does nothing. The one rule the engine doesn't hold is a phone's, so it
 //! lives here alone. The rules and the why: `DETAILS.md` § Moving or copying under a new name.
 
+use std::collections::HashSet;
 use std::path::Path;
 
+use cmdr_fs::name_fold::fold_name;
 use cmdr_fs::validation::validate_plain_leaf;
 use cmdr_operations::{LandingClash, TransferLeaves};
 
@@ -22,9 +24,18 @@ use crate::tools::resources::volumes::VolumeKind;
 /// The characters Android's shared storage refuses in a name, FAT's reserved set.
 const PHONE_RESERVED: [char; 8] = ['"', '*', ':', '<', '>', '?', '\\', '|'];
 
-/// A rename's new name, or the refusal saying which rule it breaks.
-pub(super) fn plain_name(name: &str) -> Result<(), GroupProblem> {
-    validate_plain_leaf(name).map_err(|rule| not_a_bare_name(name, NameRule::Plain(rule)))
+/// Refuse a rename group's new names when one isn't plain, or when two are one name ignoring
+/// case and Unicode form: the group is one folder's, so they'd meet there, and the batch behind
+/// it gives a name to one file only.
+pub(super) fn check_rename_names<'a>(names: impl IntoIterator<Item = &'a str>) -> Result<(), GroupProblem> {
+    let mut taken = HashSet::new();
+    for name in names {
+        validate_plain_leaf(name).map_err(|rule| not_a_bare_name(name, NameRule::Plain(rule)))?;
+        if !taken.insert(fold_name(name)) {
+            return Err(GroupProblem::DuplicateLeaf { name: name.to_string() });
+        }
+    }
+    Ok(())
 }
 
 /// Normalize a move's or copy's names, then check them the way its start will. `ops` are

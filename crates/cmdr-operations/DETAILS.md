@@ -1414,7 +1414,9 @@ one delete per object, which needs a scan, byte progress, pause, cancel, conflic
   swap (`a ↔ b`) is left out: it would need a temporary name, and a move onto a FOLDER that's still there merges into
   it. `RenamesStarted::swaps_left_out` counts its rows; the review's apply (`apply_bulk_rename`) hands the count to the
   thread's result line ("Skipped 2 renames that swap names…"), while an approval through the suggested-ops bridge only
-  logs it. An all-one-call batch keeps the executor.
+  logs it. An all-one-call batch keeps the executor. ❗ Callers refuse two rows with one new name, but a suggestion
+  saved before `propose_suggestions` did can still hold such a pair. So a row that only leads into a cycle is
+  `RenamePlanStep::Blocked`: it keeps its name and counts as skipped, on every route.
 - **A same-volume move** routes itself (`move_same.rs`), and so does the **operation log's undo**: a same-volume restore
   whose rename copies goes back through the staged per-file move (`rollback.rs`). So does one the kernel refuses as
   `EXDEV` (`OsErrorClass::CrossDevice`), unless forced: the local engine journals a move from a Mac's `/` onto a drive
