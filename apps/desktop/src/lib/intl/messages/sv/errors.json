@@ -2633,6 +2633,10 @@
   "@errors.write.originalsKeptAside.leftOfReplaced": {
     "sourceHash": "bbc6909"
   },
+  "errors.write.originalsKeptAside.nameTaken": "Något annat har namnet {path} nu, så det som låg där förut ligger på {keptAt}.",
+  "@errors.write.originalsKeptAside.nameTaken": {
+    "sourceHash": "b611cdc"
+  },
   "errors.write.sourceNotRemoved.title": "Kopian kom fram, men originalet ligger kvar",
   "@errors.write.sourceNotRemoved.title": {
     "sourceHash": "ac5a888"

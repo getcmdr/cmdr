@@ -2633,6 +2633,10 @@
   "@errors.write.originalsKeptAside.leftOfReplaced": {
     "sourceHash": "bbc6909"
   },
+  "errors.write.originalsKeptAside.nameTaken": "Một mục khác giờ mang tên {path}, nên mục có trước đó nằm ở {keptAt}.",
+  "@errors.write.originalsKeptAside.nameTaken": {
+    "sourceHash": "b611cdc"
+  },
   "errors.write.sourceNotRemoved.title": "Bản sao đã tới đích, nhưng bản gốc vẫn ở chỗ cũ",
   "@errors.write.sourceNotRemoved.title": {
     "sourceHash": "ac5a888"

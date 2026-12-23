@@ -2633,6 +2633,10 @@
   "@errors.write.originalsKeptAside.leftOfReplaced": {
     "sourceHash": "bbc6909"
   },
+  "errors.write.originalsKeptAside.nameTaken": "Назву {path} тепер має інший елемент, тож попередній тут: {keptAt}.",
+  "@errors.write.originalsKeptAside.nameTaken": {
+    "sourceHash": "b611cdc"
+  },
   "errors.write.sourceNotRemoved.title": "Копія на місці, але оригінал залишився",
   "@errors.write.sourceNotRemoved.title": {
     "sourceHash": "ac5a888"

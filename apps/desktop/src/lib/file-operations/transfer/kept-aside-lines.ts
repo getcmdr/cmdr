@@ -15,6 +15,7 @@ const LINE_KEYS: Record<KeptAsideReason, MessageKey> = {
   inUse: 'fileOperations.cancelRollback.recoveredOriginalInUse',
   replaceInterrupted: 'fileOperations.cancelRollback.recoveredOriginal',
   replacementUnfinished: 'fileOperations.replacement.unfinished',
+  nameTaken: 'fileOperations.cancelRollback.recoveredOriginal',
   leftOfReplaced: 'fileOperations.replacement.leftOver',
 }
 

@@ -2530,6 +2530,7 @@ export type MessageKey =
   | 'errors.write.originalsKeptAside.leftOfReplaced'
   | 'errors.write.originalsKeptAside.message.many'
   | 'errors.write.originalsKeptAside.message.one'
+  | 'errors.write.originalsKeptAside.nameTaken'
   | 'errors.write.originalsKeptAside.replaceInterrupted.message.many'
   | 'errors.write.originalsKeptAside.replaceInterrupted.message.one'
   | 'errors.write.originalsKeptAside.replaceInterrupted.suggestion.many'

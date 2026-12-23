@@ -2633,6 +2633,10 @@
   "@errors.write.originalsKeptAside.leftOfReplaced": {
     "sourceHash": "bbc6909"
   },
+  "errors.write.originalsKeptAside.nameTaken": "Имя {path} теперь занимает другой объект, поэтому прежний находится по пути {keptAt}.",
+  "@errors.write.originalsKeptAside.nameTaken": {
+    "sourceHash": "b611cdc"
+  },
   "errors.write.sourceNotRemoved.title": "Копия доставлена, но оригинал остался",
   "@errors.write.sourceNotRemoved.title": {
     "sourceHash": "ac5a888"
