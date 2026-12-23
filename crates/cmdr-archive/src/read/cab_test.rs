@@ -238,6 +238,40 @@ async fn an_accented_name_alone_in_a_cabinet_never_reads_as_japanese() {
     }
 }
 
+fn as_text(files: Vec<(String, Vec<u8>)>) -> Vec<(String, String)> {
+    files
+        .into_iter()
+        .map(|(path, bytes)| (path, String::from_utf8(bytes).expect("UTF-8")))
+        .collect()
+}
+
+/// What an extract delivers when each file of a cabinet holds its own path, so one
+/// that reads another's bytes shows.
+fn holding_their_own_paths(paths: &[&str]) -> Vec<(String, String)> {
+    paths
+        .iter()
+        .map(|path| (path.to_string(), format!("{path}\n")))
+        .collect()
+}
+
+#[tokio::test]
+async fn a_russian_and_a_chinese_cabinet_list_and_extract_their_own_names() {
+    for (fixture, folder, files) in [
+        ("lcab-cp1251", "Документы", ["Привет.txt", "Фото.jpg", "Музыка.mp3"]),
+        ("lcab-gbk", "文件", ["照片.jpg", "文档.doc", "音乐.mp3"]),
+    ] {
+        let (index, source) = index_of(cab_fixture(fixture)).expect("parses");
+        let nested = format!("{folder}/{}", files[0]);
+        let mut paths: Vec<&str> = files.into_iter().chain([nested.as_str()]).collect();
+        paths.sort_unstable();
+
+        let mut extracted = as_text(extract_all(&index, source, "").await.expect("extracts"));
+        extracted.sort();
+        assert_eq!(extracted, holding_their_own_paths(&paths), "{fixture}");
+        assert_eq!(names(&index, folder), [files[0]], "{fixture}");
+    }
+}
+
 /// How `name`, encoded in `encoding`, lists when it's alone in a cabinet.
 fn listed_alone(name: &str, encoding: &'static encoding_rs::Encoding) -> String {
     let bytes = encoded(name, encoding);

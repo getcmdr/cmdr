@@ -362,11 +362,12 @@ have their own rules (§ "LZH", § "Cabinets").
 `entry.name` directly. `non_utf8_name_is_decoded_best_effort` pins that a high-byte, non-UTF-8-flagged name decodes
 without erroring and preserves its ASCII parts.
 
-**Tar**: a tar doesn't say which encoding its names are in. A name that's valid UTF-8 stays exactly as it is. The rest
-share one encoding, chosen after the scan has seen every header (`tar::decode_names`):
+**Tar and cabinet**: neither says which encoding its names are in (a cabinet at most says "UTF-8", § "Cabinets"). In a
+tar, a name that's valid UTF-8 stays exactly as it is. The rest share one encoding, chosen once the parser has seen
+every name (`name_decode.rs`, for both formats):
 
 1. Shift_JIS if every one of them decodes cleanly and at least one holds a character Latin-1 can't explain
-   (`ByteEncoding::plainly_shared_by`, which cabinets use too).
+   (`ByteEncoding::plainly_shared_by`).
 2. Else a Cyrillic (windows-1251, KOI8, IBM866, ISO-8859-5), Chinese (GBK, Big5), Korean, or EUC-JP encoding the names
    are recognized in (`name_detect.rs`).
 3. Else Windows-1252. So `a\xE9` and `a\xE8` list as `aé` and `aè`, each with its own bytes.
@@ -758,12 +759,12 @@ data blocks decode to.
   continued lies before the split and reads. A block that decodes to 0 bytes (a split block) ends what the folder holds
   here. The one-pass extract refuses a wanted unreadable file before decoding anything, so a copy lands nothing rather
   than a part.
-- **Names**: UTF-8 when `_A_NAME_IS_UTF` is set; else the cabinet's own code page, decided once (`name_encoding.rs`):
-  UTF-8 if every such name is, else Shift_JIS by the rule tars use (`ByteEncoding::plainly_shared_by`, § "Filename
-  encoding"), else Windows-1252 (the ANSI code page makecab wrote outside East Asia). So a cabinet whose only Japanese
-  names are half-width katakana or rarer kanji reads as Windows-1252, the price of `bokm\xE5l` never reading as `bokm虱`
-  (#2215). `\` separates folders and is split by the sanitizer only after decoding, so a Shift_JIS trail byte never cuts
-  a name.
+- **Names**: UTF-8 when `_A_NAME_IS_UTF` is set, or when every file without the flag has a UTF-8 name; else the
+  cabinet's own code page, chosen once by the rule tars use (`name_decode.rs`, § "Filename encoding"): Windows-1252 is
+  the ANSI code page makecab wrote outside East Asia, and the detector serves a Russian or a Chinese PC's cabinet as it
+  does their tars. So a cabinet whose only Japanese names are half-width katakana or rarer kanji reads as Windows-1252,
+  the price of `bokm\xE5l` never reading as `bokm虱` (#2215). `\` separates folders and is split by the sanitizer only
+  after decoding, so a Shift_JIS trail byte never cuts a name.
 - **What a file records**: a DOS date and time, the writer's wall clock, read like a zip's (`zip_times`; makecab writes
   local time, gcab 1.6 writes UTC, so a gcab cabinet lists hours off outside UTC, as in 7-Zip); DOS attributes only, so
   `mode` is `None`; no compressed size of its own (it's a range of its folder's stream), so 0.
@@ -837,8 +838,8 @@ single-byte flip of a small archive. `lha_header_test.rs` pins the parser's `Nee
 
 `cab_test.rs` reads libarchive's cabinet fixtures (`test-fixtures/cab/`, BSD-2: makecab's stored, MSZIP, and LZX
 cabinets, plus its LZX, name, two-folder, multi-cabinet, and regression cases), one gcab-made MSZIP cabinet (four
-blocks, a UTF-8 name), and four lcab-made ones holding one Windows-1252 name each, provenance on
-`test_fixtures::cab_fixture`; `7z x` CRCs and libarchive's own expectations were the oracle.
+blocks, a UTF-8 name), four lcab-made ones holding one Windows-1252 name each, and two holding windows-1251 and GBK
+names, provenance on `test_fixtures::cab_fixture`; `7z x` CRCs and libarchive's own expectations were the oracle.
 `test_fixtures::cab_archive` writes what no tool does on demand (Quantum folders from compcol's test vectors, reserve
 areas, continuation flags, unknown methods, hostile blocks), with an independently written checksum. It pins the
 one-pass extract (one decode per folder, overlapping files), bounded chunks, every hostile case typed, and every prefix

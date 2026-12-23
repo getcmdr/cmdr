@@ -49,6 +49,7 @@ mod lha;
 mod lha_codec;
 mod lha_header;
 mod name;
+mod name_decode;
 mod name_detect;
 mod name_encoding;
 mod rar;

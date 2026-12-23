@@ -1,5 +1,5 @@
 //! Recognizes a Cyrillic, Chinese, Korean, or EUC-JP encoding from an archive's
-//! undecoded names alone, for a tar, which doesn't say (#2216).
+//! undecoded names alone, for a tar or a cabinet, which don't say (#2216).
 //!
 //! `chardetng` makes the guess, but it was built for web pages: on a few short
 //! names it takes `ñu` for Big5 and `öççü` for GBK. A wrong guess is what an

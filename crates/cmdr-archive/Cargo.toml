@@ -112,7 +112,7 @@ miniz_oxide = "0.9.1"
 # already in the graph through rc-zip, at these versions.
 encoding_rs = "0.8.44"
 oem_cp = "2.1.2"
-# Recognizes a tar's Cyrillic, Chinese, Korean, or EUC-JP names (`src/read/name_detect.rs`).
+# Recognizes a tar's or a cabinet's Cyrillic, Chinese, Korean, or EUC-JP names (`src/read/name_detect.rs`).
 # rc-zip runs it on a zip's names, so stay on the version it locks: 1.0 would add a
 # second copy, and the acceptance rules around it were measured on 0.1.17.
 chardetng = "0.1.17"

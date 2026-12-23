@@ -17,7 +17,7 @@ pub(super) enum ByteEncoding {
     ShiftJis,
     Cp437,
     Windows1252,
-    /// One a tar's names were recognized as ([`super::name_detect`]).
+    /// One a tar's or a cabinet's names were recognized as ([`super::name_detect`]).
     Detected(&'static encoding_rs::Encoding),
 }
 

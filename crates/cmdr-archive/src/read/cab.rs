@@ -32,6 +32,7 @@ use super::cab_codec::{self, Block, Blocks, DataFault};
 use super::cab_header::{self, ATTR_NAME_IS_UTF, CabFile, CabFolder, FolderCompression, FolderRef, HeaderError, Step};
 use super::error::ArchiveError;
 use super::extract::{Delivery, SubtreeMember, SubtreeTx};
+use super::name_decode::{UndecodedName, decode_names};
 use super::name_encoding::ByteEncoding;
 use super::raw::RawEntry;
 use super::reader::{ArchiveEntryReader, discard, pump_chunks, pump_read};
@@ -272,24 +273,38 @@ pub(super) fn parse_in(
     }
 
     let continuity = Continuity::of(&files, header.folder_count);
-    let encoding = ByteEncoding::plainly_shared_by(
-        files
-            .iter()
-            .filter(|file| file.attributes & ATTR_NAME_IS_UTF == 0)
-            .map(|file| file.name.as_slice()),
-    )
-    // A cabinet's writer recorded names in its Windows ANSI code page, which is
-    // Windows-1252 everywhere but East Asia.
-    .unwrap_or(ByteEncoding::Windows1252);
-    let entries = files
-        .into_iter()
-        .map(|file| entry(file, &continuity, encoding, zone))
-        .collect::<Result<_, _>>()?;
+    let mut entries = files
+        .iter()
+        .map(|file| entry(file, &continuity, zone))
+        .collect::<Result<Vec<_>, _>>()?;
+    decode_file_names(files, &mut entries);
     let layout = CabLayout {
         folders: folders.into(),
         data_reserve: header.data_reserve,
     };
     Ok((entries, layout))
+}
+
+/// Gives each of `entries` its name out of `files`, which are in the same order: as
+/// UTF-8 where the file says it is, or when every file that doesn't say so is;
+/// else in the one code page the rest share, as the writer's Windows had one.
+fn decode_file_names(files: Vec<CabFile>, entries: &mut [(RawEntry, CabMember)]) {
+    let says_utf8 = |file: &CabFile| file.attributes & ATTR_NAME_IS_UTF != 0;
+    let others_are_utf8 = files
+        .iter()
+        .all(|file| says_utf8(file) || std::str::from_utf8(&file.name).is_ok());
+    let mut undecoded = Vec::new();
+    for (index, file) in files.into_iter().enumerate() {
+        if others_are_utf8 || says_utf8(&file) {
+            entries[index].0.name = ByteEncoding::Utf8.decode(&file.name);
+        } else {
+            undecoded.push(UndecodedName {
+                entry: index,
+                bytes: file.name,
+            });
+        }
+    }
+    decode_names(entries, &undecoded);
 }
 
 /// One record at `offset`, read through the window until `parse` has the bytes
@@ -354,22 +369,13 @@ impl Continuity {
 }
 
 /// The parsed file as a format-neutral entry plus its read handle.
-fn entry(
-    file: CabFile,
-    continuity: &Continuity,
-    encoding: ByteEncoding,
-    zone: &TimeZone,
-) -> Result<(RawEntry, CabMember), ArchiveError> {
+fn entry(file: &CabFile, continuity: &Continuity, zone: &TimeZone) -> Result<(RawEntry, CabMember), ArchiveError> {
     let (folder, continued) = continuity.place(file.folder)?;
-    let name = if file.attributes & ATTR_NAME_IS_UTF != 0 {
-        ByteEncoding::Utf8.decode(&file.name)
-    } else {
-        encoding.decode(&file.name)
-    };
     let raw = RawEntry {
-        // `\` between folders; the sanitizer splits on it after decoding, so a
-        // Shift_JIS trail byte (`表` is `95 5C`) never cuts a name.
-        name,
+        // `decode_file_names` fills it in. `\` between folders: the sanitizer
+        // splits on it after decoding, so a Shift_JIS trail byte (`表` is `95 5C`)
+        // never cuts a name.
+        name: String::new(),
         is_dir: false,
         is_symlink: false,
         size: Some(u64::from(file.size)),

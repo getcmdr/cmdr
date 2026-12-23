@@ -32,8 +32,7 @@ use super::error::ArchiveError;
 use super::extract::{Delivery, SubtreeMember, SubtreeTx};
 use super::format::{TarCodec, open_tar_decoder};
 use super::name::MAX_ENTRY_PATH_BYTES;
-use super::name_detect;
-use super::name_encoding::ByteEncoding;
+use super::name_decode::{UndecodedName, decode_names};
 use super::raw::{MAX_PATH_BYTES, MAX_TREE_NODES, PathBudget, RawEntry, XattrBudget};
 use super::reader::{ArchiveEntryReader, ChunkTx, discard, pump_chunks, pump_read};
 use super::source::{ArchiveByteSource, SourceRangeReader, SourceReader};
@@ -225,30 +224,9 @@ pub(super) fn parse(
     }
 
     xattr_budget.log_dropped();
+    // A name that is UTF-8 stays as it is, whatever else the archive holds.
     decode_names(&mut out, &undecoded);
     Ok(out)
-}
-
-/// A member name that isn't UTF-8, waiting for the scan to end.
-struct UndecodedName {
-    /// The index of its entry in the parse's output.
-    entry: usize,
-    bytes: Vec<u8>,
-}
-
-/// Decodes the names that aren't UTF-8 in one encoding they share. Only they
-/// vote and only they change: a name that is UTF-8 stays as it is, whatever
-/// else the archive holds. Shift_JIS needs one name only it explains, since most
-/// accented names decode as it too; another encoding has to be recognized; and
-/// Windows-1252 is the answer when unsure. `DETAILS.md` § "Filename encoding".
-fn decode_names(entries: &mut [(RawEntry, TarMember)], undecoded: &[UndecodedName]) {
-    let names = undecoded.iter().map(|name| &name.bytes);
-    let encoding = ByteEncoding::plainly_shared_by(names.clone())
-        .or_else(|| name_detect::detect(names).map(ByteEncoding::Detected))
-        .unwrap_or(ByteEncoding::Windows1252);
-    for name in undecoded {
-        entries[name.entry].0.name = encoding.decode(&name.bytes);
-    }
 }
 
 /// The prefix bsdtar writes each raw xattr under in a pax record (it also writes

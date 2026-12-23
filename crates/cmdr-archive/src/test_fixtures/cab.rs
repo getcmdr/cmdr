@@ -31,6 +31,10 @@ use std::io::Write;
 ///   Windows-1252 bytes with no `_A_NAME_IS_UTF`, as a Western European Windows
 ///   PC records it: `bokmål.txt` (`norsk\n`), `español.txt` (`hispano\n`),
 ///   `português.txt` (`lusofono\n`), and `Übersicht.pdf` (`deutsch\n`).
+/// - `lcab-cp1251` and `lcab-gbk`: the same `lcab`, over a folder and a few files
+///   whose names are raw windows-1251 and GBK bytes, as a Russian and a Chinese
+///   Windows PC records them, each file holding its own path in UTF-8 (Linux,
+///   2026-12-23).
 pub fn cab_fixture(name: &str) -> &'static [u8] {
     match name {
         "1" => include_bytes!("../../test-fixtures/cab/1.cab"),
@@ -51,6 +55,8 @@ pub fn cab_fixture(name: &str) -> &'static [u8] {
         "lcab-bokmal" => include_bytes!("../../test-fixtures/cab/lcab-bokmal.cab"),
         "lcab-espanol" => include_bytes!("../../test-fixtures/cab/lcab-espanol.cab"),
         "lcab-portugues" => include_bytes!("../../test-fixtures/cab/lcab-portugues.cab"),
+        "lcab-cp1251" => include_bytes!("../../test-fixtures/cab/lcab-cp1251.cab"),
+        "lcab-gbk" => include_bytes!("../../test-fixtures/cab/lcab-gbk.cab"),
         "lcab-ubersicht" => include_bytes!("../../test-fixtures/cab/lcab-ubersicht.cab"),
         other => panic!("no cabinet fixture named {other}"),
     }
