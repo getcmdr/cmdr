@@ -782,7 +782,7 @@ mod macos {
         let complete = events.complete.lock_ignore_poison().clone();
         assert_eq!(complete.len(), 1);
         assert_eq!(complete[0].files_skipped, 1);
-        assert_eq!(complete[0].files_processed, 1);
+        assert_eq!(complete[0].files_processed, 2, "the one that moved and the Locked one");
         assert_eq!(
             complete[0].locked_kept,
             Some(LockedKept {
@@ -1025,7 +1025,7 @@ mod macos {
         assert!(!dst.join("locked.txt").exists());
         assert!(dst.join("plain.txt").is_file() && !plain.exists(), "the rest moved");
         let complete = events.complete.lock_ignore_poison().clone();
-        assert_eq!(complete[0].files_processed, 1);
+        assert_eq!(complete[0].files_processed, 2, "the one that moved and the Locked one");
         assert_eq!(complete[0].files_skipped, 1);
         assert_eq!(
             complete[0].locked_kept,

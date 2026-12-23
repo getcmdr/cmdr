@@ -226,7 +226,7 @@ pub(super) fn move_with_staging(
     // A Locked item the person said to leave stays out of the copy whole, the
     // way a folder→file Skip keeps a subtree out (`copy_single_item`).
     let mut skipped_subtrees: HashSet<PathBuf> = locked.skipped().filter_map(|skipped| staged_at.of(skipped)).collect();
-    // Those files, which the walk below counts as done like any other.
+    // Those files, for the completion: `files_skipped` counts them, `files_processed` already does.
     let mut locked_skipped_files = 0usize;
     // Durability bookkeeping. The Phase-2 copy records each file's STAGING dest
     // in `transaction.created_files` (and in `data_covered` when the
@@ -831,7 +831,7 @@ pub(super) fn move_with_staging(
     events.emit_complete(WriteCompleteEvent {
         operation_id: operation_id.to_string(),
         operation_type: WriteOperationType::Move,
-        files_processed: files_done + already_in_place - locked_skipped_files + loops_left_out,
+        files_processed: files_done + already_in_place + loops_left_out,
         files_skipped: files_skipped + locked_skipped_files + loops_left_out,
         bytes_processed: bytes_done,
         appeared_during_move: leftovers.appeared_during_move(),
