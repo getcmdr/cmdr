@@ -775,8 +775,6 @@ mod integration_test;
 #[cfg(test)]
 mod link_loop_integration_test;
 #[cfg(test)]
-mod link_servers_integration_test;
-#[cfg(test)]
 mod links_integration_test;
 #[cfg(test)]
 mod previous_session_integration_test;

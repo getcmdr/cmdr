@@ -600,5 +600,8 @@ fn split(smb_path: &str) -> (&str, &str) {
 }
 
 #[cfg(test)]
+#[path = "link_servers_integration_test.rs"]
+mod servers_integration_test;
+#[cfg(test)]
 #[path = "link_sense_test.rs"]
 mod tests;

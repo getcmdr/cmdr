@@ -73,7 +73,8 @@ impl Runner {
         self.settle_left(path, size, phase);
     }
 
-    fn settle_left(&mut self, path: &AppPath, size: u64, phase: WriteOperationPhase) {
+    /// Leaves out a step whose item, or its place, nobody could check.
+    pub(super) fn settle_left(&mut self, path: &AppPath, size: u64, phase: WriteOperationPhase) {
         self.settle_unrun(
             path,
             SourceItemOutcome::Skipped,

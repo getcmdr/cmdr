@@ -1819,10 +1819,11 @@ Root promises (127), by who needs them:
   (#528). `TransferLeaves` is the type of both transfer configs' `leaves` field: on the wire it's the single
   `destinationName`, and the per-source map only Rust builds (the agent's approval bridge, and the app's SMB and MTP
   filing cells) needs its constructor named. `HomeFolderAction` is `check_home_folder_guard`'s argument (the home-folder
-  guard below). `LinkDoubt` is what `OperationVolumes::connect_share` refuses with. `CompressEncryption` is `compress_files`' own argument, beside its config rather than in it: the config
-  is `Debug` and rides retry recipes, and this carries a password (its `ArchivePassword` has a redacting `Debug` and no
-  `Serialize`, and is reachable only through the field, so it costs no promise). `ipc.rs` registers them; `bindings.ts`
-  is generated from them, so none can go private without the frontend losing a type.
+  guard below). `LinkDoubt` is what `OperationVolumes::connect_share` refuses with. `CompressEncryption` is
+  `compress_files`' own argument, beside its config rather than in it: the config is `Debug` and rides retry recipes,
+  and this carries a password (its `ArchivePassword` has a redacting `Debug` and no `Serialize`, and is reachable only
+  through the field, so it costs no promise). `ipc.rs` registers them; `bindings.ts` is generated from them, so none can
+  go private without the frontend losing a type.
 - **An agent's write, answered at start** (14): `plan_reversibility`'s vocabulary (`ReversibilityQuery`, `PlannedWrite`,
   `Reversibility`, `ReversibilityUnknown`), the start config that never parks on a person (`StartAnswers`,
   `ClashAnswer`, whose two answers make `Stop` and the Overwrite family unrepresentable, and `AgreedGround`, exactly
@@ -1861,15 +1862,15 @@ verbs read one-to-one:
   `attributes_summary` (the Change attributes dialog's read of the selection: the volumes, routes, and home-folder rule
   it needs are engine-side; `src/attributes/DETAILS.md`), and `home_folder_guard`: whether a delete, move, or rename
   would be refused for the person's own home folder, asked BEFORE its confirm dialog or the rename editor renders
-  (`home_folder.rs`), and `hidden_links_guard`, the same for folders that may be links (§ "Links a share hides"). No verb answers that without starting something, and a frontend copy of the rule would drift from
-  what MCP meets. And `name_rules_at`: which names a folder's filesystem takes (`name_rules.rs`), the one resolver
-  behind the engine's own create and rename refusals, which the rename editor's and New folder's keystroke hints
-  (`get_name_rules`), Multi-Rename's preview, and the MCP `multi_rename` tool ask too, so a share's `CON` can't read
-  fine in the field and then be refused on Enter. And `plan_reversibility`: whether a write would be fully rollbackable,
-  asked before it starts, with `protected_a_move_carries` (what an agent's renaming move would carry whole),
-  `a_move_leaves_behind` (what one that copies would leave, information a yes changes nothing about, so it's ❌ not an
-  answer of the first), and `move_merges_folders` (whether its folders merge at all) (§ "An agent's write: answers at
-  start").
+  (`home_folder.rs`), and `hidden_links_guard`, the same for folders that may be links (§ "Links a share hides"). No
+  verb answers that without starting something, and a frontend copy of the rule would drift from what MCP meets. And
+  `name_rules_at`: which names a folder's filesystem takes (`name_rules.rs`), the one resolver behind the engine's own
+  create and rename refusals, which the rename editor's and New folder's keystroke hints (`get_name_rules`),
+  Multi-Rename's preview, and the MCP `multi_rename` tool ask too, so a share's `CON` can't read fine in the field and
+  then be refused on Enter. And `plan_reversibility`: whether a write would be fully rollbackable, asked before it
+  starts, with `protected_a_move_carries` (what an agent's renaming move would carry whole), `a_move_leaves_behind`
+  (what one that copies would leave, information a yes changes nothing about, so it's ❌ not an answer of the first),
+  and `move_merges_folders` (whether its folders merge at all) (§ "An agent's write: answers at start").
 - **The queue and one operation's controls**: `list_operations`, `latest_operation_progress`, `get_operation_status`,
   `operations_need_volume`, `cancel_operation`, `cancel_operations`, `cancel_write_operation`, `pause_operation`,
   `resume_operation`, `pause_all`, `resume_all`, `move_queued_operation`, `place_queued_operation`,

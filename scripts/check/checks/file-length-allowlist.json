@@ -118,7 +118,7 @@
       "reason": "TODO: one dialog with three modes (running, a clash, and the done state of #484), and most of its length is the markup's own why-comments. The cleanest split is per mode: the running footer (Pause/Resume, Queue/Background, Cancel, the cancel-time Close, `TransferRollbackControls`, ~70 lines with their comments) into a `TransferRunningActions.svelte` taking `progress` and `rollback`, and the done mode's footer plus its Undo question into a `TransferDoneActions.svelte` taking `progress` and `doneUndo`. Both only render and call methods on the two controllers, so nothing would have to be threaded back. Change attributes (#2055) added its scan title, its Undo, its change prop, and the item-only scan tally. The compress's `compressMovesSources` prop, threaded like `compressEncryptFilenames`, adds to it too; the split above is still the fix."
     },
     "apps/desktop/src/lib/file-operations/transfer/transfer-error-messages.parity.test.ts": {
-      "lines": 1673,
+      "lines": 1855,
       "reason": "One table: every `WriteOperationError` variant's en wording per operation, pinned case by case so a copy edit lands in the catalog AND here. It grows by one case per new refusal wording; splitting by variant would scatter the table a reviewer reads top to bottom."
     },
     "apps/desktop/src/lib/file-operations/transfer/transfer-error-messages.ts": {

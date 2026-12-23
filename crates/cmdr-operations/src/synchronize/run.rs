@@ -408,28 +408,12 @@ impl Runner {
             self.leave_unreached(&item.path, item.size, phase);
             return None;
         }
-        // A folder on the way that's a link by now leads to files nobody reviewed.
-        if let Some(reason) = self.real_folders.link_on_the_way(&volume, item).await {
-            self.settle_unrun(
-                &item.path,
-                SourceItemOutcome::Skipped,
-                false,
-                Some(reason),
-                item.size,
-                phase,
-            );
+        if self.left_behind_a_link(&volume, item, phase).await {
             return None;
         }
         match TargetExpectation::read(&*volume, &item.path).await {
             Err(_) => {
-                self.settle_unrun(
-                    &item.path,
-                    SourceItemOutcome::Skipped,
-                    false,
-                    Some(SkipReason::UnverifiablePrecondition),
-                    item.size,
-                    phase,
-                );
+                self.settle_left(&item.path, item.size, phase);
                 return None;
             }
             // Already gone: what the step wanted holds (`delete/already_gone.rs`).
