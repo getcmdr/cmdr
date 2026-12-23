@@ -134,3 +134,33 @@ async fn a_folder_holding_a_folder_link_deletes_without_walking_into_it() {
         );
     }
 }
+
+/// #2224: on a share the OS mounted, a link back up lists as the folder it leads to, here the
+/// one holding the selection. Walking it would delete what nobody selected, and the link itself
+/// can't go through the mount, so the delete refuses before it removes anything.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_hidden_link_back_up_refuses_the_delete_before_anything_is_removed() {
+    use cmdr_fs::testing::{FolderIds, hide_links_under, skip_without_symlinks};
+    if skip_without_symlinks() {
+        return;
+    }
+    for ids in [FolderIds::Kept, FolderIds::MadeUpPerPath] {
+        let dir = drive("local_hidden_loop_delete");
+        folder_symlink(Path::new(".."), &link_in(&dir));
+        let _hidden = hide_links_under(&dir, ids);
+
+        let errors = delete_permanently(vec![dir.join("project")]).await;
+
+        assert_eq!(errors.len(), 1, "{ids:?}");
+        assert!(errors[0].contains("SymlinkLoop"), "{ids:?}: {errors:?}");
+        assert!(
+            errors[0].contains("data\""),
+            "{ids:?}: names the link, on the first lap: {errors:?}"
+        );
+        assert!(
+            dir.join("project").join("notes.txt").exists(),
+            "{ids:?}: nothing is removed"
+        );
+        assert!(photos_intact(&dir), "{ids:?}: nor anything beside the selection");
+    }
+}

@@ -85,12 +85,12 @@ pub(crate) fn scan_subtree<'a>(
             // The same walk a transfer makes, so the count leaves out what
             // `list_directory_as_source` leaves out. The top level is the
             // person's selection, never filtered.
-            let walk = cmdr_fs::dir_read::walk_sizes(&abs_path).filter_entry(|entry| {
+            let mut walk = cmdr_fs::dir_read::walk_sizes(&abs_path).filter_entry(|entry| {
                 entry.depth() == 0
                     || !(is_walked_sidecar(&sidecars, entry)
                         || os_junk.leaves_out(entry.file_name(), entry.file_type().is_dir()))
             });
-            for entry in walk {
+            for entry in walk.by_ref() {
                 if stop.should_stop_blocking() {
                     return Err(cmdr_fs::volume::scan_stopped());
                 }
@@ -137,6 +137,10 @@ pub(crate) fn scan_subtree<'a>(
                     }
                 }
             }
+
+            // A link back up its own path, on a mount that lists it as a folder: one entry worth
+            // no bytes, which the copy then skips (`transfer/volume/link_cycle.rs`).
+            file_count += walk.loops_left_out();
 
             // Top-level stat (also fills in single-file / empty-dir edge cases).
             // This runs regardless so we can populate `top_level_is_directory`

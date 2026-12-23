@@ -232,3 +232,30 @@ async fn a_link_to_a_folder_elsewhere_is_still_followed() {
     assert!(dest.exists(app_path!("/tree/Original Media/clips/c.mov")).await);
     assert_eq!(events.complete.lock_ignore_poison()[0].files_skipped, 0);
 }
+
+/// #2224: the same off a share the OS mounted, whose listings call the link a folder, whether
+/// or not its folder ids can tell.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_link_back_up_that_lists_as_a_folder_is_a_counted_skip_too() {
+    use cmdr_fs::testing::{FolderIds, hide_links_under};
+
+    for ids in [FolderIds::Kept, FolderIds::MadeUpPerPath] {
+        let dir = TestDir::new("link-cycle-hidden");
+        std::fs::create_dir_all(dir.join("tree/sub")).unwrap();
+        std::fs::write(dir.join("tree/sub/a.txt"), b"aaa").unwrap();
+        symlink("..", dir.join("tree/sub/up")).unwrap();
+        let _hidden = hide_links_under(&dir, ids);
+        let dest = no_links();
+
+        let (result, events) = copy_tree(&dir, dest.clone()).await;
+
+        assert!(result.is_ok(), "{ids:?}: {result:?}");
+        assert!(dest.exists(app_path!("/tree/sub/a.txt")).await);
+        assert!(
+            !dest.exists(app_path!("/tree/sub/up")).await,
+            "{ids:?}: the loop isn't walked"
+        );
+        assert_eq!(events.complete.lock_ignore_poison()[0].files_skipped, 1, "{ids:?}");
+        never_past_the_total(&events);
+    }
+}

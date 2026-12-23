@@ -6,6 +6,7 @@ use std::io;
 use std::path::Path;
 
 use super::super::Kind;
+use crate::file_identity::DeviceId;
 
 pub(crate) struct Stream(Option<std::fs::ReadDir>);
 
@@ -30,6 +31,11 @@ impl Stream {
             kind,
             inner: entry,
         }))
+    }
+
+    /// `std` hands out no handle to ask.
+    pub(crate) fn device(&self) -> Option<DeviceId> {
+        None
     }
 
     /// Releases the stream. `std` swallows the OS's answer here, so this always succeeds.

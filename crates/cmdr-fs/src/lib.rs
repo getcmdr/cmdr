@@ -63,6 +63,7 @@ pub mod finder_tags;
 pub mod firmlinks;
 pub mod git_meta;
 pub mod go_to_path;
+pub mod hidden_loops;
 pub mod icons;
 pub mod ignore_poison;
 pub mod log_detail;

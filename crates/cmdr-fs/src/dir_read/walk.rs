@@ -6,6 +6,10 @@
 //! at most one open folder stream, however deep it goes. Entries come in the order the OS
 //! lists them. The root is followed when it's a link (as `walkdir`'s default); a link
 //! below it never is.
+//!
+//! On a mount whose listings call a link the folder it points to, a folder the walk is already
+//! inside is left out, neither yielded nor walked ([`crate::hidden_loops`]);
+//! [`Walk::loops_left_out`] says how many.
 
 use std::ffi::OsStr;
 use std::fmt::{self, Write as _};
@@ -15,6 +19,7 @@ use std::path::{Path, PathBuf};
 use super::platform::{SizedListing, list_with_sizes};
 use super::{FileType, ReadDir};
 use crate::file_identity::{NodeStat, SeenNodes, SizedNode};
+use crate::hidden_loops::{Entering, FolderFacts, LoopGuard, Place, too_deep_error};
 use crate::log_error::{ErrorLogText, ErrorText, write_plain};
 use crate::log_private::LogPrivate;
 
@@ -51,6 +56,8 @@ pub fn walk<P: AsRef<Path>>(root: P) -> Walk {
         pending: None,
         open: open_default,
         with_sizes: None,
+        guard: LoopGuard::default(),
+        loops_left_out: 0,
     }
 }
 
@@ -61,12 +68,37 @@ pub struct Walk {
     min_depth: usize,
     max_depth: usize,
     /// One level per folder being walked, each read whole.
-    stack: Vec<std::vec::IntoIter<Result<WalkEntry, WalkError>>>,
+    stack: Vec<Level>,
     /// The folder just yielded, descended into on the next turn unless skipped.
-    pending: Option<(PathBuf, usize)>,
+    pending: Option<Pending>,
     open: Opener,
     /// Asked for each folder first, until it answers that it isn't offered here.
     with_sizes: Option<SizedLister>,
+    guard: LoopGuard,
+    loops_left_out: usize,
+}
+
+type Entries = Vec<Result<WalkEntry, WalkError>>;
+
+/// A folder being walked: what's left of it, and where it sits on a mount that may hide links.
+struct Level {
+    entries: std::vec::IntoIter<Result<WalkEntry, WalkError>>,
+    place: Option<Place>,
+}
+
+/// A folder to go into next.
+struct Pending {
+    dir: PathBuf,
+    depth: usize,
+    /// Known already when the folder above it sits on a mount that may hide links.
+    place: Option<Place>,
+}
+
+/// What [`Walk::check`] says of a folder an entry names.
+enum Checked {
+    Fine(Option<Place>),
+    Loop,
+    TooDeep,
 }
 
 impl Walk {
@@ -93,6 +125,13 @@ impl Walk {
         if self.pending.take().is_none() {
             self.stack.pop();
         }
+    }
+
+    /// How many folders the walk left out so far because they lead back to one it was already
+    /// inside. A caller that has to account for every item (a move keeps its source) asks when
+    /// the walk is done.
+    pub fn loops_left_out(&self) -> usize {
+        self.loops_left_out
     }
 
     #[cfg(all(unix, test))]
@@ -128,16 +167,25 @@ impl Walk {
         }
     }
 
-    /// Reads `dir` whole. Its stream closes before this returns, a refused close logged.
-    fn read_level(&mut self, dir: &Path, depth: usize) -> Result<Vec<Result<WalkEntry, WalkError>>, WalkError> {
-        if let Some(level) = self.level_with_sizes(dir, depth) {
-            return Ok(level);
+    /// Reads the pending folder whole. Its stream closes before this returns, a refused close
+    /// logged.
+    fn read_level(&mut self, pending: Pending) -> Result<Level, WalkError> {
+        let Pending { dir, depth, place } = pending;
+        if let Some(entries) = self.level_with_sizes(&dir, depth) {
+            // The bulk listing is Windows', where the walk's root settles this for the whole walk.
+            let place = place.or_else(|| self.guard.start(&dir, None));
+            return Ok(Level::of(entries, place));
         }
-        let listing = (self.open)(dir).map_err(|source| WalkError {
-            path: dir.to_path_buf(),
+        let listing = (self.open)(&dir).map_err(|source| WalkError {
+            path: dir.clone(),
             depth,
             source,
         })?;
+        let place = place.or_else(|| self.guard.start(&dir, listing.device()));
+        Ok(Level::of(Self::entries_of(listing, &dir, depth), place))
+    }
+
+    fn entries_of(listing: ReadDir, dir: &Path, depth: usize) -> Entries {
         let child_depth = depth + 1;
         let mut out = Vec::new();
         for item in listing {
@@ -164,12 +212,16 @@ impl Walk {
                 }),
             });
         }
-        Ok(out)
+        out
     }
 
     /// `dir` read whole off its bulk listing, or `None` when there's none to have: the ordinary
     /// listing then reads it from scratch and words any refusal.
-    fn level_with_sizes(&mut self, dir: &Path, depth: usize) -> Option<Vec<Result<WalkEntry, WalkError>>> {
+    fn level_with_sizes(&mut self, dir: &Path, depth: usize) -> Option<Entries> {
+        #[cfg(any(test, feature = "testing"))]
+        if crate::hidden_loops::played::plays(dir) {
+            return None;
+        }
         let entries = match (self.with_sizes?)(dir) {
             SizedListing::Listed(entries) => entries,
             SizedListing::Failed => return None,
@@ -193,10 +245,45 @@ impl Walk {
         Some(level.collect())
     }
 
+    /// Whether `entry` may be walked, by where the folder listing it sits.
+    fn check(&mut self, entry: &WalkEntry) -> Checked {
+        let Some(above) = self.stack.last().and_then(|level| level.place.as_ref()) else {
+            return Checked::Fine(None);
+        };
+        if !entry.file_type.is_dir() {
+            return Checked::Fine(None);
+        }
+        // Off the bulk listing where it names the folder, else one `lstat`.
+        let facts = match entry.listed.as_ref().and_then(FolderFacts::listed) {
+            Some(facts) => facts,
+            None => NodeStat::lstat(&entry.path)
+                .as_ref()
+                .map_or(FolderFacts::UNKNOWN, FolderFacts::from),
+        };
+        match self.guard.enter(Some(above), &entry.path, None, &facts) {
+            Entering::Into(place) => Checked::Fine(place),
+            Entering::LoopsBack => Checked::Loop,
+            Entering::TooDeep => Checked::TooDeep,
+        }
+    }
+
     /// Notes `entry` for descent when it's a folder the depth limit lets in.
-    fn arm_descent(&mut self, entry: &WalkEntry) {
+    fn arm_descent(&mut self, entry: &WalkEntry, place: Option<Place>) {
         if entry.file_type.is_dir() && entry.depth < self.max_depth {
-            self.pending = Some((entry.path.clone(), entry.depth));
+            self.pending = Some(Pending {
+                dir: entry.path.clone(),
+                depth: entry.depth,
+                place,
+            });
+        }
+    }
+}
+
+impl Level {
+    fn of(entries: Entries, place: Option<Place>) -> Self {
+        Self {
+            entries: entries.into_iter(),
+            place,
         }
     }
 }
@@ -211,20 +298,20 @@ impl Iterator for Walk {
                     Ok(entry) => entry,
                     Err(e) => return Some(Err(e)),
                 };
-                self.arm_descent(&entry);
+                self.arm_descent(&entry, None);
                 if self.min_depth == 0 {
                     return Some(Ok(entry));
                 }
                 continue;
             }
-            if let Some((dir, depth)) = self.pending.take() {
-                match self.read_level(&dir, depth) {
-                    Ok(level) => self.stack.push(level.into_iter()),
+            if let Some(pending) = self.pending.take() {
+                match self.read_level(pending) {
+                    Ok(level) => self.stack.push(level),
                     Err(e) => return Some(Err(e)),
                 }
                 continue;
             }
-            let item = match self.stack.last_mut()?.next() {
+            let item = match self.stack.last_mut()?.entries.next() {
                 Some(item) => item,
                 None => {
                     self.stack.pop();
@@ -233,7 +320,20 @@ impl Iterator for Walk {
             };
             match item {
                 Ok(entry) => {
-                    self.arm_descent(&entry);
+                    match self.check(&entry) {
+                        Checked::Fine(place) => self.arm_descent(&entry, place),
+                        Checked::Loop => {
+                            self.loops_left_out += 1;
+                            continue;
+                        }
+                        Checked::TooDeep => {
+                            return Some(Err(WalkError {
+                                path: entry.path,
+                                depth: entry.depth,
+                                source: too_deep_error(),
+                            }));
+                        }
+                    }
                     if entry.depth >= self.min_depth {
                         return Some(Ok(entry));
                     }
@@ -254,6 +354,11 @@ impl<P> FilterEntry<P> {
     /// As [`Walk::skip_current_dir`].
     pub fn skip_current_dir(&mut self) {
         self.walk.skip_current_dir();
+    }
+
+    /// As [`Walk::loops_left_out`].
+    pub fn loops_left_out(&self) -> usize {
+        self.walk.loops_left_out
     }
 }
 

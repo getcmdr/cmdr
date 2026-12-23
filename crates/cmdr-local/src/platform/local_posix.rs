@@ -658,7 +658,13 @@ impl Volume for LocalPosixVolume {
                 Ok(if file_type.is_symlink() {
                     EntryKind::Symlink
                 } else if file_type.is_dir() {
-                    EntryKind::Directory
+                    // An OS-mounted share calls a link a folder: one that leads back up its
+                    // own path is the one kind a local path can prove (#2224).
+                    if cmdr_fs::hidden_loops::leads_back_to(&abs_path).is_some() {
+                        EntryKind::Symlink
+                    } else {
+                        EntryKind::Directory
+                    }
                 } else {
                     EntryKind::File
                 })
@@ -695,7 +701,7 @@ impl Volume for LocalPosixVolume {
             return Box::pin(async { None });
         };
         Box::pin(async move {
-            spawn_blocking(move || cmdr_fs::file_identity::FileId::at(&abs_path, cmdr_fs::file_identity::Follow::Links))
+            spawn_blocking(move || cmdr_fs::hidden_loops::reached_node(&abs_path))
                 .await
                 .expect("spawn_blocking reached_node closure doesn't panic and the task is uncancelable")
         })

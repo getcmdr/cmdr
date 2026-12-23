@@ -35,6 +35,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use crate::file_identity::DeviceId;
 use crate::log_private::LogPrivate;
 use crate::os_error::OsErrorClass;
 
@@ -168,6 +169,14 @@ impl Drop for ReadDir {
     }
 }
 
+impl ReadDir {
+    /// The device the listed folder is on, off its open descriptor. `None` where the OS lists
+    /// a folder without one.
+    fn device(&self) -> Option<DeviceId> {
+        self.stream.device()
+    }
+}
+
 impl fmt::Debug for ReadDir {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("ReadDir")
@@ -210,6 +219,10 @@ impl DirEntry {
 
     /// What it is. Free where the listing said; an `lstat` where it didn't.
     pub fn file_type(&self) -> io::Result<FileType> {
+        #[cfg(any(test, feature = "testing"))]
+        if let Some(kind) = crate::hidden_loops::played::listed_kind(&self.path()) {
+            return Ok(kind);
+        }
         match self.raw.kind {
             Some(kind) => Ok(FileType(kind)),
             None => Ok(std::fs::symlink_metadata(self.path())?.file_type().into()),

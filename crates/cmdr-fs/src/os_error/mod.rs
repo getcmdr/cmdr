@@ -133,6 +133,14 @@ pub enum OsErrorClass {
     Other,
 }
 
+/// Whether `path` (its native text) lies on a network share the OS mounted: a UNC path or a
+/// mapped drive on Windows. Always `false` elsewhere, where a path doesn't say.
+pub(crate) fn is_on_a_share(path: &str) -> bool {
+    platform::is_on_a_share(path)
+}
+
+const _: fn(&str) -> bool = is_on_a_share;
+
 impl OsErrorClass {
     /// The class of `code`, a number this OS produced (an `io::Error`'s
     /// `raw_os_error`).

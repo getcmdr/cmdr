@@ -223,6 +223,9 @@ fn build_copy_into_changeset_inner(
                     plan.skipped_count += 1;
                 }
             }
+            // A link back up its own path, on a share that lists it as a folder:
+            // left out like any link, so a move keeps its source.
+            plan.skipped_count += walk.loops_left_out();
         } else if meta.is_file() {
             on_walked(walked.file(meta.len()));
             let at = Arriving {

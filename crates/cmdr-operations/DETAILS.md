@@ -209,13 +209,15 @@ The full top-level inventory is here:
 - **The scan is four files, and only one of them knows what a write operation is.** `scan_walker.rs` holds the shared
   local-FS walk (`WalkContext`, `walk_dir_recursive`, `walk_sources_with_per_path`, and the hardlink dedup): one
   descent, parameterized by callbacks, so the copy scan, the delete scan, and the dry run share a symlink stance, cancel
-  checkpoints, and the authoritative-listing fast path. It names no operation type. `scan.rs` turns a local walk into
-  totals (`scan_sources`); `scan_oracle.rs` totals one subtree on any volume (`scan_subtree_with_oracle`).
-  `scan_source_tracker.rs` is the per-TOP-LEVEL-source bookkeeping over a flat result (`SourceItemTracker`,
-  `FileVerdict`, `top_level_source_path`), which is what makes `source_item_done` fire once per source rather than once
-  per file. `scan_dry_run.rs` is the preview that writes nothing. They're flat siblings rather than a `scan/` directory,
-  matching `scan_preview.rs` / `scan_cache.rs` / `scan_bridge.rs` / `scan_watchdog.rs` — and because `pub(super)` here
-  means "visible to `cmdr-operations`", which a directory would silently narrow.
+  checkpoints, and the authoritative-listing fast path. It leaves out a link back up its own path that an OS-mounted
+  share lists as a folder, and tells the caller (`on_hidden_loop`, `ScanResult::loops_left_out`): a copy or move counts
+  it as skipped, a delete refuses (`crates/cmdr-fs/DETAILS.md` § "Hidden loops on an OS mount"). It names no operation
+  type. `scan.rs` turns a local walk into totals (`scan_sources`); `scan_oracle.rs` totals one subtree on any volume
+  (`scan_subtree_with_oracle`). `scan_source_tracker.rs` is the per-TOP-LEVEL-source bookkeeping over a flat result
+  (`SourceItemTracker`, `FileVerdict`, `top_level_source_path`), which is what makes `source_item_done` fire once per
+  source rather than once per file. `scan_dry_run.rs` is the preview that writes nothing. They're flat siblings rather
+  than a `scan/` directory, matching `scan_preview.rs` / `scan_cache.rs` / `scan_bridge.rs` / `scan_watchdog.rs` — and
+  because `pub(super)` here means "visible to `cmdr-operations`", which a directory would silently narrow.
 
   The one thing the walk carries for a caller that isn't a write operation: `WalkContext::online_only`, an
   `OnlineOnlyWatch` the delete confirmation's preview arms when its sources reach into a cloud drive. It answers whether

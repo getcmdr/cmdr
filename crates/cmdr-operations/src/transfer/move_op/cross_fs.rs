@@ -163,6 +163,7 @@ pub(super) fn move_with_staging(
         TreeLanding::under_native(destination, &config.leaves).and_first_under_native(staging_dir.clone()),
     );
     let tree = state.transfer_tree.reporter();
+    let loops_left_out = scan_result.note_loops_left_out(state);
 
     // Pre-flight filesystem-limit check: a cross-FS move stages a full copy, so
     // the destination's per-file cap (FAT32's 4 GiB) applies. Block before
@@ -768,6 +769,7 @@ pub(super) fn move_with_staging(
     // takes its original out of the ledger, so the sweep never reaches it, and
     // a Locked item kept out of the copy keeps everything under it.
     skipped_source_paths.extend(locked.skipped().map(Path::to_path_buf));
+    skipped_source_paths.extend(scan_result.loops_left_out.iter().cloned());
     let sweep = SourceSweep::plan(
         sources,
         landed_files
@@ -828,8 +830,8 @@ pub(super) fn move_with_staging(
     events.emit_complete(WriteCompleteEvent {
         operation_id: operation_id.to_string(),
         operation_type: WriteOperationType::Move,
-        files_processed: files_done + already_in_place - locked_skipped_files,
-        files_skipped: files_skipped + locked_skipped_files,
+        files_processed: files_done + already_in_place - locked_skipped_files + loops_left_out,
+        files_skipped: files_skipped + locked_skipped_files + loops_left_out,
         bytes_processed: bytes_done,
         appeared_during_move: leftovers.appeared_during_move(),
         // The STAGING phase's verdict, which is where a conflict is resolved.

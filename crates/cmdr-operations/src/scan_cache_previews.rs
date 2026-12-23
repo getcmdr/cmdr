@@ -501,6 +501,7 @@ impl ScanPreviews {
             dedup_bytes: typed.dedup_bytes,
             per_path,
             tree: typed.tree,
+            loops_left_out: typed.loops_left_out,
         })
     }
 
@@ -569,6 +570,7 @@ impl ScanPreviews {
             dedup_bytes: cached.dedup_bytes,
             per_path: cached.per_path,
             tree: cached.tree,
+            loops_left_out: cached.loops_left_out,
         })
     }
 }
@@ -685,6 +687,7 @@ impl ScanPreviews {
             scanned_files: None,
             tree: None,
             os_junk: OsJunkFiles::Include,
+            loops_left_out: Vec::new(),
         };
         self.write().insert(
             preview_id,

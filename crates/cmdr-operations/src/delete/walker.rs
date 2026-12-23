@@ -106,6 +106,15 @@ pub(crate) fn delete_files_with_progress_inner(
         scan_sources(sources, None, state, events, operation_id, WriteOperationType::Delete)?
     };
 
+    // A link back up its own path can't go: the mount calls it the folder it
+    // leads to, and that one isn't empty. Refused whole, before anything is
+    // removed, ❌ never a delete that reports itself done with the folder still there.
+    if let Some(link) = scan_result.loops_left_out.first() {
+        return Err(WriteOperationError::SymlinkLoop {
+            path: crate::wire_paths::engine_text(link),
+        });
+    }
+
     // Handle dry-run mode (delete has no conflicts)
     if config.dry_run {
         events.emit_dry_run_complete(DryRunResult {

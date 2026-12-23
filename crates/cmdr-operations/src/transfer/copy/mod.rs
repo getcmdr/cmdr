@@ -259,6 +259,7 @@ pub(crate) fn copy_files_with_progress_inner(
         TreeLanding::under_native(destination, &config.leaves),
     );
     let tree = state.transfer_tree.reporter();
+    let loops_left_out = scan_result.note_loops_left_out(state);
 
     // Pre-flight free-space check, before anything is written.
     log::debug!(
@@ -726,8 +727,8 @@ pub(crate) fn copy_files_with_progress_inner(
             events.emit_complete(WriteCompleteEvent {
                 operation_id: operation_id.to_string(),
                 operation_type: WriteOperationType::Copy,
-                files_processed: files_done,
-                files_skipped: outcome.files_skipped,
+                files_processed: files_done + loops_left_out,
+                files_skipped: outcome.files_skipped + loops_left_out,
                 bytes_processed: bytes_done,
                 appeared_during_move: None,
                 top_level_skipped: Some(top_level_skipped),

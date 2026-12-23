@@ -112,7 +112,11 @@ impl FileId {
     /// filesystem gives no usable id. One read either way, so a guard that must tell "not
     /// there" from "can't tell" asks this ❌ rather than re-reading the path.
     pub fn read_at(path: &Path, follow: Follow) -> std::io::Result<Option<Self>> {
+        #[cfg(any(test, feature = "testing"))]
+        let follow = crate::hidden_loops::played::follow(path, follow);
         let id = platform::file_id_at(path, follow)?;
+        #[cfg(any(test, feature = "testing"))]
+        let id = crate::hidden_loops::played::id_at(path, id);
         #[cfg(any(test, feature = "testing"))]
         if id.is_some_and(hidden::hides) {
             return Ok(None);
@@ -221,7 +225,11 @@ impl NodeStat {
     }
 
     fn read(path: &Path, follow: Follow) -> std::io::Result<Self> {
+        #[cfg(any(test, feature = "testing"))]
+        let follow = crate::hidden_loops::played::follow(path, follow);
         let (metadata, id, links) = platform::read_node(path, follow)?;
+        #[cfg(any(test, feature = "testing"))]
+        let id = crate::hidden_loops::played::id_at(path, id);
         #[cfg(any(test, feature = "testing"))]
         if id.is_some_and(hidden::hides) {
             return Ok(Self {

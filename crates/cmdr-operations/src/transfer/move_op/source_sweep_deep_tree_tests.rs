@@ -25,7 +25,13 @@ fn counting_newcomers_walks_the_deepest_tree_macos_can_name_on_its_threads_stack
     }
 
     let appeared = on_a_thread(WALK_STACK, move || {
-        count_unscanned_entries(&top, &scanned, &SidecarRule::new(), OsJunkFiles::Include)
+        count_unscanned_entries(
+            &top,
+            &scanned,
+            &HashSet::new(),
+            &SidecarRule::new(),
+            OsJunkFiles::Include,
+        )
     });
 
     assert_eq!(appeared, 1, "the one file nobody scanned");

@@ -1,0 +1,97 @@
+//! A copy off a share the OS mounted, whose listings call a link the folder it points to:
+//! `loop -> ..` used to be scanned lap after lap (#2224), and copied as real files where the
+//! server stopped at its own limit on links. The move's cell is in
+//! `transfer/move_op/move_source_sweep_tests.rs`, the delete's in
+//! `delete/local_link_delete_tests.rs`, and the zip's in `archive_edit/copy_into_tests.rs`.
+
+use std::path::Path;
+use std::sync::Arc;
+use std::time::Duration;
+
+use crate::event_sinks::CollectorEventSink;
+use crate::testing::TestOperations;
+use crate::transfer::copy::copy_files_with_progress_inner;
+use crate::types::{SkipCause, WriteOperationConfig, WriteOperationType};
+use cmdr_fs::ignore_poison::IgnorePoison;
+use cmdr_fs::testing::{FolderIds, TestDir, hide_links_under, skip_without_symlinks, symlink};
+
+/// share/beside/other.txt, and share/album/{a.txt, sub/b.txt, up -> .., link -> ../beside}
+pub(crate) fn share(name: &str) -> TestDir {
+    let dir = TestDir::new(name);
+    let album = dir.join("album");
+    std::fs::create_dir_all(album.join("sub")).expect("mkdir");
+    std::fs::create_dir(dir.join("beside")).expect("mkdir");
+    std::fs::write(dir.join("beside").join("other.txt"), b"other").expect("write");
+    std::fs::write(album.join("a.txt"), b"a").expect("write");
+    std::fs::write(album.join("sub").join("b.txt"), b"bb").expect("write");
+    symlink("..", album.join("up")).expect("symlink");
+    symlink(Path::new("..").join("beside"), album.join("link")).expect("symlink");
+    dir
+}
+
+#[test]
+fn a_copy_takes_each_folder_once_and_counts_the_link_back_up_as_skipped() {
+    if skip_without_symlinks() {
+        return;
+    }
+    for ids in [FolderIds::Kept, FolderIds::MadeUpPerPath] {
+        let dir = share("hidden-loop-copy");
+        let _hidden = hide_links_under(&dir, ids);
+        let dest = TestDir::new("hidden-loop-copy-dest");
+        let engine = TestOperations::new();
+        let events = CollectorEventSink::new();
+        let state = Arc::new(engine.new_operation_state(Duration::from_millis(0)));
+
+        copy_files_with_progress_inner(
+            &events,
+            "op-hidden-loop",
+            &state,
+            &[dir.join("album")],
+            &dest,
+            &WriteOperationConfig::default(),
+        )
+        .expect("the copy finishes");
+
+        let album = dest.join("album");
+        assert!(album.join("a.txt").exists() && album.join("sub").join("b.txt").exists());
+        assert!(
+            album.join("link").join("other.txt").exists(),
+            "{ids:?}: a link to a folder beside is no loop, so its files come along"
+        );
+        assert!(!album.join("up").exists(), "{ids:?}");
+        let complete = events.complete.lock_ignore_poison();
+        assert_eq!(
+            (complete[0].files_processed, complete[0].files_skipped),
+            (4, 1),
+            "{ids:?}"
+        );
+        let skipped = state.skips.snapshot();
+        assert_eq!(skipped.items.len(), 1);
+        assert_eq!(skipped.items[0].reason, SkipCause::Link);
+        assert!(skipped.items[0].path.ends_with("up"));
+    }
+}
+
+#[test]
+fn a_dry_run_counts_what_the_copy_takes() {
+    if skip_without_symlinks() {
+        return;
+    }
+    let dir = share("hidden-loop-dry");
+    let _hidden = hide_links_under(&dir, FolderIds::Kept);
+    let dest = TestDir::new("hidden-loop-dry-dest");
+    let state = Arc::new(TestOperations::new().new_operation_state(Duration::from_millis(0)));
+
+    let found = crate::scan_dry_run::dry_run_scan(
+        &[dir.join("album")],
+        &dest,
+        &state,
+        &CollectorEventSink::new(),
+        "op-hidden-loop-dry",
+        WriteOperationType::Copy,
+        Duration::from_secs(3600),
+    )
+    .expect("the dry run finishes");
+
+    assert_eq!((found.file_count, found.total_bytes), (3, 8));
+}

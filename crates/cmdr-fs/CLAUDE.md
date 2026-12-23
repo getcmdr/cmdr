@@ -20,12 +20,12 @@ paths (`crate::file_system::volume::VolumeError`); other crates use `cmdr_fs::�
   `not(target_family = "wasm")`. DETAILS § The browser build.
 - **`Volume::capabilities()` is a PURE FOLD of the trait's predicates, published over IPC.** ❌ Never override it: add a
   predicate instead (`src/volume/capabilities.rs`).
-- **`Volume::notify_mutation` defaults to a no-op**: a new mutable backend overrides it, or panes go stale after a copy.
-  DETAILS § What the app kept.
+- **`Volume::notify_mutation` defaults to a no-op**: a mutable backend overrides it, or panes go stale. DETAILS § What
+  the app kept.
 - **❌ Never gate BEHAVIOR on `cfg(test)` here; use `any(test, feature = "testing")`.** `cfg(test)` is off in a
   consumer's test build, so production behavior leaks into their suite.
-- **`InMemoryVolume` is the oracle for the data-safety `Volume` contracts**, and LIES on request to test defenses. ❌
-  Never relax a contract to green a test. Cross-backend promises: `volume::conformance`.
+- **`InMemoryVolume` is the oracle for the data-safety `Volume` contracts**, and LIES on request. ❌ Never relax a
+  contract to green a test. Cross-backend promises: `volume::conformance`.
 - **Stream length is explicit** (`StreamLength::Known` for real files); a backend not opted into `Unknown` rejects
   before opening anything.
 - **`supports_atomic_replace_rename` means force-rename is ONE replacement step**; delete-then-rename backends keep the
@@ -42,7 +42,8 @@ paths (`crate::file_system::volume::VolumeError`); other crates use `cmdr_fs::�
   is produced here.
 - **A removable-volume test uses `testing::disk_images` (macOS)**, ❌ never its own `hdiutil` / `diskutil`.
 - **List, walk, and delete folders through `dir_read`**: `std`'s and `walkdir`'s panic when a drive leaves, so clippy
-  refuses them. DETAILS § "Reading a folder whose drive can leave". Size totals: `walk_sizes`.
+  refuses them. DETAILS § "Reading a folder whose drive can leave". Size totals: `walk_sizes`; own walks ask
+  `hidden_loops::LoopGuard`.
 - **A secret-holding file comes from `private_file`**, ❌ never `OpenOptions` + a mode (Windows ignores modes).
 - **Log a user value as `LogPrivate`, a path-carrying error as `LogError(&e)`.** ❌ Never a `String` of either, ❌ no
   marking `Display`.

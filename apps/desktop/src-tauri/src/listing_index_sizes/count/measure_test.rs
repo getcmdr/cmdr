@@ -40,6 +40,32 @@ fn the_walk_counts_files_folders_and_bytes() {
     jobs::cancel("measure-count");
 }
 
+/// #2224: a link back up its own path, on a share the OS mounted, lists as the folder it leads
+/// to. It counts nothing, and the size isn't a lower bound for it.
+#[test]
+fn a_link_back_up_that_lists_as_a_folder_counts_nothing() {
+    use cmdr_fs::testing::{FolderIds, hide_links_under, skip_without_symlinks, symlink};
+    if skip_without_symlinks() {
+        return;
+    }
+    let dir = TestDir::new("measure-hidden-loop");
+    std::fs::create_dir_all(dir.join("a/b")).expect("mkdir");
+    std::fs::write(dir.join("a/b/two.txt"), vec![0u8; 50]).expect("write");
+    symlink("..", dir.join("a").join("b").join("up")).expect("symlink");
+    for ids in [FolderIds::Kept, FolderIds::MadeUpPerPath] {
+        let _hidden = hide_links_under(&dir, ids);
+        let tag = format!("measure-hidden-loop-{ids:?}");
+        let measured = walk_local(&dir.join("a"), &fresh_job(&tag), &Live::default()).expect("readable");
+        assert_eq!(
+            (measured.progress.files, measured.progress.dirs, measured.progress.bytes),
+            (1, 1, 50),
+            "{ids:?}"
+        );
+        assert_eq!(measured.skipped, 0, "{ids:?}");
+        jobs::cancel(&tag);
+    }
+}
+
 /// A file with two names counts its bytes once on disk (`physical`), while the running
 /// total counts every name it met. On Windows the node id comes off the folder's bulk listing,
 /// and the link count through a handle on the repeated file alone.

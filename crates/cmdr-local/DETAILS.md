@@ -74,6 +74,7 @@ Unknown-length writes take the same path.
 also stats a link's target and looks up owner names, none of which answers "what is at this path". Both answers see a
 link as the link, which a move engine depends on (`crates/cmdr-operations/src/transfer/DETAILS.md` § "Symlinks are
 opaque to a move"); ❌ don't route either through `get_metadata`, whose `is_directory` is true for a link to a folder.
+On a mount that may hide links, `entry_kind` and `reached_node` also ask `cmdr_fs::hidden_loops::leads_back_to`.
 
 **Decision**: `LocalPosixVolume` overrides `list_directory_as_source`, and `scan_subtree` filters its walk the same way,
 leaving out the AppleDouble sidecars of a FAT or exFAT folder **Why**: the kernel serves `._name` as `name`'s xattrs

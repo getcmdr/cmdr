@@ -391,6 +391,39 @@ async fn move_into_deletes_the_source_only_on_a_clean_transfer() {
     .await;
 }
 
+/// #2224: on an OS-mounted share a link lists as the folder it points to. One that leads back
+/// up is skipped like any link, so a move keeps the source.
+#[tokio::test]
+async fn move_into_takes_a_looping_share_once_and_keeps_the_source() {
+    use crate::hidden_loop_tests::share;
+    use cmdr_fs::testing::{FolderIds, TestDir, hide_links_under};
+
+    for ids in [FolderIds::Kept, FolderIds::MadeUpPerPath] {
+        let engine = TestOperations::new();
+        let dir = share("hidden-loop-zip");
+        let _hidden = hide_links_under(&dir, ids);
+        let zips = TestDir::new("hidden-loop-zip-dest");
+        let archive = zips.join("a.zip");
+        write_multi_zip(&archive, &[("placeholder.txt", b"x")]);
+
+        let events = run_policy_copy_into(&engine, &archive, &dir, "album", ConflictResolution::Skip, true).await;
+        wait_until_async(Duration::from_secs(5), "the write-complete event", || {
+            !events.complete.lock_ignore_poison().is_empty()
+        })
+        .await;
+
+        for name in ["album/a.txt", "album/sub/b.txt", "album/link/other.txt"] {
+            assert!(read_entry(&archive, name).is_some(), "{ids:?}: {name}");
+        }
+        assert_eq!(read_entry(&archive, "album/up/album/a.txt"), None, "{ids:?}");
+        assert_eq!(events.complete.lock_ignore_poison()[0].files_skipped, 1, "{ids:?}");
+        assert!(
+            dir.join("album").join("a.txt").exists(),
+            "a move with a skip keeps its source"
+        );
+    }
+}
+
 #[tokio::test]
 async fn move_into_with_a_skipped_collision_keeps_the_source() {
     let engine = TestOperations::new();

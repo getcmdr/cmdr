@@ -32,6 +32,9 @@
 //! [`WedgedVolume`] is a volume that never answers: the fixture for every bound
 //! that exists to survive a wedged mount.
 //!
+//! [`hide_links_under`] makes a folder play an OS-mounted Samba share, whose listings call a
+//! link the folder it points to.
+//!
 //! [`alloc_count`] counts heap allocations, for the cells that pin an allocation ceiling.
 #![allow(
     clippy::disallowed_methods,
@@ -51,6 +54,7 @@ pub mod tcp_proxy;
 mod wedged_volume;
 
 pub use crate::file_identity::{HiddenIdentities, hide_identity_of};
+pub use crate::hidden_loops::played::{FolderIds, HiddenLinks, hide_links_under};
 #[cfg(cmdr_host)]
 pub use app_paths::app_path_of_native;
 pub use app_paths::app_path_of_wire;

@@ -343,7 +343,13 @@ impl Volume for LocalWindowsVolume {
             Ok(if file_type.is_symlink() {
                 EntryKind::Symlink
             } else if file_type.is_dir() {
-                EntryKind::Directory
+                // As `LocalPosixVolume::entry_kind`: a mapped drive or UNC path calls a link a
+                // folder, and one that leads back up its own path can be proven to be one.
+                if cmdr_fs::hidden_loops::leads_back_to(&at.os).is_some() {
+                    EntryKind::Symlink
+                } else {
+                    EntryKind::Directory
+                }
             } else {
                 EntryKind::File
             })
@@ -374,7 +380,9 @@ impl Volume for LocalWindowsVolume {
     /// file id through a handle that follows them (`FileId::at`).
     fn reached_node<'a>(&'a self, path: &'a AppPath) -> Pin<Box<dyn Future<Output = Option<FileId>> + Send + 'a>> {
         let at = self.locate(path).ok();
-        Box::pin(blocking("reached_node", move || FileId::at(&at?.os, Follow::Links)))
+        Box::pin(blocking("reached_node", move || {
+            cmdr_fs::hidden_loops::reached_node(&at?.os)
+        }))
     }
 
     fn notify_mutation<'a>(

@@ -53,6 +53,10 @@ The local walker removes each leaf through `local_disk::remove_leaf` (`cmdr_loca
 itself, so it goes through `RemoveDirectoryW`, which takes the link and never its target's contents; `DeleteFileW`
 answered "Access is denied" for one (#1386). Elsewhere it's `unlink`. `local_link_delete_tests.rs` pins it on every OS.
 
+❗ On a share the OS mounted the local walker can't see a link at all: Samba's reads as the folder it points to. One
+that leads back up its own path is caught, and refuses the whole delete as `SymlinkLoop` before anything is removed
+(#2224). Any other still deletes its target's contents (`crates/cmdr-fs/DETAILS.md` § "Hidden loops on an OS mount").
+
 A child's `EntryKind::of` is only as good as the listing under it. Where a listing can list a link as the folder it
 points to (`BackendKind::listings_mark_links` is `false`: SMB, since Samba never marks a Unix symlink), the walker asks
 `Volume::entry_kind` of every listed folder before descending it, ONE round trip per folder (SMB's is a bare compound
