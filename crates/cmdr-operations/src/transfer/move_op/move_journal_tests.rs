@@ -19,13 +19,18 @@ use std::time::Duration;
 use super::cross_fs::move_with_staging;
 use super::move_files_with_progress_inner;
 
-use crate::event_sinks::CollectorEventSink;
+use crate::event_sinks::{CollectorEventSink, OperationEventSink};
+use crate::host::SinkDecorator;
 use crate::host::testing::FakeVolumes;
 use crate::rollback::Reversal;
 use crate::state::WriteOperationState;
 use crate::testing::{TestOperationLog, TestOperations};
-use crate::types::{ConflictResolution, StartAnswers, WriteOperationConfig};
+use crate::types::{
+    ConflictResolution, StartAnswers, WriteOperationConfig, WriteOperationError, WriteOperationType,
+    WriteSourceItemDoneEvent,
+};
 use crate::{journal, journal_search};
+use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_operation_log::query::{OperationItemView, get_operation};
 use cmdr_operation_log::rollback::{RollbackRefusal, RollbackReport, execute_rollback, rollback_operation};
 use cmdr_operation_log::store::{OperationRow, open_read_connection, read_operation};
@@ -165,12 +170,43 @@ impl MoveLoop {
     /// [`Self::move_cross_fs`] reporting to `events`, handing back how the move ended.
     pub(super) fn move_cross_fs_reporting_to(
         &self,
-        events: &dyn crate::event_sinks::OperationEventSink,
+        events: &dyn OperationEventSink,
         sources: &[PathBuf],
         destination: &Path,
         config: &WriteOperationConfig,
-    ) -> Result<(), crate::types::WriteOperationError> {
-        let state = self.state();
+    ) -> Result<(), WriteOperationError> {
+        self.move_cross_fs_with(&self.state(), events, sources, destination, config)
+    }
+
+    /// [`Self::move_cross_fs_reporting_to`] on a state the caller holds, asking about each clash.
+    fn move_cross_fs_on(
+        &self,
+        state: &Arc<WriteOperationState>,
+        events: &dyn OperationEventSink,
+        sources: &[PathBuf],
+        destination: &Path,
+    ) -> Result<(), WriteOperationError> {
+        // The live counts the header is read off, as an admitted operation has them.
+        let volumes = vec!["root".to_string()];
+        state
+            .scope()
+            .status()
+            .register(&self.op_id, WriteOperationType::Move, volumes);
+        let config = WriteOperationConfig {
+            conflict_resolution: ConflictResolution::Stop,
+            ..Default::default()
+        };
+        self.move_cross_fs_with(state, events, sources, destination, &config)
+    }
+
+    fn move_cross_fs_with(
+        &self,
+        state: &Arc<WriteOperationState>,
+        events: &dyn OperationEventSink,
+        sources: &[PathBuf],
+        destination: &Path,
+        config: &WriteOperationConfig,
+    ) -> Result<(), WriteOperationError> {
         journal::open_local_op(
             state.scope(),
             &OperationId::from_wire(self.op_id.as_str()),
@@ -179,7 +215,7 @@ impl MoveLoop {
             sources.len() as u64,
             Some("root"),
         );
-        let result = move_with_staging(events, &self.op_id, &state, sources, destination, config, 0);
+        let result = move_with_staging(events, &self.op_id, state, sources, destination, config, 0);
         journal::finalize_op(
             state.scope(),
             OpKind::Move,
@@ -776,5 +812,132 @@ async fn a_move_naming_each_item_reverses_every_item_to_its_original_name() {
         );
         assert_eq!(fixture.read("dst/Invoice-X.pdf"), "bystander");
         assert_eq!(fixture.read("dst/scans"), "bystander");
+    }
+}
+
+/// Presses Cancel (or Rollback) as the first source's copy is reported.
+struct StopsAfterTheFirstSource<'a> {
+    inner: CollectorEventSink,
+    engine: &'a TestOperations,
+    rollback: bool,
+}
+
+impl SinkDecorator for StopsAfterTheFirstSource<'_> {
+    fn inner(&self) -> &dyn OperationEventSink {
+        &self.inner
+    }
+    fn emit_source_item_done(&self, event: WriteSourceItemDoneEvent) {
+        self.engine
+            .cancel_write_operation(&OperationId::from_wire(event.operation_id.as_str()), self.rollback);
+        self.inner.emit_source_item_done(event);
+    }
+}
+
+/// A person who stops a move between disks while it still copies asked for that: it ends as a
+/// cancel, ❌ never as something that went wrong (the app offered them an error report). What was
+/// copied is thrown away, so the history mustn't say any of it moved, and there's nothing to undo.
+#[test]
+fn a_cross_fs_move_stopped_while_it_copies_says_it_was_canceled_and_that_nothing_moved() {
+    for rollback in [false, true] {
+        let fixture = MoveLoop::new(if rollback { "op-stop-rollback" } else { "op-stop-cancel" });
+        let album = fixture
+            .write("src/album/one.jpg", b"ONE")
+            .parent()
+            .expect("album")
+            .to_path_buf();
+        let notes = fixture.write("src/notes.txt", b"NOTES");
+        std::fs::create_dir_all(fixture.path("dst")).expect("mk dst");
+        let state = fixture.state();
+        let _registered = fixture.engine.register_state(&fixture.op_id, Arc::clone(&state));
+        let events = StopsAfterTheFirstSource {
+            inner: CollectorEventSink::new(),
+            engine: &fixture.engine,
+            rollback,
+        };
+
+        let result = fixture.move_cross_fs_on(&state, &events, &[album, notes], &fixture.path("dst"));
+
+        assert!(
+            matches!(result, Err(WriteOperationError::Cancelled { .. })),
+            "{result:?}"
+        );
+        let sink = &events.inner;
+        assert!(
+            sink.errors.lock_ignore_poison().is_empty(),
+            "rollback={rollback}: a cancel is no error"
+        );
+        let cancelled = sink.cancelled.lock_ignore_poison();
+        assert_eq!(cancelled.len(), 1, "rollback={rollback}");
+        assert_eq!(cancelled[0].files_processed, 0, "nothing arrived");
+        assert!(
+            cancelled[0].rollback.originals_still_in_place.is_none(),
+            "nothing arrived, so nothing is in two places"
+        );
+
+        assert_eq!(fixture.read("src/album/one.jpg"), "ONE");
+        assert_eq!(fixture.read("src/notes.txt"), "NOTES");
+        assert!(!fixture.exists("dst/album") && !fixture.exists("dst/notes.txt"));
+        assert!(fixture.items().is_empty(), "rollback={rollback}: {:?}", fixture.items());
+        let row = fixture.op_row();
+        assert_eq!((row.execution_status, row.items_done), (ExecutionStatus::Canceled, 0));
+    }
+}
+
+/// Stopped while the second folder merges into one that's there: the first arrived and says so, the
+/// one it never got to has no row, and every original is still in place.
+#[test]
+fn a_cross_fs_move_stopped_while_it_lands_keeps_only_the_rows_of_what_landed() {
+    let fixture = MoveLoop::new("op-stop-landing");
+    let sources: Vec<PathBuf> = ["a.txt", "b.txt", "c.txt"]
+        .iter()
+        .map(|name| fixture.write(&format!("src/{name}"), name.as_bytes()))
+        .collect();
+    fixture.write("dst/b.txt", b"the user's own");
+    let state = fixture.state();
+    let _registered = fixture.engine.register_state(&fixture.op_id, Arc::clone(&state));
+    // The clash prompt, answered with Cancel.
+    let events = CancelsAtTheClash {
+        inner: CollectorEventSink::new(),
+        engine: &fixture.engine,
+    };
+
+    let result = fixture.move_cross_fs_on(&state, &events, &sources, &fixture.path("dst"));
+
+    assert!(
+        matches!(result, Err(WriteOperationError::Cancelled { .. })),
+        "{result:?}"
+    );
+    assert!(
+        events.inner.errors.lock_ignore_poison().is_empty(),
+        "a cancel is no error"
+    );
+    let cancelled = events.inner.cancelled.lock_ignore_poison();
+    assert_eq!(cancelled.len(), 1);
+    let still = cancelled[0]
+        .rollback
+        .originals_still_in_place
+        .expect("one is in both places");
+    assert_eq!(still.count, 3, "no original went");
+    assert_eq!(fixture.read("dst/a.txt"), "a.txt");
+    assert_eq!(fixture.read("dst/b.txt"), "the user's own");
+    assert!(!fixture.exists("dst/c.txt"));
+    let landed: Vec<Option<String>> = fixture.items().into_iter().map(|item| item.dest_path).collect();
+    assert_eq!(landed, [Some(app_text(&fixture.path("dst/a.txt")))]);
+    assert_eq!(fixture.op_row().items_done, 1);
+}
+
+/// Presses Cancel at the clash prompt.
+struct CancelsAtTheClash<'a> {
+    inner: CollectorEventSink,
+    engine: &'a TestOperations,
+}
+
+impl SinkDecorator for CancelsAtTheClash<'_> {
+    fn inner(&self) -> &dyn OperationEventSink {
+        &self.inner
+    }
+    fn emit_conflict(&self, conflict: crate::ArmedConflict) {
+        let id = OperationId::from_wire(conflict.operation_id.as_str());
+        self.engine.cancel_write_operation(&id, false);
     }
 }
