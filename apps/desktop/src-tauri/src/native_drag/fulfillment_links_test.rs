@@ -53,7 +53,7 @@ impl Drag {
     }
 
     fn outside_is_untouched(&self) -> bool {
-        std::fs::read_dir(self.dir.path().join("outside"))
+        cmdr_fs::dir_read::read_dir(self.dir.path().join("outside"))
             .expect("still there")
             .next()
             .is_none()
@@ -179,8 +179,83 @@ async fn one_dragged_link_replaces_finders_placeholder() {
             Some("../outside"),
             "{format:?}"
         );
-        let left = std::fs::read_dir(drag.dropped("")).expect("reads").count();
+        let left = cmdr_fs::dir_read::read_dir(drag.dropped("")).expect("reads").count();
         assert_eq!(left, 1, "{format:?} left scratch behind");
         assert!(drag.outside_is_untouched(), "{format:?}");
+    }
+}
+
+/// Two items of one drag whose names a disk takes for one (`X` and `x`), or an item dropped where
+/// an earlier drag left a link: whichever way the second comes, it stays out, the link's target is
+/// untouched, and what the first left is still there.
+#[tokio::test]
+async fn nothing_dragged_goes_through_a_link_an_earlier_item_left() {
+    for format in LinksFormat::ALL {
+        let items = [
+            LinkItem::Link("to folder", b"../outside"),
+            LinkItem::Link("to file", b"../outside/file"),
+            LinkItem::Link("to nothing", b"../outside/planted"),
+            LinkItem::Dir("folder"),
+            LinkItem::File("folder/planted", b"evil"),
+            LinkItem::File("file", b"evil"),
+        ];
+        let drag = Drag::of(format, &items);
+        let theirs = drag.dir.path().join("outside/file");
+        std::fs::write(&theirs, "mine").expect("write");
+        for (link, target) in [
+            ("to folder", "../outside"),
+            ("to file", "../outside/file"),
+            ("to nothing", "../outside/planted"),
+        ] {
+            drag.out(link, link).await.expect("the link lands");
+            for item in ["folder", "file"] {
+                let what = format!("{format:?}: {item} onto {link}");
+                assert!(drag.out(item, link).await.is_err(), "{what}");
+                assert_eq!(std::fs::read(&theirs).expect("read"), b"mine", "{what}");
+                let outside = cmdr_fs::dir_read::read_dir(drag.dir.path().join("outside"));
+                assert_eq!(outside.expect("list").count(), 1, "{what}: nothing new outside");
+                assert_eq!(target_of(&drag.dropped(link)).as_deref(), Some(target), "{what}");
+            }
+        }
+    }
+}
+
+/// The same one level down: a folder that meets one an earlier item left, links and all.
+#[tokio::test]
+async fn a_dragged_folder_goes_through_no_link_of_the_folder_it_meets() {
+    for format in LinksFormat::ALL {
+        for second in [
+            LinkItem::File("second/a/planted", b"evil"),
+            LinkItem::File("second/b", b"evil"),
+        ] {
+            let items = [
+                LinkItem::Link("first/a", b"../../outside"),
+                LinkItem::Link("first/b", b"../../outside/planted"),
+                LinkItem::File("first/file", b"theirs"),
+                second,
+            ];
+            let drag = Drag::of(format, &items);
+            drag.out("first", "app").await.expect("lands");
+            let _ = drag.out("second", "app").await;
+            assert!(drag.outside_is_untouched(), "{format:?} wrote through a link");
+            assert_eq!(target_of(&drag.dropped("app/a")).as_deref(), Some("../../outside"));
+            assert_eq!(std::fs::read(drag.dropped("app/file")).expect("stays"), b"theirs");
+        }
+    }
+}
+
+/// A link takes only Finder's empty placeholder, ❌ never a file or a folder another item left.
+#[tokio::test]
+async fn a_dragged_link_takes_no_other_items_place() {
+    for format in LinksFormat::ALL {
+        let drag = Drag::of(format, &[LinkItem::Link("link", b"../outside")]);
+        std::fs::write(drag.dropped("file"), "theirs").expect("write");
+        std::fs::create_dir(drag.dropped("folder")).expect("a folder");
+        assert!(drag.out("link", "file").await.is_err(), "{format:?}");
+        assert!(drag.out("link", "folder").await.is_err(), "{format:?}");
+        assert_eq!(std::fs::read(drag.dropped("file")).expect("stays"), b"theirs");
+        assert!(drag.dropped("folder").symlink_metadata().expect("stays").is_dir());
+        let left = cmdr_fs::dir_read::read_dir(drag.dropped("")).expect("reads").count();
+        assert_eq!(left, 2, "{format:?} left scratch behind");
     }
 }

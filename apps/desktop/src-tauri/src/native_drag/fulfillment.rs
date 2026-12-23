@@ -24,8 +24,9 @@
 //!   names from source basenames and can't be pointed at a Finder-renamed root,
 //!   so the walk is hand-rolled on the same per-file primitive.
 //! - **Link in an archive** (`Volume::links_land_last`): made as a link, exactly as
-//!   stored, after every file and folder of the drag ([`make_links`]). It never takes a
-//!   name something already has, and nothing is written or dated once links are there.
+//!   stored, after every file and folder of its dragged item ([`make_links`]). It never
+//!   takes a name something already has. ❗ Another item of the drag may still come, so
+//!   nothing is ever written where a link stands ([`refuse_a_link`]).
 //!
 //! ## Cleanup contract (load-bearing)
 //!
@@ -38,7 +39,8 @@
 //! itself; a folder fulfillment removes the whole tree it created. The dest is
 //! a fresh Finder-created path (Finder hands us a brand-new URL it just made),
 //! so wholesale removal of what we created never touches pre-existing user
-//! content.
+//! content. A place that holds something after all ([`holds_nothing`]) isn't one we
+//! created, and stays.
 //!
 //! ## Main-thread invariant
 //!
@@ -249,6 +251,14 @@ pub(crate) async fn fulfill_with_resolver(
 /// partial destination (the local writer leaves it on a read error — see the
 /// module-level cleanup contract).
 async fn fulfill_file(volume: &dyn Volume, source: &AppPath, dest_path: &Path) -> Result<(), FulfillError> {
+    let failed = |e: VolumeError| FulfillError::from_volume_error(&e, dest_path);
+    if volume.links_land_last()
+        && let Some(target) = volume.read_link_target(source).await.map_err(failed)?
+    {
+        return replace_placeholder_with_link(dest_path, &target).await.map_err(failed);
+    }
+    // Before anything of ours is there, so a refusal cleans nothing up: the link is another item's.
+    refuse_a_link(dest_path).await.map_err(failed)?;
     let result = stream_one_file(volume, source, dest_path).await;
     if result.is_err() {
         // Best-effort: remove whatever partial landed at the Finder-chosen path.
@@ -257,20 +267,27 @@ async fn fulfill_file(volume: &dyn Volume, source: &AppPath, dest_path: &Path) -
     result
 }
 
+/// Refuses a place a link has: writing there would write what it leads to. Finder picks a free
+/// name for each dragged item, but it can't know that an item dragged with it is a link, or, on a
+/// disk that takes `X` and `x` for one name, that the two meet.
+async fn refuse_a_link(dest_path: &Path) -> Result<(), VolumeError> {
+    let dest = dest_path.to_path_buf();
+    let found = tokio::task::spawn_blocking(move || std::fs::symlink_metadata(&dest)).await;
+    match found {
+        Ok(Ok(found)) if found.is_symlink() => Err(taken(dest_path)),
+        // Nothing there, or a stat that says nothing: the write answers for itself.
+        _ => Ok(()),
+    }
+}
+
+/// The refusal for a place that has something of somebody else's.
+fn taken(dest_path: &Path) -> VolumeError {
+    VolumeError::AlreadyExists(dest_path.to_string_lossy().into_owned())
+}
+
 /// The happy-path stream of one file: open the source reader, write it to the
 /// destination, no cleanup (the caller owns cleanup on error).
 async fn stream_one_file(volume: &dyn Volume, source: &AppPath, dest_path: &Path) -> Result<(), FulfillError> {
-    if volume.links_land_last()
-        && let Some(target) = volume
-            .read_link_target(source)
-            .await
-            .map_err(|e| FulfillError::from_volume_error(&e, dest_path))?
-    {
-        return replace_placeholder_with_link(dest_path, &target)
-            .await
-            .map_err(|e| FulfillError::from_volume_error(&e, dest_path));
-    }
-
     let size_hint = volume.get_metadata(source).await.ok().and_then(|m| m.size);
 
     let stream: Box<dyn VolumeReadStream> = volume
@@ -307,6 +324,7 @@ async fn write_to_local_dest(
     stream: Box<dyn VolumeReadStream>,
     on_progress: &(dyn Fn(crate::file_system::volume::StreamWriteProgress) -> std::ops::ControlFlow<()> + Sync),
 ) -> Result<u64, VolumeError> {
+    refuse_a_link(dest_path).await?;
     let (local, dest) = local_dest(dest_path)?;
     // Finder created `dest_path` as a placeholder for us to fill, so it's ours
     // to replace.
@@ -340,18 +358,35 @@ fn local_dest(dest_path: &Path) -> Result<(cmdr_local::LocalVolume, AppPathBuf),
 ///
 /// Creates the dest dir, then walks the source (list → mkdir per subdir →
 /// per-file stream). On any error, removes the ENTIRE created tree
-/// (`remove_dir_all`): the dest is a freshly Finder-created directory, so
-/// wholesale removal of what we created can't touch pre-existing user content.
+/// (`remove_dir_all`): the dest is a freshly Finder-created directory
+/// ([`holds_nothing`] asks), so wholesale removal of what we created can't touch
+/// pre-existing user content.
 async fn fulfill_directory(
     volume: &dyn Volume,
     source: &AppPath,
     dest_path: &Path,
 ) -> Result<Vec<String>, FulfillError> {
+    let is_fresh = holds_nothing(dest_path).await;
     let result = populate_directory(volume, source, dest_path).await;
-    if result.is_err() {
+    if result.is_err() && is_fresh {
         let _ = remove_dir_all_best_effort(dest_path).await;
     }
     result
+}
+
+/// Whether `dest_path` is a new folder's place: nothing there, or an empty folder. Anything else is
+/// another dragged item's, under a name this disk takes for the same, or a link, and a failure
+/// leaves it alone.
+async fn holds_nothing(dest_path: &Path) -> bool {
+    let dest = dest_path.to_path_buf();
+    tokio::task::spawn_blocking(move || match std::fs::symlink_metadata(&dest) {
+        Ok(found) => {
+            found.is_dir() && cmdr_fs::dir_read::read_dir(&dest).is_ok_and(|mut inside| inside.next().is_none())
+        }
+        Err(e) => e.kind() == std::io::ErrorKind::NotFound,
+    })
+    .await
+    .unwrap_or(false)
 }
 
 /// The happy-path populate. No cleanup (the caller removes the whole created
@@ -475,10 +510,26 @@ async fn make_link(dest: &Path, target: &Path) -> Result<(), VolumeError> {
 }
 
 /// Puts a link where Finder left its placeholder for one dragged link: made beside it, then
-/// renamed over it, so the placeholder is replaced and never followed.
+/// renamed over it, so the placeholder is replaced and never followed. ❗ Only a placeholder, an
+/// empty file: a file with something in it is another dragged item's, under a name this disk
+/// takes for the same.
 async fn replace_placeholder_with_link(dest_path: &Path, target: &Path) -> Result<(), VolumeError> {
+    let at = dest_path.to_path_buf();
+    let is_free = tokio::task::spawn_blocking(move || match std::fs::symlink_metadata(&at) {
+        Ok(found) => found.is_file() && found.len() == 0,
+        Err(e) => e.kind() == std::io::ErrorKind::NotFound,
+    })
+    .await
+    .unwrap_or(false);
+    if !is_free {
+        return Err(taken(dest_path));
+    }
     let staged = StagingTemp::mint(dest_path, None);
-    make_link(staged.path(), target).await?;
+    if let Err(e) = make_link(staged.path(), target).await {
+        // The placeholder goes, as for a file that never came.
+        let _ = remove_file_best_effort(dest_path).await;
+        return Err(e);
+    }
     let (from, to) = (staged.path().to_path_buf(), dest_path.to_path_buf());
     let renamed = tokio::task::spawn_blocking(move || std::fs::rename(&from, &to))
         .await
@@ -577,19 +628,25 @@ impl DragWalk<'_> {
     }
 }
 
-/// Creates a single local directory (the dest tree's leaf-by-leaf mkdir). Uses
-/// `create_dir_all` so an intermediate level that an earlier recursion already
-/// made doesn't error.
+/// Creates a single local directory (the dest tree's leaf-by-leaf mkdir). One that's there
+/// already is fine (Finder's own, or one an earlier folder made whose name this disk takes for
+/// the same), ❌ never a link to one, which would take everything inside out of the tree.
 async fn create_local_dir(dest_path: &Path) -> Result<(), VolumeError> {
     let dest = dest_path.to_path_buf();
     let dest_for_error = dest.clone();
-    tokio::task::spawn_blocking(move || std::fs::create_dir_all(&dest))
-        .await
-        .map_err(|e| VolumeError::IoError {
-            message: e.to_string().into(),
-            raw_os_error: None,
-        })?
-        .map_err(|e| VolumeError::from_io_at(&e, &dest_for_error))
+    tokio::task::spawn_blocking(move || match std::fs::create_dir(&dest) {
+        Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => match std::fs::symlink_metadata(&dest) {
+            Ok(found) if found.is_dir() => Ok(()),
+            _ => Err(e),
+        },
+        made => made,
+    })
+    .await
+    .map_err(|e| VolumeError::IoError {
+        message: e.to_string().into(),
+        raw_os_error: None,
+    })?
+    .map_err(|e| VolumeError::from_io_at(&e, &dest_for_error))
 }
 
 /// Best-effort removal of a partial destination file. Never fails the caller.
