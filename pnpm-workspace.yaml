@@ -85,6 +85,10 @@ overrides:
   brace-expansion@1: ^1.1.21
   brace-expansion@5: ^5.0.12
   compression@1: ^1.8.2
+  # `htmlparser2` 9 (under `postcss-html`, Stylelint's Svelte parser) asks for `^3`; the
+  # fixes for GHSA-42h4-gpjh-8xhf and six other quadratic or stack-overflow advisories
+  # are only in 4.1. It parses only our own Svelte files at lint time.
+  domutils@3: ^4.1.2
   fast-uri@3: ^3.1.9
   # `@astrojs/rss` asks for `^5.5.7`, which still allows the quadratic stop-node scan
   # (GHSA-474x-hrwr-fgx4). It parses only our own feed XML at build time.
@@ -96,7 +100,7 @@ overrides:
   # `hast-util-raw` (Astro's Markdown build) still asks for `^7`; the fix is only in 8
   # (GHSA-wp8c-jm64-5g84). It parses only our own pages.
   parse5@7: ^8.1.1
-  postcss-selector-parser@7: ^7.1.6
+  postcss-selector-parser@7: ^7.1.8
   proxy-addr@2: ^2.0.8
   qs@6: ^6.16.1
   # `miniflare` (under `wrangler` and `@cloudflare/vitest-plugin`) pins these exactly.
