@@ -603,6 +603,10 @@
   "@fileOperations.scanPhase.scanDir": {
     "sourceHash": "46b23b5"
   },
+  "fileOperations.scanPhase.checkingFiles": "正在检查文件：{doneText} 个，共 {totalText} 个",
+  "@fileOperations.scanPhase.checkingFiles": {
+    "sourceHash": "d311e46"
+  },
   "fileOperations.transferProgress.scanTitleCopy": "拷贝前正在核对…",
   "@fileOperations.transferProgress.scanTitleCopy": {
     "sourceHash": "f641ae3"

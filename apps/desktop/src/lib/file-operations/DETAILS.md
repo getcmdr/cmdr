@@ -717,10 +717,12 @@ resets cleanly between scans.
 The progress rule for every wait (umbrella #1946): always a running count and a rate; a bar and an ETA only when the
 total is honestly known, ❌ never a fake bar. `scanFileTotal` is the ONE place that decides the denominator: the index's
 `expectedFilesTotal` (covers folders, `None` unless every source is fully indexed), else the selection's top-level file
-count when it holds no folders (each source is then exactly one file the walk will count), else `null`. `scanProgress`
-turns it into a capped fraction and a whole-second ETA at the `ScanThroughput` rate, dropping the ETA once the walk
-passes the total (junk files or a changed folder can push it over). `ScanPhaseBody` renders both (progress dialog, queue
-row); the setup dialogs feed their own tallies through the same two functions.
+count when it holds no folders (each source is then exactly one file the walk will count), else `null`. On an event with
+`countedBefore` (a compress reading its selection again), `expectedFilesTotal` is what the dialog counted, and
+`checkingFilesText` words it, "Checking the files: 120,000 of 600,000": the progress dialog's banner, and the queue row
+in place of its tallies. `scanProgress` turns it into a capped fraction and a whole-second ETA at the `ScanThroughput`
+rate, dropping the ETA once the walk passes the total (junk files or a changed folder can push it over). `ScanPhaseBody`
+renders both (progress dialog, queue row); the setup dialogs feed their own tallies through the same two functions.
 
 ## A dialog's async start can outlive it
 

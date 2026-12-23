@@ -64,6 +64,7 @@ impl WriteProgressEvent {
             bottleneck: None,
             expected_files_total: None,
             expected_bytes_total: None,
+            counted_before: false,
             activity: None,
             step: None,
             outgrew_totals: false,
@@ -103,6 +104,14 @@ impl WriteProgressEvent {
             self.expected_files_total = Some(e.files);
             self.expected_bytes_total = Some(e.bytes);
         }
+        self
+    }
+
+    /// Says these files were counted before, `files` in all (`counted_before`).
+    #[must_use]
+    pub(crate) fn of_files_counted_before(mut self, files: u64) -> Self {
+        self.expected_files_total = Some(files);
+        self.counted_before = true;
         self
     }
 }

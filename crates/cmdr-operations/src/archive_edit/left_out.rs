@@ -1,6 +1,7 @@
 //! What a compress's plan leaves out of the archive, and what the completion says of it.
 
 use cmdr_fs::app_path::AppPath;
+use cmdr_fs::entry::FileEntry;
 
 use crate::transfer::volume::{failed_path_text, label_of};
 use crate::types::{LeftOutOfArchive, LeftOutReason, TopLevelSkipped};
@@ -29,6 +30,24 @@ pub(super) enum Unpackable {
     SpecialFile,
     /// Anything else: its name, the person's own answer, an agent's limits.
     Other,
+}
+
+impl Unpackable {
+    /// Whether a listed entry is a symlink or a special file, which the plan leaves out.
+    /// Local and ADB listings carry the full `st_mode` in `permissions`, and SFTP
+    /// its file-type bits alone (`cmdr-sftp`'s `mapping.rs`), so the type answers
+    /// without opening anything. ❗ That matters: a read of a FIFO blocks, and on
+    /// SFTP it blocks the one `sftp-server` every operation shares. SMB and MTP have
+    /// no special files and report no type bits, which never reads as special.
+    pub(super) fn of(entry: &FileEntry) -> Option<Self> {
+        const S_IFMT: u32 = 0o170_000;
+        const REPRESENTABLE: [u32; 3] = [0o100_000, 0o040_000, 0o120_000]; // file, directory, symlink
+        let kind = entry.permissions & S_IFMT;
+        if entry.is_symlink {
+            return Some(Self::Link);
+        }
+        (kind != 0 && !REPRESENTABLE.contains(&kind)).then_some(Self::SpecialFile)
+    }
 }
 
 impl LeftOut {

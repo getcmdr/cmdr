@@ -9,7 +9,7 @@ use crate::rt::Instant;
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
 use super::super::OperationEventSink;
@@ -385,6 +385,20 @@ fn sleep_unless_cancelled(total: Duration, cancelled: impl Fn() -> bool) {
     }
 }
 
+/// What the dialog counted, for the walk that reads it again.
+struct CountedBefore {
+    files: u64,
+    reading_since: Instant,
+}
+
+/// How long that walk only counts, before it says how much there is: an ordinary selection is
+/// read by then, and its total would only flash by.
+const TOTAL_SHOWS_AFTER: Duration = if cfg!(test) {
+    Duration::ZERO
+} else {
+    Duration::from_secs(1)
+};
+
 /// Bridges the mutator's control seam to the operation's live state: cancel from
 /// `OperationIntent`, pause from the `PauseGate`, throttled progress events, the
 /// downloads-watcher ignore registration for the temp + final paths, and the E2E
@@ -407,6 +421,7 @@ pub(super) struct MutatorHooks {
     /// Last scanning tick a fresh compress's planning walk emitted; its own
     /// clock, so a throttled walk never swallows the first compression tick.
     last_scan_emit: Mutex<Option<Instant>>,
+    counted_before: OnceLock<CountedBefore>,
     /// Latest progress snapshot, read by the driver for the terminal event's totals.
     latest: Mutex<MutationProgress>,
     /// The last `entries_done` the E2E pacing slept for, so it sleeps once per entry
@@ -438,6 +453,7 @@ impl MutatorHooks {
             last_emit: Mutex::new(None),
             last_remote_emit: Mutex::new(None),
             last_scan_emit: Mutex::new(None),
+            counted_before: OnceLock::new(),
             latest: Mutex::new(MutationProgress::default()),
             paced_entries: AtomicUsize::new(usize::MAX),
             zip_then_upload: AtomicBool::new(false),
@@ -450,7 +466,7 @@ impl MutatorHooks {
     /// unless `force` (the walk's final tally).
     pub(super) fn emit_scan_progress(
         &self,
-        tally: super::fresh_plan::PlanProgress<'_>,
+        tally: super::fresh_listing::PlanProgress<'_>,
         current_dir: Option<&AppPath>,
         force: bool,
     ) {
@@ -462,7 +478,7 @@ impl MutatorHooks {
             }
             *last = Some(now);
         }
-        let event = WriteProgressEvent::new(
+        let mut event = WriteProgressEvent::new(
             self.operation_id.clone(),
             self.operation_type,
             WriteOperationPhase::Scanning,
@@ -477,7 +493,23 @@ impl MutatorHooks {
             tally.dirs,
             None,
         );
+        if let Some(before) = self.counted_before.get()
+            && tally.files as u64 <= before.files
+            && crate::rt::now().duration_since(before.reading_since) >= TOTAL_SHOWS_AFTER
+        {
+            event = event.of_files_counted_before(before.files);
+        }
         self.emit(event);
+    }
+
+    /// The walk that starts now reads what the dialog counted before, `files` in all, so its
+    /// progress has a total. ❌ Not past it: when more turn up, the progress is a plain count
+    /// again, so the bar never stands at its end.
+    pub(super) fn counted_before(&self, files: u64) {
+        let _ = self.counted_before.set(CountedBefore {
+            files,
+            reading_since: crate::rt::now(),
+        });
     }
 
     /// Emits one `write-progress` AND mirrors it into the status cache, the pair

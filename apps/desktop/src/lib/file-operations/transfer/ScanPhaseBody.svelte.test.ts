@@ -57,3 +57,19 @@ describe('ScanPhaseBody progress', () => {
     expect(throughput()).toBe('10,000 files/s')
   })
 })
+
+describe('ScanPhaseBody checking files that were counted before', () => {
+  const checking = 'Checking the files: 50,000 of 200,000'
+
+  it('says so in the row, in place of the tallies', () => {
+    render({ density: 'compact', fileTotal: 200_000, checking })
+    expect(target.querySelector('.scan-wait-stats')?.textContent.trim()).toBe(checking)
+    expect(target.querySelector('[role="progressbar"]')).not.toBeNull()
+  })
+
+  it('keeps the tallies in the dialog, whose banner says it', () => {
+    render({ fileTotal: 200_000, checking })
+    expect(target.textContent).not.toContain(checking)
+    expect(target.querySelector('.scan-wait-stats')?.textContent).toContain('50,000')
+  })
+})

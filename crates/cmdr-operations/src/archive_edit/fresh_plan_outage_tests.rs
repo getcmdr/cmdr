@@ -12,6 +12,7 @@ use std::sync::Mutex;
 use std::path::Path;
 
 use super::*;
+use crate::archive_edit::fresh_listing::PlanProgress;
 use crate::event_sinks::CollectorEventSink;
 use crate::outage_slot::OutagePolicy;
 use crate::testing::TestOperations;

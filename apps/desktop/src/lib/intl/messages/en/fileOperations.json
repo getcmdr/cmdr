@@ -912,6 +912,14 @@
     },
     "screenshot": "conflict-dialog.png"
   },
+  "fileOperations.scanPhase.checkingFiles": "Checking the files: {doneText} of {totalText}",
+  "@fileOperations.scanPhase.checkingFiles": {
+    "description": "Label over the running count in the progress dialog and the operation queue while a compress reads the list of files a second time, just before it starts. The user saw them counted in the confirmation dialog a moment ago, so this says that Cmdr checks them again, and how far along that is. There is a progress bar under it. Used only when the total is known.",
+    "placeholders": {
+      "doneText": "how many files are checked so far, already formatted, such as “120,000”",
+      "totalText": "how many files there are in all, already formatted, such as “600,000”"
+    }
+  },
   "fileOperations.transferProgress.scanTitleCopy": "Verifying before copy…",
   "@fileOperations.transferProgress.scanTitleCopy": {
     "description": "Progress-dialog title while counting files before a copy, so the user knows why the app is walking the folder tree. Keep the trailing ellipsis.",

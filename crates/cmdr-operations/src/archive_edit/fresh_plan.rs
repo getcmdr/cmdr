@@ -15,6 +15,7 @@ use super::super::types::{
     WriteOperationError, WriteOperationType,
 };
 use super::edit_error::EditError;
+use super::fresh_listing::{FoundSoFar, PlanProgressObserver, in_tree_order, list_folder};
 use super::fresh_zip::{FreshZipEntry, FreshZipSource, RemoteZipFeeder, remote_source_bridge};
 use super::left_out::{LeftOut, Unpackable};
 use super::outage_wait::read_through_outages;
@@ -133,19 +134,6 @@ impl FreshPlan {
     }
 }
 
-/// How far the planning walk has got: what it has found so far and the
-/// directory it's listing. The walk has no denominator, so the op reports it
-/// as the indeterminate `Scanning` phase.
-#[derive(Debug, Clone, Copy)]
-pub(super) struct PlanProgress<'a> {
-    pub(super) files: usize,
-    pub(super) dirs: usize,
-    pub(super) bytes: u64,
-    pub(super) current_dir: &'a AppPath,
-}
-
-pub(super) type PlanProgressObserver<'a> = &'a (dyn Fn(PlanProgress<'_>) + Sync);
-
 #[derive(Clone, Copy)]
 struct PlanConflictContext<'a> {
     events: &'a dyn OperationEventSink,
@@ -200,7 +188,7 @@ pub(super) async fn plan_sources(
 /// listing, which already carries its kind, size, mtime, and mode. A stat per
 /// child was one network round trip per file on SMB and SFTP, and a whole
 /// parent listing per file on MTP. Symlinks and special files are skipped from
-/// the same listing facts (`unpackable`), so there's no local syscall per
+/// the same listing facts (`Unpackable::of`), so there's no local syscall per
 /// entry either. Same shape as `cmdr_fs::volume::scan_walk`.
 ///
 /// The plan is the order the zip is written in, so it's in TREE ORDER
@@ -219,9 +207,8 @@ async fn plan_sources_with_context(
     let mut entries: Vec<PlannedEntry> = Vec::new();
     let mut source_bytes = 0u64;
     let announce = conflict_context.map(PlanConflictContext::announce);
-    let (tops, mut left_out) = settle_tops(source, source_paths, conflict, state, conflict_context).await?;
-    // Found-so-far tallies for the scan readout only.
-    let (mut files, mut dirs) = (0usize, 0usize);
+    let mut found = FoundSoFar::new(on_progress);
+    let (tops, mut left_out) = settle_tops(source, source_paths, conflict, state, conflict_context, &mut found).await?;
     // A local source's entries are read through `std::fs`, each at its native spelling under
     // the volume's root.
     let local_root = source.supports_local_fs_access().then(|| source.local_path()).flatten();
@@ -240,7 +227,7 @@ async fn plan_sources_with_context(
             if state.stop_or_park_async().await {
                 return Err(EditError::Cancelled);
             }
-            if let Some(why) = unpackable(&meta) {
+            if let Some(why) = Unpackable::of(&meta) {
                 // A picked item's name in the archive is a single one.
                 if !inner.contains('/') {
                     left_out.note_top(&path, why, meta.is_directory);
@@ -311,11 +298,9 @@ async fn plan_sources_with_context(
                 // back; its children join the plan only after it answers.
                 let mut children =
                     read_through_outages(state, source, &path, announce.as_ref(), volume_read_error, || {
-                        source.list_directory(&path, None)
+                        list_folder(state, source, &path, &found)
                     })
                     .await?;
-                dirs += 1;
-                report(on_progress, files, dirs, source_bytes, &path);
                 // An OS junk file the person asked to leave out never enters
                 // the plan, so it's neither packed nor counted (#314).
                 children.retain(|child| {
@@ -323,9 +308,8 @@ async fn plan_sources_with_context(
                         .os_junk
                         .leaves_out_str(&child.name.wire(), child.is_directory && !child.is_symlink)
                 });
-                order.sort(&mut children, |child| {
-                    (child.is_directory && !child.is_symlink, child.name.wire())
-                });
+                found.listed(&children, &path);
+                let children = in_tree_order(state, &path, children, &order).await?;
                 // Reversed onto the stack, so the first in tree order pops first.
                 let folder = ListedFolder::new(&path);
                 for child in children.into_iter().rev() {
@@ -376,8 +360,7 @@ async fn plan_sources_with_context(
                     modified,
                     unix_mode,
                 });
-                files += 1;
-                report(on_progress, files, dirs, source_bytes, path.parent().unwrap_or(&path));
+                found.show(path.parent().unwrap_or(&path));
             }
         }
     }
@@ -401,6 +384,7 @@ async fn settle_tops(
     conflict: ConflictResolution,
     state: &Arc<WriteOperationState>,
     conflict_context: Option<PlanConflictContext<'_>>,
+    found: &mut FoundSoFar<'_>,
 ) -> Result<(Vec<(AppPathBuf, String, FileEntry)>, LeftOut), EditError> {
     let mut tops: Vec<(AppPathBuf, String, FileEntry)> = Vec::new();
     let mut left_out = LeftOut::default();
@@ -491,6 +475,7 @@ async fn settle_tops(
             source.get_metadata(&top_app)
         })
         .await?;
+        found.top(&top_meta, &top_app);
         tops.push((top_app, top_name, top_meta));
     }
     TreeOrder::active(state.scope().host())
@@ -521,33 +506,6 @@ fn child_of(folder: &ListedFolder<'_>, dir: &AppPath, name: &str) -> Result<AppP
     };
     let typed = AppName::from_listed_text(name).map_err(|_| refused())?;
     folder.join(&typed).map_err(|_| refused())
-}
-
-/// Whether a listed entry is a symlink or a special file, which the plan leaves out.
-/// Local and ADB listings carry the full `st_mode` in `permissions`, and SFTP
-/// its file-type bits alone (`cmdr-sftp`'s `mapping.rs`), so the type answers
-/// without opening anything. ❗ That matters: a read of a FIFO blocks, and on
-/// SFTP it blocks the one `sftp-server` every operation shares. SMB and MTP have
-/// no special files and report no type bits, which never reads as special.
-fn unpackable(entry: &FileEntry) -> Option<Unpackable> {
-    const S_IFMT: u32 = 0o170_000;
-    const REPRESENTABLE: [u32; 3] = [0o100_000, 0o040_000, 0o120_000]; // file, directory, symlink
-    let kind = entry.permissions & S_IFMT;
-    if entry.is_symlink {
-        return Some(Unpackable::Link);
-    }
-    (kind != 0 && !REPRESENTABLE.contains(&kind)).then_some(Unpackable::SpecialFile)
-}
-
-fn report(on_progress: Option<PlanProgressObserver<'_>>, files: usize, dirs: usize, bytes: u64, current_dir: &AppPath) {
-    if let Some(report_to) = on_progress {
-        report_to(PlanProgress {
-            files,
-            dirs,
-            bytes,
-            current_dir,
-        });
-    }
 }
 
 /// Asks the person about a top name the selection repeats. `incoming` is the
@@ -768,6 +726,10 @@ mod tests;
 #[cfg(test)]
 #[path = "fresh_plan_outage_tests.rs"]
 mod outage_tests;
+
+#[cfg(test)]
+#[path = "fresh_plan_count_tests.rs"]
+mod count_tests;
 
 #[cfg(test)]
 #[path = "fresh_plan_walk_tests.rs"]

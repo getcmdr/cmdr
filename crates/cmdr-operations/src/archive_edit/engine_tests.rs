@@ -55,7 +55,7 @@ fn every_emitted_phase_of_a_compress_reaches_the_status_cache() {
     );
 
     hooks.emit_scan_progress(
-        super::super::fresh_plan::PlanProgress {
+        super::super::fresh_listing::PlanProgress {
             files: 2,
             dirs: 1,
             bytes: 100,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { scanFileTotal, scanProgress } from './scan-progress'
+import { checkingFilesText, scanFileTotal, scanProgress } from './scan-progress'
 
 describe('scanFileTotal', () => {
   it('prefers the index total, which covers folders too', () => {
@@ -17,6 +17,19 @@ describe('scanFileTotal', () => {
   it('has none without a selection count either', () => {
     expect(scanFileTotal({ indexed: null })).toBeNull()
     expect(scanFileTotal({ indexed: null, fileCount: 0, folderCount: 0 })).toBeNull()
+  })
+})
+
+describe('checkingFilesText', () => {
+  it('says how far a compress is with the files its dialog counted', () => {
+    expect(checkingFilesText({ countedBefore: true, filesFound: 120_000, total: 600_000 })).toBe(
+      'Checking the files: 120,000 of 600,000',
+    )
+  })
+
+  it('leaves every other scan to the plain words', () => {
+    expect(checkingFilesText({ countedBefore: false, filesFound: 120_000, total: 600_000 })).toBeNull()
+    expect(checkingFilesText({ countedBefore: true, filesFound: 700_000, total: null })).toBeNull()
   })
 })
 

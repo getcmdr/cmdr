@@ -116,11 +116,18 @@ impl Compress {
 
     /// Waits for the question, and sees that it came before anything was packed.
     async fn asked(&self) -> WriteUnopenableArchiveEvent {
+        let question = self.question().await;
+        assert!(!self.packed(), "asked before packing a byte");
+        question
+    }
+
+    /// Waits for the question: the one event, and what the operation is parked on.
+    async fn question(&self) -> WriteUnopenableArchiveEvent {
+        // The event, since it goes out after the operation is parked.
         wait_until_async(Duration::from_secs(20), "the question", || {
-            self.engine.pending_unopenable_archive(&self.operation_id).is_some()
+            !self.events.unopenable_archives.lock_ignore_poison().is_empty()
         })
         .await;
-        assert!(!self.packed(), "asked before packing a byte");
         let asked = self.events.unopenable_archives.lock_ignore_poison().clone();
         assert_eq!(asked.len(), 1, "one question");
         assert_eq!(
@@ -740,15 +747,8 @@ async fn a_person_is_asked_about_hidden_entries_too() {
                 ..Settings::default()
             };
             let compress = Compress::start("project.zip", settings).await;
-            wait_until_async(Duration::from_secs(20), "the question", || {
-                compress
-                    .engine
-                    .pending_unopenable_archive(&compress.operation_id)
-                    .is_some()
-            })
-            .await;
+            let question = compress.question().await;
             assert_eq!(compress.packed(), !known_up_front);
-            let question = compress.events.unopenable_archives.lock_ignore_poison()[0].clone();
             assert_eq!(
                 (
                     question.limit,
@@ -786,4 +786,46 @@ async fn a_person_is_asked_about_hidden_entries_too() {
             assert!(kept.is_none(), "nothing read it back, so every original stays");
         }
     }
+}
+
+/// Holds a check: the reader it asks about each file's tags doesn't answer until it's let go.
+static CHECK_HELD: Mutex<Option<bool>> = Mutex::new(None);
+static CHECK_LET_GO: Condvar = Condvar::new();
+
+fn holds_the_check(_: &Path) -> Option<Vec<u8>> {
+    let mut held = CHECK_HELD.lock_ignore_poison();
+    held.get_or_insert(true);
+    while *held == Some(true) {
+        held = CHECK_LET_GO.wait(held).unwrap_or_else(|poisoned| poisoned.into_inner());
+    }
+    None
+}
+
+/// On a runtime with one thread, so a check that ran on it, or a cancel that waited for the
+/// check, would leave this standing here (#2309).
+#[tokio::test(flavor = "multi_thread", worker_threads = 1)]
+async fn cancel_ends_a_compress_at_once_while_its_check_is_held() {
+    let settings = Settings {
+        read_limits: path_bytes(ZIP_NAME_BYTES),
+        sidecars: SidecarReaders {
+            at: holds_the_check,
+            ..tagged(false, false)
+        },
+        ..Settings::default()
+    };
+    let compress = Compress::start("project.zip", settings).await;
+    wait_until_async(Duration::from_secs(20), "the check to be under way", || {
+        CHECK_HELD.lock_ignore_poison().is_some()
+    })
+    .await;
+
+    compress.engine.cancel_write_operation(&compress.operation_id, false);
+    compress.settled().await;
+
+    assert_eq!(*CHECK_HELD.lock_ignore_poison(), Some(true), "the check is still held");
+    assert_eq!(compress.events.cancelled.lock_ignore_poison().len(), 1);
+    assert!(compress.events.errors.lock_ignore_poison().is_empty());
+    assert_eq!((compress.packed(), compress.landed().len()), (false, 0));
+    *CHECK_HELD.lock_ignore_poison() = Some(false);
+    CHECK_LET_GO.notify_all();
 }
