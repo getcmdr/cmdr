@@ -108,6 +108,23 @@ would be millions of virtual calls and, worse, a `dyn` iterator can't `par_chunk
   `cfg`-derived desktop answer, pinned to the old answers by `the_host_rules_are_what_this_machine_always_answered`;
   `MACOS`, `LINUX`, and `WINDOWS` let any machine run any platform's rules (the host's goldens hold all three).
 
+## The scope text (`query::parse_scope`)
+
+Comma-separated parts, `!` for an exclude, `~` for the home folder, and quotes (`'…'` or `"…"`) that make everything
+inside them literal. The ⌘F box, the agent tools, and the MCP path door all read it here, so an agent's scope means what
+the box's does. The caller passes the `PathFlavor` (`HOST` in the app), and each reads a `\` outside quotes its own way:
+
+- **macOS and Linux**: `\` escapes the next character (`a\,b`, `My\ Folder`, `\\` for one `\`).
+- **Windows**: `\` is a separator, always, so `C:\Users\x` and `\\server\share` stay whole, and what comes back is the
+  app path (`C:/Users/x`), the spelling the router and the index's rows read (#1354). A share's `//` and a drive's `C:/`
+  typed with `/` read the same.
+- **Decision: on Windows, quotes are the escape for `,`, `'`, and `"`** (`"C:\a,b"`, `"C:\it's"`, `'say "hi"'`; no
+  Windows name holds a `"`, but a pattern could). **Why not keep `\,`**: a folder often ends in a separator, so
+  `C:\, D:\src` would become one folder named `C:, D:\src` that finds nothing. Quotes already worked, mean the same on
+  every platform, and leave a `\` one reading.
+- **`escape_scope_value` is the inverse per flavor** (backslashes, or quotes only around a value that needs them);
+  `an_escaped_value_reads_back_as_itself` holds both to any text.
+
 ## Rows held in memory (`memory.rs`)
 
 `MemorySource` is the seam's second answer, with no database: rows a caller hands in (path below the volume root, kind,
