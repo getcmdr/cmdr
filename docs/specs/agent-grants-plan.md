@@ -12,8 +12,9 @@ macOS.
 (#2103). Evidence: the spike notes in `docs/notes/agent-access/`.
 
 **Status**: planned 2026-12-20 against `a02b0a6098`; two self-review passes and one independent review (against
-`43bb4563f8`) folded in (§ How this plan was reviewed). G0, G1, G3, and G11 landed (#2126). David's decisions of
-2026-12-20 on the open questions are folded in (§ What's binding, last bullet; § Open questions).
+`43bb4563f8`) folded in (§ How this plan was reviewed). G0, G1, G3, and G11 landed (#2126), then G2a, G2b, G4a1, and
+G4a2 (#2127). G4a3 is built (2026-12-23). David's decisions of 2026-12-20 on the open questions are folded in (§ What's
+binding, last bullet; § Open questions).
 
 ## What's binding
 
@@ -53,6 +54,21 @@ From the card and David's comments on it (2026-12-15 and 2026-12-19). A builder 
     defaults. **The unverified-agent copy** with no window: the drafts in § 10, as written.
   - **G2b's local proof**: an agent runs it on David's Mac (Developer ID signing works there without a prompt); it may
     quit David's Cmdr for about ten minutes.
+
+- **The card's comment of 2026-12-21 wins over any text below that says otherwise**:
+  - **Return does nothing in a grant dialog an agent opened** (David): no default button there, so allowing takes a
+    click. Opened by the person from Settings, "Allow" can be the default. This replaces "Allow as the default button"
+    above, in § 10, in G6b, and in "Decided here".
+  - **An agent that uses a shell is named after the first program above the shell**, and always counts as weak (David).
+    If that's a terminal app, the grant names the terminal and says anything run there can use it. In before the first
+    grant is stored: a later change would orphan grants.
+  - **The dialog says a grant works even when the agent's own app limits it to one folder** (David writes the words).
+  - **G5a1 only records which agent did something.** Undoing its own work unasked moves to G10, with G10's conditions,
+    so G5a1's "`operations_rollback`'s unasked rule lands here" is void.
+  - **Before G6b, the five apps from #1996 connect to a dev build**, and how each is identified is recorded. If none
+    reads as a signed app, everyone gets the cautious defaults. The signed-app wording also says other software could
+    borrow it.
+  - **G6a, G6b, and G7 ship in one release.**
 
 ## Loud rules (every milestone, every agent)
 
@@ -256,7 +272,8 @@ From the card and David's comments on it (2026-12-15 and 2026-12-19). A builder 
     it; a move queues (`why: holdsProtected`), since a move that leaves `.git/config` behind would split a repo.
   - **One predicate**: `tools/sensitive.rs::never_grantable(place) -> Option<NeverKind>` (the sensitive classification
     plus the containers) is the only definition. `AppContentGate::write_target` / `write_source` and the host's
-    `NeverGrantable` both call it (`write_target` adds `Autostart`), with a cell that they agree over one corpus.
+    `NeverGrantable` both call it (`write_target` adds `Autostart`; the gates let the containers by, G4a3), with a cell
+    that they agree over one corpus.
 - **One walk**: the physical place comes from `cmdr_fs::physical_walk::resolve_physical`, the walk the listing gate and
   the local reader's link following share, with the scope as its check, so each place on the way is judged before
   anything opens it, behind the same Full Disk Access gate `list_dir` uses. The request-path step building and the FDA
@@ -380,21 +397,22 @@ to `Unscoped` with a reason, never to a looser value):
   `queue_move_locked`, `connect_to_server`.
 - **Inputs**: `nav_to_path`, `dialog` (its file-viewer `path`; opening without one uses the cursor file, so for a socket
   caller the dispatch fills `path` from the focused pane's cursor first and the door judges it like a given one; its
-  close never reaches `agent-grant` or `tool-ask`, G6a), `unlock`, `compare_folders`, `propose_sync`, `list_dir`,
-  `folder_sizes`, `inspect_file`, `image_facts`, `folder_importance` (if its answer names nothing beyond its path; else
-  `Unscoped`), `propose_rename_plan`, `propose_suggestions`, `create_folder`, `create_file`, `tag_items`; #1993's coming
-  `copy_items`, `move_items`, `extract_archive`, `trash_items`, `rename_items`, `compress_items`.
+  close never reaches `agent-grant` or `tool-ask`, G6a), `propose_sync`, `list_dir`, `folder_sizes`, `inspect_file`,
+  `image_facts`, `folder_importance` (if its answer names nothing beyond its path; else `Unscoped`),
+  `propose_rename_plan`, `create_folder`, `create_file`, `tag_items`; #1993's coming `copy_items`, `move_items`,
+  `extract_archive`, `trash_items`, `rename_items`, `compress_items`.
 - **Pane**: `select_volume`, `nav_to_parent`, `nav_back`, `nav_forward`, `scroll_to`, `move_cursor`,
   `open_under_cursor`, `multi_rename` (no path field; it works on the pane's listing), `select`, `copy`, `move`,
   `compress`, `delete`, `change_attributes`, `rename`, `mkdir`, `mkfile`, `tag`, `refresh`, `tab`,
   `go_to_latest_download`, `list_pane_files`.
 - **Filters**: `search`, `operations_list`, `operations_get`, `operation_status`, `queue`, `list_volumes`, `app_state`,
   `read_resource`, `await`, `connect_volume`, `upgrade_smb_to_direct`, `favorites`.
-- **Unscoped**: `about_item` (its card names the Library data, repo root, and copy source around its path; G4b5 filters
-  those rows, then it's `Inputs` again), `ai_search` (runs a search anywhere; `DevOnly` refuses it first), `find_copies`
-  and `search_photos` (matches anywhere, unfiltered), `important_folders`, `list_suggestions`, `get_suggestion_group`
-  (Cmdr's own sweeps name places anywhere), `operations_rollback` (undoes any operation, writing and naming wherever it
-  touched, until G10).
+- **Unscoped**: `compare_folders`, `propose_suggestions`, and `unlock` (they answer past their path fields; G4a3 moved
+  them here from `Inputs`), `about_item` (its card names the Library data, repo root, and copy source around its path;
+  G4b5 filters those rows, then it's `Inputs` again), `ai_search` (runs a search anywhere; `DevOnly` refuses it first),
+  `find_copies` and `search_photos` (matches anywhere, unfiltered), `important_folders`, `list_suggestions`,
+  `get_suggestion_group` (Cmdr's own sweeps name places anywhere), `operations_rollback` (undoes any operation, writing
+  and naming wherever it touched, until G10).
 - **New in G6a**: `request_access` (`reach: Nothing`, `access: GrantRequest`; § 9).
 
 ### 6. Unattended writes and the queue
@@ -1019,6 +1037,38 @@ carry `reach` (the build refuses it otherwise), so tell the #1993 builders in fl
   given; `about_item` refuses `contentsNotGranted`; `nav_to_path ~/Documents` refuses. On the dev app, an un-granted
   `scripts/mcp-call.sh --socket list_volumes` behaves as before (no grant can exist live until G6a).
 - **Depends on**: G1, G4a2. NOW.
+- **Built** (2026-12-23, branch `holiday/1994-grants-door`): as scoped, tests over `tools/grant_rig.rs`; how it works:
+  `apps/desktop/src-tauri/src/tools/DETAILS.md` § Scopes. **Still open: a Mac runs the no-FDA probe**
+  (`docs/notes/agent-access/home-row-without-full-disk-access.md`) and the dev-app check of an un-granted `--socket`
+  call. Where it differs from the text above:
+  - `about_item` refuses `unscopedTool`, not `contentsNotGranted`: rule 4 comes before rule 6. The contents cell uses
+    `inspect_file`.
+  - **`compare_folders`, `propose_suggestions`, and `unlock` are `Unscoped`** now: the first two go down into folders
+    the grant leaves out, and `unlock`'s refusal can name another archive.
+  - **Other apps' containers are in the one predicate, but the read and write gates don't act on that kind**, so an
+    agent without a grant is refused exactly what it was. For David: whether they should.
+  - A create's new name is judged beside its folder (`~` + `Documents`). A write whose `..` steps past the edge refuses
+    and asks nobody. A place outside that links lead to is shown in the question.
+  - A `volumeId` beside a path has to name the live volume the place is on, else `outsideGrant`.
+  - The pane check covers more than § 5 lists: both panes for `copy`, `move`, and `compress`; each entry `tag`, `mkdir`,
+    and `mkfile` write; every tab a `close` could land on; the whole volume for `select_volume`. `tab reopen` and a
+    folder-wide tag rename are `paneUnknown`. The window now tells Rust one step of each tab's history (`TabHistory`).
+  - `Sensitive` tools over path fields refuse `needsPerson` before anything is looked at, until G9a.
+- **For later milestones** (found here, not built):
+  - **G4b1**: `CallCtx.scope` carries the scope; the search scope's `!` parts come through unjudged, as given.
+  - **G4b3**: `cmdr://logs` can name a place a refusal kept quiet about, so it has to stay refused for socket callers,
+    and `resources/read` still goes around `admit`.
+  - **G4b4**: a location miss's `nearby` and a share's sibling `readers` name other volumes; `select_volume` answers an
+    unknown volume and one outside alike, and `list_volumes` mustn't undo that.
+  - **G4b5**: `list_dir`'s sizes come from the index and count folders the grant leaves out, in the rows and in the
+    folder's own total. `nav_to_path`'s "didn't settle" and "fell back" answers name where the pane rests.
+    `compare_folders`, `propose_suggestions`, and `unlock` need a scope before they can leave `Unscoped`.
+  - **G6a**: the real lookup reads `grants::scope::read_this_computer`, `AppNeverGrantable::now()`, and
+    `ResolvedScope::for_agent` off the main thread, and drops their three `dead_code` allowances. The folder picker has
+    to refuse a folder on a mount no volume covers (the scope holds nothing there), and decide what picking `~` itself
+    means.
+  - **G9a**: judge a rename's new names, and a compress's and an extract's destination name, beside their folder, as
+    creates are; and the `sourceVolumeId` / `destinationVolumeId` siblings through the door's volume rule.
 
 ### G4b: readers that answer for the scope (five parts)
 
@@ -1475,8 +1525,8 @@ stored or shown as the agent's name.
 5. **No grant, nothing**: a socket caller without a live grant reaches no tool and no resource but `request_access`
    (`needsGrant`, or `agentNotAllowed` for a standing denial), and `request_access` reveals only the caller's own
    standing. Only a granted caller has a scope, and the Home row holds nothing Full Disk Access guards (`~/Library` and
-   `~/.Trash` carved out on macOS). G4a2's `admit` cells, G6a's flip cells, G4a3's door cells and the recorded no-FDA
-   probe.
+   `~/.Trash` carved out on macOS). G4a2's `admit` cells, G6a's flip cells, G4a3's door cells
+   (`agent_path/scoped_tests.rs`, `granted_tests.rs`) and the no-FDA probe (a Mac still has to run it).
 6. **No path leaves a scope** through a link, `..`, a spelling, a mount present when it's judged, or a different volume
    at the same mount point; a link swapped in later can't redirect a content read (the opened file is judged) or a write
    (the destination's physical identity is held). G1's containment and volume-identity cells, G4a3's door cells over
