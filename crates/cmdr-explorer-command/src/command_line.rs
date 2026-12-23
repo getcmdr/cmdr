@@ -18,12 +18,12 @@ const SPACE: u16 = b' ' as u16;
 
 /// `"<exe>" --open "<path>" --open "<path>"…`, NUL-terminated, for the first [`MAX_PATHS`] of
 /// `paths` in order. A path that can't be passed whole (it holds a NUL, or the line would outgrow
-/// what Windows takes) is left out, never cut. `None` when that leaves nothing to open.
-pub fn command_line(exe: &[u16], paths: &[Vec<u16>]) -> Option<Vec<u16>> {
+/// what Windows takes) is left out, never cut. With nothing left to open it's a plain launch, which
+/// brings Cmdr forward.
+pub fn command_line(exe: &[u16], paths: &[Vec<u16>]) -> Vec<u16> {
     let mut line = vec![QUOTE];
     line.extend_from_slice(exe);
     line.push(QUOTE);
-    let program_only = line.len();
     for path in paths.iter().take(MAX_PATHS) {
         if path.is_empty() || path.contains(&0) {
             continue;
@@ -38,11 +38,8 @@ pub fn command_line(exe: &[u16], paths: &[Vec<u16>]) -> Option<Vec<u16>> {
             line.truncate(before);
         }
     }
-    if line.len() == program_only {
-        return None;
-    }
     line.push(0);
-    Some(line)
+    line
 }
 
 /// Appends `argument` in quotes, so the C runtime's rules read back exactly its units: a run of

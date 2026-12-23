@@ -63,13 +63,13 @@ fn expected(paths: &[Vec<u16>]) -> Vec<Vec<u16>> {
 }
 
 fn assert_round_trips(paths: &[Vec<u16>]) {
-    let line = command_line(&units(EXE), paths).expect("a command line");
+    let line = command_line(&units(EXE), paths);
     assert_eq!(arguments(&line), expected(paths));
 }
 
 #[test]
 fn a_folder_reads_as_the_registry_verbs_would_write_it() {
-    let line = command_line(&units(r"C:\Cmdr\Cmdr.exe"), &[units(r"C:\Users\test_user_1")]).unwrap();
+    let line = command_line(&units(r"C:\Cmdr\Cmdr.exe"), &[units(r"C:\Users\test_user_1")]);
     assert_eq!(
         String::from_utf16(&line).unwrap(),
         "\"C:\\Cmdr\\Cmdr.exe\" --open \"C:\\Users\\test_user_1\"\0"
@@ -112,9 +112,10 @@ fn each_chosen_folder_gets_its_own_flag_in_order() {
 }
 
 #[test]
-fn nothing_to_open_is_no_command_line() {
-    assert_eq!(command_line(&units(EXE), &[]), None);
-    assert_eq!(command_line(&units(EXE), &[Vec::new()]), None);
+fn nothing_to_open_is_a_plain_launch() {
+    for paths in [&[][..], &[Vec::new()]] {
+        assert_eq!(arguments(&command_line(&units(EXE), paths)), expected(&[]));
+    }
 }
 
 /// A NUL would end the line there and cut the path to another one.
@@ -124,14 +125,14 @@ fn a_path_holding_a_nul_is_left_out() {
     cut.push(0);
     cut.extend(units("x"));
     let ok = units(r"C:\ok");
-    let line = command_line(&units(EXE), &[cut, ok.clone()]).unwrap();
+    let line = command_line(&units(EXE), &[cut, ok.clone()]);
     assert_eq!(arguments(&line), expected(&[ok]));
 }
 
 #[test]
 fn folders_past_the_cap_are_left_out() {
     let paths: Vec<_> = (0..MAX_PATHS + 5).map(|n| units(&format!(r"C:\{n}"))).collect();
-    let line = command_line(&units(EXE), &paths).unwrap();
+    let line = command_line(&units(EXE), &paths);
     assert_eq!(arguments(&line), expected(&paths[..MAX_PATHS]));
 }
 
@@ -139,18 +140,21 @@ fn folders_past_the_cap_are_left_out() {
 #[test]
 fn the_longest_path_that_fits_goes_through_whole_and_one_unit_more_is_left_out() {
     const LIMIT: usize = 32_767;
-    let around = command_line(&units(EXE), &[units("x")]).unwrap().len() - 1;
+    let around = command_line(&units(EXE), &[units("x")]).len() - 1;
     let longest = vec![u16::from(b'x'); LIMIT - around];
-    let line = command_line(&units(EXE), std::slice::from_ref(&longest)).unwrap();
+    let line = command_line(&units(EXE), std::slice::from_ref(&longest));
     assert_eq!(line.len(), LIMIT);
     assert_eq!(arguments(&line), expected(std::slice::from_ref(&longest)));
 
     let mut too_long = longest;
     too_long.push(u16::from(b'x'));
-    assert_eq!(command_line(&units(EXE), std::slice::from_ref(&too_long)), None);
+    assert_eq!(
+        arguments(&command_line(&units(EXE), std::slice::from_ref(&too_long))),
+        expected(&[])
+    );
     // A shorter one after it still opens.
     let short = units(r"C:\short");
-    let line = command_line(&units(EXE), &[too_long, short.clone()]).unwrap();
+    let line = command_line(&units(EXE), &[too_long, short.clone()]);
     assert_eq!(arguments(&line), expected(&[short]));
 }
 
@@ -158,5 +162,5 @@ fn the_longest_path_that_fits_goes_through_whole_and_one_unit_more_is_left_out()
 #[test]
 fn the_limit_counts_the_quoting() {
     let path = vec![u16::from(b'\\'); 20_000];
-    assert_eq!(command_line(&units(EXE), &[path]), None);
+    assert_eq!(arguments(&command_line(&units(EXE), &[path])), expected(&[]));
 }

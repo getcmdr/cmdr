@@ -5,7 +5,7 @@
 use std::cell::RefCell;
 use std::ffi::c_void;
 
-use windows::Win32::Foundation::{E_FAIL, E_INVALIDARG, E_NOTIMPL, E_POINTER};
+use windows::Win32::Foundation::{E_FAIL, E_NOTIMPL, E_POINTER};
 use windows::Win32::Globalization::{GetUserPreferredUILanguages, MUI_LANGUAGE_NAME};
 use windows::Win32::System::Com::{CoTaskMemFree, IBindCtx, IServiceProvider};
 use windows::Win32::System::Ole::{IObjectWithSite, IObjectWithSite_Impl};
@@ -59,8 +59,8 @@ impl IExplorerCommand_Impl for OpenInCmdr_Impl {
         Ok(CLSID_OPEN_IN_CMDR)
     }
 
-    /// Always on: the manifest shows the item on folders only, and looking at the selection would
-    /// make Explorer wait on it.
+    /// Always on: looking at the selection would make Explorer wait on it (`DETAILS.md` § always
+    /// enabled).
     fn GetState(&self, _items: Ref<IShellItemArray>, _ok_to_be_slow: BOOL) -> Result<u32> {
         Ok(ECS_ENABLED.0.cast_unsigned())
     }
@@ -71,8 +71,9 @@ impl IExplorerCommand_Impl for OpenInCmdr_Impl {
             let site = self.site.borrow().clone();
             let paths = chosen_folders(items.as_ref(), site.as_ref());
             let exe = launch::cmdr_exe()?;
-            let line = command_line(&exe, &paths).ok_or(E_INVALIDARG)?;
-            launch::start(&exe, line)
+            // With no folder to name (This PC, a path past Windows' limit), Cmdr still comes
+            // forward: a click that does nothing reads as broken.
+            launch::start(&exe, command_line(&exe, &paths))
         })
     }
 

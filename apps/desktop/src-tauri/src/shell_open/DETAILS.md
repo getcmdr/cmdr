@@ -114,3 +114,5 @@ missing right after registering):
 17. A minute or so after the last click, Task Manager's Details has no `dllhost.exe` whose command line names the class id
     `2A727818-…`. The package then uninstalls and updates with no "in use" message, and the item is gone after.
 18. Windows 10: the item is in the ordinary menu on a folder and a folder's background, not on a drive.
+19. An empty spot in This PC and in Home (Quick access): if the item is there, a click brings Cmdr forward on whatever it
+    showed.

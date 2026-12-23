@@ -40,7 +40,7 @@ fn windows_own_parser_reads_every_path_back_whole() {
     .map(|path| path.encode_utf16().collect())
     .collect();
     paths.push(vec![u16::from(b'x'); 20_000]);
-    let arguments = windows_reads(&command_line(&exe, &paths).unwrap());
+    let arguments = windows_reads(&command_line(&exe, &paths));
     let mut expected = vec![exe];
     for path in paths {
         expected.extend([OPEN_FLAG.encode_utf16().collect(), path]);

@@ -16,7 +16,10 @@ has it, and the Windows checklist: `apps/desktop/src-tauri/src/shell_open/DETAIL
 - **At most `MAX_PATHS` (64)**, the cap `request.rs` reads up to. A pane holds 10 tabs, and the app says what it left
   out.
 - **A path that can't be passed whole is left out, never cut**: `CreateProcessW` takes 32,767 units for the line.
-  Nothing left to open is an error to Explorer, and Cmdr doesn't start.
+- **With nothing left to open, Cmdr starts with no argument**, so the running one comes forward, as it does when an
+  installer verb hands it a place that's no path (`shell_open`'s `dispatch`). The usual case is This PC and Quick
+  access, whose background shows the `Directory\Background` item too (`microsoft/terminal#10421`, read 2026-12-23; not
+  seen on a machine with Cmdr).
 
 ## Decision/Why: `windows` and `windows-core`, not hand-written vtables
 
@@ -36,16 +39,22 @@ the app's, over every region.
 
 ## Decision/Why: always enabled
 
-`GetState` never looks at the selection. The manifest already limits the item to folders and drives, and reading a
-thousand items through a cross-process proxy, or an item on a dead share, is exactly the wait a menu can't have.
+`GetState` never looks at the selection: reading a thousand items through a cross-process proxy, or an item on a dead
+share, is exactly the wait a menu can't have. Microsoft's docs ask the same: no method of `IExplorerCommand` talks to
+the network, since Explorer calls them on its UI thread (`nn-shobjidl_core-iexplorercommand`, read 2026-12-23).
+
+The cost is the item on This PC, where it only brings Cmdr up. Windows Terminal hides its own there: its `GetState` asks
+the first item, or the window's folder, for `SFGAO_FILESYSTEM` (`OpenTerminalHere.cpp`, read 2026-12-23). That's the
+model to copy if it ever bothers people.
 
 ## Decision/Why: `CreateProcessW` on the exe beside the DLL
 
 - Its path comes from the DLL's own (`GetModuleHandleExW` on an address inside it), so no search path or registry value
   can point it at another program.
-- The surrogate should run with the package's identity, and a child inherit it. ❗ Unverified, never seen on a machine.
-  If Cmdr ever starts without it, Settings reads as a portable build; the way out is
-  `IApplicationActivationManager::ActivateApplication` with the package's app id.
+- The surrogate should run with the package's identity, and a child inherit it. Windows Terminal starts its exe the same
+  way, from a surrogate declared the same way (`OpenTerminalHere.cpp` and its `Package.appxmanifest`, read 2026-12-23).
+  ❗ Never seen with Cmdr on a machine. If Cmdr ever starts without it, Settings reads as a portable build; the way out
+  is `IApplicationActivationManager::ActivateApplication` with the package's app id.
 - No working folder is named, so Cmdr doesn't hold the chosen folder open. No handle is inherited.
 - `AllowSetForegroundWindow` passes the right to come forward on to the new Cmdr, which hands it to the running one. If
   Explorer never gave it to the surrogate, the taskbar button flashes instead.

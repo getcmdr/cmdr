@@ -225,12 +225,25 @@ fn the_item_shows_its_name_and_cmdrs_icon_with_nothing_selected() {
     dll.unload();
 }
 
+/// Explorer shows a background item on This PC too, which is no folder on a disk. A click there
+/// brings Cmdr up as a plain launch would; a menu item that does nothing reads as broken.
 #[test]
-fn a_click_with_nothing_to_open_starts_nothing() {
+fn a_click_on_this_pc_starts_cmdr_with_no_folder() {
+    let dll = Loaded::new();
+    let this_pc = selection(&[PathBuf::from("::{20D04FE0-3AEA-1069-A2D8-08002B30309D}")]);
+    // SAFETY: a live handler and selection.
+    unsafe { dll.command().Invoke(&this_pc, None) }.unwrap();
+    assert_eq!(dll.started_with(), opens(&[]));
+    drop(this_pc);
+    dll.unload();
+}
+
+#[test]
+fn a_click_that_names_nothing_starts_cmdr_with_no_folder() {
     let dll = Loaded::new();
     // SAFETY: a live handler; no selection and no site.
-    assert!(unsafe { dll.command().Invoke(None, None) }.is_err());
-    assert!(!dll.folder.join("arguments.txt").exists());
+    unsafe { dll.command().Invoke(None, None) }.unwrap();
+    assert_eq!(dll.started_with(), opens(&[]));
     dll.unload();
 }
 
@@ -376,8 +389,8 @@ fn the_site_is_held_once_and_released() {
             drop(given);
             site.SetSite(&window.to_interface::<IServiceProvider>()).unwrap();
             assert_eq!(references(), 2);
-            // A window with no folder view: nothing to open, and no crash.
-            assert!(site.cast::<IExplorerCommand>().unwrap().Invoke(None, None).is_err());
+            // A window with no folder view: no folder to name, and no crash.
+            site.cast::<IExplorerCommand>().unwrap().Invoke(None, None).unwrap();
             assert_eq!(references(), 2);
             site.SetSite(None::<&IUnknown>).unwrap();
             assert_eq!(references(), 1);
