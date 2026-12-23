@@ -228,14 +228,10 @@ impl LinkCarry {
         }
         let leads = where_it_leads(state, source_volume, link, PathRole::Source).await;
         if let Ok(ListedLink::Lands(target)) = carried {
-            let to_a_folder = matches!(leads, LeadsTo::Folder);
-            if let Some(why) = leads.nowhere(source_volume, link).await? {
-                return Ok(LandsAs::Nothing(why));
-            }
-            if to_a_folder && leads_back_up(&**source_volume, link).await {
-                return Ok(LandsAs::Nothing(SkipReason::NoContent));
-            }
-            return Ok(LandsAs::Link(target));
+            return Ok(match leads.nowhere(source_volume, link).await? {
+                Some(why) => LandsAs::Nothing(why),
+                None => LandsAs::Link(target),
+            });
         }
         match leads {
             LeadsTo::File => Ok(LandsAs::File),
@@ -306,11 +302,13 @@ async fn where_it_leads(
 
 impl LeadsTo {
     /// Why a link at `link` on `volume` that would be stored as itself leads nowhere, or `None`
-    /// when something is there. A link that leads to itself does lead nowhere, and a target nobody
-    /// may read is still there, if the volume can say where it is. `Err` is a volume that's out.
+    /// when something is there. A link that leads to itself or back up its own path does lead
+    /// nowhere, and a target nobody may read is still there, if the volume can say where it is.
+    /// `Err` is a volume that's out.
     async fn nowhere(self, volume: &Arc<dyn Volume>, link: &AppPath) -> Result<Option<SkipReason>, PathedVolumeError> {
         match self {
-            Self::File | Self::Folder | Self::NoContents => Ok(None),
+            Self::File | Self::NoContents => Ok(None),
+            Self::Folder => Ok(leads_back_up(&**volume, link).await.then_some(SkipReason::NoContent)),
             Self::Gone => Ok(Some(SkipReason::BrokenLink)),
             Self::CantTell(failure) if failure.error.os_class() == Some(OsErrorClass::LinkLoop) => {
                 Ok(Some(SkipReason::BrokenLink))

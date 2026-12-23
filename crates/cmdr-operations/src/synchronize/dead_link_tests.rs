@@ -296,6 +296,36 @@ async fn a_target_that_goes_during_the_run_keeps_the_real_entry() {
     }
 }
 
+/// A link that works on the left and, stored as it is, would lead back up its own path on the
+/// right: it would land the folder it sits in, not what it leads to now.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_link_that_leads_back_up_from_its_new_place_keeps_the_real_entry() {
+    for (at, copied, target) in [
+        ("x", "x", "../backup"),
+        ("x/a", "x", "../../backup"),
+        ("x/a", "x/a", "../../backup"),
+    ] {
+        for how in routes() {
+            let what = format!("{at} -> {target}, copied as {copied}, {how:?}");
+            let rig = at_two_depths().await;
+            // `backup` is what the right folder is called too.
+            let beside = rig.native(Left, "").parent().expect("a scratch folder").join("backup");
+            std::fs::create_dir(&beside).expect("a folder beside the left one");
+            if at != "x" {
+                rig.mkdir(Left, "x").await;
+            }
+            link(&rig, target, at);
+            let only_copy = old_entry(&rig, "x", true).await;
+            let steps = replacing(&rig, "x", &only_copy, &how, &[copied]).await;
+            let count = steps.len();
+
+            let (events, _) = rig.run(steps).await;
+
+            assert_stayed(&rig, &events, ("x", &only_copy), (count, SkipReason::NoContent), &what).await;
+        }
+    }
+}
+
 /// With nothing in its place a broken link arrives as the link it is, alone and in a folder.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_broken_link_with_nothing_in_its_place_still_arrives() {
