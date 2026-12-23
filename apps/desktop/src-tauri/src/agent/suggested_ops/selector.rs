@@ -227,8 +227,8 @@ impl SelectorIndex for DriveIndex {
                     volume_id: volume_id.to_string(),
                     path: selector.root.path.clone(),
                 })?;
-        // The same rule the search module's volume loader follows: `root` starts at the boot
-        // disk's own root (`C:/` on Windows, none where that's `/`), which also keeps the
+        // The boot volume's needs one only where its root is a drive (`C:/` on Windows).
+        // Same rule the search module's volume loader follows, and it keeps the
         // volume-manager lookup off the common path.
         let mount_root = if volume_id == cmdr_index::ROOT_VOLUME_ID {
             crate::search::volumes::boot_mount_root()

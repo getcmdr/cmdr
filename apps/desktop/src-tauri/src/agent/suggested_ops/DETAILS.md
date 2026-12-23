@@ -35,10 +35,11 @@ selector, so a selector and the search box compile `*.dmg` the same way and fold
 with `Evaluator::Arena { entries: 0 }`, which never refuses a broad query — the scope is one subtree the agent named,
 and "everything in this folder" is a legitimate proposal, unlike an unbounded search.
 
-Paths: an index stores them relative to its volume's root, so the selector's root is mapped in with
-`Index::read_path` and every hit is mapped back out with the mount root from `search::volumes`
-(the one place that answers "where is this volume mounted", so nothing forks it): `registry_mount_root`, or
-`boot_mount_root` for `root` (`C:/` on Windows, none where that's `/`). Resolution sorts by path, so the same
+Paths: a non-root volume's index stores them relative to its mount root, so the root is mapped in with
+`Index::read_path` and every hit is mapped back out with the mount root from `search::volumes::registry_mount_root`
+(the one place that answers "where is this volume mounted", so nothing forks it). On Windows the boot volume is
+mount-rooted too (`C:/`, `search::volumes::boot_mount_root`): without it a selector proposed `/Users/…`, a path on no
+drive. Resolution sorts by path, so the same
 selector over the same index freezes the same op sequence twice running.
 
 A volume with no live index can still be answered by a sleeping share member's index on disk:
