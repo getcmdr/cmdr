@@ -99,6 +99,7 @@ const ONE_FILE: TransferCompletePayload = {
   attributeSkips: null,
   leftOut: null,
   skipReasons: [],
+  askedAboutArchive: null,
 }
 
 const ADOPTED: AdoptedOperationData = {

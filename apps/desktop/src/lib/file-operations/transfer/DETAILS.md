@@ -754,13 +754,14 @@ context reaches (`dialog-state.svelte.ts::handleTransferComplete` and the backgr
 **The originals go only after a COMPLETED compress, and only when nothing was left out.** A completion is a written,
 CHECKED archive: the backend publishes it only after reading it back
 (`crates/cmdr-operations/src/archive_edit/DETAILS.md` § "The driver, op by op"). A cancel, an error, or a window that
-closed mid-way never calls the follow-up, so every one of those keeps the originals (the safe direction). A compress
-that skipped anything (a link, a special file; `filesSkipped` or `topLevelSkipped`) keeps EVERY original and says why in
-a warning toast: half a selection gone is harder to reason about than all of it kept. A flush the disk didn't confirm
-ends the compress as an error (`fresh_pipeline.rs`); the `durabilityUnconfirmed` check and its toast only cover an
-engine that would complete instead. OS junk files the person chose to leave out don't count as skipped, so they go with
-their folder. A moving compress sends `rename`, not the fixed `overwrite`, as its inner-conflict policy: two same-named
-sources (a search result's) then both go in, so no original it removes is missing from the archive.
+closed mid-way never calls the follow-up, so every one of those keeps the originals (the safe direction). So does an
+archive the person had made though Cmdr can't open it (`askedAboutArchive`, `cannotOpen`): nothing read it back. A
+compress that skipped anything (a link, a special file; `filesSkipped` or `topLevelSkipped`) keeps EVERY original and
+says why in a warning toast: half a selection gone is harder to reason about than all of it kept. A flush the disk
+didn't confirm ends the compress as an error (`fresh_pipeline.rs`); the `durabilityUnconfirmed` check and its toast only
+cover an engine that would complete instead. OS junk files the person chose to leave out don't count as skipped, so they
+go with their folder. A moving compress sends `rename`, not the fixed `overwrite`, as its inner-conflict policy: two
+same-named sources (a search result's) then both go in, so no original it removes is missing from the archive.
 
 **The archive says what it's missing** (`compress-left-out.ts`): links, special files, and names no archive can hold
 never go in, moving or not. So a compress's completion carries `leftOut` (a count, the first three names, a typed

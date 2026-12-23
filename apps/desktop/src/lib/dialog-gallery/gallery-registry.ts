@@ -348,6 +348,19 @@ export const DIALOG_GALLERY_ENTRIES: DialogGalleryEntry[] = [
     ],
   },
   {
+    dialogId: 'unopenable-archive',
+    label: 'Archive Cmdr couldn’t open',
+    hostWindow: 'main',
+    status: 'ready',
+    note: 'Asked by a person’s compress, before anything is packed, when the archive would be past what Cmdr can open itself. All the answers just close the preview: in the app, Make it anyway goes on, Make a zip packs the same items into a zip beside it, and Cancel (or Escape) ends the compress.',
+    states: [
+      { id: 'items', label: 'Too many items' },
+      { id: 'paths', label: 'Paths too long in all' },
+      { id: 'make-a-zip', label: 'A 7z that could be a zip' },
+      { id: 'originals-stay', label: 'With “Move into the archive” on' },
+    ],
+  },
+  {
     dialogId: 'transfer-error',
     label: 'Transfer error',
     hostWindow: 'main',

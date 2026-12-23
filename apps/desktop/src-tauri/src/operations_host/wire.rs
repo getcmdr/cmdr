@@ -39,6 +39,7 @@ wire_event!(WriteConflictResolved(engine::WriteConflictResolvedEvent) = "write-c
 wire_event!(WriteSourceItemsDone(engine::WriteSourceItemsDoneEvent) = "write-source-items-done");
 wire_event!(WriteSourcesGone(engine::WriteSourcesGoneEvent) = "write-sources-gone");
 wire_event!(WriteLockedSources(engine::WriteLockedSourcesEvent) = "write-locked-sources");
+wire_event!(WriteUnopenableArchive(engine::WriteUnopenableArchiveEvent) = "write-unopenable-archive");
 wire_event!(ScanProgress(engine::ScanProgressEvent) = "scan-progress");
 wire_event!(ScanConflict(engine::ConflictInfo) = "scan-conflict");
 wire_event!(DryRunComplete(engine::DryRunResult) = "dry-run-complete");

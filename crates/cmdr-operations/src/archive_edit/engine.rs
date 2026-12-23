@@ -19,9 +19,9 @@ use super::super::state::WriteOperationState;
 use super::super::transfer::leftover_cleanup::{LeftBehind, finish_in_background};
 use super::super::transfer::recovered_name::{KeptNewData, take_kept_originals, with_originals_kept};
 use super::super::types::{
-    AppearedDuringMove, CancelRollback, LeftOutOfArchive, ProgressStep, RecoveredOriginal, StagedLeftoverFate,
-    StagedLeftovers, TopLevelSkipped, WriteCancelledEvent, WriteCompleteEvent, WriteErrorEvent, WriteOperationError,
-    WriteOperationPhase, WriteOperationType, WriteProgressEvent,
+    AppearedDuringMove, AskedAboutArchive, CancelRollback, LeftOutOfArchive, ProgressStep, RecoveredOriginal,
+    StagedLeftoverFate, StagedLeftovers, TopLevelSkipped, WriteCancelledEvent, WriteCompleteEvent, WriteErrorEvent,
+    WriteOperationError, WriteOperationPhase, WriteOperationType, WriteProgressEvent,
 };
 use super::edit_error::EditError;
 use super::left_out::LeftOut;
@@ -178,6 +178,8 @@ pub(super) struct EditLeftovers {
     left_out: Option<LeftOutOfArchive>,
     /// Which of the items the person picked those are; `None` for every other edit.
     top_level_skipped: Option<TopLevelSkipped>,
+    /// How a compress that asked about its archive went on; `None` for every other edit.
+    asked_about_archive: Option<AskedAboutArchive>,
 }
 
 impl EditLeftovers {
@@ -185,6 +187,12 @@ impl EditLeftovers {
     pub(super) fn leaving_out(mut self, left_out: &LeftOut) -> Self {
         self.left_out = left_out.for_event();
         self.top_level_skipped = Some(left_out.tops);
+        self
+    }
+
+    /// Adds how a compress that asked about its archive went on.
+    pub(super) fn having_asked(mut self, asked: Option<AskedAboutArchive>) -> Self {
+        self.asked_about_archive = asked;
         self
     }
 
@@ -236,6 +244,7 @@ impl EditLeftovers {
             volume_name,
             left_out: None,
             top_level_skipped: None,
+            asked_about_archive: None,
         }
     }
 }
@@ -341,6 +350,7 @@ pub(super) fn emit_archive_terminal(
             attribute_skips: None,
             left_out: left.left_out,
             skip_reasons: Vec::new(),
+            asked_about_archive: left.asked_about_archive,
         }),
         Err(EditError::Cancelled) => events.emit_cancelled(WriteCancelledEvent {
             operation_id: op_id.to_string(),

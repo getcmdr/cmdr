@@ -28,6 +28,7 @@
           "payload": {
             "alreadyGone": null,
             "appearedDuringMove": null,
+            "askedAboutArchive": null,
             "attributeSkips": null,
             "bytesProcessed": 18,
             "durabilityUnconfirmed": null,

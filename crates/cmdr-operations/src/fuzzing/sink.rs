@@ -133,7 +133,7 @@ impl OperationEventSink for StepSink {
     }
     fn emit_complete(&self, event: WriteCompleteEvent) {
         self.log.record("write-complete", &event);
-        self.record_terminal(Terminal::Complete(event));
+        self.record_terminal(Terminal::Complete(Box::new(event)));
     }
     fn emit_cancelled(&self, event: WriteCancelledEvent) {
         self.log.record("write-cancelled", &event);

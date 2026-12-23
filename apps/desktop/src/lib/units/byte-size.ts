@@ -230,6 +230,20 @@ export function formatTieredSize(
   return { text: `${valueStr} ${unitWord(unitIndex, format, value)}`, tier }
 }
 
+/**
+ * {@link formatTieredSize} as a whole number of the friendliest unit ("268 MB", "1 GiB"), for a
+ * limit somebody reads once and won't calculate with: 256 MiB is a round number, "268.44 MB" looks
+ * like a measurement. Rounds to the nearest, so ❌ never where the exact size matters.
+ */
+export function formatWholeTieredSize(byteCount: number, format: FileSizeFormat): TieredSize {
+  const { value, unitIndex } = scaleToFriendliestUnit(byteCount, baseFor(format))
+  const whole = Math.round(value)
+  return {
+    text: `${formatSizeInteger(whole)} ${unitWord(unitIndex, format, whole)}`,
+    tier: dynamicTierIndex(byteCount, format),
+  }
+}
+
 /** Divide down to the largest unit the value reaches, capped at PB. */
 function scaleToFriendliestUnit(byteCount: number, base: number): { value: number; unitIndex: number } {
   let value = byteCount

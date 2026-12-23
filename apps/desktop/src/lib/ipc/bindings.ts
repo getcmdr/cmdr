@@ -2211,6 +2211,15 @@ export const commands = {
   answerLockedSources: (operationId: string, answer: LockedSourcesAnswer) =>
     __TAURI_INVOKE<LockedSourcesAnswerOutcome>('answer_locked_sources', { operationId, answer }),
   /**
+   *  Answers a compress that asked, through `write-unopenable-archive`, whether to
+   *  make an archive Cmdr couldn't open afterwards: Make it anyway, or a zip instead
+   *  where the question offered one. Cancelling instead is the ordinary
+   *  `cancel_operation`. The outcome says whether this answer is the one that
+   *  reached it.
+   */
+  answerUnopenableArchive: (operationId: string, answer: UnopenableArchiveAnswer) =>
+    __TAURI_INVOKE<UnopenableArchiveAnswerOutcome>('answer_unopenable_archive', { operationId, answer }),
+  /**
    *  Returns the thin operation registry snapshot (membership + lifecycle
    *  status) for the queue window. Live per-row progress comes from the separate
    *  `write-progress` stream; this snapshot stays thin.
@@ -7891,6 +7900,7 @@ export const events = {
   writeSettled: makeEvent<WriteSettledEvent>('write-settled'),
   writeSourceItemsDone: makeEvent<WriteSourceItemsDoneEvent>('write-source-items-done'),
   writeSourcesGone: makeEvent<WriteSourcesGoneEvent>('write-sources-gone'),
+  writeUnopenableArchive: makeEvent<WriteUnopenableArchiveEvent>('write-unopenable-archive'),
 }
 
 /* Types */
@@ -9663,6 +9673,20 @@ export type AskFacts =
       rest: boolean
       // Protected ground a restore would land in: what a yes to this question names.
       cautions: PathWriteCautionNote[]
+    }
+
+// How a compress that asked about its archive went on, for its completion to say.
+export type AskedAboutArchive =
+  /**
+   *  It made the archive as asked. Cmdr can't open it, and a compress that
+   *  was to move its originals left them where they are.
+   */
+  | { kind: 'madeAnyway' }
+  // It made this zip instead, which Cmdr can open.
+  | {
+      kind: 'madeZip'
+      // The zip's full path.
+      path: string
     }
 
 // Whether an attachment references a file or a folder, on the wire.
@@ -29817,6 +29841,31 @@ export type UnlockOutcome =
   // Checked and refused. Nothing was kept or saved.
   | 'wrongPassword'
 
+/**
+ *  The person's answer to a [`WriteUnopenableArchiveEvent`]. A no is the ordinary
+ *  cancel.
+ */
+export type UnopenableArchiveAnswer =
+  // Make the archive as asked, for another app to open.
+  | 'make_anyway'
+  /**
+   *  Make a zip of the same items instead, beside where the 7z would have gone,
+   *  under a free name. Only when the question offered it.
+   */
+  | 'make_zip'
+
+// What the backend did with a [`UnopenableArchiveAnswer`].
+export type UnopenableArchiveAnswerOutcome =
+  // The compress was waiting on this question and carries on with the answer.
+  | 'answered'
+  /**
+   *  The operation is live but isn't asking this: somebody answered first, a
+   *  cancel took the question away, or it never offered a zip.
+   */
+  | 'not_asking'
+  // Nothing is registered under this operation id.
+  | 'unknown_operation'
+
 // What an [`FavoriteReach::Unplugged`] favorite is waiting for.
 export type UnpluggedKind =
   // A local drive (or a non-SMB network mount) that isn't mounted.
@@ -32106,6 +32155,11 @@ export type WriteCompleteEvent = {
    *  case, means no reason came up.
    */
   skipReasons?: SkipReasonCount[]
+  /**
+   *  What came of a compress that asked about an archive Cmdr couldn't open. `None`, the
+   *  ordinary case and every other operation's, means it never asked. See [`AskedAboutArchive`].
+   */
+  askedAboutArchive?: AskedAboutArchive | null
 }
 
 /**
@@ -33296,4 +33350,38 @@ function makeEvent<T>(name: string) {
   })
 
   return Object.assign(fn, base)
+}
+
+/**
+ *  A compress found that Cmdr couldn't open its archive afterwards, though another
+ *  app may, and asks whether to make it all the same. It asks before it packs
+ *  anything. (A file whose tags appeared since that check can bring the same
+ *  question later, partway through.)
+ *
+ *  The compress parks until `answer_unopenable_archive` says
+ *  [`UnopenableArchiveAnswer`], or a cancel ends it. An agent's compress never
+ *  asks: it stops with `ArchiveTooBigToOpen`.
+ */
+export type WriteUnopenableArchiveEvent = {
+  operationId: string
+  operationType: WriteOperationType
+  // The archive the compress would make.
+  archivePath: string
+  /**
+   *  Which of the reader's limits the archive runs into, and that limit, in
+   *  items or bytes.
+   */
+  limit: ArchiveReadLimit
+  max: number
+  /**
+   *  The same items would make a zip that Cmdr can open, so
+   *  [`UnopenableArchiveAnswer::MakeZip`] is on offer.
+   */
+  canMakeZip: boolean
+  /**
+   *  The compress was asked to move its originals into the archive. They stay
+   *  where they are if the archive is made anyway, since Cmdr can't read it back
+   *  in full to check it.
+   */
+  originalsStay: boolean
 }

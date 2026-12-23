@@ -31,6 +31,14 @@
   "@transfer.compress.leftOutWhy": {
     "sourceHash": "7c660aa"
   },
+  "transfer.compress.madeAnyway": "Cmdr 无法打开这个压缩文件，不过其他 App 也许可以。",
+  "@transfer.compress.madeAnyway": {
+    "sourceHash": "7dcf90e"
+  },
+  "transfer.compress.madeZip": "这个压缩文件是 zip：{name}。",
+  "@transfer.compress.madeZip": {
+    "sourceHash": "840d8f5"
+  },
   "transfer.movedPhrase": "{kind, select, both {{filesText} {files, plural, other {个文件}}和 {foldersText} {folders, plural, other {个文件夹}}} foldersOnly {{foldersText} {folders, plural, other {个文件夹}}} other {{filesText} {files, plural, other {个文件}}}}",
   "@transfer.movedPhrase": {
     "sourceHash": "e43d866"

@@ -44,6 +44,7 @@
     import { cancelConflictPrompt } from '#lib/file-operations/operation-conflict.svelte.js'
     import { cancelSourcesGonePrompt } from '#lib/file-operations/sources-gone.svelte.js'
     import { cancelLockedSourcesPrompt } from '#lib/file-operations/locked-sources.svelte.js'
+    import { cancelUnopenableArchivePrompt } from '#lib/file-operations/unopenable-archive.svelte.js'
     import { goToPath } from '#lib/go-to-path/go-to-path.js'
     import {
         getFocusedPanePath,
@@ -57,6 +58,7 @@
     import { abandonToolAsk } from '#lib/tool-ask/tool-ask.svelte.js'
     import SourcesGonePrompt from '#lib/file-operations/SourcesGonePrompt.svelte'
     import LockedSourcesPrompt from '#lib/file-operations/LockedSourcesPrompt.svelte'
+    import UnopenableArchivePrompt from '#lib/file-operations/UnopenableArchivePrompt.svelte'
     import StaleDriveDialog from '#lib/indexing/StaleDriveDialog.svelte'
     import { initPathLimits } from '#lib/utils/filename-validation.js'
     import { initShortcutDispatch, destroyShortcutDispatch } from '#lib/shortcuts/shortcut-dispatch.js'
@@ -1075,6 +1077,9 @@
             </DialogBoundary>
             <DialogBoundary name="lockedSources" onClose={() => void cancelLockedSourcesPrompt()}>
                 <LockedSourcesPrompt />
+            </DialogBoundary>
+            <DialogBoundary name="unopenableArchive" onClose={() => void cancelUnopenableArchivePrompt()}>
+                <UnopenableArchivePrompt />
             </DialogBoundary>
         {/if}
 

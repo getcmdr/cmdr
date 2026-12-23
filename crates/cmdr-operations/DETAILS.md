@@ -311,19 +311,21 @@ The full top-level inventory is here:
   `outage_slot.rs`). Layering, so the three stay out of a cycle: `source_binding` → `queued_sources` → `state` →
   `sources_gone_slot`, how a check ended the op is the leaf `check_ended.rs`, and the empty batch's terminal shape is
   `WriteCompleteEvent::all_skipped` in `types`. `locked_sources.rs` is a move's question about Locked items and the plan
-  its answer makes, parking on `locked_sources_slot.rs` the same way (§ "Moving Locked items"). `refused_name.rs` is a
-  transfer's question about a name the destination refuses, asked through the conflict slot (§ "A name the destination
-  refuses"); its "Skip all" latch is `refused_names_latch.rs`, a leaf the state owns, and `refused_destination.rs`
-  refuses a new destination folder for its name before it's made. Fixtures: `testing/` (an engine a test owns, and what
-  test cells outside the engine reach beyond its public list), `test_support.rs` (the placeholder conflict, the
-  park-window wait, and the queued-operation fixture), and `fat_on_linux_test_support.rs` (a volume that drops trailing
-  periods as Linux's FAT drivers do). Every backend's cells through this pipeline live app-side, in
-  `operations_host/backend_suites/`, because they need the app around the engine
-  (`apps/desktop/src-tauri/src/operations_host/DETAILS.md` § "Backend suites"). `testing/bench.rs` is the Criterion
-  bench's door in: thin wrappers over six entry points, each with a no-op sink and an unregistered state on an engine
-  the bench owns (`crates/cmdr-operations/benches/transfer_benchmarks.rs`; `docs/tooling/testing.md` § `criterion`). The
-  same door serves `examples/smb_vs_macos_bench/bench.rs`, Cmdr's SMB path against the macOS mount on a live share,
-  whose numbers back every public SMB speed claim (`docs/notes/smb-vs-macos-bench-2026-12-03.md`).
+  its answer makes, parking on `locked_sources_slot.rs` the same way (§ "Moving Locked items"), and
+  `unopenable_archive.rs` + `unopenable_archive_slot.rs` a compress's about an archive Cmdr couldn't open
+  (`src/archive_edit/DETAILS.md` § "An archive Cmdr couldn't open"). `refused_name.rs` is a transfer's question about a
+  name the destination refuses, asked through the conflict slot (§ "A name the destination refuses"); its "Skip all"
+  latch is `refused_names_latch.rs`, a leaf the state owns, and `refused_destination.rs` refuses a new destination
+  folder for its name before it's made. Fixtures: `testing/` (an engine a test owns, and what test cells outside the
+  engine reach beyond its public list), `test_support.rs` (the placeholder conflict, the park-window wait, and the
+  queued-operation fixture), and `fat_on_linux_test_support.rs` (a volume that drops trailing periods as Linux's FAT
+  drivers do). Every backend's cells through this pipeline live app-side, in `operations_host/backend_suites/`, because
+  they need the app around the engine (`apps/desktop/src-tauri/src/operations_host/DETAILS.md` § "Backend suites").
+  `testing/bench.rs` is the Criterion bench's door in: thin wrappers over six entry points, each with a no-op sink and
+  an unregistered state on an engine the bench owns (`crates/cmdr-operations/benches/transfer_benchmarks.rs`;
+  `docs/tooling/testing.md` § `criterion`). The same door serves `examples/smb_vs_macos_bench/bench.rs`, Cmdr's SMB path
+  against the macOS mount on a live share, whose numbers back every public SMB speed claim
+  (`docs/notes/smb-vs-macos-bench-2026-12-03.md`).
 
 What the mechanisms DO is in the sections below: the registry, lanes, and `run_instant` in § "Operation manager"; the
 zip-edit driver in § "Archive edits"; cancellation, pause, Stop-mode conflicts, safe overwrite, scan-preview caching,
@@ -726,12 +728,12 @@ on screen over a copy that has stopped. Two pieces close that, and both live on 
   walk that can ask owes one first. ❌ Arm first, then announce, then prompt: a surface can answer synchronously from
   inside `emit_conflict`, and an announcement after the emit would describe a wait that is already over.
 - **A stopped operation asks nothing.** Whoever arms the conflict slot asks `state.withdraw_question_if_stopped()` next,
-  before the emit; the Locked and sources-gone questions make the same check against their own slots
-  (`locked_sources.rs`, `queued_sources.rs`), and hand back the dead receiver so the wait reads as the cancel. A cancel
-  empties the slot, but the prompt's facts take round trips (stats, entry kinds, a mount lookup), and a cancel landing
-  among them empties a slot nothing is in yet: the operation then parked for good, holding its lanes, since a second
-  cancel is not a valid transition. Pinned by `src/transfer/volume/conflict_cancel_tests.rs` (both engines),
-  `src/archive_edit/prompt_cancel_tests.rs` (both archive prompts), `src/refused_name_tests.rs`,
+  before the emit; the Locked, sources-gone, and unopenable-archive questions make the same check against their own
+  slots (`locked_sources.rs`, `queued_sources.rs`, `unopenable_archive.rs`), and hand back the dead receiver so the wait
+  reads as the cancel. A cancel empties the slot, but the prompt's facts take round trips (stats, entry kinds, a mount
+  lookup), and a cancel landing among them empties a slot nothing is in yet: the operation then parked for good, holding
+  its lanes, since a second cancel is not a valid transition. Pinned by `src/transfer/volume/conflict_cancel_tests.rs`
+  (both engines), `src/archive_edit/prompt_cancel_tests.rs` (both archive prompts), `src/refused_name_tests.rs`,
   `src/locked_sources_tests.rs`, and `src/queued_sources_tests.rs`.
 - **A pause needs no announcement**, because a pause changes the registry snapshot's `LifecycleStatus` and
   `operations-changed` carries that to every window on its own. A clash leaves the operation `Running`, which is exactly
@@ -1648,12 +1650,12 @@ the optional seams), what each seam's contract is, and where Cmdr answers it: `s
 
 ## The public surface is capped
 
-`index-crate-isolation` holds this crate to 125 root promises, 70 `Operations` methods, one public module (`host`), and
+`index-crate-isolation` holds this crate to 129 root promises, 72 `Operations` methods, one public module (`host`), and
 27 public items inside it (`scripts/check/checks/index-crate-isolation-ceilings.go`). The numbers are exactly what the
 crate exposes, measured with no headroom, so an addition has to be argued for. Everything counted exists for a named
 caller.
 
-Root promises (125), by who needs them:
+Root promises (129), by who needs them:
 
 - **The handle** (3): `Operations`, `OperationsBuilder` (from `Operations::builder`), and `AlreadyClaimed` (a second
   `claim_ledger`'s refusal).
@@ -1696,20 +1698,21 @@ Root promises (125), by who needs them:
   by the agent's proposal so a bad name refuses while the model can still fix the call. The alternative was a second
   copy of the rules app-side, which is how a proposal and the start would come to disagree; the function itself is an
   associated fn on the already-public `TransferLeaves`, so it costs no promise.
-- **The wire vocabulary** (44): the payloads, configs, and typed outcomes from `types` that cross IPC unchanged
+- **The wire vocabulary** (48): the payloads, configs, and typed outcomes from `types` that cross IPC unchanged
   (`WriteOperationConfig`, `VolumeCopyConfig`, `WriteOperationError`, the `Write*Event` and `ScanPreview*Event`
   payloads, `ConflictResolution`, `LifecycleStatus`, `OperationStatus`, …). The Locked-items question added three (its
-  event, `LockedSourcesAnswer`, and `LockedSourcesAnswerOutcome`), the same shape as the sources-gone question's.
-  `KnownSize` (exact, or only a floor) is `WriteConflictEvent`'s two sizes and `OperationIndex::recursive_size`'s
-  answer, so the app's index adapter and the MCP state resource name it; a bare `u64` plus a flag would let a reader
-  take a partly counted folder's floor for its size, which is how a 40 GB folder read as 12 KB on the replace prompt
-  (#528). `TransferLeaves` is the type of both transfer configs' `leaves` field: on the wire it's the single
-  `destinationName`, and the per-source map only Rust builds (the agent's approval bridge, and the app's SMB and MTP
-  filing cells) needs its constructor named. `HomeFolderAction` is `check_home_folder_guard`'s argument (the home-folder
-  guard below). `CompressEncryption` is `compress_files`' own argument, beside its config rather than in it: the config
-  is `Debug` and rides retry recipes, and this carries a password (its `ArchivePassword` has a redacting `Debug` and no
-  `Serialize`, and is reachable only through the field, so it costs no promise). `ipc.rs` registers them; `bindings.ts`
-  is generated from them, so none can go private without the frontend losing a type.
+  event, `LockedSourcesAnswer`, and `LockedSourcesAnswerOutcome`), the same shape as the sources-gone question's, and
+  the unopenable-archive one four (those three and `AskedAboutArchive`, what its completion says). `KnownSize` (exact,
+  or only a floor) is `WriteConflictEvent`'s two sizes and `OperationIndex::recursive_size`'s answer, so the app's index
+  adapter and the MCP state resource name it; a bare `u64` plus a flag would let a reader take a partly counted folder's
+  floor for its size, which is how a 40 GB folder read as 12 KB on the replace prompt (#528). `TransferLeaves` is the
+  type of both transfer configs' `leaves` field: on the wire it's the single `destinationName`, and the per-source map
+  only Rust builds (the agent's approval bridge, and the app's SMB and MTP filing cells) needs its constructor named.
+  `HomeFolderAction` is `check_home_folder_guard`'s argument (the home-folder guard below). `CompressEncryption` is
+  `compress_files`' own argument, beside its config rather than in it: the config is `Debug` and rides retry recipes,
+  and this carries a password (its `ArchivePassword` has a redacting `Debug` and no `Serialize`, and is reachable only
+  through the field, so it costs no promise). `ipc.rs` registers them; `bindings.ts` is generated from them, so none can
+  go private without the frontend losing a type.
 - **An agent's write, answered at start** (13): `plan_reversibility`'s vocabulary (`ReversibilityQuery`, `PlannedWrite`,
   `Reversibility`, `ReversibilityUnknown`), the start config that never parks on a person (`StartAnswers`,
   `ClashAnswer`, whose two answers make `Stop` and the Overwrite family unrepresentable, and `AgreedGround`, exactly
@@ -1723,7 +1726,7 @@ Root promises (125), by who needs them:
   and the two payloads `EngineEvents` takes (`WriteConflictCompareProgressEvent`, `WriteConflictComparedEvent`).
 - **`host`** (1): the public module below.
 
-`Operations` methods (70), grouped by caller below. The two `testing`-gated ones (`render_live_transfer_dump` and
+`Operations` methods (72), grouped by caller below. The two `testing`-gated ones (`render_live_transfer_dump` and
 `route_archive_copy_into`) count apart. Each IPC command, MCP tool, and quit step is a one-line pass-through, so the
 verbs read one-to-one:
 
@@ -1758,8 +1761,9 @@ verbs read one-to-one:
   `resume_operation`, `pause_all`, `resume_all`, `move_queued_operation`, `place_queued_operation`,
   `retry_failed_operation`, `dismiss_failed_operation`, `dismiss_all_failed_operations`, `resolve_write_conflict`,
   `pending_write_conflict`, `retry_conflict_compare`, `continue_without_gone_sources`, `pending_sources_gone`,
-  `answer_locked_sources`, `pending_locked_sources` (the two parked questions, each an answer plus a read for a surface
-  that arrives late), and `transfer_trees` (a facade: `view` a window, `release` a settled one's kept tree).
+  `answer_locked_sources`, `pending_locked_sources`, `answer_unopenable_archive`, `pending_unopenable_archive` (the
+  three parked questions, each an answer plus a read for a surface that arrives late), and `transfer_trees` (a facade:
+  `view` a window, `release` a settled one's kept tree).
 - **Busy volumes and the sink adapter**: `busy_volume_ids` (Eject's guard), `register_external_volume_op` /
   `release_external_volume_op` (drag-out's busy volume, macOS), and `retain_failure` (the app's sink adapter keeps a
   failed op on the queue).
@@ -1803,9 +1807,9 @@ M8a.
 - **Each question that parks on a person answers itself** off `WriteOperationState::answers` (`src/state/answers.rs`):
   `refused_name::decided_without_asking` skips; `locked_sources::ask` answers `Skip` (❌ never unlocks: that's a
   person's consent) and names every item that stays, system-locked ones too; `queued_sources::plan` carries on without
-  the gone sources; each clash resolver passes its resolution through `conflict::without_a_person` right before its Stop
-  arm, which only a person's latch could still reach. Answered in the state the start built, ❌ never from inside a sink
-  callback.
+  the gone sources; `unopenable_archive::may_ask` says no, so the compress stops; each clash resolver passes its
+  resolution through `conflict::without_a_person` right before its Stop arm, which only a person's latch could still
+  reach. Answered in the state the start built, ❌ never from inside a sink callback.
 - **The skip list** (`skip_list.rs`): each place that DECIDES a skip records it with a typed `SkipCause`: a clash that
   resolved to Skip (`conflict::resolve_conflict` and `transfer/volume/conflict.rs`'s wrapper, naming the destination's
   kind and size from facts the resolver already has; a compress's duplicate top name), `protected`, `locked`, `link` (an
@@ -1934,6 +1938,8 @@ Pinned by `start_answers_tests.rs` (both engines, end to end), `reversibility_te
   (`{ operations: OperationSnapshot[] }`), NOT 200 ms progress. See [Operation manager](#operation-manager).
 - **`write-locked-sources`**: A move found Locked items in what it moves and waits for an answer before any byte moves.
   See [Moving Locked items](#moving-locked-items).
+- **`write-unopenable-archive`**: A person's compress would make an archive Cmdr couldn't open, and waits for an answer
+  before it packs anything. `src/archive_edit/DETAILS.md` § "An archive Cmdr couldn't open".
 - **`write-source-items-done`**: Top-level source items are finished with, and how (for gradual deselection and the
   search-snapshot purge). Every engine emits one `source_item_done` per item (`OperationEventSink`), the volume ones
   included; the app's sink sends them a frame's worth per event (`apps/desktop/src-tauri/src/operations_host/DETAILS.md`

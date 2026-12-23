@@ -365,6 +365,7 @@ describe('TransferProgressDialog cancel-settle gate', () => {
           attributeSkips: null,
           leftOut: null,
           skipReasons: [],
+          askedAboutArchive: null,
         },
         { keptOpen: false },
       )

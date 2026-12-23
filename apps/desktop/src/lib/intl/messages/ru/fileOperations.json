@@ -1112,6 +1112,46 @@
   "@fileOperations.lockedSources.heldToast": {
     "sourceHash": "4764e05"
   },
+  "fileOperations.unopenableArchive.title": "Все равно создать этот архив?",
+  "@fileOperations.unopenableArchive.title": {
+    "sourceHash": "68d1fbf"
+  },
+  "fileOperations.unopenableArchive.message": "Cmdr потом не сможет открыть этот архив, хотя другие приложения, возможно, смогут.",
+  "@fileOperations.unopenableArchive.message": {
+    "sourceHash": "7b3b6b5"
+  },
+  "fileOperations.unopenableArchive.items": "В нем было бы {maxText} объектов или больше, считая папки.",
+  "@fileOperations.unopenableArchive.items": {
+    "sourceHash": "4d03bf8"
+  },
+  "fileOperations.unopenableArchive.pathBytes": "Имена объектов и их папок вместе заняли бы в нем больше {maxText} (примерно).",
+  "@fileOperations.unopenableArchive.pathBytes": {
+    "sourceHash": "9302347"
+  },
+  "fileOperations.unopenableArchive.listMemory": "Чтобы прочитать список файлов в этом архиве 7z, понадобилось бы больше {maxText} памяти (примерно).",
+  "@fileOperations.unopenableArchive.listMemory": {
+    "sourceHash": "6bf6405"
+  },
+  "fileOperations.unopenableArchive.zipOpens": "Zip-архив с теми же объектами Cmdr открыть сможет.",
+  "@fileOperations.unopenableArchive.zipOpens": {
+    "sourceHash": "551cd38"
+  },
+  "fileOperations.unopenableArchive.originalsStay": "Если все равно создать архив, оригиналы останутся на месте. Cmdr удаляет их, только когда прочитает готовый архив целиком.",
+  "@fileOperations.unopenableArchive.originalsStay": {
+    "sourceHash": "63b102f"
+  },
+  "fileOperations.unopenableArchive.makeZip": "Создать zip-архив",
+  "@fileOperations.unopenableArchive.makeZip": {
+    "sourceHash": "fe7f06b"
+  },
+  "fileOperations.unopenableArchive.makeAnyway": "Все равно создать",
+  "@fileOperations.unopenableArchive.makeAnyway": {
+    "sourceHash": "6031cab"
+  },
+  "fileOperations.unopenableArchive.heldToast": "У сжатия есть вопрос к вам о его архиве. Вы увидите его, как только закроется открытое диалоговое окно.",
+  "@fileOperations.unopenableArchive.heldToast": {
+    "sourceHash": "d995e22"
+  },
   "fileOperations.transferProgress.progressBytes": "Байты",
   "@fileOperations.transferProgress.progressBytes": {
     "sourceHash": "4d80003"
@@ -1244,6 +1284,10 @@
   "fileOperations.compressMove.keptNotConfirmed": "Оригиналы остались на месте: Cmdr не удалось подтвердить, что архив надежно сохранен на диске.",
   "@fileOperations.compressMove.keptNotConfirmed": {
     "sourceHash": "f1358e4"
+  },
+  "fileOperations.compressMove.keptCannotOpen": "Оригиналы остались на месте: Cmdr не может открыть архив и проверить, что в нем есть все.",
+  "@fileOperations.compressMove.keptCannotOpen": {
+    "sourceHash": "924c3d0"
   },
   "fileOperations.backgroundStart.background": "В фоне",
   "@fileOperations.backgroundStart.background": {

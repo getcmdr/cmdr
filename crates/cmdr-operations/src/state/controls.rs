@@ -66,6 +66,8 @@ impl Operations {
         state.sources_gone.abandon();
         // ...and a move asking about its Locked items.
         state.locked_sources.abandon();
+        // ...and a compress asking about an archive Cmdr couldn't open.
+        state.unopenable_archive.abandon();
         // Cancellation wins over pause: wake a paused, parked op so it observes
         // the non-Running intent and bails. Leaves the paused flag set (the op
         // is going away regardless).

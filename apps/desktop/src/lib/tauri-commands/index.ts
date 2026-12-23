@@ -465,6 +465,8 @@ export {
   continueWithoutGoneSources,
   onWriteLockedSources,
   answerLockedSources,
+  onWriteUnopenableArchive,
+  answerUnopenableArchive,
 } from './operations'
 export type {
   LockedSourcesAnswer,
@@ -477,8 +479,11 @@ export type {
   QueueRowMenuEntry,
   RetryOutcome,
   SourcesGoneAnswerOutcome,
+  UnopenableArchiveAnswer,
+  UnopenableArchiveAnswerOutcome,
   WriteLockedSourcesEvent,
   WriteSourcesGoneEvent,
+  WriteUnopenableArchiveEvent,
 } from './operations'
 // The live transfer tree's one window per call (progress dialog + queue).
 export { getTransferTreeView, releaseTransferTree } from './operations'

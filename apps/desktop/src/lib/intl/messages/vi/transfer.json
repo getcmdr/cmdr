@@ -31,6 +31,14 @@
   "@transfer.compress.leftOutWhy": {
     "sourceHash": "7c660aa"
   },
+  "transfer.compress.madeAnyway": "Cmdr không mở được tệp nén này, nhưng ứng dụng khác có thể mở được.",
+  "@transfer.compress.madeAnyway": {
+    "sourceHash": "7dcf90e"
+  },
+  "transfer.compress.madeZip": "Tệp nén là tệp zip: {name}.",
+  "@transfer.compress.madeZip": {
+    "sourceHash": "840d8f5"
+  },
   "transfer.movedPhrase": "{kind, select, both {{filesText} {files, plural, other {tệp}} và {foldersText} {folders, plural, other {thư mục}}} foldersOnly {{foldersText} {folders, plural, other {thư mục}}} other {{filesText} {files, plural, other {tệp}}}}",
   "@transfer.movedPhrase": {
     "sourceHash": "e43d866"

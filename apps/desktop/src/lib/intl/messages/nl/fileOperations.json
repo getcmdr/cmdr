@@ -1113,6 +1113,46 @@
   "@fileOperations.lockedSources.heldToast": {
     "sourceHash": "4764e05"
   },
+  "fileOperations.unopenableArchive.title": "Dit archief toch maken?",
+  "@fileOperations.unopenableArchive.title": {
+    "sourceHash": "68d1fbf"
+  },
+  "fileOperations.unopenableArchive.message": "Cmdr zou dit archief daarna niet kunnen openen, andere apps misschien wel.",
+  "@fileOperations.unopenableArchive.message": {
+    "sourceHash": "7b3b6b5"
+  },
+  "fileOperations.unopenableArchive.items": "Er zouden {maxText} of meer onderdelen in zitten, mappen inbegrepen.",
+  "@fileOperations.unopenableArchive.items": {
+    "sourceHash": "4d03bf8"
+  },
+  "fileOperations.unopenableArchive.pathBytes": "De paden erin (mappen en namen) zouden samen langer zijn dan ongeveer {maxText}.",
+  "@fileOperations.unopenableArchive.pathBytes": {
+    "sourceHash": "9302347"
+  },
+  "fileOperations.unopenableArchive.listMemory": "De inhoud van dit 7z-archief op een rij zetten zou meer dan ongeveer {maxText} geheugen kosten.",
+  "@fileOperations.unopenableArchive.listMemory": {
+    "sourceHash": "6bf6405"
+  },
+  "fileOperations.unopenableArchive.zipOpens": "Een zip met dezelfde onderdelen zou Cmdr wel kunnen openen.",
+  "@fileOperations.unopenableArchive.zipOpens": {
+    "sourceHash": "551cd38"
+  },
+  "fileOperations.unopenableArchive.originalsStay": "Als je het toch maakt, blijven de originelen waar ze zijn. Cmdr verwijdert ze pas nadat het hele archief is teruggelezen.",
+  "@fileOperations.unopenableArchive.originalsStay": {
+    "sourceHash": "63b102f"
+  },
+  "fileOperations.unopenableArchive.makeZip": "Maak een zip",
+  "@fileOperations.unopenableArchive.makeZip": {
+    "sourceHash": "fe7f06b"
+  },
+  "fileOperations.unopenableArchive.makeAnyway": "Maak toch",
+  "@fileOperations.unopenableArchive.makeAnyway": {
+    "sourceHash": "6031cab"
+  },
+  "fileOperations.unopenableArchive.heldToast": "Er is een vraag voor je over het archief van een compressie. Je ziet de vraag zodra het geopende venster sluit.",
+  "@fileOperations.unopenableArchive.heldToast": {
+    "sourceHash": "d995e22"
+  },
   "fileOperations.transferProgress.progressBytes": "Bytes",
   "@fileOperations.transferProgress.progressBytes": {
     "sourceHash": "4d80003",
@@ -1246,6 +1286,10 @@
   "fileOperations.compressMove.keptNotConfirmed": "De originelen zijn gebleven waar ze waren: Cmdr kon niet bevestigen dat het archief veilig op de schijf staat.",
   "@fileOperations.compressMove.keptNotConfirmed": {
     "sourceHash": "f1358e4"
+  },
+  "fileOperations.compressMove.keptCannotOpen": "De originelen zijn gebleven waar ze waren: Cmdr kan het archief niet openen om te controleren of alles erin zit.",
+  "@fileOperations.compressMove.keptCannotOpen": {
+    "sourceHash": "924c3d0"
   },
   "fileOperations.backgroundStart.background": "Op de achtergrond",
   "@fileOperations.backgroundStart.background": {

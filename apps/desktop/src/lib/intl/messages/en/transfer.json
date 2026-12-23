@@ -77,6 +77,21 @@
     "screenshot": "toast-transfer-complete.png",
     "screenshotNote": "The toast Cmdr shows when an operation finishes, pictured here. Your string is another outcome of the same toast: a move to trash or a delete, a compress, some files skipped, or files that appeared during a move."
   },
+  "transfer.compress.madeAnyway": "Cmdr can’t open this archive, but other apps may.",
+  "@transfer.compress.madeAnyway": {
+    "description": "Sentence at the end of the toast and of the finished progress dialog after a compress (after “Compressed 1 folder.”), when the user had Cmdr make an archive that is too big for Cmdr itself to open. They agreed to that in the fileOperations.unopenableArchive.title question, perhaps hours ago, so this is a calm reminder, not a warning. “May” is a maybe: Cmdr doesn’t know what other apps can do.",
+    "screenshot": "toast-transfer-complete.png",
+    "screenshotNote": "The toast Cmdr shows when an operation finishes, pictured here. Your string is another outcome of the same toast: a move to trash or a delete, a compress, some files skipped, or files that appeared during a move."
+  },
+  "transfer.compress.madeZip": "The archive is a zip: {name}.",
+  "@transfer.compress.madeZip": {
+    "description": "Sentence at the end of the toast and of the finished progress dialog after a compress (after “Compressed 1 folder.”), when the user had asked for a 7z and then chose “Make a zip” in the fileOperations.unopenableArchive.title question. Says what was made and under which name, since the name isn’t the one they typed. “zip” is a file format; do not translate it.",
+    "placeholders": {
+      "name": "the filename of the new zip, for example Photos.zip"
+    },
+    "screenshot": "toast-transfer-complete.png",
+    "screenshotNote": "The toast Cmdr shows when an operation finishes, pictured here. Your string is another outcome of the same toast: a move to trash or a delete, a compress, some files skipped, or files that appeared during a move."
+  },
   "transfer.movedPhrase": "{kind, select, both {{filesText} {files, plural, one {file} other {files}} and {foldersText} {folders, plural, one {folder} other {folders}}} foldersOnly {{foldersText} {folders, plural, one {folder} other {folders}}} other {{filesText} {files, plural, one {file} other {files}}}}",
   "@transfer.movedPhrase": {
     "description": "A reusable sentence fragment, not a full sentence: the \"2 files and 1 folder\" part of a copy/move success toast. Another message wraps it with a verb (\"Copied …\", \"Moved …\"). When only files or only folders were transferred, just that side appears, so the phrase never reads \"0 files and 3 folders\". Build the wording so each branch stands alone grammatically in your language.",

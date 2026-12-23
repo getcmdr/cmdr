@@ -17,7 +17,7 @@ pub use super::host::{OperationEventSink, ScanPreviewEventSink};
 use super::types::{
     ConflictInfo, DryRunResult, ScanProgressEvent, WriteCancelledEvent, WriteCompleteEvent, WriteConflictEvent,
     WriteConflictResolvedEvent, WriteLockedSourcesEvent, WriteSettledEvent, WriteSourceItemDoneEvent,
-    WriteSourcesGoneEvent,
+    WriteSourcesGoneEvent, WriteUnopenableArchiveEvent,
 };
 #[cfg(test)]
 use super::types::{
@@ -190,6 +190,7 @@ pub struct CollectorEventSink {
     pub source_items_done: std::sync::Mutex<Vec<WriteSourceItemDoneEvent>>,
     pub sources_gone: std::sync::Mutex<Vec<WriteSourcesGoneEvent>>,
     pub locked_sources: std::sync::Mutex<Vec<WriteLockedSourcesEvent>>,
+    pub unopenable_archives: std::sync::Mutex<Vec<WriteUnopenableArchiveEvent>>,
     /// The sources noted as landed with nothing left out.
     pub landed_clean: std::sync::Mutex<Vec<cmdr_fs::app_path::AppPathBuf>>,
     /// Answers a Locked-items question from inside its emit, the way a surface
@@ -232,6 +233,7 @@ impl CollectorEventSink {
             source_items_done: std::sync::Mutex::new(Vec::new()),
             sources_gone: std::sync::Mutex::new(Vec::new()),
             locked_sources: std::sync::Mutex::new(Vec::new()),
+            unopenable_archives: std::sync::Mutex::new(Vec::new()),
             landed_clean: std::sync::Mutex::new(Vec::new()),
             locked_responder: std::sync::Mutex::new(None),
         }
@@ -269,6 +271,9 @@ impl OperationEventSink for CollectorEventSink {
         if let Some(respond) = self.locked_responder.lock_ignore_poison().as_ref() {
             respond(&event);
         }
+    }
+    fn emit_unopenable_archive(&self, event: WriteUnopenableArchiveEvent) {
+        self.unopenable_archives.lock_ignore_poison().push(event);
     }
     fn emit_scan_progress(&self, event: ScanProgressEvent) {
         self.scan_progress.lock_ignore_poison().push(event);

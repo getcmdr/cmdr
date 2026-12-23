@@ -40,6 +40,7 @@ mod cab_codec;
 mod cab_header;
 mod cache;
 mod compressed;
+mod count;
 mod damage;
 mod error;
 mod extract;
@@ -105,6 +106,7 @@ pub(crate) use rar::test_builder as rar_test_builder;
 pub(crate) use rar::damage_member as damage_rar_member;
 
 pub use cache::ArchiveIndexCache;
+pub(crate) use count::count_entries;
 pub use error::ArchiveError;
 pub use extract::{ExtractStep, SubtreeExtractReader, SubtreeMember};
 pub use format::{ArchiveFormat, TarCodec, format_for_name, format_for_path};

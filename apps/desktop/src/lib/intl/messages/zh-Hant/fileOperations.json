@@ -1111,6 +1111,46 @@
   "@fileOperations.lockedSources.heldToast": {
     "sourceHash": "4764e05"
   },
+  "fileOperations.unopenableArchive.title": "仍要製作這個封存檔嗎？",
+  "@fileOperations.unopenableArchive.title": {
+    "sourceHash": "68d1fbf"
+  },
+  "fileOperations.unopenableArchive.message": "製作後，Cmdr 將無法開啟這個封存檔，不過其他 App 也許可以。",
+  "@fileOperations.unopenableArchive.message": {
+    "sourceHash": "7b3b6b5"
+  },
+  "fileOperations.unopenableArchive.items": "它會包含 {maxText} 個以上的項目（資料夾也算在內）。",
+  "@fileOperations.unopenableArchive.items": {
+    "sourceHash": "4d03bf8"
+  },
+  "fileOperations.unopenableArchive.pathBytes": "其中的路徑（資料夾和名稱）加起來會超過大約 {maxText}。",
+  "@fileOperations.unopenableArchive.pathBytes": {
+    "sourceHash": "9302347"
+  },
+  "fileOperations.unopenableArchive.listMemory": "列出這個 7z 裡的內容，需要超過大約 {maxText} 的記憶體。",
+  "@fileOperations.unopenableArchive.listMemory": {
+    "sourceHash": "6bf6405"
+  },
+  "fileOperations.unopenableArchive.zipOpens": "如果用同樣的項目製作 zip，Cmdr 就能開啟。",
+  "@fileOperations.unopenableArchive.zipOpens": {
+    "sourceHash": "551cd38"
+  },
+  "fileOperations.unopenableArchive.originalsStay": "如果仍要製作，原本的檔案會留在原處。Cmdr 只有在把整個封存檔重新讀取一遍之後，才會移除原本的檔案。",
+  "@fileOperations.unopenableArchive.originalsStay": {
+    "sourceHash": "63b102f"
+  },
+  "fileOperations.unopenableArchive.makeZip": "製作 zip",
+  "@fileOperations.unopenableArchive.makeZip": {
+    "sourceHash": "fe7f06b"
+  },
+  "fileOperations.unopenableArchive.makeAnyway": "仍要製作",
+  "@fileOperations.unopenableArchive.makeAnyway": {
+    "sourceHash": "6031cab"
+  },
+  "fileOperations.unopenableArchive.heldToast": "一項壓縮操作有個關於封存檔的問題要問你。目前開啟的對話方塊一關閉，你就會看到。",
+  "@fileOperations.unopenableArchive.heldToast": {
+    "sourceHash": "d995e22"
+  },
   "fileOperations.transferProgress.progressBytes": "位元組",
   "@fileOperations.transferProgress.progressBytes": {
     "sourceHash": "4d80003"
@@ -1242,6 +1282,10 @@
   "fileOperations.compressMove.keptNotConfirmed": "原本的檔案留在原處：Cmdr 無法確認封存檔已安全儲存到磁碟上。",
   "@fileOperations.compressMove.keptNotConfirmed": {
     "sourceHash": "f1358e4"
+  },
+  "fileOperations.compressMove.keptCannotOpen": "原本的檔案留在原處：Cmdr 無法開啟這個封存檔，沒辦法檢查內容是否齊全。",
+  "@fileOperations.compressMove.keptCannotOpen": {
+    "sourceHash": "924c3d0"
   },
   "fileOperations.backgroundStart.background": "背景執行",
   "@fileOperations.backgroundStart.background": {

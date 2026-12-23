@@ -195,6 +195,19 @@ pub(super) fn parse_within(
     Ok((out, ()))
 }
 
+/// How many entries the 7z lists, with `memory_kib` for reading its header and no other limit
+/// (`count.rs`, which says when that's all right).
+pub(super) fn count_entries(
+    source: Arc<dyn ArchiveByteSource>,
+    password: Option<&str>,
+    memory_kib: usize,
+) -> Result<u64, ArchiveError> {
+    let reader = SourceReader::new(source);
+    let archive = ArchiveReader::new_with_memory_limit(reader, to_password(password), memory_kib)
+        .map_err(|e| map_sevenz_err_pw(e, password.is_some()))?;
+    Ok(archive.archive().files.len() as u64)
+}
+
 /// FILE_ATTRIBUTE_UNIX_EXTENSION: p7zip's marker in the Windows attribute word
 /// saying the high 16 bits hold a unix `st_mode`. Set by p7zip and by every 7z
 /// writer that follows it; absent from an archive written on Windows, which

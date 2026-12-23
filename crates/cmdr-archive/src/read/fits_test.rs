@@ -52,6 +52,19 @@ fn check_names_draws_the_line_where_reading_the_archive_does() {
     assert_eq!(smallest_limits(zip_reads).0, 11);
     assert_eq!(smallest_limits(zip_checks), smallest_limits(zip_reads), "a zip");
 
+    // The same zip, its sidecar known only by how long its name is, as a compress knows it.
+    let (sidecars, items): (Vec<_>, Vec<_>) = names.iter().partition(|(name, _)| name.starts_with("__MACOSX"));
+    let sidecar_bytes: usize = sidecars.iter().map(|(name, _)| name.len()).sum();
+    let counts_sidecars = |limits: TreeLimits| {
+        let room = ArchiveIndex::room_for_sidecar_names(items.iter().map(|(name, _)| *name), limits.path_bytes);
+        sidecar_bytes <= room && check_names_within(items.iter().copied(), ArchiveFormat::Zip, limits).is_ok()
+    };
+    assert_eq!(
+        smallest_limits(counts_sidecars),
+        smallest_limits(zip_reads),
+        "a zip's sidecars"
+    );
+
     // A 7z names a folder without its slash, and has no sidecars to hide.
     let names = names.map(|(name, is_dir)| (name.trim_end_matches('/'), is_dir));
     let seven_z = {

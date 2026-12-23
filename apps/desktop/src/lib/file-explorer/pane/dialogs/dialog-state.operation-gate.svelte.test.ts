@@ -264,6 +264,7 @@ describe('steering the operation that IS running', () => {
       attributeSkips: null,
       leftOut: null,
       skipReasons: [],
+      askedAboutArchive: null,
     })
 
     expect(dialogs.startTransferProgress(copyProps())).toBe('started')

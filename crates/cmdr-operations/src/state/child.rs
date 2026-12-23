@@ -15,6 +15,7 @@
 use std::sync::Arc;
 
 use super::super::locked_sources_slot::LockedSourcesSlot;
+use super::super::unopenable_archive_slot::UnopenableArchiveSlot;
 use super::WriteOperationState;
 
 impl WriteOperationState {
@@ -42,6 +43,7 @@ impl WriteOperationState {
         child.conflict_slot = Arc::clone(&parent.conflict_slot);
         child.refused_names = Arc::clone(&parent.refused_names);
         child.locked_sources = LockedSourcesSlot::new(Arc::clone(&parent.human_wait));
+        child.unopenable_archive = UnopenableArchiveSlot::new(Arc::clone(&parent.human_wait));
         child.pause_gate = Arc::clone(&parent.pause_gate);
         child.outage = Arc::clone(&parent.outage);
         child.outage_policy = parent.outage_policy;

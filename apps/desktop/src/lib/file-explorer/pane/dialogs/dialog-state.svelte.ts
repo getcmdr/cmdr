@@ -348,6 +348,7 @@ export function createDialogState(deps: DialogStateDeps) {
       attributeSkips,
       leftOut,
       skipReasons,
+      askedAboutArchive,
     }: TransferCompletePayload,
     settledOperationId: string | null,
     view: CompletionView = { keptOpen: false },
@@ -389,6 +390,7 @@ export function createDialogState(deps: DialogStateDeps) {
         attributeSkips,
         leftOut,
         skipReasons,
+        askedAboutArchive,
         onlyName: props?.sourcePaths.length === 1 ? shownName(lastName(props.sourcePaths[0])) : undefined,
       },
       { keptOpen: view.keptOpen, doneToasts: getSetting('behavior.notifications.operationDone') },
@@ -633,7 +635,10 @@ export function createDialogState(deps: DialogStateDeps) {
       // the background stays quiet, as a job sent off with Queue does.
       // A trash that moved nothing (every item left while it queued) has nothing to undo; the
       // sources-gone toast already says why (`#lib/file-operations/sources-gone.svelte.ts`).
-      if (props.operationType === 'trash' && payload.filesProcessed > 0) announceCompletion(props, payload, operationId)
+      // A compress that asked about its archive says how that ended: Cmdr can't open the new
+      // archive, or it's a zip now.
+      const saysMore = props.operationType === 'trash' ? payload.filesProcessed > 0 : payload.askedAboutArchive !== null
+      if (saysMore) announceCompletion(props, payload, operationId)
       afterCompress(props, payload, operationId)
     },
   })

@@ -302,6 +302,7 @@ impl crate::Operations {
                                     attribute_skips: None,
                                     left_out: None,
                                     skip_reasons,
+                                    asked_about_archive: None,
                                 });
                                 ExecutionStatus::Done
                             }
@@ -375,6 +376,7 @@ impl crate::Operations {
                                     attribute_skips: None,
                                     left_out: None,
                                     skip_reasons,
+                                    asked_about_archive: None,
                                 });
                                 ExecutionStatus::Done
                             }

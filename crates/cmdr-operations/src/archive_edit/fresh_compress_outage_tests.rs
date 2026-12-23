@@ -22,9 +22,12 @@ use std::time::Duration;
 use super::super::engine::MutatorHooks;
 use super::run;
 use crate::archive_edit::EditError;
+use crate::archive_edit::fresh_openable::Asker;
+use crate::archive_edit::fresh_publish::Target;
 use crate::event_sinks::CollectorEventSink;
 use crate::in_flight_temps::Ledger;
 use crate::outage_slot::OutagePolicy;
+use crate::state::WriteOperationState;
 use crate::testing::TestOperations;
 use crate::transfer::outage_volume_test_support::{OutageVolume, RenameDrop};
 use crate::transfer::volume::{FaultyOp, FaultyVolume, forward_volume_methods};
@@ -150,6 +153,17 @@ enum Meanwhile {
     StaysGone,
 }
 
+/// These archives are small, so nobody is ever asked about one.
+fn asker(operation_id: &str, events: &Arc<CollectorEventSink>, state: &Arc<WriteOperationState>) -> Asker {
+    Asker {
+        events: Arc::clone(events) as Arc<dyn crate::OperationEventSink>,
+        state: Arc::clone(state),
+        operation_id: operation_id.to_owned(),
+        may_ask: false,
+        moves_originals: false,
+    }
+}
+
 struct Ran {
     label: String,
     result: Result<usize, EditError>,
@@ -242,15 +256,15 @@ async fn compress(direct: bool, atomic: bool, replace: bool, cut: Cut, meanwhile
         run(
             Arc::clone(&source),
             vec![crate::testing::under_root(&*source, "photo.jpg")],
-            dest,
-            crate::testing::app_path_buf(ARCHIVE),
-            replace,
+            Target {
+                volume: dest,
+                archive_path: crate::testing::app_path_buf(ARCHIVE),
+                replace_existing: replace,
+            },
             ConflictResolution::Stop,
-            Arc::clone(&state),
             hooks,
             CompressSettings::default(),
-            events.as_ref(),
-            "op-compress-outage",
+            &asker("op-compress-outage", &events, &state),
         ),
     )
     .await
@@ -425,15 +439,15 @@ async fn a_refused_upload_fails_at_once() {
     let result = run(
         Arc::clone(&source),
         vec![crate::testing::under_root(&*source, "photo.jpg")],
-        Arc::clone(&faulty) as Arc<dyn Volume>,
-        crate::testing::app_path_buf(ARCHIVE),
-        false,
+        Target {
+            volume: Arc::clone(&faulty) as Arc<dyn Volume>,
+            archive_path: crate::testing::app_path_buf(ARCHIVE),
+            replace_existing: false,
+        },
         ConflictResolution::Stop,
-        state,
         hooks,
         CompressSettings::default(),
-        events.as_ref(),
-        "op-refused",
+        &asker("op-refused", &events, &state),
     )
     .await;
     assert!(

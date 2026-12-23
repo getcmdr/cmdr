@@ -36,6 +36,7 @@ mod skipped;
 mod source_items;
 mod start_answers;
 mod transfer_leaves;
+mod unopenable_archive;
 pub use archive_password::{ArchivePassword, CompressEncryption};
 pub(crate) use archive_password::{CompressFormat, CompressSettings, ReadLimits};
 pub(crate) use attribute_skips::AttributeSkips;
@@ -55,6 +56,7 @@ pub use start_answers::{
 };
 pub(crate) use start_answers::{ByteBudget, SKIP_LIST_CAP};
 pub use transfer_leaves::TransferLeaves;
+pub use unopenable_archive::*;
 
 // ============================================================================
 // Operation types

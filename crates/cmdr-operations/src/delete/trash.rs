@@ -482,6 +482,7 @@ pub(crate) fn trash_files_with_progress(
         attribute_skips: None,
         left_out: None,
         skip_reasons: Vec::new(),
+        asked_about_archive: None,
     });
 
     // Log partial failures

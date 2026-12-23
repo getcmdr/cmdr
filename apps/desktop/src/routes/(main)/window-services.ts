@@ -46,6 +46,10 @@ import {
 import { startSourcesGoneHost, stopSourcesGoneHost } from '#lib/file-operations/sources-gone.svelte.js'
 import { startLockedSourcesHost, stopLockedSourcesHost } from '#lib/file-operations/locked-sources.svelte.js'
 import {
+  startUnopenableArchiveHost,
+  stopUnopenableArchiveHost,
+} from '#lib/file-operations/unopenable-archive.svelte.js'
+import {
   initOperationSessions,
   destroyOperationSessions,
 } from '#lib/file-operations/operation-session/window-operation-sessions.svelte.js'
@@ -289,6 +293,11 @@ export async function startWindowServices(scope: MountScope, ctx: WindowServices
     async (s) => {
       s.add(stopLockedSourcesHost)
       await startLockedSourcesHost()
+    },
+    // The question a compress asks, before it packs anything, when Cmdr couldn't open its archive.
+    async (s) => {
+      s.add(stopUnopenableArchiveHost)
+      await startUnopenableArchiveHost()
     },
     () => setupWindowFocusListener(listenerCtx),
     // Notes double-clicks and window drags, so a selection utility's synthetic ⌘C right after

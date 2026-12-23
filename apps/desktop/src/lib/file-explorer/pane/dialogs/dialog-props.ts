@@ -14,6 +14,7 @@ import type {
   AlreadyGone,
   AttributeChangeRequest,
   AttributeSkips,
+  AskedAboutArchive,
   LeftOutOfArchive,
   AppearedDuringMove,
   MetadataLeftBehind,
@@ -183,6 +184,9 @@ export interface TransferCompletePayload {
   /** Why a copy, move, or synchronize run left items out, counted per typed reason. Empty when no
    *  reason came up; the rest of `filesSkipped` were files that already existed. */
   skipReasons: SkipReasonCount[]
+  /** How a compress went on after asking about an archive Cmdr couldn't open. `null` on every
+   *  other ending, and when it never asked. */
+  askedAboutArchive: AskedAboutArchive | null
 }
 
 /**

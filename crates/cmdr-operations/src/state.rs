@@ -22,6 +22,7 @@ use super::types::{
     ConflictId, ConflictResolution, ConflictResolutionOutcome, TransferActivity, TransferWaitReason,
     WriteConflictEvent, WriteProgressEvent,
 };
+use super::unopenable_archive_slot::UnopenableArchiveSlot;
 
 // The conflict slot lives in its own module: arbitrating one answer per conflict
 // is a state machine, and it's the whole reason a second surface can be told it
@@ -103,6 +104,9 @@ pub struct WriteOperationState {
     /// `locked_sources.rs`, answered by `answer_locked_sources`, and abandoned by
     /// a cancel like [`sources_gone`](Self::sources_gone).
     pub(super) locked_sources: LockedSourcesSlot,
+    /// The question a compress asks when Cmdr couldn't open its archive afterwards
+    /// (`unopenable_archive.rs`), abandoned by a cancel like the two above.
+    pub(super) unopenable_archive: UnopenableArchiveSlot,
     /// Set by the manager when this operation's registration couldn't admit it,
     /// so it sat `Queued` behind another operation's lanes. Only an operation
     /// that waited checks its sources on admission: one admitted at once runs
@@ -392,6 +396,7 @@ impl WriteOperationState {
             destination_streams: crate::stream_losses::DestinationStreams::default(),
             sources_gone: SourcesGoneSlot::default(),
             locked_sources: LockedSourcesSlot::new(Arc::clone(&human_wait)),
+            unopenable_archive: UnopenableArchiveSlot::new(Arc::clone(&human_wait)),
             waited_in_queue: AtomicBool::new(false),
             estimator: std::sync::Mutex::new(EtaEstimator::new()),
             skipped_files: AtomicUsize::new(0),

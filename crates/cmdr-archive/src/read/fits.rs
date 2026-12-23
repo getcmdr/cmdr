@@ -39,6 +39,14 @@ impl ArchiveIndex {
         };
         check_names_within(names, format, limits)
     }
+
+    /// How many bytes the names of a zip's `__MACOSX` entries may add up to beside `names`, for
+    /// [`parse`](Self::parse) to still take it under `max_path_bytes`: a parse counts every
+    /// entry's name against one budget, the hidden ones' too. Those are no items and no paths of
+    /// the tree, so [`check_names`](Self::check_names) answers for the rest.
+    pub fn room_for_sidecar_names<'a>(names: impl IntoIterator<Item = &'a str>, max_path_bytes: usize) -> usize {
+        max_path_bytes.saturating_sub(names.into_iter().map(str::len).sum())
+    }
 }
 
 /// What [`ArchiveIndex::check_names`] runs.

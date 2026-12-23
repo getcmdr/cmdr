@@ -50,6 +50,7 @@ const PAYLOAD = {
   attributeSkips: null,
   leftOut: null,
   skipReasons: [],
+  askedAboutArchive: null,
 }
 
 function complete(): void {

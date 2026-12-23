@@ -38,9 +38,6 @@ const BIG_FILE = 5368709120
 const fatMaxSize = colorizeSize(formatByteSizeTiered(FAT_MAX))
 const bigFileSize = colorizeSize(formatByteSizeTiered(BIG_FILE))
 
-// archive_too_big_to_open too, for the two limits that are sizes.
-const sizeSpan = (bytes: number) => colorizeSize(formatByteSizeTiered(bytes))
-
 // server_connection_lost interpolates the wait, formatted by the one duration
 // formatter: derived like the sizes above, since only the template is copy.
 const fifteenMinutes = formatDuration(seconds(900))
@@ -452,7 +449,7 @@ const cases: Case[] = [
     op: 'compress',
     expected: {
       title: 'This is too much for one archive',
-      message: `The paths of the selected items (their folders and names) add up to more than ${sizeSpan(268_435_456)}, the most Cmdr can open in one archive.`,
+      message: `The paths of the selected items (their folders and names) add up to more than <span class="size-mb">268 MB</span>, the most Cmdr can open in one archive.`,
       suggestion: 'Select fewer items at a time, and make more than one archive.',
     },
   },
@@ -462,7 +459,7 @@ const cases: Case[] = [
     op: 'compress',
     expected: {
       title: 'This is too much for one archive',
-      message: `Listing what’s in this 7z would take more than ${sizeSpan(1_073_741_824)} of memory, the most Cmdr uses for that.`,
+      message: `Listing what’s in this 7z would take more than <span class="size-gb">1 GB</span> of memory, the most Cmdr uses for that.`,
       suggestion: 'Make a zip instead, which doesn’t have this limit, or select fewer items at a time.',
     },
   },

@@ -7,7 +7,7 @@ import {
   planCompletionToasts,
 } from './transfer-complete-toast'
 import { _setLocaleForTests } from '#lib/intl/locale.js'
-import type { LostMetadata, SkipReasonCount } from '#lib/ipc/bindings.js'
+import type { AskedAboutArchive, LostMetadata, SkipReasonCount } from '#lib/ipc/bindings.js'
 
 // The composer resolves its wording through `t()` (catalog + ICU), which reads
 // the active locale. Pin en-US so these golden assertions are the parity net:
@@ -1137,5 +1137,36 @@ describe('a move to trash', () => {
     expect(trashed(2, 2, 1)).toBe('Moved 2 items to trash')
     // Refused or not, every one was a folder.
     expect(trashed(2, 0, 3)).toBe('Moved 2 folders to trash')
+  })
+})
+
+describe('a compress that asked about its archive', () => {
+  const compressed = (askedAboutArchive: AskedAboutArchive, context = { keptOpen: false, doneToasts: true }) =>
+    planCompletionToasts(
+      {
+        operationType: 'compress',
+        filesProcessed: 4,
+        filesSkipped: 0,
+        fileCount: 0,
+        folderCount: 1,
+        askedAboutArchive,
+      },
+      context,
+    )
+
+  it('reminds the person that Cmdr can’t open it, calmly, since they said yes to that', () => {
+    const plan = compressed({ kind: 'madeAnyway' })
+    expect(plan.message).toBe('Compressed 1 folder. Cmdr can’t open this archive, but other apps may.')
+    expect(plan.level).toBe('info')
+  })
+
+  it('names the zip made in place of a 7z', () => {
+    const plan = compressed({ kind: 'madeZip', path: '/Backups/Photos (1).zip' })
+    expect(plan.message).toBe('Compressed 1 folder. The archive is a zip: Photos (1).zip.')
+  })
+
+  it('still speaks with the done notifications off, and leaves it to a done state kept open', () => {
+    expect(compressed({ kind: 'madeAnyway' }, { keptOpen: false, doneToasts: false }).message).not.toBeNull()
+    expect(compressed({ kind: 'madeAnyway' }, { keptOpen: true, doneToasts: true }).message).toBeNull()
   })
 })
