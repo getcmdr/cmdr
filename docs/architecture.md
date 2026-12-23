@@ -287,6 +287,8 @@ All under `apps/desktop/src-tauri/src/`.
   line stamp) and the one RFC 3339 parser, on jiff. Contract in the module doc
 - `send_schedule.rs`: the persisted throttle the heartbeat and the update check share (one success per interval, a retry
   floor after a failure)
+- `platform_startup/`: each OS's order-free setup-hook installers (observers, the volume watcher, native hooks), one
+  `install(app)` per OS
 - `server_request.rs`: the one way a request reaches Cmdr's own api server (heartbeat, crash and error reports, the
   update check and download, the S3 price list). Each caller names its `Egress`, which is also the managed-policy gate,
   and gets a typed `ServerRequestError` back. Contract in the module doc
@@ -310,10 +312,8 @@ All under `apps/desktop/src-tauri/src/`.
   `prod_instance/platform/` adds macOS's own bundle identifier, for the reveal handler and the `cmdr` command
 - `platform/`: Which OS and version this is (`os_name()`, `os_version()`, `macos_at_least()`, Linux's `LinuxDistro`),
   used by crash + error reports and the heartbeat. The first platform seam: every OS split takes the shape in
-  `docs/guides/platform-seams.md`. `platform/startup/` holds each OS's order-free setup-hook installers (observers, the
-  volume watcher, native hooks), one `install(app)` per OS. `platform/conventions.rs` holds `PlatformConventions`, how
-  each desktop's own apps behave (dialog button order, access keys, menu model), which the frontend reads through
-  `#lib/platform`
+  `docs/guides/platform-seams.md`. `platform/conventions.rs` holds `PlatformConventions`, how each desktop's own apps
+  behave (dialog button order, access keys, menu model), which the frontend reads through `#lib/platform`
 - `licensing/`: Ed25519 license verification, server validation
 - `settings/`: Settings persistence (tauri-plugin-store)
 - `priority/`: Who gets the volume, and which of its folders come first. The per-volume signals background work yields
