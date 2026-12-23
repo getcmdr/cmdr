@@ -31,7 +31,7 @@ async function mountReview(review: SyncReviewData): Promise<HTMLElement> {
 describe('SyncReview a11y', () => {
   it('a guard refusal, a caution, and a permanent delete have no violations', async () => {
     const target = await mountReview(REVIEW)
-    expect(target.querySelector('.refusals')?.textContent).toContain('more than the 50 % limit')
+    expect(target.querySelector('.refusals')?.textContent).toContain('more than the 50% limit')
     expect(target.textContent).toContain('Older files replace newer ones')
     expect(target.textContent).toContain('That folder has no Trash')
     await expectNoA11yViolations(target)

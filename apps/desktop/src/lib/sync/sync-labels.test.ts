@@ -51,7 +51,7 @@ describe('words', () => {
 
   it('words a guard refusal with its numbers', () => {
     expect(guardText({ type: 'tooManyRemovals', side: 'right', removing: 1200, total: 2000, limitPercent: 50 })).toBe(
-      'This would delete 1,200 of the 2,000 compared items on the right, more than the 50 % limit. Change the plan, or raise the limit in Settings.',
+      'This would delete 1,200 of the 2,000 compared items on the right, more than the 50% limit. Change the plan, or raise the limit in Settings.',
     )
     expect(guardText({ type: 'rootInsideRoute', side: 'right', route: 'archive' })).toBe(
       'The right folder is inside an archive, which a sync never writes to.',
