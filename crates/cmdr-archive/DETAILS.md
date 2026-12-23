@@ -376,9 +376,9 @@ All four are machine-readable.
   central directory is only checked at the end) stops AT the cap. Both answer the typed
   `VolumeError::NestedArchiveTooLarge`. ❌ Never write past `ScratchDir::cap`. The per-level decoder caps are unchanged,
   and only one level decodes at a time.
-- **Progress is a listing phase** (`ListingPhase::UnpackingArchive`), so the pane shows the unpack moving and the stall
-  watch counts it as progress. An encrypted outer entry answers `NeedsPassword` for the OUTER archive, typed, through
-  the usual unlock prompt.
+- **Progress is a listing phase** (`ListingPhase::UnpackingArchive`), reported every 100 ms, so the pane shows the
+  unpack moving and the stall watch counts it as progress. An encrypted outer entry answers `NeedsPassword` for the
+  OUTER archive, typed, through the usual unlock prompt.
 - **Read-only, a nested zip too**: an edit would have to rewrite every archive around it. `RoutedKind::NestedArchive`
   takes no write and gives up no file, and the host's archive-edit gates (`path_is_inside_archive`,
   `path_crosses_archive_boundary`, a transfer's `resolve_folder`) answer false for a path inside one, so the write meets

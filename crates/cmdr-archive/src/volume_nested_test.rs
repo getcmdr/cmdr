@@ -3,19 +3,20 @@
 //! `ArchiveVolume`, with the host's scratch space a test folder.
 
 use std::io::Write;
+use std::pin::Pin;
 use std::sync::{Arc, Mutex};
 
-use cmdr_fs::app_path::AppPathBuf;
+use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use cmdr_fs::testing::AppTestDir;
 use cmdr_fs::volume::host::VolumeHost;
 use cmdr_fs::volume::host::scratch::TempScratch;
-use cmdr_fs::volume::{InMemoryVolume, ListingPhase, ListingProgress, Volume, VolumeError};
+use cmdr_fs::volume::{InMemoryVolume, ListingPhase, ListingProgress, Volume, VolumeError, VolumeReadStream};
 
 use super::ArchiveVolume;
 use crate::ArchiveFormat;
 use crate::test_fixtures::{
     COMPRESSED_TAR_TOP, build_aes_zip, build_solid_7z, build_zip, compressed_tar_fixture, deflated, encrypted_entry,
-    stored,
+    incompressible, stored,
 };
 use crate::testing::at;
 
@@ -214,6 +215,79 @@ async fn a_listing_reports_the_unpack_as_a_phase() {
             total_bytes: Some(size)
         })
     );
+}
+
+/// A slow volume that serves its files as streams only, as an archive does.
+struct StreamsOnly(InMemoryVolume);
+
+type Answer<'a, T> = Pin<Box<dyn Future<Output = Result<T, VolumeError>> + Send + 'a>>;
+
+impl Volume for StreamsOnly {
+    fn name(&self) -> &str {
+        self.0.name()
+    }
+    fn root(&self) -> &AppPath {
+        self.0.root()
+    }
+    fn as_any(&self) -> &dyn std::any::Any {
+        self
+    }
+    fn supports_local_fs_access(&self) -> bool {
+        false
+    }
+    fn reads_need_a_local_copy(&self) -> bool {
+        true
+    }
+    fn list_directory<'a>(
+        &'a self,
+        path: &'a AppPath,
+        on_progress: Option<&'a (dyn Fn(ListingProgress) + Sync)>,
+    ) -> Answer<'a, Vec<cmdr_fs::entry::FileEntry>> {
+        self.0.list_directory(path, on_progress)
+    }
+    fn get_metadata<'a>(&'a self, path: &'a AppPath) -> Answer<'a, cmdr_fs::entry::FileEntry> {
+        self.0.get_metadata(path)
+    }
+    fn exists<'a>(&'a self, path: &'a AppPath) -> Pin<Box<dyn Future<Output = bool> + Send + 'a>> {
+        self.0.exists(path)
+    }
+    fn is_directory<'a>(&'a self, path: &'a AppPath) -> Answer<'a, bool> {
+        self.0.is_directory(path)
+    }
+    fn open_read_stream<'a>(&'a self, path: &'a AppPath) -> Answer<'a, Box<dyn VolumeReadStream>> {
+        self.0.open_read_stream(path)
+    }
+}
+
+/// The stall watch gives a silent listing 8 s, and below 0.5 MB/s a report every 4 MiB came
+/// later than that, so an unpack reports by time: a small one that takes a while still moves.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_slow_unpack_reports_however_few_bytes_have_moved() {
+    let nest = Nest::new(1 << 22);
+    let zip = build_zip(&[stored("big.bin", incompressible(1 << 20))]);
+    let size = zip.len() as u64;
+    // About half a second for the inner archive.
+    let outer = InMemoryVolume::new("outer").with_bandwidth(2 << 20);
+    let path = cmdr_fs::app_path!("/inner.zip");
+    outer.create_file(path, &zip).await.expect("load the inner archive");
+    let inner = ArchiveVolume::new_at(
+        Arc::new(StreamsOnly(outer)),
+        path.to_owned(),
+        ArchiveFormat::Zip,
+        nest.host.clone(),
+    );
+
+    let ticks: Mutex<Vec<u64>> = Mutex::new(Vec::new());
+    let record = |tick: ListingProgress| {
+        if let Some(ListingPhase::UnpackingArchive { done_bytes, .. }) = tick.phase {
+            ticks.lock().expect("no poison in a test").push(done_bytes);
+        }
+    };
+    inner.list_directory(inner.root(), Some(&record)).await.expect("lists");
+
+    let ticks = ticks.lock().expect("no poison in a test");
+    assert!(ticks.iter().any(|done| (1..size).contains(done)), "{ticks:?}");
+    assert!(ticks.windows(2).all(|pair| pair[0] < pair[1]), "{ticks:?}");
 }
 
 #[tokio::test]
