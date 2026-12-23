@@ -16054,7 +16054,7 @@ export type ItemsInUse = {
  *  Why a [`RecoveredOriginal`] isn't at its own name.
  *
  *  ❗ The FE picks its copy from this, ❌ never from the cause's words or the
- *  shape of `kept_at`: the cases need opposite advice (rename it back
+ *  shape of `kept_at`: the cases need different advice (rename it back
  *  yourself vs. Cmdr puts it back by itself).
  */
 export type KeptAsideReason =
@@ -16078,6 +16078,18 @@ export type KeptAsideReason =
    *  the same sweep puts it back.
    */
   | 'inUse'
+  /**
+   *  A synchronize run was replacing a file with a folder and the folder didn't get
+   *  complete, so the original is back at `path`. What had landed of the folder is at
+   *  `kept_at`, under a ` (unfinished)` name.
+   */
+  | 'replacementUnfinished'
+  /**
+   *  A synchronize run's replacement is complete and has the name. What the run didn't
+   *  remove of the old entry (it turned up or changed since the review, wouldn't go, or the
+   *  person stopped the run) is at `kept_at`, under a ` (recovered)` name.
+   */
+  | 'leftOfReplaced'
 
 // What a [`LeftoversKeptEvent`] kept.
 export type KeptLeftover =
@@ -16104,6 +16116,18 @@ export type KeptLeftover =
       // The name the file was on its way to (`notes.txt`).
       fileName: string
       // The name it's kept under now (`notes (recovered).txt`).
+      keptName: string
+    }
+  /**
+   *  A quit or a dropped drive cut off a synchronize run while a folder was
+   *  replacing a file, so the file is back under its name and what had landed
+   *  of the folder is beside it.
+   */
+  | {
+      kind: 'replacementUndone'
+      // The file's own name, which it has again (`photos`).
+      name: string
+      // Where the part of the folder that landed is now (`photos (unfinished)`).
       keptName: string
     }
 
@@ -22653,21 +22677,25 @@ export type ReconnectError =
     }
 
 /**
- *  One original the operation left under another name: its own was taken by
- *  the replacement, or the share dropped before it could go back. Shared by failure and cancellation payloads so
- *  every terminal path can tell the user where their bytes are.
+ *  One entry the operation left under another name: an original whose own was taken by
+ *  the replacement or whose share dropped before it could go back, or a part of a replacement
+ *  ([`KeptAsideReason`] says which). Shared by the completion, failure, and cancellation payloads
+ *  so every terminal path can tell the user where their bytes are.
  */
 export type RecoveredOriginal = {
-  // The name the entry had before the replacement took it.
+  /**
+   *  The name the entry had before the replacement took it. For
+   *  [`KeptAsideReason::ReplacementUnfinished`], the name the original has again.
+   */
   path: string
   /**
-   *  Where the original's bytes are now. Typed, so nothing has to parse a path
+   *  Where the kept bytes are now. Typed, so nothing has to parse a path
    *  back out of prose.
    */
   keptAt: string
   /**
    *  Why it isn't at its name, which decides what the person reads and does
-   *  next. Set where the original was kept, the one place that knows.
+   *  next. Set where it was kept, the one place that knows.
    */
   reason: KeptAsideReason
 }
@@ -32641,6 +32669,13 @@ export type WriteCompleteEvent = {
    *  ordinary case and every other operation's, means it never asked. See [`AskedAboutArchive`].
    */
   askedAboutArchive?: AskedAboutArchive | null
+  /**
+   *  The entries a synchronize run kept under another name while it replaced a file with a
+   *  folder or a folder with a file: what turned up in an old folder since the review, and
+   *  what had landed of a replacement that wasn't complete. Empty, the ordinary case and every
+   *  other operation's, means it kept none.
+   */
+  keptAside?: RecoveredOriginal[]
 }
 
 /**

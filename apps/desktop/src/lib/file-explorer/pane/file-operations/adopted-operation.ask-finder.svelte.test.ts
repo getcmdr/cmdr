@@ -56,6 +56,7 @@ function completeWith(finderMayTrash: string[]) {
     skipReasons: [],
     outOfReach: null,
     askedAboutArchive: null,
+    keptAside: [],
   }
 }
 

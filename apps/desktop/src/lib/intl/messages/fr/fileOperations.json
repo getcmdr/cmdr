@@ -1474,6 +1474,14 @@
   "@fileOperations.cancelRollback.recoveredOriginalInUse": {
     "sourceHash": "dff7b99"
   },
+  "fileOperations.replacement.unfinished": "{path} est de retour, car son remplacement n’a pas été terminé. La partie du dossier déjà arrivée se trouve maintenant dans {keptAt}.",
+  "@fileOperations.replacement.unfinished": {
+    "sourceHash": "ce40176"
+  },
+  "fileOperations.replacement.leftOver": "Le remplacement de {path} est terminé. Ce qui restait de l’ancien élément se trouve maintenant dans {keptAt}.",
+  "@fileOperations.replacement.leftOver": {
+    "sourceHash": "bbc6909"
+  },
   "fileOperations.cancelRollback.reason.drift.named": "{name} laissé tel quel : il a changé depuis que Cmdr l’a mis là.",
   "@fileOperations.cancelRollback.reason.drift.named": {
     "sourceHash": "e227f3b"
@@ -1565,6 +1573,10 @@
   "fileOperations.leftovers.unfinishedLandingKept": "Cmdr a trouvé sur {volumeName} une copie incomplète du fichier {fileName} qui n’a pas la taille attendue : Cmdr l’a donc conservée sous le nom {keptName} au lieu de la terminer.",
   "@fileOperations.leftovers.unfinishedLandingKept": {
     "sourceHash": "92ebd0a"
+  },
+  "fileOperations.leftovers.replacementUndone": "Cmdr a remis en place {name} sur {volumeName}, car son remplacement n’a pas été terminé. La partie du dossier déjà arrivée s’appelle maintenant {keptName}.",
+  "@fileOperations.leftovers.replacementUndone": {
+    "sourceHash": "f635ae0"
   },
   "fileOperations.leftovers.stagingFolderKept": "Cmdr a trouvé sur {volumeName} des fichiers issus d’un déplacement incomplet et les a laissés là où ils sont, dans un dossier caché nommé {folderName}.",
   "@fileOperations.leftovers.stagingFolderKept": {

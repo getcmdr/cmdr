@@ -20,6 +20,7 @@ import type {
   MetadataLeftBehind,
   DurabilityUnconfirmed,
   LockedKept,
+  RecoveredOriginal,
   SkipReasonCount,
   OutOfReach,
   TopLevelSkipped,
@@ -199,6 +200,9 @@ export interface TransferCompletePayload {
   /** How a compress went on after asking about an archive Cmdr couldn't open. `null` on every
    *  other ending, and when it never asked. */
   askedAboutArchive: AskedAboutArchive | null
+  /** The entries a synchronize run kept under another name while it replaced one kind with the
+   *  other. Absent on every other ending. */
+  keptAside?: RecoveredOriginal[]
 }
 
 /**

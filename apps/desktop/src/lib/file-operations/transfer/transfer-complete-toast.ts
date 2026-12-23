@@ -43,6 +43,7 @@ import type {
   LeftOutOfArchive,
   LostMetadataClass,
   MetadataLeftBehind,
+  RecoveredOriginal,
   SkipReasonCount,
   OutOfReach,
   TopLevelSkipped,
@@ -55,6 +56,7 @@ import { leftOutSentences } from './compress-left-out'
 import { composeOutOfReachToast, countsWithinReach } from './out-of-reach-toast'
 import { trashRefusedCountSentence, trashRefusedReasons } from './transfer-error-messages'
 import { attributeSkipSentences, attributesOutcome } from '../attributes/attributes-outcome'
+import { keptAsideLine } from './kept-aside-lines'
 import { skipReasonSentences, unexplainedSkips } from './skip-reasons'
 
 export interface TransferCompleteToastInput {
@@ -107,6 +109,9 @@ export interface TransferCompleteToastInput {
   outOfReach?: OutOfReach | null
   /** How a compress went on after asking about an archive Cmdr couldn't open. Adds a sentence. */
   askedAboutArchive?: AskedAboutArchive | null
+  /** The entries a synchronize run kept under another name while it replaced one kind with the
+   *  other. Absent when it kept none. A line each, which nothing else on screen says. */
+  keptAside?: RecoveredOriginal[] | null
 }
 
 /**
@@ -119,7 +124,7 @@ export interface TransferCompleteToastInput {
 export function composeTransferCompleteToast(input: TransferCompleteToastInput): string {
   const sentences = joinSentences([composeOutcome(input), ...leftBehindInCompletion(input)])
   const outcome = withLockedKept(withMetadataLeftBehind(sentences, input), input.lockedKept)
-  return [outcome, ...skipReasonSentences(input.skipReasons)].join('\n')
+  return [outcome, ...skipReasonSentences(input.skipReasons), ...(input.keptAside ?? []).map(keptAsideLine)].join('\n')
 }
 
 /** The toasts a completion raises, for the started and the adopted progress dialog alike. */
@@ -186,11 +191,13 @@ export function planCompletionToasts(
   }
 }
 
-/** `warn` for an ending that mustn't read as a clean success, `info` when every item was skipped. */
+/** `warn` for an ending that mustn't read as a clean success, `info` when every item was skipped or
+ *  something is under a new name. */
 function completionLevel(input: TransferCompleteToastInput, somethingUnsettled: boolean): NonErrorToastLevel {
   if (somethingUnsettled || leftOutSentences(input.leftOut).length > 0) return 'warn'
   // Theirs to know, and no news of a problem: they said yes to it.
   if (input.askedAboutArchive) return 'info'
+  if ((input.keptAside?.length ?? 0) > 0) return 'info'
   const { filesProcessed, filesSkipped } = countsWithinReach(input)
   return filesSkipped > 0 && filesSkipped === filesProcessed ? 'info' : 'success'
 }
@@ -233,14 +240,18 @@ function everyItemWasAlreadyGone(alreadyGone: AlreadyGone | null | undefined): b
 
 /**
  * Whether the completion toast says more than the counts: what a move left in the source, what
- * the destination couldn't store, or Locked items kept. A progress dialog kept open on its done
+ * the destination couldn't store, Locked items kept, or an entry under a new name. A progress dialog kept open on its done
  * state says the counts and the skips, never these, so a toast carrying one still has to speak.
  */
 function completionToastCarriesMore(
-  input: Pick<TransferCompleteToastInput, 'operationType' | 'appearedDuringMove' | 'metadataLeftBehind' | 'lockedKept'>,
+  input: Pick<
+    TransferCompleteToastInput,
+    'operationType' | 'appearedDuringMove' | 'metadataLeftBehind' | 'lockedKept' | 'keptAside'
+  >,
 ): boolean {
   const { metadataLeftBehind, lockedKept } = input
   return (
+    (input.keptAside?.length ?? 0) > 0 ||
     leftBehindInCompletion(input).length > 0 ||
     (metadataLeftBehind?.classes.length ?? 0) > 0 ||
     (lockedKept?.skipped ?? 0) > 0 ||

@@ -140,12 +140,12 @@ export interface OversizedFile {
 }
 
 /**
- * One original a stopped or failed operation left off its name: beside it under
- * a ` (recovered)` name because a folder took it, or at its `.cmdr-temp-*`
- * aside because the share dropped mid-replace (`reason` says which).
+ * One entry an operation left under another name (`reason` says why): an original beside its name
+ * under a ` (recovered)` one because a folder took it, or at its `.cmdr-temp-*` aside because the
+ * share dropped mid-replace, or a part of a replacement a synchronize run made.
  */
 export interface RecoveredOriginal {
-  /** The name the file had. */
+  /** The name the file had, or has again (`replacementUnfinished`). */
   path: string
   /** Where its bytes are now. */
   keptAt: string

@@ -27,6 +27,26 @@ describe('composeTransferCompleteToast', () => {
     expect(composeTransferCompleteToast({ ...run, filesSkipped: 4 })).toBe('Nothing synchronized, 4 skipped')
   })
 
+  describe('a synchronize run that kept something under a new name (#2350)', () => {
+    const run = {
+      operationType: 'sync' as const,
+      filesProcessed: 5,
+      filesSkipped: 0,
+      keptAside: [{ path: '/nas/photos', keptAt: '/nas/photos (recovered)', reason: 'leftOfReplaced' as const }],
+    }
+    const LINE = '/nas/photos is replaced. What stayed of the old one is now at /nas/photos (recovered).'
+
+    it('says where it is on a line of its own', () => {
+      expect(composeTransferCompleteToast(run)).toBe(`Synchronized 5 files\n${LINE}`)
+    })
+
+    it('speaks even where a plain success wouldn’t, since nothing else on screen says it', () => {
+      const plan = planCompletionToasts(run, { keptOpen: true, doneToasts: false })
+      expect(plan.message).toContain(LINE)
+      expect(plan.level).toBe('info')
+    })
+  })
+
   describe('why a synchronize run skipped things (#2289)', () => {
     const run = { operationType: 'sync' as const, filesProcessed: 5 }
 

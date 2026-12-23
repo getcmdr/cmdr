@@ -53,6 +53,7 @@ const PAYLOAD = {
   skipReasons: [],
   outOfReach: null,
   askedAboutArchive: null,
+  keptAside: [],
 }
 
 function complete(): void {

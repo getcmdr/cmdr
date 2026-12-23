@@ -34,7 +34,7 @@ import type { ProgressAtStop } from '#lib/tauri-commands/index.js'
 import { forOperation, isWorded, titleForOperation, w, type FriendlyErrorMessage } from './transfer-error-catalog'
 import { tString } from '#lib/intl/messages.svelte.js'
 import { volumeGoneMessage } from './transfer-error-volume-gone'
-import { keptAsideSentences } from './kept-aside-sentences'
+import { keptAsideSentences, offTheirNames, replacementSentences } from './kept-aside-sentences'
 import { formatInteger } from '#lib/intl/number-format.js'
 import { joinSentences } from '#lib/intl/sentence-join.js'
 import { lastName } from '#lib/path/grammar.js'
@@ -568,10 +568,16 @@ function originalsKeptAsideMessage(
   operationType: TransferOperationType,
 ): FriendlyErrorMessage {
   const cause = getUserFriendlyMessage(error.cause, operationType)
-  const kept = keptAsideSentences(error.recovered)
+  const rest = replacementSentences(error.recovered)
+  const moved = offTheirNames(error.recovered)
+  // The original has its name, or its full replacement does: why the run stopped is the news.
+  if (moved.length === 0) {
+    return { ...cause, message: [cause.message, ...rest].join(' ') }
+  }
+  const kept = keptAsideSentences(moved)
   return {
     title: w('originalsKeptAside.title'),
-    message: `${kept.moved} ${cause.message}`,
+    message: [kept.moved, cause.message, ...rest].join(' '),
     suggestion: `${kept.next} ${cause.suggestion}`,
   }
 }

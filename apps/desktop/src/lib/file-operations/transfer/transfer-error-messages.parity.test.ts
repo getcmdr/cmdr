@@ -1700,6 +1700,40 @@ const cases: Case[] = [
     },
   },
   {
+    // The original has its name again, so why the run stopped is the news.
+    name: 'originals_kept_aside (a replacement that wasn’t finished)',
+    error: {
+      type: 'originals_kept_aside',
+      cause: { type: 'insufficient_space', required: REQUIRED, available: AVAILABLE, volumeName: null },
+      recovered: [{ path: '/nas/photos', keptAt: '/nas/photos (unfinished)', reason: 'replacementUnfinished' }],
+    },
+    expected: {
+      title: 'The destination may not have enough space',
+      message: `This needs up to ${requiredSize}, and the destination has ${availableSize} free. /nas/photos is back, because its replacement wasn’t finished. The part of the folder that had arrived is now at /nas/photos (unfinished).`,
+      suggestion:
+        'Files already at the destination may mean the copy needs less space. If the destination fills up, Cmdr stops and tells you. To be safe, free up some space or choose a different location.',
+    },
+  },
+  {
+    // One entry off its name keeps the title and the advice; the finished replacement comes last.
+    name: 'originals_kept_aside (one waiting for its share, one replaced)',
+    error: {
+      type: 'originals_kept_aside',
+      cause: { type: 'source_not_found', path: '/src/thing/b.txt' },
+      recovered: [
+        { path: '/nas/old', keptAt: '/nas/old (recovered)', reason: 'leftOfReplaced' },
+        { path: '/nas/two', keptAt: '/nas/two.cmdr-temp-1', reason: 'replaceInterrupted' },
+      ],
+    },
+    expected: {
+      title: 'Your file is under a new name',
+      message:
+        'The connection dropped while Cmdr was replacing /nas/two, so your original file is now at /nas/two.cmdr-temp-1. Nothing was thrown away. The file or folder you tried to copy no longer exists. /nas/old is replaced. What stayed of the old one is now at /nas/old (recovered).',
+      suggestion:
+        'Cmdr puts it back by itself the next time it reaches the share. To check it now, open /nas/two.cmdr-temp-1. It may have been moved, renamed, or deleted. Try refreshing the file list.',
+    },
+  },
+  {
     name: 'originals_kept_aside (one, still in use)',
     error: {
       type: 'originals_kept_aside',

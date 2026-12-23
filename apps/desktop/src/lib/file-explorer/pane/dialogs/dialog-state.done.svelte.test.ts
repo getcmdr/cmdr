@@ -102,6 +102,7 @@ const ONE_FILE: TransferCompletePayload = {
   skipReasons: [],
   outOfReach: null,
   askedAboutArchive: null,
+  keptAside: [],
 }
 
 const ADOPTED: AdoptedOperationData = {
