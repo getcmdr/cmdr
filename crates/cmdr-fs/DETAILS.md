@@ -3122,12 +3122,20 @@ mapped view. `prepare()` (the crash reporter's setup calls it) installs a vector
 - **❗ Only our own views, only reads.** The handler looks the address up in the table; a write, a jump into data, an
   access violation in a view that still has its file, and any other view's page error go on to the crash reporter.
   That's stricter than Unix, where any read-only file mapping qualifies.
+- **❗ Whoever maps through `memmap2` has to check `generation()`**, since its views turn to zeros. Today that's `gix`
+  alone, behind `cmdr-git`'s guard; `deny.toml` lists the crates that may depend on it, so another one is a decision.
 - **❗ A handler never sees a view being given back.** It pins the slot, then looks again; `remove` closes the slot,
   then waits for the pins. So even a stray read through a stale pointer can't commit zeros into memory that's someone
   else's by then. A second thread that faults during the swap yields and retries.
-- **What runs in the handler**: atomic loads and three memory calls, each one syscall. No heap, no lock, no logging. The
-  thread's last-error code is put back, since the interrupted code may be about to read it. The section handle stays
-  open as long as the view, so the unmap in the handler is never what lets go of a file on a dead drive.
+- **A fault that zeros can't cure ends in the crash.** Reading the zeros themselves back can fail, if Windows wrote them
+  to a paging file that then died. A view answers 4,096 such errors, one per thread that was already faulting when the
+  swap ended, and hands on the rest, where running the read again would never end.
+- **What runs in the handler**: atomic loads and three memory calls, each one syscall. No heap, no lock, no logging.
+  Microsoft documents none of the three as safe there, nor as unsafe: its only rule is no synchronization objects and no
+  memory allocation (`PVECTORED_EXCEPTION_HANDLER`), which is about a heap or a lock the faulting code may hold. These
+  calls take the kernel's own address-space lock, which no user code can be holding when it faults. The thread's
+  last-error code is put back, since the interrupted code may be about to read it. The section handle stays open as long
+  as the view, so the unmap in the handler is never what lets go of a file on a dead drive.
 - **Without the calls** (before Windows 10 1803; Cmdr's floor is 22H2, `docs/specs/windows-port-plan.md` D4) they're
   looked up at run time, so the app starts and a dead view crashes as before. The same goes for a view past the table's
   4,096 slots.

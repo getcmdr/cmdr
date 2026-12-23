@@ -63,6 +63,20 @@ deny = [
   # --depth 1` for the macOS targets above (2026-12-03); drop a wrapper once its
   # crate moves off chrono.
   { crate = "chrono", wrappers = ["rc-zip"] },
+  # On Windows, a read-only `memmap2` map turns to zeros when its drive goes away
+  # (`cmdr_fs::mapped_file_faults`), so everything that maps through it has to throw away what it
+  # read once `generation()` moved. `cmdr-git`'s guard does it for `gix`'s crates; `cmdr-fs` makes
+  # the views, and `cmdr` maps in a crash test only. A new name here is a promise that its reads
+  # are checked too.
+  { crate = "memmap2", wrappers = [
+    "cmdr",
+    "cmdr-fs",
+    "gix-commitgraph",
+    "gix-index",
+    "gix-odb",
+    "gix-pack",
+    "gix-ref",
+  ] },
 ]
 
 [sources]
