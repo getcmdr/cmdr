@@ -897,12 +897,13 @@ folder too. `hidden_loops::LoopGuard` is `Descent<FileId>` for those walks (#222
   took 147 to 167 ms, against 154 to 162 ms before; 100 folders of 1,000 files 128 to 140 ms, against 139 to 146 ms.
   Within the noise (2026-12-23).
 - **A repeated id is confirmed by one more lap**, ❌ never by `lstat`, which says "folder" for the link too. With
-  `album/loop` said to be `album`, `album/loop/loop` has to reach the same id again and hold the same entries. **Why**:
-  ids repeat on real folders. A share spanning filesystems repeats them, and a btrfs or ZFS snapshot nested in its own
-  volume has its parent's id AND dates, so leaving one out on the id would drop real files from a copy. The entries are
-  for real folders nested under one name on such filesystems (`data/data/data`, each a btrfs subvolume whose root is
-  256): the lap is there and has the id too. An unconfirmed repeat is walked as a folder with no id, bounded by
-  `MAX_WALK_DEPTH`, whose refusal is an error the caller sees.
+  `album/loop` said to be `album`, `album/loop/loop` has to reach the same id again, with the same date and entries.
+  **Why**: ids repeat on real folders. A share spanning filesystems repeats them, and a btrfs or ZFS snapshot nested in
+  its own volume has its parent's id AND dates, so leaving one out on the id would drop real files from a copy. The
+  entries are for real folders nested under one name on such filesystems (`data/data/data`, each a btrfs subvolume whose
+  root is 256): the lap is there and has the id too, and folders that hold only each other differ by date alone. An
+  unconfirmed repeat is walked as a folder with no id, bounded by `MAX_WALK_DEPTH`, whose refusal is an error the caller
+  sees.
 - **Dates stand in where the mount makes ids up.** GVFS (how Linux desktops mount a share) answers a new `st_ino` per
   path, so an id never repeats there and the id check alone changes nothing (verified on gvfs 1.54.4 over Samba 4.19.5,
   `stat` and a walk, 2026-12-23: `loop -> ..` went 40 laps, until the server's `ELOOP` left it out of the listing, so
@@ -912,14 +913,15 @@ folder too. `hidden_loops::LoopGuard` is `Descent<FileId>` for those walks (#222
   the first lap showed. (The folder itself may show more: Samba reads a relative link along the path as given, so one
   that dangles further down is left out there.) A way back of more than one folder gets 14 laps: a loop of two links
   spends two a lap, and macOS allows 32 on one path (Linux 40), so 16 laps never got there and the walk ran on (seen on
-  macOS 27, 2026-12-23). ❗ The price: a real tree that nests the same folder in itself 17 times over (15 for a longer
-  way back), each level with one date and the same names in it, reads as a loop. It's counted as left out, never silent.
-  The walk can't tell which mounts make ids up, so it pays this on every mount that may hide links, those that keep the
-  server's ids too.
+  macOS 27, 2026-12-23). A long name gets as many laps as fit in the OS's path limit, three at least. ❗ The price: a
+  real tree that nests the same folder in itself 17 times over (15 for a longer way back), each level with one date and
+  the same names in it, reads as a loop. It's counted as left out, never silent. The walk can't tell which mounts make
+  ids up, so it pays this on every mount that may hide links, those that keep the server's ids too.
 - **What a loop costs is the caller's to say.** Calculate size leaves it out. A copy or move counts a skipped item
-  (`SkipCause::Link`) and a move keeps it, with the folder holding it. ❗ A permanent delete refuses the whole selection
-  before it removes anything: a link up leads out of the selection, and the link can't be removed through the mount, so
-  its folder would stay.
+  (`SkipCause::Link`) and a move keeps it, with the folder holding it, and so with one selected itself
+  (`LoopGuard::enter` with nothing above it): what it leads to wasn't selected, and a move would take it off the share.
+  ❗ A permanent delete refuses the whole selection before it removes anything: a link up leads out of the selection,
+  and the link can't be removed through the mount, so its folder would stay.
 - **`Volume` walks need their own ask** (`mounted_walk.rs`). A pane on a mounted share is a `LocalVolume`, whose
   `listings_mark_links` is `true`, so a walk that asks `entry_kind` only where listings hide links asks nothing there.
   It carries the parent's `Place`, one `lstat` per folder; `None` (a local disk, no local path) asks nothing. Deleting

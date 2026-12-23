@@ -15,8 +15,9 @@
 //! same entries.
 //!
 //! - **By id**: the folder has the id of one the walk is inside, and one more lap reaches that
-//!   id and those entries again. The entries are for real folders nested under one name on
-//!   filesystems that all give their root one id, where the lap is there and has the id too.
+//!   id, that date, and those entries again. The entries and the date are for real folders nested
+//!   under one name on filesystems that all give their root one id, where the lap is there and
+//!   has the id too.
 //! - **By dates**, for a mount that makes up an id per path (GVFS and other FUSE mounts, Linux
 //!   `cifs` once it meets a repeat, measured in `DETAILS.md` § "Hidden loops on an OS mount"):
 //!   it has the date of one the walk is inside, and [`laps_without_an_id`] laps on there's
@@ -44,20 +45,33 @@ use crate::dir_read::{FileType, as_listed, lstat_listed, read_dir, walk};
 use crate::file_identity::{DeviceId, FileId, Follow, NodeStat, SizedNode};
 use crate::log_private::LogPrivate;
 use crate::os_error::OsErrorClass;
+use crate::validation::HOST_PATH_LIMIT;
 use crate::volume::descent::{Descent, Refusal};
 
 /// How many laps on a folder with no telling id must still be there, unchanged, to count as a
-/// loop, where `way` leads from the folder above back to it. High enough that no real tree
+/// loop, where `way` leads from the folder above back to `folder`. High enough that no real tree
 /// nests the same folder in itself this often with one date. A loop of two links spends two a
 /// lap of what the server allows per path (40 on Linux, 32 on macOS), so it gets fewer: 28 for
 /// the laps leaves four for the way to the first one, a link listed at the end, and one above
 /// the share.
-fn laps_without_an_id(way: &Path) -> usize {
-    match way.components().nth(1) {
+///
+/// Fewer where a long `way` runs into the OS's path limit first (macOS: 1,023 bytes, so 16 laps
+/// of a 60-byte name): one that long nested in itself a few times is as telling. `None` when not
+/// even [`FEWEST_LAPS`] fit: the walk meets that limit itself, as an error.
+fn laps_without_an_id(folder: &Path, way: &Path) -> Option<usize> {
+    let enough = match way.components().nth(1) {
         None => 16,
         Some(_) => 14,
-    }
+    };
+    // Bytes, where Windows counts UTF-16 units: never fewer, and its limit is far off.
+    let room = HOST_PATH_LIMIT.max.saturating_sub(folder.as_os_str().len());
+    // One lap short of it, for the names listed at the end.
+    let laps = enough.min((room / (way.as_os_str().len() + 1)).saturating_sub(1));
+    (laps >= FEWEST_LAPS).then_some(laps)
 }
+
+/// The fewest laps that prove a loop by dates.
+const FEWEST_LAPS: usize = 3;
 
 /// What a walk knows of a folder before it goes in.
 #[derive(Debug, Clone, Copy)]
@@ -298,11 +312,16 @@ fn lap(folder: &Path, up: usize) -> Option<(&Path, &Path)> {
     Some((above, folder.strip_prefix(above).ok()?))
 }
 
-/// Whether going the same way on from `folder` reaches `id` once more, with the same entries.
+/// Whether going the same way on from `folder` reaches `id` once more, with the same date and
+/// entries: a loop is one folder. Real ones that share an id and hold only each other differ by
+/// date alone.
 fn comes_round_by_id(folder: &Path, up: usize, id: FileId) -> bool {
     lap(folder, up).is_some_and(|(above, way)| {
         let lap_on = folder.join(way);
-        FileId::at(&as_listed(&lap_on), Follow::Links) == Some(id) && holds_the_same(above, folder, &lap_on)
+        let date = |path: &Path| std::fs::metadata(as_listed(path)).and_then(|m| m.modified()).ok();
+        FileId::at(&as_listed(&lap_on), Follow::Links) == Some(id)
+            && date(folder) == date(&lap_on)
+            && holds_the_same(above, folder, &lap_on)
     })
 }
 
@@ -312,8 +331,11 @@ fn comes_round_by_date(folder: &Path, up: usize, modified: SystemTime) -> bool {
     let Some((above, way)) = lap(folder, up) else {
         return false;
     };
+    let Some(laps) = laps_without_an_id(folder, way) else {
+        return false;
+    };
     let mut laps_on = folder.to_path_buf();
-    laps_on.extend(std::iter::repeat_n(way, laps_without_an_id(way)));
+    laps_on.extend(std::iter::repeat_n(way, laps));
     let still_there =
         std::fs::metadata(as_listed(&laps_on)).is_ok_and(|m| m.is_dir() && m.modified().ok() == Some(modified));
     still_there && holds_the_same(above, folder, &laps_on)

@@ -34,6 +34,14 @@ fn share() -> TestDir {
     dir
 }
 
+fn dated(folder: &Path, date: SystemTime) {
+    let times = StagedTimes {
+        modified: Some(date),
+        accessed: None,
+    };
+    apply_staged(StagedItem::Path(folder), &CarriedMetadata::default(), times);
+}
+
 fn names(root: &Path, walk: &mut crate::dir_read::Walk) -> Vec<String> {
     let mut found: Vec<String> = walk
         // Far more than any fixture holds, so an endless walk fails instead of hanging.
@@ -154,6 +162,45 @@ fn real_folders_of_one_name_and_one_id_are_all_walked() {
         ]
     );
     assert_eq!(walk.loops_left_out(), 0);
+}
+
+/// The same with nothing in the folders but each other, so one lap on holds what the last did:
+/// only the dates tell them from a loop, which is one folder and has one date.
+#[test]
+fn bare_folders_of_one_name_and_one_id_are_all_walked() {
+    let dir = TestDir::new("hidden_loops_bare_ids");
+    let mut folders = vec![dir.join("data")];
+    for _ in 0..4 {
+        folders.push(folders[folders.len() - 1].join("data"));
+    }
+    fs::create_dir_all(&folders[4]).expect("mkdir");
+    for (level, folder) in folders.iter().enumerate() {
+        let date = SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(1_700_000_000 + level as u64);
+        dated(folder, date);
+    }
+    let _hidden = hide_links_under(&dir, FolderIds::Repeated);
+    let mut walk = walk(&folders[0]);
+    assert_eq!(names(&folders[0], &mut walk).len(), 4);
+    assert_eq!(walk.loops_left_out(), 0);
+    assert!(folders.iter().all(|folder| leads_back_to(folder).is_none()));
+}
+
+/// Sixteen laps of a long name don't fit in a path on macOS, so fewer have to prove the loop,
+/// or the walk runs through it until a path is too long.
+#[test]
+fn a_loop_through_a_long_name_is_left_out_without_ids() {
+    if skip_without_symlinks() {
+        return;
+    }
+    let dir = TestDir::new("hidden_loops_long");
+    let album = dir.join("a".repeat(120));
+    fs::create_dir(&album).expect("mkdir");
+    fs::write(album.join("a.txt"), b"x").expect("write");
+    symlink(".", album.join("u".repeat(120))).expect("symlink");
+    let _hidden = hide_links_under(&dir, FolderIds::MadeUpPerPath);
+    let mut walk = walk(&album);
+    assert_eq!(names(&album, &mut walk), ["a.txt"]);
+    assert_eq!(walk.loops_left_out(), 1);
 }
 
 /// Folders of one name and one date, nested as deep as a person might, on a mount with no ids
