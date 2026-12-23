@@ -17,15 +17,21 @@ use std::sync::{Arc, OnceLock};
 
 use cmdr_fs::volume::{ConnectionState, Volume};
 
-/// The volumes one operation names, as they were when it was registered.
+/// The volumes one operation names that a person can switch off, as they were when it was
+/// registered.
 // DEFAULT-OK: an operation nothing was noted for asks the registry alone.
 #[derive(Default)]
 pub(crate) struct HeldVolumes(OnceLock<Vec<(String, Arc<dyn Volume>)>>);
 
 impl HeldVolumes {
     /// Notes `volumes`, once: the first registration is when the operation started.
+    ///
+    /// ❗ Only the ones a person can switch off ([`Volume::off_switch`]). An operation can
+    /// wait for hours behind others, and a drive or a phone that left meanwhile isn't its to
+    /// keep alive.
     pub(crate) fn note(&self, volumes: Vec<(String, Arc<dyn Volume>)>) {
-        let _ = self.0.set(volumes);
+        let switchable = volumes.into_iter().filter(|(_, volume)| volume.off_switch().is_some());
+        let _ = self.0.set(switchable.collect());
     }
 
     /// The volume noted under `volume_id`, if a person has switched it off since.

@@ -177,6 +177,20 @@ async fn a_waiting_batch_rename_renames_nothing_over_the_mount() {
     assert_eq!(queue.names().await, ["a.txt", "b.txt"]);
 }
 
+/// A queue can stand for hours, and a drive that leaves meanwhile isn't its to keep alive.
+#[test]
+fn a_volume_nobody_can_switch_off_is_not_held() {
+    let held = super::HeldVolumes::default();
+    let drive: Arc<dyn Volume> = Arc::new(InMemoryVolume::new("drive"));
+    let share: Arc<dyn Volume> = OutageVolume::wrap(Arc::new(InMemoryVolume::new("docs")), SHARE);
+    held.note(vec![
+        ("drive".to_string(), Arc::clone(&drive)),
+        (SHARE.to_string(), Arc::clone(&share)),
+    ]);
+    assert_eq!(Arc::strong_count(&drive), 1);
+    assert_eq!(Arc::strong_count(&share), 2);
+}
+
 /// Two files trading names, cut off at each rename on either side of it. One of them can be left
 /// under Cmdr's own dotted name, where nobody would look, so once the mount serves the share it
 /// gets a name back.

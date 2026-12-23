@@ -2774,11 +2774,12 @@ nobody waits for:
 
 ❗ **An operation runs on the volumes it was started on.** The registry hands out another volume under the same id a
 moment after the switch (the system mount, over the very same files), and an operation that looks its volume up only
-when its turn comes would carry on there by itself. So `spawn_managed` notes the volumes behind the operation's ids
-(`held_volumes.rs`), and every driver that needs one later asks `WriteOperationState::volume`, ❌ never the engine's
-`VolumeLookup` directly: a held volume that was switched off answers before the registry does. Undo looks volumes up
-item by item, so it goes through `crates/cmdr-operations/src/rollback/operation_lookup.rs`. An undo asked for AFTER the
-switch is a new operation, and runs on whatever serves the share then.
+when its turn comes would carry on there by itself. So `spawn_managed` notes the volumes behind the operation's ids that
+have an `off_switch` (`held_volumes.rs`; ❌ no other, so a queue keeps no ejected drive alive), and every driver that
+needs one later asks `WriteOperationState::volume`, ❌ never the engine's `VolumeLookup` directly: a held volume that
+was switched off answers before the registry does. Undo looks volumes up item by item, so it goes through
+`crates/cmdr-operations/src/rollback/operation_lookup.rs`. An undo asked for AFTER the switch is a new operation, and
+runs on whatever serves the share then.
 
 Pinned by `held_volumes_tests.rs`, the `switch` cells of `volume/copy_outage_tests.rs`, `volume/move_outage_tests.rs`,
 and `volume/swap_outage_tests.rs`, and end to end by the app's

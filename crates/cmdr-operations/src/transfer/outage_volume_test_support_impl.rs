@@ -213,6 +213,16 @@ impl Volume for OutageVolume {
     fn retirement(&self) -> Option<&Retirement> {
         Some(&self.retirement)
     }
+    /// One it can be told apart by; the tests flip [`OutageVolume::switch_off`] themselves.
+    fn off_switch(&self) -> Option<cmdr_fs::volume::OffSwitch> {
+        struct NoSession;
+        impl cmdr_fs::volume::SwitchesOff for NoSession {
+            fn switch_off<'a>(&'a self) -> Fut<'a, ()> {
+                Box::pin(async {})
+            }
+        }
+        Some(cmdr_fs::volume::OffSwitch::new(std::sync::Weak::<NoSession>::new()))
+    }
     /// Let back in when `successor` serves the same lane, as `cmdr-smb`'s is.
     fn rejoin_as_superseded(&self, successor: &dyn Volume) -> bool {
         if self.switched_off.load(Ordering::SeqCst)
