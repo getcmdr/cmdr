@@ -52,6 +52,44 @@ fn run(program: &str, args: &[&std::ffi::OsStr]) {
     assert!(status.success(), "{program} {args:?}");
 }
 
+/// Turns off this process's right to open anything for backup or restore, which reads past every
+/// ACL. An administrator's token holds both rights turned off, but a shell that turned them on
+/// (Git Bash, which CI's steps run in) hands them down that way. Nextest gives each test its own
+/// process.
+fn obey_acls() {
+    use windows_sys::Win32::Foundation::{CloseHandle, HANDLE, LUID};
+    use windows_sys::Win32::Security::{
+        AdjustTokenPrivileges, LUID_AND_ATTRIBUTES, LookupPrivilegeValueW, SE_BACKUP_NAME, SE_RESTORE_NAME,
+        TOKEN_ADJUST_PRIVILEGES, TOKEN_PRIVILEGES,
+    };
+    use windows_sys::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
+
+    let mut token: HANDLE = std::ptr::null_mut();
+    // SAFETY: the pseudo handle needs no closing, and `token` receives a handle closed below.
+    let ok = unsafe { OpenProcessToken(GetCurrentProcess(), TOKEN_ADJUST_PRIVILEGES, &raw mut token) };
+    assert!(ok != 0, "open the token: {}", io::Error::last_os_error());
+    for name in [SE_BACKUP_NAME, SE_RESTORE_NAME] {
+        let mut luid = LUID::default();
+        // SAFETY: `name` is a NUL-terminated constant, and `luid` receives the answer.
+        let ok = unsafe { LookupPrivilegeValueW(std::ptr::null(), name, &raw mut luid) };
+        assert!(ok != 0, "look the right up: {}", io::Error::last_os_error());
+        let off = TOKEN_PRIVILEGES {
+            PrivilegeCount: 1,
+            Privileges: [LUID_AND_ATTRIBUTES {
+                Luid: luid,
+                Attributes: 0,
+            }],
+        };
+        // SAFETY: `token` is open for adjusting, `off` holds the one entry it counts, and no
+        // previous state is asked for. A token without the right succeeds too.
+        let ok =
+            unsafe { AdjustTokenPrivileges(token, 0, &raw const off, 0, std::ptr::null_mut(), std::ptr::null_mut()) };
+        assert!(ok != 0, "turn the right off: {}", io::Error::last_os_error());
+    }
+    // SAFETY: `token` is the handle opened above, closed once.
+    unsafe { CloseHandle(token) };
+}
+
 /// Denies everyone `right` on `path` while held, an administrator too.
 struct Denied(PathBuf);
 
@@ -161,13 +199,14 @@ fn a_folder_whose_name_ends_in_a_space_lists_itself_and_not_its_sibling() {
 /// error at its own depth, as the ordinary walk's, and the rest is counted.
 #[test]
 fn a_locked_file_still_sizes_and_a_locked_folder_is_one_error() {
+    obey_acls();
     let dir = TestDir::new("bulk_locked");
     let (file, folder) = (dir.join("locked.bin"), dir.join("locked"));
     fs::write(&file, vec![0u8; 300]).expect("write");
     fs::create_dir(&folder).expect("mkdir");
     fs::write(folder.join("inside.bin"), vec![0u8; 9_000]).expect("write");
     fs::write(dir.join("open.bin"), vec![0u8; 20]).expect("write");
-    let _file = Denied::new(&file, "S");
+    let _file = Denied::new(&file, "F");
     let _folder = Denied::new(&folder, "RD");
     let unopened = NodeStat::lstat(&file).expect("the folder's records answer");
     assert_eq!(unopened.link_count(), None, "the file really doesn't open");
