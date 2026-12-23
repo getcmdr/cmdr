@@ -132,6 +132,24 @@ impl Desk {
         self.run_rows(DRIVE, rows).await
     }
 
+    /// Runs `renames` (names in `dir`) on the disk, as the volume `volume_id`.
+    async fn run_on_disk(&self, volume_id: &str, dir: &Path, renames: &[(&str, &str)]) -> Ran {
+        let rows = renames
+            .iter()
+            .enumerate()
+            .map(|(index, (from, to))| BulkRenameRow {
+                row_id: index.to_string(),
+                expected_fingerprint: crate::SourceFingerprint::capture_local(&dir.join(from)).expect("a fingerprint"),
+                source: app_path_of(&dir.join(from)),
+                destination: app_path_of(&dir.join(to)),
+            })
+            .collect();
+        self.engine
+            .volumes()
+            .register(volume_id, crate::host::testing::scratch_disk_root());
+        self.run_rows(volume_id, rows).await
+    }
+
     /// Runs `rows` over the drive registered as `volume_id`.
     async fn run_rows(&self, volume_id: &str, rows: Vec<BulkRenameRow>) -> Ran {
         let events = Arc::new(CollectorEventSink::new());
@@ -428,37 +446,151 @@ async fn on_the_disk_names_that_depend_on_each_other_land_and_undo_puts_each_one
         .flat_map(|id| BATCHES.iter().map(move |b| (id, b)))
     {
         let what = format!("{} on {volume_id}", batch.label);
-        let dir = TestDir::new("batch_order_disk");
-        for name in batch.before {
-            match name.strip_suffix('/') {
-                Some(folder) => {
-                    std::fs::create_dir(dir.join(folder)).expect("seed");
-                    std::fs::write(dir.join(folder).join(format!("was {folder}")), folder).expect("seed");
-                }
-                None => std::fs::write(dir.join(name), name).expect("seed"),
-            }
-        }
+        let dir = seeded_on_disk(batch.before);
         let before = held_on_disk(&dir);
-        let rows = batch
-            .renames
-            .iter()
-            .enumerate()
-            .map(|(index, (from, to))| BulkRenameRow {
-                row_id: index.to_string(),
-                expected_fingerprint: crate::SourceFingerprint::capture_local(&dir.join(from)).expect("a fingerprint"),
-                source: app_path_of(&dir.join(from)),
-                destination: app_path_of(&dir.join(to)),
-            })
-            .collect();
-        desk.engine
-            .volumes()
-            .register(volume_id, crate::host::testing::scratch_disk_root());
-        let ran = desk.run_rows(volume_id, rows).await;
+
+        let ran = desk.run_on_disk(volume_id, &dir, batch.renames).await;
         assert_eq!(held_on_disk(&dir), batch.after, "{what}");
 
         assert_eq!(ran.undo().await, 0, "{what}: undo left something");
         assert_eq!(held_on_disk(&dir), before, "{what}: after undo");
     }
+}
+
+/// [`seeded`] for a folder on the disk.
+fn seeded_on_disk(names: &[&str]) -> TestDir {
+    let dir = TestDir::new("batch_order_disk");
+    for name in names {
+        match name.strip_suffix('/') {
+            Some(folder) => {
+                std::fs::create_dir(dir.join(folder)).expect("seed");
+                std::fs::write(dir.join(folder).join(format!("was {folder}")), folder).expect("seed");
+            }
+            None => std::fs::write(dir.join(name), name).expect("seed"),
+        }
+    }
+    dir
+}
+
+/// A batch that gives two items one new name, and what each route leaves.
+struct SharedName {
+    label: &'static str,
+    before: &'static [&'static str],
+    renames: &'static [(&'static str, &'static str)],
+    after: &'static [&'static str],
+    skipped: usize,
+    /// How many rows a volume that copies leaves out as a swap. It holds `before` then.
+    swapped: usize,
+}
+
+const SHARED_NAMES: &[SharedName] = &[
+    SharedName {
+        label: "a swap, then a third onto one of its names",
+        before: &["a/", "b", "c"],
+        renames: &[("a", "b"), ("b", "a"), ("c", "a")],
+        after: &["a=b", "b=a", "c=c"],
+        skipped: 1,
+        swapped: 2,
+    },
+    SharedName {
+        label: "a third onto a name of the swap after it",
+        before: &["a/", "b", "c"],
+        renames: &[("c", "a"), ("a", "b"), ("b", "a")],
+        after: &["a=b", "b=a", "c=c"],
+        skipped: 1,
+        swapped: 2,
+    },
+    SharedName {
+        label: "a chain onto a name of a swap",
+        before: &["a/", "b", "c", "d/"],
+        renames: &[("d", "c"), ("c", "a"), ("a", "b"), ("b", "a")],
+        after: &["a=b", "b=a", "c=c", "d=d"],
+        skipped: 2,
+        swapped: 2,
+    },
+    SharedName {
+        label: "two onto a free name",
+        before: &["a", "b"],
+        renames: &[("a", "x"), ("b", "x")],
+        after: &["b=b", "x=a"],
+        skipped: 1,
+        swapped: 0,
+    },
+    SharedName {
+        label: "two folders onto a free name",
+        before: &["a/", "b/"],
+        renames: &[("a", "x"), ("b", "x")],
+        after: &["b=b", "x=a"],
+        skipped: 1,
+        swapped: 0,
+    },
+    SharedName {
+        label: "one onto the name another keeps",
+        before: &["a", "b"],
+        renames: &[("b", "a"), ("a", "a")],
+        after: &["a=a", "b=b"],
+        skipped: 1,
+        swapped: 0,
+    },
+];
+
+/// ❗ Two rows with one new name end like any taken name: one row gets it, the others keep their
+/// own and count as skipped. A swap in the batch still swaps, and planning it ends.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn rows_that_share_a_new_name_leave_the_extra_ones_where_they_are() {
+    let desk = Desk::new();
+    for batch in SHARED_NAMES {
+        let what = batch.label;
+        let volume = seeded(Renames::InOneCall, batch.before).await;
+
+        let ran = desk.run(Arc::clone(&volume) as Arc<dyn Volume>, batch.renames).await;
+
+        assert_eq!(skipped(&ran), batch.skipped, "{what}");
+        assert_eq!(holds(&volume).await, batch.after, "{what}");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn in_a_batch_as_a_move_rows_that_share_a_new_name_leave_the_extra_ones_where_they_are() {
+    let desk = Desk::new();
+    for batch in SHARED_NAMES {
+        let what = batch.label;
+        let volume = seeded(Renames::ByCopying, batch.before).await;
+        let before = holds(&volume).await;
+
+        let ran = desk.run(Arc::clone(&volume) as Arc<dyn Volume>, batch.renames).await;
+
+        assert_eq!(skipped(&ran), batch.skipped, "{what}");
+        assert_eq!(ran.swaps_left_out, batch.swapped, "{what}");
+        if batch.swapped > 0 {
+            assert_eq!(holds(&volume).await, before, "{what}");
+        } else {
+            assert_eq!(holds(&volume).await, batch.after, "{what}");
+        }
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn on_the_disk_rows_that_share_a_new_name_leave_the_extra_ones_where_they_are() {
+    let desk = Desk::new();
+    for (volume_id, batch) in ["root", "mounted-drive"]
+        .into_iter()
+        .flat_map(|id| SHARED_NAMES.iter().map(move |b| (id, b)))
+    {
+        let what = format!("{} on {volume_id}", batch.label);
+        let dir = seeded_on_disk(batch.before);
+
+        let ran = desk.run_on_disk(volume_id, &dir, batch.renames).await;
+
+        assert_eq!(skipped(&ran), batch.skipped, "{what}");
+        assert_eq!(held_on_disk(&dir), batch.after, "{what}");
+    }
+}
+
+/// How many items a batch that ended without an error left where they were.
+fn skipped(ran: &Ran) -> usize {
+    assert!(ran.events.errors.lock_ignore_poison().is_empty());
+    ran.events.complete.lock_ignore_poison()[0].files_skipped
 }
 
 /// ❗ A drive or share the OS mounted refuses what the startup disk refuses: an item saved over

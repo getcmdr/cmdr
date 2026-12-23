@@ -14,7 +14,9 @@
 //! - ❗ **A cycle stays where it is**: `a ↔ b` would need a temporary name, and
 //!   a move onto a FOLDER that's still there merges into it. Its rows are left
 //!   out, ❌ never moved onto each other, and counted in
-//!   [`RenamesStarted::swaps_left_out`] so the batch's result line says so.
+//!   [`RenamesStarted::swaps_left_out`] so the batch's result line says so. A row
+//!   that wants one of the cycle's names still goes to the move, which finds the
+//!   name held and counts it as skipped.
 //! - **The sources are bound** to the fingerprints preflight captured, the way
 //!   every other approved operation is (`source_binding.rs`).
 
@@ -238,7 +240,7 @@ fn move_order(rows: &[BulkRenameRow]) -> (Vec<(AppPathBuf, String)>, Vec<usize>)
     let mut left_out = Vec::new();
     for step in build_execution_plan(rows, &active) {
         match step {
-            RenamePlanStep::Direct(index) | RenamePlanStep::CaseOnly(index) => {
+            RenamePlanStep::Direct(index) | RenamePlanStep::CaseOnly(index) | RenamePlanStep::Blocked(index) => {
                 let row = &rows[index];
                 // The app path's own last name: a POSIX volume's `a\b.txt` is one name on
                 // every host, where Windows' `Path` read it as `b.txt`.
@@ -305,6 +307,22 @@ mod tests {
         assert_eq!(moves, vec![(app_path!("/d/old").to_owned(), "new".to_string())]);
         left_out.sort_unstable();
         assert_eq!(left_out, vec![0, 1]);
+    }
+
+    /// Whichever order the rows came in, the swap stays out and the row onto it goes to the
+    /// move, where the name it wants is held.
+    #[test]
+    fn a_row_onto_a_swap_moves_while_the_swap_is_left_out() {
+        let onto_a = [row("1", "/d/c", "/d/a")];
+        let swap = [row("2", "/d/a", "/d/b"), row("3", "/d/b", "/d/a")];
+        for (rows, swapped) in [
+            ([&swap[..], &onto_a].concat(), [0, 1]),
+            ([&onto_a[..], &swap].concat(), [1, 2]),
+        ] {
+            let (moves, left_out) = move_order(&rows);
+            assert_eq!(moves, vec![(app_path!("/d/c").to_owned(), "a".to_string())]);
+            assert_eq!(left_out, swapped);
+        }
     }
 
     /// A POSIX volume's `\` is a name character on every host: the new name is the whole

@@ -64,7 +64,7 @@ pub(super) enum GroupProblem {
         name: String,
         rule: NameRule,
     },
-    /// Two files of a move or copy would land under one name, ignoring case and Unicode form.
+    /// Two files of a rename, move, or copy would land under one name, ignoring case and Unicode form.
     DuplicateLeaf {
         name: String,
     },

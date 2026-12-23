@@ -62,6 +62,7 @@ pub(super) async fn bulk_rename_remote(
             RenamePlanStep::Cycle(indices) => {
                 rename_remote_cycle(&on, rows, &indices, &mut outcomes).await;
             }
+            RenamePlanStep::Blocked(index) => outcomes[index] = BulkRenameOutcome::Skipped,
         }
     }
     BulkRenameRun::settled(rows, outcomes, false, recorder)

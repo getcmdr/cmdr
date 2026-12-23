@@ -164,6 +164,32 @@ fn two_files_landing_as_one_name_refuse_even_by_case_or_unicode_form() {
     }
 }
 
+#[test]
+fn two_files_renamed_to_one_name_refuse_even_by_case_or_unicode_form() {
+    for (a, b) in [
+        ("a.pdf", "a.pdf"),
+        ("Invoice.pdf", "invoice.pdf"),
+        ("Caf\u{e9}.pdf", "Cafe\u{301}.pdf"),
+    ] {
+        let call = json!({ "groups": [{
+            "verb": "rename",
+            "parent": DOWNLOADS,
+            "sourceVolumeId": "root",
+            "displayName": "x",
+            "renames": [
+                { "path": format!("{DOWNLOADS}/a.pdf"), "newName": "b.pdf" },
+                { "path": format!("{DOWNLOADS}/b.pdf"), "newName": a },
+                { "path": format!("{DOWNLOADS}/c.pdf"), "newName": b },
+            ],
+        }] });
+        assert_eq!(
+            problem_of(&call, &local_facts()),
+            GroupProblem::DuplicateLeaf { name: b.to_string() },
+            "{a} / {b}"
+        );
+    }
+}
+
 /// Two files keeping one shared original name pass the shape checks, then refuse at the start
 /// of a both-local route (the native engines). The proposal asks the engine's own rule and
 /// refuses the whole call there; a remote route takes them, and named apart they land apart

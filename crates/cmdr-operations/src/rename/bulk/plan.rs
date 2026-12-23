@@ -64,12 +64,16 @@ pub(super) enum RenamePlanStep {
     Direct(usize),
     Cycle(Vec<usize>),
     CaseOnly(usize),
+    /// Wants a name a row of a cycle takes (or the name of a row that does), so
+    /// that name is never free for it: the row keeps its own.
+    Blocked(usize),
 }
 
-/// Orders active rows without filesystem access. The rename graph is
-/// functional after preflight: every source and destination has at most one
-/// owner. Removing rows whose destination is currently free peels all acyclic
-/// chains in execution order; the remaining components are cycles.
+/// Orders active rows without filesystem access. Removing rows whose
+/// destination is currently free peels all acyclic chains in execution order.
+/// Every row that remains then wants another remaining row's name, so following
+/// them from any row ends in a cycle. ❗ Not always one the row is part of: two
+/// rows can share a destination, and only one of them closes the cycle.
 pub(super) fn build_execution_plan(rows: &[BulkRenameRow], active: &[bool]) -> Vec<RenamePlanStep> {
     let mut remaining: HashSet<usize> = rows
         .iter()
@@ -109,27 +113,30 @@ pub(super) fn build_execution_plan(rows: &[BulkRenameRow], active: &[bool]) -> V
         }
     }
 
+    let source_to_index: HashMap<String, usize> = remaining
+        .iter()
+        .map(|index| (key(&rows[*index].source), *index))
+        .collect();
+    let mut blocked = Vec::new();
     while let Some(start) = remaining.iter().min().copied() {
-        let source_to_index: HashMap<String, usize> = remaining
-            .iter()
-            .map(|index| (key(&rows[*index].source), *index))
-            .collect();
-        let mut cycle = vec![start];
+        let mut walked = Vec::new();
         let mut current = start;
-        loop {
-            let destination = key(&rows[current].destination);
-            let next = source_to_index[&destination];
-            if next == start {
-                break;
-            }
-            cycle.push(next);
-            current = next;
+        while remaining.remove(&current) {
+            walked.push(current);
+            current = source_to_index[&key(&rows[current].destination)];
         }
-        for index in &cycle {
-            remaining.remove(index);
+        // Back on a row of this walk, the cycle starts there. On an earlier walk's, there's none.
+        let lead_in = walked
+            .iter()
+            .position(|index| *index == current)
+            .unwrap_or(walked.len());
+        let cycle = walked.split_off(lead_in);
+        if !cycle.is_empty() {
+            plan.push(RenamePlanStep::Cycle(cycle));
         }
-        plan.push(RenamePlanStep::Cycle(cycle));
+        blocked.extend(walked);
     }
+    plan.extend(blocked.into_iter().map(RenamePlanStep::Blocked));
     plan
 }
 
