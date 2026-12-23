@@ -45,7 +45,7 @@ keychain, mounts, and human-facing words stay in the app's `network/`.
   writes them BEFORE its dates.
 - **A delete takes its AppleDouble `._` sidecar** (`apple_double.rs`); ❌ never on a share without streams.
 - **A link is `is_link()`, ❌ never the `REPARSE_POINT` bit** (dedup and cloud files carry it; DETAILS § "Junctions and
-  symlinks"). Whether the server names links at all: `link_sense.rs`.
+  symlinks"); on Samba only `entry_kind` finds one (`link_sense.rs`).
 - **Path conversion matches whole COMPONENTS both ways** (`to_smb_path` / `to_display_path` join and strip
   `share_root`), on the app path's `/`-text, ❌ never `std::path` (DETAILS § Decisions). ❌ Build a volume through
   `MountAnchor`, never a bare mount path (ERR-48RZX: it addresses the share's top).

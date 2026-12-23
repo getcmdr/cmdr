@@ -88,16 +88,19 @@ async fn smb_integration_samba_lists_a_symlink_as_its_target() {
 
 /// What a delete walk asks of every folder it lists before descending it,
 /// because the listing can't tell a link from a folder (the cell above, #613):
-/// `entry_kind` names the link, the real folder, and the file, each in ONE
-/// frame, the cost the walk pays per folder. Five sub-ops: CREATE, three
-/// QUERY_INFOs (the last the reparse tag), CLOSE.
+/// `entry_kind` names the link, the real folder, and the file, each in two
+/// frames that go out together: a stat (CREATE, three QUERY_INFOs, the last the
+/// reparse tag, CLOSE), and the folder's own first two rows (CREATE,
+/// QUERY_DIRECTORY, CLOSE), which say where it really sits.
 #[tokio::test]
 #[ignore = "Requires Docker SMB containers (./apps/desktop/test/smb-servers/start.sh)"]
-async fn smb_integration_entry_kind_names_a_listed_folder_link_in_one_frame() {
+async fn smb_integration_entry_kind_names_a_listed_folder_link_without_a_wait() {
     let vol = make_counting_volume().await;
     let dir = test_dir_name();
     ensure_clean(&vol, &dir).await;
     seed_links(&vol, &dir).await;
+    // The folder they sit in is asked about first, as a walk does: its id is known from there on.
+    vol.entry_kind(&app_at(vol.root(), &dir)).await.unwrap();
 
     for (name, kind) in [
         ("dirlink", EntryKind::Symlink),
@@ -115,8 +118,8 @@ async fn smb_integration_entry_kind_names_a_listed_folder_link_in_one_frame() {
         let (requests_after, frames_after) = request_counts(&vol).await;
         assert_eq!(
             (frames_after - frames_before, requests_after - requests_before),
-            (1, 5),
-            "{name}: one compound stat, nothing following the link"
+            (2, 8),
+            "{name}: a stat and where it sits, nothing following the link"
         );
     }
 
@@ -126,11 +129,11 @@ async fn smb_integration_entry_kind_names_a_listed_folder_link_in_one_frame() {
     ensure_clean(&vol, &dir).await;
 }
 
-/// What an operation asks before it removes a folder (#2298): this server can say, and asking
-/// costs a folder's question nothing extra on it afterwards.
+/// What an operation asks before it removes a folder (#2298): this server can say, and it's asked
+/// once.
 #[tokio::test]
 #[ignore = "Requires Docker SMB containers (./apps/desktop/test/smb-servers/start.sh)"]
-async fn smb_integration_a_current_samba_tells_links_apart_at_no_extra_cost() {
+async fn smb_integration_a_current_samba_is_asked_once_whether_it_tells_links_apart() {
     let vol = make_counting_volume().await;
     let dir = test_dir_name();
     ensure_clean(&vol, &dir).await;
@@ -140,14 +143,6 @@ async fn smb_integration_a_current_samba_tells_links_apart_at_no_extra_cost() {
     let before = request_counts(&vol).await;
     assert!(vol.tells_links_apart().await.unwrap());
     assert_eq!(request_counts(&vol).await, before, "a server is asked once per volume");
-
-    for (name, kind) in [("dirlink", EntryKind::Symlink), ("target", EntryKind::Directory)] {
-        let (_, frames_before) = request_counts(&vol).await;
-        let asked = vol.entry_kind(&app_at(vol.root(), &format!("{dir}/{name}"))).await;
-        assert_eq!(asked.unwrap(), kind, "{name}");
-        let (_, frames_after) = request_counts(&vol).await;
-        assert_eq!(frames_after - frames_before, 1, "{name}: still one frame");
-    }
 
     for link in ["dirlink", "filelink"] {
         vol.delete(&app_at(vol.root(), &format!("{dir}/{link}"))).await.unwrap();
