@@ -58,6 +58,19 @@ pub(crate) enum Refusal {
         reason = "only the Windows PAC runner refuses; its rules are pure and tested everywhere"
     )]
     UnreadPac,
+    /// The proxy's address makes no URL (`999.1.1.1:8080`), so there's no proxy to hand reqwest.
+    UnreadableProxy,
+}
+
+impl Refusal {
+    /// The reason, for the log.
+    fn reason(self) -> &'static str {
+        match self {
+            Refusal::DroppedVersionedSocks => "the PAC names a SOCKS proxy, and Cmdr couldn't run it",
+            Refusal::UnreadPac => "Cmdr couldn't read the PAC to check it for one",
+            Refusal::UnreadableProxy => "the proxy's address makes no URL",
+        }
+    }
 }
 
 /// The proxy URL a [`Route::Refused`] hands reqwest: port 0 on loopback, which no server can

@@ -45,6 +45,8 @@ doesn't change.
   for the version and DNS choice.
 - `kCFProxyTypeAutoConfigurationURL` / `…JavaScript` → the PAC's own list for this URL, walked the same way (a PAC
   answer never names another PAC). A PAC that can't run moves on to the next entry.
+- A proxy whose address makes no URL (`999.1.1.1`) → `Route::Refused`, since reqwest would read it as "no proxy" and go
+  direct. The same on Windows. An env var's is left to reqwest, as its own reader would.
 - FTP, or an entry missing its host → skipped, logged at debug; the next entry decides.
 
 Credentials are percent-encoded byte by byte, never `form_urlencoded`: hyper-util percent-decodes a proxy URL's

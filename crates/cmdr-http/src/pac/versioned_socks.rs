@@ -69,10 +69,7 @@ fn refuse(why: Refusal) -> Vec<Entry> {
     log::warn!(
         target: "cmdr_http",
         "refusing this connection rather than going direct, since this Windows build drops SOCKS5 and SOCKS4 proxies from a PAC's answer: {}",
-        match why {
-            Refusal::DroppedVersionedSocks => "the PAC names a SOCKS proxy, and Cmdr couldn't run it",
-            Refusal::UnreadPac => "Cmdr couldn't read the PAC to check it for one",
-        }
+        why.reason()
     );
     vec![Entry::Refused(why)]
 }
