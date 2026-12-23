@@ -25,13 +25,14 @@ describe('enterMenuHighlight', () => {
 
 describe('enterMenuAnchor', () => {
   it('falls back to the origin when there is no pane element', () => {
-    expect(enterMenuAnchor(null)).toEqual({ x: 0, y: 0 })
+    expect(enterMenuAnchor(null)).toEqual({ left: 0, top: 0, right: 0, bottom: 0 })
   })
 
-  it('anchors just below the left edge of the cursor row', () => {
-    const row = { getBoundingClientRect: () => ({ left: 100, bottom: 40 }) }
+  // The whole height: a menu that opens above has to end at the row's top, not cover the row (#2178).
+  it('anchors on the cursor row, top to bottom, a bit in from its left edge', () => {
+    const row = { getBoundingClientRect: () => ({ left: 100, top: 20, right: 500, bottom: 40 }) }
     const paneEl = { querySelector: () => row } as unknown as HTMLElement
-    expect(enterMenuAnchor(paneEl)).toEqual({ x: 116, y: 40 })
+    expect(enterMenuAnchor(paneEl)).toEqual({ left: 116, top: 20, right: 500, bottom: 40 })
   })
 
   // `aria-selected` on a file row means MARKED, so a marked row above the cursor must not
@@ -42,9 +43,9 @@ describe('enterMenuAnchor', () => {
       <div class="file-entry" role="option" aria-selected="true">marked.txt</div>
       <div class="file-entry is-under-cursor" role="option" aria-selected="false">cursor.zip</div>`
     const [marked, cursor] = paneEl.querySelectorAll('.file-entry')
-    marked.getBoundingClientRect = () => ({ left: 0, bottom: 20 }) as DOMRect
-    cursor.getBoundingClientRect = () => ({ left: 0, bottom: 40 }) as DOMRect
-    expect(enterMenuAnchor(paneEl)).toEqual({ x: 16, y: 40 })
+    marked.getBoundingClientRect = () => ({ left: 0, top: 0, right: 400, bottom: 20 }) as DOMRect
+    cursor.getBoundingClientRect = () => ({ left: 0, top: 20, right: 400, bottom: 40 }) as DOMRect
+    expect(enterMenuAnchor(paneEl)).toEqual({ left: 16, top: 20, right: 400, bottom: 40 })
   })
 
   it('falls back to the pane center when no cursor row is found', () => {
@@ -52,6 +53,6 @@ describe('enterMenuAnchor', () => {
       querySelector: () => null,
       getBoundingClientRect: () => ({ left: 10, top: 20, width: 200, height: 100 }),
     } as unknown as HTMLElement
-    expect(enterMenuAnchor(paneEl)).toEqual({ x: 110, y: 70 })
+    expect(enterMenuAnchor(paneEl)).toEqual({ left: 110, top: 70, right: 110, bottom: 70 })
   })
 })

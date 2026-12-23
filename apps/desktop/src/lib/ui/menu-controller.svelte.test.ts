@@ -102,6 +102,13 @@ describe('open and close', () => {
     expect(menu.anchor).toEqual({ kind: 'point', x: 40, y: 80 })
   })
 
+  it('opens off a rect for a caller whose anchor is an area, not an element', () => {
+    const menu = build()
+    const rect = { left: 40, top: 60, right: 200, bottom: 80 }
+    menu.openOffRect(rect)
+    expect(menu.anchor).toEqual({ kind: 'rect', rect })
+  })
+
   it('highlights the first navigable row on open', () => {
     const menu = build()
     menu.openUnder(anchorEl())
