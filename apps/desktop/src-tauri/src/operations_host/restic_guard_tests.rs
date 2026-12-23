@@ -215,6 +215,7 @@ async fn a_bulk_rename_and_a_rename_as_move_in_the_view_refuse() {
             id.clone(),
             vec![row],
             Initiator::Agent,
+            None,
         )
         .await;
     assert!(

@@ -6,7 +6,11 @@
 //! - **Order**: the executor's own dependency order (`plan.rs`), so a chain
 //!   `a → b, b → c` moves `b` out of the way first.
 //! - **Conflicts skip**: a name something outside the batch holds keeps its
-//!   owner, the executor's answer too.
+//!   owner, the executor's answer too. ❗ A FOLDER never merges into one that took its
+//!   new name, whoever started the batch (`FolderClash::Skip`): undo couldn't separate
+//!   the two, so it stays where it is, named in the skip list.
+//! - **An agent's own answers ride along** (`StartAnswers`), so its batch never waits
+//!   for a person.
 //! - ❗ **A cycle stays where it is**: `a ↔ b` would need a temporary name, and
 //!   a move onto a FOLDER that's still there merges into it. Its rows are left
 //!   out, ❌ never moved onto each other, and counted in
@@ -23,9 +27,12 @@ use super::{BulkRenameRow, RenameStartError};
 use crate::event_sinks::OperationEventSink;
 use crate::routed_writes::{first_routed, routed_transfer_refusal};
 use crate::source_binding::ExpectedSources;
+use crate::target_names::FolderClash;
 use crate::transfer::volume::label_of;
 use crate::transfer::volume::{PathRole, unregistered_volume_error};
-use crate::types::{ConflictResolution, HomeFolderAction, ReadOnlySide, VolumeCopyConfig, WriteOperationStartResult};
+use crate::types::{
+    ConflictResolution, HomeFolderAction, ReadOnlySide, StartAnswers, VolumeCopyConfig, WriteOperationStartResult,
+};
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::{RenameWork, Volume};
 use cmdr_operation_log::types::Initiator;
@@ -51,12 +58,17 @@ impl crate::Operations {
     /// store's folder or big file, `Volume::rename_work`), the whole batch runs as
     /// one background move with the new names. The production entry
     /// for Ask Cmdr's approved renames and the bulk-rename command.
+    ///
+    /// `answers` are the ones a start with nobody to ask carries (an agent's tool), for the
+    /// move: the batch executor asks nothing, so it has no use for them. `None` is a batch a
+    /// person started or approved in the app.
     pub async fn start_renames(
         &self,
         events: Arc<dyn OperationEventSink>,
         volume_id: String,
         rows: Vec<BulkRenameRow>,
         initiator: Initiator,
+        answers: Option<StartAnswers>,
     ) -> Result<RenamesStarted, RenameStartError> {
         // `x/link/` names the link, ❌ never its target (`wire_paths.rs`): a typed row read
         // from text has no trailing `/`, and a row-spelled value's goes here.
@@ -99,7 +111,7 @@ impl crate::Operations {
             };
             if any_rename_copies(volume.as_ref(), &rows).await {
                 return self
-                    .start_batch_as_move(events, volume_id, volume.as_ref(), rows, initiator)
+                    .start_batch_as_move(events, volume_id, volume.as_ref(), rows, initiator, answers)
                     .await;
             }
         }
@@ -137,6 +149,7 @@ impl crate::Operations {
         volume: &dyn Volume,
         rows: Vec<BulkRenameRow>,
         initiator: Initiator,
+        answers: Option<StartAnswers>,
     ) -> Result<RenamesStarted, RenameStartError> {
         if rows
             .iter()
@@ -169,14 +182,17 @@ impl crate::Operations {
         let config = VolumeCopyConfig {
             // A name something outside the batch holds keeps its owner.
             conflict_resolution: ConflictResolution::Skip,
+            answers,
             ..VolumeCopyConfig::default()
         };
-        self.start_rename_by_move(
+        self.start_renames_by_move(
             events,
             volume_id,
             renames,
             parent.wire().into_owned(),
             config,
+            // Skip covers files; a folder would merge into one that took its new name since.
+            FolderClash::Skip,
             initiator,
             Some(expected),
         )

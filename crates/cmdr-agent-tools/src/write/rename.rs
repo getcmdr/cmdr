@@ -23,7 +23,8 @@ use std::collections::HashSet;
 use cmdr_fs::app_path::{AppPathBuf, PathArithmetic};
 use cmdr_fs::name_fold::fold_name;
 use cmdr_operations::{
-    BulkRenameRow, ConflictResolution, MutationError, PlannedWrite, RenameStartError, RenameTarget, Reversibility,
+    BulkRenameRow, ClashAnswer, ConflictResolution, MutationError, PlannedWrite, RenameStartError, RenameTarget,
+    Reversibility,
 };
 use schemars::JsonSchema;
 use serde::Deserialize;
@@ -35,8 +36,8 @@ use super::intent::{ReversibilityView, plan as plan_reversibility};
 use super::place::{PlacedMiss, Side, app_path, leaf_of};
 use super::start_from::require_undoable_or_agreed;
 use super::transfer::{
-    Planned, Seams, fingerprint, held_to_the_yes, hold_sources, intent_to_run, is_folder, is_taken, place_the_sources,
-    seams_over,
+    Planned, Seams, answers_for, fingerprint, held_to_the_yes, hold_sources, intent_to_run, is_folder, is_taken,
+    place_the_sources, seams_over,
 };
 use super::transfer_refusal::{SourceState, TransferRefusal};
 use crate::ctx::{CallCtx, Caution, ToolAnswer, ToolFailure, WriteIntent};
@@ -376,8 +377,11 @@ async fn start(host: &Host, call: &CallCtx, request: &RenameRequest) -> Result<R
         .host()
         .operation_sink()
         .ok_or(Failure::Unavailable("operationSink"))?;
+    // Where the batch runs as a move (a rename that copies), nobody is there to ask: it answers
+    // as an agent's move does. A taken name keeps its owner, the batch executor's rule too.
+    let answers = answers_for(ClashAnswer::Skip, &intent, call.agreed().is_some());
     let started = engine
-        .start_renames(sink, volume_id, rows, call.initiator)
+        .start_renames(sink, volume_id, rows, call.initiator, Some(answers))
         .await
         .map_err(|error| match error {
             RenameStartError::Engine { error } => {

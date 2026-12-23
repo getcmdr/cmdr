@@ -661,13 +661,14 @@ question (`refuse_unasked_ground`), `hold_sources` (the sources as planned, for 
   first passes `gate::check_agent_name` (`validate_plain_leaf` plus no `\` and no byte-escape code point:
   `nameNotPlain`), which keeps the gate's path really `folder/name`. Case-only renames and chains/swaps inside one call
   are allowed (the engine's batch executor orders them); a name something else holds is `alreadyExists`, two rows onto
-  one name too. ❌ Never `force`. One row runs `rename_managed_as` (instant, `renamed`), several `start_renames`. The
-  new names ride `WriteIntent::new_names`, so the question lists old and new (`PathWriteItem::new_name`) and the start
-  renames to exactly them. A FOLDER's new name also asks about the ground ABOVE it (`gated`: `cautions_under` on the
-  landing, the anchored rules' `lies_above`): `~/.config/fsh` renamed to `fish` plants what's in `conf.d` where the
-  shell runs it, and no rule on the new path alone sees that. It's a `LandsInProtected` caution, so a person's yes
-  covers exactly it and direct mode refuses `needsPerson`. Over-asks for any folder renamed to a name an anchor passes
-  through (`Library`).
+  one name too. ❌ Never `force`. One row runs `rename_managed_as` (instant, `renamed`), several `start_renames` with
+  the answers an agent's move starts with (`transfer::answers_for`), for where the batch runs as a move. The new names
+  ride `WriteIntent::new_names`, so the question lists old and new (`PathWriteItem::new_name`) and the start renames to
+  exactly them. A FOLDER's new name also asks about the ground ABOVE it (`gated`: `cautions_under` on the landing, the
+  anchored rules' `lies_above`): `~/.config/fsh` renamed to `fish` plants what's in `conf.d` where the shell runs it,
+  and no rule on the new path alone sees that. It's a `LandsInProtected` caution, so a person's yes covers exactly it
+  and direct mode refuses `needsPerson`. Over-asks for any folder renamed to a name an anchor passes through
+  (`Library`).
 - **A compress reads in place and writes one new file.** Sources pass `check_sources`; entries inside a folder are the
   engine's leave-out (`sits_in`), so the archive never carries a `.ssh` or `.env` (counted `protected` in
   `operation_status`' `leftOut`). `destination` is the archive's own path (`.zip` or `.7z`; `format` adds the ending to

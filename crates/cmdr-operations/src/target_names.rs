@@ -24,7 +24,24 @@ use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf};
 // DEFAULT-OK: an empty map is the ordinary transfer, every source keeping its
 // own name.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub(crate) struct TargetNames(HashMap<AppPathBuf, String>);
+pub(crate) struct TargetNames {
+    names: HashMap<AppPathBuf, String>,
+    folder_clash: FolderClash,
+}
+
+/// What a renamed FOLDER does when a folder already has its new name. Rides the names, so it
+/// can only reach a move that has them, and changes nothing else about how that move answers
+/// (links, protected entries, Locked items): that's `types::StartAnswers`' to say.
+// DEFAULT-OK: a move merges, as every move without a rule of its own does.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) enum FolderClash {
+    /// They merge, as a person's move does (a single rename from the dialog).
+    #[default]
+    Merge,
+    /// The folder stays where it is, in the skip list as the clash it is: a batch rename,
+    /// whoever started it (`rename/bulk/by_move.rs`). Undo couldn't tell a merge's halves apart.
+    Skip,
+}
 
 /// A target name that isn't one plain name (empty, `.`, `..`, holding a `/`
 /// or a NUL).
@@ -41,16 +58,30 @@ impl TargetNames {
             }
             names.insert(source, name);
         }
-        Ok(Self(names))
+        Ok(Self {
+            names,
+            folder_clash: FolderClash::default(),
+        })
+    }
+
+    /// The same names, a folder that meets a folder under its new one answered by `rule`.
+    pub(crate) fn on_folder_clash(mut self, rule: FolderClash) -> Self {
+        self.folder_clash = rule;
+        self
+    }
+
+    /// Whether a folder that meets a folder under its new name stays where it is.
+    pub(crate) fn skips_folder_merges(&self) -> bool {
+        self.folder_clash == FolderClash::Skip
     }
 
     /// The target name `source` was given, `None` when it keeps its own.
     pub(crate) fn chosen_for(&self, source: &AppPath) -> Option<&str> {
-        self.0.get(source).map(String::as_str)
+        self.names.get(source).map(String::as_str)
     }
 
     pub(crate) fn is_empty(&self) -> bool {
-        self.0.is_empty()
+        self.names.is_empty()
     }
 }
 

@@ -28,7 +28,7 @@ use super::host;
 use super::leaf_validation::{refuse_per_source_leaves_here, validate_transfer_leaves, validate_transfer_leaves_at};
 use super::routed_writes::{first_routed, routed_transfer_refusal};
 use super::source_binding::ExpectedSources;
-use super::target_names::{NotAName, TargetNames};
+use super::target_names::{FolderClash, NotAName, TargetNames};
 use super::transfer::volume::{PathRole, failed_path_text, native_roots, on_local_root, unregistered_volume_error};
 use super::types::{
     CompressEncryption, CompressSettings, HomeFolderAction, ReadOnlySide, VolumeCopyConfig, WriteOperationError,
@@ -723,6 +723,36 @@ impl crate::Operations {
         initiator: Initiator,
         expected_sources: Option<ExpectedSources>,
     ) -> Result<WriteOperationStartResult, WriteOperationError> {
+        self.start_renames_by_move(
+            events,
+            volume_id,
+            renames,
+            dest_path,
+            config,
+            FolderClash::Merge,
+            initiator,
+            expected_sources,
+        )
+        .await
+    }
+
+    /// [`Self::start_rename_by_move`], saying what a folder does when a folder already has its
+    /// new name: a batch keeps the two apart (`rename/bulk/by_move.rs`).
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "`start_rename_by_move`'s arguments plus the folder rule"
+    )]
+    pub(crate) async fn start_renames_by_move(
+        &self,
+        events: Arc<dyn OperationEventSink>,
+        volume_id: String,
+        renames: Vec<(AppPathBuf, String)>,
+        dest_path: String,
+        config: VolumeCopyConfig,
+        folder_clash: FolderClash,
+        initiator: Initiator,
+        expected_sources: Option<ExpectedSources>,
+    ) -> Result<WriteOperationStartResult, WriteOperationError> {
         let (typed_sources, names): (Vec<AppPathBuf>, Vec<String>) = renames.into_iter().unzip();
         let dest_path = text_without_trailing_separators(dest_path);
         // Keyed by the source as the drivers carry it (`start_key`: `x/link/` names the
@@ -739,7 +769,8 @@ impl crate::Operations {
         .map_err(|NotAName(name)| WriteOperationError::InvalidName {
             path: name,
             message: "a new name is one name, not a path".into(),
-        })?;
+        })?
+        .on_folder_clash(folder_clash);
         // Never the person's own home folder, nor a folder holding it (`home_folder.rs`).
         if let Some(refusal) = self.home_folder_guard(&volume_id, &typed_sources, HomeFolderAction::Rename) {
             return Err(refusal);

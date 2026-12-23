@@ -117,6 +117,7 @@ async fn a_bulk_rename_of_the_worktrees_row_refuses() {
             "root".to_string(),
             rows,
             Initiator::User,
+            None,
         )
         .await;
 

@@ -534,22 +534,12 @@ async fn a_batch_where_a_rename_copies_runs_as_one_move() {
     volume.create_file(app_path!("/a/note.txt"), b"n").await.unwrap();
     let mut rows = Vec::new();
     for (id, from, to) in [("1", "/a/foo", "/a/bar"), ("2", "/a/note.txt", "/a/memo.txt")] {
-        rows.push(BulkRenameRow {
-            row_id: id.to_string(),
-            source: crate::testing::app_path_of(Path::new(from)),
-            destination: crate::testing::app_path_of(Path::new(to)),
-            expected_fingerprint: crate::SourceFingerprint::capture_remote(
-                volume.as_ref(),
-                &crate::testing::app_path_of(Path::new(from)),
-            )
-            .await
-            .expect("a fingerprint"),
-        });
+        rows.push(remote_row(volume.as_ref(), id, from, to).await);
     }
     let events = Arc::new(CollectorEventSink::new());
 
     let started = engine
-        .start_renames(events.clone(), volume_id, rows, Initiator::Agent)
+        .start_renames(events.clone(), volume_id, rows, Initiator::Agent, None)
         .await
         .expect("the batch starts");
 
@@ -574,6 +564,101 @@ async fn a_batch_where_a_rename_copies_runs_as_one_move() {
     assert!(!volume.exists(app_path!("/a/note.txt")).await);
 }
 
+/// ❗ A folder that takes one of a batch's new names after the batch was checked is never
+/// merged into, whoever started it: both folders stay as they were (undo couldn't tell a
+/// merge's halves apart), the rest of the batch runs, and the skip list names the one that
+/// stayed (#2252).
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_batch_as_a_move_never_merges_a_folder_into_one_that_took_its_name() {
+    use crate::event_sinks::CollectorEventSink;
+    use crate::types::{DestinationEntry, SkipCause, StartAnswers};
+    use cmdr_fs::ignore_poison::IgnorePoison;
+
+    for (label, initiator, answers) in [
+        ("agent", Initiator::Agent, Some(StartAnswers::skipping_clashes())),
+        ("agent-unanswered", Initiator::Agent, None),
+        ("user", Initiator::User, None),
+    ] {
+        let engine = TestOperations::new();
+        let (volume_id, volume) = copying_store(&engine, &format!("copy-batch-clash-{label}"), 2).await;
+        volume.create_file(app_path!("/a/note.txt"), b"n").await.unwrap();
+        let mut rows = Vec::new();
+        for (id, from, to) in [("1", "/a/foo", "/a/bar"), ("2", "/a/note.txt", "/a/memo.txt")] {
+            rows.push(remote_row(volume.as_ref(), id, from, to).await);
+        }
+        // The race: something else makes the new name after the check.
+        volume.create_directory(app_path!("/a/bar")).await.unwrap();
+        volume
+            .create_file(app_path!("/a/bar/theirs.txt"), b"theirs")
+            .await
+            .unwrap();
+        let events = Arc::new(CollectorEventSink::new());
+
+        engine
+            .start_renames(events.clone(), volume_id, rows, initiator, answers)
+            .await
+            .expect("the batch starts");
+        cmdr_fs::testing::wait_until_async(std::time::Duration::from_secs(10), "the move to settle", || {
+            !events.settled.lock_ignore_poison().is_empty()
+        })
+        .await;
+
+        assert!(
+            events.errors.lock_ignore_poison().is_empty(),
+            "{label}: {:?}",
+            events.errors.lock_ignore_poison()
+        );
+        assert_eq!(
+            names_in(volume.as_ref(), "/a/foo").await,
+            ["f000.txt", "f001.txt"],
+            "{label}"
+        );
+        assert_eq!(names_in(volume.as_ref(), "/a/bar").await, ["theirs.txt"], "{label}");
+        assert!(volume.exists(app_path!("/a/memo.txt")).await, "{label}: the rest runs");
+        let settled = events.settled.lock_ignore_poison();
+        let skipped = settled[0].skipped.as_ref().expect("a move keeps a skip list");
+        assert_eq!(skipped.total, 1, "{label}: {skipped:?}");
+        assert_eq!(skipped.items[0].path, "/a/foo", "{label}");
+        assert!(
+            matches!(
+                skipped.items[0].reason,
+                SkipCause::Conflict {
+                    destination: DestinationEntry::Folder,
+                    ..
+                }
+            ),
+            "{label}: {skipped:?}"
+        );
+    }
+}
+
+/// A reviewed row on a volume, bound to what `from` is right now.
+async fn remote_row(volume: &dyn Volume, id: &str, from: &str, to: &str) -> BulkRenameRow {
+    let source = crate::testing::app_path_of(Path::new(from));
+    BulkRenameRow {
+        row_id: id.to_string(),
+        expected_fingerprint: crate::SourceFingerprint::capture_remote(volume, &source)
+            .await
+            .expect("a fingerprint"),
+        source,
+        destination: crate::testing::app_path_of(Path::new(to)),
+    }
+}
+
+/// The names in `folder`, sorted.
+async fn names_in(volume: &dyn Volume, folder: &str) -> Vec<String> {
+    let folder = AppPath::from_normalized(folder).expect("canonical");
+    let mut names: Vec<String> = volume
+        .list_directory(folder, None)
+        .await
+        .expect("the folder lists")
+        .into_iter()
+        .map(|entry| entry.name.wire().into_owned())
+        .collect();
+    names.sort_unstable();
+    names
+}
+
 /// A swap in a batch that runs as a move stays where it is, and the start
 /// result says how many renames that left out, for the batch's result line.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -590,21 +675,17 @@ async fn a_batch_as_a_move_reports_the_swaps_it_left_out() {
         ("2", "/a/bar", "/a/foo"),
         ("3", "/a/note.txt", "/a/memo.txt"),
     ] {
-        rows.push(BulkRenameRow {
-            row_id: id.to_string(),
-            source: crate::testing::app_path_of(Path::new(from)),
-            destination: crate::testing::app_path_of(Path::new(to)),
-            expected_fingerprint: crate::SourceFingerprint::capture_remote(
-                volume.as_ref(),
-                &crate::testing::app_path_of(Path::new(from)),
-            )
-            .await
-            .expect("a fingerprint"),
-        });
+        rows.push(remote_row(volume.as_ref(), id, from, to).await);
     }
 
     let started = engine
-        .start_renames(Arc::new(CollectorEventSink::new()), volume_id, rows, Initiator::Agent)
+        .start_renames(
+            Arc::new(CollectorEventSink::new()),
+            volume_id,
+            rows,
+            Initiator::Agent,
+            None,
+        )
         .await
         .expect("the batch starts");
 
@@ -636,6 +717,7 @@ async fn a_batch_the_executor_runs_leaves_no_swap_out() {
             "root".to_string(),
             rows,
             Initiator::Agent,
+            None,
         )
         .await
         .expect("the batch starts");

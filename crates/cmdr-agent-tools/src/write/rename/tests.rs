@@ -648,3 +648,86 @@ async fn cmdr_s_own_data_is_refused_even_with_a_yes() {
     assert_eq!(token, "holdsCmdrData");
     assert!(rig.root.join("u/holdscmdr/journal.db").exists());
 }
+
+// ============================================================================
+// A batch that runs as a move (a volume whose renames copy, like S3)
+// ============================================================================
+
+/// Such a batch starts with an agent's answers, as `move_items` does: a credentials folder inside
+/// a renamed one stays behind, named in the skip list, since nobody agreed to it. ❌ Never the
+/// person's move it used to start, which carried it along and could stop to ask.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_batch_that_runs_as_a_move_answers_for_the_agent() {
+    use std::sync::Arc;
+
+    use cmdr_fs::app_path::AppPath;
+    use cmdr_fs::volume::{InMemoryVolume, Volume};
+    use cmdr_operations::SkipCause;
+    use cmdr_operations::testing::{CollectorEventSink, TestOperations};
+
+    use crate::host::ContentGate;
+    use crate::host::leave_out_hook;
+    use crate::write::host_tests::{FsGate, local_fact, write_host_gated};
+
+    let at = |path: &str| AppPath::from_normalized(path).expect("canonical").to_owned();
+    let sink = Arc::new(CollectorEventSink::new());
+    let factory_sink = sink.clone();
+    let gate = Arc::new(FsGate::default());
+    let hook = leave_out_hook(gate.clone() as Arc<dyn ContentGate>);
+    let engine = TestOperations::with(|builder| {
+        builder
+            .operation_sinks(Box::new(move || factory_sink.clone() as Arc<dyn OperationEventSink>))
+            .protected_entries(hook)
+    });
+    let bucket = Arc::new(
+        InMemoryVolume::new("bucket")
+            .with_whole_publish()
+            .with_renames_by_copy()
+            .with_space_info(10_000_000, 10_000_000),
+    );
+    for folder in ["/docs", "/docs/old", "/docs/old/.ssh"] {
+        bucket.create_directory(&at(folder)).await.expect("seed");
+    }
+    for file in ["/docs/old/a.txt", "/docs/old/.ssh/id_rsa", "/docs/note.txt"] {
+        bucket.create_file(&at(file), b"x").await.expect("seed");
+    }
+    engine
+        .volumes()
+        .register("bucket", Arc::clone(&bucket) as Arc<dyn Volume>);
+    let host = write_host_gated(
+        &engine,
+        vec![local_fact("bucket", "/", true)],
+        None,
+        Some(gate as Arc<dyn ContentGate>),
+    );
+
+    let answer = rename_items(
+        &host,
+        &agent_call(),
+        &json!({
+            "volumeId": "bucket",
+            "renames": [
+                { "path": "/docs/old", "newName": "new" },
+                { "path": "/docs/note.txt", "newName": "memo.txt" },
+            ],
+        }),
+    )
+    .await
+    .expect("it starts");
+    assert_eq!(answer["started"], "rename");
+    wait_until_async(WAIT, "the renames to settle", || {
+        !sink.settled.lock().expect("no poison").is_empty()
+    })
+    .await;
+
+    for landed in ["/docs/new/a.txt", "/docs/memo.txt", "/docs/old/.ssh/id_rsa"] {
+        assert!(bucket.exists(&at(landed)).await, "{landed}");
+    }
+    assert!(!bucket.exists(&at("/docs/new/.ssh")).await, "the credentials stay");
+    let settled = sink.settled.lock().expect("no poison");
+    let skipped = settled[0].skipped.as_ref().expect("a skip list");
+    assert!(
+        skipped.items.iter().any(|item| item.reason == SkipCause::Protected),
+        "{skipped:?}"
+    );
+}

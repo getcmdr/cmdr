@@ -1371,10 +1371,16 @@ one delete per object, which needs a scan, byte progress, pause, cancel, conflic
   time; free on a volume that renames in one call), and a batch with any copying row runs as ONE move with the new names
   (`rename/bulk/by_move.rs`): the executor's dependency order (a chain moves its last link first), conflicts skipped (a
   name something outside the batch holds keeps its owner, the executor's answer too), the sources bound to their
-  preflight fingerprints. ❗ A swap (`a ↔ b`) is left out: it would need a temporary name, and a move onto a FOLDER
-  that's still there merges into it. `RenamesStarted::swaps_left_out` counts its rows; the review's apply
-  (`apply_bulk_rename`) hands the count to the thread's result line ("Skipped 2 renames that swap names…"), while an
-  approval through the suggested-ops bridge only logs it. An all-one-call batch keeps the executor.
+  preflight fingerprints. ❗ Skip alone covers files: a folder would still merge into one that took its new name since
+  the check, and undo couldn't separate the two. So the batch's names carry `target_names::FolderClash::Skip`, whoever
+  started it: that folder stays where it is, in the skip list. It's carried by itself, ❌ not as a `StartAnswers` for a
+  person's batch, which would also change how links, protected files, and Locked items are answered. An agent's tool
+  passes its own `StartAnswers` to `start_renames`, so its batch never waits for a person; a review approved in the app
+  passes none. A single rename (`start_rename_by_move`) keeps its config's policy, and merges. ❗ A swap (`a ↔ b`) is
+  left out: it would need a temporary name, and a move onto a FOLDER that's still there merges into it.
+  `RenamesStarted::swaps_left_out` counts its rows; the review's apply (`apply_bulk_rename`) hands the count to the
+  thread's result line ("Skipped 2 renames that swap names…"), while an approval through the suggested-ops bridge only
+  logs it. An all-one-call batch keeps the executor.
 - **A same-volume move** routes itself (`move_same.rs`), and so does the **operation log's undo**: a same-volume restore
   whose rename copies goes back through the staged per-file move (`rollback.rs`). So does one the kernel refuses as
   `EXDEV` (`OsErrorClass::CrossDevice`), unless forced: the local engine journals a move from a Mac's `/` onto a drive
@@ -1808,14 +1814,15 @@ M8a.
   typed on a drive that holds none.
 - **A folder meeting a folder, on a move, is skipped when the start's answers say so**
   (`StartAnswers::skips_folder_merges`, default true; ❌ never inferred from the answers existing, so a windowless
-  operation that isn't an agent's says false and merges as a person's does; `ReversibilityQuery` carries the same bit,
-  and `verdict_for` reads a person's Skip over a merge as `DirectoryMerge`. A person's move has no answers and merges as
-  it always did, pinned by `move_journal_tests.rs` and `rename_merge_tests.rs`). It's the clash it is: the skip list
-  names the source with a `folder` destination, the source stays, and nothing journals a merge. One check per engine,
-  where each used to merge: `same_fs.rs` (right after the rename refused), `transfer/volume/move_same.rs` (in the
-  transfer closure, so a folder born after the resolver's look skips too), `transfer/volume/move_cross.rs` (the same
-  closure check, only when both ends are one volume: a move whose renames copy, an object store's), and `cross_fs.rs`'
-  phase 3. The per-leaf move between two volumes still merges its folders' files (a copy's rows, rollbackable).
+  operation that isn't an agent's says false and merges as a person's does; a batch rename skips too, by a rule of its
+  own, § "Renames that run as moves"; `ReversibilityQuery` carries the same bit, and `verdict_for` reads a person's Skip
+  over a merge as `DirectoryMerge`. A person's move has no answers and merges as it always did, pinned by
+  `move_journal_tests.rs` and `rename_merge_tests.rs`). It's the clash it is: the skip list names the source with a
+  `folder` destination, the source stays, and nothing journals a merge. One check per engine, where each used to merge:
+  `same_fs.rs` (right after the rename refused), `transfer/volume/move_same.rs` (in the transfer closure, so a folder
+  born after the resolver's look skips too), `transfer/volume/move_cross.rs` (the same closure check, only when both
+  ends are one volume: a move whose renames copy, an object store's), and `cross_fs.rs`' phase 3. The per-leaf move
+  between two volumes still merges its folders' files (a copy's rows, rollbackable).
 - **`requires_rollbackable`** makes every act that would end the undo a refusal BEFORE it's made (invariant 9 of
   `docs/specs/agent-access-tools-plan.md`). Phase 3 of a staged move (`cross_fs.rs`) meets a clash born after the check:
   it leaves the source out (`leave_staged_source`: the staged copy goes, Phase 4 keeps the original) and TAKES BACK the

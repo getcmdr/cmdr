@@ -529,6 +529,7 @@ async fn a_batch_rename_or_a_rename_by_move_of_the_home_folder_refuses() {
             "root".into(),
             vec![row],
             Initiator::User,
+            None,
         )
         .await;
     assert!(

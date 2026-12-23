@@ -37,8 +37,8 @@ Each in full, with its why: DETAILS § "Must-knows, in full".
   without the twin a delete empties the target. A start's source list, the preview's, and the conflict check's first
   collapse repeats (`wire_paths::distinct_sources`). A native body's path TEXT leaves through `wire_paths::engine_text`,
   ❌ never `display()` (Windows `\`).
-- **An answered move skips a folder meeting a folder; a person's merges.** With `requires_rollbackable`, every
-  `note_not_rollbackable` site refuses BEFORE the act (DETAILS § "An agent's write").
+- **An answered move, and any batch rename, skips a folder meeting a folder; a person's move merges.** With
+  `requires_rollbackable`, every `note_not_rollbackable` site refuses BEFORE the act (DETAILS § "An agent's write").
 - **Emit through `OperationEventSink`**; `write-settled` fires once, AFTER the terminal event.
 - **EVERY local write lands via `overwrite::stage_and_land_file`**, its destination announced (`host::Announced`). ❌
   Only a `temp` leftover goes on sight.

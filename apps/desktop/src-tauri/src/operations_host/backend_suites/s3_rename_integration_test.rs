@@ -285,7 +285,7 @@ pub(super) async fn a_batch_with_a_folder_renames_as_one_move(target: &S3Target)
     let events = Arc::new(CollectorEventSink::new());
 
     let started = app_engine()
-        .start_renames(events.clone(), volume_id, rows, Initiator::Agent)
+        .start_renames(events.clone(), volume_id, rows, Initiator::Agent, None)
         .await
         .expect("the batch starts");
     assert_eq!(

@@ -86,7 +86,13 @@ async fn a_bulk_rename_under_dot_git_refuses() {
     let rows = vec![row(&drive, from, "/repo/.git/branches/main/b.txt").await];
 
     let result = engine
-        .start_renames(Arc::new(CollectorEventSink::new()), volume_id, rows, Initiator::Agent)
+        .start_renames(
+            Arc::new(CollectorEventSink::new()),
+            volume_id,
+            rows,
+            Initiator::Agent,
+            None,
+        )
         .await;
 
     assert!(
@@ -106,7 +112,13 @@ async fn a_bulk_rename_inside_an_archive_refuses() {
     let rows = vec![row(&drive, "/repo/bundle.zip/in.txt", "/repo/bundle.zip/out.txt").await];
 
     let result = engine
-        .start_renames(Arc::new(CollectorEventSink::new()), volume_id, rows, Initiator::Agent)
+        .start_renames(
+            Arc::new(CollectorEventSink::new()),
+            volume_id,
+            rows,
+            Initiator::Agent,
+            None,
+        )
         .await;
 
     assert!(matches!(&result, Err(RenameStartError::Engine { .. })), "{result:?}");
