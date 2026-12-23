@@ -8,7 +8,7 @@
 
 use std::time::Duration;
 
-use super::toggles::{an_indexed_drive, turn_off, turn_on};
+use super::toggles::{an_indexed_drive, indexed, turn_off, turn_on};
 use super::*;
 use crate::indexing::events::{ActivityPhase, IndexEvent, IndexEventKind};
 use crate::indexing::lifecycle::freshness::Freshness;
@@ -368,4 +368,28 @@ fn toggles_during_a_starting_rescan_still_end_with_a_walk() {
 
     gate.release();
     wait_for_a_finished_walk(&drive, scans + 2);
+}
+
+/// The same silence when the old walk ends badly: its drive left after the stop. A report
+/// that the scan broke off would name the drive by id, and that id can be a new index's.
+#[test]
+fn a_stopped_walk_whose_drive_left_reports_nothing_either() {
+    let drive = ColdDrive::new("cover-off-on-left-test");
+    drive.volumes.mount(
+        drive.tree.path(),
+        crate::indexing::host::volumes::MountIdentity::from_raw(0x0100_00B2),
+    );
+    let drive = indexed(drive);
+    let gate = hold_a_rescan_open(&drive);
+
+    turn_off(&drive);
+    let reported = drive.events.kinds_for(drive.volume_id).len();
+    drive.volumes.mark_unmounted(drive.tree.path());
+
+    gate.release();
+    cmdr_fs::testing::wait_until(LANDS_WITHIN, "the old walk to let the drive go", || {
+        !crate::indexing::hold::is_held(drive.volume_id)
+    });
+    let kinds = drive.events.kinds_for(drive.volume_id);
+    assert_eq!(kinds[reported..], [] as [IndexEventKind; 0], "nothing after the stop");
 }

@@ -635,7 +635,8 @@ The old order was the bug: a cancelled scan's completion task published `Aggrega
 three that outlive it:
 
 - **`scan_completion.rs`**: a stopped volume's walk records what it FINISHED, if the drain still has a writer to take
-  it, and reports nothing.
+  it, and reports nothing, whether it finished, broke off, or lost its drive
+  (`off_on::a_stopped_walk_whose_drive_left_reports_nothing_either`).
 - **`manager/network_scan.rs`**: the same, ahead of its three arms. ⚠️ Its cancel arm resets the volume by id
   (`reset_to_not_indexed`), which would throw away the index a user had just turned back on.
 - **`phases/mod.rs`**: `Machine::finish` reports `Idle` only for a machine nobody stopped, since a new one may already
