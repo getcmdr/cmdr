@@ -254,6 +254,11 @@ const perVariant: Record<WriteOperationError['type'], TransferErrorFixture> = {
     operationType: 'delete',
     error: { type: 'shares_its_name', path: '/Volumes/testshare/letters/caf\u00e9.txt' },
   },
+  // One the server holds under a form the system's own connection lists and can't open.
+  name_out_of_reach: {
+    operationType: 'copy',
+    error: { type: 'name_out_of_reach', path: '/Volumes/testshare/letters/caf\u00e9.txt' },
+  },
   cancelled: {
     operationType: 'copy',
     error: { type: 'cancelled', message: 'Cancelled after 1,284 of 12,900 files' },

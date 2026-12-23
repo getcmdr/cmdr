@@ -2485,6 +2485,18 @@
   "@errors.write.sharesItsName.suggestion": {
     "sourceHash": "38bbad5"
   },
+  "errors.write.nameOutOfReach.title": "Tento název už je obsazený",
+  "@errors.write.nameOutOfReach.title": {
+    "sourceHash": "3bb7d91"
+  },
+  "errors.write.nameOutOfReach.message": "Složka už obsahuje položku s názvem „{name}“. Její název vypadá stejně, ale je uložený jinak a Cmdr se k ní přes toto připojení nedostane, takže se nic nezměnilo.",
+  "@errors.write.nameOutOfReach.message": {
+    "sourceHash": "bbee667"
+  },
+  "errors.write.nameOutOfReach.suggestion": "Zvolte jiný název. Nebo pokud jde o sdílenou složku v síti, připojte se k ní v Cmdr přímo a dostanete se i k této položce.",
+  "@errors.write.nameOutOfReach.suggestion": {
+    "sourceHash": "06e277f"
+  },
   "errors.write.newDataKeptAt.title": "Váš nový soubor má jiný název",
   "@errors.write.newDataKeptAt.title": {
     "sourceHash": "06bc297"

@@ -210,7 +210,7 @@ pub(crate) fn first_shared_name(sources: &[PathBuf]) -> Result<(), crate::types:
 }
 
 /// Refuses the first of `names` that `dir` holds only as a look-alike no lookup reaches
-/// (`cmdr_local::TwinNames::first_out_of_reach`, blocking), as the taken name it is.
+/// (`cmdr_local::TwinNames::first_out_of_reach`, blocking).
 pub(crate) fn first_out_of_reach(
     dir: &Path,
     names: &[&str],
@@ -221,7 +221,7 @@ pub(crate) fn first_out_of_reach(
         use crate::types::WriteOperationError;
         match cmdr_local::TwinNames::first_out_of_reach(dir, names, leaving) {
             Ok(None) => Ok(()),
-            Ok(Some(name)) => Err(WriteOperationError::DestinationExists {
+            Ok(Some(name)) => Err(WriteOperationError::NameOutOfReach {
                 path: crate::wire_paths::engine_text(&dir.join(name)), // allowed-std-join: the local disk's own folder
             }),
             Err(error) => Err(crate::error_classification::classify_io_error(

@@ -10,8 +10,8 @@
  * the map.
  *
  * These render as ONE plain-text line, inline under the field the user is
- * standing in or in a toast, so each message is a single sentence with no
- * markdown and no `{@html}`. Copy is pulled via `getMessage()` (a RAW catalog
+ * standing in or in a toast, so each message is a sentence (a few, where the way
+ * on needs saying) with no markdown and no `{@html}`. Copy is pulled via `getMessage()` (a RAW catalog
  * lookup, never ICU `t()`) because the values interpolate uncontrolled
  * filenames, whose apostrophes and braces would collide with ICU grammar. The
  * three shared-with-live-validation cases (`nameEmpty`, `nameNotAllowed`,
@@ -26,6 +26,7 @@
 import type { MutationError, VolumeError } from '#lib/ipc/bindings.js'
 import { getMessage, tString } from '#lib/intl/messages.svelte.js'
 import type { MessageKey } from '#lib/intl/keys.gen.js'
+import { joinSentences } from '#lib/intl/sentence-join.js'
 import { getGitErrorMessage } from '#lib/error-messages/git-error-messages.js'
 import { renderShareListError } from '#lib/file-explorer/network/share-list-error-messages.js'
 import { validationMessage } from '#lib/utils/filename-validation.js'
@@ -44,6 +45,11 @@ function interpolate(template: string, params: Record<string, string>): string {
 function raw(key: string, params?: Record<string, string>): string {
   const value = getMessage(key as MessageKey)
   return params ? interpolate(value, params) : value
+}
+
+/** A write dialog's message and suggestion as one run of text, naming the item. */
+function withSuggestion(family: 'sharesItsName' | 'nameOutOfReach', name: string): string {
+  return joinSentences([raw(`errors.write.${family}.message`, { name }), raw(`errors.write.${family}.suggestion`)])
 }
 
 /**
@@ -117,8 +123,10 @@ const MUTATION_MESSAGE: {
   nameNotAllowed: (e, kind) => validationMessage(e.reason, kind === 'folder'),
   alreadyExists: (e) => tString('fileOperations.validation.conflict', { name: e.name }),
 
-  // The write dialog's own sentence: it names the item and says nothing changed.
-  sharesItsName: (e) => raw('errors.write.sharesItsName.message', { name: e.name }),
+  // The write dialog's own words, its advice included: a toast or a line under the field is
+  // all the person gets, and the message alone leaves them with no way on.
+  sharesItsName: (e) => withSuggestion('sharesItsName', e.name),
+  nameOutOfReach: (e) => withSuggestion('nameOutOfReach', e.name),
 
   trashNotSupported: () => raw('errors.mutation.trashNotSupported'),
   trashRefused: () => raw('errors.mutation.trashRefused'),

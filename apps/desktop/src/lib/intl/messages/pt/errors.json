@@ -2485,6 +2485,18 @@
   "@errors.write.sharesItsName.suggestion": {
     "sourceHash": "38bbad5"
   },
+  "errors.write.nameOutOfReach.title": "Este nome já está em uso",
+  "@errors.write.nameOutOfReach.title": {
+    "sourceHash": "3bb7d91"
+  },
+  "errors.write.nameOutOfReach.message": "A pasta já tem um item chamado “{name}”. O nome parece igual, mas está armazenado de forma diferente, e o Cmdr não consegue acessar esse item por esta conexão, então nada foi alterado.",
+  "@errors.write.nameOutOfReach.message": {
+    "sourceHash": "bbee667"
+  },
+  "errors.write.nameOutOfReach.suggestion": "Escolha outro nome ou, se este for um compartilhamento de rede, conecte-se diretamente a ele no Cmdr para acessar esse item.",
+  "@errors.write.nameOutOfReach.suggestion": {
+    "sourceHash": "06e277f"
+  },
   "errors.write.newDataKeptAt.title": "Seu arquivo novo ficou com outro nome",
   "@errors.write.newDataKeptAt.title": {
     "sourceHash": "06bc297"

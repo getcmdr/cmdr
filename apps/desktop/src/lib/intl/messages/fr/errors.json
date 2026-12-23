@@ -2485,6 +2485,18 @@
   "@errors.write.sharesItsName.suggestion": {
     "sourceHash": "38bbad5"
   },
+  "errors.write.nameOutOfReach.title": "Ce nom est déjà utilisé",
+  "@errors.write.nameOutOfReach.title": {
+    "sourceHash": "3bb7d91"
+  },
+  "errors.write.nameOutOfReach.message": "Le dossier contient déjà un élément nommé « {name} ». Son nom a l’air identique, mais il est enregistré différemment, et Cmdr ne peut pas accéder à cet élément par cette connexion, donc rien n’a été modifié.",
+  "@errors.write.nameOutOfReach.message": {
+    "sourceHash": "bbee667"
+  },
+  "errors.write.nameOutOfReach.suggestion": "Choisissez un autre nom ou, s’il s’agit d’un partage réseau, connectez-vous-y directement dans Cmdr pour accéder à cet élément.",
+  "@errors.write.nameOutOfReach.suggestion": {
+    "sourceHash": "06e277f"
+  },
   "errors.write.newDataKeptAt.title": "Votre nouveau fichier porte un autre nom",
   "@errors.write.newDataKeptAt.title": {
     "sourceHash": "06bc297"

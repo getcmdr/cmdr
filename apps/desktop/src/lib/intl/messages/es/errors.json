@@ -2485,6 +2485,18 @@
   "@errors.write.sharesItsName.suggestion": {
     "sourceHash": "38bbad5"
   },
+  "errors.write.nameOutOfReach.title": "Este nombre ya está en uso",
+  "@errors.write.nameOutOfReach.title": {
+    "sourceHash": "3bb7d91"
+  },
+  "errors.write.nameOutOfReach.message": "La carpeta ya contiene un elemento llamado “{name}”. Su nombre parece igual, pero está guardado de forma distinta, y Cmdr no puede acceder a ese elemento con esta conexión, así que no se ha cambiado nada.",
+  "@errors.write.nameOutOfReach.message": {
+    "sourceHash": "bbee667"
+  },
+  "errors.write.nameOutOfReach.suggestion": "Elige otro nombre o, si es un recurso compartido de red, conéctate a él directamente en Cmdr para acceder a ese elemento.",
+  "@errors.write.nameOutOfReach.suggestion": {
+    "sourceHash": "06e277f"
+  },
   "errors.write.newDataKeptAt.title": "Tu archivo nuevo ha quedado con otro nombre",
   "@errors.write.newDataKeptAt.title": {
     "sourceHash": "06bc297"

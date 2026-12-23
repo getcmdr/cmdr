@@ -2485,6 +2485,18 @@
   "@errors.write.sharesItsName.suggestion": {
     "sourceHash": "38bbad5"
   },
+  "errors.write.nameOutOfReach.title": "Namnet är upptaget",
+  "@errors.write.nameOutOfReach.title": {
+    "sourceHash": "3bb7d91"
+  },
+  "errors.write.nameOutOfReach.message": "Mappen har redan ett objekt som heter ”{name}”. Namnet ser likadant ut men är lagrat på ett annat sätt, och Cmdr kan inte nå det objektet via den här anslutningen, så inget ändrades.",
+  "@errors.write.nameOutOfReach.message": {
+    "sourceHash": "bbee667"
+  },
+  "errors.write.nameOutOfReach.suggestion": "Välj ett annat namn. Om det här är en delad mapp i nätverket kan du också ansluta direkt till den i Cmdr för att nå objektet.",
+  "@errors.write.nameOutOfReach.suggestion": {
+    "sourceHash": "06e277f"
+  },
   "errors.write.newDataKeptAt.title": "Din nya fil ligger under ett annat namn",
   "@errors.write.newDataKeptAt.title": {
     "sourceHash": "06bc297"

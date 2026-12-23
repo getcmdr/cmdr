@@ -38,6 +38,8 @@ Depth and rationale for inline rename. `CLAUDE.md` holds the must-knows.
 - **rename-operations.ts**: pure save-flow logic returning a `RenameResult` discriminated union instead of side effects.
 - **rename-activation.ts**: click-to-rename timer logic (800 ms hold, 10 px threshold, cancel on double-click).
 - **rename-step.ts**: the two pure halves of a chained rename: which keypress chains, and which row it lands on.
+- **rename-refusal-toast.ts**: says why a rename didn't happen, for as long as the words take to read: a refusal that
+  carries advice (two look-alike names) runs past a toast's default four seconds.
 - **chain-reports.ts**: the two running toasts a chain speaks through (kept names, renames a slow volume is still
   running), each one per pane.
 

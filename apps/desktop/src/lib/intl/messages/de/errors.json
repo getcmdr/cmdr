@@ -2485,6 +2485,18 @@
   "@errors.write.sharesItsName.suggestion": {
     "sourceHash": "38bbad5"
   },
+  "errors.write.nameOutOfReach.title": "Dieser Name ist bereits vergeben",
+  "@errors.write.nameOutOfReach.title": {
+    "sourceHash": "3bb7d91"
+  },
+  "errors.write.nameOutOfReach.message": "Der Ordner enthält bereits ein Objekt namens „{name}“. Der Name sieht gleich aus, ist aber anders gespeichert, und Cmdr kann dieses Objekt über diese Verbindung nicht erreichen, deshalb wurde nichts geändert.",
+  "@errors.write.nameOutOfReach.message": {
+    "sourceHash": "bbee667"
+  },
+  "errors.write.nameOutOfReach.suggestion": "Wähle einen anderen Namen. Oder verbinde dich, wenn das eine Netzwerkfreigabe ist, in Cmdr direkt mit ihr, um dieses Objekt zu erreichen.",
+  "@errors.write.nameOutOfReach.suggestion": {
+    "sourceHash": "06e277f"
+  },
   "errors.write.newDataKeptAt.title": "Deine neue Datei liegt unter einem anderen Namen",
   "@errors.write.newDataKeptAt.title": {
     "sourceHash": "06bc297"

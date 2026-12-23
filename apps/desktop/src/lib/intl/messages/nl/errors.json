@@ -2485,6 +2485,18 @@
   "@errors.write.sharesItsName.suggestion": {
     "sourceHash": "38bbad5"
   },
+  "errors.write.nameOutOfReach.title": "Deze naam is al in gebruik",
+  "@errors.write.nameOutOfReach.title": {
+    "sourceHash": "3bb7d91"
+  },
+  "errors.write.nameOutOfReach.message": "De map bevat al een onderdeel met de naam ‘{name}’. De naam ziet er hetzelfde uit, maar is anders opgeslagen, en Cmdr kan dat onderdeel via deze verbinding niet bereiken, dus er is niets gewijzigd.",
+  "@errors.write.nameOutOfReach.message": {
+    "sourceHash": "bbee667"
+  },
+  "errors.write.nameOutOfReach.suggestion": "Kies een andere naam. Is dit een netwerkshare? Dan kun je er in Cmdr ook rechtstreeks verbinding mee maken om dat onderdeel te bereiken.",
+  "@errors.write.nameOutOfReach.suggestion": {
+    "sourceHash": "06e277f"
+  },
   "errors.write.newDataKeptAt.title": "Je nieuwe bestand staat onder een andere naam",
   "@errors.write.newDataKeptAt.title": {
     "sourceHash": "06bc297"

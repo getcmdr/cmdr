@@ -263,6 +263,10 @@ export type WriteOperationError =
   // The folder lists two items under this one name, and a lookup reaches one of
   // them whichever row was picked. Refused before anything is touched.
   | { type: 'shares_its_name'; path: string }
+  // The folder already holds an item under this name, stored in a form no lookup
+  // reaches from here, so nothing can overwrite or delete it. Refused before
+  // anything is written.
+  | { type: 'name_out_of_reach'; path: string }
   // A transfer that named each item (an approved suggestion) can't honour those
   // names: `reason` says which rule, `path` the item, landing path, or destination
   // it's about. Refused before anything is admitted or written.

@@ -21,6 +21,7 @@ const pathOnlyTypes = new Set<WriteOperationError['type']>([
   'holds_protected',
   'lands_protected',
   'shares_its_name',
+  'name_out_of_reach',
   'file_locked',
   'trash_not_supported',
   'connection_interrupted',

@@ -964,6 +964,18 @@ const cases: Case[] = [
     },
   },
   {
+    // ❌ Never "delete the existing file first": it can't be deleted from here (#2318).
+    name: 'name_out_of_reach',
+    error: { type: 'name_out_of_reach', path: '/Volumes/archive/letters/caf\u00e9.txt' },
+    expected: {
+      title: 'This name is already taken',
+      message:
+        'The folder already has an item called “caf\u00e9.txt”. Its name looks the same but is stored differently, and Cmdr can’t reach that item over this connection, so nothing changed.',
+      suggestion:
+        'Pick another name, or if this is a network share, connect to it directly in Cmdr to reach that item.',
+    },
+  },
+  {
     // Says the file at the destination stays: an Overwrite put it at stake.
     name: 'links_not_supported',
     error: { type: 'links_not_supported', path: '/Volumes/USB/notes.txt' },

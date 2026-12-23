@@ -163,14 +163,14 @@ async fn nothing_lands_beside_a_file_the_mount_cannot_open() {
         )
         .await;
     assert!(
-        matches!(copied, Err(WriteOperationError::DestinationExists { .. })),
+        matches!(copied, Err(WriteOperationError::NameOutOfReach { .. })),
         "{copied:?}"
     );
     let created = (engine)
         .create_file_managed(Some(root), app_path_of(&folder("alone")), TYPED.into(), Initiator::User)
         .await;
     assert!(
-        matches!(created, Err(MutationError::AlreadyExists { .. })),
+        matches!(created, Err(MutationError::NameOutOfReach { .. })),
         "{created:?}"
     );
     assert_eq!(files_in("alone"), before);

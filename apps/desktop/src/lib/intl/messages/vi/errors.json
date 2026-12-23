@@ -2485,6 +2485,18 @@
   "@errors.write.sharesItsName.suggestion": {
     "sourceHash": "38bbad5"
   },
+  "errors.write.nameOutOfReach.title": "Tên này đã được dùng",
+  "@errors.write.nameOutOfReach.title": {
+    "sourceHash": "3bb7d91"
+  },
+  "errors.write.nameOutOfReach.message": "Thư mục đã có một mục tên “{name}”. Tên của mục đó trông giống hệt nhưng được lưu theo cách khác, và Cmdr không truy cập được mục đó qua kết nối này, nên chưa có gì thay đổi.",
+  "@errors.write.nameOutOfReach.message": {
+    "sourceHash": "bbee667"
+  },
+  "errors.write.nameOutOfReach.suggestion": "Hãy chọn tên khác, hoặc nếu đây là mục chia sẻ mạng, hãy kết nối trực tiếp tới mục đó trong Cmdr để truy cập mục trùng tên.",
+  "@errors.write.nameOutOfReach.suggestion": {
+    "sourceHash": "06e277f"
+  },
   "errors.write.newDataKeptAt.title": "Tệp mới của bạn đang mang tên khác",
   "@errors.write.newDataKeptAt.title": {
     "sourceHash": "06bc297"

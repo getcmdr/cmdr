@@ -100,6 +100,13 @@ pub enum MutationError {
         /// The name both show.
         name: String,
     },
+    /// The folder already holds an item under that name, stored in a form no lookup reaches from here
+    /// (`twin_names.rs`). ❗ Not [`AlreadyExists`](Self::AlreadyExists): nothing here can replace or
+    /// delete that item. Refused before anything changes.
+    NameOutOfReach {
+        /// The name that was asked for.
+        name: String,
+    },
     /// This volume has no Trash to move anything into (a network mount, a FAT
     /// stick). Permanent delete is the only way through.
     TrashNotSupported,
@@ -193,6 +200,10 @@ impl ErrorLogText for MutationError {
             }
             Self::SharesItsName { name } => {
                 out.write_str("two items are listed as: ")?;
+                out.value(LogPrivate::name(name))
+            }
+            Self::NameOutOfReach { name } => {
+                out.write_str("taken by an item no lookup reaches: ")?;
                 out.value(LogPrivate::name(name))
             }
             Self::TrashNotSupported => out.write_str("this platform has no Trash"),

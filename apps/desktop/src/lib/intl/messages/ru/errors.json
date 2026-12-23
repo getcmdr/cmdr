@@ -2485,6 +2485,18 @@
   "@errors.write.sharesItsName.suggestion": {
     "sourceHash": "38bbad5"
   },
+  "errors.write.nameOutOfReach.title": "Это имя уже занято",
+  "@errors.write.nameOutOfReach.title": {
+    "sourceHash": "3bb7d91"
+  },
+  "errors.write.nameOutOfReach.message": "В папке уже есть объект с именем «{name}». Его имя выглядит так же, но хранится по-другому, и через это подключение Cmdr не может получить доступ к этому объекту, поэтому ничего не изменилось.",
+  "@errors.write.nameOutOfReach.message": {
+    "sourceHash": "bbee667"
+  },
+  "errors.write.nameOutOfReach.suggestion": "Выберите другое имя или, если это общая папка в сети, подключитесь к ней в Cmdr напрямую, чтобы получить доступ к этому объекту.",
+  "@errors.write.nameOutOfReach.suggestion": {
+    "sourceHash": "06e277f"
+  },
   "errors.write.newDataKeptAt.title": "Новый файл сохранен под другим именем",
   "@errors.write.newDataKeptAt.title": {
     "sourceHash": "06bc297"

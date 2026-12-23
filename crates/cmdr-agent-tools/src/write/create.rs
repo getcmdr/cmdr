@@ -242,7 +242,10 @@ fn refusal(error: MutationError, parent: &Location) -> Failure<CreateRefusal> {
     match error {
         MutationError::NameEmpty => Failure::Tool(CreateRefusal::NameEmpty),
         MutationError::NameNotAllowed { reason } => Failure::Tool(CreateRefusal::NameNotAllowed { reason }),
-        MutationError::AlreadyExists { name } => Failure::Tool(CreateRefusal::AlreadyExists { name }),
+        // Out of reach is taken all the same, and another name is the one way on for an agent.
+        MutationError::AlreadyExists { name } | MutationError::NameOutOfReach { name } => {
+            Failure::Tool(CreateRefusal::AlreadyExists { name })
+        }
         MutationError::NotFound { path } => Failure::Tool(CreateRefusal::ParentNotFound { path }),
         MutationError::ParentNotWritable { path } => Failure::Tool(CreateRefusal::ParentNotWritable { path }),
         MutationError::FileLocked { path } => Failure::Tool(CreateRefusal::FileLocked { path }),

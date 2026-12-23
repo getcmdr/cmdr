@@ -2485,6 +2485,18 @@
   "@errors.write.sharesItsName.suggestion": {
     "sourceHash": "38bbad5"
   },
+  "errors.write.nameOutOfReach.title": "Ця назва вже зайнята",
+  "@errors.write.nameOutOfReach.title": {
+    "sourceHash": "3bb7d91"
+  },
+  "errors.write.nameOutOfReach.message": "У папці вже є елемент із назвою «{name}». Його назва виглядає так само, але збережена по-іншому, і через це підʼєднання Cmdr не має доступу до цього елемента, тож нічого не змінилося.",
+  "@errors.write.nameOutOfReach.message": {
+    "sourceHash": "bbee667"
+  },
+  "errors.write.nameOutOfReach.suggestion": "Виберіть іншу назву або, якщо це спільна папка в мережі, підʼєднайтеся до неї в Cmdr напряму, щоб отримати доступ до цього елемента.",
+  "@errors.write.nameOutOfReach.suggestion": {
+    "sourceHash": "06e277f"
+  },
   "errors.write.newDataKeptAt.title": "Ваш новий файл має іншу назву",
   "@errors.write.newDataKeptAt.title": {
     "sourceHash": "06bc297"

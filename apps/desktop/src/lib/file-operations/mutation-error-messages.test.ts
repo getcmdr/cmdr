@@ -76,6 +76,8 @@ const MUTATION_CASES: MutationError[] = [
   { type: 'archiveEditNotReady' },
   { type: 'archiveEditCouldntStart', detail: 'SinkMissing' },
   { type: 'alreadyExists', name: 'notes.txt' },
+  { type: 'sharesItsName', name: 'caf\u00e9.txt' },
+  { type: 'nameOutOfReach', name: 'caf\u00e9.txt' },
   { type: 'trashNotSupported' },
   { type: 'trashRefused', reason: 'notPermitted', detail: 'NSFileWriteNoPermissionError' },
   { type: 'volume', error: { type: 'notFound', data: '/Volumes/share/holiday.raw' } },
@@ -145,6 +147,20 @@ describe('renderMutationError', () => {
 
   it('quotes the name the user typed when it is taken, not the whole path', () => {
     expect(renderMutationError({ type: 'alreadyExists', name: 'notes.txt' })).toContain('“notes.txt”')
+  })
+
+  it('says what to do about two items under one name, since the toast is all a person gets', () => {
+    expect(renderMutationError({ type: 'sharesItsName', name: 'caf\u00e9.txt' })).toBe(
+      'This folder has two items called “caf\u00e9.txt”. The names look the same but are stored differently, and only one of the two opens from here. Cmdr can’t tell which one you picked, so nothing changed. If this is a network share, connect to it directly in Cmdr to reach both items, or rename one of them on the server.',
+    )
+  })
+
+  it('never advises deleting an item nothing here can reach', () => {
+    for (const kind of ['file', 'folder'] as const) {
+      expect(renderMutationError({ type: 'nameOutOfReach', name: 'caf\u00e9.txt' }, kind)).toBe(
+        'The folder already has an item called “caf\u00e9.txt”. Its name looks the same but is stored differently, and Cmdr can’t reach that item over this connection, so nothing changed. Pick another name, or if this is a network share, connect to it directly in Cmdr to reach that item.',
+      )
+    }
   })
 
   it('agrees with the live validation, so a turned-down name reads the way the red border read', () => {

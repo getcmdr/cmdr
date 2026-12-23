@@ -2485,6 +2485,18 @@
   "@errors.write.sharesItsName.suggestion": {
     "sourceHash": "38bbad5"
   },
+  "errors.write.nameOutOfReach.title": "Ez a név már foglalt",
+  "@errors.write.nameOutOfReach.title": {
+    "sourceHash": "3bb7d91"
+  },
+  "errors.write.nameOutOfReach.message": "A mappában már van egy „{name}” nevű elem. A neve egyformának látszik, de másképp van tárolva, és a Cmdr ezen a kapcsolaton keresztül nem éri el azt az elemet, ezért semmi sem változott.",
+  "@errors.write.nameOutOfReach.message": {
+    "sourceHash": "bbee667"
+  },
+  "errors.write.nameOutOfReach.suggestion": "Válassz másik nevet, vagy ha ez egy hálózati megosztás, kapcsolódj hozzá közvetlenül a Cmdrben, és azt az elemet is eléred.",
+  "@errors.write.nameOutOfReach.suggestion": {
+    "sourceHash": "06e277f"
+  },
   "errors.write.newDataKeptAt.title": "Az új fájlod más néven van meg",
   "@errors.write.newDataKeptAt.title": {
     "sourceHash": "06bc297"

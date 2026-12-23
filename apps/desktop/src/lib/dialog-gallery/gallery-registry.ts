@@ -386,6 +386,7 @@ export const DIALOG_GALLERY_ENTRIES: DialogGalleryEntry[] = [
       { id: 'holds_protected', label: 'Agent move would carry private data' },
       { id: 'lands_protected', label: 'Agent move would land where it shouldn’t' },
       { id: 'shares_its_name', label: 'Two items with the same name' },
+      { id: 'name_out_of_reach', label: 'Name taken by an item out of reach' },
       { id: 'cancelled', label: 'Cancelled' },
       { id: 'device_disconnected', label: 'Device disconnected' },
       { id: 'move_not_confirmed', label: 'Move not confirmed, originals kept' },

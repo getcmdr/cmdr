@@ -191,7 +191,7 @@ describe('the conflict question', () => {
     await vi.waitFor(() => {
       expect(deps.closeAndRefocus).toHaveBeenCalledOnce()
     })
-    expect(addToastSpy).toHaveBeenCalledWith('left', 'permissionDenied (file)', { level: 'error' })
+    expect(addToastSpy).toHaveBeenCalledWith('left', 'permissionDenied (file)', { level: 'error', timeoutMs: 4000 })
     expect(performRenameSpy).not.toHaveBeenCalled()
   })
 
@@ -208,7 +208,7 @@ describe('the conflict question', () => {
     rename.activate({ ...TARGET, path: '/dir/other.txt', originalName: 'other.txt' })
     refuse(new Error('not a typed failure'))
     await vi.waitFor(() => {
-      expect(addToastSpy).toHaveBeenCalledWith('left', 'unexpected (file)', { level: 'error' })
+      expect(addToastSpy).toHaveBeenCalledWith('left', 'unexpected (file)', { level: 'error', timeoutMs: 4000 })
     })
     expect(deps.closeAndRefocus).not.toHaveBeenCalled()
   })

@@ -168,6 +168,7 @@ fn log_rename_refusal(
     let expected = matches!(
         error,
         MutationError::AlreadyExists { .. }
+            | MutationError::NameOutOfReach { .. }
             | MutationError::NameEmpty
             | MutationError::NameNotAllowed { .. }
             | MutationError::CantRenameVolumeRoot

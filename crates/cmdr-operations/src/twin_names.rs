@@ -8,8 +8,9 @@
 //! the very item its operation left, through the same lookup.
 //!
 //! The mirror at a destination: a folder holding only the decomposed file answers "free" for its
-//! name, so a write there added a look-alike without asking. That's a taken name nothing can
-//! overwrite, refused as one (`DestinationExists`, or `AlreadyExists` for an instant op).
+//! name, so a write there added a look-alike without asking. That's a taken name nothing here can
+//! overwrite or delete, refused as `NameOutOfReach`, ❌ never as the plain "already exists", whose
+//! advice (delete the existing file) nobody could follow.
 //!
 //! Detection: `cmdr-local`'s `twin_names.rs`. Only a volume with a local path can meet this; every other
 //! backend finds a name by its own bytes (`look_alike.rs`). `DETAILS.md` § "Two files under one
@@ -69,7 +70,7 @@ pub(crate) async fn refuse_shared_rename_source(
 }
 
 /// Refuses the first of `names` that `dir` on `volume` holds only as a look-alike no lookup
-/// reaches ([`WriteOperationError::DestinationExists`]). `leaving` is what a rename moves away.
+/// reaches ([`WriteOperationError::NameOutOfReach`]). `leaving` is what a rename moves away.
 pub(crate) async fn refuse_unreachable_look_alikes(
     host: &EngineHost,
     volume: &dyn Volume,
@@ -95,7 +96,7 @@ pub(crate) async fn refuse_unreachable_look_alikes(
 }
 
 /// [`refuse_unreachable_look_alikes`] for the one name an instant op (a create, a rename) gives
-/// the entry at `to`, as the taken name it is.
+/// the entry at `to`, as its typed refusal.
 pub(crate) async fn refuse_unreachable_look_alike(
     host: &EngineHost,
     volume: &dyn Volume,
@@ -107,7 +108,7 @@ pub(crate) async fn refuse_unreachable_look_alike(
     };
     match refuse_unreachable_look_alikes(host, volume, dir, vec![name.clone()], leaving).await {
         Ok(()) => Ok(()),
-        Err(WriteOperationError::DestinationExists { .. }) => Err(MutationError::AlreadyExists { name }),
+        Err(WriteOperationError::NameOutOfReach { .. }) => Err(MutationError::NameOutOfReach { name }),
         Err(other) => Err(MutationError::Unexpected {
             detail: cmdr_fs::error_detail::ErrorDetail::after("couldn't tell whether a name is free: ", other),
         }),

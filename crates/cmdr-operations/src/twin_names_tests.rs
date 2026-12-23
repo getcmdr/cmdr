@@ -202,8 +202,8 @@ fn is_shared(result: &Result<(), WriteOperationError>) -> bool {
     matches!(result, Err(WriteOperationError::SharesItsName { path }) if path.ends_with(ROW))
 }
 
-fn is_taken(result: &Result<(), WriteOperationError>) -> bool {
-    matches!(result, Err(WriteOperationError::DestinationExists { path }) if path.ends_with(TYPED))
+fn is_out_of_reach(result: &Result<(), WriteOperationError>) -> bool {
+    matches!(result, Err(WriteOperationError::NameOutOfReach { path }) if path.ends_with(TYPED))
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -296,7 +296,7 @@ async fn no_rename_that_runs_as_a_move_takes_a_name_nothing_can_reach() {
     let share = Share::unreachable("twin-names-land-by-move");
     for start in MoveStart::ALL {
         let renamed = share.rename_by_move(start, "plain.txt", TYPED).await;
-        assert!(is_taken(&renamed), "{start:?}: {renamed:?}");
+        assert!(is_out_of_reach(&renamed), "{start:?}: {renamed:?}");
     }
     assert_eq!(share.holds("share"), ["plain.txt"]);
 }
@@ -344,7 +344,7 @@ async fn no_copy_or_move_lands_beside_a_look_alike_nothing_can_reach() {
     let share = Share::unreachable("twin-names-landing");
     for copies in [true, false] {
         let landed = share.transfer(copies, share.app("out", TYPED), "share").await;
-        assert!(is_taken(&landed), "{landed:?}");
+        assert!(is_out_of_reach(&landed), "{landed:?}");
     }
     assert_eq!(share.holds("share"), ["plain.txt"]);
     assert_eq!(share.holds("out").len(), 1, "the source stays");
@@ -354,17 +354,17 @@ async fn no_copy_or_move_lands_beside_a_look_alike_nothing_can_reach() {
 async fn no_new_or_renamed_item_takes_a_name_nothing_can_reach() {
     let share = Share::unreachable("twin-names-create");
     let root = || Some("root".to_string());
-    let taken = |result: Result<(), MutationError>| matches!(result, Err(MutationError::AlreadyExists { name }) if name == TYPED);
+    let refused = |result: Result<(), MutationError>| matches!(result, Err(MutationError::NameOutOfReach { name }) if name == TYPED);
     let folder = (share.engine)
         .create_directory_managed(root(), share.folder("share"), TYPED.into(), Initiator::User)
         .await;
-    assert!(taken(folder.map(|_| ())));
+    assert!(refused(folder.map(|_| ())));
     let file = (share.engine)
         .create_file_managed(root(), share.folder("share"), TYPED.into(), Initiator::User)
         .await;
-    assert!(taken(file.map(|_| ())));
-    assert!(taken(share.rename("plain.txt", TYPED).await));
-    assert!(is_taken(&share.bulk_rename("plain.txt", TYPED).await));
+    assert!(refused(file.map(|_| ())));
+    assert!(refused(share.rename("plain.txt", TYPED).await));
+    assert!(is_out_of_reach(&share.bulk_rename("plain.txt", TYPED).await));
     assert_eq!(share.holds("share"), ["plain.txt"]);
 }
 
@@ -421,7 +421,7 @@ async fn a_name_off_another_kind_of_server_meets_its_look_alike_here() {
         };
         let refused = started.map(|_| ());
         assert!(
-            matches!(&refused, Err(WriteOperationError::DestinationExists { .. })),
+            matches!(&refused, Err(WriteOperationError::NameOutOfReach { .. })),
             "{refused:?}"
         );
     }

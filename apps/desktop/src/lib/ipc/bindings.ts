@@ -1611,6 +1611,14 @@ export const commands = {
        */
       | { type: 'shares_its_name'; path: string }
       /**
+       *  The folder already holds an item under `path`'s name, stored in a form no lookup reaches from
+       *  here (a server's decomposed `café` on a share macOS mounted). ❗ Not
+       *  [`DestinationExists`](Self::DestinationExists): nothing here can overwrite, rename, or delete
+       *  the item in the way. Refused before anything is written (`twin_names.rs`): going on added a
+       *  look-alike beside it (#2229).
+       */
+      | { type: 'name_out_of_reach'; path: string }
+      /**
        *  The names a transfer gave its items one by one can't all be honoured,
        *  so it refused before anything was admitted or written. `reason` says
        *  which rule, and `path` is the item, landing path, or destination that
@@ -19297,6 +19305,16 @@ export type MutationError =
       name: string
     }
   /**
+   *  The folder already holds an item under that name, stored in a form no lookup reaches from here
+   *  (`twin_names.rs`). ❗ Not [`AlreadyExists`](Self::AlreadyExists): nothing here can replace or
+   *  delete that item. Refused before anything changes.
+   */
+  | {
+      type: 'nameOutOfReach'
+      // The name that was asked for.
+      name: string
+    }
+  /**
    *  This volume has no Trash to move anything into (a network mount, a FAT
    *  stick). Permanent delete is the only way through.
    */
@@ -32484,6 +32502,14 @@ export type WriteOperationError =
    *  on took the other file (#2229).
    */
   | { type: 'shares_its_name'; path: string }
+  /**
+   *  The folder already holds an item under `path`'s name, stored in a form no lookup reaches from
+   *  here (a server's decomposed `café` on a share macOS mounted). ❗ Not
+   *  [`DestinationExists`](Self::DestinationExists): nothing here can overwrite, rename, or delete
+   *  the item in the way. Refused before anything is written (`twin_names.rs`): going on added a
+   *  look-alike beside it (#2229).
+   */
+  | { type: 'name_out_of_reach'; path: string }
   /**
    *  The names a transfer gave its items one by one can't all be honoured,
    *  so it refused before anything was admitted or written. `reason` says

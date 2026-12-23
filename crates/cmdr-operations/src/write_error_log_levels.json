@@ -325,6 +325,13 @@
     {
       "level": "warn",
       "error": {
+        "type": "name_out_of_reach",
+        "path": "/Volumes/archive/café.txt"
+      }
+    },
+    {
+      "level": "warn",
+      "error": {
         "type": "landing_not_recorded",
         "path": "/Volumes/archive/documents/reports/2026-annual-report.pdf"
       }

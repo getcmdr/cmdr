@@ -255,6 +255,7 @@ impl WriteOperationError {
             | Self::LandsOnItsOwnArchive { .. }
             | Self::DuplicateSourceNames { .. }
             | Self::SharesItsName { .. }
+            | Self::NameOutOfReach { .. }
             | Self::NamedLeavesRefused { .. }
             | Self::SourcesSpanVolumes { .. }
             | Self::MountedVolumeInside { .. }

@@ -344,7 +344,10 @@ async fn rename_in_one_call(
 /// and a task that broke is the host's: those are no refusal.
 fn refused(error: MutationError) -> Failure<TransferRefusal> {
     match error {
-        MutationError::AlreadyExists { name } => Failure::Tool(TransferRefusal::AlreadyExists { name }),
+        // Out of reach is taken all the same, and another name is the one way on for an agent.
+        MutationError::AlreadyExists { name } | MutationError::NameOutOfReach { name } => {
+            Failure::Tool(TransferRefusal::AlreadyExists { name })
+        }
         MutationError::NameNotAllowed { reason } => Failure::Tool(TransferRefusal::NameNotAllowed { reason }),
         MutationError::NotFound { path } => Failure::Tool(TransferRefusal::SourceUnavailable {
             path,

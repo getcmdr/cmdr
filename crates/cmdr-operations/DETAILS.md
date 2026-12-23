@@ -1514,8 +1514,10 @@ row took the wrong file and reported done, and a person tidying up a "duplicate"
   renames, compress, and a sync's deletes and copies. There's no way to the right one: macOS composes every lookup, and
   the share has no path by inode. A direct SMB connection reaches both, which the message says.
 - **Its mirror at a destination**: a folder holding only the decomposed file answers "free" for the name, so a write
-  added a look-alike without asking, and no Overwrite reaches the first. Taken, so `DestinationExists` (a copy, a move,
-  a bulk rename) or `AlreadyExists` (a create, a rename).
+  added a look-alike without asking, and no Overwrite reaches the first. Refused as `NameOutOfReach` (in both
+  `WriteOperationError` and `MutationError`), ❌ never as `DestinationExists` / `AlreadyExists`: their advice is to
+  delete the existing file, and it can't be deleted from here. The way on is another name, or a direct connection, which
+  Cmdr offers and ❌ never opens by itself.
 - **Told by the folder's listing alone** (`crates/cmdr-local/src/twin_names.rs`): one spelling listed twice. ❌ A `stat`
   can't tell. Costs nothing for an ASCII name or on APFS, else one name-only listing per folder, on the blocking pool. A
   folder that can't be read refuses, since nothing then says which file goes.

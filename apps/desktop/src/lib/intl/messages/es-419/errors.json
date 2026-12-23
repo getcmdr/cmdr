@@ -835,6 +835,10 @@
   "@errors.write.landsProtected.message": {
     "sourceHash": "11c9145"
   },
+  "errors.write.nameOutOfReach.message": "La carpeta ya contiene un elemento llamado “{name}”. Su nombre parece igual, pero está guardado de forma distinta, y Cmdr no puede acceder a ese elemento con esta conexión, así que no se cambió nada.",
+  "@errors.write.nameOutOfReach.message": {
+    "sourceHash": "39fa90a"
+  },
   "errors.write.newDataKeptAt.title": "Tu archivo nuevo quedó con otro nombre",
   "@errors.write.newDataKeptAt.title": {
     "sourceHash": "1c51b7d"

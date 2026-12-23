@@ -15,6 +15,7 @@ import { addToastForPane, type ToastOriginPane } from '#lib/ui/toast/index.js'
 import { tString } from '#lib/intl/messages.svelte.js'
 import { getVolumes } from '#lib/stores/volume-store.svelte.js'
 import { performRename, type RenameConflictResolution, type RenameResult } from './rename-operations'
+import { showRenameRefusal } from './rename-refusal-toast'
 import type { RenameSessionId, RenameTarget, createRenameState } from './rename-state.svelte'
 import { paneOffersTrash } from '../pane/file-operations/trash-availability'
 import { joinPath } from '#lib/path/grammar.js'
@@ -74,10 +75,9 @@ export function createRenameDialogAnswers(deps: RenameDialogAnswersDeps) {
           // Worded in the user's language either way: a value that never
           // reached the typed path reads as the backend's own honest
           // fallback rather than as raw English.
-          addToastForPane(
+          showRenameRefusal(
             deps.paneId,
             renderMutationError(failure ?? { type: 'unexpected', detail: '' }, target.isDirectory ? 'folder' : 'file'),
-            { level: 'error' },
           )
         }
         if (rename.isSuperseded(sessionId)) return
