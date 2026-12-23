@@ -4,6 +4,7 @@
 use super::*;
 use crate::test_support::TestDir;
 use cmdr_local::LocalVolume;
+use cmdr_smb::volume::testing::memory_server::{HeldRequest, HoldAt, MemorySmbServer};
 use std::sync::Arc;
 
 const LIMIT: Duration = Duration::from_secs(3);
@@ -90,3 +91,38 @@ async fn a_mount_that_is_gone_or_silent_answers_nothing() {
         Err(LinkDoubt::NotReachable)
     );
 }
+
+/// The switch goes off while the dial is out: the session that comes back is closed, the share
+/// stays on its mount, and the answer names the switch, ❌ never "not reachable", which a person
+/// can go on from.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_switch_flipped_during_the_dial_keeps_the_share_on_its_mount_and_is_the_answer() {
+    for (expected, flip) in [
+        (LinkDoubt::SwitchedOffForAll, FLIP_ALL),
+        (LinkDoubt::SwitchedOffForShare, FLIP_ONE),
+    ] {
+        let server = MemorySmbServer::start(&["docs"]).await;
+        let info = SmbMountInfo {
+            server: "127.0.0.1".to_string(),
+            port: server.port(),
+            ..share("docs", None)
+        };
+        let dir = TestDir::new("link_doubt_flip");
+        let volume = Mounted::at("flip", &dir);
+        let id = volume.0.clone();
+        let hold = server.hold(HeldRequest::Open, "", 0, HoldAt::BeforeItHappens);
+        let asked = tokio::spawn(async move { connect_to_see_links_within(&id, LIMIT, move |_| Some(info)).await });
+        hold.reached().await;
+        flip(false);
+        hold.release();
+
+        assert_eq!(asked.await.expect("no panic"), Err(expected));
+        server.all_connections_closed().await;
+        let serving = get_volume_manager().get(&volume.0).expect("still registered");
+        assert_ne!(serving.backend_kind(), BackendKind::Smb, "still on its mount");
+        flip(true);
+    }
+}
+
+const FLIP_ALL: fn(bool) = crate::file_system::set_direct_smb_enabled;
+const FLIP_ONE: fn(bool) = |on| crate::network::known_shares::set_direct_connection_enabled("127.0.0.1", "docs", on);
