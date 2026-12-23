@@ -26,7 +26,7 @@ use std::sync::Arc;
 use super::plan::{RenamePlanStep, build_execution_plan, spelled_destinations};
 use super::{BulkRenameRow, RenameStartError};
 use crate::event_sinks::OperationEventSink;
-use crate::routed_writes::{first_routed, routed_transfer_refusal};
+use crate::routed_writes::first_routed;
 use crate::source_binding::ExpectedSources;
 use crate::target_names::FolderClash;
 use crate::transfer::volume::label_of;
@@ -93,9 +93,9 @@ impl crate::Operations {
             return Err(RenameStartError::Engine { error });
         }
         let touched: Vec<&AppPath> = rows.iter().flat_map(|row| [&*row.source, &*row.destination]).collect();
-        if let Some((routed, _)) = first_routed(self.host(), &volume_id, &touched).await {
+        if let Some(routed) = first_routed(self.host(), &volume_id, &touched).await {
             return Err(RenameStartError::Engine {
-                error: routed_transfer_refusal(&routed, ReadOnlySide::Source),
+                error: routed.transfer_refusal(ReadOnlySide::Source),
             });
         }
         // Never the other of two files one name shows, and never a look-alike beside a file no

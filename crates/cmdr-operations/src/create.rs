@@ -34,7 +34,7 @@ use super::instant_outage::{InstantWait, instant_announce};
 use super::look_alike::{NewEntry, place_new_entry};
 use super::manager::{OperationDescriptor, OperationSummaryText};
 use super::mutation_error::MutationError;
-use super::routed_writes::{route_serving, routed_mutation_refusal};
+use super::routed_writes::route_serving;
 use super::twin_names::refuse_unreachable_look_alike;
 use super::types::{ReadOnlySide, WriteOperationType};
 use cmdr_archive::mutator::{AddEntry, AddSource, Changeset};
@@ -97,7 +97,7 @@ async fn refuse_routed_create(
     let new_path = ListedFolder::new(parent).join(&name).ok()?;
     route_serving(host, volume_id.unwrap_or("root"), &new_path)
         .await
-        .map(|_| routed_mutation_refusal(&new_path))
+        .map(|routed| routed.mutation_refusal())
 }
 
 impl Operations {
