@@ -5,7 +5,11 @@
 //! debug walk's frames often fit that on a 2 MiB worker. A remote has no such
 //! limit, so these cells walk a chain deeper than any frame-per-level walk
 //! survives. Each listing costs one row, where `InMemoryVolume`'s scans its whole
-//! store, so the chain's cost is the walk's own.
+//! store. And ❌ no call takes a path apart: at 3,000 levels a path is 6,000
+//! characters, so reading it name by name in every call made the cell's time grow
+//! with the square of the depth (seconds, near the 8 s cap, #2304). The chain holds
+//! its longest path once, and any other is a prefix of it, so its length says its
+//! level.
 
 use cmdr_fs::app_path::AppPath;
 use cmdr_fs::entry::FileEntry;
@@ -26,22 +30,26 @@ pub(crate) const BOTTOM_SIZE: u64 = 6;
 /// counted, and the chain still lists as it did (each walk lists a folder before
 /// it deletes what's in it).
 pub(crate) struct ChainVolume {
-    depth: usize,
+    /// The deepest folder's path. Every folder of the chain is a prefix of it.
+    deepest: String,
     root: &'static AppPath,
     deletes: AtomicUsize,
 }
 
+/// One level's text.
+const LEVEL: &str = "/d";
+
 /// What sits at a path of the chain.
+#[derive(Clone, Copy)]
 enum Node {
-    /// A folder this many levels below [`TOP`].
-    Folder(usize),
+    Folder,
     Bottom,
 }
 
 impl ChainVolume {
     pub(crate) fn new(depth: usize) -> Self {
         Self {
-            depth,
+            deepest: format!("{TOP}{}", LEVEL.repeat(depth)),
             root: AppPath::from_normalized("/").expect("the root is canonical"),
             deletes: AtomicUsize::new(0),
         }
@@ -52,33 +60,37 @@ impl ChainVolume {
         self.deletes.load(Ordering::Relaxed)
     }
 
-    fn node(&self, path: &AppPath) -> Option<Node> {
-        let below = path.as_str().strip_prefix(TOP)?;
-        let mut level = 0;
-        let mut parts = below.split('/').skip(1).peekable();
-        while let Some(part) = parts.next() {
-            match part {
-                "d" if level < self.depth => level += 1,
-                BOTTOM_FILE if level == self.depth && parts.peek().is_none() => return Some(Node::Bottom),
-                _ => return None,
-            }
+    /// What `path` is, by one comparison with the chain's own text.
+    fn node(&self, path: &str) -> Option<Node> {
+        if let Some(below) = self.deepest.strip_prefix(path) {
+            let whole_levels = path.len() >= TOP.len() && below.len().is_multiple_of(LEVEL.len());
+            return whole_levels.then_some(Node::Folder);
         }
-        (below.is_empty() || below.starts_with('/')).then_some(Node::Folder(level))
+        let below = path.strip_prefix(&*self.deepest)?;
+        (below.strip_prefix('/') == Some(BOTTOM_FILE)).then_some(Node::Bottom)
     }
 
-    fn entry(path: &AppPath, node: &Node) -> FileEntry {
-        let name = path.as_str().rsplit('/').next().unwrap_or_default().to_owned();
+    /// The path of the one entry in the folder at `path`.
+    fn child_of(&self, path: &str) -> String {
+        match self.deepest.get(..path.len() + LEVEL.len()) {
+            Some(child) => child.to_owned(),
+            None => format!("{path}/{BOTTOM_FILE}"),
+        }
+    }
+
+    fn entry(path: &str, node: Node) -> FileEntry {
+        let name = path.rsplit('/').next().unwrap_or_default();
         match node {
-            Node::Folder(_) => FileEntry::test_row(name, path.as_str(), true, false),
+            Node::Folder => FileEntry::test_row(name, path, true, false),
             Node::Bottom => FileEntry {
                 size: Some(BOTTOM_SIZE),
-                ..FileEntry::test_row(name, path.as_str(), false, false)
+                ..FileEntry::test_row(name, path, false, false)
             },
         }
     }
 
     fn deleted(&self, path: &AppPath) -> Result<(), VolumeError> {
-        self.node(path)
+        self.node(path.as_str())
             .ok_or_else(|| VolumeError::NotFound(path.as_str().to_owned()))?;
         self.deletes.fetch_add(1, Ordering::Relaxed);
         Ok(())
@@ -101,16 +113,12 @@ impl Volume for ChainVolume {
         _on_progress: Option<&'a (dyn Fn(cmdr_fs::volume::ListingProgress) + Sync)>,
     ) -> Pin<Box<dyn Future<Output = Result<Vec<FileEntry>, VolumeError>> + Send + 'a>> {
         Box::pin(async move {
-            let child = match self.node(path) {
-                Some(Node::Folder(level)) if level < self.depth => "d",
-                Some(Node::Folder(_)) => BOTTOM_FILE,
-                _ => return Err(VolumeError::NotFound(path.as_str().to_owned())),
+            let Some(Node::Folder) = self.node(path.as_str()) else {
+                return Err(VolumeError::NotFound(path.as_str().to_owned()));
             };
-            let child_path = AppPath::from_normalized(&format!("{}/{child}", path.as_str()))
-                .expect("a chain path is canonical")
-                .to_owned();
-            let node = self.node(&child_path).expect("the chain's own child");
-            Ok(vec![Self::entry(&child_path, &node)])
+            let child = self.child_of(path.as_str());
+            let node = self.node(&child).expect("the chain's own child");
+            Ok(vec![Self::entry(&child, node)])
         })
     }
     fn get_metadata<'a>(
@@ -118,8 +126,8 @@ impl Volume for ChainVolume {
         path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<FileEntry, VolumeError>> + Send + 'a>> {
         Box::pin(async move {
-            self.node(path)
-                .map(|node| Self::entry(path, &node))
+            self.node(path.as_str())
+                .map(|node| Self::entry(path.as_str(), node))
                 .ok_or_else(|| VolumeError::NotFound(path.as_str().to_owned()))
         })
     }

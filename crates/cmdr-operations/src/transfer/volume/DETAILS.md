@@ -1514,8 +1514,10 @@ Pinned by `deep_tree_tests.rs`: a 400-level copy and move on a 2 MiB worker, pas
 and off a source the shared scan walks, and a 400-level same-volume merge; a 3,000-level aside sweep, and
 `scan_oracle_tests.rs`'s 3,000-level oracle scan, over `deep_chain_test_support.rs::ChainVolume` (a chain no local path
 limit caps, as a remote's isn't; a frame-per-level `remove_tree` held 400 levels in a debug build, so only a deeper
-chain proves it). The local walks: `local_deep_tree_tests.rs`, `../move_op/move_deep_tree_tests.rs`, and
-`../move_op/source_sweep_deep_tree_tests.rs`, 460 levels on 2 MiB.
+chain proves it). ❗ At that depth a path is 6,000 characters, so whatever takes a whole path apart on every call makes
+these cells quadratic: `ChainVolume` answers by one comparison, and a cell that creeps back toward a second has found a
+per-row path walk in the engine or in `cmdr-fs` (#2304). The local walks: `local_deep_tree_tests.rs`,
+`../move_op/move_deep_tree_tests.rs`, and `../move_op/source_sweep_deep_tree_tests.rs`, 460 levels on 2 MiB.
 
 ## What the drivers report while they run
 
