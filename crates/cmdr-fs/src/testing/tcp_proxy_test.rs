@@ -159,7 +159,13 @@ async fn a_silent_server_stops_reading_and_loses_nothing() {
     proxy.fall_silent_for(Duration::from_secs(60));
     let (mut reads, mut writes) = live.into_split();
     let payload = sent.clone();
-    let mut sending = tokio::spawn(async move { writes.write_all(&payload).await.map(|()| writes) });
+    // In pieces: Windows takes a single send whole, however big, into an empty buffer.
+    let mut sending = tokio::spawn(async move {
+        for piece in payload.chunks(64 * 1024) {
+            writes.write_all(piece).await?;
+        }
+        std::io::Result::Ok(writes)
+    });
     let blocked = tokio::time::timeout(Duration::from_secs(59), &mut sending).await;
     assert!(blocked.is_err(), "a server that stopped reading took everything");
     tokio::time::resume();

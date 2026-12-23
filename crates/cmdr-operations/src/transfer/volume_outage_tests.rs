@@ -32,6 +32,19 @@ fn quick_state(engine: &TestOperations) -> Arc<WriteOperationState> {
     )
 }
 
+/// [`quick_state`] with time to spare, for a cell about the number of runs: a
+/// coarse timer (Windows' 15 ms) mustn't let the time run out first.
+fn ample_state(engine: &TestOperations) -> Arc<WriteOperationState> {
+    Arc::new(
+        engine
+            .new_operation_state(Duration::from_millis(50))
+            .with_outage_policy(OutagePolicy {
+                budget: Duration::from_secs(60),
+                ..QUICK
+            }),
+    )
+}
+
 fn nas(lane: &str) -> (Arc<OutageVolume>, Arc<dyn Volume>) {
     let volume = OutageVolume::wrap(Arc::new(InMemoryVolume::new("Testnas")), lane);
     let dynamic: Arc<dyn Volume> = Arc::clone(&volume) as Arc<dyn Volume>;
@@ -710,10 +723,10 @@ async fn a_live_phone_is_not_given_a_servers_patience() {
 
 /// A flapping link that keeps answering late errors is still bounded: each one
 /// spends one of the file's outages.
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[tokio::test(start_paused = true)]
 async fn late_errors_are_waited_past_only_up_to_the_outage_cap() {
     let engine = TestOperations::new();
-    let op = engine.register_state("outage-stale-cap", quick_state(&engine));
+    let op = engine.register_state("outage-stale-cap", ample_state(&engine));
     let (nas, volume) = nas("outage-stale-cap");
     let calls = AtomicUsize::new(0);
     let result: Result<(), VolumeError> = through_outages(op.state(), &[&volume], || {
@@ -806,10 +819,10 @@ async fn through_outages_leaves_a_failure_that_is_not_an_outage_alone() {
     assert_eq!(calls.load(Ordering::SeqCst), 1, "a refusal is reported, never re-run");
 }
 
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[tokio::test(start_paused = true)]
 async fn through_outages_stops_after_its_outage_cap() {
     let engine = TestOperations::new();
-    let op = engine.register_state("outage-cap", quick_state(&engine));
+    let op = engine.register_state("outage-cap", ample_state(&engine));
     let (nas, volume) = nas("outage-cap");
     let calls = AtomicUsize::new(0);
     let result: Result<(), VolumeError> = through_outages(op.state(), &[&volume], || {
