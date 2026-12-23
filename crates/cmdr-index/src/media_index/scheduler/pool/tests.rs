@@ -21,6 +21,7 @@ use crate::media_index::backend::{ImageInput, MediaAnalysis, OcrResult, VisionBa
 use crate::media_index::predicate::MediaKind;
 use crate::media_index::progress::NoopProgressSink;
 use crate::media_index::scheduler::enrich::{EnrichGates, GcScope, ImageEntry};
+use crate::media_index::scheduler::left_out::LeftOut;
 use crate::media_index::scheduler::pool::{MakeBackend, run_enrich_pool};
 use crate::media_index::store::{MediaStatusRow, MediaStore, media_db_path};
 use crate::media_index::writer::MediaWriter;
@@ -195,6 +196,7 @@ fn four_workers_enrich_each_path_exactly_once_and_run_concurrently() {
 
     let summary = run_enrich_pool(
         &imgs,
+        &LeftOut::default(),
         &HashMap::new(),
         backend.as_ref(),
         &make as &MakeBackend,
@@ -242,6 +244,7 @@ fn one_worker_is_strictly_serial() {
 
     let summary = run_enrich_pool(
         &imgs,
+        &LeftOut::default(),
         &HashMap::new(),
         backend.as_ref(),
         &make as &MakeBackend,
@@ -274,6 +277,7 @@ fn parallelism_grows_mid_pass_without_reprocessing() {
 
     let summary = run_enrich_pool(
         &imgs,
+        &LeftOut::default(),
         &HashMap::new(),
         backend.as_ref(),
         &make as &MakeBackend,
@@ -314,6 +318,7 @@ fn parallelism_shrinks_mid_pass_without_dropping_images() {
 
     let summary = run_enrich_pool(
         &imgs,
+        &LeftOut::default(),
         &HashMap::new(),
         backend.as_ref(),
         &make as &MakeBackend,
@@ -361,6 +366,7 @@ fn cancellation_drains_promptly_and_skips_gc() {
 
     let summary = run_enrich_pool(
         &imgs,
+        &LeftOut::default(),
         &statuses,
         backend.as_ref(),
         &make as &MakeBackend,
@@ -404,6 +410,7 @@ fn a_thermally_capped_worker_count_bounds_concurrency() {
 
     let summary = run_enrich_pool(
         &imgs,
+        &LeftOut::default(),
         &HashMap::new(),
         backend.as_ref(),
         &make as &MakeBackend,

@@ -541,6 +541,8 @@ fn run_parallel(ctx: &NetworkEnrichCtx) -> Result<NetworkPassOutcome, String> {
         gc_count: 0,
         cancelled: false,
         skipped_unreadable: skipped_unreadable.load(Ordering::Relaxed),
+        // A share's photos are fetched over the wire, never through a cloud provider's stub.
+        freed_since_asked: HashMap::new(),
     };
     // Merge the two pause sources: a fetch worker's typed disconnect wins over the
     // dispatcher's own reason (a NotIdle retry would only re-hit the dead transport;

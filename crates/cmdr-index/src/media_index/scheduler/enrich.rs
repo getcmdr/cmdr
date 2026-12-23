@@ -16,6 +16,8 @@ use crate::media_index::progress::EnrichProgressSink;
 use crate::media_index::store::{EnrichmentState, MediaStatusRow};
 use crate::media_index::writer::{MediaWriter, UpsertAnalysis};
 
+use super::left_out::LeftOut;
+
 /// One qualifying image discovered while walking the index: its absolute path, the
 /// `(mtime, size)` staleness key, and the typed kind the predicate assigned.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -43,6 +45,9 @@ pub(crate) struct PassSummary {
     /// log the total honestly. Always 0 on a local pass (the backend reads the
     /// file itself; a local read failure surfaces as a decode failure → `Failed`).
     pub(crate) skipped_unreadable: usize,
+    /// Photos with no entry whose bytes turned out to be only in the cloud at the read, per
+    /// folder: freed since the pass asked (`online_only.rs`), so the pass adds them to the count.
+    pub(crate) freed_since_asked: HashMap<String, u64>,
 }
 
 /// The pass's side-channels to the outside world: cooperative cancellation and progress
@@ -61,10 +66,11 @@ pub(crate) struct PassHooks<'a> {
 /// coverage gates (`should_enrich` AND not `is_excluded`) and their total bytes
 /// (`ImageEntry.size`, a `None` counting 0). This is the honest progress denominator —
 /// NEVER `images.len()`, which would leave the bar stuck at "150 of 223,228" for a
-/// volume most of whose images are deferred below the slider threshold. Pure,
-/// so the denominator rule is unit-testable.
-pub(crate) fn enrichable_totals(
-    images: &[ImageEntry],
+/// volume most of whose images are deferred below the slider threshold. `images` is what
+/// the pass works on, so a pass that leaves cloud-only photos out hands in the rest
+/// ([`LeftOut::rest`]). Pure, so the denominator rule is unit-testable.
+pub(crate) fn enrichable_totals<'a>(
+    images: impl IntoIterator<Item = &'a ImageEntry>,
     should_enrich: &(dyn Fn(&str) -> bool + Sync),
     is_excluded: &(dyn Fn(&str) -> bool + Sync),
 ) -> (u64, u64) {
@@ -422,14 +428,28 @@ pub(crate) fn enrich_and_gc(
     )
 }
 
+/// [`enrich_serially`] with nothing left out, for the tests over synthetic images.
+#[cfg(test)]
+pub(crate) fn enrich_and_gc_scoped(
+    images: &[ImageEntry],
+    statuses: &HashMap<String, MediaStatusRow>,
+    backend: &dyn VisionBackend,
+    writer: &MediaWriter,
+    gates: &EnrichGates,
+    hooks: &PassHooks,
+) -> Result<PassSummary, String> {
+    enrich_serially(images, &LeftOut::default(), statuses, backend, writer, gates, hooks)
+}
+
 /// The shared enrich + GC core, over a set of already-loaded `statuses` (path → row).
 /// Parameterized by `gates.gc_scope` so the whole-store full pass and the touched-dirs live
-/// tick share ONE per-image loop (never a fork). Callers usually reach it via
-/// `enrich_and_gc` (whole store); the live tick calls it directly with
+/// tick share ONE per-image loop (never a fork). The live tick calls it with
 /// [`GcScope::TouchedDirs`]. Returns what the pass did.
 ///
 /// - `images` is the caller's priority-ordered list ([`prioritized`]); enrichment
 ///   walks it in that order so high-importance folders land first.
+/// - `left_out` names the photos among them that are only in the cloud: no work, no
+///   progress, no row. They stay in the GC `current` set, so a freed photo keeps its entry.
 /// - `gates.should_enrich(path)` is the COVERAGE filter (importance threshold + "always
 ///   index" override, snapshot-based): an image it rejects is DEFERRED (not enriched)
 ///   but stays in the GC `current` set, so a below-threshold folder's existing rows
@@ -456,8 +476,9 @@ pub(crate) fn enrich_and_gc(
 ///   ([`GcScope::WholeStore`]); a scoped live tick considers only rows under the touched
 ///   dirs ([`GcScope::TouchedDirs`]), so it never wipes rows in dirs it didn't walk
 ///   (the data-safety trap).
-pub(crate) fn enrich_and_gc_scoped(
+pub(crate) fn enrich_serially(
     images: &[ImageEntry],
+    left_out: &LeftOut,
     statuses: &HashMap<String, MediaStatusRow>,
     backend: &dyn VisionBackend,
     writer: &MediaWriter,
@@ -470,6 +491,7 @@ pub(crate) fn enrich_and_gc_scoped(
     // width 1 (worker 0 reuses `backend`), so it's unreachable here.
     super::pool::run_enrich_pool(
         images,
+        left_out,
         statuses,
         backend,
         &(|| -> std::sync::Arc<dyn VisionBackend> { unreachable!("the N=1 serial path never builds an extra backend") })

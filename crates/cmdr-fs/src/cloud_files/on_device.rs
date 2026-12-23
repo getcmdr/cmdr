@@ -82,18 +82,30 @@ pub fn read_on_device<T>(
 /// This device's files.
 pub struct SystemFiles;
 
+impl SystemFiles {
+    /// The file `open` opens, its reads kept from downloading: for a [`DeviceFiles`] of its own
+    /// that's pickier about what it opens (no link, no pipe). Downloads are off before `open` runs.
+    ///
+    /// # Errors
+    ///
+    /// The system's own, or `open`'s.
+    pub fn opened_by(open: impl FnOnce() -> io::Result<std::fs::File>) -> io::Result<Box<dyn DeviceFile>> {
+        // Before the open, and kept for as long as the file is: a read is what downloads.
+        let no_downloads = platform::NoDownloads::on_this_thread()?;
+        Ok(Box::new(SystemFile {
+            file: open()?,
+            _no_downloads: no_downloads,
+        }))
+    }
+}
+
 impl DeviceFiles for SystemFiles {
     fn place_of(&self, path: &Path) -> BytesPlace {
         platform::place_of(path)
     }
 
     fn open(&self, path: &Path) -> io::Result<Box<dyn DeviceFile>> {
-        // Before the open, and kept for as long as the file is: a read is what downloads.
-        let no_downloads = platform::NoDownloads::on_this_thread()?;
-        Ok(Box::new(SystemFile {
-            file: crate::disk::open(path)?,
-            _no_downloads: no_downloads,
-        }))
+        Self::opened_by(|| crate::disk::open(path))
     }
 }
 

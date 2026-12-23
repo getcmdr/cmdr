@@ -53,6 +53,9 @@ use enrich::{EnrichGates, GcScope, load_statuses, walk_image_entries};
 
 pub(crate) mod pool;
 
+mod left_out;
+mod online_only;
+
 mod live;
 
 use super::events::{EnrichProgressEmitter, EnrichTerminalGuard, MediaEnrichTerminalReason};
@@ -96,6 +99,8 @@ mod live_tests;
 #[cfg(test)]
 mod network_pass_tests;
 #[cfg(test)]
+mod online_only_tests;
+#[cfg(test)]
 mod reclaim_tests;
 
 // ── The scheduler handle ────────────────────────────────────────────────────
@@ -118,6 +123,8 @@ pub struct MediaScheduler {
     data_dir: PathBuf,
     writers: super::writer_registry::WriterRegistry,
     backend: Arc<dyn VisionBackend>,
+    /// The disk, for asking where a photo's bytes are (`online_only.rs`). A test hands in its own.
+    files: Arc<dyn cmdr_fs::cloud_files::DeviceFiles>,
     /// Factory for extra parallel workers' backends (plan M2). See [`BackendFactory`].
     backend_factory: BackendFactory,
     /// Where a pass reports progress and its terminal. A no-op sink in unit tests
@@ -172,6 +179,7 @@ impl MediaScheduler {
             data_dir,
             writers: super::writer_registry::WriterRegistry::new(),
             backend,
+            files: online_only::system_files(),
             backend_factory,
             events,
             deferred_for_importance: Mutex::new(HashSet::new()),
@@ -356,24 +364,28 @@ impl MediaScheduler {
         let factory = self.backend_factory.clone();
         let make = move || factory();
         let workers = || crate::media_index::thermal::current_pressure().cap(gate::parallelism());
+        let gates = EnrichGates {
+            should_enrich: &should_enrich,
+            is_excluded: &is_excluded,
+            gc_scope: GcScope::WholeStore,
+            clip_stamp: clip_stamp.as_deref(),
+        };
+        let left_out = self.leave_out_online_only(volume_id, &ordered, &statuses, &gates, None);
         let summary = pool::run_enrich_pool(
             &ordered,
+            &left_out,
             &statuses,
             self.backend.as_ref(),
             &make,
             &workers,
             &writer,
-            &EnrichGates {
-                should_enrich: &should_enrich,
-                is_excluded: &is_excluded,
-                gc_scope: GcScope::WholeStore,
-                clip_stamp: clip_stamp.as_deref(),
-            },
+            &gates,
             // Stop between images on the memory-watchdog emergency stop OR a master-toggle
             // OFF, so disabling image indexing halts an in-flight pass promptly (§ gate).
             &gate::should_stop,
             progress.as_ref(),
         )?;
+        super::coverage::online_only::add(volume_id, &summary.freed_since_asked);
         terminal.set(if summary.cancelled {
             MediaEnrichTerminalReason::Cancelled
         } else {

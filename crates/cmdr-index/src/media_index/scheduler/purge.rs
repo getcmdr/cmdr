@@ -80,6 +80,10 @@ impl MediaScheduler {
         let mut deleted_rows = 0u64;
         let mut pending = false;
         for (volume_id, mount_root) in mounts {
+            // Its cloud-only photos are out because the user said so now, whatever is stored.
+            coverage::online_only::forget_folders(volume_id, &|dir| {
+                network::config::is_excluded(&network::fetch::os_join(mount_root, dir))
+            });
             // Only volumes that were actually enriched have a `media.db`; don't create an
             // empty one just to prune nothing.
             let db_path = store::media_db_path(&self.data_dir, volume_id);

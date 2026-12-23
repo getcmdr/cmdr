@@ -255,7 +255,8 @@ fn folder_coverage_rolls_up_eligible_and_accounted_over_subtrees() {
         cov[0],
         FolderCoverageCounts {
             eligible: 3,
-            accounted: 1
+            accounted: 1,
+            online_only: None,
         },
         "/a subtree"
     );
@@ -263,7 +264,8 @@ fn folder_coverage_rolls_up_eligible_and_accounted_over_subtrees() {
         cov[1],
         FolderCoverageCounts {
             eligible: 2,
-            accounted: 1
+            accounted: 1,
+            online_only: None,
         },
         "/a/b"
     );
@@ -271,7 +273,8 @@ fn folder_coverage_rolls_up_eligible_and_accounted_over_subtrees() {
         cov[2],
         FolderCoverageCounts {
             eligible: 1,
-            accounted: 0
+            accounted: 0,
+            online_only: None,
         },
         "/a/c has an eligible image but nothing accounted yet"
     );
@@ -291,7 +294,8 @@ fn folder_coverage_is_zero_for_an_unseeded_unbuilt_volume() {
         cov,
         vec![FolderCoverageCounts {
             eligible: 0,
-            accounted: 0
+            accounted: 0,
+            online_only: None,
         }]
     );
     accounted::invalidate(vid);

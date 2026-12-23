@@ -12,12 +12,13 @@ pass bodies (`run_pass_blocking`, `run_network_pass_blocking`, `folder_scores`, 
 `coalescing_tests`); `lifecycle.rs` holds the scheduling/wiring layer (`start`, `kick_all_ready_passes_with`,
 `kick_network_pass`, `wire_volume`, `spawn_pass`, `local_should_enrich`, `local_dir_may_be_covered`, `pass_coverage`,
 `pass_gates`, `PassKind`); `enrich.rs` holds the walk + the shared enrich/GC core; `pool.rs` the parallel workers;
-`live.rs` the live-follow tick (with `live_tests.rs` and `live_bench.rs`, the `#[ignore]`d cost harness behind
-`docs/notes/performance/live-tick-cost-2026-08-21.md`); `reclaim.rs` the user-explicit prune. `kick_tests.rs` owns the
-shared test fixtures (`build_index`, the importance/media seeders, `reset_gate`) that `live_tests` and `reclaim_tests`
-reach for. The starting and kicking entry points are `MediaScheduler::{start, kick_all_ready_passes, kick_network_pass}`
-in `mod.rs`, one-liners over `lifecycle.rs`'s private halves, so a host holding the scheduler calls methods on it rather
-than passing it back into a module.
+`online_only.rs` asks which photos are only in the cloud and `left_out.rs` carries the answer to the pool
+(`../DETAILS.md` § Photos only in the cloud); `live.rs` the live-follow tick (with `live_tests.rs` and `live_bench.rs`,
+the `#[ignore]`d cost harness behind `docs/notes/performance/live-tick-cost-2026-08-21.md`); `reclaim.rs` the
+user-explicit prune. `kick_tests.rs` owns the shared test fixtures (`build_index`, the importance/media seeders,
+`reset_gate`) that `live_tests` and `reclaim_tests` reach for. The starting and kicking entry points are
+`MediaScheduler::{start, kick_all_ready_passes, kick_network_pass}` in `mod.rs`, one-liners over `lifecycle.rs`'s
+private halves, so a host holding the scheduler calls methods on it rather than passing it back into a module.
 
 ## The lifecycle bus
 
@@ -326,6 +327,11 @@ defer, exclusion veto, index-confirmed GC, the two coverage-filter data-safety a
 `kick_tests.rs` the scheduler retro-delete (prunes a local folder, skips a volume the folder isn't under, maps a network
 folder into the volume's index space). `reclaim_tests.rs` covers the partition + prune arithmetic; `pool/tests.rs` the
 live width changes; `enrich_memory_tests.rs` the walk's allocation guards.
+
+`online_only_tests.rs` runs full passes and live ticks over `../backend/platform/cloud_folder.rs`, a stand-in disk that
+fails the test on any open of a photo whose bytes aren't there, read by an engine that opens files itself through the
+shipped read. It covers a pass, a tick, a photo freed between the ask and the read, "couldn't tell", one that comes
+down, a folder of only cloud photos, and an entry that outlives a full pass, a tick, a restart, and a model upgrade.
 
 The async wire-up (`ready_volumes_to_wire` sweep → `wire_volume` → `run_pass_blocking`) is covered indirectly by the
 reactive pieces (bus-edge consumption + coalescer + the enrich core); a full end-to-end async test needs the

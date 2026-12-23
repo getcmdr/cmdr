@@ -688,6 +688,8 @@ must never make a cloud provider download it. The rule: ask where the bytes are,
   the old one back and isn't `Send`. Not yet watched against a real iCloud file.
 - **A link is asked about where it leads**, because the read follows it. Windows follows it one folder record at a time,
   so asking opens no placeholder.
+- **A reader pickier about what it opens brings its own open** (`SystemFiles::opened_by`), and still gets the switch:
+  the image index refuses links and pipes this way.
 - **The files are a seam** (`DeviceFiles`): only a provider can make a stub, so a test hands in files that report one
   and fail when they're opened.
 

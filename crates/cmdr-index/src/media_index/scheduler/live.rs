@@ -59,7 +59,7 @@ use std::time::{Duration, Instant};
 
 use cmdr_fs::ignore_poison::IgnorePoison;
 
-use super::enrich::{self, EnrichGates, GcScope, PassHooks, enrich_and_gc_scoped, walk_image_entries_in_dirs};
+use super::enrich::{self, EnrichGates, GcScope, PassHooks, enrich_serially, walk_image_entries_in_dirs};
 use super::{
     BeginOutcome, EnrichProgressEmitter, EnrichProgressSink, EnrichTerminalGuard, FinishOutcome,
     MediaEnrichTerminalReason, MediaScheduler, NoopProgressSink, gate, load_statuses, network,
@@ -220,12 +220,26 @@ impl MediaScheduler {
             super::lifecycle::pass_gates(scores.as_ref(), &config, volume_id);
         let ordered = enrich::prioritized(&images, &folder_score);
 
+        // A live tick CLIP-embeds a new/changed image too (two-part staleness), so the
+        // just-indexed photo is semantically searchable without waiting for a full pass.
+        let clip_stamp = crate::media_index::clip::current_stamp(&self.data_dir);
+        let gates = EnrichGates {
+            should_enrich: &should_enrich,
+            is_excluded: &is_excluded,
+            // SCOPED GC: only rows under the dirs this tick WALKED are candidates, so a
+            // row in a dir the tick never walked — filtered out, or never touched at
+            // all — is never deleted (the scoped-GC data-safety trap).
+            gc_scope: GcScope::TouchedDirs(walked),
+            clip_stamp: clip_stamp.as_deref(),
+        };
+        let left_out = self.leave_out_online_only(volume_id, &ordered, &statuses, &gates, Some(walked));
+
         // Progress honesty: light up the indicator ONLY when the enrichable
         // subset is a real sweep, and never over a running full pass (whose own row this
         // tick must not stomp). The threshold gates BOTH the progress sink and the terminal
         // guard together — a row-clearing terminal on a silent tick would clear a visible
         // full-pass row.
-        let (subset_total, _) = enrich::enrichable_totals(&ordered, &should_enrich, &is_excluded);
+        let (subset_total, _) = enrich::enrichable_totals(left_out.rest(&ordered), &should_enrich, &is_excluded);
         let loud = tick_is_loud(subset_total, self.is_enriching(volume_id));
         let (progress, mut terminal): (Box<dyn EnrichProgressSink>, EnrichTerminalGuard) = if loud {
             (
@@ -245,25 +259,16 @@ impl MediaScheduler {
             cancel: &gate::should_stop,
             progress: progress.as_ref(),
         };
-        // A live tick CLIP-embeds a new/changed image too (two-part staleness), so the
-        // just-indexed photo is semantically searchable without waiting for a full pass.
-        let clip_stamp = crate::media_index::clip::current_stamp(&self.data_dir);
-        let summary = enrich_and_gc_scoped(
+        let summary = enrich_serially(
             &ordered,
+            &left_out,
             &statuses,
             self.backend.as_ref(),
             &writer,
-            &EnrichGates {
-                should_enrich: &should_enrich,
-                is_excluded: &is_excluded,
-                // SCOPED GC: only rows under the dirs this tick WALKED are candidates, so a
-                // row in a dir the tick never walked — filtered out, or never touched at
-                // all — is never deleted (the scoped-GC data-safety trap).
-                gc_scope: GcScope::TouchedDirs(walked),
-                clip_stamp: clip_stamp.as_deref(),
-            },
+            &gates,
             &hooks,
         )?;
+        super::super::coverage::online_only::add(volume_id, &summary.freed_since_asked);
         terminal.set(if summary.cancelled {
             MediaEnrichTerminalReason::Cancelled
         } else {
