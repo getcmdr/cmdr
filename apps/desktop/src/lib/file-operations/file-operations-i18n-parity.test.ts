@@ -248,7 +248,7 @@ describe('transfer progress dialog chrome (en)', () => {
       'Rollback isn’t available when moving within one volume. The volume moves each item itself, and Cmdr can’t move them back partway. Cancel stops the move: what’s moved stays moved, and the rest stays where it was.',
     )
     expect(tString('fileOperations.transferProgress.rollbackUnavailableArchiveRewriteTooltip')).toBe(
-      'Rollback has nothing to undo here. Cmdr rewrites the archive in one go at the end, so Cancel leaves it exactly as it was.',
+      'Rollback has nothing to undo here. Cmdr rewrites the archive in one go at the end. Until then, Cancel leaves it exactly as it was.',
     )
     expect(tString('fileOperations.transferProgress.rollbackUnavailableArchiveMoveOutTooltip')).toBe(
       'Rollback has nothing to undo here. Cmdr removes these from the archive only after they’re all out, so Cancel leaves the archive as it was. Anything already extracted stays at the destination as a copy.',
