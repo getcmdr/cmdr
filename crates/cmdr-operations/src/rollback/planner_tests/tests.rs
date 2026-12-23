@@ -723,7 +723,7 @@ async fn a_canceled_original_op_rolls_back_exactly_its_completed_items() {
             source_volume_id: Some("src".into()),
             dest_volume_id: Some("dst".into()),
             item_count: 2, // two were planned...
-            started_at: 1,
+            started_at: SEEDED_AT as i64,
             rolls_back_op_id: None,
             execution_status: ExecutionStatus::Running,
         })
@@ -744,7 +744,7 @@ async fn a_canceled_original_op_rolls_back_exactly_its_completed_items() {
             archive_subkind: None,
             search_coverage: SearchCoverage::Full,
             search_coverage_reason: None,
-            ended_at: 2,
+            ended_at: SEEDED_AT as i64 + 1,
             item_count: None,
             items_done: 1,
             bytes_total: 0,
@@ -868,7 +868,7 @@ async fn a_folder_copy_and_its_rollback_report_the_same_item_count() {
             source_volume_id: Some("src".into()),
             dest_volume_id: Some("dst".into()),
             item_count: 1,
-            started_at: 1,
+            started_at: SEEDED_AT as i64,
             rolls_back_op_id: None,
             execution_status: ExecutionStatus::Running,
         })
@@ -892,7 +892,7 @@ async fn a_folder_copy_and_its_rollback_report_the_same_item_count() {
             archive_subkind: None,
             search_coverage: SearchCoverage::Full,
             search_coverage_reason: None,
-            ended_at: 2,
+            ended_at: SEEDED_AT as i64 + 1,
             item_count: Some(2),
             // What the capture layer records: the status cache counts FILES, so a
             // copy that created a folder finishes with fewer `items_done` than it
@@ -959,7 +959,7 @@ async fn a_housekeeping_directory_does_not_hide_a_skipped_file_in_the_inverse_he
             source_volume_id: Some("src".into()),
             dest_volume_id: Some("dst".into()),
             item_count: 2,
-            started_at: 1,
+            started_at: SEEDED_AT as i64,
             rolls_back_op_id: None,
             execution_status: ExecutionStatus::Running,
         })
@@ -984,7 +984,7 @@ async fn a_housekeeping_directory_does_not_hide_a_skipped_file_in_the_inverse_he
             archive_subkind: None,
             search_coverage: SearchCoverage::Full,
             search_coverage_reason: None,
-            ended_at: 2,
+            ended_at: SEEDED_AT as i64 + 1,
             item_count: Some(2),
             items_done: 2,
             bytes_total: 0,

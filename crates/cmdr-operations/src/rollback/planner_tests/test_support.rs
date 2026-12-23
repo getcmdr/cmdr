@@ -32,6 +32,9 @@ use cmdr_operation_log::writer::{FinalizeOperation, JournalItem, OpenOperation, 
 /// entry agree (verify → Match).
 pub(super) const MT: u64 = 1_700_000_000;
 
+/// When a [`Rig::seed`]ed operation started: after its files were last saved, as any copy does.
+pub(super) const SEEDED_AT: u64 = MT + 3_600;
+
 // ── Harness ──────────────────────────────────────────────────────────────────
 
 /// A test rig: a writer over a temp-DB journal + a volume registry the engine
@@ -94,7 +97,7 @@ impl Rig {
         state: RollbackState,
         items: Vec<JournalItem>,
     ) {
-        self.seed_at(op_id, kind, src_vol, dst_vol, state, 100, items);
+        self.seed_at(op_id, kind, src_vol, dst_vol, state, SEEDED_AT as i64, items);
     }
 
     /// [`Self::seed`] with an explicit `started_at`, for the multi-batch ordering
@@ -138,7 +141,7 @@ impl Rig {
                 archive_subkind: None,
                 search_coverage: SearchCoverage::Full,
                 search_coverage_reason: None,
-                ended_at: 200,
+                ended_at: started_at + 100,
                 item_count: None,
                 items_done: n,
                 bytes_total: 0,
@@ -178,7 +181,7 @@ impl Rig {
                 source_volume_id: Some(src_vol.to_string()),
                 dest_volume_id: dst_vol.map(str::to_string),
                 item_count: items.len() as u64,
-                started_at: 100,
+                started_at: SEEDED_AT as i64,
                 rolls_back_op_id: None,
                 execution_status: ExecutionStatus::Running,
             })
@@ -202,7 +205,7 @@ impl Rig {
     }
 
     /// Put every copied file's ORIGINAL back where the seeded rows say it was copied
-    /// from, at the recorded size, on its registered source volume. Undoing a copy
+    /// from, at the recorded size and date, on its registered source volume. Undoing a copy
     /// removes it only while its original is still there, so a copy cell that wants
     /// its copies gone seeds the originals too; one that tests the original being
     /// gone leaves this out (`copy_original_tests.rs`).
@@ -227,6 +230,7 @@ impl Rig {
                 .create_file(source, &vec![b'o'; size])
                 .await
                 .expect("the original");
+            date_original(&*volume, source, unit.source_mtime.or(unit.mtime));
         }
     }
 
@@ -260,6 +264,25 @@ impl Rig {
         )
         .await
     }
+}
+
+/// Dates the original at `path` as its row does. Without it the file is as new as the test,
+/// which reads as saved again since the copy.
+fn date_original(volume: &dyn Volume, path: &AppPath, recorded: Option<i64>) {
+    let Some(secs) = recorded.and_then(|secs| u64::try_from(secs).ok()) else {
+        return;
+    };
+    if let Some(memory) = volume.as_any().downcast_ref::<InMemoryVolume>() {
+        memory.set_modified_at(path, Some(secs));
+        return;
+    }
+    assert!(volume.local_path().is_some(), "an original in memory or on the disk");
+    std::fs::File::options()
+        .write(true)
+        .open(path.wire().as_ref())
+        .expect("open to date")
+        .set_modified(std::time::UNIX_EPOCH + std::time::Duration::from_secs(secs))
+        .expect("date the original");
 }
 
 impl Rig {
@@ -588,6 +611,89 @@ impl Volume for RootFenced {
             self.fence(from)?;
             self.fence(to)?;
             self.inner.rename(from, to, force).await
+        })
+    }
+}
+
+// ── A server whose stat follows links ────────────────────────────────────────
+
+/// `inner`'s files the way SFTP, SMB, and NFS answer for them: `get_metadata` follows every
+/// link on the way and the one at the path itself, while `entry_kind` and a listing report a
+/// link as the link. `InMemoryVolume` never follows one, so on its own it can't stand in for
+/// that.
+pub(super) struct StatsThroughLinks {
+    inner: Arc<InMemoryVolume>,
+}
+
+impl StatsThroughLinks {
+    pub(super) fn over(inner: &Arc<InMemoryVolume>) -> Arc<dyn Volume> {
+        Arc::new(Self {
+            inner: Arc::clone(inner),
+        })
+    }
+}
+
+impl Volume for StatsThroughLinks {
+    fn name(&self) -> &str {
+        self.inner.name()
+    }
+
+    fn root(&self) -> &AppPath {
+        self.inner.root()
+    }
+
+    fn as_any(&self) -> &dyn std::any::Any {
+        self
+    }
+
+    fn backend_kind(&self) -> cmdr_fs::volume::BackendKind {
+        cmdr_fs::volume::BackendKind::Sftp
+    }
+
+    fn local_path(&self) -> Option<AppPathBuf> {
+        None
+    }
+
+    fn list_directory<'a>(
+        &'a self,
+        path: &'a AppPath,
+        on_progress: Option<&'a (dyn Fn(ListingProgress) + Sync)>,
+    ) -> Pin<Box<dyn Future<Output = Result<Vec<FileEntry>, VolumeError>> + Send + 'a>> {
+        self.inner.list_directory(path, on_progress)
+    }
+
+    fn get_metadata<'a>(
+        &'a self,
+        path: &'a AppPath,
+    ) -> Pin<Box<dyn Future<Output = Result<FileEntry, VolumeError>> + Send + 'a>> {
+        Box::pin(async move {
+            let reached = self
+                .inner
+                .canonical_app_path(path)
+                .ok_or_else(|| VolumeError::NotFound(path.as_str().to_owned()))?;
+            self.inner.get_metadata(&reached).await
+        })
+    }
+
+    fn entry_kind<'a>(
+        &'a self,
+        path: &'a AppPath,
+    ) -> Pin<Box<dyn Future<Output = Result<cmdr_fs::volume::EntryKind, VolumeError>> + Send + 'a>> {
+        self.inner.entry_kind(path)
+    }
+
+    fn delete<'a>(&'a self, path: &'a AppPath) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
+        // The links on the way are followed, one at the path itself is removed as the link.
+        Box::pin(async move {
+            let (Some(folder), Some(name)) = (path.parent(), path.file_name()) else {
+                return Err(VolumeError::NotSupported);
+            };
+            let reached = self
+                .inner
+                .canonical_app_path(folder)
+                .and_then(|folder| folder.join(name).ok())
+                .ok_or_else(|| VolumeError::NotFound(path.as_str().to_owned()))?;
+            self.inner.delete(&reached).await
         })
     }
 }

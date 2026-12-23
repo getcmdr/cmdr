@@ -291,7 +291,7 @@ fn seed_rolling_back(rig: &Rig, original: &[Row], inverses: &[Inverse<'_>]) {
             source_volume_id: Some("src".into()),
             dest_volume_id: Some("dst".into()),
             item_count: original.len() as u64,
-            started_at: 1,
+            started_at: SEEDED_AT as i64,
             rolls_back_op_id: None,
             execution_status: ExecutionStatus::Done,
         })
@@ -508,7 +508,7 @@ async fn reconcile_with_no_inverse_row_returns_to_rollbackable_and_a_reissue_res
             source_volume_id: Some("src".into()),
             dest_volume_id: Some("dst".into()),
             item_count: 1,
-            started_at: 1,
+            started_at: SEEDED_AT as i64,
             rolls_back_op_id: None,
             execution_status: ExecutionStatus::Done,
         })
