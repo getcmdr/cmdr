@@ -10,6 +10,8 @@
 //!
 //! [`BackendKind::listings_mark_links`]: cmdr_fs::volume::BackendKind::listings_mark_links
 
+use std::borrow::Cow;
+
 use cmdr_fs::app_path::AppPath;
 
 use crate::transfer::volume::listed_path;
@@ -41,6 +43,27 @@ pub(crate) async fn list_marking_hidden_links(
         }
     }
     Ok(entries)
+}
+
+/// `entry`, listed at `path`, as it is where it meets an entry of its name: a share the OS
+/// mounted is a volume over a local path, whose listing calls a link a folder, and `entry_kind`
+/// proves one that leads back up its own path (#2224). Marked `is_symlink`, it's settled as the
+/// leaf it is, ❌ never merged through. Asked only of a folder at a clash, so a listing costs
+/// nothing more there; none on a backend with no local path, whose listing marked its links.
+pub(crate) async fn as_met_at_a_clash<'e>(
+    volume: &dyn Volume,
+    path: &AppPath,
+    entry: &'e FileEntry,
+) -> Result<Cow<'e, FileEntry>, VolumeError> {
+    if !entry.is_directory || entry.is_symlink || volume.local_path().is_none() {
+        return Ok(Cow::Borrowed(entry));
+    }
+    if volume.entry_kind(path).await? != EntryKind::Symlink {
+        return Ok(Cow::Borrowed(entry));
+    }
+    let mut link = entry.clone();
+    link.is_symlink = true;
+    Ok(Cow::Owned(link))
 }
 
 /// Marks `is_symlink` on every entry of `entries` (listed by `volume`) whose own stat names a link,

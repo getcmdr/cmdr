@@ -23,6 +23,7 @@ use super::types::{
     WriteConflictResolvedEvent, WriteOperationConfig, WriteOperationError,
 };
 use super::unique_name::find_unique_name;
+use super::validation::{is_real_directory, path_exists_or_is_symlink};
 
 /// Result of applying a conflict resolution.
 #[derive(Debug)]
@@ -246,7 +247,7 @@ impl IncomingItem {
     /// What the entry at a local source path is, read with `symlink_metadata`
     /// so a link stays a leaf (`validation::is_real_directory` holds the why).
     pub(super) fn of_local_source(source: &Path) -> Self {
-        if super::validation::is_real_directory(source) {
+        if is_real_directory(source) {
             Self::Directory
         } else {
             Self::Leaf
@@ -477,7 +478,7 @@ fn decide_conflict(
     // real directory is a cross-type clash. `dest_meta` follows links and would
     // call that pair folder-on-folder, which is the one answer that walks into
     // the link. `validation::is_real_directory` holds the why.
-    let destination_is_real_dir = fs::symlink_metadata(dest_path).map(|m| m.is_dir()).ok();
+    let destination_is_real_dir = path_exists_or_is_symlink(dest_path).then(|| is_real_directory(dest_path));
     let kind = ClashKind::of(incoming, destination_is_real_dir);
 
     // Determine effective conflict resolution. A policy nobody looked at per

@@ -22,6 +22,8 @@
 use std::path::{Path, PathBuf};
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
+use cmdr_fs::dir_read::hidden_loops::{Entering, FolderFacts, LoopGuard, Place, too_deep_error};
+use cmdr_fs::file_identity::{NodeStat, device_of};
 use cmdr_fs::volume::{RenameWork, Volume};
 
 use crate::host::{Grounds, ProtectedEntries};
@@ -124,17 +126,19 @@ pub(crate) fn carried_local(
     destination: Option<&Path>,
     is_cancelled: &dyn Fn() -> bool,
 ) -> Result<Vec<CarriedProtected>, WriteOperationError> {
-    let mut stack: Vec<(PathBuf, Option<PathBuf>)> = sources
+    let mut stack: Vec<(PathBuf, Option<PathBuf>, Option<Place>)> = sources
         .iter()
         .filter(|source| std::fs::symlink_metadata(source).is_ok_and(|meta| meta.is_dir()))
         .filter_map(|source| {
             let name = source.file_name()?;
             // allowed-std-join: the local move's native destination and a source's own name
-            Some((source.clone(), destination.map(|destination| destination.join(name))))
+            let landing = destination.map(|destination| destination.join(name));
+            Some((source.clone(), landing, None))
         })
         .collect();
     let mut found = Vec::new();
-    while let Some((dir, lands)) = stack.pop() {
+    let mut guard = LoopGuard::default();
+    while let Some((dir, lands, above)) = stack.pop() {
         if is_cancelled() {
             return Err(WriteOperationError::Cancelled {
                 message: "Operation cancelled by user".into(),
@@ -143,6 +147,19 @@ pub(crate) fn carried_local(
         let unreadable = |e: std::io::Error| WriteOperationError::IoError {
             path: crate::wire_paths::engine_text(&dir),
             message: cmdr_fs::error_detail::ErrorDetail::from_io(&e),
+        };
+        // A link back up its own path that a mounted share calls a folder is a link here too
+        // (#2224): what it leads to is no part of the move.
+        let stat = NodeStat::lstat(&dir).map_err(unreadable)?;
+        let place = match guard.enter(
+            above.as_ref(),
+            &dir,
+            device_of(stat.metadata()),
+            &FolderFacts::from(&stat),
+        ) {
+            Entering::Into(place) => place,
+            Entering::LoopsBack => continue,
+            Entering::TooDeep => return Err(unreadable(too_deep_error())),
         };
         // Whether the folder this level lands in was there before: asked once, on a hit.
         let lands_existed = std::cell::OnceCell::new();
@@ -204,7 +221,7 @@ pub(crate) fn carried_local(
                 return Ok(found);
             }
             if is_folder && !held {
-                stack.push((child, landing));
+                stack.push((child, landing, place.clone()));
             }
         }
     }

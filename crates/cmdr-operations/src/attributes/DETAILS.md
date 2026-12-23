@@ -43,6 +43,10 @@ counted, and a child folder that is another drive is counted `OtherDrive` and ne
 counts as another drive: entering on no evidence could change one. A refused listing (no access) is `Listing::Refused`:
 the write phase may list it again.
 
+On a share the OS mounted, where a row calls a link a folder, each folder (a selected one too) is asked
+`../mounted_walk.rs` before the walk takes it: a link back up its own path is counted `link`, or the change would reach
+the files beside the selection (#2224).
+
 **Why not the delete's scan**: `delete/volume_scan.rs` refuses the whole op at a mount and emits a flat deepest-first
 list, both wrong here (a mount is a per-folder skip, and the access order needs the tree and a late listing). The walk
 reuses its pieces instead: `listed_path`, `EntryKind::of`, `entry_kind`, `authoritative_listing`, the mount check.

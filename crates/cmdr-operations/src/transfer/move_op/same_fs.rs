@@ -237,7 +237,9 @@ pub(super) fn move_with_rename(
             // instead of replacing (which would destroy dest-only files). A
             // symlink on either side is a leaf and takes the conflict branch.
             // `source_is_dir` is this item's fresh `lstat`, the one the ledger keeps.
-            if clashed && source_is_dir && is_real_directory(&dest_path) && state.skips_folder_merges() {
+            // The second look is for a share the OS mounted, where that `lstat` calls a link a folder.
+            let merges = clashed && source_is_dir && is_real_directory(source) && is_real_directory(&dest_path);
+            if merges && state.skips_folder_merges() {
                 // An agent's move leaves the folder where it is: a merge would end the undo
                 // (`DirectoryMerge`), and nothing has moved yet to take back. Skipped as the
                 // clash it is, so the outcome names it with the folder that stayed.
@@ -246,7 +248,7 @@ pub(super) fn move_with_rename(
                 files_skipped += 1;
                 top_level_skipped.folders += 1;
                 continue;
-            } else if clashed && source_is_dir && is_real_directory(&dest_path) {
+            } else if merges {
                 // Same-FS merge operates on the original tree directly, so a
                 // skipped child just leaves the source non-empty; no skip-set
                 // bookkeeping is needed (there's no later source-delete phase).

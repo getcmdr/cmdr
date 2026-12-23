@@ -877,6 +877,10 @@ between a plain rename and the `safe_overwrite_dir` type-mismatch dance. `confli
 classification asks the same question of the entries with `symlink_metadata`, so the apply-to-all latch buckets a link
 as the leaf it is. Pinned by `move_op/move_symlink_tests.rs`.
 
+On a share the OS mounted, where `lstat` calls a link a folder too, `is_real_directory` also answers `false` for one
+proven to lead back up its own path (`crates/cmdr-fs/DETAILS.md` § "Hidden loops on an OS mount"), and the volume merges
+ask `hidden_links::as_met_at_a_clash`. Pinned by `../hidden_loop_write_tests.rs`.
+
 **And on the volume side.** The same-volume rename-merge can't stat: it decides from the LISTING, and `cmdr-local`'s
 `reading.rs` reports a link-to-directory as `is_directory: true` (`metadata.is_dir() || target_is_dir`).
 `FileEntry::is_symlink` rides along for exactly this, so `rename_merge.rs::merges_as_a_directory`

@@ -4,7 +4,8 @@
 //! guard, writability and disk-space checks, same-file / same-filesystem inode
 //! comparisons, path/name length limits, and symlink-loop detection.
 
-use cmdr_fs::file_identity::{FileId, Follow, Sameness, same_device, same_device_at};
+use cmdr_fs::dir_read::hidden_loops::leads_back_to;
+use cmdr_fs::file_identity::{FileId, Follow, NodeStat, Sameness, same_device, same_device_at};
 use std::collections::{HashMap, HashSet};
 use std::ffi::OsStr;
 use std::fs;
@@ -521,15 +522,14 @@ pub(crate) fn path_exists_or_is_symlink(path: &Path) -> bool {
 /// Is `path` a directory in its own right, rather than a symlink pointing at
 /// one? This is the ONE question a move asks before merging two directories.
 ///
-/// `Path::is_dir()` is `fs::metadata`-based, so it says `true` for a link to a
-/// directory. A merge that believes it walks `read_dir` through the link and
-/// renames the TARGET's entries out of a folder the user never selected; a
-/// destination-side link is the mirror image, landing the user's files wherever
-/// it points. So a link is an opaque leaf to every move engine: it's renamed as
-/// a link, and a link meeting a directory is a type mismatch the conflict
-/// resolver decides. `transfer/DETAILS.md` § "Symlinks are opaque to a move".
+/// `Path::is_dir()` is `fs::metadata`-based, so it says `true` for a link to a directory. A merge that
+/// believes it walks `read_dir` through the link and renames the TARGET's entries out of a folder the
+/// user never selected; a destination-side link is the mirror image, landing the user's files wherever
+/// it points. So a link is an opaque leaf to every move engine: it's renamed as a link, and a link
+/// meeting a directory is a type mismatch the conflict resolver decides. `transfer/DETAILS.md` §
+/// "Symlinks are opaque to a move", a mounted share's too.
 pub(crate) fn is_real_directory(path: &Path) -> bool {
-    fs::symlink_metadata(path).map(|m| m.is_dir()).unwrap_or(false)
+    NodeStat::lstat(path).is_ok_and(|stat| stat.metadata().is_dir()) && leads_back_to(path).is_none()
 }
 
 #[path = "validation_path_length.rs"]

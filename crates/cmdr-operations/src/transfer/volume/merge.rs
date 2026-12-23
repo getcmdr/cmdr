@@ -784,8 +784,15 @@ impl<'a> Walk<'a, '_> {
                 // link to a folder as `is_directory`, and descending on that alone
                 // walks THROUGH it: the incoming files land in its target, a folder
                 // the user never picked, and an Overwrite replaces files there. The
-                // entry in hand answers it, so a real folder costs no probe.
-                let dir_clashes_with_leaf = dest_hit.is_some_and(|d| !merges_as_a_directory(d));
+                // entry in hand answers it, so a real folder costs a server no probe
+                // (a local path is asked, for a mounted share: `as_met_at_a_clash`).
+                let dir_clashes_with_leaf = match dest_hit {
+                    Some(hit) => {
+                        let met = crate::hidden_links::as_met_at_a_clash(dest_volume.as_ref(), &child_dest, hit);
+                        !merges_as_a_directory(pool.drive(met).await.at_destination(&*child_dest)?.as_ref())
+                    }
+                    None => false,
+                };
                 if !dir_clashes_with_leaf {
                     return Ok(Advance::Descend(
                         LevelAt {

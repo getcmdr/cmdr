@@ -2,11 +2,12 @@
 //! question the copy asks of it: is every level a directory in its own right?
 
 use std::collections::HashSet;
-use std::fs;
 use std::path::{Path, PathBuf};
 
 use crate::error_classification::IoResultExt;
 use crate::types::WriteOperationError;
+use cmdr_fs::dir_read::hidden_loops::leads_back_to;
+use cmdr_fs::file_identity::NodeStat;
 use cmdr_fs::log_private::LogPrivate;
 
 /// The topmost entry on the way from `root` down to `dir` (inclusive) that
@@ -48,8 +49,9 @@ pub(in crate::transfer) fn leaf_in_the_way(
         if known_dirs.contains(&level) {
             continue;
         }
-        match fs::symlink_metadata(&level) {
-            Ok(meta) if meta.is_dir() => {
+        match NodeStat::lstat(&level) {
+            // A mounted share calls a link a folder; one back up its own path is proven (#2224).
+            Ok(stat) if stat.metadata().is_dir() && leads_back_to(&level).is_none() => {
                 known_dirs.insert(level.clone());
             }
             Ok(_) => return Ok(Some(level)),

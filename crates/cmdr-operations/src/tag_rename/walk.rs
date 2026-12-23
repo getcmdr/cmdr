@@ -12,6 +12,7 @@ use std::collections::VecDeque;
 use std::sync::Arc;
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
+use cmdr_fs::dir_read::hidden_loops::{Entering, Place};
 use cmdr_fs::entry::{FileEntry, TagsChange};
 use cmdr_fs::finder_tags::{FINDER_TAGS_XATTR, TagRename, carries, decode, decode_strict, encode, renamed, tag_key};
 use cmdr_fs::volume::{EntryKind, Volume, VolumeError, XattrReadMode};
@@ -19,6 +20,7 @@ use cmdr_fs::volume::{EntryKind, Volume, VolumeError, XattrReadMode};
 use super::TagRenameReach;
 use crate::event_sinks::OperationEventSink;
 use crate::metadata_walk::emit_changing_attributes_progress;
+use crate::mounted_walk;
 use crate::rt::Instant;
 use crate::state::WriteOperationState;
 use crate::transfer::volume::{PathRole, failed_path_text, listed_path, map_volume_error};
@@ -93,6 +95,10 @@ pub(super) fn finding(
     Ok(Finding::Lacks { target })
 }
 
+/// A folder's items, and the folders a walk inside enters next, each with where it sits
+/// (`crate::mounted_walk`).
+type Listed = (Vec<AppPathBuf>, Vec<(AppPathBuf, Option<Place>)>);
+
 /// One tag rename's walk: its context and its counts.
 pub(super) struct Walker<'a> {
     volume: &'a Arc<dyn Volume>,
@@ -163,14 +169,23 @@ impl<'a> Walker<'a> {
                 }
             }
             TagRenameReach::Folder(folder) => {
-                let (items, _) = self.list(folder).await?;
+                let (items, _) = self.list(folder, None).await?;
                 self.keep_tagged(&items, &mut tagged).await?;
             }
             TagRenameReach::FolderAndInside(folder) => {
-                let mut folders = VecDeque::from([folder.clone()]);
-                while let Some(next) = folders.pop_front() {
+                let runtime = self.state.scope().host().runtime();
+                let place = match mounted_walk::at_the_root(self.volume.as_ref(), folder, &runtime).await {
+                    Ok(place) => place,
+                    Err(error) => match verdict_for(error, folder) {
+                        // The listing below meets the same refusal, and answers for it.
+                        Verdict::Skip => None,
+                        Verdict::Stop(stop) => return Err(stop),
+                    },
+                };
+                let mut folders = VecDeque::from([(folder.clone(), place)]);
+                while let Some((next, place)) = folders.pop_front() {
                     self.stop_or_park().await?;
-                    let (items, inside) = self.list(&next).await?;
+                    let (items, inside) = self.list(&next, place.as_ref()).await?;
                     self.keep_tagged(&items, &mut tagged).await?;
                     folders.extend(inside);
                 }
@@ -216,8 +231,9 @@ impl<'a> Walker<'a> {
     /// Lists `folder`: its items (files and folders, a tag can sit on either), and the folders
     /// a walk inside enters. A link is never followed, and a folder where another drive is
     /// mounted (or one the volume reaches through it, an SMB DFS link) is never entered. A
-    /// folder that can't be listed is skipped.
-    async fn list(&mut self, folder: &AppPath) -> Result<(Vec<AppPathBuf>, Vec<AppPathBuf>), Stop> {
+    /// folder that can't be listed is skipped. `place` is where `folder` sits on a share whose
+    /// rows may hide links: there, a link back up its own path is left out like any link (#2224).
+    async fn list(&mut self, folder: &AppPath, place: Option<&Place>) -> Result<Listed, Stop> {
         let entries = match self.read_folder(folder).await {
             Ok(entries) => entries,
             Err(error) => {
@@ -249,8 +265,19 @@ impl<'a> Walker<'a> {
             if kind == EntryKind::Symlink {
                 continue;
             }
-            if kind == EntryKind::Directory && !self.is_another_drive(&path).await? {
-                inside.push(path.clone());
+            if kind == EntryKind::Directory {
+                let runtime = self.state.scope().host().runtime();
+                let below = match mounted_walk::enter(self.volume.as_ref(), &path, place, &runtime).await {
+                    Ok(Entering::Into(below)) => below,
+                    Ok(Entering::LoopsBack | Entering::TooDeep) => continue,
+                    Err(error) => match verdict_for(error, &path) {
+                        Verdict::Skip => continue,
+                        Verdict::Stop(stop) => return Err(stop),
+                    },
+                };
+                if !self.is_another_drive(&path).await? {
+                    inside.push((path.clone(), below));
+                }
             }
             items.push(path);
         }
