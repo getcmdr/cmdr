@@ -482,7 +482,7 @@ pub(super) fn move_with_rename(
     events.emit_complete(WriteCompleteEvent {
         operation_id: operation_id.to_string(),
         operation_type: WriteOperationType::Move,
-        files_processed: files_done + already_in_place,
+        files_processed: files_done + already_in_place + files_skipped,
         files_skipped,
         bytes_processed: 0, // Rename doesn't track bytes
         appeared_during_move: None,

@@ -12,7 +12,7 @@
 //! directories the renames touched).
 
 use super::cross_fs::move_with_staging;
-use super::test_support::{make_state, run_same_fs_move};
+use super::test_support::{make_state, run_cross_fs_move, run_same_fs_move};
 use super::*;
 use crate::event_sinks::CollectorEventSink;
 use crate::testing::TestOperations;
@@ -266,4 +266,35 @@ fn same_fs_local_move_emits_flushing_phase_before_complete() {
         progress.iter().map(|p| p.phase).collect::<Vec<_>>(),
     );
     assert_eq!(events.complete.lock().unwrap().len(), 1, "exactly one write-complete");
+}
+
+/// `files_processed` counts what was skipped too, in both move engines: the toast subtracts the
+/// one from the other, and once read "moved -1, skipped 1".
+#[test]
+fn a_move_that_skips_everything_counts_it_as_processed() {
+    for cross_fs in [false, true] {
+        let engine = TestOperations::new();
+        let tmp = tempfile::tempdir().expect("tempdir");
+        let (src, dst) = (tmp.path().join("src"), tmp.path().join("dst"));
+        fs::create_dir_all(&src).unwrap();
+        fs::create_dir_all(&dst).unwrap();
+        fs::write(src.join("a.txt"), b"new").unwrap();
+        fs::write(dst.join("a.txt"), b"old").unwrap();
+        let sources = [src.join("a.txt")];
+        let skip = ConflictResolution::Skip;
+
+        let events = if cross_fs {
+            run_cross_fs_move(&engine, &sources, &dst, skip, "all-skipped-cross")
+        } else {
+            run_same_fs_move(&engine, &sources, &dst, skip, "all-skipped-same")
+        }
+        .expect("the move ends well");
+
+        let complete = events.complete.lock().unwrap();
+        assert_eq!(
+            (complete[0].files_processed, complete[0].files_skipped),
+            (1, 1),
+            "cross_fs={cross_fs}"
+        );
+    }
 }
