@@ -664,9 +664,9 @@
   "@fileOperations.transferProgress.rollbackUnavailableSameVolumeTooltip": {
     "sourceHash": "a182b8a"
   },
-  "fileOperations.transferProgress.rollbackUnavailableArchiveRewriteTooltip": "Ici, le retour en arrière n’aurait rien à défaire. Cmdr réécrit l’archive en une seule fois à la fin, donc Annuler laisse l’archive exactement telle qu’elle était.",
+  "fileOperations.transferProgress.rollbackUnavailableArchiveRewriteTooltip": "Ici, le retour en arrière n’aurait rien à défaire. Cmdr réécrit l’archive en une seule fois à la fin. D’ici là, Annuler laisse l’archive exactement telle qu’elle était.",
   "@fileOperations.transferProgress.rollbackUnavailableArchiveRewriteTooltip": {
-    "sourceHash": "1705cab"
+    "sourceHash": "b2eaf88"
   },
   "fileOperations.transferProgress.rollbackUnavailableArchiveMoveOutTooltip": "Ici, le retour en arrière n’aurait rien à défaire. Cmdr ne supprime ces fichiers de l’archive qu’une fois qu’ils en sont tous sortis, donc Annuler laisse l’archive telle qu’elle était. Ce qui est déjà extrait reste à destination, sous forme de copie.",
   "@fileOperations.transferProgress.rollbackUnavailableArchiveMoveOutTooltip": {
@@ -1390,9 +1390,9 @@
   "@fileOperations.cancelRollback.stoppedMovingBack": {
     "sourceHash": "f536342"
   },
-  "fileOperations.cancelRollback.moveAlreadyLanded": "Cmdr s’est arrêté pendant la suppression des originaux, mais tout ce qu’il a déplacé est déjà arrivé à destination et y reste. {count, plural, one {Un original est toujours à sa place d’origine.} many {{countText} originaux sont toujours à leur place d’origine.} other {{countText} originaux sont toujours à leur place d’origine.}}",
+  "fileOperations.cancelRollback.moveAlreadyLanded": "Cmdr s’est arrêté pendant la suppression des originaux, mais tout ce qu’il a déplacé est déjà arrivé à destination et y reste. {count, plural, one {Un original est toujours à sa place d’origine, en totalité ou en partie.} many {{countText} originaux sont toujours à leur place d’origine, en totalité ou en partie.} other {{countText} originaux sont toujours à leur place d’origine, en totalité ou en partie.}}",
   "@fileOperations.cancelRollback.moveAlreadyLanded": {
-    "sourceHash": "88dcf83"
+    "sourceHash": "bfbdd39"
   },
   "fileOperations.cancelRollback.leftBehind": "Cmdr laisse de côté tout ce dont il n’est pas sûr, donc voici ce qui n’a pas bougé :",
   "@fileOperations.cancelRollback.leftBehind": {

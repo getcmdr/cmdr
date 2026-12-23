@@ -661,9 +661,9 @@
   "@fileOperations.transferProgress.rollbackUnavailableSameVolumeTooltip": {
     "sourceHash": "a182b8a"
   },
-  "fileOperations.transferProgress.rollbackUnavailableArchiveRewriteTooltip": "A reversão não tem nada para desfazer aqui. O Cmdr regrava o arquivo compactado de uma vez só, no final, então Cancelar deixa o arquivo compactado exatamente como estava.",
+  "fileOperations.transferProgress.rollbackUnavailableArchiveRewriteTooltip": "A reversão não tem nada para desfazer aqui. O Cmdr regrava o arquivo compactado de uma vez só, no final. Até lá, Cancelar deixa o arquivo compactado exatamente como estava.",
   "@fileOperations.transferProgress.rollbackUnavailableArchiveRewriteTooltip": {
-    "sourceHash": "1705cab"
+    "sourceHash": "b2eaf88"
   },
   "fileOperations.transferProgress.rollbackUnavailableArchiveMoveOutTooltip": "A reversão não tem nada para desfazer aqui. O Cmdr só remove esses itens do arquivo compactado depois que todos já saíram dele, então Cancelar deixa o arquivo compactado como estava. O que já foi extraído fica no destino como cópia.",
   "@fileOperations.transferProgress.rollbackUnavailableArchiveMoveOutTooltip": {
@@ -1387,9 +1387,9 @@
   "@fileOperations.cancelRollback.stoppedMovingBack": {
     "sourceHash": "f536342"
   },
-  "fileOperations.cancelRollback.moveAlreadyLanded": "O Cmdr parou enquanto apagava os originais, mas tudo o que ele moveu já está no destino e fica por lá. {count, plural, one {Um original continua onde estava.} many {{countText} originais continuam onde estavam.} other {{countText} originais continuam onde estavam.}}",
+  "fileOperations.cancelRollback.moveAlreadyLanded": "O Cmdr parou enquanto apagava os originais, mas tudo o que ele moveu já está no destino e fica por lá. {count, plural, one {Um original continua onde estava, inteiro ou em parte.} many {{countText} originais continuam onde estavam, inteiros ou em parte.} other {{countText} originais continuam onde estavam, inteiros ou em parte.}}",
   "@fileOperations.cancelRollback.moveAlreadyLanded": {
-    "sourceHash": "88dcf83"
+    "sourceHash": "bfbdd39"
   },
   "fileOperations.cancelRollback.leftBehind": "O Cmdr pula tudo aquilo de que não tem certeza, então estes ficaram onde estão:",
   "@fileOperations.cancelRollback.leftBehind": {

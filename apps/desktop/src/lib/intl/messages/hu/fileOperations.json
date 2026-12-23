@@ -661,9 +661,9 @@
   "@fileOperations.transferProgress.rollbackUnavailableSameVolumeTooltip": {
     "sourceHash": "a182b8a"
   },
-  "fileOperations.transferProgress.rollbackUnavailableArchiveRewriteTooltip": "Itt nincs mit visszagörgetni. A Cmdr csak a végén, egyszerre írja újra az archívumot, így a Mégsem pontosan úgy hagyja, ahogy volt.",
+  "fileOperations.transferProgress.rollbackUnavailableArchiveRewriteTooltip": "Itt nincs mit visszagörgetni. A Cmdr csak a végén, egyszerre írja újra az archívumot. Addig a Mégsem pontosan úgy hagyja, ahogy volt.",
   "@fileOperations.transferProgress.rollbackUnavailableArchiveRewriteTooltip": {
-    "sourceHash": "1705cab"
+    "sourceHash": "b2eaf88"
   },
   "fileOperations.transferProgress.rollbackUnavailableArchiveMoveOutTooltip": "Itt nincs mit visszagörgetni. A Cmdr csak akkor távolítja el az elemeket az archívumból, amikor már mind kikerültek belőle, így a Mégsem úgy hagyja az archívumot, ahogy volt. A már kicsomagolt elemek másolatként a célhelyen maradnak.",
   "@fileOperations.transferProgress.rollbackUnavailableArchiveMoveOutTooltip": {
@@ -1386,9 +1386,9 @@
   "@fileOperations.cancelRollback.stoppedMovingBack": {
     "sourceHash": "f536342"
   },
-  "fileOperations.cancelRollback.moveAlreadyLanded": "A Cmdr leállt az eredeti fájlok eltávolítása közben, de amit áthelyezett, az már a célhelyen van, és ott is marad. {count, plural, one {Egy eredeti még a régi helyén van.} other {{countText} eredeti még a régi helyén van.}}",
+  "fileOperations.cancelRollback.moveAlreadyLanded": "A Cmdr leállt az eredeti fájlok eltávolítása közben, de amit áthelyezett, az már a célhelyen van, és ott is marad. {count, plural, one {Egy eredeti még a régi helyén van, egészben vagy részben.} other {{countText} eredeti még a régi helyén van, egészben vagy részben.}}",
   "@fileOperations.cancelRollback.moveAlreadyLanded": {
-    "sourceHash": "88dcf83"
+    "sourceHash": "bfbdd39"
   },
   "fileOperations.cancelRollback.leftBehind": "Amiben a Cmdr nem biztos, azt kihagyja, ezért ezek a helyükön maradtak:",
   "@fileOperations.cancelRollback.leftBehind": {

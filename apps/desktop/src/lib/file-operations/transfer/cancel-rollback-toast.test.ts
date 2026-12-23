@@ -491,7 +491,7 @@ describe('readCancelRollback', () => {
       expect(readout).toEqual({
         headline:
           'Cmdr stopped while removing the originals, but everything it moved is already at the destination ' +
-          'and stays there. 200 originals are still where they were.',
+          'and stays there. 200 originals are still in place, in whole or in part.',
         leftBehind: null,
         reasons: [],
         recovered: [],
@@ -504,7 +504,7 @@ describe('readCancelRollback', () => {
       const readout = readCancelRollback(rollback({ originalsStillInPlace: { count: 1 } }), 'move')
       expect(readout?.headline).toBe(
         'Cmdr stopped while removing the originals, but everything it moved is already at the destination ' +
-          'and stays there. One original is still where it was.',
+          'and stays there. One original is still in place, in whole or in part.',
       )
     })
 
@@ -514,6 +514,11 @@ describe('readCancelRollback', () => {
       const readout = readCancelRollback(rollback({ originalsStillInPlace: landed }), 'move')
       expect(readout?.headline).toContain('removing the originals')
       expect(readout?.level).toBe('info')
+    })
+
+    it('says the same for a move into a zip, which holds everything by then (#2277)', () => {
+      const report = rollback({ originalsStillInPlace: landed })
+      expect(readCancelRollback(report, 'archive_edit')).toEqual(readCancelRollback(report, 'move'))
     })
 
     it('groups the thousands, like every other count the toast prints', () => {

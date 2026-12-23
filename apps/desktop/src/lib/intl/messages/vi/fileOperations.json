@@ -660,9 +660,9 @@
   "@fileOperations.transferProgress.rollbackUnavailableSameVolumeTooltip": {
     "sourceHash": "a182b8a"
   },
-  "fileOperations.transferProgress.rollbackUnavailableArchiveRewriteTooltip": "Ở đây không có gì để hoàn tác. Cmdr ghi lại tệp nén một lần duy nhất vào lúc cuối, nên Hủy sẽ giữ tệp nén y nguyên như cũ.",
+  "fileOperations.transferProgress.rollbackUnavailableArchiveRewriteTooltip": "Ở đây không có gì để hoàn tác. Cmdr ghi lại tệp nén một lần duy nhất vào lúc cuối. Cho đến lúc đó, Hủy sẽ giữ tệp nén y nguyên như cũ.",
   "@fileOperations.transferProgress.rollbackUnavailableArchiveRewriteTooltip": {
-    "sourceHash": "1705cab"
+    "sourceHash": "b2eaf88"
   },
   "fileOperations.transferProgress.rollbackUnavailableArchiveMoveOutTooltip": "Ở đây không có gì để hoàn tác. Cmdr chỉ xóa các mục này khỏi tệp nén sau khi đã giải nén hết, nên Hủy sẽ giữ tệp nén như cũ. Những gì đã giải nén vẫn nằm ở đích dưới dạng bản sao.",
   "@fileOperations.transferProgress.rollbackUnavailableArchiveMoveOutTooltip": {
@@ -1385,9 +1385,9 @@
   "@fileOperations.cancelRollback.stoppedMovingBack": {
     "sourceHash": "f536342"
   },
-  "fileOperations.cancelRollback.moveAlreadyLanded": "Cmdr đã dừng giữa lúc xóa các bản gốc, nhưng mọi thứ Cmdr đã di chuyển đều đã ở đích và sẽ ở lại đó. {count, plural, other {{countText} bản gốc vẫn nằm ở chỗ cũ.}}",
+  "fileOperations.cancelRollback.moveAlreadyLanded": "Cmdr đã dừng giữa lúc xóa các bản gốc, nhưng mọi thứ Cmdr đã di chuyển đều đã ở đích và sẽ ở lại đó. {count, plural, other {{countText} bản gốc vẫn nằm ở chỗ cũ, toàn bộ hoặc một phần.}}",
   "@fileOperations.cancelRollback.moveAlreadyLanded": {
-    "sourceHash": "88dcf83"
+    "sourceHash": "bfbdd39"
   },
   "fileOperations.cancelRollback.leftBehind": "Cmdr bỏ qua những gì nó không chắc chắn, nên những mục sau vẫn ở nguyên chỗ:",
   "@fileOperations.cancelRollback.leftBehind": {

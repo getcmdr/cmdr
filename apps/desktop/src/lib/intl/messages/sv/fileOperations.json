@@ -662,9 +662,9 @@
   "@fileOperations.transferProgress.rollbackUnavailableSameVolumeTooltip": {
     "sourceHash": "a182b8a"
   },
-  "fileOperations.transferProgress.rollbackUnavailableArchiveRewriteTooltip": "Här finns inget att ångra. Cmdr skriver om arkivet i ett svep i slutet, så Avbryt lämnar arkivet precis som det var.",
+  "fileOperations.transferProgress.rollbackUnavailableArchiveRewriteTooltip": "Här finns inget att ångra. Cmdr skriver om arkivet i ett svep i slutet. Fram till dess lämnar Avbryt arkivet precis som det var.",
   "@fileOperations.transferProgress.rollbackUnavailableArchiveRewriteTooltip": {
-    "sourceHash": "1705cab"
+    "sourceHash": "b2eaf88"
   },
   "fileOperations.transferProgress.rollbackUnavailableArchiveMoveOutTooltip": "Här finns inget att ångra. Cmdr tar bort filerna ur arkivet först när alla är ute, så Avbryt lämnar arkivet som det var. Det som redan har extraherats ligger kvar på målet som en kopia.",
   "@fileOperations.transferProgress.rollbackUnavailableArchiveMoveOutTooltip": {
@@ -1387,9 +1387,9 @@
   "@fileOperations.cancelRollback.stoppedMovingBack": {
     "sourceHash": "f536342"
   },
-  "fileOperations.cancelRollback.moveAlreadyLanded": "Cmdr stoppade mitt i borttagningen av originalen, men allt Cmdr flyttade finns redan på målet och stannar där. {count, plural, one {Ett original ligger kvar på sin gamla plats.} other {{countText} original ligger kvar på sina gamla platser.}}",
+  "fileOperations.cancelRollback.moveAlreadyLanded": "Cmdr stoppade mitt i borttagningen av originalen, men allt Cmdr flyttade finns redan på målet och stannar där. {count, plural, one {Ett original ligger kvar på sin gamla plats, helt eller delvis.} other {{countText} original ligger kvar på sina gamla platser, helt eller delvis.}}",
   "@fileOperations.cancelRollback.moveAlreadyLanded": {
-    "sourceHash": "88dcf83"
+    "sourceHash": "bfbdd39"
   },
   "fileOperations.cancelRollback.leftBehind": "Cmdr hoppar över allt som är osäkert, så det här blev kvar:",
   "@fileOperations.cancelRollback.leftBehind": {

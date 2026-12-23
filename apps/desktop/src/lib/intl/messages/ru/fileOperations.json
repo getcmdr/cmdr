@@ -660,9 +660,9 @@
   "@fileOperations.transferProgress.rollbackUnavailableSameVolumeTooltip": {
     "sourceHash": "a182b8a"
   },
-  "fileOperations.transferProgress.rollbackUnavailableArchiveRewriteTooltip": "Откатывать здесь нечего. Cmdr перезаписывает архив за один раз в самом конце, поэтому кнопка «Отменить» оставит его точно таким, каким он был.",
+  "fileOperations.transferProgress.rollbackUnavailableArchiveRewriteTooltip": "Откатывать здесь нечего. Cmdr перезаписывает архив за один раз в самом конце. До этого момента кнопка «Отменить» оставит его точно таким, каким он был.",
   "@fileOperations.transferProgress.rollbackUnavailableArchiveRewriteTooltip": {
-    "sourceHash": "1705cab"
+    "sourceHash": "b2eaf88"
   },
   "fileOperations.transferProgress.rollbackUnavailableArchiveMoveOutTooltip": "Откатывать здесь нечего. Cmdr удаляет эти объекты из архива только после того, как распакует их все, поэтому кнопка «Отменить» оставит архив таким, каким он был. Уже распакованные объекты останутся в месте назначения как копии.",
   "@fileOperations.transferProgress.rollbackUnavailableArchiveMoveOutTooltip": {
@@ -1385,9 +1385,9 @@
   "@fileOperations.cancelRollback.stoppedMovingBack": {
     "sourceHash": "f536342"
   },
-  "fileOperations.cancelRollback.moveAlreadyLanded": "Cmdr остановился при удалении оригиналов. Все перемещенные файлы уже находятся в месте назначения и останутся там. {count, plural, =1 {Один оригинал остался на прежнем месте.} one {{countText} оригинал остался на прежнем месте.} few {{countText} оригинала остались на прежних местах.} many {{countText} оригиналов остались на прежних местах.} other {{countText} оригинала осталось на прежних местах.}}",
+  "fileOperations.cancelRollback.moveAlreadyLanded": "Cmdr остановился при удалении оригиналов. Все перемещенные файлы уже находятся в месте назначения и останутся там. {count, plural, =1 {Один оригинал полностью или частично остался на прежнем месте.} one {{countText} оригинал полностью или частично остался на прежнем месте.} few {{countText} оригинала полностью или частично остались на прежних местах.} many {{countText} оригиналов полностью или частично остались на прежних местах.} other {{countText} оригинала полностью или частично осталось на прежних местах.}}",
   "@fileOperations.cancelRollback.moveAlreadyLanded": {
-    "sourceHash": "88dcf83"
+    "sourceHash": "bfbdd39"
   },
   "fileOperations.cancelRollback.leftBehind": "Cmdr пропускает объекты, в которых не уверен, поэтому эти остались на месте:",
   "@fileOperations.cancelRollback.leftBehind": {

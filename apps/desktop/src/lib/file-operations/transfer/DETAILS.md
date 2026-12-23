@@ -1361,10 +1361,11 @@ the same reason and is the sharper case: a cross-filesystem move stopped on its 
 every file has already arrived) has some of the user's originals gone for good and no reversal coming for them, yet its
 `outcome` is a truthful `notRolledBack`. Silence there tells a user who pressed Rollback that nothing happened. So
 `moveAlreadyLanded` says that Cmdr stopped part-way through removing the originals, that everything it moved is already
-at the destination and staying there, and how many originals are still in the folder the move started from — at `info`,
-because nothing went wrong, and claiming no undo, because none is coming. The removal clause earns its length: without
-it the user has to infer from a bare count that some originals went, which is the one fact they can't check by looking
-at the toast. Why the backend spends a field on this instead of an outcome:
+at the destination and staying there, and how many originals are still in the folder the move started from ("in whole or
+in part": the stop can land halfway through a folder). A move into a zip says the same once the zip is written — at
+`info`, because nothing went wrong, and claiming no undo, because none is coming. The removal clause earns its length:
+without it the user has to infer from a bare count that some originals went, which is the one fact they can't check by
+looking at the toast. Why the backend spends a field on this instead of an outcome:
 `crates/cmdr-operations/src/transfer/DETAILS.md` § "A stop in the source sweep says where the files are".
 
 `recovered` breaks both silences too. It names each original that an Overwrite displaced and the exact ` (recovered)`

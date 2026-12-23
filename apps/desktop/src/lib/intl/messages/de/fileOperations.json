@@ -662,9 +662,9 @@
   "@fileOperations.transferProgress.rollbackUnavailableSameVolumeTooltip": {
     "sourceHash": "a182b8a"
   },
-  "fileOperations.transferProgress.rollbackUnavailableArchiveRewriteTooltip": "Für ein Rollback gibt es hier nichts rückgängig zu machen. Cmdr schreibt das Archiv erst am Ende in einem Zug neu, daher bleibt das Archiv mit Abbrechen genau so, wie es war.",
+  "fileOperations.transferProgress.rollbackUnavailableArchiveRewriteTooltip": "Für ein Rollback gibt es hier nichts rückgängig zu machen. Cmdr schreibt das Archiv erst am Ende in einem Zug neu. Bis dahin bleibt das Archiv mit Abbrechen genau so, wie es war.",
   "@fileOperations.transferProgress.rollbackUnavailableArchiveRewriteTooltip": {
-    "sourceHash": "1705cab"
+    "sourceHash": "b2eaf88"
   },
   "fileOperations.transferProgress.rollbackUnavailableArchiveMoveOutTooltip": "Für ein Rollback gibt es hier nichts rückgängig zu machen. Cmdr entfernt die Dateien erst aus dem Archiv, wenn alle draußen sind, daher bleibt das Archiv mit Abbrechen, wie es war. Was schon entpackt ist, bleibt als Kopie am Ziel.",
   "@fileOperations.transferProgress.rollbackUnavailableArchiveMoveOutTooltip": {
@@ -1390,9 +1390,9 @@
   "@fileOperations.cancelRollback.stoppedMovingBack": {
     "sourceHash": "f536342"
   },
-  "fileOperations.cancelRollback.moveAlreadyLanded": "Cmdr hat beim Entfernen der Originale gestoppt, aber alles, was es bewegt hat, ist schon am Ziel und bleibt dort. {count, plural, one {Ein Original liegt noch an seinem alten Platz.} other {{countText} Originale liegen noch an ihrem alten Platz.}}",
+  "fileOperations.cancelRollback.moveAlreadyLanded": "Cmdr hat beim Entfernen der Originale gestoppt, aber alles, was es bewegt hat, ist schon am Ziel und bleibt dort. {count, plural, one {Ein Original liegt noch ganz oder teilweise am alten Ort.} other {{countText} Originale liegen noch ganz oder teilweise am alten Ort.}}",
   "@fileOperations.cancelRollback.moveAlreadyLanded": {
-    "sourceHash": "88dcf83"
+    "sourceHash": "bfbdd39"
   },
   "fileOperations.cancelRollback.leftBehind": "Cmdr überspringt alles, bei dem es sich nicht sicher ist. Das hier ist deshalb geblieben, wo es ist:",
   "@fileOperations.cancelRollback.leftBehind": {

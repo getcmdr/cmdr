@@ -659,9 +659,9 @@
   "@fileOperations.transferProgress.rollbackUnavailableSameVolumeTooltip": {
     "sourceHash": "a182b8a"
   },
-  "fileOperations.transferProgress.rollbackUnavailableArchiveRewriteTooltip": "這裡沒有可以復原的東西。Cmdr 會在最後一次重寫整個封存檔，所以「取消」會讓它原封不動。",
+  "fileOperations.transferProgress.rollbackUnavailableArchiveRewriteTooltip": "這裡沒有可以復原的東西。Cmdr 會在最後一次重寫整個封存檔。在那之前，「取消」會讓它原封不動。",
   "@fileOperations.transferProgress.rollbackUnavailableArchiveRewriteTooltip": {
-    "sourceHash": "1705cab"
+    "sourceHash": "b2eaf88"
   },
   "fileOperations.transferProgress.rollbackUnavailableArchiveMoveOutTooltip": "這裡沒有可以復原的東西。Cmdr 要等這些項目全部解壓縮出來，才會把它們從封存檔中移除，所以「取消」會讓封存檔保持原樣。已經解壓縮出來的項目會以副本的形式留在目標位置。",
   "@fileOperations.transferProgress.rollbackUnavailableArchiveMoveOutTooltip": {
@@ -1383,9 +1383,9 @@
   "@fileOperations.cancelRollback.stoppedMovingBack": {
     "sourceHash": "f536342"
   },
-  "fileOperations.cancelRollback.moveAlreadyLanded": "Cmdr 在移除原檔案的過程中停下了，但它移動過的檔案都已經在目標位置了，會留在那裡。{count, plural, other {還有 {countText} 個原檔案留在原處。}}",
+  "fileOperations.cancelRollback.moveAlreadyLanded": "Cmdr 在移除原檔案的過程中停下了，但它移動過的檔案都已經在目標位置了，會留在那裡。{count, plural, other {還有 {countText} 個原始項目留在原處，可能是完整的，也可能只剩一部分。}}",
   "@fileOperations.cancelRollback.moveAlreadyLanded": {
-    "sourceHash": "88dcf83"
+    "sourceHash": "bfbdd39"
   },
   "fileOperations.cancelRollback.leftBehind": "Cmdr 會略過沒有把握的部分，所以這些留了下來：",
   "@fileOperations.cancelRollback.leftBehind": {
