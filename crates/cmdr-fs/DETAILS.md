@@ -201,9 +201,10 @@ the next section.
   for the allocation-ceiling cells); `platform/` (the OS half of the fixtures: `symlink`, `is_root`,
   `can_create_symlinks`, `skip_without_symlinks` (the skip that prints `SKIP_MARKER`), and Unix's `make_fifo`, so a test
   asks a capability rather than an OS and no test calls `std::os::unix::fs::symlink` or `geteuid` itself);
-  `tcp_proxy.rs` (`TcpProxy`, a loopback proxy a network backend's test puts in front of a shared Docker fixture to cut
-  the connection, refused or silent, without touching a container other runs lease; its header has the usage); on macOS,
-  `disk_images/` (the synthetic APFS/HFS+ image harness and its guarded runner, § "`testing::disk_images`") and
+  `tcp_proxy.rs` (`TcpProxy`, a loopback proxy a network backend's test puts in front of a shared Docker fixture to take
+  the server away without touching a container other runs lease: refused, silent for good, or silent for a set time and
+  then on over the same connections, which plays a NAS that's busy rather than gone; its header has the usage); on
+  macOS, `disk_images/` (the synthetic APFS/HFS+ image harness and its guarded runner, § "`testing::disk_images`") and
   `metadata_fixture.rs` (files and folders carrying birth, flags, an ACL, xattrs, and mode, for the copy-keeps-metadata
   cells; its `Drop` unlocks and strips ACLs so a Locked leftover can't fail the cleanup); on Windows,
   `platform/detachable_disk.rs` (`DetachableDisk`, a virtual disk a test can pull, § "Mapped-file faults").
