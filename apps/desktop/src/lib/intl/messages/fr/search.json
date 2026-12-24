@@ -187,13 +187,13 @@
   "@search.coverage.list.copy": {
     "sourceHash": "cf110de"
   },
-  "search.coverage.walk.cancelled": "Vous avez arrêté cette recherche, vous voyez donc ce que Cmdr avait trouvé jusque-là. Tout ce qu’il a lu en chemin est conservé, et une nouvelle recherche repart de là.",
+  "search.coverage.walk.cancelled": "Vous avez arrêté cette recherche, vous voyez donc ce que Cmdr avait trouvé jusque-là. Relancez la recherche pour trouver le reste.",
   "@search.coverage.walk.cancelled": {
-    "sourceHash": "ea9caa1"
+    "sourceHash": "ed789aa"
   },
-  "search.coverage.walk.interrupted": "Cette recherche s’est arrêtée en cours de route, il peut donc y avoir plus sur {drive}. Relancer la recherche reprend là où elle s’est arrêtée.",
+  "search.coverage.walk.interrupted": "Cette recherche s’est arrêtée en cours de route, il peut donc y avoir plus sur {drive}. Relancez la recherche pour trouver le reste.",
   "@search.coverage.walk.interrupted": {
-    "sourceHash": "4c6a0a4"
+    "sourceHash": "63b8db8"
   },
   "search.coverage.walk.abandoned": "Certains dossiers ont cessé de répondre, alors Cmdr est passé à la suite sans eux et cette liste est peut-être incomplète. Relancer la recherche leur redonne une chance.",
   "@search.coverage.walk.abandoned": {

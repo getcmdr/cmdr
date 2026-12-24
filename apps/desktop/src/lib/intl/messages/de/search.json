@@ -187,13 +187,13 @@
   "@search.coverage.list.copy": {
     "sourceHash": "cf110de"
   },
-  "search.coverage.walk.cancelled": "Du hast diese Suche gestoppt, deshalb siehst du, was Cmdr bis dahin gefunden hatte. Alles auf dem Weg Gelesene ist gespeichert, eine erneute Suche macht dort weiter.",
+  "search.coverage.walk.cancelled": "Du hast diese Suche gestoppt, deshalb siehst du, was Cmdr bis dahin gefunden hatte. Suche erneut, um den Rest zu finden.",
   "@search.coverage.walk.cancelled": {
-    "sourceHash": "ea9caa1"
+    "sourceHash": "ed789aa"
   },
-  "search.coverage.walk.interrupted": "Diese Suche endete vorzeitig, auf {drive} kann es also mehr geben. Eine erneute Suche macht dort weiter, wo sie aufgehört hat.",
+  "search.coverage.walk.interrupted": "Diese Suche wurde vorzeitig gestoppt, auf {drive} kann es also mehr geben. Suche erneut, um den Rest zu finden.",
   "@search.coverage.walk.interrupted": {
-    "sourceHash": "4c6a0a4"
+    "sourceHash": "63b8db8"
   },
   "search.coverage.walk.abandoned": "Manche Ordner haben nicht mehr geantwortet, also ist Cmdr ohne sie weitergezogen und diese Liste ist womöglich unvollständig. Eine erneute Suche versucht es noch mal.",
   "@search.coverage.walk.abandoned": {

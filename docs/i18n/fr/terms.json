@@ -3075,9 +3075,6 @@
     "accept": ["enregistre", "enregistré"],
     "chosen": "Enregistrer",
     "confidence": "high",
-    "exceptions": {
-      "search.coverage.walk.cancelled": "What the search read is kept (conservé); enregistrer would suggest a file."
-    },
     "forms": "saved as {name} → enregistré sous {name}; Saved (server state) → Enregistré",
     "sources": "macOS AppKit, pervasive (SavePanel, Document.json)"
   },

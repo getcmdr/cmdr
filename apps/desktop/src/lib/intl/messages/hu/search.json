@@ -187,13 +187,13 @@
   "@search.coverage.list.copy": {
     "sourceHash": "cf110de"
   },
-  "search.coverage.walk.cancelled": "Leállítottad ezt a keresést, ezért azt látod, amit a Cmdr addig talált. Amit közben elolvasott, az megmarad, így egy újabb keresés onnan folytatja.",
+  "search.coverage.walk.cancelled": "Leállítottad ezt a keresést, ezért azt látod, amit a Cmdr addig talált. A többihez keress újra.",
   "@search.coverage.walk.cancelled": {
-    "sourceHash": "ea9caa1"
+    "sourceHash": "ed789aa"
   },
-  "search.coverage.walk.interrupted": "Ez a keresés korábban véget ért, szóval lehet még több is itt: {drive}. Ha újra keresel, onnan folytatja, ahol abbahagyta.",
+  "search.coverage.walk.interrupted": "Ez a keresés korábban véget ért, szóval lehet még több is itt: {drive}. A többihez keress újra.",
   "@search.coverage.walk.interrupted": {
-    "sourceHash": "4c6a0a4"
+    "sourceHash": "63b8db8"
   },
   "search.coverage.walk.abandoned": "Néhány mappa nem válaszolt tovább, így a Cmdr nélkülük ment tovább, és ez a lista talán hiányos. Ha újra keresel, kapnak még egy esélyt.",
   "@search.coverage.walk.abandoned": {

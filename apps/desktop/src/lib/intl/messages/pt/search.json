@@ -187,13 +187,13 @@
   "@search.coverage.list.copy": {
     "sourceHash": "cf110de"
   },
-  "search.coverage.walk.cancelled": "Você parou esta busca, então vê o que o Cmdr tinha encontrado até ali. Tudo o que ele leu pelo caminho fica salvo, e uma nova busca continua dali.",
+  "search.coverage.walk.cancelled": "Você parou esta busca, então vê o que o Cmdr tinha encontrado até ali. Busque de novo para encontrar o resto.",
   "@search.coverage.walk.cancelled": {
-    "sourceHash": "ea9caa1"
+    "sourceHash": "ed789aa"
   },
-  "search.coverage.walk.interrupted": "Esta busca parou antes da hora, então pode haver mais em {drive}. Buscar de novo continua de onde parou.",
+  "search.coverage.walk.interrupted": "Esta busca parou antes da hora, então pode haver mais em {drive}. Busque de novo para encontrar o resto.",
   "@search.coverage.walk.interrupted": {
-    "sourceHash": "4c6a0a4"
+    "sourceHash": "63b8db8"
   },
   "search.coverage.walk.abandoned": "Algumas pastas pararam de responder, então o Cmdr seguiu sem elas e esta lista pode estar curta. Buscar de novo dá outra chance a elas.",
   "@search.coverage.walk.abandoned": {
