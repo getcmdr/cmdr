@@ -89,6 +89,12 @@ export function archiveEditMessage(error: WriteOperationError): FriendlyErrorMes
         message: w('archiveEntryNotFound.message', { name: escapeHtml(error.name), path: pathHtml(error.path) }),
         suggestion: w('archiveEntryNotFound.suggestion'),
       }
+    case 'archive_changed_meanwhile':
+      return {
+        title: w('archiveChangedMeanwhile.title'),
+        message: w('archiveChangedMeanwhile.message', { path: pathHtml(error.path) }),
+        suggestion: w('archiveChangedMeanwhile.suggestion'),
+      }
     default:
       return null
   }

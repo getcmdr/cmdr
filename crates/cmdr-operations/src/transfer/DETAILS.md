@@ -1724,6 +1724,10 @@ covers.
 ❗ **A swap lands the other way round** (`LandingName::ReplacesOriginal`, from `StageOverOriginal`): the original is
 known to be in the way. Two shapes, picked by the destination:
 
+A swap may name the one file it may replace (`StagedWrite::only_over`; a remote zip edit's does): the landing asks
+what's at the name right before it moves the original, on every try, and any other file stays
+(`LandingAftermath::OriginalChanged`; `../archive_edit/DETAILS.md` § "Another app saves the zip during an edit").
+
 - **One replacing rename** where the destination's forced rename replaces a file in one step
   (`Volume::supports_atomic_replace_rename`: a local disk's `rename(2)`, SMB's `ReplaceIfExists`;
   `staged_write_landing.rs::replace_in_one_step`). The name never goes empty, so the temp is never the only copy and

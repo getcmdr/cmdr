@@ -148,6 +148,36 @@ network per edit for the pull, documented and accepted, and for the upload unles
 backends don't carry the archive file's mode/mtime/xattr across the rewrite the way local `copyfile` does; the upload
 mints a fresh remote object.
 
+## Another app saves the zip during an edit
+
+The newer zip stays, nothing of the edit goes into it, and the operation ends with `ArchiveChangedMeanwhile`, naming the
+zip the person knows (#2437). A move deletes its originals only after an edit that landed, so it keeps them all. A zip
+that changes AFTER the edit landed, while the originals go, is #2427.
+
+- **Local**: the closures open the zip before they plan against it (`engine::open_for_edit`), and the mutator looks
+  again before its swap: `crates/cmdr-archive/src/mutation/DETAILS.md` § "Another app saves the zip during an edit".
+- **On a server or phone** (`../transfer/original_look.rs`, `OriginalLook`): one stat before the pull's first byte, one
+  after its last (a copy half old and half new is never edited), and one right before the swap touches the name. The
+  last sits in the landing itself (`StagedWrite::only_over`), so every try asks again, one after an outage included:
+  waiting for a share is when somebody else has the most time to save. An unanswered stat waits for the share like any
+  step; a refused one, or nothing at the name, counts as a change.
+- **A move out** looks before its extract (`move_out.rs`, `ExtractedFrom`), since the delete takes entries because of
+  what the extract landed: a local zip is held open from there on, a remote one's look goes along as
+  `RemoteCommit::since`. Changed in between, the copies stay where they landed, the entries stay in the newer zip, and
+  the move ends as `SourceNotRemoved` with this as its cause.
+
+**What a server's answers can miss.** The look compares every field the stat gives: size, date (whole seconds), and node
+number. Two saves of the same size within one second look alike where there's no number. A server that gives no date
+leaves it to size and number, so there a save that keeps the size is missed. No size at all counts as a change. A phone
+(MTP) has no stat of one file, so a look lists the folder, and a listing up to five seconds old may answer; the upload
+into that folder drops it, so the look before the swap is fresh.
+
+**What's left**: a save between the last look and the rename behind it, one round trip.
+
+Pinned by `remote_changed_meanwhile_tests.rs` (a save at each step, both kinds of swap, a server without dates),
+`remote_outage_tests::a_zip_saved_while_the_share_was_out_stays`, and `zip_changed_meanwhile_tests.rs` (each operation
+end to end, local and remote).
+
 ## An edit that changes nothing
 
 A copy or move INTO a zip whose every item was skipped plans an empty changeset (`Changeset::is_empty`), and
@@ -176,8 +206,9 @@ original and only the tail crosses the network. Adding 1 MB to a 2 GB zip on a N
 3. **The server copies** the remote original into the staged write's temp (`copy_within`, SMB's copychunk), then the
    copy is **checked**: its length is the original's, and its bytes at the old directory's offset are the old directory
    the local edit carries verbatim (`TailRewrite::original_cd_moved_to`), read back in 1 MiB windows. That directory
-   names every entry's offset, sizes, and CRC, so a remote archive replaced since the pull fails it, and the whole
-   edited archive uploads instead (last writer wins, as before), never a splice of two archives.
+   names every entry's offset, sizes, and CRC, so a remote archive replaced since the pull fails it, never a splice of
+   two archives. The commit then asks whether the zip changed, before it uploads the whole archive for nothing (§
+   "Another app saves the zip during an edit").
 4. **The tail goes over the copy** from the old directory's start (`write_at_offset`, SMB's writer opened at an offset,
    `crates/cmdr-smb/src/volume/write_at.rs`), streamed off the local copy. The new archive is always longer than the
    original (the old directory moves behind the new entries), so nothing stale survives past its end.
@@ -187,8 +218,8 @@ Any refusal or fault (a server without copychunk, `NotSupported`, a mismatch, a 
 falls back to the whole upload with its outage waits; the lean commit is tried once, on the first attempt. A cancel ends
 the edit with the temp abandoned and the original whole. Progress reports one `Transferring` axis over the kept bytes
 (the server's copy, clipped to them) plus the tail. Pinned by `remote_tail_tests.rs` (an add moves only its tail; no
-copy without both features; a delete uploads whole; an archive replaced since the pull; a cancel during the copy; the
-note's one-apply rule) against the `InMemoryVolume`, and on a real share by `cmdr-smb`'s
+copy without both features; a delete uploads whole; an archive replaced since the pull stays; a cancel during the copy;
+the note's one-apply rule) against the `InMemoryVolume`, and on a real share by `cmdr-smb`'s
 `copy_test.rs::smb_integration_copy_then_write_at_an_offset_rebuilds_the_file` (Docker; not run in every lane).
 
 Not yet: the pull itself. Planning (conflicts, the archive index) runs on a local working copy, so the archive still

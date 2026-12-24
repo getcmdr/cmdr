@@ -15,22 +15,60 @@ use super::super::OperationEventSink;
 use super::super::event_sinks::SinkDecorator;
 use super::super::journal::{PackedTotals, finalize_archive_op, open_archive_op_between};
 use super::super::manager::{ManagedTaskGuard, OperationDescriptor, OperationSummaryText};
-use super::super::state::WriteSettledGuard;
+use super::super::state::{WriteOperationState, WriteSettledGuard};
 use super::super::summary::volume_items_at;
+use super::super::transfer::original_look::OriginalLook;
 use super::super::types::ReadOnlySide;
 use super::super::types::{
     CancelRollback, VolumeCopyConfig, WriteCancelledEvent, WriteCompleteEvent, WriteErrorEvent, WriteOperationError,
     WriteOperationStartResult, WriteOperationType,
 };
-use super::edit_error::EditError;
-use super::engine::{EditLeftovers, MutatorHooks, run_managed_edit, to_write_error};
+use super::edit_error::{EditError, changed_meanwhile};
+use super::engine::{EditLeftovers, MutatorHooks, apply_edit, open_for_edit, run_managed_edit};
+use super::outage_wait::{StepError, rerun_through_outages};
 use super::routing::{archive_and_inner, ensure_archive_writable, normalize_inner_path, read_only_error};
-use crate::transfer::volume::failed_path_text;
-use cmdr_archive::mutator::{self, Changeset, MutationError};
+use crate::transfer::volume::{PathRole, failed_path_text};
+use cmdr_archive::mutator::{Changeset, OriginalZip};
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::volume::Volume;
 use cmdr_operation_log::types::{ArchiveSubkind, ExecutionStatus, Initiator};
+
+/// The zip a move out is about to extract from, for the delete that follows.
+enum ExtractedFrom {
+    /// Held open, so the delete runs on this very zip.
+    Local(OriginalZip),
+    Remote(OriginalLook),
+    /// It couldn't be opened or looked at.
+    CantTell,
+}
+
+impl ExtractedFrom {
+    async fn now(state: &Arc<WriteOperationState>, parent_volume_id: &str, archive: &AppPath) -> Self {
+        // Plain `get`: the `.zip` file itself is a plain file on its parent drive. A local
+        // or unregistered one is edited in place (`engine::run_managed_edit`).
+        let parent = state.volume(parent_volume_id).filter(|p| !p.supports_local_fs_access());
+        if let Some(parent) = parent {
+            let volumes = [&parent];
+            let look = rerun_through_outages(state, &volumes, archive, || async {
+                let stat = parent.get_metadata(archive).await;
+                stat.map_err(|e| StepError::at(archive, PathRole::Source, e))
+            });
+            return look
+                .await
+                .map_or(Self::CantTell, |entry| Self::Remote(OriginalLook::of(&entry)));
+        }
+        let Ok(path) = crate::wire_paths::start_native(archive) else {
+            return Self::CantTell;
+        };
+        let opening = state
+            .scope()
+            .host()
+            .runtime()
+            .spawn_blocking(move || OriginalZip::open(&path).ok());
+        opening.await.ok().flatten().map_or(Self::CantTell, Self::Local)
+    }
+}
 
 impl crate::Operations {
     /// Routes a MOVE whose SOURCE is inside a zip (extract-out + delete-inside) to a
@@ -200,6 +238,11 @@ impl crate::Operations {
                 // What the extract moved, for the row's header: set once the extract is read back.
                 let moved: PackedTotals;
                 let status: ExecutionStatus = 'run: {
+                    // How the archive looked before the first entry was read. The delete below
+                    // takes entries because of what the extract landed, so it only ever runs
+                    // on that same zip.
+                    let extracted_from = ExtractedFrom::now(&state, &source_volume_id, &archive_path).await;
+
                     // Phase 1 — extract. The suppressing sink forwards progress/conflict
                     // to the FE but withholds the copy's terminal events (the compound op
                     // owns the single Move terminal); it captures the completion so we can
@@ -348,19 +391,33 @@ impl crate::Operations {
                         progress_interval,
                     ));
                     let hooks_for_blocking = Arc::clone(&hooks);
-                    let delete_result = run_managed_edit(
-                        &source_volume_id,
-                        archive_path.clone(),
-                        Arc::clone(&state),
-                        hooks.remote_commit(),
-                        move |working: &Path| {
-                            mutator::apply(working, &changeset, &*hooks_for_blocking).map_err(|e| match e {
-                                MutationError::Cancelled => EditError::Cancelled,
-                                other => EditError::Op(to_write_error(working, other)),
-                            })
-                        },
-                    )
-                    .await;
+                    let delete_result = match extracted_from {
+                        // Nothing says what the extract read, so every entry stays.
+                        ExtractedFrom::CantTell => Err(changed_meanwhile(&archive_path)),
+                        ExtractedFrom::Local(zip) => {
+                            run_managed_edit(
+                                &source_volume_id,
+                                archive_path.clone(),
+                                Arc::clone(&state),
+                                hooks.remote_commit(),
+                                move |working: &Path| apply_edit(working, &zip, &changeset, &hooks_for_blocking),
+                            )
+                            .await
+                        }
+                        ExtractedFrom::Remote(look) => {
+                            run_managed_edit(
+                                &source_volume_id,
+                                archive_path.clone(),
+                                Arc::clone(&state),
+                                hooks.remote_commit().since(look),
+                                move |working: &Path| {
+                                    let zip = open_for_edit(working)?;
+                                    apply_edit(working, &zip, &changeset, &hooks_for_blocking)
+                                },
+                            )
+                            .await
+                        }
+                    };
                     // What the rewrite left behind, as every archive edit's terminal
                     // takes it: its temps go to the background cleanup on the
                     // parent's drive, and a stop names them and the new archives it

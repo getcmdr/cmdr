@@ -545,6 +545,18 @@ const cases: Case[] = [
     },
   },
   {
+    name: 'archive_changed_meanwhile (escapes HTML)',
+    error: { type: 'archive_changed_meanwhile', path: '/tmp/a&b.zip' },
+    op: 'move',
+    expected: {
+      title: 'The zip changed meanwhile',
+      message:
+        'The zip at /tmp/a&amp;b.zip changed while Cmdr was working on it, so Cmdr left it alone. Your change isn’t in it.',
+      suggestion:
+        'The zip isn’t the one you started with anymore. Look at what’s in it now before you change it again.',
+    },
+  },
+  {
     name: 'io_error (delete)',
     error: { type: 'io_error', path: '/p', message: 'm' },
     op: 'delete',

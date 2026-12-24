@@ -1730,6 +1730,13 @@ export const commands = {
        *  `name` the missing item's inner path.
        */
       | { type: 'archive_entry_not_found'; path: string; name: string }
+      /**
+       *  The zip being edited isn't provably the one the edit read any more: another app
+       *  saved, moved, or deleted it meanwhile. Looked at right before the edit would have
+       *  replaced it, so the newer zip stays as it is, and nothing of the edit went into it.
+       *  `path` is the zip.
+       */
+      | { type: 'archive_changed_meanwhile'; path: string }
       | { type: 'symlink_loop'; path: string }
       /**
        *  A folder on a network share may be a link to another folder, and nobody can tell: removing
@@ -2467,6 +2474,13 @@ export const commands = {
        *  `name` the missing item's inner path.
        */
       | { type: 'archive_entry_not_found'; path: string; name: string }
+      /**
+       *  The zip being edited isn't provably the one the edit read any more: another app
+       *  saved, moved, or deleted it meanwhile. Looked at right before the edit would have
+       *  replaced it, so the newer zip stays as it is, and nothing of the edit went into it.
+       *  `path` is the zip.
+       */
+      | { type: 'archive_changed_meanwhile'; path: string }
       | { type: 'symlink_loop'; path: string }
       /**
        *  A folder on a network share may be a link to another folder, and nobody can tell: removing
@@ -34054,6 +34068,13 @@ export type WriteOperationError =
    *  `name` the missing item's inner path.
    */
   | { type: 'archive_entry_not_found'; path: string; name: string }
+  /**
+   *  The zip being edited isn't provably the one the edit read any more: another app
+   *  saved, moved, or deleted it meanwhile. Looked at right before the edit would have
+   *  replaced it, so the newer zip stays as it is, and nothing of the edit went into it.
+   *  `path` is the zip.
+   */
+  | { type: 'archive_changed_meanwhile'; path: string }
   | { type: 'symlink_loop'; path: string }
   /**
    *  A folder on a network share may be a link to another folder, and nobody can tell: removing

@@ -6,12 +6,12 @@ use cmdr_fs::log_private::LogPrivate;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs::File;
 use std::io::Read;
-use std::path::Path;
 
 use zip::ZipArchive;
 use zip::read::ZipFile;
 
 use super::changeset::{Changeset, MutationError};
+use super::original::OriginalZip;
 use super::pick::{ByHeaderOffset, Fate, Listing, Picks, Seen, picks_anything, unreadable, with_parents};
 use crate::apple_double;
 use crate::read::{ZipListing, cleaned_entry_name};
@@ -76,10 +76,10 @@ pub(super) struct Replacement {
 /// there refuses the whole edit.
 pub(super) fn plan_retained(
     src: &mut ZipArchive<File>,
-    archive_path: &Path,
+    original: &OriginalZip,
     changeset: &Changeset,
 ) -> Result<RetainedPlan, MutationError> {
-    let listing = Listing::read(archive_path, changeset);
+    let listing = Listing::read(original, changeset);
     refuse_a_folded_duplicate(src, listing.as_ref().map_or(&[], |listing| &listing.entries))?;
     let listing = match listing {
         Ok(listing) => listing,
@@ -87,7 +87,7 @@ pub(super) fn plan_retained(
         // stops, the archive untouched. An edit that only adds picks nothing.
         Err(err) if picks_anything(changeset) => return Err(unreadable(err)),
         Err(err) => {
-            log::warn!(target: "archive_mutator", "Couldn't read {}'s entry names the way the reader shows them, so the edit goes by the zip crate's: {err}", LogPrivate::path(archive_path));
+            log::warn!(target: "archive_mutator", "Couldn't read {}'s entry names the way the reader shows them, so the edit goes by the zip crate's: {err}", LogPrivate::path(original.path()));
             Listing::unread()
         }
     };

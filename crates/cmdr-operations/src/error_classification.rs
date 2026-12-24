@@ -274,6 +274,7 @@ impl WriteOperationError {
             | Self::ArchiveEncryptedEntry { .. }
             | Self::ArchiveEntryUnderFile { .. }
             | Self::ArchiveEntryNotFound { .. }
+            | Self::ArchiveChangedMeanwhile { .. }
             | Self::Cancelled { .. }
             | Self::DeviceDisconnected { .. }
             | Self::MoveNotConfirmed { .. }

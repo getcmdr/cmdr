@@ -12,8 +12,8 @@ use super::super::super::super::in_flight_temps;
 use super::super::super::recovered_name::{AfterARefusedDelete, FinalizeFailure};
 use super::super::super::volume::DisplacedDestination;
 use super::{
-    CutOffAt, CutOffLanding, Landing, LandingError, Patience, Resumed, cut_off, holds_our_size, landing_not_recorded,
-    rescue,
+    CutOffAt, CutOffLanding, Landing, LandingError, Original, Patience, Resumed, cut_off, holds_our_size,
+    landing_not_recorded, original_changed, rescue,
 };
 use cmdr_fs::log_error::LogError;
 use cmdr_fs::log_private::LogPrivate;
@@ -83,6 +83,11 @@ async fn set_aside(
     let Some(aside) = landing.aside_app() else {
         return rename_onto_aside(dest_volume, landing, patience).await;
     };
+    match landing.original(dest_volume).await {
+        Original::MayGo => {}
+        Original::Changed => return Err(original_changed(dest_volume, landing).await),
+        Original::CutOff(error) => return Err(cut_off(landing, CutOffAt::SettingAside, error)),
+    }
     match dest_volume.rename(&landing.final_path, &aside, false).await {
         Ok(()) => rename_onto_aside(dest_volume, landing, patience).await,
         // Nothing at the name after all: no original to keep.

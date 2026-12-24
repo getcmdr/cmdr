@@ -348,6 +348,8 @@ const errorDisplayMetaMap: Record<WriteOperationError['type'], ErrorDisplayMeta>
   // No Retry: the same edit names the same missing item. The pane has read the
   // zip again by now, so the way out is picking from what it shows.
   archive_entry_not_found: { category: 'needs_action', retryHint: false },
+  // No Retry: what the person wanted was decided on another zip, so they look at this one first.
+  archive_changed_meanwhile: { category: 'needs_action', retryHint: false },
   read_only_device: { category: 'needs_action', retryHint: false },
   // No Retry: the same folder refuses again. The way out is another destination.
   destination_not_writable: { category: 'needs_action', retryHint: false },

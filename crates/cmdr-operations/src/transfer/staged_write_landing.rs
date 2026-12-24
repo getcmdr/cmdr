@@ -13,6 +13,7 @@ use super::super::super::in_flight_temps::{self, TrackedRecord};
 use super::super::super::journal;
 use super::super::super::state::WriteOperationState;
 use super::super::interrupted_landing::NameHeld;
+use super::super::original_look::OriginalLook;
 use super::super::recovered_name::{
     AfterARefusedDelete, FinalizeFailure, LandingAftermath, discard_unplaced_temp, rescue_out_of_temp_space,
     what_a_refused_delete_left,
@@ -84,6 +85,18 @@ pub(super) struct Landing {
     /// stat didn't answer. Only the same entry may be cleared again on a resume
     /// (a [`CutOffLanding::resume`] with the temp still whole).
     in_the_way: Option<NameHeld>,
+    /// The original the swap may replace, and no other file
+    /// ([`StagedWrite::only_over`](super::StagedWrite::only_over)).
+    only_over: Option<Box<OriginalLook>>,
+}
+
+/// Whether a swap may replace what's at its name ([`Landing::original`]).
+enum Original {
+    MayGo,
+    /// It isn't provably the file the new bytes were made from.
+    Changed,
+    /// The transport cut the question off.
+    CutOff(VolumeError),
 }
 
 /// Where a landing's temp stands in the in-flight ledgers.
@@ -120,6 +133,26 @@ impl Landing {
             aside: None,
             discard_asked: false,
             in_the_way: None,
+            only_over: None,
+        }
+    }
+
+    pub(super) fn only_over(mut self, look: Option<Box<OriginalLook>>) -> Self {
+        self.only_over = look;
+        self
+    }
+
+    /// What's at the name the swap is about to take: one stat, and none for a
+    /// swap that may replace whatever is there.
+    async fn original(&self, dest_volume: &Arc<dyn Volume>) -> Original {
+        let Some(look) = &self.only_over else {
+            return Original::MayGo;
+        };
+        match dest_volume.get_metadata(&self.final_path).await {
+            Ok(now) if look.is_still(&now) => Original::MayGo,
+            Err(error) if error.transport_fault().is_some() => Original::CutOff(error),
+            // Another file, none, or no answer: nothing proves it's the same one.
+            _ => Original::Changed,
         }
     }
 
@@ -488,6 +521,11 @@ pub(super) async fn land(dest_volume: &Arc<dyn Volume>, mut landing: Landing) ->
 /// and discarding (or reporting a failure) would disown the edit that's now at
 /// the name.
 async fn replace_in_one_step(dest_volume: &Arc<dyn Volume>, mut landing: Landing) -> Result<(), LandingError> {
+    match landing.original(dest_volume).await {
+        Original::MayGo => {}
+        Original::Changed => return Err(original_changed(dest_volume, landing).await),
+        Original::CutOff(error) => return Err(cut_off(landing, CutOffAt::ReplacingRename, error)),
+    }
     match dest_volume.rename(landing.temp.app(), &landing.final_path, true).await {
         Ok(()) => {
             landing.original_replaced();
@@ -594,6 +632,27 @@ fn landing_not_recorded() -> FinalizeFailure {
         },
         aftermath: Some(LandingAftermath::NotRecorded),
     }
+}
+
+/// Another app's file is at the name of the original the swap was to replace: it stays, and
+/// the temp goes. Only for a swap that has moved nothing yet.
+async fn original_changed(dest_volume: &Arc<dyn Volume>, mut landing: Landing) -> LandingError {
+    log::info!(
+        target: "copy",
+        "landing: {} isn't the file the edit read any more, so it stays",
+        LogPrivate::file_path(landing.final_path()),
+    );
+    if let Some(aside) = landing.aside.take() {
+        aside.forget();
+    }
+    landing.discard(dest_volume).await;
+    LandingError::Failed(FinalizeFailure {
+        error: VolumeError::IoError {
+            message: "the original changed while it was being edited".to_owned().into(),
+            raw_os_error: None,
+        },
+        aftermath: Some(LandingAftermath::OriginalChanged),
+    })
 }
 
 /// The delete of what's in the way answered `refused`: one stat says whether

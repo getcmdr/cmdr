@@ -7,12 +7,13 @@
 
 use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
-use std::path::Path;
+use std::sync::Arc;
 
 use super::changeset::{Changeset, MutationError};
+use super::original::OriginalZip;
 use crate::apple_double;
 use crate::read::{
-    ArchiveError, ArchiveIndex, LocalFileSource, ZipListing, cleaned_entry_name, renamed_entry_name, zip_listing,
+    ArchiveByteSource, ArchiveError, ArchiveIndex, ZipListing, cleaned_entry_name, renamed_entry_name, zip_listing,
     zip_names,
 };
 
@@ -27,21 +28,21 @@ pub(super) struct Listing {
 struct Tree {
     index: ArchiveIndex,
     /// What `index` came from, to read it again without some of its files.
-    source: LocalFileSource,
+    source: Arc<dyn ArchiveByteSource>,
 }
 
 impl Listing {
-    /// Lists the zip at `archive_path`, with its tree when `changeset` picks
+    /// Lists the zip `original` holds open, with its tree when `changeset` picks
     /// anything in it.
-    pub(super) fn read(archive_path: &Path, changeset: &Changeset) -> Result<Self, ArchiveError> {
-        let source = LocalFileSource::open(archive_path)?;
+    pub(super) fn read(original: &OriginalZip, changeset: &Changeset) -> Result<Self, ArchiveError> {
+        let source = original.source()?;
         if !picks_anything(changeset) {
             return Ok(Self {
-                entries: zip_names(&source)?,
+                entries: zip_names(&*source)?,
                 tree: None,
             });
         }
-        let (index, entries) = zip_listing(&source)?;
+        let (index, entries) = zip_listing(&*source)?;
         Ok(Self {
             entries,
             tree: Some(Tree { index, source }),
@@ -344,7 +345,7 @@ impl Finder<'_> {
             };
             self.lifted.insert(file);
             self.lifted_entries.insert(entry);
-            let revealed = ArchiveIndex::zip_without_entries(&self.tree.source, &self.lifted_entries);
+            let revealed = ArchiveIndex::zip_without_entries(&*self.tree.source, &self.lifted_entries);
             self.revealed = Some(revealed.map_err(unreadable)?);
         }
     }

@@ -62,6 +62,11 @@ fn original_zip() -> Vec<u8> {
     build_zip(&[("keep.txt", b"keep me")])
 }
 
+/// What somebody else saves over [`original_zip`] while the share is out.
+fn newer_zip() -> Vec<u8> {
+    build_zip(&[("keep.txt", b"a newer version")])
+}
+
 /// Where the share drops.
 #[derive(Clone, Copy, Debug)]
 enum Cut {
@@ -90,6 +95,8 @@ enum Cut {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Meanwhile {
     ComesBack,
+    /// Somebody saves the archive on the share before it comes back to Cmdr.
+    ComesBackWithANewerZip,
     Cancel,
     StaysGone,
 }
@@ -162,6 +169,7 @@ async fn run_on(cut: Cut, meanwhile: Meanwhile, replace: Replace) -> Ran {
     let during = {
         let state = Arc::clone(&state);
         let nas = Arc::clone(&nas);
+        let saved = Arc::clone(&inner);
         let engine = crate::Operations::clone(&engine);
         let op_id = op.id().to_owned();
         tokio::spawn(async move {
@@ -174,6 +182,10 @@ async fn run_on(cut: Cut, meanwhile: Meanwhile, replace: Replace) -> Ran {
             .await;
             match meanwhile {
                 Meanwhile::ComesBack => nas.become_reachable(),
+                Meanwhile::ComesBackWithANewerZip => {
+                    saved.replace_file_from_outside(archive_app(), newer_zip(), 1);
+                    nas.become_reachable();
+                }
                 Meanwhile::Cancel => engine.cancel_write_operation(&op_id, false),
                 Meanwhile::StaysGone => {}
             }
@@ -352,6 +364,33 @@ async fn a_drop_inside_the_swap_waits_and_lands_without_uploading_again() {
             "{}: ❗ a whole temp lands without uploading again",
             ran.label
         );
+    }
+}
+
+/// Somebody saves the archive while the share is out for Cmdr, before the upload or
+/// at a swap step that never reached the server: their version stays, on both kinds
+/// of share, and nothing of the edit is left.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_zip_saved_while_the_share_was_out_stays() {
+    for (cut, replace) in [
+        (Cut::Upload, Replace::DeleteThenRename),
+        (Cut::Upload, Replace::InOneStep),
+        (Cut::AsideUnsent, Replace::DeleteThenRename),
+        (Cut::RenameUnsent, Replace::InOneStep),
+    ] {
+        let ran = run_on(cut, Meanwhile::ComesBackWithANewerZip, replace).await;
+        let label = &ran.label;
+        ran.assert_the_share_dropped();
+        assert!(
+            matches!(&ran.result, Err(EditError::Op(WriteOperationError::ArchiveChangedMeanwhile { path })) if path == ARCHIVE),
+            "{label}: the edit says the zip changed"
+        );
+        assert_eq!(
+            read_all(&*ran.inner, archive_app()).await,
+            Some(newer_zip()),
+            "{label}: the newer zip stays"
+        );
+        assert_eq!(ran.names().await, ["bundle.zip"], "{label}: nothing of ours is left");
     }
 }
 

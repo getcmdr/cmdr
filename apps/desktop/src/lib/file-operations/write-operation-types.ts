@@ -311,6 +311,7 @@ export type WriteOperationError =
   // The zip doesn't list an item the edit was asked to change: it changed since
   // the pane listed it. Refused before anything is written.
   | { type: 'archive_entry_not_found'; path: string; name: string }
+  | { type: 'archive_changed_meanwhile'; path: string }
   | { type: 'symlink_loop'; path: string }
   // A folder on a network share may be a link to another folder, and nobody can tell. Refused
   // before anything is removed; `why` says whether the person may go on.

@@ -563,6 +563,14 @@
   "@errors.write.archiveEntryNotFound.message": {
     "sourceHash": "8bf9a9e"
   },
+  "errors.write.archiveChangedMeanwhile.title": "El zip cambió mientras tanto",
+  "@errors.write.archiveChangedMeanwhile.title": {
+    "sourceHash": "f3e92ce"
+  },
+  "errors.write.archiveChangedMeanwhile.message": "El zip {path} cambió mientras Cmdr trabajaba en él, así que Cmdr no lo tocó. Tu cambio no está en él.",
+  "@errors.write.archiveChangedMeanwhile.message": {
+    "sourceHash": "61bb695"
+  },
   "errors.write.trashRefused.title": "{platform, select, windows {No se pudo mover a la Papelera de reciclaje} other {No se pudo mover al basurero}}",
   "@errors.write.trashRefused.title": {
     "sourceHash": "953a646"
