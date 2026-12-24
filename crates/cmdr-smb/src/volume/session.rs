@@ -308,6 +308,8 @@ impl SmbVolume {
         };
         let kind = e.kind();
         let ran_on = ran_on.into();
+        // Before the loss is marked, which drops a transfer session's connection.
+        let evidence = self.inner.why_unresponsive(ran_on, &e);
         if self.inner.note_error(ran_on, &e) {
             let lost = match ran_on {
                 RanOn::Main(_) => "the session is lost",
@@ -317,12 +319,13 @@ impl SmbVolume {
             // state nothing can vouch for, so whatever runs next (the pane's
             // reconnect, the notice's Reconnect) builds a fresh, freshly signed one.
             warn!(
-                "SmbVolume::{}(share={:?}): source=backend, backend=smb2, error_kind={:?}, nt_status={:?}, detail={:?}; {}",
+                "SmbVolume::{}(share={:?}): source=backend, backend=smb2, error_kind={:?}, nt_status={:?}, detail={:?}{}; {}",
                 op_name, // allowed-log-private: the volume method's name, not a user value
                 LogPrivate::volume(&self.inner.share_name),
                 kind,
                 e.status(),
                 cmdr_fs::log_detail::LogDetail(&e.to_string()).marking(&[LogPrivate::path(smb_path)]),
+                evidence.map(|seen| format!(" ({seen})")).unwrap_or_default(),
                 lost
             );
         } else if matches!(

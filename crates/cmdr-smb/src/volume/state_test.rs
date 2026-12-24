@@ -1,6 +1,9 @@
 //! The share's binary connection-state machine, and how it widens.
 
+use super::super::liveness::liveness_test::mock_connection;
+use super::super::test_support::make_test_volume_direct;
 use super::*;
+use std::time::Duration;
 
 #[test]
 fn connection_state_round_trip() {
@@ -111,4 +114,30 @@ fn advancing_keeps_the_state_and_restore_needs_the_installed_generation() {
     assert!(!cell.restore(next), "already Direct");
     cell.shut_down();
     assert_eq!(cell.state(), ConnectionState::Disconnected);
+}
+
+/// A session given up on says in the log what that rested on, "gone" or "maybe only busy", and
+/// a session a reconnect replaced says nothing under the new one's name.
+#[tokio::test]
+async fn a_session_given_up_on_says_why() {
+    let vol = make_test_volume_direct();
+    let mut conn = mock_connection();
+    conn.set_keepalive(Some(Duration::from_millis(20)));
+    conn.set_response_timeout(Some(Duration::from_millis(200)));
+    vol.inner.live_connection.replace(Some(conn.clone()));
+    let verdict = conn.negotiate().await.expect_err("nobody answers");
+    assert!(matches!(verdict, smb2::Error::ServerUnresponsive { .. }), "{verdict:?}");
+
+    let ran_on = vol.inner.state.generation();
+    let seen = vol.inner.why_unresponsive(ran_on.into(), &verdict);
+    assert_eq!(seen.map(|seen| seen.outstanding_requests), Some(1));
+    let other = vol.inner.why_unresponsive(ran_on.into(), &smb2::Error::SessionExpired);
+    assert_eq!(other, None, "only that verdict rests on it");
+
+    vol.inner.state.advance();
+    assert_eq!(
+        vol.inner.why_unresponsive(ran_on.into(), &verdict),
+        None,
+        "it was replaced"
+    );
 }

@@ -342,6 +342,22 @@ impl SmbVolumeInner {
         }
     }
 
+    /// What smb2 gave up on session `ran_on` for, when `err` is that verdict: a probe nobody
+    /// answered points at the server or the network, one that never left behind megabytes of
+    /// unsent data at a server that may only be busy. ❗ For the log alone: nothing decides by
+    /// it. `None` once a reconnect replaced the session, whose connection says nothing about it.
+    pub(super) fn why_unresponsive(&self, ran_on: RanOn, err: &smb2::Error) -> Option<smb2::UnresponsiveEvidence> {
+        if !matches!(err, smb2::Error::ServerUnresponsive { .. }) {
+            return None;
+        }
+        let connection = match ran_on {
+            RanOn::Main(generation) if generation == self.state.generation() => &self.live_connection,
+            RanOn::Main(_) => return None,
+            RanOn::Transfer(_) => &self.transfer.live,
+        };
+        connection.with_connection(|c| c.last_unresponsive()).flatten()
+    }
+
     /// Marks session `ran_on` lost, and emits `volume-connection-changed` if
     /// this call is the one that flipped it: silent when it was already
     /// `Disconnected` (several in-flight ops all meet the same broken session)
