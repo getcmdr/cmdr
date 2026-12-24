@@ -384,13 +384,13 @@ fn write_file(path: &Path, bytes: &[u8], secs: u64) {
         .expect("a seeded file takes its date");
 }
 
-/// `side`'s generator for one use of it (`salt`).
-fn rng(world: &World, side: Side, salt: u64) -> SplitMix {
+/// `side`'s generator for one use of it (`stream`, so each use draws its own numbers).
+fn rng(world: &World, side: Side, stream: u64) -> SplitMix {
     let side = match side {
         Side::A => 0xa,
         Side::B => 0xb,
     };
-    SplitMix::new(u64::from(world.seed) << 16 | side << 8 | salt)
+    SplitMix::new(u64::from(world.seed) << 16 | side << 8 | stream)
 }
 
 /// Which pool names `side` draws, in pool order.

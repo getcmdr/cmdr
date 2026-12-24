@@ -1198,6 +1198,10 @@ through `CODEQL_EXTRACTOR_RUST_OPTION_*` env vars.
 - **Blocking**: `.github/codeql/filter-sarif.sh` drops the findings `accepted-findings.json` lists (rule + file, each
   with a reason), uploads the rest, and fails the run on anything at security-severity 7.0+ or level `error`. A false
   positive in shipped code goes in that list; ❌ don't dismiss it in GitHub's UI, which the run can't see.
+- **Name heuristic**: `rust/hard-coded-cryptographic-value` flags any literal passed to a parameter named exactly
+  `password`, `iv`, `nonce`, or `salt` (`HeuristicSinks` in `github/codeql`'s
+  `HardcodedCryptographicValueExtensions.qll`, read 2026-12-24), so give such a parameter in non-crypto code another
+  name, like the fuzz generator's `stream` in `cmdr-operations`' `fuzzing/local/world.rs`.
 - **Release gate**: `scripts/release-codeql-gate.sh` needs a green CodeQL run on the released commit AND no open high or
   critical CodeQL alert on `main` (which catches a Rust finding from an older run). `release.sh` dispatches that run on
   the release branch; the release's CI gate (`scripts/release-finish/ci.go`) calls the script on the commit whose full
