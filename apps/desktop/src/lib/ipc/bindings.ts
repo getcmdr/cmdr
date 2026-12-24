@@ -22986,7 +22986,10 @@ export type PromiseDropStarted = {
  */
 export type ProposalDecision = {
   verb: ProposalVerb
-  // The group's display name: a path or a pattern, so the user's own data rather than copy.
+  /**
+   *  The group's display name: a path, a pattern, or a server's name, so data rather than copy.
+   *  Empty only in a server's memory line whose name would have been its address.
+   */
   what: string
   // The live op count the user was answering about. 0 for a server group, which has none.
   ops: number
