@@ -29864,7 +29864,10 @@ export type TagCoverage =
    *  missing from the answer until that's done.
    */
   | 'stillReading'
-  // Cmdr has no tags for this drive (a server, a phone), so nothing on it can match.
+  /**
+   *  Cmdr has no tags for this drive (a server, a phone, or indexing is off for it before its tags
+   *  were read), so what the index covers can't match.
+   */
   | 'notKept'
 
 // Why the tag editor's apply refused before touching anything.

@@ -371,8 +371,9 @@ field. Both are built from `Target::include_paths`, which both doors (`resolve_t
   inside `GroundSource::tagged`.
 - **Rows show their dots** whatever the query says: read for the returned rows alone (`tags_of`).
 - **Whether the tags could answer is `TagCoverage`**, on `SearchResult` and `SearchRunCoverage`, and only ever for a
-  query with tags: `StillReading` while the pass isn't through, `NotKept` for a share, a phone, or any drive on a host
-  without Finder tags. A drive that isn't connected answers if all of its tags were read before it went. A server scope
+  query with tags: `StillReading` while the pass isn't through, `NotKept` for a share, a phone, any drive on a host
+  without Finder tags, or a kept index with indexing off, which no pass will finish. A live run whose whole scope is read
+  off the disk misses no tag, so it says neither (`disk_tags::in_scope`). A drive that isn't connected answers if all of its tags were read before it went. A server scope
   is `uncovered_scopes` and says nothing about tags on top.
 
 ### Directory size filters and `sortBy`

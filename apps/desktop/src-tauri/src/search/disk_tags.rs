@@ -7,11 +7,14 @@
 
 use cmdr_fs::entry::TagRef;
 use cmdr_fs::finder_tags::{self, HOST_HAS_FINDER_TAGS};
+use cmdr_fs::volume::VolumeId;
 use cmdr_index::ROOT_VOLUME_ID;
 use cmdr_index::store::IndexStore;
 
+use super::live::CoverageKind;
 use super::types::{SearchQuery, TagCoverage};
 use super::volumes::LoadedVolume;
+use crate::index_host::index;
 
 /// Threads for a whole set of paths. Reading an attribute mostly waits, so a few go a long way.
 const READERS: usize = 8;
@@ -87,17 +90,30 @@ pub(super) fn coverage(query: &SearchQuery, volume_id: &str, loaded: Option<&Loa
             false
         }
     });
-    judge(HOST_HAS_FINDER_TAGS, is_local(volume_id), all_read)
+    let is_live = index().read_pool(&VolumeId::from_wire(volume_id)).is_some();
+    judge(HOST_HAS_FINDER_TAGS, is_local(volume_id), all_read, is_live)
+}
+
+/// What `says` of the drive comes to for one search's scope: folders the index doesn't cover have
+/// their tags read off the disk (`has_tags`), so a scope that is all such folders misses nothing.
+pub(super) fn in_scope(says: TagCoverage, kind: CoverageKind, has_tags: bool) -> TagCoverage {
+    match kind {
+        CoverageKind::Live if has_tags => TagCoverage::AllRead,
+        CoverageKind::Live | CoverageKind::Covered | CoverageKind::Mixed => says,
+    }
 }
 
 /// `is_local` is `None` for a drive that isn't connected, `all_read` for one without an index.
-fn judge(host_has_tags: bool, is_local: Option<bool>, all_read: Option<bool>) -> TagCoverage {
+/// `is_live`: the index is running, so its tag pass is too.
+fn judge(host_has_tags: bool, is_local: Option<bool>, all_read: Option<bool>, is_live: bool) -> TagCoverage {
     match (host_has_tags, is_local, all_read) {
         (false, ..) | (_, Some(false), _) => TagCoverage::NotKept,
         // Its index is all there is, and only a drive that was local ever has every tag read.
         (_, None, Some(true)) => TagCoverage::AllRead,
         (_, None, _) => TagCoverage::NotKept,
-        (_, Some(true), Some(false)) => TagCoverage::StillReading,
+        (_, Some(true), Some(false)) if is_live => TagCoverage::StillReading,
+        // A kept index with indexing off: nothing is going to read the rest.
+        (_, Some(true), Some(false)) => TagCoverage::NotKept,
         // Without an index everything is read off the disk, tags included.
         (_, Some(true), _) => TagCoverage::AllRead,
     }
@@ -136,18 +152,38 @@ mod tests {
     #[test]
     fn a_drive_answers_by_tag_only_once_its_tags_are_read_and_a_server_never_does() {
         use TagCoverage::{AllRead, NotKept, StillReading};
-        for (is_local, all_read, says) in [
-            (Some(true), Some(true), AllRead),
-            (Some(true), Some(false), StillReading),
-            (Some(true), None, AllRead),
-            (Some(false), Some(false), NotKept),
-            (Some(false), None, NotKept),
-            (None, Some(true), AllRead),
-            (None, Some(false), NotKept),
-            (None, None, NotKept),
+        for (is_local, all_read, is_live, says) in [
+            (Some(true), Some(true), true, AllRead),
+            (Some(true), Some(true), false, AllRead),
+            (Some(true), Some(false), true, StillReading),
+            // Indexing is off for it, so nothing is reading, whatever the kept index lacks.
+            (Some(true), Some(false), false, NotKept),
+            (Some(true), None, false, AllRead),
+            (Some(false), Some(false), true, NotKept),
+            (Some(false), None, false, NotKept),
+            (None, Some(true), false, AllRead),
+            (None, Some(false), false, NotKept),
+            (None, None, false, NotKept),
         ] {
-            assert_eq!(judge(true, is_local, all_read), says, "{is_local:?}, {all_read:?}");
-            assert_eq!(judge(false, is_local, all_read), NotKept);
+            assert_eq!(
+                judge(true, is_local, all_read, is_live),
+                says,
+                "{is_local:?}, {all_read:?}, {is_live}"
+            );
+            assert_eq!(judge(false, is_local, all_read, is_live), NotKept);
+        }
+    }
+
+    /// Folders the index doesn't cover have their tags read off the disk during the search, so what
+    /// the index lacks is no reason for a line about it.
+    #[test]
+    fn a_search_that_reads_its_whole_scope_off_the_disk_misses_no_tag() {
+        use TagCoverage::{AllRead, NotKept, StillReading};
+        for says in [AllRead, StillReading, NotKept] {
+            assert_eq!(in_scope(says, CoverageKind::Live, true), AllRead);
+            assert_eq!(in_scope(says, CoverageKind::Live, false), says);
+            assert_eq!(in_scope(says, CoverageKind::Covered, true), says);
+            assert_eq!(in_scope(says, CoverageKind::Mixed, true), says);
         }
     }
 
