@@ -99,7 +99,7 @@
   "@transfer.lockedSkipped": {
     "sourceHash": "5b9d086"
   },
-  "transfer.unlistedInArchive": "{count, plural, other {{countText} tệp vẫn còn trong tệp nén, vì tên của chúng không an toàn để dùng. Hãy giữ lại tệp nén để không bị mất các tệp đó.}}",
+  "transfer.unlistedInArchive": "{count, plural, other {{countText} tệp vẫn còn trong tệp nén, vì tên tệp không an toàn để dùng. Hãy giữ lại tệp nén để không bị mất phần còn lại trong đó.}}",
   "@transfer.unlistedInArchive": {
     "sourceHash": "b31c272"
   },

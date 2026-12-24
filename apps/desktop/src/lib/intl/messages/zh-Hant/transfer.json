@@ -99,7 +99,7 @@
   "@transfer.lockedSkipped": {
     "sourceHash": "5b9d086"
   },
-  "transfer.unlistedInArchive": "{count, plural, other {有 {countText} 個檔案還在封存檔中，因為它們的名稱不能安全使用。請保留這個封存檔，以免遺失它們。}}",
+  "transfer.unlistedInArchive": "{count, plural, other {有 {countText} 個檔案還在封存檔中，因為檔案名稱不能安全使用。請保留這個封存檔，以免遺失裡面的檔案。}}",
   "@transfer.unlistedInArchive": {
     "sourceHash": "b31c272"
   },

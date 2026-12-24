@@ -99,7 +99,7 @@
   "@transfer.lockedSkipped": {
     "sourceHash": "5b9d086"
   },
-  "transfer.unlistedInArchive": "{count, plural, one {{countText} arquivo ainda está no arquivo compactado, porque não é seguro usar o nome dele. Mantenha o arquivo compactado para não perdê-lo.} many {{countText} arquivos ainda estão no arquivo compactado, porque não é seguro usar os nomes deles. Mantenha o arquivo compactado para não perdê-los.} other {{countText} arquivos ainda estão no arquivo compactado, porque não é seguro usar os nomes deles. Mantenha o arquivo compactado para não perdê-los.}}",
+  "transfer.unlistedInArchive": "{count, plural, one {{countText} arquivo ainda está no arquivo compactado, porque não é seguro usar o nome dele. Mantenha o arquivo compactado para não perder esse arquivo.} many {{countText} arquivos ainda estão no arquivo compactado, porque não é seguro usar os nomes deles. Mantenha o arquivo compactado para não perdê-los.} other {{countText} arquivos ainda estão no arquivo compactado, porque não é seguro usar os nomes deles. Mantenha o arquivo compactado para não perdê-los.}}",
   "@transfer.unlistedInArchive": {
     "sourceHash": "b31c272"
   },
