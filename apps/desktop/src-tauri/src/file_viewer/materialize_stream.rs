@@ -3,14 +3,37 @@
 //! locate, the stat, the temp family, and the reaper.
 
 use cmdr_fs::app_path::AppPath;
+use std::future::Future;
 use std::path::Path;
 use std::sync::atomic::AtomicBool;
+use std::time::Duration;
 
 use super::super::ViewerError;
 use super::super::pending_open::PendingOpen;
 use super::super::volume_error::map_volume_error;
 use super::{MaterializedFile, TEMP_SUBDIR_PREFIX, stopped_error, temp_basename};
-use crate::file_system::volume::{RoutedKind, Volume, VolumeReadStream};
+use crate::file_system::volume::{RoutedKind, Volume, VolumeError, VolumeReadStream};
+
+/// How often a wait on an archive looks whether anyone still wants it.
+const STOP_CHECK_INTERVAL: Duration = Duration::from_millis(200);
+
+/// What `wait`, a read out of an ARCHIVE, comes to, or `None` once `stopped` says so.
+///
+/// An archive comes from anyone, and a crafted one can keep its decoder at work for hours
+/// without a byte coming out, so a check between chunks would never run. Dropping the wait
+/// and its stream is an archive's cancel: the decoder runs on a thread of its own and stops
+/// once nobody listens. ❌ Never for another volume's stream (see [`stream_to_file`]).
+pub(crate) async fn unless_stopped<T>(wait: impl Future<Output = T>, stopped: impl Fn() -> bool) -> Option<T> {
+    let mut wait = std::pin::pin!(wait);
+    loop {
+        // Bounded waits on ONE future: starting it over could lose a chunk it already took.
+        match tokio::time::timeout(STOP_CHECK_INTERVAL, wait.as_mut()).await {
+            Ok(done) => return Some(done),
+            Err(_) if stopped() => return None,
+            Err(_) => {}
+        }
+    }
+}
 
 /// Streams the file into `temp_file`, enforcing the byte-cap as a backstop against a
 /// reported size that understates the real one. Records progress on `open` against
@@ -21,7 +44,8 @@ use crate::file_system::volume::{RoutedKind, Volume, VolumeReadStream};
 /// `next_chunk`: an MTP window read is a USB transaction, and dropping it mid-flight
 /// is what wedges a phone. Returning drops the stream, which is the backend's cancel
 /// (a network producer stops on it; see `ChannelReadStream`), so a close costs at most
-/// the one chunk already on the wire: 64 KiB on ADB, 8 MiB on MTP.
+/// the one chunk already on the wire: 64 KiB on ADB, 8 MiB on MTP. A file inside an archive
+/// is the exception ([`unless_stopped`]).
 #[allow(
     clippy::too_many_arguments,
     reason = "one pull's inputs; a struct would exist only to pass them here"
@@ -63,8 +87,26 @@ struct StreamPull<'a> {
     cancel: Option<&'a AtomicBool>,
 }
 
+impl StreamPull<'_> {
+    fn stopped(&self) -> Option<ViewerError> {
+        stopped_error(self.open, self.cancel)
+    }
+
+    /// The stream's next chunk, or why the pull stopped waiting for it.
+    async fn next_chunk(
+        &self,
+        stream: &mut Box<dyn VolumeReadStream>,
+    ) -> Result<Option<Result<Vec<u8>, VolumeError>>, ViewerError> {
+        if self.routed != Some(RoutedKind::Archive) {
+            return Ok(stream.next_chunk().await);
+        }
+        let next = unless_stopped(stream.next_chunk(), || self.stopped().is_some()).await;
+        next.ok_or_else(|| self.stopped().unwrap_or(ViewerError::Cancelled))
+    }
+}
+
 /// The chunk loop of [`stream_to_file`]: drains `stream` into `temp_file` under the cap,
-/// stopping between chunks.
+/// stopping between chunks (and an archive's while it waits for one).
 async fn write_stream(
     mut stream: Box<dyn VolumeReadStream>,
     temp_file: &Path,
@@ -74,7 +116,7 @@ async fn write_stream(
 
     let mut file = std::fs::File::create(temp_file)?;
     let mut written: u64 = 0;
-    while let Some(chunk) = stream.next_chunk().await {
+    while let Some(chunk) = pull.next_chunk(&mut stream).await? {
         let chunk = chunk.map_err(|e| map_volume_error(e, pull.routed, pull.entry_path))?;
         written = written.saturating_add(chunk.len() as u64);
         if written > pull.cap {
@@ -85,7 +127,7 @@ async fn write_stream(
         }
         file.write_all(&chunk)?;
         pull.open.record_pull(written, pull.declared_size);
-        if let Some(stopped) = stopped_error(pull.open, pull.cancel) {
+        if let Some(stopped) = pull.stopped() {
             return Err(stopped);
         }
     }
@@ -96,7 +138,7 @@ async fn write_stream(
 /// One member of `inspect_file`'s one-pass read of a sequential archive
 /// (`tools/read/inspect/one_pass.rs`): `stream` (the member's bytes, already open on the
 /// shared decode) written to a fresh viewer temp named after `name`, at most `cap`, stopped
-/// at its next chunk when `cancel` flips. The same temp family, cap, and cleanup contract as
+/// when `cancel` flips. The same temp family, cap, and cleanup contract as
 /// a single routed pull; the caller checked the size against `cap` before asking.
 pub(crate) async fn stream_member_to_temp_in(
     stream: Box<dyn VolumeReadStream>,

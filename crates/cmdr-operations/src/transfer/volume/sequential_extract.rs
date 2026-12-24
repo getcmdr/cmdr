@@ -30,6 +30,7 @@ use super::folder_metadata::{FolderMetadata, SourceFolderDates};
 use super::merge::copy_directory_streaming;
 use super::merge_ctx::{CreatedPaths, MergeCtx};
 use super::piped_file::{PipedFile, landed_at_final_name, unix_seconds};
+use super::stoppable_extract::stoppable_extract;
 use super::strategy::{LandingName, Replaces, resolve_staging, staging_for};
 use super::transfer_error::{AtPath, PathedVolumeError, failed_path_text};
 use cmdr_fs::ignore_poison::IgnorePoison;
@@ -208,7 +209,7 @@ pub(super) async fn extract_sequential_subtree(
     reason = "The data pass needs the extractor, the plan, both volumes, the op state, the rollback ledger, and the progress accounting; a struct would only rename them."
 )]
 pub(super) async fn land_members(
-    mut extractor: Box<dyn cmdr_fs::volume::SequentialExtract>,
+    extractor: Box<dyn cmdr_fs::volume::SequentialExtract>,
     plan: &ExtractPlan,
     source_volume: &Arc<dyn Volume>,
     source_path: &AppPath,
@@ -218,15 +219,17 @@ pub(super) async fn land_members(
     progress: &Arc<SourceProgress>,
 ) -> Result<u64, PathedVolumeError> {
     let mut total_bytes = 0u64;
+    let mut extractor = stoppable_extract(extractor, &state.stop_work);
     loop {
         let step = extractor.step().await.at_source(source_path)?;
         if step == ExtractStep::Done {
             break;
         }
         // The cooperative boundary: between members, and between the chunks of
-        // a drain (a solid prefix nobody wants), so a stop or a pause lands
-        // within a chunk there too. One decode pass can't be re-entered, so
-        // this is the only place the extract can stop.
+        // a drain (a solid prefix nobody wants), so a pause lands within a chunk
+        // there too. A stop ends the wait for one (`stoppable_extract.rs`). One
+        // decode pass can't be re-entered, so this is the only place the extract
+        // can stop.
         if state.stop_or_park_async().await {
             return Err(VolumeError::Cancelled("Operation cancelled by user".into())).at_source(source_path);
         }
@@ -259,8 +262,13 @@ pub(super) async fn land_members(
         // adds the archive's quarantine to its xattrs (`extract_quarantine.rs`).
         // A member that fails to decode comes back as the WRITE's error; the
         // watch is what still names the archive for it.
-        let (stream, source_reads) =
-            super::source_reads::watch(extractor.current_stream(), member_path, length, state.byte_budget());
+        let (stream, source_reads) = super::source_reads::watch(
+            extractor.current_stream(),
+            member_path,
+            length,
+            state.byte_budget(),
+            Some(&state.stop_work),
+        );
         let stream = super::extract_quarantine::quarantine_stream(state, source_volume, stream);
         let source_modified = unix_seconds(stream.modified_at());
         let lost = super::super::super::metadata_losses::file_losses(&**source_volume, &**dest_volume, &*stream);

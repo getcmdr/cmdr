@@ -24,7 +24,8 @@ The app's host for the viewer, whose core is `crates/cmdr-viewer` (read its `CLA
   (a compare window's compare, `../commands/file_compare.rs`).
 - **The event structs keep their names and doc text** (`ViewerMediaLoad`, `ViewerPullProgress`): the event name and
   `bindings.ts` derive from them.
-- **Pulls stop between chunks, ❌ never by dropping an in-flight `next_chunk`** (that wedges MTP). Viewer pulls use a
+- **Pulls stop between chunks, ❌ never by dropping an in-flight `next_chunk`** (that wedges MTP), except an
+  archive's (`unless_stopped`). Viewer pulls use a
   45 s stall rule; `inspect_file` uses its five-second path budget. `DETAILS.md` § "Watching a pull".
 - **Never `std::fs`-open a path the OS can't open**: `COPIES.copy_out` is what the core's `pulls` seam reaches.
   ❌ Never an archive-only check, nor `supports_local_fs_access`.

@@ -26,6 +26,7 @@ use crate::transfer::volume::piped_file::{landed_at_final_name, unix_seconds};
 use crate::transfer::volume::remembered_source::{self, Remembered};
 use crate::transfer::volume::sequential_batch::Taken;
 use crate::transfer::volume::source_reads::{self, SourceReads};
+use crate::transfer::volume::stoppable_extract::stop_for_reads_of;
 use crate::transfer::volume::transfer_error::{AtPath, PathedVolumeError, failed_path_text, hard_abort_error};
 use crate::transfer::volume::{extract_quarantine, landed_flags};
 use crate::transfer::volume_outage::{self, StartedOn};
@@ -216,7 +217,8 @@ impl FileRun<'_> {
         // one that ends short or runs long fails the write as `SourceChanged`
         // before anything lands (`source_reads.rs`). An unknown one runs to its
         // end, and a decode that fails on the way fails the write the same way.
-        let (stream, source_reads) = source_reads::watch(stream, self.source_app, length, self.state.byte_budget());
+        let stop = stop_for_reads_of(&**source_volume, self.source_app, &state.stop_work);
+        let (stream, source_reads) = source_reads::watch(stream, self.source_app, length, state.byte_budget(), stop);
         if let Some(basis) = basis {
             // Its work joins the bar's total now, before its first byte.
             // allowed-discarded-outcome: a stop is the write's to answer, on its first chunk.
@@ -414,7 +416,7 @@ impl FileRun<'_> {
         );
         let left = StreamLength::Known(carry.size - at);
         let stream = carry.remembered.answering(stream);
-        let (stream, source_reads) = source_reads::watch(stream, source_path, left, state.byte_budget());
+        let (stream, source_reads) = source_reads::watch(stream, source_path, left, state.byte_budget(), None);
         let stream = extract_quarantine::quarantine_stream(state, source_volume, stream);
         self.stream_into(Streaming {
             staged,

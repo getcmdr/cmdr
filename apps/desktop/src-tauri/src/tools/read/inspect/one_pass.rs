@@ -30,7 +30,9 @@ use super::archive::{self, ArchiveRoute};
 use super::runner::{Deliver, MemberRead, Passes};
 use crate::file_system::volume::manager::get_volume_manager;
 use crate::file_system::volume::{ExtractStep, SequentialExtract, Volume, VolumeError};
-use crate::file_viewer::materialize::{PREVIEW_CAP_BYTES, StreamedMember, materialize_dir, stream_member_to_temp_in};
+use crate::file_viewer::materialize::{
+    PREVIEW_CAP_BYTES, StreamedMember, materialize_dir, stream_member_to_temp_in, unless_stopped,
+};
 use crate::tools::is_virtual_path;
 use crate::tools::sensitive;
 
@@ -145,10 +147,11 @@ pub(super) fn run_pass(paths: &[String], ask: &Ask, cancel: &AtomicBool, deliver
         if cancel.load(Ordering::Relaxed) {
             return;
         }
-        let file = match tauri::async_runtime::block_on(extract.step()) {
-            Ok(ExtractStep::File(file)) => file,
-            Ok(ExtractStep::Draining) => continue,
-            Ok(ExtractStep::Done) | Err(_) => return,
+        let step = unless_stopped(extract.step(), || cancel.load(Ordering::Relaxed));
+        let file = match tauri::async_runtime::block_on(step) {
+            Some(Ok(ExtractStep::File(file))) => file,
+            Some(Ok(ExtractStep::Draining)) => continue,
+            Some(Ok(ExtractStep::Done) | Err(_)) | None => return,
         };
         // A yield the plan didn't ask for can't be skipped without draining it; the
         // members left read alone.
