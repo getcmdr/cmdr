@@ -95,7 +95,7 @@ enum Stream {
     #[cfg_attr(test, allow(dead_code, reason = "a test build arms a scripted stream"))]
     Notify(
         #[allow(dead_code, reason = "held only to keep the debouncer (and its OS watch) alive")]
-        Debouncer<RecommendedWatcher, NoCache>,
+        Box<Debouncer<RecommendedWatcher, NoCache>>,
     ),
     /// A test build's stream: no `fseventsd`, and a cell fires it by hand
     /// ([`fire`]). Same split as the listing watcher's.
@@ -313,7 +313,7 @@ fn arm_stream(key: &RepoKey) -> Option<Stream> {
     }
     #[cfg(not(test))]
     {
-        arm_notify_stream(key).map(Stream::Notify)
+        arm_notify_stream(key).map(|debouncer| Stream::Notify(Box::new(debouncer)))
     }
 }
 
