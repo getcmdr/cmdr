@@ -384,12 +384,12 @@ func scanForLockPoison(rootDir, srcDir string) (lockPoisonFileFindings, int, err
 // stringly-typed assertions), test code may freely use bare `.lock().unwrap()`
 // and discard a poisoned result: a poisoned lock in a test means the test
 // already panicked, so aborting there is harmless. We detect a `#[cfg(test)]`
-// attribute, arm on the next `mod ... {`, then skip until brace depth returns to
-// the level where the mod opened.
+// attribute, arm when the item it gates is a `mod ... {` (`pendingTestGate`), then
+// skip until brace depth returns to the level where the mod opened.
 type lockPoisonScanState struct {
-	inTestMod      bool
-	testModDepth   int
-	pendingCfgTest bool
+	inTestMod    bool
+	testModDepth int
+	gate         pendingTestGate
 }
 
 // skipInTestMod advances the brace-depth tracking while inside a test module and
@@ -405,16 +405,12 @@ func (s *lockPoisonScanState) skipInTestMod(line string) bool {
 	return true
 }
 
-// armTestMod arms on a `#[cfg(test)]` attribute and opens the skip on the
-// `mod ... {` that follows (which may be the same line or a later one).
+// armTestMod arms on a `#[cfg(test)]` attribute and opens the skip when the item it
+// gates (on the same line or a later one) is a `mod ... {`.
 func (s *lockPoisonScanState) armTestMod(line string) bool {
-	if strings.Contains(line, "#[cfg(test)]") {
-		s.pendingCfgTest = true
-	}
-	if !s.pendingCfgTest || !strings.Contains(line, "mod ") || !strings.Contains(line, "{") {
+	if !s.gate.opensTestMod(line, isBareTestCfg) {
 		return false
 	}
-	s.pendingCfgTest = false
 	s.testModDepth = strings.Count(line, "{") - strings.Count(line, "}")
 	// One-line mod (`mod tests { ... }`) leaves nothing to skip.
 	s.inTestMod = s.testModDepth > 0
