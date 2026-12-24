@@ -289,7 +289,10 @@ ends with `ChangedMeanwhile` (#2437).
   compared with the handle's at the start. ❗ The one that counts is the last thing before the rename. The lean append
   looks once more before its first new byte: `clonefile` goes by path, so it may have cloned the other app's file.
 - **"Can't tell" is a change** (`Verdict`): nothing at the name, a link there, an open that fails, a date that can't be
-  read, or a number on one side only. No number on both leaves it to size and date.
+  read, or a number no longer given. No number to begin with leaves it to size and date.
+- **A number that changes by itself decides nothing** (`ZipLook::keep_a_steady_number`): the zip is opened twice to
+  begin with, and a disk that numbers it anew each time leaves it to size and date. No such disk is known; without this
+  one would refuse every edit.
 - **A date given back coarser is the same date** (`is_one_date`), since an app that syncs a folder may put the date its
   server keeps on a file it uploaded, maybe right after Cmdr's own last edit. Ticks: 100 ns, 1 µs, 1 ms, one second, and
   FAT's two. Two whole seconds are never one, so a disk that keeps only those still tells a save a second later.

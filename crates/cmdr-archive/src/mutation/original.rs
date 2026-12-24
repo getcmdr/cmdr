@@ -39,7 +39,9 @@ impl OriginalZip {
     fn open_pinning(archive_path: &Path, pin: bool) -> Result<Self, MutationError> {
         let path = link_target(archive_path).map_err(MutationError::OpenOriginal)?;
         let file = cmdr_fs::disk::open(&path).map_err(MutationError::OpenOriginal)?;
-        let look = ZipLook::of(&file).map_err(MutationError::OpenOriginal)?;
+        let mut look = ZipLook::of(&file).map_err(MutationError::OpenOriginal)?;
+        let again = open_the_zip_itself(&path).ok().and_then(|file| FileId::of_open(&file));
+        look.keep_a_steady_number(again);
         let pinned = pin.then_some(file);
         Ok(Self { path, look, pinned })
     }
@@ -74,10 +76,19 @@ impl OriginalZip {
         Self::open_pinning(archive_path, false).expect("the zip opens")
     }
 
-    /// This zip as a disk that gave no number for it would have shown it.
+    /// This zip on a disk that numbers it anew each time it's opened, `another` file's
+    /// number the second time.
     #[cfg(test)]
-    pub(super) fn without_a_node(mut self) -> Self {
-        self.look.node = None;
+    pub(super) fn renumbered_as(mut self, another: &Path) -> Self {
+        self.look
+            .keep_a_steady_number(FileId::at(another, cmdr_fs::file_identity::Follow::NotLinks));
+        self
+    }
+
+    /// This zip as a disk that couldn't give its date would have shown it.
+    #[cfg(test)]
+    pub(super) fn without_a_date(mut self) -> Self {
+        self.look.modified = None;
         self
     }
 }
@@ -164,7 +175,8 @@ impl Verdict {
 /// How a zip looked through an open handle.
 #[derive(Debug, Clone, Copy)]
 struct ZipLook {
-    /// `None` on a filesystem that numbers nothing (some SMB servers).
+    /// `None` on a filesystem that numbers nothing (some SMB servers), or whose numbers
+    /// say nothing ([`Self::keep_a_steady_number`]).
     node: Option<FileId>,
     len: u64,
     modified: Option<SystemTime>,
@@ -180,6 +192,13 @@ impl ZipLook {
         })
     }
 
+    /// A second open of the zip right after the first gave `again`. A disk that numbers a
+    /// file anew on each open would make every later look at an untouched zip a change, so
+    /// there size and date decide.
+    fn keep_a_steady_number(&mut self, again: Option<FileId>) {
+        self.node = self.node.filter(|node| Some(*node) == again);
+    }
+
     /// Looks at what's at `path` now.
     fn look_again(&self, path: &Path) -> Verdict {
         match open_the_zip_itself(path).and_then(|file| Self::of(&file)) {
@@ -191,15 +210,15 @@ impl ZipLook {
         }
     }
 
-    /// No number both times leaves it to size and date.
+    /// No number to begin with leaves it to size and date.
     fn compare(&self, now: &Self) -> Verdict {
         if self.len != now.len {
             return Verdict::Changed;
         }
         let same_node = match (self.node, now.node) {
             (Some(was), Some(is)) => was == is,
-            (None, None) => true,
-            _ => return Verdict::CantTell,
+            (None, _) => true,
+            (Some(_), None) => return Verdict::CantTell,
         };
         match (self.modified, now.modified) {
             (Some(was), Some(is)) if same_node && is_one_date(was, is) => Verdict::TheSame,

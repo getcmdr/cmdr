@@ -281,11 +281,33 @@ fn a_zip_nothing_holds_open_while_the_edit_is_planned_is_looked_at_first() {
     apply_to(original, &an_add(), &NoHooks).expect("nobody saved it");
 }
 
-/// A number the disk gave once and then not is no proof, so the zip stays.
+/// A disk that numbers a file anew each time it's opened: the same, and an untouched zip
+/// takes the edit.
+#[test]
+fn numbers_that_change_by_themselves_decide_nothing() {
+    for save_meanwhile in [true, false] {
+        let fixture = Fixture::new();
+        let another = fixture.tmp.path().join("another.txt");
+        std::fs::write(&another, b"another file").expect("another file");
+        let original = OriginalZip::open(&fixture.zip).expect("open").renumbered_as(&another);
+        if save_meanwhile {
+            let saved = save(&fixture.zip, &zip_holding(b"THE NEXT VERSION!"), How::InPlace);
+            assert!(saved, "nothing refuses a save in place");
+        }
+
+        let result = apply_to(original, &an_add(), &NoHooks);
+
+        let refused = matches!(result, Err(MutationError::ChangedMeanwhile));
+        assert_eq!(refused, save_meanwhile, "{result:?}");
+        assert_eq!(result.is_ok(), !save_meanwhile, "{result:?}");
+    }
+}
+
+/// No date is no proof, so the zip stays.
 #[test]
 fn a_zip_that_cant_be_told_apart_stays() {
     let fixture = Fixture::new();
-    let original = OriginalZip::open(&fixture.zip).expect("open").without_a_node();
+    let original = OriginalZip::open(&fixture.zip).expect("open").without_a_date();
 
     let result = apply_to(original, &an_add(), &NoHooks);
 
@@ -434,7 +456,7 @@ fn a_build_that_stops_says_the_zip_changed_only_when_it_did() {
         let fixture = Fixture::new();
         let mut original = OriginalZip::open(&fixture.zip).expect("open");
         if meanwhile == Meanwhile::CantTell {
-            original = original.without_a_node();
+            original = original.without_a_date();
         }
         let changeset = Changeset {
             adds: vec![AddEntry {
