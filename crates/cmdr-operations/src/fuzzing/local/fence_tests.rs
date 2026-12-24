@@ -40,12 +40,11 @@ fn fence(root: &Path) -> Fence {
 
 /// Random programs, links and all, end with everything beside their scratch
 /// folder as it was: `run_program` checks that, and that no write was
-/// announced outside, on every run. A finding about the engine isn't this
+/// announced outside, on every step. A finding about the engine isn't this
 /// test's to report, so only a breach fails it.
-#[test]
-fn random_programs_never_leave_their_scratch_folder() {
-    let mut rng = SplitMix::new(881);
-    for _ in 0..12 {
+fn assert_random_programs_stay_inside(seed: u64) {
+    let mut rng = SplitMix::new(seed);
+    for _ in 0..3 {
         let bytes: Vec<u8> = (0..MAX_INPUT_LEN).map(|_| rng.byte()).collect();
         let mut program = Program::decode(&bytes);
         program.world.links = true;
@@ -53,6 +52,27 @@ fn random_programs_never_leave_their_scratch_folder() {
             assert!(!message.starts_with(OUT_OF_BOUNDS), "{program:?}{message}");
         }
     }
+}
+
+// Four tests, so a busy machine finishes each inside nextest's cap.
+#[test]
+fn random_programs_never_leave_their_scratch_folder_1() {
+    assert_random_programs_stay_inside(881);
+}
+
+#[test]
+fn random_programs_never_leave_their_scratch_folder_2() {
+    assert_random_programs_stay_inside(882);
+}
+
+#[test]
+fn random_programs_never_leave_their_scratch_folder_3() {
+    assert_random_programs_stay_inside(883);
+}
+
+#[test]
+fn random_programs_never_leave_their_scratch_folder_4() {
+    assert_random_programs_stay_inside(884);
 }
 
 #[test]
