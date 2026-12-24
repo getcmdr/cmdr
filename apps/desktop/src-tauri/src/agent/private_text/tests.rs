@@ -44,7 +44,10 @@ fn an_ordinary_reason_stays_word_for_word() {
 fn the_sample_reason_stays_in_every_language() {
     let messages = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../src/lib/intl/messages");
     let mut seen = 0;
-    for locale in std::fs::read_dir(&messages).expect("the message catalogs").flatten() {
+    for locale in cmdr_fs::dir_read::read_dir(&messages)
+        .expect("the message catalogs")
+        .flatten()
+    {
         let Ok(catalog) = std::fs::read_to_string(locale.path().join("suggestedOps.json")) else {
             continue;
         };
