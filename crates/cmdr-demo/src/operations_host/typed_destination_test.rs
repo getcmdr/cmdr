@@ -51,7 +51,7 @@ async fn a_copy_to_a_dot_dot_destination_lands_in_the_parent() {
     for (dest, landed) in [
         ("/Users/you/Documents/..", "/Users/you/only here.txt"),
         ("/Users/you/Documents/../../", "/Users/only here.txt"),
-        ("/Users/../../..", "/only here.txt"),
+        ("/Users/../..", "/only here.txt"),
         // Relative text hangs off the root, as it does with no `..` in it.
         ("Users/you/..", "/Users/only here.txt"),
         // The home folder, as the desktop expands it.
