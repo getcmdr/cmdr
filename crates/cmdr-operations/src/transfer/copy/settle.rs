@@ -12,6 +12,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use cmdr_fs::log_private::LogPrivate;
+use cmdr_operation_log::types::NotRollbackableReason;
 
 use crate::event_sinks::OperationEventSink;
 use crate::ledger::{CopyTransaction, WrittenFile};
@@ -288,8 +289,15 @@ pub(super) fn settle_landed_leaf(
 /// skeleton standing. An in-flight rollback removes them again, and the reversal
 /// reads those rows as already gone — the same way it already reads the file rows
 /// this copy journaled as they landed.
+///
+/// Only the finished copy drops a file that a folder took the place of; the stopped and
+/// failing twins below keep it beside the folder. Once it's dropped, no undo can bring it
+/// back, and no row says so: each names a file in the folder.
 pub(super) fn commit_journaling_created_dirs(transaction: CopyTransaction, scope: &OpScope) {
     crate::journal::record_created_dirs(scope, &transaction.created_dirs);
+    if transaction.holds_displaced() {
+        crate::journal::note_not_rollbackable(scope, NotRollbackableReason::Overwrote);
+    }
     transaction.commit();
 }
 

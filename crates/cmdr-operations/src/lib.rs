@@ -135,6 +135,8 @@ mod ledger;
 mod left_behind;
 #[cfg(not(target_family = "wasm"))]
 mod local_start;
+#[cfg(all(test, unix))] // Links and POSIX paths are what these cells move.
+mod local_undo_tests;
 mod look_alike;
 #[cfg(test)]
 mod look_alike_instant_tests;
@@ -246,6 +248,10 @@ mod trash_landing;
 mod tree_view;
 #[cfg(test)]
 mod tree_view_tests;
+#[cfg(test)]
+mod undo_test_support;
+#[cfg(test)]
+mod volume_undo_tests;
 mod twin_names;
 mod types;
 mod unblocked_removal;

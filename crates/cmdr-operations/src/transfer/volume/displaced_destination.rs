@@ -18,6 +18,7 @@ use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use std::sync::{Arc, Mutex};
 
 use super::super::super::in_flight_temps::{self, ItemKind, NotOnDisk, TrackedRecord, VolumeHome};
+use super::super::super::journal;
 use super::super::super::put_back::put_back_on_volume;
 use super::super::super::state::WriteOperationState;
 use super::super::super::types::{KeptAsideReason, RecoveredOriginal, WriteOperationError};
@@ -36,6 +37,7 @@ use cmdr_fs::log_error::LogError;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::staging::StagingClaim;
 use cmdr_fs::volume::{Presence, Volume, VolumeError};
+use cmdr_operation_log::types::NotRollbackableReason;
 
 /// The destination an Overwrite is about to replace, renamed out of the way
 /// rather than deleted.
@@ -713,16 +715,23 @@ async fn settle_after_landing(
     recovered: &mut Vec<RecoveredOriginal>,
 ) {
     match volume.presence(&displaced.original_app).await {
-        Presence::Present => displaced.discard(volume).await,
+        Presence::Present => replaced_for_good(displaced, volume).await,
         // ❗ A stat that follows links (SFTP's) finds nothing at a broken link that
         // landed as itself, and it holds the name all the same.
         Presence::Absent => match volume.entry_kind(&displaced.original_app).await {
-            Ok(_) => displaced.discard(volume).await,
+            Ok(_) => replaced_for_good(displaced, volume).await,
             Err(VolumeError::NotFound(_)) => restore_into(displaced, volume, recovered).await,
             Err(_) => displaced.keep_record_for_arrival(),
         },
         Presence::Unknown => displaced.keep_record_for_arrival(),
     }
+}
+
+/// Drops one aside whose replacement is in. An undo can take the replacement away, ❌ but never
+/// bring back what it replaced, and no row says so: a folder's rows each name a file inside it.
+async fn replaced_for_good(displaced: DisplacedDestination, volume: &Arc<dyn Volume>) {
+    journal::note_not_rollbackable(displaced.state.scope(), NotRollbackableReason::Overwrote);
+    displaced.discard(volume).await;
 }
 
 /// Puts one aside back, noting it in `recovered` when it had to settle for a

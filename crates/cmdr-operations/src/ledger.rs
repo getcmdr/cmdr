@@ -361,6 +361,11 @@ impl CopyTransaction {
         self.restore_displaced();
     }
 
+    /// Whether [`Self::commit`] is about to drop an entry of the person's that a folder replaced.
+    pub(crate) fn holds_displaced(&self) -> bool {
+        !self.displaced.is_empty()
+    }
+
     /// Marks the transaction as committed, preventing rollback on drop, and
     /// drops the entries this operation displaced: what replaced them is staying.
     pub(crate) fn commit(mut self) {
