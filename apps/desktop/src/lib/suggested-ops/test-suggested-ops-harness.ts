@@ -26,7 +26,8 @@ import type {
 export const listMock = vi.fn<() => Promise<SuggestedSweepView[]>>()
 export const pageMock =
   vi.fn<(payload: { groupId: number; offset: number; limit: number }) => Promise<SuggestedOpPage>>()
-export const rejectMock = vi.fn<(g: number, reason: string | null) => Promise<{ kind: string }>>()
+export const rejectMock =
+  vi.fn<(g: number, reason: string | null) => Promise<{ kind: string; reasonLeftOut?: string | null }>>()
 export const approveMock =
   vi.fn<
     (payload: { groupId: number; revision: number; selection: Record<string, unknown> }) => Promise<{ kind: string }>
@@ -146,7 +147,7 @@ export function resetHarness(): void {
       })),
     }),
   )
-  rejectMock.mockResolvedValue({ kind: 'rejected' })
+  rejectMock.mockResolvedValue({ kind: 'rejected', reasonLeftOut: null })
   approveMock.mockResolvedValue({ kind: 'started' })
   approveServerMock.mockResolvedValue({ kind: 'saved', volumeId: null })
 }

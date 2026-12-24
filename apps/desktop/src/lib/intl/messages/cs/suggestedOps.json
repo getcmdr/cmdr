@@ -152,9 +152,25 @@
   "@suggestedOps.rejectWithReason.placeholder": {
     "sourceHash": "2f41b7a"
   },
+  "suggestedOps.rejectWithReason.serverPlaceholder": "Například: servery si přidávám po svém",
+  "@suggestedOps.rejectWithReason.serverPlaceholder": {
+    "sourceHash": "d7ba0e2"
+  },
+  "suggestedOps.rejectWithReason.note": "Cmdr si váš důvod přidá do poznámek o vás a s každou zprávou je odesílá vaší službě AI. Hesla do něj nepište.",
+  "@suggestedOps.rejectWithReason.note": {
+    "sourceHash": "1ec9c2f"
+  },
   "suggestedOps.rejectWithReason.cancel": "Zrušit",
   "@suggestedOps.rejectWithReason.cancel": {
     "sourceHash": "19766ed"
+  },
+  "suggestedOps.reasonPartLeftOut": "Cmdr vynechal část vašeho důvodu, protože vypadala jako adresa nebo heslo. Zbytek si pamatuje.",
+  "@suggestedOps.reasonPartLeftOut": {
+    "sourceHash": "b5411c8"
+  },
+  "suggestedOps.reasonLeftOut": "Cmdr si váš důvod neuložil, protože vypadal jako adresa nebo heslo. Návrh je i tak odmítnutý.",
+  "@suggestedOps.reasonLeftOut": {
+    "sourceHash": "9e9d939"
   },
   "suggestedOps.facts.from": "Odkud",
   "@suggestedOps.facts.from": {

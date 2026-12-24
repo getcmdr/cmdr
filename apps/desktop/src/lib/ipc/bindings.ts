@@ -23540,6 +23540,13 @@ export type RealType = {
   agreement: TypeAgreement
 }
 
+// How much of a typed reason was kept back as private, for the review to say so.
+export type ReasonLeftOut =
+  // An address or a password, and the rest of the reason is remembered.
+  | 'part'
+  // Nothing worth remembering was left, so the rejection has no reason.
+  | 'all'
+
 // What can recreate rebuildable output.
 export type Rebuilder =
   // A package manager (installed dependencies).
@@ -23777,7 +23784,14 @@ export type RegistrationStatus =
 
 // What a rejection did, or why it didn't.
 export type RejectResultView =
-  | { kind: 'rejected' }
+  | {
+      kind: 'rejected'
+      /**
+       *  How much of the typed reason Cmdr kept back as private, for the dialog to say so.
+       *  `null` when all of it was kept, or there was none.
+       */
+      reasonLeftOut: ReasonLeftOut | null
+    }
   // Somebody already answered this group. The dialog re-reads rather than insisting.
   | { kind: 'alreadyAnswered'; found: ProposalStatus }
   // No group with that id, which usually means the list on screen is stale.

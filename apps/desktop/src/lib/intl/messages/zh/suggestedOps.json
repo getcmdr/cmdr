@@ -152,9 +152,25 @@
   "@suggestedOps.rejectWithReason.placeholder": {
     "sourceHash": "2f41b7a"
   },
+  "suggestedOps.rejectWithReason.serverPlaceholder": "例如：服务器我会自己添加",
+  "@suggestedOps.rejectWithReason.serverPlaceholder": {
+    "sourceHash": "d7ba0e2"
+  },
+  "suggestedOps.rejectWithReason.note": "Cmdr 会把你的原因加进关于你的笔记，并随每条消息发送给你的 AI 服务。请不要写密码。",
+  "@suggestedOps.rejectWithReason.note": {
+    "sourceHash": "1ec9c2f"
+  },
   "suggestedOps.rejectWithReason.cancel": "取消",
   "@suggestedOps.rejectWithReason.cancel": {
     "sourceHash": "19766ed"
+  },
+  "suggestedOps.reasonPartLeftOut": "你的原因里有一部分看起来像地址或密码，Cmdr 没有保留。其余的它会记住。",
+  "@suggestedOps.reasonPartLeftOut": {
+    "sourceHash": "b5411c8"
+  },
+  "suggestedOps.reasonLeftOut": "你的原因看起来像地址或密码，Cmdr 没有保留。这条建议仍然已拒绝。",
+  "@suggestedOps.reasonLeftOut": {
+    "sourceHash": "9e9d939"
   },
   "suggestedOps.facts.from": "来源",
   "@suggestedOps.facts.from": {

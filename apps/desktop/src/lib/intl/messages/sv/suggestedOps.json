@@ -152,9 +152,25 @@
   "@suggestedOps.rejectWithReason.placeholder": {
     "sourceHash": "2f41b7a"
   },
+  "suggestedOps.rejectWithReason.serverPlaceholder": "Till exempel: jag lägger till servrar själv",
+  "@suggestedOps.rejectWithReason.serverPlaceholder": {
+    "sourceHash": "d7ba0e2"
+  },
+  "suggestedOps.rejectWithReason.note": "Cmdr lägger till ditt skäl i sina anteckningar om dig och skickar dem till din AI-tjänst med varje meddelande. Skriv inga lösenord.",
+  "@suggestedOps.rejectWithReason.note": {
+    "sourceHash": "1ec9c2f"
+  },
   "suggestedOps.rejectWithReason.cancel": "Avbryt",
   "@suggestedOps.rejectWithReason.cancel": {
     "sourceHash": "19766ed"
+  },
+  "suggestedOps.reasonPartLeftOut": "Cmdr utelämnade en del av ditt skäl, eftersom den såg ut som en adress eller ett lösenord. Resten kommer Cmdr ihåg.",
+  "@suggestedOps.reasonPartLeftOut": {
+    "sourceHash": "b5411c8"
+  },
+  "suggestedOps.reasonLeftOut": "Cmdr sparade inte ditt skäl, eftersom det såg ut som en adress eller ett lösenord. Förslaget är avböjt ändå.",
+  "@suggestedOps.reasonLeftOut": {
+    "sourceHash": "9e9d939"
   },
   "suggestedOps.facts.from": "Från",
   "@suggestedOps.facts.from": {

@@ -502,6 +502,20 @@ describe('honest absence', () => {
     expect(host.textContent).toContain('Cmdr isn’t sure the approval went through.')
   })
 
+  it('says calmly that part of a typed reason was left out, over a list with nothing left in it', async () => {
+    store.state.sweeps = []
+    store.state.decisionNotice = 'suggestedOps.reasonPartLeftOut'
+    const host = mountDialog()
+
+    const notice = host.querySelector('.decision-notice')
+    expect(notice?.textContent.trim()).toBe(
+      'Cmdr left out part of your reason, because it looked like an address or a password. It remembers the rest.',
+    )
+    // Nothing went wrong, so it doesn't interrupt a screen reader the way a lost decision does.
+    expect(notice?.getAttribute('role')).toBe('status')
+    await expectNoA11yViolations(host)
+  })
+
   it('distinguishes a read that failed from an empty list', () => {
     store.state.sweeps = []
     store.state.loadError = true
@@ -628,7 +642,7 @@ describe('a server card', () => {
     if (!field) throw new Error('the reason field did not open')
     // The AI or a stranger's server wrote everything on the card, so none of it is in the field.
     expect(field.value).toBe('')
-    expect(field.placeholder).toBe('')
+    expect(field.placeholder).toBe('For example: I add servers myself')
     expect(document.querySelector('.ui-popover')?.textContent).not.toMatch(/Build box|build\.local|SSH/)
     expect(field.type).toBe('textarea')
 

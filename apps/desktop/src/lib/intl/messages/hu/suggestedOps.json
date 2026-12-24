@@ -152,9 +152,25 @@
   "@suggestedOps.rejectWithReason.placeholder": {
     "sourceHash": "2f41b7a"
   },
+  "suggestedOps.rejectWithReason.serverPlaceholder": "Példa: a szervereket magam adom hozzá",
+  "@suggestedOps.rejectWithReason.serverPlaceholder": {
+    "sourceHash": "d7ba0e2"
+  },
+  "suggestedOps.rejectWithReason.note": "A Cmdr az indokodat hozzáadja a rólad vezetett jegyzeteihez, és minden üzenettel elküldi őket az AI-szolgáltatásodnak. Jelszót ne írj bele.",
+  "@suggestedOps.rejectWithReason.note": {
+    "sourceHash": "1ec9c2f"
+  },
   "suggestedOps.rejectWithReason.cancel": "Mégsem",
   "@suggestedOps.rejectWithReason.cancel": {
     "sourceHash": "19766ed"
+  },
+  "suggestedOps.reasonPartLeftOut": "A Cmdr kihagyta az indokod egy részét, mert címnek vagy jelszónak látszott. A többit megjegyzi.",
+  "@suggestedOps.reasonPartLeftOut": {
+    "sourceHash": "b5411c8"
+  },
+  "suggestedOps.reasonLeftOut": "A Cmdr nem jegyezte meg az indokodat, mert címnek vagy jelszónak látszott. A javaslat elutasítása így is érvényes.",
+  "@suggestedOps.reasonLeftOut": {
+    "sourceHash": "9e9d939"
   },
   "suggestedOps.facts.from": "Forrás",
   "@suggestedOps.facts.from": {

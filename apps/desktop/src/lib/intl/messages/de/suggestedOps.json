@@ -152,9 +152,25 @@
   "@suggestedOps.rejectWithReason.placeholder": {
     "sourceHash": "2f41b7a"
   },
+  "suggestedOps.rejectWithReason.serverPlaceholder": "Zum Beispiel: Server füge ich selbst hinzu",
+  "@suggestedOps.rejectWithReason.serverPlaceholder": {
+    "sourceHash": "d7ba0e2"
+  },
+  "suggestedOps.rejectWithReason.note": "Cmdr fügt deinen Grund zu den Notizen über dich hinzu und sendet sie mit jeder Nachricht an deinen KI-Dienst. Lass Passwörter weg.",
+  "@suggestedOps.rejectWithReason.note": {
+    "sourceHash": "1ec9c2f"
+  },
   "suggestedOps.rejectWithReason.cancel": "Abbrechen",
   "@suggestedOps.rejectWithReason.cancel": {
     "sourceHash": "19766ed"
+  },
+  "suggestedOps.reasonPartLeftOut": "Cmdr hat einen Teil deines Grundes weggelassen, weil er wie eine Adresse oder ein Passwort aussah. Den Rest merkt es sich.",
+  "@suggestedOps.reasonPartLeftOut": {
+    "sourceHash": "b5411c8"
+  },
+  "suggestedOps.reasonLeftOut": "Cmdr hat sich deinen Grund nicht gemerkt, weil er wie eine Adresse oder ein Passwort aussah. Der Vorschlag ist trotzdem abgelehnt.",
+  "@suggestedOps.reasonLeftOut": {
+    "sourceHash": "9e9d939"
   },
   "suggestedOps.facts.from": "Von",
   "@suggestedOps.facts.from": {
