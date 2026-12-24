@@ -158,6 +158,16 @@ fn announce<R: Runtime>(app_handle: &AppHandle<R>, locales: super::OsLocales) {
     }
 }
 
+/// The OS's answer moved, over a mock app, wired as `setup` wires it.
+#[cfg(test)]
+fn announce_for_test<R: Runtime>(app_handle: &AppHandle<R>, locales: super::OsLocales) {
+    announce(app_handle, locales);
+}
+
+#[cfg(test)]
+#[path = "language_change_test.rs"]
+mod language_change_tests;
+
 #[cfg(test)]
 mod tests {
     use super::*;
