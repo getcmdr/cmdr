@@ -492,22 +492,18 @@ fn a_human_wait_leaves_the_rate_and_the_eta_where_they_were() {
 }
 
 /// The negative control, so the exclusion can't quietly grow to cover
-/// everything: five minutes of a slow share is the TRANSFER being slow, and
-/// the ETA has to say so.
+/// everything: five minutes of a silent share is the TRANSFER's time. The speed
+/// says so, and there's no countdown until the pace after the wait is known.
 #[test]
-fn a_device_wait_still_moves_the_eta() {
+fn a_device_wait_still_counts_as_the_transfers_time() {
     let after = steady_copy_across_a_five_minute_wait(false);
 
-    let eta = after.eta_seconds.expect("warmed up");
     assert!(
-        eta > 1_000,
-        "eta = {eta}s: five minutes for 100 MB is a genuinely slow transfer and the ETA must reflect it",
-    );
-    assert!(
-        after.bytes_per_second < 10_000_000,
-        "bytes_per_second = {}: the rate must follow a real slowdown down",
+        after.bytes_per_second < 5_000_000,
+        "bytes_per_second = {} right after a device wait: the wait has to count",
         after.bytes_per_second,
     );
+    assert_eq!(after.eta_seconds, None);
 }
 
 #[test]
@@ -854,6 +850,126 @@ fn the_files_rate_follows_the_time_between_completions_not_the_emit_interval() {
     assert!(
         (last.files_per_second - expected).abs() < expected * 0.2,
         "files_per_second = {} expected ~{expected:.3} (one file per 45 s)",
+        last.files_per_second,
+    );
+}
+
+/// Drives `(ms, bytes_done, files_done)` samples of a copy of `bytes_total` / 100
+/// files, and answers the stats after each.
+fn copy_samples(bytes_total: u64, samples: &[(u64, u64, usize)]) -> Vec<EtaStats> {
+    let start = Instant::now();
+    let mut est = EtaEstimator::new();
+    samples
+        .iter()
+        .map(|&(ms, bytes, files)| {
+            est.update_at(
+                at(start, ms),
+                WriteOperationPhase::Copying,
+                bytes,
+                bytes_total,
+                files,
+                100,
+            )
+        })
+        .collect()
+}
+
+/// A slow link that lands 8 MB every 8 s, with the watchdog re-sending the still
+/// counters each second from the third on (#2440). Each re-sent tick used to pull
+/// the rate down and each chunk threw it up: 2.4 MB/s, then 0.2 MB/s.
+#[test]
+fn a_link_that_lands_a_chunk_every_eight_seconds_reads_at_its_true_pace() {
+    let mut samples = vec![(0, 0, 0)];
+    for second in 1..=64_u64 {
+        if second % 8 == 0 || second % 8 >= 3 {
+            samples.push((second * 1000, second / 8 * 8_000_000, 0));
+        }
+    }
+    for stats in copy_samples(800_000_000, &samples)
+        .iter()
+        .skip_while(|s| s.bytes_per_second == 0)
+    {
+        assert!(
+            (990_000..=1_010_000).contains(&stats.bytes_per_second),
+            "bytes_per_second = {} expected a steady 1 MB/s",
+            stats.bytes_per_second,
+        );
+    }
+}
+
+/// The same link, each chunk arriving as two samples 200 ms apart: the second one
+/// on its own is 4 MB in 0.2 s.
+#[test]
+fn a_chunk_that_arrives_in_two_halves_does_not_read_as_a_fast_link() {
+    let mut samples = vec![(0, 0, 0)];
+    for chunk in 1..=6_u64 {
+        samples.push((chunk * 8000, chunk * 8_000_000 - 4_000_000, 0));
+        samples.push((chunk * 8000 + 200, chunk * 8_000_000, 0));
+    }
+    for stats in copy_samples(800_000_000, &samples).iter().skip(3) {
+        assert!(
+            (900_000..=1_100_000).contains(&stats.bytes_per_second),
+            "bytes_per_second = {} expected about 1 MB/s",
+            stats.bytes_per_second,
+        );
+    }
+}
+
+/// A 10 MB/s copy that stands still for `still_ms` after 10 s, with a file every
+/// 2 s: what it says one second after it moves again.
+fn one_second_after_a_standstill(still_ms: u64) -> (EtaStats, EtaStats) {
+    let mut samples: Vec<_> = (0..=50).map(|i| (i * 200, i * 2_000_000, (i / 10) as usize)).collect();
+    samples.extend((3..still_ms / 1000).map(|s| (10_000 + s * 1000, 100_000_000, 5)));
+    let resumed = samples.len();
+    samples.extend((1..=16).map(|i| {
+        (
+            10_000 + still_ms + (i - 1) * 200,
+            100_000_000 + i * 2_000_000,
+            5 + (i / 10) as usize,
+        )
+    }));
+    let stats = copy_samples(1_000_000_000, &samples);
+    (stats[resumed], stats[resumed + 5])
+}
+
+/// The numbers after a standstill are the copy's, with nothing of the wait in them
+/// (#2440). Blended, a copy with 90 s to go read "4h 32m left", then climbed out
+/// of it over ten seconds.
+#[test]
+fn the_rates_start_over_after_a_standstill() {
+    for still_ms in [6_000, 30_000, 300_000] {
+        let (_, after) = one_second_after_a_standstill(still_ms);
+        assert!(
+            (9_900_000..=10_100_000).contains(&after.bytes_per_second),
+            "bytes_per_second = {} a second after {still_ms} ms of standstill",
+            after.bytes_per_second,
+        );
+        let eta = after.eta_seconds.expect("measured afresh");
+        assert!(
+            (85..=95).contains(&eta),
+            "eta = {eta} a second after {still_ms} ms of standstill"
+        );
+    }
+}
+
+/// The one movement that ends a long wait is no basis for a countdown, and a queue
+/// window opened on that very tick has nothing else to go by.
+#[test]
+fn there_is_no_eta_until_the_rates_have_started_over_after_a_long_standstill() {
+    let (first, _) = one_second_after_a_standstill(300_000);
+    assert_eq!(first.eta_seconds, None);
+}
+
+/// A file that was open through a standstill took that long, and the ones after it
+/// didn't.
+#[test]
+fn the_files_rate_starts_over_after_a_standstill_too() {
+    let mut samples: Vec<_> = (0..=10).map(|i| (i * 1000, i * 1_000_000, i as usize)).collect();
+    samples.extend((0..=5).map(|i| (70_000 + i * 1000, (11 + i) * 1_000_000, 11 + i as usize)));
+    let last = *copy_samples(100_000_000, &samples).last().expect("samples");
+    assert!(
+        (0.95..=1.05).contains(&last.files_per_second),
+        "files_per_second = {} expected one a second",
         last.files_per_second,
     );
 }

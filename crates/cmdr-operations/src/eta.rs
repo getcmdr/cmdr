@@ -71,6 +71,23 @@
 //! wait that is: the transfer is waiting for it to come back, says so, and its
 //! minutes aren't throughput (`super::outage_slot`).
 //!
+//! ## A sample that moved nothing measures nothing
+//!
+//! The watchdog re-sends a still transfer every second, counters unchanged.
+//! Those samples leave the window open, so the next movement is measured over
+//! the whole time since the last one. Sampled on their own they read a link that
+//! lands 8 MB every 8 s as 2.4 MB/s, 0.2 MB/s, 2.4 MB/s. That the operation is
+//! still is `TransferActivity`'s to say, and the views take the numbers away.
+//!
+//! ## The rates start over after a standstill
+//!
+//! Blended in, a wait of [`STANDSTILL`] or more is all the average remembers
+//! (α ≈ 0.81), and it climbs out over many seconds. So the movement that ends
+//! one sets the rate to the average since the standstill before it, which is a
+//! bursty link's true pace. Once progress has gone on for [`START_OVER_SPAN`], the
+//! rate is what was measured since, with nothing of the wait in it. The costs
+//! skip the wait: it's no file's and no byte's.
+//!
 //! ## Phase transitions and rollback
 //!
 //! Resetting on phase change (scanning → copying, copying → rolling_back) is
@@ -115,6 +132,20 @@ const MIN_ELAPSED_FOR_ETA: Duration = Duration::from_millis(800);
 /// measure, while a completion an off-cadence event reports microseconds after
 /// the last one folds into the next window instead of dividing by nothing.
 const MIN_FILES_WINDOW: Duration = Duration::from_millis(150);
+
+/// How long nothing may move before the wait is a standstill, which the rates
+/// start over after (module doc).
+const STANDSTILL: Duration = Duration::from_secs(5);
+
+/// How long a standstill may last and still be a slow link's pace. After a longer
+/// one there's no ETA until the rates have started over. The frontend's
+/// `PACE_LIMIT_MS` (`speed-freshness.ts`) draws the same line.
+const PACE_LIMIT: Duration = Duration::from_secs(15);
+
+/// How much working time a rate that starts over is measured across. A slow
+/// link's chunk can arrive as two samples 200 ms apart, and the second one on its
+/// own would read as forty times the link's speed.
+const START_OVER_SPAN: Duration = Duration::from_secs(1);
 
 /// How far the other axis's weight must lead the bottleneck's before it counts
 /// as leading: 10 %, so two axes running neck and neck don't trade places.
@@ -214,22 +245,75 @@ struct PhaseState {
     working_elapsed: Duration,
     last_bytes: u64,
     last_files: usize,
-    /// EWMA in absolute units per second, toward the phase target (forward or rollback).
-    bytes_rate: f64,
-    files_rate: f64,
-    /// Where the open files window starts: `working_elapsed` and the file count
-    /// at the last files measurement (or the phase start).
-    files_window_start: Duration,
-    files_window_count: usize,
-    /// Whether `files_rate` holds a measurement yet. The first one sets it
-    /// directly; later ones blend in.
-    files_measured: bool,
+    bytes: AxisRate,
+    files: AxisRate,
+    /// No ETA before this much working time: a wait past [`PACE_LIMIT`] just ended.
+    no_eta_before: Duration,
     samples: u32,
     /// What a file costs against what a byte costs, learned over this phase:
     /// the weights that combine the two rates into one estimate.
     costs: CostModel,
     /// The bottleneck as last reported, with its hysteresis.
     axis: SettledAxis,
+}
+
+/// One axis's speed in units per second toward the phase target: an EWMA over the
+/// windows between its measurements, started over after a standstill (module doc).
+#[derive(Debug)]
+struct AxisRate {
+    value: f64,
+    /// Whether `value` holds a measurement yet. The first one sets it directly.
+    measured: bool,
+    /// `working_elapsed` and the counter at the last measurement.
+    last: (Duration, u64),
+    /// The same where the last standstill ended, or at the phase start.
+    anchor: (Duration, u64),
+    /// Whether the open window holds a standstill.
+    stood_still: bool,
+    /// A standstill ended at `anchor`, and the rate isn't measured afresh yet.
+    starts_over: bool,
+}
+
+impl AxisRate {
+    fn new(count: u64) -> Self {
+        Self {
+            value: 0.0,
+            measured: false,
+            last: (Duration::ZERO, count),
+            anchor: (Duration::ZERO, count),
+            stood_still: false,
+            starts_over: false,
+        }
+    }
+
+    /// Closes the open window at `now` (working time), with the counter at `count`.
+    fn measure(&mut self, now: Duration, count: u64, counters_drain: bool) {
+        let since = |(at, from): (Duration, u64)| {
+            let span = now.saturating_sub(at).as_secs_f64();
+            (toward_target(counters_drain, from, count) as f64 / span, span)
+        };
+        if self.stood_still {
+            self.value = since(self.anchor).0;
+            self.anchor = (now, count);
+            self.stood_still = false;
+            self.starts_over = true;
+        } else if self.starts_over {
+            if now.saturating_sub(self.anchor.0) < START_OVER_SPAN {
+                return;
+            }
+            self.value = since(self.anchor).0;
+            self.starts_over = false;
+        } else {
+            let (rate, span) = since(self.last);
+            self.value = if self.measured {
+                ewma(self.value, rate, span)
+            } else {
+                rate
+            };
+        }
+        self.measured = true;
+        self.last = (now, count);
+    }
 }
 
 /// The bottleneck, held steady: the other axis takes over only after its
@@ -322,11 +406,9 @@ impl EtaEstimator {
                 working_elapsed: Duration::ZERO,
                 last_bytes: bytes_done,
                 last_files: files_done,
-                bytes_rate: 0.0,
-                files_rate: 0.0,
-                files_window_start: Duration::ZERO,
-                files_window_count: files_done,
-                files_measured: false,
+                bytes: AxisRate::new(bytes_done),
+                files: AxisRate::new(files_done as u64),
+                no_eta_before: Duration::ZERO,
                 samples: 0,
                 costs: CostModel::new(),
                 axis: SettledAxis::new(axis),
@@ -338,6 +420,10 @@ impl EtaEstimator {
         }
 
         let state = self.state.as_mut().expect("just reset or pre-existing");
+        if bytes_done == state.last_bytes && files_done == state.last_files {
+            // Nothing moved, so there's nothing to measure yet (module doc).
+            return compute_stats(state, bytes_done, bytes_total, files_done, files_total);
+        }
         // The rate window measures WORKING time. Whatever of this interval a
         // person spent deciding (a pause, an open conflict prompt) is theirs,
         // and dividing one file's bytes by the five minutes a prompt sat open
@@ -358,7 +444,8 @@ impl EtaEstimator {
             state.last_barrier = barrier_total;
             state.last_bytes = bytes_done;
             state.last_files = files_done;
-            state.files_window_count = files_done;
+            state.bytes.last.1 = bytes_done;
+            state.files.last.1 = files_done as u64;
             return compute_stats(state, bytes_done, bytes_total, files_done, files_total);
         }
 
@@ -368,50 +455,40 @@ impl EtaEstimator {
         let delta_bytes = toward_target(counters_drain, state.last_bytes, bytes_done) as f64;
         let delta_files = toward_target(counters_drain, state.last_files as u64, files_done as u64);
         let completed_now = delta_files > 0;
-        // A barrier a file paid on the way to done is the device's, on a clock
-        // of its own: left in, it reads as a cost of every file (module doc).
-        let barrier_secs = barrier_total.saturating_sub(state.last_barrier).as_secs_f64();
-        state.costs.observe(
-            delta_files as f64,
-            delta_bytes,
-            dt - barrier_secs.min(dt),
-            MIN_FILES_WINDOW.as_secs_f64(),
-        );
-
-        let inst_bytes_rate = delta_bytes / dt;
-
-        if state.samples == 0 {
-            // First post-seed sample: initialize the EWMA directly. Starting
-            // from 0 with α ≈ 0.06 means it would take ~30 samples to reach the
-            // true rate, which is too sluggish for fast-finishing operations.
-            state.bytes_rate = inst_bytes_rate;
-        } else {
-            state.bytes_rate = ewma(state.bytes_rate, inst_bytes_rate, dt);
+        let stood_still = dt >= STANDSTILL.as_secs_f64();
+        if !stood_still {
+            // A barrier a file paid on the way to done is the device's, on a clock
+            // of its own: left in, it reads as a cost of every file (module doc).
+            let barrier_secs = barrier_total.saturating_sub(state.last_barrier).as_secs_f64();
+            state.costs.observe(
+                delta_files as f64,
+                delta_bytes,
+                dt - barrier_secs.min(dt),
+                MIN_FILES_WINDOW.as_secs_f64(),
+            );
         }
 
         state.last_t = now;
         state.last_human_wait = human_wait_total;
         state.last_barrier = barrier_total;
         state.working_elapsed += Duration::from_secs_f64(dt);
+        if dt >= PACE_LIMIT.as_secs_f64() {
+            state.no_eta_before = state.working_elapsed + START_OVER_SPAN;
+        }
 
+        state.bytes.stood_still |= stood_still;
+        state.files.stood_still |= stood_still;
+        state.bytes.measure(state.working_elapsed, bytes_done, counters_drain);
         // The files window closes only on a completion. Between completions
         // there's no information, and EWMA-ing the empty samples decayed the
         // rate toward zero during a long single-file stream (a 500 MB video
         // over MTP), which made `eta_files` explode: a 393 h ETA on a 22 min
         // copy. The rate holds until the next completion instead.
-        let window = state.working_elapsed.saturating_sub(state.files_window_start);
+        let window = state.working_elapsed.saturating_sub(state.files.last.0);
         if completed_now && window >= MIN_FILES_WINDOW {
-            let window_secs = window.as_secs_f64();
-            let completed = toward_target(counters_drain, state.files_window_count as u64, files_done as u64) as f64;
-            let inst_files_rate = completed / window_secs;
-            state.files_rate = if state.files_measured {
-                ewma(state.files_rate, inst_files_rate, window_secs)
-            } else {
-                inst_files_rate
-            };
-            state.files_measured = true;
-            state.files_window_start = state.working_elapsed;
-            state.files_window_count = files_done;
+            state
+                .files
+                .measure(state.working_elapsed, files_done as u64, counters_drain);
         }
         state.last_bytes = bytes_done;
         state.last_files = files_done;
@@ -448,8 +525,8 @@ fn compute_stats(
     files_done: usize,
     files_total: usize,
 ) -> EtaStats {
-    let bytes_per_second = state.bytes_rate.max(0.0).round() as u64;
-    let files_per_second = state.files_rate.max(0.0) as f32;
+    let bytes_per_second = state.bytes.value.max(0.0).round() as u64;
+    let files_per_second = state.files.value.max(0.0) as f32;
 
     let warmed_up = state.samples >= MIN_SAMPLES_FOR_ETA && state.working_elapsed >= MIN_ELAPSED_FOR_ETA;
 
@@ -466,17 +543,17 @@ fn compute_stats(
         )
     };
 
-    let eta_bytes = axis_eta(remaining_bytes as f64, state.bytes_rate);
-    let eta_files = axis_eta(remaining_files as f64, state.files_rate);
-    let eta_seconds = if !warmed_up {
+    let eta_bytes = axis_eta(remaining_bytes as f64, state.bytes.value);
+    let eta_files = axis_eta(remaining_files as f64, state.files.value);
+    let eta_seconds = if !warmed_up || state.working_elapsed < state.no_eta_before {
         None
     } else {
         let combined = costed_eta(
             &state.costs,
             remaining_bytes,
             remaining_files,
-            state.bytes_rate,
-            state.files_rate,
+            state.bytes.value,
+            state.files.value,
         )
         .or_else(|| eta_from_axes(eta_bytes, eta_files));
         combined.map(|seconds| whole_seconds(seconds, remaining_bytes > 0 || remaining_files > 0))
