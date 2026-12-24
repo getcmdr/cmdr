@@ -232,10 +232,7 @@
 {#snippet actions()}
     <!-- eslint-disable-next-line cmdr/dialog-buttons-in-footer -- each suggestion's own Reject with reason / Reject / approve row, one per group in the list; the dialog has no footer actions of its own -->
     <div class="actions">
-        <!-- A server card takes no typed input (CLAUDE.md), so the reason is a file group's. -->
-        {#if !group.server}
-            <RejectWithReason groupId={group.groupId} disabled={busy} />
-        {/if}
+        <RejectWithReason groupId={group.groupId} server={group.server !== null} disabled={busy} />
         <Button disabled={busy} onclick={() => void rejectGroup(group.groupId)}>
             {tString('suggestedOps.reject')}
         </Button>

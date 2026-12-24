@@ -283,7 +283,8 @@ pub enum ProposalOutcomeKind {
 #[serde(rename_all = "camelCase")]
 pub struct ProposalDecision {
     pub verb: ProposalVerb,
-    /// The group's display name: a path or a pattern, so the user's own data rather than copy.
+    /// The group's display name: a path, a pattern, or a server's name, so data rather than copy.
+    /// Empty only in a server's memory line whose name would have been its address.
     pub what: String,
     /// The live op count the user was answering about. 0 for a server group, which has none.
     pub ops: u32,
@@ -303,9 +304,9 @@ pub struct ProposalDecision {
     pub reason: Option<String>,
 }
 
-/// How many file names a decision line carries. The ring holds 4 KB for up to 40 lessons, so
-/// three names plus "and N more" keeps a line short enough that a busy week doesn't crowd out
-/// last week's.
+/// How many file names a decision line carries. The ring is a few KB
+/// (`memory::OUTCOMES_MAX_BYTES`), so three names plus "and N more" keeps a line short enough
+/// that a busy week doesn't crowd out last week's.
 pub const DECISION_FILES_MAX: usize = 3;
 
 /// The longest one file name a decision line carries, in characters; a longer one is cut with
@@ -391,9 +392,16 @@ impl ProposalDecision {
     /// A server group's line: what was asked, about which server, and how it ended. No counts:
     /// a server group has no ops.
     fn render_server(&self) -> String {
-        let server = match self.protocol {
-            Some(protocol) => format!("the {} server {}", protocol.label(), self.what),
-            None => format!("the server {}", self.what),
+        let kind = match self.protocol {
+            Some(protocol) => format!("the {} server", protocol.label()),
+            None => "the server".to_string(),
+        };
+        // Quoted: the AI wrote the name, and the line can carry the user's own reason after it.
+        // Empty in a lesson that had to leave the name out (`outcomes::lesson_of`).
+        let server = if self.what.is_empty() {
+            kind
+        } else {
+            format!("{kind} {:?}", self.what)
         };
         let asked = match self.verb {
             ProposalVerb::EditServer => format!("change {server}"),
@@ -584,13 +592,13 @@ mod tests {
     #[test]
     fn a_server_decision_line_names_the_server_and_no_count() {
         let saved = server_decision(ProposalVerb::AddServer, ProposalOutcomeKind::Saved { note: None }).render();
-        assert_eq!(saved, "approved: saved the SFTP server build-box");
+        assert_eq!(saved, r#"approved: saved the SFTP server "build-box""#);
 
         let rejected = server_decision(ProposalVerb::AddServer, ProposalOutcomeKind::Rejected).render();
-        assert_eq!(rejected, "turned down: add the SFTP server build-box");
+        assert_eq!(rejected, r#"turned down: add the SFTP server "build-box""#);
 
         let edit = server_decision(ProposalVerb::EditServer, ProposalOutcomeKind::Rejected).render();
-        assert_eq!(edit, "turned down: change the SFTP server build-box");
+        assert_eq!(edit, r#"turned down: change the SFTP server "build-box""#);
     }
 
     /// A save that wrote the host but not its share says so, so the agent doesn't believe the
@@ -608,7 +616,7 @@ mod tests {
 
         assert_eq!(
             decision.render(),
-            "approved: saved the SMB server testnas, not its share"
+            r#"approved: saved the SMB server "testnas", not its share"#
         );
     }
 

@@ -497,14 +497,14 @@ the test and this section together.
 - So **60k does 100 files, 32k does 52, and 16k does 11** (`files_per_batch` says 101, 52, and 11). A model's window must exceed the
   whole turn, not one page of it: every page of facts is evidence the plan cites, so none of it may elide.
 - **Memory is priced as a SHARE, not a block**: `memory_slice_bytes` takes a tenth of what the budget has left after the
-  overhead, so a 16k budget carries ~2 KB of notes and a 60k one ~20 KB. From a budget of about 175,000 up, the share
-  passes the 64 KB disk cap, so on a large window the disk cap binds and the whole folder rides along. It has to be a
+  overhead, so a 16k budget carries ~2 KB of notes and a 60k one ~20 KB. From a budget of about 185,000 up, the share
+  passes the 68 KB disk cap, so on a large window the disk cap binds and the whole folder rides along. It has to be a
   share because memory notes are never elided (memory is a tax on every thread, and each changed file adds another
   copy to the one it changes in) and because the agent writes the file itself: a flat cap would let it degrade its own
   chat with no way back. The gauge's baseline for a fresh chat counts it (`context::fresh_thread_tokens`).
 - **The memory block's wrapper: 187 tokens** (announcement, fence, one file heading), outside the fixed overhead because
   it is paid only on a thread's first turn and on a turn after a memory file changed (§ The memory block). ❌ Not to be confused with `memory::MEMORY_DIR_MAX_BYTES`, the
-  64 KB DISK cap.
+  68 KB DISK cap.
 
 ## The runtime (`runtime/`)
 

@@ -29,11 +29,12 @@
 use rusqlite::Connection;
 
 use super::chat::stream::{AskCmdrStreamEvent, emit_turn_event};
-use super::memory::MemoryStore;
+use super::memory::{LessonWeight, MemoryStore};
+use super::private_text::without_addresses_or_secrets;
 use super::store::AgentStoreError;
 use super::store::proposals::{
-    ProposalGroup, ThreadLine, count_ops, decision_of, get_group, get_sweep, open_running_line, read_server_proposal,
-    rewrite_line, running_lines, settle_line,
+    ProposalGroup, ServerDraft, ThreadLine, count_ops, decision_of, get_group, get_sweep, open_running_line,
+    read_server_proposal, rewrite_line, running_lines, settle_line,
 };
 use super::types::{OpStatus, ProposalDecision, ProposalOutcomeKind, ProposalStatus};
 use super::wake::{WakeControl, send_control};
@@ -92,6 +93,28 @@ impl RejectReason {
     pub fn as_str(&self) -> &str {
         &self.0
     }
+
+    /// The reason for turning a SERVER card down, with every address and password taken out
+    /// (`private_text.rs`). `draft` is the card's own, for an address no shape gives away.
+    ///
+    /// Taken out before anything stores it, so the row, the thread line, the follow-up turn, and
+    /// the lesson all read the same cleaned words.
+    pub fn without_private_parts(&self, draft: Option<&ServerDraft>) -> Option<Self> {
+        let known = draft.map(known_addresses).unwrap_or_default();
+        Self::new(&without_addresses_or_secrets(&self.0, &known))
+    }
+}
+
+/// What a server card holds as its address, in every spelling a person might repeat.
+fn known_addresses(draft: &ServerDraft) -> Vec<String> {
+    let url_host = draft.url.as_deref().and_then(|url| {
+        let after_scheme = url.split_once("://").map_or(url, |(_, rest)| rest);
+        after_scheme.split(['/', ':']).next().map(str::to_string)
+    });
+    [draft.host.clone(), draft.url.clone(), url_host, draft.bucket.clone()]
+        .into_iter()
+        .flatten()
+        .collect()
 }
 
 /// Record a rejection on both channels and ask for the follow-up turn.
@@ -259,7 +282,9 @@ fn record(
     follow_up: bool,
 ) {
     if let Some(memory) = memory {
-        memory.record_outcome(&format!("{} {}", day_of(now), decision.render()));
+        let lesson = lesson_of(conn, group, &decision);
+        let weight = LessonWeight::of(&lesson);
+        memory.record_outcome(&format!("{} {}", day_of(now), lesson.render()), weight);
     }
     if let Some(conversation_id) = thread_of(conn, group.set_id) {
         record_in_thread(conn, group.id, conversation_id, decision, now);
@@ -269,6 +294,28 @@ fn record(
         // coalesces per sweep and owns every gate; nothing here decides whether a turn runs.
         send_control(WakeControl::SweepRejected { set_id: group.set_id });
     }
+}
+
+/// The decision as the memory ring keeps it: the thread's own, minus a server's address.
+///
+/// An unnamed card is titled by its address (`tools/suggestions/server_plan.rs`), and a card's
+/// name is the AI's, so the lesson names the server only when nothing in that name reads as an
+/// address or a password. The thread line keeps the title: it never leaves with a later chat.
+/// A draft that won't read can't say what the address is, so then the name goes too.
+fn lesson_of(conn: &Connection, group: &ProposalGroup, decision: &ProposalDecision) -> ProposalDecision {
+    let mut lesson = decision.clone();
+    if group.verb.is_server() {
+        let named = read_server_proposal(conn, group.id)
+            .ok()
+            .flatten()
+            .is_some_and(|proposal| {
+                without_addresses_or_secrets(&lesson.what, &known_addresses(&proposal.draft)) == lesson.what
+            });
+        if !named {
+            lesson.what = String::new();
+        }
+    }
+    lesson
 }
 
 /// The thread a sweep came out of. Nullable, and NULLed when a thread is deleted, so a sweep
