@@ -14,6 +14,7 @@
 use std::collections::HashMap;
 use std::sync::{LazyLock, Mutex};
 
+use cmdr_agent_tools::place::VolumeKind;
 use cmdr_fs::volume::{BackendKind, ConnectionState, DeviceReadiness, MountClass};
 
 use super::resolve::{IndexSources, RootSources, VolumeFact, VolumeFacts, volume_root};
@@ -24,7 +25,6 @@ use crate::index_host::index;
 use crate::network::known_shares::KnownNetworkShare;
 use crate::network::server_guid::ServerGuid;
 use crate::network::smb_server_guid::LiveShare;
-use crate::tools::resources::volumes::VolumeKind;
 
 /// Every root each volume answered at this session, by volume id, oldest first.
 ///

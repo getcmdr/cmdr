@@ -3,7 +3,7 @@
 
 use super::*;
 use crate::location::facts::RootHistory;
-use crate::tools::resources::volumes::VolumeKind;
+use cmdr_agent_tools::place::VolumeKind;
 use cmdr_fs::volume::ConnectionState;
 
 const TAILSCALE: &str = "smb-100-64-0-10-445-testshare-test_user_3";

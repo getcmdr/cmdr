@@ -28,7 +28,7 @@ use cmdr_fs::volume::{BackendKind, ConnectionState, VolumeId};
 use crate::network::{
     nfs_known_places, s3_known_places, saved_server_fields, sftp_known_servers, webdav_known_servers,
 };
-use crate::volume_listing::{LocationCategory, LocationInfo};
+use crate::volumes::{LocationCategory, LocationInfo};
 
 /// One SFTP, WebDAV, S3, or NFS place, from the stores and the registry.
 #[derive(Debug, Clone)]
