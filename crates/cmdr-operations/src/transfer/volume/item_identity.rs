@@ -133,7 +133,7 @@ pub(super) async fn is_already_at(
 /// Whether `resolution` may end with a picked item replaced (`../../picked_items.rs`): the entry at
 /// `dest` by `source`, which only one volume on both sides can bring about. One spared so is counted
 /// as [`SkipReason::AlsoPicked`].
-pub(super) async fn spares_a_picked_item(
+async fn spares_a_picked_item(
     state: &Arc<WriteOperationState>,
     resolution: ConflictResolution,
     (source_volume, incoming): (&Arc<dyn Volume>, &AppPath),
@@ -151,9 +151,20 @@ pub(super) async fn spares_a_picked_item(
     Ok(false)
 }
 
+/// Whether the entry at `dest` is one this run placed ([`is_own_landing`]) or carries
+/// ([`spares_a_picked_item`]), so `source` may not replace it.
+pub(super) async fn is_this_runs_own(
+    state: &Arc<WriteOperationState>,
+    resolution: ConflictResolution,
+    source: (&Arc<dyn Volume>, &AppPath),
+    dest: (&Arc<dyn Volume>, &AppPath),
+) -> Result<bool, PathedVolumeError> {
+    Ok(is_own_landing(state, dest.0, dest.1).await? || spares_a_picked_item(state, resolution, source, dest).await?)
+}
+
 /// Whether this operation placed the entry at `dest` itself, or a folder above it, in whatever
 /// spelling (`../../placed_entries.rs`).
-pub(super) async fn is_own_landing(
+async fn is_own_landing(
     state: &Arc<WriteOperationState>,
     volume: &Arc<dyn Volume>,
     dest: &AppPath,
