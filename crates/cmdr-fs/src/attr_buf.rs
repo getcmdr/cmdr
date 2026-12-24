@@ -30,11 +30,6 @@ pub const VSOCK: u32 = 6;
 /// `enum vtype`: a named pipe.
 pub const VFIFO: u32 = 7;
 
-/// `EF_NO_XATTRS` from `<sys/stat.h>`, a [`Record::ext_flags`] bit: the entry has no extended
-/// attribute at all. Clear means "ask", ❌ never "it has some": APFS leaves it clear on files
-/// with none too.
-pub const EF_NO_XATTRS: u64 = 0x2;
-
 /// A record's fixed header: its `u32` length, then the returned
 /// `attribute_set_t` (five `u32` bitmaps).
 const HEADER_LEN: usize = 24;
@@ -76,9 +71,6 @@ pub enum Attr {
     FileAllocSize,
     /// `ATTR_FILE_DATALENGTH`: a non-directory's logical size.
     FileDataLength,
-    /// `ATTR_CMNEXT_EXT_FLAGS`: the extended flags ([`EF_NO_XATTRS`], ...). Only a call with
-    /// [`Request::options`] may ask for it.
-    ExtFlags,
 }
 
 /// Which `attribute_set_t` group an attribute lives in.
@@ -87,8 +79,6 @@ enum Group {
     Common,
     Dir,
     File,
-    /// The `ATTR_CMNEXT_*` bits, which travel in `forkattr`.
-    CommonExt,
 }
 
 /// How many bytes an attribute's slot takes.
@@ -103,7 +93,7 @@ enum Width {
 }
 
 /// Every attribute, in packing order.
-const PACKING_ORDER: [Attr; 17] = [
+const PACKING_ORDER: [Attr; 16] = [
     Attr::Error,
     Attr::Name,
     Attr::ObjType,
@@ -120,7 +110,6 @@ const PACKING_ORDER: [Attr; 17] = [
     Attr::FileLinkCount,
     Attr::FileAllocSize,
     Attr::FileDataLength,
-    Attr::ExtFlags,
 ];
 
 impl Attr {
@@ -143,7 +132,6 @@ impl Attr {
             Self::FileLinkCount => (Group::File, libc::ATTR_FILE_LINKCOUNT, Width::U32),
             Self::FileAllocSize => (Group::File, libc::ATTR_FILE_ALLOCSIZE, Width::U64),
             Self::FileDataLength => (Group::File, libc::ATTR_FILE_DATALENGTH, Width::U64),
-            Self::ExtFlags => (Group::CommonExt, libc::ATTR_CMNEXT_EXT_FLAGS, Width::U64),
         }
     }
 }
@@ -157,7 +145,6 @@ pub struct Request {
     common: u32,
     dir: u32,
     file: u32,
-    common_ext: u32,
 }
 
 impl Request {
@@ -169,7 +156,6 @@ impl Request {
             common: libc::ATTR_CMN_RETURNED_ATTRS,
             dir: 0,
             file: 0,
-            common_ext: 0,
         };
         let mut i = 0;
         while i < attrs.len() {
@@ -178,7 +164,6 @@ impl Request {
                 Group::Common => request.common |= bit,
                 Group::Dir => request.dir |= bit,
                 Group::File => request.file |= bit,
-                Group::CommonExt => request.common_ext |= bit,
             }
             i += 1;
         }
@@ -196,7 +181,6 @@ impl Request {
             Group::Common => self.common,
             Group::Dir => self.dir,
             Group::File => self.file,
-            Group::CommonExt => self.common_ext,
         };
         set & bit != 0
     }
@@ -212,20 +196,7 @@ impl Request {
             volattr: 0,
             dirattr: self.dir,
             fileattr: self.file,
-            forkattr: self.common_ext,
-        }
-    }
-
-    /// The options every call with this request passes, the caller's own (`FSOPT_NOFOLLOW`)
-    /// added: `FSOPT_PACK_INVAL_ATTRS`, which the decoder relies on, and
-    /// `FSOPT_ATTR_CMN_EXTENDED` when it asks for an extended attribute, without which the
-    /// kernel reads `forkattr` as something else.
-    #[must_use]
-    pub const fn options(&self) -> u32 {
-        if self.common_ext == 0 {
-            libc::FSOPT_PACK_INVAL_ATTRS
-        } else {
-            libc::FSOPT_PACK_INVAL_ATTRS | libc::FSOPT_ATTR_CMN_EXTENDED
+            forkattr: 0,
         }
     }
 }
@@ -289,8 +260,6 @@ pub struct Record<'a> {
     pub alloc_size: Option<u64>,
     /// A non-directory's logical size.
     pub data_length: Option<u64>,
-    /// The extended flags ([`EF_NO_XATTRS`], ...).
-    pub ext_flags: Option<u64>,
 }
 
 impl Record<'_> {
@@ -313,7 +282,6 @@ impl Record<'_> {
             link_count: None,
             alloc_size: None,
             data_length: None,
-            ext_flags: None,
         }
     }
 }
@@ -412,7 +380,6 @@ fn decode_at<'a>(bytes: &'a [u8], req: &Request) -> Result<(Record<'a>, usize), 
             Group::Common => 4,
             Group::Dir => 12,
             Group::File => 16,
-            Group::CommonExt => 20,
         };
         u32_at(record, at).unwrap_or(0)
     };
@@ -428,7 +395,7 @@ fn decode_at<'a>(bytes: &'a [u8], req: &Request) -> Result<(Record<'a>, usize), 
         }
         let (group, bit, width) = attr.spec();
         let packed = match group {
-            Group::Common | Group::CommonExt => true,
+            Group::Common => true,
             Group::Dir => out.obj_type == Some(VDIR),
             Group::File => out.obj_type.is_some_and(|t| t != VDIR),
         };
@@ -464,7 +431,6 @@ fn decode_at<'a>(bytes: &'a [u8], req: &Request) -> Result<(Record<'a>, usize), 
             Attr::FileLinkCount => out.link_count = u32_slot(),
             Attr::FileAllocSize => out.alloc_size = u64_slot(),
             Attr::FileDataLength => out.data_length = u64_slot(),
-            Attr::ExtFlags => out.ext_flags = u64_slot(),
         }
     }
     Ok((out, record.len()))
