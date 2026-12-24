@@ -34,6 +34,8 @@ pub(crate) fn subscribe() -> watch::Receiver<bool> {
 
 /// Records the main window's visibility. A repeat of the current value wakes nobody.
 pub(crate) fn set_visible(visible: bool) {
+    #[cfg(test)]
+    crate::test_support::note_effect(if visible { "window visible" } else { "window hidden" });
     VISIBLE.send_if_modified(|current| {
         if *current == visible {
             return false;

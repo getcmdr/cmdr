@@ -33,6 +33,8 @@ use crate::{dock, drag_image_detection, mtp, reveal};
 /// ❌ Never on a background close: the window goes and these keep serving (MCP above all),
 /// which is the whole point of background mode (`background/`).
 fn stop_background_services() {
+    #[cfg(test)]
+    crate::test_support::note_effect("services stopped");
     ai::manager::shutdown();
     mcp::stop_mcp_server();
     network::discovery_gate::shut_down();
@@ -126,17 +128,21 @@ pub fn on_window_event(window: &Window, event: &tauri::WindowEvent) {
     {
         crate::child_window_state::record_viewer_frame(window);
     }
-    if let tauri::WindowEvent::Destroyed = event
-        && child_window_lifecycle::is_child_window(window.label())
-    {
-        child_window_lifecycle::forget(window.label());
+    if let tauri::WindowEvent::Destroyed = event {
+        on_window_destroyed(window.app_handle(), window.label());
+    }
+}
+
+/// What goes with a destroyed window. ❗ The order and the thread are fixed: everything runs on the
+/// event loop's thread, each step over before the next (`app_lifecycle_test.rs`).
+fn on_window_destroyed<R: tauri::Runtime>(app: &AppHandle<R>, label: &str) {
+    if child_window_lifecycle::is_child_window(label) {
+        child_window_lifecycle::forget(label);
     }
     // The main window destroyed: a background close keeps every service and lets go of what the
     // window held; any other destroy is a quit, which stops the services too.
-    if let tauri::WindowEvent::Destroyed = event
-        && window.label() == "main"
-    {
-        if !background::on_main_destroyed(window.app_handle()) {
+    if label == "main" {
+        if !background::on_main_destroyed(app) {
             stop_background_services();
         }
         // The Synchronize folders dialog lives in the main window; its sessions go with it.
@@ -149,10 +155,8 @@ pub fn on_window_event(window: &Window, event: &tauri::WindowEvent) {
     // `close_session_for_window` is idempotent: if the FE already closed the
     // session via IPC, the lookup is a no-op.
     // A compare window's compare goes the same way (`close_session` frees both sides' temps).
-    if let tauri::WindowEvent::Destroyed = event
-        && (window.label().starts_with("viewer-") || window.label().starts_with("compare-"))
-    {
-        file_viewer::app_viewer().close_session_for_window(window.label());
+    if label.starts_with("viewer-") || label.starts_with("compare-") {
+        file_viewer::app_viewer().close_session_for_window(label);
     }
 }
 
@@ -270,3 +274,7 @@ pub fn on_run_event(app: &AppHandle<Wry>, event: tauri::RunEvent) {
         other => background::on_run_event(app, &other),
     }
 }
+
+#[cfg(test)]
+#[path = "app_lifecycle_test.rs"]
+mod tests;

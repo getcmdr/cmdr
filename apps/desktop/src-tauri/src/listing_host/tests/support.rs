@@ -62,6 +62,9 @@ impl ListingObserver for LifecycleProbe {
     }
 
     fn listing_closed(&self, id: &ListingId) {
+        if WATCHED.lock_ignore_poison().contains(id) {
+            crate::test_support::note_effect("listing ended");
+        }
         let watching = crate::file_system::watcher::WATCHER_MANAGER
             .read_ignore_poison()
             .watches

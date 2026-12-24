@@ -28,7 +28,7 @@ use std::time::{Duration, Instant};
 use cmdr_operations::{OperationSnapshot, WriteProgressEvent};
 use tauri::menu::{IsMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Manager, Wry};
+use tauri::{AppHandle, Manager, Runtime, Wry};
 
 use super::rows::{TransferRows, Transfers, transfer_label};
 use super::{LOG_TARGET, WhenReady};
@@ -94,6 +94,18 @@ static DRAWN: Mutex<Option<Drawn>> = Mutex::new(None);
 /// Manages the hub and starts its worker. Runs in `setup()` before `operations_host::install`,
 /// so no fact arrives before it, whether or not the mode is on.
 pub(crate) fn install(app: &AppHandle<Wry>) {
+    let woken = connect(app);
+    let worker_app = app.clone();
+    if let Err(e) = thread::Builder::new()
+        .name("background-tray".into())
+        .spawn(move || run_worker(&worker_app, &woken))
+    {
+        log::warn!(target: LOG_TARGET, "couldn't start the menu bar item's worker, so its transfer rows won't move: {e}");
+    }
+}
+
+/// Manages the hub, and answers its worker's end: one message per wake-up.
+fn connect<R: Runtime>(app: &AppHandle<R>) -> Receiver<()> {
     let (wake, woken) = mpsc::channel();
     app.manage(TrayHub {
         state: Mutex::new(HubState {
@@ -102,13 +114,7 @@ pub(crate) fn install(app: &AppHandle<Wry>) {
         }),
         wake,
     });
-    let worker_app = app.clone();
-    if let Err(e) = thread::Builder::new()
-        .name("background-tray".into())
-        .spawn(move || run_worker(&worker_app, &woken))
-    {
-        log::warn!(target: LOG_TARGET, "couldn't start the menu bar item's worker, so its transfer rows won't move: {e}");
-    }
+    woken
 }
 
 /// An `operations-changed` snapshot.
@@ -140,7 +146,9 @@ fn update(app: &AppHandle<Wry>, apply: impl FnOnce(&mut Transfers)) {
 }
 
 /// Redraws on demand (the license changed, the window came or went).
-pub(crate) fn refresh(app: &AppHandle<Wry>) {
+pub(crate) fn refresh<R: Runtime>(app: &AppHandle<R>) {
+    #[cfg(test)]
+    crate::test_support::note_effect("menu bar item refreshed");
     if let Some(hub) = app.try_state::<TrayHub>() {
         let _ = hub.wake.send(());
     }
@@ -364,3 +372,7 @@ fn quit(app: &AppHandle<Wry>) {
         let _held = crate::app_lifecycle::quit_through_gate(app);
     }
 }
+
+#[cfg(test)]
+#[path = "tray_license_test.rs"]
+mod license_tests;

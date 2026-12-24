@@ -76,6 +76,8 @@ pub(crate) fn is_live_run(run_id: &str) -> bool {
 
 /// Stop every run and every walk behind them: the app quitting.
 pub(crate) fn cancel_all_live_runs() {
+    #[cfg(test)]
+    crate::test_support::note_effect("searches stopped");
     RUNS.cancel_all();
 }
 

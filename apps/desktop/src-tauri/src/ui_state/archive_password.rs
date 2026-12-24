@@ -112,6 +112,8 @@ impl ArchivePasswordPromptStore {
     }
 
     pub fn clear(&self) {
+        #[cfg(test)]
+        crate::test_support::note_effect("password prompt cleared");
         *self.prompt.write_ignore_poison() = None;
         self.generation.fetch_add(1, Ordering::SeqCst);
     }
