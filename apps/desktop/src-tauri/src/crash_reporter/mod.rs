@@ -703,9 +703,9 @@ pub fn note_app_still_running() {
 /// Records that a Flow B bundle just landed on the server, so a crash file THIS session wrote has
 /// already been reported and the next launch shouldn't offer it a second time.
 ///
-/// Called from `error_reporter::auto_dispatcher` on a successful upload and nowhere else. The
-/// bundle is a log-tail bundle, so a panic logged before the upload rode along in it; the panic's
-/// own courier is what opened the window in the first place. Free unless this session panicked.
+/// Told by `error_reporter::auto_dispatcher` on a successful upload and nowhere else (`lib.rs` hands
+/// it this function). The bundle is a log-tail bundle, so a panic logged before the upload rode
+/// along in it; the panic's own courier is what opened the window in the first place. Free unless this session panicked.
 ///
 /// ❌ Never move this call above the `updates.errorReports` gate or the upload's `Ok`: a stamp
 /// means DELIVERED, and stamping an attempt would silently swallow the report of a user who

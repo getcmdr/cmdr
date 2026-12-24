@@ -17,11 +17,14 @@
 //!   storage off. [`eager_prune`] deletes excess archived files immediately when the user lowers
 //!   the cap.
 //! - **One-shot pruner** ([`eager_prune`]): for the user-lowered-the-cap case.
+//! - [`log_error!`](crate::log_error) / [`report_error`]: an error in the log, and the word to the one
+//!   listener ([`listen_for_errors`]).
 //! - **Listing helper** ([`list_recent_log_files`]): for bundle building and diagnostics.
 
 mod coalesce;
 pub mod dispatch;
 mod live_storage;
+mod log_error;
 pub mod log_level_overrides;
 pub(crate) mod provenance;
 pub mod ram_gauge;
@@ -29,6 +32,8 @@ pub(crate) mod rotating_file;
 pub mod startup;
 pub mod storm_watch;
 mod target_style;
+
+pub use log_error::{LogSite, LoggedError, listen_for_errors, report_error};
 
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
@@ -39,7 +44,7 @@ mod early_error_tests;
 #[cfg(test)]
 mod tests;
 
-/// The target of the debug record carrying an `error_reporter::report_error`'s backtrace. The storm
+/// The target of the debug record carrying a [`report_error`]'s backtrace. The storm
 /// watchdog keeps or drops it with the error line it follows ([`storm_watch`]).
 pub(crate) const BACKTRACE_TARGET: &str = "cmdr_lib::error_reporter::backtrace";
 

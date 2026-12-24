@@ -14,8 +14,8 @@ classify. We run both paths and let time do the sorting.
   unchanged: no thread spawn, no logging, no network in front of it.
 - **Courier → this session.** The hook then hands a `PanicNotice` to a short-lived thread
   (`panic_courier.rs`) that logs the panic (error line + the panicking thread's backtrace
-  as a debug record, the same shape `log_error!` emits) and calls
-  `error_reporter::auto_dispatcher::on_error_logged`. That opens a Flow B window, which
+  as a debug record) through `logging::report_error`, the function behind `log_error!`, which
+  tells `error_reporter::auto_dispatcher::on_error_logged`. That opens a Flow B window, which
   fires 60 s ± 10 s later.
 
 **The debounce IS the fatal/non-fatal test.** A panic that kills the app kills it in

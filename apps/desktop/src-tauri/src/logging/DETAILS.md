@@ -207,7 +207,7 @@ null logger cost 1 ns). That's one FNV-1a pass over the module path, a slot prob
 atomics. The file chain's formatting and write cost microseconds per line, so the watchdog is noise beside it. Measure
 again with `cargo nextest run -p cmdr storm_watch_per_record_cost --run-ignored only --release --no-capture`.
 
-**`log_error!` passes its own module and line** (`error_reporter::LogSite`), and `report_error` builds the record by
+**`log_error!` passes its own module and line** (`LogSite`), and `report_error` builds the record by
 hand with them; without that, every error-level site in the app would be ONE call site, `report_error`'s. Its debug
 backtrace record (`logging::BACKTRACE_TARGET`) isn't a site: it's kept or dropped with the error line before it
 on the same thread (a thread-local verdict), so a storming error site doesn't keep writing every backtrace.
@@ -219,6 +219,34 @@ The same guard counts `error`-level records whose module isn't ours (`provenance
 ❌ Never their text: a third-party line has no `LogPrivate` markers, so its words can hold a path or a server's answer.
 Names that aren't code-shaped (`[A-Za-z0-9_:.-]`, ≤ 120 chars) become `<other>`, failing closed. Counting opens no
 report window and triggers no auto-send: Flow B listens to `log_error!`, which third-party crates never call.
+
+## `log_error!`
+
+`log_error.rs` holds the macro and `report_error` behind it: the error record, its backtrace as a debug record, then
+the word to the one listener (`listen_for_errors`). **Decision: the listener is handed in.** `lib.rs` connects the error
+reporter's auto-dispatcher, so logging an error needs nothing above `logging`. An error before that is in the log all
+the same (`early_error_tests.rs`). When to use the macro: `../error_reporter/DETAILS.md` § "Convention".
+
+### Backtrace capture
+
+Every `log_error!` call captures a backtrace via `Backtrace::force_capture()` and emits
+it as a **separate debug-level record** under `cmdr_lib::error_reporter::backtrace`.
+The fern dispatch tree pins the file chain at Debug regardless of `RUST_LOG`/verbose, so
+the backtrace always lands in the log file (and therefore in error report bundles). The
+stdout chain's Info default drops it on the floor, keeping the terminal clean. The
+error-level message stays a single readable line (pre-fix-* code emitted backtrace as
+continuation lines on the error record itself, which spammed the terminal even when no
+report was being built). The bundle's record-aware window trim associates lines without a
+parseable leading ISO-8601 timestamp with their preceding header, so retained backtrace continuation lines survive
+into Flow B reports intact. The redactor scrubs build-machine paths embedded in the symbol
+metadata via the same `redact_line` pass every other log line gets.
+
+The automatic manifest note carries the first error's category and redacted, capped message. The trace stays in the
+log file, where the bundle's report-scoped redactor handles every line. Bundle manifests stay terse, and triage gets the call site without
+wiring stack capture into each error site individually.
+
+`force_capture` ignores `RUST_BACKTRACE`. This is intentional: error report bundles
+need stack context regardless of the user's env.
 
 ## Why fern
 

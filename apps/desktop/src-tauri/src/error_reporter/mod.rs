@@ -25,7 +25,6 @@
 //! - [`auto_dispatcher`]: Flow B (opt-in auto-send on user-visible errors).
 //! - [`auto_sent`]: what the last Flow B send shipped, and the amend call that adds a note to it.
 //! - [`breadcrumbs`]: bounded ring buffer of recent triage events.
-//! - `log_error`: the [`log_error!`](crate::log_error) macro and [`report_error`] behind it.
 //!
 //! `mod.rs` keeps the public types ([`BundleKind`], [`BundleScope`], [`BundleManifest`],
 //! [`ResolvedSettings`], [`BuiltBundle`], [`UploadResult`], [`AmendKey`], [`AttachedEmail`]),
@@ -50,7 +49,6 @@ pub mod auto_sent;
 pub mod breadcrumbs;
 pub(crate) mod bundle_builder;
 pub(crate) mod bundle_capper;
-mod log_error;
 pub mod preview_file;
 pub(crate) mod state_history;
 mod tail_walker;
@@ -63,7 +61,6 @@ mod auto_sent_tests;
 
 pub use bundle_builder::{BundleRequest, build_bundle, resolve_bundle_id};
 pub use bundle_capper::cap_bundle_to_mb;
-pub use log_error::{LogSite, report_error};
 pub use state_history::DiagnosticStateSnapshot;
 pub(crate) use state_history::set_state_provider;
 
