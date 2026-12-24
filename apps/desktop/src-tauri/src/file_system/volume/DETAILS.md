@@ -25,6 +25,9 @@ in-memory test fixture. Callers never touch the filesystem directly; they call `
   volume. Registering takes a `VolumeId` and every answer names a volume by one; lookups take an id or its text, since they can only
   find what was registered. Also holds the process-wide instance and its `get_volume_manager()` accessor. `roots.rs` holds the mount-root
   set each entry owns and the promotion rules over it
+- **`unlock.rs`**: the one place a password is handed to a locked container (an archive, a restic repo), for the dialog's
+  `unlock_container` and the agent tools' `unlock` alike. Why an unlock is dropped rather than detached:
+  `commands/DETAILS.md` § "IPC deadlines detach, never drop"
 - **`backends/`**: what a caller reaching a backend crate from the app still has to know, and no backend: every one is a crate, imported by crate name at its call sites. See `backends/CLAUDE.md`.
 - **`friendly_error/`**: User-facing error messages + provider detection. See `friendly_error/CLAUDE.md`.
 

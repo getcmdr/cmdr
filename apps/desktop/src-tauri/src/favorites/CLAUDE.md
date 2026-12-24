@@ -15,7 +15,7 @@ each favorite row tells the frontend about where it points. Full depth in `DETAI
   is "User folder", ❌ never "Home").
 - `target.rs`: what a favorite row publishes and discovery's side of it (`on_disk`). The types
   (`FavoriteTarget`, `FavoriteReach`, `FavoriteVolume`) are `cmdr_fs::volume`'s. `reach.rs`: the listing's reach pass, rebase, and legacy claims.
-- IPC lives in `commands/favorites.rs`, thin pass-throughs; THE add gate is `../favorite_gate.rs`. No `list_favorites`;
+- IPC lives in `commands/favorites.rs`, thin pass-throughs; THE add gate, and the edits the agent tool shares, are `../favorite_gate.rs`. No `list_favorites`;
   listing rides `list_volumes` / `volumes-changed`.
 
 ## Must-knows

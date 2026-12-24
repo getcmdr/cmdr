@@ -89,7 +89,7 @@ impl Drop for Disk {
 
 /// `text` as an app path.
 pub(crate) fn app(text: &str) -> AppPathBuf {
-    crate::commands::wire_path::read_on_volume(text).expect("an app path")
+    crate::wire_path::read_on_volume(text).expect("an app path")
 }
 
 /// The events a session sent.

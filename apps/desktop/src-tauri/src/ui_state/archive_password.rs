@@ -12,7 +12,7 @@
 //!
 //! ❌ **The password itself never comes here.** This store holds the QUESTION,
 //! never the answer: `unlock` hands the secret straight to the container
-//! (`commands::file_system::unlock`), so nothing a resource renders has ever
+//! (`file_system::volume::unlock`), so nothing a resource renders has ever
 //! seen it.
 
 use crate::ignore_poison::RwLockIgnorePoison;

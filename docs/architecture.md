@@ -408,7 +408,12 @@ All under `apps/desktop/src-tauri/src/`.
   menu. Seed-once-on-absence, dedup-by-path, pure testable core. Read by `get_favorites()` in each `volumes/` arm;
   mutated via `commands/favorites.rs`, which re-emits `volumes-changed`
 - `favorite_gate.rs`: whether a path is somewhere a favorite can point, and on which volume. The command, the agent
-  tool, and the context menus all add through it (`favorites/DETAILS.md` § The add gate)
+  tool, and the context menus all add through it (`favorites/DETAILS.md` § The add gate); the command and the tool
+  rename, remove, and reorder here too
+- `drive_indexing.rs`: turning one drive's index on or off, rescanning it, and forgetting it, for the drive's badge menu
+  and the agent tools' `indexing`. See `crates/cmdr-index/src/indexing/lifecycle/DETAILS.md`
+- `media_index_state.rs`: how much of a volume's images are indexed, the one answer the search UI and the agent tools
+  voice. See `crates/cmdr-index/src/media_index/DETAILS.md` § Coverage honesty
 - `volumes/`: location/volume discovery and the mount/unmount watcher, one model behind a platform seam. The macOS arm
   adds `unmount_approver/`, the DiskArbitration approval session that holds every DA-mediated unmount while the drive's
   index lets go; the Linux arm reads `/proc/mounts` and GVFS. Distinct from `file_system/volume/`. `get_favorites()`

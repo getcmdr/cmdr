@@ -644,10 +644,11 @@ the covered-count preview), `reclaim.rs` (the outside-the-setting preview and pr
 overlay + per-folder badge), `clip_model.rs` (install state, download, delete), `thumbnail.rs` (grid tokens), and
 `policy.rs` for the coverage-CHANGING setters, each of which decides whether the change BROADENS coverage and needs an
 immediate pass through a pure `*_should_kick` fn tested in `apps/desktop/src-tauri/src/commands/media_index/tests.rs`.
-`mod.rs` keeps only what several of them need (the hit-limit clamp, the ONE enabled-volume rule) and glob-re-exports
-every module, so each command keeps its `commands::media_index::<name>` path in `ipc.rs` — the glob is deliberate:
-`#[tauri::command]` also generates hidden `__cmd__*` / `__tauri_command_name_*` macros that `generate_handler!` resolves
-through the same path.
+The per-volume state itself, the ONE enabled-volume rule, and the shared query budget are
+`apps/desktop/src-tauri/src/media_index_state.rs`, since the agent tools read the state too. `mod.rs` keeps the
+hit-limit clamp and glob-re-exports every module, so each command keeps its `commands::media_index::<name>` path in
+`ipc.rs` — the glob is deliberate: `#[tauri::command]` also generates hidden `__cmd__*` / `__tauri_command_name_*`
+macros that `generate_handler!` resolves through the same path.
 
 Every command is `async` + `spawn_blocking` (a sync `#[tauri::command]` would block the IPC thread), offline-capable,
 and registered in the `ipc.rs` manifest — regen the typed bindings with `pnpm bindings:regen` after any command change.

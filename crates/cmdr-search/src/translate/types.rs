@@ -1,8 +1,8 @@
 //! Serialization DTOs for the AI translation result.
 //!
-//! Pure data, no logic. `query_builder` fills them; `commands::search` re-exports
-//! them so the IPC surface is unchanged. specta names a type by its struct
-//! identity, not its module, so `bindings.ts` is unaffected by where they live.
+//! Pure data, no logic. `query_builder` fills them; the desktop's
+//! `ai::search_translation::TranslateResult` carries them over IPC. specta names a type by
+//! its struct identity, not its module, so `bindings.ts` is unaffected by where they live.
 
 use serde::Serialize;
 

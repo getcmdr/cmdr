@@ -24,9 +24,9 @@ use tauri::{AppHandle, Manager, Runtime};
 use super::store::RenameProposalSnapshot;
 use crate::agent::llm::types::AgentToolResult;
 use crate::analytics::item_count_bucket;
-use crate::commands::wire_path::read_on_volume;
 use crate::ignore_poison::IgnorePoison;
 use crate::tools::propose::evidence::EvidenceScope;
+use crate::wire_path::read_on_volume;
 
 /// The latest `list_pane_files` answer each chat thread was handed. Process-local: a plan
 /// staged after a restart has no listing to compare with and counts nothing.

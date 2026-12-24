@@ -25,7 +25,7 @@ const FALLBACK_FLOOR: Duration = Duration::from_secs(2);
 /// Build a `SearchQuery` from a `TranslateResult`, merging in caller-provided scope
 /// and the LLM-suggested scope, then applying system directory exclusions.
 fn build_search_query_from_translate(
-    translate_result: &crate::commands::search::TranslateResult,
+    translate_result: &crate::ai::search_translation::TranslateResult,
     scope_str: Option<&str>,
     limit: u32,
 ) -> SearchQuery {
@@ -130,7 +130,7 @@ pub async fn execute_ai_search<R: tauri::Runtime>(app: &tauri::AppHandle<R>, par
     let t = std::time::Instant::now();
     // MCP has no dialog type-toggle context; pass `None` (both files and folders).
     let translate_result =
-        match crate::commands::search::translate_search_query_with(app, natural_query.to_string(), None).await {
+        match crate::ai::search_translation::translate_search_query_with(app, natural_query.to_string(), None).await {
             Ok(tr) => {
                 log::info!(
                     "MCP ai_search: translate_search_query succeeded in {:.1}s",
@@ -241,7 +241,8 @@ mod tests {
     /// "PDFs tagged red" from an agent has to filter by the tag, as the dialog's own AI search does.
     #[test]
     fn the_tags_the_translator_named_reach_the_search() {
-        use crate::commands::search::{TranslateDisplay, TranslateResult, TranslatedQuery};
+        use crate::ai::search_translation::TranslateResult;
+        use cmdr_search::translate::{TranslateDisplay, TranslatedQuery};
         let translated = TranslateResult {
             query: TranslatedQuery {
                 name_pattern: None,

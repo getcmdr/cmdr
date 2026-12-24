@@ -205,7 +205,8 @@ phone (getcmdr/cmdr#560, a user with ~10 SMB shares jumping between them all day
 
 ## IPC contract (`commands/favorites.rs`)
 
-Thin async pass-throughs, each `blocking_typed_result_with_timeout` (5 s, the write tier) since the
+Thin async pass-throughs. The adding, removing, renaming, and reordering ones run in `favorite_gate.rs`, which the
+agent tool calls too; the letter ones are the commands' own. Each is `blocking_typed_result_with_timeout` (5 s, the write tier) since the
 store write touches the filesystem. After persisting, each re-emits `volumes-changed` via
 `volume_broadcast::emit_volumes_changed()` so both panes' menus refresh live
 (subscribe-don't-poll). Listing rides the existing `list_volumes` / `volumes-changed` path, so
@@ -399,7 +400,7 @@ portal no, each switch exhaustive), so a change to one is a prompt to check the 
 
 ## MCP consumer
 
-The MCP `favorites` tool wraps the `commands::favorites` pass-throughs (add / rename / remove / reorder), and
+The MCP `favorites` tool wraps the edits in `favorite_gate.rs`, as the commands do (add / rename / remove / reorder), and
 `cmdr://state` `favorites:` reads the favorite rows of the completed listing (id, volume, reach), falling back to
 `store::list()` when discovery timed out (`tools/resources/favorites.rs`). See `tools/resources/DETAILS.md`.
 

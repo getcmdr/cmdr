@@ -100,7 +100,7 @@ pub(super) async fn plan_open_under_cursor<R: Runtime>(app: &AppHandle<R>, _ctx:
 
 #[cfg(target_os = "macos")]
 async fn default_opener(path: &str) -> Option<String> {
-    crate::commands::file_actions::default_app_name(path.to_string(), false).await
+    crate::file_system::open_with::default_app_name(path.to_string(), false).await
 }
 
 #[cfg(not(target_os = "macos"))]
