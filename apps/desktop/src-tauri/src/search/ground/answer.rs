@@ -19,6 +19,7 @@ use cmdr_search::arena::reconstruct_path_from_index;
 use cmdr_search::{ARENA_ROOT_ID, RowSet};
 
 use super::Ground;
+use super::folders::is_under;
 use super::plan::{Piece, Plan};
 use super::rows::{FolderSizes, index_path, row_at, with_ancestors};
 use crate::search::NameRules;
@@ -86,7 +87,7 @@ pub(in crate::search) fn answer(
     }
     for folder in plan.followed.iter().flat_map(|followed| &followed.roots) {
         // A folder a stopped read named and didn't list: its own row is in that read's piece.
-        let is_inside = |piece: &Piece| *folder != piece.path && super::is_under(folder, &piece.path);
+        let is_inside = |piece: &Piece| *folder != piece.path && is_under(folder, &piece.path);
         if plan.pieces.iter().any(is_inside) {
             answered.insert(hash_path(folder));
         }
@@ -175,12 +176,8 @@ impl Parts {
 
     fn add(&mut self, piece: &Piece) {
         self.of(piece).roots.push(piece.row);
-        for inside in &piece.inside {
-            let row = index_path(&inside.path, piece.ground.mount_root.as_deref())
-                .and_then(|path| row_at(&piece.arena, &path));
-            if let Some(row) = row {
-                self.of(piece).more.push((row, held_by(inside)));
-            }
+        for (row, inside) in &piece.inside {
+            self.of(piece).more.push((*row, held_by(inside)));
         }
     }
 
@@ -212,7 +209,11 @@ impl Parts {
 /// Everything found in a piece, bytes.
 fn held_by(piece: &Piece) -> u64 {
     let own = piece.ground.folder_sizes(&piece.arena).of(piece.row);
-    piece.inside.iter().map(held_by).fold(own, u64::saturating_add)
+    piece
+        .inside
+        .iter()
+        .map(|(_, inside)| held_by(inside))
+        .fold(own, u64::saturating_add)
 }
 
 impl Part {

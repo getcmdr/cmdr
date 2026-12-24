@@ -32,7 +32,7 @@ use crate::ignore_poison::IgnorePoison;
 
 use super::engine::{derive_icon_id, home_relative_parent};
 use super::excludes::ExcludeRules;
-use super::ground::{GroundNews, News, is_under};
+use super::ground::{Folders, GroundNews, News};
 use super::matcher::CompiledQuery;
 use super::types::SearchResultEntry;
 
@@ -114,7 +114,7 @@ pub(crate) struct WalkJudge<'a> {
     pub(crate) answered: &'a HashSet<u64>,
     /// Folders memory already answered for, everything in them included
     /// (`ground::Plan`).
-    pub(crate) passed_over: &'a [String],
+    pub(crate) passed_over: &'a Folders,
 }
 
 impl WalkJudge<'_> {
@@ -124,7 +124,7 @@ impl WalkJudge<'_> {
     /// ❌ It reports no progress: where a read is comes from its own heartbeat
     /// (see [`set_walk_progress`](ResultStream::set_walk_progress)), so a run
     /// that is receiving no batches still shows one.
-    fn consume(&self, batch: &GroundBatch, roots: &[String], stream: &mut ResultStream<'_>) {
+    fn consume(&self, batch: &GroundBatch, roots: &Folders, stream: &mut ResultStream<'_>) {
         if !stream.wants_results() {
             return;
         }
@@ -134,8 +134,7 @@ impl WalkJudge<'_> {
                 continue;
             }
             let path = entry.path.to_string_lossy();
-            let in_any = |folders: &[String]| folders.iter().any(|folder| is_under(&path, folder));
-            if !in_any(roots) || in_any(self.passed_over) {
+            if !roots.hold(&path) || self.passed_over.hold(&path) {
                 continue;
             }
             if !self.answered.is_empty() && self.answered.contains(&hash_path(&path)) {
@@ -194,7 +193,7 @@ pub(crate) struct WalkResult {
 #[derive(Default)]
 pub(crate) struct Reading {
     /// The folders the run wants from it.
-    pub(crate) roots: Vec<String>,
+    pub(crate) roots: Folders,
     /// How many folders it has started on, all of its roots counted.
     pub(crate) dirs_scanned: Arc<AtomicU64>,
     pub(crate) current_dir: Arc<Mutex<Option<String>>>,
@@ -234,7 +233,7 @@ pub(super) fn follow(
                     result.ending = WalkEnding::Interrupted;
                 }
                 result.abandoned_ground |= outcome.abandoned_ground;
-                let wanted = |root: &String| reads[read].roots.contains(root);
+                let wanted = |root: &String| reads[read].roots.hold(root);
                 result
                     .failed_roots
                     .extend(outcome.failed_roots.into_iter().filter(wanted));

@@ -115,7 +115,7 @@ fn to_the_end_but_gave_up() -> GroundOutcome {
 fn reads(count: usize) -> Vec<Reading> {
     (0..count)
         .map(|_| Reading {
-            roots: vec!["/".to_string()],
+            roots: Folders::of(&["/".to_string()]),
             ..Reading::default()
         })
         .collect()
@@ -134,6 +134,7 @@ struct Judged {
     compiled: CompiledQuery,
     excludes: ExcludeRules,
     answered: HashSet<u64>,
+    passed_over: Folders,
 }
 
 impl Judged {
@@ -154,6 +155,7 @@ impl Judged {
             compiled,
             excludes,
             answered: HashSet::new(),
+            passed_over: Folders::default(),
         }
     }
 
@@ -164,7 +166,7 @@ impl Judged {
             volume_root: None,
             home_dir: None,
             answered: &self.answered,
-            passed_over: &[],
+            passed_over: &self.passed_over,
         }
     }
 }
@@ -401,7 +403,7 @@ fn a_read_that_is_on_more_than_the_run_asked_for_shows_only_what_it_asked() {
     }))
     .expect("send");
     let mine = [Reading {
-        roots: vec!["/w/report-mine".to_string()],
+        roots: Folders::of(&["/w/report-mine".to_string()]),
         ..Reading::default()
     }];
 
@@ -437,7 +439,9 @@ fn what_the_index_answered_for_is_not_reported_again() {
     let (_, News::Batch(batch)) = found(vec![covered_file("/w/report-1.pdf"), covered_file("/w/report-2.pdf")]) else {
         panic!("a batch");
     };
-    judged.judge().consume(&batch, &["/".to_string()], &mut stream);
+    judged
+        .judge()
+        .consume(&batch, &Folders::of(&["/".to_string()]), &mut stream);
     assert_eq!(stream.match_count(), 1);
 }
 
@@ -783,7 +787,7 @@ fn a_failed_root_completes_the_walk_and_is_named() {
     }))
     .expect("send");
     let wanted = [Reading {
-        roots: vec![folder.clone()],
+        roots: Folders::of(std::slice::from_ref(&folder)),
         ..Reading::default()
     }];
     let mut stream = ResultStream::new(&run, &sink, &q);
@@ -808,7 +812,9 @@ fn a_stopped_run_stops_counting_as_well_as_showing() {
     let (_, News::Batch(batch)) = found(vec![covered_file("/walked/report.pdf")]) else {
         panic!("a batch");
     };
-    judged.judge().consume(&batch, &["/".to_string()], &mut stream);
+    judged
+        .judge()
+        .consume(&batch, &Folders::of(&["/".to_string()]), &mut stream);
 
     assert_eq!(
         stream.match_count(),
