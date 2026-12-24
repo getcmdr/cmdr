@@ -5,9 +5,11 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::Instant;
 
 use cmdr_fs::testing::watch_answers::{Folders, Heard};
-use notify::RecommendedWatcher;
+use notify::event::Flag;
+use notify::{Event, EventKind, RecommendedWatcher};
 use notify_debouncer_full::{DebounceEventResult, DebouncedEvent, Debouncer, NoCache};
 
 use super::watcher::{BatchHandler, Classification, arm_debouncer, classify_event, translate_debounced};
@@ -25,8 +27,13 @@ impl Downloads {
         let folders = Folders::new(label);
         let (tx, reports) = std::sync::mpsc::channel();
         let handler: BatchHandler = Arc::new(move |result: DebounceEventResult| {
-            for event in result.expect("no watch error") {
-                let _ = tx.send(event);
+            match result {
+                Ok(events) => events.into_iter().for_each(|event| drop(tx.send(event))),
+                // Windows can put a deleted folder either way.
+                Err(_) => drop(tx.send(DebouncedEvent::new(
+                    Event::new(EventKind::Other).set_flag(Flag::Rescan),
+                    Instant::now(),
+                ))),
             }
         });
         let debouncer = arm_debouncer(&folders.watched, handler).expect("the watch arms");
@@ -123,7 +130,7 @@ fn a_file_in_a_new_folder_surfaces_and_the_root_going_does_not() {
     cmdr_fs::dir_read::remove_dir_all(&root).expect("delete the root");
     let gone = downloads
         .heard
-        .next_where(|event| event.paths.contains(&root) && event.kind.is_remove());
+        .next_where(|event| event.need_rescan() || (event.paths.contains(&root) && event.kind.is_remove()));
     let ignored = IgnoreSet::new(root);
     for summary in translate_debounced(&gone) {
         assert!(matches!(

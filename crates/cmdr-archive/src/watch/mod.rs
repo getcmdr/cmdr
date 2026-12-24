@@ -172,16 +172,17 @@ fn arm_notify_stream(
     let watch_dir = archive_path.parent()?.to_path_buf();
     debouncer_on(&watch_dir, move |result: DebounceEventResult| {
         // The watched directory reports events for ALL its children; act only
-        // when the batch touches our archive file. An `Err` typically means
-        // the watched directory itself went away — nothing to refresh.
-        let Ok(events) = result else { return };
+        // when the batch touches our archive file. An `Err` counts too: on Windows
+        // it's a deleted folder's other answer, beside its removal, and the last
+        // thing the watch says.
         // A multi-volume set's later parts sit beside the first, in the
         // watched directory: the parse that read them named them.
         let parts = cache.later_part_names();
-        if !events
-            .iter()
-            .any(|event| event_targets_set(event, &archive_path, &parts))
-        {
+        if result.is_ok_and(|events| {
+            !events
+                .iter()
+                .any(|event| event_targets_set(event, &archive_path, &parts))
+        }) {
             return;
         }
 

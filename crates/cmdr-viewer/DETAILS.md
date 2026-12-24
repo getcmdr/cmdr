@@ -688,11 +688,12 @@ Classification per debounce window:
 - `Replaced` when the inode changed (rename + atomic replace, log rotation).
 - `MetadataOnly` when nothing observable changed.
 
-A batch is classified when it names the file, when it says events were lost (which names none), or when it says the
-folder around the file went (`concerns`): the debouncer then drops what it still held for the files in it, and on macOS
-`notify` 9 says so for a folder that was REPLACED too. Reads don't reach the watch: the debouncer's default event kinds
-leave them out. On Windows, NTFS reports an append only once its writer closes the file, so tail mode lags a log that's
-held open (Windows CI, its `watch_answers_test` cell, 2026-12-23).
+A batch is classified when it's an error (on Windows, a deleted folder's other answer), when it names the file, when it
+says events were lost (which names none), or when it says the folder around the file went (`concerns`): the debouncer
+then drops what it still held for the files in it, and on macOS `notify` 9 says so for a folder that was REPLACED too.
+Reads don't reach the watch: the debouncer's default event kinds leave them out. On Windows, NTFS reports an append only
+once its writer closes the file, so tail mode lags a log that's held open (Windows CI, its `watch_answers_test` cell,
+2026-12-23).
 
 Per-session, a manager thread (`spawn_watcher_manager`) does the FSEvents subscribe itself (see the gotcha below), then
 consumes events on the subscription channel:

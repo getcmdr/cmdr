@@ -23,7 +23,8 @@ parent-directory-non-recursive shape.
 **Two events count without naming the archive** (`event_targets_set`): a rescan, which says events were lost and names
 no file, and the removal of the folder around it. The debouncer drops what it still held for a folder's children when
 the folder goes, and on macOS `notify` 9 says so for a folder that was REPLACED too, so the archive's own create can go
-unmentioned.
+unmentioned. A watcher error counts too: on Windows it's a deleted folder's other answer (its CI, 1 of 4 runs,
+2026-12-24).
 
 **❌ Opens never count.** The refresh reads the archive and inotify reports opens to whoever asks, so counting them
 re-read an open archive every 200 ms on Linux. The config asks for `CORE | ACCESS_CLOSE`: the close of a writer stays,
