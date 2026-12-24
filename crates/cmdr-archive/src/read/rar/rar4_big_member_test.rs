@@ -84,7 +84,7 @@ fn letters(len: usize) -> Vec<u8> {
 fn assert_never_held_whole(members: &[Repeating], model: u64) {
     let (read, used) = read_last(members, members.len() > 1);
     let read = read.expect("reads");
-    assert!(read > 8 * MIB, "unpacked {read} bytes");
+    assert!(read > 8 * MIB, "unpacked only {read}");
     assert!(used.peak < (model + BESIDE_THE_MODEL) as i64, "{used:?}");
 }
 
