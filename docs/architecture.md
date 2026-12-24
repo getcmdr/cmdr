@@ -271,6 +271,10 @@ All under `apps/desktop/src-tauri/src/`.
   (events, volumes, index, leases, locale, mount table), registers the git overlay and the observers, and owns the
   composer every directory change enters through (index, badges, panes). See
   `apps/desktop/src-tauri/src/listing_host/CLAUDE.md`
+- `volume_host.rs`: the one `VolumeHost` a storage backend is built on (`host()`). Contract in the module doc
+- `host_wiring/`: what plugs this app into its hosts at launch: whoever answers each question a host's crate asks, built
+  into the host and handed to its handle (`volume_host`). Only `lib.rs` uses it. See `apps/desktop/src-tauri/DETAILS.md`
+  § "Where the app answers a subsystem's seams"
 - `listing_index_sizes/`: delivers the drive index's folder-size updates only to the open listings they touch
   (`listing-index-sizes-changed`), through a `ListingObserver` of its own. See
   `apps/desktop/src-tauri/src/listing_index_sizes/CLAUDE.md`
@@ -549,7 +553,7 @@ reach into the app, and neither do `cmdr-demo` and the two dev CLIs; `index-crat
     `crates/cmdr-fs/DETAILS.md` § "App paths"
   - `src/volume/host/`: the seams a storage backend reaches its host through — pane listings, the runtime handle, typed
     connection events, credentials, index notification, settings, user activity, analytics. What a backend crate is
-    written against; the app answers them from `apps/desktop/src-tauri/src/volume_host.rs`. See
+    written against; the app answers them from `apps/desktop/src-tauri/src/host_wiring/volumes.rs`. See
     `crates/cmdr-fs/src/volume/host/CLAUDE.md`
   - `src/metadata/`: the one host helper for what a copy puts on an item beyond its bytes (the order, rename-blockers
     after the landing, clearing them for a reversal), plus `MetadataCaps`, each backend's claim of what it keeps and

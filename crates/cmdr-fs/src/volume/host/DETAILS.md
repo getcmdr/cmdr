@@ -150,8 +150,9 @@ mark an upload as Cmdr's, so the only way a later launch can abort a leftover, a
 rather than a trait for the same reason as the runtime: the backend owns its file format, and a trait would only wrap
 `std::fs`.
 
-`None` without a root, which is every host but the app's installed one (`volume_host::install`), so a test binary keeps
-backend state in memory and never writes into the real data dir. ❌ A backend never falls back to a path of its own.
+`None` without a root, which is every host but the app's installed one (`host_wiring::volumes::install`), so a test
+binary keeps backend state in memory and never writes into the real data dir. ❌ A backend never falls back to a path of
+its own.
 
 ### `VolumeEventSink`
 
@@ -440,8 +441,8 @@ surfaces at the end of a move: check every `[\`Type::method\`]` link for an app-
 
 ## Where the app answers each seam
 
-`apps/desktop/src-tauri/src/volume_host.rs` builds the one host and hands it out; each answer is a small adapter next to
-the subsystem that can actually give it.
+`apps/desktop/src-tauri/src/host_wiring/volumes.rs` builds the one host and `volume_host::host()` hands it out; each
+answer is a small adapter next to the subsystem that can actually give it.
 
 - `ListingHost` ⇒ `listing_host::backends::AppListings`
 - `VolumeEventSink` ⇒ `events::volume_mapping::TauriVolumeEvents`

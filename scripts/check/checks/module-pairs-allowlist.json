@@ -12,12 +12,10 @@
     "file_system <-> mtp",
     "file_system <-> network",
     "file_system <-> operations_host",
-    "file_system <-> volume_host",
     "file_system <-> volumes",
     "listing_host <-> listing_index_sizes",
     "listing_host <-> network",
     "listing_host <-> priority",
-    "network <-> volume_host",
     "network <-> volumes"
   ]
 }

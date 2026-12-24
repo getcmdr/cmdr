@@ -7,7 +7,7 @@ place the side effects of those answers are written down.
 ## Startup
 
 `install(app, operation_log, protected)` runs in `setup()` right after `operation_log_host::install()`, which follows
-`volume_host::install`, and runs unconditionally. It builds the app's one `Operations` with `Operations::builder` over
+`host_wiring::volumes::install`, and runs unconditionally. It builds the app's one `Operations` with `Operations::builder` over
 `volume_host::host()` (the engine's runtime), a `TauriEngineEvents` holding the app handle, the operation log
 `operation_log_host::install` returned (passed by value, so the engine's log IS `operation_log()`), the app's answer
 to every optional seam (`app_answers`, shared with the test binary's `test_engine`), the leave-out hook `protected` (what an agent's copy or compress leaves out of a folder: `tools::hosted::content_gate::protected_entries()`, handed in by `lib.rs` because this module can't import the tools without closing a cycle), and a sink factory that builds a

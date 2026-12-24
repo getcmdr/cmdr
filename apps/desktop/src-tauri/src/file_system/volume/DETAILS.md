@@ -54,7 +54,7 @@ the crate boundary is what makes that a compile error rather than a habit.
    concrete type: discovery UI, the keychain, the OS mount, the ptpcamerad workaround, and REGISTRATION. A backend never
    registers itself; a wiring module (`network/smb_upgrade.rs`, `network/sftp_volume_wiring.rs`,
    `network/webdav_volume_wiring.rs`, `adb/`, `mtp/volume_wiring.rs`) mints the volume, hands it the app's `VolumeHost`
-   (`src-tauri/src/volume_host.rs`), and inserts it. Device backends also register a `DeviceVolumeProvider`
+   (`volume_host::host()`), and inserts it. Device backends also register a `DeviceVolumeProvider`
    (`device_volumes.rs`) so the volume list and eject can fold over them. Beside it sits the listing engine's overlay
    seam, `crates/cmdr-listing/src/host/overlays.rs`: a `ListingOverlay` (handed over by `listing_host::install`) contributes extra rows to ONE directory's listing, folded
    in by the listing pipeline (`crates/cmdr-listing/src/streaming.rs`, `crates/cmdr-listing/src/operations.rs`, and every watcher-driven `FullRefresh`)
@@ -1232,7 +1232,7 @@ a usable volume serving that ID. Pinned by
 `in_flight_temps_tests.rs::every_registration_path_announces_the_volume`.
 
 **A registered volume that reconnects IN PLACE is announced too** (`manager/reconnects.rs::ArrivalOnReconnect`, which
-`volume_host.rs` puts in front of every backend's event sink, app or not). A connecting backend that drops and rebuilds
+`host_wiring/volumes.rs` puts in front of every backend's event sink, app or not). A connecting backend that drops and rebuilds
 its session never registers again, yet the in-flight ledger holds what a cancelled copy couldn't remove while the share
 was out, and that has to be settled the moment the share is back, not at the next launch. So its `Connected` transition
 calls `VolumeManager::announce_reconnected`, which announces an id the registry holds and stays silent for any other.
