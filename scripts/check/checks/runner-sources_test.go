@@ -57,6 +57,8 @@ func TestRunnerSourcesStayInTheirLane(t *testing.T) {
 		{owner: "desktop-rust-lock-poison", file: "scripts/check/checks/lock-poison.go", strange: "desktop-rust-tests"},
 		{owner: "desktop-svelte-e2e-playwright", file: "scripts/check/checks/desktop-svelte-e2e-playwright.go", strange: "desktop-rust-clippy"},
 		{owner: "website-build", file: "scripts/check/checks/website-build.go", strange: "desktop-svelte-tests"},
+		// It reads the registry as data, which names every check's `Run` and calls none.
+		{owner: "website-build", file: "scripts/check/checks/website-build.go", strange: "workspace-member-coverage"},
 	} {
 		owner := GetCheckByID(tc.owner)
 		if owner == nil {
@@ -440,6 +442,49 @@ func TestRunnerSourceAnalysisFailsClosed(t *testing.T) {
 	})
 }
 
+// A check that reads the registry reads every entry's fields but never calls an entry's `Run`,
+// so it doesn't reach every check. The moment some check source could call one, it does again.
+func TestRegistryReadersReachTheRegistryNotEveryCheck(t *testing.T) {
+	const registry = "package checks\n\nvar table []CheckDefinition\n\nfunc init() { table = AllChecks }\n\n" +
+		"var AllChecks = []CheckDefinition{{ID: \"reader\", Run: RunReader}, {ID: \"b\", Inputs: bInputs, Run: RunB}}\n"
+	files := map[string]string{
+		"registry.go": registry,
+		"reader.go":   "package checks\n\nfunc RunReader() { _ = table; cmd.Run() }\n",
+		"b.go":        "package checks\n\nfunc RunB() {}\n",
+		"b-inputs.go": "package checks\n\nvar bInputs = []string{\"b/**\"}\n",
+	}
+	idx := LoadRunnerSources(runnerFixture(t, files))
+	if idx.Err != nil {
+		t.Fatal(idx.Err)
+	}
+	if got := idx.For("reader"); contains(got, "scripts/check/checks/b.go") || !contains(got, "scripts/check/checks/b-inputs.go") {
+		t.Errorf("the registry reader reaches %v, want b's inputs and not b's own file", got)
+	}
+	if got := idx.For("b"); !contains(got, "scripts/check/checks/b.go") {
+		t.Errorf("b doesn't reach its own file: %v", got)
+	}
+	for name, body := range map[string]string{
+		"calls one":     "package checks\n\nfunc RunReader() { table[0].Run(ctx) }\n",
+		"passes one on": "package checks\n\nfunc RunReader() { use(table[0].Run) }\n\nfunc use(any) {}\n",
+	} {
+		files["reader.go"] = body
+		if got := LoadRunnerSources(runnerFixture(t, files)).For("reader"); !contains(got, "scripts/check/checks/b.go") {
+			t.Errorf("a check that %s must reach every check's file, got %v", name, got)
+		}
+	}
+}
+
+// A lane step can call the runner without a check, so it asks what a symbol reaches.
+func TestRunnerSourcesForSymbols(t *testing.T) {
+	_, idx := runnerSourcesForTest(t)
+	if got := idx.ForSymbols("ComputeRustTestScope"); !contains(got, "scripts/check/checks/rust-test-scope.go") {
+		t.Errorf("ComputeRustTestScope reaches %v, not the file it's in", got)
+	}
+	if got := idx.ForSymbols("ComputeRustTestScope", "NoSuchSymbol"); !reflect.DeepEqual(got, runnerTreeFallback) {
+		t.Errorf("an unknown symbol got %v, want the whole runner", got)
+	}
+}
+
 // runnerFixture writes a miniature checks package at the path the analysis
 // expects inside a fresh temp root, and returns that root.
 func runnerFixture(t *testing.T, files map[string]string) string {
@@ -498,12 +543,7 @@ func contains(files []string, want string) bool {
 func TestRustTestScopeLanesDeclareIt(t *testing.T) {
 	_, idx := runnerSourcesForTest(t)
 	const scopeFile = "scripts/check/checks/rust-test-scope-env.go"
-	// These read the registry as data, and it names every check's `Run`.
-	registryReaders := map[string]bool{"ci-coverage": true, "workspace-member-coverage": true}
 	for _, def := range AllChecks {
-		if registryReaders[def.ID] {
-			continue
-		}
 		if reads := slices.Contains(idx.For(def.ID), scopeFile); reads != def.TakesRustTestScope {
 			t.Errorf("%s: reaches the Rust test scope = %v, TakesRustTestScope = %v", def.ID, reads, def.TakesRustTestScope)
 		}

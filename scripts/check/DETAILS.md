@@ -751,8 +751,11 @@ package and package-level analysis buys nothing. Two rules, no type information:
   is removed.
 
 An `init()` is attributed to the package-level variables it assigns, so a check reading one of those reaches the init's
-file. An `init()` that does anything else (registering into somebody else's table, the shape file-level analysis cannot
-see) makes the analysis give up rather than answer.
+file. The registry is data to a check that reads it (`ci-coverage`, `workspace-member-coverage`): `AllChecks` reaches
+all its literal mentions but the entries' `Run`, which only the executor calls. That holds while no check source calls
+or passes on a `Run` (`handlesACheckRun` looks, and otherwise the registry reaches every check again). `ci-coverage`
+also parses every check's source, so its `Inputs` name them. An `init()` that does anything else (registering into
+somebody else's table, the shape file-level analysis cannot see) makes the analysis give up rather than answer.
 
 ❗ **It fails closed.** A parse error, an unreadable `AllChecks`, a `Run` it can't resolve, or an unattributable
 `init()` drops EVERY check back to `scripts/check/**` — the pre-attribution behavior. A too-wide input set costs cache

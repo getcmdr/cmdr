@@ -2288,7 +2288,7 @@ var AllChecks = []CheckDefinition{
 		Tech:        "📏 Metrics",
 		DependsOn:   nil,
 		IsFast:      true,
-		Inputs:      workflowsInputs,
+		Inputs:      ciCoverageInputs,
 		Run:         RunCICoverage,
 	},
 }

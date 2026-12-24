@@ -624,6 +624,11 @@ var workflowsInputs = []string{
 	".github/workflows/**",
 }
 
+// ciCoverageInputs adds what `ci-coverage` reads beside the workflows: the local
+// actions the lanes use, and every check's source, which it parses to know what each
+// check reaches (`LoadRunnerSources`).
+var ciCoverageInputs = inputs(workflowsInputs, []string{".github/actions/**", "scripts/check/checks/*.go"})
+
 // runnerDataInputs names data files that live beside the check implementations:
 // the JSON allowlists and baselines a warn-only scanner reads on every run.
 // `runner-sources.go` attributes the runner's SOURCE to the checks that reach it,
