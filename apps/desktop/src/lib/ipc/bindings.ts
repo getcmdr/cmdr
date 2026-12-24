@@ -21224,20 +21224,20 @@ export type OpenRulesChanged = {
   rules: OpenRuleView[]
 }
 
-/**
- *  `open-settings`: open the settings window deep-linked to `section` (MCP
- *  `dialog open settings --section …`). Emitted to the main window.
- */
-export type OpenSettings = {
-  section: string
-}
-
 // What opening a selection came to.
 export type OpenSelectionReport = {
   // How many files an app took.
   opened: number
   // The files that stayed closed, in the order they were sent.
   stayedClosed: ClosedFile[]
+}
+
+/**
+ *  `open-settings`: open the settings window deep-linked to `section` (MCP
+ *  `dialog open settings --section …`). Emitted to the main window.
+ */
+export type OpenSettings = {
+  section: string
 }
 
 /**

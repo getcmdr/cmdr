@@ -25,6 +25,7 @@
     "fileExplorer.git.portalIntroSeen": "Suppress the git folder intro",
     "indexing.firstStaleDialogShown": "Suppress the out-of-date index explainer",
     "behavior.fileSystemWatching.globalGoToLatestShortcut.acknowledged": "Don’t ask about the latest-download shortcut again",
+    "behavior.enterOpensSelectionHintSeen": "Suppress the “open all selected files” hint",
     "behavior.textEditorHintSeen": "Suppress the text editor hint",
     "behavior.openTerminalHereToastSeen": "Suppress the Open terminal here hint",
     "behavior.revealActivationNoticeSeen": "Suppress the “Show in Finder” notice",
@@ -134,6 +135,7 @@
     "operationLog.maxSize": "Maximum size"
   },
   "Behavior > Opening files": {
+    "behavior.enterOpensSelection": "Open all selected files",
     "behavior.archiveEnter.zip": "Archives",
     "behavior.archiveEnter.ooxml": "Documents and packages",
     "behavior.archiveEnter.bundle": "App bundles",
