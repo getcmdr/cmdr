@@ -338,7 +338,7 @@ storm bounds and its own status, and the first one already has both.
   scales with walked ground; same machine and day, debug build of `b5eb63c64f`). The USN journal is the fix that removes
   it (#1364). (FSEvents and inotify verified against the source of `notify` 9.0.1, 2026-12-23.)
 
-The loss itself is pinned against the real OS, on Linux and Windows: `watch_answers`'
+The loss itself is pinned against the real OS, on Linux and Windows: `watch_answers_test`'s
 `events_the_os_dropped_ask_for_a_rescan_of_the_root` blocks the watch's reader until more happened than the OS holds.
 
 ❌ Don't route an OS overflow through `overflow_flag`. That flag means OUR bridge dropped events (the FSEvents channel);
@@ -398,7 +398,7 @@ re-arming inside the backend races `notify`'s own queued unwatch of the same pat
   flag nobody sets.
 
 **Cells**: the classification and the loop end run on every OS (`watcher/platform/notify_backend/forward.rs` tests,
-`event_loop/tests/watch_lost.rs`); `notify_backend/watch_answers.rs` holds what the real OS says about each kind of
+`event_loop/tests/watch_lost.rs`); `notify_backend/watch_answers_test.rs` holds what the real OS says about each kind of
 change, on Linux and Windows; one Windows cell deletes a watched folder under a real `ReadDirectoryChangesW` watch and
 expects the end. The refused-read path (`start_read` failing on a re-arm or a first read) has no reliable trigger on a
 hosted runner, so it's checked on real Windows: pull a USB stick or detach a VHD that's being indexed, and look for "the

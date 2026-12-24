@@ -61,10 +61,10 @@ the `PathBuf` it replaced. It's the only sanctioned way to get a directory to wr
 
 `Heard` reads a real watch's reports up to a marker file it writes, so a cell can assert that something was NOT heard
 without a sleep; `Folders` is a folder to watch plus a neighbor to move things to and from. Every `notify` watcher has a
-`watch_answers` module on it (create, change, delete, renames in and out, both at once, the watched folder going), which
-is what a `notify` bump has to keep green. They run on Linux and Windows. On macOS they're `#[ignore]`d, since a loaded
-`fseventsd` starves them; by hand:
-`cargo nextest run --workspace --features cmdr/virtual-mtp --run-ignored all -E 'test(watch_answers::)'`.
+`watch_answers_test` module on it (create, change, delete, renames in and out, both at once, the watched folder going),
+which is what a `notify` bump has to keep green. They run on Linux and Windows. On macOS they're `#[ignore]`d, since a
+loaded `fseventsd` starves them; by hand:
+`cargo nextest run --workspace --features cmdr/virtual-mtp --run-ignored all -E 'test(watch_answers_test::)'`.
 
 ### `crate::test_support::wait_until` / `wait_until_async` (waiting for background work)
 

@@ -695,7 +695,7 @@ A batch is classified when it names the file, when it says events were lost (whi
 folder around the file went (`concerns`): the debouncer then drops what it still held for the files in it, and on macOS
 `notify` 9 says so for a folder that was REPLACED too. Reads don't reach the watch: the debouncer's default event kinds
 leave them out. On Windows, NTFS reports an append only once its writer closes the file, so tail mode lags a log that's
-held open (Windows CI, the `watch_answers` cell, 2026-12-23).
+held open (Windows CI, its `watch_answers_test` cell, 2026-12-23).
 
 Per-session, a manager thread (`spawn_watcher_manager`) does the FSEvents subscribe itself (see the gotcha below), then
 consumes events on the subscription channel:
@@ -810,8 +810,8 @@ no OS stream"): every session test used to arm a real stream, and the five that 
 **Real-FSEvents delivery is proven in `watcher_test.rs` and nowhere else.** `watcher_observes_append_within_debounce`
 (one append → `Grew(n)` with `n` equal to the on-disk size), `watcher_debounces_rapid_writes` (50 writes in under 100 ms
 → one `Grew` at the final size, at most 5 leftovers), `watcher_observes_truncation_as_shrunk`, and
-`watcher_observes_inode_replace` cover the four classifications against a live stream. (`watcher/watch_answers.rs`, one
-level down, asks the real stream which changes name the file at all; on macOS it's `#[ignore]`d and run by hand.) ❌
+`watcher_observes_inode_replace` cover the four classifications against a live stream. (`watcher/watch_answers_test.rs`,
+one level down, asks the real stream which changes name the file at all; on macOS it's `#[ignore]`d and run by hand.) ❌
 Don't add a second test that subscribes and waits for a `Grew`: the watcher observes the FILESYSTEM, so which thread,
 task, or runtime wrote the bytes is invisible to it, and a duplicate only adds another live FSEvents stream to the
 serialized `real-notify` group. A separate integration-test binary in the app crate made exactly that mistake and failed

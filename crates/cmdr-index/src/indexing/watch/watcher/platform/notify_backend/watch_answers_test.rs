@@ -34,6 +34,7 @@ impl Watched {
             }
         });
         let heard = Heard::on(&folders.watched, reports, |event: &FsChangeEvent| {
+            // allowed-native-text: `event_path`'s spelling of a local path, read back for its name
             vec![PathBuf::from(&event.path)]
         });
         Self {
