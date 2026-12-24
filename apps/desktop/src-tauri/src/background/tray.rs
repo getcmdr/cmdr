@@ -104,7 +104,8 @@ pub(crate) fn install(app: &AppHandle<Wry>) {
     }
 }
 
-/// Manages the hub, and answers its worker's end: one message per wake-up.
+/// Manages the hub, has it hear every license change, and answers its worker's end: one message per
+/// wake-up.
 fn connect<R: Runtime>(app: &AppHandle<R>) -> Receiver<()> {
     let (wake, woken) = mpsc::channel();
     app.manage(TrayHub {
@@ -114,6 +115,9 @@ fn connect<R: Runtime>(app: &AppHandle<R>) -> Receiver<()> {
         }),
         wake,
     });
+    // The first row and the tooltip name the license. Before anything in `setup` can change it.
+    let listening_app = app.clone();
+    crate::licensing::on_status_changed(move || refresh(&listening_app));
     woken
 }
 
