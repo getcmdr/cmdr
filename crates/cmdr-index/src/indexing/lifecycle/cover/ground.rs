@@ -98,13 +98,10 @@ impl Ground {
     pub(super) fn stat_directory(&self, path: &str) -> Option<MetadataSnapshot> {
         match self {
             Ground::Local => {
-                let native = app_text::local_path(path)?;
-                let stat = lstat_listed(&native).ok()?;
+                let stat = lstat_listed(&app_text::local_path(path)?).ok()?;
                 // A symlink reports `is_dir() == false` here, which is the answer we
                 // want: the index stores symlinks without descending into them.
-                stat.metadata()
-                    .is_dir()
-                    .then(|| extract_metadata(&native, &stat, true, false))
+                stat.metadata().is_dir().then(|| extract_metadata(&stat, true, false))
             }
             Ground::ViaTrait { volume, .. } => {
                 let entry = runtime::block_on(stat_one_directory(
@@ -118,7 +115,6 @@ impl Ground {
                     modified_at: entry.modified_at,
                     inode: entry.inode,
                     nlink: None,
-                    tags: Vec::new(),
                 })
             }
         }

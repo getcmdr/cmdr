@@ -5,11 +5,7 @@
 
 mod platform;
 
-use std::path::Path;
-
-use cmdr_fs::entry::TagRef;
 use cmdr_fs::file_identity::{FileId, NodeStat};
-use cmdr_fs::finder_tags;
 
 /// Snapshot of filesystem metadata fields relevant to indexing.
 #[derive(Debug, Clone)]
@@ -19,8 +15,6 @@ pub(crate) struct MetadataSnapshot {
     pub modified_at: Option<u64>,
     pub inode: Option<u64>,
     pub nlink: Option<u64>,
-    /// Its Finder tags, empty off macOS and for a drive the index reads over a protocol.
-    pub tags: Vec<TagRef>,
 }
 
 /// Extract indexing-relevant fields from an `lstat` read with its node facts
@@ -35,12 +29,9 @@ pub(crate) struct MetadataSnapshot {
 /// the live event loop on filesystems where the kernel preserves directory
 /// inodes across rename (APFS/HFS+/ext4/btrfs/XFS/NTFS). Symlinks still get
 /// `inode: None` since they aren't addressed by inode anywhere today.
-///
-/// `path` is what `stat` was read from: its Finder tags aren't in a stat, so they're read here.
-pub(super) fn extract_metadata(path: &Path, stat: &NodeStat, is_dir: bool, is_symlink: bool) -> MetadataSnapshot {
+pub(super) fn extract_metadata(stat: &NodeStat, is_dir: bool, is_symlink: bool) -> MetadataSnapshot {
     let metadata = stat.metadata();
     let modified_at = extract_mtime(metadata);
-    let tags = finder_tags::read_tags(path);
 
     if is_symlink {
         return MetadataSnapshot {
@@ -49,7 +40,6 @@ pub(super) fn extract_metadata(path: &Path, stat: &NodeStat, is_dir: bool, is_sy
             modified_at,
             inode: None,
             nlink: None,
-            tags,
         };
     }
 
@@ -60,7 +50,6 @@ pub(super) fn extract_metadata(path: &Path, stat: &NodeStat, is_dir: bool, is_sy
             modified_at,
             inode: node_number(stat),
             nlink: None,
-            tags,
         };
     }
 
@@ -73,7 +62,6 @@ pub(super) fn extract_metadata(path: &Path, stat: &NodeStat, is_dir: bool, is_sy
             stat.link_count().unwrap_or(1),
             is_dir,
             is_symlink,
-            tags,
         ),
         // No allocated-block count from this OS, so the logical size stands in.
         None => {
@@ -85,7 +73,6 @@ pub(super) fn extract_metadata(path: &Path, stat: &NodeStat, is_dir: bool, is_sy
                 inode: node_number(stat),
                 // No node number, no link count: see `metadata_from_raw`.
                 nlink: node_number(stat).and(stat.link_count()),
-                tags,
             }
         }
     }
@@ -104,10 +91,6 @@ fn node_number(stat: &NodeStat) -> Option<u64> {
 /// funnel through it, so a bulk-read entry and a `symlink_metadata` entry can't
 /// diverge on how sizes/inode/nlink are mapped. `physical_size` is bytes (the caller
 /// has already applied `st_blocks * 512` or read `ATTR_FILE_ALLOCSIZE`).
-#[allow(
-    clippy::too_many_arguments,
-    reason = "the raw attributes one read delivers, side by side"
-)]
 pub(super) fn metadata_from_raw(
     logical_size: u64,
     physical_size: u64,
@@ -116,7 +99,6 @@ pub(super) fn metadata_from_raw(
     nlink: u64,
     is_dir: bool,
     is_symlink: bool,
-    tags: Vec<TagRef>,
 ) -> MetadataSnapshot {
     if is_symlink {
         return MetadataSnapshot {
@@ -125,7 +107,6 @@ pub(super) fn metadata_from_raw(
             modified_at,
             inode: None,
             nlink: None,
-            tags,
         };
     }
     if is_dir {
@@ -135,7 +116,6 @@ pub(super) fn metadata_from_raw(
             modified_at,
             inode: if ino != 0 { Some(ino) } else { None },
             nlink: None,
-            tags,
         };
     }
     MetadataSnapshot {
@@ -147,7 +127,6 @@ pub(super) fn metadata_from_raw(
         // dedup set would file every such multi-link file under one "inode 0" and keep
         // only the first one's bytes. Over-counting a size beats losing one.
         nlink: (ino != 0).then_some(nlink),
-        tags,
     }
 }
 

@@ -1,7 +1,7 @@
 //! Finder tags as data: the [`FINDER_TAGS_XATTR`] codec, the one answer to "is this the
 //! same tag?", and the two edits a tag write makes (add or remove by name, and rename).
 //!
-//! Pure but for [`read_tags`], which reads one attribute of a local file, so the app's writers
+//! Pure but for [`read_tags`] and [`try_read_tags`], which read one attribute of a local file, so the app's writers
 //! (`apps/desktop/src-tauri/src/file_system/tags_io.rs`) and the engine's tag rename
 //! (`cmdr-operations`) share one codec and one rule. The value is a
 //! **binary** plist array of `"Name\nN"` strings, `N` the color index (`0` none, `1` gray,
@@ -52,8 +52,22 @@ pub fn decode(bytes: &[u8]) -> Vec<TagRef> {
 /// the app's `tags_io` instead, which also works with no mount under it.
 #[cfg(not(target_family = "wasm"))]
 pub fn read_tags(path: &Path) -> Vec<TagRef> {
-    platform::read_tags(path)
+    try_read_tags(path).unwrap_or_default()
 }
+
+/// [`read_tags`] for a caller that must tell "no tags" from "couldn't ask": the drive index's tag
+/// pass, which would otherwise clear a file's tags because its drive went away.
+///
+/// # Errors
+///
+/// What the OS answered: the path is gone, unreadable, or (with downloads off) only in the cloud.
+#[cfg(not(target_family = "wasm"))]
+pub fn try_read_tags(path: &Path) -> std::io::Result<Vec<TagRef>> {
+    platform::try_read_tags(path)
+}
+
+/// Whether files carry Finder tags on this OS at all.
+pub const HOST_HAS_FINDER_TAGS: bool = cfg!(target_os = "macos");
 
 /// [`decode`], but every element must decode: what a read-modify-write needs, since
 /// writing back a value it only half understood would drop the rest (#541).

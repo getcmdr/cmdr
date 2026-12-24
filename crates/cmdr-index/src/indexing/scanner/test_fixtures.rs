@@ -232,7 +232,6 @@ impl MockTree {
                                 inode: 0,
                                 nlink: 1,
                             }),
-                            tags: Vec::new(),
                         }
                     })
                     .collect()),

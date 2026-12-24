@@ -73,7 +73,7 @@ fn upsert_symlink_propagates_recursive_has_symlinks_up() {
             modified_at: None,
             inode: None,
             nlink: None,
-            tags: Vec::new(),
+            tags: None,
         })
         .unwrap();
     writer.flush_blocking().unwrap();

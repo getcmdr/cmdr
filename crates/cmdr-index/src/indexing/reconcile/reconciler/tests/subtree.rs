@@ -31,7 +31,7 @@ fn must_scan_sub_dirs_preserves_existing_children() {
         let sub_id = store::resolve_path(&wconn, &native_text(&sub_dir)).unwrap().unwrap();
 
         let meta1 = cmdr_fs::file_identity::NodeStat::lstat(&sub_dir.join("child1.txt")).unwrap();
-        let snap1 = extract_metadata(&sub_dir.join("child1.txt"), &meta1, false, false);
+        let snap1 = extract_metadata(&meta1, false, false);
         IndexStore::insert_entry_v2(
             &wconn,
             sub_id,
@@ -46,7 +46,7 @@ fn must_scan_sub_dirs_preserves_existing_children() {
         .unwrap();
 
         let meta2 = cmdr_fs::file_identity::NodeStat::lstat(&sub_dir.join("child2.txt")).unwrap();
-        let snap2 = extract_metadata(&sub_dir.join("child2.txt"), &meta2, false, false);
+        let snap2 = extract_metadata(&meta2, false, false);
         IndexStore::insert_entry_v2(
             &wconn,
             sub_id,
@@ -174,7 +174,7 @@ fn reconcile_unchanged() {
 
     // Get the file's actual metadata and insert a matching DB entry
     let meta = cmdr_fs::file_identity::NodeStat::lstat(&file_path).unwrap();
-    let snap = extract_metadata(&file_path, &meta, false, false);
+    let snap = extract_metadata(&meta, false, false);
     {
         let wconn = IndexStore::open_write_connection(&db_path).unwrap();
         let parent_str = native_text(test_dir.path()).to_string();
@@ -551,4 +551,38 @@ fn reconcile_subtree_marks_listed_dirs_at_current_epoch() {
         5,
         "tree's min_subtree_epoch lifts to 5 (fully listed)"
     );
+}
+
+/// A subtree the watcher couldn't follow is walked again, and nothing goes over its rows later, so
+/// the walk reads the tags itself: on files, on a subfolder, and on what's in it.
+#[cfg(target_os = "macos")]
+#[test]
+fn a_subtree_walk_reads_tags_on_what_it_finds() {
+    let (writer, _dir, conn) = setup_test_writer();
+    let test_dir = non_excluded_tempdir();
+    let sub = test_dir.path().join("sub");
+    std::fs::create_dir(&sub).unwrap();
+    std::fs::write(sub.join("deep.txt"), "x").unwrap();
+    ensure_path_in_db(&writer.db_path(), &native_text(test_dir.path()), &writer);
+
+    let work = VolumeWork::for_test(&root_volume_id());
+    let tag = |name: &str| {
+        vec![TagRef {
+            name: name.to_string(),
+            color: 0,
+        }]
+    };
+    for name in ["Before", "After"] {
+        cmdr_fs::testing::set_finder_tags(&sub, &tag(name));
+        cmdr_fs::testing::set_finder_tags(&sub.join("deep.txt"), &tag(name));
+        reconcile_subtree(test_dir.path(), &IndexPathSpace::root(), &conn, &writer, &work, None).unwrap();
+        writer.flush_blocking().unwrap();
+        for path in [sub.clone(), sub.join("deep.txt")] {
+            let id = store::resolve_path(&conn, &native_text(&path))
+                .unwrap()
+                .expect("indexed");
+            assert_eq!(IndexStore::get_entry_by_id(&conn, id).unwrap().unwrap().tags, tag(name));
+        }
+    }
+    writer.shutdown();
 }

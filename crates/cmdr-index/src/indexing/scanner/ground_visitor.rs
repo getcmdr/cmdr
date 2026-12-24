@@ -133,7 +133,6 @@ impl DirVisitor for GroundVisitor {
                     logical_size: stat.logical_size,
                     physical_size: stat.physical_size,
                     modified_at: stat.modified_at,
-                    tags: stat.tags,
                 },
                 repeats,
             ));

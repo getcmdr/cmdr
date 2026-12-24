@@ -86,7 +86,7 @@ fn discover_new_dir_under(parent_id: i64, writer: &IndexWriter) {
             modified_at: None,
             inode: None,
             nlink: None,
-            tags: Vec::new(),
+            tags: None,
         })
         .unwrap();
 }

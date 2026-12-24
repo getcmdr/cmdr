@@ -447,7 +447,7 @@ fn create_directory_row(
             modified_at: snapshot.modified_at,
             inode: context.space.trust_inode(snapshot.inode),
             nlink: snapshot.nlink,
-            tags: snapshot.tags.clone(),
+            tags: None,
         })
         .map_err(|e| NotWalkable::Store(e.to_string()))?;
     context

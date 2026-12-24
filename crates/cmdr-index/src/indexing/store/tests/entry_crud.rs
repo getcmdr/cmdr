@@ -155,7 +155,7 @@ fn update_entry_modifies_in_place() {
         Some(200),
         Some(2000),
         None,
-        &[],
+        None,
     )
     .unwrap();
 
@@ -247,7 +247,7 @@ fn update_entry_v2() {
     )
     .unwrap();
 
-    IndexStore::update_entry(&conn, id, false, false, Some(999), Some(999), Some(2000), None, &[]).unwrap();
+    IndexStore::update_entry(&conn, id, false, false, Some(999), Some(999), Some(2000), None, None).unwrap();
     let entry = IndexStore::get_entry_by_id(&conn, id).unwrap().unwrap();
     assert_eq!(entry.logical_size, Some(999));
     assert_eq!(entry.modified_at, Some(2000));

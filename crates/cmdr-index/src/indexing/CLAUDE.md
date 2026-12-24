@@ -16,8 +16,9 @@ independently per key. When you touch any area, keep the reasoning per-volume.
 Pre-launch, we do NOT preserve index contents across a format or scope change. The drive index, media index, and
 importance index are disposable caches, and a full rescan is acceptable (~10 minutes on a big NAS), so invalidate and
 rebuild. ❌ Don't build machinery to preserve them unless David says so for a specific case: a migration is a permanent
-maintenance cost for rows nobody would miss, and it only fixes the one thing it targets. The exclusion-list rebuild is
-the pattern to copy (`network_scanner/DETAILS.md` § "Rebuilding an index that predates the current list").
+maintenance cost for rows nobody would miss, and it only fixes the one thing it targets (he said so once: v17's `tags`
+column, `store/DETAILS.md`). The exclusion-list rebuild is the pattern to copy (`network_scanner/DETAILS.md` §
+"Rebuilding an index that predates the current list").
 
 ## Areas (routing map)
 

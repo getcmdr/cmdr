@@ -415,6 +415,8 @@ fn build_live_children(
             is_directory: is_dir,
             is_symlink,
             snap,
+            // The tag pass goes over every row again once this walk is done.
+            tags: None,
         });
     }
     live

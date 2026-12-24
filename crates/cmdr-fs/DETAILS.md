@@ -172,37 +172,38 @@ the next section.
   also home to `ServerProtocol` and `ShareListAccount`, which the app re-exports), `share_list` (why a share list didn't
   list: `ShareListError`, which `cmdr-smb` fills and re-exports, and `ShareListRefusal`, the
   `VolumeError::ShareListRefused` payload), `finder_tags.rs` (the Finder tag codec, name rule, and edits, plus
-  `read_tags`, a local file's own tags: § "Finder tag names"), `numbered_names.rs` (the ONE ` (N)` numbering,
-  `w (1).zip`, for every name that would clash), `name_fold.rs` (the ONE "same name, spelled another way" key: NFC +
-  lowercase, shared by share IDs, transfer conflict buckets, the SMB spelling resolve, and cursor placement; beside it
-  `normalize_for_comparison`, the local filesystem's own key, which the drive index stores and the write engine matches
-  sources under, per OS: NFD + lowercase on macOS, lowercase on Windows, the name itself on Linux), `log_rollup`,
-  `log_private` + `log_detail` (`LogPrivate`, the wrapper a log site marks a user-derived value with, over the ONE
-  marker table and lexer the app's span pass reads too; `LogDetail` for external OS/server/CLI text as one Debug-quoted,
-  1 KiB-capped field, and `LoggedText` for our own; `log_error`, the `LogError` a path-carrying error logs through,
-  `error_detail`, the message field that keeps its cause typed for it, and `log_json`, a value's JSON with its fields
-  marked; § "Marked log values"), `native_text` (the crates' named doors for a NATIVE path that arrives as text or an
-  `OsString`: an env var, a tool's output, a hardcoded OS folder, a database's or log's own sibling; ❌ never app text,
-  which crosses typed; the app keeps its own twin for launch text; `app-path-std-bridge`'s ban doesn't match them),
-  `tcc_paths`, `ignore_poison`, `pluralize`, `typed_path` (`resolve_typed_with`: text a person or an agent typed, turned
-  into an app path with each `..` answered by the volume through `TypedPathHost`; a relative input's leading `..`s go up
-  by text; § "Typed `..`: the volume answers it"), `typed_destination` (`resolve_destination`: the transfer dialog's
-  destination box as the place on its volume a write lands on, one rule for the desktop and the browser demo; same
-  section), `go_to_path` (the "Go to path" dialog's classification over a `GoToHost`'s stat, shared by the desktop and
-  the browser demo's engine), `volume::dot_dot` (`Volume::parent_for_dot_dot`'s lexical default and
-  `parent_across_links`, the link-following body the local POSIX disk and SFTP override it with), `tilde`
-  (`expand_tilde`, for a path a person typed on THIS machine; on Windows it answers an app path through the path grammar
-  and takes `~\` too, `expand_tilde_with` tests each flavor everywhere), `twin_path` (a same-named twin's row path:
-  `folder_of` past its pick, and `shown`, the one rule that takes a pick out of anything a person reads;
-  `crates/cmdr-mtp/src/connection/DETAILS.md` § "Same-named siblings"), `byte_size` (`format_size`, the IEC byte count
-  log lines and model-facing answers read), `thread_qos/` (macOS's `QOS_CLASS_UTILITY`, Windows' below-normal priority
-  under EcoQoS, nothing on Linux; why each, and the rule that no thread a UI-facing thread waits on is lowered (Windows
-  has no priority inheritance for user-mode locks), in its module docs; its `UserInitiated` variant serves only the
-  reconcile's dev-only `CMDR_RECONCILE_QOS` A/B), `thread_cpu/`, `process_cpu/`, `process_memory`, `open_file_limit/`
-  (the app's first startup step raises the soft `RLIMIT_NOFILE` to the lowest of the hard limit, macOS's
-  `kern.maxfilesperproc`, and 10,240, ❌ never lowering it; a Dock-launched macOS app starts at 256; the why of the
-  target and the macOS clamp in its module docs), `utility_pool.rs` (`UtilityPool`, a keep-alive pool of `Utility`-QoS
-  threads, so background work that comes in streams, like index walks, reuses threads instead of creating one per job).
+  `read_tags` and `try_read_tags`, a local file's own tags, the second telling "none" from "couldn't ask": § "Finder tag
+  names"), `numbered_names.rs` (the ONE ` (N)` numbering, `w (1).zip`, for every name that would clash), `name_fold.rs`
+  (the ONE "same name, spelled another way" key: NFC + lowercase, shared by share IDs, transfer conflict buckets, the
+  SMB spelling resolve, and cursor placement; beside it `normalize_for_comparison`, the local filesystem's own key,
+  which the drive index stores and the write engine matches sources under, per OS: NFD + lowercase on macOS, lowercase
+  on Windows, the name itself on Linux), `log_rollup`, `log_private` + `log_detail` (`LogPrivate`, the wrapper a log
+  site marks a user-derived value with, over the ONE marker table and lexer the app's span pass reads too; `LogDetail`
+  for external OS/server/CLI text as one Debug-quoted, 1 KiB-capped field, and `LoggedText` for our own; `log_error`,
+  the `LogError` a path-carrying error logs through, `error_detail`, the message field that keeps its cause typed for
+  it, and `log_json`, a value's JSON with its fields marked; § "Marked log values"), `native_text` (the crates' named
+  doors for a NATIVE path that arrives as text or an `OsString`: an env var, a tool's output, a hardcoded OS folder, a
+  database's or log's own sibling; ❌ never app text, which crosses typed; the app keeps its own twin for launch text;
+  `app-path-std-bridge`'s ban doesn't match them), `tcc_paths`, `ignore_poison`, `pluralize`, `typed_path`
+  (`resolve_typed_with`: text a person or an agent typed, turned into an app path with each `..` answered by the volume
+  through `TypedPathHost`; a relative input's leading `..`s go up by text; § "Typed `..`: the volume answers it"),
+  `typed_destination` (`resolve_destination`: the transfer dialog's destination box as the place on its volume a write
+  lands on, one rule for the desktop and the browser demo; same section), `go_to_path` (the "Go to path" dialog's
+  classification over a `GoToHost`'s stat, shared by the desktop and the browser demo's engine), `volume::dot_dot`
+  (`Volume::parent_for_dot_dot`'s lexical default and `parent_across_links`, the link-following body the local POSIX
+  disk and SFTP override it with), `tilde` (`expand_tilde`, for a path a person typed on THIS machine; on Windows it
+  answers an app path through the path grammar and takes `~\` too, `expand_tilde_with` tests each flavor everywhere),
+  `twin_path` (a same-named twin's row path: `folder_of` past its pick, and `shown`, the one rule that takes a pick out
+  of anything a person reads; `crates/cmdr-mtp/src/connection/DETAILS.md` § "Same-named siblings"), `byte_size`
+  (`format_size`, the IEC byte count log lines and model-facing answers read), `thread_qos/` (macOS's
+  `QOS_CLASS_UTILITY`, Windows' below-normal priority under EcoQoS, nothing on Linux; why each, and the rule that no
+  thread a UI-facing thread waits on is lowered (Windows has no priority inheritance for user-mode locks), in its module
+  docs; its `UserInitiated` variant serves only the reconcile's dev-only `CMDR_RECONCILE_QOS` A/B), `thread_cpu/`,
+  `process_cpu/`, `process_memory`, `open_file_limit/` (the app's first startup step raises the soft `RLIMIT_NOFILE` to
+  the lowest of the hard limit, macOS's `kern.maxfilesperproc`, and 10,240, ❌ never lowering it; a Dock-launched macOS
+  app starts at 256; the why of the target and the macOS clamp in its module docs), `utility_pool.rs` (`UtilityPool`, a
+  keep-alive pool of `Utility`-QoS threads, so background work that comes in streams, like index walks, reuses threads
+  instead of creating one per job).
 - `attr_buf.rs` (macOS): the packed record decoder every `getattrlist` / `getattrlistbulk` caller shares. § "`attr_buf`:
   the packed attribute layout".
 - `mapped_file_faults/`: the recovery that turns a read of a mapped file whose disk went away into zeros, and the

@@ -169,7 +169,7 @@ fn live_changes_between_the_steps_and_failed_commits_still_end_exact() {
             modified_at: None,
             inode: None,
             nlink: None,
-            tags: Vec::new(),
+            tags: None,
         },
         WriteMessage::UpsertEntryV2 {
             parent_id: mid(2),
@@ -181,7 +181,7 @@ fn live_changes_between_the_steps_and_failed_commits_still_end_exact() {
             modified_at: None,
             inode: None,
             nlink: None,
-            tags: Vec::new(),
+            tags: None,
         },
         WriteMessage::MoveEntryV2 {
             entry_id: sub(3, 3),

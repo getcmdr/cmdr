@@ -106,6 +106,7 @@ fn handle_insert_entries_v2_only_accumulates_rows_that_landed() {
         &test_volume_id("root"),
         &expected,
         &mutation_tracker,
+        &TagLedger::load(&conn),
         &signal,
     );
 
@@ -151,7 +152,7 @@ fn upsert_entry_v2_insert_and_update() {
             modified_at: Some(1700000000),
             inode: None,
             nlink: None,
-            tags: Vec::new(),
+            tags: None,
         })
         .unwrap();
     writer.flush_blocking().unwrap();
@@ -168,7 +169,7 @@ fn upsert_entry_v2_insert_and_update() {
             modified_at: Some(1700000001),
             inode: None,
             nlink: None,
-            tags: Vec::new(),
+            tags: None,
         })
         .unwrap();
     writer.flush_blocking().unwrap();
@@ -199,7 +200,7 @@ fn upsert_entry_v2_initializes_dir_stats_for_new_dirs() {
             modified_at: None,
             inode: None,
             nlink: None,
-            tags: Vec::new(),
+            tags: None,
         })
         .unwrap();
     writer.flush_blocking().unwrap();

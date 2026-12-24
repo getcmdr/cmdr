@@ -57,7 +57,6 @@ fn covered_file(native: &str) -> CoveredEntry {
         logical_size: Some(10),
         physical_size: Some(10),
         modified_at: Some(1),
-        tags: Vec::new(),
     }
 }
 

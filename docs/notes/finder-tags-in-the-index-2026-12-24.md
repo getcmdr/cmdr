@@ -1,11 +1,12 @@
 # Finder tags in the drive index: what reading them costs a scan (2026-12-24)
 
 Search by Finder tag (#2162) wants every file's tags in the drive index. The bar: a full scan stays within about 5% of
-today's time and finds every tag. **No way of reading them during the scan meets it.**
+today's time and finds every tag. **No way of reading them during the scan meets it**, so a pass of its own reads them
+afterwards (`crates/cmdr-index/src/indexing/lifecycle/DETAILS.md` § "The tag pass").
 
 Measured on macOS 27.0.1, M1, ten cores, APFS, warm cache, with the real scanner and its SQLite writer on a release
-build (`crates/cmdr-index/src/indexing/scanner/tag_read_bench.rs`). The machine was shared and busy (load 14 to 32), so
-single rounds swing a lot: read the medians and bests together, and don't quote a digit after the comma.
+build (the bench is in git: `scanner/tag_read_bench.rs` at `e79532f808`). The machine was shared and busy (load 14 to
+32), so single rounds swing a lot: read the medians and bests together, and don't quote a digit after the comma.
 
 ## The ways
 
@@ -16,7 +17,7 @@ single rounds swing a lot: read the medians and bests together, and don't quote 
   nearly every file an app writes, so for a person's files the bit rules out almost nothing (0 of 40,000 test files, 25
   of 20,000 in a `~/Library`). It helps for system files and some app bundles.
 - **Names first**: that bit, then `listxattr`, then `getxattr` only where the tags attribute is named. Finds every tag.
-  The cheapest one, and what the branch holds. Below.
+  The cheapest one, and how the pass reads. Below.
 - **One Spotlight question, reads where it can't answer.** The question itself takes 70 ms. ❌ It can't be trusted to
   find every tag, and it doesn't say where it's blind: it missed files in a hidden folder, a `.noindex` folder, and an
   app bundle, a hidden file, and once a fresh tag in an ordinary folder for at least 15 seconds. Reading only the places
@@ -35,9 +36,19 @@ Nine interleaved rounds each, best and median of the whole scan:
 Naming files relative to their open folder (`pthread_fchdir_np`) instead of by full path made no dependable difference:
 a bit faster on four threads, slower on eight.
 
-## What's left to decide
+## The pass after the scan
 
-The cost is the read itself, so it can only move. Reading the tags in a pass of its own after the scan leaves the scan
-at today's time, and the tags arrive later: roughly 1 to 8 µs a file from the rows above, so 6 to 50 seconds for six
-million files (an estimate, not measured). A search in that window has to say the tags aren't all read yet, and a quit
-in the middle has to be picked up at the next start.
+Same machine (load 11 to 14), `crates/cmdr-index/src/indexing/lifecycle/tag_pass/bench.rs`. The scan reads no tags, as
+before #2162.
+
+- `/Applications`, 233,000 entries: scan 1.2 s, then the pass 2.8 s
+- `~/Library`, 514,000 entries: scan 4.4 s, then the pass 8.5 to 9.5 s (16.7 s while folders were being opened flat out)
+
+So 12 to 33 µs an entry: one thread at low priority, where the scan spreads over several. That's one to three minutes
+for six million entries (an estimate), with a warm cache; a cold one is slower, and wasn't measured.
+
+**Nobody waits on it.** Opening 400 folders over and over (names, stats, tags, and the index's rows), three rounds each,
+with nothing running and during the pass:
+
+- `/Applications`: median 0.04 to 0.05 ms against 0.05 to 0.06 ms, p99 0.2 to 0.3 ms against 0.3 to 0.4 ms
+- `~/Library`: median 0.08 to 0.12 ms against 0.06 to 0.11 ms, p99 2.2 to 2.5 ms against 2.2 to 4.1 ms

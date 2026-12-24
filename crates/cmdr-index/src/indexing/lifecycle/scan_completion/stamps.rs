@@ -27,6 +27,9 @@ pub(super) fn stamp_a_completed_walk(
     calibration_kind: ScanCalibrationKind,
     writer: &IndexWriter,
 ) {
+    // A walk reads no tags, and one in place may have missed changes to them while nothing
+    // watched. Before the marks below, which are what lets the pass go.
+    let _ = writer.send(WriteMessage::ReadAllTagsAgain);
     stamp_what_every_completed_walk_records(summary, &space.volume_root_string(), calibration_kind, writer);
     record_walk_duration(summary.duration_ms, calibration_kind, writer);
     // Any completed full walk restarts the shallow-`MustScanSubDirs`

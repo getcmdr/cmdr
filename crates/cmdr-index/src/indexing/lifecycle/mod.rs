@@ -21,6 +21,7 @@
 //!   line a whole-volume local walk gets on that same tick.
 //! - [`rescan_request`]: what a scan start answers when it can't run, and the one
 //!   walk a volume remembers it owes.
+//! - [`tag_pass`]: reads every row's Finder tags once a scan is done, at low priority.
 //! - [`completion_retry`]: the in-memory per-volume backoff that offers a first
 //!   index another pass when it stopped with ground still on its frontier.
 
@@ -50,3 +51,4 @@ pub(crate) mod scan_pulse;
 pub(crate) mod signals;
 pub(crate) mod state;
 pub(crate) mod steps_ahead;
+mod tag_pass;

@@ -126,6 +126,7 @@ pub(super) fn directory(space: &IndexPathSpace, writer: &IndexWriter, dir: &Path
                 inode: space.trust_inode(child.snap.inode),
                 ..child.snap
             },
+            tags: None,
         })
         .collect();
     let diff = reconciler::diff_dir_against_db(id, &live, &db_children, missing, writer);
