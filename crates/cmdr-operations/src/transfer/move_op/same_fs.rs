@@ -180,7 +180,9 @@ pub(super) fn move_with_rename(
             let source_meta = fs::symlink_metadata(source).ok();
             let source_is_dir = source_meta.as_ref().map(|m| m.is_dir()).unwrap_or(false);
             let source_mtime = source_meta.as_ref().and_then(journal::mtime_secs);
-            let source_size = source_meta.as_ref().map(|m| m.len() as i64);
+            // No size for a link: a volume lists none, so an undo would read one as a change. Its
+            // date and its node still say that it's this link.
+            let source_size = source_meta.as_ref().filter(|m| !m.is_symlink()).map(|m| m.len() as i64);
             let mut item_overwrote = false;
             // Where the item ends up, which is `dest_path` unless a conflict sends
             // it aside to a fresh `name (N)`. The journal records THIS, not the

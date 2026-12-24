@@ -2,11 +2,11 @@
 //! starts, journaled, then undone the way the app does it. What a random program of copies, moves,
 //! and undos found (#881).
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use cmdr_fs::ignore_poison::IgnorePoison;
-use cmdr_fs::testing::TestDir;
+use cmdr_fs::testing::{TestDir, symlink};
 use cmdr_operation_log::types::{OperationId, RollbackState};
 
 use crate::host::OperationEventSink;
@@ -62,6 +62,10 @@ impl Rig {
     }
 }
 
+fn is_link(path: &Path) -> bool {
+    std::fs::symlink_metadata(path).is_ok_and(|meta| meta.file_type().is_symlink())
+}
+
 #[tokio::test]
 async fn a_copy_that_put_a_folder_in_a_files_place_cannot_be_undone() {
     let rig = Rig::new();
@@ -115,4 +119,32 @@ async fn a_folder_merge_cancelled_before_its_first_file_is_no_reason_against_an_
     assert_eq!(rig.engine.events.cancelled.lock_ignore_poison().len(), 1);
     assert!(rig.at("from/album/one").is_file(), "nothing moved");
     assert_eq!(rig.engine.row(&id).rollback_state, RollbackState::Rollbackable);
+}
+
+#[tokio::test]
+async fn undoing_a_move_brings_a_link_home() {
+    let rig = Rig::new();
+    rig.write("from/a.txt", "a");
+    symlink("a.txt", rig.at("from/link")).unwrap();
+    let id = rig.run(true, "link").await;
+    let report = rig.engine.undo(&id).await;
+    assert!(
+        is_link(&rig.at("from/link")),
+        "the link stays where it was moved: {report:?}"
+    );
+}
+
+/// ❗ The date and the node still tell the moved link from another one at its name.
+#[tokio::test]
+async fn undoing_a_move_leaves_a_link_that_replaced_the_moved_one() {
+    let rig = Rig::new();
+    symlink("mine", rig.at("from/link")).unwrap();
+    let id = rig.run(true, "link").await;
+    symlink("somebody's", rig.at("to/other")).unwrap();
+    std::fs::rename(rig.at("to/other"), rig.at("to/link")).unwrap();
+
+    let report = rig.engine.undo(&id).await;
+
+    assert_eq!(report.skipped, 1, "{report:?}");
+    assert!(is_link(&rig.at("to/link")) && !is_link(&rig.at("from/link")));
 }

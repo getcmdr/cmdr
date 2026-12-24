@@ -470,10 +470,11 @@ The per-kind record points:
 - **same-FS move + trash** — the **top-level** `rollback_unit` row (one rename-back / one restore reverses the whole
   subtree) at `transfer/move_op/` / `delete/trash.rs`. A move records where the item LANDED (a conflict can send it
   aside to a fresh `name (N)`), for the unit row and the search-leaf rebase alike; recording the name that was taken
-  aims the reversal at a file the operation never touched. A merge is not reversible at all — see § "Why a directory
-  merge isn't reversible". Trash also captures the OS `resultingItemURL` (the in-trash location) as the row's dest, so
-  the rollback restore knows where to move it back from. The subtree's `search_only` leaves come from the **drive
-  index**, not a filesystem walk — see § Search-leaf enumeration.
+  aims the reversal at a file the operation never touched. A moved or copied LINK's row has no size, since a volume
+  lists none for a link and the undo's recheck would read one as a change; its date and node still prove it. A merge is
+  not reversible at all — see § "Why a directory merge isn't reversible". Trash also captures the OS `resultingItemURL`
+  (the in-trash location) as the row's dest, so the rollback restore knows where to move it back from. The subtree's
+  `search_only` leaves come from the **drive index**, not a filesystem walk — see § Search-leaf enumeration.
 - **cross-FS move** — per-leaf via `copy_single_item` (it stages a copy), same as copy; the op's `kind` is `move`. The
   rows name the FINAL destination, never the staging path, and a phase-3 conflict makes the op not-rollbackable — see §
   "A staged write records where the file will LIVE". It records **created-directory rows** too, rebased through the same
