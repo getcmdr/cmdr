@@ -265,7 +265,9 @@ impl Scope {
             if self.evaluate(path, true).included {
                 return Inside::Something;
             }
-            if self.evaluate(path, false).included {
+            // This is the path's key, which can have more letters than the name on disk (`é` is two of
+            // them), and a wildcard that counts them can answer otherwise for the two.
+            if !path.is_ascii() || self.evaluate(path, false).included {
                 answer = Inside::Unsure;
             }
         }
