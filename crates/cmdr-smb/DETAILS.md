@@ -1728,7 +1728,7 @@ Measured with links to a folder elsewhere, a folder beside, a folder above, and 
   so a few photos picked out of a big folder would wait for all of its rows, twice.
 - **That's enough from 4.18 on** (`LinkSense::tells`): 4.18 to 4.20 name fewer links than later versions, but the place
   gives every one away except a link to a folder beside it, and `undecided_folder` finds that one. So a plain folder
-  there goes without a question (#2439).
+  there goes without a question (#2439). A QNAP answers the same (QTS's Samba 4.20.0 with `wide links`, 2026-12-24).
 - **What nothing gives away, and nobody is asked about**: a picked link to a folder beside it that the share keeps out
   of listings (`veto files`), with `wide links` on any version, and on 4.18 and 4.19 without. Going through it takes
   that folder's files.
