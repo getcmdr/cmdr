@@ -60,7 +60,7 @@ async fn a_copy_to_a_dot_dot_destination_lands_in_the_parent() {
         let (demo, events) = demo();
         let copied = copy(&demo, &["/Users/you/Documents/only here.txt"], dest, "stop").await;
         assert_eq!(events.settled(&copied).await, "write-complete", "{dest}");
-        assert!(is_there(&demo, landed).await, "{dest} lands at {landed}");
+        assert!(is_there(&demo, landed).await, "{dest} should land at: {landed}");
         assert!(is_there(&demo, "/Users/you/Documents/only here.txt").await);
     }
 }
