@@ -7,14 +7,14 @@ Tauri-free; Cmdr hosts it from `apps/desktop/src-tauri/src/listing_host/`.
 
 - **lib.rs** (`Inner`, the engine's state, and the API re-exports), **engine/** (`Listings`, one file per caller group),
   **host/** (the seams, see `src/host/CLAUDE.md`), **testing/** (fixtures).
-- Read: **streaming.rs**, **route_question.rs**, **stall.rs**, **pipeline.rs**, **reread.rs**, **read_generation.rs**, **patch_log.rs** +
-  **settle.rs** (patches during a re-read), **refresh.rs**, **foreign_path.rs**. Cache: **cached_listing.rs**,
-  **caching.rs** (lookups, change intake), **mutate.rs**, **look_alike.rs**, **authoritative.rs**, **operations.rs**,
-  **lookup_error.rs** (a leaf: every area returns it). Rows: **visible_rows.rs**, **selection_remap.rs** (a selection
-  across a re-sort or hidden toggle), **path_index.rs**, **row_filter.rs** and **quick_filter.rs**, **diff.rs**,
-  **diff_emitter.rs**. Deferred facts: **fact_sweep.rs** (the Finder tag sweep and the holds waiting on it),
-  **tag_rows.rs** (re-read and changed rows), **tag_counts.rs**. Sort: **sorting.rs**, **search_rows.rs** (a results
-  pane's order).
+- Read: **streaming.rs**, **route_question.rs**, **stall.rs**, **pipeline.rs**, **reread.rs**, **read_generation.rs**,
+  **patch_log.rs** + **settle.rs** (patches during a re-read), **refresh.rs**, **foreign_path.rs**. Cache:
+  **cached_listing.rs**, **caching.rs** (lookups, change intake), **mutate.rs**, **look_alike.rs**,
+  **authoritative.rs**, **operations.rs**, **lookup_error.rs** (a leaf: every area returns it). Rows:
+  **visible_rows.rs**, **selection_remap.rs** (a selection across a re-sort or hidden toggle), **path_index.rs**,
+  **row_filter.rs** and **quick_filter.rs**, **diff.rs**, **diff_emitter.rs**. Deferred facts: **fact_sweep.rs** (the
+  Finder tag sweep and the holds waiting on it), **tag_rows.rs** (re-read and changed rows), **tag_counts.rs**. Sort:
+  **sorting.rs**, **search_rows.rs** (a results pane's order).
 
 ## Must-knows
 
