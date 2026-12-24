@@ -115,6 +115,14 @@ func TestParseCIFiltersKeepsAQuotedStarPattern(t *testing.T) {
 	}
 }
 
+// An anchored filter can take another one, as the Rust lanes' shared inputs take the runner's core.
+func TestParseCIFiltersExpandsNestedAliases(t *testing.T) {
+	yml := "          filters: |\n            core: &core\n              - 'core.go'\n            shared: &shared\n              - *core\n              - 'shared/**'\n            rust:\n              - *shared\n              - 'x'\n"
+	if got, want := parseCIFilters(yml)["rust"], []string{"core.go", "shared/**", "x"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("nested aliases: got %q, want %q", got, want)
+	}
+}
+
 func TestLaneFiltersAcceptTheFixture(t *testing.T) {
 	root := writeLaneFixtureRepo(t)
 	if got := validateLaneFilters(root, ciLaneFilesFixture); len(got) != 0 {
@@ -195,7 +203,8 @@ func TestGatedCheckFiltersCoverTheirChecks(t *testing.T) {
 	if got := validateGatedCheckFilters(root, ciYml); len(got) != 0 {
 		t.Fatalf("want the real ci.yml to pass, got:\n%s", strings.Join(got, "\n"))
 	}
-	broken := strings.Replace(ciYml, "              - 'scripts/check/checks/desktop-i18n-catalogs.go'\n", "", 1)
+	before, i18n, _ := strings.Cut(ciYml, "\n            i18n:\n") // another lane's filter may list the file too
+	broken := before + "\n            i18n:\n" + strings.Replace(i18n, "              - 'scripts/check/checks/desktop-i18n-catalogs.go'\n", "", 1)
 	if broken == ciYml {
 		t.Fatal("the i18n filter no longer lists desktop-i18n-catalogs.go; update this test")
 	}

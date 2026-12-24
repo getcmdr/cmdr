@@ -77,22 +77,28 @@ func parseCIFilters(ciYml string) map[string][]string {
 	block := scanCIFilterBlock(ciYml)
 	filters := map[string][]string{}
 	for _, name := range block.order {
-		var out []string
-		for _, p := range block.raw[name] {
-			alias, isAlias := strings.CutPrefix(p, ciFilterAliasMark)
-			if !isAlias {
-				out = append(out, p)
-				continue
-			}
-			for _, ap := range block.raw[block.anchors[alias]] {
-				if !strings.HasPrefix(ap, ciFilterAliasMark) {
-					out = append(out, ap)
-				}
-			}
-		}
-		filters[name] = out
+		filters[name] = block.expand(name, map[string]bool{})
 	}
 	return filters
+}
+
+// expand flattens a filter's aliases, an anchored filter's own ones too (`rust` takes
+// `rust-inputs`, which takes `check-runner`). `within` stops a filter that names itself.
+func (b *ciFilterBlock) expand(name string, within map[string]bool) []string {
+	if within[name] {
+		return nil
+	}
+	within[name] = true
+	defer delete(within, name)
+	var out []string
+	for _, p := range b.raw[name] {
+		if alias, isAlias := strings.CutPrefix(p, ciFilterAliasMark); isAlias {
+			out = append(out, b.expand(b.anchors[alias], within)...)
+		} else {
+			out = append(out, p)
+		}
+	}
+	return out
 }
 
 // ciFilterBlock is the filter block as written: patterns per filter, with `*alias`

@@ -4,13 +4,15 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 )
 
 // Rule 8 of `ci-coverage`: every path-filtered lane's filters cover the fingerprint of every
 // check its lane file runs (`Inputs`, `GlobalInputs`, and the runner files its `Run` reaches),
-// plus what the lane runs outside the check runner (`laneExtraInputs`).
+// what its steps read of the runner outside a `--check` (`laneRunnerReads`), and what the lane
+// runs outside the runner (`laneExtraInputs`).
 //
 // Why it matters twice over: a filter that misses a file a lane's check reads skips the lane
 // when only that file changes, and lane markers hash a lane's FILTERS, so the miss also lets a
@@ -42,6 +44,96 @@ func laneFileCheckIDs(rootDir, lane string) ([]string, error) {
 		return nil, err
 	}
 	return extractWorkflowCheckNames(string(content)), nil
+}
+
+// laneRunnerFlags maps each flag a lane calls the runner with outside `--check` to the symbols of
+// this package behind it (`scripts/check/rust_test_scope_flag.go`, `print_pins.go`). A step that
+// passes any other flag is a violation until it's here, since nobody would know what it reads.
+var laneRunnerFlags = map[string][]string{
+	"--print-rust-test-scope":       {"ComputeRustTestScope"},
+	"--print-host-cargo-args":       {"HostCargoLaneArgs"},
+	"--print-desktop-test-binary":   {"DesktopTestBinary"},
+	"--print-cargo-modules-version": {"CargoModulesVersion"},
+	"--install-nextest":             {"EnsureCargoNextest"},
+}
+
+var (
+	runnerCallRe      = regexp.MustCompile(`scripts/check/check(?:\.exe)?\s(.*)`)
+	runnerFlagRe      = regexp.MustCompile(`(?:^|\s)(--[a-z][a-z-]*)`)
+	runnerFileRe      = regexp.MustCompile(`\./(scripts/check/[A-Za-z0-9_./-]+)`)
+	runnerPackageRe   = regexp.MustCompile(`\bgo (?:test|run|vet) (?:-\S+ )*\./([A-Za-z0-9_-]+)`)
+	laneScriptRe      = regexp.MustCompile(`\./(scripts/[A-Za-z0-9_./-]+\.sh)`)
+	runnerBuiltBinary = map[string]bool{"scripts/check/check": true, "scripts/check/check.exe": true}
+)
+
+// laneRunnerReads lists what a lane's steps read of the check runner outside its `--check` runs,
+// each with its reader: what a one-shot flag reaches, a script that lives with the runner, and a
+// runner package the lane tests by itself. It reads the lane file, the local actions it uses, and
+// the repo's scripts those call.
+func laneRunnerReads(rootDir, lane string, sources *RunnerSourceIndex) (map[string]string, error) {
+	actions, err := localActionsUsed(rootDir, ".github/workflows/"+lane)
+	if err != nil {
+		return nil, err
+	}
+	queue := []string{".github/workflows/" + lane}
+	for _, a := range actions {
+		queue = append(queue, ".github/actions/"+a+"/action.yml")
+	}
+	reads, seen := map[string]string{}, map[string]bool{}
+	for len(queue) > 0 {
+		file := queue[0]
+		queue = queue[1:]
+		if seen[file] {
+			continue
+		}
+		seen[file] = true
+		content, err := os.ReadFile(filepath.Join(rootDir, filepath.FromSlash(file)))
+		if err != nil {
+			return nil, err
+		}
+		for line := range strings.SplitSeq(string(content), "\n") {
+			if strings.HasPrefix(strings.TrimSpace(line), "#") {
+				continue
+			}
+			if err := addRunnerReads(reads, file, line, sources); err != nil {
+				return nil, err
+			}
+			for _, m := range laneScriptRe.FindAllStringSubmatch(line, -1) {
+				if _, err := os.Stat(filepath.Join(rootDir, filepath.FromSlash(m[1]))); err == nil {
+					queue = append(queue, m[1])
+				}
+			}
+		}
+	}
+	return reads, nil
+}
+
+// addRunnerReads records what one line of a lane's steps reads of the runner.
+func addRunnerReads(reads map[string]string, file, line string, sources *RunnerSourceIndex) error {
+	reader := "a step in " + file
+	for _, call := range runnerCallRe.FindAllStringSubmatch(line, -1) {
+		for _, m := range runnerFlagRe.FindAllStringSubmatch(call[1], -1) {
+			if m[1] == "--check" || m[1] == "--ci" {
+				continue
+			}
+			symbols, known := laneRunnerFlags[m[1]]
+			if !known {
+				return fmt.Errorf("%s calls the check runner with `%s`, which `laneRunnerFlags` doesn't know; name what it reads there", file, m[1])
+			}
+			for _, in := range inputs(GlobalInputs, sources.ForSymbols(symbols...)) {
+				reads[in] = reader
+			}
+		}
+	}
+	for _, m := range runnerFileRe.FindAllStringSubmatch(line, -1) {
+		if !runnerBuiltBinary[m[1]] {
+			reads[m[1]] = reader
+		}
+	}
+	for _, m := range runnerPackageRe.FindAllStringSubmatch(line, -1) {
+		reads["scripts/check/"+m[1]+"/**"] = reader
+	}
+	return nil
 }
 
 func validateLaneCheckInputs(rootDir, ciYml string) []string {
@@ -105,6 +197,13 @@ func laneInputsMissingFrom(rootDir, lane string, patterns []string, sources *Run
 	}
 	for _, in := range laneExtraInputs[lane] {
 		need(in, "the lane's own steps")
+	}
+	runnerReads, err := laneRunnerReads(rootDir, lane, sources)
+	if err != nil {
+		return nil, err
+	}
+	for in, reader := range runnerReads {
+		need(in, reader)
 	}
 	for _, cid := range checkIDs {
 		def := ciCoverageLookup(cid)
