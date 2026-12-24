@@ -187,13 +187,13 @@
   "@search.coverage.list.copy": {
     "sourceHash": "cf110de"
   },
-  "search.coverage.walk.cancelled": "Ви зупинили цей пошук, тож тут те, що Cmdr устиг знайти. Усе, що він прочитав дорогою, збережено, тож повторний пошук продовжить звідти.",
+  "search.coverage.walk.cancelled": "Ви зупинили цей пошук, тож тут те, що Cmdr устиг знайти. Щоб знайти решту, повторіть пошук.",
   "@search.coverage.walk.cancelled": {
-    "sourceHash": "ea9caa1"
+    "sourceHash": "ed789aa"
   },
-  "search.coverage.walk.interrupted": "Цей пошук зупинився передчасно, тож {drive} може містити ще щось. Повторний пошук продовжить із того місця, де цей зупинився.",
+  "search.coverage.walk.interrupted": "Цей пошук зупинився передчасно, тож {drive} може містити ще щось. Щоб знайти решту, повторіть пошук.",
   "@search.coverage.walk.interrupted": {
-    "sourceHash": "4c6a0a4"
+    "sourceHash": "63b8db8"
   },
   "search.coverage.walk.abandoned": "Деякі папки перестали відповідати, тож Cmdr пішов далі без них, і цей список може бути неповним. Під час повторного пошуку Cmdr спробує ще раз.",
   "@search.coverage.walk.abandoned": {

@@ -187,13 +187,13 @@
   "@search.coverage.list.copy": {
     "sourceHash": "cf110de"
   },
-  "search.coverage.walk.cancelled": "Has detenido esta búsqueda, así que ves lo que Cmdr había encontrado hasta ese momento. Todo lo que ha leído por el camino queda guardado, y una nueva búsqueda continúa desde ahí.",
+  "search.coverage.walk.cancelled": "Has detenido esta búsqueda, así que ves lo que Cmdr había encontrado hasta ese momento. Busca de nuevo para encontrar el resto.",
   "@search.coverage.walk.cancelled": {
-    "sourceHash": "ea9caa1"
+    "sourceHash": "ed789aa"
   },
-  "search.coverage.walk.interrupted": "Esta búsqueda ha terminado antes de tiempo, así que puede haber más en {drive}. Buscar de nuevo continúa donde se quedó.",
+  "search.coverage.walk.interrupted": "Esta búsqueda ha terminado antes de tiempo, así que puede haber más en {drive}. Busca de nuevo para encontrar el resto.",
   "@search.coverage.walk.interrupted": {
-    "sourceHash": "4c6a0a4"
+    "sourceHash": "63b8db8"
   },
   "search.coverage.walk.abandoned": "Algunas carpetas han dejado de responder, así que Cmdr ha seguido sin ellas y puede que esta lista se quede corta. Buscar de nuevo les da otra oportunidad.",
   "@search.coverage.walk.abandoned": {

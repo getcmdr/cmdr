@@ -187,13 +187,13 @@
   "@search.coverage.list.copy": {
     "sourceHash": "cf110de"
   },
-  "search.coverage.walk.cancelled": "Du stoppade den här sökningen, så du ser vad Cmdr hade hunnit hitta. Allt som lästes på vägen är sparat, så en ny sökning fortsätter därifrån.",
+  "search.coverage.walk.cancelled": "Du stoppade den här sökningen, så du ser vad Cmdr hade hunnit hitta. Sök igen för att hitta resten.",
   "@search.coverage.walk.cancelled": {
-    "sourceHash": "ea9caa1"
+    "sourceHash": "ed789aa"
   },
-  "search.coverage.walk.interrupted": "Sökningen stoppades i förtid, så det kan finnas mer på {drive}. Söker du igen fortsätter den där den slutade.",
+  "search.coverage.walk.interrupted": "Sökningen stoppades i förtid, så det kan finnas mer på {drive}. Sök igen för att hitta resten.",
   "@search.coverage.walk.interrupted": {
-    "sourceHash": "4c6a0a4"
+    "sourceHash": "63b8db8"
   },
   "search.coverage.walk.abandoned": "Några mappar slutade svara, så Cmdr gick vidare utan dem och listan kan vara kort. Söker du igen får de en chans till.",
   "@search.coverage.walk.abandoned": {

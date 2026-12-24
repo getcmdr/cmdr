@@ -378,16 +378,16 @@
     "screenshotNote": "Search results and the messages around them (image-text matches, index coverage, and the toasts search raises). This shows the search dialog where the query is typed and the results appear.",
     "visibility": "tooltip"
   },
-  "search.coverage.walk.cancelled": "You stopped this search, so it shows what Cmdr had found by then. Everything it read on the way is saved, so searching again picks up from there.",
+  "search.coverage.walk.cancelled": "You stopped this search, so it shows what Cmdr had found by then. Search again to find the rest.",
   "@search.coverage.walk.cancelled": {
-    "description": "Note above the search results after the user stopped a search that was reading folders the app hasn't indexed. Reassures them that stopping cost nothing: the results are real and the work already done is kept. 'Cmdr' is the product name and stays as-is. Avoid the words 'error' and 'failed'.",
+    "description": "Note above the search results after the user stopped a search that was reading folders the app hasn't indexed. Says the results are real but there can be more, and what gets the rest. It promises nothing about how much of the work is kept. 'Cmdr' is the product name and stays as-is. Avoid the words 'error' and 'failed'.",
     "placeholders": {},
     "screenshot": "search-dialog.png",
     "screenshotNote": "Search results and the messages around them (image-text matches, index coverage, and the toasts search raises). This shows the search dialog where the query is typed and the results appear."
   },
-  "search.coverage.walk.interrupted": "This search stopped early, so there may be more on {drive}. Searching again picks up where it left off.",
+  "search.coverage.walk.interrupted": "This search stopped early, so there may be more on {drive}. Search again to find the rest.",
   "@search.coverage.walk.interrupted": {
-    "description": "Note above the search results when a search that was reading folders the app hasn't indexed stopped on its own: the drive was unplugged or disconnected partway through, or a folder couldn't be opened. Not the user's doing, and not presented as a failure. Avoid the words 'error' and 'failed'.",
+    "description": "Note above the search results when a search that was reading folders the app hasn't indexed stopped on its own: the drive was unplugged or disconnected partway through, or a folder couldn't be opened. Not the user's doing, and not presented as a failure. The last sentence is the same as in search.coverage.walk.cancelled, and promises nothing about how much of the work is kept. Avoid the words 'error' and 'failed'.",
     "placeholders": {
       "drive": "the drive's display name (e.g. Backups), or the generic phrase from search.coverage.unnamedDrive when the drive isn't mounted any more"
     },
