@@ -330,6 +330,12 @@ crate's own and the app's (through `testing`, § "A consumer's test build is a t
 `space::tests::a_test_build_answers_a_space_query_without_nsurl` pins it. Verified 2026-10-14 with a tripwire on every
 NSURL resource lookup: none of the 54 tests in the five suites #357 named reaches one.
 
+### The budget for throwaway copies
+
+`space::budget_at(dir)` is the smaller of 1% of the drive holding `dir` and 10% of its free space, zero when the drive
+can't be asked. `space/budget/platform/` reads the drive cheaply: `live_volume_space` on macOS, ❗ with no `statvfs`
+fallback, so a drive that won't say keeps no copies; `get_space_info_for_path` on Linux and Windows.
+
 ### Live volume space
 
 `live_space.rs::live_volume_space(path)` is what the space poller reads every 2 s (through `Volume::get_live_space_info`
@@ -758,7 +764,7 @@ Both siblings answer "Change attributes" through `attributes.rs`: three `Volume`
 
 ## The public surface is capped
 
-`index-crate-isolation` holds this crate to its measured surface (13 root promises, ten public modules, 43 items, no
+`index-crate-isolation` holds this crate to its measured surface (13 root promises, ten public modules, 44 items, no
 handle), with no headroom. A backend's API is the `Volume` trait, `cmdr-fs`'s promise, so everything counted serves an
 app read of a local disk that doesn't go through a volume:
 
@@ -773,8 +779,9 @@ app read of a local disk that doesn't go through a volume:
   Windows, the app spelling its events come back in; the identity elsewhere), added for the Windows watch (#1330).
   `get_single_entry` answers `NotFound` for a Windows name the folder holds under another spelling
   (`platform::named_exactly`), so a case-only rename's old name reads as gone to the watcher.
-- **`space`** (`get_space_info_for_path`, `get_volume_space`) and **`live_space`** (`live_volume_space`,
-  `expect_space_change`): the index's tier-2 progress, the copy pre-flight, the IPC command, and the space poller.
+- **`space`** (`get_space_info_for_path`, `get_volume_space`, `budget_at`) and **`live_space`** (`live_volume_space`,
+  `expect_space_change`): the index's tier-2 progress, the copy pre-flight, the IPC command, the space poller, and what
+  throwaway copies may fill (the viewer's kept copies and the nested-archive scratch).
 - **`mounts`** (`list`, `is_mount_point`): the one door to the mount table, per OS behind `mounts/platform/`, so the
   write engine's mount guards never name the OS. The app's Windows drive list reads its letters and folder mounts from
   `list` too, so the Windows arm's letter and GUID-sweep helpers stay private. Raised the ceiling by one module and two

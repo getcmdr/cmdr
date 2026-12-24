@@ -597,7 +597,7 @@ var surfaceGuardedCrates = []struct {
 		Ceilings: surfaceCeilings{
 			RootPromises:   13,
 			PublicModules:  10,
-			SubsystemItems: 43,
+			SubsystemItems: 44, // One more on 2026-12-24, `space::budget_at` (#2051): the viewer and the archive scratch share it.
 		},
 	},
 	{

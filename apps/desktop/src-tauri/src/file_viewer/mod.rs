@@ -16,7 +16,6 @@ pub(crate) mod materialize;
 pub mod media_protocol;
 mod open_with_copies;
 pub(crate) mod open_with_extract;
-mod platform;
 pub(crate) mod pull_watch;
 mod source_stamp;
 
