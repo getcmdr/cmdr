@@ -776,7 +776,7 @@ pub fn run() {
                 }
             });
 
-            menu::install::at_startup(app, &saved_settings)?;
+            menu::install::at_startup(app, &saved_settings, platform_startup::refresh_command_label)?;
 
             // Before the first status check: an older version may have left the license key in
             // license.json in plain text; this moves it into the secret store.

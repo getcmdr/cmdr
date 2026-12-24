@@ -19,3 +19,7 @@ mod seams_test;
 /// `ptpcamerad` suppressed), before the first volume list goes out, and before the menu bar is
 /// built (macOS decides the Services submenu from the send types registered by then).
 pub(crate) use platform::install;
+
+/// The live words of the app menu's "Install “cmdr” command" item, for the menu to refresh after it
+/// built its bar (`menu::install::at_startup`), which doesn't know the `cmdr` command itself.
+pub(crate) use platform::refresh_command_label;

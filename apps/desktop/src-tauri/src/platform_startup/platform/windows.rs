@@ -13,3 +13,6 @@ pub(crate) fn install(app: &AppHandle) {
 
     crate::system_look::observe_changes(app.clone());
 }
+
+/// Nothing to relabel: the `cmdr` command's menu item is macOS's.
+pub(crate) fn refresh_command_label(_app: &AppHandle) {}
