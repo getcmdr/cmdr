@@ -230,3 +230,117 @@ async fn smb_integration_a_switched_off_share_on_a_real_mount_refuses_everything
         }
     }
 }
+
+/// A picked or replaced file that is a link, without a connection. Where the mount gives it away
+/// (macOS, on a share with named streams), everything stays and the person hears why; elsewhere it
+/// goes as ever. A real file beside it, with attributes of its own, is never taken for a link.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore = "Requires Samba containers with their shares mounted, named in SMB_MOUNTED_SHARES"]
+async fn smb_integration_a_link_the_mount_gives_away_is_left_alone() {
+    let gives_away = cmdr_fs::dir_read::hidden_loops::gives_away_a_link;
+    for (name, mount) in Mounted::named() {
+        for (what, through) in ["delete", "move on the share", "move away", "copy over", "move over"]
+            .into_iter()
+            .flat_map(|what| [(what, SHARE), (what, "root")])
+        {
+            let off = LinkDoubt::SwitchedOffForShare;
+            let rig = Mounted::new(&name, &mount, "given", Some(off)).await;
+            rig.on_server(
+                "ln -s ../elsewhere/keep.txt picked/file.txt && dd if=/dev/zero of=big bs=1M count=64 \
+                 2>/dev/null && ln -s ../big picked/big && chmod -R a+rwX .",
+            );
+            let at = |file: &str| rig.at.join("picked").join(file);
+            #[cfg(target_os = "macos")]
+            {
+                let set = std::process::Command::new("xattr")
+                    .args(["-w", "user.own", "of its own"])
+                    .arg(at("own.txt"))
+                    .status();
+                assert!(set.expect("the `xattr` tool").success(), "{name}");
+            }
+            assert!(
+                !gives_away(&at("own.txt")) && !gives_away(&rig.at.join("elsewhere")),
+                "{name}"
+            );
+            assert!(!gives_away(&mount), "{name}: the top of the share");
+            let started = std::time::Instant::now();
+            let given = gives_away(&at("big"));
+            let took = started.elapsed();
+            assert_eq!(given, gives_away(&at("file.txt")), "{name}: whatever the size");
+            assert_eq!(given, gives_away(&at("link")), "{name}: a folder too");
+
+            let link = rig.run_on(what, through, "file.txt").await;
+            println!("{name}: {what} through {through}: given away {given} ({took:?}), {link:?}");
+            if given {
+                assert!(
+                    matches!(&link, Err(WriteOperationError::LinkOnMount { why, .. }) if *why == off),
+                    "{name}: {what}: {link:?}"
+                );
+                assert!(rig.target_is_whole(), "{name}: {what} through {through}");
+                assert_eq!(rig.on_server("readlink picked/file.txt"), "../elsewhere/keep.txt\n");
+            } else {
+                println!("    target whole: {}", rig.target_is_whole());
+            }
+            match rig.run_on(what, through, "own.txt").await {
+                Ok(()) => {}
+                // Without named streams, macOS calls a folder unwritable that takes files all the same.
+                Err(WriteOperationError::PermissionDenied { .. }) if !given => {}
+                Err(e) => panic!("{name}: {what} through {through}: a real file goes as ever: {e:?}"),
+            }
+            if what.ends_with("over") {
+                assert_eq!(std::fs::read(at("own.txt")).expect("landed"), b"new", "{name}: {what}");
+            }
+        }
+    }
+}
+
+impl Mounted {
+    /// `what` on `picked/<file>`, or with a new file of its name on top of it.
+    async fn run_on(&self, what: &str, through: &str, file: &str) -> Result<(), WriteOperationError> {
+        let events = Arc::new(CollectorEventSink::new());
+        let sink = Arc::clone(&events) as Arc<dyn crate::event_sinks::OperationEventSink>;
+        let (picked, on) = (self.at.join("picked").join(file), through.to_string());
+        let wire = |path: &Path| app_path_of(path).wire().into_owned();
+        let (user, root) = (Initiator::User, "root".to_string());
+        let config = VolumeCopyConfig {
+            conflict_resolution: ConflictResolution::Overwrite,
+            ..VolumeCopyConfig::default()
+        };
+        let started = match what {
+            "delete" => {
+                let sources = vec![app_path_of(&picked)];
+                self.engine
+                    .delete_files_start(sink, sources, WriteOperationConfig::default(), Some(on), user, None)
+                    .await
+            }
+            "move on the share" | "move away" => {
+                let (to, dest) = match what {
+                    "move away" => (root, wire(&self.disk)),
+                    _ => (on.clone(), wire(&self.at.join("target"))),
+                };
+                let from = vec![app_path_of(&picked)];
+                self.engine
+                    .start_volume_move(sink, on, from, to, dest, config, user, None)
+                    .await
+            }
+            _ => {
+                let new = self.disk.join(file);
+                std::fs::write(&new, b"new").expect("write");
+                let (from, dest) = (vec![app_path_of(&new)], wire(&self.at.join("picked")));
+                match what {
+                    "move over" => {
+                        self.engine
+                            .start_volume_move(sink, root, from, on, dest, config, user, None)
+                            .await
+                    }
+                    _ => {
+                        self.engine
+                            .start_volume_copy(sink, root, from, on, dest, config, user, None)
+                            .await
+                    }
+                }
+            }
+        };
+        Rig::outcome(&events, started).await
+    }
+}

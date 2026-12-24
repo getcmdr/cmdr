@@ -50,6 +50,9 @@ pub(super) fn move_with_rename(
     config: &WriteOperationConfig,
     already_in_place: usize,
 ) -> Result<(), WriteOperationError> {
+    // A picked link its mount gives away: a rename there takes what it leads to.
+    let picked = moving.iter().map(|source| source.entry.path.as_path());
+    crate::share_links::refuse_links_given_away_on_disk(state, picked)?;
     let mut files_done = 0;
     let mut files_skipped = 0usize;
     // The TOP-LEVEL half of that count, for the summary's phrase. A merge's

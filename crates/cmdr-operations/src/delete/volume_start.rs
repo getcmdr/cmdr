@@ -265,6 +265,16 @@ async fn run_volume_delete(
         Err(ended) => return journal::execution_status_from_error(ended.outcome().as_ref().err()),
     };
 
+    // A picked link its mount gives away: a delete there takes what it leads to.
+    if let Err(refusal) = crate::share_links::refuse_picked_links(state, volume_id, &*volume, &sources).await {
+        events.emit_error(WriteErrorEvent::new(
+            op_id.to_string(),
+            WriteOperationType::Delete,
+            refusal,
+        ));
+        return ExecutionStatus::Failed;
+    }
+
     let deleted = match &config.packed_by {
         // A compress's originals: only what it packed, while it's still that. A dry
         // run removes nothing, so it scans like any other.

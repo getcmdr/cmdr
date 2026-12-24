@@ -1746,6 +1746,14 @@ export const commands = {
        */
       | { type: 'link_leads_back'; path: string; leadsTo: string }
       /**
+       *  The item is a link on a mounted share, and through the mount everything done to it lands on
+       *  what it leads to (`cmdr_fs::dir_read::hidden_loops::gives_away_a_link`): a delete takes that
+       *  file, and a replace writes over it. So the link and its target are both left alone. `path` is
+       *  the link, `share` the name its volume shows, and `why` says what keeps the direct connection,
+       *  which could act on the link itself, from being used.
+       */
+      | { type: 'link_on_mount'; path: string; volumeId: string; share: string; why: LinkDoubt }
+      /**
        *  The destination's file system refused to hold a symlink the copy carries (no link
        *  operation: `ENOTSUP`, `ENOSYS`; on Windows FAT or exFAT). The link is staged under a
        *  temp name, so whatever held `path`, the name the link was meant to take, is untouched.
@@ -2482,6 +2490,14 @@ export const commands = {
        *  refused before anything goes. `path` is the link, `leads_to` the folder it leads back to.
        */
       | { type: 'link_leads_back'; path: string; leadsTo: string }
+      /**
+       *  The item is a link on a mounted share, and through the mount everything done to it lands on
+       *  what it leads to (`cmdr_fs::dir_read::hidden_loops::gives_away_a_link`): a delete takes that
+       *  file, and a replace writes over it. So the link and its target are both left alone. `path` is
+       *  the link, `share` the name its volume shows, and `why` says what keeps the direct connection,
+       *  which could act on the link itself, from being used.
+       */
+      | { type: 'link_on_mount'; path: string; volumeId: string; share: string; why: LinkDoubt }
       /**
        *  The destination's file system refused to hold a symlink the copy carries (no link
        *  operation: `ENOTSUP`, `ENOSYS`; on Windows FAT or exFAT). The link is staged under a
@@ -20323,6 +20339,19 @@ export type MutationError =
       // Whether it IS the home folder or holds it.
       relation: HomeFolderRelation
     }
+  /**
+   *  The item is a link on a mounted share, and a rename there takes away what it leads to
+   *  (`WriteOperationError::LinkOnMount`). Refused before anything changes.
+   */
+  | {
+      type: 'linkOnMount'
+      // The link.
+      path: string
+      // The share, as its volume shows it.
+      share: string
+      // What keeps the direct connection from being used.
+      why: LinkDoubt
+    }
   // The containing folder refuses writes, so the rename can't land.
   | {
       type: 'parentNotWritable'
@@ -34069,6 +34098,14 @@ export type WriteOperationError =
    *  refused before anything goes. `path` is the link, `leads_to` the folder it leads back to.
    */
   | { type: 'link_leads_back'; path: string; leadsTo: string }
+  /**
+   *  The item is a link on a mounted share, and through the mount everything done to it lands on
+   *  what it leads to (`cmdr_fs::dir_read::hidden_loops::gives_away_a_link`): a delete takes that
+   *  file, and a replace writes over it. So the link and its target are both left alone. `path` is
+   *  the link, `share` the name its volume shows, and `why` says what keeps the direct connection,
+   *  which could act on the link itself, from being used.
+   */
+  | { type: 'link_on_mount'; path: string; volumeId: string; share: string; why: LinkDoubt }
   /**
    *  The destination's file system refused to hold a symlink the copy carries (no link
    *  operation: `ENOTSUP`, `ENOSYS`; on Windows FAT or exFAT). The link is staged under a

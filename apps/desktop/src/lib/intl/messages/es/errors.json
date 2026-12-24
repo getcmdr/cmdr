@@ -1409,6 +1409,18 @@
   "@errors.write.foldersMayBeLinks.suggestion.goOn": {
     "sourceHash": "98a4d8f"
   },
+  "errors.write.linkOnMount.title": "Cmdr no ha tocado un enlace",
+  "@errors.write.linkOnMount.title": {
+    "sourceHash": "62226d1"
+  },
+  "errors.write.linkOnMount.message": "“{name}” es un enlace del recurso compartido “{share}”. Sin una conexión directa, cualquier cambio afectaría al archivo o la carpeta a los que lleva, así que Cmdr no ha tocado ninguno de los dos.",
+  "@errors.write.linkOnMount.message": {
+    "sourceHash": "32907c8"
+  },
+  "errors.write.linkOnMount.suggestion": "Conéctate directamente al recurso compartido y vuelve a intentarlo, o cambia el enlace en el propio servidor.",
+  "@errors.write.linkOnMount.suggestion": {
+    "sourceHash": "42e5e53"
+  },
   "errors.write.linkLeadsBack.title": "Un enlace de aquí vuelve a su propia carpeta",
   "@errors.write.linkLeadsBack.title": {
     "sourceHash": "6ef8e7c"

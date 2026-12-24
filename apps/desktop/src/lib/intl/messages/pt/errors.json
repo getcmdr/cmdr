@@ -1409,6 +1409,18 @@
   "@errors.write.foldersMayBeLinks.suggestion.goOn": {
     "sourceHash": "98a4d8f"
   },
+  "errors.write.linkOnMount.title": "O Cmdr não mexeu em um link",
+  "@errors.write.linkOnMount.title": {
+    "sourceHash": "62226d1"
+  },
+  "errors.write.linkOnMount.message": "“{name}” é um link no compartilhamento “{share}”. Sem uma conexão direta, qualquer alteração atingiria o arquivo ou a pasta aos quais ele leva, então o Cmdr não mexeu em nenhum dos dois.",
+  "@errors.write.linkOnMount.message": {
+    "sourceHash": "32907c8"
+  },
+  "errors.write.linkOnMount.suggestion": "Conecte-se diretamente ao compartilhamento e tente novamente, ou altere o link no próprio servidor.",
+  "@errors.write.linkOnMount.suggestion": {
+    "sourceHash": "42e5e53"
+  },
   "errors.write.linkLeadsBack.title": "Um link aqui leva de volta à própria pasta",
   "@errors.write.linkLeadsBack.title": {
     "sourceHash": "6ef8e7c"

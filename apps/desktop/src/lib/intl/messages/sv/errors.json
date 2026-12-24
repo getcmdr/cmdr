@@ -1409,6 +1409,18 @@
   "@errors.write.foldersMayBeLinks.suggestion.goOn": {
     "sourceHash": "98a4d8f"
   },
+  "errors.write.linkOnMount.title": "Cmdr lät en länk vara",
+  "@errors.write.linkOnMount.title": {
+    "sourceHash": "62226d1"
+  },
+  "errors.write.linkOnMount.message": "”{name}” är en länk i den delade mappen ”{share}”. Utan direktanslutning skulle varje ändring hamna på filen eller mappen som den leder till, så Cmdr lät båda vara.",
+  "@errors.write.linkOnMount.message": {
+    "sourceHash": "32907c8"
+  },
+  "errors.write.linkOnMount.suggestion": "Anslut direkt till den delade mappen och försök igen, eller ändra länken på själva servern.",
+  "@errors.write.linkOnMount.suggestion": {
+    "sourceHash": "42e5e53"
+  },
   "errors.write.linkLeadsBack.title": "En länk här leder tillbaka till sin egen mapp",
   "@errors.write.linkLeadsBack.title": {
     "sourceHash": "6ef8e7c"

@@ -1409,6 +1409,18 @@
   "@errors.write.foldersMayBeLinks.suggestion.goOn": {
     "sourceHash": "98a4d8f"
   },
+  "errors.write.linkOnMount.title": "Cmdr не чіпав посилання",
+  "@errors.write.linkOnMount.title": {
+    "sourceHash": "62226d1"
+  },
+  "errors.write.linkOnMount.message": "«{name}» — це посилання у спільній папці «{share}». Без прямого підʼєднання будь-яка зміна торкнулася б файлу або папки, до яких воно веде, тому Cmdr не чіпав ні посилання, ні їх.",
+  "@errors.write.linkOnMount.message": {
+    "sourceHash": "32907c8"
+  },
+  "errors.write.linkOnMount.suggestion": "Підʼєднайтеся до спільної папки напряму та спробуйте ще раз або змініть посилання на самому сервері.",
+  "@errors.write.linkOnMount.suggestion": {
+    "sourceHash": "42e5e53"
+  },
   "errors.write.linkLeadsBack.title": "Посилання тут веде назад до власної папки",
   "@errors.write.linkLeadsBack.title": {
     "sourceHash": "6ef8e7c"

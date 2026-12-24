@@ -91,6 +91,7 @@ const variantDetailFormatters: VariantDetailFormatters = {
   lands_on_its_own_archive: (error) => [`Source: ${error.source}`, `Archive: ${error.archive}`],
   mounted_volume_inside: (error) => [`Mount point: ${error.mountPoint}`],
   folders_may_be_links: (error) => [`Path: ${error.path}`, `Share: ${error.volumeId}`, `Reason: ${error.why}`],
+  link_on_mount: (error) => [`Link: ${error.path}`, `Share: ${error.volumeId}`, `Reason: ${error.why}`],
   link_leads_back: (error) => [`Link: ${error.path}`, `Leads to: ${error.leadsTo}`],
   home_folder: (error) => [`Path: ${error.path}`, `Relation: ${error.relation}`, `Action: ${error.action}`],
   duplicate_source_names: (error) => [`Name: ${error.name}`, `First: ${error.first}`, `Second: ${error.second}`],

@@ -282,6 +282,11 @@ impl Rig {
         Self::new(name, Ok(Reached::Directly))
     }
 
+    /// From now on the mount gives its links away to who asks for an attribute nobody set.
+    fn give_links_away(&self) {
+        self._hidden.give_links_away();
+    }
+
     fn at(&self, rel: &str) -> PathBuf {
         rel.split('/').fold(self.share.clone(), |path, name| path.join(name))
     }
@@ -979,3 +984,6 @@ mod mirrored;
 
 #[path = "share_links_put_back_tests.rs"]
 mod put_back;
+
+#[path = "share_links_given_away_tests.rs"]
+mod given_away;
