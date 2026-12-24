@@ -461,6 +461,7 @@ describe('a scanning row', () => {
           openingSource: false,
           sourceInboundBytesPerSecond: null,
           reconnectingVolume: null,
+          itemsInUse: null,
         },
       }),
     )

@@ -3,6 +3,7 @@ import type { WriteCompleteEvent } from '#lib/ipc/bindings.js'
 
 /** What a finished operation tells the window that shows or watches it, nulls where the wire
  *  leaves a field out. */
+// eslint-disable-next-line complexity -- one default per field the wire may leave out, and no decision among them
 export function completionPayload(event: WriteCompleteEvent): TransferCompletePayload {
   return {
     filesProcessed: event.filesProcessed,

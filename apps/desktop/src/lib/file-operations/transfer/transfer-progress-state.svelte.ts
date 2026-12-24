@@ -52,7 +52,6 @@
  */
 
 import { isReversalPhase } from '../progress-readout'
-import { completionPayload } from './completion-payload'
 import {
   getOperationLogDetail,
   releaseTransferTree,
