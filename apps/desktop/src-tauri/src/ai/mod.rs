@@ -39,6 +39,8 @@ mod client_real_openai_test;
 #[cfg(test)]
 mod client_streaming_test;
 pub mod cloud_consent;
+#[cfg(test)]
+mod cloud_consent_withdrawal_test;
 pub mod connection_check;
 pub mod custom_headers;
 // `pub(crate)`: the media-index CLIP model install reuses the resumable HTTP GET
