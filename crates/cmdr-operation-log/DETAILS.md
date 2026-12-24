@@ -734,7 +734,7 @@ into-archive-edit via a volume command defaults to `user` (see the bypass bounda
 
 ### Which agent did it
 
-`initiator` says an outside client started an operation (`ai_client`); `operation_agents` (v10) says which one: one row
+`initiator` says an outside client started an operation (`ai_client`); `operation_agents` (v11) says which one: one row
 per credited operation, with `agent_id`, `agent_label`, `verified`, and the nullable `client_name`. `OperationRow.agent`
 carries it on every read, `OperationSearchFilters::agent_id` asks for one agent's operations, and `operations_get` and
 `operations_list` say it only of a credited one. The app's half (who the agent is, and `AgentOps`) is
@@ -762,7 +762,7 @@ carries it on every read, `OperationSearchFilters::agent_id` asks for one agent'
   shown as its name. `verified` travels with the name because a record outlives the agent's key: an unsigned program's
   name is its file name, which anyone picks, and nothing later could tell that from a proven one (an `agent_id` is a
   hash).
-- **No backfill**: an operation from before v10 reads as having no agent, even an `ai_client` one.
+- **No backfill**: an operation from before v11 reads as having no agent, even an `ai_client` one.
 - **How the step is proven** (`src/store/agents_tests.rs`): from the version before with rows in it (every row of every
   table compared), a second start, a cut-off with part of the step already in the WAL, and an older build, which refuses
   the file and leaves every byte.
