@@ -406,7 +406,8 @@ Pinned by
 
 **One cleanup owns the staging tree.** The background removal takes it whole, so the transaction is committed first: two
 removals in one folder on a mounted NAS answer "Resource busy" to each other and leave it standing. The folder is named
-after the operation and made with `create_dir`, so no other move's can be in it. Pinned by
+after the operation and made with `create_dir`, so no other move's can be in it. Accepted: Cmdr closing before that
+thread is done leaves the folder standing, hidden and with copies of originals that never left their place. Pinned by
 `move_interruption_tests.rs::{a_stopped_cross_fs_move_leaves_its_staged_files_to_the_one_removal_of_the_folder, a_stopped_cross_fs_move_leaves_another_moves_staging_folder_alone}`.
 
 **The source sweep reports itself.** Phase 4 (`delete_sources_after_move`) emits `Deleting`-phase progress: an opening
