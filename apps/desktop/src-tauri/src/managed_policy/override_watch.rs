@@ -65,7 +65,7 @@ fn names_file(paths: &[PathBuf], file: &Path) -> bool {
 }
 
 #[cfg(test)]
-mod watch_answers;
+mod watch_answers_test;
 
 #[cfg(test)]
 mod tests {

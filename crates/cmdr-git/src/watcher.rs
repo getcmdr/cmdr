@@ -666,4 +666,4 @@ pub(crate) fn is_repo_state_path(git_dir: &Path, path: &Path) -> bool {
 }
 
 #[cfg(test)]
-mod watch_answers;
+mod watch_answers_test;

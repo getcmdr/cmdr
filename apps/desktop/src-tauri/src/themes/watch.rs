@@ -69,12 +69,15 @@ impl WatchSpec {
     /// watched folders' own. The debouncer drops what it still held for a folder's children
     /// when the folder goes, so a folder that was replaced says so only about itself.
     fn names(&self) -> Vec<String> {
-        let folders = self.dirs().into_iter();
-        std::iter::once(Path::new(&self.name))
-            .chain(self.target.as_deref())
-            .chain(folders)
+        let beside = self
+            .target
+            .as_deref()
+            .into_iter()
+            .chain(self.dirs())
             .filter_map(Path::file_name)
-            .filter_map(|name| name.to_str())
+            .filter_map(|name| name.to_str());
+        std::iter::once(self.name.as_str())
+            .chain(beside)
             .map(str::to_lowercase)
             .collect()
     }

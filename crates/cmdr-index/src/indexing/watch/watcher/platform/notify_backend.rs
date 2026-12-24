@@ -464,7 +464,7 @@ fn classify_paths(paths: &[PathBuf]) -> FsEventFlags {
 }
 
 #[cfg(test)]
-mod watch_answers;
+mod watch_answers_test;
 
 #[cfg(test)]
 mod tests {

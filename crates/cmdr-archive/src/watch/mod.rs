@@ -280,7 +280,7 @@ fn event_path_targets_set(event_path: &Path, archive_path: &Path, later_parts: &
 #[cfg(test)]
 mod host_seam_test;
 #[cfg(test)]
-mod watch_answers;
+mod watch_answers_test;
 
 #[cfg(test)]
 mod tests {
@@ -346,7 +346,7 @@ mod tests {
         use notify::event::{CreateKind, EventKind, Flag, RemoveKind};
 
         let archive = Path::new("/Users/test_user_12/docs/bundle.zip");
-        let about = |kind: EventKind, path: &str| Event::new(kind).add_path(PathBuf::from(path));
+        let about = |kind: EventKind, path: &Path| Event::new(kind).add_path(path.to_path_buf());
 
         // The OS lost events, so the archive's own may be among them. It names no path, or on
         // macOS a folder above the watched one.
@@ -356,18 +356,27 @@ mod tests {
             &[]
         ));
         assert!(event_targets_set(
-            &about(EventKind::Other, "/Users").set_flag(Flag::Rescan),
+            &about(EventKind::Other, Path::new("/Users")).set_flag(Flag::Rescan),
             archive,
             &[]
         ));
         assert!(event_targets_set(
-            &about(EventKind::Remove(RemoveKind::Any), "/Users/test_user_12/docs"),
+            &about(
+                EventKind::Remove(RemoveKind::Any),
+                Path::new("/Users/test_user_12/docs")
+            ),
             archive,
             &[]
         ));
         for other in [
-            about(EventKind::Create(CreateKind::Folder), "/Users/test_user_12/docs"),
-            about(EventKind::Remove(RemoveKind::Any), "/Users/test_user_12/docs/other.zip"),
+            about(
+                EventKind::Create(CreateKind::Folder),
+                Path::new("/Users/test_user_12/docs"),
+            ),
+            about(
+                EventKind::Remove(RemoveKind::Any),
+                Path::new("/Users/test_user_12/docs/other.zip"),
+            ),
         ] {
             assert!(!event_targets_set(&other, archive, &[]), "{other:?}");
         }
