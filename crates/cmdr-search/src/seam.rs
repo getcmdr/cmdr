@@ -1,17 +1,19 @@
 //! The seam between the search core and where its rows come from.
 //!
 //! Matching never moved into SQL: the scan is an in-memory pass over an arena. What a
-//! source does is HAND OVER that arena and answer the two questions it can't: which
-//! entry ids a scope path names, and how big a folder is. So the seam is asked a few
+//! source does is HAND OVER that arena and answer the questions it can't: which entry
+//! ids a scope path names, how big a folder is, and which Finder tags an entry has. So the seam is asked a few
 //! times per query, ❌ never per row (a per-row trait call would lose `par_chunks` and
 //! the per-chunk regex clones). The desktop answers from the index database
 //! (`search/index_source.rs`); an in-memory source answers from a tree.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
+
+use cmdr_fs::entry::TagRef;
 
 use super::arena::{RowSet, SearchIndex};
 use super::context::SearchContext;
-use super::engine::{self, DirSizes, Ranked, ResolvedScope};
+use super::engine::{self, DirSizes, Ranked, ResolvedScope, RowLimits};
 use super::excludes::HiddenMatches;
 use super::matcher::CompileError;
 use super::query::to_index_relative;
@@ -35,6 +37,16 @@ pub trait SearchRows {
     /// all of them.
     fn left_out(&self) -> Option<&RowSet> {
         None
+    }
+    /// The entries carrying any of the Finder tags `query` names ([`AskedTags`](crate::matcher::AskedTags)),
+    /// asked only for a query that names some. A source may leave out what the rest of the query
+    /// wouldn't match anyway. None, for a source without tags.
+    fn tagged(&self, _query: &SearchQuery) -> Result<HashSet<i64>, SourceError> {
+        Ok(HashSet::new())
+    }
+    /// Each entry's Finder tags, one answer per id, in order: what a result row's dots show.
+    fn tags_of(&self, ids: &[i64]) -> Result<Vec<Vec<TagRef>>, SourceError> {
+        Ok(vec![Vec::new(); ids.len()])
     }
 }
 
@@ -60,6 +72,8 @@ pub enum SourceRead {
     SizeRange,
     /// The sizes of the folders in the returned rows.
     SizeFill,
+    /// The Finder tags a query names, or those of the returned rows.
+    Tags,
 }
 
 /// A source read that failed. `detail` is for logs, never for the user.
@@ -76,6 +90,7 @@ impl std::fmt::Display for SourceError {
             SourceRead::SizeRange | SourceRead::SizeFill => {
                 write!(f, "Couldn't read directory sizes: {}", self.detail)
             }
+            SourceRead::Tags => write!(f, "Couldn't read Finder tags: {}", self.detail),
         }
     }
 }
@@ -207,13 +222,21 @@ pub fn search_covered(
 ) -> Result<CoveredHalf, SearchError> {
     let resolution = resolve_scope(rows, scope_paths)?;
     let dir_sizes = dir_sizes_for(query, sizes)?;
+    let tagged = if query.tags.is_empty() {
+        None
+    } else {
+        Some(rows.tagged(query)?)
+    };
     let Ranked {
         mut entries,
         total_count: total,
         hidden,
-    } = engine::search_ranked_except(
+    } = engine::search_ranked_within(
         rows.arena(),
-        rows.left_out(),
+        RowLimits {
+            left_out: rows.left_out(),
+            tagged: tagged.as_ref(),
+        },
         query,
         &resolution.scope,
         ctx,
@@ -229,6 +252,7 @@ pub fn search_covered(
         // The rows are the right rows; they just don't carry a directory's recursive
         // size yet, because that isn't in the arena.
         fill_dir_sizes(&mut entries, sizes)?;
+        fill_tags(&mut entries, rows)?;
     }
 
     Ok(CoveredHalf {
@@ -285,6 +309,18 @@ fn fill_dir_sizes(entries: &mut [SearchResultEntry], sizes: &dyn DirSizeSource) 
         if let Some(size) = size {
             entries[idx].size = Some(size);
         }
+    }
+    Ok(())
+}
+
+/// Fill the returned rows' Finder tags.
+fn fill_tags(entries: &mut [SearchResultEntry], rows: &dyn SearchRows) -> Result<(), SourceError> {
+    if entries.is_empty() {
+        return Ok(());
+    }
+    let ids: Vec<i64> = entries.iter().map(|entry| entry.entry_id).collect();
+    for (entry, tags) in entries.iter_mut().zip(rows.tags_of(&ids)?) {
+        entry.tags = tags;
     }
     Ok(())
 }

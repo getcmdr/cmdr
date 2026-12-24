@@ -90,7 +90,7 @@ pub(super) fn tags_to_sql(tags: &[TagRef]) -> Option<Vec<u8>> {
     finder_tags::encode(tags).ok()
 }
 
-fn tags_from_sql(stored: Option<&[u8]>) -> Vec<TagRef> {
+pub(super) fn tags_from_sql(stored: Option<&[u8]>) -> Vec<TagRef> {
     stored.map(finder_tags::decode).unwrap_or_default()
 }
 

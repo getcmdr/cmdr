@@ -411,6 +411,24 @@
     "screenshot": "search-dialog.png",
     "screenshotNote": "Search results and the messages around them (image-text matches, index coverage, and the toasts search raises). This shows the search dialog where the query is typed and the results appear."
   },
+  "search.coverage.tags.stillReading": "Cmdr is still reading the tags on {drive}, so some tagged files may not show up here yet.",
+  "@search.coverage.tags.stillReading": {
+    "description": "Note above the search results, shown only when the search asks for a Finder tag (the user typed `tag:red`) and Cmdr hasn't finished reading the tags of that drive's files. It happens for a few minutes after the drive was indexed or Cmdr was updated, and goes away by itself. One calm line with nothing to do. 'Tags' are Finder's colored tags on files.",
+    "placeholders": {
+      "drive": "the drive's display name (e.g. Backups), or the generic phrase from search.coverage.unnamedDrive when the drive isn't mounted any more"
+    },
+    "screenshot": "search-dialog.png",
+    "screenshotNote": "Search results and the messages around them (image-text matches, index coverage, and the toasts search raises). This shows the search dialog where the query is typed and the results appear."
+  },
+  "search.coverage.tags.notKept": "Cmdr doesn’t know the tags on {drive}, so this search can’t find tagged files there.",
+  "@search.coverage.tags.notKept": {
+    "description": "Note above the search results, shown only when the search asks for a Finder tag (the user typed `tag:red`) on a drive whose file tags Cmdr has no way to read, such as a network drive or a phone. It explains why the list is empty; there's nothing to turn on or fix. One calm line. 'Tags' are Finder's colored tags on files.",
+    "placeholders": {
+      "drive": "the drive's display name (e.g. Backups), or the generic phrase from search.coverage.unnamedDrive when the drive isn't mounted any more"
+    },
+    "screenshot": "search-dialog.png",
+    "screenshotNote": "Search results and the messages around them (image-text matches, index coverage, and the toasts search raises). This shows the search dialog where the query is typed and the results appear."
+  },
   "search.coverage.deniedFullDiskAccess": "With full disk access, Cmdr can search folders like these.",
   "@search.coverage.deniedFullDiskAccess": {
     "description": "Line under the list of refused folders, shown only on macOS and only when Cmdr doesn't have Full Disk Access yet. It says what would open them, and the button below it (search.coverage.setUpFullDiskAccess) goes to the setup. 'Full disk access' is the macOS permission; use the system's own wording for it in your language.",

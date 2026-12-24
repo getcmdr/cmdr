@@ -203,6 +203,14 @@
   "@search.coverage.walk.abandonedCount": {
     "sourceHash": "2a79bc5"
   },
+  "search.coverage.tags.stillReading": "Cmdr 仍在讀取 {drive} 上的標籤，所以有些加了標籤的檔案可能還沒顯示在這裡。",
+  "@search.coverage.tags.stillReading": {
+    "sourceHash": "b95a378"
+  },
+  "search.coverage.tags.notKept": "Cmdr 不知道 {drive} 上有哪些標籤，所以這次搜尋找不到那裡加了標籤的檔案。",
+  "@search.coverage.tags.notKept": {
+    "sourceHash": "32feeba"
+  },
   "search.coverage.deniedFullDiskAccess": "有了「完全取用磁碟」權限，Cmdr 就能搜尋這類資料夾。",
   "@search.coverage.deniedFullDiskAccess": {
     "sourceHash": "8de9168"

@@ -203,6 +203,14 @@
   "@search.coverage.walk.abandonedCount": {
     "sourceHash": "2a79bc5"
   },
+  "search.coverage.tags.stillReading": "Cmdr läser fortfarande taggarna på {drive}, så en del taggade filer kanske inte syns här än.",
+  "@search.coverage.tags.stillReading": {
+    "sourceHash": "b95a378"
+  },
+  "search.coverage.tags.notKept": "Cmdr känner inte till taggarna på {drive}, så den här sökningen kan inte hitta taggade filer där.",
+  "@search.coverage.tags.notKept": {
+    "sourceHash": "32feeba"
+  },
   "search.coverage.deniedFullDiskAccess": "Med full skivtillgång kan Cmdr söka i sådana mappar också.",
   "@search.coverage.deniedFullDiskAccess": {
     "sourceHash": "8de9168"

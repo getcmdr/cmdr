@@ -182,6 +182,7 @@ pub(super) fn pattern_query_for(scope: &str, pattern: &str) -> SearchQuery {
         include_paths: Some(vec![scope.to_string()]),
         exclude_dir_names: None,
         include_path_ids: None,
+        tags: Vec::new(),
         count_only: false,
         limit: 30,
         case_sensitive: Some(false),

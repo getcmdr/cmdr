@@ -258,6 +258,7 @@ fn files_under(place: &IndexPlace, modified_before: Option<u64>, limit: u32) -> 
         // Everything under the folder counts: inside `node_modules` the system-folder
         // excludes would hide the very files the card is about.
         exclude_system_dirs: Some(false),
+        tags: Vec::new(),
         count_only: false,
     };
     run_if_loaded(&query, place.index_id.as_str())

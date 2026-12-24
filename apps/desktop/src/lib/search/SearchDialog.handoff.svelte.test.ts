@@ -58,7 +58,7 @@ vi.mock('#lib/tauri-commands/index.js', () => ({
   onSearchCancelled: vi.fn(() => Promise.resolve(() => {})),
   onSearchError: vi.fn(() => Promise.resolve(() => {})),
   releaseSearchIndex: releaseSearchIndexMock,
-  translateSearchQuery: vi.fn(() => Promise.resolve({ display: {}, query: {} })),
+  translateSearchQuery: vi.fn(() => Promise.resolve({ display: {}, query: { tags: [] } })),
   parseSearchScope: vi.fn(() => Promise.resolve({ includePaths: [], excludePatterns: [] })),
   getSystemDirExcludes: vi.fn(() => Promise.resolve([])),
   onSearchIndexReady: vi.fn(() => Promise.resolve(() => {})),

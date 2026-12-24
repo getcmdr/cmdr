@@ -5,6 +5,7 @@ use std::collections::HashMap;
 
 use super::*;
 use crate::arena::{ARENA_ROOT_ID, arena_of};
+use crate::matcher::AskedTags;
 use crate::ranking::ImportanceWeights;
 use crate::types::PatternType;
 
@@ -32,6 +33,7 @@ struct Fake {
     range: Result<HashMap<i64, u64>, ()>,
     fill: Result<HashMap<i64, u64>, ()>,
     scope_lookups: Cell<usize>,
+    tags: Result<HashMap<i64, Vec<TagRef>>, ()>,
 }
 
 impl Fake {
@@ -43,7 +45,18 @@ impl Fake {
             range: Ok(HashMap::from([(2, 5_000), (4, 50)])),
             fill: Ok(HashMap::from([(2, 5_000), (4, 50)])),
             scope_lookups: Cell::new(0),
+            tags: Ok(HashMap::from([
+                (3, vec![tag("Red", 6), tag("To do", 0)]),
+                (4, vec![tag("Blue", 4)]),
+            ])),
         }
+    }
+}
+
+fn tag(name: &str, color: u8) -> TagRef {
+    TagRef {
+        name: name.to_string(),
+        color,
     }
 }
 
@@ -67,6 +80,18 @@ impl SearchRows for Fake {
         self.scope_lookups.set(self.scope_lookups.get() + 1);
         let known = self.scope.as_ref().map_err(|()| unreadable(SourceRead::Scope))?;
         Ok(index_paths.iter().map(|path| known.get(path).copied()).collect())
+    }
+
+    fn tagged(&self, query: &SearchQuery) -> Result<HashSet<i64>, SourceError> {
+        let tags = self.tags.as_ref().map_err(|()| unreadable(SourceRead::Tags))?;
+        let asked = AskedTags::of(query).expect("asked only for a query with tags");
+        let passing = tags.iter().filter(|(_, tags)| asked.pass(tags));
+        Ok(passing.map(|(id, _)| *id).collect())
+    }
+
+    fn tags_of(&self, ids: &[i64]) -> Result<Vec<Vec<TagRef>>, SourceError> {
+        let tags = self.tags.as_ref().map_err(|()| unreadable(SourceRead::Tags))?;
+        Ok(ids.iter().map(|id| tags.get(id).cloned().unwrap_or_default()).collect())
     }
 }
 
@@ -98,6 +123,7 @@ fn query(pattern: &str) -> SearchQuery {
         include_paths: None,
         exclude_dir_names: None,
         include_path_ids: None,
+        tags: Vec::new(),
         count_only: false,
         limit: 30,
         case_sensitive: Some(false),
@@ -390,5 +416,84 @@ fn two_halves_merged_answer_as_one_source_would() {
                 .collect::<Vec<_>>()
         };
         assert_eq!(rows(merged), rows(expected), "{query:?}");
+    }
+}
+
+// ── Finder tags ──────────────────────────────────────────────────────
+
+fn tagged(pattern: Option<&str>, tags: &[&str]) -> SearchQuery {
+    SearchQuery {
+        name_pattern: pattern.map(str::to_string),
+        tags: tags.iter().map(|tag| tag.to_string()).collect(),
+        ..query("")
+    }
+}
+
+#[test]
+fn a_tag_finds_what_carries_it_and_several_find_what_carries_any() {
+    let fake = Fake::new();
+    let found = |query: &SearchQuery, scope: &[&str]| {
+        let half = search(&fake, query, scope).expect("answers");
+        let mut names: Vec<String> = names(&half).into_iter().map(str::to_string).collect();
+        assert_eq!(half.total as usize, names.len());
+        names.sort_unstable();
+        names
+    };
+    assert_eq!(found(&tagged(None, &["red"]), &[]), ["report.pdf"]);
+    assert_eq!(found(&tagged(None, &["TO DO"]), &[]), ["report.pdf"]);
+    assert_eq!(found(&tagged(None, &["red", "blue"]), &[]), ["old", "report.pdf"]);
+    assert_eq!(found(&tagged(None, &["green"]), &[]), [""; 0]);
+    // A whole name, as in a pane: `tag:to` isn't "To do".
+    assert_eq!(found(&tagged(None, &["to"]), &[]), [""; 0]);
+    // Beside other words, both have to match.
+    assert_eq!(found(&tagged(Some("report"), &["red", "blue"]), &[]), ["report.pdf"]);
+    // And only in the scope.
+    assert_eq!(
+        found(&tagged(None, &["red", "blue"]), &["/Volumes/fake/docs"]),
+        ["old", "report.pdf"]
+    );
+    assert_eq!(found(&tagged(None, &["red"]), &["/Volumes/fake/gone"]), [""; 0]);
+}
+
+#[test]
+fn a_tagged_match_in_an_excluded_folder_counts_as_hidden_and_an_untagged_one_does_not() {
+    let hiding = |tags: &[&str]| {
+        let query = SearchQuery {
+            exclude_dir_names: Some(vec!["docs".to_string()]),
+            ..tagged(None, tags)
+        };
+        search(&Fake::new(), &query, &[]).expect("answers").hidden.by_excludes
+    };
+    assert_eq!(hiding(&["red"]), 1);
+    assert_eq!(hiding(&["green"]), 0);
+}
+
+#[test]
+fn every_row_carries_its_tags_whatever_was_asked() {
+    let half = search(&Fake::new(), &query("*"), &[]).expect("answers");
+    let tags_of = |name: &str| {
+        let entry = half.entries.iter().find(|entry| entry.name == name).expect("found");
+        entry.tags.clone()
+    };
+    assert_eq!(tags_of("report.pdf"), [tag("Red", 6), tag("To do", 0)]);
+    assert_eq!(tags_of("old"), [tag("Blue", 4)]);
+    assert_eq!(tags_of("docs"), []);
+}
+
+#[test]
+fn tags_the_source_cant_read_fail_the_search() {
+    let fake = Fake {
+        tags: Err(()),
+        ..Fake::new()
+    };
+    for query in [tagged(None, &["red"]), query("*")] {
+        let error = search(&fake, &query, &[]).expect_err("the tags read failed");
+        assert!(matches!(
+            error,
+            SearchError::SourceUnreadable(SourceError {
+                read: SourceRead::Tags,
+                ..
+            })
+        ));
     }
 }

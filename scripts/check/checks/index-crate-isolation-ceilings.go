@@ -1005,11 +1005,17 @@ var surfaceGuardedCrates = []struct {
 		// (`CoveredHalf::merge`). The host lines the two up name by name
 		// (`SearchIndex::children_of`) by the paths an arena speaks
 		// (`query::to_index_relative`).
+		//
+		// Raised 2026-12-24, `RootPromises` 39 -> 40 and `SubsystemItems` 133 -> 137
+		// (#2162), for search by Finder tag: `TagCoverage`, whether a drive's tags could
+		// answer, which goes over the wire; `AskedTags` with `of` and `pass`, the one
+		// tag rule all three of the host's evaluators ask; and `ResultStream::takes_rows`,
+		// so a walk past the row cap doesn't read tags nobody will see.
 		Name: "cmdr-search",
 		Ceilings: surfaceCeilings{
-			RootPromises:   39,
+			RootPromises:   40,
 			PublicModules:  12,
-			SubsystemItems: 133,
+			SubsystemItems: 137,
 		},
 	},
 	{

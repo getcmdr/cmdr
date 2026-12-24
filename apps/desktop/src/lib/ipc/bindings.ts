@@ -25997,6 +25997,13 @@ export type SearchQuery = {
    *  See `engine::search` for the exact-count contract with directory size filters.
    */
   countOnly?: boolean
+  /**
+   *  Finder tags, by name: a match carries ANY of them. Empty asks nothing of the tags.
+   *
+   *  Judged beside the per-entry predicates ([`crate::matcher::CompiledQuery`]), since a
+   *  row's tags aren't in the arena: see `seam::SearchRows::tagged`.
+   */
+  tags?: string[]
 }
 
 export type SearchResult = {
@@ -26049,6 +26056,8 @@ export type SearchResult = {
    *  hides too isn't one of them. Zero when the tier is off.
    */
   hiddenInSystemDirs?: number
+  // Whether the drive's Finder tags could answer a query with tags in it.
+  tagCoverage?: TagCoverage
 }
 
 /**
@@ -26070,6 +26079,8 @@ export type SearchResultEntry = {
    *  at serialization, never stored: in Rust, read [`SearchResultEntry::shown_sizes`].
    */
   shownSize: ShownSizes
+  // Its Finder tags, in the order they were added. Filled for the returned rows alone.
+  tags?: TagRef[]
 }
 
 /**
@@ -26208,6 +26219,11 @@ export type SearchRunCoverage = {
    *  hides too isn't one of them. Zero when the tier is off.
    */
   hiddenInSystemDirs?: number
+  /**
+   *  Whether the drive's Finder tags could answer a query with tags in it. The live twin of
+   *  `SearchResult::tag_coverage`.
+   */
+  tagCoverage?: TagCoverage
 }
 
 /**
@@ -29715,6 +29731,23 @@ export type TabInfo = {
   history?: TabHistory | null
 }
 
+/**
+ *  Whether a drive's Finder tags could answer a query that names some.
+ *
+ *  [`AllRead`](Self::AllRead) for every query that names none: it's only worth a sentence to
+ *  somebody who asked by tag.
+ */
+export type TagCoverage =
+  // They could, as far as the rest of the coverage goes.
+  | 'allRead'
+  /**
+   *  The index holds the drive's files and is still reading their tags, so a tagged file can be
+   *  missing from the answer until that's done.
+   */
+  | 'stillReading'
+  // Cmdr has no tags for this drive (a server, a phone), so nothing on it can match.
+  | 'notKept'
+
 // Why the tag editor's apply refused before touching anything.
 export type TagEditRefusal =
   // A name that's empty or only spaces.
@@ -30788,6 +30821,8 @@ export type TranslatedQuery = {
   excludeDirNames: string[] | null
   caseSensitive: boolean | null
   excludeSystemDirs: boolean | null
+  // Finder tags, by name: a match carries any of them.
+  tags: string[]
 }
 
 /**

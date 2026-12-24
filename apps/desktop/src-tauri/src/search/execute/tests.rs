@@ -60,6 +60,7 @@ fn plain_query(stem: &str) -> SearchQuery {
         include_paths: None,
         exclude_dir_names: None,
         include_path_ids: None,
+        tags: Vec::new(),
         count_only: false,
         limit: 30,
         case_sensitive: Some(false),

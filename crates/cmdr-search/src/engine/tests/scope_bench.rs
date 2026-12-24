@@ -66,6 +66,7 @@ fn largest_files(limit: u32) -> SearchQuery {
         include_paths: None,
         exclude_dir_names: None,
         include_path_ids: None,
+        tags: Vec::new(),
         count_only: false,
         limit,
         case_sensitive: None,

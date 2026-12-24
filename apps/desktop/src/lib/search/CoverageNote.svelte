@@ -80,7 +80,13 @@
     const drive = $derived(driveName || tString('search.coverage.unnamedDrive'))
 
     /** An index-only answer on a drive Enter can walk: the gap costs one key to close. */
-    const pressEnter = $derived(!!note && !note.live && canBeIndexed)
+    const pressEnter = $derived(
+        !!note &&
+            !note.live &&
+            canBeIndexed &&
+            // A note about tags alone has no folder Enter could look through.
+            note.uncoveredScopes.length + note.unresolvedScopes.length > 0,
+    )
 
     const lines = $derived(
         note
@@ -146,12 +152,27 @@
         if (walk === 'interrupted') return tString('search.coverage.walk.interrupted', { drive })
         return ''
     })
+
+    /** What the drive's tags couldn't answer, for a search that asked for one. */
+    const tagMessage = $derived.by(() => {
+        switch (note?.tagCoverage) {
+            case 'stillReading':
+                return tString('search.coverage.tags.stillReading', { drive })
+            case 'notKept':
+                return tString('search.coverage.tags.notKept', { drive })
+            case undefined:
+                return ''
+        }
+    })
 </script>
 
 <div class="coverage-note" class:is-empty={!note} role="status">
     {#if note}
         {#if walkMessage}
             <p class="message type-caption">{walkMessage}</p>
+        {/if}
+        {#if tagMessage}
+            <p class="message type-caption">{tagMessage}</p>
         {/if}
         <!-- Ground nothing will read, in order of what it asks of you: the folder the walk
              set out to read (usually the scope, so the whole reason the list is empty),

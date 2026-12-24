@@ -203,6 +203,14 @@
   "@search.coverage.walk.abandonedCount": {
     "sourceHash": "2a79bc5"
   },
+  "search.coverage.tags.stillReading": "Cmdr vẫn đang đọc thẻ trên {drive}, nên một số tệp có gắn thẻ có thể chưa xuất hiện ở đây.",
+  "@search.coverage.tags.stillReading": {
+    "sourceHash": "b95a378"
+  },
+  "search.coverage.tags.notKept": "Cmdr không biết các thẻ trên {drive}, nên lần tìm kiếm này không thể tìm thấy tệp có gắn thẻ ở đó.",
+  "@search.coverage.tags.notKept": {
+    "sourceHash": "32feeba"
+  },
   "search.coverage.deniedFullDiskAccess": "Khi có quyền truy cập đầy đủ vào ổ đĩa, Cmdr có thể tìm kiếm trong những thư mục như thế này.",
   "@search.coverage.deniedFullDiskAccess": {
     "sourceHash": "8de9168"

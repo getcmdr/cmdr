@@ -98,6 +98,17 @@ export interface CoverageNote {
    * fix) or a walked one (where the walk IS the fix, already applied).
    */
   live?: LiveCoverage
+  /**
+   * Set only when the search asked for a tag and the drive's tags couldn't answer in full:
+   * they're still being read, or Cmdr doesn't have that drive's tags at all. About the drive,
+   * so it names no folders and offers nothing.
+   */
+  tagCoverage?: 'stillReading' | 'notKept'
+}
+
+/** The note's half of the wire's `tagCoverage`: nothing when every tag was there to ask. */
+function tagGap(coverage: SearchResult['tagCoverage']): Pick<CoverageNote, 'tagCoverage'> {
+  return coverage === undefined || coverage === 'allRead' ? {} : { tagCoverage: coverage }
 }
 
 /**
@@ -108,8 +119,9 @@ export interface CoverageNote {
 export function coverageNoteFrom(result: SearchResult): CoverageNote | null {
   const uncoveredScopes = result.uncoveredScopes ?? []
   const unresolvedScopes = result.unresolvedScopes ?? []
-  if (uncoveredScopes.length === 0 && unresolvedScopes.length === 0) return null
-  return { uncoveredScopes, unresolvedScopes, volumeId: result.targetVolumeId ?? '' }
+  const tags = tagGap(result.tagCoverage)
+  if (uncoveredScopes.length === 0 && unresolvedScopes.length === 0 && !tags.tagCoverage) return null
+  return { uncoveredScopes, unresolvedScopes, volumeId: result.targetVolumeId ?? '', ...tags }
 }
 
 /**
@@ -126,18 +138,17 @@ export function coverageNoteFromRun(coverage: SearchRunCoverage): CoverageNote |
   const uncoveredScopes = coverage.uncoveredScopes ?? []
   const failedRoots = coverage.failedRoots ?? []
   const offLimits = coverage.offLimits ?? []
-  if (
-    !short &&
-    failedRoots.length === 0 &&
-    coverage.permissionDenied.length === 0 &&
-    offLimits.length === 0 &&
-    coverage.declined.length === 0 &&
-    coverage.stillCovering.length === 0 &&
-    coverage.unresolvedScopes.length === 0 &&
-    uncoveredScopes.length === 0
-  ) {
-    return null
-  }
+  const tags = tagGap(coverage.tagCoverage)
+  const gaps = [
+    failedRoots,
+    coverage.permissionDenied,
+    offLimits,
+    coverage.declined,
+    coverage.stillCovering,
+    coverage.unresolvedScopes,
+    uncoveredScopes,
+  ]
+  if (!short && !tags.tagCoverage && gaps.every((paths) => paths.length === 0)) return null
   return {
     uncoveredScopes,
     unresolvedScopes: coverage.unresolvedScopes,
@@ -152,6 +163,7 @@ export function coverageNoteFromRun(coverage: SearchRunCoverage): CoverageNote |
       abandonedLocations: coverage.abandonedLocations ?? 0,
       failedRoots,
     },
+    ...tags,
   }
 }
 

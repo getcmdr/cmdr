@@ -9,6 +9,7 @@
 
 import { describe, expect, it } from 'vitest'
 import type { ColumnListMeasurers } from '#lib/ui/column-list-types.js'
+import { tagClusterWidthPx } from '#lib/file-explorer/selection/tag-dots-utils.js'
 import type { SearchResultEntry } from '#lib/tauri-commands/index.js'
 import { NAME_COL_MIN_PX, PATH_COL_MIN_PX, resultColumnWidths, type ResultRowTexts } from './result-column-widths'
 import { PILL_CHROME_PX, PILL_MIN_WIDTH_PX, PILL_SEPARATOR_GAP_PX } from './path-pills-layout'
@@ -47,6 +48,11 @@ describe('resultColumnWidths with a Path column (Search)', () => {
 
   it('measures Name off the entry name', () => {
     expect(widths.name.demand?.({ row, measure })).toBe(text('report.pdf'))
+  })
+
+  it('leaves Name room for the tag dots', () => {
+    const tagged = { ...row, tags: [{ name: 'Red', color: 6 }] }
+    expect(widths.name.demand?.({ row: tagged, measure })).toBe(text('report.pdf') + tagClusterWidthPx(1))
   })
 
   it('measures Path as the uncollapsed pill strip, header inset by half a pill', () => {

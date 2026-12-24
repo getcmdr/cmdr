@@ -274,6 +274,7 @@ fn query(folder: &str, pattern: &str) -> SearchQuery {
         include_paths: Some(vec![at(folder)]),
         exclude_dir_names: None,
         include_path_ids: None,
+        tags: Vec::new(),
         count_only: false,
         limit: 10_000,
         case_sensitive: Some(false),
@@ -956,4 +957,41 @@ mod proptests {
             }
         }
     }
+}
+
+// ── Finder tags ──────────────────────────────────────────────────────
+
+/// Read off the drive, by the search that reads the folder, by the next one that has it from memory,
+/// and by typing.
+#[cfg(target_os = "macos")]
+#[test]
+fn tags_answer_the_same_from_a_read_and_from_memory() {
+    let bench = Bench::with(&drive_of(&[
+        ("tags/a.txt", 1),
+        ("tags/b.txt", 2),
+        ("tags/deep/c.pdf", 3),
+    ]));
+    for file in ["tags/a.txt", "tags/deep/c.pdf"] {
+        crate::search::disk_tags::testing::tag(&at(file), "Late");
+    }
+    let asking = |pattern: Option<&str>| SearchQuery {
+        name_pattern: pattern.map(str::to_string),
+        tags: vec!["late".to_string()],
+        ..query("tags", "")
+    };
+    let expected = [at("tags/a.txt"), at("tags/deep/c.pdf")];
+    let sorted = |mut paths: Vec<String>| {
+        paths.sort();
+        paths
+    };
+
+    assert_eq!(sorted(run_live(asking(None), VOLUME_ID).paths), expected);
+    assert!(!bench.drive.listed().is_empty(), "the first search read the folder");
+    assert_eq!(sorted(run_live(asking(None), VOLUME_ID).paths), expected);
+    let from_memory = typed(asking(Some("*.pdf")));
+    assert_eq!(bench.drive.listed(), [""; 0], "and nobody did again");
+    assert_eq!(from_memory.entries.len(), 1);
+    assert_eq!(from_memory.entries[0].path, at("tags/deep/c.pdf"));
+    assert_eq!(from_memory.entries[0].tags[0].name, "Late");
+    assert_eq!(from_memory.total_count, 1);
 }

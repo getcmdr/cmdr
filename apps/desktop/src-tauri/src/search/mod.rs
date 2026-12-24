@@ -15,6 +15,7 @@ mod bench_card;
 mod bench_load;
 #[cfg(test)]
 mod diagnostics_tests;
+mod disk_tags;
 pub(crate) mod execute;
 mod ground;
 pub mod history;

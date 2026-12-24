@@ -504,7 +504,8 @@ ColumnList. What's Search's own, declared in `result-column-widths.ts` (`resultC
   pill constants, so a Path track sized to its demand never trips `PathPills`' collapse. The Path header insets by half
   a pill's chrome (`headerDemand`), matching the `--spacing-xxs` CSS inset that lines its text up with the first pill's.
 - **Demands read the same texts the cells render** (`resultRowTexts`): `entry.name`, `splitPath(entry.parentPath)`, and
-  the size and date formatting `<Size>` / `<DateLabel>` render, via `sizeDisplayParts` and `formattedDate`.
+  the size and date formatting `<Size>` / `<DateLabel>` render, via `sizeDisplayParts` and `formattedDate`. Name adds
+  the width of its Finder tag dots (`TagDots`), which sit at the cell's right edge.
 - **Selection (`showPathColumn: false`) keeps Name as the `1fr` flex track with fixed `10ch` / `16ch` Size and
   Modified.** With no Path column there's nothing to share, and Selection can list a whole folder, so it measures
   nothing.

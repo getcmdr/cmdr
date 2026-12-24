@@ -27,7 +27,7 @@ use cmdr_search::run::{
 };
 use cmdr_search::{
     ARENA_ROOT_ID, CoveredHalf, DirSizeSource, MemoryRow, MemorySource, NameRules, SearchContext, SearchError,
-    SearchQuery, SearchResult, SearchResultEntry, SearchRows, SourceError, query, search_covered,
+    SearchQuery, SearchResult, SearchResultEntry, SearchRows, SourceError, TagCoverage, query, search_covered,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -203,6 +203,7 @@ impl DemoSearch {
             uncovered_scopes: Vec::new(),
             unresolved_scopes: half.unresolved_scopes,
             target_volume_id: self.volume_id.clone(),
+            tag_coverage: TagCoverage::AllRead,
             hidden_by_excludes: half.hidden.by_excludes,
             hidden_in_system_dirs: half.hidden.in_system_dirs,
         })

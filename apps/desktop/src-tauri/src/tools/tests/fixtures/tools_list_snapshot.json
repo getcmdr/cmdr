@@ -1136,6 +1136,13 @@
             ],
             "description": "Filter by type. Omit for both."
           },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Finder tags by name (for example \"Red\"): a match carries any of them. Mac drives only."
+          },
           "scope": {
             "type": "string",
             "description": "Scope string: comma-separated paths, ! for excludes (for example, \"~/projects, !node_modules\"). A search covers ONE volume, so every include path must be on the same drive; omit to search the boot volume."

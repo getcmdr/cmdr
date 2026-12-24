@@ -18,6 +18,7 @@
 import { SvelteSet } from 'svelte/reactivity'
 import { applySizeFromAi, applyDateFromAi, applyTypeFromAi } from '#lib/query-ui/apply-ai-filters.js'
 import { typeFilterToIsDirectory } from '#lib/query-ui/query-filter-state.svelte.js'
+import { writeTags } from '#lib/file-explorer/pane/type-to-jump/tag-filter-grammar.js'
 import type { AiTranslateResult } from '#lib/query-ui/query-dialog-config.js'
 import { translateSearchQuery, type TranslateResult } from '#lib/tauri-commands/index.js'
 import {
@@ -45,16 +46,26 @@ export function applyScopeFromAi(includePaths: string[] | null, excludeDirNames:
   return true
 }
 
+/**
+ * The produced pattern as the bar would hold it: the tags go in front as a `tag:` word, so the
+ * chip shows them, a run reads them back, and "Refine" hands them over with the name.
+ */
+function patternWithTags({ display, query }: TranslateResult): string | null {
+  const tags = writeTags(query.tags.map((name) => ({ name, isColor: false })))
+  return [tags, display.namePattern ?? ''].filter(Boolean).join(' ') || null
+}
+
 /** Writes the produced pattern (+ label), case sensitivity, and the system-dir toggle. */
 function applyAiPatternAndToggles(result: TranslateResult, changed: SvelteSet<string>): void {
   const { display, query } = result
   // Record the produced pattern in its own slot (the Pattern chip). The bar keeps the prompt.
+  const pattern = patternWithTags(result)
   recordAiTranslation({
-    pattern: display.namePattern ?? null,
-    kind: patternKindFromDisplay(display.patternType),
+    pattern,
+    kind: patternKindFromDisplay(display.patternType) ?? (pattern === null ? null : 'glob'),
     label: result.label ?? null,
   })
-  if (display.namePattern != null) changed.add('pattern')
+  if (pattern !== null) changed.add('pattern')
   if (query.caseSensitive != null) {
     setCaseSensitive(query.caseSensitive)
     changed.add('caseSensitive')

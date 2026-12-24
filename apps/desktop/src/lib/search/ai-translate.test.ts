@@ -11,7 +11,9 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import type { TranslateResult } from '#lib/ipc/bindings.js'
 
 const { translateSearchQueryMock } = vi.hoisted(() => ({
-  translateSearchQueryMock: vi.fn(() => Promise.resolve({ display: {}, query: {} } as TranslateResult)),
+  translateSearchQueryMock: vi.fn(() =>
+    Promise.resolve({ display: {}, query: { tags: [] as string[] } } as TranslateResult),
+  ),
 }))
 
 vi.mock('#lib/tauri-commands/index.js', () => ({ translateSearchQuery: translateSearchQueryMock }))
@@ -34,7 +36,7 @@ import {
 function answer(overrides: { display?: Record<string, unknown>; query?: Record<string, unknown>; label?: string }) {
   return {
     display: overrides.display ?? {},
-    query: overrides.query ?? {},
+    query: { tags: [], ...overrides.query },
     caveat: null,
     ...(overrides.label === undefined ? {} : { label: overrides.label }),
   } as unknown as TranslateResult
@@ -78,6 +80,17 @@ describe('applyAiTranslationToState', () => {
     expect(changed).toContain('pattern')
   })
 
+  it('writes the tags the AI asked for in front of the name, as the bar takes them', () => {
+    applyAiTranslationToState(
+      answer({ display: { namePattern: '*.pdf', patternType: 'glob' }, query: { tags: ['red', 'To do'] } }),
+    )
+    expect(getLastAiPattern()).toBe('tag:red,"To do" *.pdf')
+    const changed = applyAiTranslationToState(answer({ query: { tags: ['red'] } }))
+    expect(getLastAiPattern()).toBe('tag:red')
+    expect(getLastAiPatternKind()).toBe('glob')
+    expect(changed).toContain('pattern')
+  })
+
   it('writes case sensitivity and only ever turns the system-dir exclusion OFF', () => {
     const changed = applyAiTranslationToState(answer({ query: { caseSensitive: true, excludeSystemDirs: false } }))
     expect(getCaseSensitive()).toBe(true)
@@ -112,7 +125,7 @@ describe('translateAi', () => {
     searchQueryState.setTypeFilter('file')
     translateSearchQueryMock.mockResolvedValueOnce({
       display: { namePattern: '*.pdf', patternType: 'glob' },
-      query: {},
+      query: { tags: [] },
       caveat: 'I looked at PDFs only.',
     } as unknown as TranslateResult)
 

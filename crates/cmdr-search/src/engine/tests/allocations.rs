@@ -42,6 +42,7 @@ fn count_only(pattern: &str) -> SearchQuery {
         include_paths: None,
         exclude_dir_names: None,
         include_path_ids: None,
+        tags: Vec::new(),
         count_only: true,
         limit: 30,
         // Case-insensitive, the macOS default, on every platform: that's the path that
