@@ -149,6 +149,37 @@ async fn a_second_mount_elsewhere_is_still_served_at_the_active_root() {
     assert_eq!(&*served.volume.expect("served").root().wire(), "/Volumes/public");
 }
 
+/// ❗ `Z:` maps another share before the first one's leave is heard: both hold the letter, and the
+/// leave takes it from the one that left. By the path alone it took either, so the share just
+/// opened could lose its volume.
+#[test]
+fn a_reused_letter_is_taken_from_the_share_that_left_it() {
+    let next = smb_volume_id("testnas.local", 445, "next");
+    // Each manager hashes its ids its own way, so a path-only lookup picks wrong in some.
+    for _ in 0..32 {
+        let manager = VolumeManager::new();
+        manager.register(&share_id(), rooted(LETTER));
+        manager.register_if_absent(&share_id(), rooted(UNC));
+        manager.register(&next, rooted(LETTER));
+
+        let _ = manager.remove_root_where(Path::new(LETTER), |id| *id == share_id());
+        assert_eq!(active_root(&manager, &share_id()), UNC);
+        assert_eq!(active_root(&manager, &next), LETTER);
+        // Heard twice: nothing left to take, ❌ never the new share's.
+        let _ = manager.remove_root_where(Path::new(LETTER), |id| *id == share_id());
+        assert_eq!(active_root(&manager, &next), LETTER);
+    }
+}
+
+/// Every mapping makes this pair, so it's no news for the log.
+#[test]
+fn a_shares_letter_beside_its_unc_root_is_no_warning() {
+    let level = |id: &VolumeId, a: &str, b: &str| super::identity_conflict_level(id, &app(a), &app(b));
+    assert_eq!(level(&share_id(), UNC, LETTER), log::Level::Info);
+    assert_eq!(level(&share_id(), "V:/", LETTER), log::Level::Info);
+    assert_eq!(level(&test_volume_id("vol-clone"), "E:/", "F:/"), log::Level::Warn);
+}
+
 /// A volume that can't move keeps serving where it is rather than losing its registration.
 #[test]
 fn a_backend_that_cant_move_stays_at_its_root() {

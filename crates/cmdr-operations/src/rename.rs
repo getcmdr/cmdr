@@ -106,6 +106,9 @@ impl super::Operations {
         // An edited name reads over the source's own, in its volume's alphabet
         // (`RenameTarget::edited_path`); a `.` or `..` refuses here, before anything runs.
         let to = to.resolve(&from, self.namer_of_volume(&volume_id))?;
+        // Both at the root their share answers at now (`serving_root.rs`).
+        let root = self.serving_root(&volume_id);
+        let (from, to) = (root.place(from), root.place(to));
         // `x/link/` names the link, ❌ never its target (`wire_paths.rs`).
         let typed = RenameEnds { from, to };
         // Kept for the refusal line below: `rename_managed_inner` consumes both, and a

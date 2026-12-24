@@ -72,7 +72,11 @@ impl crate::Operations {
         expected_sources: Option<ExpectedSources>,
     ) -> Result<WriteOperationStartResult, WriteOperationError> {
         let (typed_sources, names): (Vec<AppPathBuf>, Vec<String>) = renames.into_iter().unzip();
-        let dest_path = text_without_trailing_separators(dest_path);
+        // Each path at the root its share answers at now (`serving_root.rs`).
+        let root = self.serving_root(&volume_id);
+        let typed_sources = root.places(typed_sources);
+        let expected_sources = root.bound(expected_sources);
+        let dest_path = text_without_trailing_separators(root.place_text(dest_path));
         // Keyed by the source as the drivers carry it (`start_key`: `x/link/` names the
         // link, so its trailing `/` goes, its canonical twin), each
         // name read as ONE name by the app path's rules (a POSIX server's `a\b` too). A raw

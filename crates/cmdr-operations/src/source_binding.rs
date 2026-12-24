@@ -353,6 +353,18 @@ impl ExpectedSources {
         }
     }
 
+    /// The same binding with each source where `to` puts it, for a start that moves its sources
+    /// the same way (`serving_root.rs`).
+    pub(crate) fn placed(self, to: impl Fn(AppPathBuf) -> AppPathBuf) -> Self {
+        Self {
+            by_path: self
+                .by_path
+                .into_iter()
+                .map(|(path, print)| (to(path), print))
+                .collect(),
+        }
+    }
+
     /// The fingerprint this binding holds for `path`, if any.
     ///
     /// For the one executor whose rows carry a fingerprint each (`start_bulk_rename`): it

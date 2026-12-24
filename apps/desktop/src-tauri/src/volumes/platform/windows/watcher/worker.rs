@@ -283,7 +283,7 @@ impl<A: Announce> Worker<A> {
             {
                 forget_drive(&root);
             }
-            self.announce.left(&drive.root);
+            self.announce.left(drive);
             // Only now, with the root gone from the table and the registry: no index start can
             // land on the drive any more.
             self.lift_pending(drive.id.as_str());

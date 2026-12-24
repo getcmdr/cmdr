@@ -132,8 +132,14 @@ impl crate::Operations {
     pub(crate) async fn plan_reversibility_within(
         &self,
         deadline: Deadline,
-        query: ReversibilityQuery,
+        mut query: ReversibilityQuery,
     ) -> Reversibility {
+        // As the write itself takes them (`serving_root.rs`).
+        query.sources = self.serving_root(&query.source_volume_id).places(query.sources);
+        query.destination = query.destination.map(|(volume_id, path)| {
+            let path = self.serving_root(&volume_id).place_text(path);
+            (volume_id, path)
+        });
         match query.kind {
             // A tag's undo restores the exact prior value, rechecked first.
             PlannedWrite::Tag => Reversibility::FullyRollbackable,

@@ -315,10 +315,12 @@ The full top-level inventory is here:
   `host/DETAILS.md`), `twin_names.rs` (the refusal for a name two files share) and `out_of_reach.rs` (what an operation
   leaves behind because no path reaches it; both § "Two files under one listed name"). `preflight.rs` is the start's one
   read of each top-level source (§ "One read of each source"), and `start_clock.rs` its stage-by-stage `debug` timing.
-  `source_binding.rs` is the optional set of sources an op may touch (keyed, as `TransferLeaves::per_source` is, by the
-  source's app path through `source_keys.rs`), `target_binding.rs` its twin for the landings (§ "Binding the targets"),
-  and `synchronize.rs` + `synchronize/` the synchronize run (§ "Synchronize"; `src/state/child.rs` is the per-part state
-  it runs each driver on). `queued_sources.rs` is the check an op that waited in the queue runs on its sources when
+  `serving_root.rs` takes a start's paths to the root their share answers at (a Windows share at `Z:/` and at its UNC
+  root is one volume, and the engine compares paths as text), so ❗ a new start asks it first. `source_binding.rs` is
+  the optional set of sources an op may touch (keyed, as `TransferLeaves::per_source` is, by the source's app path
+  through `source_keys.rs`), `target_binding.rs` its twin for the landings (§ "Binding the targets"), and
+  `synchronize.rs` + `synchronize/` the synchronize run (§ "Synchronize"; `src/state/child.rs` is the per-part state it
+  runs each driver on). `queued_sources.rs` is the check an op that waited in the queue runs on its sources when
   admitted, parking on `sources_gone_slot.rs` (a leaf the state owns, like `outage_slot.rs`). Layering, so the three
   stay out of a cycle: `source_binding` → `queued_sources` → `state` → `sources_gone_slot`, how a check ended the op is
   the leaf `check_ended.rs`, and the empty batch's terminal shape is `WriteCompleteEvent::all_skipped` in `types`.

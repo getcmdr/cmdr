@@ -1330,10 +1330,18 @@ letter.
 **Why**: a share outlives its letter on its UNC root (#1492), so with "the first registered root stays" the next mapping
 came second for good. The pane on `Z:/` read "Path not found", and ⏏ let go of the UNC root while `Z:` stayed mapped.
 
-- **A path is served at the root it's spelled at** (`VolumeManager::get_at`, under every `resolve`): a pane on
+- **A path is listed at the root it's spelled at** (`VolumeManager::get_at`, under every `resolve`): a pane on
   `//server/share/x` or on the share's second letter gets the volume through `Volume::addressed_at`, which moves nothing.
-  It claims no watch coverage: the share's one watcher patches the active root's listings alone, so another client's
-  change shows there on the next re-read.
+  It claims no watch coverage, but its rows stay live: the share reports a change at the active root, and
+  `listing_host/share_roots.rs` passes it on to every pane showing that folder at another root.
+- **A write takes its paths to the active root first** (`location::last_roots::share_root_move`, which every start asks,
+  `crates/cmdr-operations/src/serving_root.rs`; the viewer too): the engine compares paths as text and reads through the
+  id's one volume, so a file named at the other root read as already gone, and a delete said it was done while the file
+  stayed. A queued delete asks again when its turn comes.
+- **The id is the share, whatever the letter maps now**: a tab, a queued write, or an undo recorded at `Z:/` goes to its
+  own share at the root that serves today, ❌ never to the share `Z:` maps since.
+- **A letter's leave names its share** (`remove_root_where`): Cmdr reuses a freed letter at once, so the next share can
+  hold `Z:/` before the last one's leave is heard, and by path alone the leave took either.
 - **Only a share's drive and UNC roots** (an `smb-` id): a disk's two letters may be two disks, and macOS and Linux have
   no such roots, so every other pair keeps the root registered first (`mapped_letter_tests.rs`).
 
@@ -1435,7 +1443,7 @@ Pinned by `manager/root_move_tests.rs` and, on real APFS and HFS+ images,
 **Why**: `register_replacing_predecessor` (the SMB upgrade's entry point) calls `on_superseded` on the volume it is displacing, which stops that volume's watcher. On a refused registration the registry keeps that same volume active, so retiring first left the ID pointing at a live share with no watcher: it stayed listed, and silently stopped seeing its own changes. `would_keep_incumbent(id, root)` answers the guard's question under the read lock so the caller can skip the retirement, and the ordering (retire, then register) is unchanged for the routine same-root swap, where two live watchers on one ID would double-feed the index. Covered by `a_registration_the_registry_refuses_leaves_the_incumbent_untouched`.
 
 **Decision**: `report_identity_conflict` logs at WARN, not error
-**Why**: error level is the auto-report threshold (`error_reporter/CLAUDE.md`: a recoverable, expected, non-user-impacting failure belongs at warn). The common case here is a share macOS mounted twice, which is all three, and the message itself calls it expected. At error level one machine's remount loop uploaded 98 bundles in a week, which drowned the channel the alert exists to reach. A genuine clone would deserve louder, but nothing at this layer can tell a clone from a double mount, so the line stays loud in the log and names both. The one case it CAN tell is a root nested inside the other's tree, which can only be the same filesystem mounted twice (macOS's `/System/Volumes/Update` and its `mnt1` snapshot mount during an OS update, 10 times in a week of dev logs, 2026-11-03): `identity_conflict_level` logs that one at info.
+**Why**: error level is the auto-report threshold (`error_reporter/CLAUDE.md`: a recoverable, expected, non-user-impacting failure belongs at warn). The common case here is a share macOS mounted twice, which is all three, and the message itself calls it expected. At error level one machine's remount loop uploaded 98 bundles in a week, which drowned the channel the alert exists to reach. A genuine clone would deserve louder, but nothing at this layer can tell a clone from a double mount, so the line stays loud in the log and names both. The one case it CAN tell is a root nested inside the other's tree, which can only be the same filesystem mounted twice (macOS's `/System/Volumes/Update` and its `mnt1` snapshot mount during an OS update, 10 times in a week of dev logs, 2026-11-03): `identity_conflict_level` logs that one at info. So it does a Windows share's letter beside its UNC root or its second letter, which every mapping makes.
 
 **Decision**: `Volume` trait is async (methods return `Pin<Box<dyn Future>>`)
 **Why**: MTP and SMB operations are inherently async (USB bulk transfers, network I/O). The previous sync trait required `block_on` bridges that risked nested-runtime panics in cross-volume streaming. The async trait lets MTP and SMB call their async backends directly. `LocalPosixVolume` wraps its blocking I/O in `spawn_blocking`. Sync-only methods (`name()`, `root()`, `supports_*()`, capability flags) remain non-async.

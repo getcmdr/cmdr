@@ -60,6 +60,9 @@ before `index_host::install`, and capturing `index()` would win its slot with an
 - `backends.rs`, `AppListings`: the backends' `cmdr_fs` `ListingHost` (installed by `volume_host::install`). The
   oracle, the open-listing question, and the archive refresh are the engine's answers; `directory_changed` goes through
   the composer, so the index and badges hear a backend's change before the panes do.
+- `share_roots.rs`: on Windows a pane can show a share's folder at another root than the one a change is reported at, so
+  the composer hands the panes that change once more per spelling shown (`file_system/volume/DETAILS.md` § "A mapped
+  letter serves its share").
 
 ## The composer
 

@@ -158,6 +158,13 @@ impl crate::Operations {
             volume_id
         );
 
+        // Both ends as the transfer itself takes them (`serving_root.rs`).
+        let dest_path = self.serving_root(&volume_id).place_text(dest_path);
+        let source_paths = match &source_volume_id {
+            Some(source) => source_paths.map(|paths| self.serving_root(source).places(paths)),
+            None => source_paths,
+        };
+
         // Resolve the destination so a conflict scan against an archive-inner dest
         // routes to its ArchiveVolume (consistent with the copy op's routing).
         let engine = self.clone();

@@ -11,6 +11,7 @@ use std::pin::Pin;
 use std::sync::Arc;
 
 use cmdr_fs::app_path::AppPath;
+use cmdr_fs::volume::app_paths::RootMove;
 use cmdr_fs::volume::{ResolvedVolume, Volume};
 use cmdr_operation_log::rollback::VolumeLookup;
 
@@ -53,6 +54,13 @@ pub trait OperationVolumes: VolumeLookup {
     /// Whether `path` crosses into a confirmed archive on `volume_id`: the `.zip`
     /// file itself, or anything inside it.
     fn path_crosses_archive_boundary<'a>(&'a self, volume_id: &'a str, path: &'a AppPath) -> VolumeAnswer<'a, bool>;
+
+    /// Where the paths of a share reached at several roots under one id go (Windows: `Z:/` and
+    /// `//server/share/`): its active root, and its others. Every write start takes its paths
+    /// there first (`serving_root.rs`). `None`, the default, for any other volume.
+    fn share_root_move(&self, _volume_id: &str) -> Option<RootMove> {
+        None
+    }
 
     /// The registered volume one of whose mount roots is `root`, with its id.
     fn find_by_root(&self, root: &AppPath) -> Option<(String, Arc<dyn Volume>)>;

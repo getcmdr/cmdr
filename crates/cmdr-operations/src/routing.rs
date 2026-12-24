@@ -26,6 +26,7 @@ use super::archive_edit::refuse_landing_on_its_own_archive;
 use super::event_sinks::OperationEventSink;
 use super::host;
 use super::leaf_validation::{refuse_per_source_leaves_here, validate_transfer_leaves, validate_transfer_leaves_at};
+use super::serving_root::PlacedTransfer;
 use super::share_links::{WayIn, way_into};
 use super::source_binding::ExpectedSources;
 use super::target_names::TargetNames;
@@ -37,9 +38,7 @@ use super::types::{
     CompressEncryption, CompressSettings, HomeFolderAction, LinkDoubt, ReadOnlySide, VolumeCopyConfig,
     WriteOperationError, WriteOperationStartResult,
 };
-use super::wire_paths::{
-    distinct_sources, start_key, start_native, start_native_on, start_natives, text_without_trailing_separators,
-};
+use super::wire_paths::{distinct_sources, start_key, start_native, start_native_on, start_natives};
 use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
 use cmdr_fs::volume::RoutedKind;
 use cmdr_fs::volume::Volume;
@@ -642,11 +641,18 @@ impl crate::Operations {
         initiator: Initiator,
         expected_sources: Option<ExpectedSources>,
     ) -> Result<WriteOperationStartResult, WriteOperationError> {
-        // A path the list names twice is one item (`wire_paths::distinct_sources`).
-        let source_paths = distinct_sources(source_paths);
-        // `x/link/` names the link, ❌ never its target (`wire_paths.rs`): the route
-        // trims the sources as it hands them on.
-        let dest_path = text_without_trailing_separators(dest_path);
+        // Each path at the root its share answers at now, repeats and trailing `/` gone.
+        let PlacedTransfer {
+            source_paths,
+            dest_path,
+            config,
+            expected_sources,
+        } = self.placed_transfer(
+            (&source_volume_id, source_paths),
+            (&dest_volume_id, dest_path),
+            config,
+            expected_sources,
+        );
         let recipe = retry::RetryRecipe {
             start: retry::RetryStart::Copy,
             events: Arc::clone(&events),
@@ -692,11 +698,18 @@ impl crate::Operations {
         // The stopwatch runs from here, so a local move's laps include the routing (#1952).
         #[cfg(not(target_family = "wasm"))]
         let mut clock = crate::StartClock::new("move start");
-        // A path the list names twice is one item (`wire_paths::distinct_sources`).
-        let source_paths = distinct_sources(source_paths);
-        // `x/link/` names the link, ❌ never its target (`wire_paths.rs`): the route
-        // trims the sources as it hands them on.
-        let dest_path = text_without_trailing_separators(dest_path);
+        // Each path at the root its share answers at now, repeats and trailing `/` gone.
+        let PlacedTransfer {
+            source_paths,
+            dest_path,
+            config,
+            expected_sources,
+        } = self.placed_transfer(
+            (&source_volume_id, source_paths),
+            (&dest_volume_id, dest_path),
+            config,
+            expected_sources,
+        );
         let recipe = retry::RetryRecipe {
             start: retry::RetryStart::Move,
             events: Arc::clone(&events),
@@ -752,7 +765,9 @@ impl crate::Operations {
     ) -> Result<WriteOperationStartResult, WriteOperationError> {
         let config = config.held_to_its_answers();
         // A path the list names twice is one item (`wire_paths::distinct_sources`).
-        let source_paths = distinct_sources(source_paths);
+        // Each path at the root its share answers at now (`serving_root.rs`).
+        let source_paths = distinct_sources(self.serving_root(&source_volume_id).places(source_paths));
+        let dest_zip_path = self.serving_root(&dest_volume_id).place_text(dest_zip_path);
         // The archive it replaces can be a link too, as in `route_volume_copy`.
         self.host().volumes().connect_share_soon(&dest_volume_id).await;
         // Route a routed source batch to its read-only volume, so compressing reads

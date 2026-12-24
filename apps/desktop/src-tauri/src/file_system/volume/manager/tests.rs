@@ -153,8 +153,14 @@ fn a_root_nested_in_the_other_is_a_quiet_double_mount() {
     // macOS's update volume and its snapshot mount: one filesystem, mounted twice.
     let update = app_path!("/System/Volumes/Update");
     let snapshot = app_path!("/System/Volumes/Update/mnt1");
-    assert_eq!(identity_conflict_level(update, snapshot), log::Level::Info);
-    assert_eq!(identity_conflict_level(snapshot, update), log::Level::Info);
+    assert_eq!(
+        identity_conflict_level(&test_volume_id("vol-twice"), update, snapshot),
+        log::Level::Info
+    );
+    assert_eq!(
+        identity_conflict_level(&test_volume_id("vol-twice"), snapshot, update),
+        log::Level::Info
+    );
 }
 
 #[test]
@@ -162,7 +168,11 @@ fn sibling_roots_under_one_id_stay_a_warning() {
     // Could be a clone, so a human should see it. `/Volumes/testshare-1` shares a
     // string prefix with `/Volumes/testshare` but isn't inside it.
     assert_eq!(
-        identity_conflict_level(app_path!("/Volumes/testshare"), app_path!("/Volumes/testshare-1")),
+        identity_conflict_level(
+            &cmdr_fs::volume::smb_volume_id("testnas.local", 445, "testshare"),
+            app_path!("/Volumes/testshare"),
+            app_path!("/Volumes/testshare-1")
+        ),
         log::Level::Warn
     );
 }

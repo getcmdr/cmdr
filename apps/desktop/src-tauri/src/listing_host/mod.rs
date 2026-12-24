@@ -33,6 +33,7 @@ pub(crate) mod index;
 pub(crate) mod leases;
 pub(crate) mod locale;
 pub(crate) mod mounts;
+mod share_roots;
 pub(crate) mod tags;
 #[cfg(test)]
 pub(crate) mod tests;
@@ -196,7 +197,12 @@ pub(crate) fn directory_changed(volume_id: &VolumeId, parent_path: &AppPath, cha
 
     crate::file_system::restic::snapshot_watch::directory_changed(volume_id, parent_path, &change);
 
+    // A share's folder shown at another of its roots too (`share_roots.rs`).
+    let elsewhere = share_roots::at_other_roots(volume_id, parent_path, &change);
     listings().directory_changed(volume_id, parent_path, change);
+    for (path, change) in elsewhere {
+        listings().directory_changed(volume_id, &path, change);
+    }
 }
 
 /// Every cached listing whose path `which` accepts, as `(volume id, path)`: what a

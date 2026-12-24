@@ -175,6 +175,18 @@ impl TransferLeaves {
         }
     }
 
+    /// The same leaves with each source where `to` puts it, for a start that moves its sources
+    /// the same way (`serving_root.rs`).
+    #[must_use]
+    pub(crate) fn placed(self, to: impl Fn(AppPathBuf) -> AppPathBuf) -> Self {
+        match self.form {
+            Form::PerSource(names) => Self {
+                form: Form::PerSource(names.into_iter().map(|(source, leaf)| (to(source), leaf)).collect()),
+            },
+            form @ (Form::Own | Form::Single(_)) => Self { form },
+        }
+    }
+
     /// The leaf `source` lands as when its caller chose one; `None` when it keeps its own.
     /// For a body holding the source in the start's `std::path` spelling.
     fn chosen_leaf(&self, source: &Path) -> Option<&Leaf> {

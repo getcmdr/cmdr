@@ -247,12 +247,22 @@ impl VolumeManager {
     ///
     /// `root` is the native mount path the OS reported (the unmount event's).
     pub fn remove_root(&self, root: &Path) -> RootRemoval {
+        self.remove_root_where(root, |_| true)
+    }
+
+    /// [`Self::remove_root`] from a volume `leaves` accepts, ❌ never another. A Windows letter can
+    /// map the next share before its last one's leave is heard: both hold the root then, and the
+    /// path alone could take the new share's away (#1905).
+    pub fn remove_root_where(&self, root: &Path, leaves: impl Fn(&VolumeId) -> bool) -> RootRemoval {
         let Some(root) = mount_root_from_os(root) else {
             return RootRemoval::Unknown;
         };
         let root = &*root;
         let mut volumes = self.volumes.write_ignore_poison();
-        let Some((id, entry)) = volumes.iter_mut().find(|(_, entry)| entry.knows_root(root)) else {
+        let found = volumes
+            .iter_mut()
+            .find(|(id, entry)| leaves(id) && entry.knows_root(root));
+        let Some((id, entry)) = found else {
             return RootRemoval::Unknown;
         };
         let id = id.clone();

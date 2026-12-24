@@ -25,6 +25,7 @@ use super::{Announce, DriveWatch, Job, Lifecycle};
 use crate::file_system::volume::manager::get_volume_manager;
 use crate::file_system::watcher::{coverage_for_listings, start_watching, stop_watching, watch_for_real};
 use crate::test_support::{TestDir, wait_until};
+use cmdr_fs::volume::windows_volume_ids::WindowsDrive;
 
 /// What the watcher announced, for a cell to wait on.
 #[derive(Clone, Default)]
@@ -41,11 +42,11 @@ impl Announce for Recorder {
             .push(root.to_owned());
     }
 
-    fn left(&self, root: &str) {
+    fn left(&self, drive: &WindowsDrive) {
         self.left
             .lock()
             .expect("a test's recorder lock isn't poisoned")
-            .push(root.to_owned());
+            .push(drive.root.clone());
     }
 }
 
@@ -230,7 +231,12 @@ fn an_announced_arrival_and_removal_register_and_unregister_the_volume() {
         "the arrival registers {id} at {root}"
     );
 
-    Lifecycle.left(&root);
+    let drive = WindowsDrive {
+        root: root.clone(),
+        id: id.clone(),
+        ..cmdr_fs::volume::windows_volume_ids::mapped_drive(&root, None, &cmdr_fs::mount_layout::boot_volume_root())
+    };
+    Lifecycle.left(&drive);
     assert!(get_volume_manager().get(&id).is_none(), "the removal unregisters {id}");
 }
 
@@ -368,7 +374,7 @@ fn a_drive_mapped_to_a_folder_arrives_and_leaves_as_its_own_share() {
         !status.enabled && status.freshness.is_none(),
         "nothing indexes a mapped share uninvited"
     );
-    Lifecycle.left(&root);
+    Lifecycle.left(&expected);
 
     drop(mapping);
     wait_until(Duration::from_secs(15), "the mapped drive's removal", || {
@@ -387,9 +393,9 @@ impl Announce for RecordedLifecycle {
         self.0.arrived(root);
     }
 
-    fn left(&self, root: &str) {
-        Lifecycle.left(root);
-        self.0.left(root);
+    fn left(&self, drive: &WindowsDrive) {
+        Lifecycle.left(drive);
+        self.0.left(drive);
     }
 }
 

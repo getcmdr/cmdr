@@ -203,6 +203,11 @@ async fn create_directory_managed_inner(
     name: String,
     initiator: cmdr_operation_log::types::Initiator,
 ) -> (Result<CreateOutcome, MutationError>, InstantTarget) {
+    // At the root its share answers at now (`serving_root.rs`).
+    let parent = match volume_id.as_deref() {
+        Some(volume_id) => engine.serving_root(volume_id).place(parent),
+        None => parent,
+    };
     // A parent that crosses into a `.zip` means the new folder lands INSIDE the
     // archive: route to the managed archive-edit driver (an O(archive) rewrite
     // with a real progress bar), not the instant path. Returns the operation id
@@ -311,6 +316,11 @@ async fn create_file_managed_inner(
     name: String,
     initiator: cmdr_operation_log::types::Initiator,
 ) -> (Result<CreateOutcome, MutationError>, InstantTarget) {
+    // At the root its share answers at now (`serving_root.rs`).
+    let parent = match volume_id.as_deref() {
+        Some(volume_id) => engine.serving_root(volume_id).place(parent),
+        None => parent,
+    };
     // See `create_directory_managed`: a `.zip`-crossing parent routes the new
     // (empty) file into the archive via the managed edit driver (parent-aware, so
     // a REMOTE zip routes too).

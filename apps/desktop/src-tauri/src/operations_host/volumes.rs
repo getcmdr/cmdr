@@ -81,6 +81,10 @@ impl OperationVolumes for AppOperationVolumes {
         })
     }
 
+    fn share_root_move(&self, volume_id: &str) -> Option<cmdr_fs::volume::app_paths::RootMove> {
+        crate::location::last_roots::share_root_move(volume_id)
+    }
+
     fn find_by_root(&self, root: &AppPath) -> Option<(String, Arc<dyn Volume>)> {
         get_volume_manager()
             .find_by_app_root(root)

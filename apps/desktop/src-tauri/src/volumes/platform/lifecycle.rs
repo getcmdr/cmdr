@@ -84,6 +84,12 @@ pub(crate) fn handle_volume_mounted(volume_path: &str) {
 /// Public for tests so the handler logic can be exercised without posting
 /// real `NSWorkspace` notifications.
 pub(crate) fn handle_volume_unmounted(volume_path: &str) {
+    handle_volume_left(volume_path, None);
+}
+
+/// [`handle_volume_unmounted`], where `share` names the mapped share that left `volume_path`:
+/// another may be at that letter already (`VolumeManager::remove_root_where`).
+pub(super) fn handle_volume_left(volume_path: &str, share: Option<&cmdr_fs::volume::VolumeId>) {
     debug!("Volume unmounted: {}", LogPrivate::dir_path(volume_path));
 
     // Drop the gone mount from the volume that owned it. Look up by root rather
@@ -96,7 +102,12 @@ pub(crate) fn handle_volume_unmounted(volume_path: &str) {
     // the path alone, only a pane under that path moves, since the volume may still serve from
     // another root (#1492).
     let mut gone_id = None;
-    match manager.remove_root(crate::volumes::os_mount_path(volume_path)) {
+    let native = crate::volumes::os_mount_path(volume_path);
+    let removal = match share {
+        Some(share) => manager.remove_root_where(native, |id| id == share),
+        None => manager.remove_root(native),
+    };
+    match removal {
         RootRemoval::Unregistered { id, volume } => {
             gone_id = Some(id.to_string());
             // The last mount of this filesystem is gone, so the volume really is
@@ -148,6 +159,8 @@ pub(crate) fn handle_volume_unmounted(volume_path: &str) {
                 volume_path = LogPrivate::dir_path(volume_path),
             );
         }
+        // The share had let go of it already, and what the path derives now is another's.
+        RootRemoval::Unknown if share.is_some() => {}
         RootRemoval::Unknown => {
             // Nothing knew this root. Fall back to a path-derived ID, which is
             // only unambiguous for a local volume, and is what registration
@@ -156,6 +169,12 @@ pub(crate) fn handle_volume_unmounted(volume_path: &str) {
         }
     }
 
+    // The letter maps another share by now: only the panes on the one that left move.
+    if let Some(share) = share
+        && manager.find_by_root(native).is_some()
+    {
+        gone_id = Some(share.to_string());
+    }
     if let Some(app) = APP_HANDLE.get() {
         let payload = VolumeUnmounted {
             volume_path: volume_path.to_string(),

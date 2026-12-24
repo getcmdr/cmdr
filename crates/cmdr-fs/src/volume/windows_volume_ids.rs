@@ -365,6 +365,12 @@ pub fn is_letter_root(root: &str) -> bool {
     bytes.len() == 3 && bytes[0].is_ascii_alphabetic() && &bytes[1..] == b":/"
 }
 
+/// Whether the app root `root` is one a mapped share answers at: a drive letter's or a UNC root.
+/// No macOS or Linux mount is, by its text.
+pub fn is_mapped_share_root(root: &str) -> bool {
+    is_letter_root(root) || root.starts_with("//")
+}
+
 /// Whether two app roots name one place: drive letters and folder names fold case on
 /// Windows' filesystems, and a trailing `/` doesn't count.
 fn same_root(a: &str, b: &str) -> bool {

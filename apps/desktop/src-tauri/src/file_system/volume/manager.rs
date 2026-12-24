@@ -156,7 +156,7 @@ fn report_identity_conflict(id: &VolumeId, existing: &Arc<dyn Volume>, incoming:
     }
     log::log!(
         target: "cmdr_lib::file_system::volume",
-        identity_conflict_level(existing, incoming),
+        identity_conflict_level(id, existing, incoming),
         "Two different mount roots ({} and {}) claim volume ID {id}; {resolution}, so the two share per-volume state. Expected only for a cloned volume or a doubly-mounted filesystem.",
         LogPrivate::dir_path(existing),
         LogPrivate::dir_path(incoming),
@@ -170,8 +170,14 @@ fn report_identity_conflict(id: &VolumeId, existing: &Arc<dyn Volume>, incoming:
 /// `/System/Volumes/Update` and its `mnt1` snapshot mount during an OS update
 /// (seen 10 times in a week of dev logs, 2026-11-03). That's routine, so it logs at
 /// info. Two sibling roots stay a warning, since one of them could be a clone.
-fn identity_conflict_level(existing_root: &AppPath, incoming_root: &AppPath) -> log::Level {
-    if existing_root.starts_with(incoming_root) || incoming_root.starts_with(existing_root) {
+///
+/// So is a Windows share at a letter and at its UNC root, or at two letters: every mapping makes
+/// that pair, and the id names the share.
+fn identity_conflict_level(id: &VolumeId, existing_root: &AppPath, incoming_root: &AppPath) -> log::Level {
+    if mapped_letter::are_one_share(id, existing_root, incoming_root)
+        || existing_root.starts_with(incoming_root)
+        || incoming_root.starts_with(existing_root)
+    {
         log::Level::Info
     } else {
         log::Level::Warn

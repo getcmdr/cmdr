@@ -131,6 +131,8 @@ pub struct FakeVolumes {
     no_local_disk: AtomicBool,
     /// Set by [`Self::move_root`]: where each volume's recorded paths move now.
     root_moves: Mutex<HashMap<String, RootMove>>,
+    /// Set by [`Self::reach_share_at`]: a share's active root and its others.
+    share_roots: Mutex<HashMap<String, RootMove>>,
     /// Set by [`Self::set_ejecting`]: the volumes an eject is taking down.
     ejecting: Mutex<Vec<String>>,
     /// Told when [`Self::set_ejecting`] ends an eject.
@@ -165,6 +167,14 @@ impl FakeVolumes {
         self.root_moves
             .lock_ignore_poison()
             .insert(volume_id.to_string(), root_move);
+    }
+
+    /// From now on, the share `volume_id` is reached at every root in `roots`, as the app answers
+    /// for a Windows share at its drive letter and its UNC root.
+    pub fn reach_share_at(&self, volume_id: &str, roots: RootMove) {
+        self.share_roots
+            .lock_ignore_poison()
+            .insert(volume_id.to_string(), roots);
     }
 
     /// From now on, `volume_id` is (or, with `false`, isn't) being ejected. An
@@ -325,6 +335,10 @@ impl VolumeLookup for FakeVolumes {
 }
 
 impl OperationVolumes for FakeVolumes {
+    fn share_root_move(&self, volume_id: &str) -> Option<RootMove> {
+        self.share_roots.lock_ignore_poison().get(volume_id).cloned()
+    }
+
     fn resolve<'a>(&'a self, volume_id: &'a str, path: &'a AppPath) -> VolumeAnswer<'a, ResolvedVolume> {
         let resolved = match self.route_for(path, true) {
             Some((kind, volume)) => ResolvedVolume {

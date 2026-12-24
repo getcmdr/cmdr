@@ -33,6 +33,8 @@ use log::{error, info, warn};
 use tauri::AppHandle;
 
 use crate::ignore_poison::IgnorePoison;
+use cmdr_fs::volume::VolumeScheme;
+use cmdr_fs::volume::windows_volume_ids::WindowsDrive;
 
 /// What the window hands the worker.
 enum Job {
@@ -77,7 +79,8 @@ enum Job {
 /// an app root (`E:/`, `//server/share/`).
 trait Announce: Send + 'static {
     fn arrived(&self, root: &str);
-    fn left(&self, root: &str);
+    /// `drive` left its root, which another volume may hold already.
+    fn left(&self, drive: &WindowsDrive);
 }
 
 /// The app's announcer: the handlers macOS feeds too, so a drive arriving or leaving does here
@@ -90,8 +93,9 @@ impl Announce for Lifecycle {
         super::super::lifecycle::handle_volume_mounted(root);
     }
 
-    fn left(&self, root: &str) {
-        super::super::lifecycle::handle_volume_unmounted(root);
+    fn left(&self, drive: &WindowsDrive) {
+        let share = VolumeScheme::of(drive.id.as_str()) == VolumeScheme::Smb;
+        super::super::lifecycle::handle_volume_left(&drive.root, share.then_some(&drive.id));
     }
 }
 

@@ -129,10 +129,12 @@ only the index (fixes the cheapest store and leaves every store holding user int
 - **Names** read like Explorer's This PC (`build (D:)`, `D:` with no label, `media (\\server) (Z:)`); words around
   them are the frontend's. An empty optical drive or card reader lists nothing until media is in.
 - **A path that moved roots** (a stick back on another letter) follows its disk through `location/last_roots.rs`: the
-  tab restore and the undo planner rebase a recorded path onto the volume's live root.
+  tab restore and the undo planner rebase a recorded path onto the volume's live root. A share at a letter or UNC root
+  always does, however many it has: its id names the share (`file_system/volume/DETAILS.md` § "A mapped letter serves its
+  share").
   - **Decision/Why: only an id that is provably one disk rebases.** An id the registry ever saw at two roots at once
-    (`VolumeManager::has_shared_identity`: a `dd` clone, a double mount, a btrfs subvolume or bind mount, a mapped
-    share beside its UNC alias) is marked shared in `volume-roots.json` for good and never rebases: an undo then acts
+    (`VolumeManager::has_shared_identity`: a `dd` clone, a double mount, a btrfs subvolume or bind mount) is
+    marked shared in `volume-roots.json` for good and never rebases: an undo then acts
     on the stored path or refuses, as before the rebase existed. Without it, a clone plugged in alone could take the
     undo meant for its twin, since a block clone also carries the same size, mtime, and inode.
   - **Decision/Why: a restored tab waits for the startup sweep.** `live_volume_path` answers at once for a registered

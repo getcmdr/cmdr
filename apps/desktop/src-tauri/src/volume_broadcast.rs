@@ -187,7 +187,8 @@ pub struct VolumeUnmounted {
     /// The volume's id, set only when the volume itself is gone: every pane on it
     /// moves. `None` says only `volume_path` went, so only a pane under it moves:
     /// a promoted volume keeps serving from another mount, and a Windows share
-    /// whose mapped letter went keeps its UNC root (#1492).
+    /// whose mapped letter went keeps its UNC root (#1492). The one exception: another
+    /// share is at that letter by now, so the id of the one that left says whose panes move.
     ///
     /// ❗ The id is what the consumer acts on when set, because a "Forget server"
     /// takes the row out of the store and a path lookup would then find nothing.

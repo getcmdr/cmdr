@@ -11,7 +11,7 @@ use super::roots::{Registration, mount_root_from_os};
 use super::{Volume, VolumeManager};
 use crate::ignore_poison::RwLockIgnorePoison;
 use cmdr_fs::app_path::AppPath;
-use cmdr_fs::volume::windows_volume_ids::is_letter_root;
+use cmdr_fs::volume::windows_volume_ids::{is_letter_root, is_mapped_share_root};
 use cmdr_fs::volume::{VolumeId, VolumeScheme};
 use std::path::Path;
 use std::sync::Arc;
@@ -27,6 +27,13 @@ pub(super) fn letter_takes_over(id: &VolumeId, active: &AppPath, incoming: &AppP
     }
     // By the roots' text: a POSIX host's tests read a `//` root as a POSIX path.
     active.starts_with("//") || (is_letter_root(&active) && incoming.to_lowercase() < active.to_lowercase())
+}
+
+/// Whether both roots are ones Windows reaches the share `id` at.
+pub(super) fn are_one_share(id: &VolumeId, a: &AppPath, b: &AppPath) -> bool {
+    VolumeScheme::of(id.as_str()) == VolumeScheme::Smb
+        && is_mapped_share_root(&a.wire())
+        && is_mapped_share_root(&b.wire())
 }
 
 impl Registration {

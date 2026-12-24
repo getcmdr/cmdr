@@ -22,7 +22,8 @@ engine at the top of `setup()`; `listings()` hands it out.
 
 - `mod.rs`: `install`, `listings()`, the composer, the test engines. `backends.rs`: `AppListings`, the backends'
   `cmdr_fs` `ListingHost`. `events.rs`: `TauriListingEvents` and the wire structs.
-- One adapter per seam: `volumes.rs`, `index.rs`, `leases.rs`, `locale.rs`, `mounts.rs`. `tests/`: the app-side cells.
+- One adapter per seam: `volumes.rs`, `index.rs`, `leases.rs`, `locale.rs`, `mounts.rs`. `share_roots.rs`: a share shown at two
+  of its roots. `tests/`: the app-side cells.
 
 The adapters, the composer's order, the observer order, and the tests: `DETAILS.md`. Read it before any non-trivial work
 here: editing, planning, reorganizing, or advising.
