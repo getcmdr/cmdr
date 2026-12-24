@@ -3,6 +3,7 @@ package checks
 import (
 	"fmt"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -24,9 +25,8 @@ import (
 // scripts. Keyed by lane file.
 var laneExtraInputs = map[string][]string{
 	// `pnpm install --frozen-lockfile` before the checks.
-	"svelte-lane.yml": {"pnpm-lock.yaml", "pnpm-workspace.yaml", "package.json"},
-	// Plus the script that finds the released demo image the site builds and tests /demo/ with.
-	"website-lane.yml": {"pnpm-lock.yaml", "pnpm-workspace.yaml", "package.json", "scripts/released-demo.sh"},
+	"svelte-lane.yml":  {"pnpm-lock.yaml", "pnpm-workspace.yaml", "package.json"},
+	"website-lane.yml": {"pnpm-lock.yaml", "pnpm-workspace.yaml", "package.json"},
 	// `e2e-linux.sh` builds the app in Docker from the lockfiles and the E2E harness.
 	"e2e-linux-lane.yml": {"pnpm-lock.yaml", "pnpm-workspace.yaml", "package.json", "apps/desktop/test/e2e-linux/**"},
 }
@@ -62,14 +62,19 @@ var (
 	runnerFlagRe      = regexp.MustCompile(`(?:^|\s)(--[a-z][a-z-]*)`)
 	runnerFileRe      = regexp.MustCompile(`\./(scripts/check/[A-Za-z0-9_./-]+)`)
 	runnerPackageRe   = regexp.MustCompile(`\bgo (?:test|run|vet) (?:-\S+ )*\./([A-Za-z0-9_-]+)`)
-	laneScriptRe      = regexp.MustCompile(`\./(scripts/[A-Za-z0-9_./-]+\.sh)`)
+	laneScriptRe      = regexp.MustCompile(`([A-Za-z0-9_-][A-Za-z0-9_./-]*\.sh)\b`)
+	laneGoToolRe      = regexp.MustCompile(`\bgo -C (scripts/[A-Za-z0-9_/-]+) `)
 	runnerBuiltBinary = map[string]bool{"scripts/check/check": true, "scripts/check/check.exe": true}
 )
 
-// laneRunnerReads lists what a lane's steps read of the check runner outside its `--check` runs,
-// each with its reader: what a one-shot flag reaches, a script that lives with the runner, and a
-// runner package the lane tests by itself. It reads the lane file, the local actions it uses, and
-// the repo's scripts those call.
+// laneScriptDirs are where a lane's step finds a script it names: the repo root, and the
+// `working-directory` the E2E lanes call theirs from.
+var laneScriptDirs = []string{"", "apps/desktop"}
+
+// laneRunnerReads lists what a lane's steps read outside its `--check` runs, each with its reader:
+// every script they call, the scripts those call, a Go tool under `scripts/`, and of the check
+// runner what a one-shot flag reaches, a script that lives with it, and a package they run or test
+// by themselves. It reads the lane file, the local actions it uses, and those scripts.
 func laneRunnerReads(rootDir, lane string, sources *RunnerSourceIndex) (map[string]string, error) {
 	actions, err := localActionsUsed(rootDir, ".github/workflows/"+lane)
 	if err != nil {
@@ -95,24 +100,48 @@ func laneRunnerReads(rootDir, lane string, sources *RunnerSourceIndex) (map[stri
 			if strings.HasPrefix(strings.TrimSpace(line), "#") {
 				continue
 			}
-			if err := addRunnerReads(reads, file, line, sources); err != nil {
+			if err := addRunnerReads(rootDir, reads, file, line, sources); err != nil {
 				return nil, err
 			}
-			for _, m := range laneScriptRe.FindAllStringSubmatch(line, -1) {
-				if _, err := os.Stat(filepath.Join(rootDir, filepath.FromSlash(m[1]))); err == nil {
-					queue = append(queue, m[1])
-				}
+			for _, m := range laneGoToolRe.FindAllStringSubmatch(line, -1) {
+				reads[m[1]+"/**"] = "a step in " + file
+			}
+			for _, script := range scriptsNamed(rootDir, file, line) {
+				reads[script] = "a step in " + file
+				queue = append(queue, script)
 			}
 		}
 	}
 	return reads, nil
 }
 
+// scriptsNamed lists the repo's scripts one line of file names, as paths from the root: found from
+// one of `laneScriptDirs`, or beside the script that names it (`source "$SCRIPT_DIR/x.sh"`).
+func scriptsNamed(rootDir, file, line string) []string {
+	var out []string
+	for _, m := range laneScriptRe.FindAllStringSubmatch(line, -1) {
+		candidates := []string{path.Join(path.Dir(file), path.Base(m[1]))}
+		for _, dir := range laneScriptDirs {
+			candidates = append(candidates, path.Join(dir, m[1]))
+		}
+		for _, c := range candidates {
+			if info, err := os.Stat(filepath.Join(rootDir, filepath.FromSlash(c))); err == nil && !info.IsDir() {
+				out = append(out, c)
+			}
+		}
+	}
+	return out
+}
+
 // addRunnerReads records what one line of a lane's steps reads of the runner.
-func addRunnerReads(reads map[string]string, file, line string, sources *RunnerSourceIndex) error {
+func addRunnerReads(rootDir string, reads map[string]string, file, line string, sources *RunnerSourceIndex) error {
 	reader := "a step in " + file
 	for _, call := range runnerCallRe.FindAllStringSubmatch(line, -1) {
-		for _, m := range runnerFlagRe.FindAllStringSubmatch(call[1], -1) {
+		flags := runnerFlagRe.FindAllStringSubmatch(call[1], -1)
+		if len(flags) == 0 {
+			return fmt.Errorf("%s calls the check runner without a flag on the same line, so nobody can tell what it reads; put them on one line", file)
+		}
+		for _, m := range flags {
 			if m[1] == "--check" || m[1] == "--ci" {
 				continue
 			}
@@ -131,7 +160,18 @@ func addRunnerReads(reads map[string]string, file, line string, sources *RunnerS
 		}
 	}
 	for _, m := range runnerPackageRe.FindAllStringSubmatch(line, -1) {
-		reads["scripts/check/"+m[1]+"/**"] = reader
+		pkg := "scripts/check/" + m[1]
+		if _, err := os.Stat(filepath.Join(rootDir, filepath.FromSlash(pkg))); err != nil {
+			continue // another module's package
+		}
+		linked, err := runnerPackagesLinkedFrom(filepath.Join(rootDir, "scripts", "check"), m[1])
+		if err != nil {
+			return err
+		}
+		for _, p := range append(linked, m[1]) {
+			reads["scripts/check/"+p+"/**"] = reader
+		}
+		reads["scripts/check/go.mod"], reads["scripts/check/go.sum"] = reader, reader
 	}
 	return nil
 }

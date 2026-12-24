@@ -31,6 +31,10 @@ import (
 //     without any type information: a value can only exist if something in the
 //     closure names its type (a constructor's signature, a composite literal, a
 //     field), and once the type is in, its behavior travels with it.
+//   - A use of another runner package (`targetsweep.Run`) reaches that whole package
+//     and those it imports, and a string naming a data file beside the checks reaches
+//     the file. A name put together at run time stays out of sight, so its check
+//     lists it with `runnerDataInputs`.
 //
 // An `init()` is attributed to the package-level variables it assigns, so a check
 // that reads one of those variables reaches the init's file too. `initAssignedNames`
@@ -120,6 +124,13 @@ type runnerDecls struct {
 	imports map[string]bool
 	// refs memoizes the names a declaration node mentions.
 	refs map[ast.Node]map[string]bool
+	// packages maps an import name to the runner package it stands for, and dataFiles lists
+	// the files beside the checks that aren't Go or docs (allowlists, version tables). A
+	// declaration that mentions one refers to it by a `packageRef` or `dataRef` name.
+	packages  map[string]string
+	dataFiles []string
+	// reads maps such a name to the input patterns it stands for.
+	reads map[string][]string
 	// registryRuns holds the registry entries' `Run: …` fields, which the registry
 	// doesn't reach as data. Empty when some code handles a check's `Run` itself.
 	registryRuns map[ast.Node]bool
@@ -136,6 +147,9 @@ func analyzeRunnerSources(checksDir string) (map[string][]string, *runnerDecls, 
 
 	decls, err := collectRunnerDecls(parsed)
 	if err != nil {
+		return nil, nil, err
+	}
+	if err := decls.addPackagesAndDataFiles(checksDir); err != nil {
 		return nil, nil, err
 	}
 
@@ -197,6 +211,9 @@ func collectRunnerDecls(parsed map[string]*ast.File) (*runnerDecls, error) {
 		methods: map[string][]string{},
 		imports: map[string]bool{},
 		refs:    map[ast.Node]map[string]bool{},
+
+		packages: map[string]string{},
+		reads:    map[string][]string{},
 	}
 	add := func(name, file string, node ast.Node) {
 		if d.files[name] == nil {
@@ -215,6 +232,9 @@ func collectRunnerDecls(parsed map[string]*ast.File) (*runnerDecls, error) {
 				name = imp.Name.Name
 			}
 			d.imports[name] = true
+			if pkg, ours := strings.CutPrefix(strings.Trim(imp.Path.Value, `"`), runnerModulePrefix); ours {
+				d.packages[name] = pkg
+			}
 		}
 		for _, decl := range file.Decls {
 			isInit, err := d.index(decl, base, add)
@@ -244,6 +264,40 @@ func collectRunnerDecls(parsed map[string]*ast.File) (*runnerDecls, error) {
 		}
 	}
 	return d, nil
+}
+
+// Names a declaration can mention besides the package-level ones, each prefix followed by a
+// package of the runner or a data file. No Go identifier holds a colon.
+const (
+	packageRef = "package:"
+	dataRef    = "data:"
+)
+
+// addPackagesAndDataFiles gives the graph what the checks package reads outside its own Go
+// files: the runner's other packages, each with the ones it links, and the data files.
+func (d *runnerDecls) addPackagesAndDataFiles(checksDir string) error {
+	runnerDir := filepath.Dir(checksDir)
+	for _, pkg := range d.packages {
+		linked, err := runnerPackagesLinkedFrom(runnerDir, pkg)
+		if err != nil {
+			return err
+		}
+		d.reads[packageRef+pkg] = nil
+		for _, p := range append(linked, pkg) {
+			d.reads[packageRef+pkg] = append(d.reads[packageRef+pkg], "scripts/check/"+p+"/**")
+		}
+	}
+	entries, err := os.ReadDir(checksDir)
+	if err != nil {
+		return fmt.Errorf("reading %s: %w", checksDir, err)
+	}
+	for _, entry := range entries {
+		if name := entry.Name(); !entry.IsDir() && filepath.Ext(name) != ".go" && filepath.Ext(name) != ".md" {
+			d.dataFiles = append(d.dataFiles, name)
+			d.reads[dataRef+name] = []string{strings.Join(runnerChecksDirParts, "/") + "/" + name}
+		}
+	}
+	return nil
 }
 
 // index records one package-level declaration, and reports whether it was an
@@ -340,7 +394,8 @@ func (d *runnerDecls) referencedNames(node ast.Node) map[string]bool {
 			switch n := n.(type) {
 			case *ast.SelectorExpr:
 				if ident, ok := n.X.(*ast.Ident); ok && d.imports[ident.Name] {
-					return false // `pkg.Symbol`: another package's, not ours
+					out[packageRef+d.packages[ident.Name]] = true // no such package for an import that isn't the runner's
+					return false                                  // `pkg.Symbol`: another package's, not this one's
 				}
 				walk(n.X)
 				return false
@@ -355,6 +410,12 @@ func (d *runnerDecls) referencedNames(node ast.Node) map[string]bool {
 					walk(n.Value)
 					return false
 				}
+			case *ast.CallExpr:
+				if ident, ok := n.Fun.(*ast.Ident); ok && ident.Name == "runnerDataInputs" {
+					return false // declares a check's data file, which reads nothing
+				}
+			case *ast.BasicLit:
+				d.addDataFilesNamed(n.Value, out)
 			case *ast.Ident:
 				out[n.Name] = true
 			}
@@ -366,10 +427,21 @@ func (d *runnerDecls) referencedNames(node ast.Node) map[string]bool {
 	return out
 }
 
+// addDataFilesNamed adds every data file whose name a literal spells out.
+func (d *runnerDecls) addDataFilesNamed(literal string, out map[string]bool) {
+	for _, name := range d.dataFiles {
+		if strings.Contains(literal, name) {
+			out[dataRef+name] = true
+		}
+	}
+}
+
 // closure walks the reference graph from the given root names and returns the
-// repo-relative paths of every runner file it reaches, sorted.
+// repo-relative paths of every runner file it reaches, sorted; another package of the
+// runner is one `<dir>/**`.
 func (d *runnerDecls) closure(roots []string) []string {
-	files := map[string]bool{}
+	prefix := strings.Join(runnerChecksDirParts, "/")
+	reached := map[string]bool{}
 	seen := map[string]bool{}
 	queue := append([]string(nil), roots...)
 	for len(queue) > 0 {
@@ -380,7 +452,10 @@ func (d *runnerDecls) closure(roots []string) []string {
 		}
 		seen[name] = true
 		for file := range d.files[name] {
-			files[file] = true
+			reached[prefix+"/"+file] = true
+		}
+		for _, pattern := range d.reads[name] {
+			reached[pattern] = true
 		}
 		queue = append(queue, d.methods[name]...) // a type carries its behavior
 		for _, node := range d.nodes[name] {
@@ -391,10 +466,9 @@ func (d *runnerDecls) closure(roots []string) []string {
 			}
 		}
 	}
-	prefix := strings.Join(runnerChecksDirParts, "/")
-	out := make([]string, 0, len(files))
-	for file := range files {
-		out = append(out, prefix+"/"+file)
+	out := make([]string, 0, len(reached))
+	for path := range reached {
+		out = append(out, path)
 	}
 	sort.Strings(out)
 	return out
@@ -499,4 +573,50 @@ func handlesACheckRun(parsed map[string]*ast.File) bool {
 		})
 	}
 	return found
+}
+
+// runnerModulePrefix is what an import of one of the runner's own packages starts with.
+const runnerModulePrefix = "cmdr/scripts/check/"
+
+// runnerPackagesLinkedFrom lists the runner's own packages that the non-test sources of package
+// directory `from` (below runnerDir) import, directly or through one another, sorted. It stops at
+// `checks`, which is attributed file by file. Build constraints are ignored, as in
+// `parseRunnerFiles`.
+func runnerPackagesLinkedFrom(runnerDir, from string) ([]string, error) {
+	linked := map[string]bool{}
+	queue := []string{from}
+	for len(queue) > 0 {
+		dir := filepath.Join(runnerDir, filepath.FromSlash(queue[0]))
+		queue = queue[1:]
+		entries, err := os.ReadDir(dir)
+		if err != nil {
+			return nil, fmt.Errorf("reading %s: %w", dir, err)
+		}
+		for _, entry := range entries {
+			name := entry.Name()
+			if entry.IsDir() || !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") {
+				continue
+			}
+			file, err := parser.ParseFile(token.NewFileSet(), filepath.Join(dir, name), nil, parser.ImportsOnly)
+			if err != nil {
+				return nil, fmt.Errorf("parsing the imports of %s: %w", name, err)
+			}
+			for _, imp := range file.Imports {
+				pkg, ours := strings.CutPrefix(strings.Trim(imp.Path.Value, `"`), runnerModulePrefix)
+				if !ours || linked[pkg] {
+					continue
+				}
+				linked[pkg] = true
+				if pkg != "checks" {
+					queue = append(queue, pkg)
+				}
+			}
+		}
+	}
+	out := make([]string, 0, len(linked))
+	for pkg := range linked {
+		out = append(out, pkg)
+	}
+	sort.Strings(out)
+	return out, nil
 }

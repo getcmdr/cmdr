@@ -14,16 +14,6 @@ import (
 // saw. This holds that list to what each lane reads, worked out here from the registry and the
 // runner's sources, file by file over the real tree.
 
-// laneMarkerExtraReads is what a lane reads of the runner through its own scripts, too deep for
-// `laneRunnerReads` to follow.
-var laneMarkerExtraReads = map[string][]string{
-	// `e2e-linux-fixtures.sh` leases the fixture stacks with `go run ./stack-lease`.
-	"e2e-linux-lane.yml": {
-		"scripts/check/go.mod", "scripts/check/go.sum",
-		"scripts/check/stack-lease/**", "scripts/check/stacklease/**", "scripts/check/filelock/**",
-	},
-}
-
 func TestLaneMarkersHashEverythingTheirLanesRead(t *testing.T) {
 	root := repoRootForTest(t)
 	data, err := CollectRepoFingerprintData(root)
@@ -70,10 +60,7 @@ func TestLaneMarkersHashEverythingTheirLanesRead(t *testing.T) {
 // steps' own use of the runner, and what it reads outside the runner.
 func laneReads(t *testing.T, root, lane string, data *RepoFingerprintData) map[string][]string {
 	t.Helper()
-	reads := map[string][]string{
-		"the lane's own steps":   laneExtraInputs[lane],
-		"the lane's own scripts": laneMarkerExtraReads[lane],
-	}
+	reads := map[string][]string{"the lane's own steps": laneExtraInputs[lane]}
 	ids, err := laneFileCheckIDs(root, lane)
 	if err != nil {
 		t.Fatal(err)
@@ -95,10 +82,11 @@ func laneReads(t *testing.T, root, lane string, data *RepoFingerprintData) map[s
 	return reads
 }
 
-// isRunnerTestFile is a Go test of the check runner. The build a lane runs leaves these out, so
-// they count only in a package the lane tests by itself (`readsRunnerTests`).
+// isRunnerTestFile is a Go test of the check runner, or of another tool under `scripts/`. The build
+// a lane runs leaves these out, so they count only in a package the lane tests by itself
+// (`readsRunnerTests`).
 func isRunnerTestFile(path string) bool {
-	return strings.HasPrefix(path, "scripts/check/") && strings.HasSuffix(path, "_test.go")
+	return strings.HasPrefix(path, "scripts/") && strings.HasSuffix(path, "_test.go")
 }
 
 // readsRunnerTests narrows a reader's patterns to the whole runner packages among them.
@@ -217,10 +205,13 @@ func TestLaneRunnerReads(t *testing.T) {
 		}
 	}
 	reads := map[string]string{}
-	if err := addRunnerReads(reads, "x.yml", "run: ./scripts/check/check --check a --ci", sources); err != nil || len(reads) != 0 {
+	if err := addRunnerReads(root, reads, "x.yml", "run: ./scripts/check/check --check a --ci", sources); err != nil || len(reads) != 0 {
 		t.Errorf("a plain check run reads nothing here, got %v, %v", reads, err)
 	}
-	if err := addRunnerReads(reads, "x.yml", "run: ./scripts/check/check --print-something-new", sources); err == nil {
+	if err := addRunnerReads(root, reads, "x.yml", "run: ./scripts/check/check --print-something-new", sources); err == nil {
 		t.Error("a flag nobody mapped to what it reads went through")
+	}
+	if err := addRunnerReads(root, reads, "x.yml", `          ./scripts/check/check \`, sources); err == nil {
+		t.Error("a runner call that names its check on another line, where nothing reads it, went through")
 	}
 }

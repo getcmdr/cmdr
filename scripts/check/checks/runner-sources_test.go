@@ -153,6 +153,29 @@ func TestGlobalInputsCoverWhatNoCheckCanReach(t *testing.T) {
 	}
 }
 
+// TestGlobalInputsCoverEveryPackageTheExecutorLinks asks the same of the runner's helper
+// packages: whatever package `main` links runs in every lane (`targetprune` clears `target/`
+// before a lane compiles), so an edit there has to start every lane.
+func TestGlobalInputsCoverEveryPackageTheExecutorLinks(t *testing.T) {
+	runnerDir := filepath.Dir(checksDirForTest(t))
+	linked, err := runnerPackagesLinkedFrom(runnerDir, ".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(linked) == 0 {
+		t.Fatalf("package `main` in %s imports none of the runner's packages; the scan is broken, not the tree", runnerDir)
+	}
+	for _, pkg := range linked {
+		if pkg == "checks" {
+			continue // attributed file by file: the tests above and below
+		}
+		if !matchesAny("scripts/check/"+pkg+"/x.go", GlobalInputs) {
+			t.Errorf("the runner links `%s`, which isn't in `GlobalInputs`: an edit there changes how every lane runs and starts none. "+
+				"Add `scripts/check/%s/**` to `GlobalInputs` and to ci.yml's `check-runner` filter.", pkg, pkg)
+		}
+	}
+}
+
 // TestRunnerCoreCoversWhatTheExecutorReaches is the other half of the same
 // question, for the half the analysis structurally cannot see: package `main`
 // imports `checks`, never the other way round, so nothing a check's `Run` reaches
@@ -296,9 +319,10 @@ func TestAllowlistFilesAreFingerprintedByTheirCheck(t *testing.T) {
 		}
 		watched := false
 		for i := range AllChecks {
-			if matchesAny(path, data.PatternsFor(&AllChecks[i])) {
-				watched = true
-				break
+			for _, pattern := range data.PatternsFor(&AllChecks[i]) {
+				// A pattern over the whole tree says nothing about who reads this file.
+				own := !matchesAny("scripts/check/checks/a-file-no-check-names.json", []string{pattern})
+				watched = watched || own && matchesAny(path, []string{pattern})
 			}
 		}
 		if !watched {
@@ -332,7 +356,8 @@ func allowlistsNamedBy(t *testing.T, root, checkFile string) []string {
 	return out
 }
 
-// allowlistFilesOnDisk lists the allowlists and baselines living beside the checks.
+// allowlistFilesOnDisk lists the allowlists, baselines, and other data files living beside the
+// checks, whatever they're called.
 func allowlistFilesOnDisk(t *testing.T, checksDir string) []string {
 	t.Helper()
 	entries, err := os.ReadDir(checksDir)
@@ -341,7 +366,7 @@ func allowlistFilesOnDisk(t *testing.T, checksDir string) []string {
 	}
 	var out []string
 	for _, entry := range entries {
-		if !entry.IsDir() && allowlistFileRE.MatchString(entry.Name()) {
+		if ext := filepath.Ext(entry.Name()); !entry.IsDir() && ext != ".go" && ext != ".md" {
 			out = append(out, strings.Join(runnerChecksDirParts, "/")+"/"+entry.Name())
 		}
 	}
@@ -471,6 +496,51 @@ func TestRegistryReadersReachTheRegistryNotEveryCheck(t *testing.T) {
 		if got := LoadRunnerSources(runnerFixture(t, files)).For("reader"); !contains(got, "scripts/check/checks/b.go") {
 			t.Errorf("a check that %s must reach every check's file, got %v", name, got)
 		}
+	}
+}
+
+// A check reads more of the runner than Go files in its own package: another package of the
+// runner, one that package imports, and a data file beside the checks, by whatever name it's
+// called. All of it counts as what the check reaches, and only for the check that reaches it.
+func TestRunnerSourcesReachPackagesAndDataFiles(t *testing.T) {
+	root := runnerFixture(t, map[string]string{
+		"registry.go": "package checks\n\nvar AllChecks = []CheckDefinition{{ID: \"a\", Run: RunA}, " +
+			"{ID: \"b\", Inputs: runnerDataInputs(\"b-table.json\"), Run: RunB}, {ID: \"registry-reader\", Run: RunReader}}\n",
+		"a.go":         "package checks\n\nimport \"cmdr/scripts/check/sweep\"\n\nfunc RunA() { sweep.Go(); read(aTable) }\n",
+		"a-names.go":   "package checks\n\nconst aTable = \"scripts/check/checks/a-table.json\"\n",
+		"b.go":         "package checks\n\nfunc RunB() {}\n",
+		"reader.go":    "package checks\n\nfunc RunReader() { _ = AllChecks }\n",
+		"a-table.json": "{}",
+		"b-table.json": "{}",
+	})
+	for pkg, body := range map[string]string{
+		"sweep": "package sweep\n\nimport \"cmdr/scripts/check/lock\"\n\nfunc Go() { lock.Take() }\n",
+		"lock":  "package lock\n\nfunc Take() {}\n",
+	} {
+		dir := filepath.Join(root, "scripts", "check", pkg)
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, pkg+".go"), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	idx := LoadRunnerSources(root)
+	if idx.Err != nil {
+		t.Fatal(idx.Err)
+	}
+	own := []string{"scripts/check/checks/a-table.json", "scripts/check/lock/**", "scripts/check/sweep/**"}
+	for _, want := range own {
+		if !contains(idx.For("a"), want) {
+			t.Errorf("a reaches %v, and not %s, which it reads", idx.For("a"), want)
+		}
+		if contains(idx.For("b"), want) {
+			t.Errorf("b reaches %s, which only a reads", want)
+		}
+	}
+	// Naming a data file in a check's `Inputs` isn't reading it.
+	if got := idx.For("registry-reader"); contains(got, "scripts/check/checks/b-table.json") {
+		t.Errorf("the registry reader reaches %v; it only sees that b declares the table", got)
 	}
 }
 

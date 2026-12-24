@@ -201,9 +201,9 @@ server.
    and its three slow hygiene checks. Deliberate narrowings sit in `ciFilterNarrowedInputs` (one pattern) and
    `ciFilterNarrowedChecks` (`scripts-go-tests`, whose tests read the whole tree) with a reason.
 8. Every path-filtered lane's filters (all that its caller reads, which is exactly what its lane marker hashes) cover
-   the fingerprint of every `--check` its lane file runs, what its steps read of the runner beside those (a `--print-*`
-   flag, a script, a package it tests: `laneRunnerReads`, which refuses a flag it doesn't know), and what the lane runs
-   outside the runner (`pnpm install`, `e2e-linux.sh`: `laneExtraInputs`), in
+   the fingerprint of every `--check` its lane file runs, what its steps read beside those (each script they call and
+   the scripts that calls, a Go tool under `scripts/`, a runner flag or package: `laneRunnerReads`, which refuses a
+   runner flag it doesn't know), and what no step names (`pnpm install`'s files: `laneExtraInputs`), in
    `scripts/check/checks/ci-lane-check-inputs.go`. Without it a lane skipped on a change to a file only its checks read,
    and a lane marker vouched for a tree whose `clippy.toml`, `deny.toml`, or `knip.json` it never saw (the CI gate
    review of 2026-11-05, F1). Narrowings would go in `laneCheckNarrowedInputs`, which is empty: each one is a place a

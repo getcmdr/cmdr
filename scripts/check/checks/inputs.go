@@ -67,10 +67,12 @@ var agentDocExclusions = []string{
 //     `fixture-stacks.go`, `smb_ports.go`, `sftp_ports.go`, `webdav_ports.go`,
 //     `s3_ports.go`, and `nfs_ports.go` are the fixture vocabulary and the port
 //     env the orchestrator applies before any lane runs.
-//   - `go.mod` / `go.sum` and `check.sh` build and start the runner itself, and
-//     `filelock/` is the lock the stats logs and the stack leases hold.
+//   - `go.mod` / `go.sum` and `check.sh` build and start the runner itself,
+//     `filelock/` is the lock the stats logs and the stack leases hold, and
+//     `targetprune/` clears `target/` before a lane compiles.
 //
-// `TestGlobalInputsCoverWhatNoCheckCanReach` and
+// `TestGlobalInputsCoverWhatNoCheckCanReach`,
+// `TestGlobalInputsCoverEveryPackageTheExecutorLinks`, and
 // `TestRunnerCoreCoversWhatTheExecutorReaches` prove nothing else in the runner
 // tree is left unattributed, in both directions.
 var GlobalInputs = []string{
@@ -83,6 +85,7 @@ var GlobalInputs = []string{
 	"scripts/check/stacklease/**",
 	"scripts/check/filelock/**",
 	"scripts/check/cpubudget/**",
+	"scripts/check/targetprune/**",
 	"scripts/check/checks/cache.go",
 	"scripts/check/checks/common.go",
 	"scripts/check/checks/procgroup_*.go",
@@ -625,17 +628,19 @@ var workflowsInputs = []string{
 }
 
 // ciCoverageInputs adds what `ci-coverage` reads beside the workflows: the local
-// actions the lanes use, and every check's source, which it parses to know what each
-// check reaches (`LoadRunnerSources`).
-var ciCoverageInputs = inputs(workflowsInputs, []string{".github/actions/**", "scripts/check/checks/*.go"})
+// actions the lanes use, the scripts their steps call, and the runner's sources, which
+// it parses to know what each check reaches (`LoadRunnerSources`).
+var ciCoverageInputs = inputs(workflowsInputs, []string{
+	".github/actions/**", "scripts/**/*.sh", "apps/desktop/scripts/*.sh", "scripts/check/**/*.go",
+})
 
 // runnerDataInputs names data files that live beside the check implementations:
 // the JSON allowlists and baselines a warn-only scanner reads on every run.
-// `runner-sources.go` attributes the runner's SOURCE to the checks that reach it,
-// but a data file is read through a path built at runtime, so the check that owns
-// one names it here. `TestAllowlistFilesAreFingerprintedByTheirCheck` fails on an
-// allowlist whose check doesn't fingerprint it (a hand-edited entry would
-// cache-skip the check that enforces it) and on one nothing watches at all.
+// `runner-sources.go` attributes a data file to the checks whose code spells out its
+// name; a check that puts the name together at run time names the file here.
+// `TestAllowlistFilesAreFingerprintedByTheirCheck` fails on one whose check doesn't
+// fingerprint it (a hand-edited entry would cache-skip the check that enforces it)
+// and on one nothing watches at all.
 func runnerDataInputs(names ...string) []string {
 	out := make([]string, 0, len(names))
 	for _, name := range names {

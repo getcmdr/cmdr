@@ -730,17 +730,19 @@ The runner is an input to every check it runs, but not all of it is an input to 
 **The core (`GlobalInputs`, in `inputs.go`)** is what no analysis can attribute, so every check carries it:
 `scripts/check/*.go` (package `main`: the executor, the cache plan, the status line, the stats logs, the Docker
 orchestrator), `registry.go`, `inputs.go`, `fingerprint.go`, `cache.go`, `runner-sources.go`, `common.go`,
-`test-log.go`, `fixture-stacks.go`, `smb_ports.go`, `sftp_ports.go`, plus `go.mod`, `go.sum`, `scripts/check.sh`, and
-`.mise.toml`. Package `main` imports `checks` and never the reverse, so nothing a check reaches can reveal that the
-EXECUTOR uses a symbol; `TestRunnerCoreCoversWhatTheExecutorReaches` walks package `main`'s `checks.X` references and
-fails when one resolves to a non-core file. A few names are exempt with a reason at the declaration site:
-`NightlyToolchain` (`--print-nightly`), `CargoModulesVersion` (`--print-cargo-modules-version`), `EnsureCargoNextest`
-(`--install-nextest`), `CargoFuzzVersion` (`--print-cargo-fuzz-version`), `ComputeRustTestScope`
-(`--print-rust-test-scope`), `DesktopTestBinary` (`--print-desktop-test-binary`), `RenderAppModuleMap` (`--module-map`),
-and `BuildDocGraph` / `DocGraph` (the `--docs-graph` renderer), none of which runs during a check.
+`test-log.go`, `fixture-stacks.go`, `smb_ports.go`, `sftp_ports.go`, the helper packages package `main` links
+(`stacklease/`, `filelock/`, `cpubudget/`, `targetprune/`; `TestGlobalInputsCoverEveryPackageTheExecutorLinks`), plus
+`go.mod`, `go.sum`, `scripts/check.sh`, and `.mise.toml`. Package `main` imports `checks` and never the reverse, so
+nothing a check reaches can reveal that the EXECUTOR uses a symbol; `TestRunnerCoreCoversWhatTheExecutorReaches` walks
+package `main`'s `checks.X` references and fails when one resolves to a non-core file. A few names are exempt with a
+reason at the declaration site: `NightlyToolchain` (`--print-nightly`), `CargoModulesVersion`
+(`--print-cargo-modules-version`), `EnsureCargoNextest` (`--install-nextest`), `CargoFuzzVersion`
+(`--print-cargo-fuzz-version`), `ComputeRustTestScope` (`--print-rust-test-scope`), `DesktopTestBinary`
+(`--print-desktop-test-binary`), `RenderAppModuleMap` (`--module-map`), and `BuildDocGraph` / `DocGraph` (the
+`--docs-graph` renderer), none of which runs during a check.
 
 **The per-check half (`runner-sources.go`)** is derived from the AST at plan time, because the whole runner is ONE Go
-package and package-level analysis buys nothing. Two rules, no type information:
+package and package-level analysis buys nothing. Three rules, no type information:
 
 - A declaration reaches every package-level NAME it mentions as an identifier. Selector names (`x.Foo`) are deliberately
   not resolved by name: half the package has a `String` method, and matching on the method name alone made every check
@@ -749,6 +751,9 @@ package and package-level analysis buys nothing. Two rules, no type information:
   value can only exist if something in the closure names its type, and its behavior then travels with it. Not
   theoretical: `invariant-density` reaches `docs-dead-links.go` ONLY through a method, and drops it the moment that rule
   is removed.
+- Using another package of the runner (`targetsweep.Run`) reaches that package and those it imports, and a string that
+  spells out the name of a data file beside the checks reaches the file. Listing one in `runnerDataInputs` isn't reading
+  it, so a check that reads the registry doesn't reach every allowlist.
 
 An `init()` is attributed to the package-level variables it assigns, so a check reading one of those reaches the init's
 file. The registry is data to a check that reads it (`ci-coverage`, `workspace-member-coverage`): `AllChecks` reaches
@@ -776,9 +781,9 @@ worktree).
 
 Two things live outside what any source analysis here can reach, so the check that uses one names it in `Inputs`:
 
-- The allowlists and baselines beside the checks are DATA, read through a path built at runtime. The eight checks that
-  own one name it through `runnerDataInputs`, and `TestAllowlistFilesAreFingerprintedByTheirCheck` fails both on an
-  allowlist its check doesn't fingerprint and on one nothing watches at all.
+- A data file beside the checks whose name is put together at run time (`jscpd.go`'s allowlists). Its check names it
+  through `runnerDataInputs`, and `TestAllowlistFilesAreFingerprintedByTheirCheck` fails on any data file there that no
+  check watches by itself.
 - One check (`desktop-svelte-a11y-contrast`) shells out to a helper program BESIDE the runner
   (`scripts/check-a11y-contrast`), whose rules are in a different Go module (`css-unused` and `btn-restyle` run
   in-process inside `scripts/check/checks/`). `siblingToolInputs` names that dir, and

@@ -1547,10 +1547,10 @@ var AllChecks = []CheckDefinition{
 		// No workflow runs it, so what usually makes a bundle jump brings it back: a
 		// dependency or the build config. Growth from our own sources shows then too.
 		OffBranchRuns: "warn-only; runs when the frontend's dependencies or build config change",
-		BranchSubject: []string{
+		BranchSubject: inputs([]string{
 			"pnpm-lock.yaml", "apps/desktop/package.json", "apps/desktop/vite.config.js",
-			"scripts/check/checks/desktop-bundle-size.go", "scripts/check/checks/desktop-bundle-size-baseline.json",
-		},
+			"scripts/check/checks/desktop-bundle-size.go",
+		}, runnerDataInputs("desktop-bundle-size-baseline.json")),
 		Inputs: inputs(svelteInputs, runnerDataInputs("desktop-bundle-size-baseline.json")),
 		Run:    RunDesktopBundleSize,
 	},
