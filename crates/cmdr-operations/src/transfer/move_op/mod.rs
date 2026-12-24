@@ -797,6 +797,10 @@ mod move_ledger_tests;
 #[cfg(test)]
 #[path = "batch_landing_tests.rs"]
 mod batch_landing_tests;
+/// A batch's own items by another spelling, on the disk the tests run on.
+#[cfg(test)]
+#[path = "own_landing_spelling_tests.rs"]
+mod own_landing_spelling_tests;
 /// One data-safety invariant swept across both engines and every resolution.
 #[cfg(test)]
 #[path = "safety_matrix_tests.rs"]
