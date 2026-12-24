@@ -71,6 +71,7 @@ use super::conflict::{ResolvedConflict, resolve_volume_conflict};
 use super::cut_off_rename::rename_riding_out_drops;
 use super::displaced_destination::{DisplacedDestination, displace_destination};
 use super::listed_name::{ListedName, listed_path};
+use super::naming::take_back_reservation;
 use super::preflight::entry_kind_through_outages;
 use super::strategy::Replaces;
 use super::transfer_error::{FailedAt, PathRole, PathedVolumeError, failed_path_text, map_volume_error};
@@ -126,7 +127,13 @@ enum MergeChildResolution {
     /// The resolver said Proceed. `replace` names the file a file→file
     /// Overwrite replaces (set it aside, then rename onto its name): a
     /// safe-replace's `orig`, or `write_path` itself for an in-place one.
-    Proceed { write_path: AppPathBuf, replace: Replaces },
+    /// `reserved_placeholder` says a `Rename` pick holds the name with a
+    /// zero-byte file of ours (`naming.rs::ClaimedName`).
+    Proceed {
+        write_path: AppPathBuf,
+        replace: Replaces,
+        reserved_placeholder: bool,
+    },
 }
 
 /// Recursively merges `source_dir` into the existing `dest_dir` on the same
@@ -515,15 +522,13 @@ async fn resolve_child(
         Some(ResolvedConflict {
             write_path,
             replaces,
-            // A same-volume move clears whatever sits at the resolved name below
-            // (its rename can't replace), so the reservation needs no separate
-            // answer here.
-            reserved_placeholder: _,
+            reserved_placeholder,
             displaced,
         }) => Ok((
             MergeChildResolution::Proceed {
                 write_path,
                 replace: replaces,
+                reserved_placeholder,
             },
             displaced,
         )),
@@ -550,11 +555,15 @@ async fn apply_child_decision(
     note_both_halves: &NoteBothHalves<'_>,
 ) -> Result<Option<MergeInto>, WriteOperationError> {
     // The resolved name, and the file this write replaces there, if any.
-    let (write_path, replace) = match decision {
+    let (write_path, replace, reserved_placeholder) = match decision {
         MergeChildResolution::Skip => return Ok(None),
-        MergeChildResolution::Proceed { write_path, replace } => {
+        MergeChildResolution::Proceed {
+            write_path,
+            replace,
+            reserved_placeholder,
+        } => {
             let replace = replace.replaced_file(&write_path);
-            (write_path, replace)
+            (write_path, replace, reserved_placeholder)
         }
     };
     if merges_as_a_directory(entry) {
@@ -562,17 +571,10 @@ async fn apply_child_decision(
         // Overwrite/Rename (dir source vs a same-named dest FILE). The resolver
         // already cleared/relocated the dest entry. If `write_path` is now a
         // same-named dest directory (shouldn't happen — dir-vs-dir recurses
-        // earlier), merge into it; otherwise rename the subtree across, clearing
-        // a reserved placeholder FILE first (a directory can't `rename` over a
-        // file).
-        // ❌ Never `.unwrap_or(false)` here. A guessed `false` falls through to
-        // the `exists()` + `delete` below, so an unanswerable stat on a real
-        // destination DIRECTORY reaches a delete on the user's folder. "It isn't
-        // there" is an answer and stays one; anything else fails the item.
-        // (The resolver above now propagates the same probe, so an unanswerable
-        // dest usually fails before reaching here. This is the transient-fault
-        // residue, and defense in depth on the last destructive branch of the
-        // family.)
+        // earlier), merge into it; otherwise rename the subtree across. A folder's
+        // pick reserves nothing, so there's never a placeholder to clear first.
+        // ❌ Never `.unwrap_or(false)` here: a guessed `false` skips the merge.
+        // "It isn't there" is an answer and stays one; anything else fails the item.
         //
         // `entry_kind`, ❌ never `is_directory`: a LINK that took the name since
         // the resolver freed it is not a directory to merge into, and a
@@ -593,20 +595,14 @@ async fn apply_child_decision(
         }
         // Replacing a dest FILE with this dir subtree destroys it: an overwrite.
         // ❗ It goes ASIDE, never straight to a delete — the rename that replaces
-        // it is a separate call the backend can refuse. The resolver has usually
-        // done that already; anything that appeared at the name since goes the
-        // same way.
-        let displaced = match aside {
-            Some(aside) => Some(aside),
-            None => displace_destination(ctx.state, ctx.volume, &write_path, false)
-                .await
-                .map_err(|e| e.into_write_error())?,
-        };
-        if displaced.is_some() {
+        // it is a separate call the backend can refuse. The resolver has done that
+        // already, for the one entry the person answered about; anything that
+        // appeared at the name since is somebody's, and the rename refuses it.
+        if aside.is_some() {
             ctx.overwrote.store(true, std::sync::atomic::Ordering::Relaxed);
         }
         note_both_halves(child_source, &write_path);
-        return rename_replacing(ctx, child_source, &write_path, displaced)
+        return rename_replacing(ctx, child_source, &write_path, aside)
             .await
             .map(|()| None);
     }
@@ -643,19 +639,12 @@ async fn apply_child_decision(
         // Rename / fresh: `write_path` is the resolved (unique) name. On a
         // local-FS dest the resolver RESERVED it with an O_CREAT|O_EXCL
         // placeholder (the TOCTOU guard the streaming writer would truncate),
-        // so `rename(force=false)` would collide with our own placeholder.
-        // Clear it first; the name stays reserved logically and the rename lands
-        // the source there. A plain delete is right here and only here: that
-        // zero-byte file is OURS, not the user's. On non-local dests no
-        // placeholder exists and the delete is a benign `NotFound`.
+        // which `rename(force=false)` would refuse, so it goes first. ❗ Only that
+        // placeholder, and only while it's still EMPTY: whatever else stands at
+        // the name is somebody's file, and the rename refuses it.
         None => {
-            // Ours to clear, so no longer the post-loop's to take back.
-            ctx.state.claimed_names.release_placeholder(&write_path);
-            if ctx.volume.exists(&write_path).await {
-                match ctx.volume.delete(&write_path).await {
-                    Ok(()) | Err(VolumeError::NotFound(_)) => {}
-                    Err(e) => return Err(map_rename_error(&write_path, e)),
-                }
+            if reserved_placeholder {
+                take_back_reservation(ctx.volume, &write_path, &ctx.state.claimed_names).await;
             }
             (write_path, None)
         }

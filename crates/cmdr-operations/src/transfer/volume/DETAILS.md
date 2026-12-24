@@ -1397,8 +1397,9 @@ the temp; on a failure INSIDE it the original goes back to its name, and only wh
   `.cmdr-tmp-` only), so an aside nothing could put back survives for the user. When the put-back refuses too — the same
   dead link — `../recovered_name.rs::rescue_out_of_temp_space` gives it a ` (recovered)` name and the failure carries
   that path as a typed `WriteOperationError::OriginalsKeptAside`. The one delete that stays a delete is the
-  `Rename`-policy branch clearing its own `O_EXCL` placeholder: that zero-byte file is ours, not the user's. Pinned by
-  `move_same_overwrite_tests.rs`.
+  `Rename`-policy branch taking back its own `O_EXCL` placeholder (`naming.rs::take_back_reservation`, only while it's
+  empty): that zero-byte file is ours, not the user's. Pinned by `move_same_overwrite_tests.rs` and
+  `rename_merge_tests.rs::a_merged_move_clears_nothing_at_a_name_it_never_found_free`.
 - **An aside's rename waits out a dropped share, and its record outlives the error** (`displace_destination`, shared by
   every site above and by a fresh compress's displaced publish). The `VolumeAside` record is on disk before the rename
   goes out. A rename the transport cut off may have been performed, so the share is waited for (the copy's wait,

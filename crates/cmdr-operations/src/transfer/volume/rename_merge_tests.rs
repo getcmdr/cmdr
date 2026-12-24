@@ -715,3 +715,48 @@ async fn an_agents_same_volume_move_skips_a_folder_that_meets_a_folder_and_stays
         }
     ));
 }
+
+/// ❗ "Keep both" inside a merge renames onto a name the namer found free, and clears nothing there
+/// but an empty file of its own: with a longer series than the namer walks, the move stops and every
+/// file stays.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_merged_move_clears_nothing_at_a_name_it_never_found_free() {
+    for folder in [false, true] {
+        let engine = TestOperations::new();
+        let (volume, dir) = local_volume();
+        let root = dir.path();
+        write_file(root, if folder { "src/album/a/in.txt" } else { "src/album/a" }, b"SRC");
+        write_file(root, "dst/album/a", b"DEST-0");
+        for n in 1..=1100 {
+            write_file(root, &format!("dst/album/a ({n})"), format!("DEST-{n}").as_bytes());
+        }
+
+        let state = make_state(&engine);
+        let config = VolumeCopyConfig {
+            conflict_resolution: ConflictResolution::Rename,
+            progress_interval_ms: 0,
+            ..VolumeCopyConfig::default()
+        };
+        let result = move_within_same_volume_with_progress(
+            Arc::new(CollectorEventSink::new()),
+            "op-merge-series",
+            &state,
+            Arc::clone(&volume),
+            &crate::testing::app_paths_of(&[root.join("src/album")]),
+            &crate::testing::app_path_of(&root.join("dst")),
+            &config,
+        )
+        .await;
+
+        assert!(
+            matches!(result, Err(WriteOperationError::DestinationExists { .. })),
+            "folder: {folder}, got {result:?}"
+        );
+        assert_eq!(read(root, "dst/album/a"), b"DEST-0", "folder: {folder}");
+        for n in 1..=1100 {
+            let kept = read(root, &format!("dst/album/a ({n})"));
+            assert_eq!(kept, format!("DEST-{n}").as_bytes(), "folder: {folder}");
+        }
+        assert!(exists(root, "src/album/a"), "folder: {folder}, what didn't land stays");
+    }
+}

@@ -615,9 +615,9 @@ landed write releases it (every landing in `stream_pipe_file`: the server-side c
 settles; the sequential data pass's commit), and the copy and cross-volume move post-loops take back whatever is left,
 whatever the ending (`naming.rs::take_back_unfilled_reservations`, same empty-only rule). ❗ A write path that can land
 on a reserved name owes the release: an EMPTY source that landed looks exactly like the placeholder, and on a move it is
-the only copy. A same-volume move clears its own placeholder before renaming onto the name and releases it there; it
-runs no sweep. Pinned by `volume/merge_placeholder_tests.rs` (including
-`an_empty_file_that_lands_on_its_reservation_is_kept`) and
+the only copy. A same-volume move takes its own placeholder back before renaming onto the name, under the same
+empty-only rule, and ❌ clears nothing else there: anything that isn't ours is refused by the rename. It runs no sweep.
+Pinned by `volume/merge_placeholder_tests.rs` (including `an_empty_file_that_lands_on_its_reservation_is_kept`) and
 `volume/strategy_sequential_tests.rs::a_failed_sequential_extract_takes_back_every_unfilled_reservation`.
 
 **Cross-type overwrites (file↔folder).** Reachable only from a plain Overwrite a person answered on a Stop prompt for
