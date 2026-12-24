@@ -158,7 +158,7 @@ fn importance() -> AboutFact {
         stale: false,
         reasons: vec!["visitActivity".to_string(), "projectMarker".to_string()],
         reasons_besides_visits: vec!["projectMarker".to_string(), "mtimeRecency".to_string()],
-        visits: Some(41),
+        visits: Some(VISITS),
     }))
 }
 
@@ -315,6 +315,9 @@ fn abandoned_handoffs_push_out_the_oldest() {
     assert!(ids[1..].iter().all(|id| desk.stash.claim(id).is_some()));
 }
 
+/// Too long for a date or a time to hold: the prompt says when its facts were gathered.
+const VISITS: u64 = 7_654_321;
+
 /// The person's own card names their visits; nothing that's sent, stored, or drawn in the chat does.
 #[tokio::test]
 async fn no_visits_reach_the_prompt_the_row_or_the_rail() {
@@ -326,7 +329,7 @@ async fn no_visits_reach_the_prompt_the_row_or_the_rail() {
     let row = serde_json::to_string(&part).expect("it serializes");
     for (place, text) in [("rail", view), ("row", row), ("prompt", part.render())] {
         assert!(
-            !text.contains("visitActivity") && !text.contains("41"),
+            !text.contains("visitActivity") && !text.contains(&VISITS.to_string()),
             "{place}: {text}"
         );
         assert!(
