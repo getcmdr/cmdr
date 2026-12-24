@@ -63,8 +63,8 @@ fn every_change_to_the_file_reaches_the_viewer() {
 
     let mut file = fs::OpenOptions::new().append(true).open(&log).expect("open");
     file.write_all(b"two\n").expect("append");
-    if cfg!(windows) {
-        // NTFS reports an append once the writer closes the file.
+    if cfg!(any(windows, target_os = "macos")) {
+        // NTFS and macOS report an append once the writer closes the file.
         drop(file);
         assert!(!tailed.said().is_empty(), "an append");
     } else {

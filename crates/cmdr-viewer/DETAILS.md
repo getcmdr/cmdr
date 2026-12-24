@@ -694,9 +694,10 @@ Classification per debounce window:
 A batch is classified when it's an error (on Windows, a deleted folder's other answer), when it names the file, when it
 says events were lost (which names none), or when it says the folder around the file went (`concerns`): the debouncer
 then drops what it still held for the files in it, and on macOS `notify` 9 says so for a folder that was REPLACED too.
-Reads don't reach the watch: the debouncer's default event kinds leave them out. On Windows, NTFS reports an append only
-once its writer closes the file, so tail mode lags a log that's held open (Windows CI, its `watch_answers_test` cell,
-2026-12-23).
+Reads don't reach the watch: the debouncer's default event kinds leave them out. Windows (NTFS) and macOS report an
+append only once its writer closes the file, so tail mode lags a log that's held open (Windows CI, its
+`watch_answers_test` cell, 2026-12-23; macOS 27.0.1, an append and an `fsync` unheard for four seconds with `notify`
+8.2.2 and 9.0.1 alike, 2026-12-24). Linux reports each write.
 
 Per-session, a manager thread (`spawn_watcher_manager`) does the FSEvents subscribe itself (see the gotcha below), then
 consumes events on the subscription channel:
