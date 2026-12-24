@@ -46,7 +46,7 @@
     >{/snippet}
 
 {#if visible}
-    <PaneNote>
+    <PaneNote oneLine>
         <span data-network-off-note>
             <Trans key="fileExplorer.network.servers.networkOffNote" snippets={{ settingsLink }} />
         </span>

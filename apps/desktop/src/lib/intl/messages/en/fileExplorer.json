@@ -84,7 +84,7 @@
   },
   "fileExplorer.pane.locationHiddenItems": "{location}. {emptyState}",
   "@fileExplorer.pane.locationHiddenItems": {
-    "description": "For screen readers only (never shown): what the pane says when the keyboard arrives in a folder that looks empty only because hidden items are hidden, as in “Left pane, Downloads. There are 3 hidden items in this folder. To see hidden items, press ⇧⌘. or choose “View > Show hidden files”.” The fileExplorer.pane.locationEmpty variant for that case. Use your language’s sentence break between the two parts.",
+    "description": "For screen readers only (never shown): what the pane says when the keyboard arrives in a folder that looks empty only because hidden items are hidden, as in “Left pane, Downloads. There are 3 hidden items in this folder. To see hidden items, press ⇧⌘. or choose “View > Show hidden files”.” The fileExplorer.pane.locationEmpty variant for that case. It also puts fileExplorer.pane.unlistedInArchive after the location, inside an archive with files that aren’t listed. Use your language’s sentence break between the two parts.",
     "placeholders": {
       "location": "the pane and folder, already worded by fileExplorer.pane.location (e.g. Left pane, Downloads)",
       "emptyState": "the hidden-items sentences, already worded (fileExplorer.list.hiddenItems followed by fileExplorer.list.hiddenItemsHowToShortcut or fileExplorer.list.hiddenItemsHowToMenu)"
