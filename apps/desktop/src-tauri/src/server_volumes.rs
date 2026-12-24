@@ -164,7 +164,7 @@ fn fold_saved_smb_shares(
 /// ❗ **This never dials.** Resolving says WHERE a path lives; activating the
 /// row is what brings it to life. A dial here would make every restored server
 /// tab connect at launch, which is exactly what a saved row exists to avoid. The
-/// neighbouring `adb://` arm in `commands/volumes.rs` answers from the cached
+/// neighbouring `adb://` arm in `location/path_volume.rs` answers from the cached
 /// device row the same way.
 pub(crate) fn server_volume_for_path(path: &str) -> Option<LocationInfo> {
     server_places()

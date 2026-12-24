@@ -943,7 +943,7 @@ function the app mints a saved server's row from, and a sibling of the `sftp_vol
 and the volume it resolves to can't disagree. That module's header holds the rules and the reasoning; what follows is
 what this backend does with them.
 
-**Why the prefix.** `commands/volumes.rs::resolve_path_to_volume` falls through to the mount table, which on both
+**Why the prefix.** `location/path_volume.rs::resolve_path_to_volume` falls through to the mount table, which on both
 platforms walks up to `/` and answers the LOCAL root for any absolute path it doesn't recognize. A scheme-free
 `/srv/data/photos` would therefore send a restored tab, a favorite, a drag between panes, go-to-path, an MCP row, and
 the trash to the boot disk. It is also the convention the app already has for `mtp://` and `adb://`.

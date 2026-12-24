@@ -3,7 +3,7 @@
 //! The transparent-path model presents a `.zip` as a folder: navigating to
 //! `/path/to/foo.zip/inner` should route to the read-only `ArchiveVolume` for
 //! `foo.zip` and list `inner` inside it. This module owns the ONE detector both
-//! `VolumeManager::resolve` and `commands/volumes.rs` share, so the pane label
+//! `VolumeManager::resolve` and the app's `location/path_volume.rs` share, so the pane label
 //! and the I/O target can never disagree (two drifting detectors is the failure
 //! this centralizes away).
 //!
