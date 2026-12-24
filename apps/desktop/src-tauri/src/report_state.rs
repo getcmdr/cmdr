@@ -9,6 +9,7 @@
 
 use cmdr_fs::volume::friendly_error::ListingErrorReason;
 use cmdr_operation_log::types::OperationId;
+use cmdr_operations::{OperationSnapshot, OperationStatus};
 use jiff::Timestamp;
 use tauri::{AppHandle, Manager, Runtime};
 
@@ -163,21 +164,25 @@ fn capture_operations() -> Vec<RawOperationSnapshot> {
         .into_iter()
         .map(|operation| {
             let progress = engine.get_operation_status(&OperationId::from_wire(operation.operation_id.as_str()));
-            RawOperationSnapshot {
-                operation_id: Some(operation.operation_id),
-                operation_type: operation.operation_type,
-                lifecycle: operation.status,
-                phase: progress.as_ref().map(|status| status.phase),
-                source: operation.source,
-                destination: operation.destination,
-                current_file: progress.as_ref().and_then(|status| status.current_file.clone()),
-                files_done: progress.as_ref().map_or(0, |status| status.files_done),
-                files_total: progress.as_ref().map_or(0, |status| status.files_total),
-                bytes_done: progress.as_ref().map_or(0, |status| status.bytes_done),
-                bytes_total: progress.as_ref().map_or(0, |status| status.bytes_total),
-            }
+            capture_operation(operation, progress)
         })
         .collect()
+}
+
+fn capture_operation(operation: OperationSnapshot, progress: Option<OperationStatus>) -> RawOperationSnapshot {
+    RawOperationSnapshot {
+        operation_id: Some(operation.operation_id),
+        operation_type: operation.operation_type,
+        lifecycle: operation.status,
+        phase: progress.as_ref().map(|status| status.phase),
+        source: operation.source,
+        destination: operation.destination,
+        current_file: progress.as_ref().and_then(|status| status.current_file.clone()),
+        files_done: progress.as_ref().map_or(0, |status| status.files_done),
+        files_total: progress.as_ref().map_or(0, |status| status.files_total),
+        bytes_done: progress.as_ref().map_or(0, |status| status.bytes_done),
+        bytes_total: progress.as_ref().map_or(0, |status| status.bytes_total),
+    }
 }
 
 #[cfg(test)]
@@ -185,6 +190,8 @@ mod tests {
     use super::*;
     use cmdr_fs::volume::friendly_error::ErrorCategory;
     use cmdr_listing::testing::test_listing_id;
+    use cmdr_operations::testing::RollbackSupport;
+    use cmdr_operations::{LifecycleStatus, WriteOperationPhase, WriteOperationType};
 
     #[test]
     fn a_captured_listing_failure_keeps_the_variant_and_drops_the_message_and_path_fields() {
@@ -205,5 +212,52 @@ mod tests {
         assert_eq!(raw.backend, None, "an unregistered volume has no backend to report");
         assert!(!format!("{raw:?}").contains("PRIVATE-OS-PROSE"));
         assert!(!format!("{raw:?}").contains("PRIVATE-REASON-PATH"));
+    }
+
+    /// The whole-report test's parked work names no path and has no progress, so each field of a
+    /// running operation is held here.
+    #[test]
+    fn a_running_operation_is_captured_field_for_field() {
+        let id = "0199a2e7-47d8-7c31-a897-c58f415f4f91";
+        let operation = OperationSnapshot {
+            operation_id: id.to_string(),
+            operation_type: WriteOperationType::Move,
+            status: LifecycleStatus::Paused,
+            source: Some("/tmp/folder_1".to_string()),
+            destination: Some("/tmp/folder_2".to_string()),
+            rollback_support: RollbackSupport::Supported,
+            reverses: None,
+            error: None,
+            can_retry: false,
+            items: None,
+            conflict_policy: None,
+            started_at: None,
+        };
+        let progress = OperationStatus {
+            operation_id: id.to_string(),
+            operation_type: WriteOperationType::Move,
+            phase: WriteOperationPhase::Copying,
+            lifecycle: Some(LifecycleStatus::Paused),
+            current_file: Some("file_1.txt".to_string()),
+            files_done: 7,
+            files_total: 19,
+            bytes_done: 11,
+            bytes_total: 23,
+            started_at: 1_800_000_000_000,
+            activity: None,
+            size_estimate: None,
+        };
+
+        let raw = capture_operation(operation, Some(progress));
+
+        assert_eq!(raw.operation_id.as_deref(), Some(id));
+        assert_eq!(raw.operation_type, WriteOperationType::Move);
+        assert_eq!(raw.lifecycle, LifecycleStatus::Paused);
+        assert_eq!(raw.phase, Some(WriteOperationPhase::Copying));
+        assert_eq!(raw.source.as_deref(), Some("/tmp/folder_1"));
+        assert_eq!(raw.destination.as_deref(), Some("/tmp/folder_2"));
+        assert_eq!(raw.current_file.as_deref(), Some("file_1.txt"));
+        assert_eq!((raw.files_done, raw.files_total), (7, 19));
+        assert_eq!((raw.bytes_done, raw.bytes_total), (11, 23));
     }
 }
