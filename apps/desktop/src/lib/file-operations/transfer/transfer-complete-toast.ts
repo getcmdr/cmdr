@@ -126,13 +126,21 @@ export interface TransferCompleteToastInput {
  * list, ❌ never as one paragraph.
  */
 export function composeTransferCompleteToast(input: TransferCompleteToastInput): string {
+  const unlisted = unlistedInArchiveSentences(input.unlistedInArchive)
+  // A synchronize's outcome ends without a period, so no sentence can follow it on its line.
+  const ownLine = input.operationType === 'sync'
   const sentences = joinSentences([
     composeOutcome(input),
-    ...unlistedInArchiveSentences(input.unlistedInArchive),
+    ...(ownLine ? [] : unlisted),
     ...leftBehindInCompletion(input),
   ])
   const outcome = withLockedKept(withMetadataLeftBehind(sentences, input), input.lockedKept)
-  return [outcome, ...skipReasonSentences(input.skipReasons), ...(input.keptAside ?? []).map(keptAsideLine)].join('\n')
+  return [
+    outcome,
+    ...(ownLine ? unlisted : []),
+    ...skipReasonSentences(input.skipReasons),
+    ...(input.keptAside ?? []).map(keptAsideLine),
+  ].join('\n')
 }
 
 /** The toasts a completion raises, for the started and the adopted progress dialog alike. */

@@ -27,9 +27,10 @@ describe('items out of an archive that holds files nobody could see', () => {
     )
   })
 
-  it('says it after a synchronize run too', () => {
+  it('says it on a line of its own after a synchronize run, whose outcome ends without a period', () => {
     expect(planCompletionToasts(out(1, { operationType: 'sync' }), plain)).toMatchObject({
-      message: expect.stringContaining('1 file is still in the archive') as string,
+      message:
+        'Synchronized 3 files\n1 file is still in the archive, because its name isn’t safe to use. Keep the archive so you don’t lose it.',
       level: 'warn',
     })
   })
