@@ -789,6 +789,23 @@ describe('rejecting', () => {
     expect(rejectMock).toHaveBeenCalledWith(BIG, 'still seeding these')
   })
 
+  // The card is gone and nothing shows the reason again, so this is the one place the person hears
+  // that the AI remembers something else than what they typed.
+  it.each([
+    ['part', 'suggestedOps.reasonPartLeftOut'],
+    ['all', 'suggestedOps.reasonLeftOut'],
+    [null, null],
+  ])('says what became of a reason Cmdr took something out of (%s)', async (reasonLeftOut, notice) => {
+    rejectMock.mockResolvedValueOnce({ kind: 'rejected', reasonLeftOut })
+    await openSuggestedOps()
+    listMock.mockResolvedValueOnce([])
+
+    await rejectGroup(BIG, 'nas2.lan is my brother’s')
+
+    expect(suggestedOpsState.sweeps).toEqual([])
+    expect(suggestedOpsState.decisionNotice).toBe(notice)
+  })
+
   it('re-reads rather than insisting when somebody already answered the group', async () => {
     rejectMock.mockResolvedValueOnce({ kind: 'alreadyAnswered' })
     await openSuggestedOps()

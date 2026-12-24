@@ -38,7 +38,7 @@ import {
   type SuggestedOpView,
 } from '#lib/tauri-commands/index.js'
 import { endFactsRound, ensureLiveFacts, recheckLiveFacts } from './suggested-ops-live-facts.svelte'
-import { decisionNoticeFor, isRefusalToStart, isServerRefusal } from './suggested-ops-refusal'
+import { decisionNoticeFor, isRefusalToStart, isServerRefusal, reasonNoticeFor } from './suggested-ops-refusal'
 import {
   INITIAL_ROWS,
   type GroupCounts,
@@ -561,7 +561,8 @@ function markChangedUnderReview(groupId: number): void {
 
 /**
  * Record the user's "no" for a group, with the reason they typed ("Reject with reason…"), then
- * re-read. The backend trims and caps the reason, and a blank one is a plain no.
+ * re-read. The backend trims, caps, and cleans the reason, and a blank one is a plain no. What the
+ * cleaning took out is said above the list, after the re-read: the card is gone by then.
  *
  * A group somebody already answered isn't an error: the dialog reloads so the user sees the
  * state that actually exists rather than being told their click failed.
@@ -577,6 +578,7 @@ export async function rejectGroup(groupId: number, reason?: string): Promise<voi
       log.info('A suggestion group was already answered before this rejection: {kind}', { kind: result.kind })
     }
     await refreshSuggestions()
+    if (result.kind === 'rejected') suggestedOpsState.decisionNotice = reasonNoticeFor(result.reasonLeftOut)
   } catch (e) {
     log.warn("Couldn't record the rejection: {error}", { error: e })
     await answerFailedDecision(e)

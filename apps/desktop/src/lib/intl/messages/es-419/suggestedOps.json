@@ -7,6 +7,22 @@
   "@suggestedOps.loadFailed": {
     "sourceHash": "f0c18b7"
   },
+  "suggestedOps.rejectWithReason.serverPlaceholder": "Por ejemplo: los servidores los agrego yo",
+  "@suggestedOps.rejectWithReason.serverPlaceholder": {
+    "sourceHash": "c942592"
+  },
+  "suggestedOps.rejectWithReason.note": "Cmdr agrega tu motivo a sus notas sobre ti y las envía a tu servicio de IA con cada mensaje. No incluyas contraseñas.",
+  "@suggestedOps.rejectWithReason.note": {
+    "sourceHash": "ab65056"
+  },
+  "suggestedOps.reasonPartLeftOut": "Cmdr omitió parte de tu motivo porque parecía una dirección o una contraseña. Recuerda el resto.",
+  "@suggestedOps.reasonPartLeftOut": {
+    "sourceHash": "cdd38d3"
+  },
+  "suggestedOps.reasonLeftOut": "Cmdr no guardó tu motivo porque parecía una dirección o una contraseña. La sugerencia queda rechazada de todos modos.",
+  "@suggestedOps.reasonLeftOut": {
+    "sourceHash": "e788d37"
+  },
   "suggestedOps.destinationUnknown": "Cmdr no pudo comprobar la carpeta de destino",
   "@suggestedOps.destinationUnknown": {
     "sourceHash": "e048769"

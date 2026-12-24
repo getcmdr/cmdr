@@ -94,10 +94,10 @@
   },
   "add": {
     "chosen": "Додати",
-    "accept": ["додати", "додава", "додан", "додає", "додай", "додал", "додас"],
+    "accept": ["додати", "додава", "додан", "додає", "додай", "додал", "додас", "додаю"],
     "confidence": "high",
     "sources": "macOS Finder LocalizableMerged RN21 (Add → Додати), N169.13 (Add to Dock → Додати в Dock); MS (Add → Додати); DC (Додати)",
-    "note": "«додай» covers the polite imperative «Додайте» (settings.mediaIndex.chosenFolders.empty); «додал» covers the plural past «Ми додали» (main.upgradeNudge.*); «додас» covers the future «додасть» (settings.theme.problem.reservedKey)."
+    "note": "«додай» covers the polite imperative «Додайте» (settings.mediaIndex.chosenFolders.empty); «додал» covers the plural past «Ми додали» (main.upgradeNudge.*); «додас» covers the future «додасть» (settings.theme.problem.reservedKey); «додаю» covers the user's own voice (suggestedOps.rejectWithReason.serverPlaceholder)."
   },
   "administrator": {
     "chosen": "адміністратор",

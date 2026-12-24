@@ -152,9 +152,25 @@
   "@suggestedOps.rejectWithReason.placeholder": {
     "sourceHash": "2f41b7a"
   },
+  "suggestedOps.rejectWithReason.serverPlaceholder": "Ví dụ: tôi muốn tự thêm máy chủ",
+  "@suggestedOps.rejectWithReason.serverPlaceholder": {
+    "sourceHash": "d7ba0e2"
+  },
+  "suggestedOps.rejectWithReason.note": "Cmdr thêm lý do của bạn vào các ghi chú về bạn và gửi chúng đến dịch vụ AI của bạn cùng mỗi tin nhắn. Đừng ghi mật khẩu.",
+  "@suggestedOps.rejectWithReason.note": {
+    "sourceHash": "1ec9c2f"
+  },
   "suggestedOps.rejectWithReason.cancel": "Hủy",
   "@suggestedOps.rejectWithReason.cancel": {
     "sourceHash": "19766ed"
+  },
+  "suggestedOps.reasonPartLeftOut": "Cmdr đã bỏ một phần lý do của bạn vì phần đó trông giống địa chỉ hoặc mật khẩu. Cmdr vẫn nhớ phần còn lại.",
+  "@suggestedOps.reasonPartLeftOut": {
+    "sourceHash": "b5411c8"
+  },
+  "suggestedOps.reasonLeftOut": "Cmdr không lưu lý do của bạn vì nó trông giống địa chỉ hoặc mật khẩu. Đề xuất vẫn bị từ chối.",
+  "@suggestedOps.reasonLeftOut": {
+    "sourceHash": "9e9d939"
   },
   "suggestedOps.facts.from": "Từ",
   "@suggestedOps.facts.from": {

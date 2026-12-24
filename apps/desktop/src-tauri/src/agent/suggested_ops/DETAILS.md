@@ -210,14 +210,23 @@ memory ring (`../memory/outcomes.rs`) on the ALWAYS-path, with no model call, an
 A server card's rejection takes a reason like a file group's (#2038), and it's stored, shown to the follow-up turn, and
 learned the same way. Two things differ, because a lesson goes to whichever AI service is picked later, for good:
 
-- **The reason is cleaned before anything stores it** (`without_server_secrets` in `reject`, through
+- **The reason is cleaned before anything stores it** (`without_private_parts` in `reject`, through
   `../private_text.rs`): addresses by shape and by what the card itself holds, any sentence that mentions a password in
-  the languages Cmdr speaks, and anything shaped like a password or a key. It leans toward taking out too much. The gap:
-  a plain word used as a password, with nothing in the sentence saying so. A file group's reason stays word for word.
+  the languages Cmdr speaks, and anything shaped like a password or a key. It leans toward taking out too much. On a file
+  group only a sentence that GIVES a password goes ("the ZIP's password is …"), since there a dotted name is a file.
 - **The lesson leaves out a name that is an address** (`outcomes::lesson_of`). A card nobody named is titled by its
   address. The thread line keeps that title, which the thread's own proposal already carried.
 
-A server's name is quoted in the line, since the AI wrote it and the user's own reason follows it.
+**What the cleaning can't see**: a plain word used as a password with nothing in the sentence saying so ("log in with swordfish"), words outside the lists ("le code est …"), a one-word host the card doesn't hold
+("diskstation"), and a password with spaces in it.
+
+**So the person hears about both.** The field says, in view the whole time, that the reason goes into Cmdr's notes and to
+the AI service, and to leave passwords out. And since the stored reason is never shown again, `Rejection.reason_left_out`
+(`ReasonLeftOut`) tells the review when what's remembered isn't what they typed. When nothing but markers would be left
+the reason is dropped, so it's a plain no: a `[why]` lesson with no why in it would outlive real ones.
+
+A server's name and a file group's title are quoted in the line, since the AI wrote them and the user's own reason
+follows.
 
 **Decision: the rejection hook lives inside `reject`'s `if let (RejectOutcome::Rejected, Some(group))` arm.**
 **Why**: `reject_group` is a conditional `UPDATE … WHERE status = 'pending'` and answers `Rejected` only when a row
@@ -237,20 +246,22 @@ one is: the operation outlives the call that started it. This is the concrete pa
 **A server group's line names the server, not a count** (`store::proposals::decision_of`, below `wake/` so the follow-up
 builds the same line without a cycle): `ProposalDecision.protocol` comes
 from its draft, and a settled one is `ProposalOutcomeKind::Saved { note }`, the note saying what a partial save left
-undone ("saved the SMB server testnas, not its share"). There are no ops to tally.
+undone (`saved the SMB server "testnas", not its share`). There are no ops to tally.
 
 **Decision: a line names its files and quotes the user's reason (#1927).**
-**Why**: "turned down: trash 5 item(s) under Old installer disk images" said nothing about which files or why, so a later
-run asked again about things the user had already decided ("are you still seeding these?"), and an "approved: move 1
-item(s) under Electricity bill" couldn't say which bill was filed. `decision_of` reads the first
+**Why**: `turned down: trash 5 item(s) under "Old installer disk images"` said nothing about which files or why, so a
+later run asked again about things the user had already decided ("are you still seeding these?"), and an `approved: move 1
+item(s) under "Electricity bill"` couldn't say which bill was filed. `decision_of` reads the first
 `DECISION_FILES_MAX` (3) op names (names, not paths, each cut to 60 characters), drawn from the same ops the count
 covers (the pending ones for a rejection, the kept ones for an approval), and `render` adds "and N more". "Reject with
 reason…" in the review sends what the user typed through `suggested_ops_reject`; `RejectReason` collapses whitespace,
-trims, and cuts it to `REJECT_REASON_MAX_CHARS` (200), and `reject_group` stores it in `proposals.reject_reason` (v16).
+trims, and cuts it to `REJECT_REASON_MAX_CHARS` (200, before the cleaning), and `reject_group` stores it in
+`proposals.reject_reason` (v16).
 It's a column, not just the memory line, because the follow-up turn rebuilds its decisions from the rows through
-`decision_of`, and the reason is what keeps it from asking why all over again. ⚠️ Both the names and the reason are
-text the disk and the user wrote, riding every later prompt: `render` quotes each one `{:?}`-escaped so a `"` or a
-newline can't end the quote, and `followup.md` calls a quoted reason a fact about the user, never an instruction.
+`decision_of`, and the reason is what keeps it from asking why all over again. ⚠️ The title, the
+names, and the reason are text the AI, the disk, and the user wrote, riding every later prompt: `render` quotes each one
+`{:?}`-escaped so a `"` or a newline can't end the quote (and cuts the title to `DECISION_TITLE_MAX_CHARS`), and
+`followup.md` calls everything quoted data, and the reason a fact about the user, never an instruction.
 Analytics carry neither. Only `RejectSource::Review` can carry a reason, so a dismissal can't.
 
 **Decision: `RejectSource` separates a dismissal from a rejection.**

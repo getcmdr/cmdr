@@ -196,9 +196,25 @@
   "@suggestedOps.rejectWithReason.placeholder": {
     "description": "Grey hint text inside the empty box where the user types why they turned a suggestion down. A sample reason in the user's own voice: \"seeding\" means still sharing the files over BitTorrent, so they must stay where they are. Use whatever a person in your language would type for that. The apostrophe is U+2019."
   },
+  "suggestedOps.rejectWithReason.serverPlaceholder": "For example: I add servers myself",
+  "@suggestedOps.rejectWithReason.serverPlaceholder": {
+    "description": "Grey hint text inside the same empty box as suggestedOps.rejectWithReason.placeholder, when the suggestion is to add or change a server (a NAS, an SFTP server, and the like) rather than about files. A sample reason in the user's own voice: they prefer to set up their servers themselves, not have the AI suggest it. No address, name, or password in it."
+  },
+  "suggestedOps.rejectWithReason.note": "Cmdr adds your reason to its notes about you and sends them to your AI service with every message. Leave passwords out.",
+  "@suggestedOps.rejectWithReason.note": {
+    "description": "Small text under the box where the user types why they turned a suggestion down, always visible while the box is open. It has to be plainly honest: what they type is remembered and goes to the AI service they set up, again and again, so a password doesn't belong there. \"Notes about you\" are the same notes as in settings.askCmdr.memory.description, and \"AI service\" is the one in ai.cloudConsent.intro: use the same words. Short: it wraps to a few lines in a narrow box."
+  },
   "suggestedOps.rejectWithReason.cancel": "Cancel",
   "@suggestedOps.rejectWithReason.cancel": {
     "description": "Button in the small box for typing a reason. Closes the box without turning the suggestion down; the typed text stays for next time."
+  },
+  "suggestedOps.reasonPartLeftOut": "Cmdr left out part of your reason, because it looked like an address or a password. It remembers the rest.",
+  "@suggestedOps.reasonPartLeftOut": {
+    "description": "A calm notice at the top of the AI suggestions dialog, right after the user rejected a suggestion with a reason they typed. Cmdr checks the reason before remembering it, and took out a part that looked like a server's address or a password. \"It\" is Cmdr. Nothing went wrong, and there's nothing to do."
+  },
+  "suggestedOps.reasonLeftOut": "Cmdr didn’t keep your reason, because it looked like an address or a password. The suggestion is still rejected.",
+  "@suggestedOps.reasonLeftOut": {
+    "description": "Like suggestedOps.reasonPartLeftOut, for a reason with nothing left once the part that looked like an address or a password was out. The second sentence reassures: the suggestion was turned down all the same. Use the word suggestedOps.reject uses."
   },
   "suggestedOps.facts.from": "From",
   "@suggestedOps.facts.from": {

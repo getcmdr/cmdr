@@ -97,17 +97,33 @@ describe('Reject with reason', () => {
     void unmount(component)
   })
 
-  it('shows its sample reason on files only, since the sample is about files', async () => {
+  it('shows a sample reason that fits the card', async () => {
     const files = await openField()
-    expect(files.field.placeholder).not.toBe('')
+    expect(files.field.placeholder).toBe('For example: I’m still seeding these')
     void unmount(files.component)
     document.body.innerHTML = ''
 
     const server = await openField(true)
-    expect(server.field.placeholder).toBe('')
+    expect(server.field.placeholder).toBe('For example: I add servers myself')
     await expectNoA11yViolations(document.body)
     void unmount(server.component)
   })
+
+  // A plain word used as a password is one nobody can spot afterwards, so the person hears where
+  // the text goes while typing it, sighted or not, on both kinds of card.
+  it.each([false, true])(
+    'says by the field that the reason is kept and goes to the AI (server: %s)',
+    async (server) => {
+      const { field, component } = await openField(server)
+
+      const note = document.getElementById(field.getAttribute('aria-describedby') ?? '')
+      expect(note?.textContent).toBe(
+        'Cmdr adds your reason to its notes about you and sends them to your AI service with every message. Leave passwords out.',
+      )
+      expect(field.closest('.reason-form')?.contains(note)).toBe(true)
+      void unmount(component)
+    },
+  )
 
   it('has no a11y violations while open', async () => {
     const { component } = await openField()
