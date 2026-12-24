@@ -1793,7 +1793,7 @@
   "@errors.write.archiveChangedMeanwhile.message": {
     "sourceHash": "b48720a"
   },
-  "errors.write.archiveChangedMeanwhile.suggestion": "Це вже не той архів, з якого ви починали. Подивіться, що в ньому зараз, перш ніж знову його змінювати.",
+  "errors.write.archiveChangedMeanwhile.suggestion": "Це вже не той zip-архів, з якого ви починали. Подивіться, що в ньому зараз, перш ніж знову його змінювати.",
   "@errors.write.archiveChangedMeanwhile.suggestion": {
     "sourceHash": "3b9bffd"
   },

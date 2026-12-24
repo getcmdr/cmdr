@@ -774,14 +774,6 @@ function otherFieldDrivenMessage(error: WriteOperationError): FriendlyErrorMessa
       return readOnlyMessage(error)
     case 'destination_not_writable':
       return destinationNotWritableMessage(error)
-    case 'archive_entry_name_refused':
-    case 'archive_entry_names_collide':
-    case 'archive_too_big_to_open':
-    case 'archive_duplicate_entry_name':
-    case 'archive_encrypted_entry':
-    case 'archive_entry_under_file':
-    case 'archive_changed_meanwhile':
-      return archiveEditMessage(error)
     case 'archive_missing_part':
       // The part's name, since bringing that one file back is the fix.
       return familyMessage('archiveMissingPart', { part: escapeHtml(error.part) })
@@ -808,7 +800,7 @@ function otherFieldDrivenMessage(error: WriteOperationError): FriendlyErrorMessa
         suggestion: w('nestedArchiveTooLarge.suggestion'),
       }
     default:
-      return null
+      return archiveEditMessage(error)
   }
 }
 

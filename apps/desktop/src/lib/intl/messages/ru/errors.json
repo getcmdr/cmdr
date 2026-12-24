@@ -1789,11 +1789,11 @@
   "@errors.write.archiveChangedMeanwhile.title": {
     "sourceHash": "45f034a"
   },
-  "errors.write.archiveChangedMeanwhile.message": "Архив {path} изменился, пока Cmdr с ним работал, поэтому Cmdr не стал его трогать. Вашего изменения в нем нет.",
+  "errors.write.archiveChangedMeanwhile.message": "Zip {path} изменился, пока Cmdr с ним работал, поэтому Cmdr не стал его трогать. Вашего изменения в нем нет.",
   "@errors.write.archiveChangedMeanwhile.message": {
     "sourceHash": "b48720a"
   },
-  "errors.write.archiveChangedMeanwhile.suggestion": "Это уже не тот архив, с которым вы начали. Посмотрите, что в нем сейчас, прежде чем снова его менять.",
+  "errors.write.archiveChangedMeanwhile.suggestion": "Это уже не тот zip, с которым вы начали. Посмотрите, что в нем сейчас, прежде чем снова его менять.",
   "@errors.write.archiveChangedMeanwhile.suggestion": {
     "sourceHash": "3b9bffd"
   },
