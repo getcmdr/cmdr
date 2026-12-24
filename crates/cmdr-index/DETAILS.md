@@ -44,7 +44,8 @@ by one, so a path, a device id, or a label can't stand in for it. The type and i
 
 - **From the host**, already typed.
 - **From a path that names its volume**: `routing.rs` mints it through the funnel (`mtp://`, `adb://`, a server).
-- **From a database's file name**: `VolumeStore::volume_id_of`, the crate's one `from_wire`.
+- **From a database's file name**: `VolumeStore::volume_id_of`, the crate's one `from_wire`. An id from a retired scheme
+  comes back this way too, for the sweep that deletes its databases (`resources/retention.rs`).
 
 Two texts look like an id and aren't typed as one:
 

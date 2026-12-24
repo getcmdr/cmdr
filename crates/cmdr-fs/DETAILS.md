@@ -1656,9 +1656,8 @@ What reads an id takes it typed or as text (`&(impl Borrow<str> + ?Sized)`): the
 what was registered, and `mtp_ids`' readers. ❌ Not a host seam or anything that stores or reports one.
 
 Text that isn't an id stays text, however close it looks: an MTP device id, the prefix `volumes_with_open_listings`
-matches on, the stall gate's key in `cmdr-listing` (an id, or an id plus an archive's root), a pass's slot key in
-`cmdr-index` (an id, or an id plus the pass's kind), and an id from an older scheme that `is_legacy_volume_id` reads off
-a file name.
+matches on, the stall gate's key in `cmdr-listing` (an id, or an id plus an archive's root), and a pass's slot key in
+`cmdr-index` (an id, or an id plus the pass's kind).
 
 Reading is `as_str`, `Display`, `Serialize` (a plain string, `string` in `bindings.ts`), and `Borrow<str>`, so a map
 keyed by ID answers a `&str`. ❌ No `Deref` or `AsRef<str>`: an ID would pass as any text, a path included, which is the
