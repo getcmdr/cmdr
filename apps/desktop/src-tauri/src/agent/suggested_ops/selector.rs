@@ -79,6 +79,7 @@ impl OpSelector {
             case_sensitive: None,
             sort_by: None,
             exclude_system_dirs: Some(false),
+            tags: Vec::new(),
             count_only: false,
         };
         // `Arena { entries: 0 }` never refuses a broad selector: the scope is one subtree the

@@ -4,9 +4,11 @@
 //! (`lifecycle/tag_pass.rs`). Ids only climb, so "what's left to read" is one number, kept in the
 //! database: a restart carries on from it. The writer owns it (`writer/tag_ledger.rs`).
 
+use std::collections::HashMap;
+
 use rusqlite::{Connection, params};
 
-use super::entries::tags_to_sql;
+use super::entries::{tags_from_sql, tags_to_sql};
 use super::schema::ROOT_ID;
 use super::{IndexStore, IndexStoreError};
 use cmdr_fs::entry::TagRef;
@@ -135,6 +137,49 @@ impl IndexStore {
         let mut stmt = conn.prepare_cached("UPDATE entries SET tags = ?1 WHERE id = ?2")?;
         stmt.execute(params![tags_to_sql(tags), id])?;
         Ok(())
+    }
+}
+
+/// What a search asks of the tags.
+impl IndexStore {
+    /// Whether every row's tags were read, so a file without any has none.
+    pub fn all_tags_read(conn: &Connection) -> Result<bool, IndexStoreError> {
+        Ok(Self::tag_progress(conn)?.unread_from.is_none())
+    }
+
+    /// The entries whose Finder tags pass `wanted`, which is asked once per distinct set of tags.
+    pub fn ids_by_tags(conn: &Connection, wanted: impl Fn(&[TagRef]) -> bool) -> Result<Vec<i64>, IndexStoreError> {
+        let mut stmt = conn.prepare_cached("SELECT id, tags FROM entries WHERE tags IS NOT NULL")?;
+        let mut rows = stmt.query([])?;
+        let mut verdicts: HashMap<Vec<u8>, bool> = HashMap::new();
+        let mut ids = Vec::new();
+        while let Some(row) = rows.next()? {
+            let stored = row.get_ref(1)?.as_blob().map_err(rusqlite::Error::from)?;
+            let passes = match verdicts.get(stored) {
+                Some(&known) => known,
+                None => {
+                    let passes = wanted(&tags_from_sql(Some(stored)));
+                    verdicts.insert(stored.to_vec(), passes);
+                    passes
+                }
+            };
+            if passes {
+                ids.push(row.get(0)?);
+            }
+        }
+        Ok(ids)
+    }
+
+    /// Each entry's Finder tags, one answer per id, in order. None for an id that's gone.
+    pub fn tags_by_ids(conn: &Connection, ids: &[i64]) -> Result<Vec<Vec<TagRef>>, IndexStoreError> {
+        use rusqlite::OptionalExtension;
+        let mut stmt = conn.prepare_cached("SELECT tags FROM entries WHERE id = ?1")?;
+        ids.iter()
+            .map(|id| {
+                let stored: Option<Option<Vec<u8>>> = stmt.query_row(params![id], |row| row.get(0)).optional()?;
+                Ok(tags_from_sql(stored.flatten().as_deref()))
+            })
+            .collect()
     }
 }
 

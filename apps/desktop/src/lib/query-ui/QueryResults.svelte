@@ -38,6 +38,7 @@
     import { resultColumnWidths } from './result-column-widths'
     import EmptyState from './EmptyState.svelte'
     import PathPills from './PathPills.svelte'
+    import TagDots from '#lib/file-explorer/selection/TagDots.svelte'
     import { tooltip } from '#lib/tooltip/tooltip.js'
     import {
         createAnnouncementThrottle,
@@ -451,10 +452,12 @@
 <!-- Mid-truncating name. `useShortenMiddle` measures with pretext and snaps to '.' so the
      extension stays visible. Tooltip shows the full name only when truncation happened. -->
 {#snippet nameCell({ row }: ColumnListCellContext<SearchResultEntry>)}
-    <span
-        class="name-text"
-        use:useShortenMiddle={{ text: row.name, preferBreakAt: '.', startRatio: 0.7, tooltipWhenTruncated: true }}
-    ></span>
+    <span class="name-cell">
+        <span
+            class="name-text"
+            use:useShortenMiddle={{ text: row.name, preferBreakAt: '.', startRatio: 0.7, tooltipWhenTruncated: true }}
+        ></span><TagDots tags={row.tags} />
+    </span>
 {/snippet}
 
 <!-- The Path cell's content is a `PathPills` strip whose first pill carries
@@ -762,9 +765,16 @@
         color: var(--color-text-secondary);
     }
 
-    /* A block, so `useShortenMiddle` reads the track's width rather than its own text's. */
+    .name-cell {
+        display: flex;
+        align-items: center;
+    }
+
+    /* Takes all the dots leave, so `useShortenMiddle` reads the track's width rather than its own
+       text's. */
     .name-text {
-        display: block;
+        flex: 1;
+        min-width: 0;
         overflow: hidden;
         white-space: nowrap;
     }

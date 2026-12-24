@@ -17,6 +17,7 @@ use std::collections::HashSet;
 use super::coverage::{CoverageQuestion, arena_for_coverage, coverage_kind, coverage_of, coverage_scopes};
 use super::{ScopeError, Target, host_context, resolve_target, target_on};
 use crate::search::NameRules;
+use crate::search::disk_tags;
 use crate::search::excludes::ExcludeRules;
 use crate::search::ground::{self, Folders, Plan};
 use crate::search::index_source::scope_pairs;
@@ -24,10 +25,10 @@ use crate::search::live::{
     self, CollectingSink, CoverageFacts, CoverageKind, LiveAnswer, LiveRun, Reading, ResultStream, RunOrigin, RunSink,
     SearchPhase, SearchRunError, UnresolvedScope, WalkEnding, WalkJudge,
 };
-use crate::search::matcher::{CompiledQuery, Evaluator};
+use crate::search::matcher::{AskedTags, CompiledQuery, Evaluator};
 use crate::search::query::to_index_relative;
 use crate::search::seam::{CoveredHalf, SearchError};
-use crate::search::types::SearchQuery;
+use crate::search::types::{SearchQuery, TagCoverage};
 use crate::search::volumes::{self, VolumeLoad};
 
 /// What starting a live search hands back before any of it has happened.
@@ -161,6 +162,7 @@ pub(super) fn run_live_blocking(query: SearchQuery, target: Target, run: &LiveRu
         half,
         answered,
         mount_root,
+        tag_coverage,
     } = match groundwork(&query, &target, &scopes, run) {
         Ok(ground) => ground,
         Err((error, message)) => {
@@ -183,6 +185,7 @@ pub(super) fn run_live_blocking(query: SearchQuery, target: Target, run: &LiveRu
     let kind = coverage_kind(&plan.unanswered, &scopes);
     let facts = |walk: WalkEnding| CoverageFacts {
         unresolved_scopes: unresolved_scopes.clone(),
+        tag_coverage,
         ..CoverageFacts::new(walk, kind, target.volume_id.clone())
     };
 
@@ -219,6 +222,11 @@ pub(super) fn run_live_blocking(query: SearchQuery, target: Target, run: &LiveRu
     };
     let home_dir = crate::search::host_home_dir();
     let passed_over = Folders::of(&plan.passed_over);
+    let asked_tags = AskedTags::of(&query);
+    let has_tags = disk_tags::has_tags_on_disk(&target.volume_id);
+    let read_tags = |path: &str| {
+        if has_tags { disk_tags::read(path) } else { Vec::new() }
+    };
     let judge = WalkJudge {
         compiled: &compiled,
         excludes: &excludes,
@@ -226,6 +234,8 @@ pub(super) fn run_live_blocking(query: SearchQuery, target: Target, run: &LiveRu
         home_dir: home_dir.as_deref(),
         answered: &answered,
         passed_over: &passed_over,
+        asked_tags: asked_tags.as_ref(),
+        read_tags: &read_tags,
     };
     let reads: Vec<Reading> = plan
         .followed
@@ -308,6 +318,8 @@ struct Groundwork {
     answered: HashSet<u64>,
     /// Where the volume is mounted, for the judging of a found entry's path.
     mount_root: Option<String>,
+    /// Whether the drive's Finder tags could answer the query's, asked before the index was.
+    tag_coverage: TagCoverage,
 }
 
 /// Ask the coverage question, load the arena the answer is honored against
@@ -337,12 +349,14 @@ fn groundwork(
         }
     };
     let mount_root = volumes::mount_root_of(volume_id, loaded.as_deref());
+    let tag_coverage = disk_tags::coverage(query, volume_id, loaded.as_deref());
     if run.is_cancelled() {
         return Ok(Groundwork {
             plan: Plan::default(),
             half: None,
             answered: HashSet::new(),
             mount_root,
+            tag_coverage,
             question,
         });
     }
@@ -375,6 +389,7 @@ fn groundwork(
         half: answer.half,
         answered: answer.answered,
         mount_root,
+        tag_coverage,
     })
 }
 

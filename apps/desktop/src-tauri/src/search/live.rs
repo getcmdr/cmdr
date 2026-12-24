@@ -25,6 +25,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::sync::{Arc, LazyLock, Mutex};
 
+use cmdr_fs::entry::TagRef;
 use cmdr_fs::path_hash::hash_path;
 use cmdr_index::{CoveredEntry, GroundBatch};
 
@@ -33,7 +34,7 @@ use crate::ignore_poison::IgnorePoison;
 use super::engine::{derive_icon_id, home_relative_parent};
 use super::excludes::ExcludeRules;
 use super::ground::{Folders, GroundNews, News};
-use super::matcher::CompiledQuery;
+use super::matcher::{AskedTags, CompiledQuery};
 use super::types::SearchResultEntry;
 
 pub(crate) mod collect;
@@ -117,6 +118,10 @@ pub(crate) struct WalkJudge<'a> {
     /// Folders memory already answered for, everything in them included
     /// (`ground::Plan`).
     pub(crate) passed_over: &'a Folders,
+    /// The Finder tags the query names, or `None` when it names none.
+    pub(crate) asked_tags: Option<&'a AskedTags>,
+    /// Reads one path's tags off the disk (`disk_tags.rs`), or answers none on a drive without.
+    pub(crate) read_tags: &'a dyn Fn(&str) -> Vec<TagRef>,
 }
 
 impl WalkJudge<'_> {
@@ -142,11 +147,23 @@ impl WalkJudge<'_> {
             if !self.answered.is_empty() && self.answered.contains(&hash_path(&path)) {
                 continue;
             }
+            // Last of the predicates, since it asks the disk; before the exclusions, so an untagged
+            // entry never counts as hidden.
+            let asked = self.asked_tags.map(|asked| (asked, (self.read_tags)(&path)));
+            if asked.as_ref().is_some_and(|(asked, tags)| !asked.pass(tags)) {
+                continue;
+            }
             if let Some(hidden) = self.excludes.hidden_walked(&path, self.volume_root) {
                 stream.note_excluded(hidden);
                 continue;
             }
-            stream.add_walked(live_result_entry(entry, &path, self.home_dir));
+            let mut row = live_result_entry(entry, &path, self.home_dir);
+            if let Some((_, tags)) = asked {
+                row.tags = tags;
+            } else if stream.takes_rows() {
+                row.tags = (self.read_tags)(&path);
+            }
+            stream.add_walked(row);
         }
     }
 }
@@ -170,6 +187,7 @@ fn live_result_entry(entry: &CoveredEntry, path: &str, home_dir: Option<&str>) -
         is_directory: entry.is_directory,
         size: entry.logical_size,
         modified_at: entry.modified_at,
+        tags: Vec::new(),
         entry_id: 0,
         shown_size: Default::default(),
     }

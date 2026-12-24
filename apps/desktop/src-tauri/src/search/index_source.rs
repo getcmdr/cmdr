@@ -2,13 +2,16 @@
 //! index database. The seam it fills is `seam.rs`; the path work only the host can
 //! do (`realpath`) is here too.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
+use cmdr_fs::entry::TagRef;
 use cmdr_index::store::{self, IndexStore};
+use cmdr_search::matcher::AskedTags;
 
 use super::index::SearchIndex;
 use super::query::expand_tilde;
 use super::seam::{DirSizeSource, SearchRows, SourceError, SourceRead};
+use super::types::SearchQuery;
 use super::volumes::LoadedVolume;
 
 /// A loaded volume as a search source: its arena, its mount root, and SQL over its
@@ -41,6 +44,34 @@ impl SearchRows for IndexSource<'_> {
                     .collect::<Result<Vec<_>, _>>()
             })
             .map_err(unreadable)?
+    }
+
+    fn tagged(&self, query: &SearchQuery) -> Result<HashSet<i64>, SourceError> {
+        let Some(asked) = AskedTags::of(query) else {
+            return Ok(HashSet::new());
+        };
+        let ids = self
+            .0
+            .pool
+            .with_conn(|conn| IndexStore::ids_by_tags(conn, |tags| asked.pass(tags)))
+            .map_err(unreadable_tags)?
+            .map_err(|e| unreadable_tags(e.to_string()))?;
+        Ok(ids.into_iter().collect())
+    }
+
+    fn tags_of(&self, ids: &[i64]) -> Result<Vec<Vec<TagRef>>, SourceError> {
+        self.0
+            .pool
+            .with_conn(|conn| IndexStore::tags_by_ids(conn, ids))
+            .map_err(unreadable_tags)?
+            .map_err(|e| unreadable_tags(e.to_string()))
+    }
+}
+
+fn unreadable_tags(detail: String) -> SourceError {
+    SourceError {
+        read: SourceRead::Tags,
+        detail,
     }
 }
 

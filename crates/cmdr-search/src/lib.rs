@@ -38,7 +38,7 @@ pub use name_rules::{NameFold, NameRules};
 pub use seam::{
     CoveredHalf, DirSizeSource, ScopeResolution, SearchError, SearchRows, SourceError, SourceRead, search_covered,
 };
-pub use types::{ParsedScope, PatternType, SearchQuery, SearchResult, SearchResultEntry, SearchSort};
+pub use types::{ParsedScope, PatternType, SearchQuery, SearchResult, SearchResultEntry, SearchSort, TagCoverage};
 
 // `serde_json` and `proptest` are the tests' own; the lint can't see a dev-only use.
 #[cfg(test)]

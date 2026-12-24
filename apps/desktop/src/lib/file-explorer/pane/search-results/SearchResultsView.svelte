@@ -159,6 +159,7 @@
             group: '',
             iconId: e.iconId,
             parentPath: e.parentPath,
+            tags: e.tags,
         }
     }
 

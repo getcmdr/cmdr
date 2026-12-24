@@ -516,4 +516,24 @@ describe('SearchResults column header visibility', () => {
     await tick()
     expect(target.querySelector('.column-header')).toBeFalsy()
   })
+
+  it('shows the tag dots of a result, named for a screen reader', async () => {
+    const tagged: SearchResultEntry = {
+      path: '/a.txt',
+      name: 'a.txt',
+      parentPath: '/',
+      isDirectory: false,
+      size: 1,
+      modifiedAt: 0,
+      iconId: 'ext:txt',
+      shownSize: { logical: null, physical: null, smart: null, onDiskDiffers: false },
+      tags: [
+        { name: 'Red', color: 6 },
+        { name: 'Work', color: 0 },
+      ],
+    }
+    const target = mountWith({ hasSearched: true, query: 'tag:red', results: [tagged], totalCount: 1 })
+    await tick()
+    expect(target.querySelector('.result-name .tag-dots')?.getAttribute('aria-label')).toBe('Red, Work')
+  })
 })

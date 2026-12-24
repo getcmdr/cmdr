@@ -4,6 +4,8 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::types::TagCoverage;
+
 /// Which part of a live search produced an event.
 ///
 /// Four honest waits rather than one spinner: resolving coverage can mean a
@@ -172,6 +174,10 @@ pub struct SearchRunCoverage {
     /// hides too isn't one of them. Zero when the tier is off.
     #[serde(default)]
     pub hidden_in_system_dirs: u32,
+    /// Whether the drive's Finder tags could answer a query with tags in it. The live twin of
+    /// `SearchResult::tag_coverage`.
+    #[serde(default)]
+    pub tag_coverage: TagCoverage,
 }
 
 /// Why a run couldn't answer at all. Typed for the branch, with the sentence

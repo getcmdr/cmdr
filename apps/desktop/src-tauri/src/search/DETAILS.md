@@ -358,6 +358,23 @@ field. Both are built from `Target::include_paths`, which both doors (`resolve_t
   there is a root the walk declines. No filesystem probe inside routing, which would be a network-hang hazard on a
   scope pointing at a dead mount.
 
+### Finder tags (`disk_tags.rs`)
+
+`SearchQuery::tags` holds the names the dialog's `tag:` word, the AI, or an agent asked for.
+
+- **What the index covers answers from the index** (`IndexStore::ids_by_tags`), which a pass of its own fills after a
+  scan (`crates/cmdr-index/src/indexing/lifecycle/DETAILS.md` § "The tag pass").
+- **What only a read found is asked on disk, at search time**: a read doesn't note tags, since that would cost every
+  search what one in a hundred needs. It asks only for entries that match the rest of the query, on threads of its own
+  for more than a few, and never makes a cloud provider download a file. A `tag:` search with no name over a big folder
+  that isn't indexed therefore reads an attribute per entry, and Cancel is heard only between a walk's batches, ❌ not
+  inside `GroundSource::tagged`.
+- **Rows show their dots** whatever the query says: read for the returned rows alone (`tags_of`).
+- **Whether the tags could answer is `TagCoverage`**, on `SearchResult` and `SearchRunCoverage`, and only ever for a
+  query with tags: `StillReading` while the pass isn't through, `NotKept` for a share, a phone, or any drive on a host
+  without Finder tags. A drive that isn't connected answers if all of its tags were read before it went. A server scope
+  is `uncovered_scopes` and says nothing about tags on top.
+
 ### Directory size filters and `sortBy`
 
 Why a folder's size arrives before ranking, and through the seam: `crates/cmdr-search/DETAILS.md` § Directory size

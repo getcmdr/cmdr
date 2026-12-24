@@ -1,6 +1,6 @@
 //! Pure data definitions for search queries and results.
 
-use cmdr_fs::entry::{ShownOnWire, ShownSizes};
+use cmdr_fs::entry::{ShownOnWire, ShownSizes, TagRef};
 use serde::{Deserialize, Serialize};
 
 // ── Query types ──────────────────────────────────────────────────────
@@ -59,6 +59,12 @@ pub struct SearchQuery {
     /// See `engine::search` for the exact-count contract with directory size filters.
     #[serde(default)]
     pub count_only: bool,
+    /// Finder tags, by name: a match carries ANY of them. Empty asks nothing of the tags.
+    ///
+    /// Judged beside the per-entry predicates ([`crate::matcher::CompiledQuery`]), since a
+    /// row's tags aren't in the arena: see `seam::SearchRows::tagged`.
+    #[serde(default)]
+    pub tags: Vec<String>,
 }
 
 /// The most rows ONE search will ever return: the ceiling a caller's
@@ -142,6 +148,26 @@ pub struct SearchResult {
     /// hides too isn't one of them. Zero when the tier is off.
     #[serde(default)]
     pub hidden_in_system_dirs: u32,
+    /// Whether the drive's Finder tags could answer a query with tags in it.
+    #[serde(default)]
+    pub tag_coverage: TagCoverage,
+}
+
+/// Whether a drive's Finder tags could answer a query that names some.
+///
+/// [`AllRead`](Self::AllRead) for every query that names none: it's only worth a sentence to
+/// somebody who asked by tag.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub enum TagCoverage {
+    /// They could, as far as the rest of the coverage goes.
+    #[default]
+    AllRead,
+    /// The index holds the drive's files and is still reading their tags, so a tagged file can be
+    /// missing from the answer until that's done.
+    StillReading,
+    /// Cmdr has no tags for this drive (a server, a phone), so nothing on it can match.
+    NotKept,
 }
 
 /// One search hit.
@@ -165,6 +191,9 @@ pub struct SearchResultEntry {
     /// at serialization, never stored: in Rust, read [`SearchResultEntry::shown_sizes`].
     #[specta(type = ShownSizes)]
     pub shown_size: ShownOnWire,
+    /// Its Finder tags, in the order they were added. Filled for the returned rows alone.
+    #[serde(default)]
+    pub tags: Vec<TagRef>,
 }
 
 impl SearchResultEntry {
@@ -194,6 +223,8 @@ struct SearchResultEntryWire<'a> {
     modified_at: Option<u64>,
     icon_id: &'a str,
     shown_size: ShownSizes,
+    #[serde(skip_serializing_if = "<[TagRef]>::is_empty")]
+    tags: &'a [TagRef],
 }
 
 impl Serialize for SearchResultEntry {
@@ -209,6 +240,7 @@ impl Serialize for SearchResultEntry {
             icon_id,
             entry_id: _,
             shown_size: _,
+            tags,
         } = self;
         SearchResultEntryWire {
             name,
@@ -219,6 +251,7 @@ impl Serialize for SearchResultEntry {
             modified_at: *modified_at,
             icon_id,
             shown_size: self.shown_sizes(),
+            tags,
         }
         .serialize(serializer)
     }
@@ -247,6 +280,7 @@ mod tests {
             size,
             modified_at: None,
             icon_id: "file".into(),
+            tags: Vec::new(),
             entry_id: 7,
             shown_size: Default::default(),
         }
@@ -286,6 +320,7 @@ mod tests {
             case_sensitive: None,
             sort_by: None,
             exclude_system_dirs: None,
+            tags: Vec::new(),
             count_only: false,
         }
     }
@@ -328,6 +363,7 @@ mod tests {
             include_paths: None,
             exclude_dir_names: None,
             include_path_ids: None,
+            tags: Vec::new(),
             count_only: false,
             limit: 30,
             case_sensitive: None,
@@ -358,6 +394,7 @@ mod tests {
                 size: Some(1024),
                 modified_at: Some(1000),
                 icon_id: "ext:pdf".to_string(),
+                tags: Vec::new(),
                 entry_id: 42,
                 shown_size: Default::default(),
             }],
@@ -365,6 +402,7 @@ mod tests {
             uncovered_scopes: Vec::new(),
             unresolved_scopes: Vec::new(),
             target_volume_id: "root".to_string(),
+            tag_coverage: TagCoverage::AllRead,
             hidden_by_excludes: 0,
             hidden_in_system_dirs: 0,
         };

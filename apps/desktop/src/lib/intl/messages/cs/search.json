@@ -203,6 +203,14 @@
   "@search.coverage.walk.abandonedCount": {
     "sourceHash": "2a79bc5"
   },
+  "search.coverage.tags.stillReading": "Cmdr ještě čte značky pro {drive}, takže tu některé soubory se značkami zatím můžou chybět.",
+  "@search.coverage.tags.stillReading": {
+    "sourceHash": "b95a378"
+  },
+  "search.coverage.tags.notKept": "Cmdr nezná značky pro {drive}, takže tam toto hledání soubory se značkami nenajde.",
+  "@search.coverage.tags.notKept": {
+    "sourceHash": "32feeba"
+  },
   "search.coverage.deniedFullDiskAccess": "S plným přístupem k disku může Cmdr prohledávat i takové složky.",
   "@search.coverage.deniedFullDiskAccess": {
     "sourceHash": "8de9168"

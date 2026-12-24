@@ -3,6 +3,8 @@
 //! This is the orchestrator: it calls mapping functions from `mappings` to convert
 //! individual fields, then assembles the results into a complete `SearchQuery`.
 
+use cmdr_fs::finder_tags::HOST_HAS_FINDER_TAGS;
+
 use crate::types::{PatternType, SearchQuery};
 
 use super::types::{TranslateDisplay, TranslatedQuery};
@@ -70,12 +72,25 @@ pub fn build_search_query(parsed: &ParsedLlmResponse, days: &impl LocalDays, hom
         include_paths: scope.as_ref().map(|s| s.paths.clone()),
         exclude_dir_names: exclude,
         include_path_ids: None,
+        tags: parsed.tags.as_deref().map(tag_names).unwrap_or_default(),
         count_only: false,
         limit: 30,
         case_sensitive: None,
         exclude_system_dirs: if include_system_dirs { Some(false) } else { None },
         sort_by: None,
     }
+}
+
+/// The names in the model's comma-separated `tags` line. None where files have no Finder tags: the
+/// search would leave them out, so it has to count as the broad one it is.
+fn tag_names(line: &str) -> Vec<String> {
+    if !HOST_HAS_FINDER_TAGS {
+        return Vec::new();
+    }
+    line.split(',')
+        .map(|name| name.trim().trim_matches('"').to_string())
+        .filter(|name| !name.is_empty())
+        .collect()
 }
 
 // ── Caveat generation ────────────────────────────────────────────────
@@ -90,7 +105,7 @@ pub fn generate_caveat(parsed: &ParsedLlmResponse, query: &SearchQuery) -> Optio
         return Some(sanitized);
     }
     // No name pattern → very broad search
-    if query.name_pattern.is_none() {
+    if query.name_pattern.is_none() && query.tags.is_empty() {
         return Some(
             "No filename filter \u{2014} results may be very broad. Add a name or file type to narrow.".into(),
         );
@@ -187,6 +202,7 @@ pub fn build_translated_query(query: &SearchQuery) -> TranslatedQuery {
         exclude_dir_names: query.exclude_dir_names.clone(),
         case_sensitive: query.case_sensitive,
         exclude_system_dirs: query.exclude_system_dirs,
+        tags: query.tags.clone(),
     }
 }
 
@@ -206,6 +222,18 @@ mod tests {
     // ── Assembly ─────────────────────────────────────────────────────
 
     #[test]
+    #[cfg(target_os = "macos")]
+    fn a_tags_line_becomes_the_querys_tags() {
+        let parsed = super::super::parser::parse_llm_response("tags: red, \"To do\",\nkeywords: .pdf");
+        let query = build_search_query(&parsed);
+        assert_eq!(query.tags, ["red", "To do"]);
+        assert_eq!(build_translated_query(&query).tags, ["red", "To do"]);
+        // A tag narrows, so nobody needs telling that it's broad.
+        let by_tag_alone = build_search_query(&super::super::parser::parse_llm_response("tags: red"));
+        assert_eq!(generate_caveat(&parsed, &by_tag_alone), None);
+    }
+
+    #[test]
     fn build_full_query() {
         let parsed = ParsedLlmResponse {
             keywords: Some("acme".to_string()),
@@ -214,6 +242,7 @@ mod tests {
             size: Some("large".to_string()),
             scope: Some("downloads".to_string()),
             exclude: Some("node_modules .git".to_string()),
+            tags: None,
             folders: Some("no".to_string()),
             note: None,
             label: Some("Recent acme docs".to_string()),
@@ -442,6 +471,7 @@ mod tests {
                 "excludeDirNames": ["node_modules"],
                 "caseSensitive": null,
                 "excludeSystemDirs": null,
+                "tags": [],
             })
         );
         // The chip shows the user's days: the range starts on 2026-10-01 and ends at 2026-11-01.

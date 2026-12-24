@@ -59,6 +59,7 @@ fn build_search_query_from_translate(
         modified_before: translate_result.query.modified_before,
         is_directory: translate_result.query.is_directory,
         include_path_ids: None,
+        tags: Vec::new(),
         count_only: false,
         include_paths,
         exclude_dir_names,

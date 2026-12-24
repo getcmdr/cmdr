@@ -66,7 +66,7 @@ vi.mock('#lib/tauri-commands/index.js', async (importOriginal) => ({
   prepareSearchIndex: vi.fn(() => Promise.resolve({ ready: true, entryCount: 1234 })),
   searchFiles: vi.fn(() => Promise.resolve({ entries: [], totalCount: 0 })),
   releaseSearchIndex: vi.fn(() => Promise.resolve()),
-  translateSearchQuery: vi.fn(() => Promise.resolve({ display: {}, query: {} })),
+  translateSearchQuery: vi.fn(() => Promise.resolve({ display: {}, query: { tags: [] } })),
   parseSearchScope: vi.fn(() => Promise.resolve({ includePaths: [], excludePatterns: [] })),
   getSystemDirExcludes: vi.fn(() => Promise.resolve(['node_modules', 'target', '.git'])),
   onSearchIndexReady: vi.fn(() => Promise.resolve(() => {})),

@@ -204,6 +204,14 @@
   "@search.coverage.walk.abandonedCount": {
     "sourceHash": "2a79bc5"
   },
+  "search.coverage.tags.stillReading": "Cmdr is de tags op {drive} nog aan het lezen, dus sommige bestanden met tags staan hier misschien nog niet bij.",
+  "@search.coverage.tags.stillReading": {
+    "sourceHash": "b95a378"
+  },
+  "search.coverage.tags.notKept": "Cmdr kent de tags op {drive} niet, dus deze zoekopdracht kan daar geen bestanden met tags vinden.",
+  "@search.coverage.tags.notKept": {
+    "sourceHash": "32feeba"
+  },
   "search.coverage.deniedFullDiskAccess": "Met volledige schijftoegang kan Cmdr ook in zulke mappen zoeken.",
   "@search.coverage.deniedFullDiskAccess": {
     "sourceHash": "8de9168"

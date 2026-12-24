@@ -203,6 +203,14 @@
   "@search.coverage.walk.abandonedCount": {
     "sourceHash": "2a79bc5"
   },
+  "search.coverage.tags.stillReading": "A Cmdr még olvassa a címkéket itt: {drive}. Ezért néhány címkézett fájl egyelőre hiányozhat a találatok közül.",
+  "@search.coverage.tags.stillReading": {
+    "sourceHash": "b95a378"
+  },
+  "search.coverage.tags.notKept": "A Cmdr nem ismeri a címkéket itt: {drive}. Ezért ez a keresés ott nem talál címkézett fájlokat.",
+  "@search.coverage.tags.notKept": {
+    "sourceHash": "32feeba"
+  },
   "search.coverage.deniedFullDiskAccess": "Teljes lemezhozzáféréssel a Cmdr az ilyen mappákban is tud keresni.",
   "@search.coverage.deniedFullDiskAccess": {
     "sourceHash": "8de9168"

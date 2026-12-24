@@ -2,6 +2,7 @@
 //! harness, no running search, no index.
 
 use super::*;
+use cmdr_search::TagCoverage;
 use cmdr_search::run::CoverageKind;
 use cmdr_search::translate::FixedZone;
 
@@ -50,6 +51,7 @@ fn covered(volume: &str) -> SearchRunCoverage {
         abandoned_ground: false,
         abandoned_locations: 0,
         failed_roots: Vec::new(),
+        tag_coverage: TagCoverage::AllRead,
         capped: false,
         target_volume_id: volume.to_string(),
         hidden_by_excludes: 0,
@@ -118,6 +120,7 @@ fn rows(n: usize) -> Vec<SearchResultEntry> {
             size: Some(340_000 + i as u64),
             modified_at: Some(1_735_689_600),
             icon_id: "pdf".to_string(),
+            tags: Vec::new(),
             entry_id: i as i64,
             shown_size: Default::default(),
         })
@@ -180,6 +183,7 @@ fn a_hit_carries_both_the_raw_number_and_the_spoken_one() {
         size: Some(340_000),
         modified_at: Some(1_735_689_600),
         icon_id: "pdf".to_string(),
+        tags: Vec::new(),
         entry_id: 1,
         shown_size: Default::default(),
     }];
@@ -216,6 +220,7 @@ fn an_escaped_hit_reads_shown_and_unaddressable() {
         size: None,
         modified_at: None,
         icon_id: "file".to_string(),
+        tags: Vec::new(),
         entry_id: 3,
         shown_size: Default::default(),
     };
@@ -244,6 +249,7 @@ fn a_size_the_index_has_no_number_for_stays_absent() {
         size: None,
         modified_at: None,
         icon_id: "dir".to_string(),
+        tags: Vec::new(),
         entry_id: 2,
         shown_size: Default::default(),
     }];
@@ -678,4 +684,18 @@ fn an_ai_search_result_leads_with_what_the_translator_understood() {
     // Flattened, so an ai_search answer reads exactly like a search one below it.
     assert!(json.get("matchCountHuman").is_some(), "{json}");
     assert!(json["coverage"].get("complete").is_some(), "{json}");
+}
+
+#[test]
+fn a_search_by_tag_says_when_the_drives_tags_cant_answer_it() {
+    for tag_coverage in [TagCoverage::StillReading, TagCoverage::NotKept] {
+        let coverage = SearchRunCoverage {
+            tag_coverage,
+            ..covered("root")
+        };
+        let result = shape_answer(answer(settled(coverage), 0), true);
+        assert!(!result.coverage.complete);
+        assert_eq!(result.coverage.tag_coverage, Some(tag_coverage));
+        assert_eq!(result.notes.len(), 1);
+    }
 }

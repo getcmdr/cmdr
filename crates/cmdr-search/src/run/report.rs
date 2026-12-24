@@ -10,6 +10,7 @@
 
 use super::state::{CoverageKind, SearchRunCoverage, WalkEnding};
 use crate::excludes::HiddenMatches;
+use crate::types::TagCoverage;
 
 /// Directories nothing is going to walk, split by WHOSE refusal it was: the four
 /// are different sentences on screen, and only the first is one the user can act
@@ -79,6 +80,8 @@ pub struct CoverageFacts {
     pub unresolved_scopes: Vec<UnresolvedScope>,
     /// Scope paths on a volume no drive index can serve, neither read nor walked.
     pub uncovered_scopes: Vec<String>,
+    /// Whether the drive's Finder tags could answer the query's.
+    pub tag_coverage: TagCoverage,
 }
 
 impl CoverageFacts {
@@ -95,6 +98,7 @@ impl CoverageFacts {
             failed_roots: Vec::new(),
             unresolved_scopes: Vec::new(),
             uncovered_scopes: Vec::new(),
+            tag_coverage: TagCoverage::AllRead,
         }
     }
 
@@ -134,6 +138,7 @@ impl CoverageFacts {
             off_limits: self.unreadable.off_limits,
             declined: self.unreadable.declined,
             still_covering: self.still_covering,
+            tag_coverage: self.tag_coverage,
             capped,
             target_volume_id: self.target_volume_id,
             hidden_by_excludes: hidden.by_excludes,

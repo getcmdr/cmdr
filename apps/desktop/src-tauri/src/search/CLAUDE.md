@@ -8,6 +8,7 @@ search can silently omit a drive. Scope routes the volume (or the caller placed 
 
 `execute.rs` routes index/live search over `execute/coverage.rs`; `index_source.rs` answers the seam from SQL;
 `index/load.rs` reads arenas; `volumes.rs` caches them; `ground.rs` keeps what searches read off disk;
+`disk_tags.rs` reads the Finder tags the index doesn't have;
 `live.rs` holds the one run registry and feeds the reads into the crate's `ResultStream` (`live/CLAUDE.md`);
 `history.rs` owns recents; `zone.rs` is this machine's calendar (`SystemZone`) and the local date formatters every MCP
 date goes through; `ai.rs` hands the crate's NL translation (`crates/cmdr-search/src/translate/CLAUDE.md`) that
