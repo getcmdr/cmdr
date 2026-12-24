@@ -10,14 +10,19 @@ use crate::transfer::volume::failed_path_text;
 use cmdr_archive::{ArchiveFormat, ArchiveVolume};
 use cmdr_fs::app_path::{AppName, AppPathBuf, PathArithmetic};
 use cmdr_fs::volume::host::VolumeHost;
+use cmdr_fs::volume::host::listings::ListingHost;
 use cmdr_fs::volume::{InMemoryVolume, VolumeError};
 use std::pin::Pin;
 
 const WAIT: Duration = Duration::from_secs(20);
 const REMOTE_ZIP: &str = "/share/a.zip";
-const ENTRIES: [(&str, &[u8]); 2] = [("keep.txt", b"keep"), ("notes.txt", b"the first version")];
+const ENTRIES: [(&str, &[u8]); 3] = [
+    ("keep.txt", b"keep"),
+    ("notes.txt", b"the first version"),
+    ("box/old.txt", b"old"),
+];
 
-/// The other app's version, with a newer `notes.txt` in it.
+/// The other app's version, with a newer `notes.txt` in it and no `box`.
 fn newer_zip() -> Vec<u8> {
     zip_bytes(&[("keep.txt", b"keep"), ("notes.txt", b"a newer, longer version")])
 }
@@ -312,5 +317,103 @@ async fn a_delete_in_a_zip_saved_meanwhile_takes_nothing() {
             "{drive:?}: {error:?}"
         );
         assert_eq!(zip.bytes().await, newer_zip(), "{drive:?}: the newer zip stays");
+    }
+}
+
+/// An empty folder the zip already has needs no rewrite, so nothing takes the zip's name
+/// and nothing looks at it there. The folder itself still goes because the zip has one, so
+/// a zip that has none anymore keeps it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_move_that_needs_no_rewrite_keeps_its_folder_when_the_zip_changed() {
+    for (drive, saved) in [
+        (Drive::Local, true),
+        (Drive::Server, true),
+        (Drive::Local, false),
+        (Drive::Server, false),
+    ] {
+        let engine = TestOperations::new();
+        let zip = Zip::on(drive, &engine).await;
+        let (source_id, source) = register_remote_source(&engine, &[]).await;
+        source
+            .create_directory(&app_path_buf("/box"))
+            .await
+            .expect("the empty folder");
+        let events = PhaseGateSink::new(WriteOperationPhase::Scanning);
+
+        engine
+            .route_archive_copy_into(
+                Arc::clone(&events) as Arc<dyn OperationEventSink>,
+                engine.volumes().get(&source_id).expect("the source"),
+                vec![PathBuf::from("box")],
+                zip.path.clone(),
+                zip.parent_id.clone(),
+                ConflictResolution::Overwrite,
+                0,
+                true,
+                None,
+                None,
+            )
+            .await
+            .expect("the move starts");
+        wait_until_async(WAIT, "the plan to walk", || events.entered()).await;
+        if saved {
+            zip.save_a_newer_one();
+        }
+        events.release();
+
+        if saved {
+            let error = failure(&events.inner).await;
+            assert!(
+                matches!(&error, WriteOperationError::ArchiveChangedMeanwhile { path } if *path == zip.shown_path()),
+                "{drive:?}: {error:?}"
+            );
+        } else {
+            wait_until_async(WAIT, "the move to complete", || {
+                !events.inner.complete.lock_ignore_poison().is_empty()
+            })
+            .await;
+        }
+        assert_eq!(
+            source.exists(&app_path_buf("/box")).await,
+            saved,
+            "{drive:?}: the folder stays only when the zip changed"
+        );
+    }
+}
+
+/// The person is told to look at what's in the zip now, so a pane that shows the zip has
+/// to show that.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_refused_edit_has_the_panes_read_the_zip_again() {
+    for drive in EVERY_DRIVE {
+        let panes = Arc::new(CountsArchiveRefreshes::default());
+        let host = VolumeHost::builder()
+            .listings(Arc::clone(&panes) as Arc<dyn ListingHost>)
+            .build();
+        let engine = TestOperations::with(|builder| builder.volume_host(host));
+        let zip = Zip::on(drive, &engine).await;
+        let events = PhaseGateSink::new(WriteOperationPhase::Copying);
+
+        engine
+            .route_archive_delete(
+                Arc::clone(&events) as Arc<dyn OperationEventSink>,
+                &[zip.notes()],
+                &zip.parent_id,
+                0,
+                None,
+                None,
+            )
+            .await
+            .expect("the delete starts");
+        wait_until_async(WAIT, "the edit to write", || events.entered()).await;
+        zip.save_a_newer_one();
+        events.release();
+
+        let error = failure(&events.inner).await;
+        assert!(
+            matches!(error, WriteOperationError::ArchiveChangedMeanwhile { .. }),
+            "{drive:?}: {error:?}"
+        );
+        assert_eq!(panes.count(), 1, "{drive:?}");
     }
 }

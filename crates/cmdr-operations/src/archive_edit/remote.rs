@@ -173,7 +173,14 @@ where
     }
 
     // An edit that changed nothing has nothing to upload: the original stays as it is.
+    // Originals that go because the zip has them ask it once more, as a swap would.
     if commit.landed.is_unchanged() {
+        if commit.landed.lets_originals_go() {
+            rerun_through_outages(&state, &[&parent], &archive_path, || {
+                refuse_unless_still(parent.as_ref(), &archive_path, pulled)
+            })
+            .await?;
+        }
         return Ok(value);
     }
 
@@ -341,20 +348,24 @@ async fn pull_the_zip_as_it_is(
     since: Option<OriginalLook>,
     state: &WriteOperationState,
 ) -> Result<OriginalLook, StepError> {
-    let entry = || async {
-        let stat = parent.get_metadata(remote_path).await;
-        stat.map_err(|e| StepError::at(remote_path, PathRole::Source, e))
-    };
-    let before = entry().await?;
+    let before = parent.get_metadata(remote_path).await;
+    let before = before.map_err(|e| StepError::at(remote_path, PathRole::Source, e))?;
     let look = OriginalLook::of(&before);
     if since.is_some_and(|since| !since.is_still(&before)) {
         return Err(StepError::Ended(changed_meanwhile(remote_path)));
     }
     pull_archive(parent, remote_path, local_working, state).await?;
-    if !look.is_still(&entry().await?) {
-        return Err(StepError::Ended(changed_meanwhile(remote_path)));
-    }
+    refuse_unless_still(parent, remote_path, look).await?;
     Ok(look)
+}
+
+/// One stat of the archive: refuses when it isn't provably the one `look` describes.
+async fn refuse_unless_still(parent: &dyn Volume, remote_path: &AppPath, look: OriginalLook) -> Result<(), StepError> {
+    match parent.get_metadata(remote_path).await {
+        Ok(now) if look.is_still(&now) => Ok(()),
+        Ok(_) | Err(VolumeError::NotFound(_)) => Err(StepError::Ended(changed_meanwhile(remote_path))),
+        Err(e) => Err(StepError::at(remote_path, PathRole::Source, e)),
+    }
 }
 
 /// Streams the remote `.zip` to a local file, checking cancel between chunks.

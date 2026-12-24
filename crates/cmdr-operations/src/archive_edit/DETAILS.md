@@ -161,22 +161,27 @@ that changes AFTER the edit landed, while the originals go, is #2427.
   last sits in the landing itself (`StagedWrite::only_over`), so every try asks again, one after an outage included:
   waiting for a share is when somebody else has the most time to save. An unanswered stat waits for the share like any
   step; a refused one, or nothing at the name, counts as a change.
+- **An edit that changes nothing** still lets a move's empty folder go, because the zip has one. So it looks once more
+  too (`engine::still_the_same`, `LandedNote::lets_originals_go`).
+- **The panes read the zip again** after a refusal (`run_managed_edit`), since the person is told to look at it.
 - **A move out** looks before its extract (`move_out.rs`, `ExtractedFrom`), since the delete takes entries because of
   what the extract landed: a local zip is held open from there on, a remote one's look goes along as
   `RemoteCommit::since`. Changed in between, the copies stay where they landed, the entries stay in the newer zip, and
-  the move ends as `SourceNotRemoved` with this as its cause.
+  the move ends as `SourceNotRemoved` with this as its cause. ❗ Its message never says to delete the original: the
+  newer zip may hold a newer one than the copy.
 
 **What a server's answers can miss.** The look compares every field the stat gives: size, date (whole seconds), and node
 number. Two saves of the same size within one second look alike where there's no number. A server that gives no date
-leaves it to size and number, so there a save that keeps the size is missed. No size at all counts as a change. A phone
-(MTP) has no stat of one file, so a look lists the folder, and a listing up to five seconds old may answer; the upload
-into that folder drops it, so the look before the swap is fresh.
+leaves it to size and number, so there a save that keeps the size is missed. One that gives no size leaves it to the
+date, and one that gives neither can't tell, which counts as a change. A phone (MTP) has no stat of one file, so a look
+lists the folder, and a listing up to five seconds old may answer; the upload into that folder drops it, so the look
+before the swap is fresh.
 
 **What's left**: a save between the last look and the rename behind it, one round trip.
 
-Pinned by `remote_changed_meanwhile_tests.rs` (a save at each step, both kinds of swap, a server without dates),
-`remote_outage_tests::a_zip_saved_while_the_share_was_out_stays`, and `zip_changed_meanwhile_tests.rs` (each operation
-end to end, local and remote).
+Pinned by `remote_changed_meanwhile_tests.rs` (a save at each step, both kinds of swap, a server without dates or
+sizes), `remote_outage_tests::a_zip_saved_while_the_share_was_out_stays`, and `zip_changed_meanwhile_tests.rs` (each
+operation end to end, local and remote).
 
 ## An edit that changes nothing
 

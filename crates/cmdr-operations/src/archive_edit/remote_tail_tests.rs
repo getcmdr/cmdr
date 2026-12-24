@@ -320,17 +320,17 @@ fn only_an_edit_that_says_so_is_unchanged() {
     assert!(!silent.is_unchanged());
 
     let unchanged = LandedNote::default();
-    unchanged.record_unchanged();
-    assert!(unchanged.is_unchanged());
+    unchanged.record_unchanged(false);
+    assert!(unchanged.is_unchanged() && !unchanged.lets_originals_go());
     assert_eq!(unchanged.lean_append(), None);
 
     let landed = LandedNote::default();
     landed.record(None);
-    landed.record_unchanged();
+    landed.record_unchanged(true);
     assert!(!landed.is_unchanged());
 
     let landed_after = LandedNote::default();
-    landed_after.record_unchanged();
+    landed_after.record_unchanged(true);
     landed_after.record(None);
     assert!(!landed_after.is_unchanged());
 }

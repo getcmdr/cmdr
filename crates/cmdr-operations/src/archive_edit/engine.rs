@@ -52,7 +52,8 @@ use cmdr_fs::volume::{ConnectionState, Volume, VolumeId};
 ///
 /// A committed edit then refreshes every pane open inside the archive, before
 /// the caller emits its terminal event: see [`show_the_edit`]. So does one that
-/// didn't find its item there: that pane shows an archive that has changed.
+/// didn't find its item there, or found another zip at the end: that pane shows an
+/// archive that has changed.
 pub(super) async fn run_managed_edit<T, F>(
     parent_volume_id: &str,
     archive_path: AppPathBuf,
@@ -68,7 +69,10 @@ where
     let result = apply_local_or_remote(parent_volume_id, archive_path.clone(), state, commit, plan_and_apply).await;
     let list_is_stale = matches!(
         result,
-        Ok(_) | Err(EditError::Op(WriteOperationError::ArchiveEntryNotFound { .. }))
+        Ok(_)
+            | Err(EditError::Op(
+                WriteOperationError::ArchiveEntryNotFound { .. } | WriteOperationError::ArchiveChangedMeanwhile { .. }
+            ))
     );
     if list_is_stale {
         show_the_edit(scope.host(), parent_volume_id, &archive_path).await;
@@ -147,6 +151,12 @@ pub(super) fn apply_edit(
     hooks: &MutatorHooks,
 ) -> Result<(), EditError> {
     mutator::apply_to(original, changeset, hooks).map_err(|e| edit_error(working, e))
+}
+
+/// Refuses unless the zip at `working` is still `original`, for an edit that needs no
+/// rewrite and whose operation still removes something because of what the zip holds.
+pub(super) fn still_the_same(working: &Path, original: &OriginalZip) -> Result<(), EditError> {
+    original.ensure_unchanged().map_err(|e| edit_error(working, e))
 }
 
 fn edit_error(archive_path: &Path, err: MutationError) -> EditError {
@@ -677,8 +687,8 @@ impl MutatorHooks {
 
     /// Tells a remote edit's commit that there was nothing to change, so it uploads nothing
     /// (`LandedNote::record_unchanged`).
-    pub(super) fn note_unchanged(&self) {
-        self.landed.record_unchanged();
+    pub(super) fn note_unchanged(&self, for_originals: bool) {
+        self.landed.record_unchanged(for_originals);
     }
 
     fn emit_remote_progress(&self, progress: RemoteCommitProgress) {

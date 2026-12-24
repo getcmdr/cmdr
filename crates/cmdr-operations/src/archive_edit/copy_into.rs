@@ -31,7 +31,9 @@ use super::super::types::{
 };
 use super::copy_into_plan::{CopyInto, Walked, build_copy_into_changeset, build_copy_into_changeset_interactive};
 use super::edit_error::EditError;
-use super::engine::{EditLeftovers, MutatorHooks, apply_edit, emit_archive_terminal, open_for_edit, run_managed_edit};
+use super::engine::{
+    EditLeftovers, MutatorHooks, apply_edit, emit_archive_terminal, open_for_edit, run_managed_edit, still_the_same,
+};
 use super::fresh_listing::PlanProgress;
 use super::routing::{archive_and_inner, ensure_archive_writable, normalize_inner_path, read_only_error};
 use cmdr_archive::mutator::AttributesPrint;
@@ -670,7 +672,10 @@ impl crate::Operations {
                                 if plan.changeset.is_empty() {
                                     // Everything was skipped, or merged into folders the zip
                                     // has: no rewrite, and on a server no upload.
-                                    hooks_for_blocking.note_unchanged();
+                                    if should_delete {
+                                        still_the_same(working, &zip)?;
+                                    }
+                                    hooks_for_blocking.note_unchanged(should_delete);
                                     return Ok((should_delete.then(HashMap::new), plan.skipped_count));
                                 }
                                 apply_edit(working, zip, &plan.changeset, &hooks_for_blocking)?;

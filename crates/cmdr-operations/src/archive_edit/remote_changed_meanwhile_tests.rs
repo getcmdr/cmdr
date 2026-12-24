@@ -16,6 +16,7 @@ use crate::testing::{TestOperations, app_path_buf};
 use crate::types::WriteOperationError;
 use cmdr_archive::mutator::{self, AddEntry, AddSource, Changeset, NoHooks};
 use cmdr_fs::app_path::AppPath;
+use cmdr_fs::entry::FileEntry;
 use cmdr_fs::volume::{InMemoryVolume, Volume, VolumeError, VolumeReadStream};
 
 const ARCHIVE: &str = "/device/bundle.zip";
@@ -62,6 +63,8 @@ struct Shared {
     save: Box<dyn Fn() + Send + Sync>,
     saved: AtomicBool,
     moment: Option<Moment>,
+    /// `false`: a server whose answers leave the size out, as some WebDAV ones do.
+    gives_sizes: bool,
 }
 
 impl Shared {
@@ -75,7 +78,7 @@ impl Shared {
 impl Volume for Shared {
     crate::forward_volume_methods!(
         inner => name, root, lane_key, connection_state, connection_generation, attempt_reconnect,
-        list_directory, get_metadata, exists, is_directory, create_file, create_directory, create_directory_all,
+        list_directory, exists, is_directory, create_file, create_directory, create_directory_all,
         apply_metadata, metadata_caps, folder_metadata, clear_blockers, delete, rename, get_space_info, local_path,
         supports_streaming, supports_unknown_length_writes, supports_export, supports_local_fs_access,
         operations_are_local, max_concurrent_ops, create_directory_errors_on_existing_dir, scan_for_copy,
@@ -85,6 +88,17 @@ impl Volume for Shared {
 
     fn as_any(&self) -> &dyn std::any::Any {
         self
+    }
+
+    fn get_metadata<'a>(
+        &'a self,
+        path: &'a AppPath,
+    ) -> Pin<Box<dyn Future<Output = Result<FileEntry, VolumeError>> + Send + 'a>> {
+        Box::pin(async move {
+            let mut entry = self.inner.get_metadata(path).await?;
+            entry.size = entry.size.filter(|_| self.gives_sizes);
+            Ok(entry)
+        })
     }
 
     fn open_read_stream<'a>(
@@ -120,11 +134,23 @@ async fn edit(
     since: Option<OriginalLook>,
     save: impl Fn() + Send + Sync + 'static,
 ) -> Result<(), EditError> {
+    edit_on(true, inner, moment, since, save).await
+}
+
+/// [`edit`] on a server that says how large a file is, or doesn't.
+async fn edit_on(
+    gives_sizes: bool,
+    inner: &Arc<InMemoryVolume>,
+    moment: Option<Moment>,
+    since: Option<OriginalLook>,
+    save: impl Fn() + Send + Sync + 'static,
+) -> Result<(), EditError> {
     let shared = Arc::new(Shared {
         inner: Arc::clone(inner),
         save: Box::new(save),
         saved: AtomicBool::new(false),
         moment,
+        gives_sizes,
     });
     let uploading = Arc::clone(&shared);
     let commit = RemoteCommit {
@@ -232,6 +258,46 @@ async fn without_a_date_the_size_decides() {
                 assert_eq!(read(&volume).await, other);
             }
             None => assert!(result.is_ok(), "an untouched zip takes the edit"),
+        }
+    }
+}
+
+/// A server that gives no size still gives the date, and that decides. One that gives
+/// neither can't tell, so the zip there stays.
+#[tokio::test]
+async fn without_a_size_the_date_decides() {
+    for in_one_step in [true, false] {
+        for (saved, dated) in [(true, true), (false, true), (false, false)] {
+            let label = format!("saved: {saved}, dated: {dated}, one step: {in_one_step}");
+            let volume = share(in_one_step).await;
+            if !dated {
+                volume.set_modified_at(Path::new(ARCHIVE), None);
+            }
+            let before = read(&volume).await;
+            let (outside, theirs) = (Arc::clone(&volume), zip_holding(b"THE NEXT VERSION!"));
+
+            let result = edit_on(
+                false,
+                &volume,
+                saved.then_some(Moment::BeforeTheSwap),
+                None,
+                move || {
+                    outside.replace_file_from_outside(&app_path_buf(ARCHIVE), theirs.clone(), 1);
+                },
+            )
+            .await;
+
+            match (saved, dated) {
+                (false, true) => assert!(result.is_ok(), "{label}: an untouched zip takes the edit"),
+                (false, false) => {
+                    assert_changed(&result, &label);
+                    assert_eq!(read(&volume).await, before, "{label}");
+                }
+                (true, _) => {
+                    assert_changed(&result, &label);
+                    assert_eq!(read(&volume).await, zip_holding(b"THE NEXT VERSION!"), "{label}");
+                }
+            }
         }
     }
 }

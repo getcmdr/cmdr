@@ -5,12 +5,8 @@
 
 use super::test_support::*;
 use super::*;
-use cmdr_fs::app_path::AppPath;
 use cmdr_fs::volume::host::VolumeHost;
 use cmdr_fs::volume::host::listings::ListingHost;
-use cmdr_fs::volume::{DirectoryChange, VolumeId};
-use std::future::Future;
-use std::pin::Pin;
 
 /// Every entry's stored name, in order.
 fn stored_names(path: &Path) -> Vec<String> {
@@ -150,33 +146,6 @@ async fn moving_a_folder_into_a_backslash_zip_replaces_the_file_it_meets() {
     assert!(!src.join("dir/a.txt").exists(), "the original moved");
 }
 
-/// A pane host that counts how often an archive's panes were read again.
-#[derive(Default)]
-struct CountsArchiveRefreshes(Mutex<usize>);
-
-impl ListingHost for CountsArchiveRefreshes {
-    fn directory_changed(&self, _volume_id: &VolumeId, _parent_path: &AppPath, _change: DirectoryChange) {}
-
-    fn authoritative_listing(&self, _volume_id: &VolumeId, _path: &AppPath) -> Option<Vec<cmdr_fs::entry::FileEntry>> {
-        None
-    }
-
-    fn volumes_with_open_listings(&self, _volume_id_prefix: &str) -> Vec<VolumeId> {
-        Vec::new()
-    }
-
-    fn refresh_archive_listings<'a>(
-        &'a self,
-        _volume_id: &'a VolumeId,
-        _archive_path: &'a AppPath,
-    ) -> Pin<Box<dyn Future<Output = ()> + Send + 'a>> {
-        *self.0.lock_ignore_poison() += 1;
-        Box::pin(async {})
-    }
-
-    fn sort_listing(&self, _entries: &mut [cmdr_fs::entry::FileEntry]) {}
-}
-
 /// ❗ Never a success with nothing done. The zip stays as it is, with the picked
 /// item that IS there still in it, and the panes read the zip again, since what
 /// they show is out of date.
@@ -205,5 +174,5 @@ async fn deleting_an_item_the_zip_no_longer_holds_fails_and_refreshes_the_pane()
         errors[0].error
     );
     assert_eq!(std::fs::read(&zip).expect("reread"), before);
-    assert_eq!(*panes.0.lock_ignore_poison(), 1);
+    assert_eq!(panes.count(), 1);
 }
