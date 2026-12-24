@@ -101,6 +101,9 @@ Some notes here are load-bearing rather than historical. Those are grouped below
 
 **Load-bearing for a decision that hasn't been made yet:**
 
+- `removal-survey-2026-12.md`: every place in the write engine that removes or replaces a file, what proves each one
+  safe, and what happens when the check can't tell. Two ways to lose a file came out of it, and a smaller design than
+  the full "guarded door". Read it before touching a removal, an Overwrite, or an undo there.
 - `self-move-to-applications-2026-08-25.md` — whether Cmdr could move itself to Applications instead of only telling the
   user to, measured on macOS 26.5.2 rather than reasoned. **The FDA worry is answered: nothing in TCC records a path**,
   so a moved bundle keeps its grant, and the note carries the four measurements plus the one 30-second check that closes
