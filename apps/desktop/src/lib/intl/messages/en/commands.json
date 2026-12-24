@@ -763,6 +763,14 @@
   "@commands.paneQuickFilter.description": {
     "description": "Longer help text for \"Quick filter\", shown as a secondary line in the command palette. “What you’ve typed so far” is the text the person typed into the pane to narrow or jump; the badge is the small box in the pane's corner that shows it, in either mode. Filter hides the names that don't match the typed text; Jump shows every name and puts the cursor on the match. Use the same words as fileExplorer.quickFilter.prefix and fileExplorer.typeToJump.prefix."
   },
+  "commands.paneFilterByTag.label": "Filter by tag…",
+  "@commands.paneFilterByTag.label": {
+    "description": "Command name in the command palette and the keyboard-shortcuts settings (macOS only): opens a small popover in the active pane where the user checks Finder tags (Finder's own labels, like Red or To do), and the pane then shows only the files that have one of them. Use the word Finder uses for “tag” in your language, and the same words as menu.view.filterByTag. Keep the ellipsis (U+2026): it opens more UI."
+  },
+  "commands.paneFilterByTag.description": "Show only the files that have the Finder tags you pick",
+  "@commands.paneFilterByTag.description": {
+    "description": "Longer help text for the “Filter by tag…” command, shown as a secondary line in the command palette. A file shows when it has any one of the picked tags."
+  },
   "commands.fileMultiRename.label": "Multi-rename",
   "@commands.fileMultiRename.label": {
     "description": "Command name (Ctrl+M, like Total Commander) in the command palette and File menu: opens the tool that renames many files at once with a name mask.",

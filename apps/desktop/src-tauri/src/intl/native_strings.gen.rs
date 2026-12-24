@@ -738,6 +738,7 @@ pub(crate) const NATIVE_STRINGS: &[LocaleStrings] = &[
             ("menu.view.column.tags", All("Show Tags column")),
             ("menu.view.columns", All("Columns")),
             ("menu.view.commandPalette", All("Command palette…")),
+            ("menu.view.filterByTag", All("Filter by tag…")),
             ("menu.view.fullScreen", All("Full screen")),
             ("menu.view.fullView", All("Full view")),
             ("menu.view.leftPane", All("Left pane")),

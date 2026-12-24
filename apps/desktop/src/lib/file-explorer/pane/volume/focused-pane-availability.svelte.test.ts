@@ -55,13 +55,14 @@ function start(): void {
 }
 
 describe('commandAvailableHere', () => {
-  it('offers both gated commands on a local folder', () => {
+  it('offers every place-gated command on a local folder', () => {
     expect(commandAvailableHere('file.openTerminalHere')).toBe(true)
     expect(commandAvailableHere('file.changeAttributes')).toBe(true)
+    expect(commandAvailableHere('pane.filterByTag')).toBe(true)
     expect(commandsUnavailableHere()).toEqual([])
   })
 
-  it('takes both away on a phone', () => {
+  it('takes them away on a phone', () => {
     focus('mtp-1', '/DCIM')
     expect(commandAvailableHere('file.openTerminalHere')).toBe(false)
     expect(commandAvailableHere('file.changeAttributes')).toBe(false)
@@ -71,7 +72,7 @@ describe('commandAvailableHere', () => {
     focus('root', '/Users/test_user_1/trip.zip/photos')
     expect(commandAvailableHere('file.changeAttributes')).toBe(false)
     expect(commandAvailableHere('file.openTerminalHere')).toBe(true)
-    expect(commandsUnavailableHere()).toEqual(['file.changeAttributes'])
+    expect(commandsUnavailableHere()).toEqual(['file.changeAttributes', 'pane.filterByTag'])
   })
 
   it('answers yes for a command no place decides', () => {
@@ -86,18 +87,22 @@ describe('what the menu bar is told', () => {
     expect(setCommandsUnavailableHere).toHaveBeenCalledWith([])
   })
 
-  it('greys both out when the focused pane moves to a phone, and restores them on the way back', () => {
+  it('greys them out when the focused pane moves to a phone, and restores them on the way back', () => {
     start()
     vi.mocked(setCommandsUnavailableHere).mockClear()
 
     focus('mtp-1', '/DCIM')
-    expect(setCommandsUnavailableHere).toHaveBeenLastCalledWith(['file.openTerminalHere', 'file.changeAttributes'])
+    expect(setCommandsUnavailableHere).toHaveBeenLastCalledWith([
+      'file.openTerminalHere',
+      'file.changeAttributes',
+      'pane.filterByTag',
+    ])
 
     focus('root')
     expect(setCommandsUnavailableHere).toHaveBeenLastCalledWith([])
   })
 
-  it('greys both out on the network browser and the search-results snapshot', () => {
+  it('greys them out on the network browser and the search-results snapshot', () => {
     start()
     for (const volumeId of ['network', 'search-results']) {
       vi.mocked(setCommandsUnavailableHere).mockClear()
@@ -105,6 +110,7 @@ describe('what the menu bar is told', () => {
       expect(setCommandsUnavailableHere, volumeId).toHaveBeenLastCalledWith([
         'file.openTerminalHere',
         'file.changeAttributes',
+        'pane.filterByTag',
         // A snapshot's columns aren't the user's to set (`autoColumnWidthsOf`, `visibleColumnsOf`).
         ...(volumeId === 'search-results'
           ? [

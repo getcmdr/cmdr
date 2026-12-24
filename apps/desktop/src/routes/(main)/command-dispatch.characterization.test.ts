@@ -251,8 +251,8 @@ describe('characterization — id partition self-check', () => {
     for (const id of EXEMPT_IDS) expect(COMMAND_IDS).toContain(id)
   })
 
-  it('dispatchable set is exactly 174 ids', () => {
-    expect(DISPATCHABLE_IDS).toHaveLength(174)
+  it('dispatchable set is exactly 175 ids', () => {
+    expect(DISPATCHABLE_IDS).toHaveLength(175)
   })
 
   it('dispatchable ∪ exempt = COMMAND_IDS, disjoint', () => {

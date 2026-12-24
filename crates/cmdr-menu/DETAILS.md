@@ -190,6 +190,8 @@ rows in the desktop would drift from the demo's on the first new row, and a TS o
   draws the same answer, arranged by the frontend's `primaryMenuRows`
   (`apps/desktop/src/lib/ui/command-menu/menu-layout.ts`), which adds no row: GNOME's standard group is copies of the
   bar's own Settings, Keyboard shortcuts, and About rows.
+- **View > Filter by tag…** (`FILTER_BY_TAG_ID`, `macos_only`): a plain tracked row with no key, after Sort by. Windows
+  and Linux have no Finder tags, so no row there. The focused-pane gate greys it on a volume that can't store tags.
 - **View > Automatic column widths** (`AUTO_COLUMN_WIDTHS_ID`, `CheckRole::AutoColumnWidths`): a tracked check whose
   click is the plain command `view.toggleAutoColumnWidths` on every lane; its state is `BarInputs::auto_column_widths`,
   the focused tab's (pushed by the frontend).
