@@ -11,6 +11,9 @@ use super::test_builder::{Builder4, File4, file4_header};
 
 /// The escape byte a PPMd block starts with, which a literal stream leaves out.
 const PPMD_ESCAPE: u8 = 2;
+/// What the escape byte then says: a block header follows, or the data ends.
+const NEW_TABLES: u8 = 0;
+const END_OF_DATA: u8 = 2;
 
 /// Bits, most significant first, as RAR 3 reads them.
 #[derive(Default)]
@@ -35,6 +38,7 @@ impl Bits {
 /// The main code gives every byte nine bits (a set bit, then the byte) and these
 /// symbols three.
 const END_OF_BLOCK: u32 = 0b000;
+const FILTER: u32 = 0b001;
 const LONG_MATCH: u32 = 0b011;
 
 /// An LZ block's header: the code lengths of its four codes.
@@ -173,6 +177,24 @@ pub(super) fn lz_long_run(runs: usize) -> (Vec<u8>, usize) {
     (bits.out, 1 + 258 * runs)
 }
 
+/// An LZ member of `data` with a filter over it whose program is none of the ones RAR
+/// writes: two bytes, the second of them the program and the first its checksum.
+pub(super) fn lz_unknown_filter(data: &[u8]) -> Vec<u8> {
+    let mut bits = Bits::default();
+    lz_header(&mut bits);
+    bits.put(FILTER, 3);
+    // It names a program and a length, and five bytes follow.
+    bits.put(0b1010_0100, 8);
+    for number in [0, 0, data.len() as u32, 2] {
+        bits.put(0b00, 2); // A number of four bits.
+        bits.put(number, 4);
+    }
+    bits.put(0x5555, 16);
+    literals(&mut bits, data);
+    end_of_member(&mut bits);
+    bits.out
+}
+
 /// An LZ block of `data` that says a block with new tables follows it.
 pub(super) fn lz_block_before_another(data: &[u8]) -> Vec<u8> {
     let mut bits = Bits::default();
@@ -201,11 +223,15 @@ fn ppmd_block(data: &[u8], mebibytes: u32, then: u8) -> Vec<u8> {
     encoder.finish(false).expect("encode")
 }
 
+/// `times` PPMd blocks of nothing, each starting a new model of `mebibytes`: the most
+/// work and memory traffic for the fewest bytes, eight a model.
+pub(super) fn ppmd_models(mebibytes: u32, times: usize) -> Vec<u8> {
+    ppmd_block(b"", mebibytes, NEW_TABLES).repeat(times)
+}
+
 /// `data` over and over in PPMd blocks, each starting a new model of `mebibytes`,
 /// at least `packed` bytes long and at least two blocks.
 pub(super) fn ppmd_blocks(data: &[u8], mebibytes: u32, packed: u64) -> Repeating {
-    const NEW_TABLES: u8 = 0;
-    const END_OF_DATA: u8 = 2;
     let block = ppmd_block(data, mebibytes, NEW_TABLES);
     Repeating {
         start: Vec::new(),

@@ -19,7 +19,7 @@ use super::super::source::{ArchiveByteSource, BytesSource};
 use super::decode::{Codec, Unpacker};
 use super::rar3_streams::{
     Repeating, RepeatingRar, lz_block_before_another, lz_empty_blocks, lz_literals, lz_long_run, ppmd_blocks,
-    ppmd_header,
+    ppmd_header, ppmd_models,
 };
 use super::test_builder::{Builder4, File4};
 
@@ -226,6 +226,34 @@ fn the_consumer_is_asked_many_times_in_a_feed() {
     let going = unpacker.next_member(&mut |_| Ok(true)).expect("no error");
     assert!(!going, "the member stops where the consumer left");
     assert_eq!(feeds.get(), 1, "the 50th answer came within the first feed");
+}
+
+/// To the member's very end too: compcol holds its last 16 KiB back until the input
+/// ends, and they can start two thousand PPMd models, which at the limit is over a
+/// minute of work.
+#[test]
+fn the_consumer_is_asked_all_through_a_members_last_bytes() {
+    let models = ppmd_models(1, 2000);
+    assert!(models.len() < 16 * 1024, "all of it is held back: {}", models.len());
+    let mut packed = &models[..];
+    let ended = Cell::new(false);
+    let mut read = |_member: usize, buf: &mut [u8]| {
+        let (now, later) = packed.split_at(packed.len().min(buf.len()));
+        buf[..now.len()].copy_from_slice(now);
+        packed = later;
+        ended.set(now.is_empty());
+        Ok(now.len())
+    };
+    let asked = Cell::new(0);
+    let gone = || {
+        asked.set(asked.get() + usize::from(ended.get()));
+        asked.get() == 40
+    };
+    let mut unpacker = Unpacker::new(Codec::Rar3, vec![1000], &[false], &mut read)
+        .expect("a decoder")
+        .stopping_once(&gone);
+    let going = unpacker.next_member(&mut |_| Ok(true)).expect("no error");
+    assert!(!going, "the member stops where the consumer left");
 }
 
 /// Closing a big member's reader in the middle stops the decode, LZ and PPMd, and

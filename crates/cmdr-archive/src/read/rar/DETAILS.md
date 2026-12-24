@@ -255,10 +255,17 @@ may allocate, drives it, and maps its errors.
   `rar2` `with_unpack_size`). Feeding discipline: `rar5` queues ALL input it's given and decodes a block (≤ 16 MiB) only
   once it's whole, so a new feed goes in only after a call that wrote nothing with the last feed taken; that bounds the
   queue at one block plus one feed (`decode_test.rs::rar5_is_fed_a_block_at_a_time`). `rar3` takes a feed in pieces of
-  `RAR3_PIECE`, so each call is short.
+  `RAR3_PIECE`, so each call is short, and a member's packed bytes are followed by `RAR3_TRAILER` zeros: compcol holds a
+  member's last 16 KiB back until as much follows them or the input ends, and then decodes all of it in one call. Those
+  16 KiB can start 2,000 PPMd models, so that one call took 79 s with 128 MiB models; with the zeros behind them the
+  longest call is 1.4 s, 32 models (both measured on x86-64 Linux, release, compcol 0.8.3, 2026-12-24). A sound member
+  ends before the zeros. One cut short decodes into them and fails its CRC, which every RAR 4 file has.
 - **Cancel**: the pump asks `gone` before every decoder call, ❌ not only through a failed send: data can unpack to
   nothing for as long as it likes (block after block that only announces the next), and nothing sent means nothing fails
-  (`rar4_big_member_test.rs::closing_a_read_stops_a_member_that_unpacks_to_nothing`).
+  (`rar4_big_member_test.rs::closing_a_read_stops_a_member_that_unpacks_to_nothing`,
+  `::the_consumer_is_asked_all_through_a_members_last_bytes`). A consumer has to let go for that: one that waits for the
+  next chunk without looking for a stop waits as long as the archive likes, so the copy engine and the previews race the
+  wait (`cmdr-operations`' `transfer/volume/stoppable_read.rs`, the app's `file_viewer/materialize_stream.rs`).
 - **Errors**: compcol's `Unsupported` → `Unsupported`; every other named variant and the `#[non_exhaustive]` `_` arm →
   `Corrupt`. A damaged byte fails `Corrupt` whether the decoder or the checksum catches it, and a late one (many chunks
   out) lands no partial file: the copy engine stages every write (`cmdr-operations`'
@@ -268,6 +275,11 @@ may allocate, drives it, and maps its errors.
   Method, corpus, and the re-measure recipe (`throughput_test.rs`): `docs/notes/rar-decode-throughput-2026-11-28.md`.
 - **Peak memory per read**: the window (or, for RAR 3, the numbers above) plus one feed, one output chunk, and the
   bounded channel. Each read owns its decoder, so N concurrent reads hold N windows or models.
+- **What several reads add up to**: nothing counts decoders or caps their sum; who asks bounds how many run. A copy
+  decodes one file at a time, and one operation runs per drive (`cmdr-operations`' lanes). Ask Cmdr's `inspect_file`
+  reads 4 at once per call: 4 × 137 MiB at most for RAR 4, or four RAR 5 windows. The viewer and "Open with" add one per
+  file someone opens, Quick Look one, and a listing never reads a member. So the PPMd limit is never what a sum turns
+  on: a RAR 5 window may be eight times as big.
 
 ## Solid groups
 
