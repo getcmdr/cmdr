@@ -1844,6 +1844,10 @@ shape) and `records` (a bulk buffer's `count` records, stopping after the first 
 `FileEntry`, no fallback policy: the local lister and the index's walker each keep their own loop and decide what a
 missing attribute means.
 
+The caller passes `Request::options()`: an `ATTR_CMNEXT_*` attribute (`Attr::ExtFlags`) travels in `forkattr`, and only
+`FSOPT_ATTR_CMN_EXTENDED` makes the kernel read it that way. `EF_NO_XATTRS` set means no attributes at all; clear means
+ask, since APFS leaves it clear on files with none too.
+
 The layout rules, each one a bug a hand-rolled parser had:
 
 - **Offsets come from the REQUESTED set, validity from the returned one.** Every call passes `FSOPT_PACK_INVAL_ATTRS`,
