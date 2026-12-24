@@ -17,7 +17,7 @@ writer halves in `src/writer/`.
 
 ## Must-knows
 
-In full, with the why: DETAILS § "Must-knows, in full".
+In full: DETAILS § "Must-knows, in full".
 
 - **The log never names its host**: its data dir, settings, runtime, and volume lookup come in.
 - **DURABLE and MIGRATES; never delete-and-recreate.** Append a `Migration` to `store/migrations.rs`, ❌ NEVER edit or
@@ -49,4 +49,4 @@ In full, with the why: DETAILS § "Must-knows, in full".
 - **❌ No interactive tree read scans an op**: O(expansion + window + toggles), gated by VM-step counts in
   `src/tree/scale_tests.rs`. One selection resolver (`src/tree/selection.rs`) for the view AND the engine.
 
-Before non-trivial work, read `DETAILS.md`.
+Before non-trivial work: `DETAILS.md`.

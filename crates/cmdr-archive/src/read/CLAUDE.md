@@ -53,4 +53,4 @@ entries. Every format shares ONE tree + query surface.
 - **AppleDouble sidecars (`__MACOSX/._x`, a tar's `._x`) pair AFTER the sanitizer and never become nodes**: their xattrs
   ride the item (`item_xattrs`). DETAILS § "AppleDouble sidecars".
 
-Depth and tests: `DETAILS.md`. Read it before any non-trivial work here.
+Depth and tests: `DETAILS.md`. Read it before non-trivial work here.
