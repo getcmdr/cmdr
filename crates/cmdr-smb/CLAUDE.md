@@ -21,8 +21,7 @@ keychain, mounts, and human-facing words stay in the app's `network/`.
 - **A replaced volume is SUPERSEDED, never unmounted**: `on_superseded` retires the id-scoped parts and leaves the
   session to transfers still holding an `Arc`. ❌ A promotion calls neither hook on the replaced instance.
 - **Fallible `Volume` methods run through `guarded`** (`switched_off.rs`).
-- **`paths_are_os_visible()` tracks the MOUNT**. ❌ Never hardcode `true`: smb2 browses on past a dead mount, so a drag
-  fails silently.
+- **`paths_are_os_visible()` tracks the MOUNT**. ❌ Never hardcode `true`: a drag off a dead mount fails silently.
 - **The write path** (DETAILS § Decisions): an OWNED `FileWriter` on a cloned `Connection` (❌ never under the session
   mutex: the QNAP deadlock); dates on the writer's own handle before `finish()`, ❌ never by path; a carry-on point is a
   FLUSH checkpoint, ❌ never `bytes_written`; a refused one-frame write to a non-scratch name ❌ never streams, its
@@ -41,8 +40,8 @@ keychain, mounts, and human-facing words stay in the app's `network/`.
 - **A path call follows a DFS link only via `or_through_link`**; ❌ a bare `Tree` call fails there.
 - **Every `ClientConfig` ends `..encryption::session_config()`**, ❌ never `..Default::default()`.
 - ❗ **A link to another host sends nothing until a person allows the pair** (`link_consent.rs`): ❌ never `FollowAll`.
-- **An xattr is a named stream** (`xattrs.rs`): ❌ never `remove_xattr` to clear a Finder tag (a QNAP keeps it). A copy
-  writes them BEFORE its dates.
+- **An xattr is a named stream** (`xattrs.rs`): ❌ never on a link (it replaces the target's CONTENT), ❌ never
+  `remove_xattr` for a Finder tag (a QNAP keeps it). A copy writes them BEFORE its dates.
 - **A delete takes its AppleDouble `._` sidecar** (`apple_double.rs`); ❌ never on a share without streams.
 - **A link is `is_link()`, ❌ never the `REPARSE_POINT` bit** (dedup and cloud files carry it; DETAILS § "Junctions and
   symlinks"); on Samba only `entry_kind` finds one (`link_sense.rs`).

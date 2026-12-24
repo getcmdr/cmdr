@@ -209,6 +209,7 @@ impl SmbVolume {
 
     pub(super) async fn write_xattr_impl(&self, path: &AppPath, name: &str, value: &[u8]) -> Result<(), VolumeError> {
         let smb_path = self.to_smb_path(path)?;
+        self.refuse_a_stream_behind(&smb_path).await?;
         let SessionLease {
             tree,
             mut conn,
@@ -230,6 +231,7 @@ impl SmbVolume {
 
     pub(super) async fn remove_xattr_impl(&self, path: &AppPath, name: &str) -> Result<(), VolumeError> {
         let smb_path = self.to_smb_path(path)?;
+        self.refuse_a_stream_behind(&smb_path).await?;
         let SessionLease {
             tree,
             mut conn,

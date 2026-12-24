@@ -371,6 +371,39 @@ impl SmbVolume {
         }
     }
 
+    /// Refuses to write or remove a named stream (an xattr) of a link: Samba 4.20 and later drop the
+    /// stream's name behind one, so the value would replace the CONTENT of the file it leads to, and a
+    /// removal would delete that file, or an empty folder. ❗ Newer ones too, which act on a link
+    /// itself in every other call. Where the server hides its links (`wide links`) or is older, the
+    /// stream is the target's, and nothing is lost.
+    ///
+    /// # Errors
+    ///
+    /// [`VolumeError::LinkActsOnTarget`], and whatever the server answered instead of what the item is.
+    pub(super) async fn refuse_a_stream_behind(&self, smb_path: &str) -> Result<(), VolumeError> {
+        let mut lease = self.clone_session().await?;
+        let sense = self.link_sense_on(&mut lease).await?;
+        if matches!(sense, LinkSense::Windows | LinkSense::Place | LinkSense::Nothing) {
+            return Ok(());
+        }
+        match self.entry_kind_at(smb_path).await {
+            Ok(EntryKind::Symlink) => {}
+            // The write itself answers for what's gone.
+            Ok(_) | Err(VolumeError::NotFound(_)) => return Ok(()),
+            Err(error) => return Err(error),
+        }
+        // Told by its place alone, the server resolved it before the stream.
+        let named = self.inner.link_sense.was_told_apart(smb_path) || {
+            let stat = lease.tree.stat(&mut lease.conn, smb_path).await;
+            self.handle_smb_result("entry_kind", smb_path, lease.generation, stat)?
+                .is_link()
+        };
+        match named {
+            true => Err(VolumeError::LinkActsOnTarget(smb_path.to_string())),
+            false => Ok(()),
+        }
+    }
+
     /// `Volume::undecided_folder`: a link to a folder beside it has the right `..`, so on a share
     /// that hides its links it's only given away by the id it shares with that folder. One listing
     /// per folder the picked ones sit in.
