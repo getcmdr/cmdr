@@ -22,12 +22,13 @@ use std::collections::{BTreeMap, HashMap};
 use zeroize::Zeroizing;
 
 use super::super::error::ArchiveError;
-use super::super::extract::{Delivery, SubtreeMember, SubtreeTx};
+use super::super::extract::{SubtreeMember, SubtreeTx};
 use super::super::format::rar_unknown_size_limit;
 use super::super::reader::{CHUNK_SIZE, ChunkTx};
 use super::checksum::Verifier;
 use super::crypto::{self, BLOCK, CipherKey, KeyRing};
 use super::decode::{self, Codec, Unpacker};
+use super::deliver::{Deliver, RunOut, Sent, ToSubtree};
 use super::entry::{Encryption, Entry, Kind, Method};
 use super::packed::Packed;
 use super::v5::ENCRYPTION_TWEAKED;
@@ -289,89 +290,6 @@ pub(super) fn serve(
         closed: || tx.is_closed(),
     };
     serve_run(parts, entries, run, *codec, &crypts, &closed, &mut out)
-}
-
-/// Where a run's decoded members go.
-trait RunOut {
-    /// Announces the member at entry `index` and says whether its bytes are
-    /// wanted: `Some(true)` to deliver them, `Some(false)` when the consumer
-    /// left, `None` to discard them.
-    fn begin(&mut self, index: usize) -> Option<bool>;
-    /// One chunk of the member being delivered.
-    fn chunk(&mut self, chunk: Vec<u8>) -> Sent;
-    /// The delivered member is whole and its checksum passed; `false` when the
-    /// consumer left. A single read's stream ends with the producer, so only
-    /// the one-pass extract says anything here.
-    fn end(&mut self) -> bool {
-        true
-    }
-    /// One chunk decoded and dropped; `false` when the consumer left.
-    /// Discarding sends no data, so no failed send would tell.
-    fn dropped(&self) -> bool;
-}
-
-/// What [`RunOut::chunk`] did with a chunk.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Sent {
-    Taken,
-    /// The consumer let the member go (a one-pass extract moving past it): its
-    /// rest is skipped, decoded only where the solid run needs it.
-    Released,
-    /// The consumer left.
-    Gone,
-}
-
-/// Delivers one entry's bytes (the run's last) and discards the rest.
-struct Deliver<S, C> {
-    target: usize,
-    send: S,
-    closed: C,
-}
-
-impl<S: FnMut(Vec<u8>) -> bool, C: Fn() -> bool> RunOut for Deliver<S, C> {
-    fn begin(&mut self, index: usize) -> Option<bool> {
-        (index == self.target).then_some(true)
-    }
-
-    fn chunk(&mut self, chunk: Vec<u8>) -> Sent {
-        if (self.send)(chunk) { Sent::Taken } else { Sent::Gone }
-    }
-
-    fn dropped(&self) -> bool {
-        !(self.closed)()
-    }
-}
-
-/// Delivers every wanted member of a run to a one-pass extract, each announced
-/// with its tree member, pulsing per dropped chunk so the consumer can stop or
-/// park mid-drain.
-struct ToSubtree<'t> {
-    tx: &'t SubtreeTx,
-    wanted: HashMap<usize, SubtreeMember>,
-}
-
-impl RunOut for ToSubtree<'_> {
-    fn begin(&mut self, index: usize) -> Option<bool> {
-        self.wanted.remove(&index).map(|member| self.tx.send_member(member))
-    }
-
-    fn chunk(&mut self, chunk: Vec<u8>) -> Sent {
-        if self.tx.send_chunk(chunk) {
-            return Sent::Taken;
-        }
-        match self.tx.delivery() {
-            Delivery::Released => Sent::Released,
-            Delivery::Whole | Delivery::Gone => Sent::Gone,
-        }
-    }
-
-    fn end(&mut self) -> bool {
-        self.tx.send_end()
-    }
-
-    fn dropped(&self) -> bool {
-        self.tx.pulse()
-    }
 }
 
 /// An entry's checksum, checked BEFORE its last chunk goes out, so a corrupted
