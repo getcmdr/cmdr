@@ -8,7 +8,7 @@ use super::test_support::*;
 use crate::testing::{app_path_buf, app_path_of};
 use crate::transfer::volume::failed_path_text;
 use cmdr_archive::{ArchiveFormat, ArchiveVolume};
-use cmdr_fs::app_path::AppPath;
+use cmdr_fs::app_path::{AppName, AppPathBuf, PathArithmetic};
 use cmdr_fs::volume::host::VolumeHost;
 use cmdr_fs::volume::{InMemoryVolume, VolumeError};
 use std::pin::Pin;
@@ -91,6 +91,14 @@ impl Zip {
 
     fn shown_path(&self) -> String {
         failed_path_text(&app_path_of(&self.path))
+    }
+
+    /// `notes.txt` in the zip, joined as an app path: `Path::join` puts a `\` into a
+    /// server's path on Windows.
+    fn notes(&self) -> AppPathBuf {
+        app_path_of(&self.path)
+            .join(AppName::from_app_spelling("notes.txt").expect("a plain name"))
+            .expect("a path in the zip")
     }
 
     /// The zip as the folder a pane shows.
@@ -242,7 +250,7 @@ async fn a_move_out_of_a_zip_saved_meanwhile_keeps_its_entries() {
                 Arc::clone(&events) as Arc<dyn OperationEventSink>,
                 zip.parent_id.clone(),
                 zip.as_a_folder(),
-                vec![app_path_of(&zip.path.join("notes.txt"))],
+                vec![zip.notes()],
                 "dest".to_string(),
                 Arc::new(SavedAtTheFlush {
                     inner: Arc::clone(&dest),
@@ -282,12 +290,11 @@ async fn a_delete_in_a_zip_saved_meanwhile_takes_nothing() {
         let engine = TestOperations::new();
         let zip = Zip::on(drive, &engine).await;
         let events = PhaseGateSink::new(WriteOperationPhase::Copying);
-        let entry: &AppPath = &app_path_of(&zip.path.join("notes.txt"));
 
         engine
             .route_archive_delete(
                 Arc::clone(&events) as Arc<dyn OperationEventSink>,
-                &[entry.to_owned()],
+                &[zip.notes()],
                 &zip.parent_id,
                 0,
                 None,
