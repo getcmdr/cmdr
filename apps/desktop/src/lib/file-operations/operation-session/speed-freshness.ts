@@ -88,6 +88,10 @@ export function createSpeedFreshness(onChange: (fresh: boolean) => void): SpeedF
     setFresh(false)
   }
 
+  function hasMoved(bytesDone: number, filesDone: number): boolean {
+    return counters !== null && (bytesDone !== counters.bytesDone || filesDone !== counters.filesDone)
+  }
+
   /** How long nothing may move right now before the numbers go. */
   function patience(): number {
     return movedAt < paceUntil ? PACE_LIMIT_MS : STANDSTILL_MS
@@ -135,10 +139,9 @@ export function createSpeedFreshness(onChange: (fresh: boolean) => void): SpeedF
       if (stopped) return
       const now = Date.now()
       const first = counters === null
-      const moved = counters !== null && (bytesDone !== counters.bytesDone || filesDone !== counters.filesDone)
+      const moved = hasMoved(bytesDone, filesDone)
       const restMs = now - movedAt
       const longRest = moved && restMs >= STANDSTILL_MS
-      if (longRest && !held) noteRest(now, restMs)
       counters = { bytesDone, filesDone }
       if (first || moved) movedAt = now
       sawMovement ||= moved
@@ -146,6 +149,7 @@ export function createSpeedFreshness(onChange: (fresh: boolean) => void): SpeedF
       // before it (the backend's reading is up to a second old), and would take the numbers away.
       if (!sawMovement) movedAt = Math.min(movedAt, now - stillForSeconds * 1000)
       if (held) return
+      if (longRest) noteRest(now, restMs)
       // The timer may be late (a hidden window), so a tick that ends a wait checks for itself.
       if (fresh && longRest && now >= paceUntil) letGo()
       if (!fresh && moved) measure(now, longRest)
