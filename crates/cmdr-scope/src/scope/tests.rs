@@ -366,6 +366,20 @@ fn what_is_inside_compares_names_as_the_volume_does() {
     assert_eq!(scope(text).inside("/Photos"), Inside::Nothing);
 }
 
+/// A name can be one character on disk and two in the key the rules are compared by, so a `?` that takes the
+/// key out can leave the folder itself in.
+#[test]
+fn a_folder_with_an_accent_is_never_skipped_by_a_count_of_its_letters() {
+    for (text, on_disk) in [
+        ("!/a\n/a/\u{e9}\n!/a/??", "/a/\u{e9}"),
+        ("!/a\n/a/x\u{e9}/b\n!/a/???", "/a/x\u{e9}/b"),
+    ] {
+        let scope = compile_on(text, "boot", MAC).expect("it compiles");
+        assert!(scope.evaluate(on_disk, FOLDER).included, "{text:?}");
+        assert_ne!(scope.inside("/a"), Inside::Nothing, "{text:?}");
+    }
+}
+
 // ── Volumes ──────────────────────────────────────────────────────────
 
 #[test]

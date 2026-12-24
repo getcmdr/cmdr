@@ -114,7 +114,9 @@ everything under what it matches, so only rules AFTER the one that decided the f
   into it. A scope with `!@boring` last gives this for every boring folder.
 - **`Something`**: one names a path in it, and no later rule takes that path out again.
 - **`Unsure`**: a name (`keep`), a floating wildcard, or an anchored one that could still match below. Also a folder
-  that's in itself, whose contents may all be out by name, and a path that's in only if it turns out to be a file.
+  that's in itself, whose contents may all be out by name, and a path that's in only if it turns out to be a file. A
+  named path with a non-ASCII letter never gets less than this: it's judged by its key, where `é` is two letters, and a
+  `?` counts them.
 
 An anchored wildcard is compiled a second time into the folders on the way to it (`glob::above_regex`), so `/a/*/keep`
 keeps `/a/b` open and `/a/b/c` shut. Include folders are kept sorted, so the ones in a folder are neighbors, and a set
