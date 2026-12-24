@@ -23,8 +23,14 @@ impl Watched {
     }
 
     fn over(folders: Folders) -> Self {
+        Self::on(Ground::of(&folders.watched), folders)
+    }
+
+    fn on(ground: Ground, folders: Folders) -> Self {
         let (event_tx, mut event_rx) = mpsc::unbounded_channel();
-        let backend = start(&folders.watched, 0, event_tx).expect("the watch starts");
+        let root = folders.watched.clone();
+        let backend = NotifyBackend::start_on(ground, &root, std::slice::from_ref(&root), event_tx);
+        let backend = Box::new(backend.expect("the watch starts"));
         let (reports_tx, reports) = channel();
         std::thread::spawn(move || {
             while let Some(event) = event_rx.blocking_recv() {
@@ -279,7 +285,8 @@ async fn a_folder_inotify_cannot_read_costs_only_itself() {
     assert!(said.contains(&Said::Created), "{said:?}");
 }
 
-/// Unmounting a drive empties nothing: its rows are what an unplugged drive's index IS.
+/// Unmounting a drive empties nothing: its rows are what an unplugged drive's index IS. A
+/// folder really deleted on it, watched just the same, is still a removal.
 /// Needs `CAP_SYS_ADMIN`, so run it as root:
 /// `cargo nextest run -p cmdr-index --run-ignored=ignored-only unmounting`.
 #[cfg(target_os = "linux")]
@@ -299,7 +306,12 @@ async fn unmounting_a_watched_drive_removes_nothing() {
     };
     run("mount", &["-t", "tmpfs", "none"]);
     std::fs::create_dir_all(drive.join("photos/2026")).expect("fill the drive");
+    let gone = drive.join("music/live");
+    std::fs::create_dir_all(&gone).expect("fill the drive");
     let mut watched = Watched::over(folders);
+
+    std::fs::remove_dir(&gone).expect("delete a watched folder");
+    assert_eq!(watched.said_about(&gone).last(), Some(&Said::Removed));
 
     run("umount", &[]);
     let events = watched.heard.up_to_now();
@@ -308,4 +320,92 @@ async fn unmounting_a_watched_drive_removes_nothing() {
         events.iter().all(|event| said(event) != Said::Removed),
         "an unmount is not a delete: {events:?}"
     );
+}
+
+/// The boot disk's watch leaves out what its index does (`/proc`, `/sys`, a share mounted in a
+/// home folder), and everything around that is still heard: beside it, above it, and in a
+/// folder that arrives later, which no recursive watch covers.
+#[cfg(target_os = "linux")]
+#[tokio::test(flavor = "multi_thread")]
+async fn ground_left_out_is_not_watched_and_everything_around_it_is() {
+    let folders = Folders::new("index-answers-left-out");
+    let root = folders.watched.clone();
+    let (out, deep_out) = (root.join("proc"), root.join("home/nas"));
+    for dir in [&out, &deep_out, &root.join("home/docs/deep"), &root.join("etc/deep")] {
+        std::fs::create_dir_all(dir).expect("create a folder");
+    }
+    let moved = folders.outside.join("moved");
+    std::fs::create_dir_all(moved.join("deep")).expect("create a folder to move in");
+    let ground = Ground::without(vec![out.clone(), deep_out.clone(), root.join("never-there")]);
+    let mut watched = Watched::on(ground, folders);
+
+    for silent in [out.join("1.txt"), deep_out.join("2.txt")] {
+        std::fs::write(&silent, b"x").expect("write in left-out ground");
+        assert_eq!(watched.said_about(&silent), [], "{silent:?}");
+    }
+    for heard in ["3.txt", "home/4.txt", "home/docs/deep/5.txt", "etc/deep/6.txt"].map(|name| root.join(name)) {
+        std::fs::write(&heard, b"x").expect("write around it");
+        assert!(watched.said_about(&heard).contains(&Said::Created), "{heard:?}");
+    }
+
+    std::fs::create_dir_all(root.join("home/new/deep")).expect("create in a split folder");
+    std::fs::rename(&moved, root.join("home/moved")).expect("move into a split folder");
+    cmdr_fs::dir_read::remove_dir_all(&deep_out).expect("take the left-out folder away");
+    std::fs::create_dir(&deep_out).expect("and bring it back");
+    watched.heard.up_to_now();
+    for heard in ["home/new/deep/7.txt", "home/moved/deep/8.txt"].map(|name| root.join(name)) {
+        std::fs::write(&heard, b"x").expect("write in what arrived");
+        assert!(watched.said_about(&heard).contains(&Said::Created), "{heard:?}");
+    }
+    let silent = deep_out.join("9.txt");
+    std::fs::write(&silent, b"x").expect("write in left-out ground that came back");
+    assert_eq!(watched.said_about(&silent), []);
+
+    // Moved within: the watch goes along, under the new name.
+    std::fs::rename(root.join("home/moved"), root.join("home/renamed")).expect("rename in a split folder");
+    watched.heard.up_to_now();
+    let heard = root.join("home/renamed/deep/10.txt");
+    std::fs::write(&heard, b"x").expect("write under the new name");
+    assert!(watched.said_about(&heard).contains(&Said::Created));
+}
+
+/// Only the boot disk leaves ground out: a drive that carries a `proc` folder is watched whole.
+#[cfg(target_os = "linux")]
+#[test]
+fn the_boot_disks_ground_leaves_kernel_file_systems_out() {
+    for path in [
+        Path::new("/proc"),
+        Path::new("/sys"),
+        Path::new("/dev"),
+        Path::new("/run"),
+    ] {
+        assert!(Ground::of(Path::new("/")).leaves_out(path), "{path:?}");
+    }
+    for path in [
+        Path::new("/"),
+        Path::new("/home"),
+        Path::new("/usr/lib"),
+        Path::new("/process"),
+    ] {
+        assert!(!Ground::of(Path::new("/")).leaves_out(path), "{path:?}");
+    }
+    assert!(!Ground::of(Path::new("/media/usb")).leaves_out(Path::new("/media/usb/proc")));
+}
+
+/// Stopping ends the watch: nothing the forward thread holds keeps `notify` alive, or every
+/// restart of a drive's index would leave its watches behind, out of the user's budget.
+#[cfg(target_os = "linux")]
+#[tokio::test(flavor = "multi_thread")]
+async fn a_dropped_watch_lets_its_channel_close() {
+    let folders = Folders::new("index-answers-dropped");
+    let ground = Ground::without(vec![folders.watched.join("proc")]);
+    let Watched {
+        folders: _folders,
+        heard,
+        _backend: backend,
+    } = Watched::on(ground, folders);
+
+    drop(backend);
+
+    heard.hung_up();
 }

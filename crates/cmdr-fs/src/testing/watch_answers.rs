@@ -125,6 +125,22 @@ impl<T: std::fmt::Debug> Heard<T> {
         }
     }
 
+    /// Waits for the watch's end: everything that could still report is gone.
+    #[track_caller]
+    pub fn hung_up(self) {
+        let deadline = Instant::now() + BUDGET;
+        loop {
+            match self
+                .reports
+                .recv_timeout(deadline.saturating_duration_since(Instant::now()))
+            {
+                Ok(_) => {}
+                Err(RecvTimeoutError::Disconnected) => return,
+                Err(RecvTimeoutError::Timeout) => panic!("the watch never ended"),
+            }
+        }
+    }
+
     fn marker_in(&self, report: &T) -> Option<usize> {
         (self.paths_of)(report)
             .iter()

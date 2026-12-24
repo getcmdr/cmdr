@@ -50,7 +50,7 @@ pub(in crate::indexing) struct BootTreeMount {
 /// The set, as of one read of the mount table.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub(in crate::indexing) struct BootTreeMounts {
-    mounts: Vec<BootTreeMount>,
+    pub(in crate::indexing) mounts: Vec<BootTreeMount>,
 }
 
 impl BootTreeMounts {
