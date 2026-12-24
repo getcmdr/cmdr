@@ -835,6 +835,10 @@ mod move_race_tests;
 #[path = "move_durability_tests.rs"]
 mod move_durability_tests;
 
+/// Which engine a move with a link in it takes.
+#[cfg(all(test, unix))] // Inodes, and a second filesystem without a drive.
+mod move_link_engine_tests;
+
 /// The staging folder of a staged move goes, however the move ends.
 #[cfg(test)]
 mod move_staging_folder_tests;

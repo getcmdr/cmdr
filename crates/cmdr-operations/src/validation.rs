@@ -480,14 +480,20 @@ pub(crate) fn is_same_filesystem(source: &Path, destination: &Path) -> std::io::
 }
 
 /// [`is_same_filesystem`] off a source's pre-flight read (`preflight.rs`) and the destination's
-/// metadata, read once for every source: only a link pays a second read (the comparator
-/// follows it, as `fs::metadata` does), and Windows asks by path, its `Metadata` carrying no
-/// device. A source that isn't there answers `false`.
+/// metadata, read once for every source: whether `rename(2)` can carry the source over. It carries
+/// a link as the link, so the disk that one is on counts, ❌ never the disk it leads to: a broken
+/// link read as "another disk" and sent the whole move through a copy. Windows asks by path, its
+/// `Metadata` carrying no device, and that reader follows a link, so there the link's folder
+/// answers. A source that isn't there answers `false`.
 pub(crate) fn shares_filesystem(source: &SourceEntry, destination_meta: &fs::Metadata, destination: &Path) -> bool {
-    let Some(source_meta) = source.followed() else {
+    let Some(source_meta) = source.lstat() else {
         return false;
     };
-    let sameness = match same_device(&source_meta, destination_meta) {
+    let sameness = match same_device(source_meta, destination_meta) {
+        Sameness::Unknown if source_meta.file_type().is_symlink() => source
+            .path
+            .parent()
+            .map_or(Sameness::Unknown, |folder| same_device_at(folder, destination)),
         Sameness::Unknown => same_device_at(&source.path, destination),
         known => known,
     };
