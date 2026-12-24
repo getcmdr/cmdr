@@ -321,6 +321,7 @@ impl Inner {
             {
                 note_unread(&listing_id, unread);
                 inner.settle_tag_sweep(&listing_id, id);
+                inner.read_queued_tags(&listing_id);
             }
         });
     }
