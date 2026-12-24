@@ -418,6 +418,9 @@ pub fn run() {
             // Initialize crash reporter early, before anything that might crash
             crash_reporter::init(app.handle());
 
+            // Every `log_error!` from here on reaches Flow B. One before this is in the log all the
+            // same, and had nothing to open: the state provider and the opt-in both come later.
+            logging::listen_for_errors(error_reporter::auto_dispatcher::on_error_logged);
             // What a report says about the panes, volumes, and running work. An error before this
             // still gets its report, without that part.
             error_reporter::set_state_provider(report_state::for_app(app.handle()));
@@ -425,7 +428,11 @@ pub fn run() {
             // `log_error!` macro doesn't thread an AppHandle through, so we leave one
             // here for it to find. Setting the opt-in flag happens further down, once
             // we've loaded settings.
-            error_reporter::auto_dispatcher::set_app_handle(app.handle().clone());
+            error_reporter::auto_dispatcher::set_app_handle(
+                app.handle().clone(),
+                // Only a landed upload counts, so the next launch doesn't offer the same panic.
+                crash_reporter::note_in_session_report_delivered,
+            );
 
             // Log the resolved app data directory (shows -dev suffix in debug builds)
             config::log_app_data_dir(app.handle());

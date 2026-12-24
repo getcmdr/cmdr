@@ -1,7 +1,11 @@
 //! [`log_error!`](crate::log_error) and the function behind it: an error-level record that
-//! names its caller's line, its backtrace as a debug record, and Flow B's hand-off.
+//! names its caller's line, its backtrace as a debug record, and the word to whoever listens for
+//! errors. This module knows no listener: `lib.rs` connects `error_reporter`'s ([`listen_for_errors`]).
 
-/// Log an error and (if Flow B is opted in) feed it to the auto-dispatcher.
+use std::sync::OnceLock;
+
+/// Log an error and tell the error listener, which is the error reporter's auto-dispatcher: it
+/// opens a report window if Flow B is opted in.
 ///
 /// Drop-in replacement for [`log::error!`] at user-visible failure sites: anything that
 /// already produces a user-facing toast or that an end user would consider "this didn't
@@ -33,9 +37,9 @@
 #[macro_export]
 macro_rules! log_error {
     (target: $target:expr, $($arg:tt)+) => {{
-        $crate::error_reporter::report_error(
+        $crate::logging::report_error(
             $target,
-            $crate::error_reporter::LogSite {
+            $crate::logging::LogSite {
                 module: module_path!(),
                 line: line!(),
             },
@@ -44,9 +48,9 @@ macro_rules! log_error {
         );
     }};
     ($($arg:tt)+) => {{
-        $crate::error_reporter::report_error(
+        $crate::logging::report_error(
             module_path!(),
-            $crate::error_reporter::LogSite {
+            $crate::logging::LogSite {
                 module: module_path!(),
                 line: line!(),
             },
@@ -54,6 +58,23 @@ macro_rules! log_error {
             &::std::backtrace::Backtrace::force_capture(),
         );
     }};
+}
+
+/// An error that just went into the log.
+#[derive(Debug, Clone, Copy)]
+pub struct LoggedError<'a> {
+    /// The call site's log target.
+    pub target: &'a str,
+    pub message: &'a str,
+}
+
+/// Lock-free to read, since a survived panic reports through here too.
+static LISTENER: OnceLock<fn(LoggedError<'_>)> = OnceLock::new();
+
+/// Connects what hears about every error, on the thread that logged it, once it's in the log. An
+/// error before this is in the log all the same. The first listener stays.
+pub fn listen_for_errors(listener: fn(LoggedError<'_>)) {
+    let _ = LISTENER.set(listener);
 }
 
 /// The body of [`log_error!`], as a function so a caller holding a backtrace that ISN'T
@@ -80,11 +101,13 @@ pub fn report_error(target: &str, site: LogSite, message: &str, backtrace: &dyn 
             .build(),
     );
     log::debug!(
-        target: crate::logging::BACKTRACE_TARGET,
+        target: super::BACKTRACE_TARGET,
         // allowed-log-private: `target` is the log target, not a user value
         "Backtrace for [{target}] {message}:\n{backtrace}",
     );
-    super::auto_dispatcher::on_error_logged(target, message);
+    if let Some(listener) = LISTENER.get() {
+        listener(LoggedError { target, message });
+    }
 }
 
 /// Where a [`log_error!`] was written, so its record names that line rather than [`report_error`]'s.

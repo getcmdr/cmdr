@@ -504,7 +504,8 @@ All under `apps/desktop/src-tauri/src/`.
   `apps/desktop/src-tauri/src/themes/CLAUDE.md`
 - `cf_plist.rs`: macOS-only. Core Foundation property lists as `plist::Value`, shared by every CFPreferences reader
 - `redact/`: Shared PII redactor (path-shape preserving). Used by both crash and error reporters
-- `logging/`: Log directory resolver, `KeepSome(N)` post-rotation pruner, `list_recent_log_files`
+- `logging/`: Log directory resolver, `KeepSome(N)` post-rotation pruner, `list_recent_log_files`, `log_error!` and its
+  one listener
 - `commands/`: Tauri command definitions (IPC entry points)
 - `capabilities/`: Per-window Tauri API permissions; update when using new Tauri APIs from a window
 - `icons/`: App icons for all platforms + macOS Tahoe Liquid Glass (Assets.car), all generated from

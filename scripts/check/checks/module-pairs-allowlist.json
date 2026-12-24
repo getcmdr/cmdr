@@ -8,8 +8,6 @@
     "agent <-> tools",
     "clipboard <-> operations_host",
     "commands <-> tools",
-    "crash_reporter <-> error_reporter",
-    "error_reporter <-> state_recovery",
     "favorites <-> volume_listing",
     "file_system <-> index_host",
     "file_system <-> listing_host",

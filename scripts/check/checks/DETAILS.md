@@ -2333,9 +2333,8 @@ Its tool also needs an install and about a minute, sees one platform at a time, 
 that module: a `#[macro_export]` macro (`log_error!`) and whatever `lib.rs` re-exports (`pub use b::Thing;`). `lib.rs`
 isn't a module, so what it wires up is no edge.
 
-So a first `log_error!` in a module that `error_reporter` uses (`settings`, `short_id`, …) is a new pair, while
-`log-error-macro` refuses `log::error!` there. Return the failure to a caller above and log it there, the way the
-extracted crates do.
+So a first `log_error!` in a module that `logging` uses (`settings`, `config`, …) is a new pair, while `log-error-macro`
+refuses `log::error!` there. Return the failure to a caller above and log it there, the way the extracted crates do.
 
 **Test-only code is out.** Tests reach across modules on purpose. The scan follows the `mod` tree from `lib.rs`, so a
 `#[cfg(test)] mod` takes its whole subtree out; inside a file, whatever a test-only gate decorates is skipped, down to a
