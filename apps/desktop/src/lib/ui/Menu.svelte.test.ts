@@ -1118,6 +1118,29 @@ describe('placement', () => {
     expect(placed.bottom).toBe(560)
   })
 
+  // `scrollHeight` leaves the surface's own border out, so the menu ended on the row, not at its top.
+  it('counts its border in when it ends at the top of a rect', async () => {
+    const BORDERS = 2
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(HEIGHT + BORDERS)
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(HEIGHT)
+    const placed = await placedBy((menu) => {
+      menu.openOffRect(row(560))
+    })
+    expect(placed.bottom + BORDERS).toBe(560)
+  })
+
+  it.each([
+    { side: 'below', rowTop: 20, from: 40, to: 92 },
+    { side: 'above', rowTop: 70, from: 8, to: 70 },
+  ])('scrolls inside itself $side a rect in a window too low for it, never over it', async ({ rowTop, from, to }) => {
+    vi.stubGlobal('innerHeight', 100)
+    const placed = await placedBy((menu) => {
+      menu.openOffRect(row(rowTop))
+    })
+    expect(placed.top).toBe(from)
+    expect(placed.top + parseFloat(surface()?.style.maxHeight ?? '')).toBe(to)
+  })
+
   it('opens a point anchor at the point', async () => {
     const placed = await placedBy((menu) => {
       menu.openAt({ x: 20, y: 120 })
