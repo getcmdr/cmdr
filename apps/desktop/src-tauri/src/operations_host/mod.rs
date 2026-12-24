@@ -87,7 +87,7 @@ pub(crate) struct NotInstalled;
 /// `operation_log` (the handle `operation_log_host::install` returned, never a
 /// second `operation_log()` read).
 ///
-/// Call once, in `setup()`, unconditionally: after `volume_host::install` (the
+/// Call once, in `setup()`, unconditionally: after `host_wiring::volumes::install` (the
 /// engine's runtime is the volume host's) and `operation_log_host::install`, and
 /// before the leftover sweep, `init_volume_manager`, or anything that can start
 /// an operation. A second call keeps the first engine.

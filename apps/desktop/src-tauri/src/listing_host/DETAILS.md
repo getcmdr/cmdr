@@ -6,7 +6,7 @@ must-knows. What each seam asks: `crates/cmdr-listing/src/host/DETAILS.md`; the 
 
 ## The one engine
 
-`install(app)` runs first thing in `lib.rs`'s `setup()`, before `volume_host::install` and `index_host::install`, and
+`install(app)` runs first thing in `lib.rs`'s `setup()`, before `host_wiring::volumes::install` and `index_host::install`, and
 stores the engine in a `OnceLock`. `listings()` hands it out. What it builds:
 
 - `Listings::builder(AppVolumes, TauriListingEvents)` plus `AppListingIndex`, `AppLeases`, `AppLocale`, and
@@ -57,7 +57,7 @@ before `index_host::install`, and capturing `index()` would win its slot with an
 - `mounts.rs`, `AppMountTable`: the `getfsstat(MNT_NOWAIT)` snapshot on macOS (`volumes::mount_type_and_source_for`),
   `/proc/mounts` on Linux (`linux_mounts::mount_entry_for_path`).
   Its `online_only_size` is `cmdr_fs::cloud_files::online_only_size_at` (one `stat` of an archive's file).
-- `backends.rs`, `AppListings`: the backends' `cmdr_fs` `ListingHost` (installed by `volume_host::install`). The
+- `backends.rs`, `AppListings`: the backends' `cmdr_fs` `ListingHost` (installed by `host_wiring::volumes::install`). The
   oracle, the open-listing question, and the archive refresh are the engine's answers; `directory_changed` goes through
   the composer, so the index and badges hear a backend's change before the panes do.
 - `share_roots.rs`: on Windows a pane can show a share's folder at another root than the one a change is reported at, so

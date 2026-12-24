@@ -75,13 +75,19 @@ carry no such requirement, so demanding a marker for them would be busywork: NSU
 Keychain, IOKit, and Mach. That's what lets `src/dock/` read the Dock's preferences and ask it to restart from the
 blocking pool.
 
-## Where the app answers a subsystem's seams (`index_host.rs`, `volume_host.rs`)
+## Where the app answers a subsystem's seams (`host_wiring/`, `index_host.rs`, `volume_host.rs`)
 
 Two subsystems live below the app and can't reach it: the index (`crates/cmdr-index/`) and storage backends
-(`crates/cmdr-fs/src/volume/host/`). Each declares what it needs as traits, and each has ONE crate-root module here
-that answers, called from `setup()` before anything can start background work or construct a volume. Keeping the
-answers in one file per subsystem is the point: "what does the app owe the index?" has a single readable answer, and
-adding a seam over there means adding a line here.
+(`crates/cmdr-fs/src/volume/host/`). Each declares what it needs as traits, and each has ONE file here that answers,
+called from `setup()` before anything can start background work or construct a volume: `index_host.rs` and
+`host_wiring/volumes.rs`. Keeping the answers in one file per subsystem is the point: "what does the app owe the
+index?" has a single readable answer, and adding a seam over there means adding a line here.
+
+**Decision: a host is a handle plus its wiring.** The handle (`volume_host::host()`) is what everyone calls, so it
+names no other part of the app; the wiring names whoever answers each question, builds the host, and hands it to the
+handle's `install`. Only `lib.rs` uses `host_wiring/`. Why: with both in one module, every caller of the handle
+depended on everything the wiring touches, and most of the app was one circle (`module-pairs`, #2051). ❌ Don't cut a
+use in a handle by adding a global for it: take the value in `install`.
 
 The two differ in shape, deliberately. The index is reached through a process-wide handle (`index_host::index()`), a
 concession to the globals it grew up with. A backend instead takes a cheaply-cloned `VolumeHost` VALUE in its
@@ -89,11 +95,12 @@ constructor, so a test can build one with fakes and pass it in, and nothing need
 `volume_host::host()` is only where the app parks the one it built. Each adapter lives beside the subsystem that can
 answer it, listed in `crates/cmdr-fs/src/volume/host/DETAILS.md` and `index_host.rs`.
 
-**Only the frontend event channel needs a running app**, so `volume_host::host()` hands out the real wiring even before
-`install()` and leaves that one seam (plus the app's runtime) unanswered. Everything else — the listing cache, the
-secret store, the index handle, the priority tracker, the settings module — is process-global and works in a test
-binary. That's what lets an app-side backend test drive a real volume and then assert on the real listing cache
-without standing a Tauri app up; a test that wants FAKES builds its own host instead.
+**Only the frontend event channel needs a running app**, so in a test binary, where nothing installs,
+`volume_host::host()` hands out the real wiring and leaves that one seam (plus the app's runtime and state directory)
+unanswered. Everything else — the listing cache, the secret store, the index handle, the priority tracker, the settings
+module — is process-global and works there. That's what lets an app-side backend test drive a real volume and then
+assert on the real listing cache without standing a Tauri app up; a test that wants FAKES builds its own host instead.
+In the app a read before the install is a bug: `host()` reports it and answers detached.
 
 ## Number types over IPC (`ipc.rs`, specta bindings)
 
