@@ -4,6 +4,7 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::channel;
+use std::time::Duration;
 
 use cmdr_fs::testing::watch_answers::{Folders, Heard};
 
@@ -173,6 +174,59 @@ async fn a_tree_made_in_one_go_is_named_folder_by_folder_and_watched_to_its_bott
             "{folder:?}: {events:?}"
         );
     }
+}
+
+/// The OS really losing events: a watch whose reader is stuck while more happens than the OS
+/// holds for it (inotify's queue, `ReadDirectoryChangesW`'s 64 KiB). `notify` 8 kept the
+/// Windows loss to itself (#1128).
+#[test]
+fn events_the_os_dropped_ask_for_a_rescan_of_the_root() {
+    use notify::Watcher;
+
+    let folders = Folders::new("index-answers-overflow");
+    let (stuck_tx, stuck) = channel();
+    let (unstick, release) = channel::<()>();
+    let (tx, events) = channel();
+    let config = notify::Config::default().with_event_kinds(notify::EventKindMask::CORE);
+    let mut watcher = notify::RecommendedWatcher::new(
+        move |event: notify::Result<notify::Event>| {
+            if stuck_tx.send(()).is_ok() {
+                // Returns at once from the second event on: the other end is gone by then.
+                let _ = release.recv();
+            }
+            let _ = tx.send(event);
+        },
+        config,
+    )
+    .expect("a watcher");
+    watcher
+        .watch(&folders.watched, notify::RecursiveMode::Recursive)
+        .expect("the watch arms");
+    let (a, b) = (folders.watched.join("a.txt"), folders.watched.join("b.txt"));
+    std::fs::write(&a, b"x").expect("create");
+    stuck.recv_timeout(Duration::from_secs(15)).expect("the first event");
+
+    // Two events a rename, and no two in a row alike, which inotify would merge.
+    let most_held = std::fs::read_to_string("/proc/sys/fs/inotify/max_queued_events")
+        .ok()
+        .and_then(|held| held.trim().parse::<usize>().ok())
+        .unwrap_or(4_000);
+    for _ in 0..most_held / 4 + 100 {
+        std::fs::rename(&a, &b).expect("rename");
+        std::fs::rename(&b, &a).expect("rename back");
+    }
+    drop((stuck, unstick));
+
+    let roots = WatchedRoots::default();
+    note_watched(&roots, &folders.watched);
+    let lost = std::iter::from_fn(|| events.recv_timeout(Duration::from_secs(15)).ok())
+        .filter_map(Result::ok)
+        .find(notify::Event::need_rescan)
+        .expect("the OS says it lost events");
+    let anchors = translate_notify_event(lost, &AtomicU64::new(1), &roots);
+    assert_eq!(anchors.len(), 1);
+    assert_eq!(anchors[0].path, event_path(&folders.watched));
+    assert!(anchors[0].flags.must_scan_sub_dirs);
 }
 
 /// inotify reports the root's own end and the backend forwards it: a branch that goes is a

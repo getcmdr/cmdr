@@ -337,6 +337,9 @@ storm bounds and its own status, and the first one already has both.
   scales with walked ground; same machine and day, debug build of `b5eb63c64f`). The USN journal is the fix that removes
   it (#1364). (FSEvents and inotify verified against the source of `notify` 9.0.1, 2026-12-23.)
 
+The loss itself is pinned against the real OS, on Linux and Windows: `watch_answers`'
+`events_the_os_dropped_ask_for_a_rescan_of_the_root` blocks the watch's reader until more happened than the OS holds.
+
 ❌ Don't route an OS overflow through `overflow_flag`. That flag means OUR bridge dropped events (the FSEvents channel);
 the `notify` bridge is unbounded and never sets it. Its recovery is a whole-volume rescan with no window, which a tree
 that overflows during every scan would repeat back to back.
