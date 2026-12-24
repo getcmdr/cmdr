@@ -37,7 +37,7 @@ use super::reader::ArchiveEntryReader;
 use super::sidecars::{self, EntryRole, HeldXattrs, LazySidecar, SidecarLayout};
 use super::source::ArchiveByteSource;
 use super::unlisted::UnlistedFiles;
-use crate::apple_double;
+use crate::apple_double::{self, MacosxEntry};
 
 /// One node in the synthetic tree: a file, a directory (explicit or implied),
 /// or a symlink. Archive-native — the volume layer maps this onto `FileEntry`.
@@ -573,14 +573,33 @@ impl ArchiveIndex {
     }
 
     /// How many files the archive holds that this tree can't show, so no copy brings them along:
-    /// ones with a name the sanitizer refused, and ones whose place another entry takes (a file
-    /// stored beneath a file, or at a folder's own path).
+    /// ones with a name the sanitizer refused, ones whose place another entry takes (a file
+    /// stored beneath a file, or at a folder's own path), and real files in a zip's hidden
+    /// `__MACOSX` folder.
     ///
     /// Files only: a tar of `.` opens with a `./` entry the sanitizer refuses as empty, and a
     /// folder holds no contents to miss. An older version of a file under the same name isn't
     /// counted either: the newer one is there.
     pub fn unlisted_files(&self) -> usize {
         self.unlisted_files
+    }
+
+    /// Whether the zip's file entry stored as `raw_name` is one [`Self::unlisted_files`] counts, or
+    /// the sidecar of one. Nobody saw it, so no edit may take it along or change it.
+    pub(crate) fn leaves_out(&self, raw_name: &str) -> bool {
+        let SanitizedName::Accepted(path) = sanitize_entry_name(raw_name) else {
+            return true;
+        };
+        match apple_double::classify_macosx(&path) {
+            MacosxEntry::Outside => self.is_beneath_a_file(&path) || self.is_directory(&path) == Some(true),
+            MacosxEntry::Sidecar(target) => self.is_beneath_a_file(&target),
+            MacosxEntry::Other => !apple_double::is_macos_metadata(&path),
+        }
+    }
+
+    fn is_beneath_a_file(&self, path: &str) -> bool {
+        path.match_indices('/')
+            .any(|(end, _)| self.is_directory(&path[..end]) == Some(false))
     }
 
     /// Opens a streaming, chunk-by-chunk reader over the decompressed bytes of
@@ -938,7 +957,11 @@ pub(super) fn build_index_within<H>(
                 );
                 sidecar_handles.insert(path, handle);
             }
-            EntryRole::MacosxOther => {}
+            EntryRole::MacosxOther => {
+                if !raw.is_dir && !apple_double::is_macos_metadata(&path) {
+                    unlisted.note(&path);
+                }
+            }
             EntryRole::SiblingCandidate(target) if present.contains(&target) => match raw.sidecar_xattrs {
                 Some(xattrs) => held.add(&target, xattrs),
                 None => log::warn!(

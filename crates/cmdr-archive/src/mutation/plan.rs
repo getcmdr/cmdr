@@ -13,7 +13,7 @@ use zip::read::ZipFile;
 
 use super::changeset::{Changeset, MutationError};
 use crate::apple_double;
-use crate::read::{SanitizedName, sanitize_entry_name};
+use crate::read::{ArchiveIndex, SanitizedName, names_a_folder, sanitize_entry_name};
 
 /// One original entry kept in the rewrite, with its post-edit name.
 pub(super) struct RetainedEntry {
@@ -61,7 +61,8 @@ pub(super) fn plan_retained(
 ) -> Result<RetainedPlan, MutationError> {
     // Every delete and rename takes the item's AppleDouble sidecar along, and
     // every add drops a stale one at its name (§ `with_sidecar_deletes`).
-    let removals = removals(archive_path, changeset)?;
+    let tree = readers_tree(archive_path, changeset)?;
+    let removals = removals(tree.as_ref(), changeset);
     let deletes = with_sidecar_deletes(changeset, &removals);
     let renames = with_sidecar_renames(&changeset.renames);
     let shown = shown_names(archive_path);
@@ -88,14 +89,18 @@ pub(super) fn plan_retained(
         let tree_path = tree_paths.as_mut().map(|paths| paths.take(header_start).flatten());
         let compressed_size = file.compressed_size();
         let uncarriable = !carries_its_encryption(&file);
-        // A folder by its name's trailing slash or by its recorded mode (a
-        // Unix `S_IFDIR` or the DOS directory bit), as the reader decides.
-        let is_dir = file.is_dir() || file.unix_mode().is_some_and(|mode| mode & 0o170000 == 0o040000);
+        // A folder by its name or by its recorded mode (a Unix `S_IFDIR` or the DOS
+        // directory bit), as the reader decides. ❌ Not `ZipFile::is_dir`: it looks at the raw
+        // name's last byte, and `表` ends in a `\` byte in Shift-JIS.
+        let is_dir = names_a_folder(&original_name, file.size())
+            || file.unix_mode().is_some_and(|mode| mode & 0o170000 == 0o040000);
         drop(file);
         // A name the reader refuses (a `..`, no name at all, 257 folders deep) is in no folder a
-        // person can see, whatever it starts with: `dir/../x` isn't inside `dir`. So no delete,
-        // overwrite, or rename ever matches it, and it stays under its own name.
+        // person can see, whatever it starts with: `dir/../x` isn't inside `dir`.
         let refused = matches!(sanitize_entry_name(&original_name), SanitizedName::Quarantined(_));
+        // Neither is a file the pane says it doesn't list, one beneath a file say. No delete,
+        // overwrite, or rename ever matches either, and it stays under its own name.
+        let untouchable = refused || (!is_dir && tree.as_ref().is_some_and(|tree| tree.leaves_out(&original_name)));
         // A sidecar is metadata, never an item the user counts.
         let is_item = !apple_double::is_in_macosx_folder(&original_name);
         let matched_name = match &tree_path {
@@ -104,11 +109,11 @@ pub(super) fn plan_retained(
             Some(tree_path) if is_item => tree_path.as_deref(),
             _ => Some(original_name.as_str()),
         };
-        let deleted = !refused
+        let deleted = !untouchable
             && matched_name.is_some_and(|name| {
                 is_deleted(name, &deletes) || (is_item && !is_dir && is_replaced(name, &removals.replaced_files))
             });
-        let kept_as = || match refused {
+        let kept_as = || match untouchable {
             true => original_name.clone(),
             false => renamed_name(&original_name, &renames),
         };
@@ -123,6 +128,11 @@ pub(super) fn plan_retained(
                 let renamed = new_name != original_name;
                 if renamed && is_item {
                     plan.renamed_count += 1;
+                }
+                // The `zip` crate can't write two entries of one name. The one kept here is out of
+                // sight, so the person who's replacing the folder in its place hears why not.
+                if untouchable && adds_a_file_at(changeset, &new_name) {
+                    return Err(MutationError::DuplicateEntryName { name: Some(new_name) });
                 }
                 // A refused name has no place in the tree, so nothing the edit writes clashes with it.
                 if !refused {
@@ -160,28 +170,48 @@ struct Removals {
 /// stored beneath it. A file holds nothing, so those are entries every reader
 /// hid (a hand-made or damaged zip) and nobody asked for them gone; once the
 /// file is gone they show as a folder of that name. A folder (or a name the
-/// tree doesn't show) takes its raw subtree. Without the tree there's no
-/// telling a file from a folder, so the edit stops, the archive untouched.
-fn removals(archive_path: &Path, changeset: &Changeset) -> Result<Removals, MutationError> {
+/// tree doesn't show) takes its raw subtree, less what the plan leaves alone.
+fn removals(tree: Option<&ArchiveIndex>, changeset: &Changeset) -> Removals {
     let mut removals = Removals {
         deletes: Vec::with_capacity(changeset.deletes.len()),
         replaced_files: changeset.replaced_files.clone(),
     };
-    if changeset.deletes.is_empty() {
-        return Ok(removals);
-    }
-    let source = crate::read::LocalFileSource::open(archive_path).map_err(MutationError::OpenOriginal)?;
-    let tree = crate::read::ArchiveIndex::parse(std::sync::Arc::new(source), crate::read::ArchiveFormat::Zip, None)
-        .map_err(|err| MutationError::OpenOriginal(std::io::Error::other(err)))?;
     for delete in &changeset.deletes {
         let item = delete.trim_matches('/');
-        let is_file = !item.is_empty() && tree.is_directory(item) == Some(false);
+        let is_file = !item.is_empty() && tree.and_then(|tree| tree.is_directory(item)) == Some(false);
         match is_file {
             true => removals.replaced_files.push(item.to_string()),
             false => removals.deletes.push(delete.clone()),
         }
     }
-    Ok(removals)
+    removals
+}
+
+/// The tree the pane shows of the archive, for an edit that deletes or renames: it says which files
+/// nobody saw. Without it there's no telling a file from a folder either, so a delete stops, the
+/// archive untouched. A rename loses nothing, so it goes ahead by the names alone.
+fn readers_tree(archive_path: &Path, changeset: &Changeset) -> Result<Option<ArchiveIndex>, MutationError> {
+    if changeset.deletes.is_empty() && changeset.renames.is_empty() {
+        return Ok(None);
+    }
+    let tree = crate::read::LocalFileSource::open(archive_path).and_then(|source| {
+        ArchiveIndex::parse(std::sync::Arc::new(source), crate::read::ArchiveFormat::Zip, None)
+            .map_err(std::io::Error::other)
+    });
+    match tree {
+        Ok(tree) => Ok(Some(tree)),
+        Err(err) if !changeset.deletes.is_empty() => Err(MutationError::OpenOriginal(err)),
+        // `shown_names` logs the same trouble.
+        Err(_) => Ok(None),
+    }
+}
+
+/// Whether `changeset` adds a file named exactly `name`.
+fn adds_a_file_at(changeset: &Changeset, name: &str) -> bool {
+    changeset
+        .adds
+        .iter()
+        .any(|add| add.inner_path.trim_matches('/') == name)
 }
 
 /// General-purpose bit 6: PKWARE Strong Encryption.

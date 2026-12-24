@@ -220,12 +220,19 @@ sink, pause gate, cancel intent via the `MutationHooks` seam, and the remote pul
   its tree path (`dir\a.txt`, `./dir/a.txt`) is matched by the tree path it extracted from. Sidecars aren't in the tree,
   so they still go by raw name with their item. If the tree can't be built the edit stops (`OpenOriginal`), since
   there's no telling what extracted. Without the flag (F8, a folder an Overwrite replaces) a FOLDER delete takes the raw
-  subtree, a file under a file included.
-- **Decision: no edit ever deletes, replaces, or renames an entry whose name the reader refuses** (`..`, no name, 257
-  folders deep; `plan.rs`'s `refused`). **Why**: `dir/../x` isn't inside `dir`, whatever it starts with, and a person
-  who deletes `dir` never saw it, so a raw-prefix match lost files nobody asked for gone (#2240). It keeps its stored
-  name and bytes, stays refused, and never counts as a clash (`EntryUnderFile`). Pinned by
-  `every_edit_keeps_the_entries_whose_names_the_reader_refuses`.
+  subtree, less what the next rule keeps.
+- **Decision: no edit ever deletes, replaces, or renames a file the pane counts as not listed**
+  (`ArchiveIndex::leaves_out`, `plan.rs`'s `untouchable`): one whose name the reader refuses (`..`, no name, 257 folders
+  deep), one beneath a file or at a folder's path, and a real file in `__MACOSX`. **Why**: the pane has said that such
+  files exist, and not where they are, so someone who deletes `dir` can't know that one goes with it, and it may be the
+  only copy (#2240). It keeps its stored name, its bytes, and its sidecar.
+  - What the deleted or renamed folder blocked shows afterwards, so `dir` can still be there after an F8 of `dir`, with
+    the file nobody could see in it. That's the point: now they can.
+  - A FILE replacing such a folder would hide it again, or meet it at its own name, so that edit is refused
+    (`EntryUnderFile`, `DuplicateEntryName`). A refused name has no place in the tree, so it's never a clash.
+  - An older version of a file under another spelling (`dir//a.txt`) isn't counted, and goes with its folder.
+  - Pinned by `every_edit_keeps_the_entries_whose_names_the_reader_refuses` and
+    `an_edit_of_a_folder_leaves_every_file_the_pane_didnt_show`.
 - **Decision: a delete or Overwrite of a FILE takes that entry alone, ❌ never what's stored beneath it.** A file holds
   nothing, so an entry named under one is one every reader hides (a hand-made or damaged zip), and a raw-subtree delete
   would remove it without anyone having seen it. `plan.rs::removals` moves each `deletes` target the reader's tree shows

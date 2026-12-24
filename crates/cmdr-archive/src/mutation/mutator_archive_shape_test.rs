@@ -441,24 +441,134 @@ fn deleting_a_file_keeps_the_entries_hidden_under_it() {
     }
 }
 
-/// An F8 of a FOLDER still takes its whole raw subtree, what a file inside it
-/// hid included: the user asked for the folder gone.
-#[test]
-fn deleting_a_folder_takes_what_a_file_inside_it_hid() {
-    let tmp = tempfile::tempdir().expect("tempdir");
-    let path = write_zip(
-        tmp.path(),
+/// A folder holding a file each way the pane can't show one, beside what it does show: beneath a
+/// file (`dir/notes`, with its own sidecar), at a folder's path (`dir/sub`), and in the hidden
+/// `__MACOSX` folder.
+fn a_folder_holding_left_out_files(dir: &Path) -> PathBuf {
+    write_zip(
+        dir,
         "folder.zip",
         &build_zip(&[
             stored("dir/notes", "the file"),
-            stored("dir/notes/hidden.txt", "hidden"),
+            stored("__MACOSX/dir/._notes", "the file's xattrs"),
+            stored("dir/notes/hidden.txt", "left out"),
+            stored("__MACOSX/dir/notes/._hidden.txt", "hidden's xattrs"),
+            stored("dir/sub/shown.txt", "shown"),
+            stored("dir/sub", "left out"),
+            stored("__MACOSX/dir/real.txt", "left out"),
             stored("keep.txt", "k"),
         ]),
+    )
+}
+
+/// The left-out files of [`a_folder_holding_left_out_files`], under their own names.
+const LEFT_OUT: [&str; 4] = [
+    "__MACOSX/dir/notes/._hidden.txt",
+    "__MACOSX/dir/real.txt",
+    "dir/notes/hidden.txt",
+    "dir/sub",
+];
+
+/// ❗ The pane says that the archive holds files it doesn't list, so an F8 of a folder, a move out
+/// of it, or a rename of it, leaves each of them where it is, ❌ never takes one along unseen. What
+/// the pane did show in that folder goes.
+#[test]
+fn an_edit_of_a_folder_leaves_every_file_the_pane_didnt_show() {
+    let delete = |spare_hidden| Changeset {
+        deletes: vec!["dir".to_string()],
+        deletes_spare_hidden: spare_hidden,
+        ..Default::default()
+    };
+    let rename = Changeset {
+        renames: vec![("dir".to_string(), "new".to_string())],
+        ..Default::default()
+    };
+    let renamed = ["__MACOSX/new/._notes", "new/notes", "new/sub/shown.txt"];
+    for (what, changeset, landed) in [
+        ("an F8", delete(false), &[][..]),
+        ("a move out", delete(true), &[][..]),
+        ("a rename", rename, &renamed[..]),
+    ] {
+        let tmp = tempfile::tempdir().expect("tempdir");
+        let path = a_folder_holding_left_out_files(tmp.path());
+
+        apply(&path, &changeset, &NoHooks).unwrap_or_else(|err| panic!("{what}: {err:?}"));
+
+        let mut want: Vec<&str> = LEFT_OUT.iter().chain(landed).copied().chain(["keep.txt"]).collect();
+        want.sort_unstable();
+        assert_eq!(entry_names(&path), want, "{what}");
+    }
+}
+
+/// A file replacing such a folder would hide what stays, or meet it at its own name, so the edit is
+/// refused with its reason and the archive stays as it was.
+#[test]
+fn a_file_never_replaces_a_folder_over_the_files_the_pane_didnt_show() {
+    let replaced_by_a_file = |name: &str| Changeset {
+        deletes: vec![name.to_string()],
+        adds: vec![add(name)],
+        ..Default::default()
+    };
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let path = a_folder_holding_left_out_files(tmp.path());
+    let before = std::fs::read(&path).expect("read the original");
+
+    let result = apply(&path, &replaced_by_a_file("dir"), &NoHooks);
+    assert!(
+        matches!(&result, Err(MutationError::EntryUnderFile { file, .. }) if file == "dir"),
+        "got {result:?}"
     );
+    let result = apply(&path, &replaced_by_a_file("dir/sub"), &NoHooks);
+    assert!(
+        matches!(&result, Err(MutationError::DuplicateEntryName { name: Some(name) }) if name == "dir/sub"),
+        "got {result:?}"
+    );
+    assert_eq!(std::fs::read(&path).expect("reread"), before);
+    assert!(leftover_temps(tmp.path()).is_empty());
+}
 
-    delete(&path, "dir").expect("the edit applies");
+/// Names a refusal rule could mistake for a bad one: every picked folder goes whole, and is renamed
+/// whole.
+#[test]
+fn a_folder_with_an_odd_but_valid_name_goes_and_renames_whole() {
+    let deepest = vec!["d"; 255].join("/");
+    for folder in [
+        "..foo",
+        "a..b",
+        "...",
+        " ",
+        ".hidden",
+        "tail.",
+        "d",
+        "-",
+        "é💾",
+        "__MACOSX2",
+    ] {
+        let file = match folder {
+            "d" => format!("{deepest}/f.txt"),
+            _ => format!("{folder}/..f..txt"),
+        };
+        let entries = [
+            crate::test_fixtures::dir(format!("{folder}/").as_str()),
+            stored(file.as_str(), "shown"),
+            stored("keep.txt", "k"),
+        ];
+        let tmp = tempfile::tempdir().expect("tempdir");
+        let path = write_zip(tmp.path(), "odd.zip", &build_zip(&entries));
+        delete(&path, folder).unwrap_or_else(|err| panic!("delete {folder:?}: {err:?}"));
+        assert_eq!(entry_names(&path), ["keep.txt"], "{folder:?}");
 
-    assert_eq!(entry_names(&path), ["keep.txt"]);
+        let path = write_zip(tmp.path(), "odd2.zip", &build_zip(&entries));
+        let rename = Changeset {
+            renames: vec![(folder.to_string(), "new".to_string())],
+            ..Default::default()
+        };
+        apply(&path, &rename, &NoHooks).unwrap_or_else(|err| panic!("rename {folder:?}: {err:?}"));
+        let moved = file.replacen(folder, "new", 1);
+        let mut want = ["keep.txt".to_string(), "new/".to_string(), moved];
+        want.sort_unstable();
+        assert_eq!(entry_names(&path), want, "{folder:?}");
+    }
 }
 
 // ---- Entries with a name the reader refuses (#2240) -----------------------------

@@ -474,6 +474,14 @@ pub(crate) fn classify_macosx(path: &str) -> MacosxEntry {
     }
 }
 
+/// Whether `path`, somewhere in the root `__MACOSX` folder, is what macOS itself leaves there: a
+/// `._name` sidecar, one that pairs with nothing included, or Finder's `.DS_Store`. Anything else
+/// in it is a real file, which the listing hides with the folder.
+pub(crate) fn is_macos_metadata(path: &str) -> bool {
+    let leaf = path.rsplit('/').next().unwrap_or(path);
+    leaf.starts_with("._") || leaf == ".DS_Store"
+}
+
 /// The sibling a `._name` path shadows (`a/._b` → `a/b`), or `None` when the
 /// leaf isn't a sidecar name. The leaf must name something real: `._`, `._.`,
 /// and `._..` name nothing a tree can hold.

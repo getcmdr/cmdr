@@ -237,13 +237,18 @@ the index (`quarantined()`) with their reason for diagnostics; they're absent fr
 **What the tree can't show is counted, so nobody takes the listing for everything** (`ArchiveIndex::unlisted_files`,
 counted by `unlisted.rs`, #2240): someone who copies out all they see and then deletes the archive loses the rest. It's
 the one number the pane's line, a copy's completion, and the agents' `archiveEntriesRejected` all read. Counted: a FILE
-whose name is quarantined, and one with no place in the tree (stored beneath a file or a link, or at a folder's path).
-Not counted:
+whose name is quarantined, one with no place in the tree (stored beneath a file or a link, or at a folder's path), and a
+real file in a zip's hidden `__MACOSX` folder. No edit of a zip touches one (`ArchiveIndex::leaves_out`,
+`../mutation/DETAILS.md`). Not counted:
 
 - a folder: it holds no contents, and a tar of `.` opens with a `./` folder whose name normalizes to nothing, so
   counting those would put the line on every other tar a server makes;
 - an older version of a file under the same name (how a tar is updated), left out or shown;
-- a single compressed file whose recorded name is refused: it shows under the archive's own name (`compressed.rs`).
+- a single compressed file whose recorded name is refused: it shows under the archive's own name (`compressed.rs`);
+- what macOS itself keeps in `__MACOSX` (`._name` sidecars, paired or not, and `.DS_Store`): it describes other items.
+
+A zip's folder entry can end in `\` and carry no folder attribute (old .NET). `zip.rs::names_a_folder` reads it as the
+folder it is: as a file it would hide everything in it, and a root one (`\`) would count.
 
 A name is counted once and only its hash is held: a hostile archive can bring a million 64 KiB names.
 
