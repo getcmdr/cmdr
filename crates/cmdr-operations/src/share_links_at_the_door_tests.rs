@@ -15,7 +15,7 @@ async fn going_on_still_stops_a_delete_at_a_link_the_mount_gives_away() {
         for volume_id in [SHARE, "root"] {
             let what = format!("{name} through {volume_id}");
             let rig = Rig::new("door-delete", Err(LinkDoubt::SignInNeeded));
-            std::fs::remove_file(rig.at("picked/link")).expect("clear");
+            remove_link(&rig.at("picked/link")).expect("clear");
             symlink(rig.at(to), rig.at("picked").join(name)).expect("symlink");
             rig.give_links_away();
             match rig.delete(volume_id, "picked", true).await {
@@ -171,7 +171,7 @@ async fn a_mirror_the_person_went_on_with_leaves_a_link_the_mount_gives_away() {
     assert!(done.iter().all(|item| item.skip_reason.is_some()), "{done:?}");
 
     let rig = Rig::new("door-mirror-file", Err(LinkDoubt::SignInNeeded));
-    std::fs::remove_file(rig.at("picked/link")).expect("clear");
+    remove_link(&rig.at("picked/link")).expect("clear");
     symlink(rig.at("elsewhere/keep.txt"), rig.at("picked/note.txt")).expect("symlink");
     rig.give_links_away();
     let reviewed = [

@@ -163,7 +163,7 @@ crate::forward_volume_methods!(impl Volume for PlayedShare, inner => every_other
             match self.acts_through(path) {
                 // Over the connection the link goes as itself.
                 None if self.names_a_link(path) => {
-                    std::fs::remove_file(path.to_native().expect("a path")).expect("the server removes the link");
+                    remove_link(&path.to_native().expect("a path")).expect("the server removes the link");
                 }
                 Some(target) => std::fs::remove_file(target).expect("the mount takes a link's target"),
                 None => self.inner.delete(path).await?,
@@ -448,6 +448,13 @@ impl Rig {
 
 fn is_link(path: &Path) -> bool {
     std::fs::symlink_metadata(path).is_ok_and(|m| m.file_type().is_symlink())
+}
+
+/// Takes the link at `link` away as itself, whatever its share says of it. Windows removes a link to
+/// a folder as a folder, and elsewhere `remove_dir` takes no link.
+fn remove_link(link: &Path) -> std::io::Result<()> {
+    assert!(is_link(link), "{}", link.display());
+    std::fs::remove_file(link).or_else(|refused| std::fs::remove_dir(link).map_err(|_| refused))
 }
 
 fn doubt_of(outcome: Result<(), WriteOperationError>, what: &str) -> LinkDoubt {
