@@ -352,6 +352,14 @@
   "@operationLog.summary.archiveEdit": {
     "sourceHash": "a1bbfcb"
   },
+  "operationLog.summary.archiveEditCanceled": "Изменение архива отменено",
+  "@operationLog.summary.archiveEditCanceled": {
+    "sourceHash": "9dd1217"
+  },
+  "operationLog.summary.archiveEditStopped": "Не удалось завершить изменение архива",
+  "@operationLog.summary.archiveEditStopped": {
+    "sourceHash": "f21f13f"
+  },
   "operationLog.summary.archiveExtract": "Распакован архив",
   "@operationLog.summary.archiveExtract": {
     "sourceHash": "ab99337"

@@ -19,6 +19,10 @@
   "@operationLog.summary.trash": {
     "sourceHash": "4da0100"
   },
+  "operationLog.summary.archiveEditStopped": "No se pudo completar la edición de un archivo comprimido",
+  "@operationLog.summary.archiveEditStopped": {
+    "sourceHash": "f24553d"
+  },
   "operationLog.rollback.partiallyRolledBackNotice": "Cmdr revirtió lo que pudo y dejó el resto como estaba. Si reviertes el resto, Cmdr repasa la operación otra vez y vuelve a omitir todo aquello de lo que sigue sin estar seguro.",
   "@operationLog.rollback.partiallyRolledBackNotice": {
     "sourceHash": "84404d9"

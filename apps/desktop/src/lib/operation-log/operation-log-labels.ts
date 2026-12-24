@@ -74,7 +74,8 @@ export type SummaryFacts = Pick<OperationRow, 'kind' | 'archiveSubkind' | 'itemC
  * got done (`itemsDone`) and says it ended early, with the plan beside it: "Copied
  * 30 items, then canceled (1,200 planned)". Reading the planned `itemCount` there
  * claimed a whole copy that never happened. A finished or still-running one counts
- * its plan.
+ * its plan. An edit inside an archive says only that it was canceled or didn't finish,
+ * ❌ never "Edited an archive, then canceled".
  */
 export function operationSummary(op: SummaryFacts): string {
   const counted = (count: number) =>
@@ -86,6 +87,14 @@ export function operationSummary(op: SummaryFacts): string {
       return counted(op.itemCount)
     case 'canceled':
     case 'failed': {
+      // An edit's row counts nothing, and one that ended early usually left the zip as it was.
+      if (op.kind === 'archiveEdit' && (op.archiveSubkind === 'edit' || op.archiveSubkind === null)) {
+        return tString(
+          op.executionStatus === 'canceled'
+            ? 'operationLog.summary.archiveEditCanceled'
+            : 'operationLog.summary.archiveEditStopped',
+        )
+      }
       const key = op.executionStatus === 'canceled' ? 'operationLog.summary.canceled' : 'operationLog.summary.stopped'
       return tString(key, {
         summary: counted(Math.min(op.itemsDone, op.itemCount)),

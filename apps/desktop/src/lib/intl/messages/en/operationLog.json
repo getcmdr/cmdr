@@ -621,6 +621,18 @@
     "screenshot": "operation-log-more-pages.png",
     "screenshotNote": "The operation log dialog, pictured here with entries in it. Your string belongs to one of its other states (loading, empty, or a load error), which render in this same dialog in place of the list."
   },
+  "operationLog.summary.archiveEditCanceled": "Canceled editing an archive",
+  "@operationLog.summary.archiveEditCanceled": {
+    "description": "One-line summary, in the operation log's list, of a change inside an existing archive (deleting, renaming, or adding files inside a zip) that the person canceled. The archive is usually unchanged then, so don't say that it was edited. Past tense, like the other summaries.",
+    "screenshot": "operation-log-more-pages.png",
+    "screenshotNote": "The operation log dialog, pictured here with entries in it. Your string is the summary line of an entry like these, for an edit of a zip that ended early."
+  },
+  "operationLog.summary.archiveEditStopped": "Couldn’t finish editing an archive",
+  "@operationLog.summary.archiveEditStopped": {
+    "description": "One-line summary, in the operation log's list, of a change inside an existing archive (deleting, renaming, or adding files inside a zip) that stopped because of a problem. The archive is usually unchanged then, so don't say that it was edited. Avoid the word for \"failed\".",
+    "screenshot": "operation-log-more-pages.png",
+    "screenshotNote": "The operation log dialog, pictured here with entries in it. Your string is the summary line of an entry like these, for an edit of a zip that ended early."
+  },
   "operationLog.summary.archiveExtract": "Extracted an archive",
   "@operationLog.summary.archiveExtract": {
     "description": "One-line summary of extracting an archive's contents.",

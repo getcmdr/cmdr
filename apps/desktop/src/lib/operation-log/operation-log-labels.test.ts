@@ -71,6 +71,16 @@ describe('operationSummary', () => {
     expect(summary).toBe('Moved 1 item, then stopped (1,200 planned)')
   })
 
+  it('never says an archive was edited by an edit that ended early', () => {
+    // An edit rewrites the zip in one go at its end, so a delete canceled inside one changed nothing.
+    // It read "Edited an archive, then canceled (0 planned)".
+    const summary = (executionStatus: ExecutionStatus) =>
+      operationSummary({ kind: 'archiveEdit', archiveSubkind: 'edit', itemCount: 0, itemsDone: 0, executionStatus })
+    expect(summary('canceled')).toBe('Canceled editing an archive')
+    expect(summary('failed')).toBe('Couldn’t finish editing an archive')
+    expect(summary('done')).toBe('Edited an archive')
+  })
+
   it('keeps the planned count for an operation still under way', () => {
     for (const executionStatus of ['queued', 'running'] as const) {
       const summary = operationSummary({

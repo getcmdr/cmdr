@@ -355,6 +355,14 @@
   "@operationLog.summary.archiveEdit": {
     "sourceHash": "a1bbfcb"
   },
+  "operationLog.summary.archiveEditCanceled": "Archivbearbeitung abgebrochen",
+  "@operationLog.summary.archiveEditCanceled": {
+    "sourceHash": "9dd1217"
+  },
+  "operationLog.summary.archiveEditStopped": "Archivbearbeitung nicht abgeschlossen",
+  "@operationLog.summary.archiveEditStopped": {
+    "sourceHash": "f21f13f"
+  },
   "operationLog.summary.archiveExtract": "Archiv entpackt",
   "@operationLog.summary.archiveExtract": {
     "sourceHash": "ab99337"

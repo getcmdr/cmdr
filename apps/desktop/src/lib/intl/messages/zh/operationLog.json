@@ -351,6 +351,14 @@
   "@operationLog.summary.archiveEdit": {
     "sourceHash": "a1bbfcb"
   },
+  "operationLog.summary.archiveEditCanceled": "已取消编辑压缩文件",
+  "@operationLog.summary.archiveEditCanceled": {
+    "sourceHash": "9dd1217"
+  },
+  "operationLog.summary.archiveEditStopped": "无法完成编辑压缩文件的操作",
+  "@operationLog.summary.archiveEditStopped": {
+    "sourceHash": "f21f13f"
+  },
   "operationLog.summary.archiveExtract": "已解压压缩文件",
   "@operationLog.summary.archiveExtract": {
     "sourceHash": "ab99337"

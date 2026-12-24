@@ -352,6 +352,14 @@
   "@operationLog.summary.archiveEdit": {
     "sourceHash": "a1bbfcb"
   },
+  "operationLog.summary.archiveEditCanceled": "Se canceló la edición de un archivo comprimido",
+  "@operationLog.summary.archiveEditCanceled": {
+    "sourceHash": "9dd1217"
+  },
+  "operationLog.summary.archiveEditStopped": "No se ha podido completar la edición de un archivo comprimido",
+  "@operationLog.summary.archiveEditStopped": {
+    "sourceHash": "f21f13f"
+  },
   "operationLog.summary.archiveExtract": "Se extrajo un archivo comprimido",
   "@operationLog.summary.archiveExtract": {
     "sourceHash": "ab99337"

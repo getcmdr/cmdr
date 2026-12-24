@@ -29,9 +29,10 @@ Depth behind `CLAUDE.md`. The durable journal, its schema, and the rollback engi
 - `operation-tree-source.svelte.ts`: § "The tree source" below.
 - `operation-log-labels.ts`: pure, no I/O. Summary formatting (ICU plural over `kind` + a count: the planned
   `itemCount`, or for a canceled or stopped operation the `itemsDone` it got to, wrapped in "then canceled (N planned)",
-  since the planned count there claimed a whole copy that never happened), the enum label mappings, the action bar
-  (`rollbackAction`, `rollbackActionLabel`, `selectedCountText`), the standing notices (`rowStandingNotice`,
-  `partiallyRolledBackSummary`), and `rollbackRefusalNotice`. `rollbackConfirmVariant` is NOT here: it lives in
+  since the planned count there claimed a whole copy that never happened; an edit inside an archive that ended early
+  says only that, never that the archive was edited), the enum label mappings, the action bar (`rollbackAction`,
+  `rollbackActionLabel`, `selectedCountText`), the standing notices (`rowStandingNotice`, `partiallyRolledBackSummary`),
+  and `rollbackRefusalNotice`. `rollbackConfirmVariant` is NOT here: it lives in
   `#lib/file-operations/reversal-wording.ts` with the type it returns, so `queue/` and `#lib/status-corner/` (which name
   the running reversal off the same variant) can reach it without depending on this module, which depends on that one.
 - `operation-tree-labels.ts`: pure. A row's status (kind-aware: "Removed", "Moved back", "Renamed back", "Tags
