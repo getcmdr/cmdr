@@ -875,8 +875,12 @@ duplicate through a rewrite rather than the ordinary copy path pays full bytes f
 
 **Why identity rather than paths.** `validation_identity.rs::lands_on_itself` compares file ids (`dev+ino` on Unix,
 volume serial plus file id on Windows, read by path through `cmdr_fs::file_identity::FileId::read_at`), which settles a
-symlinked parent, a case-differing path on APFS, and NFC/NFD normalization in one comparison. It FOLLOWS symlinks — that
-is what makes the symlinked-parent case work, so ❌ don't "fix" it to `Follow::NotLinks`.
+symlinked parent, a case-differing path on APFS, and NFC/NFD normalization in one comparison. It follows links FIRST, so
+a link to something that exists is what it leads to, and ❌ `Follow::NotLinks` alone would change that. Only where
+following finds nothing (a broken link, or one that goes round in circles) does the link's own id count: "not there"
+made such a link a clash with itself, and an Overwrite took it. `proven_id` is the one reader, for a pair and for a
+batch (`routing::landings_on_a_source`, the leaf check). `file_sameness`, asked once per file on every copy, keeps
+following only. Pinned by `../local_clash_tests.rs` and `../validation_identity_tests.rs`.
 
 **A move counts one case less** (`validation_identity.rs::is_already_in_place`, its dry run included): a link meeting
 what it leads to, or the file or folder meeting a link to it, is two entries, so it's a clash like any other. A link
