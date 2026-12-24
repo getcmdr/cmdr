@@ -1022,7 +1022,7 @@ macro_rules! ipc_command_manifest {
             // list (`shell_open/`), park until the main window listens.
             cfg(any(target_os = "macos", target_os = "windows")) {
                 typed: [
-                    crate::reveal::delivery::drain_pending_reveals,
+                    crate::commands::platform::pending_reveals::drain_pending_reveals,
                 ]
                 dispatch_only: []
             }

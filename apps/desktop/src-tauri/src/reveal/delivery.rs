@@ -94,7 +94,7 @@ pub(crate) struct RevealPlan {
 ///
 /// A cold launch delivers the event long before the webview mounts, so the arriving
 /// requests are parked here and the frontend drains them once its listeners are up
-/// (`commands::drain_pending_reveals`). A `Vec`, not an `Option`: two reveals can land
+/// (`commands::platform::pending_reveals`). A `Vec`, not an `Option`: two reveals can land
 /// back to back during a cold launch, and the second must not erase the first.
 #[derive(Default)]
 pub struct PendingReveals {
@@ -558,24 +558,15 @@ fn finder_key_is_ours() -> bool {
     return false;
 }
 
-/// Deliver any reveal that arrived before this window could act on it.
-///
-/// Called once per main-window lifetime, after the `mcp-*` listeners are up. It also
-/// arms the direct path: from here on a reveal is delivered as it arrives instead of
-/// being parked. On Windows it also runs a parked jump-list task (`crate::shell_open`).
-///
-/// Returns immediately; the pane move runs on the async runtime, because the frontend
-/// that has to answer it is the same frontend that would be waiting on this call.
-#[tauri::command]
-#[specta::specta]
-pub async fn drain_pending_reveals(app: AppHandle) {
-    crate::shell_open::drain_pending_task(&app);
+/// Deliver what [`PENDING`] parked, and deliver directly from here on. The half of
+/// `commands::platform::pending_reveals::drain_pending_reveals` that's about reveals.
+pub(crate) fn drain(app: &AppHandle) {
     let requests = PENDING.drain();
     if requests.is_empty() {
         return;
     }
     log::info!(target: "reveal", "Frontend is up; delivering {} parked request(s)", requests.len());
-    spawn_delivery(&app, requests);
+    spawn_delivery(app, requests);
 }
 
 /// What a run of pane moves came to.

@@ -193,8 +193,8 @@ finishes" comes from whatever opens the file next: for an archive that's Archive
 `PendingReveals` is a `Vec<RevealRequest>` plus a `frontend_ready` flag, not an `Option`: two reveals can land back to
 back and the second must not erase the first. Back-to-back Finder requests MERGE into one (`open -R a b` sends one event
 per path, and on a cold launch they must still become one move with both selected); terminal requests never merge,
-since each carries its own pane and tab. Nothing is delivered until the frontend calls `drain_pending_reveals`, because the
-delivery rides `mcp-nav-to-path` and an emit into a window with no listener is simply lost.
+since each carries its own pane and tab. Nothing is delivered until the frontend calls `drain_pending_reveals`
+(`../commands/platform/pending_reveals.rs`), because the delivery rides `mcp-nav-to-path` and an emit into a window with no listener is simply lost.
 
 This is what carries a cold-launch reveal across the ~1 s between the event arriving and the frontend being able to act
 on it, so it is load-bearing for the feature's main selling point, not a safety net. § "How a cold-launch reveal
