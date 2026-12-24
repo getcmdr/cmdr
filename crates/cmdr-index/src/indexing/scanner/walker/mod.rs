@@ -79,6 +79,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
+use cmdr_fs::entry::TagRef;
 use cmdr_fs::utility_pool::UtilityPool;
 
 #[cfg(target_os = "macos")]
@@ -141,6 +142,9 @@ pub struct RawDirEntry {
     pub path: PathBuf,
     pub file_type: RawFileType,
     pub stat: Option<InlineStat>,
+    /// Its Finder tags, read by the reader, so a drive that hangs on the read is the
+    /// watchdog's to catch.
+    pub tags: Vec<TagRef>,
 }
 
 /// Why a directory read didn't yield children.
@@ -335,12 +339,14 @@ pub fn std_read_dir(path: &Path, progress: &ReadProgress) -> std::io::Result<Vec
             // the type); treat it as Other rather than dropping the entry.
             Err(_) => RawFileType::Other,
         };
+        let tags = cmdr_fs::finder_tags::read_tags(&entry.path());
         out.push(RawDirEntry {
             // On Windows `read_dir` joins the name with `\` onto the app path it was given
             // (`C:/Windows\System32`); the index holds app paths (plan D1).
             path: cmdr_fs::volume::path_grammar::host_app_path(entry.path()),
             file_type,
             stat: None, // the visitor stats each entry itself
+            tags,
         });
     }
     Ok(out)

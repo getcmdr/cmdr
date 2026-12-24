@@ -73,7 +73,7 @@ pub(super) fn detect_renames_by_inode(
 
         let is_dir = stat.metadata().is_dir();
         let is_symlink = stat.metadata().is_symlink();
-        let snap = metadata::extract_metadata(&stat, is_dir, is_symlink);
+        let snap = metadata::extract_metadata(&native, &stat, is_dir, is_symlink);
 
         // Symlinks carry no inode. Fall through to the create/delete path.
         let inode = match snap.inode {

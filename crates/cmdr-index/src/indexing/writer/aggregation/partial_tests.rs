@@ -71,6 +71,7 @@ fn partial_aggregates_shallow_sums_grow_across_batches() {
             physical_size: None,
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
         EntryRow {
             id: 11,
@@ -82,6 +83,7 @@ fn partial_aggregates_shallow_sums_grow_across_batches() {
             physical_size: None,
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
         EntryRow {
             id: 12,
@@ -93,6 +95,7 @@ fn partial_aggregates_shallow_sums_grow_across_batches() {
             physical_size: None,
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
         EntryRow {
             id: 13,
@@ -104,6 +107,7 @@ fn partial_aggregates_shallow_sums_grow_across_batches() {
             physical_size: Some(100),
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
     ];
     writer.send(WriteMessage::InsertEntriesV2(batch1)).unwrap();
@@ -137,6 +141,7 @@ fn partial_aggregates_shallow_sums_grow_across_batches() {
         physical_size: Some(50),
         modified_at: None,
         inode: None,
+        tags: Vec::new(),
     }];
     writer.send(WriteMessage::InsertEntriesV2(batch2)).unwrap();
     writer
@@ -180,6 +185,7 @@ fn partial_aggregates_depth_limiting() {
             physical_size: None,
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
         EntryRow {
             id: 11,
@@ -191,6 +197,7 @@ fn partial_aggregates_depth_limiting() {
             physical_size: None,
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
         EntryRow {
             id: 12,
@@ -202,6 +209,7 @@ fn partial_aggregates_depth_limiting() {
             physical_size: None,
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
         EntryRow {
             id: 13,
@@ -213,6 +221,7 @@ fn partial_aggregates_depth_limiting() {
             physical_size: None,
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
         EntryRow {
             id: 14,
@@ -224,6 +233,7 @@ fn partial_aggregates_depth_limiting() {
             physical_size: Some(70),
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
     ];
     writer.send(WriteMessage::InsertEntriesV2(entries)).unwrap();
@@ -285,6 +295,7 @@ fn partial_aggregates_hot_paths_punch_through_depth() {
             physical_size: None,
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
         EntryRow {
             id: 11,
@@ -296,6 +307,7 @@ fn partial_aggregates_hot_paths_punch_through_depth() {
             physical_size: None,
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
         EntryRow {
             id: 12,
@@ -307,6 +319,7 @@ fn partial_aggregates_hot_paths_punch_through_depth() {
             physical_size: None,
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
         EntryRow {
             id: 13,
@@ -318,6 +331,7 @@ fn partial_aggregates_hot_paths_punch_through_depth() {
             physical_size: None,
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
         EntryRow {
             id: 14,
@@ -329,6 +343,7 @@ fn partial_aggregates_hot_paths_punch_through_depth() {
             physical_size: None,
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
         EntryRow {
             id: 15,
@@ -340,6 +355,7 @@ fn partial_aggregates_hot_paths_punch_through_depth() {
             physical_size: Some(60),
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
     ];
     writer.send(WriteMessage::InsertEntriesV2(entries)).unwrap();
@@ -396,6 +412,7 @@ fn upsert_and_flush(
             modified_at: None,
             inode: None,
             nlink: None,
+            tags: Vec::new(),
         })
         .unwrap();
     writer.flush_blocking().unwrap();
@@ -582,6 +599,7 @@ fn partial_after_final_aggregate_is_safe_for_both_sources() {
             physical_size: None,
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
         EntryRow {
             id: 11,
@@ -593,6 +611,7 @@ fn partial_after_final_aggregate_is_safe_for_both_sources() {
             physical_size: None,
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
         EntryRow {
             id: 12,
@@ -604,6 +623,7 @@ fn partial_after_final_aggregate_is_safe_for_both_sources() {
             physical_size: Some(123),
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
     ];
     writer.send(WriteMessage::InsertEntriesV2(entries)).unwrap();

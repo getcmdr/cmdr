@@ -19,6 +19,7 @@
 //! - **Linux**: binary comparison (matching ext4/btrfs)
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
+use cmdr_fs::entry::TagRef;
 use rusqlite::Connection;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -180,6 +181,9 @@ pub struct EntryRow {
     /// The filesystem's inode, when the volume's are trustworthy. What makes a
     /// rename detectable as a rename rather than a delete plus an add.
     pub inode: Option<u64>,
+    /// Its Finder tags, in the file's order. Empty for none, off macOS, and on a drive
+    /// read over a protocol.
+    pub tags: Vec<TagRef>,
 }
 
 /// Mutable context held during a network (SMB/MTP) scan for assigning parent IDs.

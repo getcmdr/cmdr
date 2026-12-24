@@ -694,7 +694,7 @@ fn build_index(path: &std::path::Path, rows: &[IndexRow]) {
         let name = at.file_name().map(|name| name.wire().into_owned()).unwrap_or_default();
         let id = *next_id;
         *next_id += 1;
-        IndexStore::insert_entry_v2_with_id(conn, id, parent_id, &name, true, false, None, None, None, None)
+        IndexStore::insert_entry_v2_with_id(conn, id, parent_id, &name, true, false, None, None, None, None, &[])
             .expect("insert dir");
         dir_ids.insert(dir.to_string(), id);
         id
@@ -715,6 +715,7 @@ fn build_index(path: &std::path::Path, rows: &[IndexRow]) {
             entry.size,
             entry.mtime,
             None,
+            &[],
         )
         .expect("insert entry");
     }

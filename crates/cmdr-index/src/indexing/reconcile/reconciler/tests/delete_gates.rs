@@ -147,6 +147,7 @@ fn an_incomplete_listing_reaps_nothing_and_still_upserts() {
             modified_at: Some(1),
             inode: None,
             nlink: Some(1),
+            tags: Vec::new(),
         },
     };
     let db_children = IndexStore::list_children_on(parent_id, &conn).expect("list the parent");

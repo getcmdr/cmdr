@@ -39,6 +39,7 @@ fn insert_dir_with_stats(
             physical_size: None,
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         }]))
         .unwrap();
     writer.flush_blocking().unwrap();
@@ -60,6 +61,7 @@ fn insert_file(writer: &IndexWriter, id: i64, parent_id: i64, name: &str, size: 
             physical_size: Some(size),
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         }]))
         .unwrap();
     writer.flush_blocking().unwrap();
@@ -107,5 +109,6 @@ fn seed_row(id: i64, name: &str) -> EntryRow {
         physical_size: Some(1),
         modified_at: None,
         inode: None,
+        tags: Vec::new(),
     }
 }

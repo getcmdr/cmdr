@@ -71,6 +71,7 @@ fn seed_index() -> (rusqlite::Connection, tempfile::TempDir) {
             physical_size: None,
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
         EntryRow {
             id: 3,
@@ -82,6 +83,7 @@ fn seed_index() -> (rusqlite::Connection, tempfile::TempDir) {
             physical_size: Some(11),
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
         EntryRow {
             id: 4,
@@ -93,6 +95,7 @@ fn seed_index() -> (rusqlite::Connection, tempfile::TempDir) {
             physical_size: Some(5),
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
         EntryRow {
             id: 5,
@@ -104,6 +107,7 @@ fn seed_index() -> (rusqlite::Connection, tempfile::TempDir) {
             physical_size: None,
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
         EntryRow {
             id: 6,
@@ -115,6 +119,7 @@ fn seed_index() -> (rusqlite::Connection, tempfile::TempDir) {
             physical_size: None,
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
     ];
     IndexStore::insert_entries_v2_batch(&conn, &rows).expect("seed rows");

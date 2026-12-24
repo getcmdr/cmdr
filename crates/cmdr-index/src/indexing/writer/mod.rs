@@ -12,6 +12,7 @@ use std::sync::mpsc;
 use std::thread;
 use std::time::{Duration, Instant};
 
+use cmdr_fs::entry::TagRef;
 use cmdr_fs::volume::VolumeId;
 use tokio::sync::oneshot;
 
@@ -263,6 +264,8 @@ pub enum WriteMessage {
         modified_at: Option<u64>,
         inode: Option<u64>,
         nlink: Option<u64>,
+        /// Its Finder tags now: an empty list clears what the row held.
+        tags: Vec<TagRef>,
     },
     /// Live event loop's rename pre-pass: move an existing entry to a new
     /// `(parent_id, name)`, preserving its `entry_id` (and therefore any
@@ -1660,6 +1663,7 @@ fn process_message(
             modified_at,
             inode,
             nlink,
+            tags,
         } => {
             handle_upsert_entry_v2(
                 conn,
@@ -1672,6 +1676,7 @@ fn process_message(
                 modified_at,
                 inode,
                 nlink,
+                tags,
                 next_id,
                 mutation_tracker,
                 *propagate_deltas,

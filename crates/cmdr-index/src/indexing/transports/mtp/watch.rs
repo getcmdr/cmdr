@@ -147,6 +147,7 @@ impl ResolvedWrite {
                 // Store the object handle so `ObjectRemoved{handle}` resolves here.
                 inode: Some(u64::from(handle)),
                 nlink: None,
+                tags: Vec::new(),
             },
             ResolvedWrite::DeleteFile(id) => WriteMessage::DeleteEntryById(id),
             ResolvedWrite::DeleteSubtree(id) => WriteMessage::DeleteSubtreeById(id),

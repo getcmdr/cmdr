@@ -449,7 +449,7 @@ fn handle_creation_or_modification(
         .map(|n| native_name(n).into_owned())
         .unwrap_or_default();
 
-    let snap = extract_metadata(&stat, is_dir, is_symlink);
+    let snap = extract_metadata(path, &stat, is_dir, is_symlink);
     // On a volume without stable inodes (FAT/exFAT) store `inode: None`, so a
     // reused inode can never let the live rename pre-pass false-match a move.
     let inode = space.trust_inode(snap.inode);
@@ -470,6 +470,7 @@ fn handle_creation_or_modification(
                 modified_at: snap.modified_at,
                 inode,
                 nlink: snap.nlink,
+                tags: snap.tags.clone(),
             };
             matches!(
                 t.on_change(normalized, snap.logical_size.unwrap_or(0), payload, Instant::now()),
@@ -506,6 +507,7 @@ fn handle_creation_or_modification(
         modified_at: snap.modified_at,
         inode,
         nlink: snap.nlink,
+        tags: snap.tags,
     });
 
     // UpsertEntryV2 auto-propagates deltas in the writer, so no separate
