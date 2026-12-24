@@ -81,10 +81,20 @@ pub(crate) struct StepSink {
 
 impl StepSink {
     pub(crate) fn new(engine: &Operations, step: &Step, log: Arc<EventLog>) -> Self {
+        Self::answering(engine, step.answer, step.apply_to_all, log)
+    }
+
+    /// A sink that answers every clash prompt with `answer`, for all of them or one by one.
+    pub(crate) fn answering(
+        engine: &Operations,
+        answer: ConflictResolution,
+        apply_to_all: bool,
+        log: Arc<EventLog>,
+    ) -> Self {
         Self {
             engine: Arc::downgrade(&engine.inner),
-            answer: step.answer,
-            apply_to_all: step.apply_to_all,
+            answer,
+            apply_to_all,
             log,
             settles: watch::Sender::new(0),
             terminals: Mutex::default(),

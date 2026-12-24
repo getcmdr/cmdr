@@ -39,6 +39,13 @@ use torn::assert_archives_whole;
 mod attributes;
 pub(crate) use attributes::{AttributesAct, JournalRow, UndoAct};
 
+/// Clauses U1–U3 (`assert_undone`).
+#[cfg(test)]
+#[path = "undo_transfer.rs"]
+mod undo_transfer;
+#[cfg(test)]
+pub(crate) use undo_transfer::UndoTransferAct;
+
 /// A copy or move, as the person asked for it.
 #[derive(Clone, Debug)]
 pub(crate) struct Transfer {
@@ -114,6 +121,9 @@ pub(crate) enum StepAct {
     ChangeAttributes(AttributesAct),
     /// An undo of one: no byte may move, and clauses A1, A5, and A6 judge its bits.
     UndoAttributes(UndoAct),
+    /// An undo of a copy or move: clauses U1–U3 judge it, and no content may go.
+    #[cfg(test)]
+    UndoTransfer(Box<UndoTransferAct>),
 }
 
 /// What the operation said when it ended.
@@ -257,6 +267,11 @@ pub(crate) fn assert_step_was_safe(
         }
         StepAct::UndoAttributes(undo) => {
             attributes::assert_undo(before, after, undo, &ctx);
+            BTreeSet::new()
+        }
+        #[cfg(test)]
+        StepAct::UndoTransfer(undo) => {
+            undo_transfer::assert_undone(before, after, undo, &ctx);
             BTreeSet::new()
         }
     };
@@ -513,11 +528,20 @@ fn assert_deliveries(
         let found = after.find(volume, &planned.mapped);
         let at = found.as_ref().and_then(|(_, node)| node.bytes());
         let dest_before = before.get(volume, &planned.mapped).and_then(Node::bytes);
+        // What a clash keeps can be a picked item itself, when a move inside one
+        // volume brings two folders' items together: it leaves on its own
+        // account then, and its own landing is judged.
+        let moves_on = transfer.is_move
+            && transfer.source_volume == *volume
+            && transfer
+                .sources
+                .iter()
+                .any(|source| is_at_or_under(&planned.mapped, source));
         let delivered = match planned.fate {
             Fate::Deliver | Fate::Overwrite => at == Some(planned.bytes),
-            Fate::Skip => at == dest_before,
+            Fate::Skip => at == dest_before || moves_on,
             Fate::Rename => {
-                at == dest_before
+                (at == dest_before || moves_on)
                     && after.entries(volume).any(|(path, node)| {
                         path != planned.mapped
                             && parent(path) == parent(&planned.mapped)
@@ -742,49 +766,10 @@ fn assert_temps_reported(
     }
 }
 
-/// The end-of-program check: every content the starting world held that no
-/// step released is still reachable at the end. Damage split across two steps
-/// can't hide from it.
-pub(crate) struct ProgramWatch {
-    start: Snapshot,
-    released: BTreeSet<Vec<u8>>,
-    accounted: BTreeSet<Vec<u8>>,
-}
-
-impl ProgramWatch {
-    /// Watches a program that starts from `start`.
-    pub(crate) fn new(start: Snapshot) -> Self {
-        Self {
-            start,
-            released: BTreeSet::new(),
-            accounted: BTreeSet::new(),
-        }
-    }
-
-    /// Takes in one judged step.
-    pub(crate) fn observe(&mut self, judged: &Judged) {
-        self.released.extend(judged.released.iter().cloned());
-        self.accounted.extend(judged.accounted.iter().cloned());
-    }
-
-    /// Asserts clause 1 over the whole program, with its message.
-    pub(crate) fn assert_nothing_lost(&self, end: &Snapshot) {
-        for (volume, path, bytes) in self.start.files() {
-            if name_class(path) == NameClass::Scratch || self.released.contains(bytes) {
-                continue;
-            }
-            let reachable = end.files().any(|(_, at, held)| {
-                held == bytes && (name_class(at) != NameClass::Scratch || self.accounted.contains(bytes))
-            });
-            assert!(
-                reachable,
-                "{USER_BYTES_LOST}: {volume}:{path} ({}) from the starting world is gone by the end of the program, and no step authorized it\n  end:{}",
-                head(bytes),
-                end.listing()
-            );
-        }
-    }
-}
+/// The end-of-program check (`ProgramWatch`).
+#[path = "program_watch.rs"]
+mod program_watch;
+pub(crate) use program_watch::ProgramWatch;
 
 /// What a transfer's policy predicts (`Plan`).
 #[path = "plan.rs"]

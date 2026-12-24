@@ -309,11 +309,11 @@ The clauses, narrowest first so a fault trips the clause that names it before th
    `step_archive_tests.rs::clause_2_a_dest_only_entry_whole_only_at_its_archives_aside_needs_the_failure_to_name_it`).
 5. **"approved delivery missing"** (4), on `write-complete` only: each predicted source file is where its policy puts it
    (no clash: its bytes at the mapped name; Overwrite: the same; Skip: the dest's bytes kept; Rename: the dest's kept
-   and the source's at a sibling), and a completed move left on its source no more moved files than `files_skipped`,
-   `locked_kept`, and `appeared_during_move` report. Two archive routes keep sources and say so: a move into an archive
-   that skipped anything keeps every source, and a move out whose destination couldn't confirm its writes durable keeps
-   them all (`durability_unconfirmed`); out of an archive, a source with a skip under it stays whole, so it counts once
-   (`archive_edit/DETAILS.md`, move out).
+   and the source's at a sibling; a kept dest that a move inside one volume picked too moves on by itself), and a
+   completed move left on its source no more moved files than `files_skipped`, `locked_kept`, and `appeared_during_move`
+   report. Two archive routes keep sources and say so: a move into an archive that skipped anything keeps every source,
+   and a move out whose destination couldn't confirm its writes durable keeps them all (`durability_unconfirmed`); out
+   of an archive, a source with a skip under it stays whole, so it counts once (`archive_edit/DETAILS.md`, move out).
 6. **"a move changed a folder it was to leave"** (10), however the move ended: a picked folder that meets a same-named
    folder on a move that skips folder merges (`Transfer::skips_folder_merges`, an agent's move inside one volume) keeps
    every entry it held. Its files get no delivery to judge, and its twin at the destination is dest-only, so clause 2
@@ -336,6 +336,10 @@ The clauses, narrowest first so a fault trips the clause that names it before th
    removal goes through `cleanup.rs::remove_tree`, whose `entry_kind` and listing come before any delete, so one of
    those failing at an aside counts as that removal turned down (`fuzzing/interrupt.rs::Fired::refused_deletes`): the
    sweep fails on it (only `NotFound` reads as gone) and the aside keeps its record (#881).
+
+An undo of a copy or move through History is `StepAct::UndoTransfer`, judged by clauses U1–U3 (`undo_transfer.rs`) and
+clause 1 with nothing authorized. Only the local-disk sequences take that step: `../../fuzzing/local/DETAILS.md` § "The
+undo's clauses".
 
 #### The attributes clauses
 

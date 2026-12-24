@@ -170,6 +170,9 @@ pub(crate) use safety_oracle::{
     AttributesAct, JournalRow, Judged, Leniency, Outcome, ProgramWatch, Snapshot, StepAct, Transfer, UndoAct,
     ZipChange, assert_step_was_safe, entry_path, messages,
 };
+/// What the local-disk sequences build their snapshots and undo steps from (`fuzzing/local/`).
+#[cfg(all(test, feature = "fuzzing"))]
+pub(crate) use safety_oracle::{Node, UndoTransferAct};
 #[cfg(any(test, feature = "testing"))]
 #[allow(unused_imports, reason = "used by the network scenario suites outside this facade")]
 pub use safety_oracle::{SafetySpec, assert_operation_was_safe};

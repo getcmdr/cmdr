@@ -14,7 +14,7 @@ firing a step's interrupt), `program.rs` (the byte format), `world.rs` (trees), 
 end-of-program check, `Tamper`), `attribute_steps.rs` + `attribute_run.rs` (attribute changes, undo), `seeds.rs` (the
 listed programs, committed as `fuzz/seeds/write_sequences/`; the sharded replay), `routes.rs` (each `Route` told from a
 step's trace), `shrink.rs` (the shrinker), `mod.rs` (`write_sequences`, the fuzz target's call, and its digest mode).
-Bit layouts, table sources, and every determinism verdict: `DETAILS.md`.
+The local disk's own programs: `local/CLAUDE.md`. Bit layouts, table sources, determinism: `DETAILS.md`.
 
 ## Must-knows
 

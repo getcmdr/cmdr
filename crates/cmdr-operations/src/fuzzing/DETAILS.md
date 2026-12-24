@@ -13,11 +13,11 @@ step judged by the step oracle. What it has found so far, and the case for crash
   volume call (§ "Interrupts").
 - **Not covered, deliberately**: real backend code (SMB bytes, MTP over USB, WebDAV and S3 quirks), which stays on the
   Docker conformance suites and hardware tests (`docs/tooling/testing.md`); the local-disk engine (`transfer/copy/`,
-  `transfer/move_op/`: a double has no `local_path`, so `copy_between_volumes`' both-local shortcut never fires); a
-  process crash mid-op and the startup recovery after it (the in-flight ledger runs unpersisted under
-  `TestOperations::new()`, so `LandingNotRecorded` is out of reach); journal undo through `rollback::Reversal` of
-  anything but an attributes change; trash, rename as an op, bulk rename, and fresh compress; compressed tar and 7z
-  sources (`sequential_extract.rs`: the world builds zips only).
+  `transfer/move_op/`: a double has no `local_path`, so `copy_between_volumes`' both-local shortcut never fires), which
+  has programs of its own, undo included (`local/DETAILS.md`); a process crash mid-op and the startup recovery after it
+  (the in-flight ledger runs unpersisted under `TestOperations::new()`, so `LandingNotRecorded` is out of reach);
+  journal undo through `rollback::Reversal` of anything but an attributes change; trash, rename as an op, bulk rename,
+  and fresh compress; compressed tar and 7z sources (`sequential_extract.rs`: the world builds zips only).
 
 ## Decisions
 
@@ -522,8 +522,8 @@ one step at its lowest `k`.
 To shrink a fuzz artifact:
 `CMDR_SEQ_SHRINK=<path> cargo test -p cmdr-operations --features testing,fuzzing --lib shrink_the_artifact -- --nocapture`
 (past nextest's 8 s cap, so `cargo test`). It prints the shrunk program's listing, its failure, and its bytes in hex,
-ready for a seed and a regression test. Its tokio RNG is unseeded, so an artifact that fails only in the fuzz build
-reads as passing here, and the cell says so.
+ready for a seed and a regression test. `shrink_through` is the same loop over any kind of program (`local/`). Its tokio
+RNG is unseeded, so an artifact that fails only in the fuzz build reads as passing here, and the cell says so.
 
 Decision: one shrinker, ❌ not `cargo fuzz tmin`. Why: a byte deleted inside the steps region re-frames every later
 step, and `-minimize_crash=1` drifts to any cheaper crash, so a byte pass adds a mechanism and a guard against itself
