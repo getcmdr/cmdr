@@ -37,6 +37,7 @@ use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::volume::Volume;
 use cmdr_operation_log::types::{ExecutionStatus, Initiator, OperationId, SkipReason};
+use futures_util::FutureExt as _;
 
 use super::super::event_sinks::OperationEventSink;
 use super::super::manager::ManagedTaskGuard;
@@ -265,7 +266,7 @@ impl Runner {
             if self.state.stop_or_park_async().await {
                 return Ending::Cancelled;
             }
-            if let Some(ending) = self.replace(replacement, &held).await {
+            if let Some(ending) = self.replace(replacement, &held).boxed().await {
                 return ending;
             }
         }

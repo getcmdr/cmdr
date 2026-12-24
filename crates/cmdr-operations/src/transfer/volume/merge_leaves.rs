@@ -92,7 +92,7 @@ pub(super) struct LeafPool<'a> {
     /// Which leaf of this source the next row is. Only ever climbs, so a number
     /// is never reused inside one dump.
     next_leaf: usize,
-    in_flight: FuturesUnordered<Pin<Box<dyn Future<Output = LeafResult> + Send + 'a>>>,
+    in_flight: FuturesUnordered<Boxed<'a, LeafResult>>,
     pub(super) bytes: u64,
     /// The FIRST leaf failure. Later ones are dropped: the walker reports the
     /// file that actually broke, and a second error piled on top of it says
@@ -105,6 +105,9 @@ pub(super) struct LeafPool<'a> {
     /// it, so the subtree can date them once its leaves have drained.
     pub(super) folders: FolderMetadata,
 }
+
+/// A future on the heap, for what a walk holds while it waits.
+type Boxed<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 
 impl<'a> LeafPool<'a> {
     pub(super) fn new(window: FileWindow, probe: Option<MergeProbe>) -> Self {
@@ -173,8 +176,16 @@ impl<'a> LeafPool<'a> {
     /// behind that lock, so neither moves until the outage budget runs out. ❌
     /// Every walker await goes through here or [`Self::reserve`]; recursing
     /// into a level passes the pool down, and that level's awaits drive it.
-    pub(super) async fn drive<T>(&mut self, work: impl Future<Output = T>) -> T {
-        let mut work = std::pin::pin!(work);
+    ///
+    /// ❗ `work` goes on the heap here, ❌ never into the walk's own future: inline, the walk's
+    /// step held a copy of each of its awaits and took 250 KB of stack per poll in a debug build,
+    /// which with a server's write on top overran a runtime worker's 2 MB.
+    pub(super) fn drive<'s, T: Send + 's>(&'s mut self, work: impl Future<Output = T> + Send + 's) -> Boxed<'s, T> {
+        let work = Box::pin(work);
+        Box::pin(self.drive_boxed(work))
+    }
+
+    async fn drive_boxed<T>(&mut self, mut work: Boxed<'_, T>) -> T {
         loop {
             if self.in_flight.is_empty() {
                 return work.await;
@@ -200,11 +211,18 @@ impl<'a> LeafPool<'a> {
     ///
     /// `Err` means the walk must stop: the pool already holds every leaf that
     /// landed, and this is the first failure.
-    pub(super) async fn submit(
-        &mut self,
+    ///
+    /// The leaf goes on the heap first, as in [`drive`](Self::drive).
+    pub(super) fn submit<'s>(
+        &'s mut self,
         row: LeafRow,
         leaf: impl Future<Output = LeafResult> + Send + 'a,
-    ) -> Result<(), PathedVolumeError> {
+    ) -> Boxed<'s, Result<(), PathedVolumeError>> {
+        let leaf = Box::pin(leaf);
+        Box::pin(self.submit_boxed(row, leaf))
+    }
+
+    async fn submit_boxed(&mut self, row: LeafRow, leaf: Boxed<'a, LeafResult>) -> Result<(), PathedVolumeError> {
         if let Some(e) = self.first_error.take() {
             return Err(e);
         }

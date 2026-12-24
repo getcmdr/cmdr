@@ -1498,6 +1498,11 @@ polling the outermost one polls every level below it, one stack frame per level.
   macOS 27, debug `deep_tree_tests.rs` with the worker stack and depth varied, 2026-11-27). A real tree reaches either:
   deep `node_modules`, build output, backups of backups (#1541). Now a copy and a move of 450 levels both pass on a 1
   MiB worker in debug, where a copy's stack needs about the same 1 MiB at two levels (same method, same day).
+- **What the walk waits for goes on the heap too** (`LeafPool::drive` and `submit` box it, ❌ never their callers): held
+  inline, `advance` had a copy or more of every await in its frame, 250 KB per poll in a debug build, and `submit` and
+  `run` 90 KB each. With SMB's 230 KB `write_from_stream_impl` on top, a merge onto a real share overran the worker's 2
+  MiB (four integration tests, 2026-12-24); it needs 1.6 MiB now. To find the next one: read each function's `sub sp`
+  off `llvm-objdump -d` of the test binary, and vary `RUST_MIN_STACK`.
 - **What a frame holds**: where the level sits (`LevelAt`), its sorted listing and how far the walker is through it
   (`Level`), and what its parent does once it ends (`OnEnd`), which is the code that followed each recursive call. A
   created child folder gets its dates noted; a failure of a folder descended into as itself goes to the refused-name
