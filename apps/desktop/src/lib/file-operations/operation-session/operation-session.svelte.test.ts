@@ -593,15 +593,7 @@ describe('derived read state', () => {
         bytesPerSecond: 4096,
         filesPerSecond: 1905,
         etaSeconds: 58,
-        activity: {
-          inFlight: 1,
-          stillForSeconds: 0,
-          waitingOn: 'conflict',
-          openingSource: false,
-          sourceInboundBytesPerSecond: null,
-          reconnectingVolume: null,
-          itemsInUse: null,
-        },
+        activity: activity({ waitingOn: 'conflict' }),
       }),
     })
 
@@ -623,15 +615,7 @@ describe('derived read state', () => {
         bytesPerSecond: 4096,
         filesPerSecond: 1905,
         etaSeconds: 58,
-        activity: {
-          inFlight: 1,
-          stillForSeconds: 0,
-          waitingOn: 'reconnecting',
-          openingSource: false,
-          sourceInboundBytesPerSecond: null,
-          reconnectingVolume: 'trips',
-          itemsInUse: null,
-        },
+        activity: activity({ waitingOn: 'reconnecting', reconnectingVolume: 'trips' }),
       }),
     })
 
@@ -980,15 +964,7 @@ describe('derived read state', () => {
     fanout._testEmit({
       kind: 'progress',
       event: progress('a', {
-        activity: {
-          inFlight: 1,
-          stillForSeconds: 0,
-          waitingOn: 'conflict',
-          openingSource: false,
-          sourceInboundBytesPerSecond: null,
-          reconnectingVolume: null,
-          itemsInUse: null,
-        },
+        activity: activity({ waitingOn: 'conflict' }),
       }),
     })
     fanout._testEmit({ kind: 'conflict', event: conflict('a') })
