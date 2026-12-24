@@ -1202,10 +1202,7 @@
     "chosen": "téléchargement",
     "confidence": "high",
     "forms": "verb télécharger; Downloads folder → dossier Téléchargements; latest download → dernier téléchargement; téléchargement is Internet-only (fetching a file from a phone or server is récupération)",
-    "sources": "macOS (Téléchargements)",
-    "exceptions": {
-      "fileExplorer.dragOut.downloading": "The items come from a phone or a network server, not the internet: that is the fetch concept (récupérer, Récupération…), as this ruling's own forms say."
-    }
+    "sources": "macOS (Téléchargements)"
   },
   "drag": {
     "accept": ["glisser", "glissez", "glissé", "glissement", "glisser-déposer", "déposer"],

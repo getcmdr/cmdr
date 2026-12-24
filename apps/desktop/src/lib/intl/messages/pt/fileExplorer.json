@@ -2469,9 +2469,9 @@
   "@fileExplorer.dragOut.failed": {
     "sourceHash": "73468bd"
   },
-  "fileExplorer.dragOut.downloading": "{count, plural, one {Baixando {countText} item…} many {Baixando {countText} itens…} other {Baixando {countText} itens…}}",
+  "fileExplorer.dragOut.downloading": "{count, plural, one {Obtendo {countText} item…} many {Obtendo {countText} itens…} other {Obtendo {countText} itens…}}",
   "@fileExplorer.dragOut.downloading": {
-    "sourceHash": "020266e"
+    "sourceHash": "d6bd4ce"
   },
   "fileExplorer.dragOut.partial": "{summary} {count, plural, =1 {Não foi possível copiar “{name}”.} one {Não foi possível copiar {countText} item.} many {Não foi possível copiar {countText} itens.} other {Não foi possível copiar {countText} itens.}}",
   "@fileExplorer.dragOut.partial": {

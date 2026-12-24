@@ -132,9 +132,9 @@
   "@suggestedOps.rejectWithReason": {
     "sourceHash": "f24a68c"
   },
-  "suggestedOps.rejectWithReason.info": "Säg varför, så kommer agenten ihåg det. Nästa förslag tar hänsyn till ditt skäl, så du får inte samma förslag igen.",
+  "suggestedOps.rejectWithReason.info": "Säg varför, så kommer Cmdr ihåg det. Nästa förslag tar hänsyn till ditt skäl, så du får inte samma förslag igen.",
   "@suggestedOps.rejectWithReason.info": {
-    "sourceHash": "c4e2919"
+    "sourceHash": "70c0abe"
   },
   "suggestedOps.rejectWithReason.infoLabel": "Varför ange ett skäl",
   "@suggestedOps.rejectWithReason.infoLabel": {
@@ -318,7 +318,7 @@
   },
   "suggestedOps.rowGone": "”{name}” finns inte där längre: något har flyttat eller raderat objektet sedan förslaget.",
   "@suggestedOps.rowGone": {
-    "sourceHash": "f2263f8"
+    "sourceHash": "055b56b"
   },
   "suggestedOps.fileMissing": "Flyttad eller raderad",
   "@suggestedOps.fileMissing": {

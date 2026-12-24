@@ -1153,10 +1153,7 @@
     "chosen": "下载",
     "confidence": "high",
     "forms": "the thing downloaded 下载内容; the Downloads folder “下载”文件夹",
-    "sources": "macOS",
-    "exceptions": {
-      "fileExplorer.dragOut.downloading": "The items come from a phone or a network server, not the internet: that is the fetch concept (获取), and a USB phone isn't a download."
-    }
+    "sources": "macOS"
   },
   "drag": {
     "accept": ["拖"],

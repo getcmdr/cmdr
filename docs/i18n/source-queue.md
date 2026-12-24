@@ -174,12 +174,6 @@ Process feedback (a translator's homemade scripts and workarounds) goes under it
 - Nested-archive batch: the `extract` concept matches `unpack` but not `unpacks` / `unpacking` / `unpacked`, so
   `ui.loadingIcon.unpackingArchive` and its aria escape the termbase check; add the forms (sv's runtime exception).
   (all)
-- Open-in-new-tab batch: `fileExplorer.dragOut.downloading` says "Downloading", but its items come from a phone or a
-  network server, which is the `fetch` concept; fr, zh, zh-Hant used fetch (locale exceptions). Reword ("Getting") or
-  add a key-scoped `download` notMatch. (all)
-- `suggestedOps.rowGone`: the description says `{name}` is "the file's name", but it's `fileName(op.sourcePath)`, which
-  may name a folder an op moves or deletes; if so, say "the file's or folder's name". Translators named it the neutral
-  item noun meanwhile. (all)
 - Change attributes (#2055), per-OS splits under plain values: `fileOperations.attributes.readOnly` (plus
   `readOnlyNoFiles`, `readOnlyFilesOnly`, which quote it) is File Explorer's checkbox, whose word differs from macOS (hu
   `Írásvédett` vs `Csak olvasható`, cs `Jen pro čtení` vs `Jen ke čtení`); `.hidden` (de Windows `Versteckt`, macOS

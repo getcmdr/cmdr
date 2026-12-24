@@ -1271,10 +1271,7 @@
     "chosen": "下載",
     "confidence": "high",
     "forms": "the Downloads folder → 下載項目",
-    "sources": "AP-TW (12), AP-HK (11)",
-    "exceptions": {
-      "fileExplorer.dragOut.downloading": "The items come from a phone or a network server, not the internet: that is the fetch concept (取得), and a USB phone is not a download."
-    }
+    "sources": "AP-TW (12), AP-HK (11)"
   },
   "drag": {
     "accept": ["拖", "拖曳", "放開"],

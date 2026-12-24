@@ -2458,9 +2458,9 @@
   "@fileExplorer.dragOut.failed": {
     "sourceHash": "73468bd"
   },
-  "fileExplorer.dragOut.downloading": "{count, plural, one {Загрузка {countText} объекта…} few {Загрузка {countText} объектов…} many {Загрузка {countText} объектов…} other {Загрузка {countText} объекта…}}",
+  "fileExplorer.dragOut.downloading": "{count, plural, one {Получение {countText} объекта…} few {Получение {countText} объектов…} many {Получение {countText} объектов…} other {Получение {countText} объекта…}}",
   "@fileExplorer.dragOut.downloading": {
-    "sourceHash": "020266e"
+    "sourceHash": "d6bd4ce"
   },
   "fileExplorer.dragOut.partial": "{summary} {count, plural, =1 {Не удалось скопировать «{name}».} one {Не удалось скопировать {countText} объект.} few {Не удалось скопировать {countText} объекта.} many {Не удалось скопировать {countText} объектов.} other {Не удалось скопировать {countText} объекта.}}",
   "@fileExplorer.dragOut.partial": {

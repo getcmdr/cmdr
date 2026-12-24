@@ -2473,7 +2473,7 @@
   },
   "fileExplorer.dragOut.downloading": "{count, plural, one {Récupération de {countText} élément…} many {Récupération de {countText} éléments…} other {Récupération de {countText} éléments…}}",
   "@fileExplorer.dragOut.downloading": {
-    "sourceHash": "020266e"
+    "sourceHash": "d6bd4ce"
   },
   "fileExplorer.dragOut.partial": "{summary} {count, plural, =1 {Copie de « {name} » impossible.} one {Copie de {countText} élément impossible.} many {Copie de {countText} éléments impossible.} other {Copie de {countText} éléments impossible.}}",
   "@fileExplorer.dragOut.partial": {

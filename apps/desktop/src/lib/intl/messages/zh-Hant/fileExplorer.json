@@ -2457,7 +2457,7 @@
   },
   "fileExplorer.dragOut.downloading": "{count, plural, other {正在取得 {countText} 個項目⋯}}",
   "@fileExplorer.dragOut.downloading": {
-    "sourceHash": "020266e"
+    "sourceHash": "d6bd4ce"
   },
   "fileExplorer.dragOut.partial": "{summary}{count, plural, =1 {無法複製「{name}」。} other {無法複製 {countText} 個項目。}}",
   "@fileExplorer.dragOut.partial": {

@@ -132,9 +132,9 @@
   "@suggestedOps.rejectWithReason": {
     "sourceHash": "f24a68c"
   },
-  "suggestedOps.rejectWithReason.info": "Írd meg, miért, és az ágens megjegyzi. A következő javaslatai ehhez igazodnak, így nem javasolja újra ugyanazt.",
+  "suggestedOps.rejectWithReason.info": "Írd meg, miért, és a Cmdr megjegyzi. A következő javaslatai ehhez igazodnak, így nem javasolja újra ugyanazt.",
   "@suggestedOps.rejectWithReason.info": {
-    "sourceHash": "c4e2919"
+    "sourceHash": "70c0abe"
   },
   "suggestedOps.rejectWithReason.infoLabel": "Miért érdemes indokot megadni",
   "@suggestedOps.rejectWithReason.infoLabel": {
@@ -316,9 +316,9 @@
   "@suggestedOps.factChangedTooltip": {
     "sourceHash": "8bf4166"
   },
-  "suggestedOps.rowGone": "„{name}” már nincs ott: a javaslat óta valami áthelyezte vagy törölte.",
+  "suggestedOps.rowGone": "A következő elem már nincs ott: „{name}”. A javaslat óta valami áthelyezte vagy törölte.",
   "@suggestedOps.rowGone": {
-    "sourceHash": "f2263f8"
+    "sourceHash": "055b56b"
   },
   "suggestedOps.fileMissing": "Áthelyezve vagy törölve",
   "@suggestedOps.fileMissing": {

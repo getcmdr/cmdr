@@ -2465,7 +2465,7 @@
   },
   "fileExplorer.dragOut.downloading": "{count, plural, one {Stahuje se {countText} položka…} few {Stahují se {countText} položky…} many {Stahuje se {countText} položky…} other {Stahuje se {countText} položek…}}",
   "@fileExplorer.dragOut.downloading": {
-    "sourceHash": "020266e"
+    "sourceHash": "d6bd4ce"
   },
   "fileExplorer.dragOut.partial": "{summary} {count, plural, =1 {Položku „{name}“ se nepodařilo zkopírovat.} one {{countText} položku se nepodařilo zkopírovat.} few {{countText} položky se nepodařilo zkopírovat.} many {{countText} položky se nepodařilo zkopírovat.} other {{countText} položek se nepodařilo zkopírovat.}}",
   "@fileExplorer.dragOut.partial": {
