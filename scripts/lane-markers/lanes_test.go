@@ -11,18 +11,18 @@ func TestLoadConfigFindsLanesAndTheirDefinitions(t *testing.T) {
 	if c.workflow != ".github/workflows/ci.yml" || c.changesJob != "changes" || c.quant != quantSomeWithExcludes {
 		t.Fatalf("config = %s / %s / %s", c.workflow, c.changesJob, c.quant)
 	}
-	ci := ".github/workflows/ci.yml"
 	want := []lane{
 		// A prerequisite job builds part of what the lane tests, so its action is the lane's input.
-		{id: "desktop-e2e", gate: []string{"svelte"}, filters: []string{"svelte"}, defFiles: []string{ci},
+		{id: "desktop-e2e", gate: []string{"svelte"}, filters: []string{"svelte"}, jobs: []string{"desktop-e2e", "e2e-base-image"},
 			defDirs: []string{".github/actions/base-image"}},
-		{id: "desktop-rust", gate: []string{"rust"}, filters: []string{"rust"}, defFiles: []string{ci},
+		{id: "desktop-rust", gate: []string{"rust"}, filters: []string{"rust"}, jobs: []string{"desktop-rust"},
 			defDirs: []string{".github/actions/pinned-rust-toolchain", ".github/actions/shared-helper"}},
 		// The sub-gate's filter (`with:`) counts as an input, and the reusable workflow and the
 		// actions it reaches are its definition. Its gate stays the `if:` alone: a Finder-only
 		// change starts no macOS run, and that skip is an ordinary path-filter one.
 		{id: "desktop-rust-macos", gate: []string{"rust"}, filters: []string{"finder-extension", "rust"},
-			defFiles: []string{ci, ".github/workflows/macos-lane.yml"},
+			jobs:     []string{"desktop-rust-macos"},
+			defFiles: []string{".github/workflows/macos-lane.yml"},
 			defDirs:  []string{".github/actions/mac-only", ".github/actions/pinned-rust-toolchain", ".github/actions/shared-helper"}},
 	}
 	// `warm-rust-cache` reads a filter but doesn't opt in, and `e2e-base-image` only follows
@@ -38,14 +38,14 @@ func TestLaneInputsAreExactlyWhatTheLaneReads(t *testing.T) {
 		".github/actions/pinned-rust-toolchain/action.yml",
 		".github/actions/shared-helper/action.yml",
 		".github/actions/shared-helper/script.sh",
-		".github/workflows/ci.yml",
+		".github/workflows/ci.yml#changes,ci-ok,desktop-rust",
 		".mise.toml",
 		"Cargo.lock",
 		"apps/desktop/src-tauri/src/agent/prompts/system.md",
 		"apps/desktop/src-tauri/src/main.rs",
 		"crates/cmdr-fs/src/lib.rs",
 		"rust-toolchain.toml",
-		"scripts/check/main.go",
+		"scripts/check/stack-lease/main.go",
 	}, "\n")
 	if got != want {
 		t.Errorf("desktop-rust inputs:\n%s\nwant:\n%s", got, want)
@@ -78,12 +78,13 @@ func TestLaneHashMovesExactlyWithItsInputs(t *testing.T) {
 		f["crates/cmdr-fs/src/lib2.rs"] = f["crates/cmdr-fs/src/lib.rs"]
 		delete(f, "crates/cmdr-fs/src/lib.rs")
 	}, false)
-	edit("its workflow", func(f map[string]string) { f[".github/workflows/ci.yml"] += "# x\n" }, false)
 	edit("its action", func(f map[string]string) { f[".github/actions/pinned-rust-toolchain/action.yml"] += "# x\n" }, false)
 	edit("a nested action's script", func(f map[string]string) { f[".github/actions/shared-helper/script.sh"] += "x\n" }, false)
 	edit("toolchain pin", func(f map[string]string) { f[".mise.toml"] += "node = \"24\"\n" }, false)
 	edit("rust pin", func(f map[string]string) { f["rust-toolchain.toml"] += "# x\n" }, false)
-	edit("check runner", func(f map[string]string) { f["scripts/check/main.go"] += "// x\n" }, false)
+	edit("a runner package lanes run by themselves", func(f map[string]string) { f["scripts/check/stack-lease/main.go"] += "// x\n" }, false)
+	// The rest of the check runner is a lane's input only where a filter names it.
+	edit("a runner file no filter names", func(f map[string]string) { f["scripts/check/main.go"] += "// x\n" }, true)
 
 	tr := newMemTree(fixtureFiles())
 	tr.modes["apps/desktop/src-tauri/src/main.rs"] = "100755"
@@ -142,6 +143,12 @@ func TestLoadConfigRefusesBrokenWiring(t *testing.T) {
 		},
 		"an unsupported glob": func(f map[string]string) {
 			f[".github/workflows/ci.yml"] = strings.Replace(f[".github/workflows/ci.yml"], "'crates/**'", "'crates/{a,b}/**'", 1)
+		},
+		"a workflow without its gate job": func(f map[string]string) {
+			f[".github/workflows/ci.yml"] = strings.Replace(f[".github/workflows/ci.yml"], "\n  ci-ok:\n", "\n  ci-okay:\n", 1)
+		},
+		"a second YAML document": func(f map[string]string) {
+			f[".github/workflows/ci.yml"] += "---\njobs: {}\n"
 		},
 		"a second dorny step in a changes job": func(f map[string]string) {
 			f[".github/workflows/other.yml"] = "jobs:\n  changes:\n    steps:\n      - uses: dorny/paths-filter@x\n        with:\n          filters: |\n            a:\n              - 'a/**'\n"

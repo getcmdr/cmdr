@@ -49,6 +49,8 @@ func (m *memTree) read(p string) ([]byte, error) {
 // lane calling a reusable `<lane>-lane.yml`, and jobs that aren't lanes.
 const fixtureCI = `name: CI
 on: [pull_request]
+permissions:
+  contents: read
 jobs:
   changes:
     runs-on: ubuntu-latest
@@ -120,6 +122,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: ./.github/actions/pinned-rust-toolchain
+  ci-ok:
+    needs: [changes, desktop-rust, desktop-rust-macos, e2e-base-image, desktop-e2e]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - run: ./lane-markers verify
 `
 
 const fixtureMacOSLane = `name: macOS lane
@@ -160,6 +168,7 @@ func fixtureFiles() map[string]string {
 		".mise.toml":                                         "[tools]\ngo = \"1.27.3\"\n",
 		"rust-toolchain.toml":                                "[toolchain]\nchannel = \"1.91.0\"\n",
 		"scripts/check/main.go":                              "package main\n",
+		"scripts/check/stack-lease/main.go":                  "package main\n",
 		"scripts/check/CLAUDE.md":                            "# Check runner\n",
 		"docs/tooling/ci.md":                                 "# CI\n",
 		"pnpm-lock.yaml":                                     "lockfileVersion: '9.0'\n",

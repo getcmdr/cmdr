@@ -62,12 +62,13 @@ Rules the filter block follows (comments in `ci.yml` restate these next to the f
   `dashboard` filters for the same reason.
 - **Each lane's filter lists its own lane file and the composite actions it uses**, and no other lane's file, so an edit
   to one lane's steps reruns that lane alone (§ Lane files).
-- **`.mise.toml` and `.github/workflows/ci.yml` are in every filter**: a toolchain bump or an edit to the orchestration
-  can change any job's behavior, so everything reruns.
-- **The check runner (`scripts/check/**`, `scripts/check.sh`) is in every filter whose lane runs checks through it**
-  (the Rust lanes, `svelte`, `website`, `api-server`, `dashboard`, and `scripts`), minus its `_test.go` files, which
-  change no lane's behavior and run in the light lane's Go section. So a runner edit reruns those lanes; lane markers
-  hash the runner too.
+- **`.mise.toml` and `.github/workflows/ci.yml` are in every filter**: a toolchain bump can change any job's behavior,
+  so everything reruns. A `ci.yml` edit can too, so it starts every lane, and each lane's marker then skips it unless
+  the edit reaches that lane's own part of the file (§ Lane markers).
+- **Each lane's filter carries the files of the check runner its checks and steps read**: the runner's core
+  (`GlobalInputs`), what its checks' `Run` reaches, and what its steps call the runner for. `ci-coverage` rule 8 names a
+  file a filter misses. The runner's `_test.go` files stay out: they change no lane's behavior and run in the light
+  lane's Go section.
 - **`pnpm-lock.yaml` is in every Node-based filter** so lockfile-only bumps (`pnpm dedupe`, transitive updates) still
   run the affected apps' checks.
 - **A filter that gates one light-lane check carries that check's whole fingerprint** (`termbase`, `changelog`,
@@ -86,15 +87,16 @@ can't silently rot a filter again (this happened: the filter watched `vite.confi
 ### Lane markers (skip a lane whose exact inputs already passed)
 
 A filter compares the PR's whole delta against `main`, so a docs fix pushed onto a green Rust branch reruns every Rust
-lane. `scripts/lane-markers/` hashes each lane's exact inputs (its filters' matches at the commit, its workflow and
-local actions, the toolchain pins, the check runner); a lane that passes saves a `lane-green-<lane>-<hash>` Actions
-cache entry, a later PR run that finds it in a trusted scope (`main`'s, any same-repo, human-authored PR's, or a tagged
+lane. `scripts/lane-markers/` hashes each lane's exact inputs (its filters' matches at the commit, its lane file, local
+actions, and part of `ci.yml`, the toolchain pins); a lane that passes saves a `lane-green-<lane>-<hash>` Actions cache
+entry, a later PR run that finds it in a trusted scope (`main`'s, any same-repo, human-authored PR's, or a tagged
 release branch's that only David's dispatches ran on; never a fork's or a bot's) skips the lane, and `CI OK` re-proves
-every such skip. Pushes, dispatches, and `run_all` ignore markers; a verified land push copies the landed PR's markers
-for its own lane hashes into `main`'s scope. A light run saves markers for the lanes it runs (the hosted Rust lanes and
-the light lane included), so a land run on the same inputs skips them; it doesn't run macOS or E2E, so the first land
-run pays those two (§ Light runs and land runs). Trust argument, store choice, the one risk (a filter missing an input)
-and its guards, and the per-lane wiring: `scripts/lane-markers/DETAILS.md`.
+every such skip. Pushes, dispatches, and `run_all` ignore markers, so the nightly and the run before a release run every
+lane whatever the markers say (`TestTheNightlyAndTheReleaseGateRunEveryLane`); a verified land push copies the landed
+PR's markers for its own lane hashes into `main`'s scope. A light run saves markers for the lanes it runs (the hosted
+Rust lanes and the light lane included), so a land run on the same inputs skips them; it doesn't run macOS or E2E, so
+the first land run pays those two (§ Light runs and land runs). Trust argument, store choice, the one risk (a filter
+missing an input) and its guards, and the per-lane wiring: `scripts/lane-markers/DETAILS.md`.
 
 All eight lanes are wired (`desktop-rust`, `desktop-rust-fixtures`, `desktop-rust-macos`, `desktop-rust-windows`,
 `desktop-svelte`, `desktop-e2e-linux`, `website`, `light`). In `ci.yml`: `changes` plans (`lanes` output), touches each
@@ -199,11 +201,14 @@ server.
    and its three slow hygiene checks. Deliberate narrowings sit in `ciFilterNarrowedInputs` (one pattern) and
    `ciFilterNarrowedChecks` (`scripts-go-tests`, whose tests read the whole tree) with a reason.
 8. Every path-filtered lane's filters (all that its caller reads, which is exactly what its lane marker hashes) cover
-   the fingerprint of every `--check` its lane file runs, plus what the lane runs outside the runner (`pnpm install`,
-   `e2e-linux.sh`: `laneExtraInputs`), in `scripts/check/checks/ci-lane-check-inputs.go`. Without it a lane skipped on a
-   change to a file only its checks read, and a lane marker vouched for a tree whose `clippy.toml`, `deny.toml`, or
-   `knip.json` it never saw (the CI gate review of 2026-11-05, F1). Narrowings would go in `laneCheckNarrowedInputs`,
-   which is empty: each one is a place a marker vouches for a tree it didn't see.
+   the fingerprint of every `--check` its lane file runs, what its steps read of the runner beside those (a `--print-*`
+   flag, a script, a package it tests: `laneRunnerReads`, which refuses a flag it doesn't know), and what the lane runs
+   outside the runner (`pnpm install`, `e2e-linux.sh`: `laneExtraInputs`), in
+   `scripts/check/checks/ci-lane-check-inputs.go`. Without it a lane skipped on a change to a file only its checks read,
+   and a lane marker vouched for a tree whose `clippy.toml`, `deny.toml`, or `knip.json` it never saw (the CI gate
+   review of 2026-11-05, F1). Narrowings would go in `laneCheckNarrowedInputs`, which is empty: each one is a place a
+   marker vouches for a tree it didn't see. The same question file by file over the real tree, asked of `lane-markers`
+   itself: `TestLaneMarkersHashEverythingTheirLanesRead`.
 
 9. A lane file that triggers itself instead of being called (none today; `windows-lane.yml` was one until it joined the
    gate) holds its `push.paths` to rule 6 and 8's contract: the lane file, its local actions, `.mise.toml`, and every
@@ -221,8 +226,8 @@ Each lane's steps live in a reusable workflow of its own (`rust-lane.yml`, `rust
 `windows-lane.yml`, `svelte-lane.yml`, `e2e-linux-lane.yml`, `website-lane.yml`, `light-lane.yml`), and `ci.yml` keeps
 the triggers, `changes`, one `uses:` job per lane, the base-image, publish, and deploy jobs, and `CI OK`. About a third
 of PR runs touched `ci.yml` (40 runs to 2026-11-04), and with every lane's steps in it, each such edit ran every lane:
-~2 runner-hours, the macOS lane's 34 min among them. Now an edit to one lane file reruns that lane, and editing `ci.yml`
-itself still reruns all.
+~2 runner-hours, the macOS lane's 34 min among them. Now an edit to one lane file reruns that lane, and an edit to
+`ci.yml` reruns the lanes whose part of it moved: `changes`, `CI OK`, and the top-level keys are every lane's.
 
 - **The calling job keeps the lane's ID and `name:`**, so `CI OK`'s `needs`, the release gate, and `pnpm land`'s
   early-red matching (which reads a reusable workflow's jobs as `<caller name> / <job name>`) see the same lanes. A
