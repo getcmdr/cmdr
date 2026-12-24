@@ -3987,7 +3987,7 @@
       "name": "the one item’s file or folder name, uncontrolled (any length, any language); only used when exactly one item didn’t arrive"
     }
   },
-  "fileExplorer.dragOut.downloading": "{count, plural, one {Downloading {countText} item…} other {Downloading {countText} items…}}",
+  "fileExplorer.dragOut.downloading": "{count, plural, one {Getting {countText} item…} other {Getting {countText} items…}}",
   "@fileExplorer.dragOut.downloading": {
     "description": "Toast shown while items the user dragged out of Cmdr into another app (Finder, Mail, a browser upload) are still being fetched from a phone or a network server before they arrive. It stays until a second message replaces it with the result. “items” covers files and folders.",
     "placeholders": {

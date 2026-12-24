@@ -92,14 +92,14 @@ describe('drag-out event bridge', () => {
 
     expect(addToastMock).toHaveBeenCalledTimes(1)
     const [message, options] = addToastMock.mock.calls[0]
-    expect(message).toBe('Downloading 3 items…')
+    expect(message).toBe('Getting 3 items…')
     expect(options).toMatchObject({ id: 'drag-out:7', level: 'default', dismissal: 'persistent' })
   })
 
   it('pluralizes the in-progress count for a single item', async () => {
     const { started } = await mountBridge()
     started({ payload: { sessionKey: 1, totalItems: 1 } })
-    expect(addToastMock.mock.calls[0][0]).toBe('Downloading 1 item…')
+    expect(addToastMock.mock.calls[0][0]).toBe('Getting 1 item…')
   })
 
   it('replaces the in-progress toast with a success toast under the same id', async () => {

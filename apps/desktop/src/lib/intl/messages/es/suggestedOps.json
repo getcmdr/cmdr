@@ -132,9 +132,9 @@
   "@suggestedOps.rejectWithReason": {
     "sourceHash": "f24a68c"
   },
-  "suggestedOps.rejectWithReason.info": "Di por qué y el agente lo recuerda. Sus próximas sugerencias tienen en cuenta tu motivo, así que no te volverá a sugerir lo mismo.",
+  "suggestedOps.rejectWithReason.info": "Di por qué y Cmdr lo recuerda. Sus próximas sugerencias tienen en cuenta tu motivo, así que no te volverá a sugerir lo mismo.",
   "@suggestedOps.rejectWithReason.info": {
-    "sourceHash": "c4e2919"
+    "sourceHash": "70c0abe"
   },
   "suggestedOps.rejectWithReason.infoLabel": "Por qué indicar un motivo",
   "@suggestedOps.rejectWithReason.infoLabel": {
@@ -318,7 +318,7 @@
   },
   "suggestedOps.rowGone": "“{name}” ya no está ahí: algo ha movido o eliminado el elemento desde la sugerencia.",
   "@suggestedOps.rowGone": {
-    "sourceHash": "f2263f8"
+    "sourceHash": "055b56b"
   },
   "suggestedOps.fileMissing": "Movido o eliminado",
   "@suggestedOps.fileMissing": {

@@ -2528,7 +2528,7 @@
   },
   "fileExplorer.dragOut.downloading": "{count, plural, one {Hämtar {countText} objekt…} other {Hämtar {countText} objekt…}}",
   "@fileExplorer.dragOut.downloading": {
-    "sourceHash": "020266e"
+    "sourceHash": "d6bd4ce"
   },
   "fileExplorer.dragOut.partial": "{summary} {count, plural, =1 {Det gick inte att kopiera ”{name}”.} one {Det gick inte att kopiera {countText} objekt.} other {Det gick inte att kopiera {countText} objekt.}}",
   "@fileExplorer.dragOut.partial": {

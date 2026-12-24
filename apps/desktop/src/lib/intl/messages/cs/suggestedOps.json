@@ -132,9 +132,9 @@
   "@suggestedOps.rejectWithReason": {
     "sourceHash": "f24a68c"
   },
-  "suggestedOps.rejectWithReason.info": "Napište důvod a agent si ho zapamatuje. Jeho další návrhy se jím budou řídit, takže vám totéž znovu nenavrhne.",
+  "suggestedOps.rejectWithReason.info": "Napište důvod a Cmdr si ho zapamatuje. Jeho další návrhy se jím budou řídit, takže vám totéž znovu nenavrhne.",
   "@suggestedOps.rejectWithReason.info": {
-    "sourceHash": "c4e2919"
+    "sourceHash": "70c0abe"
   },
   "suggestedOps.rejectWithReason.infoLabel": "Proč uvést důvod",
   "@suggestedOps.rejectWithReason.infoLabel": {
@@ -318,7 +318,7 @@
   },
   "suggestedOps.rowGone": "Položka „{name}“ už tam není: od návrhu ji něco přesunulo nebo smazalo.",
   "@suggestedOps.rowGone": {
-    "sourceHash": "f2263f8"
+    "sourceHash": "055b56b"
   },
   "suggestedOps.fileMissing": "Přesunuto nebo smazáno",
   "@suggestedOps.fileMissing": {

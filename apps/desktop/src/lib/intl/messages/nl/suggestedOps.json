@@ -132,9 +132,9 @@
   "@suggestedOps.rejectWithReason": {
     "sourceHash": "f24a68c"
   },
-  "suggestedOps.rejectWithReason.info": "Zeg waarom, en de agent onthoudt het. De volgende suggesties houden rekening met je reden, dus je krijgt niet nog een keer hetzelfde voorgesteld.",
+  "suggestedOps.rejectWithReason.info": "Zeg waarom, en Cmdr onthoudt het. De volgende suggesties houden rekening met je reden, dus je krijgt niet nog een keer hetzelfde voorgesteld.",
   "@suggestedOps.rejectWithReason.info": {
-    "sourceHash": "c4e2919"
+    "sourceHash": "70c0abe"
   },
   "suggestedOps.rejectWithReason.infoLabel": "Waarom een reden opgeven",
   "@suggestedOps.rejectWithReason.infoLabel": {
@@ -318,7 +318,7 @@
   },
   "suggestedOps.rowGone": "‘{name}’ staat er niet meer: iets heeft het onderdeel sinds de suggestie verplaatst of verwijderd.",
   "@suggestedOps.rowGone": {
-    "sourceHash": "f2263f8"
+    "sourceHash": "055b56b"
   },
   "suggestedOps.fileMissing": "Verplaatst of verwijderd",
   "@suggestedOps.fileMissing": {

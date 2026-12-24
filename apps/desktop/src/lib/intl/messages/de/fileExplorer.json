@@ -2536,7 +2536,7 @@
   },
   "fileExplorer.dragOut.downloading": "{count, plural, one {{countText} Objekt wird geladen …} other {{countText} Objekte werden geladen …}}",
   "@fileExplorer.dragOut.downloading": {
-    "sourceHash": "020266e"
+    "sourceHash": "d6bd4ce"
   },
   "fileExplorer.dragOut.partial": "{summary} {count, plural, =1 {„{name}“ ließ sich nicht kopieren.} one {{countText} Objekt ließ sich nicht kopieren.} other {{countText} Objekte ließen sich nicht kopieren.}}",
   "@fileExplorer.dragOut.partial": {

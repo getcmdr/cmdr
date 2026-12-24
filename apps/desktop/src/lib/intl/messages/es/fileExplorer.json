@@ -2528,9 +2528,9 @@
   "@fileExplorer.dragOut.failed": {
     "sourceHash": "73468bd"
   },
-  "fileExplorer.dragOut.downloading": "{count, plural, one {Descargando {countText} elemento…} many {Descargando {countText} elementos…} other {Descargando {countText} elementos…}}",
+  "fileExplorer.dragOut.downloading": "{count, plural, one {Obteniendo {countText} elemento…} many {Obteniendo {countText} elementos…} other {Obteniendo {countText} elementos…}}",
   "@fileExplorer.dragOut.downloading": {
-    "sourceHash": "020266e"
+    "sourceHash": "d6bd4ce"
   },
   "fileExplorer.dragOut.partial": "{summary} {count, plural, =1 {No se ha podido copiar “{name}”.} one {No se ha podido copiar {countText} elemento.} many {No se han podido copiar {countText} elementos.} other {No se han podido copiar {countText} elementos.}}",
   "@fileExplorer.dragOut.partial": {
