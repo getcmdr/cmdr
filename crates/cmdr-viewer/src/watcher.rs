@@ -294,11 +294,13 @@ fn arm_notify_stream(
         let Some(state) = state_for_cb.upgrade() else {
             return;
         };
-        // The parent-watch sees siblings too. Errors are ignored: a transient
-        // FS-event error usually resolves on the next debounce window.
-        if result.is_ok_and(|events| events.iter().any(|event| concerns(event, &target_path))) {
-            classify_and_emit(&state);
+        // The parent-watch sees siblings too. An error is worth a look at the file: on
+        // Windows it's a deleted folder's other answer, beside its removal, and the last
+        // thing the watch says. A file that didn't change stays `MetadataOnly`.
+        if result.is_ok_and(|events| !events.iter().any(|event| concerns(event, &target_path))) {
+            return;
         }
+        classify_and_emit(&state);
     })
 }
 
