@@ -87,10 +87,20 @@ fn reading_the_gitdir_and_git_holding_a_lock_are_not() {
     let mut watched = Watched::new("git-answers-read");
     let lock = watched.git_dir.join("index.lock");
 
-    std::fs::read(watched.git_dir.join("HEAD")).expect("read HEAD");
-    cmdr_fs::dir_read::read_dir(watched.git_dir.join("refs")).expect("list the refs");
+    let read = |git_dir: &Path| {
+        std::fs::read(git_dir.join("HEAD")).expect("read HEAD");
+        let refs = cmdr_fs::dir_read::read_dir(git_dir.join("refs")).expect("list the refs");
+        assert_eq!(refs.count(), 1, "the heads");
+    };
+    // Windows can still have news of the writes that made the gitdir, and the first read brings
+    // it (its CI, 2026-12-24). It's a second round of reads that would feed itself.
+    read(&watched.git_dir);
+    let first = watched.worth_a_recompute();
+
+    read(&watched.git_dir);
     std::fs::write(&lock, b"x").expect("take the lock");
     std::fs::remove_file(&lock).expect("give it back");
 
-    assert_eq!(watched.worth_a_recompute(), []);
+    let second = watched.worth_a_recompute();
+    assert!(second.is_empty(), "{second:?} after {first:?}");
 }
