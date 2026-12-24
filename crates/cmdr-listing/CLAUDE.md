@@ -11,10 +11,10 @@ Tauri-free; Cmdr hosts it from `apps/desktop/src-tauri/src/listing_host/`.
   **settle.rs** (patches during a re-read), **refresh.rs**, **foreign_path.rs**. Cache: **cached_listing.rs**,
   **caching.rs** (lookups, change intake), **mutate.rs**, **look_alike.rs**, **authoritative.rs**, **operations.rs**,
   **lookup_error.rs** (a leaf: every area returns it). Rows: **visible_rows.rs**, **selection_remap.rs** (a selection
-  across a re-sort or hidden toggle), **path_index.rs**, **quick_filter.rs**, **diff.rs**, **diff_emitter.rs**. Deferred
-  facts: **fact_sweep.rs** (the Finder tag sweep and the holds waiting on it), **tag_rows.rs** (tags of re-read and
-  changed rows). Sort: **sorting.rs**, **search_rows.rs** (a results pane's order) (names collate through
-  `cmdr-collation`; the vocabulary is `cmdr-sort`'s, re-exported).
+  across a re-sort or hidden toggle), **path_index.rs**, **row_filter.rs** and **quick_filter.rs**, **diff.rs**,
+  **diff_emitter.rs**. Deferred facts: **fact_sweep.rs** (the Finder tag sweep and the holds waiting on it),
+  **tag_rows.rs** (re-read and changed rows), **tag_counts.rs**. Sort: **sorting.rs**, **search_rows.rs** (a results
+  pane's order).
 
 ## Must-knows
 
@@ -47,7 +47,7 @@ Tauri-free; Cmdr hosts it from `apps/desktop/src-tauri/src/listing_host/`.
 - **The orphan reaper keys on `last_accessed_ms`**, which index-size writes never bump.
 - **Finder tags and macOS-reported packages are deferred**: every modify path calls `carry_forward_deferred` BEFORE
   storing.
-- **No tag I/O unless a pane wants tags** (`ListingWants`, or a Tags sort). The sweep, the first-load hold, and a
-  re-sort to Tags share ONE chunk loop (`fact_sweep.rs`); ❌ never a second. `DETAILS.md` § "Finder tags".
+- **No tag I/O unless a pane wants tags** (`ListingWants`, a Tags sort, or a tag filter). The sweep, the first-load
+  hold, and a re-sort to Tags share ONE chunk loop (`fact_sweep.rs`); ❌ never a second. `DETAILS.md` § "Finder tags".
 
 Data flow, decisions, the capped surface, and every rule's why: `DETAILS.md`. Read it before any non-trivial work here.

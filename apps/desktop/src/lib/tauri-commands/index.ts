@@ -7,6 +7,7 @@ export {
   cancelListing,
   resortListing,
   setListingWants,
+  getListingTags,
   setListingNameFilter,
   getFileRange,
   findFileIndex,

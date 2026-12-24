@@ -6,8 +6,8 @@ use crate::host::ScratchVisibility;
 use crate::listing_id::ListingId;
 use crate::operations::PaneMarks;
 use crate::quick_filter::NameFilterResult;
-use crate::quick_filter::OnNoMatch;
-use crate::{ListingLookupError, ResortResult};
+use crate::quick_filter::{OnNoMatch, PaneFilter};
+use crate::{ListingLookupError, ListingTag, ResortResult};
 use cmdr_sort::{DirectorySortMode, SortColumn, SortOrder};
 
 use super::Listings;
@@ -62,6 +62,14 @@ impl Listings {
         self.inner.set_listing_wants(id, wants)
     }
 
+    /// The Finder tags on `id`'s rows, each with how many rows carry it, whatever the quick
+    /// filter hides. Waits until every row's tags are read, reporting `ReadingTags` progress
+    /// meanwhile, and answers `ListingLookupError::Superseded` once no pane wants them any more:
+    /// say so first ([`set_wants`](Self::set_wants)).
+    pub async fn tags(&self, id: &ListingId, include_hidden: bool) -> Result<Vec<ListingTag>, ListingLookupError> {
+        self.inner.get_listing_tags(id, include_hidden).await
+    }
+
     /// The listings in `ids` whose pane wants tags, for a watcher's re-read to skip the
     /// rest: no tag I/O unless a pane wants tags.
     pub fn wanting_tags(&self, ids: Vec<ListingId>) -> Vec<ListingId> {
@@ -86,21 +94,21 @@ impl Listings {
         )
     }
 
-    /// Sets (or, with `None` or an empty pattern, clears) the pane's quick
+    /// Sets (or, with an empty one, clears) the pane's quick
     /// filter, and says where `marks` landed. `on_no_match` says whether a
-    /// pattern matching nothing is refused; with `expected_sequence`, so is a
+    /// filter matching nothing is refused; with `expected_sequence`, so is a
     /// request whose rows aren't the committed ones.
     pub fn set_name_filter_guarded(
         &self,
         id: &ListingId,
-        pattern: Option<&str>,
+        filter: &PaneFilter,
         include_hidden: bool,
         marks: PaneMarks<'_>,
         on_no_match: OnNoMatch,
         expected_sequence: Option<u64>,
     ) -> Result<NameFilterResult, ListingLookupError> {
         self.inner
-            .set_listing_name_filter_guarded(id, pattern, include_hidden, marks, on_no_match, expected_sequence)
+            .set_listing_name_filter_guarded(id, filter, include_hidden, marks, on_no_match, expected_sequence)
     }
 
     /// Which scratch files the user asked to see.

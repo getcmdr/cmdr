@@ -28,6 +28,7 @@ export const LISTING_ENGINE_COMMANDS = [
   'get_selection_entries',
   'get_delete_selection',
   'set_listing_name_filter',
+  'get_listing_tags',
   'refresh_listing',
   'get_listing_stats',
   'refresh_listing_index_sizes',
