@@ -232,7 +232,12 @@ describe('FilePane column header during a load', () => {
       await waitForUpdates()
       return [...getTarget().querySelectorAll('[data-pane-note]')].map((note) => note.textContent.trim())
     }
-    expect(await lands(2)).toEqual(['2 files in this archive aren’t listed: their names can’t be shown safely.'])
+    const line = '2 files in this archive aren’t listed: their names can’t be shown safely.'
+    expect(await lands(2)).toEqual([line])
+    // Spoken on arrival too: a screen reader sits in the list, below the line.
+    await vi.waitFor(() => {
+      expect(getTarget().querySelector('[data-pane-announcer]')?.textContent).toContain(line)
+    })
 
     props.initialPath = '/b.zip'
     flushSync()

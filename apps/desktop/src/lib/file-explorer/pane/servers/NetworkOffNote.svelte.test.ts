@@ -40,6 +40,10 @@ describe('NetworkOffNote', () => {
     expect(note?.querySelector('button')?.textContent).toContain('Settings')
   })
 
+  it('stays on one row in a narrow pane', () => {
+    expect(render().querySelector('[data-pane-note] > .one-line > [data-network-off-note]')).not.toBeNull()
+  })
+
   it('stays away with networking on', () => {
     stubs.networkEnabled = true
     expect(render().querySelector('[data-network-off-note]')).toBeNull()

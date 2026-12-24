@@ -1702,8 +1702,11 @@
     const listingEntryCount = $derived(isSearchResultsView ? searchResultsCount : totalCount)
     const showsEmptyFolder = $derived(paneViewKind === 'normal' && !loading && !friendlyError && !error
         && listingEntryCount === 0 && !quickFilter.isActive())
+    // The line above the list inside an archive that holds files no pane can show.
+    const unlistedNote = $derived(paneViewKind === 'normal' && listingPresentation.unlistedCount > 0
+        ? unlistedFilesText(listingPresentation.unlistedCount) : null)
     const locationAnnouncer = createPaneLocationAnnouncer({ label: () => locationLabel, isFocused: () => isFocused,
-        message: () => paneArrivalMessage(locationLabel, showsEmptyFolder ? (isSearchResultsView ? 0 : hiddenCount) : null),
+        message: () => paneArrivalMessage(locationLabel, showsEmptyFolder ? (isSearchResultsView ? 0 : hiddenCount) : null, unlistedNote),
         isSettled: () => !loading || paneViewKind !== 'normal', announce: (message) => { announcer?.announce(message) } })
     // Changes in place (selection and filter counts, a folder going empty, a slow load).
     createPaneStatusAnnouncer({ announce: (message) => { announcer?.announce(message) }, read: () => ({ isFocused,
@@ -2372,8 +2375,8 @@
     <!-- The Servers list with networking off: why no nearby server shows, and the way to
          turn it on. Self-gating on the kind and the setting, like `AdbHint`. -->
     <NetworkOffNote kind={caps.kind} />
-    {#if paneViewKind === 'normal' && listingPresentation.unlistedCount > 0}
-        <PaneNote>{unlistedFilesText(listingPresentation.unlistedCount)}</PaneNote>
+    {#if unlistedNote !== null}
+        <PaneNote>{unlistedNote}</PaneNote>
     {/if}
     <div class="content">
         {#snippet listLoadingView()}
