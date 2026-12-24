@@ -130,4 +130,4 @@ pub use name::{QuarantineReason, SanitizedName, sanitize_entry_name};
 pub(crate) use name::{cleaned_entry_name, renamed_entry_name};
 pub use reader::ArchiveEntryReader;
 pub use source::{ArchiveByteSource, BytesSource, DEFAULT_TAIL_CACHE_LEN, LocalFileSource, TailCachedSource};
-pub(crate) use zip::{ZipListing, zip_listing, zip_names};
+pub(crate) use zip::{ZipListing, names_a_folder, zip_listing, zip_names};

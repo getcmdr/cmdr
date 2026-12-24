@@ -56,9 +56,9 @@ pub struct Changeset {
     /// shows, by where it shows them, which are exactly the ones the extract
     /// wrote out. What the tree hides under a moved folder (a `..` component, a
     /// file under a file, a file at a folder's path) never landed anywhere, so
-    /// it stays. `false` (an F8) takes a folder's whole stored subtree, a file
-    /// under a file included, since the user asked for the folder gone. Either
-    /// way an entry whose name the reader refuses stays (`pick.rs`).
+    /// it stays. `false` (an F8) takes a folder's stored subtree, less the files
+    /// the pane says it doesn't list: those stay whatever the edit
+    /// (`ArchiveIndex::leaves_out`, `pick.rs`).
     pub deletes_spare_hidden: bool,
     /// FILE entries an Overwrite replaces (with a folder or a file of the same
     /// name): each drops exactly the entry at that name, plus its own sidecar,

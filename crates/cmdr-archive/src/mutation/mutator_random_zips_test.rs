@@ -115,6 +115,35 @@ fn shown(entries: &[Entry]) -> (BTreeMap<String, String>, BTreeSet<String>) {
     (files, folders)
 }
 
+/// Whether nothing shows the file stored as `name`, or the sidecar's file, and no newer version of
+/// it either: a refused name, one beneath a file, one at a folder's path. The pane counts those as
+/// not listed, so no edit touches one (#2240).
+fn is_left_out(entries: &[Entry], name: &str) -> bool {
+    if is_refused(name) {
+        return true;
+    }
+    let (files, folders) = shown(entries);
+    let path = cleaned(name);
+    let beneath_a_file = |path: &str| path.match_indices('/').any(|(at, _)| files.contains_key(&path[..at]));
+    if is_sidecar(name) {
+        let item = path.trim_start_matches("__MACOSX/").replacen("._", "", 1);
+        return beneath_a_file(&item);
+    }
+    !name.ends_with('/') && (beneath_a_file(&path) || folders.contains(&path))
+}
+
+/// How many files the pane says the zip holds that it doesn't list.
+fn count_left_out(entries: &[Entry]) -> usize {
+    let names = entries.iter().map(|(name, _)| name);
+    let files = names.filter(|name| !name.ends_with('/') && is_left_out(entries, name));
+    let counted = files.filter(|name| is_refused(name) || !is_sidecar(name));
+    // A refused name has no path, so it's counted by the name.
+    let once: BTreeSet<String> = counted
+        .map(|name| if is_refused(name) { name.clone() } else { cleaned(name) })
+        .collect();
+    once.len()
+}
+
 /// The contents of the sidecar the item at `path` wears: the last one there.
 fn worn(entries: &[Entry], path: &str) -> Option<String> {
     let sidecar = apple_double::sidecar_entry_name(path);
@@ -142,10 +171,14 @@ fn read(path: &Path) -> Vec<Entry> {
         .collect()
 }
 
+fn index(path: &Path) -> ArchiveIndex {
+    let source = std::sync::Arc::new(LocalFileSource::open(path).expect("open the zip"));
+    ArchiveIndex::parse(source, ArchiveFormat::Zip, None).expect("the zip browses")
+}
+
 /// What the app's reader lists: every file, and every folder.
 fn listed(path: &Path) -> (BTreeSet<String>, BTreeSet<String>) {
-    let source = std::sync::Arc::new(LocalFileSource::open(path).expect("open the zip"));
-    let index = ArchiveIndex::parse(source, ArchiveFormat::Zip, None).expect("the zip browses");
+    let index = index(path);
     let (mut files, mut folders) = (BTreeSet::new(), BTreeSet::new());
     let mut pending = vec![String::new()];
     while let Some(folder) = pending.pop() {
@@ -263,7 +296,7 @@ fn check(edit: &Edit, before: &[Entry], after: &[Entry]) -> Result<(), String> {
     // Of the items, exactly what was picked goes.
     let goes = |(name, body): &Entry| -> bool {
         let path = cleaned(name);
-        let in_folder = !is_refused(name) && (path == picked || is_under(&path, picked));
+        let in_folder = !is_left_out(before, name) && (path == picked || is_under(&path, picked));
         let shows = files.get(&path) == Some(body) || (name.ends_with('/') && folders.contains(&path));
         match edit {
             Edit::Delete(_) if is_folder => in_folder,
@@ -288,6 +321,15 @@ fn check(edit: &Edit, before: &[Entry], after: &[Entry]) -> Result<(), String> {
     kept.sort_unstable();
     if kept != expected {
         return Err(format!("the zip keeps {kept:?}, not {expected:?}"));
+    }
+
+    // Nobody was told where the files the pane doesn't list are, so each is still there as it was.
+    for entry in before.iter().filter(|(name, _)| is_left_out(before, name)) {
+        if !after.contains(entry) {
+            return Err(format!(
+                "{entry:?}, which the pane counts as not listed, is gone or changed"
+            ));
+        }
     }
 
     // Every file that showed still does, with its own attributes, where the edit left it.
@@ -331,12 +373,14 @@ fn try_random_edits(seed: u64, rounds: usize) {
         write(&path, &before);
         let (files, folders) = shown(&before);
         assert_eq!(listed(&path), (files.into_keys().collect(), folders), "{before:?}");
+        assert_eq!(index(&path).unlisted_files(), count_left_out(&before), "{before:?}");
         let bytes = std::fs::read(&path).expect("read the original");
 
         match apply(&path, &edit.changeset(), &NoHooks) {
             Ok(()) => {
                 applied += 1;
                 let after = read(&path);
+                assert_eq!(index(&path).unlisted_files(), count_left_out(&after), "{after:?}");
                 if let Err(why) = check(&edit, &before, &after) {
                     panic!("{edit:?}: {why}\n  before: {before:?}\n  after:  {after:?}");
                 }

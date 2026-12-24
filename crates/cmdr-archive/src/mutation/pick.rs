@@ -224,21 +224,18 @@ impl Picks {
             self.unmet.remove(path);
         }
         let shown_at = entry.shown_at.unwrap_or(&*entry.cleaned);
-        // A name the reader refuses is in no folder a person can see, whatever it
-        // starts with: `dir/../x` isn't inside `dir`.
-        if entry.refused {
-            return Fate::Stays;
-        }
         // An item goes with a folder by where the tree shows it, and one the
         // tree hides by its name, unless the edit spares those. A sidecar isn't
-        // in the tree at all; it goes with its item.
-        let goes_with_a_folder = entry.is_sidecar || entry.shown_at.is_some() || !self.spares_hidden;
+        // in the tree at all; it goes with its item. ❗ What the pane counts as not
+        // listed never goes along: nobody knew it's in there.
+        let goes_with_a_folder =
+            !entry.left_out && (entry.is_sidecar || entry.shown_at.is_some() || !self.spares_hidden);
         let mut goes = at.is_some_and(|at| self.gone_files.contains(&at))
             || (entry.is_sidecar && self.gone_sidecars.contains(&*entry.cleaned));
-        if goes_with_a_folder && !self.gone_folders.is_empty() {
+        if !self.gone_folders.is_empty() {
             for folder in with_parents(shown_at).filter(|folder| self.gone_folders.contains(*folder)) {
                 self.unmet.remove(folder);
-                goes = true;
+                goes |= goes_with_a_folder;
             }
         }
 
@@ -253,6 +250,7 @@ impl Picks {
             if let Some(folder) = rename {
                 self.unmet.remove(&folder.from);
             }
+            rename = rename.filter(|_| !entry.left_out);
         }
         match rename {
             _ if goes => Fate::Goes,
@@ -262,6 +260,11 @@ impl Picks {
             },
             None => Fate::Stays,
         }
+    }
+
+    /// Whether the edit picks a file by the path `path`.
+    pub(super) fn picks_file_at(&self, path: &str) -> bool {
+        self.picked_files.values().any(|picked| picked == path)
     }
 
     /// The picked path of the FILE that's the `at`-th in the central directory.
@@ -293,14 +296,22 @@ pub(super) struct Seen<'a> {
     /// Whether the reader refuses the name (a `..`, no name at all, 257 folders deep),
     /// so it's in no folder and at no path.
     pub(super) refused: bool,
+    /// Whether the pane counts it as a file it doesn't list, or it's the sidecar of
+    /// one ([`ArchiveIndex::leaves_out`]).
+    pub(super) left_out: bool,
 }
 
 impl<'a> Seen<'a> {
-    pub(super) fn new(name: &'a str, shown_at: Option<&'a str>) -> Self {
+    /// The entry of `listing` stored as `name`, a folder or not, which the tree shows at `shown_at`.
+    pub(super) fn new(listing: &Listing, name: &'a str, is_dir: bool, shown_at: Option<&'a str>) -> Self {
         let cleaned = cleaned_entry_name(name);
+        let refused = matches!(sanitize_entry_name(name), SanitizedName::Quarantined(_));
+        let is_hidden_file = !is_dir && shown_at.is_none();
+        let tree = listing.tree.as_ref().filter(|_| is_hidden_file);
         Self {
             name,
-            refused: matches!(sanitize_entry_name(name), SanitizedName::Quarantined(_)),
+            refused,
+            left_out: refused || tree.is_some_and(|tree| tree.index.leaves_out(name)),
             is_sidecar: apple_double::is_in_macosx_folder(&cleaned),
             cleaned,
             shown_at,

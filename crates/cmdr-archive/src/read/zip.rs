@@ -55,9 +55,17 @@ impl ZipHandle {
 }
 
 /// Whether the entry is a directory: signalled either by the mode bits or
-/// (very commonly) by a trailing slash on the name. A symlink is never one.
+/// (very commonly) by its name. A symlink is never one.
 fn is_dir_entry(entry: &Entry) -> bool {
-    entry.kind() != EntryKind::Symlink && (entry.kind() == EntryKind::Directory || entry.name.ends_with('/'))
+    entry.kind() != EntryKind::Symlink
+        && (entry.kind() == EntryKind::Directory || names_a_folder(&entry.name, entry.uncompressed_size))
+}
+
+/// Whether an entry's name alone says it's a folder: a `/` at its end, or, for an entry holding
+/// nothing, a `\`. Windows tools that store paths with `\` end a folder's that way, some without the
+/// folder attribute (.NET Framework before 4.6.1). Read as a file, it would hide all it holds.
+pub(crate) fn names_a_folder(shown_name: &str, size: u64) -> bool {
+    shown_name.ends_with('/') || (size == 0 && shown_name.ends_with('\\'))
 }
 
 /// Whether the entry is encrypted: general-purpose flag bit 0, or the AE-x

@@ -114,3 +114,78 @@ fn a_file_at_a_folders_path_counts_and_so_does_one_below_a_link() {
         1
     );
 }
+
+/// A folder entry some Windows tools write: a `\` at its end, and no folder attribute. As a file it
+/// would hide everything in it, and a root one (`\`, `.\`) would count as a file nobody can see.
+#[test]
+fn a_zip_folder_entry_ending_in_a_backslash_is_a_folder() {
+    let index = zip_index(&[
+        stored("\\", ""),
+        stored(".\\", ""),
+        stored("dir\\", ""),
+        stored("dir\\a.txt", "a"),
+        stored("dir\\sub\\", ""),
+        stored("dir\\sub\\b.txt", "b"),
+    ]);
+    assert_eq!(index.unlisted_files(), 0);
+    assert_eq!(index.is_directory("dir"), Some(true));
+    assert!(index.exists("dir/sub/b.txt"));
+}
+
+/// What a Mac puts into `__MACOSX` describes other items, so it's no missing file.
+#[test]
+fn a_mac_zips_own_metadata_doesnt_count() {
+    let index = zip_index(&[
+        dir("p/"),
+        stored("p/a.txt", "a"),
+        dir("__MACOSX/"),
+        stored("__MACOSX/._p", "sidecar"),
+        stored("__MACOSX/p/._a.txt", "sidecar"),
+        stored("__MACOSX/p/._gone.txt", "sidecar of a file another tool took out"),
+        stored("__MACOSX/._.", "the sidecar of the folder that was zipped"),
+        stored("__MACOSX/.DS_Store", "Finder's"),
+    ]);
+    assert_eq!(index.unlisted_files(), 0);
+}
+
+/// The list hides the whole `__MACOSX` folder, so a real file in it is one nobody sees.
+#[test]
+fn a_real_file_inside_the_hidden_mac_folder_counts() {
+    let index = zip_index(&[
+        stored("a.txt", "a"),
+        stored("__MACOSX/notes.txt", "real"),
+        stored("__MACOSX/p/more.txt", "real"),
+    ]);
+    assert_eq!(index.unlisted_files(), 2);
+    assert_eq!(zip_index(&[stored("__MACOSX", "a file")]).unlisted_files(), 1);
+}
+
+/// An edit asks entry by entry (`leaves_out`) what the pane says as a number. One name each, so the
+/// two have to agree.
+#[test]
+fn what_an_edit_leaves_alone_is_what_the_count_counts() {
+    let names = [
+        "a/b.txt",
+        "a",
+        "b.txt",
+        "b.txt/below/deeper.txt",
+        "../up.txt",
+        "a/..",
+        ".",
+        "..x/y..",
+        "c\\d.txt",
+        "c/d.txt/e.txt",
+        "__MACOSX/._b.txt",
+        "__MACOSX/real.txt",
+        "/absolute.txt",
+        &too_deep(),
+    ];
+    for first in 0..names.len() {
+        let mut order = names;
+        order.rotate_left(first);
+        let index = zip_index(&order.map(|name| stored(name, "x")));
+        let left_out = order.iter().filter(|name| index.leaves_out(name)).count();
+        assert_eq!(left_out, index.unlisted_files(), "{order:?}");
+        assert!(left_out >= 8, "{left_out} of {order:?}");
+    }
+}

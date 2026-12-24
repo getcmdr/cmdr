@@ -133,6 +133,22 @@ fn a_shift_jis_entry_deletes_by_the_name_the_reader_shows() {
     assert_eq!(shown_names(&path), vec!["ascii.txt"]);
 }
 
+/// `写真表` ends in a `\` byte in Shift-JIS, which the `zip` crate takes for a folder's: the delete
+/// then left the file in place without a word.
+#[test]
+fn a_shift_jis_file_whose_last_byte_is_a_backslash_deletes() {
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let mut bytes = build_zip(&[stored("abcdef", "a file"), stored("ascii.txt", "other")]);
+    patch_equal_len(&mut bytes, b"abcdef", b"\x8e\xca\x90\x5e\x95\x5c");
+    let path = tmp.path().join("sjis.zip");
+    std::fs::write(&path, bytes).expect("write the fixture");
+    assert_eq!(shown_names(&path), vec!["ascii.txt", "写真表"]);
+
+    delete(&path, "写真表");
+
+    assert_eq!(shown_names(&path), vec!["ascii.txt"]);
+}
+
 #[test]
 fn a_shift_jis_entry_renames_by_the_name_the_reader_shows() {
     let tmp = tempfile::tempdir().expect("tempdir");

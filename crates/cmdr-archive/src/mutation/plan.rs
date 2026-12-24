@@ -14,7 +14,7 @@ use zip::read::ZipFile;
 use super::changeset::{Changeset, MutationError};
 use super::pick::{ByHeaderOffset, Fate, Listing, Picks, Seen, picks_anything, unreadable, with_parents};
 use crate::apple_double;
-use crate::read::{ZipListing, cleaned_entry_name};
+use crate::read::{ZipListing, cleaned_entry_name, names_a_folder};
 
 /// One original entry kept in the rewrite, with its post-edit name.
 pub(super) struct RetainedEntry {
@@ -121,9 +121,19 @@ pub(super) fn plan_retained(
             Some(_) => String::new(),
             None => file.name().map_err(MutationError::Zip)?.into_owned(),
         };
+        // A folder by its name or by its recorded mode (a Unix `S_IFDIR` or the DOS
+        // directory bit), as the reader decides. ❌ Not `ZipFile::is_dir`: it looks at
+        // the raw name's last byte, and `表` ends in a `\` byte in Shift-JIS.
+        let is_dir = listed.map_or_else(
+            || {
+                names_a_folder(&unlisted, file.size())
+                    || file.unix_mode().is_some_and(|mode| mode & 0o170000 == 0o040000)
+            },
+            |listed| listed.is_dir,
+        );
         let entry = match listed {
-            Some(listed) => Seen::new(&listed.name, listed.shown_at.as_deref()),
-            None => Seen::new(&unlisted, None),
+            Some(listed) => Seen::new(&listing, &listed.name, is_dir, listed.shown_at.as_deref()),
+            None => Seen::new(&listing, &unlisted, is_dir, None),
         };
         let compressed_size = file.compressed_size();
         let new_name = match picks.fate(at, &entry) {
@@ -161,6 +171,17 @@ pub(super) fn plan_retained(
                 name: entry.name.to_string(),
             });
         }
+        // A file that replaces a folder can meet one kept out of sight at its own path. The
+        // person hears why not, ❌ never gets a file that hides the other one uncounted.
+        if entry.left_out
+            && !entry.refused
+            && adds_a_file_at(changeset, &entry.cleaned)
+            && !picks.picks_file_at(&entry.cleaned)
+        {
+            return Err(MutationError::DuplicateEntryName {
+                name: Some(entry.cleaned.into_owned()),
+            });
+        }
         // A refused name has no place in the tree, so nothing the edit writes clashes with it.
         let refused = entry.refused;
         let kept_name = KeptName {
@@ -168,13 +189,7 @@ pub(super) fn plan_retained(
                 Some(new_name) => cleaned_entry_name(new_name).into_owned(),
                 None => entry.cleaned.into_owned(),
             },
-            // A folder by its name's trailing slash or by its recorded mode (a
-            // Unix `S_IFDIR` or the DOS directory bit), as the reader decides. The
-            // `zip` crate also takes a bare `dir\` for one, which lists as a file.
-            is_dir: listed.map_or_else(
-                || file.is_dir() || file.unix_mode().is_some_and(|mode| mode & 0o170000 == 0o040000),
-                |listed| listed.is_dir,
-            ),
+            is_dir,
             renamed: new_name.is_some(),
             shows: entry.shown_at.is_some(),
         };
@@ -247,6 +262,14 @@ fn name_replacements(
     Ok(())
 }
 
+/// Whether `changeset` adds a file at `path`.
+fn adds_a_file_at(changeset: &Changeset, path: &str) -> bool {
+    changeset
+        .adds
+        .iter()
+        .any(|add| add.inner_path.trim_matches('/') == path)
+}
+
 /// General-purpose bit 6: PKWARE Strong Encryption.
 const STRONG_ENCRYPTION_FLAG: u16 = 1 << 6;
 /// General-purpose bit 13: the local header's values are masked (an encrypted
@@ -303,8 +326,10 @@ fn refuse_a_shadowed_item(kept: &[KeptName], changeset: &Changeset) -> Result<()
 /// Refuses an edit that would write an entry under a FILE entry: an add or
 /// mkdir under a file the archive keeps or adds, or a file added where kept
 /// entries sit beneath its name. Kept entries beneath a REPLACED file don't
-/// count against the file replacing it: they were under a file already, and
-/// stay exactly as hidden as they were (`replaced_files`). Every reader drops
+/// count against the file replacing it, which takes its place in the order: they
+/// were under a file already, and stay exactly as hidden as they were
+/// (`replaced_files`). ❗ They do count against a new file deeper in: it's written
+/// behind them, so the folder they imply would win and the file show nowhere. Every reader drops
 /// such an entry (a file can't be a folder too), so it would sit in the zip unseen and unextractable, which
 /// is how a move once lost the files it "added". The planner above resolves
 /// that clash with the user first; this is the backstop for any route that
@@ -349,18 +374,14 @@ fn refuse_an_entry_under_a_file(kept: &[KeptName], changeset: &Changeset) -> Res
         .iter()
         .map(|file| file.trim_matches('/'))
         .collect();
-    let hidden_by_a_replaced_file = |n: &Name<'_>| {
-        !n.written
-            && !replaced_files.is_empty()
-            && with_parents(n.name)
-                .skip(1)
-                .any(|parent| replaced_files.contains(parent))
-    };
     // Each folder path any entry implies, with one entry beneath it.
     let mut beneath: HashMap<&str, &str> = HashMap::new();
-    for n in names.iter().filter(|n| !hidden_by_a_replaced_file(n)) {
+    for n in &names {
         for (slash, _) in n.name.match_indices('/') {
-            beneath.entry(&n.name[..slash]).or_insert(n.name);
+            let folder = &n.name[..slash];
+            if n.written || !replaced_files.contains(folder) {
+                beneath.entry(folder).or_insert(n.name);
+            }
         }
     }
     let refuse = |entry: &str, file: &str| MutationError::EntryUnderFile {
