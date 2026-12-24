@@ -56,7 +56,11 @@ use cmdr_fs::staging::StagingTemp;
 
 #[path = "cross_fs_stop.rs"]
 mod stop;
-use stop::{Reached, StagedMove, StoppedLanding, discard_staging_tree, leave_staged_source};
+pub(super) use stop::remove_staged_copy;
+use stop::{
+    Reached, StagedMove, StagingFolder, StoppedLanding, discard_staging_tree, leave_staged_source,
+    retire_staging_folder,
+};
 
 /// Performs cross-filesystem move using atomic staging pattern.
 /// This ensures source files remain intact if the operation fails.
@@ -687,6 +691,12 @@ pub(in crate::transfer) fn move_with_staging(
     // is still a partial to clean up: commit, or the `Drop` net runs a pointless
     // rollback over paths that moved.
     transaction.commit();
+    // Phase 3 emptied it, so from here every way out takes it along.
+    let staging = StagingFolder {
+        dir: &staging_dir,
+        apart_folders: &apart_folders,
+        record: staging_record,
+    };
     if let Err(failure) = flush_created_destinations(
         events,
         operation_id,
@@ -705,6 +715,7 @@ pub(in crate::transfer) fn move_with_staging(
             "move_with_staging: op={} keeps every source, the destination isn't provably durable ({failure})",
             operation_id, failure = LogError(&failure)
         );
+        retire_staging_folder(state, operation_id, staging);
         // Typed, so the user reads "Cmdr kept your originals" rather than a
         // generic failure: the errno and the path come straight from the flush,
         // and the destination's name from the sides captured at start.
@@ -733,6 +744,7 @@ pub(in crate::transfer) fn move_with_staging(
             operation_id,
             LogPrivate::volume(&sides.destination.volume_name)
         );
+        retire_staging_folder(state, operation_id, staging);
         let e = WriteOperationError::DeviceDisconnected {
             path: crate::wire_paths::engine_text(&sides.destination.root),
             side: None,
@@ -774,26 +786,9 @@ pub(in crate::transfer) fn move_with_staging(
     };
     let delete_result = delete_sources_after_move(events, operation_id, state, sources, files_done, &sweep, &locked);
 
-    // The apart folders Phase 3 emptied go first, or the `remove_dir` below refuses.
-    apart_folders.iter().for_each(|folder| drop(fs::remove_dir(folder)));
-    // Phase 5: Remove the staging directory, on EVERY path out of Phase 4. Phase
-    // 3 renamed the staged tree away, so this is an empty shell whichever way
-    // Phase 4 ended; leaving it behind on a cancel puts a stray
-    // `.cmdr-staging-<op>` folder in the user's destination for good. `remove_dir`
-    // refuses a non-empty directory, so a surprise leaves the contents alone —
-    // and then the record stays, so the sweep meets it at the next launch or the
-    // drive's return rather than nothing ever looking at it again.
-    match fs::remove_dir(&staging_dir) {
-        Ok(()) => in_flight_temps::retire(state, &staging_record),
-        Err(e) => {
-            log::warn!(
-                "move_with_staging: op={} left {} in place: {e}",
-                operation_id,
-                LogPrivate::dir_path(&staging_dir)
-            );
-            in_flight_temps::keep_for_arrival(state, staging_record);
-        }
-    }
+    // Phase 5: the staging folder goes, on EVERY path out of Phase 4: Phase 3 renamed the staged
+    // tree away, so it's an empty shell whichever way Phase 4 ended.
+    retire_staging_folder(state, operation_id, staging);
     let leftovers = match delete_result {
         Ok(leftovers) => leftovers,
         Err(stopped) => {

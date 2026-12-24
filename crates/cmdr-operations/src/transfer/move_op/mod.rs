@@ -582,8 +582,13 @@ impl LocalMerge<'_, '_> {
     }
 
     /// Leaves `child` where it is, as a conflict Skip does: a cross-FS Phase 4 won't delete an
-    /// original that never landed.
+    /// original that never landed. What a staged move leaves is the ORIGINAL, so the copy it made
+    /// goes, before its folder is asked whether it emptied. ❌ Never `child` itself otherwise:
+    /// that's the person's own.
     fn leave(&mut self, child: PathBuf) {
+        if self.staged.is_some() {
+            cross_fs::remove_staged_copy(&child);
+        }
         if let Some(set) = self.skipped_paths.as_deref_mut() {
             set.insert(child);
         }
@@ -829,6 +834,10 @@ mod move_race_tests;
 #[cfg(test)]
 #[path = "move_durability_tests.rs"]
 mod move_durability_tests;
+
+/// The staging folder of a staged move goes, however the move ends.
+#[cfg(test)]
+mod move_staging_folder_tests;
 
 // What Phase 4 does when a drive leaves mid-move: the destination-listed gate,
 // and the sweep refusing to read a vanished mount as "already carried".

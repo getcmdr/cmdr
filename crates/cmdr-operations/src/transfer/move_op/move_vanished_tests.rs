@@ -98,6 +98,11 @@ fn a_destination_that_left_before_phase_4_keeps_every_source() {
             source.display()
         );
     }
+    let staging = moving.dst.join(".cmdr-staging-op-vanished-dest");
+    assert!(
+        !staging.exists(),
+        "the emptied staging folder goes, where it can be reached"
+    );
 
     let errors = events.errors.lock_ignore_poison();
     let event = errors.first().expect("the move says why it stopped");

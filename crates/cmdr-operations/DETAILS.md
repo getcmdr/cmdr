@@ -4374,7 +4374,7 @@ plugged in at launch.
 - **A parked item** (`.cmdr-bulk-rename-*`) is a whole file or folder a batch rename holds under a private name. ❌
   Never removed, and nothing replaces it: it gets a name back (§ "An item parked under a private name").
 - **A staging directory** (`.cmdr-staging-<op>`) is a cross-filesystem move's half-built tree. ❌ Only ever
-  `remove_dir`, never recursively: a destination that left the mount table returns before Phase 5, and if it left before
+  `remove_dir`, never recursively: a destination that leaves the mount table can't be cleaned up, and if it left before
   Phase 3 that folder holds the whole staged tree on a drive that comes back later, with the originals possibly already
   gone. A non-empty one stays, warns, and raises `leftovers-kept`.
 
