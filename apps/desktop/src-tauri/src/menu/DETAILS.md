@@ -163,7 +163,7 @@ Three shapes are worth knowing here:
 `rebuild_menu_bar` builds the whole bar again rather than retitling it in place. Every label moves at once, and `PredefinedMenuItem`s carry text of their own, so a
 walk that retitled each item would be the build, minus the guarantee that it covered everything. Two callers: the `set_ui_language`
 command (the user picked a language in Settings) and `intl/live_locale.rs`'s emit site (the OS moved under a `'system'`
-setting). Both first ask `refresh_active_locale` whether the answer actually MOVED, because a rebuild is a visible
+setting), which `lib.rs` hands it to. Both first ask `refresh_active_locale` whether the answer actually MOVED, because a rebuild is a visible
 flicker plus a round of frontend re-pushes.
 
 What survives is what Rust knows: the show-hidden tick (read off the live item), Sort by's checks (seeded from

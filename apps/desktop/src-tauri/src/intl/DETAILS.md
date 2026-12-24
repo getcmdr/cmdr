@@ -285,7 +285,8 @@ Overlap between the two costs nothing, because the watcher applies two filters i
 
 What survives both filters is an `OsLocalesChanged` event carrying the fresh pair. The emit site is the ONE place that
 knows the answer moved, which makes it the seam for anything else that has to be rebuilt in the new language: the
-native menu bar rebuilds there, on the main thread, guarded by `refresh_active_locale` so a region-only change (or a
+native menu bar rebuilds there, on the main thread, through the function `lib.rs` passes to
+`observe_os_locale_changes` (`menu::rebuild_menu_bar`; `intl` doesn't know the menu), guarded by `refresh_active_locale` so a region-only change (or a
 language change under a pinned `appearance.language`) costs nothing.
 
 The signals are each arm's (`platform::observe_locale_signals`); the watcher and the emit site are shared.

@@ -20,7 +20,6 @@
     "file_system <-> operations_host",
     "file_system <-> volume_host",
     "file_system <-> volumes",
-    "intl <-> menu",
     "listing_host <-> listing_index_sizes",
     "listing_host <-> network",
     "listing_host <-> priority",
