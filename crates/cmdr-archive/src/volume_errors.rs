@@ -15,7 +15,7 @@ use crate::ArchiveError;
 /// a faulted byte source to `IoError`: this is the mid-browse **backstop**. A
 /// listing words the first two as one "damaged archive" copy
 /// (`ListingErrorReason::ArchiveUnreadable`): `ArchiveDamaged` by its type,
-/// `NotSupported` from the path at the listing seam (`listing_host/events.rs`).
+/// `NotSupported` from the path at the listing seam (`host_wiring/listing/events.rs`).
 /// `ArchiveTooLarge` has words of its own, since that archive may be fine. A copy
 /// words `ArchiveDamaged` as its own "this archive entry is damaged".
 pub(super) fn to_volume_error(err: ArchiveError) -> VolumeError {

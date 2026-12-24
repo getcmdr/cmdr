@@ -214,7 +214,7 @@ cmdr-reports#142), a faulted byte source (`Io → IoError`, with the OS's errno)
 see below), an archive past one of our limits (`TooLarge`, `TooManyItems`, and `PathsTooLong` → `ArchiveTooLarge`), and
 the rejection family (`NotAnArchive` / `Unsupported` `→ NotSupported`). This is a **mid-browse backstop** (the archive
 was swapped or corrupted after navigation). The user-facing "damaged archive" copy is NOT produced here: the listing
-seam (`apps/desktop/src-tauri/src/listing_host/events.rs`) turns a failed `.zip` browse into
+seam (`apps/desktop/src-tauri/src/host_wiring/listing/events.rs`) turns a failed `.zip` browse into
 `ListingErrorReason::ArchiveUnreadable`: `ArchiveDamaged` by its type, and from the PATH + the error (`NotSupported`, or
 `ENOTDIR` from a mislabeled file the sniff didn't route, on a path that targets a real archive file;
 `events.rs::reads_as_unreadable_archive`). Any other `IoError` is a read that failed, not the archive's fault, so it

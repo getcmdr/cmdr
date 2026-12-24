@@ -267,15 +267,14 @@ All under `apps/desktop/src-tauri/src/`.
 - `unregistered_volumes.rs`: why a volume id has no registered volume, asked by every listing, transfer, delete,
   preview, and new-folder site that finds nothing: a listed device or saved server nobody connected, or a volume that's
   gone. Each caller words the answer in its own error vocabulary. Contract in the module doc
-- `listing_host/`: this app as the listing engine's host: builds the one engine (`listings()`), answers its seams
-  (events, volumes, index, leases, locale, mount table), registers the git overlay and the observers, and owns the
-  composer every directory change enters through (index, badges, panes). See
-  `apps/desktop/src-tauri/src/listing_host/CLAUDE.md`
+- `listing_host/`: the app's one listing engine (`listings()`), and the composer every directory change enters through
+  (index, badges, panes). See `apps/desktop/src-tauri/src/listing_host/CLAUDE.md`
 - `index_host.rs`: the one `Index` handle (`index()`). Contract in the module doc
 - `volume_host.rs`: the one `VolumeHost` a storage backend is built on (`host()`). Contract in the module doc
 - `host_wiring/`: what plugs this app into its hosts at launch: whoever answers each question a host's crate asks, built
-  into the host and handed to its handle (`index_host`, `volume_host`). Only `lib.rs` uses it. See
-  `apps/desktop/src-tauri/DETAILS.md` § "Where the app answers a subsystem's seams"
+  into the host and handed to its handle (`listing_host`, `index_host`, `volume_host`). The listing engine's half holds
+  its events' wire payloads, its adapters, the git overlay, and the observers. Only `lib.rs` uses it, and `ipc.rs` for
+  those events. See `apps/desktop/src-tauri/src/host_wiring/CLAUDE.md`
 - `listing_index_sizes/`: delivers the drive index's folder-size updates only to the open listings they touch
   (`listing-index-sizes-changed`), through a `ListingObserver` of its own. See
   `apps/desktop/src-tauri/src/listing_index_sizes/CLAUDE.md`
@@ -568,7 +567,7 @@ reach into the app, and neither do `cmdr-demo` and the two dev CLIs; `index-crat
 - `crates/cmdr-listing/`: the directory listing engine behind every pane: streaming reads with progress and stall
   reporting, the listing cache, sorting, pane row numbers, the quick filter, the diffs that keep a pane current, and the
   backend sweep that reads Finder tags only for a pane that wants them (and holds a Tags-sorted pane until it's read).
-  One handle (`Listings`) that a host builds with explicit seams; Cmdr's host is `listing_host/`. See
+  One handle (`Listings`) that a host builds with explicit seams; Cmdr's host is `host_wiring/listing/`. See
   `crates/cmdr-listing/CLAUDE.md`
 - `crates/cmdr-demo/`: the engines' second host, built for the browser (`wasm32-unknown-unknown`, `wasm-bindgen`) over
   an `InMemoryVolume`, answering the listing, write, viewer, search, and menu commands for the website's `/demo`. No app

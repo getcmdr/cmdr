@@ -1,6 +1,6 @@
 //! The drift guard: every event this crate sends carries exactly the keys the
 //! generated `bindings.ts` declares for it. The wire structs mirror the app's
-//! (`listing_host/events.rs`), so a field added there fails here until the
+//! (`host_wiring/listing/events.rs`), so a field added there fails here until the
 //! mirror catches up.
 
 use std::collections::BTreeSet;

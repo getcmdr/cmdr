@@ -1,4 +1,4 @@
-//! Probes on the test binary's ONE engine (`listing_host::test_listings`): a
+//! Probes on the test binary's ONE engine (`host_wiring::listing::test_listings`): a
 //! lifecycle observer that records what the cache and the FSEvents watcher held
 //! when it was told, and a probe that records what the cache held when a watch
 //! disarmed.

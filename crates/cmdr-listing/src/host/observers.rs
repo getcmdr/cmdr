@@ -2,7 +2,7 @@
 //!
 //! A [`ListingObserver`] hears one call when a listing enters the listing cache
 //! and one when it leaves, in registration order. Cmdr's observers and their
-//! order: the app's `listing_host/DETAILS.md` § "The observers".
+//! order: the app's `host_wiring/DETAILS.md` § "The observers".
 //!
 //! **Arming belongs to the BACKEND, ❌ never to a frontend subscription**:
 //! `host/DETAILS.md` § "Observers".

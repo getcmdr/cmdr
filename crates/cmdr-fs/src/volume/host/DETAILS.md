@@ -444,7 +444,7 @@ surfaces at the end of a move: check every `[\`Type::method\`]` link for an app-
 `apps/desktop/src-tauri/src/host_wiring/volumes.rs` builds the one host and `volume_host::host()` hands it out; each
 answer is a small adapter next to the subsystem that can actually give it.
 
-- `ListingHost` ⇒ `listing_host::backends::AppListings`
+- `ListingHost` ⇒ `host_wiring::listing::backends::AppListings`
 - `VolumeEventSink` ⇒ `events::volume_mapping::TauriVolumeEvents`
 - `CredentialStore` ⇒ `network::credential_store::KeychainCredentials`
 - `HostKeys` ⇒ `network::sftp_host_keys::AppHostKeys`

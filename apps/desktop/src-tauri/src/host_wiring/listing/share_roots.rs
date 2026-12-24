@@ -16,7 +16,7 @@ pub(super) fn at_other_roots(
     if VolumeScheme::of(volume_id.as_str()) != VolumeScheme::Smb {
         return Vec::new();
     }
-    let mut shown = super::listings().open_listing_paths(volume_id);
+    let mut shown = crate::listing_host::listings().open_listing_paths(volume_id);
     shown.retain(|path| **path != *folder);
     if shown.is_empty() {
         return Vec::new();
@@ -62,6 +62,7 @@ fn spelled_in(folder: &AppPath, change: &DirectoryChange) -> DirectoryChange {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::listing_host::{directory_changed, listings};
     use crate::file_system::volume::manager::get_volume_manager;
     use crate::file_system::volume::manager::test_support::{RetiringVolume, root_on_any_host as app};
     use cmdr_listing::testing::TestListing;
@@ -77,7 +78,7 @@ mod tests {
             TestListing::new()
                 .volume(id.as_str())
                 .path(app(path))
-                .insert(super::super::listings(), tag)
+                .insert(listings(), tag)
         };
         let same = show(&format!("{unc}/docs"), "share-roots-same");
         let other = show(&format!("{unc}/other"), "share-roots-other");
@@ -86,7 +87,7 @@ mod tests {
             path: app("Z:/docs/new.txt"),
             ..FileEntry::test_row("new.txt", "/new.txt", false, false)
         };
-        super::super::directory_changed(&id, &app("Z:/docs"), DirectoryChange::Added(row));
+        directory_changed(&id, &app("Z:/docs"), DirectoryChange::Added(row));
 
         assert_eq!(same.entry_names(), ["new.txt"]);
         // Its path at the pane's own spelling. (Elsewhere a join folds the `//` no path there has.)
@@ -94,7 +95,7 @@ mod tests {
         assert_eq!(&*same.entries()[0].path.wire(), format!("{unc}/docs/new.txt"));
         assert!(other.entries().is_empty(), "another folder hears nothing");
 
-        super::super::directory_changed(&id, &app("Z:/docs"), DirectoryChange::Removed("new.txt".into()));
+        directory_changed(&id, &app("Z:/docs"), DirectoryChange::Removed("new.txt".into()));
         assert!(same.entries().is_empty());
         drop((same, other));
         manager.unregister(&id);

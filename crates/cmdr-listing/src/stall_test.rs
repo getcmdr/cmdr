@@ -5,7 +5,7 @@
 //! The fake volume stands in for a kernel mount whose server went silent: every
 //! read blocks until the test says the server is back, then answers from a script.
 //! The engine's mount table puts `/` on a local disk, so a stall there names a
-//! drive; the app's real table is its own cell (`listing_host/mounts.rs`).
+//! drive; the app's real table is its own cell (`host_wiring/listing/mounts.rs`).
 
 use crate::listing_id::ListingId;
 use crate::testing::unique_listing_id;

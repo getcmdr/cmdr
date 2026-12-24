@@ -636,10 +636,11 @@ pub(super) fn handle_directory_change_incremental(listing_id: &ListingId, change
     // after, and a stat on a slow disk must not sit inside one. On Windows the stat
     // reads a case-only rename's old spelling as gone rather than answering for the
     // new name (`get_single_entry`'s doc).
+    let host = crate::volume_host::host();
     let children: Vec<(PathBuf, Option<FileEntry>)> = unique_paths
         .into_iter()
         .map(|path| {
-            let entry = get_single_entry(&path, &crate::listing_host::backends::AppListings).ok();
+            let entry = get_single_entry(&path, host.listings()).ok();
             (path, entry)
         })
         .collect();
@@ -706,7 +707,8 @@ async fn reread_with_std_fs_once(listings: &Listings, id: &ListingId) -> Option<
     let Ok(native) = ticket.path().to_native_plain() else {
         return None;
     };
-    match list_directory_core(&native, &crate::listing_host::backends::AppListings) {
+    let host = crate::volume_host::host();
+    match list_directory_core(&native, host.listings()) {
         Ok(entries) => Some(listings.refresh_from_entries(ticket, entries).await),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
             let path = ticket.path().to_owned();
