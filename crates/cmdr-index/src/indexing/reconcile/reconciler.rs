@@ -38,6 +38,7 @@ use std::time::Instant;
 #[cfg(test)]
 use std::time::Duration;
 
+use cmdr_fs::entry::TagRef;
 use cmdr_fs::volume::VolumeId;
 use rusqlite::Connection;
 
@@ -127,6 +128,7 @@ pub(crate) struct PendingUpsert {
     modified_at: Option<u64>,
     inode: Option<u64>,
     nlink: Option<u64>,
+    tags: Vec<TagRef>,
 }
 
 // ── EventReconciler ──────────────────────────────────────────────────
@@ -560,6 +562,7 @@ impl EventReconciler {
                 modified_at: upsert.modified_at,
                 inode: upsert.inode,
                 nlink: upsert.nlink,
+                tags: upsert.tags,
             });
             origins.extend(origin_dir(&path));
         }

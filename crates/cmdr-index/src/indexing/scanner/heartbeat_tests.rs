@@ -39,6 +39,7 @@ fn mock_reader(dirs: HashMap<PathBuf, Vec<(&'static str, RawFileType)>>, hang_on
                         path: p.join(name),
                         file_type: *kind,
                         stat: None,
+                        tags: Vec::new(),
                     }
                 })
                 .collect()),

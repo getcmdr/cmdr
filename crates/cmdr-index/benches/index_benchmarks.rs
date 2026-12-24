@@ -75,6 +75,7 @@ fn dir_row(id: i64, parent_id: i64, name: &str) -> EntryRow {
         physical_size: None,
         modified_at: Some(FIXED_MTIME),
         inode: None,
+        tags: Vec::new(),
     }
 }
 
@@ -89,6 +90,7 @@ fn file_row(id: i64, parent_id: i64, name: &str, size: u64) -> EntryRow {
         physical_size: Some(size.next_multiple_of(4096)),
         modified_at: Some(FIXED_MTIME),
         inode: None,
+        tags: Vec::new(),
     }
 }
 

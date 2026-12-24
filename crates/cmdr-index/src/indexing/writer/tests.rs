@@ -140,6 +140,7 @@ fn spawned_non_feeding_writer_does_not_bump_global_generation() {
             physical_size: Some(5),
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         }]))
         .unwrap();
     writer.flush_blocking().unwrap();
@@ -180,6 +181,7 @@ fn mark_dirs_listed_does_not_bump_global_generation() {
             physical_size: None,
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         }]))
         .unwrap();
     writer.flush_blocking().unwrap();
@@ -479,6 +481,7 @@ fn get_entry_count_via_writer() {
             physical_size: None,
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
         EntryRow {
             id: 11,
@@ -490,6 +493,7 @@ fn get_entry_count_via_writer() {
             physical_size: Some(100),
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
     ];
     writer.send(WriteMessage::InsertEntriesV2(entries)).unwrap();
@@ -605,6 +609,7 @@ async fn flush_confirms_prior_writes() {
         physical_size: Some(512),
         modified_at: Some(1700000000),
         inode: None,
+        tags: Vec::new(),
     }];
     writer.send(WriteMessage::InsertEntriesV2(entries)).unwrap();
     writer.flush().await.unwrap();
@@ -882,6 +887,7 @@ fn a_fatal_storage_error_stops_the_writer_and_trips_the_signal() {
                 modified_at: None,
                 inode: None,
                 nlink: None,
+                tags: Vec::new(),
             })
             .expect("channel has room for all 1,000 (no consumer yet)");
     }

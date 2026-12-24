@@ -252,6 +252,7 @@ impl CreatesAFolderAfterEveryWalk {
                 physical_size: None,
                 modified_at: None,
                 inode: None,
+                tags: Vec::new(),
             }]))
             .expect("the writer takes the new folder's row");
     }

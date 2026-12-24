@@ -78,6 +78,7 @@ fn enrich_entries_via_parent_id_end_to_end() {
             physical_size: None,
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
         EntryRow {
             id: 3,
@@ -89,6 +90,7 @@ fn enrich_entries_via_parent_id_end_to_end() {
             physical_size: None,
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
         EntryRow {
             id: 4,
@@ -100,6 +102,7 @@ fn enrich_entries_via_parent_id_end_to_end() {
             physical_size: Some(100),
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
         EntryRow {
             id: 5,
@@ -111,6 +114,7 @@ fn enrich_entries_via_parent_id_end_to_end() {
             physical_size: Some(200),
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
         EntryRow {
             id: 6,
@@ -122,6 +126,7 @@ fn enrich_entries_via_parent_id_end_to_end() {
             physical_size: None,
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
         EntryRow {
             id: 7,
@@ -133,6 +138,7 @@ fn enrich_entries_via_parent_id_end_to_end() {
             physical_size: Some(300),
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
         EntryRow {
             id: 8,
@@ -144,6 +150,7 @@ fn enrich_entries_via_parent_id_end_to_end() {
             physical_size: Some(50),
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
     ];
     IndexStore::insert_entries_v2_batch(&conn, &entries).expect("insert entries");
@@ -220,6 +227,7 @@ fn enrich_entries_fallback_individual_paths() {
             physical_size: None,
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
         EntryRow {
             id: 3,
@@ -231,6 +239,7 @@ fn enrich_entries_fallback_individual_paths() {
             physical_size: Some(500),
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
     ];
     IndexStore::insert_entries_v2_batch(&conn, &entries).expect("insert");
@@ -280,6 +289,7 @@ fn list_child_dir_ids_and_names_filters_files() {
             physical_size: None,
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
         EntryRow {
             id: 3,
@@ -291,6 +301,7 @@ fn list_child_dir_ids_and_names_filters_files() {
             physical_size: None,
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
         EntryRow {
             id: 4,
@@ -302,6 +313,7 @@ fn list_child_dir_ids_and_names_filters_files() {
             physical_size: Some(10),
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
     ];
     IndexStore::insert_entries_v2_batch(&conn, &entries).expect("insert");
@@ -331,6 +343,7 @@ fn end_to_end_scan_enrich_watcher_update() {
             physical_size: None,
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
         EntryRow {
             id: 3,
@@ -342,6 +355,7 @@ fn end_to_end_scan_enrich_watcher_update() {
             physical_size: None,
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
         EntryRow {
             id: 4,
@@ -353,6 +367,7 @@ fn end_to_end_scan_enrich_watcher_update() {
             physical_size: Some(1000),
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
     ];
     IndexStore::insert_entries_v2_batch(&conn, &entries).expect("insert");
@@ -430,6 +445,7 @@ fn enrich_entries_at_root_level() {
             physical_size: None,
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
         EntryRow {
             id: 3,
@@ -441,6 +457,7 @@ fn enrich_entries_at_root_level() {
             physical_size: Some(5000),
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
         EntryRow {
             id: 4,
@@ -452,6 +469,7 @@ fn enrich_entries_at_root_level() {
             physical_size: None,
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
         EntryRow {
             id: 5,
@@ -463,6 +481,7 @@ fn enrich_entries_at_root_level() {
             physical_size: None,
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
     ];
     IndexStore::insert_entries_v2_batch(&conn, &entries).expect("insert");
@@ -504,6 +523,7 @@ fn setup_db_for_pool() -> (PathBuf, tempfile::TempDir) {
             physical_size: None,
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
         EntryRow {
             id: 3,
@@ -515,6 +535,7 @@ fn setup_db_for_pool() -> (PathBuf, tempfile::TempDir) {
             physical_size: Some(42),
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
     ];
     IndexStore::insert_entries_v2_batch(&conn, &entries).expect("insert");
@@ -657,6 +678,7 @@ fn partial_aggregation_is_visible_to_enrichment_mid_scan() {
         physical_size: None,
         modified_at: None,
         inode: None,
+        tags: Vec::new(),
     };
 
     // Batch 1: the dir plus one 100-byte file directly under it.
@@ -672,6 +694,7 @@ fn partial_aggregation_is_visible_to_enrichment_mid_scan() {
             physical_size: Some(100),
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
     ];
     writer.send(writer::WriteMessage::InsertEntriesV2(batch1)).unwrap();
@@ -705,6 +728,7 @@ fn partial_aggregation_is_visible_to_enrichment_mid_scan() {
         physical_size: Some(50),
         modified_at: None,
         inode: None,
+        tags: Vec::new(),
     }];
     writer.send(writer::WriteMessage::InsertEntriesV2(batch2)).unwrap();
     writer
@@ -748,6 +772,7 @@ fn enrichment_sees_no_partial_size_without_a_partial_pass() {
             physical_size: None,
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
         EntryRow {
             id: 11,
@@ -759,6 +784,7 @@ fn enrichment_sees_no_partial_size_without_a_partial_pass() {
             physical_size: Some(100),
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
     ];
     // Insert and flush, but send NO ComputePartialAggregates.

@@ -42,6 +42,7 @@ impl MockFs {
                             path: p.join(name),
                             file_type: *ft,
                             stat: None,
+                            tags: Vec::new(),
                         }
                     })
                     .collect()),
@@ -228,6 +229,7 @@ fn batched_reader(plan: BatchPlan) -> ReadDirFn {
                 path: PathBuf::from("/r/big"),
                 file_type: RawFileType::Dir,
                 stat: None,
+                tags: Vec::new(),
             }]);
         }
         if p != Path::new("/r/big") {
@@ -246,6 +248,7 @@ fn batched_reader(plan: BatchPlan) -> ReadDirFn {
                     path: PathBuf::from(format!("/r/big/f{batch}-{i}")),
                     file_type: RawFileType::File,
                     stat: None,
+                    tags: Vec::new(),
                 });
             }
         }
@@ -966,6 +969,7 @@ fn an_abandoned_worker_holds_its_volume_until_its_read_returns() {
                 path: PathBuf::from("/r/stuck"),
                 file_type: RawFileType::Dir,
                 stat: None,
+                tags: Vec::new(),
             }]);
         }
         // The hung read: nothing comes back until the test lets it.

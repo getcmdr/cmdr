@@ -11,12 +11,14 @@ use rusqlite::{Connection, params};
 use super::IndexStoreError;
 
 // Bump to invalidate on-disk indexes (the cache is disposable: a mismatch deletes
-// the DB file + recreates it fresh, no migration). v16 makes that marker a
+// the DB file + recreates it fresh, no migration). v17 adds `entries.tags`, a file's
+// Finder tags: only a walk can fill it, so an older index has to be read again. v16 made
+// the unreadable marker a
 // `entries.unreadable_cause`, so a directory nothing will read says WHY: the OS
 // refused us (which granting Full Disk Access fixes) or we refuse it on purpose (a
 // NAS snapshot tree). The two are different sentences, and a boolean couldn't tell
 // them apart.
-pub(super) const SCHEMA_VERSION: &str = "16";
+pub(super) const SCHEMA_VERSION: &str = "17";
 
 /// Meta key for the per-volume epoch counter (TEXT, like all meta values).
 ///
@@ -164,13 +166,15 @@ const CREATE_TABLES_SQL: &str = "
         modified_at   INTEGER,
         inode         INTEGER,
         listed_epoch  INTEGER NOT NULL DEFAULT 0,
-        unreadable_cause INTEGER NOT NULL DEFAULT 0
+        unreadable_cause INTEGER NOT NULL DEFAULT 0,
+        tags          BLOB
     );
 
     CREATE UNIQUE INDEX IF NOT EXISTS idx_parent_name_folded ON entries (parent_id, name_folded);
     CREATE INDEX IF NOT EXISTS idx_inode ON entries (inode);
     CREATE INDEX IF NOT EXISTS idx_child_dirs ON entries (parent_id) WHERE is_directory = 1;
     CREATE INDEX IF NOT EXISTS idx_child_symlinks ON entries (parent_id) WHERE is_symlink = 1;
+    CREATE INDEX IF NOT EXISTS idx_tagged ON entries (id) WHERE tags IS NOT NULL;
 
     CREATE TABLE IF NOT EXISTS dir_stats (
         entry_id                 INTEGER PRIMARY KEY,

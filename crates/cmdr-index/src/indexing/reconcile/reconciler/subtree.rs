@@ -234,7 +234,7 @@ pub(in crate::indexing) fn reconcile_subtree(
                 .map(|n| native_name(n).into_owned())
                 .unwrap_or_default();
             let metadata = stat.metadata();
-            let snap = extract_metadata(&stat, metadata.is_dir(), metadata.is_symlink());
+            let snap = extract_metadata(root, &stat, metadata.is_dir(), metadata.is_symlink());
             let _ = writer.send(WriteMessage::UpsertEntryV2 {
                 parent_id,
                 name,
@@ -246,6 +246,7 @@ pub(in crate::indexing) fn reconcile_subtree(
                 // Null the inode on FAT/exFAT (unstable derived inode).
                 inode: space.trust_inode(snap.inode),
                 nlink: snap.nlink,
+                tags: snap.tags,
             });
 
             // Flush so the read connection can see the new entry
@@ -474,6 +475,7 @@ fn hand_rows_over(emit: &mut Option<&scanner::EntrySender>, dir_path: &Path, cre
                 logical_size: child.snap.logical_size,
                 physical_size: child.snap.physical_size,
                 modified_at: child.snap.modified_at,
+                tags: child.snap.tags.clone(),
             })
             .collect();
         if let Some(sender) = emit

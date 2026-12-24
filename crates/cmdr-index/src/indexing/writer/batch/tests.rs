@@ -42,6 +42,7 @@ fn every_message() -> Vec<WriteMessage> {
             modified_at: None,
             inode: None,
             nlink: None,
+            tags: Vec::new(),
         },
         WriteMessage::MoveEntryV2 {
             entry_id: 2,
@@ -133,6 +134,7 @@ fn the_live_mutations_open_a_batch() {
             modified_at: None,
             inode: None,
             nlink: None,
+            tags: Vec::new(),
         },
         WriteMessage::DeleteEntryById(2),
         WriteMessage::DeleteSubtreeById(2),
@@ -268,6 +270,7 @@ fn upsert(name: &str) -> WriteMessage {
         modified_at: Some(1_700_000_000),
         inode: None,
         nlink: None,
+        tags: Vec::new(),
     }
 }
 

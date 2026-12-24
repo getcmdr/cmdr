@@ -122,6 +122,7 @@ impl TestVolume {
             None,
             Some(NOW_SECS - 3_600),
             None,
+            &[],
         )
         .expect("insert dir");
         self.ids.insert(path.to_string(), id);
@@ -145,6 +146,7 @@ impl TestVolume {
             Some(10),
             Some(NOW_SECS - 3_600),
             None,
+            &[],
         )
         .expect("insert file");
         self.ids.insert(path.to_string(), id);

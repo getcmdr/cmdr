@@ -368,6 +368,7 @@ impl DirVisitor for InsertVisitor {
                 logical_size: snap.logical_size,
                 physical_size: snap.physical_size,
                 modified_at: snap.modified_at,
+                tags: snap.tags.clone(),
             });
 
             self.push_row(
@@ -381,6 +382,7 @@ impl DirVisitor for InsertVisitor {
                     physical_size,
                     modified_at,
                     inode,
+                    tags: snap.tags,
                 },
                 discovered,
             );

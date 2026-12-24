@@ -226,6 +226,7 @@ impl ResolvedWrite {
                 modified_at,
                 inode: None,
                 nlink: None,
+                tags: Vec::new(),
             },
             ResolvedWrite::DeleteFile(id) => WriteMessage::DeleteEntryById(id),
             ResolvedWrite::DeleteSubtree(id) => WriteMessage::DeleteSubtreeById(id),

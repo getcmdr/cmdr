@@ -136,7 +136,7 @@ pub(super) fn build_index(path: &std::path::Path, files: &[(&str, &str)]) {
         let parent_id = ensure_dir(conn, &parent.unwrap_or_default(), path_to_id, next_id);
         let id = *next_id;
         *next_id += 1;
-        IndexStore::insert_entry_v2_with_id(conn, id, parent_id, &name, true, false, None, None, None, None)
+        IndexStore::insert_entry_v2_with_id(conn, id, parent_id, &name, true, false, None, None, None, None, &[])
             .expect("insert dir");
         path_to_id.insert(dir.to_string(), id);
         id
@@ -157,6 +157,7 @@ pub(super) fn build_index(path: &std::path::Path, files: &[(&str, &str)]) {
             Some(10),
             Some(1),
             None,
+            &[],
         )
         .expect("insert file");
     }

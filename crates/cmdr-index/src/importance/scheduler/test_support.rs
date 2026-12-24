@@ -76,6 +76,7 @@ pub(super) fn build_folder_heavy_index(
             None,
             Some(1_000_000_000),
             None,
+            &[],
         )
         .expect("insert entry");
     };
@@ -162,8 +163,20 @@ pub(super) fn build_index_from_home(index_path: &std::path::Path, home: &crate::
         };
         let id = *next_id;
         *next_id += 1;
-        IndexStore::insert_entry_v2_with_id(conn, id, parent_id, &name, true, false, None, None, modified_at, None)
-            .expect("insert dir");
+        IndexStore::insert_entry_v2_with_id(
+            conn,
+            id,
+            parent_id,
+            &name,
+            true,
+            false,
+            None,
+            None,
+            modified_at,
+            None,
+            &[],
+        )
+        .expect("insert dir");
         path_to_id.insert(path.to_string(), id);
         id
     }
@@ -190,6 +203,7 @@ pub(super) fn build_index_from_home(index_path: &std::path::Path, home: &crate::
                 e.size,
                 e.modified_at,
                 None,
+                &[],
             )
             .expect("insert file");
         }

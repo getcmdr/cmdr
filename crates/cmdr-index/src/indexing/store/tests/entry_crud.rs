@@ -146,7 +146,18 @@ fn update_entry_modifies_in_place() {
     assert_eq!(result.logical_size, Some(100));
 
     // Update with new size
-    IndexStore::update_entry(&conn, file_id, false, false, Some(200), Some(200), Some(2000), None).unwrap();
+    IndexStore::update_entry(
+        &conn,
+        file_id,
+        false,
+        false,
+        Some(200),
+        Some(200),
+        Some(2000),
+        None,
+        &[],
+    )
+    .unwrap();
 
     let result = IndexStore::get_entry_by_id(&conn, file_id).unwrap().unwrap();
     assert_eq!(result.logical_size, Some(200));
@@ -236,7 +247,7 @@ fn update_entry_v2() {
     )
     .unwrap();
 
-    IndexStore::update_entry(&conn, id, false, false, Some(999), Some(999), Some(2000), None).unwrap();
+    IndexStore::update_entry(&conn, id, false, false, Some(999), Some(999), Some(2000), None, &[]).unwrap();
     let entry = IndexStore::get_entry_by_id(&conn, id).unwrap().unwrap();
     assert_eq!(entry.logical_size, Some(999));
     assert_eq!(entry.modified_at, Some(2000));
@@ -339,6 +350,7 @@ fn insert_entries_v2_batch_test() {
             physical_size: None,
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
         EntryRow {
             id: 101,
@@ -350,6 +362,7 @@ fn insert_entries_v2_batch_test() {
             physical_size: Some(42),
             modified_at: Some(1234),
             inode: None,
+            tags: Vec::new(),
         },
     ];
     IndexStore::insert_entries_v2_batch(&conn, &entries).unwrap();
@@ -404,6 +417,7 @@ fn a_high_bit_inode_round_trips_and_keeps_the_rest_of_the_batch() {
             physical_size: Some(4096),
             modified_at: Some(1234),
             inode: Some(smb_inode),
+            tags: Vec::new(),
         },
         EntryRow {
             id: 201,
@@ -415,6 +429,7 @@ fn a_high_bit_inode_round_trips_and_keeps_the_rest_of_the_batch() {
             physical_size: Some(4096),
             modified_at: Some(1234),
             inode: Some(42),
+            tags: Vec::new(),
         },
     ];
     let landed = IndexStore::insert_entries_v2_batch(&conn, &entries).expect("the batch lands");
@@ -455,6 +470,7 @@ fn an_absurd_size_saturates_rather_than_losing_the_batch() {
         physical_size: Some(u64::MAX),
         modified_at: Some(u64::MAX),
         inode: None,
+        tags: Vec::new(),
     }];
     let landed = IndexStore::insert_entries_v2_batch(&conn, &entries).expect("the batch lands");
     assert_eq!(landed, vec![true]);
@@ -508,6 +524,7 @@ fn duplicate_parent_name_folded_skipped_in_batch_insert() {
             physical_size: Some(10),
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
         EntryRow {
             id: 101,
@@ -519,6 +536,7 @@ fn duplicate_parent_name_folded_skipped_in_batch_insert() {
             physical_size: Some(20),
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
         EntryRow {
             id: 102,
@@ -530,6 +548,7 @@ fn duplicate_parent_name_folded_skipped_in_batch_insert() {
             physical_size: Some(30),
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
     ];
     let inserted = IndexStore::insert_entries_v2_batch(&conn, &entries).unwrap();
@@ -576,6 +595,7 @@ fn name_folded_populated_on_batch_insert() {
             physical_size: None,
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
         EntryRow {
             id: 201,
@@ -587,6 +607,7 @@ fn name_folded_populated_on_batch_insert() {
             physical_size: Some(10),
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
     ];
     IndexStore::insert_entries_v2_batch(&conn, &entries).unwrap();

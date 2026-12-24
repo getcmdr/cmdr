@@ -215,6 +215,7 @@ fn upsert(
             modified_at: None,
             inode: None,
             nlink: None,
+            tags: Vec::new(),
         })
         .unwrap();
     writer.flush_blocking().unwrap();

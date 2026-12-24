@@ -150,6 +150,7 @@ pub fn build_synthetic_tree(
                     physical_size: None,
                     modified_at: None,
                     inode: None,
+                    tags: Vec::new(),
                 });
                 next_parents.push(dir_id);
             }
@@ -168,6 +169,7 @@ pub fn build_synthetic_tree(
                     physical_size: Some(file_size),
                     modified_at: Some(1_700_000_000),
                     inode: None,
+                    tags: Vec::new(),
                 });
             }
         }
@@ -190,6 +192,7 @@ pub fn build_synthetic_tree(
                 physical_size: Some(file_size),
                 modified_at: Some(1_700_000_000),
                 inode: None,
+                tags: Vec::new(),
             });
         }
     }
@@ -239,6 +242,7 @@ pub fn build_synthetic_tree_with_symlinks_and_hardlinks(
             physical_size: None,
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         });
         next_id += 1;
 
@@ -254,6 +258,7 @@ pub fn build_synthetic_tree_with_symlinks_and_hardlinks(
             physical_size: Some(file_size),
             modified_at: Some(1_700_000_000),
             inode: Some(shared_inode),
+            tags: Vec::new(),
         });
         next_id += 1;
 
@@ -268,6 +273,7 @@ pub fn build_synthetic_tree_with_symlinks_and_hardlinks(
             physical_size: None,
             modified_at: Some(1_700_000_000),
             inode: Some(shared_inode),
+            tags: Vec::new(),
         });
         next_id += 1;
     }
@@ -297,6 +303,7 @@ pub fn check_recursive_has_symlinks(conn: &Connection) {
                 physical_size: row.get(6)?,
                 modified_at: row.get(7)?,
                 inode: row.get(8)?,
+                tags: Vec::new(),
             })
         })
         .unwrap()
@@ -403,6 +410,7 @@ pub fn check_db_consistency(conn: &Connection) {
                     physical_size: row.get(6)?,
                     modified_at: row.get(7)?,
                     inode: row.get(8)?,
+                    tags: Vec::new(),
                 },
                 row.get::<_, u64>(9)?,
             ))

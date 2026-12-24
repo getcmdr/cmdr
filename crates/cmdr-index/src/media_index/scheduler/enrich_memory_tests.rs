@@ -33,7 +33,7 @@ fn build_folder_heavy_index(path: &std::path::Path) {
     let conn = store.read_conn();
     let mut next_id = ROOT_ID + 1;
     let add_dir = |parent_id: i64, name: &str, id: i64| {
-        IndexStore::insert_entry_v2_with_id(conn, id, parent_id, name, true, false, None, None, None, None)
+        IndexStore::insert_entry_v2_with_id(conn, id, parent_id, name, true, false, None, None, None, None, &[])
             .expect("insert dir");
     };
 
@@ -62,6 +62,7 @@ fn build_folder_heavy_index(path: &std::path::Path) {
         Some(10),
         Some(1),
         None,
+        &[],
     )
     .expect("insert file");
 }

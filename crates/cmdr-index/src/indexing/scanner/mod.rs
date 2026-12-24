@@ -28,6 +28,7 @@ use crate::indexing::deletes;
 use crate::indexing::hold::{HoldKind, VolumeWork};
 use crate::indexing::store::{IndexStore, UnreadableCause, resolve_scan_root};
 use crate::indexing::writer::{AggSource, IndexWriter, WriteMessage};
+use cmdr_fs::entry::TagRef;
 use cmdr_fs::pluralize::{pluralize, pluralize_with};
 
 pub(in crate::indexing) mod boot_tree_mounts;
@@ -102,6 +103,8 @@ mod maps_feed_tests;
 mod non_utf8_names_tests;
 #[cfg(test)]
 mod policy_tests;
+#[cfg(all(test, target_os = "macos"))]
+mod tag_read_bench;
 #[cfg(test)]
 mod test_fixtures;
 #[cfg(test)]
@@ -312,6 +315,8 @@ pub struct CoveredEntry {
     pub physical_size: Option<u64>,
     /// Last-modified time, seconds since the Unix epoch.
     pub modified_at: Option<u64>,
+    /// Its Finder tags, empty for none and on a drive read over a protocol.
+    pub tags: Vec<TagRef>,
 }
 
 /// Where a walk sends the entries it discovers, one crossing per batch.

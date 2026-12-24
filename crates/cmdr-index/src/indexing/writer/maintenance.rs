@@ -307,6 +307,7 @@ mod tests {
                 physical_size: Some(1024),
                 modified_at: None,
                 inode: None,
+                tags: Vec::new(),
             })
             .collect();
         writer.send(WriteMessage::InsertEntriesV2(entries)).unwrap();
@@ -362,6 +363,7 @@ mod tests {
                 physical_size: Some(1024),
                 modified_at: None,
                 inode: None,
+                tags: Vec::new(),
             })
             .collect();
         writer.send(WriteMessage::InsertEntriesV2(entries)).unwrap();

@@ -21,6 +21,7 @@ fn delete_entry_by_id_auto_propagates_delta() {
             physical_size: None,
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
         EntryRow {
             id: 11,
@@ -32,6 +33,7 @@ fn delete_entry_by_id_auto_propagates_delta() {
             physical_size: Some(500),
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
     ];
     writer.send(WriteMessage::InsertEntriesV2(entries)).unwrap();
@@ -86,6 +88,7 @@ fn delete_subtree_by_id_auto_propagates_delta() {
             physical_size: None,
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
         EntryRow {
             id: 11,
@@ -97,6 +100,7 @@ fn delete_subtree_by_id_auto_propagates_delta() {
             physical_size: None,
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
         EntryRow {
             id: 12,
@@ -108,6 +112,7 @@ fn delete_subtree_by_id_auto_propagates_delta() {
             physical_size: Some(300),
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
     ];
     writer.send(WriteMessage::InsertEntriesV2(entries)).unwrap();
@@ -179,6 +184,7 @@ fn upsert_entry_v2_auto_propagates_delta_on_insert() {
         physical_size: None,
         modified_at: None,
         inode: None,
+        tags: Vec::new(),
     }];
     writer.send(WriteMessage::InsertEntriesV2(entries)).unwrap();
     writer.flush_blocking().unwrap();
@@ -212,6 +218,7 @@ fn upsert_entry_v2_auto_propagates_delta_on_insert() {
             modified_at: Some(1700000000),
             inode: None,
             nlink: None,
+            tags: Vec::new(),
         })
         .unwrap();
     writer.flush_blocking().unwrap();
@@ -241,6 +248,7 @@ fn upsert_entry_v2_auto_propagates_delta_on_update() {
         physical_size: None,
         modified_at: None,
         inode: None,
+        tags: Vec::new(),
     }];
     writer.send(WriteMessage::InsertEntriesV2(entries)).unwrap();
     writer.flush_blocking().unwrap();
@@ -274,6 +282,7 @@ fn upsert_entry_v2_auto_propagates_delta_on_update() {
             modified_at: Some(1700000000),
             inode: None,
             nlink: None,
+            tags: Vec::new(),
         })
         .unwrap();
     writer.flush_blocking().unwrap();
@@ -290,6 +299,7 @@ fn upsert_entry_v2_auto_propagates_delta_on_update() {
             modified_at: Some(1700000001),
             inode: None,
             nlink: None,
+            tags: Vec::new(),
         })
         .unwrap();
     writer.flush_blocking().unwrap();
@@ -341,6 +351,7 @@ fn upsert_entry_v2_auto_propagates_dir_count_on_new_dir() {
             modified_at: None,
             inode: None,
             nlink: None,
+            tags: Vec::new(),
         })
         .unwrap();
     writer.flush_blocking().unwrap();

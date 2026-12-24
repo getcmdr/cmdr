@@ -132,6 +132,7 @@ fn a_mutation_inside_the_pending_window_is_counted_once() {
             modified_at: None,
             inode: None,
             nlink: None,
+            tags: Vec::new(),
         })
         .unwrap();
     for index in 2..4 {
@@ -427,6 +428,7 @@ fn a_sliced_drain_with_live_changes_between_the_slices_ends_exact() {
             modified_at: None,
             inode: None,
             nlink: None,
+            tags: Vec::new(),
         },
         WriteMessage::UpsertEntryV2 {
             parent_id: 10,
@@ -438,6 +440,7 @@ fn a_sliced_drain_with_live_changes_between_the_slices_ends_exact() {
             modified_at: None,
             inode: None,
             nlink: None,
+            tags: Vec::new(),
         },
         // A scanned sub moves to another mid while both still owe a roll-up.
         WriteMessage::MoveEntryV2 {

@@ -148,6 +148,7 @@ fn bulk_children(dir_path: &Path, space: &IndexPathSpace, read: scanner::BulkDir
                     s.nlink,
                     is_dir,
                     is_symlink,
+                    entry.tags,
                 );
                 (is_dir, is_symlink, snap)
             }
@@ -157,10 +158,14 @@ fn bulk_children(dir_path: &Path, space: &IndexPathSpace, read: scanner::BulkDir
             // read — the same "the stat is the observation" rule the `read_dir`
             // path follows, so a type that changed between the two can't leave the
             // snapshot and the flags describing different things.
-            None => match lstat_listed(&dir_path.join(&name)) {
+            None => match lstat_listed(&entry.path) {
                 Ok(stat) => {
                     let (is_dir, is_symlink) = (stat.metadata().is_dir(), stat.metadata().is_symlink());
-                    (is_dir, is_symlink, extract_metadata(&stat, is_dir, is_symlink))
+                    (
+                        is_dir,
+                        is_symlink,
+                        extract_metadata(&entry.path, &stat, is_dir, is_symlink),
+                    )
                 }
                 Err(e) => {
                     // Gone between the bulk read and this stat: genuinely absent, so
@@ -212,14 +217,15 @@ pub(super) fn read_fs_children_via_read_dir(dir_path: &Path, space: &IndexPathSp
         if !child_is_indexable(dir_path, &name, space) {
             continue;
         }
-        match lstat_listed(&dir_path.join(&name)) {
+        let child_path = dir_path.join(&name);
+        match lstat_listed(&child_path) {
             Ok(stat) => {
                 let (is_dir, is_symlink) = (stat.metadata().is_dir(), stat.metadata().is_symlink());
                 children.push(FsChild {
                     name,
                     is_dir,
                     is_symlink,
-                    snap: extract_metadata(&stat, is_dir, is_symlink),
+                    snap: extract_metadata(&child_path, &stat, is_dir, is_symlink),
                 });
             }
             Err(e) => {

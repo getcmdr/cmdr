@@ -67,6 +67,7 @@ fn covered(native: &str, is_directory: bool, size: Option<u64>, modified_at: Opt
         logical_size: size,
         physical_size: size,
         modified_at,
+        tags: Vec::new(),
     }
 }
 
