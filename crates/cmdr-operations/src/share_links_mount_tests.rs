@@ -283,13 +283,13 @@ async fn smb_integration_a_link_the_mount_gives_away_is_left_alone() {
                 println!("    target whole: {}", rig.target_is_whole());
             }
             match rig.run_on(what, through, "own.txt").await {
+                Ok(()) if what.ends_with("over") => {
+                    assert_eq!(std::fs::read(at("own.txt")).expect("landed"), b"new", "{name}: {what}");
+                }
                 Ok(()) => {}
                 // Without named streams, macOS calls a folder unwritable that takes files all the same.
                 Err(WriteOperationError::PermissionDenied { .. }) if !given => {}
                 Err(e) => panic!("{name}: {what} through {through}: a real file goes as ever: {e:?}"),
-            }
-            if what.ends_with("over") {
-                assert_eq!(std::fs::read(at("own.txt")).expect("landed"), b"new", "{name}: {what}");
             }
         }
     }
