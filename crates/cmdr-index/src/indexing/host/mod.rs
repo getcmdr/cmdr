@@ -17,7 +17,7 @@
 //! - [`config`](crate::host::config): what the product tells the index to do, settings resolved by the app.
 //! - [`events`](crate::host::events): where the index's typed events go.
 //!
-//! Cmdr answers all five from one place, `apps/desktop/src-tauri/src/index_host.rs`.
+//! Cmdr answers all five from one place, `apps/desktop/src-tauri/src/host_wiring/index.rs`.
 //!
 //! Rationale, including why the runtime is injected rather than crate-owned:
 //! `DETAILS.md`.

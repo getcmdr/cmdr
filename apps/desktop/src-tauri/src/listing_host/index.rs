@@ -7,7 +7,7 @@ use cmdr_fs::volume::VolumeId;
 use cmdr_listing::host::ListingIndex;
 
 /// Answers from `index_host::index()`, resolved per call: this adapter is built
-/// before `index_host::install` runs, and capturing the index then would win
+/// before `host_wiring::index::install` runs, and capturing the index then would win
 /// its slot with an unconfigured one.
 pub(crate) struct AppListingIndex;
 

@@ -6,7 +6,7 @@ must-knows. What each seam asks: `crates/cmdr-listing/src/host/DETAILS.md`; the 
 
 ## The one engine
 
-`install(app)` runs first thing in `lib.rs`'s `setup()`, before `host_wiring::volumes::install` and `index_host::install`, and
+`install(app)` runs first thing in `lib.rs`'s `setup()`, before `host_wiring::volumes::install` and `host_wiring::index::install`, and
 stores the engine in a `OnceLock`. `listings()` hands it out. What it builds:
 
 - `Listings::builder(AppVolumes, TauriListingEvents)` plus `AppListingIndex`, `AppLeases`, `AppLocale`, and
@@ -28,7 +28,7 @@ first read (`test_listings`).
 ## The adapters
 
 Each is a unit struct that resolves the subsystem it answers from per call (never at construction: `install` runs
-before `index_host::install`, and capturing `index()` would win its slot with an unconfigured index).
+before `host_wiring::index::install`, and capturing `index()` would win its slot with an unconfigured index).
 
 - `volumes.rs`, `AppVolumes`: the `VolumeManager`'s `get` / `resolve_to_list` / `resolve_local_only` (the listing's resolve enters a snapshot zip's root, `apps/desktop/src-tauri/src/file_system/volume/DETAILS.md` § "Resolving a path: the three routes"). `unregistered` first
   tries to adopt the mount under the path when it derives exactly that id (a cloud drive mounted into the home folder
