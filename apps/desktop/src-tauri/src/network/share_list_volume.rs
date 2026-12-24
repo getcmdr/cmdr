@@ -509,7 +509,7 @@ impl ServerShares for AppServerShares {
 
     fn server_sources(&self) -> ServerSources {
         let hosts = crate::network::fresh_discovered_hosts();
-        let saved = crate::saved_servers::listing(
+        let saved = crate::network::saved_listing::listing(
             crate::network::manual_servers::all(&self.app),
             crate::network::known_shares::get_all_known_shares(),
             &hosts,

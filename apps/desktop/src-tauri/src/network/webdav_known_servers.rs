@@ -21,6 +21,7 @@
 use std::path::PathBuf;
 use std::sync::{Mutex, OnceLock};
 
+use cmdr_webdav::WebdavConnectionParams;
 use serde::{Deserialize, Serialize};
 
 use super::saved_server_fields::{self, OwnAddress, Relocation};
@@ -118,7 +119,7 @@ impl KnownWebdavServer {
         if !matches!(parsed.scheme(), "http" | "https") {
             return None;
         }
-        let params = cmdr_webdav::WebdavConnectionParams::new(parsed, "", "/");
+        let params = WebdavConnectionParams::new(parsed, "", "/");
         Some((params.host().to_string(), params.port()))
     }
 
@@ -201,6 +202,13 @@ pub fn normalize_url(url: &str) -> String {
 /// way or a server would get two entries and one volume.
 fn same_server(entry: &KnownWebdavServer, url: &str, username: &str) -> bool {
     normalize_url(&entry.url) == normalize_url(url) && entry.username == username
+}
+
+/// Connection params for a saved WebDAV entry, or `None` when its address isn't
+/// an `http`/`https` URL.
+pub(crate) fn webdav_params(url: &str, username: &str, remote_root: &str) -> Option<WebdavConnectionParams> {
+    let parsed = url::Url::parse(url.trim()).ok()?;
+    matches!(parsed.scheme(), "http" | "https").then(|| WebdavConnectionParams::new(parsed, username, remote_root))
 }
 
 /// Loads the store from the app's data dir into memory.

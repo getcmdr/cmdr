@@ -898,7 +898,7 @@ fn the_saved_facts_draft_each_place_and_its_smb_host() {
         pinned: true,
         last_connected_at: None,
         auto_reconnect: None,
-        places: vec![crate::saved_servers::SavedPlace {
+        places: vec![crate::network::saved_listing::SavedPlace {
             volume_id: sftp_id.clone(),
             name: String::new(),
             pinned: true,

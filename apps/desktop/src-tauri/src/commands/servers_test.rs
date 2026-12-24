@@ -1,10 +1,10 @@
 //! The protocol-agnostic server commands: what they map, what they move, and the
-//! calls they refuse. What the listing lists: `saved_servers/listing_test.rs`.
+//! calls they refuse. What the listing lists: `network/saved_listing/listing_test.rs`.
 
 use super::*;
+use crate::network::server_connect_outcome::SftpHostKeyIdentity;
 use crate::network::sftp_volume_wiring::SftpConnection;
 use crate::network::webdav_volume_wiring::WebdavConnection;
-use crate::saved_servers::outcome::SftpHostKeyIdentity;
 use crate::saved_servers::test_fixtures::{find, listing_of as saved_servers_of, sftp_entry, share_row, webdav_entry};
 
 /// A self-signed NAS's first-contact certificate prompt.

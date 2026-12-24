@@ -1,10 +1,16 @@
 //! Every server the user has saved, across every store, as the Servers list reads them.
 
-use super::nfs_places::nfs_servers;
-use super::s3_accounts::s3_accounts;
-use super::smb_hosts::smb_hosts;
-use super::webdav_params;
-use super::wire::{SavedPlace, SavedServer, ServerNameSource, ServerProtocol};
+mod nfs_servers;
+mod s3_accounts;
+pub(crate) mod smb_hosts;
+mod wire;
+
+use nfs_servers::nfs_servers;
+use s3_accounts::s3_accounts;
+use smb_hosts::smb_hosts;
+pub use wire::{SavedPlace, SavedServer, ServerNameSource, ServerProtocol, ServerTarget};
+
+use crate::network::webdav_known_servers::webdav_params;
 use crate::network::{known_shares, manual_servers, sftp_known_servers, webdav_known_servers};
 use cmdr_fs::volume::VolumeId;
 
@@ -125,11 +131,11 @@ fn server_of_only_place(
 /// ❗ Cached state only, like [`listing`].
 pub(crate) fn saved_now<R: tauri::Runtime>(
     app: &tauri::AppHandle<R>,
-) -> (Vec<SavedServer>, Vec<super::smb_hosts::SmbHostGroup>) {
+) -> (Vec<SavedServer>, Vec<smb_hosts::SmbHostGroup>) {
     let manual = manual_servers::all(app);
     let known = known_shares::get_all_known_shares();
     let hosts = crate::network::fresh_discovered_hosts();
-    let smb = super::smb_hosts::smb_host_groups(manual.clone(), known.clone(), &hosts);
+    let smb = smb_hosts::smb_host_groups(manual.clone(), known.clone(), &hosts);
     (listing(manual, known, &hosts), smb)
 }
 

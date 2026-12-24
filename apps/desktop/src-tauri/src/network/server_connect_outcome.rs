@@ -234,3 +234,7 @@ pub(crate) fn outcome_from_nfs(connection: NfsConnection) -> ServerConnectOutcom
         NfsConnection::Cancelled => ServerConnectOutcome::Cancelled,
     }
 }
+
+#[cfg(test)]
+#[path = "server_connect_outcome_test.rs"]
+mod server_connect_outcome_test;

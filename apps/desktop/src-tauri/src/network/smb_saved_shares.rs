@@ -19,9 +19,9 @@ use crate::network::known_shares::{self, AuthOptions, ConnectionMode, KnownNetwo
 use crate::network::one_shot_credentials::SecretOffer;
 use crate::network::os_mount::MountError;
 use crate::network::os_mount_notice::FallbackNotice;
+use crate::network::server_connect_outcome::ServerConnectOutcome;
 use crate::network::smb_in_app_only::WayIn;
 use crate::network::{keychain, smb_upgrade};
-use crate::saved_servers::ServerConnectOutcome;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::VolumeId;
 
