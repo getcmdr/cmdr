@@ -1526,7 +1526,7 @@ pub fn builder() -> Builder<tauri::Wry> {
             OpenErrorReport,
             // The Dock tile menu opens a favorite by id (dock/menu/).
             OpenFavorite,
-            // The organization's managed policy changed while Cmdr runs (managed_policy/cache.rs).
+            // The organization's managed policy changed while Cmdr runs (managed_policy/effects.rs).
             ManagedPolicyChanged,
             // The active theme changed: a new selection, a save, a policy change (themes/).
             crate::themes::CmdrThemeChanged,

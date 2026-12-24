@@ -96,8 +96,7 @@ impl Drop for PolicyOverride {
 /// nothing has yet), and starts the refresh triggers. Call from `setup()` before anything that
 /// might send.
 pub fn init(effects: impl Fn(PolicyApplied) + Send + Sync + 'static) {
-    effects::connect(effects);
-    effects::apply_launch(current());
+    effects::launch(effects);
     #[cfg(any(debug_assertions, feature = "playwright-e2e", test))]
     if let Some(path) = crate::native_text::env_path(OVERRIDE_ENV) {
         // The file stands in for the whole managed layer, so its own watch is the trigger that

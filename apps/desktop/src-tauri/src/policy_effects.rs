@@ -20,15 +20,23 @@ pub(crate) fn for_app<R: Runtime>(app: &AppHandle<R>) -> impl Fn(PolicyApplied) 
 fn apply<R: Runtime>(app: &AppHandle<R>, applied: &PolicyApplied) {
     match applied {
         PolicyApplied::Launch(policy) => crate::security_log::on_policy_applied(None, policy),
+        // ❗ Without the restore: `setup()` starts the socket itself, by the policy in force then and
+        // only once what an agent's request needs is there.
+        PolicyApplied::ChangeBeforeLaunch(change) => stop_and_tell(app, change),
         PolicyApplied::Change(change) => {
-            stop_what_needs_no_app(change);
-            crate::managed_policy::tell_windows(app, &change.new);
-            crate::ai::managed::apply_policy_change(app, &change.old, &change.new);
-            // A pin on `appearance.appColor` or `theme.mode` wins over the theme's own.
-            crate::themes::on_policy_applied(app);
+            stop_and_tell(app, change);
             crate::mcp::restore_after_policy(app, &change.old, &change.new);
         }
     }
+}
+
+/// Everything a change does but bring the socket back.
+fn stop_and_tell<R: Runtime>(app: &AppHandle<R>, change: &PolicyChange) {
+    stop_what_needs_no_app(change);
+    crate::managed_policy::tell_windows(app, &change.new);
+    crate::ai::managed::apply_policy_change(app, &change.old, &change.new);
+    // A pin on `appearance.appColor` or `theme.mode` wins over the theme's own.
+    crate::themes::on_policy_applied(app);
 }
 
 /// The first part of a change: the security log's entry, SMB encryption, and the agent socket.
@@ -63,5 +71,46 @@ mod tests {
                 keys_after: vec![DISABLE_UPDATES.to_string()],
             }]
         );
+    }
+
+    /// What a policy can forbid starts only after `managed_policy::init` in `setup()`, so a change
+    /// noticed before it finds nothing to stop, and everything that starts later reads the policy
+    /// itself. Reads the source: it can't see a call moved into another file.
+    #[test]
+    fn nothing_a_policy_can_forbid_starts_before_the_policy_is_in_force() {
+        let code: String = include_str!("lib.rs")
+            .lines()
+            .filter(|line| !line.trim_start().starts_with("//"))
+            .collect::<Vec<_>>()
+            .join("\n");
+        let place = |call: &str| {
+            code.find(call)
+                .unwrap_or_else(|| panic!("`lib.rs` no longer calls `{call}`"))
+        };
+        let policy = place("managed_policy::init(policy_effects::for_app(app.handle()))");
+
+        assert!(place("security_log::init(") < policy, "a launch entry needs its log");
+        for start in [
+            // Reports.
+            "crash_reporter::init(",
+            "error_reporter::auto_dispatcher::set_app_handle(",
+            "error_reporter::auto_dispatcher::set_enabled(",
+            // SMB sessions.
+            "file_system::init_volume_manager(",
+            "network::smb_encryption::init(",
+            "network::mdns_discovery::install(",
+            "file_system::upgrade_existing_smb_mounts()",
+            // Usage stats.
+            "analytics::init(",
+            "analytics::start()",
+            // Updates, agents, and AI.
+            "updater::handoff::sweep_at_launch()",
+            "mcp::start_mcp_server_background(",
+            "ai::manager::init(",
+            "agent::start(",
+        ] {
+            assert!(policy < place(start), "`{start}` starts before the policy is in force");
+        }
+        assert!(place("network::smb_encryption::init(") < place("file_system::upgrade_existing_smb_mounts()"));
     }
 }
