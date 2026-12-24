@@ -265,7 +265,7 @@ may allocate, drives it, and maps its errors.
   (`rar4_big_member_test.rs::closing_a_read_stops_a_member_that_unpacks_to_nothing`,
   `::the_consumer_is_asked_all_through_a_members_last_bytes`). A consumer has to let go for that: one that waits for the
   next chunk without looking for a stop waits as long as the archive likes, so the copy engine and the previews race the
-  wait (`cmdr-operations`' `transfer/volume/stoppable_read.rs`, the app's `file_viewer/materialize_stream.rs`).
+  wait (`cmdr-operations`' `transfer/volume/stoppable_extract.rs`, the app's `file_viewer/materialize_stream.rs`).
 - **Errors**: compcol's `Unsupported` → `Unsupported`; every other named variant and the `#[non_exhaustive]` `_` arm →
   `Corrupt`. A damaged byte fails `Corrupt` whether the decoder or the checksum catches it, and a late one (many chunks
   out) lands no partial file: the copy engine stages every write (`cmdr-operations`'

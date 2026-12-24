@@ -271,7 +271,10 @@ pull can report progress to that window and stop when it closes. `pending_open.r
 - **The pull stops between chunks.** `stream_to_file` records bytes after each chunk (`record_pull`) and returns the
   abandon's error at the next boundary. Returning drops the stream, which stops a network producer
   (`ChannelReadStream`), and `pull_to_temp` removes the temp subdir. ❌ Never race `next_chunk` against a cancel:
-  dropping an in-flight MTP window read wedges the phone. A close costs at most the chunk already on the wire: 64 KiB
+  dropping an in-flight MTP window read wedges the phone. **A file inside an archive is the exception**
+  (`materialize_stream.rs::unless_stopped`, also `inspect_file`'s): a crafted archive's decoder can work for hours
+  without a chunk, and it runs on a thread of its own that stops once nobody listens, whatever drive the archive is on.
+  A stop is looked for every 200 ms there. A close costs at most the chunk already on the wire: 64 KiB
   on ADB, 255 KiB on SFTP, 8 MiB on MTP. Pinned by
   `materialize_test::closing_the_window_mid_pull_stops_reading_and_leaves_no_temp`, whose counting slow volume proves
   the reads stop and the stream drops, not just that the temp goes.

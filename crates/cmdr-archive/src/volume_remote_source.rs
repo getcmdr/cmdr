@@ -262,7 +262,13 @@ impl RemoteReads {
         state.window = Vec::new();
         state.last_fetch = 0;
         if let Handle::Held(reader) = std::mem::take(&mut state.handle) {
-            close_quietly(reader, &self.path).await;
+            // On the runtime, so a stream dropped as it waits here (its cancel) ❌ never
+            // cuts the backend's close short. A panic in it was reported by its hook.
+            let path = self.path.clone();
+            let _ = self
+                .runtime
+                .spawn(async move { close_quietly(reader, &path).await })
+                .await;
         }
     }
 }

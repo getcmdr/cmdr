@@ -66,6 +66,7 @@ mod server_side_copy;
 mod source_ledger;
 mod source_reads;
 mod source_sweep;
+mod stoppable_extract;
 mod strategy;
 mod stream_pipe;
 mod top_level_conflict;
