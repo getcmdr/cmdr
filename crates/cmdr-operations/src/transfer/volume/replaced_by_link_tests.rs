@@ -237,7 +237,9 @@ async fn each_server_is_asked_what_it_can_say() {
         write_file(root, "elsewhere.jpg", b"elsewhere");
         mkdir(root, "laptop/Album");
         let link = root.join("laptop/Album").join(name);
-        cmdr_fs::testing::symlink(root.join(target), &link).unwrap();
+        // Relative, as a server's own links read on every host.
+        let up: PathBuf = ["..", ".."].into_iter().chain(target.split('/')).collect();
+        cmdr_fs::testing::symlink(up, &link).unwrap();
         let volume: Arc<dyn Volume> = Arc::new(Server { inner, says });
         let source = crate::testing::under_root(&*volume, "laptop/Album");
         let into = crate::testing::under_root(&*volume, "backup");
