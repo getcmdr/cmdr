@@ -660,15 +660,15 @@ fn an_nfc_exclusion_hides_an_nfd_stored_path() {
         "premise: the two forms differ byte for byte"
     );
     let dir = tempfile::tempdir().expect("temp dir");
-    let db_path = media_db_path(dir.path(), "excluded-nfc");
+    let db_path = media_db_path(dir.path(), &test_volume_id("excluded-nfc"));
     MediaStore::open(&db_path).expect("open store");
-    let writer = MediaWriter::spawn(&db_path, "excluded-nfc").expect("writer");
+    let writer = MediaWriter::spawn(&db_path, &test_volume_id("excluded-nfc")).expect("writer");
     seed_facts(&writer, &nfd_path, "passport number X1234567", vec![]);
     writer.flush_blocking().expect("flush");
     crate::media_index::store::seed_mount_root(&db_path, "/");
     let _exclusions = exclude(&[&nfc_folder]);
 
-    let hits = MediaIndex::open(dir.path(), "excluded-nfc")
+    let hits = MediaIndex::open(dir.path(), &test_volume_id("excluded-nfc"))
         .search_ocr("passport", 10)
         .expect("search");
     writer.shutdown();

@@ -497,7 +497,7 @@ mod real_journal {
     #[test]
     #[ignore = "real fseventsd deliveries; runs in the opt-in macOS disk-image lane"]
     fn off_and_on_during_a_rescan_ends_with_a_drive_fsevents_keeps_current() {
-        let drive = ColdDrive::watched_for_real("cover-off-on-real-journal-test");
+        let drive = ColdDrive::watched_for_real(test_volume_id("cover-off-on-real-journal-test"));
         std::fs::create_dir_all(drive.tree.path().join("scope")).expect("dirs");
         std::fs::write(drive.tree.path().join("scope/doomed.txt"), "x").expect("file");
         let drive = indexed(drive);
@@ -507,14 +507,14 @@ mod real_journal {
 
         turn_off(&drive);
         turn_on(&drive);
-        assert_eq!(state::get_freshness(drive.volume_id), Some(Freshness::Stale));
+        assert_eq!(state::get_freshness(&drive.volume_id), Some(Freshness::Stale));
         // Changes nobody watches: the waiting drive has no stream yet.
         std::fs::remove_file(drive.tree.path().join("scope/doomed.txt")).expect("delete");
         std::fs::write(drive.tree.path().join("scope/while-waiting.txt"), "x").expect("file");
 
         gate.release();
         cmdr_fs::testing::wait_until(PATIENCE, "the drive to get its walk and finish it", || {
-            drive.scans_started() == scans + 1 && state::get_freshness(drive.volume_id) == Some(Freshness::Fresh)
+            drive.scans_started() == scans + 1 && state::get_freshness(&drive.volume_id) == Some(Freshness::Fresh)
         });
         assert!(drive.is_indexed(&drive.path("scope/while-waiting.txt")));
         assert!(

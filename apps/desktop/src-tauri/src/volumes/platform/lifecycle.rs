@@ -8,6 +8,7 @@
 //! "A renamed drive".
 
 use cmdr_fs::log_private::LogPrivate;
+use cmdr_fs::volume::VolumeId;
 use log::{debug, error};
 use std::sync::OnceLock;
 use tauri::AppHandle;
@@ -110,7 +111,7 @@ pub(crate) fn handle_volume_unmounted(volume_path: &str) {
             // `WillUnmount` handler); by here the unmount has already happened.
             // SMB/MTP tear their indexes down through their own paths, so this acts
             // only for a `LocalExternal`.
-            stop_local_external_index_off_main(id.to_string());
+            stop_local_external_index_off_main(id.clone());
             // The frontend retires a slow-connection notice about this share now, so
             // its server's next genuine fallback has to be news again.
             crate::network::os_mount_notice::forget_unmounted_volume(id.as_str());
@@ -129,7 +130,7 @@ pub(crate) fn handle_volume_unmounted(volume_path: &str) {
             // survivor, the same as after a rename. Off this main-thread observer: the
             // restart drains.
             #[cfg(target_os = "macos")]
-            std::thread::spawn(move || follow_with_the_index(id.as_str()));
+            std::thread::spawn(move || follow_with_the_index(&id));
             // On Windows the one promotion is a mapped drive's UNC alias taking over its
             // letter's root, a share whose index never read through that root.
             #[cfg(target_os = "windows")]
@@ -197,7 +198,7 @@ pub(crate) fn handle_volume_will_unmount(volume_path: &str) {
             .to_native()
             .is_ok_and(|root| root == crate::volumes::os_mount_path(volume_path))
     {
-        stop_local_external_index_off_main(id.into_unswept());
+        stop_local_external_index_off_main(id);
     }
 }
 
@@ -223,14 +224,14 @@ const INDEX_RELEASE_WAIT: std::time::Duration = std::time::Duration::from_secs(1
 /// `stop_indexing`'s drain can take a few seconds, so the observer callers wrap this
 /// via [`stop_local_external_index_off_main`]; tests call it directly for a
 /// deterministic result.
-fn stop_local_external_index(volume_id: &str) -> cmdr_index::RemovableStop {
+fn stop_local_external_index(volume_id: &VolumeId) -> cmdr_index::RemovableStop {
     use crate::file_system::volume::drive_release::{self, VolumeRelease};
     use cmdr_index::RemovableStop;
 
     let release = drive_release::gate().release(
         &[volume_id.to_string()],
         std::time::Instant::now() + INDEX_RELEASE_WAIT,
-        |id| crate::index_host::index().stop_removable_volume(id, INDEX_RELEASE_WAIT),
+        |id| crate::index_host::index().stop_removable_volume(&VolumeId::from_wire(id), INDEX_RELEASE_WAIT),
         |late| {
             debug!(
                 "The index for {} answered its unmount stop late: {:?}",
@@ -238,7 +239,7 @@ fn stop_local_external_index(volume_id: &str) -> cmdr_index::RemovableStop {
             )
         },
     );
-    match release.outcome(volume_id) {
+    match release.outcome(volume_id.as_str()) {
         Some(VolumeRelease::Released { .. }) => RemovableStop::Released,
         Some(VolumeRelease::StillReleasing) => RemovableStop::StillReleasing,
         Some(VolumeRelease::NothingToStop) | None => RemovableStop::NothingToStop,
@@ -252,7 +253,7 @@ fn stop_local_external_index(volume_id: &str) -> cmdr_index::RemovableStop {
 /// Neither hook can refuse anything, so the answer goes to the log. A drive that
 /// unmounts while its index is still letting go of it is the shape the FSKit wedge
 /// needs, so that one is a `warn`: it's the line to find after a hung unmount.
-fn stop_local_external_index_off_main(volume_id: String) {
+fn stop_local_external_index_off_main(volume_id: VolumeId) {
     // With the DiskArbitration approver installed, a drive that went away is stopped by the cause
     // machine that also knows WHY it went (`unmount_approver/causes.rs`), so this hook would only
     // race it to the same stop and log half the story. It stays the whole cleanup on a Mac where the
@@ -379,7 +380,7 @@ pub(crate) fn handle_volume_renamed(old_path: &str, new_path: &str) {
                 new_landing: new_path.to_string(),
                 kind: RootChangeKind::Moved,
             });
-            follow_with_the_index(id.as_str());
+            follow_with_the_index(&id);
         }
         RootMove::SiblingMoved { id } => debug!(
             "{old_path} renamed; volume {id} still serves from its active root",
@@ -400,10 +401,10 @@ pub(crate) fn handle_volume_renamed(old_path: &str, new_path: &str) {
 #[cfg(target_os = "macos")]
 /// Restart a renamed drive's index at its new root, through the drive-release gate: an eject
 /// landing beside the rename must not find a watcher this restart stood up behind its stop.
-fn follow_with_the_index(volume_id: &str) {
+fn follow_with_the_index(volume_id: &VolumeId) {
     use crate::file_system::volume::drive_release::{self, Gated, StartKind};
 
-    let gated = drive_release::gate().start_blocking(volume_id, StartKind::DriveRenamed, || {
+    let gated = drive_release::gate().start_blocking(volume_id.as_str(), StartKind::DriveRenamed, || {
         crate::index_host::index().follow_volume_move(volume_id)
     });
     match gated {
@@ -418,6 +419,7 @@ fn follow_with_the_index(volume_id: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use cmdr_fs::testing::test_volume_id;
 
     #[test]
     fn payload_serializes_with_camel_case_key() {
@@ -509,13 +511,13 @@ mod tests {
         manager.unregister(volume_id);
 
         manager.register(
-            &cmdr_fs::testing::test_volume_id(volume_id),
+            &test_volume_id(volume_id),
             Arc::new(LocalVolume::local_folder("share", first, crate::volume_host::host())),
         );
         // The second mount event: the incumbent keeps the ID, the new root is
         // recorded as a fallback.
         manager.register_if_absent(
-            &cmdr_fs::testing::test_volume_id(volume_id),
+            &test_volume_id(volume_id),
             Arc::new(LocalVolume::local_folder("share", second, crate::volume_host::host())),
         );
 
@@ -562,16 +564,16 @@ mod tests {
         // index so its dangling FSEvents watcher + SQLite handles are released.
         // Pre-fix this would have passed wrongly: the unmount path never touched
         // indexing, so the instance survived (a leaked watcher/handles on a gone volume).
-        let vid = "volumes-cmdr-test-unmount-cleanup";
-        let _tmp = reserve_initializing_index_for_test(vid, IndexVolumeKind::LocalExternal);
-        assert!(is_index_active(vid), "precondition: the index is active");
+        let vid = test_volume_id("volumes-cmdr-test-unmount-cleanup");
+        let _tmp = reserve_initializing_index_for_test(&vid, IndexVolumeKind::LocalExternal);
+        assert!(is_index_active(&vid), "precondition: the index is active");
 
         assert_eq!(
-            stop_local_external_index(vid),
+            stop_local_external_index(&vid),
             cmdr_index::RemovableStop::Released,
             "a registered LocalExternal index must be stopped on unmount"
         );
-        assert!(!is_index_active(vid), "the instance must be removed after the stop");
+        assert!(!is_index_active(&vid), "the instance must be removed after the stop");
     }
 
     #[test]
@@ -581,18 +583,18 @@ mod tests {
 
         // SMB/MTP indexes tear down through their own disconnect paths; the local
         // unmount cleanup must never stop one (it would fight that teardown).
-        let vid = "volumes-cmdr-test-unmount-smb-like";
-        let _tmp = reserve_initializing_index_for_test(vid, IndexVolumeKind::Smb);
-        assert!(is_index_active(vid), "precondition: the SMB index is active");
+        let vid = test_volume_id("volumes-cmdr-test-unmount-smb-like");
+        let _tmp = reserve_initializing_index_for_test(&vid, IndexVolumeKind::Smb);
+        assert!(is_index_active(&vid), "precondition: the SMB index is active");
 
         assert_eq!(
-            stop_local_external_index(vid),
+            stop_local_external_index(&vid),
             cmdr_index::RemovableStop::NothingToStop,
             "the local-external unmount cleanup must not stop an SMB index"
         );
-        assert!(is_index_active(vid), "the SMB instance must be left intact");
+        assert!(is_index_active(&vid), "the SMB instance must be left intact");
 
         // Cleanup so the shared registry doesn't carry this test's instance.
-        let _ = crate::index_host::index().forget_volume(vid);
+        let _ = crate::index_host::index().forget_volume(&vid);
     }
 }
