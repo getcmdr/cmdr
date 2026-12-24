@@ -8,7 +8,7 @@
 //! `DETAILS.md` § "Finder tags".
 
 use std::borrow::Cow;
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use cmdr_fs::entry::{FileEntry, TagRef};
@@ -38,14 +38,12 @@ pub(crate) fn carry_tags(known: &[FileEntry], reread: &mut [FileEntry]) {
 }
 
 impl CachedListing {
-    /// Queues the rows of a re-read about to replace this listing's. Under a running sweep,
-    /// which reads the rows it started with, only the new ones.
+    /// Queues the rows of a re-read about to replace this listing's. All of them, under a running
+    /// sweep too: a row it already read may be another file under the same name by now.
     pub(crate) fn queue_reread_tags(&mut self, reread: &[FileEntry]) {
-        let sweeping = match self.tag_sweep.state {
-            TagsState::NotWanted => return,
-            TagsState::Sweeping { .. } => true,
-            TagsState::Settled => false,
-        };
+        if self.tag_sweep.state == TagsState::NotWanted {
+            return;
+        }
         let (new, held): (Vec<String>, Vec<String>) = {
             let known: HashSet<Cow<'_, str>> = self.entries().iter().map(|row| row.path.wire()).collect();
             reread
@@ -55,7 +53,7 @@ impl CachedListing {
         };
         let queue = &mut self.tag_sweep.rows;
         queue.changed.extend(new);
-        queue.reread = if sweeping { VecDeque::new() } else { held.into() };
+        queue.reread = held.into();
     }
 
     /// Queues one row a patch added or changed.
@@ -68,12 +66,13 @@ impl CachedListing {
 
 impl Inner {
     /// Starts the task that reads `listing_id`'s queued rows, unless one is on them. ❗ Call it
-    /// with no lock held, after whatever queued.
+    /// with no lock held, after whatever queued. A running sweep comes first and calls this as it
+    /// ends: its answer to a read that started earlier must not land on top of a queued row's.
     pub(crate) fn read_queued_tags(self: &Arc<Self>, listing_id: &ListingId) {
         // The shared lock first: with no pane wanting tags, a patch stops here.
         let is_due = self.cache.read_ignore_poison().get(listing_id).is_some_and(|listing| {
             let queue = &listing.tag_sweep.rows;
-            !queue.is_draining && !queue.is_empty()
+            listing.tag_sweep.state == TagsState::Settled && !queue.is_draining && !queue.is_empty()
         });
         if !is_due {
             return;
@@ -113,12 +112,13 @@ impl Inner {
         });
     }
 
-    /// The next chunk to read, or `None` once the queue is empty, which ends the task in the
-    /// same lock: a row queued after it starts another.
+    /// The next chunk to read, or `None` once the queue is empty or a new sweep started, which ends
+    /// the task in the same lock: a row queued after it, or the sweep's end, starts another.
     fn next_queued_tags(&self, listing_id: &ListingId) -> Option<Vec<String>> {
         let mut cache = self.write_cache();
         let (listing, _publish) = cache.get_mut(listing_id)?;
-        let chunk = listing.tag_sweep.rows.next_chunk(TAG_CHUNK);
+        let is_due = listing.tag_sweep.state == TagsState::Settled;
+        let chunk = is_due.then(|| listing.tag_sweep.rows.next_chunk(TAG_CHUNK)).flatten();
         listing.tag_sweep.rows.is_draining = chunk.is_some();
         chunk
     }

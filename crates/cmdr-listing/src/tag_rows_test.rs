@@ -213,3 +213,34 @@ fn a_re_read_row_that_brought_its_own_tags_keeps_them() {
     assert_eq!(reread[1].tags, red());
     assert!(reread[2].tags.is_empty());
 }
+
+/// The sweep reads each row once, so a row it has read can still be another file by the time it's done.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_file_replaced_during_the_sweep_loses_the_old_ones_tags() {
+    let tags = FakeTags::gated();
+    tags.tag("/00000", &[("Red", 6)]);
+    let engine = TestEngine::builder().tags(Arc::clone(&tags) as _).build();
+    let entries = (0..TAG_CHUNK * 2).map(|i| row(&format!("{i:05}"))).collect();
+    engine
+        .volumes
+        .register("vol", Arc::new(InMemoryVolume::with_entries("Test Volume", entries)));
+    let id = unique_listing_id("tag-rows-replaced");
+    let listing = TestListingGuard::adopt(&engine, id.clone());
+    super::testing::read_to_end(&engine, &request(&id, "vol", "/"))
+        .await
+        .expect("read");
+    engine.set_wants(&id, WANT_TAGS).expect("cached");
+    tags.release(1);
+    reads_as(&listing, "00000", &["Red"]).await;
+
+    // Another file takes the name, with no tag, and the folder is read again before the sweep is done.
+    tags.tag("/00000", &[]);
+    assert_eq!(engine.refresh(&id).await, RefreshOutcome::Landed);
+    tags.release(20);
+
+    reads_as(&listing, "00000", &[]).await;
+    wait_until_async(Duration::from_secs(5), "the sweep settles", || {
+        state(&listing) == TagsState::Settled
+    })
+    .await;
+}
