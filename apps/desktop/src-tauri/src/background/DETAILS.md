@@ -16,9 +16,10 @@ recommendation comment on #1991 (David, 2026-12-19). Measured basis: `docs/notes
    `main` from `run_on_main_thread`, off the close event's own stack.
 5. `Destroyed` on `main` reaches `on_main_destroyed`, which, only while `WINDOWLESS`, ends every pane listing
    (`Listings::end_all`, reads in flight cancelled first), forgets the frontend in `SoftDialogTracker` (open dialogs and
-   the registered latch, so a question answers `noWindow` at once), clears the archive-password prompt, drops open
-   questions (`tools::ask::window_reloaded`), re-parks reveals, stops live searches and "Tell me about this" cards,
-   reports the window hidden (`main_window_visibility`), and takes Cmdr out of the Dock. The services stay.
+   the registered latch, so a question answers `noWindow` at once), clears the archive-password prompt, runs the
+   `forget_window` that `app_lifecycle` passes in (drops open questions, re-parks reveals, stops live searches), stops
+   "Tell me about this" cards, reports the window hidden (`main_window_visibility`), and takes Cmdr out of the Dock. The
+   services stay. `../app_lifecycle_test.rs` holds the order and the thread.
 6. Tauri then raises `ExitRequested { code: None }` (no windows left); `keeps_process` refuses it.
 
 ## Coming back

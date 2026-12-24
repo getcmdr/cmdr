@@ -10,6 +10,8 @@
 //! reach the same gate, and either can be held while work is in flight. See
 //! `quit/CLAUDE.md`.
 
+mod platform;
+
 use tauri::{AppHandle, Manager, Window, Wry};
 
 use crate::downloads;
@@ -133,6 +135,14 @@ pub fn on_window_event(window: &Window, event: &tauri::WindowEvent) {
     }
 }
 
+/// This module's part of a background close: what the window held in the modules `background`
+/// doesn't know. `background::on_main_destroyed` runs it at its place in the order.
+fn forget_window<R: tauri::Runtime>(app: &AppHandle<R>) {
+    crate::tools::ask::window_reloaded(app);
+    platform::forget_parked_reveals();
+    search::cancel_all_live_runs();
+}
+
 /// What goes with a destroyed window. ❗ The order and the thread are fixed: everything runs on the
 /// event loop's thread, each step over before the next (`app_lifecycle_test.rs`).
 fn on_window_destroyed<R: tauri::Runtime>(app: &AppHandle<R>, label: &str) {
@@ -142,7 +152,7 @@ fn on_window_destroyed<R: tauri::Runtime>(app: &AppHandle<R>, label: &str) {
     // The main window destroyed: a background close keeps every service and lets go of what the
     // window held; any other destroy is a quit, which stops the services too.
     if label == "main" {
-        if !background::on_main_destroyed(app) {
+        if !background::on_main_destroyed(app, forget_window) {
             stop_background_services();
         }
         // The Synchronize folders dialog lives in the main window; its sessions go with it.

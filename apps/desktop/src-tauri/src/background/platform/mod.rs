@@ -29,14 +29,10 @@ fn _signatures() {
     let _: fn() -> bool = launched_as_login_item;
     let _: fn(&AppHandle<Wry>, &RunEvent) = on_run_event;
     let _: fn() -> TrayStyle = tray_style;
-    let _: fn() = forget_parked_reveals;
 }
 
 /// Back in the Dock before a rebuilt window appears, so it opens as a regular app's window.
 pub(crate) use imp::enter_dock;
-/// Re-park reveals ("Show in Cmdr" from another app) until a rebuilt window drains them, where
-/// the OS delivers reveals at all.
-pub(crate) use imp::forget_parked_reveals;
 /// Whether the OS started this launch as a login item. Off macOS the login entry passes
 /// `--background` instead, so this answers `false`.
 pub(crate) use imp::launched_as_login_item;
