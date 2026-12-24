@@ -175,6 +175,14 @@ fn link_on_mount_message(link: &str, share: &str, why: LinkDoubt) -> String {
     )
 }
 
+/// A link no connection of Cmdr's can act on.
+fn link_acts_on_target_message(link: &str) -> String {
+    format!(
+        "{link} is a link that only the server itself can change: anything Cmdr did to it would reach the file or folder \
+         it leads to, so Cmdr left both alone. Ask the user to change or remove the link on the server itself."
+    )
+}
+
 impl WireRefusal for TransferRefusal {
     fn message(&self) -> String {
         match self {
@@ -196,6 +204,9 @@ impl WireRefusal for TransferRefusal {
             Self::ChangedWhileAsking => "This changed since the question that should have come first (a volume came online), and nobody agreed to what it is now, so nothing happened. Try again.".into(),
             Self::EngineRefused { error } if let WriteOperationError::LinkOnMount { path, share, why, .. } = &**error => {
                 link_on_mount_message(path, share, *why)
+            }
+            Self::EngineRefused { error } if let WriteOperationError::LinkActsOnTarget { path } = &**error => {
+                link_acts_on_target_message(path)
             }
             Self::EngineRefused { error } => hidden_links_message(error)
                 .unwrap_or_else(|| "Cmdr's engine refused to start it, so nothing happened. `error` says why.".into()),

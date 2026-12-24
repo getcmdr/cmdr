@@ -485,6 +485,11 @@ const perVariant: Record<WriteOperationError['type'], TransferErrorFixture> = {
       why: 'switchedOffForShare',
     },
   },
+  // A delete that met a link over the direct connection, on a server that acts through links.
+  link_acts_on_target: {
+    operationType: 'delete',
+    error: { type: 'link_acts_on_target', path: '/Volumes/Photos/album/cover.jpg' },
+  },
   // A delete that met a link back up its own path, on a share nobody can ask.
   link_leads_back: {
     operationType: 'delete',

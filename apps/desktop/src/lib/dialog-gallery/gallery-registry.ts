@@ -441,6 +441,7 @@ export const DIALOG_GALLERY_ENTRIES: DialogGalleryEntry[] = [
       { id: 'folders_may_be_links-old-server', label: 'Links nobody can see (old server)' },
       { id: 'folders_may_be_links-same-folder', label: 'Two folders that are one (the server can’t say which)' },
       { id: 'folders_may_be_links-sign-in', label: 'Links nobody can see (sign-in needed)' },
+      { id: 'link_acts_on_target', label: 'Link only the server itself can change' },
       { id: 'link_on_mount', label: 'Link on a share left alone (direct connection off)' },
       { id: 'link_leads_back', label: 'Link on a share leads back up' },
       { id: 'home_folder', label: 'Delete of the home folder' },

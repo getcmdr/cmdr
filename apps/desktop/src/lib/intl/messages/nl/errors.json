@@ -1433,6 +1433,14 @@
   "@errors.write.linkOnMount.suggestion": {
     "sourceHash": "42e5e53"
   },
+  "errors.write.linkActsOnTarget.message": "‘{name}’ is een koppeling die alleen de server zelf kan wijzigen. Alles wat Cmdr ermee doet, zou terechtkomen bij het bestand of de map waar die naartoe leidt, dus Cmdr heeft beide met rust gelaten.",
+  "@errors.write.linkActsOnTarget.message": {
+    "sourceHash": "325cc91"
+  },
+  "errors.write.linkActsOnTarget.suggestion": "Wijzig of verwijder de koppeling op de server zelf en probeer het daarna opnieuw.",
+  "@errors.write.linkActsOnTarget.suggestion": {
+    "sourceHash": "3f6ec97"
+  },
   "errors.write.linkLeadsBack.title": "Een koppeling hier leidt terug naar haar eigen map",
   "@errors.write.linkLeadsBack.title": {
     "sourceHash": "6ef8e7c"
@@ -2868,6 +2876,10 @@
   "errors.volume.linkTargetUnreachable": "Dit pad leidt via een link naar een andere server, en Cmdr kan die server nu niet bereiken.",
   "@errors.volume.linkTargetUnreachable": {
     "sourceHash": "27e854a"
+  },
+  "errors.volume.linkActsOnTarget": "Dit is een koppeling die alleen de server zelf kan wijzigen, dus Cmdr heeft die en het onderdeel waar die naartoe leidt met rust gelaten.",
+  "@errors.volume.linkActsOnTarget": {
+    "sourceHash": "9bafe4e"
   },
   "errors.volume.deviceSessionReset": "Het apparaat heeft zijn verbinding opnieuw gestart. Geef het een paar seconden en probeer het opnieuw.",
   "@errors.volume.deviceSessionReset": {

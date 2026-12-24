@@ -267,6 +267,7 @@ impl WriteOperationError {
             | Self::FoldersMayBeLinks { .. }
             | Self::LinkLeadsBack { .. }
             | Self::LinkOnMount { .. }
+            | Self::LinkActsOnTarget { .. }
             | Self::HomeFolder { .. }
             | Self::ArchiveEntryNameRefused { .. }
             | Self::ArchiveEntryNamesCollide { .. }

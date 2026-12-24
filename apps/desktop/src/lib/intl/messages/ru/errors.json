@@ -1433,6 +1433,14 @@
   "@errors.write.linkOnMount.suggestion": {
     "sourceHash": "42e5e53"
   },
+  "errors.write.linkActsOnTarget.message": "«{name}» — это ссылка, которую может изменить только сам сервер. Любое действие Cmdr с ней коснулось бы файла или папки, к которым она ведет, поэтому Cmdr не тронул ни ссылку, ни их.",
+  "@errors.write.linkActsOnTarget.message": {
+    "sourceHash": "325cc91"
+  },
+  "errors.write.linkActsOnTarget.suggestion": "Измените или удалите ссылку на самом сервере, а затем попробуйте снова.",
+  "@errors.write.linkActsOnTarget.suggestion": {
+    "sourceHash": "3f6ec97"
+  },
   "errors.write.linkLeadsBack.title": "Ссылка здесь ведет назад в свою же папку",
   "@errors.write.linkLeadsBack.title": {
     "sourceHash": "6ef8e7c"
@@ -2868,6 +2876,10 @@
   "errors.volume.linkTargetUnreachable": "Этот путь ведет через ссылку на другой сервер, а Cmdr сейчас не удается связаться с этим сервером.",
   "@errors.volume.linkTargetUnreachable": {
     "sourceHash": "27e854a"
+  },
+  "errors.volume.linkActsOnTarget": "Это ссылка, которую может изменить только сам сервер, поэтому Cmdr не тронул ни ее, ни объект, к которому она ведет.",
+  "@errors.volume.linkActsOnTarget": {
+    "sourceHash": "9bafe4e"
   },
   "errors.volume.deviceSessionReset": "Устройство перезапустило соединение. Подождите несколько секунд и повторите попытку.",
   "@errors.volume.deviceSessionReset": {

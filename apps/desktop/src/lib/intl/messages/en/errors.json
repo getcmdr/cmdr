@@ -2158,6 +2158,23 @@
     "screenshot": "error-message-example.png",
     "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
   },
+  "errors.write.linkActsOnTarget.message": "“{name}” is a link that only the server itself can change. Anything Cmdr does to it would reach the file or folder it leads to, so Cmdr left both alone.",
+  "@errors.write.linkActsOnTarget.message": {
+    "description": "Body of the dialog titled \"Cmdr left a link alone\" (errors.write.linkOnMount.title), when Cmdr is already connected to the share directly, and the server still passes every change to a link on to what the link leads to. \"Both\" is the link and the file or folder it leads to. Shown after a delete, move, copy, or rename. \"Link\" is a symbolic link; use the word your language uses for it elsewhere in Cmdr. Plain text.",
+    "placeholders": {
+      "name": {
+        "description": "The name of the link, for example report.pdf. Do not translate or reformat it."
+      }
+    },
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "errors.write.linkActsOnTarget.suggestion": "Change or remove the link on the server itself, then try again.",
+  "@errors.write.linkActsOnTarget.suggestion": {
+    "description": "Second line of the same dialog: the way out. The person does this outside Cmdr, on the server, and a \"Retry\" button stands below. Plain text.",
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
   "errors.write.linkLeadsBack.title": "A link here leads back to its own folder",
   "@errors.write.linkLeadsBack.title": {
     "description": "Title of the dialog shown when a folder on a network share can't be deleted because a link inside it leads back up to a folder it's in. \"Link\" is a symbolic link; use the word your language uses for it elsewhere in Cmdr. Plain text, no period.",
@@ -4622,6 +4639,12 @@
   "errors.volume.linkTargetUnreachable": "This path leads through a link to another server, and Cmdr can’t reach that server right now.",
   "@errors.volume.linkTargetUnreachable": {
     "description": "Shown when a rename, new folder, or new file targets something behind a DFS link: a folder in a Windows-style network share that really lives on a different server, which is out of reach right now. The share itself is fine. Inline one-line message under the name field in Cmdr's Rename / New folder / New file flow, or in a brief toast. Plain text, one sentence, no markdown. Cmdr never uses the words \"error\" or \"failed\" in messages people read.",
+    "screenshot": "mkdir-confirmation-too-long.png",
+    "screenshotNote": "This one is NOT the error panel. Your string is the single red line under the name field in the Rename / New folder / New file box, exactly where the validation message sits in this screenshot (which shows a DIFFERENT message). One sentence, plain text, no markdown, and it has to fit a narrow dialog."
+  },
+  "errors.volume.linkActsOnTarget": "This is a link that only the server itself can change, so Cmdr left it and the item it leads to alone.",
+  "@errors.volume.linkActsOnTarget": {
+    "description": "Shown when a rename, or a change of tags, meets a link on a network share that only the server itself can change: anything done to it would reach the file or folder it leads to instead. \"Item\" is that file or folder. Inline one-line message under the name field in Cmdr's Rename flow, or in a brief toast. Plain text, one sentence, no markdown. Cmdr never uses the words \"error\" or \"failed\" in messages people read.",
     "screenshot": "mkdir-confirmation-too-long.png",
     "screenshotNote": "This one is NOT the error panel. Your string is the single red line under the name field in the Rename / New folder / New file box, exactly where the validation message sits in this screenshot (which shows a DIFFERENT message). One sentence, plain text, no markdown, and it has to fit a narrow dialog."
   },

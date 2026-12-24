@@ -2735,6 +2735,7 @@
       "errors.write.foldersMayBeLinks.message.switchedOff": "Removing means deleting files here, not taking an entry off a list, so the delete word (eliminar)",
       "errors.write.linkLeadsBack.message": "Removing means deleting files here, not taking an entry off a list, so the delete word (eliminar)",
       "errors.write.foldersMayBeLinks.sameFolder.suggestion": "Removing means deleting files here, not taking an entry off a list, so the delete word (eliminar)",
+      "errors.write.linkActsOnTarget.suggestion": "Removing means deleting files here, not taking an entry off a list, so the delete word (eliminar)",
       "errors.write.linkLeadsBack.suggestion": "Removing means deleting files here, not taking an entry off a list, so the delete word (eliminar)"
     },
     "avoid": [

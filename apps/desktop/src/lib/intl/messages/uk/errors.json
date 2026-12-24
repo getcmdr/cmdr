@@ -1433,6 +1433,14 @@
   "@errors.write.linkOnMount.suggestion": {
     "sourceHash": "42e5e53"
   },
+  "errors.write.linkActsOnTarget.message": "«{name}» — це посилання, яке може змінити лише сам сервер. Будь-яка дія Cmdr із ним торкнулася б файлу або папки, до яких воно веде, тому Cmdr не чіпав ні посилання, ні їх.",
+  "@errors.write.linkActsOnTarget.message": {
+    "sourceHash": "325cc91"
+  },
+  "errors.write.linkActsOnTarget.suggestion": "Змініть або вилучіть посилання на самому сервері, а потім спробуйте ще раз.",
+  "@errors.write.linkActsOnTarget.suggestion": {
+    "sourceHash": "3f6ec97"
+  },
   "errors.write.linkLeadsBack.title": "Посилання тут веде назад до власної папки",
   "@errors.write.linkLeadsBack.title": {
     "sourceHash": "6ef8e7c"
@@ -2868,6 +2876,10 @@
   "errors.volume.linkTargetUnreachable": "Цей шлях веде через посилання на інший сервер, і Cmdr зараз не вдається звʼязатися з цим сервером.",
   "@errors.volume.linkTargetUnreachable": {
     "sourceHash": "27e854a"
+  },
+  "errors.volume.linkActsOnTarget": "Це посилання, яке може змінити лише сам сервер, тому Cmdr не чіпав ні його, ні елемент, до якого воно веде.",
+  "@errors.volume.linkActsOnTarget": {
+    "sourceHash": "9bafe4e"
   },
   "errors.volume.deviceSessionReset": "Пристрій перезапустив підʼєднання. Зачекайте кілька секунд і спробуйте ще раз.",
   "@errors.volume.deviceSessionReset": {

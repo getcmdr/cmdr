@@ -1433,6 +1433,14 @@
   "@errors.write.linkOnMount.suggestion": {
     "sourceHash": "42e5e53"
   },
+  "errors.write.linkActsOnTarget.message": "「{name}」是只有伺服器自己才能更改的連結。Cmdr 對它做的任何操作都會作用到它指向的檔案或資料夾，所以 Cmdr 兩者都沒有更動。",
+  "@errors.write.linkActsOnTarget.message": {
+    "sourceHash": "325cc91"
+  },
+  "errors.write.linkActsOnTarget.suggestion": "請在伺服器上更改或移除這個連結，然後再試一次。",
+  "@errors.write.linkActsOnTarget.suggestion": {
+    "sourceHash": "3f6ec97"
+  },
   "errors.write.linkLeadsBack.title": "這裡有個連結指回它自己所在的資料夾",
   "@errors.write.linkLeadsBack.title": {
     "sourceHash": "6ef8e7c"
@@ -2868,6 +2876,10 @@
   "errors.volume.linkTargetUnreachable": "這個路徑要透過連結連到另一個伺服器，而 Cmdr 現在連不上那個伺服器。",
   "@errors.volume.linkTargetUnreachable": {
     "sourceHash": "27e854a"
+  },
+  "errors.volume.linkActsOnTarget": "這是只有伺服器自己才能更改的連結，所以 Cmdr 沒有更動它，也沒有更動它指向的項目。",
+  "@errors.volume.linkActsOnTarget": {
+    "sourceHash": "9bafe4e"
   },
   "errors.volume.deviceSessionReset": "裝置重新建立了連線。等個幾秒再試一次。",
   "@errors.volume.deviceSessionReset": {

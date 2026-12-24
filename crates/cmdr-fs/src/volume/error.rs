@@ -322,6 +322,13 @@ pub enum VolumeError {
     /// deleted for the person: those objects are real, and only another tool can
     /// name them.
     HoldsUnlistedItems(String),
+    /// The item is a link, and this server (Samba 4.20 and 4.21) or the OS's mount of it would act on
+    /// what it leads to, so nothing was done to either. Carries the link's path.
+    ///
+    /// ❌ Never [`PermissionDenied`](Self::PermissionDenied), which sends the person after rights
+    /// that wouldn't change it: only the server itself can change such a link. Raised by a delete and a
+    /// rename on SMB (`cmdr-smb` `link_sense.rs`).
+    LinkActsOnTarget(String),
     /// The destination can't promise that something new leaves what already holds
     /// its name alone, so nothing was put there. Carries the path that was asked for.
     ///
@@ -469,6 +476,7 @@ impl ErrorLogText for VolumeError {
                 "Holds only items under names no path can address: ",
                 LogPrivate::dir_path(path),
             ),
+            Self::LinkActsOnTarget(path) => ("A link acted through to its target: ", LogPrivate::path(path)),
             Self::NoOverwriteGuard(path) => (
                 "The destination can't promise to leave a taken name alone: ",
                 LogPrivate::path(path),

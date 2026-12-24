@@ -1025,6 +1025,7 @@ describe('getErrorDisplayMeta', () => {
     { error: { type: 'source_in_cold_storage', path: '/p' }, category: 'needs_action', retryHint: false },
     { error: { type: 'folder_holds_unlisted_items', path: '/p' }, category: 'needs_action', retryHint: false },
     { error: { type: 'no_overwrite_guard', path: '/p' }, category: 'needs_action', retryHint: false },
+    { error: { type: 'link_acts_on_target', path: '/p' }, category: 'needs_action', retryHint: true },
     { error: { type: 'cant_tell_if_same_file', path: '/p' }, category: 'needs_action', retryHint: false },
     { error: { type: 'source_changed', path: '/p' }, category: 'transient', retryHint: true },
     {

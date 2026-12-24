@@ -328,6 +328,8 @@ export type WriteOperationError =
   // A picked or replaced link on a mounted share: through the mount, whatever is done to it lands on
   // what it leads to, so both stay. `why` says what keeps the direct connection from being used.
   | { type: 'link_on_mount'; path: string; volumeId: string; share: string; why: LinkDoubt }
+  // A link its server acts through whoever asks, so only the server itself can change it.
+  | { type: 'link_acts_on_target'; path: string }
   // The destination's file system can't hold a symlink the copy carries. The link
   // is made under a temp name first, so whatever held `path` is untouched.
   | { type: 'links_not_supported'; path: string }

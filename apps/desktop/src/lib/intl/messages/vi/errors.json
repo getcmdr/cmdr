@@ -1433,6 +1433,14 @@
   "@errors.write.linkOnMount.suggestion": {
     "sourceHash": "42e5e53"
   },
+  "errors.write.linkActsOnTarget.message": "“{name}” là một liên kết mà chỉ chính máy chủ mới thay đổi được. Mọi thao tác của Cmdr với liên kết này sẽ tác động đến tệp hoặc thư mục mà nó dẫn đến, nên Cmdr đã giữ nguyên cả hai.",
+  "@errors.write.linkActsOnTarget.message": {
+    "sourceHash": "325cc91"
+  },
+  "errors.write.linkActsOnTarget.suggestion": "Hãy thay đổi hoặc xóa liên kết ngay trên máy chủ, rồi thử lại.",
+  "@errors.write.linkActsOnTarget.suggestion": {
+    "sourceHash": "3f6ec97"
+  },
   "errors.write.linkLeadsBack.title": "Một liên kết ở đây dẫn trở lại chính thư mục chứa nó",
   "@errors.write.linkLeadsBack.title": {
     "sourceHash": "6ef8e7c"
@@ -2868,6 +2876,10 @@
   "errors.volume.linkTargetUnreachable": "Đường dẫn này dẫn qua một liên kết tới máy chủ khác, và hiện Cmdr không kết nối được tới máy chủ đó.",
   "@errors.volume.linkTargetUnreachable": {
     "sourceHash": "27e854a"
+  },
+  "errors.volume.linkActsOnTarget": "Đây là một liên kết mà chỉ chính máy chủ mới thay đổi được, nên Cmdr đã giữ nguyên cả liên kết lẫn mục mà nó dẫn đến.",
+  "@errors.volume.linkActsOnTarget": {
+    "sourceHash": "9bafe4e"
   },
   "errors.volume.deviceSessionReset": "Thiết bị đã khởi động lại kết nối. Hãy đợi vài giây rồi thử lại.",
   "@errors.volume.deviceSessionReset": {
