@@ -227,7 +227,7 @@ impl Layout {
             return Ok(None);
         }
         let expected = match (&self.other_root, self.relative(axis_path)) {
-            (Some(root), Some(rel)) => Some(format!("{}{rel}", without_end_slash(root))),
+            (Some(root), Some(rel)) => Some(below(root, rel)),
             _ => None,
         };
         Ok((expected.as_deref() != Some(other.as_str())).then_some(other))
@@ -262,9 +262,9 @@ impl Layout {
     }
 
     /// Where the other side's rows sit: read off the first of the op's first rows that
-    /// has both sides and whose other path ends with its relative path. ❗ The folder is
-    /// found by walking up from the row's, ❌ not by cutting the path's text: what's left of
-    /// `C:/a.txt` or `/a.txt` without its `/a.txt` names no folder.
+    /// has both sides, when its relative path below that folder is its other path. ❗ The
+    /// folder is found by walking up from the row's, ❌ not by cutting the path's text: what's
+    /// left of `C:/a.txt` or `/a.txt` without its `/a.txt` names no folder.
     pub(super) fn find_other_root(&self, reader: &mut OpReader<'_>) -> Result<Option<String>, OperationLogStoreError> {
         const PROBE: i64 = 64;
         if self.is_trash || self.root_path.is_none() {
@@ -272,15 +272,12 @@ impl Layout {
         }
         for row in reader.first_rows(PROBE)? {
             let facts = &row.facts;
-            let Some((mut other_dir, other_name)) = self.other_side(facts) else {
+            let Some((mut other_dir, _)) = self.other_side(facts) else {
                 continue;
             };
             let (dir, name) = facts.axis_side(self.axis);
             let axis_path = join_path(&reader.path(dir)?, name);
             let Some(rel) = self.relative(&axis_path) else { continue };
-            if !join_path(&reader.path(other_dir)?, other_name).ends_with(rel) {
-                return Ok(None);
-            }
             let folders_between = rel.matches('/').count().saturating_sub(1);
             for _ in 0..folders_between {
                 let Some(parent) = reader.dir_name(other_dir)?.1 else {
@@ -288,7 +285,9 @@ impl Layout {
                 };
                 other_dir = parent;
             }
-            return reader.path(other_dir).map(Some);
+            let root = reader.path(other_dir)?;
+            let expected = below(&root, rel);
+            return Ok((self.other_path(reader, facts)?.as_ref() == Some(&expected)).then_some(root));
         }
         Ok(None)
     }
@@ -298,6 +297,11 @@ impl Layout {
 /// below it. Any other folder as it is.
 fn without_end_slash(folder: &str) -> &str {
     folder.strip_suffix('/').unwrap_or(folder)
+}
+
+/// The path `rel` (led by `/`) names below `folder`.
+fn below(folder: &str, rel: &str) -> String {
+    format!("{}{rel}", without_end_slash(folder))
 }
 
 fn on_off(on: bool) -> TreeCheckbox {

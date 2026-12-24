@@ -123,6 +123,26 @@ fn a_move_out_of_the_root_folder_names_it() {
     assert_eq!(view.other_root.as_deref(), Some("/"));
 }
 
+/// A share is one name, so files off its top that land in a folder named like it have no other
+/// folder in common with it: walking up from `//srv/share/` reached "/", which held none of them.
+#[test]
+fn a_folder_named_like_the_share_it_came_from_names_no_other_folder() {
+    let j = journal();
+    j.open("op", OpKind::Move);
+    j.record(
+        "op",
+        vec![
+            file(0, ("v", "/from", "a.txt"), ("w", "/to/share", "a.txt")),
+            file(1, ("v", "/from", "b.txt"), ("w", "/to/other", "b.txt")),
+        ],
+    );
+    finish(&j, "op", RollbackState::Rollbackable, SearchCoverage::Full, None);
+    j.rename_dirs(&[("from", "//srv/share/"), ("to", "W:/")]);
+    let view = tree(&j, "op", &request());
+    assert_eq!(view.root_path.as_deref(), Some("W:/"));
+    assert_eq!(view.other_root, None);
+}
+
 #[test]
 fn a_folder_copy_opens_on_the_folder_it_copied() {
     let j = folder_copy();
