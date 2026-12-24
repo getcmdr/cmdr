@@ -156,10 +156,13 @@
         await tick()
         const anchor = anchorRect()
         if (!anchor || !surfaceEl) return
+        // `scrollHeight` leaves the border out. Off a rect, with no gap to hide it, a menu that opens
+        // above would end that much over the row it must not cover.
+        const borders = menu.anchor?.kind === 'rect' ? surfaceEl.offsetHeight - surfaceEl.clientHeight : 0
         position = placeOffAnchor({
             anchor: anchor.rect,
             // `scrollHeight`: the natural height even once a cap from the last pass applies.
-            size: { width: surfaceEl.offsetWidth || minWidth, height: surfaceEl.scrollHeight },
+            size: { width: surfaceEl.offsetWidth || minWidth, height: surfaceEl.scrollHeight + borders },
             viewport: { width: window.innerWidth, height: window.innerHeight },
             gap: anchor.gap,
             margin: VIEWPORT_MARGIN,

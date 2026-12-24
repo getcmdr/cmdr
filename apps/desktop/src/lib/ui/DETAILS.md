@@ -1481,12 +1481,13 @@ surface (the menu, or the open submenu) has an `icon`, the rows without one get 
   else the roomier side with `max-height` to that room and its own scroll; clamped horizontally. An element anchor
   passes its whole RECT, so a flip lands on the anchor's TOP edge; a point anchor (`openAt`) is a zero-size rect with no
   gap. A rect anchor (`openOffRect`) has no gap either, and is for a list row that the menu must not cover: the Enter
-  menu passes its cursor row, since a point at the row's bottom edge puts a flipped menu over the row. `getBottomLimit`
-  lowers the floor below (the switcher stops above its pane's footer). ❗ The surface is measured by `scrollHeight`, ❌
-  never `offsetHeight`: on a resize the last pass's cap is still on, and `offsetHeight` would read the capped height and
-  never flip back. The cursor scrolls into view. A submenu (`placeBesideRow`) hangs off its parent row's rect with a 5
-  px overlap, flips left when the right has no room, slides up to keep its bottom on screen, and caps at the viewport;
-  it mounts hidden for one measuring pass first.
+  menu passes its cursor row, since a point at the row's bottom edge puts a flipped menu over the row. Off a rect the
+  surface's own border counts into its height (`scrollHeight` leaves it out), so a flipped menu ends at the row's top,
+  ❌ not a pixel or two over it. `getBottomLimit` lowers the floor below (the switcher stops above its pane's footer).
+  ❗ The surface is measured by `scrollHeight`, ❌ never `offsetHeight`: on a resize the last pass's cap is still on,
+  and `offsetHeight` would read the capped height and never flip back. The cursor scrolls into view. A submenu
+  (`placeBesideRow`) hangs off its parent row's rect with a 5 px overlap, flips left when the right has no room, slides
+  up to keep its bottom on screen, and caps at the viewport; it mounts hidden for one measuring pass first.
 
 **A menu inside a menu** (the drive-index badge sits in a volume-switcher row and opens its own; it's not a submenu — a
 separate consumer owns it). The primitive handles the pair, so neither consumer wires anything:
