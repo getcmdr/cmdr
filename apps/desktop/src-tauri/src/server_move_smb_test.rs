@@ -8,8 +8,10 @@
 use std::sync::Arc;
 
 use super::*;
-use crate::favorites::store as favorites;
-use crate::network::known_shares::{AuthOptions, ConnectionMode};
+use crate::favorites::store::{self as favorites, FavoriteVolume};
+use crate::file_system::volume::ConnectionState;
+use crate::network::known_shares::{AuthOptions, CompletedMove, ConnectionMode};
+use crate::network::smb_move_landing::complete;
 use crate::operations_host::app_engine;
 use cmdr_operations::testing::QueuedOperationFixture;
 

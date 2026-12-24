@@ -110,8 +110,9 @@ S3's account edit (`update_saved_s3_account`) takes the account's endpoint besid
 
 ## SMB: a pending move
 
-Decided 2026-10-11. Code: `apps/desktop/src-tauri/src/server_move_smb.rs` (the move and its completion),
-`network/known_shares.rs` (`move_host_rows`, `pending_moves`, `remember_share` answering a `CompletedMove`).
+Decided 2026-10-11. Code: `apps/desktop/src-tauri/src/server_move_smb.rs` (the move), `network/smb_move_landing.rs` (its
+completion), `network/known_shares.rs` (`move_host_rows`, `pending_moves`, `remember_share` answering a
+`CompletedMove`).
 
 **Why SMB can't move like the others.** An SMB share's volume id is not ours to mint: it comes off the MOUNT's `statfs`
 (`smb_upgrade::identity_from_statfs`), which may spell the server as an IP, a hostname, or an mDNS service name, and
@@ -129,13 +130,13 @@ the new ids up front: re-keying favorites and tabs to a guessed id would be over
    deleted LAST. ❗ Each saved share KEEPS its old volume id, filed in `known_shares::pending_moves`. Favorites, tabs,
    and the share's `saved` switcher row keep naming that id, and it now dials the new address, so picking a favorite
    connects there and completes the move. ❌ Never `Forgotten`: the id still names a saved share.
-2. **First mount** (`server_move::smb::complete`, from `smb_saved_shares::remember_mount` whenever `remember_share`
-   answers a `CompletedMove`): the mount reports the real id, the pending entry goes, favorites re-key BY ID and rebase
-   onto the new mount path (`favorites::store::follow_share_move`, ❌ never by path prefix: a share's paths are OS
-   paths, and another server's same-named share may hold the old mount point now), and `ServerPlaceMoved` takes tabs,
-   history, and `lastUsedPaths` along. ❗ The event carries the new id's LIVE `connection_state`, since the share just
-   mounted: a row re-keyed as `saved` would make the following pane dial a share that's up. A mount that minted the same
-   id ends the wait and re-keys nothing.
+2. **First mount** (`network::smb_move_landing::complete`, from `smb_saved_shares::remember_mount` whenever
+   `remember_share` answers a `CompletedMove`): the mount reports the real id, the pending entry goes, favorites re-key
+   BY ID and rebase onto the new mount path (`favorites::store::follow_share_move`, ❌ never by path prefix: a share's
+   paths are OS paths, and another server's same-named share may hold the old mount point now), and `ServerPlaceMoved`
+   takes tabs, history, and `lastUsedPaths` along. ❗ The event carries the new id's LIVE `connection_state`, since the
+   share just mounted: a row re-keyed as `saved` would make the following pane dial a share that's up. A mount that
+   minted the same id ends the wait and re-keys nothing.
 
 **What each holder does, beside the inventory above:**
 

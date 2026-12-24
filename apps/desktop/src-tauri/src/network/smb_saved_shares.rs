@@ -65,7 +65,7 @@ pub struct MountedShare<'a> {
 /// list can show it, and the next mount fills the id in.
 ///
 /// ❗ The first mount of a share whose server MOVED completes the move: its id is the
-/// one favorites and tabs re-key to (`server_move::smb::complete`). It is also the
+/// one favorites and tabs re-key to (`smb_move_landing::complete`). It is also the
 /// first connect of a host saved without contact (`manual_servers::note_first_connect`).
 pub async fn remember_mount(mounted: MountedShare<'_>) -> Option<VolumeId> {
     // An in-app-only root has no `statfs` row to read an identity off: its
@@ -99,7 +99,7 @@ pub async fn remember_mount(mounted: MountedShare<'_>) -> Option<VolumeId> {
         server_guid_proof: crate::network::server_guid::GuidProof::Unauthenticated,
     });
     if let Some(completed) = completed {
-        crate::server_move::smb::complete(completed).await;
+        crate::network::smb_move_landing::complete(completed).await;
     }
     // A host saved without contact is connected now, so it may join the discovery list.
     crate::network::manual_servers::note_first_connect(&crate::network::server_identity::SmbServer::new(

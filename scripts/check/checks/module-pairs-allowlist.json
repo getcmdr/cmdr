@@ -28,7 +28,6 @@
     "listing_host <-> listing_index_sizes",
     "listing_host <-> network",
     "listing_host <-> priority",
-    "network <-> server_move",
     "network <-> volume_host",
     "network <-> volumes"
   ]

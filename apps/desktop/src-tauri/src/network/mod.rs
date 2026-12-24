@@ -127,6 +127,8 @@ pub(crate) mod smb_link_doubt;
 pub mod smb_encryption;
 // The same requirement on the kernel mount: an SMB share macOS mounted is browsed only once it proves encrypted.
 pub(crate) mod smb_mount_gate;
+// Where a share's move to a new address lands: its first mount there, which favorites and panes follow.
+pub(crate) mod smb_move_landing;
 // Saved SMB share places: recorded when Cmdr mounts a share, brought back by `connect_saved_place`.
 pub(crate) mod smb_saved_shares;
 // Which server each share is on (its NEGOTIATE GUID), so two addresses of one NAS prove one share.

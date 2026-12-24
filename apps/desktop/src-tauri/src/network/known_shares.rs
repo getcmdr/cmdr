@@ -137,7 +137,7 @@ pub struct KnownSharesStore {
 }
 
 /// A share whose server moved, at the first mount that reported its id at the new
-/// address: what a pending move re-keys from and to (`server_move::smb::complete`).
+/// address: what a pending move re-keys from and to (`smb_move_landing::complete`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct CompletedMove {
     /// The id the share had before its server moved, which favorites and tabs still name.
@@ -421,7 +421,7 @@ fn remember_in(store: &mut KnownSharesStore, row: KnownNetworkShare, hosts: &[Ne
 /// [`upsert_share_row`], and `network/DETAILS.md` § "Saved SMB shares" for who may call it.
 ///
 /// Answers a pending move the row just completed: the share's server moved, and this
-/// is its first mount at the new address (`server_move::smb::complete` follows it).
+/// is its first mount at the new address (`smb_move_landing::complete` follows it).
 pub fn remember_share(row: KnownNetworkShare) -> Option<CompletedMove> {
     debug_assert!(row.is_share(), "a share row names its share");
     let hosts = crate::network::fresh_discovered_hosts();

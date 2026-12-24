@@ -249,7 +249,7 @@ fn follow_server_move_in_store(
 }
 
 /// Points every favorite on the SMB share `old_id` at the share's new volume, once the first mount
-/// at its server's new address reported its id (`server_move::smb`): the volume is replaced, and the
+/// at its server's new address reported its id (`smb_move_landing`): the volume is replaced, and the
 /// path is rebased from the favorite's own root onto the new one. Returns whether anything changed.
 ///
 /// ❗ By volume id, ❌ never by path prefix: a share's paths are OS paths under its mount point, and

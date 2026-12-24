@@ -2002,7 +2002,7 @@ address names another `(host, port)`): a share's id comes off its mount's `statf
 Save moves the manual entry (`manual_servers::relocate_manual_server`), the rows (`known_shares::move_host_rows`), and
 the passwords, and each saved share KEEPS its old id, filed in `known_shares::pending_moves` (on disk). The first mount
 at the new address completes it: `remember_share` answers a `CompletedMove`, and `remember_mount` hands it to
-`server_move::smb::complete`, which re-keys favorites by id and emits `server-place-moved` with the new id's live state.
+`smb_move_landing::complete`, which re-keys favorites by id and emits `server-place-moved` with the new id's live state.
 ❗ Refused while a saved share is still mounted from the old address (`ShareMounted`): ❌ Cmdr never unmounts an OS mount
 for a move. `connect_saved_share` lands through the same `AttemptGuard::land`, and the share-list mount
 (`mount_network_share` → `remember_mount_since`) through `land_since` on the moved SERVER's key (`MovablePlace::SmbServer`, no volume id), so a

@@ -116,7 +116,7 @@ All in `store.rs`, unit-tested without disk or an `AppHandle`:
 - `set_shortcut(id, shortcut)` / `set_volume_shortcut(volume_id, shortcut)`: a favorite's or any
   other row's picker letter (§ Picker letters).
 - `follow_share_move(old_id, moved)`: an SMB share whose server moved, at its first mount at the new
-  address (`../server_move_smb.rs`). Re-keyed BY VOLUME ID, with the path rebased from the favorite's
+  address (`../network/smb_move_landing.rs`). Re-keyed BY VOLUME ID, with the path rebased from the favorite's
   own root onto the new mount path. ❌ Never by path prefix: a share's paths are OS paths, and another
   server's same-named share may hold the old mount point by then. Until that mount, the favorite keeps
   the old id, which still names the saved share and dials its new address.
