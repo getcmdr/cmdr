@@ -79,6 +79,7 @@ pub(crate) async fn way_into(
         return Ok(WayIn::AsAsked);
     };
     // The folder in doubt, why, and the direct connection where there is one all the same.
+    let mut twin = None;
     let doubt = if volume.backend_kind().listings_mark_links() {
         // The OS's mount. A selection of files holds no folder to go into, so nothing is dialed.
         let Some(folder) = first_folder(&volume, paths).await else {
@@ -95,7 +96,11 @@ pub(crate) async fn way_into(
                                 volume: direct,
                             });
                         }
-                        Err(why) => Some((folder, why, Some(direct))),
+                        Err(told) => {
+                            let folder = told.folder_among(paths).unwrap_or(folder);
+                            twin = told.same_as;
+                            Some((folder, told.why, Some(direct)))
+                        }
                     }
                 }
                 // Handed back to the mount since: the answer went with the connection. Or it
@@ -106,7 +111,14 @@ pub(crate) async fn way_into(
     } else {
         match tells(host, &share, &volume, paths).await {
             Ok(()) => None,
-            Err(why) => (first_folder(&volume, paths).await).map(|folder| (folder, why, Some(Arc::clone(&volume)))),
+            Err(told) => {
+                let folder = match told.folder_among(paths) {
+                    Some(folder) => Some(folder),
+                    None => first_folder(&volume, paths).await,
+                };
+                twin = told.same_as;
+                folder.map(|folder| (folder, told.why, Some(Arc::clone(&volume))))
+            }
         }
     };
     match doubt {
@@ -115,6 +127,7 @@ pub(crate) async fn way_into(
             share: label.unwrap_or_else(|| volumes.get(&share).unwrap_or(volume).name().to_string()),
             volume_id: share,
             why,
+            same_as: twin,
         }),
         Some((_, why, direct)) => {
             log::info!(
@@ -122,8 +135,8 @@ pub(crate) async fn way_into(
                 "nobody can tell links from folders on share={:?}; the person chose to go on",
                 cmdr_fs::log_private::LogPrivate::volume(&share)
             );
-            Ok(match direct.filter(|_| why == LinkDoubt::ServerTooOld) {
-                // A server too old to tell every link gives most of them away, through the mount none.
+            Ok(match direct.filter(|_| why.is_the_servers_word()) {
+                // A server that can't tell every link gives most of them away, through the mount none.
                 Some(volume) => WayIn::Direct {
                     volume_id: share,
                     volume,
@@ -196,6 +209,7 @@ pub(crate) async fn still_as_asked(
             share: volume.name().to_string(),
             volume_id,
             why: LinkDoubt::NotReachable,
+            same_as: None,
         }),
     }
 }
@@ -232,24 +246,53 @@ fn may_sit_on_a_share(host: &EngineHost, paths: &[AppPathBuf]) -> bool {
     paths.first().is_some_and(known) || folders_of(paths).iter().any(mounted)
 }
 
+/// Why the server doesn't settle which of the picked items are links.
+struct Untold {
+    why: LinkDoubt,
+    /// The picked folder that's the same as another, by its place, for [`LinkDoubt::SameFolder`].
+    picked: Option<usize>,
+    /// That other one's name.
+    same_as: Option<String>,
+}
+
+impl Untold {
+    fn folder_among<'p>(&self, paths: &'p [AppPathBuf]) -> Option<&'p AppPath> {
+        self.picked.and_then(|index| paths.get(index)).map(|path| &**path)
+    }
+}
+
+impl From<LinkDoubt> for Untold {
+    fn from(why: LinkDoubt) -> Self {
+        Self {
+            why,
+            picked: None,
+            same_as: None,
+        }
+    }
+}
+
 /// Whether the server behind `share`'s direct connection says which of `paths` are links, and
 /// which of the folders in them.
-async fn tells(
-    host: &EngineHost,
-    share: &str,
-    volume: &Arc<dyn Volume>,
-    paths: &[AppPathBuf],
-) -> Result<(), LinkDoubt> {
-    let asked = async { Ok(volume.tells_links_apart().await? && volume.undecided_folder(paths).await?.is_none()) };
+async fn tells(host: &EngineHost, share: &str, volume: &Arc<dyn Volume>, paths: &[AppPathBuf]) -> Result<(), Untold> {
+    let asked = async {
+        Ok(match volume.tells_links_apart().await? {
+            true => volume.undecided_folder(paths).await?.map(|twins| Untold {
+                why: LinkDoubt::SameFolder,
+                picked: Some(twins.picked),
+                same_as: Some(twins.beside),
+            }),
+            false => Some(LinkDoubt::ServerTooOld.into()),
+        })
+    };
     match asked.await {
-        Ok(true) => Ok(()),
-        Ok(false) => Err(LinkDoubt::ServerTooOld),
+        Ok(None) => Ok(()),
+        Ok(Some(untold)) => Err(untold),
         // ❗ Switched off a moment ago, ❌ never "not reachable", which a person can go on from.
         Err(VolumeError::DirectConnectionOff(_)) => Err(match host.volumes().connect_share(share).await {
-            Err(which) if which.is_switched_off() => which,
-            _ => LinkDoubt::SwitchedOffForShare,
+            Err(which) if which.is_switched_off() => which.into(),
+            _ => LinkDoubt::SwitchedOffForShare.into(),
         }),
-        Err(_) => Err(LinkDoubt::NotReachable),
+        Err(_) => Err(LinkDoubt::NotReachable.into()),
     }
 }
 

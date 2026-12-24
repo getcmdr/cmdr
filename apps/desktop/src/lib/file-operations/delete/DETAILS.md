@@ -138,8 +138,9 @@ The question may connect to the share, where that's switched on, so it never hol
 - **The person switched the direct connection off**: the body and the footer change to a refusal, with "Turn on direct
   connection" as the default. It closes the dialog, runs the one "Connect directly" flow, and opens the same dialog
   again once connected (`dialog-state.handleDeleteConnectDirectly`). No connection, no dialog: the flow says why.
-- **Nobody can tell** (`serverTooOld`, `signInNeeded`, `notReachable`): a warning over the usual dialog, with "Connect
-  directly" where that could help. Delete then carries `acceptHiddenLinks`, because the person saw the warning.
+- **Nobody can tell** (`serverTooOld`, `sameFolder`, which names the two folders that are one, `signInNeeded`,
+  `notReachable`): a warning over the usual dialog, with "Connect directly" where that could help. Delete then carries
+  `acceptHiddenLinks`, because the person saw the warning.
 - **A Delete pressed before the answer** starts without it, and the engine's refusal opens the error dialog instead
   (`../transfer/DETAILS.md` § "Folders that may be links").
 - ❌ **An agent's press never accepts**: it goes to the start, whose refusal tells it why.

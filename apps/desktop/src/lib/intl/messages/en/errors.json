@@ -2106,6 +2106,32 @@
     "screenshot": "error-message-example.png",
     "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
   },
+  "errors.write.foldersMayBeLinks.sameFolder.title": "These two folders are the same one",
+  "@errors.write.foldersMayBeLinks.sameFolder.title": {
+    "description": "Title of the dialog, and bold first line of the warning in the delete confirmation, when the server lists two folders under two names that are really one folder, so one of them is a link to the other. Plain text, no period.",
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "errors.write.foldersMayBeLinks.sameFolder.message": "“{name}” and “{other}” are the same folder on the server: one is a link to the other, and Cmdr can’t tell which. Going on takes the files out of both.",
+  "@errors.write.foldersMayBeLinks.sameFolder.message": {
+    "description": "Body of the same warning, before a delete, a move, or a synchronization. \"Takes the files out\" covers all three: afterwards the files are gone from both names. \"Link\" is a symbolic link; use the word your language uses for it elsewhere in Cmdr. Plain text.",
+    "placeholders": {
+      "name": {
+        "description": "The name of the picked folder, for example photos. Do not translate or reformat it."
+      },
+      "other": {
+        "description": "The name of the other folder, for example photos. Do not translate or reformat it."
+      }
+    },
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "errors.write.foldersMayBeLinks.sameFolder.suggestion": "To keep the files, cancel and remove the link on the server itself.",
+  "@errors.write.foldersMayBeLinks.sameFolder.suggestion": {
+    "description": "Second line of the same warning: the way out. The user may also go on. Plain text.",
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
   "errors.write.linkOnMount.title": "Cmdr left a link alone",
   "@errors.write.linkOnMount.title": {
     "description": "Title of the dialog shown when an item on a network share turned out to be a link to another file or folder, and Cmdr didn't delete, move, rename, or replace it. \"Link\" is a symbolic link; use the word your language uses for it elsewhere in Cmdr. Plain text, no period.",

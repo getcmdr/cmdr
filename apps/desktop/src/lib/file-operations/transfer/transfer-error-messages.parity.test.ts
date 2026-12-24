@@ -1240,6 +1240,26 @@ const cases: Case[] = [
   },
 
   {
+    // Two names for one folder: names both, escaped, and says how to keep the files.
+    name: 'folders_may_be_links (sameFolder)',
+    error: {
+      type: 'folders_may_be_links',
+      path: '/Volumes/r/a&b',
+      volumeId: 'smb-1',
+      share: 'R&D',
+      why: 'sameFolder',
+      sameAs: 'a&b link',
+    },
+    op: 'delete',
+    expected: {
+      title: 'These two folders are the same one',
+      message:
+        '“a&amp;b” and “a&amp;b link” are the same folder on the server: one is a link to the other, and Cmdr can’t tell which. Going on takes the files out of both.',
+      suggestion: 'To keep the files, cancel and remove the link on the server itself.',
+    },
+  },
+
+  {
     // A link its mount acts through: names it and its share, escaped, and offers the switch.
     name: 'link_on_mount (switchedOffForShare)',
     error: {

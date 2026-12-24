@@ -1409,6 +1409,18 @@
   "@errors.write.foldersMayBeLinks.suggestion.goOn": {
     "sourceHash": "98a4d8f"
   },
+  "errors.write.foldersMayBeLinks.sameFolder.title": "這兩個資料夾其實是同一個",
+  "@errors.write.foldersMayBeLinks.sameFolder.title": {
+    "sourceHash": "4ad19a4"
+  },
+  "errors.write.foldersMayBeLinks.sameFolder.message": "「{name}」和「{other}」在伺服器上是同一個資料夾：其中一個是指向另一個的連結，Cmdr 無法分辨是哪一個。如果繼續，兩邊的檔案都會消失。",
+  "@errors.write.foldersMayBeLinks.sameFolder.message": {
+    "sourceHash": "4a2ef74"
+  },
+  "errors.write.foldersMayBeLinks.sameFolder.suggestion": "如果想保留這些檔案，請取消，然後在伺服器上移除這個連結。",
+  "@errors.write.foldersMayBeLinks.sameFolder.suggestion": {
+    "sourceHash": "31ec06b"
+  },
   "errors.write.linkOnMount.title": "Cmdr 沒有更動一個連結",
   "@errors.write.linkOnMount.title": {
     "sourceHash": "62226d1"

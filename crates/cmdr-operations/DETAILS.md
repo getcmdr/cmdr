@@ -1445,17 +1445,19 @@ say, over Cmdr's own connection, so `share_links.rs` settles that before anythin
 - `Direct { volume_id, volume }`: the share's direct connection now serves the id, so the VOLUME engines run, which ask
   the server about each folder right before they go in (`hidden_links.rs`, § "A link is a leaf" in
   `src/delete/DETAILS.md`). A link goes as a link. ❗ Run on this `volume`, ❌ never on whatever serves the id a moment
-  later. Also where the server is too old to tell every link and the person said to go on: it gives most of them away
+  later. Also where the server can't tell every link and the person said to go on: it gives most of them away
   (`crates/cmdr-smb/DETAILS.md` § "Which servers name a link"), and the mount none.
 - `FoldersMayBeLinks { why }`, before anything is removed. `why` is a `LinkDoubt`: a switch that's off
-  (`is_switched_off`) can't be accepted away; the rest (`ServerTooOld`, `SignInNeeded`, `NotReachable`) can, with
-  `accept_hidden_links`, which only a person's press sets. An agent's answers clear it (`held_to_its_answers`).
+  (`is_switched_off`) can't be accepted away; the rest (`ServerTooOld`, `SameFolder`, `SignInNeeded`, `NotReachable`)
+  can, with `accept_hidden_links`, which only a person's press sets. An agent's answers clear it
+  (`held_to_its_answers`).
 
 The app answers three questions for it (`host::OperationVolumes`): `share_at`, from memory, which share a path is on,
 whatever volume id it was addressed with; `mounted_share_at`, off the mount table, for a share no volume serves yet; and
 `connect_share`, which connects if the switches allow it (`connect_share_soon` is that for a picked file, and never
 refuses). The backend says whether its server can tell at all (`Volume::tells_links_apart`), and whether one of the
-picked folders may still be a link to the one beside it (`Volume::undecided_folder`).
+picked folders may still be a link to the one beside it (`Volume::undecided_folder`): then the refusal names the two
+(`SameFolder`, `path` and `same_as`), since a vague warning before every folder teaches people to click it away (#2439).
 
 **A share is a share however it's reached.** `~/nas -> /Volumes/photos` names no share in its text, and a delete through
 it went into the share's links unasked. So a local path no share is known at is asked for its mount (one `statfs` per
@@ -1527,9 +1529,9 @@ Where each operation asks (files under `src/`):
 - **A link that leads back up its own path** has a refusal of its own, `LinkLeadsBack`, with the folder it leads to:
   through the mount nothing can remove it. `SymlinkLoop` stays for a tree too deep to walk.
 - **What nobody closes**: a server too old to say, once the person goes on; a link to a folder beside it that the share
-  keeps out of its listings, with `wide links` (same section); and a folder swapped for a link between the server's
-  answer and the listing after it. That last one is a moment, about one round trip per folder: SMB names what to list
-  and what to delete by path, so no client can hold the folder it asked about.
+  keeps out of its listings, with `wide links` or on Samba 4.18 and 4.19 (same section); and a folder swapped for a link
+  between the server's answer and the listing after it. That last one is a moment, about one round trip per folder: SMB
+  names what to list and what to delete by path, so no client can hold the folder it asked about.
 
 Cells: `share_links_tests.rs` (every row, over a played share with and without its connection) and
 `share_links_go_on_tests.rs` (after the person's answer, and the other ways onto a share), `share_links_picked_tests.rs`

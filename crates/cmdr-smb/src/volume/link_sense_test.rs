@@ -44,13 +44,19 @@ fn a_sambas_age_is_read_off_two_requests_that_change_nothing() {
     assert_eq!(sense_of(&[]), LinkSense::Nothing);
 }
 
-/// Only the servers whose every link is given away: ❌ never one where a wrong guess costs files.
+/// Only the servers whose every link is given away, but for one to a folder beside it: ❌ never one
+/// where a wrong guess costs files.
 #[test]
-fn an_older_samba_is_never_said_to_tell() {
-    for tells in [LinkSense::Windows, LinkSense::Stat, LinkSense::StatAndName] {
+fn a_server_nobody_measured_is_never_said_to_tell() {
+    for tells in [
+        LinkSense::Windows,
+        LinkSense::Stat,
+        LinkSense::StatAndName,
+        LinkSense::PerhapsName,
+    ] {
         assert!(tells.tells(), "{tells:?}");
     }
-    for silent in [LinkSense::PerhapsName, LinkSense::Place, LinkSense::Nothing] {
+    for silent in [LinkSense::Place, LinkSense::Nothing] {
         assert!(!silent.tells(), "{silent:?}");
     }
 }
@@ -65,19 +71,29 @@ fn a_new_session_is_asked_anew_and_an_old_promise_is_noticed() {
     );
     let cell = LinkSenseCell::default();
     cell.learned(before, LinkSense::Stat);
-    assert!(cell.answer(LinkSense::Stat.tells()));
+    assert!(cell.answer(LinkSense::Stat));
     cell.keep_id("album", 7);
     assert_eq!(cell.get(before), Some(LinkSense::Stat));
     assert_eq!(cell.get(after), None, "nobody asked this server yet");
 
-    cell.learned(after, LinkSense::PerhapsName);
+    cell.learned(after, LinkSense::Place);
     assert_eq!(cell.id_of("album"), None, "nor about this folder");
+    assert!(cell.broke_its_word(LinkSense::Place));
+    assert!(!cell.answer(LinkSense::Place), "whoever asks now hears it can't");
+    assert!(!cell.broke_its_word(LinkSense::Place), "and set out knowing it");
+}
+
+/// A picked link to the folder beside it goes unasked where the server names it. One that comes back
+/// as a Samba that names fewer may still tell, and yet not that link.
+#[test]
+fn a_server_that_comes_back_naming_fewer_links_broke_its_word() {
+    let cell = LinkSenseCell::default();
+    assert!(cell.answer(LinkSense::StatAndName));
     assert!(cell.broke_its_word(LinkSense::PerhapsName));
-    assert!(
-        !cell.answer(LinkSense::PerhapsName.tells()),
-        "whoever asks now hears it can't"
-    );
-    assert!(!cell.broke_its_word(LinkSense::PerhapsName), "and set out knowing it");
+    assert!(!cell.broke_its_word(LinkSense::StatAndName), "the same one again");
+    assert!(!cell.broke_its_word(LinkSense::Stat), "nor a newer one");
+    assert!(cell.answer(LinkSense::PerhapsName), "asked anew, it tells what it can");
+    assert!(!cell.broke_its_word(LinkSense::PerhapsName));
 }
 
 #[test]

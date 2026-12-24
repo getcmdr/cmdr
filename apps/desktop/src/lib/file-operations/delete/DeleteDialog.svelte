@@ -38,7 +38,7 @@
     import StartInBackgroundButton from '../StartInBackgroundButton.svelte'
     import { createDeleteScanState, type HiddenLinksDoubt } from './delete-scan-state.svelte'
     import { isStartInBackgroundKey, swallowHeldKeyRepeat } from '../start-in-background-key'
-    import { hiddenLinksMessage, homeFolderMessage, isSwitchedOff } from '../transfer/transfer-error-messages'
+    import { connectingMayHelp, hiddenLinksMessage, homeFolderMessage, isSwitchedOff } from '../transfer/transfer-error-messages'
     import { isInsideSignedPackage } from '#lib/file-explorer/pane/volume/archive-paths.js'
 
     const log = getAppLogger('deleteDialog')
@@ -178,7 +178,7 @@
     )
     /** The way out a refusal or the warning offers. A server too old to say stays too old. */
     const offersConnecting = $derived(
-        onConnectDirectly !== undefined && hiddenLinks !== null && hiddenLinks.why !== 'serverTooOld',
+        onConnectDirectly !== undefined && hiddenLinks !== null && connectingMayHelp(hiddenLinks.why),
     )
 
     const dialogTitle = $derived(generateDeleteTitle(items, isFromCursor, archiveName !== undefined))

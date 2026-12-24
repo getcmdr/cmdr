@@ -1409,6 +1409,18 @@
   "@errors.write.foldersMayBeLinks.suggestion.goOn": {
     "sourceHash": "98a4d8f"
   },
+  "errors.write.foldersMayBeLinks.sameFolder.title": "Estas dos carpetas son la misma",
+  "@errors.write.foldersMayBeLinks.sameFolder.title": {
+    "sourceHash": "4ad19a4"
+  },
+  "errors.write.foldersMayBeLinks.sameFolder.message": "“{name}” y “{other}” son la misma carpeta en el servidor: una es un enlace a la otra, y Cmdr no puede saber cuál. Si continúas, los archivos desaparecerán de las dos.",
+  "@errors.write.foldersMayBeLinks.sameFolder.message": {
+    "sourceHash": "4a2ef74"
+  },
+  "errors.write.foldersMayBeLinks.sameFolder.suggestion": "Para conservar los archivos, cancela y elimina el enlace en el propio servidor.",
+  "@errors.write.foldersMayBeLinks.sameFolder.suggestion": {
+    "sourceHash": "31ec06b"
+  },
   "errors.write.linkOnMount.title": "Cmdr no ha tocado un enlace",
   "@errors.write.linkOnMount.title": {
     "sourceHash": "62226d1"

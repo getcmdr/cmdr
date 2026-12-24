@@ -34,8 +34,8 @@ use super::transfer::volume::{
 };
 use super::twin_names::{refuse_shared_source_names, refuse_twin_transfer, refuse_unreachable_look_alikes};
 use super::types::{
-    CompressEncryption, CompressSettings, HomeFolderAction, LinkDoubt, ReadOnlySide, VolumeCopyConfig,
-    WriteOperationError, WriteOperationStartResult,
+    CompressEncryption, CompressSettings, HomeFolderAction, ReadOnlySide, VolumeCopyConfig, WriteOperationError,
+    WriteOperationStartResult,
 };
 use super::wire_paths::{
     distinct_sources, start_key, start_native, start_native_on, start_natives, text_without_trailing_separators,
@@ -769,10 +769,7 @@ impl crate::Operations {
                 Ok(WayIn::AsAsked) => self.host().volumes().connect_share_soon(&source_volume_id).await,
                 // No connection gets more out of this server, and packing removes nothing: only
                 // the delete asks.
-                Err(WriteOperationError::FoldersMayBeLinks {
-                    why: LinkDoubt::ServerTooOld,
-                    ..
-                }) => {}
+                Err(WriteOperationError::FoldersMayBeLinks { why, .. }) if why.is_the_servers_word() => {}
                 Err(refusal) => return Err(refusal),
             }
             // Asking may have put another connection behind the id, whatever it answered.

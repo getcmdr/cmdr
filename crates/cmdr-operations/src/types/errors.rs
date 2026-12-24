@@ -300,12 +300,15 @@ pub enum WriteOperationError {
     /// it would take the other folder's files. Refused before anything is removed. `path` is the
     /// first folder of the selection, `share` the name its volume shows, and `why` says whether the
     /// person may go on (`LinkDoubt::is_switched_off`: they switch the direct connection on
-    /// instead).
+    /// instead). For `LinkDoubt::SameFolder`, `path` is one of the two, and `same_as` the name of
+    /// the other, right beside it.
     FoldersMayBeLinks {
         path: String,
         volume_id: String,
         share: String,
         why: LinkDoubt,
+        #[serde(default)]
+        same_as: Option<String>,
     },
     /// A folder on a mounted share holds a link that leads back up its own path. The mount calls
     /// it a folder that isn't empty, so nothing can remove it from here, and the whole delete is
