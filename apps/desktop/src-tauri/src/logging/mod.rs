@@ -35,6 +35,8 @@ use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 #[cfg(test)]
+mod early_error_tests;
+#[cfg(test)]
 mod tests;
 
 /// The target of the debug record carrying an `error_reporter::report_error`'s backtrace. The storm

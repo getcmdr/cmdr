@@ -526,7 +526,8 @@ pub async fn upload(
     }
     #[cfg(not(feature = "playwright-e2e"))]
     {
-        let should_skip = std::env::var("CI").is_ok();
+        // A unit test hands over the URL of a server it started, and CI sets `CI` there too.
+        let should_skip = !cfg!(test) && std::env::var("CI").is_ok();
         if should_skip {
             log::info!(
                 target: "cmdr_lib::error_reporter",
