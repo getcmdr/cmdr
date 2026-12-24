@@ -102,7 +102,7 @@ macro_rules! forward_volume_methods {
     // forward and the coverage test read.
     (@every [$($then:tt)*]) => {
         $crate::forward_volume_methods! { $($then)* [
-            name, root, rerooted, note_root_mount_gone, routes_over_a_parent, as_password_locked, lane_key,
+            name, root, rerooted, addressed_at, note_root_mount_gone, routes_over_a_parent, as_password_locked, lane_key,
             list_directory, list_directory_with_cancel, list_directory_for_pane, list_directory_for_refresh,
             list_directory_as_source, list_directory_for_scan, max_concurrent_scan_listings, find_stored_spelling,
             index_walk, begin_scan_session, end_scan_session, get_metadata, stat_lists_the_parent, exists, presence,
@@ -201,6 +201,9 @@ macro_rules! forward_volume_methods {
     // Identity, lanes, and listings.
     (@one $i:ident $w:tt, name) => { $crate::forward_volume_methods!(@sync $i $w, name() -> &str); };
     (@one $i:ident $w:tt, root) => { $crate::forward_volume_methods!(@sync $i $w, root() -> &::cmdr_fs::app_path::AppPath); };
+    (@one $i:ident $w:tt, addressed_at) => {
+        $crate::forward_volume_methods!(@sync $i $w, addressed_at(root: &::cmdr_fs::app_path::AppPath) -> Option<::std::sync::Arc<dyn ::cmdr_fs::volume::Volume>>);
+    };
     (@one $i:ident $w:tt, rerooted) => {
         $crate::forward_volume_methods!(@sync $i $w, rerooted(new_root: &::cmdr_fs::app_path::AppPath) -> Option<::std::sync::Arc<dyn ::cmdr_fs::volume::Volume>>);
     };

@@ -52,6 +52,7 @@ pub(crate) struct ContextModel {
     /// The primary right-clicked path (`MenuContext.path`), or `..`'s parent.
     path: String,
     volume_id: String,
+    volume_root: Option<String>,
     volume_name: String,
     /// The window label the last popup went up over.
     window: String,
@@ -116,6 +117,7 @@ struct BreadcrumbArgs {
     shortcuts: ContextMenuShortcuts,
     eject_volume_id: Option<String>,
     eject_volume_name: Option<String>,
+    eject_volume_root: Option<String>,
     #[serde(default)]
     offer_eject_all: bool,
 }
@@ -212,6 +214,7 @@ impl DemoMenu {
                     _ => None,
                 };
                 let rows = breadcrumb_menu(volume);
+                c.volume_root = a.eject_volume_root;
                 (c.volume_id, c.volume_name) = match (a.eject_volume_id, a.eject_volume_name) {
                     (Some(id), Some(name)) => (id, name),
                     _ => (String::new(), String::new()),
@@ -294,7 +297,7 @@ impl DemoMenu {
             ContextClick::Volume(_) if c.volume_id.is_empty() => Click::Nothing,
             ContextClick::Volume(action) => to_main(
                 "volume-context-action",
-                json!({ "action": action.wire(), "volumeId": c.volume_id, "volumeName": c.volume_name }),
+                json!({ "action": action.wire(), "volumeId": c.volume_id, "volumeName": c.volume_name, "volumeRoot": c.volume_root }),
             ),
             ContextClick::ViewerText(action) => Click::Emit {
                 event: "viewer-context-menu-action".to_string(),

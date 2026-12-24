@@ -5,7 +5,6 @@ use super::super::EjectError;
 use super::super::unmount_tool::ToolOutcome;
 
 /// A share's active root: every mount here has a path of its own, so what serves is what goes.
-#[expect(clippy::unused_async, reason = "the Windows arm reads the drive table off-thread")]
 pub(crate) async fn share_root_to_unmount(
     _volume_id: &str,
     active: String,
