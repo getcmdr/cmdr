@@ -685,7 +685,8 @@ must never make a cloud provider download it. The rule: ask where the bytes are,
 - **On macOS nothing holds the file**, so `SystemFiles` turns downloads off for the thread while the file is open
   (`setiopolicy_np`, `IOPOL_TYPE_VFS_MATERIALIZE_DATALESS_FILES`, Apple's TN3150): a read of a stub answers `EDEADLK`,
   which comes back as `OnlineOnly`. The policy is the thread's, and pool threads run other work next, so its guard puts
-  the old one back and isn't `Send`. Not yet watched against a real iCloud file.
+  the old one back and isn't `Send`. Real stubs in iCloud Drive and Dropbox stayed `SF_DATALESS` through an image-index
+  pass, a search grid (two freed after it opened), and a rename review (verified on macOS 27.2, by hand, 2026-12-24).
 - **A link is asked about where it leads**, because the read follows it. Windows follows it one folder record at a time,
   so asking opens no placeholder.
 - **A reader pickier about what it opens brings its own open** (`SystemFiles::opened_by`), and still gets the switch:
