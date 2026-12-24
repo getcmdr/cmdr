@@ -40,8 +40,8 @@ recommendation comment on #1991 (David, 2026-12-19). Measured basis: `docs/notes
 - **Decision: destroy, not hide.** Why: hiding keeps WebContent's 262–324 MB and its timers; destroying frees it within
   five seconds and the rebuild takes about 1.5 s (`no-window-cost.md`).
 - **Decision: background mode answers the close before the quit gate.** Why: the gate is about quitting, and this close
-  isn't one. Quitting stays one path (`quit_through_gate`), shared by the close button with the mode off, the item's
-  Quit, the first-close note's Quit, and `quit_app`.
+  isn't one. Quitting stays one path (`app_lifecycle::quit_through_gate`, which `init` takes as an argument), shared by
+  the close button with the mode off, the item's Quit, the first-close note's Quit, and `quit_app`.
 - **Decision: the item's Quit opens the window first when the gate would hold.** Why: a held quit with no window has
   nowhere to show its question, and the gate's 15 s countdown would quit unasked. `quit::would_hold` asks the same
   `blocks_quit` the gate does.

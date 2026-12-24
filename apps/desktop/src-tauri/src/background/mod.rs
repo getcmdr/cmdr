@@ -36,6 +36,7 @@ use tauri_specta::Event as _;
 
 use crate::ignore_poison::IgnorePoison;
 use crate::main_window_visibility::{is_windowless, set_windowless, take_windowless};
+use crate::quit::QuitOutcome;
 use crate::window_events::{CommandRoad, ExecuteCommand};
 
 pub(crate) use window::open_main_window;
@@ -68,6 +69,24 @@ static CLOSE_SHEET_ASKING: AtomicBool = AtomicBool::new(false);
 static CLOSE_SHEET_ACKED: AtomicBool = AtomicBool::new(false);
 /// What the menu bar item (or the Dock) asked a window to do before one was ready.
 static PENDING: Mutex<Vec<WhenReady>> = Mutex::new(Vec::new());
+
+/// The one way out past the quit gate, as the app hands it to [`init`]
+/// (`app_lifecycle::quit_through_gate`). It answers what the gate decided.
+pub(crate) type GatedQuit<R> = fn(&AppHandle<R>) -> QuitOutcome;
+
+/// The [`GatedQuit`] in Tauri's managed state, from [`init`] on.
+struct QuitRoad<R: Runtime>(GatedQuit<R>);
+
+/// Quits through the gate: the menu bar item's Quit, the first-close sheet's, and the one that
+/// waited for a window. All of them can only come after [`init`]; without it Cmdr keeps running,
+/// ❌ never an ungated exit.
+fn quit_through_gate<R: Runtime>(app: &AppHandle<R>) {
+    let Some(road) = app.try_state::<QuitRoad<R>>() else {
+        log::warn!(target: LOG_TARGET, "asked to quit before background mode was set up; ignoring");
+        return;
+    };
+    let _held = (road.0)(app);
+}
 
 /// The settings background mode reads, from `settings.json`'s text.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -182,7 +201,10 @@ fn item_after_close(mode_on: bool) -> bool {
 /// Whether agents can reach this Cmdr (the agent socket starts this launch) comes from the same
 /// settings. Runs at the end of `setup`, after the main window's per-window steps and the settings
 /// watcher.
-pub(crate) fn init(app: &AppHandle<Wry>) {
+///
+/// `gated_quit` is what every Quit here runs. It comes in first, before anything can offer one.
+pub(crate) fn init(app: &AppHandle<Wry>, gated_quit: GatedQuit<Wry>) {
+    app.manage(QuitRoad(gated_quit));
     let settings = read_settings(app);
     ENABLED.store(settings.enabled, Ordering::Release);
     AGENTS.store(settings.agents_stored_on(), Ordering::Release);
@@ -268,7 +290,7 @@ fn close_sheet_answered(app: &AppHandle<Wry>, quit: bool) {
     CLOSE_SHEET_ASKING.store(false, Ordering::Release);
     if quit {
         // The one way out past the gate, the same function the close button used before.
-        let _held = crate::app_lifecycle::quit_through_gate(app);
+        quit_through_gate(app);
     } else {
         go_windowless(app);
     }
@@ -396,9 +418,7 @@ fn run(app: &AppHandle<Wry>, action: WhenReady) {
                 log::warn!(target: LOG_TARGET, "couldn't send `{command_id}` to the main window: {e}");
             }
         }
-        WhenReady::Quit => {
-            let _held = crate::app_lifecycle::quit_through_gate(app);
-        }
+        WhenReady::Quit => quit_through_gate(app),
     }
 }
 

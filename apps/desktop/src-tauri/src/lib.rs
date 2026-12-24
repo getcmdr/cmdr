@@ -955,8 +955,8 @@ pub fn run() {
 
             // Background mode, last: its menu bar item, and a launch that asked for no window
             // (`cmdr mcp` waking Cmdr, a login launch) destroys the one just placed
-            // (`background/launch.rs`).
-            background::init(app.handle());
+            // (`background/launch.rs`). Its Quits get the one way out past the quit gate.
+            background::init(app.handle(), app_lifecycle::quit_through_gate);
 
             Ok(())
         })

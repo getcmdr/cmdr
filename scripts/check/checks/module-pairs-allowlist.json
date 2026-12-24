@@ -6,7 +6,6 @@
     "agent <-> ai",
     "agent <-> operations_host",
     "agent <-> tools",
-    "app_lifecycle <-> background",
     "background <-> licensing",
     "cli <-> menu",
     "clipboard <-> operations_host",
