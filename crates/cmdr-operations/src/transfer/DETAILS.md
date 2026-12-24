@@ -1078,6 +1078,12 @@ type mismatch, and it goes through `resolve_conflict` like any other (prompt on 
 aside as a link on Rename). The same holds mirrored: a real directory in the source meeting a LINK at the destination is
 a type mismatch too.
 
+**The link's own disk picks the engine** (`validation.rs::shares_filesystem`, off the source's `lstat`), ❌ never the
+disk it leads to: a rename carries the link itself. Read through the link, one broken link among the items sent a move
+on one disk through the staging engine (as slow as a copy, every file under a new identity), and a link on another disk
+that leads to the destination's was sent to a rename that can't cross. Windows' reader by path follows a link, so there
+the link's folder answers. Pinned by `move_op/move_link_engine_tests.rs`.
+
 **Why.** `Path::is_dir()` is `fs::metadata`-based and follows links, so the obvious "both sides are directories ⇒ merge"
 test says yes for a link. The merge then `read_dir`s the LINK, which lists the target's entries, and renames each one
 out of a folder the user never selected (`~/work/app/node_modules -> ~/shared/node_modules` against an
@@ -2144,10 +2150,10 @@ each source's pre-flight read. Two callers:
   preview (`cancel_scan_preview`, before registration, so nothing has claimed it) and starts without one.
 
 **A hint, ❌ never the engine's choice.** `move_gathered` still picks the engine per source. A source that is itself a
-mount point (or a symlink onto another disk) reads "rename" by its folder and takes `cross_fs` by itself; that engine
-finds no preview and walks for itself, the fail-closed miss every walker has. A wrong "no" costs only the wait it always
-cost. Any doubt answers no: an unreadable folder, a device the OS won't name (Windows without ids, `Sameness::Unknown`),
-the command's 2 s timeout or spent `BlockingBudget`.
+mount point reads "rename" by its folder and takes `cross_fs` by itself; that engine finds no preview and walks for
+itself, the fail-closed miss every walker has. A wrong "no" costs only the wait it always cost. Any doubt answers no: an
+unreadable folder, a device the OS won't name (Windows without ids, `Sameness::Unknown`), the command's 2 s timeout or
+spent `BlockingBudget`.
 
 The startup disk (verified on macOS 27.2.1, `stat -f %d`, 2026-12-13): firmlinked folders (`/Users`, `/Applications`)
 and the data volume's own spelling (`/System/Volumes/Data/…`) report the data volume's device, and the sealed system

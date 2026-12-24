@@ -1178,13 +1178,13 @@ progress dialog and offer cancel, even if a network mount is stalled.
 
 A local copy, move, delete, or trash reads each top-level source ONCE, first thing in its handler, and every pre-flight
 question takes its answer from that read (`SourceEntry`: the `lstat`, or why it failed): existence (`refuse_missing`),
-gone versus unreadable (`already_gone`), real folder or link, the device (`shares_filesystem`, the destination read
-once), the destination-inside-source guard (`validate_destination_not_inside_sources`), and a move's Locked flags
-(`cmdr_fs::metadata::removal_lock_of`, so only the ACL is a second syscall). A move asks its two extras in the same pass
-(`src/transfer/move_op/preflight.rs`: the self-landing probe and the lock). A folder holding 256+ of the sources has its
-entries' ACL presence read in ONE `getattrlistbulk` pass first (`cmdr_fs::metadata::FolderAcls`, capped at eight entries
-per source so a few items in a huge folder ask one by one, and stopped by a cancel between batches), so a source that
-wears no ACL costs no ACL read: at 200,000 sources that read was ~30% of the pass (#1968).
+gone versus unreadable (`already_gone`), real folder or link, the device (`shares_filesystem`, a link's own, the
+destination read once), the destination-inside-source guard (`validate_destination_not_inside_sources`), and a move's
+Locked flags (`cmdr_fs::metadata::removal_lock_of`, so only the ACL is a second syscall). A move asks its two extras in
+the same pass (`src/transfer/move_op/preflight.rs`: the self-landing probe and the lock). A folder holding 256+ of the
+sources has its entries' ACL presence read in ONE `getattrlistbulk` pass first (`cmdr_fs::metadata::FolderAcls`, capped
+at eight entries per source so a few items in a huge folder ask one by one, and stopped by a cancel between batches), so
+a source that wears no ACL costs no ACL read: at 200,000 sources that read was ~30% of the pass (#1968).
 
 - **Why**: at 200,000 sources a move ran seven such passes, each 2–4 s, with no cancel check and no event, so the dialog
   sat on zeros and a Cancel took ~13–25 s to land. One pass now takes ~3 s and a Cancel ~3 ms
