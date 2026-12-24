@@ -24,7 +24,7 @@ use std::time::Duration;
 use cmdr_fs::rt;
 use cmdr_operation_log::query;
 use cmdr_operation_log::rollback::RollbackRefusal;
-use cmdr_operation_log::store::open_read_connection;
+use cmdr_operation_log::store::{open_read_connection, read_operation};
 use cmdr_operation_log::types::{
     ArchiveSubkind, ExecutionStatus, Initiator, NotRollbackableReason, OpKind, OperationId, RollbackState, RowRole,
     SkipReason,
@@ -147,7 +147,7 @@ impl WireRefusal for RollbackToolRefusal {
                 )
             }
             Self::StillRunning { operation_id } => format!(
-                "Operation {operation_id} is still running, so nothing happened. queue cancel stops it and keeps what it wrote; roll it back once it has settled."
+                "Operation {operation_id} is still running, so nothing happened. Roll it back once it has settled; if queue lists it, queue cancel stops it and keeps what it wrote."
             ),
             Self::WriteProtected { .. } => "Cmdr keeps agents from putting things there: restoring would put an entry back into Cmdr's own data. Nothing happened. Tell the user.".to_string(),
             Self::WriteTargetUnchecked { path } => format!("Cmdr couldn't prove where {path} is, so it refused to restore into it. Check that the volume answers, then retry."),
@@ -250,9 +250,17 @@ async fn plan_for(host: &Host, operation_id: &str) -> Result<RollbackPlan, Failu
             operation_id: operation_id.to_string(),
         }));
     }
-    let row = engine
-        .rollback_gate(&OperationId::from_wire(operation_id))
-        .map_err(refusal_of)?;
+    let row = match engine.rollback_gate(&OperationId::from_wire(operation_id)) {
+        Ok(row) => row,
+        // An operation has no undo until it ends, and the engine doesn't know every running one: the
+        // app's own tag edits are only in the journal.
+        Err(RollbackRefusal::NotRollbackable(_)) if is_journaled_as_running(host, operation_id).await? => {
+            return Err(Failure::Tool(RollbackToolRefusal::StillRunning {
+                operation_id: operation_id.to_string(),
+            }));
+        }
+        Err(refusal) => return Err(refusal_of(refusal)),
+    };
     let cautions = restore_cautions(host, &row.op_id, row.kind).await?;
     Ok(RollbackPlan {
         operation_id: row.op_id,
@@ -265,6 +273,22 @@ async fn plan_for(host: &Host, operation_id: &str) -> Result<RollbackPlan, Failu
         cautions,
         items: row.items_done,
     })
+}
+
+/// Whether the journal holds `operation_id` with no ending yet.
+async fn is_journaled_as_running(host: &Host, operation_id: &str) -> Result<bool, Failure<RollbackToolRefusal>> {
+    let engine = host.engine().ok_or(Failure::Unavailable("engine"))?;
+    let Some(writer) = engine.operation_log().writer() else {
+        return Ok(false);
+    };
+    let (db, id) = (writer.db_path().to_path_buf(), operation_id.to_string());
+    let row = host
+        .runtime()
+        .spawn_blocking(move || open_read_connection(&db).and_then(|conn| read_operation(&conn, &id)))
+        .await
+        .map_err(Failure::internal)?
+        .map_err(Failure::internal)?;
+    Ok(row.is_some_and(|row| matches!(row.execution_status, ExecutionStatus::Queued | ExecutionStatus::Running)))
 }
 
 /// The protected ground a rollback's restores would land in. A rollback is a write: a restore puts an

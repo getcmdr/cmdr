@@ -17,7 +17,8 @@ use cmdr_fs::testing::wait_until_async;
 use cmdr_fs::volume::host::VolumeHost;
 use cmdr_fs::volume::{InMemoryVolume, RoutedKind, Volume};
 use cmdr_operation_log::store::{open_read_connection, read_operation};
-use cmdr_operation_log::types::{Initiator, RollbackState};
+use cmdr_operation_log::types::{ExecutionStatus, Initiator, OpKind, RollbackState};
+use cmdr_operation_log::writer::OpenOperation;
 use cmdr_operations::testing::{QueuedOperationFixture, TestOperationLog};
 use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
@@ -461,6 +462,32 @@ async fn an_operation_that_is_still_running_refuses_and_points_at_cancel() {
 
     assert_eq!((code, token.as_str()), (-32602, "stillRunning"));
     assert_eq!(data["operationId"], holder.as_str());
+}
+
+/// A tag edit isn't the engine's: only the journal knows it's still going. Until it ends its row has
+/// no undo, which is ❌ never a reason to say it can't be undone.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_tag_edit_that_is_still_being_written_is_running_not_beyond_undo() {
+    let (rig, log) = rig_with_journal("rollback-tag-live");
+    let id = cmdr_operation_log::new_operation_id();
+    let _writing = log.log().journal_open(OpenOperation {
+        op_id: id.clone(),
+        kind: OpKind::Tag,
+        archive_subkind: None,
+        initiator: Initiator::Agent,
+        source_volume_id: Some("root".into()),
+        dest_volume_id: None,
+        item_count: 2,
+        started_at: 1,
+        rolls_back_op_id: None,
+        execution_status: ExecutionStatus::Running,
+    });
+    log.writer().flush_blocking().expect("the journal drains");
+
+    let (code, token, data) = refused(rollback(&rig, &agent_call(), id.as_str()).await);
+
+    assert_eq!((code, token.as_str()), (-32602, "stillRunning"));
+    assert_eq!(data["operationId"], id.as_str());
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
