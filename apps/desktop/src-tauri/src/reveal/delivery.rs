@@ -384,6 +384,8 @@ pub(crate) fn take_requests(app: &AppHandle<Wry>, requests: Vec<RevealRequest>) 
 /// The main window went away while Cmdr keeps running: what arrives next parks until a rebuilt
 /// window's frontend drains it.
 pub(crate) fn forget_frontend() {
+    #[cfg(test)]
+    crate::test_support::note_effect("reveals park");
     PENDING.forget_frontend();
 }
 

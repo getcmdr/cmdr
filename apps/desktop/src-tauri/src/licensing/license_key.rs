@@ -129,7 +129,7 @@ pub(super) fn store_license(
 
 /// Get stored license info, if any. Returns a cached result after the first successful
 /// verification.
-pub fn get_license_info(app: &tauri::AppHandle) -> Option<LicenseInfo> {
+pub fn get_license_info<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> Option<LicenseInfo> {
     // Fast path: return cached info if available
     if let Some(info) = LICENSE_CACHE.lock_ignore_poison().clone() {
         return Some(info);

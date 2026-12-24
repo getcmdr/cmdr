@@ -1,11 +1,11 @@
 //! Linux: no Dock, a colored tray icon whose indicator shows the menu on any click (and reports
 //! no click events, libayatana-appindicator's way), and the login entry passes `--background`.
 
-use tauri::{AppHandle, RunEvent, WebviewWindow, Wry};
+use tauri::{AppHandle, RunEvent, Runtime, WebviewWindow, Wry};
 
 use super::TrayStyle;
 
-pub(crate) fn leave_dock(_app: &AppHandle<Wry>) {}
+pub(crate) fn leave_dock<R: Runtime>(_app: &AppHandle<R>) {}
 
 pub(crate) fn enter_dock(_app: &AppHandle<Wry>) {}
 

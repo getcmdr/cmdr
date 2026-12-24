@@ -381,6 +381,8 @@ pub fn answer_tool_ask(app: AppHandle, request_id: String, response: ToolAskResp
 
 /// A reloaded window can't answer what the old one showed, and nothing else would wake the wait.
 pub(crate) fn window_reloaded<R: Runtime>(app: &AppHandle<R>) {
+    #[cfg(test)]
+    crate::test_support::note_effect("questions answered");
     if let Some(registry) = app.try_state::<ToolAskRegistry>() {
         registry.answer_open(ToolAskResponse::Gone);
     }

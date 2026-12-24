@@ -308,7 +308,7 @@ fn go_windowless(app: &AppHandle<Wry>) {
 /// (each with an FSEvents watcher that would keep re-reading a folder nobody shows, and a
 /// rebuilt window opens fresh ones). Searches and "Tell me about this" cards lived in the
 /// window, so their work stops too.
-pub(crate) fn on_main_destroyed(app: &AppHandle<Wry>) -> bool {
+pub(crate) fn on_main_destroyed<R: Runtime>(app: &AppHandle<R>) -> bool {
     if !is_windowless() {
         return false;
     }

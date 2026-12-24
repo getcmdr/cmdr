@@ -186,6 +186,15 @@ impl CapturedLog {
     }
 }
 
+/// The log target [`note_effect`] writes to.
+pub(crate) const EFFECT: &str = "test::effect";
+
+/// Notes that an effect ran, in the log, for a test that pins the order and the thread of a list of
+/// effects with [`capture_logs`]. For an effect with no log line of its own.
+pub(crate) fn note_effect(effect: &str) {
+    log::info!(target: EFFECT, "{effect}");
+}
+
 /// Runs `f` and returns what it returned plus every log record THIS thread wrote meanwhile, at
 /// every level, so a test can pin a real log site's line. It leaves out what the real tree drops for
 /// every sink (`logging::dispatch::never_logged`), so "nothing here leaks" reads what ships.

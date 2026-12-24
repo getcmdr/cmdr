@@ -102,6 +102,8 @@ impl SoftDialogTracker {
     /// screen, and nothing listens until a rebuilt window's frontend registers again, so a
     /// question asked meanwhile answers `noWindow` at once.
     pub fn forget_frontend(&self) {
+        #[cfg(test)]
+        crate::test_support::note_effect("dialogs forgotten");
         self.forget_open();
         self.registered.store(false, Ordering::SeqCst);
     }

@@ -48,6 +48,8 @@ pub(crate) fn stop_verdicts() -> usize {
 
 /// Stops every card's gathering, verdicts included: the app is quitting.
 pub(crate) fn cancel_all() {
+    #[cfg(test)]
+    crate::test_support::note_effect("about cards stopped");
     let stopped = registry::REGISTRY.cancel_all();
     if stopped > 0 {
         log::debug!(target: "about", "stopped {stopped} card(s) on quit");

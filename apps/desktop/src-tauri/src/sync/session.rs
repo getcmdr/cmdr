@@ -351,6 +351,8 @@ impl SyncSessions {
 
     /// Ends every session: the main window closed.
     pub(crate) fn close_all(&self) {
+        #[cfg(test)]
+        crate::test_support::note_effect("sync sessions closed");
         let all: Vec<Arc<Session>> = std::mem::take(&mut *self.sessions.lock_ignore_poison());
         for session in all {
             let _ = cancel_job(&session);
