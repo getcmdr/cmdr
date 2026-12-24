@@ -185,9 +185,9 @@ impl VolumeManager {
         if let Some(kind) = undecided {
             // Reads go to the drive; a write refuses rather than write into what
             // may be a repo's read-only view or an archive.
-            return ResolvedVolume::undecided(self.get(volume_id), path, kind);
+            return ResolvedVolume::undecided(self.get_at(volume_id, path), path, kind);
         }
-        ResolvedVolume::passthrough_at(self.get(volume_id), path)
+        ResolvedVolume::passthrough_at(self.get_at(volume_id, path), path)
     }
 
     /// What serves a path the restic view `routed` took: an archive inside the
@@ -245,7 +245,7 @@ impl VolumeManager {
                 return routed;
             }
         }
-        ResolvedVolume::passthrough_at(self.get(volume_id), path)
+        ResolvedVolume::passthrough_at(self.get_at(volume_id, path), path)
     }
 }
 

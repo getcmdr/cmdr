@@ -25,7 +25,7 @@
 //!   offers no Eject for one either, and a misclick there takes a working disk offline.
 
 use super::DEFAULT_VOLUME_ID;
-use super::windows_volume_ids::{WindowsDrive, WindowsDriveKind};
+use super::windows_volume_ids::{WindowsDrive, WindowsDriveKind, is_letter_root};
 
 /// `STORAGE_BUS_TYPE` values from `winioctl.h` (Windows SDK 10.0.26100) that the decision reads.
 pub mod bus {
@@ -157,8 +157,47 @@ pub fn request_verdict(configret: u32, veto_type: i32) -> RequestVerdict {
     }
 }
 
+/// The root an eject of the mapped share `volume_id` takes away.
+///
+/// `shown` is the root the control the person pressed showed, and it wins: a share can be on two
+/// letters under one id, and only the one they saw may go. With none (an agent names the id
+/// alone), it's the letter `table` lists as the share's row, and for a share no letter maps, the
+/// registry's `active` root.
+pub fn share_root_to_eject(table: &[WindowsDrive], volume_id: &str, active: &str, shown: Option<&str>) -> String {
+    if let Some(shown) = shown.filter(|root| is_letter_root(root) || root.starts_with("//")) {
+        return shown.to_string();
+    }
+    table
+        .iter()
+        .find(|drive| !drive.is_alias && drive.letter().is_some() && drive.id.as_str() == volume_id)
+        .map_or_else(|| active.to_string(), |row| row.root.clone())
+}
+
+/// Whether a letter may be taken away for a share's eject, asked right before the call.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LetterCheck {
+    /// It maps the share being ejected, or nothing any more, which the call itself answers.
+    Unmap,
+    /// It maps something else now: the share being ejected left it, and ❌ never touch it.
+    MapsAnother,
+    /// Windows wouldn't say what it maps, so nothing may be taken away.
+    Unknown,
+}
+
+/// What the letter's row right now (`now`, `None` for a letter nothing is on) means for an eject
+/// of `volume_id`.
+pub fn check_letter(volume_id: &str, now: Option<&WindowsDrive>) -> LetterCheck {
+    match now {
+        None => LetterCheck::Unmap,
+        Some(drive) if drive.id.as_str() == volume_id => LetterCheck::Unmap,
+        Some(drive) if drive.kind == WindowsDriveKind::Network && drive.remote.is_none() => LetterCheck::Unknown,
+        Some(_) => LetterCheck::MapsAnother,
+    }
+}
+
 #[cfg(test)]
 mod tests {
+    use super::super::windows_volume_ids::{mapped_drive, with_aliases};
     use super::*;
 
     fn drive(id: &str, kind: WindowsDriveKind) -> WindowsDrive {
@@ -321,5 +360,65 @@ mod tests {
         );
         // `CR_NO_SUCH_DEVNODE` with no veto: the request wasn't possible.
         assert_eq!(request_verdict(13, veto::UNKNOWN), RequestVerdict::NotPossible);
+    }
+
+    const SYSTEM: &str = "C:/";
+
+    /// `//testnas/<share>` mapped to each of `letters`, as the drive table lists it.
+    fn mapped(letters: &[(&str, &str)]) -> Vec<WindowsDrive> {
+        let drives = letters
+            .iter()
+            .map(|(root, share)| mapped_drive(root, Some(&format!(r"\\testnas\{share}")), SYSTEM));
+        with_aliases(drives.collect())
+    }
+
+    /// #1905: the share's volume can sit on its UNC root, or on another letter, while the pane
+    /// shows `Z:`. What goes is what the pane shows.
+    #[test]
+    fn a_share_gives_up_the_letter_the_pane_shows() {
+        let table = mapped(&[("V:/", "public"), ("Z:/", "public"), ("Y:/", "other")]);
+        let id = table.iter().find(|d| d.root == "Z:/").expect("mapped").id.clone();
+        for active in ["//testnas/public/", "V:/", "Z:/"] {
+            assert_eq!(share_root_to_eject(&table, id.as_str(), active, Some("Z:/")), "Z:/");
+            assert_eq!(share_root_to_eject(&table, id.as_str(), active, Some("V:/")), "V:/");
+            assert_eq!(
+                share_root_to_eject(&table, id.as_str(), active, Some("//testnas/public/")),
+                "//testnas/public/",
+                "a pane that shows no letter costs none"
+            );
+        }
+    }
+
+    #[test]
+    fn an_eject_by_id_alone_takes_the_letter_of_the_shares_row() {
+        let table = mapped(&[("Z:/", "public"), ("V:/", "public"), ("D:/", "other")]);
+        let id = table.iter().find(|d| d.root == "Z:/").expect("mapped").id.clone();
+        for shown in [None, Some(""), Some("/")] {
+            assert_eq!(
+                share_root_to_eject(&table, id.as_str(), "//testnas/public/", shown),
+                "V:/"
+            );
+        }
+        let unmapped = mapped(&[("D:/", "other")]);
+        assert_eq!(
+            share_root_to_eject(&unmapped, id.as_str(), "//testnas/public/", None),
+            "//testnas/public/",
+            "another share's letter is never a stand-in"
+        );
+    }
+
+    /// ❗ Between the click and the call, the letter can be mapped to another share.
+    #[test]
+    fn a_letter_that_maps_something_else_now_is_never_taken_away() {
+        let ours = mapped_drive("Z:/", Some(r"\\testnas\public"), SYSTEM);
+        let id = ours.id.as_str();
+        assert_eq!(check_letter(id, Some(&ours)), LetterCheck::Unmap);
+        assert_eq!(check_letter(id, None), LetterCheck::Unmap);
+        for unc in [r"\\testnas\other", r"\\othernas\public", r"\\testnas\public\sub"] {
+            let now = mapped_drive("Z:/", Some(unc), SYSTEM);
+            assert_eq!(check_letter(id, Some(&now)), LetterCheck::MapsAnother, "{unc}");
+        }
+        let untold = mapped_drive("Z:/", None, SYSTEM);
+        assert_eq!(check_letter(id, Some(&untold)), LetterCheck::Unknown);
     }
 }

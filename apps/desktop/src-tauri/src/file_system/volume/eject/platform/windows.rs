@@ -29,8 +29,9 @@ use std::os::windows::ffi::OsStringExt;
 use std::os::windows::io::{AsRawHandle, OwnedHandle};
 use std::sync::Arc;
 
-use cmdr_fs::volume::VolumeId;
-use cmdr_fs::volume::windows_eject::{EjectRoute, RequestVerdict, request_verdict};
+use cmdr_fs::log_private::LogPrivate;
+use cmdr_fs::volume::windows_eject::{EjectRoute, LetterCheck, RequestVerdict, request_verdict};
+use cmdr_fs::volume::{VolumeId, VolumeScheme};
 use windows_sys::Win32::Devices::DeviceAndDriverInstallation::CM_Request_Device_EjectW;
 use windows_sys::Win32::Foundation::{
     ERROR_ACCESS_DENIED, ERROR_PRIVILEGE_NOT_HELD, ERROR_SHARING_VIOLATION, GENERIC_READ, GENERIC_WRITE, HANDLE,
@@ -73,6 +74,56 @@ pub(crate) fn tool_command(verb: UnmountVerb) -> &'static str {
     match verb {
         UnmountVerb::ForceUnmount => "WNetCancelConnection2W (forced)",
         UnmountVerb::Eject | UnmountVerb::Unmount => "WNetCancelConnection2W",
+    }
+}
+
+/// The drive letter the pressed control showed, else the letter the drive table lists as the
+/// share's row, else its UNC root (`cmdr_fs::volume::windows_eject::share_root_to_eject`): ❌ never
+/// the registry's active root alone, which can be another of the share's roots (#1905). The table
+/// read is off-thread, under a deadline.
+pub(crate) async fn share_root_to_unmount(
+    volume_id: &str,
+    active: String,
+    shown_root: Option<String>,
+) -> Result<String, EjectError> {
+    use super::super::{EjectStep, deadlines};
+
+    let id = volume_id.to_string();
+    deadlines::within_deadline(
+        EjectStep::DiskResolve,
+        volume_id,
+        deadlines::DISK_RESOLVE_DEADLINE,
+        async move {
+            tokio::task::spawn_blocking(move || crate::volumes::share_eject_root(&id, &active, shown_root.as_deref()))
+                .await
+        },
+    )
+    .await?
+    .map_err(|join_err| EjectError::Unexpected {
+        detail: format!("{}: {join_err}", EjectStep::DiskResolve),
+    })
+}
+
+/// Asks what the letter at `mount_path` maps this moment, ❗ right before it's taken away: mapped
+/// to another share since the click, it stays, and the share being ejected has left it already.
+pub(crate) fn settled_before_the_tool(volume_id: &str, mount_path: &str) -> Option<ToolOutcome> {
+    // A mount nobody registered is ejected by its path, with no id to compare.
+    if VolumeScheme::of(volume_id) != VolumeScheme::Smb {
+        return None;
+    }
+    match crate::volumes::check_share_letter(volume_id, mount_path)? {
+        LetterCheck::Unmap => None,
+        LetterCheck::MapsAnother => {
+            log::info!(
+                target: "eject",
+                "{} maps something else than {volume_id} now, so it stays",
+                LogPrivate::dir_path(mount_path)
+            );
+            Some(ToolOutcome::Succeeded)
+        }
+        LetterCheck::Unknown => Some(ToolOutcome::TaskFailed {
+            detail: "Windows didn't say which share the drive letter maps".to_string(),
+        }),
     }
 }
 
@@ -615,6 +666,19 @@ mod tests {
             settle(&gone, UnmountVerb::Unmount, || false),
             Settled::AlreadyGone
         ));
+    }
+
+    /// ❗ #1905: the click named a share, and the letter is something else by the time it's
+    /// taken away. The system drive stands in for "something else": every machine has it.
+    #[test]
+    fn a_letter_that_is_not_the_shares_is_never_taken_away() {
+        let id = cmdr_fs::volume::smb_volume_id("testnas.local", 445, "public");
+        let system = cmdr_fs::mount_layout::boot_volume_root();
+        assert_eq!(
+            settled_before_the_tool(id.as_str(), &system),
+            Some(ToolOutcome::Succeeded)
+        );
+        assert_eq!(settled_before_the_tool(id.as_str(), "//testnas.local/public/"), None);
     }
 
     #[test]

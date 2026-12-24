@@ -97,6 +97,13 @@ pub async fn eject(volume_id: &str) -> Result<EjectOutcome, EjectError> {
     eject_scoped(volume_id, EjectScope::Volume).await
 }
 
+/// [`eject`] from a control that showed the volume at `shown_root` (its row's path). Only a share
+/// on Windows reads it: one id can be on two drive letters, and the one the person saw goes.
+pub async fn eject_shown(volume_id: &str, shown_root: Option<String>) -> Result<EjectOutcome, EjectError> {
+    let owned_id = volume_id.to_string();
+    in_flight::join_or_start(volume_id, move || eject_now(owned_id, EjectScope::Volume, shown_root)).await
+}
+
 /// Ejects every volume on `volume_id`'s physical disk, and the disk. Anything no disk backs (a
 /// share, a phone, a server) has only itself to take down, so this is [`eject`] there.
 ///
@@ -110,11 +117,15 @@ pub async fn eject_all(volume_id: &str) -> Result<EjectOutcome, EjectError> {
 /// [`eject`] or [`eject_all`], which a caller holding a typed scope picks between.
 pub async fn eject_scoped(volume_id: &str, scope: EjectScope) -> Result<EjectOutcome, EjectError> {
     let owned_id = volume_id.to_string();
-    in_flight::join_or_start(volume_id, move || eject_now(owned_id, scope)).await
+    in_flight::join_or_start(volume_id, move || eject_now(owned_id, scope, None)).await
 }
 
 /// The eject itself. [`eject`] runs at most one of these per volume at a time.
-async fn eject_now(volume_id: String, scope: EjectScope) -> Result<EjectOutcome, EjectError> {
+async fn eject_now(
+    volume_id: String,
+    scope: EjectScope,
+    shown_root: Option<String>,
+) -> Result<EjectOutcome, EjectError> {
     #[cfg(any(target_os = "linux", target_os = "windows"))]
     let _ = scope;
     use crate::file_system::volume::manager::get_volume_manager;
@@ -150,8 +161,13 @@ async fn eject_now(volume_id: String, scope: EjectScope) -> Result<EjectOutcome,
         {
             (String::new(), false, true)
         } else {
-            let mount_path =
+            let active =
                 crate::volumes::mount_text_of(volume.root()).ok_or_else(|| nothing_registered_under(volume_id))?;
+            let mount_path = if volume.backend_kind() == cmdr_fs::volume::BackendKind::Smb {
+                platform::share_root_to_unmount(volume_id, active, shown_root).await?
+            } else {
+                active
+            };
             // A drive whose eject just landed lingers in the switcher until
             // `volumes-changed` arrives, and a click there would read "not ejectable"
             // from `resolve_is_ejectable` on a path that's gone. Its goal is met.
@@ -409,22 +425,25 @@ async fn run_teardown(volume_id: &str, teardown: Teardown<'_>) -> Result<(), Eje
             };
             #[cfg(target_os = "macos")]
             if let Some(disk) = disk {
-                let settled = unmount_tool::settle_with_retries(
-                    target,
-                    || {
-                        // ❗ Re-aimed per attempt: a partial unmount leaves the volume the
-                        // person clicked gone, and a retry aimed there proves nothing.
-                        let path = disk.aim(mount_path);
-                        async move { unmount_tool::run_keeping_abandoned(verb, &path, disk.abandoned()).await }
-                    },
-                    || disk.is_still_mounted(),
-                )
-                .await;
+                let settled =
+                    unmount_tool::settle_with_retries(
+                        target,
+                        || {
+                            // ❗ Re-aimed per attempt: a partial unmount leaves the volume the
+                            // person clicked gone, and a retry aimed there proves nothing.
+                            let path = disk.aim(mount_path);
+                            async move {
+                                unmount_tool::run_keeping_abandoned(volume_id, verb, &path, disk.abandoned()).await
+                            }
+                        },
+                        || disk.is_still_mounted(),
+                    )
+                    .await;
                 return name_the_holders(volume_id, settled, disk.captured(), deadlines::HOLDER_BUDGET).await;
             }
             let settled = unmount_tool::settle_with_retries(
                 target,
-                || unmount_tool::run(verb, mount_path),
+                || unmount_tool::run(volume_id, verb, mount_path),
                 || is_still_mounted(mount_path),
             )
             .await;

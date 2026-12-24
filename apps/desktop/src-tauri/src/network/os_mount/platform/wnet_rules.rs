@@ -4,6 +4,7 @@
 //! this compiles on every OS's tests too, so the rules are pinned everywhere.
 
 use super::super::MountError;
+use cmdr_fs::volume::windows_volume_ids::is_letter_root;
 
 /// The Win32 codes `WNetAddConnection2W` answers that this reads, as literals so the rules
 /// compile off Windows; the Windows build pins each to `windows-sys`' constant.
@@ -202,11 +203,6 @@ pub(crate) fn same_share(a: &str, b: &str) -> bool {
 /// root (a UNC share, a folder), which no letter maps.
 pub(crate) fn drive_device(root: &str) -> Option<String> {
     is_letter_root(root).then(|| root.trim_end_matches('/').to_string())
-}
-
-fn is_letter_root(root: &str) -> bool {
-    let bytes = root.as_bytes();
-    bytes.len() == 3 && bytes[0].is_ascii_alphabetic() && &bytes[1..] == b":/"
 }
 
 #[cfg(test)]

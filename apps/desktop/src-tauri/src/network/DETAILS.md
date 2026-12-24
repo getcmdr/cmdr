@@ -387,7 +387,11 @@ the direct smb2 session on top, keyed by the drive table's id (`smb_mount_identi
   mount table (`volumes::smb_mounts` answers nothing), so a Servers row asks `os_mount::smb_mounts_from_host` (the
   mapped letters here, the mount table and GVFS's list elsewhere) before it offers Disconnect. ⏏ on a mapped share takes its one letter
   (`os_mount::platform::unmap_drive`, the eject's "unmount tool" in `file_system/volume/eject/platform/windows.rs`); a share
-  with no letter lets go of its UNC root instead.
+  with no letter lets go of its UNC root instead. Which letter: `file_system/volume/DETAILS.md` § "Eject".
+- **Mapped again in the same session** (#1905): the share's session outlived its letter on the UNC root, so the upgrade has
+  nothing to dial and tells the registry about the new letter instead (`VolumeManager::note_mapped_letter`).
+- **Every letter Cmdr maps or takes away drops the cached drive table** (`volumes::forget_drive_table`): a letter reused
+  within its 2 s would otherwise read as the share it mapped before.
 - **The direct session sits at the letter's root** (`Z:/`, `wnet_rules::drive_root`): `cmdr-smb`'s path conversion
   reads a drive-led path as absolute on a drive-rooted mount, or `Z:/` went to the server as a share path (real-Windows
   check, 2026-12-08: "Path not found: Z://Z:/").

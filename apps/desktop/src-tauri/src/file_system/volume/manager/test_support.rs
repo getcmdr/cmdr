@@ -1,14 +1,14 @@
 //! Test isolation for the process-global `VolumeManager`.
 
-use cmdr_fs::app_path::{AppPath, AppPathBuf};
+use cmdr_fs::app_path::{AppPath, AppPathBuf, PathFlavor};
 use cmdr_fs::testing::test_volume_id;
-use cmdr_fs::volume::{Retirement, VolumeId};
+use cmdr_fs::volume::{BackendKind, Retirement, VolumeId};
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
 
 use super::{Volume, get_volume_manager};
-use crate::file_system::volume::VolumeError;
+use crate::file_system::volume::{ConnectionState, VolumeError};
 use cmdr_fs::entry::FileEntry;
 
 /// A registration in the process-global `VolumeManager`, reverted on drop.
@@ -62,6 +62,16 @@ impl Drop for TestVolumeRegistration {
     }
 }
 
+/// `text` as an app path, a Windows drive or UNC root included on every host.
+pub(crate) fn root_on_any_host(text: &str) -> AppPathBuf {
+    if text.starts_with("//") || text.as_bytes().get(1) == Some(&b':') {
+        return AppPathBuf::parse(text, PathFlavor::Windows).expect("a canonical Windows path");
+    }
+    AppPath::from_normalized(text)
+        .expect("a canonical test root")
+        .to_owned()
+}
+
 /// A path-addressed volume that keeps a [`Retirement`], so a test can ask
 /// whether the registry told it that it's out.
 ///
@@ -80,9 +90,7 @@ impl RetiringVolume {
         let retirement = Arc::new(Retirement::new());
         let reader = Arc::clone(&retirement);
         let volume = Arc::new(Self {
-            root: AppPath::from_normalized(root)
-                .expect("a canonical test root")
-                .to_owned(),
+            root: root_on_any_host(root),
             retirement,
         });
         (volume, move || reader.is_retired())
@@ -111,6 +119,19 @@ impl Volume for RetiringVolume {
             root: new_root.to_owned(),
             retirement: Arc::clone(&self.retirement),
         }))
+    }
+
+    /// With [`Self::connection_state`], a live SMB session: an upgrade finds nothing to dial.
+    fn backend_kind(&self) -> BackendKind {
+        BackendKind::Smb
+    }
+
+    fn connection_state(&self) -> Option<ConnectionState> {
+        Some(ConnectionState::Direct)
+    }
+
+    fn addressed_at(&self, root: &AppPath) -> Option<Arc<dyn Volume>> {
+        self.rerooted(root)
     }
 
     fn list_directory<'a>(

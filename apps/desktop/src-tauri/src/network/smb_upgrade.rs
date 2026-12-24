@@ -440,6 +440,10 @@ pub(crate) async fn register_smb_volume(
     let _upgrade_guard = lock_volume_upgrade(volume_id.as_str()).await;
     if is_already_direct(volume_id.as_str()) {
         log::debug!("{volume_id} is already a direct smb2 connection; skipping the upgrade");
+        // On Windows a share outlives its letter on its UNC root, so opening it again maps a
+        // letter the live session has to move to before the pane lists it (#1905).
+        crate::file_system::volume::manager::get_volume_manager()
+            .note_mapped_letter(&volume_id, crate::volumes::os_mount_path(mount_path));
         return;
     }
     // Either switch off means nothing nobody asked for dials this share, whoever mounted it:
@@ -781,6 +785,10 @@ pub(crate) async fn try_smb_upgrade(
 #[cfg(test)]
 #[path = "smb_upgrade_test.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "smb_upgrade_letter_test.rs"]
+mod letter_tests;
 
 #[cfg(test)]
 #[path = "smb_upgrade_respell_test.rs"]

@@ -550,7 +550,7 @@ describe('runRowFix', () => {
 describe('runVolumeRowAction', () => {
   it('ejects a drive through the same guarded path as the row’s eject button', async () => {
     await runVolumeRowAction({ volume: usbDrive, action: 'eject' })
-    expect(ejectVolume).toHaveBeenCalledWith('usb-stick')
+    expect(ejectVolume).toHaveBeenCalledWith('usb-stick', '/Volumes/Stick')
   })
 
   it('asks for the whole disk on Eject all, and refuses under a running transfer', async () => {

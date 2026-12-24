@@ -68,6 +68,12 @@ impl SmbVolume {
     }
 }
 
+/// A mount root the registry holds, at the row door it holds it at: this share keys and
+/// re-addresses its roots natively (`MountAnchor`).
+fn native_root(root: &AppPath) -> Option<std::path::PathBuf> {
+    root.to_native_row().ok()
+}
+
 impl Volume for SmbVolume {
     fn name(&self) -> &str {
         &self.name
@@ -92,10 +98,13 @@ impl Volume for SmbVolume {
     /// so the overlap is transient by construction. `DETAILS.md` § "Re-rooting
     /// a share".
     fn rerooted(&self, new_root: &AppPath) -> Option<std::sync::Arc<dyn Volume>> {
-        // The registry promotes between OS mount points it holds at the row door, which
-        // this share keys and re-addresses natively (`MountAnchor`).
-        let new_root = new_root.to_native_row().ok()?;
-        Some(std::sync::Arc::new(self.instance_at_root(&new_root)?) as std::sync::Arc<dyn Volume>)
+        Some(std::sync::Arc::new(self.instance_at_root(&native_root(new_root)?)?) as std::sync::Arc<dyn Volume>)
+    }
+
+    fn addressed_at(&self, root: &AppPath) -> Option<std::sync::Arc<dyn Volume>> {
+        let mut aside = self.sibling_at(&native_root(root)?)?;
+        aside.beside_the_active_root = true;
+        Some(std::sync::Arc::new(aside) as std::sync::Arc<dyn Volume>)
     }
 
     fn as_any(&self) -> &dyn std::any::Any {
@@ -374,6 +383,11 @@ impl Volume for SmbVolume {
     }
 
     fn listing_watch_coverage(&self, path: &AppPath) -> WatchCoverage {
+        // The share's one watcher patches the active root's listings alone, so nothing keeps
+        // a listing at this root fresh.
+        if self.beside_the_active_root {
+            return WatchCoverage::None;
+        }
         if let Some(behind_a_link) = self.link_watch_coverage(path) {
             return behind_a_link;
         }

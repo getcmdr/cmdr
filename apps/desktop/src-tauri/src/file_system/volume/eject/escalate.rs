@@ -98,6 +98,8 @@ async fn force_volume(volume_id: String) -> Result<EjectOutcome, EjectError> {
     let Some(mount_path) = crate::volumes::mount_text_of(volume.root()) else {
         return Ok(EjectOutcome::AlreadyGone);
     };
+    // The root the normal unmount went for.
+    let mount_path = super::platform::share_root_to_unmount(&volume_id, mount_path, None).await?;
     run_teardown(
         &volume_id,
         Teardown::volume_tool(UnmountVerb::ForceUnmount, &mount_path),

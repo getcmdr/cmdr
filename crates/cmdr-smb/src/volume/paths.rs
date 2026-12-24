@@ -78,6 +78,12 @@ impl SmbVolume {
             };
         }
 
+        // The same share at its UNC root (`//server/share/`), which only Windows has: a
+        // drive-led path is a letter's, ❌ never relative here either (#1905).
+        if self.mount_path.app().wire().starts_with("//") && drive_led(text).is_some() {
+            return Err(VolumeError::NotFound(text.to_string()));
+        }
+
         // Relative paths are relative to the VOLUME root, so they get the anchor
         // too, spelled as they came. ❗ Except this volume's own root text: an
         // in-app-only root (`smb-in-app://…`) is scheme-led, not `/`-led, so the

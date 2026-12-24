@@ -28,6 +28,9 @@ mod routing;
 /// The mount-root set an ID owns, and the promotion rules over it.
 mod roots;
 
+/// Which root serves a share Windows maps to a drive letter, and a path spelled at another.
+mod mapped_letter;
+
 /// Swapping an id's volume across a root change a person asked for.
 mod root_replace;
 
@@ -115,6 +118,10 @@ type VolumeArrivalListener = Box<dyn Fn(&VolumeId) + Send + Sync>;
 /// resolve an identity conflict, for the log line.
 const ROOT_RECORDED_RESOLUTION: &str =
     "the existing registration stays active and the new root is recorded as a fallback";
+
+/// The same, when a mapped letter takes over its share's UNC root ([`mapped_letter`]).
+const LETTER_TOOK_OVER_RESOLUTION: &str =
+    "the share's mapped letter serves and the other root stays recorded as a fallback";
 
 /// Complain loudly when one ID is about to cover two different mount roots.
 ///
@@ -274,7 +281,8 @@ impl VolumeManager {
     /// already taken) keeps the INCUMBENT instead, so registration order stops
     /// deciding where a doubly-mounted filesystem is rooted. Discovery collapses
     /// those mounts before they get here (`volumes::mounts::collapse_by_volume_id`);
-    /// this is the registry's own guard, and it stays loud either way.
+    /// this is the registry's own guard, and it stays loud either way. One newcomer does take
+    /// over: a Windows share's mapped letter ([`mapped_letter`]).
     pub fn register(&self, id: &VolumeId, volume: Arc<dyn Volume>) {
         if self.register_locked(id, volume) {
             self.note_identity_conflict(id);
@@ -290,6 +298,12 @@ impl VolumeManager {
     fn register_locked(&self, id: &VolumeId, volume: Arc<dyn Volume>) -> bool {
         let mut volumes = self.volumes.write_ignore_poison();
         if let Some(existing) = volumes.get_mut(id) {
+            if mapped_letter::letter_takes_over(id, existing.volume.root(), volume.root()) {
+                report_identity_conflict(id, &existing.volume, &volume, LETTER_TOOK_OVER_RESOLUTION);
+                existing.mark_live(volume.root());
+                existing.replace_volume(volume);
+                return true;
+            }
             report_identity_conflict(id, &existing.volume, &volume, ROOT_RECORDED_RESOLUTION);
             if is_identity_conflict(existing.volume.root(), volume.root()) {
                 existing.record_root(volume.root());
@@ -333,8 +347,11 @@ impl VolumeManager {
         let id = id.borrow();
         self.volumes
             .read_ignore_poison()
-            .get(id)
-            .is_some_and(|entry| is_identity_conflict(entry.volume.root(), root))
+            .get_key_value(id)
+            .is_some_and(|(id, entry)| {
+                let active = entry.volume.root();
+                is_identity_conflict(active, root) && !mapped_letter::letter_takes_over(id, active, root)
+            })
     }
 
     /// Registers a volume only if no volume with this ID exists yet.
@@ -344,15 +361,21 @@ impl VolumeManager {
     ///
     /// This is the mount watcher's entry point, so a second mount of an
     /// already-registered filesystem arrives here: the incumbent keeps the ID
-    /// and the new mount point is recorded as a fallback root.
+    /// and the new mount point is recorded as a fallback root. A share's mapped letter
+    /// takes the incumbent along to its own root ([`mapped_letter`]).
     pub fn register_if_absent(&self, id: &VolumeId, volume: Arc<dyn Volume>) -> bool {
         use std::collections::hash_map::Entry;
         let (registered, conflict) = match self.volumes.write_ignore_poison().entry(id.clone()) {
             Entry::Occupied(mut existing) => {
                 let entry = existing.get_mut();
-                report_identity_conflict(id, &entry.volume, &volume, ROOT_RECORDED_RESOLUTION);
+                let resolution = if mapped_letter::letter_takes_over(id, entry.volume.root(), volume.root()) {
+                    LETTER_TOOK_OVER_RESOLUTION
+                } else {
+                    ROOT_RECORDED_RESOLUTION
+                };
+                report_identity_conflict(id, &entry.volume, &volume, resolution);
                 let conflict = is_identity_conflict(entry.volume.root(), volume.root());
-                entry.record_root(volume.root());
+                entry.record_arrived_root(id, volume.root());
                 (false, conflict)
             }
             Entry::Vacant(e) => {
@@ -551,3 +574,7 @@ mod arrival_tests;
 #[cfg(test)]
 #[path = "manager/shared_identity_tests.rs"]
 mod shared_identity_tests;
+
+#[cfg(test)]
+#[path = "manager/mapped_letter_tests.rs"]
+mod mapped_letter_tests;

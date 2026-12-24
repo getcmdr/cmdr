@@ -40,6 +40,7 @@ pub enum InPageContextMenuRequest {
         shortcuts: ContextMenuShortcuts,
         eject_volume_id: Option<String>,
         eject_volume_name: Option<String>,
+        eject_volume_root: Option<String>,
         offer_eject_all: bool,
     },
     /// `show_parent_row_context_menu`'s.
@@ -151,9 +152,16 @@ pub async fn open_context_menu_in_page(
             shortcuts,
             eject_volume_id,
             eject_volume_name,
+            eject_volume_root,
             offer_eject_all,
         } => (
-            breadcrumb_rows(&state, eject_volume_id, eject_volume_name, offer_eject_all),
+            breadcrumb_rows(
+                &state,
+                eject_volume_id,
+                eject_volume_name,
+                eject_volume_root,
+                offer_eject_all,
+            ),
             shortcuts,
             None,
         ),

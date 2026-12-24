@@ -57,6 +57,7 @@ pub(crate) fn mount_share_sync(
         let code = wnet::add_connection(&device, &remote, username, password);
         match wnet_rules::read_connect_code(code, &attempt) {
             ConnectAnswer::Connected => {
+                crate::volumes::forget_drive_table();
                 log::info!(
                     "Mapped share={:?} on server={:?} to device={device}", // allowed-log-private: a drive letter, not the person's data
                     LogPrivate::volume(share),
@@ -87,6 +88,7 @@ pub(crate) fn unmount_smb_shares_from_host(targets: &[SmbServer]) -> Vec<String>
         let device = mapped.device();
         match wnet::cancel_connection(&device, false) {
             0 => {
+                crate::volumes::forget_drive_table();
                 log::info!("Disconnected a mapped drive: device={device}"); // allowed-log-private: a drive letter
                 unmounted.push(mapped.root);
             }
@@ -117,6 +119,7 @@ pub(crate) fn unmap_drive(root: &str, force: bool) -> Option<u32> {
     let device = wnet_rules::drive_device(root)?;
     let code = wnet::cancel_connection(&device, force);
     if code == 0 {
+        crate::volumes::forget_drive_table();
         log::info!("Disconnected a mapped drive: device={device}"); // allowed-log-private: a drive letter
     }
     Some(code)

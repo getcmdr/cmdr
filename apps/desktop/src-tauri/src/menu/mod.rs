@@ -271,11 +271,12 @@ pub struct MenuContext {
 }
 
 /// The breadcrumb menu's Eject target (stored so on_menu_event can emit it): the volume's id +
-/// name. Populated by `show_breadcrumb_context_menu`.
+/// name, and the root the pane showed it at. Populated by `show_breadcrumb_context_menu`.
 #[derive(Clone, Default)]
 pub struct VolumeRowMenuContext {
     pub volume_id: String,
     pub volume_name: String,
+    pub volume_root: Option<String>,
 }
 
 /// A tracked menu-bar item: a command item, or a check item that also takes a custom shortcut

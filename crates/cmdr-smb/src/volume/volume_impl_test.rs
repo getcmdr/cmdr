@@ -7,6 +7,7 @@
 use super::*;
 use crate::volume::test_support::*;
 use cmdr_fs::app_path;
+use cmdr_fs::ignore_poison::{IgnorePoison, RwLockIgnorePoison};
 use cmdr_fs::volume::SignInShape;
 use cmdr_fs::volume::host::VolumeHost;
 use std::sync::Arc;
@@ -430,6 +431,32 @@ fn an_unanchored_share_still_promotes_to_an_unrecorded_root() {
             .share_root,
         ""
     );
+}
+
+/// A share at two roots, a pane on each (Windows' letter and UNC root): the second pane's paths
+/// are read and listed at the root they're spelled at, and the share's watcher stays put.
+#[test]
+fn a_path_at_another_root_is_read_there_and_the_watcher_stays_put() {
+    let vol = make_test_volume();
+    vol.inner.state.set_for_test(ConnectionState::Direct);
+    *vol.inner.watcher_cancel.lock_ignore_poison() = Some(tokio::sync::oneshot::channel().0);
+    let other = app_path!("/Volumes/TestShare-1");
+
+    let aside = vol.addressed_at(other).expect("the share answers at its other root");
+    let at_other = aside.as_any().downcast_ref::<SmbVolume>().expect("still an SmbVolume");
+    assert_eq!(aside.root(), other);
+    assert_eq!(at_other.smb_path_of("/Volumes/TestShare-1/sub").unwrap(), "sub");
+    assert_eq!(at_other.to_display_path("sub"), "/Volumes/TestShare-1/sub");
+
+    let active = vol.inner.active_mount_path.read_ignore_poison().clone();
+    assert_eq!(
+        active,
+        std::path::Path::new("/Volumes/TestShare"),
+        "one path's lookup moves nothing"
+    );
+    // ❗ A delete skips re-reading a listing that claims every writer's changes reach it.
+    assert_eq!(vol.listing_watch_coverage(vol.root()), WatchCoverage::EveryWriter);
+    assert_eq!(aside.listing_watch_coverage(other), WatchCoverage::None);
 }
 
 /// A reconnect builds a new instance over a new session while the registry keeps

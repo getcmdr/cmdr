@@ -145,12 +145,12 @@ impl VolumeManager {
         let confirmer = self.archive_confirmer();
         let direct = archive_boundary_candidate_at_in(confirmer.table(), path);
         if direct.is_none() && sfx_boundary_candidate_at_in(confirmer.table(), path).is_none() {
-            return ResolvedVolume::passthrough_at(self.get(volume_id), path);
+            return ResolvedVolume::passthrough_at(self.get_at(volume_id, path), path);
         }
 
         // The requested volume physically holds the `.zip`, so it's the archive's
         // parent (shared lane key, space info, and the remote byte source).
-        let Some(parent) = self.get(volume_id) else {
+        let Some(parent) = self.get_at(volume_id, path) else {
             return ResolvedVolume::passthrough_at(None, path);
         };
 
@@ -172,7 +172,7 @@ impl VolumeManager {
                     path,
                     RoutedKind::Archive,
                 )
-                .unwrap_or_else(|| ResolvedVolume::passthrough_at(self.get(volume_id), path));
+                .unwrap_or_else(|| ResolvedVolume::passthrough_at(self.get_at(volume_id, path), path));
         }
         if direct.is_none() {
             return ResolvedVolume::passthrough_at(Some(parent), path);
@@ -197,7 +197,7 @@ impl VolumeManager {
             path,
             RoutedKind::Archive,
         )
-        .unwrap_or_else(|| ResolvedVolume::passthrough_at(self.get(volume_id), path))
+        .unwrap_or_else(|| ResolvedVolume::passthrough_at(self.get_at(volume_id, path), path))
     }
 
     /// The boundary confirm for `path` on `parent`, with the archive's registry
@@ -289,9 +289,9 @@ impl VolumeManager {
             ..
         }) = confirm_on_disk(self.routing_disk().as_ref(), &self.archive_confirmer(), path)
         else {
-            return ResolvedVolume::passthrough_at(self.get(volume_id), path);
+            return ResolvedVolume::passthrough_at(self.get_at(volume_id, path), path);
         };
-        let Some(parent) = self.get(volume_id) else {
+        let Some(parent) = self.get_at(volume_id, path) else {
             return ResolvedVolume::passthrough_at(None, path);
         };
         self.register_archive(
@@ -302,7 +302,7 @@ impl VolumeManager {
             path,
             RoutedKind::Archive,
         )
-        .unwrap_or_else(|| ResolvedVolume::passthrough_at(self.get(volume_id), path))
+        .unwrap_or_else(|| ResolvedVolume::passthrough_at(self.get_at(volume_id, path), path))
     }
 
     /// Async, parent-aware sibling of the sync
@@ -368,7 +368,7 @@ impl VolumeManager {
         // The pure string check first, so a plain path never takes the registry lock.
         let confirmer = self.archive_confirmer();
         sfx_boundary_candidate_at_in(confirmer.table(), path)?;
-        let parent = self.get(volume_id)?;
+        let parent = self.get_at(volume_id, path)?;
         if let Some((exe, inner, _offset)) = self.confirm_sfx_on_parent(&parent, path).await {
             return Some((exe, inner));
         }

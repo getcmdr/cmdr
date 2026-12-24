@@ -74,6 +74,21 @@ pub trait Volume: Send + Sync {
         None
     }
 
+    /// This volume as one caller's path spells it: the same storage addressed at
+    /// `root`, another root the registry knows for it, while the registry keeps
+    /// serving the active one.
+    ///
+    /// For a share Windows reaches at a drive letter AND at its UNC root, where one
+    /// pane can stand on each. Unlike [`rerooted`](Self::rerooted) it commits
+    /// nothing: the share's watcher stays on the active root, so the answer must
+    /// claim no watch coverage at its own.
+    ///
+    /// The default `None` means "ask me at my own root", right for a backend that
+    /// reads any absolute path as the place it names.
+    fn addressed_at(&self, _root: &AppPath) -> Option<Arc<dyn Volume>> {
+        None
+    }
+
     /// Tells this volume that the mount root it is anchored to is PROVEN gone and
     /// the registry had nothing live to promote it to.
     ///

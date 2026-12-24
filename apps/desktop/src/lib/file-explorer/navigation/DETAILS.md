@@ -476,7 +476,9 @@ server too), Windows "Disconnect", Linux "Unmount". A drive says "Eject" everywh
 `network` row with no state. The native menus read the same scheme (`DetachWord::Share`). Each share key's `macos`
 branch carries its drive key's translation, so a Mac reads the same "Eject" for both.
 
-An eject runs `detach-volume.ts`, which calls `ejectVolume(id)`; the backend dispatches: SMB → `diskutil unmount`, MTP →
+An eject runs `detach-volume.ts`, which calls `ejectVolume(id, shownRoot)`, the root being the `path` of the row the
+pressed control showed (the native breadcrumb menu carries it through its click): a Windows share can be on two drive
+letters under one id, and the one the person saw goes. The backend dispatches: SMB → `diskutil unmount`, MTP →
 connection manager disconnect, physical / DMG → `diskutil eject`. A `'disconnect-place'` goes to `disconnectServerPlace`
 instead, which drops the session and leaves the row `saved`. A click on it does NOT close the menu (it's a control
 inside a row, which the primitive never lets activate its row), so the user can eject several drives in a row; each

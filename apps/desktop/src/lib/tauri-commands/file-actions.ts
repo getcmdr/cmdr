@@ -306,7 +306,7 @@ export const cloudRemoveDownload = unwrapVoidIpc(() => commands.cloudRemoveDownl
 /**
  * Shows the breadcrumb path bar's context menu, native or in-page by the platform (`popContextMenu`).
  *
- * Pass `ejectVolumeId` + `ejectVolumeName` when the breadcrumb represents an
+ * Pass `ejectVolumeId` + `ejectVolumeName` (and the volume's `path` as `ejectVolumeRoot`) when the breadcrumb represents an
  * ejectable volume — the menu will include an "Eject ({name})" item that emits
  * a `volume-context-action` event on click (subscribe via `onVolumeContextAction`).
  * Pass both or neither; one without the other is treated as no eject target.
@@ -315,18 +315,21 @@ export const cloudRemoveDownload = unwrapVoidIpc(() => commands.cloudRemoveDownl
  *                    reads its accelerator label out of it.
  * @param ejectVolumeId - Volume to eject when the user clicks the eject item.
  * @param ejectVolumeName - Display name for the "Eject ({name})" label.
+ * @param ejectVolumeRoot - The volume's root as the pane shows it, handed back with the click ({@link ejectVolume}).
  * @param offerEjectAll - Adds "Eject all", for a volume whose physical disk has others mounted.
  */
 export async function showBreadcrumbContextMenu(
   shortcuts: Record<string, string>,
   ejectVolumeId?: string,
   ejectVolumeName?: string,
+  ejectVolumeRoot?: string,
   offerEjectAll = false,
 ): Promise<void> {
   const args = {
     shortcuts,
     ejectVolumeId: ejectVolumeId ?? null,
     ejectVolumeName: ejectVolumeName ?? null,
+    ejectVolumeRoot: ejectVolumeRoot ?? null,
     offerEjectAll,
   }
   await popContextMenu({ menu: 'breadcrumb', ...args }, async () => {

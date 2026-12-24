@@ -220,7 +220,7 @@ impl VolumeManager {
             .file_name()
             .and_then(AppName::native_text)
             .is_some_and(|name| sniffed_format_for_name(&name).is_some());
-        let Some(parent) = self.get(volume_id).filter(|_| is_exe) else {
+        let Some(parent) = self.get_at(volume_id, path).filter(|_| is_exe) else {
             return SfxProbeVerdict::NotAnArchive;
         };
         self.probe_sfx_offset(&parent, path, Some(cancel)).await

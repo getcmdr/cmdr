@@ -58,7 +58,7 @@ impl VolumeManager {
     /// parent, remembered both ways, so a real folder named `Browse snapshots`
     /// outside a repo pays it once, not per call.
     pub(super) async fn resolve_restic(&self, volume_id: &str, repo_root: &AppPath, path: &AppPath) -> ResticAnswer {
-        let Some(parent) = self.get(volume_id) else {
+        let Some(parent) = self.get_at(volume_id, path) else {
             return ResticAnswer::PassOn;
         };
         if parent.routes_over_a_parent() {
@@ -87,7 +87,7 @@ impl VolumeManager {
         if wiring::repos().serves_confirmed_at(volume_id, repo_root) != Some(true) {
             return None;
         }
-        let parent = self.get(volume_id)?;
+        let parent = self.get_at(volume_id, path)?;
         if parent.routes_over_a_parent() {
             return None;
         }

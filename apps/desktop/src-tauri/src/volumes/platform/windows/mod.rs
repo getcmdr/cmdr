@@ -25,7 +25,10 @@ use crate::ignore_poison::IgnorePoison;
 use crate::volumes::{DEFAULT_VOLUME_ID, LocationCategory, LocationInfo, NetworkMount, SmbMountInfo, VolumeInfo};
 use cmdr_fs::app_path::AppPath;
 use cmdr_fs::volume::path_grammar::{self, PathFlavor, PathKind, app_spelling};
-use cmdr_fs::volume::windows_volume_ids::{WindowsDrive, WindowsDriveKind, alias_roots_of, covering_drive};
+use cmdr_fs::volume::windows_eject::{LetterCheck, check_letter};
+use cmdr_fs::volume::windows_volume_ids::{
+    WindowsDrive, WindowsDriveKind, alias_roots_of, covering_drive, is_letter_root,
+};
 use cmdr_fs::volume::{SpaceInfo, Volume, VolumeId, favorite_volume_id, path_volume_id, root_volume_id};
 use cmdr_local::LocalVolume;
 
@@ -300,6 +303,25 @@ pub(crate) fn eject_target(mount_path: &str) -> Option<EjectTarget> {
         unit: unit.into_iter().map(|member| (member.id, member.root)).collect(),
         locks_for_writing: drive.kind != WindowsDriveKind::Optical,
     })
+}
+
+/// The root an eject of the mapped share `volume_id` takes away, over the drive table read now
+/// (`cmdr_fs::volume::windows_eject::share_root_to_eject`). Blocking.
+pub(crate) fn share_eject_root(volume_id: &str, active: &str, shown: Option<&str>) -> String {
+    cmdr_fs::volume::windows_eject::share_root_to_eject(&fresh_drive_table(), volume_id, active, shown)
+}
+
+/// Whether the letter root `root` may be taken away for an eject of `volume_id`, from what it
+/// maps this moment; `None` for a root that's no letter's. No round trip to a server.
+pub(crate) fn check_share_letter(volume_id: &str, root: &str) -> Option<LetterCheck> {
+    is_letter_root(root).then(|| check_letter(volume_id, drives::letter_now(root, &system_drive_root()).as_ref()))
+}
+
+/// Drops the cached drive table, for a letter Cmdr mapped or took away itself: for up to
+/// [`TABLE_TTL`] the cache would name a letter's last share, and a share opened on that letter
+/// would register under it.
+pub(crate) fn forget_drive_table() {
+    *TABLE.lock_ignore_poison() = None;
 }
 
 /// `clicked` and every other local drive in `drives` whose unit key (`key_of`) is `key`: what one

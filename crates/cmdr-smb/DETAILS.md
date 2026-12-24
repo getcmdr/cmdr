@@ -1094,6 +1094,11 @@ A reconnect builds a whole new instance while the registry keeps the roots it al
 where the newcomer's own root sits). Both directions ship together because which instance survives is the registry's
 call. Without it, whichever one it keeps would refuse a promotion the other would have allowed.
 
+**A path at another root gets an instance of its own** (`Volume::addressed_at`): on Windows one pane can stand on `Z:/`
+and another on `//server/share/`, so the registry asks for the share at the root a path is spelled at. Same inner, same
+anchor lookup as a promotion, but the watcher stays with the active root, and the instance (`beside_the_active_root`)
+answers `WatchCoverage::None`, ❗ since a delete skips re-reading a listing that claims more.
+
 **The two instances overlap, briefly and by design.** For the moment between `rerooted` returning and the registry
 dropping the old one, both address the same live session — and whoever grabbed the old one earlier (a running transfer,
 an open viewer stream) keeps using it at the root it was handed, which is correct: its paths were built there. ❌ A
@@ -1797,7 +1802,8 @@ a `C:` name as a drive, so a share path went to the wrong place there. What each
 - A drive-rooted mount (Windows' mapped drive, `Z:/`) reads a drive-led path (`Z:/x`, `z:`) as absolute, its letter
   matched without case, and refuses another drive or a drive-relative `Z:x`. Only for such a mount, so a POSIX mount's
   reading is unchanged. Without it the pane's `Z:/` went to the server as a share path (real-Windows check, 2026-12-08:
-  "Path not found: Z://Z:/"). `to_display_path` joins with one `/` after a root that ends in its own.
+  "Path not found: Z://Z:/"). At the share's UNC root a drive-led path is `NotFound` too, for the same reason (#1905).
+  `to_display_path` joins with one `/` after a root that ends in its own.
 - `to_smb_path` reads an app path through SMB's own alphabet (`smb_spelling_of`, UTF-16 units) and `app_path_of` builds
   names through its inverse (`app_name_of`), `crates/cmdr-fs/DETAILS.md` § "App paths" (#1310): a name listed with an
   escape-range code point or an unpaired surrogate reaches the server as listed, and a byte escape (a Linux name that
