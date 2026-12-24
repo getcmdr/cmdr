@@ -109,16 +109,15 @@ server; not a `.git` blob, see the stamp below) for two minutes after its last h
   snapshot file get no stamp and are pulled every time (a branch tip moves under the same path). Not
   `cmdr_fs::volume::SourceVersion`: that's named by an open read stream, the cost a reuse skips. Modified times are
   whole seconds, so a same-size rewrite within one second still matches (the trade every size+mtime check makes).
-- **Capped** at the smaller of 1% of the temp dir's drive and 10% of its free space (`budget_for`, measured on each
-  new copy through `platform::drive_space`: `cmdr_local::live_space` on macOS, `statvfs` or `GetDiskFreeSpaceExW`
-  elsewhere, all cheap); past it, the least recently used idle copy goes first.
+- **Capped** at the smaller of 1% of the temp dir's drive and 10% of its free space (`cmdr_local::space::budget_at`,
+  measured on each new copy); past it, the least recently used idle copy goes first.
 - **One timer, aimed at the next deadline** (subscribe, don't poll). Quit removes every copy, leased or not
   (`copy_cache::forget_all`, from `app_lifecycle.rs`'s `Exit`, on every OS, after Quick Look lets go of the copy it
   shows); a crash leaves them to the `.cmdr-viewer-*` startup reaper.
 - **Open-with copies stay out**: another temp family (`open_with_extract.rs`, up to 2 GiB, handed to another app that
   may save into it).
 - **Nested-archive copies stay out too, and share only the budget's rule**: an archive inside an archive is unpacked by
-  its own volume through the host's scratch seam (`apps/desktop/src-tauri/src/file_system/archive_scratch.rs`, sized by `budget_at` here), held for
+  its own volume through the host's scratch seam (`apps/desktop/src-tauri/src/file_system/archive_scratch.rs`, sized by the same `budget_at`), held for
   the volume's life, not two minutes. Why not through `copy_out`: `crates/cmdr-fs/src/volume/host/DETAILS.md` §
   `ScratchSpace`.
 - **Tests drive the clock**: the core `CopyCache` takes `now` and the budget; `SharedCopies` has test-only

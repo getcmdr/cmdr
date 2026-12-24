@@ -15,8 +15,8 @@
 //!   and dropping it (the viewer's last session closed, the panel moved on) starts the copy's
 //!   [`TTL`]. A reuse resets it. A copy that isn't kept comes with the subdir itself and goes
 //!   with its last holder, as before.
-//! - **Capped** at the smaller of 1% of the temp dir's drive and 10% of its free space, measured
-//!   on each new copy; past it, the least recently used idle copy goes first.
+//! - **Capped** at the smaller of 1% of the temp dir's drive and 10% of its free space
+//!   (`cmdr_local::space::budget_at`), measured on each new copy; past it, the least recently used idle copy goes first.
 //! - **One timer, set for the next deadline** (subscribe, don't poll), and everything goes on
 //!   quit ([`forget_all`], from `app_lifecycle.rs`'s `Exit`). A crash leaves the copies to the
 //!   viewer's `.cmdr-viewer-*` startup reaper.
@@ -236,28 +236,6 @@ impl CopyCache {
     }
 }
 
-/// The smaller of 1% of a drive's size and 10% of its free space: the most the kept copies
-/// may hold.
-pub(crate) fn budget_for(total_bytes: u64, available_bytes: u64) -> u64 {
-    (total_bytes / 100).min(available_bytes / 10)
-}
-
-/// The budget for the drive holding `dir`, measured now (cheap on every OS,
-/// `platform::drive_space`). Zero, so nothing is kept, when the drive can't be asked.
-/// The nested-archive scratch (`file_system::archive_scratch`) sizes its own by it too.
-pub(crate) fn budget_at(dir: &Path) -> u64 {
-    let Some(existing) = dir.ancestors().find(|ancestor| ancestor.exists()) else {
-        return 0;
-    };
-    match super::platform::drive_space(existing) {
-        Some(space) => match (space.total_bytes(), space.available_bytes()) {
-            (Some(total), Some(available)) => budget_for(total, available),
-            _ => 0,
-        },
-        None => 0,
-    }
-}
-
 /// The cache wired to the real clock, the disk, and the expiry timer.
 pub(crate) struct SharedCopies {
     cache: Mutex<CopyCache>,
@@ -343,7 +321,7 @@ impl SharedCopies {
             return owned(owner, requested, volume_id);
         };
         let size = std::fs::metadata(&owner.temp_file).map(|meta| meta.len()).unwrap_or(0);
-        let budget = owner.temp_file.parent().map(budget_at).unwrap_or(0);
+        let budget = owner.temp_file.parent().map(cmdr_local::space::budget_at).unwrap_or(0);
         let inserted = self.cache.lock_ignore_poison().insert(key.clone(), owner, size, budget);
         match inserted {
             Ok((held, released)) => {
