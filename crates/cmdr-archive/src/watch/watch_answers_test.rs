@@ -3,6 +3,7 @@
 
 use cmdr_fs::testing::watch_answers::{Folders, Heard};
 use notify_debouncer_full::notify::EventKind;
+use notify_debouncer_full::notify::event::Flag;
 
 use super::*;
 
@@ -14,6 +15,10 @@ struct Watched {
     _debouncer: Debouncer<RecommendedWatcher, NoCache>,
 }
 
+fn lost_events() -> Event {
+    Event::new(EventKind::Other).set_flag(Flag::Rescan)
+}
+
 impl Watched {
     fn new(label: &str) -> Self {
         let folders = Folders::new(label);
@@ -21,8 +26,10 @@ impl Watched {
         std::fs::write(&archive, b"one").expect("write the archive");
         let (tx, reports) = std::sync::mpsc::channel();
         let debouncer = debouncer_on(&folders.watched, move |result| {
-            for event in result.expect("no watch error") {
-                let _ = tx.send(event.event);
+            match result {
+                Ok(events) => events.into_iter().for_each(|event| drop(tx.send(event.event))),
+                // The watch takes an error as events lost.
+                Err(_) => drop(tx.send(lost_events())),
             }
         })
         .expect("the watch arms");
@@ -107,7 +114,8 @@ fn reading_the_archive_never_counts() {
     assert_eq!(watched.counted(), []);
 }
 
-/// The folder around the archive going takes the archive with it, and that's heard.
+/// The folder around the archive going takes the archive with it, and that's heard, whichever
+/// way the OS puts it: a removal, or on Windows now and then an error.
 #[cfg_attr(target_os = "macos", ignore = "arms a real FSEvents stream: run by hand")]
 #[test]
 fn deleting_the_folder_counts_as_deleting_the_archive() {
@@ -118,5 +126,5 @@ fn deleting_the_folder_counts_as_deleting_the_archive() {
 
     watched
         .heard
-        .next_where(|event| matches!(event.kind, EventKind::Remove(_)) && event_targets_set(event, &archive, &[]));
+        .next_where(|event| event_targets_set(event, &archive, &[]));
 }

@@ -109,14 +109,17 @@ fn reading_a_child_says_nothing() {
     assert_eq!(pane.heard.up_to_now(), []);
 }
 
+/// By naming itself, or on Windows now and then by a watcher error, which re-reads the pane
+/// and finds the folder gone all the same.
 #[test]
-fn a_deleted_folder_says_so_about_itself() {
+fn a_deleted_folder_is_heard() {
     let mut pane = Pane::new("pane-answers-root-deleted");
     let gone = ListingChange::Structural(listing_spelling_of(&pane.folders.watched));
 
     cmdr_fs::dir_read::remove_dir_all(&pane.folders.watched).expect("delete the folder");
 
-    pane.heard.next_where(|change| *change == gone);
+    pane.heard
+        .next_where(|change| *change == gone || *change == ListingChange::Rescan);
 }
 
 /// Linux only: `ReadDirectoryChangesW` follows its folder to the new name and says nothing.

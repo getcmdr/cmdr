@@ -12,13 +12,19 @@ struct Repo {
     _debouncer: Debouncer<RecommendedWatcher, NoCache>,
 }
 
+fn lost_events() -> notify::Event {
+    notify::Event::new(EventKind::Other).set_flag(notify::event::Flag::Rescan)
+}
+
 impl Repo {
     fn new(label: &str) -> Self {
         let folders = Folders::new(label);
         let (tx, reports) = std::sync::mpsc::channel();
         let debouncer = debouncer_on(&folders.watched, move |result| {
-            for event in result.expect("no watch error") {
-                let _ = tx.send(event.event);
+            match result {
+                Ok(events) => events.into_iter().for_each(|event| drop(tx.send(event.event))),
+                // The watch takes an error as events lost.
+                Err(_) => drop(tx.send(lost_events())),
             }
         })
         .expect("the watch arms");
