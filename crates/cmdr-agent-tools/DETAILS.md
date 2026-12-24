@@ -274,8 +274,9 @@ and the engine's `plan_reversibility` verdict), so a `dryRun` answers the plan a
   another the `started` shape; the zip edit itself is pinned by the engine's cells.
 - **`tag_items` never reports an `OK` on nothing done**: every file left alone (an unreadable or undecodable value, a
   volume that stores no tags) is the refusal `nothingTagged`; a partial write answers what changed, the skips (ten
-  named, the rest counted), and `stoppedAt`; files already as asked count as `alreadyAsAsked` and journal nothing.
-  `clear` takes no colors, `set` and `toggle` need at least one.
+  named, the rest counted), and `stoppedAt`; files already as asked count as `alreadyAsAsked` and journal nothing. A
+  first write the share left in the middle of answers `tagged: 0` with its `stoppedAt` and `operationId`, ❌ never
+  "nothing changed": the file may hold the new tags. `clear` takes no colors, `set` and `toggle` need at least one.
 - **Path fields come from the types** (`path_fields.rs`): `WriteTargetText` (a create's `parent`) and `WriteSourceText`
   (a tag's `paths`) are strings on the wire, marked in the derived schema with `x-cmdr-path`, which the tidy pass
   strips; `path_fields(tool)` walks the raw schema (arrays as `*`, options and branches included) and the app's path
@@ -364,10 +365,11 @@ and the journal call it a copy, so undo and `operation_status` read it as one).
 
 A rollback is a write, so it plans, asks, and runs like one, but over the journal and the engine's own undo instead of a
 `WriteIntent`: `plan_rollback` (the host's ask) and the tool's run share `plan_for`, which refuses `stillRunning` for an
-operation the engine holds (queued, running, paused), then runs `Operations::rollback_gate` (the gate a dispatch runs:
-`unknownOperation`, `alreadyRollingBack`, `alreadyRolledBack`, `isARollback`, `notRollbackable` with its reason,
-`volumeUnavailable`), so a refusal comes before anyone is asked. The answer is `undo_operations`' tally, credited to
-`CallCtx.initiator`; `dryRun` answers what would come back and whether it needs a person's yes, and starts nothing.
+operation the engine holds (queued, running, paused) or the journal has no ending of yet (the app's own tag edits, which
+the engine doesn't know), then runs `Operations::rollback_gate` (the gate a dispatch runs: `unknownOperation`,
+`alreadyRollingBack`, `alreadyRolledBack`, `isARollback`, `notRollbackable` with its reason, `volumeUnavailable`), so a
+refusal comes before anyone is asked. The answer is `undo_operations`' tally, credited to `CallCtx.initiator`; `dryRun`
+answers what would come back and whether it needs a person's yes, and starts nothing.
 
 An operation that just ended is still on the engine's list for a moment, after its end is journaled and announced, and
 `operation_status` calls it settled from then on. A rollback asked for in that moment (the settled record or the journal

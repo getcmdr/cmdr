@@ -85,7 +85,8 @@ pub struct TagsWritten {
     pub unchanged: u64,
     /// Files left alone, each with why.
     pub skipped: Vec<TagSkip>,
-    /// The journaled operation, `None` when nothing changed (or recording is off).
+    /// The journaled operation, `None` when nothing changed (or recording is off). With `changed` at
+    /// 0, the write it stopped at is in doubt, and a rollback finds out.
     pub operation_id: Option<OperationId>,
     /// The file a write refused at, when the change stopped partway: the files before it did
     /// change, and are journaled.

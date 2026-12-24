@@ -359,7 +359,9 @@ impl Tool for TagItemsTool {
             Credited::started(host, call, operation_id.as_str());
         }
         if written.changed == 0 && written.unchanged == 0 {
-            if let Some(path) = &written.stopped_at {
+            // With an operation in the history, that write is in doubt (the share left in the middle of
+            // it), so the answer below names where it stopped, ❌ never "nothing changed".
+            if let Some(path) = written.stopped_at.as_ref().filter(|_| written.operation_id.is_none()) {
                 return Err(Failure::Internal(format!(
                     "Couldn't write the tags on {path}, so nothing changed."
                 )));

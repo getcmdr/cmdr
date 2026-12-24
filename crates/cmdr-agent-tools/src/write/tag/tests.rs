@@ -263,6 +263,31 @@ async fn a_partial_write_names_the_skips_and_where_it_stopped() {
     assert_eq!(answer["skippedTotal"], 12, "and the rest counted");
 }
 
+/// The first write is refused, so nothing changed. But when the share left in the middle of it, the
+/// file may hold the new tags, and the history has an operation to undo it with: "nothing changed"
+/// would be a guess, and would keep the operation from the caller.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_first_write_in_doubt_is_never_called_unchanged() {
+    let stopped = TagsWritten {
+        stopped_at: Some("/Users/test/a.txt".into()),
+        ..TagsWritten::default()
+    };
+    let call = json!({ "paths": ["/Users/test/a.txt"], "action": "clear" });
+
+    let (host, _engine) = host_with(scripted(stopped.clone()));
+    let failure = tag_items(&host, &agent_call(), &call).await.expect_err("refused");
+    assert!(failure.message.contains("nothing changed"), "{}", failure.message); // allowed-error-string-match: the sentence is the subject
+
+    let (host, _engine) = host_with(scripted(TagsWritten {
+        operation_id: Some(OperationId::from_wire("op-doubt")),
+        ..stopped
+    }));
+    let answer = tag_items(&host, &agent_call(), &call).await.expect("an answer");
+    assert_eq!(answer["tagged"], 0);
+    assert_eq!(answer["stoppedAt"], "/Users/test/a.txt");
+    assert_eq!(answer["operationId"], "op-doubt");
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn files_already_as_asked_are_said_so_and_journal_nothing() {
     let (host, _engine) = host_with(scripted(TagsWritten {
