@@ -13,6 +13,7 @@ use std::time::{Duration, SystemTime};
 use zip::{DateTime as ZipDateTime, ZipArchive};
 
 mod cap_tests;
+mod full_report_test;
 mod privacy_tests;
 mod provenance_tests;
 
