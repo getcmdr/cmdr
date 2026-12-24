@@ -97,7 +97,7 @@ async fn a_mirror_still_replaces_a_folder_with_no_link_in_it() {
         return;
     }
     let rig = Rig::connectable("mirror-plain");
-    std::fs::remove_file(rig.at("picked/link")).expect("clear");
+    crate::local_disk::platform::remove_leaf(&rig.at("picked/link")).expect("clear");
     let steps = rig.file_for_picked(&REVIEWED[..4]).await;
     rig.mirror(steps, false).await;
     assert_eq!(std::fs::read(rig.at("picked")).expect("landed"), b"a file now");
