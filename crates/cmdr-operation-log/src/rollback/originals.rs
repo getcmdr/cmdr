@@ -64,7 +64,7 @@ pub(super) async fn original_stays(
         (Some(recorded), Some(live)) if live as i64 == recorded => {}
         (Some(_), Some(_)) => return Err(SkipReason::OriginalGone),
     }
-    match (original_date(volumes, unit, &*volume), original.modified_at) {
+    match (original_date(volumes, unit, &*volume, &original), original.modified_at) {
         (None, live) => {
             undated_original_stays(volumes, unit, &*volume, live, copy_modified, links.copied_at()).await?;
         }
@@ -108,9 +108,19 @@ async fn undated_original_stays(
 /// The date `unit`'s original had when it was copied, as its row tells it: the original's own
 /// (`source_mtime`, schema v9 on). A row from before says it only when both ends were on a
 /// local path, where the native engine wrote the original's date to `mtime`; any other row's
-/// `mtime` is the landed copy's, which the original needn't match, so it tells nothing.
-fn original_date(volumes: &dyn VolumeLookup, unit: &RollbackUnit, source: &dyn Volume) -> Option<i64> {
+/// `mtime` is the landed copy's, which the original needn't match, so it tells nothing. Nor does
+/// the one of a copied link: a volume copy makes a new link, dated the moment it was made.
+fn original_date(
+    volumes: &dyn VolumeLookup,
+    unit: &RollbackUnit,
+    source: &dyn Volume,
+    live: &FileEntry,
+) -> Option<i64> {
+    let is_copied_link = unit.size.is_none() && live.is_symlink;
     unit.source_mtime.or_else(|| {
+        if is_copied_link {
+            return None;
+        }
         let dest = volumes.get(unit.dest_volume_id.as_deref()?)?;
         (source.local_path().is_some() && dest.local_path().is_some())
             .then_some(unit.mtime)

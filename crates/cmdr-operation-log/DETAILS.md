@@ -1100,7 +1100,9 @@ original is there, a file, at the recorded size and date.
   copy (a sync tool, a restore), or a server whose clock runs behind by more than the time since the edit.
 - **Before v9, a row with both ends on a local path does tell**: the native engine wrote the original's date to `mtime`,
   so `original_date` reads it there, going by both volumes' `local_path`, as the engines' own fork does
-  (`native_roots`).
+  (`native_roots`). ❌ Not for a copied link that's still a link: a volume copy between two local disks (a mirror) makes
+  a new link with a date of its own, so its undo would keep every link. An original link that's a file by now still goes
+  by that date, and so stays.
 - **A date that moves on its own keeps the copy.** FAT stores local wall-clock time, so its files can read an hour off
   after a daylight saving switch, and a phone's after either side changes its time zone. Cmdr can't tell that from an
   edit exactly an hour later (a script that rewrites a file every hour makes one), so it doesn't try.

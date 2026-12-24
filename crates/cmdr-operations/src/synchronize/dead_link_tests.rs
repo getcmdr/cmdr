@@ -423,13 +423,27 @@ async fn a_link_that_leads_back_up_from_its_new_place_keeps_the_real_entry() {
     }
 }
 
+/// Dates what's at `rel` on the left itself, a link too, `at` as `touch -t` takes it.
+#[cfg(unix)]
+fn date(rig: &Rig, rel: &str, at: &str) {
+    let touched = std::process::Command::new("touch")
+        .args(["-h", "-t", at])
+        .arg(rig.native(Left, rel))
+        .status()
+        .expect("touch runs");
+    assert!(touched.success(), "{rel} itself is dated");
+}
+
 /// Undone from History, a replacement by way of the dated folder takes the link away again and
-/// puts the old entry back, whole, beside what the same run copied.
+/// puts the old entry back, whole, beside what the same run copied. The link is older than its
+/// copy, as any link is that wasn't made in the second of the run.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn undoing_a_replacement_by_a_link_brings_the_old_entry_back() {
     let rig = at_two_depths().await;
     rig.file(Left, "real/new.jpg", b"new").await;
     link(&rig, "real/new.jpg", "x");
+    #[cfg(unix)]
+    date(&rig, "x", "202001010000");
     let only_copy = old_entry(&rig, "x", true).await;
     let [_, aside] = routes();
     let mut steps = replacing(&rig, "x", &only_copy, &aside, &["x"]).await;
@@ -451,6 +465,42 @@ async fn undoing_a_replacement_by_a_link_brings_the_old_entry_back() {
         Some(&b"the only copy"[..])
     );
     assert!(!names(&rig).contains(&"real".to_string()), "{:?}", names(&rig));
+}
+
+/// A copied link goes with the undo only while its original is still that link: with a file there
+/// by now, or a link made since, the copy is the only one that says where it led.
+#[cfg(unix)]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn undoing_a_mirror_keeps_a_link_whose_original_is_something_else_by_now() {
+    for now_a_link in [false, true] {
+        let rig = at_two_depths().await;
+        rig.file(Left, "real/new.jpg", b"new").await;
+        link(&rig, "real/new.jpg", "x");
+        date(&rig, "x", "202001010000");
+        let steps = vec![rig.copy(Left, "x", false).await, rig.copy(Left, "real", false).await];
+        let (events, started) = rig.run(steps).await;
+        completed(&events, "the run");
+        std::fs::remove_file(rig.native(Left, "x")).expect("the link goes");
+        if now_a_link {
+            link(&rig, "real", "x");
+        } else {
+            rig.file(Left, "x", b"a file").await;
+        }
+        date(&rig, "x", "203001010000");
+
+        rig.log.writer().flush_blocking().expect("the journal flushes");
+        let ids: Vec<OperationId> = (started.part_operation_ids.iter())
+            .map(|id| OperationId::from_wire(id.as_str()))
+            .collect();
+        let undoing = Arc::new(CollectorEventSink::new());
+        let undo = rig.engine.undo_operations(&ids, Initiator::User, undoing as _).await;
+
+        let skips: Vec<SkipReason> = (undo.operations.iter())
+            .flat_map(|operation| operation.skips.iter().map(|skip| skip.reason))
+            .collect();
+        assert_eq!(skips, [SkipReason::OriginalGone], "a link now: {now_a_link}, {undo:?}");
+        assert!(names(&rig).contains(&"x".to_string()), "{:?}", names(&rig));
+    }
 }
 
 /// A link to something inside another entry this run replaces: what it leads to is only there once
