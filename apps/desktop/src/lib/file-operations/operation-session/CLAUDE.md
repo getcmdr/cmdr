@@ -29,7 +29,8 @@ operation is now plus what you can do to it. Views bind and command through it; 
   DETAILS § "How an operation ended".
 - **Render `bytesPerSecondDisplay` / `filesPerSecondDisplay` / `etaSecondsDisplay`, ❌ never a rate or ETA off the raw
   tick**: every rate goes `null` while a person decides (the SCAN's two included) or a dropped server is awaited, the
-  ETA survives that wait. DETAILS § "Read surface".
+  ETA survives that wait. At a standstill all three go, `fadedNumbers` holding what fades out (`speed-freshness.ts`).
+  DETAILS § "Read surface".
 - **❌ No `$derived` in a session** (it outlives the view that created it). Compose in the getter.
 - **A scanning operation reads as live and counting, never 0%**: totals stay 0, so branch on `phase === 'scanning'`.
 - **Every phase change resets ETA history.** Compression source bytes and transfer output bytes are different workloads;

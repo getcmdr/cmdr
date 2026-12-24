@@ -54,6 +54,7 @@ import {
   getOperationSessions,
   initOperationSessions,
 } from '../operation-session/window-operation-sessions.svelte'
+import { FRESH_AFTER_MS, STANDSTILL_MS } from '../operation-session/speed-freshness'
 import {
   listeners,
   makeConfig,
@@ -791,6 +792,25 @@ describe('createTransferProgressState: pause, queue, and auto-queue', () => {
     expect(state.bytesPerSecond).toBeNull()
     expect(state.filesPerSecond).toBeNull()
     expect(state.etaSecondsDisplay).toBe(58)
+  })
+
+  it('fades the speed and the time left after five seconds without progress, and back in with fresh ones', async () => {
+    const { state } = await startedState()
+    if (!listeners.progress) throw new Error('progress subscriber never registered')
+
+    listeners.progress(progressEvent({ bytesPerSecond: 4096, filesPerSecond: 1905, etaSeconds: 58 }))
+    vi.advanceTimersByTime(STANDSTILL_MS)
+    expect(state.bytesPerSecond).toBeNull()
+    expect(state.etaSecondsDisplay).toBeNull()
+    expect(state.fadedNumbers).toEqual({ bytesPerSecond: 4096, filesPerSecond: 1905, etaSeconds: 58 })
+
+    for (let moved = 0; moved <= FRESH_AFTER_MS; moved += 200) {
+      vi.advanceTimersByTime(200)
+      listeners.progress(progressEvent({ bytesDone: 101 + moved, bytesPerSecond: 2048, etaSeconds: 40 }))
+    }
+    expect(state.bytesPerSecond).toBe(2048)
+    expect(state.etaSecondsDisplay).toBe(40)
+    expect(state.fadedNumbers).toBeNull()
   })
 
   it('backgrounds the op via Queue without cancelling it on teardown', async () => {

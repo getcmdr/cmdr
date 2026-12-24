@@ -139,8 +139,8 @@
             : tString('queue.chip.failed', { count: chipState.count, countText: formatInteger(chipState.count) }),
     )
 
-    /** The tooltip's trailing fact: how long is left. Absent only while the
-     *  backend's estimate is still warming up. It SURVIVES a pause, like every
+    /** The tooltip's trailing fact: how long is left. Absent while the
+     *  backend's estimate is still warming up, and while nothing moves. It SURVIVES a pause, like every
      *  other surface showing this operation: the seconds a person spends
      *  deciding are kept out of the backend's rate window, so the countdown is
      *  still what remains once they resume. */
