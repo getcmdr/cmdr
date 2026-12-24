@@ -27,6 +27,7 @@ use super::source::ArchiveByteSource;
 mod checksum;
 mod crypto;
 mod decode;
+mod deliver;
 mod entry;
 #[cfg(feature = "fuzzing")]
 pub(crate) mod fuzz_kdf;
