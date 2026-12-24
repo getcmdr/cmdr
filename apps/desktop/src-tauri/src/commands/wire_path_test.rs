@@ -228,3 +228,32 @@ fn a_start_paths_text_reaches_the_engine_byte_for_byte() {
         );
     }
 }
+
+/// A typed `..` resolves to the long names Windows lists, though the box spelled an 8.3 short one
+/// (#1337): the hosted runner's `TEMP` is `C:\Users\RUNNER~1\…`. Where `TEMP` has no short name,
+/// the two spellings are one.
+#[cfg(windows)]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_typed_dot_dot_after_a_short_name_lands_on_the_listed_spelling() {
+    let dir = crate::test_support::AppTestDir::new("dest_short_name");
+    std::fs::create_dir(dir.native().join("dst")).expect("create dst");
+    let rest = dir
+        .native()
+        .strip_prefix(cmdr_fs::testing::scratch_root())
+        .expect("a scratch folder");
+    // allowed-fixed-temp-dir: no fixture here, only the OS's own spelling of the scratch root
+    let typed = std::env::temp_dir().join(rest);
+    let listed = dir.app_path().wire().into_owned();
+    let drive = AppPathBuf::parse(&listed[..3], PathFlavor::Windows).expect("a drive");
+    let volume: Arc<dyn Volume> = Arc::new(cmdr_local::LocalVolume::local_folder_at(
+        "Test",
+        drive,
+        cmdr_fs::volume::host::VolumeHost::detached(),
+    ));
+
+    let landed = destination(&volume, &format!(r"{}\gone\..\dst", typed.display()))
+        .await
+        .expect("resolves");
+
+    assert_eq!(landed.wire(), format!("{listed}/dst"));
+}

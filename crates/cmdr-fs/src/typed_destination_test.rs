@@ -48,6 +48,8 @@ async fn a_dot_dot_is_the_volumes_to_answer() {
         ("/", "/a/../../..", "/"),
         ("/share", "/a/../b", "/share/b"),
         ("/share", "/share/a/../b", "/share/b"),
+        // Spelled as the host lists it, a Windows short name long.
+        ("/", "/a/../LONGNA~1", "/long name"),
     ] {
         let (answer, _) = lands(volume_root, text).await;
         assert_eq!(answer.expect("resolves"), landed, "{text:?} on {volume_root}");
@@ -94,6 +96,22 @@ async fn a_volume_that_cant_answer_refuses_never_guesses() {
     );
 }
 
+/// On Linux and macOS a `\` is part of a name, so it neither separates nor makes a `..`.
+#[cfg(not(windows))]
+#[tokio::test]
+async fn a_backslash_is_a_names_own_off_windows() {
+    for (text, landed) in [
+        (r"/a\..\b", r"/a\..\b"),
+        (r"/x\y/../b", "/b"),
+        (r"/a/../x\y", r"/x\y"),
+        (r"C:\a\..\b", r"/C:\a\..\b"),
+        (r"\\srv\share\..\b", r"/\\srv\share\..\b"),
+    ] {
+        let (answer, _) = lands("/", text).await;
+        assert_eq!(answer.expect("resolves"), landed, "{text:?}");
+    }
+}
+
 /// A drive root's `\` separates, and a POSIX spelling hangs off it. Windows only: the anchor
 /// reads a drive path where the host does.
 #[cfg(windows)]
@@ -108,5 +126,29 @@ async fn a_drive_reads_backslashes_and_the_dialogs_posix_spelling() {
     ] {
         let answer = resolve_destination(&drive, text, &Fake::new(PathFlavor::Windows)).await;
         assert_eq!(answer.expect("resolves").into_string(), landed, "{text:?}");
+    }
+}
+
+/// A `..` stops at a UNC share's own root, and another share or drive is another volume's.
+#[cfg(windows)]
+#[tokio::test]
+async fn a_unc_share_is_a_volume_of_its_own() {
+    let share = AppPathBuf::parse("//srv/share", PathFlavor::Windows).expect("a share");
+    let host = Fake::new(PathFlavor::Windows);
+    for (text, landed) in [
+        (r"\\srv\share\a\..\b", "//srv/share/b"),
+        ("//srv/share/a/../b", "//srv/share/b"),
+        ("/a/../b", "//srv/share/b"),
+        (r"\\srv\share\a\..\..\..", "//srv/share/"),
+    ] {
+        let answer = resolve_destination(&share, text, &host).await;
+        assert_eq!(answer.expect("resolves").into_string(), landed, "{text:?}");
+    }
+    for text in [r"\\srv\other\a\..\b", r"D:\a\..\b"] {
+        let answer = resolve_destination(&share, text, &host).await;
+        assert!(
+            matches!(answer, Err(TypedDestinationRefusal::NoAnchor)),
+            "{text:?}: {answer:?}"
+        );
     }
 }
