@@ -41,6 +41,9 @@ impl Runner {
 
     /// Why none of the copies among `batches` into the place `unit` held would land anything, or
     /// `None` at the first that would. `others` says whether the run's plain copies are done.
+    ///
+    /// The folder around the place is looked at first: a link's question makes a scratch link beside
+    /// the old entry, ❌ never in a folder that isn't the reviewed one any more.
     pub(super) async fn why_it_lands_nothing(
         &self,
         batches: impl Iterator<Item = &CopyBatch>,
@@ -51,7 +54,13 @@ impl Runner {
         for batch in batches {
             let (source, dest) = (self.volume(batch.from), self.volume(batch.from.other()));
             let state = self.state_writing_to(batch.from.other());
-            for item in batch.items.iter().filter(|i| i.replacement.as_ref() == Some(unit)) {
+            let into_the_place = batch.items.iter().filter(|i| i.replacement.as_ref() == Some(unit));
+            if into_the_place.clone().next().is_some()
+                && let Err(why) = self.stands_in_its_folder(batch.from.other(), unit).await
+            {
+                return Ok(Some(why));
+            }
+            for item in into_the_place {
                 if self.state.stop_or_park_async().await {
                     return Err(Ending::Cancelled);
                 }

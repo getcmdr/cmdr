@@ -33,6 +33,15 @@ impl Runner {
         true
     }
 
+    /// Whether the replaced entry at `place` still stands where the review saw it. Behind a folder
+    /// that became a link stands somebody else's, however alike it looks.
+    pub(super) async fn stands_in_its_folder(&self, side: SyncSide, place: &AppPath) -> Result<(), SkipReason> {
+        match place.parent() {
+            Some(folder) => self.lands_in_its_folder(&**self.volume(side), side, folder).await,
+            None => Ok(()),
+        }
+    }
+
     /// Whether `folder` on `side`, which something is about to land in or be replaced in, and each
     /// one above it up to the side's own root, is what the review saw: a real folder, or none yet.
     pub(super) async fn lands_in_its_folder(

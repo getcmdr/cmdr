@@ -384,7 +384,16 @@ pub(crate) async fn copy_would_land_nothing(
     others: OtherCopies,
 ) -> Result<Option<SkipReason>, WriteOperationError> {
     let below_place = landing.names().count().saturating_sub(place.names().count());
-    let nothing = nothing_to_land(state, source_volume, source, dest_volume, (place, below_place), others).await;
+    // On the heap: a synchronize run holds this in every step up to its start (`run.rs::copy`).
+    let nothing = Box::pin(nothing_to_land(
+        state,
+        source_volume,
+        source,
+        dest_volume,
+        (place, below_place),
+        others,
+    ))
+    .await;
     clean_abandoned_staged_writes(dest_volume, state, None).await;
     nothing.map_err(PathedVolumeError::into_write_error)
 }

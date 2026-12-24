@@ -12,7 +12,7 @@ use cmdr_operation_log::types::SkipReason;
 
 use super::replacement_test_support::{PLACE, Shape, Swap, WORLDS, copy_into};
 use super::staged_volume_test_support::StagedVolume;
-use super::test_support::{Rig, in_memory, in_replacement, settled, verdict_for};
+use super::test_support::{Rig, both_on_this_machine, in_memory, in_replacement, settled, verdict_for};
 use super::{SyncDeleteHow, SyncSide, SyncStep};
 use crate::event_sinks::CollectorEventSink;
 use crate::target_binding::TargetExpectation;
@@ -153,6 +153,57 @@ async fn an_old_entry_behind_a_folder_that_became_a_link_never_moves() {
             verdict_for(&events, &at),
             Some((SourceItemOutcome::Skipped, Some(SkipReason::TargetChanged)))
         );
+    }
+}
+
+/// The same when a link would take the old entry's place. Whether a link works from its new place is
+/// asked with a scratch link beside the old entry, and that folder isn't theirs to write in either.
+#[cfg(unix)] // Making a link needs Developer Mode on Windows.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn no_scratch_link_is_made_in_a_folder_that_became_a_link() {
+    const NESTED: &str = "trip/photos";
+    let dated = SyncDeleteHow::MoveAside {
+        folder_rel_path: "kept".into(),
+    };
+    for how in [SyncDeleteHow::Permanent, dated] {
+        let rig = both_on_this_machine(true).await;
+        rig.file(Left, "trip/photos/one.jpg", b"old one").await;
+        rig.file(Left, "real/new.jpg", b"new").await;
+        rig.file(Right, "real/new.jpg", b"new").await;
+        rig.mkdir(Right, "trip").await;
+        symlink("../real", rig.native(Right, NESTED)).expect("a link that works from both places");
+        let mut copy = rig.copy(Right, NESTED, false).await;
+        if let SyncStep::Copy {
+            target, replacement, ..
+        } = &mut copy
+        {
+            (*target, *replacement) = (TargetExpectation::Absent, Some(NESTED.into()));
+        }
+        let mut steps = Vec::new();
+        for rel in [NESTED, "trip/photos/one.jpg"] {
+            steps.push(in_replacement(rig.delete(Left, rel, how.clone()).await, NESTED));
+        }
+        steps.push(copy);
+        let (trip, elsewhere) = (rig.native(Left, "trip"), rig.native(Left, "elsewhere"));
+        std::fs::rename(&trip, &elsewhere).expect("moved");
+        symlink("elsewhere", &trip).expect("a link");
+        let touched = || std::fs::metadata(&elsewhere).and_then(|m| m.modified()).expect("stat");
+        let before = touched();
+
+        let (events, _) = rig.run(steps).await;
+
+        completion(&events);
+        assert_eq!(touched(), before, "nothing was made or renamed in it");
+        assert_eq!(
+            std::fs::read(elsewhere.join("photos/one.jpg")).expect("it's there"),
+            b"old one"
+        );
+        for at in [rig.path(Left, NESTED), rig.path(Right, NESTED)] {
+            assert_eq!(
+                verdict_for(&events, &at),
+                Some((SourceItemOutcome::Skipped, Some(SkipReason::TargetChanged)))
+            );
+        }
     }
 }
 

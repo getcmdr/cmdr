@@ -113,12 +113,9 @@ impl Runner {
         unit: &Replacement,
         held: &HashMap<AppPathBuf, SkipReason>,
     ) -> Option<Ending> {
-        // Behind a folder that became a link stands somebody else's entry, however alike it looks.
-        if let Some(folder) = unit.place.parent() {
-            let volume = Arc::clone(self.volume(unit.side));
-            if let Err(why) = self.lands_in_its_folder(&*volume, unit.side, folder).await {
-                return self.leave_old(unit, why).await;
-            }
+        // Looked at before the question about its copies too, which can have taken a while.
+        if let Err(why) = self.stands_in_its_folder(unit.side, &unit.place).await {
+            return self.leave_old(unit, why).await;
         }
         if !unit.for_good {
             return self.replace_by_route(unit, held).await;

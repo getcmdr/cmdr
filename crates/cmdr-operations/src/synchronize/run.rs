@@ -422,7 +422,7 @@ impl Runner {
                     progress_interval_ms: self.progress_interval_ms,
                     ..WriteOperationConfig::default()
                 };
-                crate::delete::delete_volume_files_with_progress_inner(
+                Box::pin(crate::delete::delete_volume_files_with_progress_inner(
                     Arc::clone(&volume),
                     self.volume_id(item.side),
                     &*sink,
@@ -430,7 +430,7 @@ impl Runner {
                     &part,
                     std::slice::from_ref(&start_key(&item.path)),
                     &config,
-                )
+                ))
                 .await
             }
             DeleteVia::Trash => match &native {
@@ -517,7 +517,7 @@ impl Runner {
             conflict_resolution: policy(false),
             ..VolumeCopyConfig::default()
         };
-        crate::transfer::volume::move_within_same_volume_with_progress(
+        Box::pin(crate::transfer::volume::move_within_same_volume_with_progress(
             Arc::clone(sink) as Arc<dyn OperationEventSink>,
             &self.id,
             part,
@@ -525,7 +525,7 @@ impl Runner {
             &[start_key(source)],
             &start_key(into),
             &config,
-        )
+        ))
         .await
     }
 
@@ -676,7 +676,10 @@ impl Runner {
             leaves: TransferLeaves::per_source(kept.iter().filter_map(|item| item.landing_name())),
             ..VolumeCopyConfig::default()
         };
-        let result = crate::copy_volumes_with_progress(
+        // ❗ The engine goes on the heap, here and for a delete: every step up to `drive` holds this
+        // call, a replacement's several of them, and inline they took a runtime worker past its
+        // stack (2 MB, a debug build).
+        let result = Box::pin(crate::copy_volumes_with_progress(
             Arc::clone(&sink) as Arc<dyn OperationEventSink>,
             &self.id,
             &part,
@@ -685,7 +688,7 @@ impl Runner {
             Arc::clone(&dest_volume),
             &batch.dest_parent,
             &config,
-        )
+        ))
         .await;
         self.rebase.lock_ignore_poison().end();
         self.tally.take_ending(&sink);
