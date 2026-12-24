@@ -20,7 +20,7 @@ use super::super::store::{
 use super::super::types::{ItemOutcome, OpKind, OperationId, SkipReason};
 use super::super::writer::{ItemOutcomeUpdate, OperationLogWriter};
 use super::ItemResult;
-use super::bookkeeping::{RunAcc, original_outcome_of};
+use super::bookkeeping::RunAcc;
 use super::in_use::{InUseWaits, WaitPhase};
 use super::inverse::reverse_item;
 use super::last_try::LastTry;
@@ -114,7 +114,7 @@ impl Rotations {
         if unit.seq < rotation.last_seq {
             self.abandon(false, hands, acc).await;
         } else if rotation.ends_with(unit) {
-            let went = |hop: &Hop| (hop.unit.seq, original_outcome_of(&hop.result));
+            let went = |hop: &Hop| (hop.unit.seq, hop.result.on_the_original());
             write_down(rotation.hops.iter().map(went), &hands);
         }
     }
@@ -253,7 +253,7 @@ pub(super) async fn already_away(unit: &RollbackUnit, result: ItemResult, volume
 fn so_far(result: &ItemResult) -> (ItemOutcome, Option<SkipReason>) {
     match went_home(result) {
         true => (ItemOutcome::Skipped, Some(SkipReason::AlreadyGone)),
-        false => original_outcome_of(result),
+        false => result.on_the_original(),
     }
 }
 

@@ -1161,10 +1161,9 @@ pub async fn copy_volumes_with_progress(
     //
     // Whatever the terminal state: a canceled or failed copy KEEPS the
     // directories it created, so a reversal from history needs them or it puts
-    // every file back and leaves the destination's empty skeleton standing. An
-    // in-flight rollback removes them again, and a later reversal reads those
-    // rows as already gone — the same way it already reads the file rows this
-    // operation journaled as they landed.
+    // every file back and leaves the destination's empty skeleton standing. A
+    // rollback below removes them again, and what it does goes onto these rows
+    // too, once the operation is finalized (`journal::record_own_rollback_on`).
     if let Some((_, dst_vol)) = journal_volumes.as_ref() {
         journal::record_created_dirs_on(state.scope(), dst_vol, &created_dirs);
     }
@@ -1273,7 +1272,7 @@ pub async fn copy_volumes_with_progress(
             copied_paths.len()
         );
 
-        let reversal = volume_rollback_with_progress(
+        let mut reversal = volume_rollback_with_progress(
             &dest_volume,
             &mut copied_paths,
             &created_dirs,
@@ -1288,6 +1287,10 @@ pub async fn copy_volumes_with_progress(
         .await;
         // After the reversal, which is what frees the names they come home to.
         let recovered = displaced.restore_all(&dest_volume, state).await;
+        if let Some((_, dst_vol)) = journal_volumes.as_ref() {
+            let (outcome, decided) = (reversal.outcome(), reversal.take_decided());
+            journal::record_own_rollback_on(state.scope(), dst_vol, outcome, decided);
+        }
 
         events.emit_cancelled(WriteCancelledEvent {
             operation_id: operation_id.to_string(),

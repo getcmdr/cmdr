@@ -244,7 +244,7 @@ impl HeldAlbum {
         album
     }
 
-    fn dir(&self) -> std::path::PathBuf {
+    fn dir(&self) -> PathBuf {
         self.tmp.path().join("album")
     }
 

@@ -1,13 +1,15 @@
 //! A journaled copy or move through the engine's own starts, undone the way the app undoes it, and
 //! the sinks that stop one or answer it: for the cells about an undo that does what it says
-//! (`local_undo_tests.rs`, `volume_undo_tests.rs`).
+//! (`local_undo_tests.rs`, `volume_undo_tests.rs`, `own_rollback_tests.rs`).
 
 use std::path::Path;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use cmdr_fs::ignore_poison::IgnorePoison;
+use cmdr_operation_log::query::{OperationItemView, get_operation};
 use cmdr_operation_log::store::{OperationRow, open_read_connection, read_operation};
 use cmdr_operation_log::types::{Initiator, OperationId};
 
@@ -15,7 +17,7 @@ use crate::event_sinks::CollectorEventSink;
 use crate::host::{OperationEventSink, OwnWrites, SinkDecorator};
 use crate::rollback::UndoReport;
 use crate::testing::{TestOperationLog, TestOperations};
-use crate::types::{ConflictResolution, VolumeCopyConfig};
+use crate::types::{ConflictResolution, VolumeCopyConfig, WriteOperationPhase, WriteProgressEvent};
 
 /// How a transfer runs: its verb, and the ids of the volumes it reads and writes.
 #[derive(Debug, Clone, Copy)]
@@ -121,6 +123,15 @@ impl Journaled {
             .expect("reads")
             .expect("it's journaled")
     }
+
+    /// The rows of `id`, as the history dialog reads them.
+    pub(crate) fn items(&self, id: &OperationId) -> Vec<OperationItemView> {
+        let conn = open_read_connection(self.log.db()).expect("a read connection");
+        get_operation(&conn, id.as_str(), 1_000, 0)
+            .expect("reads")
+            .expect("it's journaled")
+            .items
+    }
 }
 
 /// Cancels the running operation, keeping what landed, when it's about to write a path `at` picks.
@@ -137,6 +148,74 @@ impl OwnWrites for StopAt {
                 engine.cancel_write_operation(&id, false);
             }
         }
+    }
+}
+
+/// When a [`Clicks`] step is due, and what it does then.
+type When = Box<dyn Fn(&WriteProgressEvent) -> bool + Send + Sync>;
+type Click = Box<dyn Fn(&crate::Operations, &OperationId) + Send + Sync>;
+
+/// Clicks through a running transfer: each step once, in order, at the first frame it's due.
+pub(crate) struct Clicks {
+    inner: Arc<CollectorEventSink>,
+    engine: crate::Operations,
+    steps: Vec<(When, Click)>,
+    next: AtomicUsize,
+}
+
+impl Clicks {
+    pub(crate) fn on(rig: &Journaled) -> Self {
+        Self {
+            inner: Arc::clone(&rig.events),
+            engine: rig.engine.clone(),
+            steps: Vec::new(),
+            next: AtomicUsize::new(0),
+        }
+    }
+
+    /// Then, at the first frame that is `when`, does `click`.
+    pub(crate) fn then(
+        mut self,
+        when: impl Fn(&WriteProgressEvent) -> bool + Send + Sync + 'static,
+        click: impl Fn(&crate::Operations, &OperationId) + Send + Sync + 'static,
+    ) -> Self {
+        self.steps.push((Box::new(when), Box::new(click)));
+        self
+    }
+
+    /// Then cancels at the first frame that is `when`, with or without rollback.
+    pub(crate) fn then_cancel(
+        self,
+        when: impl Fn(&WriteProgressEvent) -> bool + Send + Sync + 'static,
+        rollback: bool,
+    ) -> Self {
+        self.then(when, move |engine, id| {
+            engine.cancel_write_operation(id, rollback);
+        })
+    }
+}
+
+/// `items` items are through.
+pub(crate) fn landed(items: usize) -> impl Fn(&WriteProgressEvent) -> bool + Send + Sync + 'static {
+    move |event| event.phase == WriteOperationPhase::Copying && event.files_done >= items
+}
+
+impl SinkDecorator for Clicks {
+    fn inner(&self) -> &dyn OperationEventSink {
+        &*self.inner
+    }
+    fn emit_progress(&self, event: WriteProgressEvent) {
+        let at = self.next.load(Ordering::SeqCst);
+        if let Some((when, click)) = self.steps.get(at)
+            && when(&event)
+            // Frames can come from several tasks at once, and one click is one click.
+            && (self.next)
+                .compare_exchange(at, at + 1, Ordering::SeqCst, Ordering::SeqCst)
+                .is_ok()
+        {
+            click(&self.engine, &OperationId::from_wire(event.operation_id.clone()));
+        }
+        self.inner.emit_progress(event);
     }
 }
 

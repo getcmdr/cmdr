@@ -43,6 +43,9 @@ use super::writer::{
 
 /// The open operations' accumulated state, and the timer that flushes it.
 mod open_ops;
+/// What an operation's own rollback leaves in the history.
+mod own_rollback;
+pub use own_rollback::OwnRollback;
 
 /// The per-item observer that journals a managed operation. Sibling to
 /// `OperationEventSink` (UI events), which stays unextended: each operation
@@ -99,6 +102,12 @@ pub trait OperationJournal: Send + Sync {
     fn retract_sources(&self, op_id: &OperationId, volume_id: &str, sources: Vec<(String, String)>)
     -> Option<Vec<u64>>;
 
+    /// Hear what a rollback that was part of this op's cancel did, so the history knows it as it
+    /// knows a Roll back of its own: without this, the op would still be offered for an undo of
+    /// items that are home, or that a later operation moved since. Kept until [`Self::finalize`],
+    /// since the rows of the folders the op made are only recorded after its rollback.
+    fn record_own_rollback(&self, op_id: &OperationId, own: OwnRollback);
+
     /// From here on this op's rows say where files WILL be: a staged write records them while the
     /// files still sit in its staging folder. So they stay in memory until [`Self::release_rows`]
     /// or the op's end, up to a bound (`open_ops.rs`, `HELD_BATCH`), and a crash before then leaves
@@ -154,7 +163,7 @@ pub struct FinalizeInputs {
 /// Note: `execution_status` is deliberately NOT an input — a failed or canceled
 /// op stays rollbackable for the items it reached. Only the per-kind rule
 /// and the overwrite/net-new facts decide eligibility.
-pub fn compute_eligibility(
+pub(crate) fn compute_eligibility(
     kind: OpKind,
     any_overwrote: bool,
     archive_subkind: Option<ArchiveSubkind>,
@@ -467,6 +476,12 @@ impl OperationJournal for WriterJournal {
         }
     }
 
+    fn record_own_rollback(&self, op_id: &OperationId, own: OwnRollback) {
+        if let Some(accum) = self.open.ops().get_mut(op_id) {
+            accum.own_rollback = Some(own);
+        }
+    }
+
     fn hold_rows(&self, op_id: &OperationId) {
         if let Some(accum) = self.open.ops().get_mut(op_id) {
             accum.waiting.hold();
@@ -497,6 +512,11 @@ impl OperationJournal for WriterJournal {
         let (state, reason) = match accum.noted_not_rollbackable {
             Some(noted) => (RollbackState::NotRollbackable, Some(noted)),
             None => compute_eligibility(inputs.kind, accum.any_overwrote, inputs.archive_subkind, inputs.net_new),
+        };
+        // Every row is on its way to the writer by now, the ones of the folders it made too.
+        let (state, reason) = match accum.own_rollback.take() {
+            Some(own) => own_rollback::settle(&self.open.writer, op_id, own, (state, reason)),
+            None => (state, reason),
         };
 
         let finalize = FinalizeOperation {
@@ -570,6 +590,8 @@ pub struct CapturingJournal {
     pub coverage_notes: Mutex<Vec<(String, SearchCoverage, Option<SearchCoverageReason>)>>,
     /// Every not-rollbackable note, keyed by `op_id`.
     pub not_rollbackable_notes: Mutex<Vec<(String, NotRollbackableReason)>>,
+    /// Every rollback that was part of a cancel, keyed by `op_id`.
+    pub own_rollbacks: Mutex<Vec<(String, OwnRollback)>>,
     /// Every retraction asked for, as `(op_id, volume id, "dir/name")`.
     pub retractions: Mutex<Vec<(String, String, String)>>,
     /// The operations whose rows are held right now ([`OperationJournal::hold_rows`]).
@@ -635,6 +657,9 @@ impl OperationJournal for CapturingJournal {
         self.retractions.lock_ignore_poison().extend(named);
         Some(taken)
     }
+    fn record_own_rollback(&self, op_id: &OperationId, own: OwnRollback) {
+        self.own_rollbacks.lock_ignore_poison().push((op_id.to_string(), own));
+    }
     fn hold_rows(&self, op_id: &OperationId) {
         self.held.lock_ignore_poison().insert(op_id.clone());
     }
@@ -660,6 +685,8 @@ impl OperationJournal for CapturingJournal {
 
 #[cfg(test)]
 mod flush_tests;
+#[cfg(test)]
+mod own_rollback_tests;
 #[cfg(test)]
 mod retract_tests;
 #[cfg(test)]

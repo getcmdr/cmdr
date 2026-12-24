@@ -12,7 +12,7 @@ use cmdr_operation_log::types::{OperationId, RollbackState};
 use crate::host::OperationEventSink;
 use crate::testing::app_path_of;
 use crate::types::ConflictResolution;
-use crate::undo_test_support::{Journaled, Overwrites, Route};
+use crate::undo_test_support::{Clicks, Journaled, Overwrites, Route, landed};
 
 /// A disk with `from/` and `to/`.
 struct Rig {
@@ -147,4 +147,22 @@ async fn undoing_a_move_leaves_a_link_that_replaced_the_moved_one() {
 
     assert_eq!(report.skipped, 1, "{report:?}");
     assert!(is_link(&rig.at("to/link")) && !is_link(&rig.at("from/link")));
+}
+
+#[tokio::test]
+async fn an_undo_of_a_move_already_rolled_back_leaves_a_later_move_alone() {
+    let rig = Rig::new();
+    rig.write("from/a.txt", "a");
+    let clicks = Clicks::on(&rig.engine).then_cancel(landed(1), true);
+    let first = rig
+        .transfer(true, "a.txt", ConflictResolution::Skip, Arc::new(clicks))
+        .await;
+    assert_eq!(rig.engine.events.cancelled.lock_ignore_poison().len(), 1);
+    assert!(rig.at("from/a.txt").exists(), "rolled back");
+    rig.run(true, "a.txt").await;
+    let report = rig.engine.undo(&first).await;
+    assert!(
+        rig.at("to/a.txt").exists(),
+        "the undo took the second move back: {report:?}"
+    );
 }

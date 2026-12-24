@@ -8,7 +8,7 @@ use crate::store::{open_read_connection, operation_log_db_path, read_operation, 
 use crate::tree::summary::{aggregate_op, read_tree_dirs};
 use crate::types::{EntryType, Initiator, ItemOutcome, OperationId};
 
-fn temp_writer() -> (tempfile::TempDir, OperationLogWriter, std::path::PathBuf) {
+pub(super) fn temp_writer() -> (tempfile::TempDir, OperationLogWriter, std::path::PathBuf) {
     let dir = tempfile::tempdir().expect("tempdir");
     let path = operation_log_db_path(dir.path());
     drop(crate::store::OperationLogStore::open(&path, &|_| None).expect("open store"));
@@ -16,7 +16,7 @@ fn temp_writer() -> (tempfile::TempDir, OperationLogWriter, std::path::PathBuf) 
     (dir, writer, path)
 }
 
-fn open_move(journal: &WriterJournal, op_id: &str) {
+pub(super) fn open_move(journal: &WriterJournal, op_id: &str) {
     journal.open(OpenOperation {
         op_id: OperationId::from_wire(op_id),
         kind: OpKind::Move,
@@ -32,7 +32,7 @@ fn open_move(journal: &WriterJournal, op_id: &str) {
 }
 
 /// A staged file row: the source's own path, the destination it will live at.
-fn staged(seq: i64, src_dir: &str, name: &str, dest_dir: &str) -> JournalItem {
+pub(super) fn staged(seq: i64, src_dir: &str, name: &str, dest_dir: &str) -> JournalItem {
     JournalItem {
         seq,
         entry_type: EntryType::File,
@@ -59,7 +59,7 @@ fn picked(name: &str) -> Vec<(String, String)> {
     vec![("/src".to_string(), name.to_string())]
 }
 
-fn done() -> FinalizeInputs {
+pub(super) fn done() -> FinalizeInputs {
     FinalizeInputs {
         execution_status: ExecutionStatus::Done,
         kind: OpKind::Move,

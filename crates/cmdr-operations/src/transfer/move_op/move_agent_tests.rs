@@ -17,7 +17,7 @@ use crate::types::{
 use crate::types::{ConflictResolution, DestinationEntry, SkipCause, StartAnswers, WriteOperationConfig};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_operation_log::OperationLog;
-use cmdr_operation_log::capture::{CapturingJournal, FinalizeInputs, OperationJournal};
+use cmdr_operation_log::capture::{CapturingJournal, FinalizeInputs, OperationJournal, OwnRollback};
 use cmdr_operation_log::rollback::RollbackRefusal;
 use cmdr_operation_log::types::{
     Initiator, NotRollbackableReason, OpKind, OperationId, RollbackState, SearchCoverage, SearchCoverageReason,
@@ -315,6 +315,9 @@ impl OperationJournal for Unconfirmed {
     }
     fn note_not_rollbackable(&self, op_id: &OperationId, reason: NotRollbackableReason) {
         self.0.note_not_rollbackable(op_id, reason);
+    }
+    fn record_own_rollback(&self, op_id: &OperationId, own: OwnRollback) {
+        self.0.record_own_rollback(op_id, own);
     }
     fn retract_sources(&self, _: &OperationId, _: &str, sources: Vec<(String, String)>) -> Option<Vec<u64>> {
         self.1.map(|taken| vec![taken; sources.len()])

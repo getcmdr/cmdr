@@ -9,7 +9,7 @@ use crate::state::{WindDown, WriteOperationState};
 use crate::types::{WriteCancelledEvent, WriteOperationPhase, WriteOperationType, WriteProgressEvent};
 use cmdr_operation_log::rollback::{ItemResult, WaitPhase};
 use cmdr_operation_log::types::SkipReason;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use super::settle::stop_keeping_displaced_aside;
@@ -44,7 +44,7 @@ pub(super) fn rollback_with_progress(
     bytes_at_cancel: u64,
     files_total: usize,
     bytes_total: u64,
-) -> ReversalTally {
+) -> ReversalTally<PathBuf> {
     rollback_through(
         &OnDisk,
         transaction,
@@ -75,7 +75,7 @@ pub(super) fn roll_back_and_report(
     files_total: usize,
     bytes_total: u64,
 ) {
-    let reversal = rollback_with_progress(
+    let mut reversal = rollback_with_progress(
         &mut transaction,
         events,
         operation_id,
@@ -87,6 +87,7 @@ pub(super) fn roll_back_and_report(
         bytes_total,
     );
     let recovered = stop_keeping_displaced_aside(transaction, state, operation_id);
+    crate::journal::record_own_rollback(state.scope(), reversal.outcome(), reversal.take_decided());
     events.emit_cancelled(WriteCancelledEvent {
         operation_id: operation_id.to_string(),
         operation_type: WriteOperationType::Copy,
@@ -111,7 +112,7 @@ fn rollback_through(
     bytes_at_cancel: u64,
     files_total: usize,
     bytes_total: u64,
-) -> ReversalTally {
+) -> ReversalTally<PathBuf> {
     let files_to_process = transaction.created_files().len();
     let mut tally = ReversalTally::default();
     let mut last_progress_time = crate::rt::now();
@@ -138,7 +139,7 @@ fn rollback_through(
     let mut held: Vec<(WrittenFile, LastTry)> = Vec::new();
     // Throttled progress events with decreasing values. The counters advance
     // for every entry the reversal decided, removed or not.
-    let mut show_progress = |tally: &ReversalTally, path: &Path| {
+    let mut show_progress = |tally: &ReversalTally<PathBuf>, path: &Path| {
         if crate::rt::since(last_progress_time) < wind_down.progress_interval() {
             return;
         }
@@ -161,8 +162,8 @@ fn rollback_through(
                 files_to_process,
             );
             // These were found in use, whatever the stop left unlooked at.
-            for (file, _) in &held {
-                tally.record(ItemResult::Skipped(SkipReason::InUse), &file.path);
+            for (file, _) in held {
+                tally.record(ItemResult::Skipped(SkipReason::InUse), file.path);
             }
             tally.mark_canceled();
             return tally;
@@ -183,7 +184,7 @@ fn rollback_through(
             retries.set_aside();
             continue;
         }
-        tally.record(result, &entry.path);
+        tally.record(result, entry.path.clone());
 
         show_progress(&tally, &entry.path);
 
@@ -198,7 +199,7 @@ fn rollback_through(
         |(file, _)| &file.path,
         |(file, last_try)| remove_local_file(file, last_try, removals),
         |result, (file, _)| {
-            tally.record(result, &file.path);
+            tally.record(result, file.path.clone());
             show_progress(&tally, &file.path);
         },
     );
@@ -212,7 +213,7 @@ fn rollback_through(
     // person is waiting on.
     for dir in transaction.created_dirs.iter().rev() {
         let result = retries.run(WaitPhase::Folders, dir, || remove_local_dir_if_empty(dir, removals));
-        tally.record(result, dir);
+        tally.record(result, dir.clone());
     }
 
     // And the entries this copy renamed out of the way come home, now that the

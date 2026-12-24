@@ -16,6 +16,7 @@ use std::time::Duration;
 
 use cmdr_fs::ignore_poison::IgnorePoison;
 
+use super::OwnRollback;
 use crate::rt::Instant;
 use crate::types::{NotRollbackableReason, OperationId, RowRole, SearchCoverage, SearchCoverageReason};
 use crate::writer::{JournalItem, OperationLogWriter, SourceItems};
@@ -151,6 +152,8 @@ pub(super) struct OpAccum {
     pub(super) any_overwrote: bool,
     /// Set by `note_not_rollbackable`; overrides the computed eligibility.
     pub(super) noted_not_rollbackable: Option<NotRollbackableReason>,
+    /// What the op's own rollback did ([`super::OperationJournal::record_own_rollback`]).
+    pub(super) own_rollback: Option<OwnRollback>,
     pub(super) coverage: SearchCoverage,
     pub(super) coverage_reason: Option<SearchCoverageReason>,
     pub(super) waiting: WaitingRows,
@@ -168,6 +171,7 @@ impl Default for OpAccum {
             issued: IssuedCounts::default(),
             any_overwrote: false,
             noted_not_rollbackable: None,
+            own_rollback: None,
             coverage: SearchCoverage::Full,
             coverage_reason: None,
             waiting: WaitingRows::default(),

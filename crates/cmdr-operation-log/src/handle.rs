@@ -14,7 +14,7 @@ use std::sync::{Arc, Mutex, RwLock};
 use cmdr_fs::ignore_poison::{IgnorePoison, RwLockIgnorePoison};
 use cmdr_fs::log_private::LogPrivate;
 
-use super::capture::{FinalizeInputs, OperationJournal, WriterJournal};
+use super::capture::{FinalizeInputs, OperationJournal, OwnRollback, WriterJournal};
 use super::interrupted::end_interrupted_on_open;
 use super::recording::Recording;
 use super::retention::{self, RetentionLimitsSource};
@@ -281,6 +281,14 @@ impl OpJournal {
         match &self.journal {
             Some(journal) => journal.retract_sources(&self.op_id, volume_id, sources),
             None => Some(vec![0; sources.len()]),
+        }
+    }
+
+    /// Hear what a rollback that was part of the operation's cancel did
+    /// ([`OperationJournal::record_own_rollback`]).
+    pub fn record_own_rollback(&self, own: OwnRollback) {
+        if let Some(journal) = &self.journal {
+            journal.record_own_rollback(&self.op_id, own);
         }
     }
 

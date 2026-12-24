@@ -31,7 +31,7 @@
 
 use cmdr_fs::disk as fs;
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::metadata::{RemovalRefusal, remove_dir_clearing_blockers, remove_file_clearing_blockers};
@@ -366,13 +366,14 @@ fn removal_result(removed: Result<(), RemovalRefusal>, path: &Path) -> ItemResul
 /// the user's original. This one exists so the recheck rules can be exercised
 /// on a bare ledger without a sink.
 #[cfg(test)]
-pub(crate) fn reverse_copy_transaction(transaction: &mut CopyTransaction) -> ReversalTally {
+pub(crate) fn reverse_copy_transaction(transaction: &mut CopyTransaction) -> ReversalTally<PathBuf> {
     let mut tally = ReversalTally::default();
     while let Some(file) = transaction.pop_file() {
-        tally.record(remove_local_file(&file, &mut LastTry::default(), &OnDisk), &file.path);
+        let result = remove_local_file(&file, &mut LastTry::default(), &OnDisk);
+        tally.record(result, file.path);
     }
     for dir in transaction.created_dirs.iter().rev() {
-        tally.record(remove_local_dir_if_empty(dir, &OnDisk), dir);
+        tally.record(remove_local_dir_if_empty(dir, &OnDisk), dir.clone());
     }
     // Last, once the names are free again: an entry a landing renamed out of the
     // way comes home. Deliberately not tallied — the person counted the items
@@ -426,39 +427,63 @@ pub(crate) fn drained(files_at_cancel: usize, bytes_at_cancel: u64, processed: u
 
 /// What one reversal did, accumulated item by item.
 ///
-/// Mirrors the history engine's accumulator, minus the journal writes: an
-/// in-flight reversal has no rows to update, it reports on the
-/// `write-cancelled` event instead.
-// DEFAULT-OK: a tally nobody has recorded into is a reversal that has processed
-// nothing, which is exactly what every zero here says.
-#[derive(Debug, Default)]
-pub(crate) struct ReversalTally {
+/// Mirrors the history engine's accumulator, and reports twice: on the
+/// `write-cancelled` event ([`Self::into_cancel_rollback`]), and to the history, whose
+/// rows get each item's outcome when the operation is finalized ([`Self::take_decided`]).
+///
+/// `P` is how the reversal's ledger holds a path: the disk's own, or a volume's app path.
+#[derive(Debug)]
+pub(crate) struct ReversalTally<P> {
     reversed: u32,
     skipped: u32,
     skips: SkipTally,
     canceled: bool,
+    /// Every item decided so far, where it had landed. Off the ledger's entries as they're
+    /// popped, so a big copy's paths are never held twice.
+    decided: Vec<(P, ItemResult)>,
 }
 
-impl ReversalTally {
+/// A tally nobody has recorded into is a reversal that has processed nothing, which is
+/// exactly what every zero here says.
+impl<P> Default for ReversalTally<P> {
+    fn default() -> Self {
+        Self {
+            reversed: 0,
+            skipped: 0,
+            skips: SkipTally::default(),
+            canceled: false,
+            decided: Vec::new(),
+        }
+    }
+}
+
+impl ReversalTally<PathBuf> {
     /// Count one item. `path` is where the reversal found it, so a report can
     /// name the file rather than only the reason.
-    pub(crate) fn record(&mut self, result: ItemResult, path: &Path) {
-        self.record_named(result, || shown_name(path));
+    pub(crate) fn record(&mut self, result: ItemResult, path: PathBuf) {
+        self.record_named(result, path, |path| shown_name(path));
     }
+}
 
-    /// [`Self::record`] for a caller holding the item at an app path (the volume reversal):
-    /// `example_name` is its leaf name as the progress row shows it, read only for a skip.
-    pub(crate) fn record_named(&mut self, result: ItemResult, example_name: impl FnOnce() -> String) {
-        match result {
-            ItemResult::Reversed => self.reversed += 1,
-            // The end state already held, so this counts as undone and is worth
-            // nothing to a user reading what got left behind.
-            ItemResult::Skipped(reason) if reason.counts_as_reversed() => self.reversed += 1,
-            ItemResult::Skipped(reason) => {
+impl<P> ReversalTally<P> {
+    /// [`ReversalTally::record`] for a caller holding the item at an app path (the volume
+    /// reversal): `example_name` is its leaf name as the progress row shows it, read only for a
+    /// skip.
+    pub(crate) fn record_named(&mut self, result: ItemResult, path: P, example_name: impl FnOnce(&P) -> String) {
+        // What counts as undone is worth nothing to a user reading what got left behind.
+        match result.on_the_original().1 {
+            None => self.reversed += 1,
+            Some(reason) => {
                 self.skipped += 1;
-                self.skips.record_named(reason, example_name());
+                self.skips.record_named(reason, example_name(&path));
             }
         }
+        self.decided.push((path, result));
+    }
+
+    /// Hands over what became of each item, for the history (`journal::record_own_rollback`).
+    pub(crate) fn take_decided(&mut self) -> Vec<(P, ItemResult)> {
+        std::mem::take(&mut self.decided)
     }
 
     /// The user stopped the reversal partway, so the ledger still claims files.
@@ -472,15 +497,15 @@ impl ReversalTally {
         self.reversed + self.skipped
     }
 
-    /// Fold into the payload the `write-cancelled` event carries.
+    /// How the reversal ended.
     ///
     /// The three outcomes mirror `cmdr_operation_log::rollback::resolve_final_state`:
     /// a stop before the reversal reached a single item undid nothing; a stop
     /// after it did, or a full pass that skipped something, is partial; a full
     /// pass with no skips is the complete undo (vacuously so for an empty
     /// ledger, which is honest — everything this operation wrote is gone).
-    pub(crate) fn into_cancel_rollback(self) -> CancelRollback {
-        let outcome = if self.canceled {
+    pub(crate) fn outcome(&self) -> CancelRollbackOutcome {
+        if self.canceled {
             if self.processed() == 0 {
                 CancelRollbackOutcome::NotRolledBack
             } else {
@@ -490,9 +515,13 @@ impl ReversalTally {
             CancelRollbackOutcome::RolledBack
         } else {
             CancelRollbackOutcome::PartiallyRolledBack
-        };
+        }
+    }
+
+    /// Fold into the payload the `write-cancelled` event carries.
+    pub(crate) fn into_cancel_rollback(self) -> CancelRollback {
         CancelRollback {
-            outcome,
+            outcome: self.outcome(),
             reversed: self.reversed,
             skips: self.skips.into_breakdowns(),
             // The abandoned-write sweep runs OUTSIDE the ledger walk, so its

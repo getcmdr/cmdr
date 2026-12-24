@@ -281,14 +281,18 @@ reports `DirNotEmpty` rather than a bare failure.
 
 **What comes back** is a `ReversalTally`, folded into the `CancelRollback` the `write-cancelled` event carries: a
 three-state outcome plus the reversed count and the per-reason `SkipBreakdown` groups (complete counts, one example name
-each) the history dialog's report already uses.
+each) the history dialog's report already uses. **The history hears it too**, item by item, right before that event
+(`journal::record_own_rollback`, `crates/cmdr-operation-log/DETAILS.md` § "A rollback that was part of a cancel"). ❗ A
+new place that sends `write-cancelled` after a rollback owes that call, or the history goes on offering an undo of what
+is home already.
 
 **Considered and rejected: routing the in-flight reversal through the journal.** The in-flight ledgers and the history
-engine share a vocabulary (`reversal.rs`), never a mechanism. ❌ Don't reach for the operation log from the cancel path:
-it would make a data-safety net depend on the log database having opened and on no row having been dropped under
-backpressure, where today it works from memory regardless. For a directory merge the in-memory ledger is also strictly
-MORE capable, since the journal marks a merge `not_rollbackable` while `MoveTransaction` holds every step. Pre-finalize
-rollback eligibility in the journal only serves that unification, so it stays out too.
+engine share a vocabulary (`reversal.rs`), never a mechanism. ❌ Don't read the operation log on the cancel path (it's
+only told, afterwards, what happened): it would make a data-safety net depend on the log database having opened and on
+no row having been dropped under backpressure, where today it works from memory regardless. For a directory merge the
+in-memory ledger is also strictly MORE capable, since the journal marks a merge `not_rollbackable` while
+`MoveTransaction` holds every step. Pre-finalize rollback eligibility in the journal only serves that unification, so it
+stays out too.
 
 **Considered and deferred: flipping an in-flight transfer between copying and rolling back at will.** It would need
 `OperationIntent` to lose its one-way `Running → RollingBack/Stopped` shape, and forward and reverse to become two

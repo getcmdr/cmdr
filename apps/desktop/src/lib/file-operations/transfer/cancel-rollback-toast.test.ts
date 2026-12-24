@@ -632,7 +632,8 @@ describe('the way to try again', () => {
     vi.mocked(addToast).mockClear()
     vi.mocked(whenOperationSettled).mockReset().mockResolvedValue(true)
     vi.mocked(getOperationLogDetail).mockReset()
-    logSays('rollbackable')
+    // What the log knows after a rollback that left something.
+    logSays('partiallyRolledBack')
   })
 
   function logSays(rollbackState: RollbackState): void {
@@ -659,14 +660,25 @@ describe('the way to try again', () => {
     expect(await hintFor(reason)).toBe(HINT)
   })
 
+  it.each<RollbackState>(['partiallyRolledBack', 'rollbackable'])(
+    'is offered while the log can (%s)',
+    async (state) => {
+      logSays(state)
+      expect(await hintFor('inUse')).toBe(HINT)
+    },
+  )
+
+  it.each<RollbackState>(['rolledBack', 'rollingBack', 'notRollbackable'])(
+    'isn’t offered when the log can’t (%s)',
+    async (state) => {
+      logSays(state)
+      expect(await hintFor('inUse')).toBeNull()
+    },
+  )
+
   it('isn’t offered when another try would end the same way', async () => {
     expect(await hintFor('drift', 'locked', 'dirNotEmpty')).toBeNull()
     expect(getOperationLogDetail).not.toHaveBeenCalled()
-  })
-
-  it('isn’t offered when the log can’t roll the operation back, as after an overwrite', async () => {
-    logSays('notRollbackable')
-    expect(await hintFor('inUse')).toBeNull()
   })
 
   it('isn’t offered when nothing recorded the operation', async () => {

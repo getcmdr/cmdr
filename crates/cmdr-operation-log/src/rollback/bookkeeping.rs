@@ -112,7 +112,7 @@ impl RunAcc {
         unit: &RollbackUnit<P>,
         result: &ItemResult,
     ) -> (ItemOutcome, Option<SkipReason>) {
-        let (original_outcome, skip_reason) = original_outcome_of(result);
+        let (original_outcome, skip_reason) = result.on_the_original();
         self.original_outcomes.push(update_of(unit, result));
         // Journal what the inverse op did to this item: reversed ⇒ Done, skipped ⇒
         // Skipped, so reconcile can read "did anything durably reverse" off the
@@ -149,7 +149,7 @@ impl RunAcc {
 
 /// The original's row as `result` leaves it.
 fn update_of<P>(unit: &RollbackUnit<P>, result: &ItemResult) -> ItemOutcomeUpdate {
-    let (outcome, skip_reason) = original_outcome_of(result);
+    let (outcome, skip_reason) = result.on_the_original();
     ItemOutcomeUpdate {
         seq: unit.seq,
         outcome,
@@ -169,19 +169,6 @@ pub(super) fn write_down_now(
 ) {
     if let Err(e) = writer.set_item_outcomes(original_op_id, vec![update_of(unit, result)]) {
         log::warn!(target: "operation_log", "rollback: writing down what came home failed: {e}");
-    }
-}
-
-/// What `result` makes of the original's row: its outcome, with the reason it was left.
-///
-/// A skip that counts as reversed (`AlreadyGone` — the end state already holds)
-/// is NOT a skip, so it reports no reason: the column explains items the undo
-/// left behind, and an idempotent no-op left nothing behind.
-pub(super) fn original_outcome_of(result: &ItemResult) -> (ItemOutcome, Option<SkipReason>) {
-    match result {
-        ItemResult::Reversed => (ItemOutcome::RolledBack, None),
-        ItemResult::Skipped(reason) if reason.counts_as_reversed() => (ItemOutcome::RolledBack, None),
-        ItemResult::Skipped(reason) => (ItemOutcome::Skipped, Some(*reason)),
     }
 }
 

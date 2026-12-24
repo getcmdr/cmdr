@@ -175,7 +175,11 @@ impl MoveTransaction {
     /// the renames left are instant, so they still run.
     ///
     /// `tell` hears what it waits for meanwhile ([`LocalRetries::telling`]).
-    fn rollback(&mut self, wind_down: &WindDown, tell: impl Fn(Option<ItemsInUse>) + Send + Sync) -> ReversalTally {
+    fn rollback(
+        &mut self,
+        wind_down: &WindDown,
+        tell: impl Fn(Option<ItemsInUse>) + Send + Sync,
+    ) -> ReversalTally<PathBuf> {
         self.rollback_through(wind_down, tell, &rename_back)
     }
 
@@ -186,7 +190,7 @@ impl MoveTransaction {
         wind_down: &WindDown,
         tell: impl Fn(Option<ItemsInUse>) + Send + Sync,
         rename: &RenameBack<'_>,
-    ) -> ReversalTally {
+    ) -> ReversalTally<PathBuf> {
         let mut tally = ReversalTally::default();
         let mut retries = LocalRetries::telling(wind_down, tell);
         let mut held = Vec::new();
@@ -200,7 +204,7 @@ impl MoveTransaction {
                         held.push(item);
                         retries.set_aside();
                     } else {
-                        tally.record(result, &item.landed.path);
+                        tally.record(result, item.landed.path);
                     }
                 }
                 MoveStep::RemovedSourceDir(dir) => recreate_removed_source_dir(&dir),
@@ -210,7 +214,7 @@ impl MoveTransaction {
             held,
             |item| &item.landed.path,
             |item| restore_moved_item(item, rename),
-            |result, item| tally.record(result, &item.landed.path),
+            |result, item| tally.record(result, item.landed.path.clone()),
         );
         tally
     }

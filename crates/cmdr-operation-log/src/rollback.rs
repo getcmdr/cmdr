@@ -52,7 +52,8 @@ pub use super::tree::rollback_filter::SelectionRefusal;
 use super::tree::rollback_filter::{Narrowed, RollbackFilter, narrow};
 use super::tree::selection::RollbackSelection;
 use super::types::{
-    EntryType, ExecutionStatus, Initiator, NotRollbackableReason, OpKind, OperationId, RollbackState, SkipReason,
+    EntryType, ExecutionStatus, Initiator, ItemOutcome, NotRollbackableReason, OpKind, OperationId, RollbackState,
+    SkipReason,
 };
 use super::writer::{OpenOperation, OperationLogWriter};
 
@@ -93,18 +94,33 @@ pub enum RollbackRefusal {
 impl SkipReason {
     /// `AlreadyGone` means the end state we wanted already holds (idempotent
     /// re-issue), so it counts as reversed, not as a partial-blocking skip.
-    pub fn counts_as_reversed(self) -> bool {
+    pub(crate) fn counts_as_reversed(self) -> bool {
         matches!(self, SkipReason::AlreadyGone)
     }
 }
 
 /// The outcome of reversing one item. Shared with the in-flight reversals
 /// (`cmdr_operations::reversal`) so both report the same verdicts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ItemResult {
     /// Reversed (or already in the desired end state).
     Reversed,
     /// Skipped, with the typed reason.
     Skipped(SkipReason),
+}
+
+impl ItemResult {
+    /// What this makes of the original's row: its outcome, with the reason it was left.
+    ///
+    /// A skip that counts as reversed (`AlreadyGone` — the end state already holds)
+    /// is NOT a skip, so it reports no reason: the column explains items the undo
+    /// left behind, and an idempotent no-op left nothing behind.
+    pub fn on_the_original(self) -> (ItemOutcome, Option<SkipReason>) {
+        match self {
+            Self::Skipped(reason) if !reason.counts_as_reversed() => (ItemOutcome::Skipped, Some(reason)),
+            Self::Reversed | Self::Skipped(_) => (ItemOutcome::RolledBack, None),
+        }
+    }
 }
 
 /// What a rollback DISPATCH returns to the FE/MCP: the inverse op's id. The

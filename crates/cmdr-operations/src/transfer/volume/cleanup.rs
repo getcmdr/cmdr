@@ -89,7 +89,7 @@ pub(super) async fn volume_rollback_with_progress(
     bytes_at_cancel: u64,
     files_total: usize,
     bytes_total: u64,
-) -> ReversalTally {
+) -> ReversalTally<AppPathBuf> {
     let paths_to_process = copied_paths.len();
     let runtime = wind_down.runtime();
     let mut tally = ReversalTally::default();
@@ -118,7 +118,7 @@ pub(super) async fn volume_rollback_with_progress(
     let mut held: Vec<HeldFile> = Vec::new();
     // Throttled progress events with decreasing values. The counters advance
     // for every entry the reversal decided, removed or not.
-    let mut show_progress = |tally: &ReversalTally, path: &AppPath| {
+    let mut show_progress = |tally: &ReversalTally<AppPathBuf>, path: &AppPath| {
         if crate::rt::since(last_progress_time) < wind_down.progress_interval() {
             return;
         }
@@ -140,9 +140,7 @@ pub(super) async fn volume_rollback_with_progress(
             );
             // These were found in use, whatever the stop left unlooked at.
             for file in &held {
-                tally.record_named(ItemResult::Skipped(SkipReason::InUse), || {
-                    label_of(file.path()).unwrap_or_default()
-                });
+                decide(&mut tally, ItemResult::Skipped(SkipReason::InUse), file.path());
             }
             tally.mark_canceled();
             return tally;
@@ -168,7 +166,7 @@ pub(super) async fn volume_rollback_with_progress(
             waits.set_aside();
             continue;
         }
-        tally.record_named(result, || label_of(file.path()).unwrap_or_default());
+        decide(&mut tally, result, file.path());
         show_progress(&tally, file.path());
 
         // E2E-only, like the local reversal's: the host's rollback pace.
@@ -188,7 +186,7 @@ pub(super) async fn volume_rollback_with_progress(
             } else {
                 ItemResult::Skipped(SkipReason::InUse)
             };
-            tally.record_named(result, || label_of(file.path()).unwrap_or_default());
+            decide(&mut tally, result, file.path());
             show_progress(&tally, file.path());
         }
         if !trying {
@@ -221,13 +219,18 @@ pub(super) async fn volume_rollback_with_progress(
             }
             links.forget();
         };
-        tally.record_named(result, || label_of(dir).unwrap_or_default());
+        decide(&mut tally, result, dir);
     }
 
     // The frame that lands on zero, so a run whose last items fell inside the
     // throttle window still ends where it ended.
     emit(None, 0, 0);
     tally
+}
+
+/// Counts the item at `path`, by the name its progress row shows.
+fn decide(tally: &mut ReversalTally<AppPathBuf>, result: ItemResult, path: &AppPath) {
+    tally.record_named(result, path.to_owned(), |path| label_of(path).unwrap_or_default());
 }
 
 /// Removes the staged `.cmdr-tmp-*` partials this operation's stopped tasks

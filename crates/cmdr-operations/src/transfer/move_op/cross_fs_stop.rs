@@ -240,11 +240,16 @@ impl StagedMove<'_> {
         let event = transfer_stop_event(self.operation_id, WriteOperationType::Move, self.state, error, None);
         let error = event.error.clone();
         if matches!(error, WriteOperationError::Cancelled { .. }) {
+            let account = self.account(reached);
+            if account.outcome == CancelRollbackOutcome::RolledBack {
+                // The rows of what was staged came out above, so there's no item to name.
+                journal::record_own_rollback(self.state.scope(), account.outcome, Vec::new());
+            }
             self.events.emit_cancelled(WriteCancelledEvent {
                 operation_id: self.operation_id.to_string(),
                 operation_type: WriteOperationType::Move,
                 files_processed: landed_files,
-                rollback: self.account(reached).with_recovered(kept),
+                rollback: account.with_recovered(kept),
             });
         } else {
             self.events.emit_error(event);

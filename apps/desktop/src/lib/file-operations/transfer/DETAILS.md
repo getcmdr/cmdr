@@ -1492,10 +1492,11 @@ colour a deliberate skip as a warning: the whole point of the copy is that the u
 the careful thing.
 
 **The way to try again shows only when it works.** For `inUse` and `failed`, which may pass, a line under the reasons
-sends the user to the operation log, where a canceled operation stays rollbackable and what's already undone counts as
-reversed. `tryAgainLine` asks the log itself (`getOperationLogDetail`, once the operation settled): an operation that
-replaced something can't be rolled back from there, and with recording off there's no row. The toast is up before that
-answer lands, so the line joins it a moment later (`tryAgain`, a promise). ❌ Never state it without asking.
+sends the user to the operation log, where a canceled operation whose rollback left something reads "Partly rolled back"
+and offers "Roll back the rest". `tryAgainLine` asks the log itself (`getOperationLogDetail`, once the operation
+settled) and takes `partiallyRolledBack` or `rollbackable`: an operation that replaced something can't be rolled back
+from there, and with recording off there's no row. The toast is up before that answer lands, so the line joins it a
+moment later (`tryAgain`, a promise). ❌ Never state it without asking.
 
 **The reason lines are two keys per reason, named and counted**, for the reason `#lib/ask-cmdr/`'s rename-undo rail
 already found: "name the one file" vs "count them" is a display decision, not a plural category, and a locale with only

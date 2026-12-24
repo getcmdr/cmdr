@@ -286,9 +286,9 @@ pub(super) fn settle_landed_leaf(
 /// Every terminal path goes through here, not only the successful one: a
 /// canceled copy KEEPS the directories it created, and without their rows a
 /// reversal from history puts every file back and leaves the destination's empty
-/// skeleton standing. An in-flight rollback removes them again, and the reversal
-/// reads those rows as already gone — the same way it already reads the file rows
-/// this copy journaled as they landed.
+/// skeleton standing. A rollback that was part of the cancel removed some of them
+/// again, and what it did goes onto these rows too, once the operation is
+/// finalized (`journal::record_own_rollback`).
 ///
 /// Only the finished copy drops a file that a folder took the place of; the stopped and
 /// failing twins below keep it beside the folder. Once it's dropped, no undo can bring it

@@ -177,14 +177,16 @@ function leftBehindLine(skips: SkipBreakdown[]): string {
  * Only for what may pass by itself (an app lets go, a drive comes back): a changed
  * file or a lock ends the same way next time. And only on the operation log's word:
  * recording may be off, and an operation that replaced something can't be rolled
- * back from there. Its row is final only once the operation settled.
+ * back from there. Its row is final only once the operation settled, and says
+ * "partly rolled back" then, since the log knows what this rollback left.
  */
 async function tryAgainLine(operationId: string, skips: SkipBreakdown[]): Promise<string | null> {
   if (!skips.some((group) => group.reason === 'inUse' || group.reason === 'failed')) return null
   if (!(await whenOperationSettled(operationId))) return null
   try {
     const recorded = await getOperationLogDetail(operationId, 0, 0)
-    if (recorded?.operation.rollbackState !== 'rollbackable') return null
+    const state = recorded?.operation.rollbackState
+    if (state !== 'partiallyRolledBack' && state !== 'rollbackable') return null
   } catch (error) {
     log.warn("Couldn't ask the operation log whether op={operationId} can be rolled back later: {error}", {
       operationId,

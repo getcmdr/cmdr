@@ -30,6 +30,10 @@ use cmdr_operation_log::types::{SearchCoverage, SearchCoverageReason};
 #[path = "journal_volume_transfer.rs"]
 mod volume_transfer;
 pub(super) use volume_transfer::{record_moved_empty_folder, record_volume_transfer_source};
+/// A rollback that was part of a cancel.
+#[path = "journal_own_rollback.rs"]
+mod own_rollback;
+pub(super) use own_rollback::{record_own_rollback, record_own_rollback_on};
 /// Which original each landed file came from.
 #[path = "journal_landed_from.rs"]
 mod landed_from;

@@ -458,11 +458,11 @@ pub(super) fn move_with_rename(
                 0,
             )
         };
-        move_tx
-            .rollback(&wind_down, |in_use| {
-                wind_down.report_waiting(events, in_use, Some(stands()));
-            })
-            .into_cancel_rollback()
+        let mut tally = move_tx.rollback(&wind_down, |in_use| {
+            wind_down.report_waiting(events, in_use, Some(stands()));
+        });
+        journal::record_own_rollback(state.scope(), tally.outcome(), tally.take_decided());
+        tally.into_cancel_rollback()
     };
 
     // Handle cancellation: emit write-cancelled so the frontend can close the dialog.

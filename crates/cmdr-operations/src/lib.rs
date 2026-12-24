@@ -157,6 +157,8 @@ mod out_of_reach;
 mod outage_slot;
 #[cfg(not(target_family = "wasm"))]
 mod overwrite;
+#[cfg(test)]
+mod own_rollback_tests;
 mod packed_attributes;
 mod packed_originals;
 mod picked_items;
@@ -248,15 +250,15 @@ mod trash_landing;
 mod tree_view;
 #[cfg(test)]
 mod tree_view_tests;
-#[cfg(test)]
-mod undo_test_support;
-#[cfg(test)]
-mod volume_undo_tests;
 mod twin_names;
 mod types;
 mod unblocked_removal;
+#[cfg(test)]
+mod undo_test_support;
 mod unique_name;
 mod validation;
+#[cfg(test)]
+mod volume_undo_tests;
 #[cfg(all(test, target_os = "windows"))] // Only Win32 rewrites the names these cells use.
 mod windows_literal_name_tests;
 #[cfg(all(test, target_os = "windows"))] // `MAX_PATH` is Win32's.

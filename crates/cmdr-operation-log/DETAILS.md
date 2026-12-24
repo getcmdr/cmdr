@@ -354,6 +354,9 @@ it in the operation's scope (`OpScope`, `crates/cmdr-operations/src/scope.rs`) f
   `transfer/volume/displaced_destination.rs::replaced_for_good`): one put back, or kept beside the folder after a stop,
   isn't lost. First note wins, and it's op-wide, like every other eligibility input: one merged item makes the whole
   operation unreversible.
+- **Its own rollback, `record_own_rollback`** — a Cancel that rolls back is no operation of its own, so the driver hands
+  over what that did, and `finalize` writes it on the rows and picks the state (§ "A rollback that was part of a
+  cancel"). A note or an overwrite still wins over it, and completeness is checked after it.
 - **Completeness, `apply_completeness`** — the per-`row_role` issued-vs-written check. The `WriterJournal` accumulates
   the count of `record_item` calls it ISSUED per role; `finalize` compares them to the writer's durable counts and, on a
   shortfall, downgrades: a missing `rollback_unit` row ⇒ `not_rollbackable(journal_incomplete)` (a lossy journal must
@@ -434,6 +437,33 @@ writer thread's reply, so it doubles as the durability barrier, and only after i
 drop and emit `write-settled`. So a frontend reading `get_operation_log_detail` on a terminal event sees a page that
 misses its last rows, and an EMPTY one for a quick op. The frontend side of this contract lives in
 `apps/desktop/src/lib/file-operations/settled-operations.ts`.
+
+### A rollback that was part of a cancel
+
+A cancelled copy or move that rolls back reverses its own in-memory ledger
+(`crates/cmdr-operations/src/transfer/DETAILS.md` § "What a reversal does with that identity"), and starts no inverse
+operation. It hands the journal an `OwnRollback` right before `write-cancelled` tells the person the same
+(`cmdr-operations`' `journal_own_rollback.rs`): how it ended, and each item it decided by where that had LANDED. So the
+history ends up as after a Roll back of its own: `rolled_back` and `partially_rolled_back` in the same sense, each row's
+outcome with its skip reason, "Roll back the rest" for what stayed. ❗ Without it the operation still reads as undoable
+with every row `done`, and an undo pressed days later takes back whatever a later operation put at those paths.
+
+- **It waits until `finalize`** (`capture/own_rollback.rs`). The rows of the folders the operation made are only
+  recorded after its rollback, and rows can still sit in the journal's buffer.
+- **The writer finds the rows by destination** (`writer/own_rollback.rs`), one pass over the operation's rows by
+  interned folder, and changes them through `apply_set_item_outcomes`, so the tree summary moves in the same
+  transaction. An item with no row (a merge's child) changes nothing.
+- **`rolled_back` takes two words for it**: the rollback's own, and no row still waiting for an undo. A rollback stopped
+  before it did anything leaves the operation `rollbackable`.
+- **A reason against undoing it stands** (`overwrote`, a merge): what was replaced isn't back. The rows still say what
+  became of each item.
+- **Outcomes that couldn't be written end as `journal_incomplete`**: rows that say `done` about items that are home are
+  the very thing this is for.
+- A staged move that stopped with nothing at the destination took its rows back already, so it hands over the outcome
+  alone (`transfer/move_op/cross_fs_stop.rs`).
+
+Pinned by `crates/cmdr-operations/src/own_rollback_tests.rs` (a copy and a move on the disk, a copy between volumes) and
+`src/capture/own_rollback_tests.rs`.
 
 ### Per-kind record points and granularity
 
@@ -811,9 +841,9 @@ it), feeding a `partially_rolled_back` result.
 (`crates/cmdr-operations/src/reversal.rs`, and `transfer/DETAILS.md` § "What a reversal does with that identity").
 `verify_snapshot`, `SnapshotVerdict`, `SkipReason`, and `SkipTally` have one definition each: a user shouldn't meet two
 answers to "did this file change". The in-flight side reports its verdicts on the `write-cancelled` event rather than
-storing them, and adds a local-only node-id check of its own (`dev+ino`, good for the minutes a transfer runs). This
-path's node check is the row's recorded `NodeIdentity` (§ "A landed item must still be the node that landed"). ❌ Don't
-fork any of them.
+storing them (it hands them to the journal beside that, § "A rollback that was part of a cancel"), and adds a local-only
+node-id check of its own (`dev+ino`, good for the minutes a transfer runs). This path's node check is the row's recorded
+`NodeIdentity` (§ "A landed item must still be the node that landed"). ❌ Don't fork any of them.
 
 1. **Snapshot recheck** (`verify_snapshot`). The item must still match the size/mtime the journal recorded. Every
    recorded field must have a present, equal live value; a recorded field whose live counterpart is absent (an MTP/SMB
