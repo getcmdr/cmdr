@@ -22,11 +22,11 @@ use crate::testing::{TestOperations, app_path_of};
 use crate::types::{SpaceShortfall, WriteOperationError};
 
 /// An archive beside an empty `out/`, both on the disk volume `root`.
-struct Scene {
-    dir: TestDir,
-    engine: TestOperations,
-    archive: Arc<dyn Volume>,
-    archive_path: AppPathBuf,
+pub(super) struct Scene {
+    pub(super) dir: TestDir,
+    pub(super) engine: TestOperations,
+    pub(super) archive: Arc<dyn Volume>,
+    pub(super) archive_path: AppPathBuf,
 }
 
 impl Scene {
@@ -37,10 +37,15 @@ impl Scene {
             LinkItem::File("sub/two.txt", b"two"),
             LinkItem::Link("to-file", b"real.txt"),
         ];
+        Self::holding(format.file_name(), |_| links_archive(format, &items))
+    }
+
+    /// The archive `name`, of the bytes `make` answers for the `out/` it's to be synchronized onto.
+    pub(super) fn holding(name: &str, make: impl FnOnce(&Path) -> Vec<u8>) -> Self {
         let dir = TestDir::new("sync-from-archive");
         std::fs::create_dir(dir.join("out")).expect("a folder");
-        let native = dir.join(format.file_name());
-        std::fs::write(&native, links_archive(format, &items)).expect("write the archive");
+        let native = dir.join(name);
+        std::fs::write(&native, make(&dir.join("out"))).expect("write the archive");
         let archive_path = app_path_of(&native);
 
         let engine = TestOperations::new();
@@ -49,7 +54,7 @@ impl Scene {
         let archive: Arc<dyn Volume> = Arc::new(ArchiveVolume::new_at(
             disk,
             archive_path.clone(),
-            format_for_name(format.file_name()).expect("a known name"),
+            format_for_name(name).expect("a known name"),
             VolumeHost::detached(),
         ));
         engine
@@ -64,7 +69,7 @@ impl Scene {
     }
 
     /// A copy of each of `rels` out of the archive's folder `inside`, as the review saw it.
-    async fn run(&self, inside: &str, rels: &[&str]) -> SyncRun {
+    pub(super) async fn run(&self, inside: &str, rels: &[&str]) -> SyncRun {
         let join = |root: &AppPathBuf, rel: &str| {
             root.join_relative(RelativeAppPath::new(rel).expect("plain names"))
                 .expect("joins")
@@ -99,16 +104,17 @@ impl Scene {
         }
     }
 
-    async fn settle(&self, run: SyncRun) {
+    pub(super) async fn settle(&self, run: SyncRun) -> Arc<CollectorEventSink> {
         let events = Arc::new(CollectorEventSink::new());
         self.engine
             .start_sync(Arc::clone(&events) as _, run, Initiator::User)
             .await
             .expect("the run starts");
         settled(&events).await;
+        events
     }
 
-    fn read(&self, rel: &str) -> String {
+    pub(super) fn read(&self, rel: &str) -> String {
         std::fs::read_to_string(self.dir.join("out").join(rel)).unwrap_or_else(|why| panic!("{rel}: {why}"))
     }
 }

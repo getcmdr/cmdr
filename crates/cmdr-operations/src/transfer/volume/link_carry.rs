@@ -18,7 +18,7 @@
 //! A move never builds one (`MergeCtx::links` stays `None`): it follows a link
 //! on purpose (`../DETAILS.md` § "Symlinks are opaque to a move").
 
-use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
+use cmdr_fs::app_path::{AppNameBuf, AppPath, AppPathBuf, Namer, PathArithmetic};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -292,7 +292,7 @@ pub(super) fn not_held(link: &AppPath) -> PathedVolumeError {
 /// leaves out. A walk that went there would find a file the copy won't land, and the old entry
 /// would go for nothing. A `source` that is itself such a link counts as landing nothing too,
 /// though a copy that selects one follows it: that lands everything around it once more, which is
-/// no replacement for what stands there. **So does a link into `place` itself** ([`goes_with`]),
+/// no replacement for what stands there. **So does a link into `place` itself** ([`leads_to`]),
 /// even where the link could be stored: clearing the place takes what the link leads to, often
 /// the only copy (`photos` moved to a backup drive, with a link left where it was).
 ///
@@ -330,19 +330,24 @@ async fn leads_back_up(volume: &dyn Volume, link: &AppPath) -> bool {
 /// Whether a path on `a` and one on `b` can be compared: one volume, or two whose paths are both
 /// this machine's own (a disk, and a share mounted here even while Cmdr talks to it directly).
 pub(crate) fn share_one_namespace(a: &Arc<dyn Volume>, b: &Arc<dyn Volume>) -> bool {
-    let on_this_machine = |volume: &dyn Volume| volume.local_path().is_some() || volume.paths_are_os_visible();
     Arc::ptr_eq(a, b) || (on_this_machine(&**a) && on_this_machine(&**b))
 }
 
+/// Whether `volume`'s paths are this machine's own.
+fn on_this_machine(volume: &dyn Volume) -> bool {
+    volume.local_path().is_some() || volume.paths_are_os_visible()
+}
+
 /// Where the entry at `place` really is, for a link on `source_volume` to be held to: `None` where
-/// a path on one volume says nothing about the other. The entry itself isn't followed, since a
+/// a path on one volume says nothing about the other. A route's links are read from where they land
+/// ([`leads_to`]), so those always can be. The entry itself isn't followed, since a
 /// link there is all that goes.
 async fn real_place(
     source_volume: &Arc<dyn Volume>,
     dest_volume: &Arc<dyn Volume>,
     place: &AppPath,
 ) -> Option<AppPathBuf> {
-    if !share_one_namespace(source_volume, dest_volume) {
+    if !source_volume.routes_over_a_parent() && !share_one_namespace(source_volume, dest_volume) {
         return None;
     }
     let (folder, name) = (place.parent()?, place.file_name()?);
@@ -354,17 +359,72 @@ async fn real_place(
     folder.join(name).ok()
 }
 
-/// Whether clearing `place` ([`real_place`]) takes what the link at `link` leads to, or, for a link
+/// Whether clearing `place` ([`real_place`]) takes what a link leads to (`to`), or, for a link
 /// the copy follows (`followed`), whether that's a folder `place` sits in, which would land
 /// everything around the place inside it. Names compare folded, as the run's own roots do: a
 /// look-alike held back costs a skip, one missed costs the file.
-async fn goes_with(source_volume: &dyn Volume, link: &AppPath, followed: bool, place: &AppPath) -> bool {
-    let Some(to) = source_volume.resolved_path(link).await else {
-        return false;
-    };
+fn goes_with(to: &AppPath, followed: bool, place: &AppPath) -> bool {
     let either_holds_the_other =
         to.same_root(place) && to.names().zip(place.names()).all(|(a, b)| fold_name(a) == fold_name(b));
     either_holds_the_other && (followed || to.names().count() >= place.names().count())
+}
+
+/// Where the link at `link` leads, `None` when its volume can't say.
+///
+/// ❗ A link in an archive, a repo's trees, or a snapshot doesn't lead anywhere from there: its
+/// target counts from where the copy of `source` into `place` puts it. A zip of a folder whose
+/// `photos` moved to the backup drive, mirrored onto that drive, holds a link to the very photos it
+/// would replace.
+async fn leads_to(
+    state: &WriteOperationState,
+    source_volume: &dyn Volume,
+    link: &AppPath,
+    source: &AppPath,
+    dest_volume: &dyn Volume,
+    place: &AppPath,
+) -> Option<AppPathBuf> {
+    if !source_volume.routes_over_a_parent() {
+        return source_volume.resolved_path(link).await;
+    }
+    let target = source_volume.read_link_target(link).await.ok()??;
+    let to = if !target.has_root() && link != source {
+        // From inside the folder that takes the place, it leads to what comes, ❌ not to what goes.
+        return None;
+    } else {
+        read_from(place.parent()?, &target, dest_volume.namer())?
+    };
+    let volumes = state.scope().host().volumes();
+    let real = if to.starts_with(dest_volume.root()) {
+        dest_volume.resolved_path(&to).await
+    } else if on_this_machine(dest_volume)
+        && let Some(disk) = volumes.local_disk_id().and_then(|id| volumes.get(id))
+    {
+        disk.resolved_path(&to).await
+    } else {
+        None
+    };
+    Some(real.unwrap_or(to))
+}
+
+/// `target`, a link's own words, as a path when the link is in `folder`.
+fn read_from(folder: &AppPath, target: &Path, namer: Namer) -> Option<AppPathBuf> {
+    let text = target.to_str()?;
+    let mut at = if text.starts_with('/') {
+        folder.root().to_owned()
+    } else if target.has_root() {
+        // A Windows drive's.
+        return crate::wire_paths::engine_app(target).ok();
+    } else {
+        folder.to_owned()
+    };
+    for name in text.split(std::path::is_separator) {
+        match name {
+            "" | "." => {}
+            ".." => at = at.parent().unwrap_or(&at).to_owned(),
+            name => at = at.join(&AppNameBuf::from_native_text(name, namer).ok()?).ok()?,
+        }
+    }
+    Some(at)
 }
 
 /// Opens `file` for reading and lets it go again: whether a copy could start on it.
@@ -397,10 +457,11 @@ async fn nothing_to_land(
     let lands_as = async |link: &AppPath| -> Result<LandsAs, PathedVolumeError> {
         let lands = links.lands_as(state, source_volume, dest_volume, link).await?;
         let followed = matches!(lands, LandsAs::Folder);
-        match &cleared {
-            Some(place) if goes_with(&**source_volume, link, followed, place).await => {
-                Ok(LandsAs::Nothing(SkipReason::NoContent))
-            }
+        let Some(cleared) = &cleared else {
+            return Ok(lands);
+        };
+        match leads_to(state, &**source_volume, link, source, &**dest_volume, cleared).await {
+            Some(to) if goes_with(&to, followed, cleared) => Ok(LandsAs::Nothing(SkipReason::NoContent)),
             _ => Ok(lands),
         }
     };

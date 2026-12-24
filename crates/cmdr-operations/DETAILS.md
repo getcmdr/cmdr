@@ -3139,9 +3139,11 @@ once more. **And one whose copy leads to what the removal takes** (`NoContent`):
 for a link the copy follows, a folder holding it (`photos` moved to a backup drive with a link left behind, then
 mirrored there: the only copy went, and a link to nothing took its place). Both ends are compared where they really are
 (`Volume::resolved_path`, folded names), where the two sides' paths share a namespace
-(`link_carry.rs::share_one_namespace`). **Not covered**: two sides on one server whose backend answers no
-`resolved_path` (an NFS export, a direct SMB connection with no mount on this machine). **A file or link that can't be
-READ ends the run there, before any delete** (a loop, no permission, a server that's out past the wait). Pinned by
+(`link_carry.rs::share_one_namespace`). ❗ A link in an archive or a snapshot leads nowhere from there: its target
+counts from where it lands (`link_carry.rs::leads_to`), so a zip of `photos` as a link to the backup drive never costs
+the drive its photos. **Not covered**: two sides on one server whose backend answers no `resolved_path` (an NFS export,
+a direct SMB connection with no mount on this machine). **A file or link that can't be READ ends the run there, before
+any delete** (a loop, no permission, a server that's out past the wait). Pinned by
 `src/synchronize/broken_link_tests.rs`. A copy into a unit whose place isn't empty (a removal held back, a folder kept)
 is skipped as held back (`TargetChanged`) and counted in the run's `files_skipped`, ❌ never run into the file still
 there (the copy engine would fail the part on the file in its way).
