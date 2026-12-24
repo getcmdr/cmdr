@@ -496,6 +496,8 @@ impl crate::Operations {
         if let Some(refusal) = self.home_folder_guard(&source_volume_id, &typed_sources, HomeFolderAction::Move) {
             return Err(refusal);
         }
+        #[cfg(not(target_family = "wasm"))]
+        clock.lap("the home-folder guard");
         // As `route_volume_copy` does.
         self.host().volumes().connect_share_soon(&dest_volume_id).await;
         // Off a share, never through a link the share hides (`move_links.rs`).
@@ -509,11 +511,15 @@ impl crate::Operations {
                 expected_sources.is_none() && !config.leaves.is_per_source(),
             )
             .await?;
+        #[cfg(not(target_family = "wasm"))]
+        clock.lap("the share's hidden links");
         // An archive SOURCE routes to the compound move-out op (extract via the copy
         // engine, then a batch `{ delete }` archive rewrite once the extract lands).
         // A snapshot source (git or restic) has no delete to pair with the copy,
         // so it's refused below rather than routed anywhere.
         let (source_volume, source_route) = self.one_source_volume(&source_volume_id, &typed_sources).await?;
+        #[cfg(not(target_family = "wasm"))]
+        clock.lap("the source volume");
 
         // A snapshot can be copied out of, never moved out of: `.git/branches/…` has
         // no file to remove once the copy lands, and neither has a restic
@@ -555,10 +561,13 @@ impl crate::Operations {
             into_zip,
         )?;
 
+        #[cfg(not(target_family = "wasm"))]
+        clock.lap("the destination and the leaves");
+
         let lands_in = (!into_zip).then_some((dest_volume.as_ref(), &*dest_app));
         refuse_twin_transfer(self.host(), &source_volume_id, &typed_sources, lands_in, &config.leaves).await?;
         #[cfg(not(target_family = "wasm"))]
-        clock.lap("the home-folder guard, the volumes, the leaves, and the names");
+        clock.lap("the names");
         if out_of_zip || into_zip {
             refuse_zip_edit_when_rollbackable(config.answers.as_ref(), &dest_app)?;
         }

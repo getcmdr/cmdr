@@ -6,10 +6,10 @@ launch boundary and the llama-server fetch.
 ## Module map
 
 - **`tauri-wrapper.ts`**: what `pnpm dev` / `pnpm build` call. Resolves `CMDR_INSTANCE_ID`, reserves ephemeral ports
-  (Vite + tauri-MCP bridge), writes the generated `tauri.instance.json` to `$TMPDIR`, exports env, spawns Tauri.
-  Dev-only: `CMDR_VIRTUAL_MTP` appends `--features virtual-mtp` (`docs/tooling/virtual-mtp.md`)
-- **`instance-id.ts`**: the wrapper's pure helpers. **`local-release-signing.ts`**: how a local macOS release build
-  signs (Developer ID plus the release entitlements and profile when that identity is here, else "Cmdr Dev"; DETAILS)
+  (Vite, tauri-MCP bridge), writes `tauri.instance.json` to `$TMPDIR`, exports env, spawns Tauri. Dev-only:
+  `CMDR_VIRTUAL_MTP` appends `--features virtual-mtp` (`docs/tooling/virtual-mtp.md`)
+- **`instance-id.ts`**: its pure helpers. **`local-release-signing.ts`**: how a local macOS release build signs
+  (Developer ID when that identity is here, else "Cmdr Dev"; DETAILS)
 - **`download-llama-server.go`**: build-time llama-server downloader, invoked from `src-tauri/build.rs`
 - **`check-type-drift.ts`**: fast-lane check for hand-written types drifting from `bindings.ts`
 - **`gen-shipped-locales.ts`** (+ `-lib.ts`): the Rust locale resolver's tables: shipped catalogs with their CLDR
@@ -35,6 +35,7 @@ launch boundary and the llama-server fetch.
   `setting-links-fresh`); DETAILS § "Setting link names"
 - **`marketing-shots.ts`** / **`marketing-clips.ts`**: brand stills and website clips via `marketing-launch.ts`;
   `docs/guides/screenshots.md`, `docs/guides/product-clips.md`
+- **`transfer-start-latency.ts`**: times F5/F6/F8 on 200,000 files (DETAILS)
 - **`capture-runtime.ts`**: capture launch primitives + `createTrackedArtifactGuard` (DETAILS § "The capture guard").
   `capture-countdown.ts`: pre-capture countdown (DETAILS § "The pre-capture countdown"). `screenshot-store.ts`,
   `-ocr.ts`, `-privacy.ts`, `-text-match.ts`, `-placement.ts`: translator PNG store + OCR check. `capture-platforms.ts`,

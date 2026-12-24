@@ -162,6 +162,23 @@ report still names but the catalogs dropped", deleting exactly those strings fro
 `pnpm exec oxfmt` on the report) is what the next full run would do for them. It doesn't refresh the screenshots, which
 still show the old UI, so a UI change that dropped keys still wants a real `pnpm i18n:shots`.
 
+## Timing a transfer's start
+
+`transfer-start-latency.ts` answers "how long until a huge move, copy, or trash shows progress, and until a Cancel
+lands?" on a release build. It owns its files, its instance, and its cleanup, and needs no clicks.
+
+- **It types through the Playwright socket, inside the webview**, so no round trip sits between two keys. The heartbeat
+  that times the keys is a `MessageChannel`: WebKit slows timers to one a second in a window nobody sees.
+- **IPC calls are timed by wrapping `JSON.stringify` and Tauri's `callbacks` map**, since `invoke` can't be replaced and
+  the CSP keeps every call off `fetch` (`docs/security.md` § "The webview CSP's `connect-src`").
+- **A fresh app a run.** Files put back after a run reach the pane for many seconds, and the app refuses a press on rows
+  that still change. That refusal is retried, up to six times.
+- **Trash runs on a disk image**, so nothing lands in the person's Trash.
+- `--visible` takes the focus, so it refuses unless nobody touched the Mac for ten minutes.
+- ❌ Don't run two at once: they'd time each other.
+
+Results: `docs/notes/move-start-200k-2026-12-13.md` § "The real app".
+
 ## The defaults manifest
 
 `gen-analytics-defaults.ts` writes `apps/analytics-dashboard/src/lib/server/settings-defaults.gen.json`: what a fresh
