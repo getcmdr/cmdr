@@ -166,7 +166,7 @@ fn schema_mismatch_recreates_the_db() {
 #[cfg(target_os = "macos")]
 fn weight_lookup_is_platform_case_insensitive() {
     let dir = tempfile::tempdir().expect("temp dir");
-    let path = importance_db_path(dir.path(), "root");
+    let path = importance_db_path(dir.path(), &test_volume_id("root"));
     let writer = ImportanceWriter::spawn(&path, None).expect("spawn");
     writer
         .write_weights(
@@ -198,7 +198,7 @@ fn weight_lookup_is_platform_case_insensitive() {
 #[cfg(target_os = "macos")]
 fn incremental_write_resolves_a_case_and_nfd_variant() {
     let dir = tempfile::tempdir().expect("temp dir");
-    let path = importance_db_path(dir.path(), "root");
+    let path = importance_db_path(dir.path(), &test_volume_id("root"));
     let writer = ImportanceWriter::spawn(&path, None).expect("spawn");
 
     // Full pass at generation 1 (an unrelated row, so the store isn't empty).

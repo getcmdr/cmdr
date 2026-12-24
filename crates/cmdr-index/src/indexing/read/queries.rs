@@ -708,7 +708,7 @@ mod tests {
         let provider = FakeVolumeProvider::shared();
         provider
             .register(
-                "path-users-statustest-mnt-share",
+                &test_volume_id("path-users-statustest-mnt-share"),
                 Arc::new(InMemoryVolume::new("share").with_root(mount_root)),
             )
             .mount("/", volumes::MountIdentity::from_raw(1))
@@ -719,12 +719,16 @@ mod tests {
 
         for path in [mount_root.to_string(), format!("{mount_root}/docs")] {
             let status = get_volume_index_status_for_path(&path);
-            assert_eq!(status.volume_id, "path-users-statustest-mnt-share", "{path}");
+            assert_eq!(
+                status.volume_id,
+                test_volume_id("path-users-statustest-mnt-share"),
+                "{path}"
+            );
             assert!(!status.enabled, "nothing indexes the mount, and the status says so");
         }
         assert_eq!(
             get_volume_index_status_for_path("/Users/statustest/mnt").volume_id,
-            ROOT_VOLUME_ID,
+            root_volume_id(),
             "the mount point's parent is still the boot disk's"
         );
     }
@@ -738,7 +742,10 @@ mod tests {
         let raw_root = "/System/Volumes/Data/Users/statustest/mnt/nfs";
         let provider = FakeVolumeProvider::shared();
         provider
-            .register("vol-nfs", Arc::new(InMemoryVolume::new("nfs").with_root(raw_root)))
+            .register(
+                &test_volume_id("vol-nfs"),
+                Arc::new(InMemoryVolume::new("nfs").with_root(raw_root)),
+            )
             .mount("/", volumes::MountIdentity::from_raw(1))
             .mount(raw_root, volumes::MountIdentity::from_raw(8));
 
@@ -746,7 +753,7 @@ mod tests {
         let _installed = volumes::install_for_test(provider);
 
         let status = get_volume_index_status_for_path("/Users/statustest/mnt/nfs/docs");
-        assert_eq!(status.volume_id, "vol-nfs");
+        assert_eq!(status.volume_id, test_volume_id("vol-nfs"));
     }
 
     /// ❗ The boot disk's own Data volume is a mount in the table too, and it is
@@ -758,7 +765,7 @@ mod tests {
         let provider = FakeVolumeProvider::shared();
         provider
             .register(
-                "vol-data",
+                &test_volume_id("vol-data"),
                 Arc::new(InMemoryVolume::new("Data").with_root("/System/Volumes/Data")),
             )
             .mount("/", volumes::MountIdentity::from_raw(1))
@@ -770,7 +777,7 @@ mod tests {
         for path in ["/System/Volumes/Data/Users/statustest/docs", "/Users/statustest/docs"] {
             assert_eq!(
                 get_volume_index_status_for_path(path).volume_id,
-                ROOT_VOLUME_ID,
+                root_volume_id(),
                 "{path}"
             );
         }
