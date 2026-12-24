@@ -154,8 +154,8 @@ func isRustTestPath(relPath, baseName string) bool {
 }
 
 // rustTestModState tracks the inline test-gated `mod { ... }` region inside a
-// production file. It arms on a test-gated `cfg` attribute, enters on the next
-// `mod ... {`, and leaves when brace depth returns to where the mod opened. It
+// production file. It arms on a test-gated `cfg` attribute, enters when the item
+// it gates is a `mod ... {` (`pendingTestGate`), and leaves when brace depth returns to where the mod opened. It
 // mirrors lock-poison's tracker but INVERTS the verdict: lock-poison skips the
 // test mod, we scan only inside it.
 //
@@ -164,9 +164,9 @@ func isRustTestPath(relPath, baseName string) bool {
 // probe-unwrap scan only OUTSIDE it — so the region rules can't drift apart
 // between them.
 type rustTestModState struct {
-	inTestMod      bool
-	testModDepth   int
-	pendingCfgTest bool
+	inTestMod    bool
+	testModDepth int
+	gate         pendingTestGate
 }
 
 // testGatedCfgRegex matches a `cfg` attribute whose predicate turns a module
@@ -270,14 +270,9 @@ func advanceTestModRegion(line string, state *rustTestModState) bool {
 		return true
 	}
 
-	if isTestGatedCfg(line) {
-		state.pendingCfgTest = true
-	}
-	if state.pendingCfgTest && strings.Contains(line, "mod ") && strings.Contains(line, "{") {
-		state.pendingCfgTest = false
+	if state.gate.opensTestMod(line, isTestGatedCfg) {
 		state.testModDepth = strings.Count(line, "{") - strings.Count(line, "}")
 		state.inTestMod = state.testModDepth > 0
-		return false
 	}
 	return false
 }
