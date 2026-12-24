@@ -1166,6 +1166,13 @@ clearing flows solely through the enrich paths.
   `ListingLookupError::Superseded`, and calls the sweep off when nobody else wants the tags. A finished re-sort re-plans
   too (`replan_tag_sweep`): leaving the Tags sort with no pane wanting tags goes back to `NotWanted`, because the
   watcher stops re-reading them then, and a later Tags sort must read them again rather than trust a stale `Settled`.
+- **After the sweep, changed rows are read again** (`tag_rows.rs`). A full re-read and a re-stat read no xattr. A
+  landing re-read (`update_listing_entries`) puts the tags the listing knew onto its rows by path, BEFORE the sort.
+  While tags are wanted it also queues every row, the new ones first, and each added or modified row queues itself; one
+  task per listing drains the queue a chunk at a time through `read_tags_in_chunks`. The listing stays `Settled`, so no
+  cover shows. Why not leave it to the visible-range read: a row off screen, or one a filter hides, never gets that
+  read. A newer re-read replaces the older one's queue. Under a running sweep only the new rows are queued, since the
+  sweep reads the rest.
 - **Attributes sort** (`AttributesKey` in `sorting.rs`): key = (has facts, flag rank, `permissions & 0o7777`). Flag rank
   weighs user flags Locked 8, Append-only 4, Hidden 2, No-dump 1 and DOS Read-only 8, System 4, Hidden 2, Archive 1
   (Archive is on nearly every SMB file, so it weighs least). The default order is descending, so locked, hidden, and
@@ -1175,8 +1182,8 @@ clearing flows solely through the enrich paths.
   still a fact.
 - **Untagged rows sort last in both directions** (the comparator's pre-step before `compare_by_column`; the arrow flips
   only the tagged block). Tag names collate through `cmdr-collation` (keys built once per row for a Tags sort).
-- **Tests**: `fact_sweep_test.rs` (fake `TagReader`: chunks, cancellation, wants off, hold, supersede), and
-  `sorting_tags_test.rs`.
+- **Tests**: `fact_sweep_test.rs` (fake `TagReader`: chunks, cancellation, wants off, hold, supersede),
+  `tag_rows_test.rs` (re-reads, added and changed rows), and `sorting_tags_test.rs`.
 
 ## The foreground lease a listing holds
 
