@@ -1179,13 +1179,13 @@ clearing flows solely through the enrich paths.
   `ListingLookupError::Superseded`, and calls the sweep off when nobody else wants the tags. A finished re-sort re-plans
   too (`replan_tag_sweep`): leaving the Tags sort with no pane wanting tags goes back to `NotWanted`, because the
   watcher stops re-reading them then, and a later Tags sort must read them again rather than trust a stale `Settled`.
-- **After the sweep, changed rows are read again** (`tag_rows.rs`). A full re-read and a re-stat read no xattr. A
-  landing re-read (`update_listing_entries`) puts the tags the listing knew onto its rows by path, BEFORE the sort.
-  While tags are wanted it also queues every row, the new ones first, and each added or modified row queues itself; one
-  task per listing drains the queue a chunk at a time through `read_tags_in_chunks`. The listing stays `Settled`, so no
-  cover shows. Why not leave it to the visible-range read: a row off screen, or one a filter hides, never gets that
-  read. A newer re-read replaces the older one's queue. Under a running sweep only the new rows are queued, since the
-  sweep reads the rest.
+- **After the sweep, changed rows are read again** (`tag_rows.rs`, over the plain queue in `tag_row_queue.rs`). A full
+  re-read and a re-stat read no xattr. A landing re-read (`update_listing_entries`) puts the tags the listing knew onto
+  its rows by path, BEFORE the sort. While tags are wanted it also queues every row, the new ones first, and each added
+  or modified row queues itself; one task per listing drains the queue a chunk at a time through `read_tags_in_chunks`.
+  The listing stays `Settled`, so no cover shows. Why not leave it to the visible-range read: a row off screen, or one a
+  filter hides, never gets that read. A newer re-read replaces the older one's queue. Under a running sweep only the new
+  rows are queued, since the sweep reads the rest.
 - **Reading the tags for a filter** (`Listings::tags`, `tag_counts.rs`): which tags the rows carry and on how many,
   whatever the filter hides. It waits for `Settled` with the sweep's progress, like the re-sort hold, but wants nothing
   itself and leaves `resort_epoch` alone, so it and a re-sort never call each other off. The pane pushes its wants

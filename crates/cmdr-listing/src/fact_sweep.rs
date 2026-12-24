@@ -18,7 +18,7 @@ use serde::{Deserialize, Serialize};
 use crate::host::TagReader;
 use crate::listing_id::ListingId;
 use crate::sorting::TagReads;
-use crate::tag_rows::TagRowQueue;
+use crate::tag_row_queue::TagRowQueue;
 use crate::{Inner, ListingLookupError};
 
 /// The cache under its read lock.
