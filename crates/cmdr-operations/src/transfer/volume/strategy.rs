@@ -198,7 +198,15 @@ pub(super) async fn copy_single_path(
             facts: source_facts,
             batch: merge.and_then(|ctx| ctx.batch),
         };
-        let piped = stream_pipe_source(source, dest_volume, dest_path, state, &on_chunk, staging).await?;
+        let piped = Box::pin(stream_pipe_source(
+            source,
+            dest_volume,
+            dest_path,
+            state,
+            &on_chunk,
+            staging,
+        ))
+        .await?;
         created.note_source_modified(piped.source_modified);
         leaf.complete(piped.bytes);
         Ok(piped.bytes)

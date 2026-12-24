@@ -194,23 +194,33 @@ async fn give_up_onto_cleared(
 /// [`CutOffLanding::resume`] with the temp still whole.
 async fn resume_with_a_whole_temp(dest_volume: &Arc<dyn Volume>, landing: Landing, at: CutOffAt) -> Resumed {
     match at {
-        CutOffAt::FirstRename => land(dest_volume, landing).await.into(),
-        CutOffAt::ReplacingRename => replace_in_one_step(dest_volume, landing).await.into(),
-        CutOffAt::RenameOntoCleared => rename_onto_cleared(dest_volume, landing, Patience::Waits).await.into(),
-        CutOffAt::RenameOntoAside => rename_onto_aside(dest_volume, landing, Patience::Waits).await.into(),
-        CutOffAt::SettingAside => resume_setting_aside(dest_volume, landing).await,
+        CutOffAt::FirstRename => Box::pin(land(dest_volume, landing)).await.into(),
+        CutOffAt::ReplacingRename => Box::pin(replace_in_one_step(dest_volume, landing)).await.into(),
+        CutOffAt::RenameOntoCleared => Box::pin(rename_onto_cleared(dest_volume, landing, Patience::Waits))
+            .await
+            .into(),
+        CutOffAt::RenameOntoAside => Box::pin(rename_onto_aside(dest_volume, landing, Patience::Waits))
+            .await
+            .into(),
+        CutOffAt::SettingAside => Box::pin(resume_setting_aside(dest_volume, landing)).await,
         CutOffAt::ClearingDelete(first) => match dest_volume.get_metadata(&landing.final_path).await {
             // The delete went through before the drop.
-            Err(VolumeError::NotFound(_)) => rename_onto_cleared(dest_volume, landing, Patience::Waits).await.into(),
+            Err(VolumeError::NotFound(_)) => Box::pin(rename_onto_cleared(dest_volume, landing, Patience::Waits))
+                .await
+                .into(),
             // It never reached the server: what was in the way still is.
             Ok(entry) if landing.in_the_way == Some(NameHeld::of(&entry)) => {
-                clear_the_way(dest_volume, landing, first, Patience::Waits).await.into()
+                Box::pin(clear_the_way(dest_volume, landing, first, Patience::Waits))
+                    .await
+                    .into()
             }
             // ❗ Something else is at the name: the delete went through, and
             // someone saved there during the outage. The rename alone, which
             // refuses, so the new bytes are rescued beside their file, ❌ never
             // their file cleared.
-            Ok(_) => rename_onto_cleared(dest_volume, landing, Patience::Waits).await.into(),
+            Ok(_) => Box::pin(rename_onto_cleared(dest_volume, landing, Patience::Waits))
+                .await
+                .into(),
             Err(stat) if stat.transport_fault().is_some() => Resumed::CutOff(Box::new(CutOffLanding {
                 landing,
                 at: CutOffAt::ClearingDelete(first),

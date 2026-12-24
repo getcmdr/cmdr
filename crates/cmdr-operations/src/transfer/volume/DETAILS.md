@@ -1560,6 +1560,24 @@ these cells quadratic: `ChainVolume` answers by one comparison, and a cell that 
 per-row path walk in the engine or in `cmdr-fs` (#2304). The local walks: `local_deep_tree_tests.rs`,
 `../move_op/move_deep_tree_tests.rs`, and `../move_op/source_sweep_deep_tree_tests.rs`, 460 levels on 2 MiB.
 
+## A copy fits a worker's stack
+
+**Decision**: the copy pipeline boxes the future it awaits at each of its big steps: both drivers (`copy.rs`), a file's
+pipe and its checkpoints (`stream_pipe.rs`), what the walk waits for (`LeafPool`, above), a cut-off landing's steps
+(`staged_write_landing_cut_off.rs`), and every start of a whole transfer from another one (a mirror, a move out of an
+archive, a same-volume move that turns out not to be one). `cmdr-smb` does the same for a guarded call, a call that may
+follow a DFS link, and a streamed write.
+
+- **Why**: an `async fn` holds the future it awaits by value, and an unoptimized build copies it through every frame on
+  the way, so each level pays for all the ones below. An overwrite onto a share that dropped needed 2,192 KiB of the
+  worker's 2,048 and a mirror's replacement 2,096, and the overflow aborts the process. Boxed, no cell of the SMB suite
+  needs more than 1,000 KiB. A release build was never near it: 260 KiB at most, before the boxes (debug and `--release`
+  `backend_suites` on 64 MiB workers, the touched pages of the deepest stack, Linux x86_64, 2026-12-24).
+- **The cost** is an allocation per file and step, beside a file's round trips. ❌ None per chunk.
+- **Pinned by** `../../synchronize/worker_stack_tests.rs`: a cap on each transfer's future, and a mirror's replacement
+  run on half a worker's stack. To find what grew, run the failing test in a debugger with a small `RUST_MIN_STACK` (on
+  the built test binary, since `rustc` reads it too) and compare the frames' sizes.
+
 ## What the drivers report while they run
 
 Every driver reports each file's transfer-tree row and each top-level source's verdict on `source_item_done`, both

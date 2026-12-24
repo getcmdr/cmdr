@@ -245,3 +245,5 @@ mod test_support;
 mod tests;
 #[cfg(test)]
 mod undo_tests;
+#[cfg(test)]
+mod worker_stack_tests;

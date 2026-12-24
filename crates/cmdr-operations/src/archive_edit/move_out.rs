@@ -205,7 +205,7 @@ impl crate::Operations {
                     // owns the single Move terminal); it captures the completion so we can
                     // read `files_skipped`.
                     let suppress = Arc::new(SuppressTerminalsSink::over(Arc::clone(&events)));
-                    let extract = crate::copy_volumes_with_progress(
+                    let extract = Box::pin(crate::copy_volumes_with_progress(
                         Arc::clone(&suppress) as Arc<dyn OperationEventSink>,
                         op_id.as_str(),
                         &state,
@@ -214,7 +214,7 @@ impl crate::Operations {
                         Arc::clone(&dest_volume),
                         &dest_path,
                         &config,
-                    )
+                    ))
                     .await;
 
                     let captured = suppress.captured_complete.lock_ignore_poison().take();

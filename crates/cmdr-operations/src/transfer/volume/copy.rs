@@ -1058,7 +1058,7 @@ pub async fn copy_volumes_with_progress(
         // The sliding window of spawned tasks, in `volume/copy_concurrent.rs`.
         // Everything it needs is already on hand here; the ledger Arcs are cloned
         // in, so the post-loop below keeps reading the same counters.
-        let outcome = super::copy_concurrent::drive_transfer_concurrent(super::copy_concurrent::ConcurrentCopy {
+        let driving = super::copy_concurrent::drive_transfer_concurrent(super::copy_concurrent::ConcurrentCopy {
             events: Arc::clone(&events),
             operation_id,
             state,
@@ -1081,8 +1081,8 @@ pub async fn copy_volumes_with_progress(
             bytes_skipped_atomic: Arc::clone(&bytes_skipped_atomic),
             last_progress_mutex: Arc::clone(&last_progress_mutex),
             cells: cells.clone(),
-        })
-        .await;
+        });
+        let outcome = Box::pin(driving).await;
         copy_error = outcome.copy_error;
         went_through_all = outcome.went_through_all;
         // Sync counters for post-loop reporting.
@@ -1094,7 +1094,7 @@ pub async fn copy_volumes_with_progress(
     } else {
         // One source at a time, in `volume/copy_serial.rs`: too few sources to be
         // worth spawning tasks, or a backend that admits one operation at a time.
-        let outcome = super::copy_serial::drive_transfer_serial(super::copy_serial::SerialCopy {
+        let driving = super::copy_serial::drive_transfer_serial(super::copy_serial::SerialCopy {
             events: Arc::clone(&events),
             operation_id,
             state,
@@ -1114,8 +1114,8 @@ pub async fn copy_volumes_with_progress(
             journal_volumes: &journal_volumes,
             op_probe: &op_probe,
             cells: cells.clone(),
-        })
-        .await;
+        });
+        let outcome = Box::pin(driving).await;
         files_done = outcome.files_done;
         bytes_done = outcome.bytes_done;
         processed = outcome.processed;

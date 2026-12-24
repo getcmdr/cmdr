@@ -354,7 +354,7 @@ pub(super) async fn copy_leaf<'a>(
     // leaves it carrying that file's path on the side that refused. Report it
     // one level up and the user gets the name of the folder they selected
     // instead of the file that broke.
-    let streamed = stream_pipe_file(
+    let streamed = Box::pin(stream_pipe_file(
         source_volume,
         &child_source,
         source_facts,
@@ -363,7 +363,7 @@ pub(super) async fn copy_leaf<'a>(
         state,
         &on_chunk,
         staging,
-    )
+    ))
     .await;
     // This child gave up (a read failure, a cancel between chunks), so the name
     // it reserved goes back now, rather than waiting for the post-loop sweep of

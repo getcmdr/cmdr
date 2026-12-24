@@ -259,7 +259,7 @@ pub(super) async fn stream_pipe_source(
         measures_first: false,
         source_modified: None,
     };
-    run.run_to_the_end(fault)
+    Box::pin(run.run_to_the_end(fault))
         .await
         .map(|piped| piped.or_listed_at(listed_at))
 }
@@ -310,7 +310,7 @@ pub(super) async fn land_link(
         measures_first: false,
         source_modified: None,
     };
-    match run.run_to_the_end(None).await {
+    match Box::pin(run.run_to_the_end(None)).await {
         Ok(_) => Ok(()),
         Err(PathedVolumeError {
             error: VolumeError::NotSupported,
@@ -497,7 +497,7 @@ impl FileRun<'_> {
                     Err(Stop::Faulted(fault)) => *fault,
                 },
             };
-            if let ControlFlow::Break(result) = self.on_fault(failed).await {
+            if let ControlFlow::Break(result) = Box::pin(self.on_fault(failed)).await {
                 return result;
             }
         }
@@ -505,24 +505,24 @@ impl FileRun<'_> {
 
     /// One pass over the checkpoints, in order. `Ok` is the landed file.
     async fn checkpoints(&mut self) -> Result<PipedFile, Stop> {
-        if let Some(bytes) = self.settle_unanswered_create().await? {
+        if let Some(bytes) = Box::pin(self.settle_unanswered_create()).await? {
             return Ok(PipedFile::unreported(bytes, self.source_modified));
         }
-        if let Some(piped) = self.resume_landing().await? {
+        if let Some(piped) = Box::pin(self.resume_landing()).await? {
             return Ok(piped);
         }
         if let Some(continuation) = self.write_to_continue.take() {
-            let written = self.continue_write(continuation).await?;
-            return self.land(written).await;
+            let written = Box::pin(self.continue_write(continuation)).await?;
+            return Box::pin(self.land(written)).await;
         }
         let written = match self.link_target {
-            Some(target) => self.write_link(target).await?,
+            Some(target) => Box::pin(self.write_link(target)).await?,
             None => {
-                let opened = self.open_source().await?;
-                self.write(opened).await?
+                let opened = Box::pin(self.open_source()).await?;
+                Box::pin(self.write(opened)).await?
             }
         };
-        self.land(written).await
+        Box::pin(self.land(written)).await
     }
 
     /// The ONE decision for a step that failed: wait out the outage when that's

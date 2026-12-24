@@ -432,7 +432,7 @@ pub async fn move_within_same_volume_with_progress(
             "move_within_same_volume: volumeName={:?} renames by copy, so op={operation_id} copies then deletes", // allowed-pluralize-noun: `{:?}` is the volume's name, and "renames" is a verb
             LogPrivate::volume(volume.name())
         );
-        return super::move_cross::move_volumes_with_progress(
+        return Box::pin(super::move_cross::move_volumes_with_progress(
             events,
             operation_id,
             state,
@@ -441,7 +441,7 @@ pub async fn move_within_same_volume_with_progress(
             Arc::clone(&volume),
             dest_app,
             config,
-        )
+        ))
         .await
         .map_err(|failure| failure.error);
     }

@@ -584,7 +584,7 @@ impl SmbVolume {
                     );
                     // For the xattrs beside the writer, which owns `conn`.
                     let mut side_conn = conn.clone();
-                    let writer_result = self.open_writer(&tree, conn, (ran_on, &on), &smb_path, mode).await;
+                    let writer_result = Box::pin(self.open_writer(&tree, conn, (ran_on, &on), &smb_path, mode)).await;
                     let mut writer =
                         self.handle_smb_result("write_from_stream(open)", &smb_path, ran_on, writer_result)?;
                     if !buffer.is_empty() {
@@ -609,9 +609,8 @@ impl SmbVolume {
                         side_conn: &mut side_conn,
                         carried: &carried,
                     };
-                    let closed = self
-                        .close_writer(writer, &smb_path, ran_on, carries, None, &delete_partial)
-                        .await?;
+                    let closed =
+                        Box::pin(self.close_writer(writer, &smb_path, ran_on, carries, None, &delete_partial)).await?;
                     break 'write ClosedWriter {
                         confirmed: buffer.len() as u64,
                         ..closed
@@ -624,7 +623,7 @@ impl SmbVolume {
                 // concurrent large copies pipeline over one SMB session.
                 // For the xattrs beside the writer, which owns `conn`.
                 let mut side_conn = conn.clone();
-                let writer_result = self.open_writer(&tree, conn, (ran_on, &on), &smb_path, mode).await;
+                let writer_result = Box::pin(self.open_writer(&tree, conn, (ran_on, &on), &smb_path, mode)).await;
                 let writer = self.handle_smb_result("write_from_stream(open)", &smb_path, ran_on, writer_result)?;
                 let streamed = Streamed {
                     smb_path: &smb_path,
@@ -641,11 +640,10 @@ impl SmbVolume {
                     side_conn: &mut side_conn,
                     carried: &carried,
                 };
-                self.stream_into_writer(writer, &streamed, &mut *stream, carries, &delete_partial)
-                    .await?
+                Box::pin(self.stream_into_writer(writer, &streamed, &mut *stream, carries, &delete_partial)).await?
             };
 
-            Ok(self.written(dest, closed, &carried, stream.modified_at()).await)
+            Ok(Box::pin(self.written(dest, closed, &carried, stream.modified_at())).await)
         })
     }
 }

@@ -108,7 +108,8 @@ impl SmbVolume {
         &'a self,
         call: impl Future<Output = Result<T, VolumeError>> + Send + 'a,
     ) -> Pin<Box<dyn Future<Output = Result<T, VolumeError>> + Send + 'a>> {
-        Box::pin(self.inner.unless_switched_off(call))
+        // `call` in a box of its own, so the guard's frame holds a pointer to it, not a copy.
+        Box::pin(self.inner.unless_switched_off(Box::pin(call)))
     }
 
     /// `Volume::off_switch`. Share-scoped, so an instance the registry re-rooted goes
