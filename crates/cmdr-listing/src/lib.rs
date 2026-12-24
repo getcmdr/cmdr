@@ -77,6 +77,7 @@ mod stalled_on;
 mod stats;
 mod streaming;
 mod tag_counts;
+mod tag_row_queue;
 mod tag_rows;
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;

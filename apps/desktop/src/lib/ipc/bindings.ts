@@ -17396,12 +17396,12 @@ export type ListingLookupError =
       listingId: string
     }
   /**
-   *  A re-sort that waited for the listing's tags was replaced by a newer re-sort of
-   *  the same listing (Escape, or another sort pick), so it never ran.
+   *  The wait for the listing's tags ended without them: a newer re-sort of the same listing
+   *  replaced this one (Escape, or another sort pick), or no pane wants the tags any more.
    */
   | {
       type: 'superseded'
-      // The listing the newer re-sort is for.
+      // The listing whose tags it waited for.
       listingId: string
     }
 
