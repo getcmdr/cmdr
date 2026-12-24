@@ -133,3 +133,7 @@ CI's Windows lane covers both on NTFS. It has no FAT32 or exFAT drive, no deskto
 - "Move into the archive" with `notes.` picked, saved again before saying yes: it stays.
 - An item whose path is past 259 characters, picked itself: copy, move, rename, and delete.
 - The same on ReFS (a Dev Drive), where nothing has run yet.
+
+Passed on Windows 10 22H2 on Mami, on FAT32 and exFAT virtual disks, 2026-12-24 (batch 9): a move with a file and a
+folder that carry extra data, with an Enter right away, one after 0.6 s, one after 1.3 s, with "Skip confirmation", and
+by cut and paste. A downloaded file in the same moves always went. Copies, and the rest of the list, are still open.
