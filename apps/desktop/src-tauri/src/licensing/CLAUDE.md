@@ -13,7 +13,7 @@ counterpart: `src/lib/licensing/CLAUDE.md`.
 - **`offline_policy.rs`**: `resolve_license_state`, the pure decision of what a license is worth without the server.
 - **`app_status.rs`**: `AppStatus`, `commit_license`, server re-validation, the cached verdict, the clock guard,
   reminder timer, `CMDR_MOCK_LICENSE`, and `refresh_window_title`. ❗ Every cached-status write calls it; keep it that
-  way, since it's also what tells the `on_status_changed` listeners (the menu bar item).
+  way, since it also tells the listeners (`status_listeners.rs`: the menu bar item).
 - **`validation_client.rs`**: `POST /validate` (with a nonce) and `POST /activate`; debug → `localhost:8787`, release →
   `api.getcmdr.com`, E2E → no request. Returns `ValidationOutcome`.
 - **`device_id.rs`**: hashed `IOPlatformUUID` (macOS), `/etc/machine-id` (Linux), or `MachineGuid` (Windows) for

@@ -8,17 +8,18 @@ mod device_id;
 mod key_storage;
 mod license_key;
 mod offline_policy;
+mod status_listeners;
 mod validation_client;
 mod verification;
 
 pub use app_status::{
     AppStatus, commit_license, get_app_status, get_window_title, has_been_validated,
-    mark_commercial_reminder_dismissed, mark_expiration_modal_shown, needs_validation, on_status_changed,
-    refresh_window_title, reset_license, update_cached_status, validate_license_async,
-    write_cached_status_without_validation,
+    mark_commercial_reminder_dismissed, mark_expiration_modal_shown, needs_validation, refresh_window_title,
+    reset_license, update_cached_status, validate_license_async, write_cached_status_without_validation,
 };
 pub use key_storage::move_license_key_into_secret_store;
 pub use license_key::{LicenseInfo, VerifyResult, get_license_info, verify_license_async};
+pub use status_listeners::on_status_changed;
 pub use verification::LicenseActivationError;
 
 use serde::{Deserialize, Serialize};
