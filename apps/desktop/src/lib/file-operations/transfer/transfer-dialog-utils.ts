@@ -7,6 +7,7 @@ import type { TransferOperationType, VolumeInfo } from '#lib/file-explorer/types
 import type { MessageKey } from '#lib/intl/keys.gen.js'
 import type { WriteConflictEvent } from '#lib/ipc/bindings.js'
 import { tString } from '#lib/intl/messages.svelte.js'
+import { formatInteger } from '#lib/intl/number-format.js'
 import { isPathOnVolume, isPlainFilesystemPath, parentOf, toCanonical } from '#lib/path/canonical.js'
 import { shownName } from '#lib/path/escape.js'
 import { suggestCompressArchiveName } from './transfer-compress-name'
@@ -20,10 +21,12 @@ import { isLocalPath, joinPath, parsePath, rootOf, typedSeparators } from '#lib/
 export function generateTitle(operationType: TransferOperationType, files: number, folders: number): string {
   const parts: string[] = []
   if (files > 0) {
-    parts.push(tString('fileOperations.transferDialog.filesPart', { countText: String(files), count: files }))
+    parts.push(tString('fileOperations.transferDialog.filesPart', { countText: formatInteger(files), count: files }))
   }
   if (folders > 0) {
-    parts.push(tString('fileOperations.transferDialog.foldersPart', { countText: String(folders), count: folders }))
+    parts.push(
+      tString('fileOperations.transferDialog.foldersPart', { countText: formatInteger(folders), count: folders }),
+    )
   }
   if (parts.length === 0) {
     return tString('fileOperations.transferDialog.titleVerbOnly', { verb: operationType })
