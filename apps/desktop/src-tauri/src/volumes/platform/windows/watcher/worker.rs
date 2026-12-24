@@ -365,7 +365,7 @@ impl<A: Announce> Worker<A> {
         let release = gate.release(
             &ids,
             Instant::now() + INDEX_LET_GO,
-            |id| crate::index_host::index().stop_removable_volume(id, INDEX_LET_GO),
+            |id| crate::index_host::index().stop_removable_volume(&VolumeId::from_wire(id), INDEX_LET_GO),
             move |late: LateRelease| owner.note(&late.volume_id, late.outcome, late.epoch),
         );
         for released in release.volumes {
@@ -479,7 +479,7 @@ impl<A: Announce> Worker<A> {
 /// the take-back has lifted the unmount-pending flag already, so it doesn't wait on one.
 fn rescan_after_a_lock(volume_id: String) {
     tauri::async_runtime::spawn(async move {
-        let id = volume_id.clone();
+        let id = VolumeId::from_wire(volume_id.as_str());
         let gated = drive_release::gate()
             .start(&volume_id, StartKind::UserRescan, move || async move {
                 crate::index_host::index().rescan_volume(&id).await
