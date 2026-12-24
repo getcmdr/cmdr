@@ -8,7 +8,7 @@
 //! - **Claimed** by the copy that reads from it (`commands/file_system/volume_copy.rs`
 //!   calls [`claim_for_operation`] with the started operation's id).
 //! - **Removed** when that copy completes or is cancelled ([`release_for_operation`],
-//!   from `operations_host::terminal_effects`), or when the frontend lets an unclaimed
+//!   from `host_wiring::operations::terminal_effects`), or when the frontend lets an unclaimed
 //!   drop go ([`release_drop`]: the dialog was cancelled, or the drop hit no target).
 //!   A FAILED copy keeps its folder, so the error dialog's Retry still finds the files.
 //! - **Swept** at startup ([`init_drop_folder_root`]): whatever a crash or a failed

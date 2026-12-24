@@ -233,12 +233,12 @@ Backend events fire at success chokepoints; frontend events ride `track_event`.
 - `search_cta_offered` / `search_cta_used` (frontend, same file): `cta` enum. See below.
 - `select_files_used` (frontend, `SelectionDialog.svelte` `commitMatches`): `mode` (the same `SearchMode` union:
   `filename` / `regex` / `ai`) + `action` (add/remove); never the pattern.
-- `file_transfer_completed` (backend, `operations_host/analytics.rs` `emit_completion_analytics`): `op` (copy/move),
+- `file_transfer_completed` (backend, `host_wiring/operations/analytics.rs` `emit_completion_analytics`): `op` (copy/move),
   `item_count` bucket, `had_conflicts` bool (proxied from `files_skipped > 0`); never names/paths.
 - `delete_used` (backend, same function): `trashed` bool, `item_count` bucket.
 - `archive_edit_completed` (backend, same function): `item_count` bucket.
 - `attributes_changed` (backend, same function): `item_count` bucket (items handled, folders included), `skip_reasons` (the `AttributeSkips` kinds that occurred, e.g. `["not_owner", "link"]`, never a count or a path).
-- `rename_used` / `folder_created` / `file_created` (backend, `apps/desktop/src-tauri/src/operations_host/events.rs`, from the
+- `rename_used` / `folder_created` / `file_created` (backend, `apps/desktop/src-tauri/src/host_wiring/operations/events.rs`, from the
   `InstantMutationFact` the `rename_managed` / `create_directory_managed` / `create_file_managed` wrappers report): `initiator` (the `Initiator` token:
   `user` / `ai_client` / `agent` / `agent_edited`), `target` (`volume` / `archive`), `outcome` (`done` / `failed`);
   never a name or a path. These three are INSTANT metadata ops (`manager::run_instant`) that return their `Result`
@@ -449,7 +449,7 @@ Backend events fire at success chokepoints; frontend events ride `track_event`.
   `operation_rollback_run` reads against.
 - `operation_rollback_run` (backend, `crates/cmdr-operations/src/rollback.rs` `spawn_managed_inverse` hands
   `EngineEvents::rollback_settled` the initiator, whether the gate narrowed it, and the `RollbackReport`;
-  `operations_host/events.rs` `rollback_props` captures it, reading only counts and states): `initiator`
+  `host_wiring/operations/events.rs` `rollback_props` captures it, reading only counts and states): `initiator`
   (the `Initiator` token), `scope` (`all` / `partial`: whether the gate handed the run a narrowed selection),
   `item_count` bucket (items the run EXAMINED, reversed plus skipped; rows a selection left out aren't counted),
   `outcome` (`done` / `partial` / `cancelled` / `failed`, read off the `RollbackReport`: a cancel wins, then

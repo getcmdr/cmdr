@@ -1,7 +1,7 @@
 # Write operations (`cmdr-operations`)
 
 Copy, move, delete, trash, rename, create, and zip edits as managed ops behind one `Operations` handle. Tauri-free;
-hosted in `apps/desktop/src-tauri/src/operations_host/`.
+hosted in `apps/desktop/src-tauri/src/host_wiring/operations/`.
 
 ## Module map
 

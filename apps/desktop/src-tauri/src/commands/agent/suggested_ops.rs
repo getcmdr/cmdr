@@ -529,8 +529,8 @@ pub async fn suggested_ops_approve(
 ) -> Result<ApprovalResultView, SuggestedOpsError> {
     let db_path = super::db_path(&app).ok_or(SuggestedOpsError::StoreNotOpen)?;
     let now = now_secs();
-    // Resolved before the handle is moved into the sink: what actually happened is only known
-    // when the operation settles, on a thread that may never name an `AppHandle`.
+    // Resolved here: what actually happened is only known when the operation settles, on a
+    // thread that may never name an `AppHandle`.
     let memory = crate::agent::memory::store_for(&app);
     let (send, receive) = tokio::sync::oneshot::channel();
 
@@ -547,7 +547,7 @@ pub async fn suggested_ops_approve(
             // A second connection, MOVED into the sink decorator: the operation outlives this
             // call by minutes, so its writer can't borrow the one above.
             let reporting = crate::agent::store::open_write_connection(&db_path).map_err(|e| e.to_string())?;
-            let sink = std::sync::Arc::new(crate::operations_host::TauriEventSink::new(app));
+            let sink = crate::operations_host::event_sink().map_err(|e| format!("{e:?}"))?;
             crate::agent::suggested_ops::bridge::approve_and_execute(
                 &conn, reporting, sink, group_id, revision, &selection, runs_as, now, memory,
             )

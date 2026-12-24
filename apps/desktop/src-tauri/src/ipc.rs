@@ -1241,7 +1241,7 @@ pub fn builder() -> Builder<tauri::Wry> {
         // Mounted onto the app via `mount_events` in `crate::run`.
         .events(collect_events![
             VolumeSpaceChanged,
-            // Write-operations sink (operations_host/sinks.rs `TauriEventSink`), each engine
+            // Write-operations sink (host_wiring/operations/sinks.rs `TauriEventSink`), each engine
             // payload wrapped for the wire (operations_host/wire.rs).
             wire::WriteProgress,
             wire::WriteComplete,

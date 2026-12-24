@@ -10,7 +10,7 @@ use super::super::types::{
 /// Abstraction for emitting write operation events.
 ///
 /// Decouples the copy/move/delete pipeline from `tauri::AppHandle`. The app
-/// provides `TauriEventSink` (`operations_host::sinks`, calls `app.emit`). Tests
+/// provides `TauriEventSink` (`host_wiring::operations::sinks`, calls `app.emit`). Tests
 /// use `CollectorEventSink` (stores events in a `Vec` for assertions).
 pub trait OperationEventSink: Send + Sync {
     /// A progress frame.

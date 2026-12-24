@@ -84,7 +84,7 @@ called from `setup()` before anything can start background work or construct a v
 index?" has a single readable answer, and adding a seam over there means adding a line here.
 
 **Decision: a host is a handle plus its wiring.** The handle (`listing_host::listings()`,
-`index_host::index()`, `volume_host::host()`) is what everyone
+`operations_host::operations()`, `index_host::index()`, `volume_host::host()`) is what everyone
 calls, so it names no other part of the app; the wiring names whoever answers each question, builds the host, and hands it to the
 handle's `install`. Only `lib.rs` uses `host_wiring/` (and `ipc.rs`, for the
 listing events it registers). Why: with both in one module, every caller of the handle

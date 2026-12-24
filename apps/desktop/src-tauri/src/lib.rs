@@ -327,7 +327,7 @@ pub fn run() {
             // The menu bar item's transfer rows are fed the same facts (`background/tray.rs`).
             background::tray::install(app.handle());
 
-            operations_host::install(
+            host_wiring::operations::install(
                 app.handle(),
                 operation_log.clone(),
                 tools::hosted::content_gate::protected_entries(),

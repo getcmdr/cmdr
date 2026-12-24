@@ -1,7 +1,7 @@
 //! Deliberate slowness for automated runs: a pause after each step of a copy,
 //! delete, or archive rewrite, a held start for a scan preview, and a pace for a
 //! rollback, so an E2E spec has a known window to press Cancel in. Cmdr's answer
-//! is `operations_host::pacing`, over `test_mode`; every real build answers
+//! is `host_wiring::operations::pacing`, over `test_mode`; every real build answers
 //! `None` everywhere.
 
 use std::path::Path;

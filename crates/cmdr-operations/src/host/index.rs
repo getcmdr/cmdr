@@ -1,7 +1,7 @@
 //! What the drive index knows, as the engine asks it: how much a selection
 //! holds, how big a folder is, and which leaves sit under a subtree. The engine
 //! never opens the index itself; Cmdr's answer reads it through
-//! `operations_host::index`.
+//! `host_wiring::operations::index`.
 //!
 //! Every answer is a best effort the engine can do without: `None`, or a
 //! downgraded [`BufferedLeaves`], whenever the index doesn't cover the path.

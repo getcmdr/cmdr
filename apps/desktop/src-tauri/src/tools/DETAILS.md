@@ -1445,7 +1445,7 @@ file; a folder protected only when what's UNDER it is: a `.env` FOLDER is walked
 would LAND in, by `write_target_gate`'s rules, likewise on both spellings, autostart included: `app` merging into a repo lands
 `app/.git/hooks`, which is autostart ground while `.git` itself is walked). Both answer every kind (`Grounds`: private,
 autostart, Cmdr's data) and are the engine's protected-entries hook (`protected_entries()`, installed by `lib.rs`
-through `operations_host::install`, so this module never imports the host back), for every agent copy, compress, and
+through `host_wiring::operations::install`, so this module never imports the host back), for every agent copy, compress, and
 move; the engine lets through only what the person's yes covered, place by place and kind by kind
 (`crates/cmdr-operations/DETAILS.md` § "An agent's write: answers at start"). The engine, never these rules, keeps
 links: it never dereferences one inside an agent's tree. `holds_within` answers EVERY kind of protected ground UNDER a

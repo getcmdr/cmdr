@@ -661,7 +661,7 @@ async fn cancel_stops_and_keeps_what_was_reversed() {
 /// which to press Cancel on a running reversal, and that window exists only if the
 /// loop asks its runner and the runner answers from its engine's `Pacing`. This is
 /// that half; the app's engine answering from `test_mode` is
-/// `operations_host::tests::the_app_engine_paces_rollbacks_from_test_mode`.
+/// `host_wiring::operations::tests::the_app_engine_paces_rollbacks_from_test_mode`.
 /// Deleting either end would leave every `test_mode` assertion green and every
 /// rollback E2E racing the engine.
 ///

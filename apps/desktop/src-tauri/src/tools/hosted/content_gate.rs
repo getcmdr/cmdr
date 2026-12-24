@@ -29,7 +29,7 @@ const GATE_BUDGET: Duration = Duration::from_secs(2);
 pub(crate) struct AppContentGate;
 
 /// The engine's protected-entries hook, answered by the same rules as the gate. Installed when the
-/// engine is built (`operations_host::install`), since the engine can't be changed after.
+/// engine is built (`host_wiring::operations::install`), since the engine can't be changed after.
 pub(crate) fn protected_entries() -> Arc<dyn ProtectedEntries> {
     cmdr_agent_tools::leave_out_hook(Arc::new(AppContentGate))
 }

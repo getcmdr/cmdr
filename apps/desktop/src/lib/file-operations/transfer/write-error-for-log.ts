@@ -2,7 +2,7 @@
  * A write error as the frontend's log line carries it: every typed field, ❌ never the OS's words.
  *
  * `message` is OS, server, or tool prose, and it names items (macOS: “Test App.app” couldn’t be
- * moved to the trash…). The backend's `write_operations` WARN line (`operations_host/terminal_effects.rs`
+ * moved to the trash…). The backend's `write_operations` WARN line (`host_wiring/operations/terminal_effects.rs`
  * `warn_failure`) is its ONE record: it logs the same error with each value in that prose marked,
  * so a report hashes exactly the name. This side only has the plain JSON, where a name with no key
  * beside it reads as prose and ships in clear (ERR-RB2XQ, cmdr-reports#122). Every frontend

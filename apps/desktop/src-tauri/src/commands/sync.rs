@@ -18,7 +18,7 @@ use cmdr_sync::presets::{
 };
 use cmdr_sync::view::SyncShowFilters;
 
-use crate::operations_host::{TauriEventSink, operations, refuse_not_installed};
+use crate::operations_host::{event_sink, operations, refuse_not_installed};
 use crate::settings::load_sync_settings;
 use crate::sync::app::{app_sync, tauri_emit};
 use crate::sync::error::SyncError;
@@ -183,7 +183,9 @@ pub async fn sync_start(
     let engine = operations().map_err(|e| SyncError::CouldntStart {
         error: refuse_not_installed(e),
     })?;
-    let events: Arc<dyn OperationEventSink> = Arc::new(TauriEventSink::new(app.clone()));
+    let events: Arc<dyn OperationEventSink> = event_sink().map_err(|e| SyncError::CouldntStart {
+        error: refuse_not_installed(e),
+    })?;
     app_sync()
         .start(
             &session_id,
