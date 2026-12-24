@@ -27,8 +27,8 @@ use std::path::Path;
 use std::sync::Arc;
 
 use super::super::super::conflict::{
-    ApplyToAll, ClashKind, IncomingItem, answered_resolution_for_clash, apply_to_all_effective, may_replace,
-    record_answer, resolution_for_clash, resolution_onto_own_landing, without_a_person,
+    ApplyToAll, ClashKind, IncomingItem, answered_resolution_for_clash, apply_to_all_effective, record_answer,
+    resolution_for_clash, resolution_onto_own_landing, without_a_person,
 };
 use super::super::super::conflict_compare::{self, ClashCompare};
 use super::super::super::event_sinks::OperationEventSink;
@@ -43,14 +43,13 @@ use super::super::volume_outage::through_outages;
 use crate::share_links::refuse_picked_links;
 
 use super::displaced_destination::{DisplacedDestination, displace_destination};
-use super::item_identity::{is_the_same_item, takes_a_picked_item};
+use super::item_identity::{is_the_same_item, spares_a_picked_item};
 use super::naming::find_unique_volume_name;
 use super::replaced_by_link::overwrite_keeps_both;
 use super::transfer_error::{AtPath, PathRole, PathedVolumeError, failed_path_text};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::log_private::{LogKind, LogPrivate};
 use cmdr_fs::volume::{EntryKind, Volume, VolumeError};
-use cmdr_operation_log::types::SkipReason;
 
 /// Outcome of resolving a volume conflict.
 ///
@@ -268,13 +267,9 @@ async fn decide_volume_conflict(
     let resolution = resolution_for_clash(latched, config.conflict_resolution, kind, LogPrivate::path(dest_app));
     // An entry this operation placed itself, or was asked to carry, is never replaced by
     // another item of it, and nobody is asked (`resolution_onto_own_landing`, #1691).
-    let resolution = if state.placed.holds_app(dest_app) {
-        resolution_onto_own_landing(resolution, LogPrivate::path(dest_app))
-    } else if may_replace(resolution)
-        && Arc::ptr_eq(source_volume, dest_volume)
-        && takes_a_picked_item(state, dest_volume, source_app, dest_app).await?
-    {
-        state.skip_counts.note_kept_both(source_app, SkipReason::AlsoPicked);
+    let (from, to) = ((source_volume, source_app), (dest_volume, dest_app));
+    let keeps = state.placed.holds_app(dest_app) || spares_a_picked_item(state, resolution, from, to).await?;
+    let resolution = if keeps {
         resolution_onto_own_landing(resolution, LogPrivate::path(dest_app))
     } else {
         resolution
@@ -286,7 +281,6 @@ async fn decide_volume_conflict(
         Some(targets) => targets.gate_on(&**dest_volume, dest_app, resolution).await,
         None => resolution,
     };
-
     let resolution = without_a_person(state, resolution);
 
     match resolution {

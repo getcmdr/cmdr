@@ -99,8 +99,7 @@ pub(crate) fn copy_files_with_progress_inner(
     config: &WriteOperationConfig,
 ) -> Result<(), WriteOperationError> {
     log::debug!(
-        "copy_files_with_progress: starting operation_id={}, {} sources",
-        operation_id,
+        "copy_files_with_progress: starting operation_id={operation_id}, {} sources",
         sources.len()
     );
 
@@ -168,10 +167,7 @@ pub(crate) fn copy_files_with_progress_inner(
         }
     } else {
         // No preview ID, do normal scan
-        log::debug!(
-            "copy_files_with_progress: starting scan phase for operation_id={}",
-            operation_id
-        );
+        log::debug!("copy_files_with_progress: starting scan phase for operation_id={operation_id}");
         fresh_scan()?
     };
     before.carry_on()?;

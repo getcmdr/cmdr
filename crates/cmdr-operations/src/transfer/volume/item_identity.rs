@@ -9,14 +9,16 @@
 
 use std::sync::Arc;
 
+use super::super::super::conflict::may_replace;
 use super::super::super::picked_items::Pair;
 use super::super::super::state::WriteOperationState;
-use super::super::super::types::WriteOperationError;
+use super::super::super::types::{ConflictResolution, WriteOperationError};
 use super::super::dest_name_index::fold;
 use super::super::volume_outage::through_outages;
 use super::transfer_error::{PathRole, PathedVolumeError, WriteFailure};
 use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, PathArithmetic};
 use cmdr_fs::volume::{Volume, VolumeError};
+use cmdr_operation_log::types::SkipReason;
 
 /// Whether `source_path` and `dest_path` name the same item: the question
 /// `validation::lands_on_itself` settles with `dev+ino` on the local-FS side, asked
@@ -128,16 +130,21 @@ pub(super) async fn is_already_at(
     .map_err(|failure| WriteFailure::from(failure).error)
 }
 
-/// Whether replacing the entry at `place` with `incoming`, both on `volume`, would take an item the
-/// person picked for this run (`../../picked_items.rs`).
-pub(super) async fn takes_a_picked_item(
+/// Whether `resolution` may end with a picked item replaced (`../../picked_items.rs`): the entry at
+/// `dest` by `source`, which only one volume on both sides can bring about. One spared so is counted
+/// as [`SkipReason::AlsoPicked`].
+pub(super) async fn spares_a_picked_item(
     state: &Arc<WriteOperationState>,
-    volume: &Arc<dyn Volume>,
-    incoming: &AppPath,
-    place: &AppPath,
+    resolution: ConflictResolution,
+    (source_volume, incoming): (&Arc<dyn Volume>, &AppPath),
+    (volume, place): (&Arc<dyn Volume>, &AppPath),
 ) -> Result<bool, PathedVolumeError> {
+    if !may_replace(resolution) || !Arc::ptr_eq(source_volume, volume) {
+        return Ok(false);
+    }
     for pair in state.picked.matches_on_volume(place, incoming) {
         if are_one_entry(state, volume, &pair).await? {
+            state.skip_counts.note_kept_both(incoming, SkipReason::AlsoPicked);
             return Ok(true);
         }
     }

@@ -848,7 +848,8 @@ source listed twice answers `root_of` by its first landing and `of` by its last.
 reference in `named_destination_lookup_tests.rs` and `scan_cache_tests.rs`, over random lists.
 
 - **Why**: searching cost the square of the selection. At 10,000 files the first one waited 12 s and the copy took 24;
-  now 0.04 s and 0.75 (`docs/notes/move-start-200k-2026-12-13.md` § "Copy: two steps that grew with the square").
+  now 0.04 s and 0.75 (`docs/notes/move-start-200k-2026-12-13.md` § "Copy: lookups that grew with the square of the
+  selection").
 
 Both-local volume facades forward the leaves into the native engines, re-keying a per-source map with `rebased` in the
 same step they re-root the sources (`on_local_root`), so a key can't drift from the path the engine walks. Every other
@@ -1306,9 +1307,9 @@ both, everything else skips without asking, and the skip carries `SkipReason::Al
   counts when both spellings have one id, each link read as itself. ❌ Not through `file_sameness`: it follows links, so
   it can't see a broken one and calls two links to one file the same item. A disk without ids can't say, so there it
   counts.
-- **On a volume**: only when it's both sides (`volume/item_identity.rs::takes_a_picked_item`). Names compare folded, and
-  where the two spellings differ the folder is listed: two rows are two items, so an exact store replaces what nobody
-  picked.
+- **On a volume**: only when it's both sides (`volume/item_identity.rs::spares_a_picked_item`). Names compare folded,
+  and where the two spellings differ the folder is listed: two rows are two items, so an exact store replaces what
+  nobody picked.
 
 Pinned by `picked_items_tests.rs`, `volume/picked_items_tests.rs`, and `volume/merge_case_fold_tests.rs`.
 
