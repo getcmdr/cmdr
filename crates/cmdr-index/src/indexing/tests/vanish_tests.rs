@@ -21,7 +21,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use cmdr_fs::testing::disk_images::{DiskImage, DiskImageSession, ImageSpec};
-use cmdr_fs::testing::wait_until_async;
+use cmdr_fs::testing::{test_volume_id, wait_until_async};
 
 use crate::indexing::events::{ActivityPhase, IndexEvent, IndexEventKind, RecordingSink};
 use crate::indexing::hold::{self, HoldKind, VolumeWork};
@@ -109,7 +109,7 @@ async fn scan_through_the_park(at_the_park: AtThePark) -> Observed {
     let db_path = data.path().join(format!("index-{VOLUME_ID}.db"));
     let events = Arc::new(RecordingSink::new());
     let mut manager = IndexManager::new_for_kind(
-        VOLUME_ID.to_string(),
+        test_volume_id(VOLUME_ID),
         cmdr_fs::app_path::AppPathBuf::from_native(&root).expect("a Unicode tempdir"),
         db_path.clone(),
         IndexVolumeKind::LocalExternal,
@@ -120,7 +120,7 @@ async fn scan_through_the_park(at_the_park: AtThePark) -> Observed {
         ),
         // The generation carries the image's mount identity, the way a real
         // `LocalExternal` start's reservation captures it.
-        VolumeWork::for_test_on(VOLUME_ID, IMAGE_DRIVE),
+        VolumeWork::for_test_on(&test_volume_id(VOLUME_ID), IMAGE_DRIVE),
     )
     .expect("build the index manager");
 
@@ -134,9 +134,11 @@ async fn scan_through_the_park(at_the_park: AtThePark) -> Observed {
         "the walk of {} never parked after {PARK_AFTER_DIRS} directories ({:?} after the scan started; events {:?})",
         root.display(),
         scan_started.elapsed(),
-        events.kinds_for(VOLUME_ID),
+        events.kinds_for(&test_volume_id(VOLUME_ID)),
     );
-    let complete_at_the_park = events.kinds_for(VOLUME_ID).contains(&IndexEventKind::ScanComplete);
+    let complete_at_the_park = events
+        .kinds_for(&test_volume_id(VOLUME_ID))
+        .contains(&IndexEventKind::ScanComplete);
 
     if at_the_park == AtThePark::DetachTheImage {
         image
@@ -149,8 +151,10 @@ async fn scan_through_the_park(at_the_park: AtThePark) -> Observed {
     park.release();
 
     let ended = |event: &IndexEvent| match event {
-        IndexEvent::ScanAborted { volume_id } => volume_id == VOLUME_ID,
-        IndexEvent::PhaseChanged { volume_id, phase } => volume_id == VOLUME_ID && matches!(phase, ActivityPhase::Live),
+        IndexEvent::ScanAborted { volume_id } => volume_id.as_str() == VOLUME_ID,
+        IndexEvent::PhaseChanged { volume_id, phase } => {
+            volume_id.as_str() == VOLUME_ID && matches!(phase, ActivityPhase::Live)
+        }
         _ => false,
     };
     wait_until_async(
@@ -180,14 +184,14 @@ async fn scan_through_the_park(at_the_park: AtThePark) -> Observed {
         complete_at_the_park,
         aborted: recorded
             .iter()
-            .any(|event| matches!(event, IndexEvent::ScanAborted { volume_id } if volume_id == VOLUME_ID)),
+            .any(|event| matches!(event, IndexEvent::ScanAborted { volume_id } if volume_id.as_str() == VOLUME_ID)),
         reached_live: recorded.iter().any(|event| {
-            matches!(event, IndexEvent::PhaseChanged { volume_id, phase: ActivityPhase::Live } if volume_id == VOLUME_ID)
+            matches!(event, IndexEvent::PhaseChanged { volume_id, phase: ActivityPhase::Live } if volume_id.as_str() == VOLUME_ID)
         }),
         scan_completed_at: IndexStore::get_meta(&conn, "scan_completed_at").expect("read the completion stamp"),
         rows,
         abandoned_marks,
-        kinds: events.kinds_for(VOLUME_ID),
+        kinds: events.kinds_for(&test_volume_id(VOLUME_ID)),
     }
 }
 
@@ -261,7 +265,7 @@ async fn a_walker_worker_parked_on_a_real_drive_holds_it_after_the_manager_is_go
     let data = tempfile::tempdir().expect("index data dir");
     let events = Arc::new(RecordingSink::new());
     let mut manager = IndexManager::new_for_kind(
-        VOLUME_ID.to_string(),
+        test_volume_id(VOLUME_ID),
         cmdr_fs::app_path::AppPathBuf::from_native(&root).expect("a Unicode tempdir"),
         data.path().join(format!("index-{VOLUME_ID}.db")),
         IndexVolumeKind::LocalExternal,
@@ -270,7 +274,7 @@ async fn a_walker_worker_parked_on_a_real_drive_holds_it_after_the_manager_is_go
             Arc::new(std::sync::Mutex::new(None)),
             Arc::clone(&events) as Arc<dyn crate::EventSink>,
         ),
-        VolumeWork::for_test(VOLUME_ID),
+        VolumeWork::for_test(&test_volume_id(VOLUME_ID)),
     )
     .expect("build the index manager");
 
@@ -280,12 +284,12 @@ async fn a_walker_worker_parked_on_a_real_drive_holds_it_after_the_manager_is_go
         tokio::task::block_in_place(|| park.wait_until_parked(Duration::from_secs(20))),
         "the walk of {} never parked (events {:?})",
         root.display(),
-        events.kinds_for(VOLUME_ID),
+        events.kinds_for(&test_volume_id(VOLUME_ID)),
     );
 
     manager.shutdown();
     drop(manager);
-    let held = match hold::wait_until_released(VOLUME_ID, Duration::ZERO) {
+    let held = match hold::wait_until_released(&test_volume_id(VOLUME_ID), Duration::ZERO) {
         hold::Release::Released => Vec::new(),
         hold::Release::StillHeld(holders) => holders,
     };
@@ -296,7 +300,7 @@ async fn a_walker_worker_parked_on_a_real_drive_holds_it_after_the_manager_is_go
 
     drop(park);
     assert_eq!(
-        tokio::task::block_in_place(|| hold::wait_until_released(VOLUME_ID, Duration::from_secs(20))),
+        tokio::task::block_in_place(|| hold::wait_until_released(&test_volume_id(VOLUME_ID), Duration::from_secs(20))),
         hold::Release::Released,
         "and lets go once it gets past its next read"
     );

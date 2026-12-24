@@ -1,3 +1,5 @@
+use cmdr_fs::volume::root_volume_id;
+
 use super::*;
 use crate::volume_listing::SERVERS_VOLUME_NAME;
 
@@ -239,9 +241,9 @@ async fn a_saved_share_never_reads_roots_freshness_off_its_dead_mount_path() {
     use cmdr_index::testing::reserve_initializing_index_for_test;
 
     // A live `root` index reads `fresh`, which is what leaked through.
-    let _root = reserve_initializing_index_for_test(cmdr_index::ROOT_VOLUME_ID, IndexVolumeKind::Local);
+    let _root = reserve_initializing_index_for_test(&root_volume_id(), IndexVolumeKind::Local);
     assert_eq!(
-        index_status_token(&index().volume_status(cmdr_index::ROOT_VOLUME_ID)),
+        index_status_token(&index().volume_status(&root_volume_id())),
         "fresh",
         "precondition: root reads fresh"
     );
@@ -272,7 +274,7 @@ async fn a_saved_share_never_reads_roots_freshness_off_its_dead_mount_path() {
         alias_roots: Vec::new(),
     };
     let volumes = snapshot_volumes_from(std::slice::from_ref(&saved)).await;
-    let _ = index().forget_volume(cmdr_index::ROOT_VOLUME_ID);
+    let _ = index().forget_volume(&root_volume_id());
 
     let row = volumes
         .iter()

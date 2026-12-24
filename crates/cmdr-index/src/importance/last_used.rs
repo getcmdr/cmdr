@@ -176,6 +176,8 @@ mod macos {
 mod tests {
     use std::sync::{Arc, Mutex};
 
+    use cmdr_fs::testing::test_volume_id;
+
     use super::*;
     use crate::indexing::host::volumes::{FakeVolumeProvider, install_for_test};
 
@@ -208,14 +210,18 @@ mod tests {
         let _serialized = crate::indexing::handle::test_lock();
         let volumes = FakeVolumeProvider::shared();
         volumes.register(
-            "ext-drive",
+            &test_volume_id("ext-drive"),
             Arc::new(cmdr_fs::volume::InMemoryVolume::new("Ext").with_root("/Volumes/Ext")),
         );
         let _host = install_for_test(volumes);
         *QUERY.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(spotlight_knows_the_drives_photos);
         let _restore = RealSpotlight;
 
-        let sampled = sample_last_used("ext-drive", &["/photos".to_string(), "/music".to_string()], SAMPLE_CAP);
+        let sampled = sample_last_used(
+            &test_volume_id("ext-drive"),
+            &["/photos".to_string(), "/music".to_string()],
+            SAMPLE_CAP,
+        );
 
         assert_eq!(sampled, HashMap::from([("/photos".to_string(), 1_700_000_000)]));
     }

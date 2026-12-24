@@ -344,7 +344,7 @@ fn a_relaunch_with_no_replayable_journal_bumps_the_epoch() {
 #[test]
 fn a_quiet_session_still_leaves_the_next_one_a_point_to_replay_from() {
     let drive = Drive::new(
-        "phased-quiet-replay-point",
+        test_volume_id("phased-quiet-replay-point"),
         |root| {
             std::fs::create_dir_all(root.join("covered")).expect("dirs");
         },

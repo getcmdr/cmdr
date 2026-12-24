@@ -293,8 +293,8 @@ fn prune_under_folder_reaches_rows_across_normalization_and_case() {
     // and NFD forms, and a case-only difference, as the same folder.
     use unicode_normalization::UnicodeNormalization;
     let dir = tempfile::tempdir().expect("temp");
-    let w = writer(dir.path(), "root");
-    let db_path = media_db_path(dir.path(), "root");
+    let w = writer(dir.path(), &test_volume_id("root"));
+    let db_path = media_db_path(dir.path(), &test_volume_id("root"));
     let nfd_path: String = "/Users/me/Útikönyv/scan.jpg".nfd().collect();
     seed(&w, &nfd_path);
     seed(&w, "/Users/me/IDS/passport.jpg");

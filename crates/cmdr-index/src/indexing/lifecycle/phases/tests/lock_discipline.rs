@@ -11,6 +11,7 @@
 use std::sync::mpsc;
 use std::time::Duration;
 
+use cmdr_fs::testing::test_volume_id;
 use cmdr_fs::volume::VolumeId;
 
 use super::*;
@@ -30,7 +31,7 @@ const STUCK: Duration = Duration::from_secs(5);
 fn status_answers_while_parked(volume_id: VolumeId) -> bool {
     let (answered, answer) = mpsc::channel();
     std::thread::spawn(move || {
-        let _ = answered.send(queries::get_status(volume_id).is_ok());
+        let _ = answered.send(queries::get_status(&volume_id).is_ok());
     });
     answer.recv_timeout(STUCK).is_ok()
 }
@@ -38,7 +39,7 @@ fn status_answers_while_parked(volume_id: VolumeId) -> bool {
 #[test]
 fn a_branch_watch_starting_inside_a_walk_leaves_the_registry_free() {
     let drive = Drive::new(
-        "phased-lock-branch-watch",
+        test_volume_id("phased-lock-branch-watch"),
         |root| {
             std::fs::create_dir_all(root.join("branch/inner")).expect("dirs");
         },
@@ -48,7 +49,7 @@ fn a_branch_watch_starting_inside_a_walk_leaves_the_registry_free() {
     drive.start();
     gate.wait_until_parked();
 
-    let answered = status_answers_while_parked(drive.volume_id);
+    let answered = status_answers_while_parked(drive.volume_id.clone());
     gate.open();
     assert!(
         answered,
@@ -57,7 +58,7 @@ fn a_branch_watch_starting_inside_a_walk_leaves_the_registry_free() {
     cmdr_fs::testing::wait_until(
         Duration::from_secs(30),
         "the branch watch to come up once its stream starts",
-        || state::is_watching_for_test(drive.volume_id),
+        || state::is_watching_for_test(&drive.volume_id),
     );
 }
 
@@ -66,7 +67,7 @@ fn a_branch_watch_starting_inside_a_walk_leaves_the_registry_free() {
 #[test]
 fn a_branch_watch_restarting_after_a_scan_stop_leaves_the_registry_free() {
     let drive = Drive::new(
-        "phased-lock-stop-scan",
+        test_volume_id("phased-lock-stop-scan"),
         |root| {
             std::fs::create_dir_all(root.join("branch/inner")).expect("dirs");
         },
@@ -75,15 +76,15 @@ fn a_branch_watch_restarting_after_a_scan_stop_leaves_the_registry_free() {
     drive.start();
     drive.wait_for_the_machine();
     assert!(
-        state::is_watching_for_test(drive.volume_id),
+        state::is_watching_for_test(&drive.volume_id),
         "a covered volume is branch-watched"
     );
 
     let gate = fake_journal::park_stream_starts(drive.tree.path());
-    let stopping = std::thread::spawn(|| state::stop_scan("phased-lock-stop-scan"));
+    let stopping = std::thread::spawn(|| state::stop_scan(&test_volume_id("phased-lock-stop-scan")));
     gate.wait_until_parked();
 
-    let answered = status_answers_while_parked(drive.volume_id);
+    let answered = status_answers_while_parked(drive.volume_id.clone());
     gate.open();
     stopping
         .join()
@@ -94,7 +95,7 @@ fn a_branch_watch_restarting_after_a_scan_stop_leaves_the_registry_free() {
         "❌ the status read waited on the stop's stream start, so the registry was held across it"
     );
     assert!(
-        state::is_watching_for_test(drive.volume_id),
+        state::is_watching_for_test(&drive.volume_id),
         "and the stop gave the volume its branch watch back"
     );
 }

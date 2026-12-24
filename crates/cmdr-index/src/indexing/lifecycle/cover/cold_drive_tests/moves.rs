@@ -338,7 +338,9 @@ mod real_journal {
     fn fsevents_replays_a_renamed_drives_journal_from_the_id_stored_at_the_old_path() {
         // ❌ Not `indexed`, which waits for the completion marker: a completed drive
         // restarts by LISTING its new root, and the replay is what this pins.
-        let drive = with_its_proof_row(ColdDrive::watched_for_real("cover-move-real-journal-test"));
+        let drive = with_its_proof_row(ColdDrive::watched_for_real(test_volume_id(
+            "cover-move-real-journal-test",
+        )));
         the_drive_keeps_indexing_at_its_new_mount_point(&drive, std::time::Duration::from_secs(60));
     }
 

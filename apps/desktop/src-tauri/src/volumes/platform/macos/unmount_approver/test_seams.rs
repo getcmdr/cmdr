@@ -10,6 +10,8 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::Instant;
 
+use cmdr_fs::testing::test_volume_id;
+use cmdr_fs::volume::VolumeId;
 use cmdr_index::{IndexVolumeKind, RemovableStop};
 
 use super::callbacks::{Approver, AskedDisk, Host};
@@ -22,7 +24,7 @@ use crate::volumes::disk_units::MountedVolume;
 #[derive(Default)]
 pub(super) struct FakeIndex {
     indexing: Mutex<HashSet<String>>,
-    intent: Mutex<HashSet<String>>,
+    intent: Mutex<HashSet<VolumeId>>,
     started: Mutex<Vec<String>>,
     /// How many stops actually found an index to stop.
     stopped: AtomicUsize,
@@ -34,7 +36,7 @@ impl FakeIndex {
     /// The volume is indexing, and its intent says it should be.
     pub(super) fn indexes(&self, volume_id: &str) {
         self.indexing.lock_ignore_poison().insert(volume_id.to_string());
-        self.intent.lock_ignore_poison().insert(volume_id.to_string());
+        self.intent.lock_ignore_poison().insert(test_volume_id(volume_id));
     }
 
     pub(super) fn note_root(&self, volume_id: &str, root: &Path) {
@@ -73,11 +75,11 @@ impl IndexDoor for FakeIndex {
         self.is_indexing(volume_id).then_some(IndexVolumeKind::LocalExternal)
     }
 
-    fn drives_to_resume(&self) -> Vec<String> {
+    fn drives_to_resume(&self) -> Vec<VolumeId> {
         self.intent
             .lock_ignore_poison()
             .iter()
-            .filter(|volume_id| !self.is_indexing(volume_id))
+            .filter(|volume_id| !self.is_indexing(volume_id.as_str()))
             .cloned()
             .collect()
     }
