@@ -644,11 +644,13 @@ async fn a_source_the_compress_never_packed_stays() {
 }
 
 /// Sources inside a zip go by an edit of that zip, which can't tell its entries'
-/// saves apart: they go only while the zip is the one the compress read.
+/// saves apart: they go only while the zip is the one the compress read. The history gets
+/// one finished row for the edit, and none when every entry stayed.
 #[tokio::test]
 async fn entries_of_a_zip_go_only_while_the_zip_is_untouched() {
     for touched in [false, true] {
-        let cell = Cell::new();
+        let log = crate::testing::TestOperationLog::new("entries-of-a-zip");
+        let cell = Cell::on(TestOperations::journaling_into(&log));
         let zip = cell.local("box.zip");
         let write_zip = |second: &[u8]| {
             let mut writer = zip::ZipWriter::new(std::fs::File::create(&zip).expect("create"));
@@ -683,6 +685,17 @@ async fn entries_of_a_zip_go_only_while_the_zip_is_untouched() {
         let mut read = zip::ZipArchive::new(std::fs::File::open(&zip).expect("open")).expect("zip");
         assert_eq!(read.by_name("a.txt").is_ok(), touched, "touched: {touched}");
         assert_eq!(counts(done.appeared_during_move), (0, 0, u32::from(touched)));
+        log.writer().flush_blocking().expect("flush journal");
+        let edits: Vec<String> = cmdr_operation_log::store::open_read_connection(log.db())
+            .expect("read conn")
+            .prepare("SELECT execution_status FROM operations WHERE archive_subkind = 'edit'")
+            .expect("prepare")
+            .query_map([], |row| row.get(0))
+            .expect("query")
+            .collect::<Result<_, _>>()
+            .expect("read the edits");
+        let expected: &[&str] = if touched { &[] } else { &["done"] };
+        assert_eq!(edits, expected, "touched: {touched}");
     }
 }
 

@@ -7,7 +7,7 @@ use super::test_support::*;
 use super::*;
 use cmdr_archive::mutator::{AddEntry, AddSource};
 use cmdr_operation_log::types::{
-    ArchiveSubkind, ExecutionStatus, Initiator, NotRollbackableReason, OpKind, OperationId,
+    ArchiveSubkind, ExecutionStatus, Initiator, NotRollbackableReason, OpKind, OperationId, RollbackState,
 };
 
 #[tokio::test]
@@ -559,4 +559,163 @@ async fn an_empty_changeset_in_a_zip_leaves_no_journal_row() {
     assert_eq!(edit.settled(0).await, start.operation_id);
     assert_eq!(edit.events.complete.lock_ignore_poison().len(), 1);
     assert!(edit.engine.own_writes().announced_under(edit.dir.path()).is_empty());
+}
+
+/// The one journal row of an engine that ran one in-zip edit to its end.
+fn only_row(log: &TestOperationLog) -> cmdr_operation_log::store::OperationRow {
+    log.writer().flush_blocking().expect("flush journal");
+    let conn = cmdr_operation_log::store::open_read_connection(log.db()).expect("read conn");
+    let ids: Vec<String> = conn
+        .prepare("SELECT op_id FROM operations")
+        .expect("prepare")
+        .query_map([], |row| row.get(0))
+        .expect("query")
+        .collect::<Result<_, _>>()
+        .expect("read ids");
+    assert_eq!(ids.len(), 1, "one edit, one row: {ids:?}");
+    cmdr_operation_log::store::read_operation(&conn, &ids[0])
+        .expect("read")
+        .expect("the row")
+}
+
+/// Only the letters' case, or only the accents' form, changes: another entry name, since a zip
+/// compares names byte by byte, whatever the disk under it does. So it goes through and is recorded.
+#[tokio::test]
+async fn a_rename_of_only_capitals_or_accent_form_in_a_zip_goes_through() {
+    for (from, to) in [
+        ("notes.txt", "Notes.TXT"),
+        ("caf\u{e9}.txt", "cafe\u{301}.txt"),
+        ("cafe\u{301}.txt", "caf\u{e9}.txt"),
+    ] {
+        let edit = EditHistory::new();
+        write_multi_zip(&edit.path, &[("keep.txt", b"keep"), (from, b"mine")]);
+        edit.engine
+            .rename_managed(
+                crate::testing::app_path_of(&edit.path.join(from)),
+                crate::RenameTarget::edited_name(to),
+                false,
+                "root".into(),
+                Initiator::User,
+            )
+            .await
+            .expect("start rename");
+        edit.assert_edit(ExecutionStatus::Done, Initiator::User).await;
+        assert_eq!(
+            read_entry(&edit.path, to).as_deref(),
+            Some(b"mine".as_slice()),
+            "{to:?}"
+        );
+        assert!(read_entry(&edit.path, from).is_none(), "{from:?} is still there");
+    }
+}
+
+/// Canceled with the rewrite under way, by a plain Cancel and by a Rollback: the zip keeps
+/// everything, and the row says it was canceled.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_edit_canceled_while_it_writes_is_journaled_as_canceled() {
+    for rollback in [false, true] {
+        let edit = EditHistory::new();
+        let gate = PhaseGateSink::new(WriteOperationPhase::Copying);
+        let started = edit
+            .engine
+            .route_archive_delete(
+                gate.clone(),
+                &[crate::testing::app_path_of(&edit.path.join("old.txt"))],
+                "root",
+                0,
+                None,
+                None,
+                Initiator::Agent,
+            )
+            .await
+            .expect("start delete");
+        wait_until_async(Duration::from_secs(5), "the rewrite to begin", || gate.entered()).await;
+        edit.engine
+            .cancel_write_operation(&OperationId::from_wire(&started.operation_id), rollback);
+        gate.release();
+        wait_until_async(Duration::from_secs(5), "the edit to settle", || {
+            !gate.inner.settled.lock_ignore_poison().is_empty()
+        })
+        .await;
+        assert_eq!(gate.inner.cancelled.lock_ignore_poison().len(), 1);
+        let row = only_row(&edit.log);
+        assert_eq!(row.op_id, started.operation_id);
+        assert_eq!(row.execution_status, ExecutionStatus::Canceled);
+        assert_eq!(row.rollback_state, RollbackState::NotRollbackable);
+        assert!(row.ended_at.is_some());
+        assert_eq!(read_entry(&edit.path, "old.txt").as_deref(), Some(b"old".as_slice()));
+    }
+}
+
+/// Canceled before its turn came, an edit did nothing, so like every other operation it leaves
+/// no row. The one ahead of it keeps its own.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_edit_canceled_in_the_queue_leaves_no_journal_row() {
+    let edit = EditHistory::new();
+    let gate = PhaseGateSink::new(WriteOperationPhase::Copying);
+    let delete = |events: Arc<dyn OperationEventSink>, name: &str| {
+        let picked = [crate::testing::app_path_of(&edit.path.join(name))];
+        let engine = &edit.engine;
+        async move {
+            let started = engine.route_archive_delete(events, &picked, "root", 0, None, None, Initiator::User);
+            OperationId::from_wire(started.await.expect("start delete").operation_id)
+        }
+    };
+    let ahead = delete(gate.clone(), "old.txt").await;
+    wait_until_async(Duration::from_secs(5), "the first edit to write", || gate.entered()).await;
+    let queued = delete(edit.events.clone(), "keep.txt").await;
+    edit.engine.cancel_operation(&queued);
+    gate.release();
+    wait_until_async(Duration::from_secs(5), "the first edit to settle", || {
+        !gate.inner.settled.lock_ignore_poison().is_empty()
+    })
+    .await;
+    let row = only_row(&edit.log);
+    assert_eq!(row.op_id, ahead.as_str());
+    assert_eq!(row.execution_status, ExecutionStatus::Done);
+    assert!(read_entry(&edit.path, "keep.txt").is_some());
+}
+
+/// The edit was made in the pulled copy, and the server refused the upload: nothing changed, and
+/// the row says it didn't finish.
+#[tokio::test]
+async fn a_remote_edit_whose_upload_is_refused_is_journaled_as_failed() {
+    use crate::transfer::volume::{FaultyOp, FaultyVolume};
+    let log = TestOperationLog::new("remote-zip-edit");
+    let engine = TestOperations::journaling_into(&log);
+    let archive_path = PathBuf::from("/device/bundle.zip");
+    let (id, parent) = remote_zip(&archive_path, &[("keep.txt", b"keep"), ("old.txt", b"old")]).await;
+    let refusal = cmdr_fs::volume::VolumeError::NotSupported;
+    let faulty = FaultyVolume::wrapping(parent.clone())
+        .failing_call(FaultyOp::WriteFromStream, 1, refusal)
+        .arc();
+    engine.volumes().register(&id, faulty.clone() as Arc<dyn Volume>);
+
+    let events = Arc::new(CollectorEventSink::new());
+    engine
+        .route_archive_delete(
+            events.clone(),
+            &[cmdr_fs::app_path!("/device/bundle.zip/old.txt").to_owned()],
+            &id,
+            0,
+            None,
+            None,
+            Initiator::User,
+        )
+        .await
+        .expect("start delete");
+    wait_until_async(Duration::from_secs(5), "the edit to settle", || {
+        !events.settled.lock_ignore_poison().is_empty()
+    })
+    .await;
+    assert!(faulty.fault_fired(FaultyOp::WriteFromStream));
+    assert_eq!(events.errors.lock_ignore_poison().len(), 1);
+    let row = only_row(&log);
+    assert_eq!(row.execution_status, ExecutionStatus::Failed);
+    assert_eq!(row.dest_volume_id.as_deref(), Some(id.as_str()));
+    assert!(
+        read_remote_entry(parent.as_ref(), &archive_path, "old.txt")
+            .await
+            .is_some()
+    );
 }
