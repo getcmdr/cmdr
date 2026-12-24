@@ -307,7 +307,7 @@ fn stage_rollup(folder: &str) {
         .map(|since| since.as_secs())
         .unwrap_or(0);
     send_rollup(FolderActivity {
-        volume_id: "root".to_string(),
+        volume_id: cmdr_fs::volume::root_volume_id(),
         folder: folder.to_string(),
         // Arrivals, so the bundle scores on intent rather than on sheer volume: that is
         // the flagship "something landed in a folder you care about" shape.

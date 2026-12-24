@@ -208,17 +208,18 @@ fn with_no_old_store_nothing_happens() {
 /// Every volume splits on its own: one that can't doesn't hold up the others.
 #[test]
 fn each_volume_splits_on_its_own() {
+    let smb_nas = test_volume_id("smb-nas");
     let d = Dirs::apart();
     write_legacy(&d.old(), &TWO_VISITS);
-    let other = VolumeStore::Importance.db_path(&d.dirs.data, &test_volume_id("smb-nas"));
+    let other = VolumeStore::Importance.db_path(&d.dirs.data, &smb_nas);
     write_legacy(&other, &[("/share/photos", 1, 5)]);
-    std::fs::create_dir(VolumeStore::Visits.db_path(&d.dirs.data, &test_volume_id("smb-nas"))).expect("block it");
+    std::fs::create_dir(VolumeStore::Visits.db_path(&d.dirs.data, &smb_nas)).expect("block it");
 
     let report = split_legacy_stores(&d.dirs);
 
     assert_eq!(report.split, [(test_volume_id(ID), 2)]);
     assert_eq!(report.left.len(), 1);
-    assert_eq!(report.left[0].0, test_volume_id("smb-nas"));
+    assert_eq!(report.left[0].0, smb_nas.clone());
     assert!(none_of(&d.old()));
     assert!(other.exists());
 }

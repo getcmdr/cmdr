@@ -71,19 +71,21 @@ fn dirs() -> (tempfile::TempDir, PathBuf, PathBuf) {
 
 #[test]
 fn moves_a_volumes_index_and_leaves_nothing_behind() {
+    let root_id = test_volume_id("root");
+    let smb_nas_1a2b = test_volume_id("smb-nas-1a2b");
     let (_root, from, to) = dirs();
-    write_db(&index_db(&from, &test_volume_id("root")), 3);
-    write_db(&index_db(&from, &test_volume_id("smb-nas-1a2b")), 5);
+    write_db(&index_db(&from, &root_id), 3);
+    write_db(&index_db(&from, &smb_nas_1a2b), 5);
 
     let report = relocate_drive_index(&from, &to);
 
     let mut moved = report.moved.clone();
     moved.sort();
-    assert_eq!(moved, vec![test_volume_id("root"), test_volume_id("smb-nas-1a2b")]);
+    assert_eq!(moved, vec![root_id.clone(), smb_nas_1a2b.clone()]);
     assert!(report.discarded.is_empty() && report.left.is_empty(), "{report:?}");
-    assert_eq!(row_count(&index_db(&to, &test_volume_id("root"))), 3);
-    assert_eq!(row_count(&index_db(&to, &test_volume_id("smb-nas-1a2b"))), 5);
-    for file in sqlite_util::database_files(&index_db(&from, &test_volume_id("root"))) {
+    assert_eq!(row_count(&index_db(&to, &root_id)), 3);
+    assert_eq!(row_count(&index_db(&to, &smb_nas_1a2b)), 5);
+    for file in sqlite_util::database_files(&index_db(&from, &root_id)) {
         assert!(!file.exists(), "{} must not linger in the old folder", file.display());
     }
 }
@@ -149,16 +151,17 @@ fn a_stray_log_in_the_new_folder_is_never_replayed_onto_the_moved_database() {
 
 #[test]
 fn orphaned_sidecars_in_the_old_folder_are_removed_and_never_moved() {
+    let smb_gone = test_volume_id("smb-gone");
     let (_root, from, to) = dirs();
-    let [wal, shm] = sidecars(&index_db(&from, &test_volume_id("smb-gone")));
+    let [wal, shm] = sidecars(&index_db(&from, &smb_gone));
     std::fs::write(&wal, b"orphan").expect("wal");
     std::fs::write(&shm, b"orphan").expect("shm");
 
     let report = relocate_drive_index(&from, &to);
 
-    assert_eq!(report.discarded, vec![test_volume_id("smb-gone")]);
+    assert_eq!(report.discarded, vec![smb_gone.clone()]);
     assert!(!wal.exists() && !shm.exists());
-    for file in sidecars(&index_db(&to, &test_volume_id("smb-gone"))) {
+    for file in sidecars(&index_db(&to, &smb_gone)) {
         assert!(!file.exists(), "{} must not be carried over", file.display());
     }
 }

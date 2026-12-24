@@ -264,9 +264,10 @@ fn folder_importance_reads_only_the_resolved_volumes_store() {
 
 #[test]
 fn important_folders_rounds_scores_and_keeps_empty_fields_off_the_wire() {
+    let root_id = test_volume_id("root");
     let folders = vec![
         RankedFolder {
-            volume_id: test_volume_id("root"),
+            volume_id: root_id.clone(),
             path: "/Users/x/Projects".to_string(),
             score: 0.912_345,
             why: "projectRoot, changed today".to_string(),
@@ -274,7 +275,7 @@ fn important_folders_rounds_scores_and_keeps_empty_fields_off_the_wire() {
             signals: cmdr_index::importance::FolderSignals::neutral(),
         },
         RankedFolder {
-            volume_id: test_volume_id("root"),
+            volume_id: root_id.clone(),
             path: "/Users/x/Documents".to_string(),
             score: 0.7,
             why: String::new(),
@@ -283,7 +284,7 @@ fn important_folders_rounds_scores_and_keeps_empty_fields_off_the_wire() {
         },
     ];
     let overview = vec![VolumeOverview {
-        volume_id: test_volume_id("root"),
+        volume_id: root_id.clone(),
         kind: Some("local"),
         generation: 5,
         folder_count: 1_200,

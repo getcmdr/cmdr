@@ -85,16 +85,17 @@ mod tests {
     /// and never another volume's pane.
     #[test]
     fn the_most_recently_opened_folder_is_taken_first() {
+        let root_id = test_volume_id("root");
         let log = VisitLog::new();
         log.note(
             &[
-                listing(&test_volume_id("root"), "/a"),
+                listing(&root_id, "/a"),
                 listing(&test_volume_id("smb-nas"), "/elsewhere"),
             ],
-            &test_volume_id("root"),
+            &root_id,
         );
-        log.note(&[listing(&test_volume_id("root"), "/b")], &test_volume_id("root"));
-        log.note(&[listing(&test_volume_id("root"), "/a")], &test_volume_id("root"));
+        log.note(&[listing(&root_id, "/b")], &root_id);
+        log.note(&[listing(&root_id, "/a")], &root_id);
 
         assert_eq!(log.take(), Some(PathBuf::from("/a")));
         assert_eq!(log.take(), Some(PathBuf::from("/b")));

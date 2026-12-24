@@ -19,13 +19,15 @@ use std::time::Duration;
 /// flips on; teardown withdraws it.
 #[test]
 fn read_pool_routing_tracks_registration() {
+    let root_id = test_volume_id("root");
+    let smb_nas = test_volume_id("smb-nas");
     let _guard = INDEX_REGISTRY_TEST_GUARD.lock().unwrap_or_else(|e| e.into_inner());
     clear_registry_and_pools();
 
     let indexed = |vid: &VolumeId| get_read_pool_for(vid).is_some();
 
-    assert!(!indexed(&test_volume_id("root")), "no pool => not indexed");
-    assert!(!indexed(&test_volume_id("smb-nas")), "absent key => not indexed");
+    assert!(!indexed(&root_id), "no pool => not indexed");
+    assert!(!indexed(&smb_nas), "absent key => not indexed");
 
     // Reserve root and a non-root volume; reservation installs each one's pool,
     // so both must then route.
@@ -51,8 +53,8 @@ fn read_pool_routing_tracks_registration() {
     reserve(ROOT_VOLUME_ID);
     reserve("smb-nas");
 
-    assert!(indexed(&test_volume_id("root")), "reserved root => indexed");
-    assert!(indexed(&test_volume_id("smb-nas")), "reserved non-root => indexed");
+    assert!(indexed(&root_id), "reserved root => indexed");
+    assert!(indexed(&smb_nas), "reserved non-root => indexed");
     assert!(
         !indexed(&test_volume_id("mtp-phone")),
         "unreserved volume still not indexed"
@@ -60,15 +62,15 @@ fn read_pool_routing_tracks_registration() {
     // Routing is per-volume: root's pool and the non-root pool are distinct Arcs.
     assert!(
         !Arc::ptr_eq(
-            &get_read_pool_for(&test_volume_id("root")).unwrap(),
-            &get_read_pool_for(&test_volume_id("smb-nas")).unwrap()
+            &get_read_pool_for(&root_id).unwrap(),
+            &get_read_pool_for(&smb_nas).unwrap()
         ),
         "each volume must route to its own pool, never another's"
     );
 
     clear_registry_and_pools();
-    assert!(!indexed(&test_volume_id("root")), "cleared root => not indexed");
-    assert!(!indexed(&test_volume_id("smb-nas")), "cleared non-root => not indexed");
+    assert!(!indexed(&root_id), "cleared root => not indexed");
+    assert!(!indexed(&smb_nas), "cleared non-root => not indexed");
 }
 
 /// Two distinct non-root volume ids reserve and release independently:
@@ -78,85 +80,43 @@ fn read_pool_routing_tracks_registration() {
 /// (the full lifecycle needs an `AppHandle`, kept under integration/E2E).
 #[test]
 fn reservations_are_independent_across_volumes() {
+    let vol_a = test_volume_id("vol-a");
+    let vol_b = test_volume_id("vol-b");
     let _guard = INDEX_REGISTRY_TEST_GUARD.lock().unwrap_or_else(|e| e.into_inner());
     clear_registry_and_pools();
 
     let dir = tempfile::tempdir().expect("temp dir");
-    let mk = |name: &str| {
-        let db_path = dir.path().join(format!("{name}.db"));
+    let reserve = |id: &VolumeId| {
+        let db_path = dir.path().join(format!("{id}.db"));
         let store = IndexStore::open(&db_path).expect("store");
         let pool = Arc::new(ReadPool::new(db_path.clone()).expect("pool"));
         let pending = Arc::new(PendingSizes::new());
-        (store, pool, pending)
+        let signals = VolumeSignals::new(fresh(None), NoopEventSink::shared());
+        let start = StartRequest::for_test(IndexVolumeKind::Local);
+        try_reserve_initializing_phase(id, start, store, pool, pending, signals).is_ok()
     };
 
-    let (s1, p1, pe1) = mk("vol-a");
-    let (s2, p2, pe2) = mk("vol-b");
-
-    assert!(
-        try_reserve_initializing_phase(
-            &test_volume_id("vol-a"),
-            StartRequest::for_test(IndexVolumeKind::Local),
-            s1,
-            p1,
-            pe1,
-            VolumeSignals::new(fresh(None), NoopEventSink::shared()),
-        )
-        .is_ok()
-    );
-    assert!(
-        try_reserve_initializing_phase(
-            &test_volume_id("vol-b"),
-            StartRequest::for_test(IndexVolumeKind::Local),
-            s2,
-            p2,
-            pe2,
-            VolumeSignals::new(fresh(None), NoopEventSink::shared()),
-        )
-        .is_ok()
-    );
-    assert!(is_active(&test_volume_id("vol-a")));
-    assert!(is_active(&test_volume_id("vol-b")));
+    assert!(reserve(&vol_a));
+    assert!(reserve(&vol_b));
+    assert!(is_active(&vol_a));
+    assert!(is_active(&vol_b));
     // Each volume routes to ITS OWN pool, never the other's (no cross-talk).
-    assert!(
-        get_read_pool_for(&test_volume_id("vol-a")).is_some() && get_read_pool_for(&test_volume_id("vol-b")).is_some()
-    );
+    assert!(get_read_pool_for(&vol_a).is_some() && get_read_pool_for(&vol_b).is_some());
 
     // A second reservation for vol-a must fail (would spawn a second writer
     // on the same DB) while vol-b is untouched.
-    let (s1b, p1b, pe1b) = mk("vol-a");
-    assert!(
-        try_reserve_initializing_phase(
-            &test_volume_id("vol-a"),
-            StartRequest::for_test(IndexVolumeKind::Local),
-            s1b,
-            p1b,
-            pe1b,
-            VolumeSignals::new(fresh(None), NoopEventSink::shared()),
-        )
-        .is_err(),
-        "double-start of the same volume must be rejected"
-    );
-    assert!(
-        is_active(&test_volume_id("vol-b")),
-        "vol-b unaffected by vol-a's rejected start"
-    );
+    assert!(!reserve(&vol_a), "double-start of the same volume must be rejected");
+    assert!(is_active(&vol_b), "vol-b unaffected by vol-a's rejected start");
 
     // Stop vol-a through the real teardown path; vol-b survives.
-    stop_indexing(&test_volume_id("vol-a")).expect("stop vol-a");
-    assert!(!is_active(&test_volume_id("vol-a")));
+    stop_indexing(&vol_a).expect("stop vol-a");
+    assert!(!is_active(&vol_a));
     assert!(
-        get_read_pool_for(&test_volume_id("vol-a")).is_none(),
+        get_read_pool_for(&vol_a).is_none(),
         "stopping vol-a withdrew its pool, so reads skip"
     );
-    assert!(
-        is_active(&test_volume_id("vol-b")),
-        "removing vol-a must not disturb vol-b"
-    );
-    assert!(
-        get_read_pool_for(&test_volume_id("vol-b")).is_some(),
-        "vol-b still routable"
-    );
+    assert!(is_active(&vol_b), "removing vol-a must not disturb vol-b");
+    assert!(get_read_pool_for(&vol_b).is_some(), "vol-b still routable");
 
     clear_registry_and_pools();
 }
@@ -179,9 +139,9 @@ fn reservations_are_independent_across_volumes() {
 /// under the held lock deadlocks (the watchdog trips) — a genuine red→green.
 #[test]
 fn scan_start_freshness_firing_does_not_relock_the_registry() {
-    let volume_id = test_volume_id("deadlock-test");
     use std::sync::mpsc;
 
+    let volume_id = test_volume_id("deadlock-test");
     let _guard = INDEX_REGISTRY_TEST_GUARD.lock().unwrap_or_else(|e| e.into_inner());
     clear_registry_and_pools();
     INDEX_REGISTRY.lock().unwrap().remove("deadlock-test");
@@ -251,6 +211,8 @@ fn scan_start_freshness_firing_does_not_relock_the_registry() {
 /// stores and threads them.
 #[test]
 fn freshness_transitions_through_the_registry() {
+    let smb_fresh_test = test_volume_id("smb-fresh-test");
+    let never_registered = test_volume_id("never-registered");
     let _guard = INDEX_REGISTRY_TEST_GUARD.lock().unwrap_or_else(|e| e.into_inner());
     clear_registry_and_pools();
     INDEX_REGISTRY.lock().unwrap().remove("smb-fresh-test");
@@ -265,7 +227,7 @@ fn freshness_transitions_through_the_registry() {
     // SMB index.
     assert!(
         try_reserve_initializing_phase(
-            &test_volume_id("smb-fresh-test"),
+            &smb_fresh_test,
             StartRequest::for_test(IndexVolumeKind::Smb),
             store,
             pool,
@@ -275,31 +237,24 @@ fn freshness_transitions_through_the_registry() {
         .is_ok(),
         "reserve must succeed"
     );
-    assert_eq!(
-        get_freshness(&test_volume_id("smb-fresh-test")),
-        Some(Freshness::Stale),
-        "loads Stale"
-    );
+    assert_eq!(get_freshness(&smb_fresh_test), Some(Freshness::Stale), "loads Stale");
 
     // A rescan begins ⇒ Scanning.
-    apply_freshness_event(&test_volume_id("smb-fresh-test"), FreshnessEvent::ScanStarted);
-    assert_eq!(
-        get_freshness(&test_volume_id("smb-fresh-test")),
-        Some(Freshness::Scanning)
-    );
+    apply_freshness_event(&smb_fresh_test, FreshnessEvent::ScanStarted);
+    assert_eq!(get_freshness(&smb_fresh_test), Some(Freshness::Scanning));
 
     // Clean completion ⇒ Fresh.
-    apply_freshness_event(&test_volume_id("smb-fresh-test"), FreshnessEvent::ScanCompleted);
-    assert_eq!(get_freshness(&test_volume_id("smb-fresh-test")), Some(Freshness::Fresh));
+    apply_freshness_event(&smb_fresh_test, FreshnessEvent::ScanCompleted);
+    assert_eq!(get_freshness(&smb_fresh_test), Some(Freshness::Fresh));
 
     // Live-watch path: a watcher death flips Fresh ⇒ Stale.
-    apply_freshness_event(&test_volume_id("smb-fresh-test"), FreshnessEvent::WatcherDied);
-    assert_eq!(get_freshness(&test_volume_id("smb-fresh-test")), Some(Freshness::Stale));
+    apply_freshness_event(&smb_fresh_test, FreshnessEvent::WatcherDied);
+    assert_eq!(get_freshness(&smb_fresh_test), Some(Freshness::Stale));
 
     // An absent volume has no freshness, and events on it are no-ops.
-    assert_eq!(get_freshness(&test_volume_id("never-registered")), None);
-    apply_freshness_event(&test_volume_id("never-registered"), FreshnessEvent::ScanCompleted);
-    assert_eq!(get_freshness(&test_volume_id("never-registered")), None);
+    assert_eq!(get_freshness(&never_registered), None);
+    apply_freshness_event(&never_registered, FreshnessEvent::ScanCompleted);
+    assert_eq!(get_freshness(&never_registered), None);
 
     INDEX_REGISTRY.lock().unwrap().remove("smb-fresh-test");
     clear_registry_and_pools();
@@ -320,6 +275,7 @@ fn freshness_transitions_through_the_registry() {
 /// flushed writer send, and the disconnect branch runs while `Running`.
 #[test]
 fn disconnect_keeps_instance_stale_user_cancel_resets_to_gray() {
+    let smb_disco_test = test_volume_id("smb-disco-test");
     let _guard = INDEX_REGISTRY_TEST_GUARD.lock().unwrap_or_else(|e| e.into_inner());
     clear_registry_and_pools();
     INDEX_REGISTRY.lock().unwrap().remove("smb-disco-test");
@@ -333,7 +289,7 @@ fn disconnect_keeps_instance_stale_user_cancel_resets_to_gray() {
     // Reserve, then drive to Fresh as if a scan just completed.
     assert!(
         try_reserve_initializing_phase(
-            &test_volume_id("smb-disco-test"),
+            &smb_disco_test,
             StartRequest::for_test(IndexVolumeKind::Smb),
             store,
             pool,
@@ -342,41 +298,38 @@ fn disconnect_keeps_instance_stale_user_cancel_resets_to_gray() {
         )
         .is_ok()
     );
-    apply_freshness_event(&test_volume_id("smb-disco-test"), FreshnessEvent::ScanStarted);
-    apply_freshness_event(&test_volume_id("smb-disco-test"), FreshnessEvent::ScanCompleted);
-    assert_eq!(get_freshness(&test_volume_id("smb-disco-test")), Some(Freshness::Fresh));
+    apply_freshness_event(&smb_disco_test, FreshnessEvent::ScanStarted);
+    apply_freshness_event(&smb_disco_test, FreshnessEvent::ScanCompleted);
+    assert_eq!(get_freshness(&smb_disco_test), Some(Freshness::Fresh));
 
     // A non-`Running` / absent volume's epoch bump must not panic.
-    bump_current_epoch_for(&test_volume_id("smb-disco-test")); // Initializing ⇒ no-op
+    bump_current_epoch_for(&smb_disco_test); // Initializing ⇒ no-op
     bump_current_epoch_for(&test_volume_id("never-registered")); // absent ⇒ no-op
 
     // DISCONNECT branch: keep the instance, mark Stale.
-    apply_freshness_event(&test_volume_id("smb-disco-test"), FreshnessEvent::WatcherDied);
+    apply_freshness_event(&smb_disco_test, FreshnessEvent::WatcherDied);
     assert_eq!(
-        get_freshness(&test_volume_id("smb-disco-test")),
+        get_freshness(&smb_disco_test),
         Some(Freshness::Stale),
         "a disconnect keeps the instance and marks it Stale (honest partial still served)"
     );
     assert!(
-        is_active(&test_volume_id("smb-disco-test")),
+        is_active(&smb_disco_test),
         "the disconnect branch must NOT remove the instance"
     );
     assert!(
-        get_read_pool_for(&test_volume_id("smb-disco-test")).is_some(),
+        get_read_pool_for(&smb_disco_test).is_some(),
         "the ReadPool stays installed so sizes are still served"
     );
 
     // USER CANCEL branch: reset to gray (instance gone).
-    reset_to_not_indexed(&test_volume_id("smb-disco-test"));
+    reset_to_not_indexed(&smb_disco_test);
     assert_eq!(
-        get_freshness(&test_volume_id("smb-disco-test")),
+        get_freshness(&smb_disco_test),
         None,
         "user cancel resets to gray (no instance ⇒ no freshness)"
     );
-    assert!(
-        !is_active(&test_volume_id("smb-disco-test")),
-        "reset_to_not_indexed removes the instance"
-    );
+    assert!(!is_active(&smb_disco_test), "reset_to_not_indexed removes the instance");
 
     clear_registry_and_pools();
 }
@@ -996,12 +949,12 @@ fn forgetting_a_share_leaves_none_of_its_databases_behind() {
 /// that has to open again proves the cached one was closed.
 #[test]
 fn stopping_a_share_retires_the_read_connections_cached_to_its_databases() {
-    let volume_id = test_volume_id(VOLUME_ID);
     use crate::importance::store::{ImportanceStore, importance_db_path};
     use crate::importance::{ImportanceIndex, SignalSet};
     use cmdr_fs::sqlite_util::open_count_for;
 
     const VOLUME_ID: &str = "smb-stop-retires-readers";
+    let volume_id = test_volume_id(VOLUME_ID);
     let _guard = INDEX_REGISTRY_TEST_GUARD.lock().unwrap_or_else(|e| e.into_inner());
     clear_registry_and_pools();
 
@@ -1114,6 +1067,8 @@ fn clearing_everything_reclaims_an_importance_database_whose_index_is_already_go
 ///   and `toggles::two_teardowns_and_a_start_in_one_window_end_with_a_rebuilt_index`.
 #[test]
 fn a_start_answers_every_phase_it_can_meet() {
+    let phase_table = test_volume_id("phase-table");
+    let phase_table_absent = test_volume_id("phase-table-absent");
     let dir = tempfile::tempdir().expect("temp dir");
     let mut nth = 0;
     // A registry holding one volume in `phase`, plus a reservation attempt against
@@ -1122,19 +1077,19 @@ fn a_start_answers_every_phase_it_can_meet() {
         nth += 1;
         let registry: Registry = std::sync::Mutex::new(HashMap::new());
         registry.lock_ignore_poison().insert(
-            test_volume_id("phase-table"),
+            phase_table.clone(),
             IndexInstance {
                 phase,
                 started_as: StartRequest::for_test(IndexVolumeKind::Local),
                 signals: VolumeSignals::new(fresh(None), NoopEventSink::shared()),
-                work: VolumeWork::for_test(&test_volume_id("phase-table")),
+                work: VolumeWork::for_test(&phase_table),
             },
         );
         let db_path = dir.path().join(format!("phase-table-{nth}.db"));
         let store = IndexStore::open(&db_path).expect("store");
         let refused = try_reserve_initializing_phase_on(
             &registry,
-            &test_volume_id("phase-table"),
+            &phase_table,
             StartRequest::for_test(IndexVolumeKind::Local),
             store,
             Arc::new(ReadPool::new(db_path.clone()).expect("pool")),
@@ -1147,8 +1102,8 @@ fn a_start_answers_every_phase_it_can_meet() {
             Some(IndexPhase::ShuttingDown { restart: Some(_), .. })
         );
         // The pool went into the process-wide table under a name no other test uses.
-        uninstall_read_pool(&test_volume_id("phase-table"));
-        uninstall_pending_sizes(&test_volume_id("phase-table"));
+        uninstall_read_pool(&phase_table);
+        uninstall_pending_sizes(&phase_table);
         (refused, recorded)
     };
 
@@ -1159,7 +1114,7 @@ fn a_start_answers_every_phase_it_can_meet() {
     assert!(
         try_reserve_initializing_phase_on(
             &absent,
-            &test_volume_id("phase-table-absent"),
+            &phase_table_absent,
             StartRequest::for_test(IndexVolumeKind::Local),
             IndexStore::open(&db_path).expect("store"),
             Arc::new(ReadPool::new(db_path.clone()).expect("pool")),
@@ -1169,8 +1124,8 @@ fn a_start_answers_every_phase_it_can_meet() {
         .is_ok(),
         "an absent key is the one shape a start may take",
     );
-    uninstall_read_pool(&test_volume_id("phase-table-absent"));
-    uninstall_pending_sizes(&test_volume_id("phase-table-absent"));
+    uninstall_read_pool(&phase_table_absent);
+    uninstall_pending_sizes(&phase_table_absent);
 
     // INITIALIZING: a start for this volume is already in flight and will land
     // `Running`. Refusing is idempotence, and there is nothing to record — the

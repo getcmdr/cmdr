@@ -672,22 +672,15 @@ mod tests {
         #[cfg(target_os = "linux")]
         let ext_root = "/media/StatusTestExt";
 
-        let ext_id = "volumes-status-test-ext";
+        let ext_id = test_volume_id("volumes-status-test-ext");
         let provider = FakeVolumeProvider::shared();
-        provider.register(
-            &test_volume_id(ext_id),
-            Arc::new(InMemoryVolume::new("Ext").with_root(ext_root)),
-        );
+        provider.register(&ext_id, Arc::new(InMemoryVolume::new("Ext").with_root(ext_root)));
 
         let _serialized = crate::indexing::handle::test_lock();
         let _installed = volumes::install_for_test(provider);
 
         let status = get_volume_index_status_for_path(&format!("{ext_root}/photos"));
-        assert_eq!(
-            status.volume_id,
-            test_volume_id(ext_id),
-            "status resolves to the drive's own index id"
-        );
+        assert_eq!(status.volume_id, ext_id, "status resolves to the drive's own index id");
         // No index is registered for the drive, so it's off — not `root`'s freshness.
         assert!(
             !status.enabled,
@@ -705,12 +698,10 @@ mod tests {
     #[cfg(target_os = "macos")]
     fn a_mount_inside_the_boot_tree_routes_to_its_own_volume() {
         let mount_root = "/Users/statustest/mnt/share";
+        let share = test_volume_id("path-users-statustest-mnt-share");
         let provider = FakeVolumeProvider::shared();
         provider
-            .register(
-                &test_volume_id("path-users-statustest-mnt-share"),
-                Arc::new(InMemoryVolume::new("share").with_root(mount_root)),
-            )
+            .register(&share, Arc::new(InMemoryVolume::new("share").with_root(mount_root)))
             .mount("/", volumes::MountIdentity::from_raw(1))
             .mount(mount_root, volumes::MountIdentity::from_raw(7));
 
@@ -719,11 +710,7 @@ mod tests {
 
         for path in [mount_root.to_string(), format!("{mount_root}/docs")] {
             let status = get_volume_index_status_for_path(&path);
-            assert_eq!(
-                status.volume_id,
-                test_volume_id("path-users-statustest-mnt-share"),
-                "{path}"
-            );
+            assert_eq!(status.volume_id, share, "{path}");
             assert!(!status.enabled, "nothing indexes the mount, and the status says so");
         }
         assert_eq!(
