@@ -247,7 +247,7 @@ struct RunTally {
     reversed: u64,
     skipped: u64,
     left_out: u64,
-    /// Rows whose write never happened ([`never_happened`](bookkeeping::never_happened)).
+    /// Rows whose write never happened (`bookkeeping.rs::never_happened`).
     never_happened: u64,
 }
 
