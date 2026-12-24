@@ -9,11 +9,9 @@ The durable, cross-volume journal of every file mutation, for undo and name sear
 `handle.rs` (`OperationLog`: journal slot, writer, the `recording.rs` gate; `OpJournal`; at open, the rollback
 reconcile, then `interrupted.rs` ends what a crash left running), `store/` (the DB, migrations), `writer.rs` (+
 `writer/prune.rs`), `capture.rs` (+ `capture/open_ops.rs`), `types.rs` (typed tokens), `query.rs`, `retention.rs`,
-`rollback.rs` (+ `gate.rs`, `inverse.rs`, `folder_sweep.rs`, `rotation.rs`, `names.rs`, `in_use.rs`, `wait_notice.rs`,
-`came_home.rs`, `last_try.rs`, `originals.rs`, `copy_links.rs`, `order.rs`, `skips.rs`, `runner.rs`,
-`self_collision.rs`, `tags.rs`, `attributes.rs`, `action_table.rs`, `target.rs`: the PLANNER, run by
-`crates/cmdr-operations/src/rollback.rs`), `tree.rs` (+ `tree/`: the item tree's axis, roles, per-folder summary,
-windowed view, selection), `tree_backfill.rs`; writer halves in `src/writer/`.
+`rollback.rs` (+ `rollback/`: the PLANNER, one file per question, run by `crates/cmdr-operations/src/rollback.rs`),
+`tree.rs` (+ `tree/`: the item tree's axis, roles, per-folder summary, windowed view, selection), `tree_backfill.rs`;
+writer halves in `src/writer/`.
 
 ## Must-knows
 
