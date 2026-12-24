@@ -449,6 +449,11 @@ stay pending). The watcher's recompute and the chip's handshake go through `repo
   (`GuardedRead::over`). The zeros stay in the mapping for as long as the handle lives, and reading them again moves no
   generation, so a watch started after the recovery would vouch for them. On Windows a whole pack is zeros then, 64 KiB
   at a time. An operation that discovers the repo itself starts its watch first (`GuardedRead::begin`).
+- **A copy out of the repo names the disconnect only when the pull lands DURING a read** (`VolumeGone`). Between two
+  files the next one finds no repo and answers `NotFound`, so the dialog says the file "no longer exists". The volume
+  engine carries no `TransferSides` for a snapshot, whose volume has no mount of its own to ask the mount table about,
+  so nothing corrects it, and the disconnect it does say names no drive. What was copied is whole either way. (Seen on
+  Windows 10 22H2, a virtual disk detached under a running copy, 2026-12-24.)
 - **No memo stores what a watch refused.** The status cache and the snapshot-dates memo are content- or mtime-keyed and
   would otherwise serve zeros for good, so both skip the insert when the walk under them tripped.
 - **`RepoCache` never hands out a handle from before a recovery** (`RepoHandle::may_hold_zeros`), and drops them all at
