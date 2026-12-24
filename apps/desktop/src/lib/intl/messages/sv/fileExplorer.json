@@ -60,7 +60,7 @@
     "sourceHash": "c357dc8",
     "sameAsSourceJustification": "Placeholder-only frame: two already-translated parts joined by a period and a space, which is this language’s own sentence break."
   },
-  "fileExplorer.pane.unlistedInArchive": "{count, plural, one {{countText} fil i det här arkivet visas inte i listan: det är inte säkert att visa namnet.} other {{countText} filer i det här arkivet visas inte i listan: det är inte säkert att visa namnen.}}",
+  "fileExplorer.pane.unlistedInArchive": "{count, plural, one {{countText} fil i det här arkivet visas inte i listan: namnet kan inte visas på ett säkert sätt.} other {{countText} filer i det här arkivet visas inte i listan: namnen kan inte visas på ett säkert sätt.}}",
   "@fileExplorer.pane.unlistedInArchive": {
     "sourceHash": "9136693"
   },

@@ -111,7 +111,7 @@
   "@transfer.lockedSkipped": {
     "sourceHash": "5b9d086"
   },
-  "transfer.unlistedInArchive": "{count, plural, one {{countText} fájl az archívumban maradt, mert a nevét nem biztonságos használni. Tartsd meg az archívumot, hogy ne veszítsd el.} other {{countText} fájl az archívumban maradt, mert a nevüket nem biztonságos használni. Tartsd meg az archívumot, hogy ne veszítsd el őket.}}",
+  "transfer.unlistedInArchive": "{count, plural, one {{countText} fájl az archívumban maradt, mert a nevét nem biztonságos használni. Tartsd meg az archívumot, hogy ne veszítsd el ezt a fájlt.} other {{countText} fájl az archívumban maradt, mert a nevüket nem biztonságos használni. Tartsd meg az archívumot, hogy ne veszítsd el őket.}}",
   "@transfer.unlistedInArchive": {
     "sourceHash": "b31c272"
   },

@@ -59,7 +59,7 @@
   "@fileExplorer.pane.locationHiddenItems": {
     "sourceHash": "c357dc8"
   },
-  "fileExplorer.pane.unlistedInArchive": "{count, plural, other {这个压缩文件里有 {countText} 个文件没有列出：它们的名称无法安全显示。}}",
+  "fileExplorer.pane.unlistedInArchive": "{count, plural, other {这个压缩文件里有 {countText} 个文件没有列出：无法安全显示文件名。}}",
   "@fileExplorer.pane.unlistedInArchive": {
     "sourceHash": "9136693"
   },
