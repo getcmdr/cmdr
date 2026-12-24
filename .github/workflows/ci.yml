@@ -348,11 +348,15 @@ jobs:
       #   push that happened to touch `src/` too.
       # - Each lane's steps live in its own `<lane>-lane.yml`, and only that lane's filter lists
       #   it, plus every composite action it uses, so a lane-file edit reruns that lane alone.
-      #   The three Rust lanes share their inputs through the `rust-inputs` anchor and add their
-      #   own lane file each.
+      #   The four Rust lanes share their inputs through the `rust-inputs` anchor and add their
+      #   own lane file and check-runner files each.
       # - `.mise.toml` (toolchain versions) and this workflow file are in every filter:
-      #   changing either can change any job's behavior, so everything reruns. Every lane that
-      #   installs mise also lists `.github/actions/install-mise/**` beside `.mise.toml`.
+      #   changing either can change any job's behavior. Name this file outright, never by a glob:
+      #   a lane's marker then hashes only the lane's own part of it, so an edit to another job
+      #   starts the lane and its marker skips it (`scripts/lane-markers/DETAILS.md`). `changes`
+      #   is every lane's part, and these filters with their comments are its text, so an edit here
+      #   reruns every lane. Every lane that installs mise also lists
+      #   `.github/actions/install-mise/**` beside `.mise.toml`.
       # - `pnpm-lock.yaml` is in every Node-based filter so lockfile-only bumps
       #   (pnpm dedupe, transitive updates) still run the affected apps' checks.
       # - The light lane's gated hygiene checks (`i18n`, `changelog`, `scorecard`) carry
@@ -375,7 +379,35 @@ jobs:
         with:
           predicate-quantifier: some-with-excludes
           filters: |
-            # What the three Rust lanes share; no job reads this output.
+            # The check runner's core, which decides how every check runs (`GlobalInputs` in
+            # `scripts/check/checks/inputs.go`); no job reads this output. Each lane that runs checks
+            # takes it, and adds the runner files its own checks and steps reach (`ci-coverage`
+            # rule 8 names a missing one).
+            check-runner: &check-runner
+              - 'scripts/check.sh'
+              - 'scripts/check/*.go'
+              - 'scripts/check/go.mod'
+              - 'scripts/check/go.sum'
+              - 'scripts/check/stack-lease/**'
+              - 'scripts/check/stacklease/**'
+              - 'scripts/check/filelock/**'
+              - 'scripts/check/cpubudget/**'
+              - 'scripts/check/checks/cache.go'
+              - 'scripts/check/checks/common.go'
+              - 'scripts/check/checks/procgroup_*.go'
+              - 'scripts/check/checks/fingerprint.go'
+              - 'scripts/check/checks/fixture-stacks.go'
+              - 'scripts/check/checks/inputs.go'
+              - 'scripts/check/checks/lane-cores.go'
+              - 'scripts/check/checks/nfs_ports.go'
+              - 'scripts/check/checks/registry.go'
+              - 'scripts/check/checks/runner-sources.go'
+              - 'scripts/check/checks/s3_ports.go'
+              - 'scripts/check/checks/sftp_ports.go'
+              - 'scripts/check/checks/smb_ports.go'
+              - 'scripts/check/checks/test-log.go'
+              - 'scripts/check/checks/webdav_ports.go'
+            # What the four Rust lanes share; no job reads this output.
             rust-inputs: &rust-inputs
               - 'apps/desktop/src-tauri/**'
               # Compiled in the macOS lane (`finder-extension-compile`).
@@ -433,8 +465,13 @@ jobs:
               - 'rustfmt.toml'
               # The check runner builds and runs every Rust check; its tests run in the light
               # lane's Go section.
-              - 'scripts/check.sh'
-              - 'scripts/check/**'
+              - *check-runner
+              - 'scripts/check/checks/allowlist.go'
+              - 'scripts/check/checks/cargo-workspace.go'
+              - 'scripts/check/checks/desktop-rust-module-cycles-graphs.go'
+              - 'scripts/check/checks/desktop-third-party-notices.go'
+              - 'scripts/check/checks/rust-test-scope.go'
+              - 'scripts/check/checks/tool-install.go'
               - '!scripts/check/**/*_test.go'
               - '.mise.toml'
               - '.github/actions/install-mise/**'
@@ -462,6 +499,58 @@ jobs:
               - 'fuzz/fuzz_targets/**'
               # The generated-sequences seeds, which `cmdr-operations`' replay reads.
               - 'fuzz/seeds/write_sequences/**'
+              # Every `desktop-rust-*` check's file, so a new one needs no line here, then the other
+              # runner files this lane's checks and steps reach.
+              - 'scripts/check/checks/desktop-rust-*.go'
+              - 'scripts/check/checks/analytics-settings-defaults.go'
+              - 'scripts/check/checks/app-path-native-crossing-allowlist.json'
+              - 'scripts/check/checks/app-path-std-bridge-allowlist.json'
+              - 'scripts/check/checks/contention-verdict.go'
+              - 'scripts/check/checks/copy-language-count.go'
+              - 'scripts/check/checks/corpus.go'
+              - 'scripts/check/checks/desktop-bindings-fresh.go'
+              - 'scripts/check/checks/desktop-ipc-unused.go'
+              - 'scripts/check/checks/desktop-macos-symbol-floor.go'
+              - 'scripts/check/checks/desktop-message-keys-unused.go'
+              - 'scripts/check/checks/desktop-prompt-lint.go'
+              - 'scripts/check/checks/desktop-security-advisories.go'
+              - 'scripts/check/checks/desktop-svelte-tests.go'
+              - 'scripts/check/checks/desktop-third-party-notices-*.go'
+              - 'scripts/check/checks/desktop-vite-build-target.go'
+              - 'scripts/check/checks/directives.go'
+              - 'scripts/check/checks/e2e-rust-image-pin.go'
+              - 'scripts/check/checks/file-length.go'
+              - 'scripts/check/checks/fixture-lane-coverage.go'
+              - 'scripts/check/checks/index-crate-isolation*.go'
+              - 'scripts/check/checks/jscpd-rust-allowlist.json'
+              - 'scripts/check/checks/jscpd.go'
+              - 'scripts/check/checks/literal-gate.go'
+              - 'scripts/check/checks/lock-poison-allowlist.json'
+              - 'scripts/check/checks/lock-poison.go'
+              - 'scripts/check/checks/macos-availability-selectors.json'
+              - 'scripts/check/checks/member-coverage-allowlist.json'
+              - 'scripts/check/checks/module-cycles-allowlist.json'
+              - 'scripts/check/checks/module-pairs-allowlist.json'
+              - 'scripts/check/checks/nextest-filter-coverage.go'
+              - 'scripts/check/checks/operations-local-disk-boundary.go'
+              - 'scripts/check/checks/os-test-gate-reason-allowlist.json'
+              - 'scripts/check/checks/platform-cfg-placement-allowlist.json'
+              - 'scripts/check/checks/property-mutants-fuzz.go'
+              - 'scripts/check/checks/rust-*.go'
+              - 'scripts/check/checks/temp-leftovers.go'
+              - 'scripts/check/checks/third-party-vendored.go'
+              - 'scripts/check/checks/third-party-vendored.json'
+              - 'scripts/check/checks/tmp-sweep*.go'
+              - 'scripts/check/checks/tools-module-boundary.go'
+              - 'scripts/check/checks/tsconfig-paths-mirror.go'
+              - 'scripts/check/checks/vuln-fix-age.go'
+              - 'scripts/check/checks/website-docker-install-context.go'
+              - 'scripts/check/checks/website-pnpm-bootstrap-in-step.go'
+              - 'scripts/check/checks/website-setting-links-fresh.go'
+              - 'scripts/check/checks/workspace-member-coverage.go'
+              - 'scripts/check/leave-out-app-targets.sh'
+              - 'scripts/check/targetprune/**'
+              - 'scripts/check/targetsweep/**'
               - '.github/workflows/rust-lane.yml'
               - '.github/actions/free-disk-if-small/**'
               - '.github/actions/pinned-rust-toolchain/**'
@@ -469,12 +558,42 @@ jobs:
               - '.github/actions/wasm-toolchain/**'
             rust-fixtures:
               - *rust-inputs
+              - 'scripts/check/checks/contention-verdict.go'
+              - 'scripts/check/checks/desktop-rust-integration-tests.go'
+              - 'scripts/check/checks/desktop-rust-provider-smoke.go'
+              - 'scripts/check/checks/desktop-rust-tests-linux.go'
+              - 'scripts/check/checks/desktop-rust-tests.go'
+              - 'scripts/check/checks/desktop-rust-webdav-nextcloud.go'
+              - 'scripts/check/checks/fixture-lane-coverage.go'
+              - 'scripts/check/checks/rust-test-*.go'
+              - 'scripts/check/leave-out-app-targets.sh'
               - '.github/workflows/rust-fixtures-lane.yml'
               - '.github/actions/free-disk-if-small/**'
               - '.github/actions/pinned-rust-toolchain/**'
               - '.github/actions/tauri-linux-deps/**'
             rust-macos:
               - *rust-inputs
+              - 'scripts/check/checks/contention-verdict.go'
+              - 'scripts/check/checks/desktop-bindings-fresh.go'
+              - 'scripts/check/checks/desktop-finder-extension-compile.go'
+              - 'scripts/check/checks/desktop-macos-framework-floor.go'
+              - 'scripts/check/checks/desktop-rust-clippy-json.go'
+              - 'scripts/check/checks/desktop-rust-clippy.go'
+              - 'scripts/check/checks/desktop-rust-macos-availability.go'
+              - 'scripts/check/checks/desktop-rust-module-cycles.go'
+              - 'scripts/check/checks/desktop-rust-provider-smoke.go'
+              - 'scripts/check/checks/desktop-rust-rustdoc-scope.go'
+              - 'scripts/check/checks/desktop-rust-rustdoc.go'
+              - 'scripts/check/checks/desktop-rust-tests-linux.go'
+              - 'scripts/check/checks/desktop-rust-tests.go'
+              - 'scripts/check/checks/desktop-rust-vendor-patch-applied.go'
+              - 'scripts/check/checks/desktop-security-advisories.go'
+              - 'scripts/check/checks/file-length.go'
+              - 'scripts/check/checks/macos-framework-versions.json'
+              - 'scripts/check/checks/module-cycles-allowlist.json'
+              - 'scripts/check/checks/rust-test-*.go'
+              - 'scripts/check/checks/temp-leftovers.go'
+              - 'scripts/check/checks/tmp-sweep*.go'
               - '.github/workflows/macos-lane.yml'
               # `bindings-fresh` formats its regen with the locked `oxfmt`.
               - 'pnpm-lock.yaml'
@@ -482,6 +601,10 @@ jobs:
               - '.github/actions/fseventsd-health/**'
             rust-windows:
               - *rust-inputs
+              - 'scripts/check/checks/desktop-rust-clippy-json.go'
+              - 'scripts/check/checks/desktop-rust-clippy.go'
+              - 'scripts/check/checks/desktop-rust-windows-breaks.go'
+              - 'scripts/check/leave-out-app-targets.sh'
               - '.github/workflows/windows-lane.yml'
               - '.github/actions/windows-rust-setup/**'
               # The `tests` job's ratchet and its known-failures list: a list edit alone must
@@ -543,8 +666,41 @@ jobs:
               - 'apps/desktop/tsconfig.lint-svelte.json'
               - 'apps/desktop/tsconfig.svelte-check.json'
               - 'pnpm-lock.yaml'
-              - 'scripts/check.sh'
-              - 'scripts/check/**'
+              # The check runner: its core, every `desktop-svelte-*` check's file, and the other
+              # runner files this lane's checks reach.
+              - *check-runner
+              - 'scripts/check/checks/desktop-svelte-*.go'
+              - 'scripts/check/checks/a11y-coverage-allowlist.json'
+              - 'scripts/check/checks/a11y-test-imports.go'
+              - 'scripts/check/checks/allowlist.go'
+              - 'scripts/check/checks/corpus.go'
+              - 'scripts/check/checks/desktop-i18n-catalogs.go'
+              - 'scripts/check/checks/desktop-i18n-source.go'
+              - 'scripts/check/checks/desktop-ipc-unused-allowlist.json'
+              - 'scripts/check/checks/desktop-ipc-unused.go'
+              - 'scripts/check/checks/desktop-message-key-naming.go'
+              - 'scripts/check/checks/desktop-message-keys-fresh.go'
+              - 'scripts/check/checks/desktop-message-screenshots-fresh.go'
+              - 'scripts/check/checks/desktop-native-strings-fresh.go'
+              - 'scripts/check/checks/desktop-security-advisories.go'
+              - 'scripts/check/checks/desktop-shipped-locales-fresh.go'
+              - 'scripts/check/checks/desktop-vite-build-target.go'
+              - 'scripts/check/checks/directives.go'
+              - 'scripts/check/checks/docs-reachable.go'
+              - 'scripts/check/checks/e2e-stale-selector-parse.go'
+              - 'scripts/check/checks/eslint-passes.go'
+              - 'scripts/check/checks/file-length.go'
+              - 'scripts/check/checks/jscpd-frontend-allowlist.json'
+              - 'scripts/check/checks/jscpd.go'
+              - 'scripts/check/checks/literal-gate.go'
+              - 'scripts/check/checks/rust-test-diagnostics.go'
+              - 'scripts/check/checks/svelte-style-rules.go'
+              - 'scripts/check/checks/temp-leftovers.go'
+              - 'scripts/check/checks/tmp-sweep*.go'
+              - 'scripts/check/checks/tracked-files.go'
+              - 'scripts/check/checks/ui-primitive-coverage-allowlist.json'
+              - 'scripts/check/checks/vitest-*.go'
+              - 'scripts/check/checks/workspace-member-coverage.go'
               - '!scripts/check/**/*_test.go'
               - '.mise.toml'
               - '.github/actions/install-mise/**'
@@ -577,6 +733,12 @@ jobs:
             # Gates the Linux E2E lane.
             desktop:
               - *desktop-inputs
+              # `e2e-linux.sh` takes its fixture leases with this tool.
+              - 'scripts/check/go.mod'
+              - 'scripts/check/go.sum'
+              - 'scripts/check/stack-lease/**'
+              - 'scripts/check/stacklease/**'
+              - 'scripts/check/filelock/**'
               - '.github/workflows/e2e-linux-lane.yml'
             # Gates the Windows E2E smoke lane.
             desktop-windows:
@@ -617,8 +779,12 @@ jobs:
               # `PUBLIC_DOWNLOAD_OSES`, the OSes the download buttons offer, so turning one on redeploys the
               # site (`apps/website/src/lib/download-platforms.ts`).
               - 'apps/api-server/wrangler.toml'
-              - 'scripts/check.sh'
-              - 'scripts/check/**'
+              # The check runner: its core, every `website-*` check's file, and the other runner files
+              # this lane's checks reach.
+              - *check-runner
+              - 'scripts/check/checks/website-*.go'
+              - 'scripts/check/checks/bundle-size-baseline.go'
+              - 'scripts/check/checks/eslint-passes.go'
               - '!scripts/check/**/*_test.go'
               - '!**/CLAUDE.md'
               - '!**/DETAILS.md'
