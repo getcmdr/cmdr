@@ -18,7 +18,7 @@ cache lookup.
   inputs: the files its filters match at the commit, its part of `ci.yml` (own job, `changes`, `CI OK`, top-level keys),
   every local `uses:` it reaches (jobs it `needs` included), and `alwaysInputs`. Over-inclusion costs a rerun;
   under-inclusion is the one way to report green for untested code, so in doubt a file stays in.
-- **A lane's filter names the check-runner files it reads**; `ci-coverage` rule 8 and
+- **A lane's filter covers the check-runner files it reads**; `ci-coverage` rule 8 and
   `TestLaneMarkersHashEverythingTheirLanesRead` hold it to them.
 - **A filter naming `ci.yml` outright gets the lane's part; one covering it with a glob gets the whole file.**
 - **Only `pull_request` runs skip on markers**, from `main`'s scope, any same-repo human PR's, or a tagged release

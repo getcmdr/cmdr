@@ -65,10 +65,14 @@ Rules the filter block follows (comments in `ci.yml` restate these next to the f
 - **`.mise.toml` and `.github/workflows/ci.yml` are in every filter**: a toolchain bump can change any job's behavior,
   so everything reruns. A `ci.yml` edit can too, so it starts every lane, and each lane's marker then skips it unless
   the edit reaches that lane's own part of the file (§ Lane markers).
-- **Each lane's filter carries the files of the check runner its checks and steps read**: the runner's core
-  (`GlobalInputs`), what its checks' `Run` reaches, and what its steps call the runner for. `ci-coverage` rule 8 names a
-  file a filter misses. The runner's `_test.go` files stay out: they change no lane's behavior and run in the light
-  lane's Go section.
+- **The `svelte` and `website` filters carry only the files of the check runner their lanes read**: the runner's core
+  (`GlobalInputs`), what their checks' `Run` reaches, and what their steps call the runner for. So tuning a Rust check
+  doesn't rerun them. `ci-coverage` rule 8 names a file a filter misses.
+- **The Rust lanes' filters carry the whole runner** (`scripts/check/**`). Lists for them saved 19 of 2,898 lane runs
+  and 35 of 7,072 minutes of waiting over 408 PR runs (replayed from 2026-12-13 to 12-24), for about 90 lines that seven
+  commits in that time would have had to extend, each edit rerunning every lane.
+- **The runner's `_test.go` files stay out of all of them**: they change no lane's behavior and run in the light lane's
+  Go section.
 - **`pnpm-lock.yaml` is in every Node-based filter** so lockfile-only bumps (`pnpm dedupe`, transitive updates) still
   run the affected apps' checks.
 - **A filter that gates one light-lane check carries that check's whole fingerprint** (`termbase`, `changelog`,
