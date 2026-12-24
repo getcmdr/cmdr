@@ -46,7 +46,7 @@ listing pending sweeps and their groups, with per-group approve and reject and p
 - **The badge is its own module, seeded once AND subscribed, never polled.** ❌ Don't drop the seed: suggestions never
   expire.
 - **A refused approval gives the group back with its reason under it.** ❌ Never word an engine refusal with new copy.
-- **A server card takes no input and pages nothing.** ❌ No field that types, least of all a password; no `GroupReview`
-  window (`ensureOpWindow` skips it). Its refusals read through the servers sheet's own sentences.
+- **A server card takes one typed input: a reason for a no**. ❌ No other field, no password. The AI or a stranger's
+  server wrote the card: ❌ nothing from it fills that field. It pages nothing.
 
 Flows and decisions: `DETAILS.md`.

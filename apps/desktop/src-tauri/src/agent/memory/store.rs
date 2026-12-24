@@ -16,23 +16,25 @@ const LOG_TARGET: &str = "agent::memory";
 /// rides in the cached prefix of every turn, the rail's included.
 pub const HUB_FILE: &str = "AGENTS.md";
 
-/// The most the whole memory folder may hold, across every `.md` in it.
+/// The most the whole memory folder may hold, across every `.md` in it: what the model may write
+/// plus the decision ring's reserve. Added up rather than split, so a bigger ring never takes
+/// room from notes already on disk, which would leave no room for the ring itself.
 ///
 /// ⚠️ **This cap protects DISK, and it is not the one that protects the prompt.** A turn feeds
 /// a slice sized as a share of the resolved prompt budget (`chat::budget::memory_slice_bytes`),
 /// which is a different number for a different reason. Conflating them is how a byte cap ends
 /// up sized for a 16k window and starving a 60k one, or the other way round.
-pub const MEMORY_DIR_MAX_BYTES: u64 = 64 * 1024;
+pub const MEMORY_DIR_MAX_BYTES: u64 = MEMORY_MODEL_MAX_BYTES + super::outcomes::OUTCOMES_MAX_BYTES as u64;
 
-/// What the two TOOLS may claim of [`MEMORY_DIR_MAX_BYTES`]: whatever the decision ring
-/// reserves is held back from them.
+/// What the two TOOLS may claim of [`MEMORY_DIR_MAX_BYTES`]: the decision ring's reserve is on
+/// top, and never theirs.
 ///
 /// ⚠️ **A reserve, not just a second cap.** `outcomes.md` is written mechanically, once per
 /// decided proposal, with no model turn to hand a [`MemoryRefusal::DirectoryFull`] to
 /// (`outcomes.rs`). If the model's own notes could fill the folder, the first thing to stop
 /// working would be the channel that teaches it what the user actually wants — silently, and
 /// worst for the user who uses the agent most.
-pub const MEMORY_MODEL_MAX_BYTES: u64 = MEMORY_DIR_MAX_BYTES - super::outcomes::OUTCOMES_MAX_BYTES as u64;
+pub const MEMORY_MODEL_MAX_BYTES: u64 = 60 * 1024;
 
 /// How much of a turn's memory slice the decision ring may claim, as a divisor. The rest is the
 /// hub's: what the agent worked out about the person outranks the raw log of what they clicked.

@@ -208,8 +208,8 @@ const MEMORY_BUDGET_PERCENT: usize = 10;
 /// than tokens because the reader is slicing a file (`agent::memory`), and it says in the
 /// prompt when it had to cut.
 ///
-/// No cap of its own on a large window: from a budget of about 175,000 up, the slice exceeds
-/// `memory::MEMORY_DIR_MAX_BYTES` (64 KB, about 16,000 tokens), so the disk cap is what binds
+/// No cap of its own on a large window: from a budget of about 185,000 up, the slice exceeds
+/// `memory::MEMORY_DIR_MAX_BYTES` (68 KB, about 17,000 tokens), so the disk cap is what binds
 /// and the whole folder rides along: a small share of such a window, cached after the turn
 /// that carries it.
 ///

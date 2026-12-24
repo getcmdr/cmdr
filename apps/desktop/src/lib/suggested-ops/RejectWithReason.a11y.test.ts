@@ -19,10 +19,10 @@ beforeEach(() => {
 })
 
 /** Mounts the button and opens its field, answering the field. */
-async function openField(): Promise<{ field: HTMLTextAreaElement; component: ReturnType<typeof mount> }> {
+async function openField(server = false): Promise<{ field: HTMLTextAreaElement; component: ReturnType<typeof mount> }> {
   const target = document.createElement('div')
   document.body.appendChild(target)
-  const component = mount(RejectWithReason, { target, props: { groupId: 7, disabled: false } })
+  const component = mount(RejectWithReason, { target, props: { groupId: 7, server, disabled: false } })
   flushSync()
   const button = target.querySelector<HTMLButtonElement>('button[aria-expanded]')
   if (!button) throw new Error('no Reject with reason button')
@@ -95,6 +95,18 @@ describe('Reject with reason', () => {
     expect(rejectGroup).not.toHaveBeenCalled()
     expect(document.querySelector('.ui-popover')).toBeNull()
     void unmount(component)
+  })
+
+  it('shows its sample reason on files only, since the sample is about files', async () => {
+    const files = await openField()
+    expect(files.field.placeholder).not.toBe('')
+    void unmount(files.component)
+    document.body.innerHTML = ''
+
+    const server = await openField(true)
+    expect(server.field.placeholder).toBe('')
+    await expectNoA11yViolations(document.body)
+    void unmount(server.component)
   })
 
   it('has no a11y violations while open', async () => {

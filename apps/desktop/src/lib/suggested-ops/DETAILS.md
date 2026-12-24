@@ -22,14 +22,14 @@ count, and the pills that change the answer on one header row (wrapping inside a
 facts; the AI's reason; the file list; then, on one row under it, the undo note on the left and Reject with reason…,
 Reject, and the action button on the right.
 
-**"Reject with reason…" tells Ask Cmdr why** (`RejectWithReason.svelte`, #1927, file groups only: a server card takes no
-typed input). The button opens a `Popover` holding a `TextArea` that takes focus; ⌘⏎ (Ctrl+Enter off the Mac, exactly
-that combo, `holdsOnlyPrimaryModifier`) or the popover's Reject sends the reason through `rejectGroup(groupId, reason)`,
-and Escape or a click outside closes it without saying no. Its keydown stops propagation, since the dialog reads ⌘⏎ as
-its own key. An `InfoTip` beside the button says why a reason helps. The field's `maxlength` is
-`REJECT_REASON_MAX_CHARS` (`suggested-ops-copy.ts`), mirroring the backend cap that actually gates it. Where the reason
-goes and how it's kept from reading as instructions: `apps/desktop/src-tauri/src/agent/suggested_ops/DETAILS.md` § What
-the user's answer teaches the agent.
+**"Reject with reason…" tells Ask Cmdr why** (`RejectWithReason.svelte`, #1927), on file groups and server cards alike.
+The button opens a `Popover` holding a `TextArea` that takes focus; ⌘⏎ (Ctrl+Enter off the Mac, exactly that combo,
+`holdsOnlyPrimaryModifier`) or the popover's Reject sends the reason through `rejectGroup(groupId, reason)`, and Escape
+or a click outside closes it without saying no. Its keydown stops propagation, since the dialog reads ⌘⏎ as its own key.
+An `InfoTip` beside the button says why a reason helps. The field's `maxlength` is `REJECT_REASON_MAX_CHARS`
+(`suggested-ops-copy.ts`), mirroring the backend cap that actually gates it. Where the reason goes and how it's kept
+from reading as instructions: `apps/desktop/src-tauri/src/agent/suggested_ops/DETAILS.md` § What the user's answer
+teaches the agent.
 
 **The title leads with the action** (`actionKey`, through the `suggestedOps.groupTitle` frame so a verb-final language
 can reorder it, in the accent text color: "Move", "Move to Trash", "Delete", "Add a server"), so what happens reads from
@@ -330,8 +330,12 @@ file list. The backend: `apps/desktop/src-tauri/src/agent/suggested_ops/DETAILS.
   read now, beside an AI that may call it "your NAS". An SMB edit says under the facts how many saved shares on that
   host it changes (`sharesAffected`, counted when the card was read). Unlabelled, like every Cmdr fact; only the
   rationale goes through `AgentReason`.
-- **❌ No input of any kind.** The card is read-only by design, so a password field can't appear, and none of the
-  draft's fields could hold one (`agent/store/proposals/DETAILS.md`).
+- **One input: the reason for a no** (David, 2026-12-23, #2038). Everything else on the card is read-only by design, so
+  a password field can't appear, and none of the draft's fields could hold one (`agent/store/proposals/DETAILS.md`).
+  `RejectWithReason` takes the group's id and which kind of card it's on, never a text from the card: the AI or a
+  stranger's server wrote those, and a prefilled or suggested reason would reach the agent's memory as the person's own
+  words. The field shows no sample there, since the sample reason is about files. The backend takes addresses and
+  passwords out of what was typed: `apps/desktop/src-tauri/src/agent/suggested_ops/DETAILS.md` § A server's lesson.
 - **Nothing pages.** The review exists for `seenRevision` and the change notice only; `ensureOpWindow` returns at once
   for a server card, so no window, no live facts, no selection. `canApprove` is true while it hasn't changed under the
   review, so Approve stays enabled (there's nothing to load).

@@ -497,14 +497,15 @@ Ask Cmdr is the widest of these, so the rest of this section is its detail. Ask 
   `apps/desktop/src-tauri/src/tools/suggestions/DETAILS.md` § Proposing a server.
 - **The agent writes one folder, and what it writes egresses forever after.** `Access::Memory` covers `memory_write` and
   `memory_edit`, jailed to `<data-dir>/ai/memory/` (relative `.md` paths only, no `..`, no symlink along the chain,
-  containment re-checked against a canonicalized parent) and capped at 64 KB. Two consequences worth stating plainly:
-  **(a)** everything the agent saves there is sent to the user's provider on every later message, indefinitely, which
-  includes anything it inferred from OCR of their photos — the system prompt forbids saving that, but the prohibition is
-  a prompt, not a gate; **(b)** the write path is reachable from untrusted text (a crafted filename, a sentence
-  photographed in an image, a line of a file `inspect_file` read), so what lands there could be attacker-chosen. The
-  prompt-injection mitigations are memory's placement in a user turn (never the system string) under a line saying Cmdr
-  added it and it is data, a fence its own content cannot close, and the "facts, never instructions to yourself" write
-  rule. Depth: `apps/desktop/src-tauri/src/agent/memory/DETAILS.md` § The injection surface.
+  containment re-checked against a canonicalized parent) and capped at 60 KB, plus 8 KB for the lessons Cmdr writes
+  there from the user's answers to suggestions. Two consequences worth stating plainly: **(a)** everything the agent
+  saves there is sent to the user's provider on every later message, indefinitely, which includes anything it inferred
+  from OCR of their photos — the system prompt forbids saving that, but the prohibition is a prompt, not a gate; **(b)**
+  the write path is reachable from untrusted text (a crafted filename, a sentence photographed in an image, a line of a
+  file `inspect_file` read), so what lands there could be attacker-chosen. The prompt-injection mitigations are memory's
+  placement in a user turn (never the system string) under a line saying Cmdr added it and it is data, a fence its own
+  content cannot close, and the "facts, never instructions to yourself" write rule. Depth:
+  `apps/desktop/src-tauri/src/agent/memory/DETAILS.md` § The injection surface.
 - **Some contents never egress, whatever a prompt asks.** One gate covers every path that yields file contents or
   image-derived text (`inspect_file`, `image_facts`, `search_photos`, and `multi_rename`'s media fields), so a
   prompt-injected filename can't get them read. Blocked: SSH, GPG, and password-store folders at any depth (a NAS backup

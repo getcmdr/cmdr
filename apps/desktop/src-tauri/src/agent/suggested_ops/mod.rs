@@ -43,8 +43,8 @@ use super::outcomes::{self, RejectSource};
 use super::store::AgentStoreError;
 use super::store::proposals::{
     ClaimOutcome, ClaimedGroup, GroupIntent, NewGroup, NewOp, NewSweep, OpSnapshot, RejectOutcome, ReproposeOutcome,
-    Retirement, claim_group_for_execution, count_ops, create_group, create_sweep, get_group, release_claim,
-    repropose_group, retire_handled_elsewhere,
+    Retirement, claim_group_for_execution, count_ops, create_group, create_sweep, get_group, read_server_proposal,
+    release_claim, repropose_group, retire_handled_elsewhere,
 };
 
 /// A sweep as created: its id and the ids of the groups inside it, in order.
@@ -188,6 +188,10 @@ pub fn reject(
     memory: Option<&MemoryStore>,
 ) -> Result<RejectOutcome, AgentStoreError> {
     let before = get_group(conn, group_id)?;
+    let source = match &before {
+        Some(group) if group.verb.is_server() => without_server_secrets(conn, group_id, source),
+        _ => source,
+    };
     let outcome = super::store::proposals::reject_group(conn, group_id, now, source.reason())?;
     if let (RejectOutcome::Rejected, Some(group)) = (&outcome, before) {
         let op_count = count_ops(conn, group_id, Some(crate::agent::types::OpStatus::Pending))?;
@@ -197,6 +201,21 @@ pub fn reject(
         changed::announce(conn, SuggestionChange::Rejected, Some(group_id));
     }
     Ok(outcome)
+}
+
+/// A server card's rejection, its reason cleaned of addresses and passwords before it's stored.
+/// A draft that won't read costs only the card's own address, never the cleaning.
+fn without_server_secrets(conn: &Connection, group_id: i64, source: RejectSource) -> RejectSource {
+    let RejectSource::Review { reason: Some(reason) } = source else {
+        return source;
+    };
+    let draft = read_server_proposal(conn, group_id)
+        .ok()
+        .flatten()
+        .map(|proposal| proposal.draft);
+    RejectSource::Review {
+        reason: reason.without_private_parts(draft.as_ref()),
+    }
 }
 
 /// Resolve a selector into the ops a group will freeze, and the text that names the pattern.

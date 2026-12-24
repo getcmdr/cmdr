@@ -395,7 +395,10 @@ fn forgetting_an_empty_folder_reports_nothing_and_succeeds() {
 #[test]
 fn forgetting_takes_the_decision_log_with_it() {
     let (_dir, store) = store();
-    store.record_outcome("2026-08-23 rejected: move 12 files under /Users/x/Downloads");
+    store.record_outcome(
+        "2026-08-23 rejected: move 12 files under /Users/x/Downloads",
+        LessonWeight::Plain,
+    );
 
     store.forget_all().expect("forget");
 
@@ -418,7 +421,10 @@ fn a_full_memory_folder_still_takes_a_decision() {
         "the model has no room left"
     );
 
-    store.record_outcome("2026-08-23 rejected: move 12 files under /Users/x/Downloads");
+    store.record_outcome(
+        "2026-08-23 rejected: move 12 files under /Users/x/Downloads",
+        LessonWeight::Plain,
+    );
 
     let log = std::fs::read_to_string(store.root().join(OUTCOMES_FILE)).expect("the ring landed anyway");
     assert!(log.contains("rejected: move 12 files"));
@@ -432,7 +438,10 @@ fn the_first_decision_lands_before_the_folder_exists() {
     let dir = tempfile::tempdir().expect("temp dir");
     let store = MemoryStore::new(dir.path().join("ai").join("memory"));
 
-    store.record_outcome("2026-08-23 turned down: trash 12 item(s) under /Users/x/Downloads");
+    store.record_outcome(
+        "2026-08-23 turned down: trash 12 item(s) under /Users/x/Downloads",
+        LessonWeight::Plain,
+    );
 
     let log = std::fs::read_to_string(store.root().join(OUTCOMES_FILE)).expect("the ring");
     assert!(log.contains("turned down: trash"));
@@ -455,7 +464,10 @@ fn the_decision_ring_stays_inside_its_reserve() {
         .collect();
     std::fs::write(store.root().join(OUTCOMES_FILE), backlog).expect("seed the ring");
 
-    store.record_outcome("2026-08-23 approved: trash 299 files under /Users/x/Downloads");
+    store.record_outcome(
+        "2026-08-23 approved: trash 299 files under /Users/x/Downloads",
+        LessonWeight::Plain,
+    );
 
     let log = std::fs::read_to_string(store.root().join(OUTCOMES_FILE)).expect("the ring");
     assert!(log.len() <= OUTCOMES_MAX_BYTES, "the ring reached {} bytes", log.len());
@@ -469,7 +481,10 @@ fn the_decision_ring_stays_inside_its_reserve() {
 fn a_turn_carries_the_hub_and_the_decisions_together() {
     let (_dir, store) = store();
     store.write(HUB_FILE, "Prefers ISO dates.").expect("the hub");
-    store.record_outcome("2026-08-23 rejected: move 12 files under /Users/x/Downloads");
+    store.record_outcome(
+        "2026-08-23 rejected: move 12 files under /Users/x/Downloads",
+        LessonWeight::Plain,
+    );
 
     let carried = carried(&store, 4_096).expect("something to carry");
 
@@ -483,7 +498,10 @@ fn a_turn_carries_the_hub_and_the_decisions_together() {
 fn a_turn_carries_one_entry_per_file_hub_first() {
     let (_dir, store) = store();
     store.write(HUB_FILE, "Prefers ISO dates.").expect("the hub");
-    store.record_outcome("2026-08-23 rejected: move 12 files under /Users/x/Downloads");
+    store.record_outcome(
+        "2026-08-23 rejected: move 12 files under /Users/x/Downloads",
+        LessonWeight::Plain,
+    );
 
     let files: Vec<String> = store.read_for_prompt(4_096).into_iter().map(|note| note.file).collect();
 
