@@ -1,0 +1,484 @@
+//! Runs a [`Program`] end to end on the real disk: a scratch folder and an
+//! engine of its own, then each step through the same managed start a click
+//! reaches, waited on until it settles, and judged by the step oracle against
+//! what the disk held before and after it. Why each choice: `DETAILS.md`.
+
+use std::sync::{Arc, Mutex, Weak};
+use std::time::Duration;
+
+use cmdr_fs::app_path::AppPathBuf;
+use cmdr_fs::ignore_poison::IgnorePoison;
+use cmdr_fs::volume::DEFAULT_VOLUME_ID;
+use cmdr_fs::volume::host::VolumeHost;
+use cmdr_operation_log::types::{Initiator, OperationId};
+
+use super::super::judge::Terminal;
+use super::super::picks::pick_from;
+use super::super::run::{alone_with_ordered_names, canonical};
+use super::super::sink::{EventLog, StepSink};
+use super::fence::{Fence, assert_links_stay_inside};
+use super::program::{Cancel, Program, Step, StepKind};
+use super::world::{DISK, Disk};
+use crate::Operations;
+use crate::conflict_slot::ArmedConflict;
+use crate::host::testing::{FakeVolumes, PaneOrderListings, RecordingEngineEvents};
+use crate::host::{OperationEventSink, SinkDecorator};
+use crate::testing::TestOperationLog;
+use crate::transfer::volume::messages::NEVER_SETTLED;
+use crate::transfer::volume::{
+    Leniency, ProgramWatch, Snapshot, StepAct, Transfer, UndoTransferAct, assert_step_was_safe,
+};
+use crate::types::{
+    VolumeCopyConfig, WriteOperationError, WriteOperationStartResult, WriteProgressEvent, WriteSourceItemDoneEvent,
+};
+
+/// How often a settle wait looks whether the operation is still there at all.
+const LOOK: Duration = Duration::from_millis(20);
+
+/// How long a transfer may run before it counts as stuck. Far past any real
+/// step (nextest's own cap comes first in the suite), so a slow machine never meets it.
+const STUCK: Duration = Duration::from_secs(60);
+
+/// What one program did.
+#[derive(Debug)]
+pub(super) struct Ran {
+    pub(super) steps: Vec<StepRecord>,
+    /// Every moment, every event, and what the disk held at the end, with the scratch folder's
+    /// own path and every id replaced: two runs of one program read the same.
+    pub(super) transcript: Vec<String>,
+}
+
+/// One step, as it ran.
+#[derive(Debug)]
+pub(super) struct StepRecord {
+    /// Its operands, as they resolved against the disk before it.
+    pub(super) resolved: String,
+    pub(super) outcome: StepOutcome,
+    /// Whether its cancel fired (`false` when it drew none, or `k` was past its last moment).
+    pub(super) cancelled: bool,
+}
+
+/// How a step ended.
+#[derive(Debug, PartialEq, Eq)]
+pub(super) enum StepOutcome {
+    /// `write-complete`.
+    Completed,
+    /// `write-cancelled`.
+    Cancelled,
+    /// `write-error`, or a start that refused.
+    Failed,
+    /// Nothing to act on.
+    NothingToDo,
+    Touched,
+    /// An undo ran and put back `restored` items, leaving `skipped`.
+    Undone {
+        restored: u64,
+        skipped: u64,
+    },
+    /// The log refused the undo (the transfer replaced something, or was undone already).
+    UndoRefused,
+}
+
+/// Every moment a transfer can be stopped at, counted: each write it announces
+/// (right before the write) and each progress tick, prompt, and finished item
+/// it reports. The engine calls in on its own thread, so a cancel at the `k`th
+/// lands at the same point every run.
+// DEFAULT-OK: no moment has passed and none is armed before the first step.
+#[derive(Default)]
+pub(super) struct Moments {
+    state: Mutex<Count>,
+}
+
+// DEFAULT-OK: as `Moments`.
+#[derive(Default)]
+struct Count {
+    /// Every moment so far, for the transcript.
+    seen: Vec<String>,
+    /// The engine, the cancel, and how many moments are left before it.
+    armed: Option<(Weak<crate::Inner>, bool, usize)>,
+    fired: bool,
+}
+
+impl Moments {
+    /// Arms the step's cancel, or none.
+    fn arm(&self, engine: &Operations, cancel: Cancel) {
+        let mut count = self.state.lock_ignore_poison();
+        let armed = |k: u8, rollback| Some((Arc::downgrade(&engine.inner), rollback, usize::from(k)));
+        count.fired = false;
+        count.armed = match cancel {
+            Cancel::Never => None,
+            Cancel::Keep(k) => armed(k, false),
+            Cancel::RollBack(k) => armed(k, true),
+        };
+    }
+
+    /// Disarms, answering whether the cancel fired.
+    fn disarm(&self) -> bool {
+        let mut count = self.state.lock_ignore_poison();
+        count.armed = None;
+        count.fired
+    }
+
+    /// One moment passed: the armed cancel goes out at its count. Answers whether this was it.
+    pub(super) fn pass(&self, what: &str) -> bool {
+        let due = {
+            let mut count = self.state.lock_ignore_poison();
+            count.seen.push(what.to_owned());
+            match &mut count.armed {
+                Some((_, _, left)) if *left > 0 => {
+                    *left -= 1;
+                    None
+                }
+                _ => count.armed.take(),
+            }
+        };
+        let Some((engine, rollback, _)) = due else { return false };
+        // Outside the lock: a cancel wakes the engine, which may call in here again.
+        if let Some(engine) = engine.upgrade().map(|inner| Operations { inner }) {
+            for id in engine.live_operation_ids() {
+                engine.cancel_write_operation(&id, rollback);
+            }
+        }
+        self.state.lock_ignore_poison().fired = true;
+        true
+    }
+}
+
+/// The shared sink, with each event a moment first. A cancel at a prompt goes
+/// out instead of an answer, as a person's click on Cancel does.
+struct LocalSink {
+    inner: Arc<StepSink>,
+    moments: Arc<Moments>,
+}
+
+impl SinkDecorator for LocalSink {
+    fn inner(&self) -> &dyn OperationEventSink {
+        &*self.inner
+    }
+    fn emit_progress(&self, event: WriteProgressEvent) {
+        self.moments.pass("progress");
+        self.inner.emit_progress(event);
+    }
+    fn emit_conflict(&self, event: ArmedConflict) {
+        if !self.moments.pass("prompt") {
+            self.inner.emit_conflict(event);
+        }
+    }
+    fn emit_source_item_done(&self, event: WriteSourceItemDoneEvent) {
+        self.moments.pass("item done");
+        self.inner.emit_source_item_done(event);
+    }
+}
+
+/// Runs `program` in a scratch folder of its own, judging every step. Panics
+/// on a finding, with the clause it breaks first.
+pub(super) fn run_program(program: &Program) -> Ran {
+    // One program at a time in a process, minting its scratch names in order:
+    // two temps of one name then list the same way every run.
+    let _alone = alone_with_ordered_names();
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .expect("a runtime");
+    runtime.block_on(run(program))
+}
+
+/// A transfer the program ran: what an undo step can pick.
+struct Transferred {
+    id: OperationId,
+    asked: Transfer,
+    before: Snapshot,
+    after: Snapshot,
+    /// Its step's index.
+    at: usize,
+}
+
+/// What a step reaches while it runs.
+struct Rig {
+    // Declared before the disk, so the engine is gone before the scratch folder is.
+    engine: Operations,
+    journal: TestOperationLog,
+    disk: Disk,
+    log: Arc<EventLog>,
+    moments: Arc<Moments>,
+}
+
+async fn run(program: &Program) -> Ran {
+    let disk = Disk::build(&program.world);
+    let moments = Arc::new(Moments::default());
+    let fence = Arc::new(Fence::around(disk.root(), Arc::clone(&moments)));
+    let journal = TestOperationLog::opened("local-sequences");
+    let host = VolumeHost::builder()
+        .runtime(tokio::runtime::Handle::current())
+        .listings(Arc::new(PaneOrderListings::new()))
+        .build();
+    let volumes = Arc::new(FakeVolumes::default());
+    // ❗ Rooted at the scratch folder, ❌ never `register_local_root`'s `/`: an
+    // undo acts through this volume, which refuses every path above its root.
+    volumes.register(
+        DEFAULT_VOLUME_ID,
+        Arc::new(cmdr_local::LocalVolume::local_folder(DISK, disk.root(), host.clone())),
+    );
+    let engine = Operations::builder(volumes, Arc::new(RecordingEngineEvents::default()))
+        .own_writes(Arc::clone(&fence) as Arc<dyn crate::host::OwnWrites>)
+        .volume_host(host)
+        .operation_log(journal.log().clone())
+        .build();
+    let rig = Rig {
+        engine,
+        journal,
+        disk,
+        log: Arc::new(EventLog::default()),
+        moments,
+    };
+    let mut transfers: Vec<Transferred> = Vec::new();
+    let mut steps = Vec::new();
+    let mut touches = 0;
+    let mut before = rig.disk.snapshot();
+    let mut watch = ProgramWatch::new(before.clone());
+    // The last step that did anything.
+    let mut last = 0;
+    for (at, step) in program.steps.iter().enumerate() {
+        // ❗ Before anything runs: a link a step could follow out of the folder stops the program.
+        assert_links_stay_inside(rig.disk.root());
+        let done = match step.kind {
+            StepKind::Copy | StepKind::Move => {
+                let done = rig.transfer(step, &fence).await;
+                if done.record.outcome != StepOutcome::Completed {
+                    rig.disk.wait_for_cleanups(&before);
+                }
+                done
+            }
+            StepKind::Undo => rig.undo(step, &transfers, last).await,
+            StepKind::Touch => {
+                touches += 1;
+                rig.touch(step, touches)
+            }
+        };
+        fence.assert_unbroken();
+        let after = rig.disk.snapshot();
+        if let Some(act) = &done.act {
+            last = at;
+            let outcome = Terminal::outcome(done.terminal.as_ref(), done.id.is_some());
+            let judged = assert_step_was_safe(&before, &after, act, outcome, &Leniency::default());
+            watch.observe(&judged);
+        }
+        if let (Some(id), Some(StepAct::Transfer(asked))) = (done.id, done.act) {
+            transfers.push(Transferred {
+                id,
+                asked,
+                before,
+                after: after.clone(),
+                at,
+            });
+        }
+        before = after;
+        steps.push(done.record);
+    }
+    watch.assert_nothing_lost(&before);
+    rig.disk.assert_neighbors_untouched();
+    let transcript = rig.transcript(&before);
+    Ran { steps, transcript }
+}
+
+/// A step that ran, before it's judged.
+struct Done {
+    record: StepRecord,
+    /// What it asked for, as the oracle judges it (`None`: nothing ran).
+    act: Option<StepAct>,
+    terminal: Option<Terminal>,
+    /// A transfer's operation, once one ran.
+    id: Option<OperationId>,
+}
+
+impl Done {
+    fn without_operation(resolved: String, outcome: StepOutcome, act: Option<StepAct>) -> Self {
+        Self {
+            record: StepRecord {
+                resolved,
+                outcome,
+                cancelled: false,
+            },
+            act,
+            terminal: None,
+            id: None,
+        }
+    }
+}
+
+impl Rig {
+    async fn transfer(&self, step: &Step, fence: &Fence) -> Done {
+        let mut entries = self.disk.entries(step.from);
+        let first = usize::from(step.first) % entries.len().max(1);
+        entries.rotate_left(first);
+        let sources = pick_from(&entries, step.sources);
+        let folders = self.disk.folders(step.into);
+        let dest = &folders[usize::from(step.to) % folders.len()];
+        let resolved = format!("{:?} {sources:?} -> {dest:?}, {:?}", step.kind, step.policy);
+        if sources.is_empty() {
+            return Done::without_operation(resolved, StepOutcome::NothingToDo, None);
+        }
+        let paths: Vec<AppPathBuf> = sources.iter().map(|path| self.disk.start_path(path)).collect();
+        let dest_path = self.disk.start_path(dest);
+        for path in paths.iter().chain([&dest_path]) {
+            fence.assert_holds(&crate::testing::start_native_of(path));
+        }
+        let is_move = step.kind == StepKind::Move;
+        let sink = Arc::new(StepSink::answering(
+            &self.engine,
+            step.answer,
+            step.apply_to_all,
+            Arc::clone(&self.log),
+        ));
+        let events = Arc::new(LocalSink {
+            inner: Arc::clone(&sink),
+            moments: Arc::clone(&self.moments),
+        });
+        let config = VolumeCopyConfig {
+            progress_interval_ms: 0,
+            conflict_resolution: step.policy,
+            ..VolumeCopyConfig::default()
+        };
+        self.moments.arm(&self.engine, step.cancel);
+        let (from, into, dest_text) = (
+            DEFAULT_VOLUME_ID.to_owned(),
+            DEFAULT_VOLUME_ID.to_owned(),
+            dest_path.wire().into_owned(),
+        );
+        let started = if is_move {
+            self.engine
+                .start_volume_move(events, from, paths, into, dest_text, config, Initiator::User, None)
+                .await
+        } else {
+            self.engine
+                .start_volume_copy(events, from, paths, into, dest_text, config, Initiator::User, None)
+                .await
+        };
+        let id = self.settle(&sink, started).await;
+        let cancelled = self.moments.disarm();
+        let terminal = sink
+            .terminal()
+            .map(|terminal| terminal.spelled_from(&self.disk.root_text()));
+        let outcome = match &terminal {
+            Some(Terminal::Complete(_)) => StepOutcome::Completed,
+            Some(Terminal::Cancelled(_)) => StepOutcome::Cancelled,
+            Some(Terminal::Failed(_)) | None => StepOutcome::Failed,
+        };
+        Done {
+            record: StepRecord {
+                resolved,
+                outcome,
+                cancelled,
+            },
+            act: Some(StepAct::Transfer(Transfer {
+                is_move,
+                source_volume: DISK.to_owned(),
+                sources: sources.iter().map(|path| path.wire().into_owned()).collect(),
+                dest_volume: DISK.to_owned(),
+                dest_folder: dest.wire().into_owned(),
+                policy: step.policy,
+                answer: step.answer,
+                rewrites: None,
+                skips_folder_merges: false,
+            })),
+            terminal,
+            id,
+        }
+    }
+
+    /// Waits for a started transfer to settle, then for its cleanups, and
+    /// asserts clause 9's two settle arms. `None`: the start refused.
+    async fn settle(
+        &self,
+        sink: &StepSink,
+        started: Result<WriteOperationStartResult, WriteOperationError>,
+    ) -> Option<OperationId> {
+        let id = OperationId::from_wire(started.ok()?.operation_id);
+        let mut settles = sink.settles.subscribe();
+        let since = std::time::Instant::now();
+        while crate::rt::time::timeout(LOOK, settles.wait_for(|count| *count >= 1))
+            .await
+            .is_err()
+        {
+            // An operation leaves the engine and settles in one go, on this
+            // very thread, so one that's gone and hasn't settled never will.
+            let gone = self.engine.live_operation_ids().is_empty();
+            assert!(
+                (!gone || sink.settles() > 0) && since.elapsed() < STUCK,
+                "{NEVER_SETTLED}"
+            );
+        }
+        self.engine.leftover_cleanups_settled().await;
+        sink.assert_settled_at_most_once();
+        Some(id)
+    }
+
+    /// An undo of one of the program's transfers, through History's `undo_operations`.
+    /// `last` is the last step that did anything.
+    async fn undo(&self, step: &Step, transfers: &[Transferred], last: usize) -> Done {
+        let which = usize::from(step.sources) % transfers.len().max(1);
+        let Some(transfer) = transfers.get(which) else {
+            return Done::without_operation("Undo (nothing ran)".to_owned(), StepOutcome::NothingToDo, None);
+        };
+        // The log writes on a thread of its own; History opens on what it wrote.
+        self.journal.writer().flush_blocking().expect("the log flushes");
+        let sink = Arc::new(StepSink::answering(
+            &self.engine,
+            step.answer,
+            step.apply_to_all,
+            Arc::clone(&self.log),
+        ));
+        let ids = [transfer.id.clone()];
+        let undone = self.engine.undo_operations(&ids, Initiator::User, sink);
+        let report = crate::rt::time::timeout(STUCK, undone).await.expect(NEVER_SETTLED);
+        self.journal.writer().flush_blocking().expect("the log flushes");
+        let refused = report.operations.iter().any(|op| op.refusal.is_some());
+        let why: Vec<_> = report.operations.iter().map(|op| (&op.refusal, &op.skips)).collect();
+        let said = format!("{why:?}");
+        let act = StepAct::UndoTransfer(Box::new(UndoTransferAct {
+            volume: DISK.to_owned(),
+            asked: transfer.asked.clone(),
+            before: transfer.before.clone(),
+            after: transfer.after.clone(),
+            right_after: transfer.at == last,
+            skipped: report.skipped,
+            refused,
+            said: said.clone(),
+        }));
+        let outcome = if refused {
+            StepOutcome::UndoRefused
+        } else {
+            StepOutcome::Undone {
+                restored: report.restored,
+                skipped: report.skipped,
+            }
+        };
+        Done::without_operation(format!("Undo transfer #{which}: {said}"), outcome, Some(act))
+    }
+
+    /// Another program saves over a file on the step's side.
+    fn touch(&self, step: &Step, n: u8) -> Done {
+        let files = self.disk.files(step.from);
+        let Some(path) = files.get(usize::from(step.sources) % files.len().max(1)) else {
+            return Done::without_operation("Touch (no file)".to_owned(), StepOutcome::NothingToDo, None);
+        };
+        self.disk.touch(path, n);
+        let act = StepAct::Touch {
+            volume: DISK.to_owned(),
+            path: path.wire().into_owned(),
+        };
+        Done::without_operation(format!("Touch {path:?}"), StepOutcome::Touched, Some(act))
+    }
+
+    fn transcript(&self, end: &Snapshot) -> Vec<String> {
+        let root = self.disk.root_text();
+        let mut ids = Vec::new();
+        let mut lines = self.moments.state.lock_ignore_poison().seen.clone();
+        lines.extend(self.log.events.lock_ignore_poison().iter().cloned());
+        lines.push(end.listing());
+        lines
+            .iter()
+            .map(|line| canonical(&line.replace(&root, "<scratch>"), &mut ids))
+            .collect()
+    }
+}

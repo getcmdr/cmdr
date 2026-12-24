@@ -362,6 +362,46 @@ fn clause_4_a_completed_move_that_left_an_unreported_source_trips_it() {
     );
 }
 
+/// A move of `/album/album` and `/album/two` up to `/`: the inner `two` stays
+/// where the outer one stands, and the outer one then moves on by itself.
+/// Found by the local-disk sequences (`fuzzing/local/`).
+#[test]
+fn clause_4_lets_a_picked_item_a_clash_kept_move_on_by_itself() {
+    let before = snapshot(&[
+        (A, "/album", Node::Dir),
+        (A, "/album/album", Node::Dir),
+        (A, "/album/album/two", file(b"inner")),
+        (A, "/album/two", file(b"outer")),
+    ]);
+    let moved_on = [
+        (A, "/album", Node::Dir),
+        (A, "/album/album", Node::Dir),
+        (A, "/album/album/two", file(b"inner")),
+        (A, "/two", file(b"outer")),
+    ];
+    let act = |sources: &[&str]| {
+        StepAct::Transfer(Transfer {
+            is_move: true,
+            source_volume: A.to_owned(),
+            sources: sources.iter().map(|&source| source.to_owned()).collect(),
+            dest_volume: A.to_owned(),
+            dest_folder: "/".to_owned(),
+            policy: ConflictResolution::Skip,
+            answer: ConflictResolution::Skip,
+            rewrites: None,
+            skips_folder_merges: false,
+        })
+    };
+    let mut event = complete(WriteOperationType::Move);
+    event.files_skipped = 1;
+    let judge_of = |sources: &[&str]| judge(&before, &snapshot(&moved_on), &act(sources), Outcome::Complete(&event));
+    judge_of(&["/album/album", "/album/two"]);
+    // Not picked, it had to stay.
+    trips(DELIVERY_MISSING, || {
+        judge_of(&["/album/album"]);
+    });
+}
+
 #[test]
 fn clause_4_leaves_a_name_a_rename_pick_may_take_unjudged_and_judges_the_rest() {
     // `one.txt` clashes and renames; `one (1).txt` maps onto the first name

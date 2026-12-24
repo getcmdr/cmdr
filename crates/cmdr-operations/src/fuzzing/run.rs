@@ -131,12 +131,7 @@ pub(crate) fn run_program(program: &Program) -> Ran {
 /// [`run_program`], with the world broken by hand after one step settles, so
 /// a cell can prove a clause fires on a real run.
 pub(crate) fn run_program_tampered(program: &Program, tamper: Option<&Tamper>) -> Ran {
-    // One program at a time in a process: the uuid count and the wall clock
-    // below are process-wide (a `cargo test` runs cells side by side).
-    let _alone = ONE_PROGRAM_AT_A_TIME.lock_ignore_poison();
-    // Two temps of one name list by their uuids: ordered, they list in mint
-    // order, and restarted, every run of this program mints the same names.
-    cmdr_fs::staging::restart_scratch_uuids_in_order();
+    let _alone = alone_with_ordered_names();
     // An archive edit dates the folder entries it adds by the wall clock, and
     // a nested archive's bytes carry them: frozen with the stores' clocks.
     // Thawed on the way out, a caught panic's included (the shrinker's).
@@ -153,8 +148,19 @@ pub(crate) fn run_program_tampered(program: &Program, tamper: Option<&Tamper>) -
     run_on_a_fresh_runtime(program, tamper)
 }
 
-/// Serializes [`run_program_tampered`] within a process.
+/// Serializes programs within a process.
 static ONE_PROGRAM_AT_A_TIME: Mutex<()> = Mutex::new(());
+
+/// Holds every other program in this process off while the guard lives (the
+/// uuid count and the wall clock a run sets are process-wide, and a `cargo
+/// test` runs cells side by side), and restarts the scratch names: two temps of
+/// one name list by their uuids, so ordered they list in mint order, and
+/// restarted, every run of one program mints the same names.
+pub(super) fn alone_with_ordered_names() -> std::sync::MutexGuard<'static, ()> {
+    let alone = ONE_PROGRAM_AT_A_TIME.lock_ignore_poison();
+    cmdr_fs::staging::restart_scratch_uuids_in_order();
+    alone
+}
 
 /// The program on a fresh paused runtime of its own.
 fn run_on_a_fresh_runtime(program: &Program, tamper: Option<&Tamper>) -> Ran {
@@ -685,7 +691,7 @@ async fn read_all(stack: &SideStack, path: &str) -> Vec<u8> {
 /// `text` with every uuid (8-4-4-4-12 hex) replaced by `<uuid N>`, N its
 /// first-seen ordinal in `seen`: scratch names, operation ids, and preview ids
 /// are fresh each run, and only their identity across one run is behavior.
-fn canonical(text: &str, seen: &mut Vec<String>) -> String {
+pub(super) fn canonical(text: &str, seen: &mut Vec<String>) -> String {
     const SHAPE: [usize; 5] = [8, 4, 4, 4, 12];
     const LEN: usize = 36;
     let bytes = text.as_bytes();

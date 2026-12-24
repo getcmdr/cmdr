@@ -429,7 +429,7 @@ pub struct PaneOrderListings {
 
 impl PaneOrderListings {
     /// No panes; the collator is built on first use.
-    const fn new() -> Self {
+    pub(crate) const fn new() -> Self {
         Self {
             collator: OnceLock::new(),
         }

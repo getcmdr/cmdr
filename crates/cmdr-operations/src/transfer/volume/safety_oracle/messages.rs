@@ -37,9 +37,15 @@ pub(crate) const ATTRIBUTES_UNCOUNTED: &str = "an attributes skip went uncounted
 pub(crate) const ATTRIBUTES_ACCESS_ORDER: &str = "an attributes write broke the access order";
 /// Clause A6: an undo wrote something but the exact prior state, or skipped uncounted.
 pub(crate) const UNDO_NOT_EXACT: &str = "an undo didn't restore exactly";
+/// Clause U1: an undo of a transfer changed, removed, or made something that wasn't the transfer's.
+pub(crate) const UNDO_TOUCHED_OTHERS: &str = "an undo touched something the operation didn't put there";
+/// Clause U2: a transfer undone with nothing changed since left the disk other than it was.
+pub(crate) const UNDO_NOT_WHOLE: &str = "an undo right after its operation didn't put everything back";
+/// Clause U3: an undo that says it skipped nothing left something of the transfer's in place.
+pub(crate) const UNDO_LEFT_UNSAID: &str = "an undo left something behind without saying so";
 /// Every message above, which the shrinker matches a failure by.
 #[cfg(feature = "fuzzing")]
-pub(crate) const ALL: [&str; 18] = [
+pub(crate) const ALL: [&str; 21] = [
     USER_BYTES_LOST,
     DEST_ONLY_CHANGED,
     COPY_CHANGED_SOURCE,
@@ -58,4 +64,7 @@ pub(crate) const ALL: [&str; 18] = [
     ATTRIBUTES_UNCOUNTED,
     ATTRIBUTES_ACCESS_ORDER,
     UNDO_NOT_EXACT,
+    UNDO_TOUCHED_OTHERS,
+    UNDO_NOT_WHOLE,
+    UNDO_LEFT_UNSAID,
 ];

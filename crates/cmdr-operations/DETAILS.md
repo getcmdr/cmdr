@@ -3774,9 +3774,10 @@ transitions or new cancel paths must:
 5. **Keep the generated sequences green.** `src/fuzzing/` drives the volume engine through the managed starts with
    generated programs (two `InMemoryVolume`s playing real backends, zip steps, one interrupt per step at an exact call),
    judged by the step oracle in `transfer/volume/safety_oracle/`. Its seeds replay on every land (`replay_shard_*`); a
-   change that reorders an I/O walk or mints a new random name needs the seeded determinism cell. It doesn't reach the
-   local-disk engine, real backend bytes, or a process crash. Replaying, shrinking, and adding a seed:
-   `src/fuzzing/DETAILS.md` § "A finding, start to end".
+   change that reorders an I/O walk or mints a new random name needs the seeded determinism cell. It doesn't reach real
+   backend bytes or a process crash. Replaying, shrinking, and adding a seed: `src/fuzzing/DETAILS.md` § "A finding,
+   start to end". The local engines' copies, moves, and undos have programs of their own, on the real disk in a fenced
+   scratch folder, with the same judge: `src/fuzzing/local/DETAILS.md`.
 
 ### Test isolation: an engine of the test's own
 

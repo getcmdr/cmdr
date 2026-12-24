@@ -18,6 +18,8 @@
 mod attribute_steps;
 mod interrupt;
 mod judge;
+#[cfg(test)]
+mod local;
 mod personality;
 mod picks;
 mod program;
