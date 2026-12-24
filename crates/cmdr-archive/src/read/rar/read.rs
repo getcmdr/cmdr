@@ -17,7 +17,7 @@
 //! with no earlier regular file to point at, a solid member with no group to
 //! continue, and an entry whose sizes disagree are `Corrupt`.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::BTreeMap;
 
 use zeroize::Zeroizing;
 
@@ -79,11 +79,16 @@ pub(super) fn link_plan(entries: &[Entry], index: usize, has_password: bool) -> 
     Ok(Plan::Data { run, codec: None })
 }
 
+/// Where `entry`'s solid group starts (itself, outside one).
+fn group_start(entry: &Entry) -> Result<usize, ArchiveError> {
+    entry
+        .group_start
+        .ok_or_else(|| corrupt("a solid member with no earlier member to continue"))
+}
+
 fn data_plan(entries: &[Entry], index: usize, has_password: bool) -> Result<Plan, ArchiveError> {
     let entry = entry_at(entries, index)?;
-    let start = entry
-        .group_start
-        .ok_or_else(|| corrupt("a solid member with no earlier member to continue"))?;
+    let start = group_start(entry)?;
     // Every regular file from the group's start through this one is a member
     // (the walk opens a new group at each file without the solid bit).
     let run: Vec<usize> = (start..=index)
@@ -551,73 +556,60 @@ fn plan_and_stream(
     let has_password = ring.is_some();
     let closed = || tx.is_closed();
     let mut passes: BTreeMap<usize, Pass> = BTreeMap::new();
-    let mut links = Vec::new();
+    let mut groups: BTreeMap<usize, BTreeMap<usize, SubtreeMember>> = BTreeMap::new();
+    let mut links = BTreeMap::new();
     for (index, member) in wanted {
-        let plan = plan(entries, index, has_password)?;
-        // A one-pass member's length is declared before its bytes, so one of
-        // unknown size can't ride along (the index refuses it first).
-        if let Plan::Data { run, .. } = &plan
-            && run
-                .last()
-                .and_then(|at| entries.get(*at))
-                .is_some_and(|e| e.size.is_none())
-        {
-            return Err(ArchiveError::Unsupported(
-                "a RAR entry of unknown size in a one-pass extract".to_string(),
-            ));
-        }
-        if matches!(entries[index].kind, Kind::HardLink(_)) {
-            links.push((index, plan, member));
-            continue;
-        }
-        match plan {
-            Plan::Nothing => {
-                passes.insert(index, Pass::Nothing(member));
-            }
-            Plan::Data { run, codec } => {
-                let entry = passes.entry(run[0]).or_insert_with(|| Pass::Run {
-                    run: Vec::new(),
-                    codec,
-                    wanted: HashMap::new(),
-                });
-                let Pass::Run {
-                    run: longest,
-                    codec: longest_codec,
-                    wanted,
-                } = entry
-                else {
-                    return Err(corrupt("a link and a solid group starting at one entry"));
-                };
-                // One decode through the group's last wanted member, with the
-                // window that whole run needs (a later member may declare a
-                // bigger dictionary than the first).
-                if run.len() > longest.len() {
-                    *longest = run;
-                    *longest_codec = codec;
+        let entry = entry_at(entries, index)?;
+        match entry.kind {
+            Kind::File => {
+                // A one-pass member's length is declared before its bytes, so one of
+                // unknown size can't ride along (the index refuses it first).
+                if servable_size(entry, true, has_password)?.is_none() {
+                    return Err(unsized_in_one_pass());
                 }
-                wanted.insert(index, member);
+                let start = group_start(entry)?;
+                groups.entry(start).or_default().insert(index, member);
             }
+            Kind::HardLink(_) => {
+                links.insert(index, member);
+            }
+            Kind::Symlink | Kind::Dir => match plan(entries, index, has_password)? {
+                Plan::Nothing => {
+                    passes.insert(index, Pass::Nothing(member));
+                }
+                Plan::Data { .. } => return Err(corrupt("a link or a folder with a file's data")),
+            },
+        }
+    }
+    for (start, wanted) in groups {
+        if closed() {
+            return Ok(());
+        }
+        // One decode through the group's last wanted member, with the window that
+        // whole run needs (a later member may declare a bigger dictionary than the
+        // first). Its plan covers every member before it, ❌ never a plan of each:
+        // that costs the group's size squared, over a minute at 100,000 files.
+        let last = wanted.last_key_value().map(|(index, _)| *index).unwrap_or(start);
+        if let Plan::Data { run, codec } = data_plan(entries, last, has_password)? {
+            passes.insert(start, Pass::Run { run, codec, wanted });
         }
     }
     // Every key, before the first byte goes out (the ring derives each salt once).
     let mut runs = Vec::new();
     for pass in passes.into_values() {
-        runs.push(match pass {
-            Pass::Nothing(member) => (Pass::Nothing(member), Vec::new()),
-            Pass::Run { run, codec, wanted } => {
-                let crypts = crypts_for(entries, &run, ring.as_deref_mut())?;
-                (Pass::Run { run, codec, wanted }, crypts)
-            }
-        });
-    }
-    links.sort_by_key(|(index, _, _)| *index);
-    let mut link_runs = Vec::new();
-    for (_, plan, member) in links {
-        let crypts = match &plan {
-            Plan::Data { run, .. } => crypts_for(entries, run, ring.as_deref_mut())?,
-            Plan::Nothing => Vec::new(),
+        let crypts = match &pass {
+            Pass::Nothing(_) => Vec::new(),
+            Pass::Run { run, .. } => crypts_for(entries, run, ring.as_deref_mut())?,
         };
-        link_runs.push((plan, member, crypts));
+        runs.push((pass, crypts));
+    }
+    // A link's plan and keys are checked now and made again once its turn comes, ❌
+    // never kept: each is as long as its target's group.
+    for &index in links.keys() {
+        if closed() {
+            return Ok(());
+        }
+        link_run(entries, index, ring.as_deref_mut())?;
     }
 
     for (pass, crypts) in runs {
@@ -637,29 +629,40 @@ fn plan_and_stream(
             return Ok(());
         }
     }
-    for (plan, member, crypts) in link_runs {
-        let going = match &plan {
-            Plan::Nothing => tx.send_member(member) && tx.send_end(),
-            // The link is announced as its target's member comes up, so it's
-            // let go of, ended, and dropped like any member of a run.
-            Plan::Data { run, codec } => {
-                let wanted = HashMap::from([(run[run.len() - 1], member)]);
-                serve_run(
-                    parts,
-                    entries,
-                    run,
-                    *codec,
-                    &crypts,
-                    &closed,
-                    &mut ToSubtree { tx, wanted },
-                )?
-            }
-        };
-        if !going {
+    for (index, member) in links {
+        // The link is announced as its target's member comes up, so it's let go of,
+        // ended, and dropped like any member of a run.
+        let (run, codec, crypts) = link_run(entries, index, ring.as_deref_mut())?;
+        let wanted = BTreeMap::from([(run[run.len() - 1], member)]);
+        let mut out = ToSubtree { tx, wanted };
+        if !serve_run(parts, entries, &run, codec, &crypts, &closed, &mut out)? {
             return Ok(());
         }
     }
     Ok(())
+}
+
+/// What the hard link at `index` reads: its target's run, whose last member is never
+/// of unknown size, and the decryption for each member.
+#[allow(clippy::type_complexity, reason = "the three arguments `serve_run` takes")]
+fn link_run(
+    entries: &[Entry],
+    index: usize,
+    ring: Option<&mut KeyRing<'_>>,
+) -> Result<(Vec<usize>, Option<Codec>, Vec<Option<Crypt>>), ArchiveError> {
+    let Plan::Data { run, codec } = plan(entries, index, ring.is_some())? else {
+        return Err(corrupt("a hard link to a link"));
+    };
+    let target = run.last().and_then(|at| entries.get(*at));
+    if target.is_none_or(|target| target.size.is_none()) {
+        return Err(unsized_in_one_pass());
+    }
+    let crypts = crypts_for(entries, &run, ring)?;
+    Ok((run, codec, crypts))
+}
+
+fn unsized_in_one_pass() -> ArchiveError {
+    ArchiveError::Unsupported("a RAR entry of unknown size in a one-pass extract".to_string())
 }
 
 /// One decode in a one-pass extract, keyed by the entry it starts at.
@@ -670,7 +673,7 @@ enum Pass {
     Run {
         run: Vec<usize>,
         codec: Option<Codec>,
-        wanted: HashMap<usize, SubtreeMember>,
+        wanted: BTreeMap<usize, SubtreeMember>,
     },
 }
 

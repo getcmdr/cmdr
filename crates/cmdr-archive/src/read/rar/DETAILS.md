@@ -307,12 +307,13 @@ may allocate, drives it, and maps its errors.
 - **A member let go of mid-read** (a one-pass consumer moved past it, `read::Sent::Released`): the last member of its
   run stops there, so outside a solid group the next run seeks; one with a wanted member after it in the group decodes
   its rest and drops it, since the dictionary needs it.
-- **The one-pass extract** groups wanted members by run start and decodes each group ONCE, through its last wanted
-  member; non-solid entries are a seek each, and unwanted ones cost nothing. Each wanted SANITIZED tree path resolves to
-  the entry index the tree kept for it (the later of two same-named entries), and the producer matches on that index, ❌
-  never on a name (`patched5_duplicate` pins both routes). Hard links and file copies go after the pass, each re-reading
-  its target, from its group's start when that's solid (rare: only `rar -oh` makes them, and a tee would have to buffer
-  the target).
+- **The one-pass extract** groups wanted members by run start, plans each group ONCE, for its last wanted member (❌
+  never each member from the group's start: 20,000 files cost 4 s before the first byte, and it grows with their square,
+  all of it deaf to a cancel), and decodes it ONCE, through that member; non-solid entries are a seek each, and unwanted
+  ones cost nothing. Each wanted SANITIZED tree path resolves to the entry index the tree kept for it (the later of two
+  same-named entries), and the producer matches on that index, ❌ never on a name (`patched5_duplicate` pins both
+  routes). Hard links and file copies go after the pass, each re-reading its target, from its group's start when that's
+  solid (rare: only `rar -oh` makes them, and a tee would have to buffer the target).
 - **Readers that loop over members**: the only one that reads archive members without the user picking each is Ask
   Cmdr's `inspect_file` (up to 200 paths a call). Two or more members of one sequential archive in a call share ONE
   `Volume::open_sequential_extract` (`apps/desktop/src-tauri/src/tools/read/inspect/one_pass.rs`), the same "these
