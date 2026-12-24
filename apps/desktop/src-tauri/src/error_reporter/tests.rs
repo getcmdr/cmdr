@@ -854,6 +854,21 @@ mod settings_defaults_tests {
         settings_defaults::reset_for_test();
     }
 
+    /// A panic under the defaults' lock loses neither the values already there nor later ones.
+    #[test]
+    fn the_defaults_outlive_a_poisoned_lock() {
+        let _g = test_lock();
+        settings_defaults::record(HashMap::from([("ai.provider".to_string(), SettingValue::Bool(true))]));
+        settings_defaults::poison_for_test();
+        assert_eq!(settings_defaults::lookup_bool("ai.provider"), Some(true));
+
+        settings_defaults::record(HashMap::from([("ai.provider".to_string(), SettingValue::Bool(false))]));
+        assert_eq!(settings_defaults::lookup_bool("ai.provider"), Some(false));
+
+        settings_defaults::reset_for_test();
+        assert_eq!(settings_defaults::lookup_bool("ai.provider"), None);
+    }
+
     /// A report says what Cmdr actually ran with, the organization's locks over the stored
     /// choice, the same as the heartbeat's config shape. A stored `cloud` under on-device only
     /// ran as `off`.
