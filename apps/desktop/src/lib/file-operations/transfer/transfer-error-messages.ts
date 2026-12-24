@@ -779,7 +779,7 @@ function otherFieldDrivenMessage(error: WriteOperationError): FriendlyErrorMessa
         suggestion: w('nestedArchiveTooLarge.suggestion'),
       }
     default:
-      return null
+      return archiveEditMessage(error)
   }
 }
 
