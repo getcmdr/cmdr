@@ -44,6 +44,10 @@ const RETRY_AFTER: Duration = Duration::from_secs(5);
 /// Folder paths kept between rows. Siblings mostly sit together, so this only bounds memory.
 const MAX_CACHED_FOLDERS: usize = 4_096;
 
+/// How often a row is asked again after its tags were stored. One round is the rule; the bound is for
+/// a file whose tags never stop changing.
+const MAX_SETTLE_ROUNDS: usize = 5;
+
 /// How one run of the pass ended.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum PassEnd {
@@ -175,6 +179,7 @@ fn go_over_the_rows(
         if !work.drive_is_listed() {
             return Ok(PassEnd::Stuck);
         }
+        let changed: Vec<i64> = found.iter().map(|found| found.row.id).collect();
         writer.send(WriteMessage::StoreTagBatch(TagBatch {
             read_under,
             next,
@@ -182,6 +187,7 @@ fn go_over_the_rows(
         }))?;
         sent_under = Some(read_under);
         writer.flush_blocking()?;
+        reader.settle(&conn, writer, changed)?;
         between_batches();
     }
     reader.look_again_for_the_missing(&conn, writer)?;
@@ -246,21 +252,43 @@ impl Reader<'_> {
     /// has its new name in the index by now, and its files kept their ids.
     fn look_again_for_the_missing(&mut self, conn: &Connection, writer: &IndexWriter) -> Result<(), IndexStoreError> {
         self.folders.clear();
-        for id in std::mem::take(&mut self.missing) {
-            if self.work.cancel.is_cancelled() {
-                return Ok(());
+        let missing = std::mem::take(&mut self.missing);
+        self.settle(conn, writer, missing)
+    }
+
+    /// Bring rows in line with the disk, asking again after each write until the two agree.
+    ///
+    /// ⚠️ A tag cleared between a read and its store leaves no trace in the row: it had none before
+    /// and has none after, so the stale tag goes in. The disk is the only one who knows.
+    fn settle(&mut self, conn: &Connection, writer: &IndexWriter, mut ids: Vec<i64>) -> Result<(), IndexStoreError> {
+        for _round in 0..MAX_SETTLE_ROUNDS {
+            let mut rewritten = Vec::new();
+            for id in ids {
+                if self.work.cancel.is_cancelled() {
+                    return Ok(());
+                }
+                let Some(row) = IndexStore::row_to_read_tags_for(conn, id)? else {
+                    continue;
+                };
+                match self.read_one(conn, &row)? {
+                    Ok(tags) => {
+                        if let Some(found) = changed(row, tags) {
+                            writer.send(WriteMessage::SetEntryTags {
+                                entry_id: id,
+                                tags: found.tags,
+                            })?;
+                            rewritten.push(id);
+                        }
+                    }
+                    Err(e) if is_missing(&e) => self.missing.push(id),
+                    Err(_) => {}
+                }
             }
-            let Some(row) = IndexStore::row_to_read_tags_for(conn, id)? else {
-                continue;
-            };
-            if let Ok(tags) = self.read_one(conn, &row)?
-                && let Some(found) = changed(row, tags)
-            {
-                writer.send(WriteMessage::SetEntryTags {
-                    entry_id: found.row.id,
-                    tags: found.tags,
-                })?;
+            if rewritten.is_empty() {
+                break;
             }
+            writer.flush_blocking()?;
+            ids = rewritten;
         }
         Ok(())
     }

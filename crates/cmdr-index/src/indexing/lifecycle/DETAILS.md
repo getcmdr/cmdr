@@ -1502,15 +1502,16 @@ walks: a share, a phone, and a server keep none.
 - **It stops between two files**, on the volume's own stop signal, and holds a `HoldKind::TagPass` share meanwhile. A
   batch is stored only if the drive is still listed AFTER its reads: a drive that left answers "gone" for good files.
 - **Something newer always wins.** A batch row is written only where the row still has the parent, name, and tags the
-  pass saw. A truncate and a finished full rescan raise the generation, which drops a batch read before them.
+  pass saw. A truncate and a finished full rescan raise the generation, which drops a batch read before them. A tag
+  cleared between the read and the store leaves no trace in the row, so each row a batch changed is read once more after
+  the store, until row and disk agree (`Reader::settle`).
 - **What keeps tags right after that** is whoever sees the change: a watched event, the rename pre-pass (one event can
   be both a rename and a tag change), a subtree walk, and the check on opening a folder each read the file's tags
   themselves. `UpsertEntryV2.tags: None` means "didn't read them", and the row keeps its own. A finished full rescan
   sends the pass over everything again, since tags can change while nothing watches.
 
-Known gaps: a tag set within a minute of the file's last write can take that minute to arrive (the live throttle); a tag
-belongs to the file, so its other hard links show it only once they're read again; and a tag cleared in the few
-milliseconds between the pass reading the file and storing it comes back until the file changes or its folder is opened.
+Known gaps: a tag set within a minute of the file's last write can take that minute to arrive (the live throttle), and a
+tag belongs to the file, so its other hard links show it only once they're read again.
 
 ## `ScanProgressReporter` (`progress_reporter.rs`)
 
