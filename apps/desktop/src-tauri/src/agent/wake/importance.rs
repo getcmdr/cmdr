@@ -250,24 +250,21 @@ mod tests {
     /// counting within the minute rather than at the next restart.
     #[test]
     fn an_expired_entry_is_looked_up_again() {
+        let root_id = test_volume_id("root");
         let dir = tempfile::tempdir().expect("temp dir");
         let mut cache = ImportanceCache::new(dir.path().to_path_buf());
         let now = Instant::now();
 
-        cache.lookup(&test_volume_id("root"), "/Users/someone/Downloads", now);
+        cache.lookup(&root_id, "/Users/someone/Downloads", now);
         let stamped_at = cache
             .entries
-            .get(&(test_volume_id("root"), "/Users/someone/Downloads".to_string()))
+            .get(&(root_id.clone(), "/Users/someone/Downloads".to_string()))
             .expect("cached")
             .1;
-        cache.lookup(
-            &test_volume_id("root"),
-            "/Users/someone/Downloads",
-            now + TTL + Duration::from_secs(1),
-        );
+        cache.lookup(&root_id, "/Users/someone/Downloads", now + TTL + Duration::from_secs(1));
         let restamped_at = cache
             .entries
-            .get(&(test_volume_id("root"), "/Users/someone/Downloads".to_string()))
+            .get(&(root_id.clone(), "/Users/someone/Downloads".to_string()))
             .expect("cached")
             .1;
 

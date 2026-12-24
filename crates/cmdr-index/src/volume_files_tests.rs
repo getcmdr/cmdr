@@ -36,9 +36,10 @@ fn write_every_file(dirs: &StoreDirs, volume_id: &VolumeId) -> Vec<(VolumeStore,
 
 #[test]
 fn a_store_names_its_database_after_the_volume_and_reads_the_id_back() {
+    let root_id = test_volume_id("root");
     let dir = Path::new("/data");
     assert_eq!(
-        VolumeStore::Index.db_path(dir, &test_volume_id("root")),
+        VolumeStore::Index.db_path(dir, &root_id),
         PathBuf::from("/data/index-root.db")
     );
     assert_eq!(
@@ -46,14 +47,11 @@ fn a_store_names_its_database_after_the_volume_and_reads_the_id_back() {
         PathBuf::from(format!("/data/importance-{VOLUME_ID}.db"))
     );
     assert_eq!(
-        VolumeStore::Media.db_path(dir, &test_volume_id("root")),
+        VolumeStore::Media.db_path(dir, &root_id),
         PathBuf::from("/data/media-root.db")
     );
 
-    assert_eq!(
-        VolumeStore::Index.volume_id_of("index-root.db"),
-        Some(test_volume_id("root"))
-    );
+    assert_eq!(VolumeStore::Index.volume_id_of("index-root.db"), Some(root_id.clone()));
     // A volume id containing `-` and `:` (an MTP serial) survives the strip.
     assert_eq!(
         VolumeStore::Index.volume_id_of("index-mtp-AABBCC-1:65537.db"),

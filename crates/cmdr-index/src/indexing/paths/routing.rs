@@ -627,13 +627,14 @@ mod tests {
     /// paths don't.
     #[test]
     fn mtp_volume_id_for_path_maps_scheme_paths() {
+        let mtp_pixel7_65537 = test_volume_id("mtp-PIXEL7:65537");
         assert_eq!(
             mtp_volume_id_for_path("mtp://mtp-PIXEL7/65537/DCIM/Camera"),
-            Some(test_volume_id("mtp-PIXEL7:65537")),
+            Some(mtp_pixel7_65537.clone()),
         );
         assert_eq!(
             mtp_volume_id_for_path("mtp://mtp-PIXEL7/65537"),
-            Some(test_volume_id("mtp-PIXEL7:65537")),
+            Some(mtp_pixel7_65537.clone()),
         );
         // A serial device id containing a colon round-trips into the volume id.
         assert_eq!(
@@ -646,7 +647,7 @@ mod tests {
         // One storage has one id, the one it registers under, however the number is written.
         assert_eq!(
             mtp_volume_id_for_path("mtp://mtp-PIXEL7/065537/x"),
-            Some(test_volume_id("mtp-PIXEL7:65537"))
+            Some(mtp_pixel7_65537.clone())
         );
         assert_eq!(mtp_volume_id_for_path("mtp://"), None);
     }

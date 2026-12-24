@@ -89,9 +89,8 @@ fn in_flight() -> &'static Mutex<HashMap<VolumeId, VolumeClaims>> {
     &table().0
 }
 
-/// Tells one waiter's grants from another's. ❌ Not holder identity in the
-/// arbitration sense: nothing branches on it, it only says which waiter's row to
-/// take back out of the table.
+/// Tells one waiter's grants from another's. ❌ Not holder identity: nothing branches
+/// on it, it only says which waiter's row to take back out of the table.
 static NEXT_TICKET: AtomicU64 = AtomicU64::new(0);
 
 /// How much of a volume a claim speaks for.

@@ -442,18 +442,16 @@ mod tests {
     /// about its own roots (a share must not inherit the boot drive's home folder).
     #[test]
     fn the_fake_reports_its_priority_roots_in_order_per_volume() {
+        let root_id = test_volume_id("root");
         let fake = FakeHostPolicy::shared();
-        assert!(
-            fake.priority_roots(&test_volume_id("root")).is_empty(),
-            "nothing noted yet"
-        );
+        assert!(fake.priority_roots(&root_id).is_empty(), "nothing noted yet");
 
-        fake.note_priority_root(&test_volume_id("root"), "/Users/test_user_3/Downloads")
+        fake.note_priority_root(&root_id, "/Users/test_user_3/Downloads")
             .note_priority_root(&test_volume_id("smb-testshare"), "/Volumes/testshare/media")
-            .note_priority_root(&test_volume_id("root"), "/Users/test_user_3");
+            .note_priority_root(&root_id, "/Users/test_user_3");
 
         assert_eq!(
-            fake.priority_roots(&test_volume_id("root")),
+            fake.priority_roots(&root_id),
             vec![
                 PathBuf::from("/Users/test_user_3/Downloads"),
                 PathBuf::from("/Users/test_user_3"),

@@ -352,15 +352,16 @@ mod tests {
     /// says nothing about another's.
     #[test]
     fn two_volumes_back_off_independently() {
-        forget(&test_volume_id("retry-vol-one"));
+        let retry_vol_one = test_volume_id("retry-vol-one");
+        forget(&retry_vol_one);
         forget(&test_volume_id("retry-vol-two"));
-        arm(&test_volume_id("retry-vol-one"), 0);
+        arm(&retry_vol_one, 0);
 
         assert!(
             !claim_if_due(&test_volume_id("retry-vol-two"), 10 * MINUTE),
             "nothing armed this one"
         );
-        assert!(claim_if_due(&test_volume_id("retry-vol-one"), MINUTE));
+        assert!(claim_if_due(&retry_vol_one, MINUTE));
     }
 
     /// A clock that jumps backwards (a timezone-confused sleep, a corrected NTP

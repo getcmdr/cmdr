@@ -257,6 +257,7 @@ async fn a_drive_that_vanishes_mid_scan_claims_no_completion() {
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "attaches a real HFS+ disk image via hdiutil; run with --run-ignored"]
 async fn a_walker_worker_parked_on_a_real_drive_holds_it_after_the_manager_is_gone() {
+    let volume_id = test_volume_id(VOLUME_ID);
     let session = DiskImageSession::acquire();
     let image = DiskImage::attach(&session, ImageSpec::Hfs).expect("attach the image");
     let root = image.volumes()[0].mount_point.clone();
@@ -265,7 +266,7 @@ async fn a_walker_worker_parked_on_a_real_drive_holds_it_after_the_manager_is_go
     let data = tempfile::tempdir().expect("index data dir");
     let events = Arc::new(RecordingSink::new());
     let mut manager = IndexManager::new_for_kind(
-        test_volume_id(VOLUME_ID),
+        volume_id.clone(),
         cmdr_fs::app_path::AppPathBuf::from_native(&root).expect("a Unicode tempdir"),
         data.path().join(format!("index-{VOLUME_ID}.db")),
         IndexVolumeKind::LocalExternal,
@@ -274,7 +275,7 @@ async fn a_walker_worker_parked_on_a_real_drive_holds_it_after_the_manager_is_go
             Arc::new(std::sync::Mutex::new(None)),
             Arc::clone(&events) as Arc<dyn crate::EventSink>,
         ),
-        VolumeWork::for_test(&test_volume_id(VOLUME_ID)),
+        VolumeWork::for_test(&volume_id),
     )
     .expect("build the index manager");
 
@@ -284,12 +285,12 @@ async fn a_walker_worker_parked_on_a_real_drive_holds_it_after_the_manager_is_go
         tokio::task::block_in_place(|| park.wait_until_parked(Duration::from_secs(20))),
         "the walk of {} never parked (events {:?})",
         root.display(),
-        events.kinds_for(&test_volume_id(VOLUME_ID)),
+        events.kinds_for(&volume_id),
     );
 
     manager.shutdown();
     drop(manager);
-    let held = match hold::wait_until_released(&test_volume_id(VOLUME_ID), Duration::ZERO) {
+    let held = match hold::wait_until_released(&volume_id, Duration::ZERO) {
         hold::Release::Released => Vec::new(),
         hold::Release::StillHeld(holders) => holders,
     };
@@ -300,7 +301,7 @@ async fn a_walker_worker_parked_on_a_real_drive_holds_it_after_the_manager_is_go
 
     drop(park);
     assert_eq!(
-        tokio::task::block_in_place(|| hold::wait_until_released(&test_volume_id(VOLUME_ID), Duration::from_secs(20))),
+        tokio::task::block_in_place(|| hold::wait_until_released(&volume_id, Duration::from_secs(20))),
         hold::Release::Released,
         "and lets go once it gets past its next read"
     );

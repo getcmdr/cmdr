@@ -626,9 +626,9 @@ fn a_cancelled_pass_enriches_nothing_and_skips_gc() {
 
 #[test]
 fn disabling_the_master_toggle_stops_a_running_pass_and_keeps_rows() {
-    let volume_id = test_volume_id("root");
     use crate::media_index::gate;
 
+    let volume_id = test_volume_id("root");
     // Turning "Index image contents" OFF must stop an IN-FLIGHT pass promptly, not only
     // prevent future passes. Every pass's cancel hook is `gate::should_stop`, which yields
     // when the master toggle flips off (as well as on the watchdog's emergency stop). A
