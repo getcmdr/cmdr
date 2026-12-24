@@ -1,14 +1,13 @@
 //! `IndexManager`: central coordinator for the drive indexing system.
 
 use std::path::{Path, PathBuf};
-
-use cmdr_fs::app_path::AppPathBuf;
-use cmdr_fs::volume::VolumeId;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
+use cmdr_fs::app_path::AppPathBuf;
 use cmdr_fs::log_private::LogPrivate;
+use cmdr_fs::volume::VolumeId;
 
 use super::phases;
 use super::signals::VolumeSignals;

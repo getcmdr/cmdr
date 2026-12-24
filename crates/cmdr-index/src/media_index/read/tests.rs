@@ -653,6 +653,7 @@ fn an_nfc_exclusion_hides_an_nfd_stored_path() {
     // macOS hands the index NFD names; the exclusion arrives in whatever form it was typed
     // or stored. The read has to treat both as the same folder.
     use unicode_normalization::UnicodeNormalization;
+    let excluded_nfc = test_volume_id("excluded-nfc");
     let nfd_path: String = "/Users/me/Útikönyv/scan.jpg".nfd().collect();
     let nfc_folder: String = "/Users/me/Útikönyv".nfc().collect();
     assert!(
@@ -660,15 +661,15 @@ fn an_nfc_exclusion_hides_an_nfd_stored_path() {
         "premise: the two forms differ byte for byte"
     );
     let dir = tempfile::tempdir().expect("temp dir");
-    let db_path = media_db_path(dir.path(), &test_volume_id("excluded-nfc"));
+    let db_path = media_db_path(dir.path(), &excluded_nfc);
     MediaStore::open(&db_path).expect("open store");
-    let writer = MediaWriter::spawn(&db_path, &test_volume_id("excluded-nfc")).expect("writer");
+    let writer = MediaWriter::spawn(&db_path, &excluded_nfc).expect("writer");
     seed_facts(&writer, &nfd_path, "passport number X1234567", vec![]);
     writer.flush_blocking().expect("flush");
     crate::media_index::store::seed_mount_root(&db_path, "/");
     let _exclusions = exclude(&[&nfc_folder]);
 
-    let hits = MediaIndex::open(dir.path(), &test_volume_id("excluded-nfc"))
+    let hits = MediaIndex::open(dir.path(), &excluded_nfc)
         .search_ocr("passport", 10)
         .expect("search");
     writer.shutdown();

@@ -418,8 +418,9 @@ fn override_enriches_a_low_importance_folder_while_the_rest_defers() {
 
 #[test]
 fn search_answers_offline_after_the_volume_unmounts() {
+    let smb_vol = test_volume_id("smb-vol");
     let dir = tempfile::tempdir().expect("temp");
-    let writer = media_writer(dir.path(), &test_volume_id("smb-vol"));
+    let writer = media_writer(dir.path(), &smb_vol);
     let images = [image("/DCIM/a.jpg", 1, 10)];
     let fetcher = FakeByteFetcher::new().with_bytes(os("/DCIM/a.jpg"), b"jpeg".to_vec());
     let backend = FakeVisionBackend::new().with_text("/DCIM/a.jpg", "lighthouse by the sea");
@@ -427,7 +428,7 @@ fn search_answers_offline_after_the_volume_unmounts() {
     let idle = || true;
     let cancel = || false;
     let ctx = NetworkEnrichCtx {
-        volume_id: &test_volume_id("smb-vol"),
+        volume_id: &smb_vol,
         mount_root: MOUNT,
         images: &images,
         statuses: &HashMap::new(),
@@ -451,7 +452,7 @@ fn search_answers_offline_after_the_volume_unmounts() {
     // `media.db` directly, keyed by volume_id, so it still answers.
     writer.shutdown();
 
-    let index = MediaIndex::open(dir.path(), &test_volume_id("smb-vol"));
+    let index = MediaIndex::open(dir.path(), &smb_vol);
     let hits = index.search_ocr("lighthouse", 10).expect("offline search");
     assert_eq!(
         hits.len(),

@@ -91,20 +91,16 @@ async fn wait_for_scan_complete(events: &RecordingSink, volume_id: &VolumeId) {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_fixture_scan_reports_started_then_complete_for_its_volume() {
+    let evt_solo = test_volume_id("evt-solo");
     let (root, data) = fixture_volume("solo");
     let events = Arc::new(RecordingSink::new());
-    let mut manager = manager_for(
-        &test_volume_id("evt-solo"),
-        root.path(),
-        data.path(),
-        Arc::clone(&events),
-    );
+    let mut manager = manager_for(&evt_solo, root.path(), data.path(), Arc::clone(&events));
 
     manager.start_scan("event stream test").expect("start the scan");
-    wait_for_scan_complete(&events, &test_volume_id("evt-solo")).await;
+    wait_for_scan_complete(&events, &evt_solo).await;
     manager.stop_scan();
 
-    let kinds = events.kinds_for(&test_volume_id("evt-solo"));
+    let kinds = events.kinds_for(&evt_solo);
     assert_eq!(
         kinds.first(),
         Some(&IndexEventKind::ScanStarted),

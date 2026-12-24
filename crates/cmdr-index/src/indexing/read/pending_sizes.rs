@@ -587,6 +587,7 @@ mod tests {
 
     #[test]
     fn get_pending_sizes_for_routes_per_volume() {
+        let smb_writes_its_own = test_volume_id("smb://writes-its-own");
         // Pins the cross-volume routing the writer-drain clear and hold/release
         // rely on: a non-root volume id must NOT resolve to the root tracker.
         let _guard = PENDING_SIZES_TEST_MUTEX.lock().unwrap();
@@ -602,15 +603,15 @@ mod tests {
         );
         // An installed non-root id routes to its OWN tracker.
         let smb_tracker = Arc::new(PendingSizes::new());
-        install_pending_sizes(&test_volume_id("smb://writes-its-own"), Arc::clone(&smb_tracker));
-        let via_smb = get_pending_sizes_for(&test_volume_id("smb://writes-its-own")).expect("smb tracker installed");
+        install_pending_sizes(&smb_writes_its_own, Arc::clone(&smb_tracker));
+        let via_smb = get_pending_sizes_for(&smb_writes_its_own).expect("smb tracker installed");
         assert!(Arc::ptr_eq(&via_smb, &smb_tracker));
         assert!(
             !Arc::ptr_eq(&via_smb, &root_tracker),
             "a non-root volume must not share root's tracker"
         );
-        uninstall_pending_sizes(&test_volume_id("smb://writes-its-own"));
-        assert!(get_pending_sizes_for(&test_volume_id("smb://writes-its-own")).is_none());
+        uninstall_pending_sizes(&smb_writes_its_own);
+        assert!(get_pending_sizes_for(&smb_writes_its_own).is_none());
         uninstall_pending_sizes(&root_volume_id());
     }
 

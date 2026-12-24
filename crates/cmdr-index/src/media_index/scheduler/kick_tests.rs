@@ -341,10 +341,11 @@ fn a_volumes_listeners_end_when_the_volume_stops() {
     const ON_THE_LIFECYCLE_BUSES: usize = 3;
     /// The unscored → scored bridge.
     const ON_THE_RECOMPUTE_BUS: usize = 1;
+    let volume_id = test_volume_id(VOLUME_ID);
     let listening = || {
         (
-            crate::indexing::lifecycle::lifecycle_bus::subscriber_count_for_test(&test_volume_id(VOLUME_ID)),
-            crate::importance::read::subscriber_count_for_test(&test_volume_id(VOLUME_ID)),
+            crate::indexing::lifecycle::lifecycle_bus::subscriber_count_for_test(&volume_id),
+            crate::importance::read::subscriber_count_for_test(&volume_id),
         )
     };
 
@@ -357,7 +358,7 @@ fn a_volumes_listeners_end_when_the_volume_stops() {
 
     wire_volume(
         Arc::clone(&sched),
-        test_volume_id(VOLUME_ID),
+        volume_id.clone(),
         IndexVolumeKind::Local,
         volume_root.child_token(),
     );
@@ -378,7 +379,7 @@ fn a_volumes_listeners_end_when_the_volume_stops() {
     // It starts again, which wires it again: one set of listeners, not two.
     wire_volume(
         Arc::clone(&sched),
-        test_volume_id(VOLUME_ID),
+        volume_id.clone(),
         IndexVolumeKind::Local,
         CancellationToken::new(),
     );
@@ -429,6 +430,7 @@ fn wire_volume_kicks_an_initial_pass_for_a_fresh_at_launch_volume() {
 
 #[test]
 fn kick_runs_a_pass_for_a_ready_volume_only_when_enabled() {
+    let volume_id = test_volume_id(ROOT);
     // The dead-start end to end through the kick core (item 2a): a ready Local volume
     // with the master toggle ON gets a real enrichment pass; with it OFF the spawned
     // pass self-gates and enriches nothing; and an MTP entry in the ready list is never
@@ -449,7 +451,7 @@ fn kick_runs_a_pass_for_a_ready_volume_only_when_enabled() {
     // A ready Local root plus an MTP volume that must never be kicked.
     let ready = || {
         vec![
-            (test_volume_id(ROOT), IndexVolumeKind::Local),
+            (volume_id.clone(), IndexVolumeKind::Local),
             (test_volume_id("phone-mtp"), IndexVolumeKind::Mtp),
         ]
     };
@@ -457,7 +459,7 @@ fn kick_runs_a_pass_for_a_ready_volume_only_when_enabled() {
     // Gate OFF: kicking still spawns the passes, but each self-gates ⇒ nothing enriches.
     kick_ready_passes_from(&sched, ready());
     assert!(
-        never_within_a_second(|| has_enriched_row(dir.path(), &test_volume_id(ROOT), "/keep/a.jpg")),
+        never_within_a_second(|| has_enriched_row(dir.path(), &volume_id, "/keep/a.jpg")),
         "a disabled kick enriches nothing (the pass self-gates on the master toggle)"
     );
 
@@ -467,7 +469,7 @@ fn kick_runs_a_pass_for_a_ready_volume_only_when_enabled() {
     wait_until(
         PASS_LANDS_WITHIN,
         "an enabled kick to run the ready volume's pass (the dead-start fix)",
-        || has_enriched_row(dir.path(), &test_volume_id(ROOT), "/keep/a.jpg"),
+        || has_enriched_row(dir.path(), &volume_id, "/keep/a.jpg"),
     );
     assert!(
         !media_db_path(dir.path(), &test_volume_id("phone-mtp")).exists(),
@@ -724,15 +726,17 @@ fn folder_scores_is_none_for_a_genuinely_empty_store() {
 
 #[test]
 fn retro_delete_prunes_a_local_folder_and_skips_volumes_it_isnt_under() {
+    let volume_id = test_volume_id(ROOT);
+    let smb_vol = test_volume_id("smb-vol");
     // Excluding an OS folder deletes its rows on the local volume (index path == OS
     // path) and does NOT touch a NAS the folder isn't under (its index space is
     // different).
     let _guard = crate::test_read_pool_lock();
     let dir = tempfile::tempdir().expect("temp");
     let sched = MediaScheduler::new(dir.path().to_path_buf(), fake_backend());
-    seed_media_row_for(dir.path(), &test_volume_id(ROOT), "/secret/id.jpg");
-    seed_media_row_for(dir.path(), &test_volume_id(ROOT), "/keep/a.jpg");
-    seed_media_row_for(dir.path(), &test_volume_id("smb-vol"), "/Photos/p.jpg");
+    seed_media_row_for(dir.path(), &volume_id, "/secret/id.jpg");
+    seed_media_row_for(dir.path(), &volume_id, "/keep/a.jpg");
+    seed_media_row_for(dir.path(), &smb_vol, "/Photos/p.jpg");
     // The veto is live before the purge, as the command sets it; a purge only runs for a
     // folder that's still excluded when it settles.
     network::config::set_config(config_with(&[], &["/secret"]));
@@ -740,8 +744,8 @@ fn retro_delete_prunes_a_local_folder_and_skips_volumes_it_isnt_under() {
     let outcome = sched.retro_delete_excluded_folder(
         "/secret",
         &[
-            (test_volume_id(ROOT), "/".to_string()),
-            (test_volume_id("smb-vol"), "/Volumes/testshare".to_string()),
+            (volume_id.clone(), "/".to_string()),
+            (smb_vol.clone(), "/Volumes/testshare".to_string()),
         ],
     );
     assert_eq!(
@@ -750,13 +754,13 @@ fn retro_delete_prunes_a_local_folder_and_skips_volumes_it_isnt_under() {
         "only the local /secret row goes; /secret isn't under the NAS mount"
     );
 
-    let root = MediaStore::open(&media_db_path(dir.path(), &test_volume_id(ROOT))).expect("open root");
+    let root = MediaStore::open(&media_db_path(dir.path(), &volume_id)).expect("open root");
     assert!(
         root.status_for("/secret/id.jpg").expect("read").is_none(),
         "excluded gone"
     );
     assert!(root.status_for("/keep/a.jpg").expect("read").is_some(), "sibling kept");
-    let smb = MediaStore::open(&media_db_path(dir.path(), &test_volume_id("smb-vol"))).expect("open smb");
+    let smb = MediaStore::open(&media_db_path(dir.path(), &smb_vol)).expect("open smb");
     assert!(
         smb.status_for("/Photos/p.jpg").expect("read").is_some(),
         "the NAS row is untouched (the folder isn't under its mount)"
