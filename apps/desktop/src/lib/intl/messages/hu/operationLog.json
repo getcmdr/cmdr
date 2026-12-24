@@ -236,7 +236,7 @@
   "@operationLog.skipReason.noContent": {
     "sourceHash": "47499fd"
   },
-  "operationLog.skipReason.linkToDestination": "A Cmdr ezt kihagyta, mert egy szimbolikus link arra, amit lecserélt volna.",
+  "operationLog.skipReason.linkToDestination": "A Cmdr ezt kihagyta, mert ez egy szimbolikus link, amely arra mutat, amit lecserélt volna.",
   "@operationLog.skipReason.linkToDestination": {
     "sourceHash": "5430ec4"
   },
