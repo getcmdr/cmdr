@@ -182,7 +182,7 @@ fn reconcile_sized_hardlink_still_compares_on_size() {
 
     // Seed both rows by hand: the first sized but WRONG, the second deduped.
     let meta = cmdr_fs::file_identity::NodeStat::lstat(&path).unwrap();
-    let snap = extract_metadata(&path, &meta, false, false);
+    let snap = extract_metadata(&meta, false, false);
     {
         let wconn = IndexStore::open_write_connection(&db_path).unwrap();
         let parent_id = store::resolve_path(&wconn, &parent).unwrap().unwrap();

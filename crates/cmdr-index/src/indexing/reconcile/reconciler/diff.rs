@@ -5,6 +5,8 @@
 
 use std::collections::HashSet;
 
+use cmdr_fs::entry::TagRef;
+
 use crate::indexing::metadata::MetadataSnapshot;
 use crate::indexing::store;
 use crate::indexing::writer::{IndexWriter, WriteMessage};
@@ -18,6 +20,9 @@ pub(crate) struct LiveChild {
     pub is_directory: bool,
     pub is_symlink: bool,
     pub snap: MetadataSnapshot,
+    /// Its Finder tags, or `None` when the walk leaves them to the tag pass: a full rescan does,
+    /// and so does a drive read over a protocol, which has none.
+    pub tags: Option<Vec<TagRef>>,
 }
 
 /// Whether this diff may delete the DB rows its live listing didn't mention.
@@ -131,7 +136,7 @@ pub(crate) fn diff_dir_against_db<'a>(
             };
 
             // Finder tags move neither the size nor the mtime.
-            let changed = changed || snap.tags != db_row.tags;
+            let changed = changed || child.tags.as_ref().is_some_and(|tags| *tags != db_row.tags);
 
             if changed {
                 // Type change (file↔dir): delete first so counts propagate correctly.
@@ -156,7 +161,7 @@ pub(crate) fn diff_dir_against_db<'a>(
                     modified_at: snap.modified_at,
                     inode: snap.inode,
                     nlink: snap.nlink,
-                    tags: snap.tags.clone(),
+                    tags: child.tags.clone(),
                 });
                 updated += 1;
             }
@@ -184,7 +189,7 @@ pub(crate) fn diff_dir_against_db<'a>(
                 modified_at: snap.modified_at,
                 inode: snap.inode,
                 nlink: snap.nlink,
-                tags: snap.tags.clone(),
+                tags: child.tags.clone(),
             });
             // UpsertEntryV2 auto-propagates deltas in the writer.
             added += 1;

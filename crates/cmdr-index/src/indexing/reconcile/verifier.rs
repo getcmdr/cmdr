@@ -9,6 +9,7 @@ use std::sync::{LazyLock, Mutex};
 use std::time::Instant;
 
 use cmdr_fs::entry::TagRef;
+use cmdr_fs::finder_tags;
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::log_error::LogError;
 use cmdr_fs::log_private::LogPrivate;
@@ -206,7 +207,8 @@ struct DiskEntry {
     modified_at: Option<u64>,
     inode: Option<u64>,
     nlink: Option<u64>,
-    tags: Vec<TagRef>,
+    /// `None` when they couldn't be read, so the row keeps its own.
+    tags: Option<Vec<TagRef>>,
 }
 
 impl DiskEntry {
@@ -316,7 +318,7 @@ async fn verify_and_correct(
 
                 let is_dir = stat.metadata().is_dir();
                 let is_symlink = stat.metadata().is_symlink();
-                let snap = extract_metadata(&dir_entry.path(), &stat, is_dir, is_symlink);
+                let snap = extract_metadata(&stat, is_dir, is_symlink);
 
                 let key = store::normalize_for_comparison(&name);
                 disk_map.insert(
@@ -330,7 +332,7 @@ async fn verify_and_correct(
                         modified_at: snap.modified_at,
                         inode: inode_space.trust_inode(snap.inode),
                         nlink: snap.nlink,
-                        tags: snap.tags,
+                        tags: finder_tags::try_read_tags(&dir_entry.path()).ok(),
                     },
                 );
             }
@@ -465,13 +467,28 @@ async fn verify_and_correct(
                         db_entry.logical_size.is_none() && matches!(disk_entry.nlink, Some(n) if n > 1);
                     let size_changed = !is_deduped_hardlink && db_entry.logical_size != disk_entry.logical_size;
                     let mtime_changed = db_entry.modified_at != disk_entry.modified_at;
-                    let tags_changed = db_entry.tags != disk_entry.tags;
-                    if size_changed || mtime_changed || tags_changed {
+                    if size_changed || mtime_changed {
                         let _ = writer.send(disk_entry.upsert(parent_id));
                         modified_count += 1;
                         if samples.len() < 5 {
                             samples.push(diff_sample('~', &disk_entry.name, disk_entry.is_dir));
                         }
+                        // The upsert carried the tags along.
+                        continue;
+                    }
+                }
+
+                // Finder tags move neither the size nor the mtime, on a folder as on a file.
+                if let Some(tags) = &disk_entry.tags
+                    && *tags != db_entry.tags
+                {
+                    let _ = writer.send(WriteMessage::SetEntryTags {
+                        entry_id: db_entry.id,
+                        tags: tags.clone(),
+                    });
+                    modified_count += 1;
+                    if samples.len() < 5 {
+                        samples.push(diff_sample('~', &disk_entry.name, disk_entry.is_dir));
                     }
                 }
             }

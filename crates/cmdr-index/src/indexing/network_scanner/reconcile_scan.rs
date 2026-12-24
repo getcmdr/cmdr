@@ -303,8 +303,8 @@ pub(crate) async fn reconcile_volume_via_trait(
                     modified_at: entry.modified_at,
                     inode: None,
                     nlink: None,
-                    tags: Vec::new(),
                 },
+                tags: None,
             });
         }
 

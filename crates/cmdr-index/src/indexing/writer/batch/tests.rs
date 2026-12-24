@@ -10,6 +10,8 @@ use std::sync::atomic::{AtomicI64, AtomicU64, AtomicUsize, Ordering};
 use std::sync::mpsc;
 use std::thread;
 
+use tokio::sync::Notify;
+
 use cmdr_fs::testing::test_volume_id;
 
 use super::*;
@@ -42,7 +44,7 @@ fn every_message() -> Vec<WriteMessage> {
             modified_at: None,
             inode: None,
             nlink: None,
-            tags: Vec::new(),
+            tags: None,
         },
         WriteMessage::MoveEntryV2 {
             entry_id: 2,
@@ -134,7 +136,7 @@ fn the_live_mutations_open_a_batch() {
             modified_at: None,
             inode: None,
             nlink: None,
-            tags: Vec::new(),
+            tags: None,
         },
         WriteMessage::DeleteEntryById(2),
         WriteMessage::DeleteSubtreeById(2),
@@ -270,7 +272,7 @@ fn upsert(name: &str) -> WriteMessage {
         modified_at: Some(1_700_000_000),
         inode: None,
         nlink: None,
-        tags: Vec::new(),
+        tags: None,
     }
 }
 
@@ -328,6 +330,7 @@ fn run_prefilled_loop(db_path: &Path, messages: Vec<WriteMessage>) -> usize {
             Arc::new(crate::indexing::writer::RollupGauges::default()),
             Arc::new(IndexFailureSignal::new(crate::NoopEventSink::shared())),
             Arc::new(BusyOn::default()),
+            Arc::new(Notify::new()),
         );
     });
     handle.join().expect("writer thread join");
@@ -404,6 +407,7 @@ fn a_flush_reply_means_the_batched_rows_are_already_committed() {
             Arc::new(crate::indexing::writer::RollupGauges::default()),
             Arc::new(IndexFailureSignal::new(crate::NoopEventSink::shared())),
             Arc::new(BusyOn::default()),
+            Arc::new(Notify::new()),
         );
     });
 

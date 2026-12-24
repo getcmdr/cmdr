@@ -12,6 +12,7 @@ use cmdr_fs::volume::VolumeId;
 use super::phases;
 use super::signals::VolumeSignals;
 use super::steps_ahead::StepsAhead;
+use super::tag_pass;
 use crate::indexing::IndexPathSpace;
 use crate::indexing::deletes;
 use crate::indexing::events::{
@@ -137,6 +138,8 @@ pub(crate) struct IndexManager {
     /// `start_scan` is `&mut self` and `get_status` is `&self`. `None` until the
     /// first scan starts; refreshed at the start of every scan.
     pub(super) scan_calibration: Option<ScanCalibration>,
+    /// Whether the pass that reads Finder tags is up (`tag_pass.rs`). It ends with `work`.
+    tag_pass_started: bool,
 }
 
 /// The static, per-scan inputs the frontend needs to pick and drive a scan
@@ -338,6 +341,7 @@ impl IndexManager {
             phases: None,
             pending_phases: PendingPhases::No,
             scan_calibration: None,
+            tag_pass_started: false,
         })
     }
 
@@ -374,6 +378,11 @@ impl IndexManager {
         // never-scanned volume gets a fresh `Volume`-trait scan.
         if self.kind.is_trait_scanned() {
             return self.resume_or_scan_network();
+        }
+
+        // Once per manager: a start waiting for its ground to free up comes through here again.
+        if !std::mem::replace(&mut self.tag_pass_started, true) {
+            tag_pass::start(&self.writer, self.path_space(), &self.work);
         }
 
         // A drive that is here again gets the ground an earlier session gave up on

@@ -517,7 +517,7 @@ fn a_frontier_node_can_hold_a_listed_descendant() {
             modified_at: None,
             inode: None,
             nlink: None,
-            tags: Vec::new(),
+            tags: None,
         })
         .expect("upsert G");
     writer.flush_blocking().expect("flush");
@@ -579,7 +579,7 @@ fn covering_a_frontier_node_never_removes_a_row_it_did_not_write() {
             modified_at: None,
             inode: None,
             nlink: None,
-            tags: Vec::new(),
+            tags: None,
         })
         .expect("upsert G");
     writer.flush_blocking().expect("flush");

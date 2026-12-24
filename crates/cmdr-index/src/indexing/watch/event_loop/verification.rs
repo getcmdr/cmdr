@@ -22,6 +22,7 @@ use crate::indexing::scanner;
 use crate::indexing::store::{self, IndexStore};
 use crate::indexing::writer::{IndexWriter, WriteMessage};
 use cmdr_fs::dir_read::lstat_listed;
+use cmdr_fs::finder_tags;
 use cmdr_fs::firmlinks;
 use cmdr_fs::log_error::LogError;
 use cmdr_fs::log_private::LogPrivate;
@@ -435,7 +436,7 @@ fn verify_affected_dirs_with(affected_paths: &HashSet<String>, writer: &IndexWri
 
             let is_dir = stat.metadata().is_dir();
             let is_symlink = stat.metadata().is_symlink();
-            let snap = metadata::extract_metadata(&child_path, &stat, is_dir, is_symlink);
+            let snap = metadata::extract_metadata(&stat, is_dir, is_symlink);
 
             let _ = writer.send(WriteMessage::UpsertEntryV2 {
                 parent_id: *parent_id,
@@ -447,7 +448,7 @@ fn verify_affected_dirs_with(affected_paths: &HashSet<String>, writer: &IndexWri
                 modified_at: snap.modified_at,
                 inode: snap.inode,
                 nlink: snap.nlink,
-                tags: snap.tags,
+                tags: finder_tags::try_read_tags(&child_path).ok(),
             });
 
             // UpsertEntryV2 auto-propagates deltas in the writer.

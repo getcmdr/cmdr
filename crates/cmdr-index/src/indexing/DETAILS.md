@@ -106,10 +106,10 @@ sizes → `read/DETAILS.md`; path mapping → `paths/DETAILS.md`; lifecycle of i
 ## Cross-cutting patterns
 
 - **Disposable cache.** The index DB is a cache, not a source of truth. Schema-version mismatch or corruption triggers
-  delete + rebuild; there are no online migrations and no user-facing errors for DB issues. A Stale, SMB, or MTP index
-  NEVER drives a destructive op — copy/move/delete re-stat live; the index is consulted only for non-load-bearing size
-  estimates, each with an explicit "unknown" fallback. What counts as corruption (never widen it) and the schema:
-  `store/DETAILS.md`.
+  delete + rebuild; there are no online migrations (but for v17's `tags` column) and no user-facing errors for DB
+  issues. A Stale, SMB, or MTP index NEVER drives a destructive op — copy/move/delete re-stat live; the index is
+  consulted only for non-load-bearing size estimates, each with an explicit "unknown" fallback. What counts as
+  corruption (never widen it) and the schema: `store/DETAILS.md`.
 - **Per-volume everything.** Every invariant holds per `VolumeId`, keyed independently. The registry is the authority;
   reads route through the per-volume `ReadPool`, never under the lifecycle lock. See `lifecycle/DETAILS.md`. A volume
   the host doesn't serve answers per-path reads from its database on disk, read-only: `read/DETAILS.md` § A stopped

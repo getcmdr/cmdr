@@ -1,6 +1,7 @@
 //! How each OS reads a local file's Finder tags. A platform seam
 //! (`docs/guides/platform-seams.md`).
 
+use std::io;
 use std::path::Path;
 
 use super::TagRef;
@@ -12,8 +13,8 @@ mod imp;
 
 /// Every arm answers with these signatures (`docs/guides/platform-seams.md` § The shape).
 fn _signatures() {
-    let _: fn(&Path) -> Vec<TagRef> = read_tags;
+    let _: fn(&Path) -> io::Result<Vec<TagRef>> = try_read_tags;
 }
 
-/// The Finder tags on the native `path`, empty where there are none or they can't be read.
-pub(super) use imp::read_tags;
+/// The Finder tags on the native `path`, empty where there are none.
+pub(super) use imp::try_read_tags;

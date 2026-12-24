@@ -1057,7 +1057,6 @@ fn a_timed_out_dir_is_marked_abandoned_and_never_marked_listed() {
                             path: p.join(n),
                             file_type: *t,
                             stat: None,
-                            tags: Vec::new(),
                         }
                     })
                     .collect()),

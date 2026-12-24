@@ -218,7 +218,7 @@ fn upsert_entry_v2_auto_propagates_delta_on_insert() {
             modified_at: Some(1700000000),
             inode: None,
             nlink: None,
-            tags: Vec::new(),
+            tags: None,
         })
         .unwrap();
     writer.flush_blocking().unwrap();
@@ -282,7 +282,7 @@ fn upsert_entry_v2_auto_propagates_delta_on_update() {
             modified_at: Some(1700000000),
             inode: None,
             nlink: None,
-            tags: Vec::new(),
+            tags: None,
         })
         .unwrap();
     writer.flush_blocking().unwrap();
@@ -299,7 +299,7 @@ fn upsert_entry_v2_auto_propagates_delta_on_update() {
             modified_at: Some(1700000001),
             inode: None,
             nlink: None,
-            tags: Vec::new(),
+            tags: None,
         })
         .unwrap();
     writer.flush_blocking().unwrap();
@@ -351,7 +351,7 @@ fn upsert_entry_v2_auto_propagates_dir_count_on_new_dir() {
             modified_at: None,
             inode: None,
             nlink: None,
-            tags: Vec::new(),
+            tags: None,
         })
         .unwrap();
     writer.flush_blocking().unwrap();

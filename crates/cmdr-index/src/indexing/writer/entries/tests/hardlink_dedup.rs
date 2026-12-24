@@ -20,7 +20,7 @@ fn hardlink_dedup_insert_primary_stores_sizes_and_inode() {
             modified_at: Some(1700000000),
             inode: Some(100),
             nlink: Some(2),
-            tags: Vec::new(),
+            tags: None,
         })
         .unwrap();
     writer.flush_blocking().unwrap();
@@ -53,7 +53,7 @@ fn hardlink_dedup_insert_secondary_gets_null_sizes() {
             modified_at: Some(1700000000),
             inode: Some(100),
             nlink: Some(2),
-            tags: Vec::new(),
+            tags: None,
         })
         .unwrap();
     writer.flush_blocking().unwrap();
@@ -70,7 +70,7 @@ fn hardlink_dedup_insert_secondary_gets_null_sizes() {
             modified_at: Some(1700000000),
             inode: Some(100),
             nlink: Some(2),
-            tags: Vec::new(),
+            tags: None,
         })
         .unwrap();
     writer.flush_blocking().unwrap();
@@ -104,7 +104,7 @@ fn hardlink_dedup_update_secondary_keeps_null_sizes() {
             modified_at: Some(1700000000),
             inode: Some(100),
             nlink: Some(2),
-            tags: Vec::new(),
+            tags: None,
         })
         .unwrap();
     writer.flush_blocking().unwrap();
@@ -121,7 +121,7 @@ fn hardlink_dedup_update_secondary_keeps_null_sizes() {
             modified_at: Some(1700000000),
             inode: Some(100),
             nlink: Some(2),
-            tags: Vec::new(),
+            tags: None,
         })
         .unwrap();
     writer.flush_blocking().unwrap();
@@ -138,7 +138,7 @@ fn hardlink_dedup_update_secondary_keeps_null_sizes() {
             modified_at: Some(1700000001),
             inode: Some(100),
             nlink: Some(2),
-            tags: Vec::new(),
+            tags: None,
         })
         .unwrap();
     writer.flush_blocking().unwrap();
@@ -191,7 +191,7 @@ fn hardlink_dedup_self_healing_after_primary_deleted() {
             modified_at: Some(1700000000),
             inode: Some(100),
             nlink: Some(2),
-            tags: Vec::new(),
+            tags: None,
         })
         .unwrap();
     writer.flush_blocking().unwrap();
@@ -208,7 +208,7 @@ fn hardlink_dedup_self_healing_after_primary_deleted() {
             modified_at: Some(1700000000),
             inode: Some(100),
             nlink: Some(2),
-            tags: Vec::new(),
+            tags: None,
         })
         .unwrap();
     writer.flush_blocking().unwrap();
@@ -235,7 +235,7 @@ fn hardlink_dedup_self_healing_after_primary_deleted() {
             modified_at: Some(1700000001),
             inode: Some(100),
             nlink: Some(1),
-            tags: Vec::new(),
+            tags: None,
         })
         .unwrap();
     writer.flush_blocking().unwrap();
@@ -272,7 +272,7 @@ fn hardlink_dedup_nlink_1_skips_dedup() {
             modified_at: None,
             inode: Some(200),
             nlink: Some(1),
-            tags: Vec::new(),
+            tags: None,
         })
         .unwrap();
     writer.flush_blocking().unwrap();
@@ -288,7 +288,7 @@ fn hardlink_dedup_nlink_1_skips_dedup() {
             modified_at: None,
             inode: Some(200),
             nlink: Some(1),
-            tags: Vec::new(),
+            tags: None,
         })
         .unwrap();
     writer.flush_blocking().unwrap();
@@ -320,7 +320,7 @@ fn hardlink_dedup_no_inode_skips_dedup() {
             modified_at: None,
             inode: None,
             nlink: None,
-            tags: Vec::new(),
+            tags: None,
         })
         .unwrap();
     writer.flush_blocking().unwrap();
@@ -337,7 +337,7 @@ fn hardlink_dedup_no_inode_skips_dedup() {
             modified_at: None,
             inode: None,
             nlink: None,
-            tags: Vec::new(),
+            tags: None,
         })
         .unwrap();
     writer.flush_blocking().unwrap();
@@ -402,7 +402,7 @@ fn hardlink_dedup_dir_stats_only_counts_primary_size() {
             modified_at: None,
             inode: Some(100),
             nlink: Some(2),
-            tags: Vec::new(),
+            tags: None,
         })
         .unwrap();
     writer.flush_blocking().unwrap();
@@ -419,7 +419,7 @@ fn hardlink_dedup_dir_stats_only_counts_primary_size() {
             modified_at: None,
             inode: Some(100),
             nlink: Some(2),
-            tags: Vec::new(),
+            tags: None,
         })
         .unwrap();
     writer.flush_blocking().unwrap();

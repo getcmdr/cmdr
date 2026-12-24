@@ -584,7 +584,6 @@ fn emit_root(root: PathBuf, snapshot: &MetadataSnapshot, sender: &SyncSender<Vec
         logical_size: snapshot.logical_size,
         physical_size: snapshot.physical_size,
         modified_at: snapshot.modified_at,
-        tags: snapshot.tags.clone(),
     }]);
 }
 

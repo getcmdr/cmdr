@@ -1485,6 +1485,33 @@ The registry / phase / freshness state-machine tests and their serialize-on-a-de
 `force_rescan_routes_smb_and_mtp_to_the_trait_scanner_not_the_local_walker`,
 `forget_stale_index_transitions_to_gray_and_deletes_db`, and the two disconnect-storm tests.
 
+## The tag pass (`tag_pass.rs`)
+
+Reads every row's Finder tags into `entries.tags`, for `tag:` in search. macOS only, and only drives the local scanner
+walks: a share, a phone, and a server keep none.
+
+- **After the scan, ❌ never during it.** Asking every file costs a scan 7 to 61%
+  (`docs/notes/finder-tags-in-the-index-2026-12-24.md`), so walks write rows without tags and the writer notes the
+  lowest one still unread (`../writer/tag_ledger.rs`). One number is enough because ids only climb, and it's in the
+  database, so a restart carries on from it. A row that lands below it (parallel scan workers finish out of order) moves
+  it back.
+- **One sleeping task per volume**, woken at the writer's caught-up point while anything is unread. It waits for
+  `scan_completed_at`, and for a rescan in place to end. A run is a thread of its own at `Utility`, with cloud downloads
+  off (`cmdr_fs::cloud_files::without_downloads`), one file at a time, resting 100 ms per 1,000 rows while somebody
+  browses the volume or a transfer runs on it.
+- **It stops between two files**, on the volume's own stop signal, and holds a `HoldKind::TagPass` share meanwhile. A
+  batch is stored only if the drive is still listed AFTER its reads: a drive that left answers "gone" for good files.
+- **Something newer always wins.** A batch row is written only where the row still has the parent, name, and tags the
+  pass saw. A truncate and a finished full rescan raise the generation, which drops a batch read before them.
+- **What keeps tags right after that** is whoever sees the change: a watched event, the rename pre-pass (one event can
+  be both a rename and a tag change), a subtree walk, and the check on opening a folder each read the file's tags
+  themselves. `UpsertEntryV2.tags: None` means "didn't read them", and the row keeps its own. A finished full rescan
+  sends the pass over everything again, since tags can change while nothing watches.
+
+Known gaps: a tag set within a minute of the file's last write can take that minute to arrive (the live throttle); a tag
+belongs to the file, so its other hard links show it only once they're read again; and a tag cleared in the few
+milliseconds between the pass reading the file and storing it comes back until the file changes or its folder is opened.
+
 ## `ScanProgressReporter` (`progress_reporter.rs`)
 
 The 500 ms progress + mid-scan partial-aggregation tick loop shared by EVERY scan path (local fresh/reconcile via

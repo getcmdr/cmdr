@@ -66,17 +66,15 @@ impl WalkPolicy {
                 s.nlink,
                 is_dir,
                 is_symlink,
-                child.tags.clone(),
             ),
             None => match cmdr_fs::dir_read::lstat_listed(&child.path) {
-                Ok(stat) => metadata::extract_metadata(&child.path, &stat, is_dir, is_symlink),
+                Ok(stat) => metadata::extract_metadata(&stat, is_dir, is_symlink),
                 Err(_) => metadata::MetadataSnapshot {
                     logical_size: None,
                     physical_size: None,
                     modified_at: None,
                     inode: None,
                     nlink: None,
-                    tags: child.tags.clone(),
                 },
             },
         };

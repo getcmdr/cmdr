@@ -34,8 +34,8 @@ Some notes here are load-bearing rather than historical. Those are grouped below
 
 **Dated records:**
 
-- `finder-tags-in-the-index-2026-12-24.md`: what reading every file's Finder tags costs a full scan, four ways, and why
-  none of them stays within 5% (#2162).
+- `finder-tags-in-the-index-2026-12-24.md`: what reading every file's Finder tags costs a full scan, four ways, why none
+  of them stays within 5%, and what the pass after the scan costs instead (#2162).
 - `links-on-fat-2026-12-23.md`: a folder with links copied, moved, and undone on Linux's real vfat and exfat drivers
   (#1843), and how to run those cells again.
 - `fat-folder-names-on-linux-2026-12-23.md`: what Linux's vfat, exfat, and ntfs3 drivers make of a folder named `dir.`,

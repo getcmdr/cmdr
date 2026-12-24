@@ -75,6 +75,8 @@ pub(crate) enum HoldKind {
     SearchCover,
     /// A verifier task and its `scan_subtree` walk.
     Verifier,
+    /// The pass that reads Finder tags after a scan (`index-tags`), asleep or reading.
+    TagPass,
 }
 
 /// Which of a volume's lives a share belongs to: one per reservation.

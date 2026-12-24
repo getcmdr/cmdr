@@ -128,7 +128,7 @@ pub(crate) struct PendingUpsert {
     modified_at: Option<u64>,
     inode: Option<u64>,
     nlink: Option<u64>,
-    tags: Vec<TagRef>,
+    tags: Option<Vec<TagRef>>,
 }
 
 // ── EventReconciler ──────────────────────────────────────────────────
