@@ -14,7 +14,10 @@ mod imp;
 /// Every arm answers with these signatures (`docs/guides/platform-seams.md` § The shape).
 fn _signatures() {
     let _: fn(&Path) -> io::Result<Vec<TagRef>> = try_read_tags;
+    let _: bool = HAS_FINDER_TAGS;
 }
 
+/// Whether files carry Finder tags here at all.
+pub(super) use imp::HAS_FINDER_TAGS;
 /// The Finder tags on the native `path`, empty where there are none.
 pub(super) use imp::try_read_tags;

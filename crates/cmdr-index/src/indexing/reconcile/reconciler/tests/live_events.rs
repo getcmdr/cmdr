@@ -907,7 +907,7 @@ fn a_watched_tag_change_reaches_the_row() {
     }];
     for tags in [red, Vec::new()] {
         for (path, flags) in [(&file, modified_file_flags()), (&folder, created_dir_flags())] {
-            cmdr_fs::testing::set_finder_tags(path, &tags);
+            cmdr_fs::testing::metadata_fixture::set_finder_tags(path, &tags);
             let text = native_text(path);
             process_fs_event(
                 &make_event(&text, 1, flags),
@@ -949,7 +949,7 @@ fn a_replaced_files_row_carries_the_new_files_tags() {
     for tags in [tagged("Draft"), tagged("Final"), Vec::new()] {
         let fresh = test_dir.path().join("fresh.tmp");
         std::fs::write(&fresh, "x").unwrap();
-        cmdr_fs::testing::set_finder_tags(&fresh, &tags);
+        cmdr_fs::testing::metadata_fixture::set_finder_tags(&fresh, &tags);
         std::fs::rename(&fresh, &file).unwrap();
         process_fs_event(
             &make_event(&text, 1, modified_file_flags()),
