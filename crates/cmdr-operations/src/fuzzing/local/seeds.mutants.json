@@ -169,7 +169,7 @@
       "find": "ConflictResolution::Overwrite if answered_here => ConflictResolution::Overwrite,",
       "replace": "ConflictResolution::Overwrite | ConflictResolution::OverwriteSmaller if answered_here => ConflictResolution::Overwrite,",
       "input": "a_file_never_replaces_a_folder_by_its_size",
-      "expect": "dest-only file changed"
+      "expect": "approved delivery missing"
     }
   ]
 }

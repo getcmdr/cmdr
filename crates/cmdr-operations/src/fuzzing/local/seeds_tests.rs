@@ -196,7 +196,10 @@ seeds! {
             transfer(Move, (A, ALBUM, 0), (B, ROOT), Skip),
         ]) => ["completed", "completed"];
     a_staged_move_takes_an_empty_folder_along:
-        led_nowhere(vec![transfer(Move, (B, 8, 0b1000), (A, 1), Skip)]) => ["completed"];
+        led_nowhere(vec![
+            transfer(Copy, (B, EMPTY, 0), (B, 1), Skip),
+            transfer(Move, (B, 13, 0b10), (A, INBOX), Skip),
+        ]) => ["completed", "completed"];
     a_staged_move_cancelled_while_it_lands_keeps_every_original:
         led_nowhere(vec![cancelled(transfer(Move, (B, 11, 0b11), (A, 1), Skip), Cancel::Keep(24))]) => ["cancelled"];
     a_staged_move_stopped_while_it_removes_its_originals_keeps_the_rest:
