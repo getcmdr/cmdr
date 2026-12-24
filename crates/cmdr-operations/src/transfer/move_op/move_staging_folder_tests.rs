@@ -43,7 +43,7 @@ fn a_finished_staged_move_that_skips_inside_a_folder_leaves_no_staging_folder() 
 
     let events = run_cross_fs_move(
         &engine,
-        &[album.clone()],
+        std::slice::from_ref(&album),
         &to,
         ConflictResolution::Skip,
         "op-staged-skip",
