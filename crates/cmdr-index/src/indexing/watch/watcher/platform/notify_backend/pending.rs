@@ -1,4 +1,4 @@
-//! The branches [`super::NotifyBackend::watch_branch`] was asked for and hasn't registered yet.
+//! The branches the backend's `watch_branch` was asked for and hasn't registered yet.
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
