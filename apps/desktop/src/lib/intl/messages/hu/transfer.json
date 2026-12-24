@@ -139,6 +139,10 @@
   "@transfer.skipReason.noContent": {
     "sourceHash": "3fddd94"
   },
+  "transfer.skipReason.alsoPicked": "{count, plural, one {{countText} elem kihagyva, mert egy másik kijelölt elemet cserélt volna le.} other {{countText} elem kihagyva, mert más kijelölt elemeket cserélt volna le.}}",
+  "@transfer.skipReason.alsoPicked": {
+    "sourceHash": "50af998"
+  },
   "transfer.skipReason.linkToDestination": "{count, plural, one {{countText} elem kihagyva egy olyan szimbolikus link miatt, amely arra mutat, amit lecserélt volna.} other {{countText} elem kihagyva olyan szimbolikus linkek miatt, amelyek arra mutatnak, amit lecseréltek volna.}}",
   "@transfer.skipReason.linkToDestination": {
     "sourceHash": "802fc59"

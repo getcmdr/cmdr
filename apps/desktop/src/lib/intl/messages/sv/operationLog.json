@@ -237,6 +237,10 @@
   "@operationLog.skipReason.noContent": {
     "sourceHash": "47499fd"
   },
+  "operationLog.skipReason.alsoPicked": "Cmdr hoppade över det här eftersom det skulle ha ersatt ett annat objekt som du valde.",
+  "@operationLog.skipReason.alsoPicked": {
+    "sourceHash": "c9afd9a"
+  },
   "operationLog.skipReason.linkToDestination": "Cmdr hoppade över det här eftersom det är en symbolisk länk till det som det skulle ha ersatt.",
   "@operationLog.skipReason.linkToDestination": {
     "sourceHash": "5430ec4"

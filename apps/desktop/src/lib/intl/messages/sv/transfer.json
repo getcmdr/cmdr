@@ -139,6 +139,10 @@
   "@transfer.skipReason.noContent": {
     "sourceHash": "3fddd94"
   },
+  "transfer.skipReason.alsoPicked": "{count, plural, one {Hoppade över {countText} objekt eftersom det skulle ha ersatt ett annat objekt som du valde.} other {Hoppade över {countText} objekt eftersom de skulle ha ersatt andra objekt som du valde.}}",
+  "@transfer.skipReason.alsoPicked": {
+    "sourceHash": "50af998"
+  },
   "transfer.skipReason.linkToDestination": "{count, plural, one {Hoppade över {countText} objekt på grund av en symbolisk länk till det som den skulle ha ersatt.} other {Hoppade över {countText} objekt på grund av symboliska länkar till det som de skulle ha ersatt.}}",
   "@transfer.skipReason.linkToDestination": {
     "sourceHash": "802fc59"

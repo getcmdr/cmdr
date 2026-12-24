@@ -139,6 +139,10 @@
   "@transfer.skipReason.noContent": {
     "sourceHash": "3fddd94"
   },
+  "transfer.skipReason.alsoPicked": "{count, plural, one {O Cmdr ignorou {countText} item porque ele substituiria outro item que você escolheu.} many {O Cmdr ignorou {countText} itens porque eles substituiriam outros itens que você escolheu.} other {O Cmdr ignorou {countText} itens porque eles substituiriam outros itens que você escolheu.}}",
+  "@transfer.skipReason.alsoPicked": {
+    "sourceHash": "50af998"
+  },
   "transfer.skipReason.linkToDestination": "{count, plural, one {O Cmdr ignorou {countText} item por causa de um link simbólico para o que ele substituiria.} many {O Cmdr ignorou {countText} itens por causa de links simbólicos para o que eles substituiriam.} other {O Cmdr ignorou {countText} itens por causa de links simbólicos para o que eles substituiriam.}}",
   "@transfer.skipReason.linkToDestination": {
     "sourceHash": "802fc59"

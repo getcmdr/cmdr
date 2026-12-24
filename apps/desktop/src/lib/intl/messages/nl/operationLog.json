@@ -238,6 +238,10 @@
   "@operationLog.skipReason.noContent": {
     "sourceHash": "47499fd"
   },
+  "operationLog.skipReason.alsoPicked": "Cmdr heeft dit onderdeel overgeslagen omdat het een ander onderdeel zou vervangen dat je hebt gekozen.",
+  "@operationLog.skipReason.alsoPicked": {
+    "sourceHash": "c9afd9a"
+  },
   "operationLog.skipReason.linkToDestination": "Cmdr heeft dit onderdeel overgeslagen omdat het een symbolische koppeling is naar wat het zou vervangen.",
   "@operationLog.skipReason.linkToDestination": {
     "sourceHash": "5430ec4"

@@ -139,6 +139,10 @@
   "@transfer.skipReason.noContent": {
     "sourceHash": "3fddd94"
   },
+  "transfer.skipReason.alsoPicked": "{count, plural, one {Se ha omitido {countText} elemento porque iba a reemplazar otro elemento que has elegido.} many {Se han omitido {countText} elementos porque iban a reemplazar otros elementos que has elegido.} other {Se han omitido {countText} elementos porque iban a reemplazar otros elementos que has elegido.}}",
+  "@transfer.skipReason.alsoPicked": {
+    "sourceHash": "50af998"
+  },
   "transfer.skipReason.linkToDestination": "{count, plural, one {Se ha omitido {countText} elemento por un enlace simbólico a lo que iba a reemplazar.} many {Se han omitido {countText} elementos por enlaces simbólicos a lo que iban a reemplazar.} other {Se han omitido {countText} elementos por enlaces simbólicos a lo que iban a reemplazar.}}",
   "@transfer.skipReason.linkToDestination": {
     "sourceHash": "802fc59"

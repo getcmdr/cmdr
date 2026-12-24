@@ -236,6 +236,10 @@
   "@operationLog.skipReason.noContent": {
     "sourceHash": "47499fd"
   },
+  "operationLog.skipReason.alsoPicked": "Cmdr đã bỏ qua mục này vì nó sẽ thay thế một mục khác bạn đã chọn.",
+  "@operationLog.skipReason.alsoPicked": {
+    "sourceHash": "c9afd9a"
+  },
   "operationLog.skipReason.linkToDestination": "Cmdr đã bỏ qua mục này vì đây là liên kết mềm trỏ đến chính thứ mà nó sẽ thay thế.",
   "@operationLog.skipReason.linkToDestination": {
     "sourceHash": "5430ec4"

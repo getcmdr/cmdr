@@ -139,6 +139,10 @@
   "@transfer.skipReason.noContent": {
     "sourceHash": "3fddd94"
   },
+  "transfer.skipReason.alsoPicked": "{count, plural, one {{countText} Objekt übersprungen, weil es ein anderes ausgewähltes Objekt ersetzt hätte.} other {{countText} Objekte übersprungen, weil sie andere ausgewählte Objekte ersetzt hätten.}}",
+  "@transfer.skipReason.alsoPicked": {
+    "sourceHash": "50af998"
+  },
   "transfer.skipReason.linkToDestination": "{count, plural, one {{countText} Objekt wegen einer symbolischen Verknüpfung auf das übersprungen, was sie ersetzt hätte.} other {{countText} Objekte wegen symbolischer Verknüpfungen auf das übersprungen, was sie ersetzt hätten.}}",
   "@transfer.skipReason.linkToDestination": {
     "sourceHash": "802fc59"

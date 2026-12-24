@@ -236,6 +236,10 @@
   "@operationLog.skipReason.noContent": {
     "sourceHash": "47499fd"
   },
+  "operationLog.skipReason.alsoPicked": "Cmdr položku přeskočil, protože by nahradila jinou položku, kterou jste vybrali.",
+  "@operationLog.skipReason.alsoPicked": {
+    "sourceHash": "c9afd9a"
+  },
   "operationLog.skipReason.linkToDestination": "Cmdr položku přeskočil, protože je to symbolický odkaz na to, co by nahradila.",
   "@operationLog.skipReason.linkToDestination": {
     "sourceHash": "5430ec4"

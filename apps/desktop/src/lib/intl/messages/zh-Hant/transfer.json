@@ -139,6 +139,10 @@
   "@transfer.skipReason.noContent": {
     "sourceHash": "3fddd94"
   },
+  "transfer.skipReason.alsoPicked": "{count, plural, other {已略過 {countText} 個項目：否則會取代你選擇的其他項目。}}",
+  "@transfer.skipReason.alsoPicked": {
+    "sourceHash": "50af998"
+  },
   "transfer.skipReason.linkToDestination": "{count, plural, other {已略過 {countText} 個項目：有符號連結指向它原本要取代的內容。}}",
   "@transfer.skipReason.linkToDestination": {
     "sourceHash": "802fc59"

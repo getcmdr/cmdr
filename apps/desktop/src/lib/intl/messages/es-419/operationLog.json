@@ -7,6 +7,10 @@
   "@operationLog.dialog.loadError": {
     "sourceHash": "e8f023d"
   },
+  "operationLog.skipReason.alsoPicked": "Cmdr omitió esto porque iba a reemplazar otro elemento que elegiste.",
+  "@operationLog.skipReason.alsoPicked": {
+    "sourceHash": "79558f5"
+  },
   "operationLog.skipReason.archiveUnverifiable": "Cmdr no pudo confirmar que todo lo que metió en este archivo comprimido siga en su lugar y sin cambios, así que lo conservó.",
   "@operationLog.skipReason.archiveUnverifiable": {
     "sourceHash": "dbdfbcc"

@@ -236,6 +236,10 @@
   "@operationLog.skipReason.noContent": {
     "sourceHash": "47499fd"
   },
+  "operationLog.skipReason.alsoPicked": "A Cmdr ezt kihagyta, mert egy másik kijelölt elemet cserélt volna le.",
+  "@operationLog.skipReason.alsoPicked": {
+    "sourceHash": "c9afd9a"
+  },
   "operationLog.skipReason.linkToDestination": "A Cmdr ezt kihagyta, mert ez egy szimbolikus link, amely arra mutat, amit lecserélt volna.",
   "@operationLog.skipReason.linkToDestination": {
     "sourceHash": "5430ec4"

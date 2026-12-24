@@ -237,6 +237,10 @@
   "@operationLog.skipReason.noContent": {
     "sourceHash": "47499fd"
   },
+  "operationLog.skipReason.alsoPicked": "O Cmdr ignorou este item porque ele substituiria outro item que você escolheu.",
+  "@operationLog.skipReason.alsoPicked": {
+    "sourceHash": "c9afd9a"
+  },
   "operationLog.skipReason.linkToDestination": "O Cmdr ignorou este item porque ele é um link simbólico para o que substituiria.",
   "@operationLog.skipReason.linkToDestination": {
     "sourceHash": "5430ec4"

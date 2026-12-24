@@ -139,6 +139,10 @@
   "@transfer.skipReason.noContent": {
     "sourceHash": "3fddd94"
   },
+  "transfer.skipReason.alsoPicked": "{count, plural, =1 {Cmdr пропустил {countText} объект, потому что он заменил бы другой объект, который вы выбрали.} one {Cmdr пропустил {countText} объект, потому что они заменили бы другие объекты, которые вы выбрали.} few {Cmdr пропустил {countText} объекта, потому что они заменили бы другие объекты, которые вы выбрали.} many {Cmdr пропустил {countText} объектов, потому что они заменили бы другие объекты, которые вы выбрали.} other {Cmdr пропустил {countText} объекта, потому что они заменили бы другие объекты, которые вы выбрали.}}",
+  "@transfer.skipReason.alsoPicked": {
+    "sourceHash": "50af998"
+  },
   "transfer.skipReason.linkToDestination": "{count, plural, one {Cmdr пропустил {countText} объект из-за символической ссылки на то, что она заменила бы.} few {Cmdr пропустил {countText} объекта из-за символических ссылок на то, что они заменили бы.} many {Cmdr пропустил {countText} объектов из-за символических ссылок на то, что они заменили бы.} other {Cmdr пропустил {countText} объекта из-за символических ссылок на то, что они заменили бы.}}",
   "@transfer.skipReason.linkToDestination": {
     "sourceHash": "802fc59"

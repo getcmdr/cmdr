@@ -236,6 +236,10 @@
   "@operationLog.skipReason.noContent": {
     "sourceHash": "47499fd"
   },
+  "operationLog.skipReason.alsoPicked": "Cmdr пропустил этот объект, потому что он заменил бы другой объект, который вы выбрали.",
+  "@operationLog.skipReason.alsoPicked": {
+    "sourceHash": "c9afd9a"
+  },
   "operationLog.skipReason.linkToDestination": "Cmdr пропустил этот объект: это символическая ссылка на то, что он заменил бы.",
   "@operationLog.skipReason.linkToDestination": {
     "sourceHash": "5430ec4"

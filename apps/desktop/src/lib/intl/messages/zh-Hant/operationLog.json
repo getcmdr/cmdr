@@ -235,6 +235,10 @@
   "@operationLog.skipReason.noContent": {
     "sourceHash": "47499fd"
   },
+  "operationLog.skipReason.alsoPicked": "這個項目會取代你選擇的另一個項目，所以 Cmdr 略過了它。",
+  "@operationLog.skipReason.alsoPicked": {
+    "sourceHash": "c9afd9a"
+  },
   "operationLog.skipReason.linkToDestination": "這個符號連結指向它原本要取代的內容，所以 Cmdr 略過了這個項目。",
   "@operationLog.skipReason.linkToDestination": {
     "sourceHash": "5430ec4"

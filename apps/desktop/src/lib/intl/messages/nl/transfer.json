@@ -139,6 +139,10 @@
   "@transfer.skipReason.noContent": {
     "sourceHash": "3fddd94"
   },
+  "transfer.skipReason.alsoPicked": "{count, plural, one {{countText} onderdeel overgeslagen omdat het een ander onderdeel zou vervangen dat je hebt gekozen.} other {{countText} onderdelen overgeslagen omdat ze andere onderdelen zouden vervangen die je hebt gekozen.}}",
+  "@transfer.skipReason.alsoPicked": {
+    "sourceHash": "50af998"
+  },
   "transfer.skipReason.linkToDestination": "{count, plural, one {{countText} onderdeel overgeslagen vanwege een symbolische koppeling naar wat die zou vervangen.} other {{countText} onderdelen overgeslagen vanwege symbolische koppelingen naar wat ze zouden vervangen.}}",
   "@transfer.skipReason.linkToDestination": {
     "sourceHash": "802fc59"

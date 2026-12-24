@@ -139,6 +139,10 @@
   "@transfer.skipReason.noContent": {
     "sourceHash": "3fddd94"
   },
+  "transfer.skipReason.alsoPicked": "{count, plural, other {已跳过 {countText} 个项目：否则会替换你选择的其他项目。}}",
+  "@transfer.skipReason.alsoPicked": {
+    "sourceHash": "50af998"
+  },
   "transfer.skipReason.linkToDestination": "{count, plural, other {已跳过 {countText} 个项目：有符号链接指向它本来要替换的内容。}}",
   "@transfer.skipReason.linkToDestination": {
     "sourceHash": "802fc59"

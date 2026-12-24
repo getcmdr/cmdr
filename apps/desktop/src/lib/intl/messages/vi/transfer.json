@@ -139,6 +139,10 @@
   "@transfer.skipReason.noContent": {
     "sourceHash": "3fddd94"
   },
+  "transfer.skipReason.alsoPicked": "{count, plural, other {Đã bỏ qua {countText} mục để không thay thế mục khác bạn đã chọn.}}",
+  "@transfer.skipReason.alsoPicked": {
+    "sourceHash": "50af998"
+  },
   "transfer.skipReason.linkToDestination": "{count, plural, other {Đã bỏ qua {countText} mục vì liên kết mềm trỏ đến chính thứ mà nó sẽ thay thế.}}",
   "@transfer.skipReason.linkToDestination": {
     "sourceHash": "802fc59"

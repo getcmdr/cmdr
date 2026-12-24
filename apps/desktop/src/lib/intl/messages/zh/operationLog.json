@@ -235,6 +235,10 @@
   "@operationLog.skipReason.noContent": {
     "sourceHash": "47499fd"
   },
+  "operationLog.skipReason.alsoPicked": "这一项会替换你选择的另一个项目，所以 Cmdr 跳过了它。",
+  "@operationLog.skipReason.alsoPicked": {
+    "sourceHash": "c9afd9a"
+  },
   "operationLog.skipReason.linkToDestination": "这个符号链接指向它本来要替换的内容，所以 Cmdr 跳过了这一项。",
   "@operationLog.skipReason.linkToDestination": {
     "sourceHash": "5430ec4"
