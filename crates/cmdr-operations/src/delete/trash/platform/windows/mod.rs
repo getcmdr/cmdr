@@ -10,7 +10,8 @@
 //! - `bin.rs`, before the Shell: a drive that keeps no bin (`cmdr_local::recycle_bin`, the
 //!   answer the volume's `has_trash` and the volume list read too), and a FILE past the
 //!   bin's size limit, which the Shell announces as a recycle and then deletes for good,
-//!   so its flags don't tell the sink.
+//!   so its flags don't tell the sink. A bin whose folders are damaged stops here too, since the
+//!   Shell would raise its own dialog.
 //! - `shell.rs`'s sink: every delete announced without `TSF_DELETE_RECYCLE_IF_POSSIBLE`,
 //!   any delete past the first (the Shell fell back to a folder's children, which it does
 //!   when the folder can't move whole), and a recycle `bin.rs` no longer agrees with.
@@ -114,6 +115,8 @@ enum Stopped {
     PastLimit,
     /// `bin.rs`: the item couldn't be read, so it couldn't be weighed.
     Unread,
+    /// `bin.rs`: the bin's folders are damaged.
+    BinDamaged,
     /// The Shell's own answer, or the sink's veto.
     Shell(Refusal),
 }
@@ -123,6 +126,8 @@ enum Stopped {
 /// blames the bin while that isn't known.
 fn reason_for(stopped: Stopped, weigh_folder: impl FnOnce() -> FolderWeight) -> TrashRefusalKind {
     match stopped.kind() {
+        // Seen on the disk, so there's nothing to tell apart.
+        kind if stopped == Stopped::BinDamaged => kind,
         TrashRefusalKind::BinRefused => match weigh_folder() {
             FolderWeight::Fits => TrashRefusalKind::BinRefused,
             FolderWeight::PastLimit => TrashRefusalKind::PastBinLimit,
@@ -138,19 +143,22 @@ impl Stopped {
             Self::KeepsNone => Bin::KeepsNone.refusal(),
             Self::PastLimit => Bin::PastLimit.refusal(),
             Self::Unread => Bin::Unread.refusal(),
+            Self::BinDamaged => Bin::Damaged.refusal(),
             Self::Shell(refusal) => refusal.kind(),
         }
     }
 
     /// Whether the Shell offered no recycle for the item itself, on a drive `bin.rs` had just read
-    /// a bin for: what it answers for a moment while a drive's bin is being made.
+    /// a bin for, or the bin's folders didn't open: what both answer for a moment while a drive's
+    /// bin is being made.
     fn may_pass(self) -> bool {
         matches!(
             self,
-            Self::Shell(Refusal::NoRecycleBin(Veto {
-                trigger: VetoTrigger::NotRecycling,
-                ..
-            }))
+            Self::BinDamaged
+                | Self::Shell(Refusal::NoRecycleBin(Veto {
+                    trigger: VetoTrigger::NotRecycling,
+                    ..
+                }))
         )
     }
 }
@@ -163,6 +171,7 @@ impl fmt::Display for Stopped {
             }
             Self::PastLimit => f.write_str("the item is past the Recycle Bin's size limit"),
             Self::Unread => f.write_str("the item can't be read, so it can't be held against the Recycle Bin's limit"),
+            Self::BinDamaged => f.write_str("the drive's $Recycle.Bin can't be opened, so it's damaged"),
             Self::Shell(refusal) => refusal.fmt(f),
         }
     }
@@ -177,6 +186,7 @@ fn weigh_and_recycle(plain: &Path) -> Result<Recycled, Stopped> {
         Bin::KeepsNone => Err(Stopped::KeepsNone),
         Bin::PastLimit => Err(Stopped::PastLimit),
         Bin::Unread => Err(Stopped::Unread),
+        Bin::Damaged => Err(Stopped::BinDamaged),
     }
 }
 

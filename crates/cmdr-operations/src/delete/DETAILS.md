@@ -735,6 +735,12 @@ is one rename, so a folder costs one call.
     and reports `PostDeleteItem` success (`0x00270008`) with no new item. A bin that's merely full takes the item (it
     trims old ones later), so only the limit matters. An item that can't be read is refused too (`Other`), ❌ never
     taken for a folder, which isn't weighed.
+  - **`bin.rs` also refuses a damaged bin** (`DriveBin::opens`, `BinRefused`), since the Shell, `FOF_NO_UI` or not, asks
+    the person about one in a dialog of its own: to empty the whole bin, or for a folder, to delete it for good, "Yes"
+    being the default on both. Until it's answered, neither the item nor a Cancel gets anywhere. Damaged is a file where
+    `$RECYCLE.BIN` or the person's `<SID>` folder in it belongs, or a folder they have no right to add to; it's opened
+    with those rights, and nothing is written. ❌ Any other answer isn't damage. (Verified on Windows 10 22H2, in the
+    running app on a virtual NTFS disk, 2026-12-24.)
   - **The sink's `PreDeleteItem`**: a delete announced without `TSF_DELETE_RECYCLE_IF_POSSIBLE`, which cancels it before
     anything is touched (Microsoft's documented contract for an error from it).
   - **The sink weighs the item again** (`bin.rs`) as the Shell announces the recycle: a file still being written may

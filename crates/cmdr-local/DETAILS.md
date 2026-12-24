@@ -462,7 +462,9 @@ nearly every method and hide which answers are real.
   names a volume GUID for, its bin not turned off), which the app's switcher row and the Recycle Bin arm's refusal read
   too, so the three can't disagree (#1332). A share's mount class says no first, with no call to it; the rest reads live
   (no disk I/O), so an Explorer setting counts at the next question. Its size limit, per item, is
-  `DriveBin::limit_bytes`.
+  `DriveBin::limit_bytes`. Whether the bin's folders on the disk still work is `DriveBin::opens`, which opens them with
+  the rights a recycle needs and writes nothing: ❌ not part of `has_trash`, since a damaged bin is one to repair, and a
+  drive "without a bin" would offer to delete for good.
 - **The reader** is `reading.rs` with a Windows arm (`src/reading/platform/windows.rs`): no added date,
   `FILE_ATTRIBUTE_HIDDEN` as `is_hidden` (Windows rows carry no `listed_flags`; macOS rows carry the four BSD user flags
   from `st_flags` through `UserFlags::from_st_flags`, on both the bulk and `read_dir` paths, `None` when none are set;

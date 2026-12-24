@@ -209,6 +209,8 @@ fn every_refusal_has_its_own_reason() {
         ),
         (Stopped::PastLimit, FolderWeight::Fits, TrashRefusalKind::PastBinLimit),
         (Stopped::Unread, FolderWeight::Fits, TrashRefusalKind::Other),
+        // Seen on the disk, so no folder has to be added up first.
+        (Stopped::BinDamaged, FolderWeight::Unknown, TrashRefusalKind::BinRefused),
         (
             vetoed(VetoTrigger::NotRecycling),
             FolderWeight::Fits,
@@ -686,4 +688,30 @@ fn the_shells_codes_read_as_reasons() {
     assert_eq!(refusal_kind_of(HRESULT::from_win32(33)), TrashRefusalKind::InUse);
     assert_eq!(refusal_kind_of(E_ACCESSDENIED), TrashRefusalKind::NotPermitted);
     assert_eq!(refusal_kind_of(E_FAIL), TrashRefusalKind::Other);
+}
+
+/// On a drive whose bin is damaged, a file and a folder stay, and the Shell isn't asked: it would
+/// open a dialog of its own, with "Yes" to emptying the whole bin as the default, and wait.
+#[test]
+fn a_damaged_bin_is_refused_before_the_shell_can_ask_about_it() {
+    use cmdr_fs::testing::detachable_disk::DetachableDisk;
+
+    let Some(disk) = DetachableDisk::attach_or_skip() else {
+        return;
+    };
+    let root = disk.root();
+    fs::write(root.join("$RECYCLE.BIN"), "not a folder").unwrap();
+    let file = root.join("note.txt");
+    fs::write(&file, "keep me").unwrap();
+    let folder = root.join("trip");
+    fs::create_dir(&folder).unwrap();
+    fs::write(folder.join("photo.jpg"), "keep me too").unwrap();
+
+    for item in [&file, &folder] {
+        assert_eq!(bin::verdict(item), Bin::Damaged, "{}", item.display());
+        assert_refused_as(TrashRefusalKind::BinRefused, &move_to_trash_sync(item));
+    }
+
+    assert_eq!(fs::read_to_string(&file).unwrap(), "keep me");
+    assert_eq!(fs::read_to_string(folder.join("photo.jpg")).unwrap(), "keep me too");
 }

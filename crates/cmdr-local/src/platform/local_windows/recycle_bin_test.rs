@@ -3,11 +3,11 @@
 
 use std::path::Path;
 
-use cmdr_fs::testing::{AppTestDir, TestDir};
+use cmdr_fs::testing::{AppTestDir, SKIP_MARKER, TestDir};
 use cmdr_fs::volume::host::VolumeHost;
 use cmdr_fs::volume::{MountClass, Volume};
 
-use super::{drive_bin, strictest_limit};
+use super::{drive_bin, folders_open, strictest_limit, user_sid};
 use crate::LocalWindowsVolume;
 use crate::test_support::volume_at;
 
@@ -66,4 +66,58 @@ fn a_share_has_no_recycle_bin() {
         VolumeHost::detached(),
     );
     assert!(!share.has_trash());
+}
+
+/// A bin whose folders are damaged is told apart from one that works or isn't made yet, without
+/// asking the Shell: it answers a damaged one with a dialog of its own ("Do you want to empty the
+/// Recycle Bin for this drive?"), whatever flags it's given.
+#[test]
+#[expect(clippy::print_stderr, reason = "a skip says why")]
+fn a_bin_with_damaged_folders_doesnt_open() {
+    let dir = TestDir::new("win_recycle_bin_damaged");
+    let sid = user_sid().expect("a process runs as somebody");
+    assert!(sid.starts_with("S-1-"), "{sid}");
+    let bin = dir.join("$RECYCLE.BIN");
+    let own = bin.join(&sid);
+
+    assert!(folders_open(&bin, &sid), "no bin yet: Windows makes one");
+    std::fs::write(&bin, "x").unwrap();
+    assert!(!folders_open(&bin, &sid), "a file where the bin belongs");
+    std::fs::remove_file(&bin).unwrap();
+    std::fs::create_dir(&bin).unwrap();
+    assert!(folders_open(&bin, &sid), "nobody recycled anything here yet");
+    std::fs::write(&own, "x").unwrap();
+    assert!(!folders_open(&bin, &sid), "a file where the person's folder belongs");
+    std::fs::remove_file(&own).unwrap();
+    std::fs::create_dir(&own).unwrap();
+    assert!(folders_open(&bin, &sid), "a working bin");
+
+    let icacls = |args: &[&str]| {
+        let out = std::process::Command::new("icacls").arg(&own).args(args).output();
+        assert!(out.expect("run icacls").status.success(), "icacls {args:?}");
+    };
+    icacls(&["/inheritance:r", "/grant", "*S-1-5-18:F"]);
+    let opens = folders_open(&bin, &sid);
+    // An SSH session's token has the backup rights switched on, which walk past any permission.
+    // The app's never has.
+    let ignores_permissions = cmdr_fs::dir_read::read_dir(&own).is_ok();
+    icacls(&["/reset"]);
+    if ignores_permissions {
+        eprintln!("{SKIP_MARKER}this process may open any folder, whatever its permissions");
+        return;
+    }
+    assert!(!opens, "a folder the person has no right to");
+}
+
+#[test]
+fn the_runners_own_bin_opens() {
+    let dir = TestDir::new("win_recycle_bin_opens");
+    let bin = drive_bin(&dir).expect("a fixed disk keeps a bin");
+    // The right folder on the right drive: any other path would read as a bin not made yet.
+    let drive = dir.components().next().expect("an absolute temp path");
+    assert_eq!(
+        bin.folder().as_os_str(),
+        format!(r"{}\$RECYCLE.BIN", drive.as_os_str().display()).as_str()
+    );
+    assert!(bin.opens());
 }
