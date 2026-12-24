@@ -24,6 +24,9 @@ pub(crate) struct UndoTransferAct {
     /// copy over the landed file leaves the same bytes in another file, which an
     /// undo rightly keeps.
     pub(crate) right_after: bool,
+    /// Whether it was undone before: what it takes on then is only what the
+    /// earlier undo left, and a later step may have put the rest there again.
+    pub(crate) again: bool,
     /// How many items the undo says it left alone.
     pub(crate) skipped: u64,
     /// Whether the log refused the undo, so nothing may have changed.
@@ -158,6 +161,9 @@ pub(super) fn assert_undone(before: &Snapshot, after: &Snapshot, undo: &UndoTran
                 scene(after, ctx)
             );
         }
+    }
+    if undo.again {
+        return;
     }
     // U3. Later, everything of the transfer's that's still as it left it goes,
     // or is counted: a copy's file by file, a move's by the folder it renamed.

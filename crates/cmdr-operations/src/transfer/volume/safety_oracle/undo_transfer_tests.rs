@@ -38,6 +38,8 @@ struct Undo<'a> {
     after: &'a [(&'a str, &'a str)],
     /// Whether something else ran in between.
     later: bool,
+    /// Whether it had been undone before.
+    again: bool,
     skipped: u64,
     refused: bool,
 }
@@ -61,6 +63,7 @@ impl Undo<'_> {
             before: disk(self.was),
             after: disk(self.then),
             right_after: !self.later,
+            again: self.again,
             skipped: self.skipped,
             refused: self.refused,
             said: String::new(),
@@ -99,6 +102,7 @@ fn undo_of_a_copy<'a>(after: &'a [(&'a str, &'a str)]) -> Undo<'a> {
         before: COPIED,
         after,
         later: false,
+        again: false,
         skipped: 0,
         refused: false,
     }
@@ -208,4 +212,68 @@ fn clause_u3_an_undo_counts_what_it_leaves_behind() {
     undo.assert_trips(UNDO_LEFT_UNSAID);
     undo.skipped = 1;
     undo.assert_safe();
+    // Undone once already, the file there now can be a later step's.
+    undo.skipped = 0;
+    undo.again = true;
+    undo.assert_safe();
+}
+
+/// One skip answers for one file of a copy, not for all it leaves.
+#[test]
+fn clause_u3_each_file_a_copy_leaves_is_counted() {
+    let was: &[(&str, &str)] = &[
+        ("/from/", ""),
+        ("/from/x/", ""),
+        ("/from/x/1", "1"),
+        ("/from/x/2", "2"),
+        ("/to/", ""),
+    ];
+    let copied = [was, &[("/to/x/", ""), ("/to/x/1", "1"), ("/to/x/2", "2")]].concat();
+    let mut undo = Undo {
+        was,
+        then: &copied,
+        before: &copied,
+        later: true,
+        skipped: 1,
+        ..undo_of_a_copy(&copied)
+    };
+    undo.assert_trips(UNDO_LEFT_UNSAID);
+    undo.skipped = 2;
+    undo.assert_safe();
+}
+
+/// A move's undo brings each item to the very place it came from, an empty
+/// folder too, also where the same bytes already stand somewhere else.
+#[test]
+fn clause_u1_a_moved_item_comes_home_and_not_only_goes() {
+    let was: &[(&str, &str)] = &[
+        ("/from/", ""),
+        ("/from/x/", ""),
+        ("/from/x/empty/", ""),
+        ("/from/x/1", "1"),
+        ("/old", "1"),
+        ("/to/", ""),
+    ];
+    let moved: &[(&str, &str)] = &[
+        ("/from/", ""),
+        ("/old", "1"),
+        ("/to/", ""),
+        ("/to/x/", ""),
+        ("/to/x/empty/", ""),
+        ("/to/x/1", "1"),
+    ];
+    let mut undo = Undo {
+        was,
+        then: moved,
+        before: moved,
+        later: true,
+        ..undo_of_a_move(was)
+    };
+    undo.assert_safe();
+    let without = |gone: &str| -> Vec<(&str, &str)> { was.iter().copied().filter(|(path, _)| *path != gone).collect() };
+    let (no_folder, no_file) = (without("/from/x/empty/"), without("/from/x/1"));
+    undo.after = &no_folder;
+    undo.assert_trips(UNDO_TOUCHED_OTHERS);
+    undo.after = &no_file;
+    undo.assert_trips(UNDO_TOUCHED_OTHERS);
 }

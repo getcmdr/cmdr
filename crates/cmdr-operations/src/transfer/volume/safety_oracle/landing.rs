@@ -2,8 +2,12 @@
 //! somewhere isn't yet a content that landed, since an earlier copy of it can
 //! stand anywhere. The step oracle's clauses 4, 5, 7, 11, and 12 ask here.
 
-use super::super::snapshot::{ARCHIVE_MARK, NameClass, Node, Snapshot, archive_of, is_at_or_under, name_class};
-use super::messages::{DELIVERY_MISSING, LANDED_UNASKED, ROLLBACK_NOT_HOME};
+use std::collections::BTreeSet;
+
+use super::super::snapshot::{
+    ARCHIVE_MARK, NameClass, Node, Snapshot, archive_of, is_at_or_under, name_class, outer_file,
+};
+use super::messages::{DELIVERY_MISSING, LANDED_UNASKED, MOVE_REMOVED_UNLANDED, ROLLBACK_NOT_HOME};
 use super::plan::rename_pick::is_numbered_of;
 use super::plan::{Clash, Plan, effective_policy, join, leaf, parent};
 use super::{Accounts, Ctx, Outcome, Transfer, describe, scene};
@@ -92,7 +96,7 @@ fn matches_place(
             })
 }
 
-/// Clause 5's landing: `source`'s node at a place the transfer may put it,
+/// Whether the move landed `source`: its node is at a place the transfer may put it,
 /// and put there by it (or the very name it was headed for, where the same
 /// bytes may have been replaced by themselves).
 pub(super) fn landed(
@@ -111,6 +115,47 @@ pub(super) fn landed(
                 || !same(before.get(volume, at), Some(node))
                 || matches_place(transfer, (root, source), is_dir, at, |_| false))
     })
+}
+
+/// Clause 5: a moved source file or folder gone from its place is where the
+/// person sent it, put there by this move: ❌ never "its bytes are somewhere",
+/// which an earlier copy of it answers for. An archive's entry may
+/// instead be as it was inside an aside the outcome names for that archive (a
+/// swap the share cut off, #1697), clause 2's rule for the same aside.
+pub(super) fn assert_moved_sources_landed(
+    before: &Snapshot,
+    after: &Snapshot,
+    transfer: &Transfer,
+    authorized: &BTreeSet<(String, String)>,
+    accounts: &Accounts,
+    ctx: &Ctx<'_>,
+) {
+    let volume = &transfer.source_volume;
+    for source in &transfer.sources {
+        for (path, node) in before.under(volume, source) {
+            let file = outer_file(path);
+            let at_named_aside = file != path
+                && accounts.kept_asides(file).any(|aside| {
+                    after
+                        .get(volume, &format!("{aside}{}", &path[file.len()..]))
+                        .is_some_and(|now| same(Some(now), Some(node)))
+                });
+            if same(after.get(volume, path), Some(node))
+                || at_named_aside
+                || authorized.contains(&(volume.clone(), path.to_owned()))
+            {
+                continue;
+            }
+            assert!(
+                landed(before, after, transfer, source, (path, node)),
+                "{MOVE_REMOVED_UNLANDED}: {volume}:{path} ({}) is gone, and {}:{} holds it at no place it was headed for\n  after:{}",
+                describe(Some(node)),
+                transfer.dest_volume,
+                transfer.dest_folder,
+                scene(after, ctx)
+            );
+        }
+    }
 }
 
 /// Clause 11: whatever is new or changed is a picked item, whole, at a place

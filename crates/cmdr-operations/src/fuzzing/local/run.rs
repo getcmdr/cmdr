@@ -197,6 +197,8 @@ struct Transferred {
     after: Snapshot,
     /// Its step's index.
     at: usize,
+    /// Whether an undo of it ran already.
+    undone: bool,
 }
 
 /// What a step reaches while it runs.
@@ -257,7 +259,7 @@ async fn run(program: &Program, patience: Duration) -> Ran {
                 }
                 done
             }
-            StepKind::Undo => rig.undo(step, &transfers, last).await,
+            StepKind::Undo => rig.undo(step, &mut transfers, last).await,
             StepKind::Touch => {
                 touches += 1;
                 rig.touch(step, touches)
@@ -280,6 +282,7 @@ async fn run(program: &Program, patience: Duration) -> Ran {
                 before,
                 after: after.clone(),
                 at,
+                undone: false,
             });
         }
         before = after;
@@ -424,9 +427,9 @@ impl Rig {
 
     /// An undo of one of the program's transfers, through History's `undo_operations`.
     /// `last` is the last step that did anything.
-    async fn undo(&self, step: &Step, transfers: &[Transferred], last: usize) -> Done {
+    async fn undo(&self, step: &Step, transfers: &mut [Transferred], last: usize) -> Done {
         let which = usize::from(step.sources) % transfers.len().max(1);
-        let Some(transfer) = transfers.get(which) else {
+        let Some(transfer) = transfers.get_mut(which) else {
             return Done::without_operation("Undo (nothing ran)".to_owned(), StepOutcome::NothingToDo, None);
         };
         // The log writes on a thread of its own; History opens on what it wrote.
@@ -450,6 +453,7 @@ impl Rig {
             before: transfer.before.clone(),
             after: transfer.after.clone(),
             right_after: transfer.at == last,
+            again: std::mem::replace(&mut transfer.undone, true),
             skipped: report.skipped,
             refused,
             said: said.clone(),

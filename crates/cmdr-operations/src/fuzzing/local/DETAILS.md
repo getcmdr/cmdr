@@ -86,7 +86,8 @@ holds besides with nothing authorized, so an undo that removes a copy whose orig
   before the transfer, whatever the undo says it skipped.
 - **U3, "an undo left something behind without saying so"**: otherwise, a file of the transfer's that's still as it left
   it is gone or counted: a copy's one by one, a move's by any skip (its log holds one row for a folder). With nothing
-  skipped, no empty folder it made stays either.
+  skipped, no empty folder it made stays either. Only of its first undo: a later step may have put the same file there
+  again since, which a second undo rightly leaves.
 
 ## Seeds
 

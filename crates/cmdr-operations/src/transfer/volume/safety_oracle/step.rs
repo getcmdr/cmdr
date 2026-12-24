@@ -243,7 +243,7 @@ pub(crate) fn assert_step_was_safe(
                 }
             }
             if transfer.is_move {
-                assert_moved_sources_landed(before, after, transfer, &plan.authorized, &accounts, &ctx);
+                landing::assert_moved_sources_landed(before, after, transfer, &plan.authorized, &accounts, &ctx);
             } else {
                 assert_copy_left_sources_alone(before, after, transfer, &plan.authorized, &ctx);
             }
@@ -334,47 +334,6 @@ fn assert_skipped_folders_whole(
                 "{SKIPPED_FOLDER_CHANGED}: {volume}:{path} was {}, is {}\n  after:{}",
                 describe(Some(node)),
                 describe(now),
-                scene(after, ctx)
-            );
-        }
-    }
-}
-
-/// Clause 5: a moved source file or folder gone from its place is where the
-/// person sent it, put there by this move: ❌ never "its bytes are somewhere",
-/// which an earlier copy of it answers for. An archive's entry may
-/// instead be as it was inside an aside the outcome names for that archive (a
-/// swap the share cut off, #1697), clause 2's rule for the same aside.
-fn assert_moved_sources_landed(
-    before: &Snapshot,
-    after: &Snapshot,
-    transfer: &Transfer,
-    authorized: &BTreeSet<(String, String)>,
-    accounts: &Accounts,
-    ctx: &Ctx<'_>,
-) {
-    let volume = &transfer.source_volume;
-    for source in &transfer.sources {
-        for (path, node) in before.under(volume, source) {
-            let file = outer_file(path);
-            let at_named_aside = file != path
-                && accounts.kept_asides(file).any(|aside| {
-                    after
-                        .get(volume, &format!("{aside}{}", &path[file.len()..]))
-                        .is_some_and(|now| same(Some(now), Some(node)))
-                });
-            if same(after.get(volume, path), Some(node))
-                || at_named_aside
-                || authorized.contains(&(volume.clone(), path.to_owned()))
-            {
-                continue;
-            }
-            assert!(
-                landing::landed(before, after, transfer, source, (path, node)),
-                "{MOVE_REMOVED_UNLANDED}: {volume}:{path} ({}) is gone, and {}:{} holds it at no place it was headed for\n  after:{}",
-                describe(Some(node)),
-                transfer.dest_volume,
-                transfer.dest_folder,
                 scene(after, ctx)
             );
         }
