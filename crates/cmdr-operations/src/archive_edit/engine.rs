@@ -64,6 +64,12 @@ where
     T: Send + 'static,
 {
     let scope = state.shared_scope();
+    // Through a share's mount, saving over a link destroys the archive it leads to.
+    if let Some(parent) = state.volume(parent_volume_id) {
+        let saved = std::slice::from_ref(&archive_path);
+        let links = crate::share_links::refuse_picked_links(&state, parent_volume_id, &*parent, saved);
+        links.await.map_err(EditError::Op)?;
+    }
     let result = apply_local_or_remote(parent_volume_id, archive_path.clone(), state, commit, plan_and_apply).await;
     let list_is_stale = matches!(
         result,

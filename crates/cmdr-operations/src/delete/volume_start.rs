@@ -275,6 +275,7 @@ async fn run_volume_delete(
         return ExecutionStatus::Failed;
     }
 
+    let asked = Arc::clone(&volume);
     let deleted = match &config.packed_by {
         // A compress's originals: only what it packed, while it's still that. A dry
         // run removes nothing, so it scans like any other.
@@ -292,6 +293,7 @@ async fn run_volume_delete(
         Ok(()) => ExecutionStatus::Done,
         Err(ref error) if matches!(error, WriteOperationError::Cancelled { .. }) => ExecutionStatus::Canceled,
         Err(error) => {
+            let error = crate::share_links::name_the_way_out(host, volume_id, &*asked, error).await;
             events.emit_error(WriteErrorEvent::new(
                 op_id.to_string(),
                 WriteOperationType::Delete,

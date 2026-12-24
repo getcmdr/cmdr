@@ -9,11 +9,12 @@
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU16, Ordering};
+use std::time::Duration;
 
 use cmdr_fs::app_path::AppPathBuf;
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::volume::host::VolumeHost;
-use cmdr_fs::volume::{EntryKind, FolderTwins, Volume, VolumeError};
+use cmdr_fs::volume::{EntryKind, FolderTwins, FoldersGo, Volume, VolumeError};
 use tokio_util::sync::CancellationToken;
 
 use super::super::test_support::{docker, *};
@@ -146,18 +147,36 @@ async fn smb_integration_a_link_is_never_called_a_folder_where_the_server_is_sai
         let beside = server.kind("picked/siblink").await;
         let link_unnamed = beside == EntryKind::Directory;
         let picked = [server.at("picked/sub"), server.at("picked/siblink")];
-        let undecided = server.volume.undecided_folder(&picked).await.expect("asked");
+        let undecided = server
+            .volume
+            .undecided_folder(&picked, FoldersGo::Whole)
+            .await
+            .expect("asked");
         // The real one of the two is as doubtful, and a folder with no other beside it never is.
         let real = [server.at("picked/sibling")];
-        let the_real_one = server.volume.undecided_folder(&real).await.expect("asked");
+        let the_real_one = server
+            .volume
+            .undecided_folder(&real, FoldersGo::Whole)
+            .await
+            .expect("asked");
         let twins = |picked, beside: &str| {
             let beside = beside.to_string();
             (tells && link_unnamed).then_some(FolderTwins { picked, beside })
         };
         assert_eq!(undecided, twins(1, "sibling"), "{}: {beside:?}", server.name);
         assert_eq!(the_real_one, twins(0, "siblink"), "{}: {beside:?}", server.name);
+        // Both go under a delete of both, and a synchronize takes only some of what's in them.
+        let both = [server.at("picked/sibling"), server.at("picked/siblink")];
+        for (go, told) in [(FoldersGo::Whole, None), (FoldersGo::InPart, twins(0, "siblink"))] {
+            let found = server.volume.undecided_folder(&both, go).await.expect("asked");
+            assert_eq!(found, told, "{}: {go:?}", server.name);
+        }
         let plain = [server.at("picked/sub"), server.at("empty"), server.at("elsewhere")];
-        let none = server.volume.undecided_folder(&plain).await.expect("asked");
+        let none = server
+            .volume
+            .undecided_folder(&plain, FoldersGo::Whole)
+            .await
+            .expect("asked");
         assert_eq!(none, None, "{}: plain folders", server.name);
         // Through a link further up, a real folder is still one.
         for real in ["picked/link/deep", "picked/up/picked/sub"] {
@@ -224,7 +243,14 @@ async fn smb_integration_files_picked_out_of_a_big_folder_never_cost_its_listing
         let (listing, before) = (spent(before), wire_bytes(&server.volume));
         assert_eq!(rows.len(), 5000);
         let picked: Vec<_> = (0..50).map(|i| server.at(&format!("big/photo{i}"))).collect();
-        assert_eq!(server.volume.undecided_folder(&picked).await.expect("asked"), None);
+        assert_eq!(
+            server
+                .volume
+                .undecided_folder(&picked, FoldersGo::Whole)
+                .await
+                .expect("asked"),
+            None
+        );
         let asking = spent(before);
         println!(
             "{}: asking about 50 files put {asking} B on the wire, the listing {listing} B",
@@ -384,5 +410,48 @@ async fn smb_integration_a_tag_on_a_link_never_reaches_the_content_it_leads_to()
         let tagged = server.volume.write_xattr(&own, "user.tag", b"value").await;
         assert_eq!(tagged.is_ok(), streams, "{}: a file", server.name);
         assert_eq!(server.on_disk("cat picked/sub/more.txt"), "more\n", "{}", server.name);
+    }
+}
+
+/// The top of a share is what every other link's place is told against, so one there that leads back to
+/// the share itself is the hardest to place.
+#[tokio::test]
+#[ignore = "Requires Samba containers of several versions, named in SMB_LINK_SERVERS"]
+async fn smb_integration_a_link_at_the_top_back_to_the_share_is_never_a_folder() {
+    for server in Server::all().await {
+        let (dot, whole) = (format!("{}-dot", server.dir), format!("{}-whole", server.dir));
+        server.on_disk(&format!("ln -s . ../{dot} && ln -s /share ../{whole}"));
+        let mut kinds = Vec::new();
+        for link in [&dot, &whole] {
+            kinds.push(server.volume.entry_kind(&app_at(server.volume.root(), link)).await);
+        }
+        server.on_disk(&format!("rm ../{dot} ../{whole}"));
+        for kind in kinds {
+            assert!(matches!(kind, Ok(EntryKind::Symlink)), "{}: {kind:?}", server.name);
+        }
+    }
+}
+
+/// A folder that made room for a new one of its name, which holds a link into it: the link's `..` is
+/// the id the name had before.
+#[tokio::test]
+#[ignore = "Requires Samba containers of several versions, named in SMB_LINK_SERVERS"]
+async fn smb_integration_a_link_into_the_folder_that_had_the_name_before_is_never_a_folder() {
+    let servers = Server::all().await;
+    for server in &servers {
+        server.volume.tells_links_apart().await.expect("asked");
+        assert_eq!(server.kind("elsewhere/deep").await, EntryKind::Directory);
+        server.on_disk("mv elsewhere before && mkdir elsewhere && ln -s ../before/deep elsewhere/deep");
+    }
+    // An id answers for its name for five seconds.
+    // allowed-test-sleep: the age of the kept id is the subject, and one wait covers every server.
+    tokio::time::sleep(Duration::from_millis(5_100)).await;
+    for server in &servers {
+        assert_eq!(
+            server.kind("elsewhere/deep").await,
+            EntryKind::Symlink,
+            "{}",
+            server.name
+        );
     }
 }

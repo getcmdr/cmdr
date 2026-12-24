@@ -279,7 +279,7 @@ macro_rules! forward_volume_methods {
         $crate::forward_volume_methods!(@async $i $w, 'a, tells_links_apart() -> Result<bool, ::cmdr_fs::volume::VolumeError>);
     };
     (@one $i:ident $w:tt, undecided_folder) => {
-        $crate::forward_volume_methods!(@async $i $w, 'a, undecided_folder(picked: &'a [::cmdr_fs::app_path::AppPathBuf]) -> Result<Option<::cmdr_fs::volume::FolderTwins>, ::cmdr_fs::volume::VolumeError>);
+        $crate::forward_volume_methods!(@async $i $w, 'a, undecided_folder(picked: &'a [::cmdr_fs::app_path::AppPathBuf], go: ::cmdr_fs::volume::FoldersGo) -> Result<Option<::cmdr_fs::volume::FolderTwins>, ::cmdr_fs::volume::VolumeError>);
     };
     (@one $i:ident $w:tt, read_link_target) => {
         $crate::forward_volume_methods!(@async $i $w, 'a, read_link_target(path: &'a ::cmdr_fs::app_path::AppPath)

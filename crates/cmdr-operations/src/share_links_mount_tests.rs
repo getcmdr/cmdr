@@ -197,6 +197,11 @@ async fn smb_integration_no_operation_on_a_real_mount_takes_a_links_target_unask
             let rig = Mounted::new(&name, &mount, "allowed", None).await;
             let first = rig.run(what, false).await;
             assert!(rig.target_is_whole(), "{name}: {what}: {first:?}");
+            // 4.20 and 4.21 act on a link's target over the connection too, and the words say so.
+            assert!(
+                !matches!(&first, Err(WriteOperationError::PermissionDenied { .. })),
+                "{name}: {what}: {first:?}"
+            );
             let asked = matches!(&first, Err(WriteOperationError::FoldersMayBeLinks { .. }));
             println!(
                 "{name}: {what}: {}",
@@ -380,5 +385,99 @@ impl Mounted {
             }
         };
         Rig::outcome(&events, started).await
+    }
+}
+
+/// Each call that would act on what a link leads to refuses by itself, whoever makes it, and takes a
+/// real file beside it as ever.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore = "Requires Samba containers with their shares mounted, named in SMB_MOUNTED_SHARES"]
+async fn smb_integration_no_single_call_through_a_real_mount_reaches_a_links_target() {
+    let gives_away = cmdr_fs::dir_read::hidden_loops::gives_away_a_link;
+    for (name, mount) in Mounted::named() {
+        let rig = Mounted::new(&name, &mount, "calls", Some(LinkDoubt::SwitchedOffForShare)).await;
+        rig.on_server(
+            "ln -s ../elsewhere/keep.txt picked/file.txt && : > elsewhere/deep/none && mkdir elsewhere/deep/empty \
+             && ln -s ../elsewhere/deep/none picked/none && ln -s ../elsewhere/deep/empty picked/empty \
+             && echo a > picked/a && echo b > picked/b && chmod -R a+rwX .",
+        );
+        let at = |file: &str| rig.at.join("picked").join(file);
+        let link = at("file.txt");
+        // The target's size changed behind the mount's back.
+        let _ = std::fs::symlink_metadata(at("none"));
+        rig.on_server("echo filled > elsewhere/deep/none");
+        let given = gives_away(&link);
+        println!("{name}: given away: {given}");
+        assert_eq!(
+            given,
+            gives_away(&at("none")),
+            "{name}: a size the mount doesn't know yet"
+        );
+        rig.on_server(": > elsewhere/deep/none");
+        assert_eq!(
+            given,
+            gives_away(&at("none")),
+            "{name}: an empty file whose size it has wrong"
+        );
+        assert_eq!(given, gives_away(&at("empty")), "{name}: an empty folder");
+        if !given {
+            continue;
+        }
+        let refused = |what: &str, done: std::io::Result<()>| {
+            let error = done.expect_err(what);
+            assert!(
+                cmdr_fs::link_refusal::is_acts_on_target(&error),
+                "{name}: {what}: {error:?}"
+            );
+            assert!(rig.target_is_whole(), "{name}: {what}");
+        };
+        use cmdr_fs::disk;
+        refused("a removal", disk::remove_file(&link));
+        refused("a folder's removal", disk::remove_dir(at("empty")));
+        refused("a rename", disk::rename(&link, at("elsewhere")));
+        refused("a replace", disk::rename(at("a"), &link));
+        refused(
+            "a mode",
+            disk::set_permissions(&link, std::fs::metadata(at("a")).expect("stat").permissions()),
+        );
+        refused(
+            "an exclusive rename",
+            cmdr_local::rename_local_exclusive(&link, &at("elsewhere")),
+        );
+        refused(
+            "a tree's removal",
+            cmdr_fs::dir_read::remove_dir_all(rig.at.join("picked")),
+        );
+        assert!(
+            !at("own.txt").exists() && !at("sub").exists(),
+            "{name}: the rest of the tree goes"
+        );
+        // Fresh names: the mount remembers for a while that the old ones are gone.
+        rig.on_server("cd picked && echo c > c && echo d > d && chmod a+rw c d");
+
+        let host = crate::host::testing::pane_order_host();
+        let volume = cmdr_local::LocalVolume::local_folder("pub", mount.clone(), host);
+        let (link, plain) = (app_path_of(&link), app_path_of(&at("c")));
+        for (what, done) in [
+            ("a tag", volume.write_xattr(&link, "user.tag", b"value").await),
+            ("a tag taken off", volume.remove_xattr(&link, "user.tag").await),
+            ("a delete", volume.delete(&link).await),
+            ("a forced rename onto it", volume.rename(&plain, &link, true).await),
+        ] {
+            assert!(
+                matches!(done, Err(VolumeError::LinkActsOnTarget(_))),
+                "{name}: {what}: {done:?}"
+            );
+            assert!(rig.target_is_whole(), "{name}: {what}");
+        }
+        volume
+            .write_xattr(&plain, "user.tag", b"value")
+            .await
+            .expect("a real file is tagged");
+        volume
+            .rename(&plain, &app_path_of(&at("d")), true)
+            .await
+            .expect("and replaces another");
+        volume.delete(&app_path_of(&at("d"))).await.expect("and goes");
     }
 }

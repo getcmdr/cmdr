@@ -1720,12 +1720,16 @@ Measured with links to a folder elsewhere, a folder beside, a folder above, and 
 - **Where a folder sits gives a link away anyway, on every version and with `wide links`**: a listing opens with `.` and
   `..`, with their file ids, and a link's `..` is the folder above its target. So `entry_kind` asks for those two rows
   beside the stat (`dot_ids`, one frame, 220 bytes) and compares `..` with the id of the folder it was listed in, which
-  is kept from that folder's own question. ❗ Ask for `*`: from 4.20 on, `..` as a pattern finds nothing.
+  is kept from that folder's own question, for five seconds: a folder moved away and replaced leaves its old id behind,
+  and a link into it from the new one then has the right `..`. ❗ Ask for `*`: from 4.20 on, `..` as a pattern finds
+  nothing.
 - **A link to a folder BESIDE it has the right `..`.** Inside a picked folder it costs nothing, since both go. Picked
   itself, it's the one its target would go for, so `Volume::undecided_folder` lists the folder it sits in and looks for
   a second folder with its id; where neither is named as the link (`FolderTwins`), the person is asked, with both names.
   ❗ Only where a folder is among the picked items (asked one by one, up to 256): a listing costs what the folder holds,
-  so a few photos picked out of a big folder would wait for all of its rows, twice.
+  so a few photos picked out of a big folder would wait for all of its rows, twice. ❗ Picked under both names it goes
+  either way, but not for a synchronize, which deletes by path (`FoldersGo::InPart`): what goes under one name is gone
+  under the other, where it may be meant to stay.
 - **That's enough from 4.18 on** (`LinkSense::tells`): 4.18 to 4.20 name fewer links than later versions, but the place
   gives every one away except a link to a folder beside it, and `undecided_folder` finds that one. So a plain folder
   there goes without a question (#2439). A QNAP answers the same (QTS's Samba 4.20.0 with `wide links`, 2026-12-24).
@@ -1737,9 +1741,9 @@ Measured with links to a folder elsewhere, a folder beside, a folder above, and 
 - **`PerhapsName` and `StatAndName` act on a link's target**: `del link.txt` removed the target FILE, `rename` moved the
   target folder away, and deleting a link to an empty folder removed that folder (4.20.4 and 4.21.4, any client that
   opens by path). So there `delete` and `rename` ask about their own path first (`refuse_acting_through`), files too,
-  one more round trip each, and refuse a link with `PermissionDenied`. ❗ The OS's mount has no such door: deleting a
-  link to a file there takes the file it leads to (seen through `smbclient` and GVFS on 4.20.4, 4.21.4, 4.22.3, and
-  4.23.8, which only name a link to a client that asks for it).
+  one more round trip each, and refuse a link with `LinkActsOnTarget`, whose words say that only the server can change
+  it. ❗ The OS's mount has no such door: deleting a link to a file there takes the file it leads to (seen through
+  `smbclient` and GVFS on 4.20.4, 4.21.4, 4.22.3, and 4.23.8, which only name a link to a client that asks for it).
 - ❗ **A forced rename (`ReplaceIfExists`) onto a link goes through it on 4.22 and later**, though a plain rename and a
   delete of the link act on the link (4.23.8, 2026-12-24, Cmdr over a mounted share). 4.18.9 replaces the link, and 4.21
   is refused by `refuse_acting_through`. The write engine asks first (`crates/cmdr-operations/DETAILS.md` § "Links a
@@ -1756,8 +1760,23 @@ Measured with links to a folder elsewhere, a folder beside, a folder above, and 
   (`crates/cmdr-fs/src/dir_read/hidden_loops/`) asks that way, and the write engine leaves such a link alone
   (`crates/cmdr-operations/DETAILS.md` § "Links a share hides"). ❗ Only with a buffer: asking for the length alone says
   `ENOATTR` for a link too. One small read, 1 to 10 ms over loopback, whatever the file's size.
+  - ❗ **Any answer with a length is a link**, whatever size the mount shows: that one can be stale (a target emptied a
+    moment ago). And only a top of the share that ANSWERS as a link clears the item: a top the person may not read
+    answers `EACCES`, and the link was missed for it (4.20.6 to 4.25.4, 2026-12-24).
   - **It says nothing** on a share without named streams, where macOS keeps attributes in `._` files (Samba's own
-    default), though the mount acts through links there on 4.20 and later all the same.
+    default), though the mount acts through links there on 4.20 and later all the same. Nothing else does either (macOS
+    27.2.1 against 4.18.11, 4.20.6, 4.21.9, 4.22.10, and 4.25.4, 2026-12-24): the file ids in a listing and a stat are
+    the client's own, made from the PATH, so a link and its target never share one; and the link count, size, blocks,
+    mode, flags, parent id, `..`, `F_GETPATH`, and `readlink` are what a plain item's are.
+  - **Nor for a target the person may not read**: a link to one and a plain unreadable file both answer `EACCES`.
+  - **No false alarms were found**: folders on vfat, exfat, and tmpfs disks inside a share, 250-byte and mangled names,
+    empty and locked files, and `fruit` with its defaults all answer `ENOATTR`.
+- ❗ **A named stream never goes to a link** (`refuse_a_stream_behind`), over the direct connection on 4.23 and later
+  too, which act on the link itself in every other call: the stream's name is dropped there as well, so a Finder tag put
+  on a link REPLACED the content of the file it leads to, and taking one off DELETED that file, or an empty folder
+  (4.20.6 to 4.25.4, 2026-12-24). On 4.18, 4.19, and with `wide links` the stream is the target's, and nothing is lost.
+- ❗ **Through macOS' mount every change does that**, a `chmod` or a new date among them: the OS writes
+  `com.apple.provenance` along with it (4.22.10, 2026-12-24).
 - **No version is on the wire**, so the server's age is read off what it does. The requests are
   `FSCTL_SET_REPARSE_POINT` and `FSCTL_DELETE_REPARSE_POINT` with no data, on a handle to the share's own folder that
   may only read attributes: newer Samba checks the handle's access first, older ones the request. Neither can change

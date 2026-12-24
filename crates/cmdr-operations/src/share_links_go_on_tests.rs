@@ -492,3 +492,47 @@ async fn a_move_into_a_new_archive_off_a_switched_off_share_packs_nothing() {
         rig.assert_nothing_moved("packing");
     }
 }
+
+/// Two names of one folder: a delete that takes both takes the folder either way, and nobody is
+/// asked. A synchronize deletes by path, so what goes under one name is gone under the other, where
+/// it was meant to stay.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_synchronize_out_of_both_names_of_one_folder_waits_for_the_persons_word() {
+    if skip_without_symlinks() {
+        return;
+    }
+    let rig = Rig::connectable("twins-sync");
+    let real = rig.at("picked/undecided");
+    std::fs::create_dir_all(real.join("deep")).expect("mkdir");
+    for name in ["stays.txt", "goes.txt"] {
+        std::fs::write(real.join("deep").join(name), b"x").expect("write");
+    }
+    symlink(&real, rig.at("picked/undecided link")).expect("symlink");
+    let both = ["picked/undecided", "picked/undecided link"].map(|rel| app_path_of(&rig.at(rel)));
+    assert!(
+        rig.engine.hidden_links_guard(SHARE, &both).await.is_none(),
+        "a delete of both"
+    );
+
+    // 40 folders come first, as in a mirror of any size.
+    let mut gone: Vec<String> = Vec::new();
+    for index in 0..40 {
+        let folder = rig.at("picked").join(format!("old {index}"));
+        std::fs::create_dir(&folder).expect("mkdir");
+        std::fs::write(folder.join("a.txt"), b"a").expect("write");
+        gone.push(format!("picked/old {index}/a.txt"));
+    }
+    gone.push("picked/undecided/deep/goes.txt".to_string());
+    gone.push("picked/undecided link/deep/stays.txt".to_string());
+    let (_, outcome) = rig.sync_all_away(&gone, false).await;
+    match outcome {
+        Err(WriteOperationError::FoldersMayBeLinks { why, same_as, .. }) => {
+            assert_eq!(
+                (why, same_as.as_deref()),
+                (LinkDoubt::SameFolder, Some("undecided link"))
+            );
+        }
+        other => panic!("{other:?}"),
+    }
+    assert!(real.join("deep").join("stays.txt").exists());
+}

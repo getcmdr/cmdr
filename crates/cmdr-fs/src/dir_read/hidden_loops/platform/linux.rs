@@ -1,6 +1,7 @@
 //! Linux gives a number per filesystem type, ❌ never a name, so the local disks
 //! `filesystem_kind::mount_is_local_disk` names are listed by number.
 
+use std::io;
 use std::path::Path;
 
 use super::unix::statfs;
@@ -34,6 +35,10 @@ pub(crate) fn may_hide_links(folder: &Path) -> bool {
     statfs(folder).is_none_or(|stat| !LOCAL_DISKS.contains(&(stat.f_type as u32)))
 }
 
-pub(crate) fn gives_away_a_link(_path: &Path) -> bool {
+pub(crate) fn asks_for_a_link(_path: &Path) -> io::Result<bool> {
+    Ok(false)
+}
+
+pub(crate) fn may_give_links_away(_folder: &Path) -> bool {
     false
 }

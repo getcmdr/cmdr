@@ -1,5 +1,6 @@
 //! `Volume`'s xattr methods on an OS path: the `xattr` crate on the blocking pool.
 
+use cmdr_fs::dir_read::hidden_loops::refuse_acting_through;
 use cmdr_fs::volume::{VolumeError, XattrAnswer, XattrNames, XattrReadMode};
 use std::io;
 use std::path::{Path, PathBuf};
@@ -43,16 +44,22 @@ fn read_one(path: &Path, name: &str, mode: XattrReadMode) -> XattrAnswer {
 }
 
 pub(super) async fn write(path: PathBuf, name: String, value: Vec<u8>) -> Result<(), VolumeError> {
-    spawn_blocking(move || xattr::set(&path, &name, &value).map_err(|e| VolumeError::from_io_at(&e, &path)))
-        .await
-        .expect("spawn_blocking xattr write closure doesn't panic and the task is uncancelable")
+    spawn_blocking(move || {
+        // ❗ On a link that a share's mount acts through, the value would replace the content of the
+        // file it leads to.
+        refuse_acting_through(&path)
+            .and_then(|()| xattr::set(&path, &name, &value))
+            .map_err(|e| VolumeError::from_io_at(&e, &path))
+    })
+    .await
+    .expect("spawn_blocking xattr write closure doesn't panic and the task is uncancelable")
 }
 
 pub(super) async fn remove(path: PathBuf, name: String) -> Result<(), VolumeError> {
     spawn_blocking(move || {
         // Probed first because removing an absent one answers a platform's own
         // `ENOATTR`, and the contract calls that a success.
-        match xattr::get(&path, &name) {
+        match refuse_acting_through(&path).and_then(|()| xattr::get(&path, &name)) {
             Ok(None) => Ok(()),
             Ok(Some(_)) => xattr::remove(&path, &name),
             Err(e) => Err(e),

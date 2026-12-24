@@ -13,6 +13,10 @@
 //! with none (nearly every path, a long one and a share's included) reaches `std` untouched.
 //! Rationale and what was rejected: `crates/cmdr-fs/DETAILS.md` § "Names Win32 rewrites".
 //!
+//! What removes, renames, or changes an item asks first whether it's a link that its mount acts
+//! through (`dir_read/hidden_loops/mod.rs`, `refuse_acting_through`), and refuses then: on a share
+//! macOS mounted, the call would take or overwrite what the link leads to.
+//!
 //! ❌ In a crate that holds native paths, never `std::fs` on one: `clippy.toml`'s
 //! `disallowed-methods` refuses it there. On macOS and Linux each call is `std`'s own.
 //!
@@ -30,6 +34,7 @@ use std::path::{Path, PathBuf};
 pub use std::fs::{File, Metadata, OpenOptions, Permissions};
 
 pub use crate::app_path::openable;
+use crate::dir_read::hidden_loops::refuse_acting_through;
 
 /// `std::fs::metadata`: what `path` is, following a link.
 ///
@@ -155,6 +160,8 @@ pub fn create_dir_all(path: impl AsRef<Path>) -> io::Result<()> {
 ///
 /// As [`metadata`].
 pub fn rename(from: impl AsRef<Path>, to: impl AsRef<Path>) -> io::Result<()> {
+    refuse_acting_through(from.as_ref())?;
+    refuse_acting_through(to.as_ref())?;
     fs::rename(openable(from.as_ref())?, openable(to.as_ref())?)
 }
 
@@ -164,6 +171,7 @@ pub fn rename(from: impl AsRef<Path>, to: impl AsRef<Path>) -> io::Result<()> {
 ///
 /// As [`metadata`].
 pub fn remove_file(path: impl AsRef<Path>) -> io::Result<()> {
+    refuse_acting_through(path.as_ref())?;
     fs::remove_file(openable(path.as_ref())?)
 }
 
@@ -173,6 +181,7 @@ pub fn remove_file(path: impl AsRef<Path>) -> io::Result<()> {
 ///
 /// As [`metadata`].
 pub fn remove_dir(path: impl AsRef<Path>) -> io::Result<()> {
+    refuse_acting_through(path.as_ref())?;
     fs::remove_dir(openable(path.as_ref())?)
 }
 
@@ -182,6 +191,7 @@ pub fn remove_dir(path: impl AsRef<Path>) -> io::Result<()> {
 ///
 /// As [`metadata`].
 pub fn set_permissions(path: impl AsRef<Path>, permissions: Permissions) -> io::Result<()> {
+    refuse_acting_through(path.as_ref())?;
     fs::set_permissions(openable(path.as_ref())?, permissions)
 }
 

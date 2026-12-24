@@ -119,7 +119,9 @@ the next section.
   subsystems under them. Must-knows in `src/deadline/CLAUDE.md`.
 - `dir_read/hidden_loops/`: which folder of an OS-mounted share is a link back up the walk's own path (`LoopGuard`,
   `leads_back_to`), and whether a path is a link its mount gives away (`gives_away_a_link`; the measurements:
-  `crates/cmdr-smb/DETAILS.md` § "Which servers name a link"). § "Hidden loops on an OS mount".
+  `crates/cmdr-smb/DETAILS.md` § "Which servers name a link"). Every rename, removal, and mode change of `disk.rs` asks
+  that first (`refuse_acting_through`; the typed refusal inside its `io::Error` is `link_refusal.rs`): one `statfs` on a
+  local disk, one small read on macOS' `smbfs`. § "Hidden loops on an OS mount".
 - `dir_read/`: THE folder reader, walker, and remover (`read_dir`, `walk`, `walk_sizes`, `remove_dir_all`), shaped like
   `std`'s and `walkdir`'s but with `closedir`'s refusal a logged, typed non-event. `platform/` holds the libc stream
   (macOS, Linux), `std`'s (Windows, the browser), and Windows' bulk listing. § "Reading a folder whose drive can leave",

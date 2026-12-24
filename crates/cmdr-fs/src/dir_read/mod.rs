@@ -141,16 +141,43 @@ pub fn shows_a_folder(path: &Path) -> bool {
 /// `OsErrorClass::LinkLoop`, with nothing removed, for a tree holding a link back up its own
 /// path that its mount calls a folder ([`hidden_loops`]): followed, it would take what's
 /// beside `path`. Only a mount whose listings may hide links is walked first.
+///
+/// [`crate::link_refusal::is_acts_on_target`] for a tree on a mount that gives links away, once
+/// everything but those links and the folders holding them is gone: what they lead to stays.
 pub fn remove_dir_all<P: AsRef<Path>>(path: P) -> io::Result<()> {
     let path = path.as_ref();
     if hidden_loops_below::holds_a_hidden_link_back_up(path)? {
         return Err(hidden_loops::too_deep_error());
+    }
+    if hidden_loops::may_give_links_away(path) {
+        return remove_all_but_given_links(path);
     }
     #[cfg(any(test, feature = "testing"))]
     if hidden_loops::played::hides_links(path) {
         return hidden_loops::played::remove_as_mounted(path);
     }
     platform::remove_dir_all(path)
+}
+
+/// [`remove_dir_all`] by path, each item asked about right before it goes.
+fn remove_all_but_given_links(path: &Path) -> io::Result<()> {
+    // Before the listing, which goes through a link to a folder.
+    hidden_loops::refuse_acting_through(path)?;
+    if !shows_a_folder(path) {
+        return crate::disk::remove_file(path);
+    }
+    let mut stays = None;
+    for child in read_dir(path)? {
+        match remove_all_but_given_links(&child?.path()) {
+            Err(error) if crate::link_refusal::is_acts_on_target(&error) => stays = Some(error),
+            Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
+            _ => {}
+        }
+    }
+    match stays {
+        Some(error) => Err(error),
+        None => crate::disk::remove_dir(path),
+    }
 }
 
 /// [`read_dir`] with a chosen close, so a test can make the OS refuse it.

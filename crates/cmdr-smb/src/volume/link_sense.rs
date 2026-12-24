@@ -26,11 +26,13 @@
 use std::collections::{HashMap, HashSet};
 use std::pin::Pin;
 use std::sync::Mutex;
+use std::time::{Duration, Instant};
 
 use cmdr_fs::app_path::AppPathBuf;
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::name_fold::fold_name;
-use cmdr_fs::volume::{EntryKind, FolderTwins, VolumeError};
+use cmdr_fs::volume::{EntryKind, FolderTwins, FoldersGo, VolumeError};
+use futures_util::StreamExt as _;
 use smb2::client::connection::{CompoundOp, Connection, Frame};
 use smb2::msg::close::CloseRequest;
 use smb2::msg::create::{CreateDisposition, CreateRequest, ImpersonationLevel, ShareAccess};
@@ -69,6 +71,11 @@ const TWO_ROWS: u32 = 256;
 const FEW: usize = 256;
 /// How many of them are asked at once.
 const AT_ONCE: usize = 16;
+/// How many folders holding picked ones are asked about at once.
+const FOLDERS_AT_ONCE: usize = 8;
+/// How long a folder's id answers for its name. ❗ Not longer: a folder that was moved away and
+/// replaced leaves its old id behind, and a link into it from the new one then has the right `..`.
+const AN_ID_HOLDS: Duration = Duration::from_secs(5);
 /// How many folders' ids are kept, for the ones inside them to be compared with.
 const IDS_KEPT: usize = 1_024;
 
@@ -140,7 +147,7 @@ struct Learned {
     /// Share paths of links the server would act through.
     told_apart: HashSet<String>,
     /// The ids of folders asked about lately, by share path.
-    ids: HashMap<String, u64>,
+    ids: HashMap<String, (u64, Instant)>,
 }
 
 impl LinkSenseCell {
@@ -187,11 +194,17 @@ impl LinkSenseCell {
         if ids.len() >= IDS_KEPT {
             ids.clear();
         }
-        ids.insert(smb_path.to_string(), id);
+        ids.insert(smb_path.to_string(), (id, Instant::now()));
     }
 
     fn id_of(&self, smb_path: &str) -> Option<u64> {
-        self.0.lock_ignore_poison().ids.get(smb_path).copied()
+        let kept = self.0.lock_ignore_poison().ids.get(smb_path).copied();
+        kept.filter(|(_, at)| at.elapsed() < AN_ID_HOLDS).map(|(id, _)| id)
+    }
+
+    /// Cmdr moved something itself, so names may stand for other folders now.
+    pub(super) fn forget_ids(&self) {
+        self.0.lock_ignore_poison().ids.clear();
     }
 }
 
@@ -410,6 +423,7 @@ impl SmbVolume {
     pub(super) async fn undecided_folder_impl(
         &self,
         picked: &[AppPathBuf],
+        go: FoldersGo,
     ) -> Result<Option<FolderTwins>, VolumeError> {
         let mut lease = self.clone_session().await?;
         let sense = self.link_sense_on(&mut lease).await?;
@@ -424,61 +438,87 @@ impl SmbVolume {
                 by_folder.entry(folder).or_default().push((index, smb_path));
             }
         }
+        // Side by side: a synchronize asks about every folder it deletes from.
+        let lease = &lease;
+        let asked = by_folder
+            .into_iter()
+            .map(|(folder, picks)| async move { self.twins_in(lease, &folder, picks, go).await });
+        let mut answers = futures_util::stream::iter(asked).buffer_unordered(FOLDERS_AT_ONCE);
         let mut undecided: Option<FolderTwins> = None;
-        for (folder, mut picks) in by_folder {
-            // A few items say cheaper what they are than a listing of a big folder.
-            if picks.len() <= FEW {
-                let mut kinds = Vec::with_capacity(picks.len());
-                for some in picks.chunks(AT_ONCE) {
-                    let asked = some.iter().map(|(_, path)| self.entry_kind_at(path));
-                    kinds.extend(futures_util::future::join_all(asked).await);
-                }
-                let mut kinds = kinds.into_iter();
-                // One that won't say stays in: the listing settles it.
-                picks.retain(|_| !matches!(kinds.next(), Some(Ok(EntryKind::File | EntryKind::Symlink))));
+        while let Some(found) = answers.next().await {
+            let Some(found) = found? else { continue };
+            if undecided.as_ref().is_none_or(|first| found.picked < first.picked) {
+                undecided = Some(found);
             }
-            if picks.is_empty() {
+        }
+        Ok(undecided)
+    }
+
+    /// The first of `picks`, which sit in `folder`, that's the same folder as another one in there.
+    async fn twins_in(
+        &self,
+        lease: &SessionLease,
+        folder: &str,
+        mut picks: Vec<(usize, String)>,
+        go: FoldersGo,
+    ) -> Result<Option<FolderTwins>, VolumeError> {
+        // A few items say cheaper what they are than a listing of a big folder.
+        if picks.len() <= FEW {
+            let mut kinds = Vec::with_capacity(picks.len());
+            for some in picks.chunks(AT_ONCE) {
+                let asked = some.iter().map(|(_, path)| self.entry_kind_at(path));
+                kinds.extend(futures_util::future::join_all(asked).await);
+            }
+            let mut kinds = kinds.into_iter();
+            // One that won't say stays in: the listing settles it.
+            picks.retain(|_| !matches!(kinds.next(), Some(Ok(EntryKind::File | EntryKind::Symlink))));
+        }
+        if picks.is_empty() {
+            return Ok(None);
+        }
+        let mut conn = lease.conn.clone();
+        let rows = lease
+            .tree
+            .list_directory_with(&mut conn, folder, ListOptions::new().index_numbers(true))
+            .await;
+        let rows = self.handle_smb_result("undecided_folder", folder, lease.generation, rows)?;
+        let mut named: HashMap<u64, Vec<String>> = HashMap::new();
+        for row in rows
+            .into_iter()
+            .filter(|row| row.is_directory && !matches!(&*row.name, "." | ".."))
+        {
+            if let Some(id) = row.index_number {
+                named.entry(id).or_default().push(row.name);
+            }
+        }
+        let mut undecided: Option<FolderTwins> = None;
+        // Each folder listed under two names, which a server that hides nothing has settled.
+        for twins in named.into_values().filter(|names| names.len() > 1) {
+            let pick_of = |name: &String| {
+                picks
+                    .iter()
+                    .find(|(_, path)| fold_name(name) == fold_name(split(path).1))
+                    .map(|(index, _)| *index)
+            };
+            let Some((picked, its_name)) = twins.iter().filter_map(|name| Some((pick_of(name)?, name))).min() else {
                 continue;
-            }
-            let rows = lease
-                .tree
-                .list_directory_with(&mut lease.conn, &folder, ListOptions::new().index_numbers(true))
-                .await;
-            let rows = self.handle_smb_result("undecided_folder", &folder, lease.generation, rows)?;
-            let mut named: HashMap<u64, Vec<String>> = HashMap::new();
-            for row in rows
-                .into_iter()
-                .filter(|row| row.is_directory && !matches!(&*row.name, "." | ".."))
-            {
-                if let Some(id) = row.index_number {
-                    named.entry(id).or_default().push(row.name);
-                }
-            }
-            // Each folder listed under two names, which a server that hides nothing has settled.
-            // Picked under all of them, it goes whichever is the link.
-            for twins in named.into_values().filter(|names| names.len() > 1) {
-                let pick_of = |name: &String| {
-                    picks
-                        .iter()
-                        .find(|(_, path)| fold_name(name) == fold_name(split(path).1))
+            };
+            let beside = twins.iter().find(|name| match go {
+                FoldersGo::Whole => pick_of(name).is_none(),
+                FoldersGo::InPart => *name != its_name,
+            });
+            let Some(beside) = beside else { continue };
+            let mut folders = 0;
+            for name in &twins {
+                let twin = match folder {
+                    "" => name.clone(),
+                    folder => format!("{folder}/{name}"),
                 };
-                let picked = twins.iter().filter_map(pick_of).map(|(index, _)| *index).min();
-                let beside = twins.iter().find(|name| pick_of(name).is_none());
-                let Some((picked, beside)) = picked.zip(beside) else {
-                    continue;
-                };
-                let mut folders = 0;
-                for name in &twins {
-                    let twin = match folder.as_str() {
-                        "" => name.clone(),
-                        folder => format!("{folder}/{name}"),
-                    };
-                    folders += usize::from(self.entry_kind_at(&twin).await? == EntryKind::Directory);
-                }
-                if folders > 1 && undecided.as_ref().is_none_or(|found| picked < found.picked) {
-                    let beside = beside.clone();
-                    undecided = Some(FolderTwins { picked, beside });
-                }
+                folders += usize::from(self.entry_kind_at(&twin).await? == EntryKind::Directory);
+            }
+            if folders > 1 && undecided.as_ref().is_none_or(|found| picked < found.picked) {
+                let beside = beside.clone();
+                undecided = Some(FolderTwins { picked, beside });
             }
         }
         Ok(undecided)
