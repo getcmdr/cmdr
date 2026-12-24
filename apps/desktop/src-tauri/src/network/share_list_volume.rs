@@ -295,7 +295,7 @@ impl SmbServerVolume {
         // The i18n capture's seam: a person's listing refused as the test said, with no lookup or dial.
         #[cfg(feature = "playwright-e2e")]
         if !matches!(reader, Reader::Other)
-            && let Some(error) = crate::commands::e2e::stubbed_share_list_refusal()
+            && let Some(error) = crate::test_mode::stubbed_ipc::stubbed_share_list_refusal()
         {
             return Err(VolumeError::ShareListRefused(Box::new(ShareListRefusal {
                 server: address.key,

@@ -352,14 +352,6 @@ pub async fn flush_file_watcher(listing_ids: Vec<String>) -> Result<(), String> 
     Ok(())
 }
 
-/// One stubbed IPC answer ([`set_test_ipc_answer`]): `Ok` resolves the call, `Err` rejects it.
-#[cfg(feature = "playwright-e2e")]
-type StubbedIpcAnswer = Result<serde_json::Value, serde_json::Value>;
-
-#[cfg(feature = "playwright-e2e")]
-static STUBBED_IPC_ANSWERS: std::sync::LazyLock<std::sync::Mutex<std::collections::HashMap<String, StubbedIpcAnswer>>> =
-    std::sync::LazyLock::new(Default::default);
-
 /// Makes `command` answer `answer` instead of running, until a call with `answer: None` clears it.
 ///
 /// For a surface whose trigger is a backend state no fixture can produce (a server wanting an
@@ -371,6 +363,7 @@ static STUBBED_IPC_ANSWERS: std::sync::LazyLock<std::sync::Mutex<std::collection
 #[specta::specta]
 pub fn set_test_ipc_answer(command: String, answer: Option<serde_json::Value>, is_error: bool) {
     use crate::ignore_poison::IgnorePoison;
+    use crate::test_mode::stubbed_ipc::STUBBED_IPC_ANSWERS;
     let mut answers = STUBBED_IPC_ANSWERS.lock_ignore_poison();
     match answer {
         Some(value) => {
@@ -382,32 +375,13 @@ pub fn set_test_ipc_answer(command: String, answer: Option<serde_json::Value>, i
     }
 }
 
-/// The pseudo-command a test stubs (through [`set_test_ipc_answer`]) to make every server's share
-/// list refuse a person's listing with that `ShareListError`, before any host lookup or dial: a
-/// server wanting an account is a state no fixture outside the SMB Docker stack can produce.
-#[cfg(feature = "playwright-e2e")]
-pub const SHARE_LIST_LISTING_STUB: &str = "share_list_listing";
-
-/// The share-list refusal a test stubbed under [`SHARE_LIST_LISTING_STUB`], if any.
-#[cfg(feature = "playwright-e2e")]
-pub fn stubbed_share_list_refusal() -> Option<cmdr_fs::share_list::ShareListError> {
-    use crate::ignore_poison::IgnorePoison;
-    let stubbed = STUBBED_IPC_ANSWERS
-        .lock_ignore_poison()
-        .get(SHARE_LIST_LISTING_STUB)
-        .cloned()?;
-    let value = match stubbed {
-        Ok(value) | Err(value) => value,
-    };
-    serde_json::from_value(value).ok()
-}
-
 /// Wraps the app's invoke handler so a stubbed command answers from [`set_test_ipc_answer`].
 #[cfg(feature = "playwright-e2e")]
 pub fn answering_stubbed_ipc<R: tauri::Runtime>(
     handler: impl Fn(tauri::ipc::Invoke<R>) -> bool + Send + Sync + 'static,
 ) -> impl Fn(tauri::ipc::Invoke<R>) -> bool + Send + Sync + 'static {
     use crate::ignore_poison::IgnorePoison;
+    use crate::test_mode::stubbed_ipc::STUBBED_IPC_ANSWERS;
     move |invoke| {
         let stubbed = STUBBED_IPC_ANSWERS
             .lock_ignore_poison()
