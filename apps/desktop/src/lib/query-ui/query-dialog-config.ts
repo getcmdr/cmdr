@@ -60,9 +60,12 @@ export interface QueryDialogEmptyExample {
   query: string
 }
 
-/** Empty-state content. Both consumers show three examples; only Search shows the index hint. */
+/** Empty-state content. Both consumers show a few examples; only Search shows the index hint. */
 export interface QueryDialogEmptyState {
+  /** Empty takes `EmptyState`'s Search-flavoured defaults. */
   examples: QueryDialogEmptyExample[]
+  /** Shown after `examples` or the defaults. */
+  moreExamples?: QueryDialogEmptyExample[]
   /** Search shows "Index ready: N entries"; Selection omits. */
   indexEntryCount?: number
   /** Search shows the keyboard tip; Selection has its own copy. */

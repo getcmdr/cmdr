@@ -224,6 +224,12 @@ have no Finder tags (`colorTags`), `tag:` is always plain text. The AI's tags co
 pattern (`ai-translate.ts`), so one reader serves both. The image grid stays out of a search by tag: the words it would
 look for inside images are the `tag:` syntax itself.
 
+The empty dialog's last example (`tagExamples`, handed over as `emptyState.moreExamples`) is what says the syntax
+exists: a search for the red tag, where files have Finder tags. A tag matches by the name on the file, and Finder writes
+the system's own word there, so the example is `tag:rot` on a German Mac whatever Cmdr speaks. The name was read at
+launch with the other color names (`../file-explorer/selection/DETAILS.md` § "Tag colors, dots, and pills"), so opening
+the dialog asks for nothing, and with no known name there's no example.
+
 ### The image grid answers two settings
 
 `ImageSearchResults.svelte` is gated by `mediaIndex.enabled` AND `mediaIndex.showInSearch`, folded into one
@@ -269,9 +275,9 @@ themselves (the FDA button, "Index this drive", "Press Enter") stay visible outs
 independently rather than as an either/or: they're mutually exclusive today by construction, and a reader that assumed
 so would go silent if that changed.
 
-**A search by tag adds one line about the drive** (`note.tagCoverage`): its tags are still being read, only part
-of them ever was (`partlyRead`: a few tagged files can sit right below, so it says the search can miss some), or Cmdr
-has none for it. It names the drive, holds no folders, and offers nothing, so a note with nothing else in it shows no "press
+**A search by tag adds one line about the drive** (`note.tagCoverage`): its tags are still being read, only part of them
+ever was (`partlyRead`: a few tagged files can sit right below, so it says the search can miss some), or Cmdr has none
+for it. It names the drive, holds no folders, and offers nothing, so a note with nothing else in it shows no "press
 Enter". The backend sends it only when the query had tags (`src-tauri/src/search/DETAILS.md` § Finder tags).
 
 The per-drive offer ("Index this drive") shows only for an **uncovered** gap (an unresolved path is on a drive that's

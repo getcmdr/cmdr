@@ -38,7 +38,7 @@ export const getTagsOnSelection = forwardIpc(() => commands.getTagsOnSelection)
  */
 export const editTags = forwardIpc(() => commands.editTags)
 
-/** Every name macOS gives the seven system color tags, per color 1-7, in every language it ships. */
+/** Every name macOS gives the seven system color tags, per color 1-7, in every language it ships, and red's on this Mac today. */
 export const getSystemTagColorNames = forwardIpc(() => commands.getSystemTagColorNames)
 
 /** The names the tag editor suggests: tags Cmdr has seen or written, Finder's own list, and the seven colors. */

@@ -13,18 +13,19 @@ use cmdr_operations::{OperationEventSink, WriteOperationError, WriteOperationSta
 use tokio_util::sync::CancellationToken;
 
 use crate::file_system::tag_editor::{
-    TagEditRefusal, TagEditReply, TagEditRequest, TagRenameCountRefusal, TagRenameCountReply, TagRenameRequest,
-    TagsOnSelection, engine_rename, rename_config,
+    SystemTagColorNames, TagEditRefusal, TagEditReply, TagEditRequest, TagRenameCountRefusal, TagRenameCountReply,
+    TagRenameRequest, TagsOnSelection, engine_rename, rename_config,
 };
 use crate::ignore_poison::IgnorePoison;
 use crate::operations_host::{event_sink, operations, refuse_not_installed};
 
 /// Every name macOS gives the seven system color tags, in every language it ships: per color
 /// index 1-7 (slot 0 is gray), so a tag Finder wrote as "Piros" draws as the red dot whatever the
-/// app's language. Empty lists off macOS, or where Finder's table moved.
+/// app's language, plus red's name on this Mac today. Empty off macOS, or where Finder's table
+/// moved.
 #[tauri::command]
 #[specta::specta]
-pub fn get_system_tag_color_names() -> Vec<Vec<String>> {
+pub fn get_system_tag_color_names() -> SystemTagColorNames {
     crate::file_system::tag_editor::system_color_names()
 }
 
