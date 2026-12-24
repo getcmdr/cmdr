@@ -6,9 +6,9 @@
 //! schema change bumps [`SCHEMA_VERSION`] and the next open rebuilds the file
 //! (`connection.rs`).
 
-use rusqlite::{Connection, params};
+use rusqlite::{Connection, Transaction, TransactionBehavior, params};
 
-use super::{IndexStore, IndexStoreError, with_savepoint};
+use super::{IndexStore, IndexStoreError};
 
 // Bump to invalidate on-disk indexes: the cache is disposable, so a mismatch deletes the DB file and
 // recreates it fresh, with no migration. v17 is the one exception ([`add_tags_column`]): it adds
@@ -283,22 +283,32 @@ pub(super) fn create_tables(conn: &Connection) -> Result<(), IndexStoreError> {
 /// a row) and the version. No row's tags are read yet, which is what a missing `TagProgress` says, so
 /// the tag pass fills them in. Anything but a v16 index is left alone.
 ///
-/// Atomic, so a quit between the two can't leave a v16 stamp on a table that has the column.
+/// Atomic, so a quit between the two can't leave a v16 stamp on a table that has the column. The
+/// version is asked again under the write lock, because a live start and a reader can meet the same
+/// old index at once.
 fn add_tags_column(conn: &Connection) -> Result<(), IndexStoreError> {
+    if !lacks_tags_column(conn)? {
+        return Ok(());
+    }
+    let tx = Transaction::new_unchecked(conn, TransactionBehavior::Immediate)?;
+    if !lacks_tags_column(&tx)? {
+        return Ok(());
+    }
+    tx.execute_batch("ALTER TABLE entries ADD COLUMN tags BLOB")?;
+    IndexStore::update_meta(&tx, "schema_version", SCHEMA_VERSION)?;
+    tx.commit()?;
+    log::info!("Index DB: added the Finder tags column; a background pass reads the tags");
+    Ok(())
+}
+
+/// Whether this is a v16 index, the one older version that becomes a current one in place.
+pub(super) fn lacks_tags_column(conn: &Connection) -> Result<bool, IndexStoreError> {
     let has_meta: bool = conn.query_row(
         "SELECT EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'meta')",
         [],
         |row| row.get(0),
     )?;
-    if !has_meta || IndexStore::read_meta_value(conn, "schema_version")?.as_deref() != Some("16") {
-        return Ok(());
-    }
-    with_savepoint(conn, "add_tags_column", |conn| {
-        conn.execute_batch("ALTER TABLE entries ADD COLUMN tags BLOB")?;
-        IndexStore::update_meta(conn, "schema_version", SCHEMA_VERSION)
-    })?;
-    log::info!("Index DB: added the Finder tags column; a background pass reads the tags");
-    Ok(())
+    Ok(has_meta && IndexStore::read_meta_value(conn, "schema_version")?.as_deref() == Some("16"))
 }
 
 /// `EXPLAIN QUERY PLAN` over `sql`, each step's `detail` joined by newlines, with
