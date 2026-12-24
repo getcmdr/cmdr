@@ -1,9 +1,10 @@
 //! Auto-dispatcher for error reports (Flow B).
 //!
 //! [`on_error_logged`] listens to [`crate::log_error!`] (`logging::listen_for_errors`, connected in
-//! `lib.rs`), and acts once the user opts in to `updates.errorReports`. The first error in a window starts a 60 s ± 10 s debounce
-//! timer; subsequent errors within the window only bump a counter (the first call's
-//! category and message are captured for the automatic note). When the timer fires, [`flush`] builds
+//! `lib.rs`), and acts once the user opts in to `updates.errorReports`. The first error in a
+//! window starts a 60 s ± 10 s debounce timer; subsequent errors within the window only bump a
+//! counter (the first call's category and message are captured for the automatic note). When the
+//! timer fires, [`flush`] builds
 //! a 1 MB-tail bundle and uploads it via the same pipeline Flow A uses, records what it sent
 //! in [`super::auto_sent`], then emits an `error-report-auto-sent` Tauri event so the frontend
 //! can show a confirmation toast. The stash comes first: the toast offers to show the report
