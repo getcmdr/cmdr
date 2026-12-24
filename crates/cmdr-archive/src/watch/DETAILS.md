@@ -144,9 +144,9 @@ Both are gated on `any(test, feature = "testing")`, because the app's test build
 real stream only to assert bookkeeping, and needed a 20 s cap for `fseventsd`'s arm and teardown under load. The two
 rewrite cells below are the only ones that opt in.
 
-`watch_answers.rs` puts the real stream under each kind of change (create, change, swap, move in and out, delete, both
-at once, the folder going, a read) and asks which count, on Linux and Windows. On macOS it's `#[ignore]`d and run by
-hand.
+`watch_answers_test.rs` puts the real stream under each kind of change (create, change, swap, move in and out, delete,
+both at once, the folder going, a read) and asks which count, on Linux and Windows. On macOS it's `#[ignore]`d and run
+by hand.
 
 `host_seam_test.rs` owns everything that depends on FSEvents: a real on-disk rewrite reaching
 `host.listings().refresh_archive_listings` with the PARENT drive id and the archive path, the same across a temp+rename
