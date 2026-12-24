@@ -12,6 +12,7 @@ use crate::indexing::volume::IndexVolumeKind;
 use crate::indexing::writer::AggSource;
 use crate::indexing::writer::IndexWriter;
 use crate::indexing::writer::tests::settle_the_writer;
+#[cfg(target_os = "macos")]
 use cmdr_fs::app_path::AppPath;
 use cmdr_fs::testing::test_volume_id;
 use cmdr_fs::volume::root_volume_id;
