@@ -2538,9 +2538,9 @@
   "@fileExplorer.dragOut.failed": {
     "sourceHash": "73468bd"
   },
-  "fileExplorer.dragOut.downloading": "{count, plural, one {Викачування {countText} елемента…} few {Викачування {countText} елементів…} many {Викачування {countText} елементів…} other {Викачування {countText} елемента…}}",
+  "fileExplorer.dragOut.downloading": "{count, plural, one {Отримання {countText} елемента…} few {Отримання {countText} елементів…} many {Отримання {countText} елементів…} other {Отримання {countText} елемента…}}",
   "@fileExplorer.dragOut.downloading": {
-    "sourceHash": "020266e"
+    "sourceHash": "d6bd4ce"
   },
   "fileExplorer.dragOut.partial": "{summary} {count, plural, =1 {Не вдалося скопіювати «{name}».} one {Не вдалося скопіювати {countText} елемент.} few {Не вдалося скопіювати {countText} елементи.} many {Не вдалося скопіювати {countText} елементів.} other {Не вдалося скопіювати {countText} елемента.}}",
   "@fileExplorer.dragOut.partial": {

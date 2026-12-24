@@ -170,7 +170,7 @@
     "description": "Button beside suggestedOps.reject that turns one suggestion down and first opens a small box to type why. Nothing happens to the files. The ellipsis (U+2026) says more input follows before anything happens. Sentence case.",
     "screenshot": "suggested-ops-downloads-cleanup.png"
   },
-  "suggestedOps.rejectWithReason.info": "Say why, and the agent remembers it. Its next suggestions follow your reason, so it won’t suggest the same thing again.",
+  "suggestedOps.rejectWithReason.info": "Say why, and Cmdr remembers it. Its next suggestions follow your reason, so it won’t suggest the same thing again.",
   "@suggestedOps.rejectWithReason.info": {
     "description": "Tooltip on the small info glyph beside suggestedOps.rejectWithReason. Explains why typing a reason helps: the built-in AI agent keeps the reason and steers its future suggestions by it. Friendly and short.",
     "visibility": "tooltip",
@@ -411,9 +411,9 @@
     "screenshot": "suggested-ops-downloads-cleanup.png",
     "visibility": "tooltip"
   },
-  "suggestedOps.rowGone": "“{name}” isn’t there anymore: something moved or deleted it since the suggestion.",
+  "suggestedOps.rowGone": "The item “{name}” isn’t there anymore: something moved or deleted it since the suggestion.",
   "@suggestedOps.rowGone": {
-    "description": "A short notice when the user tries to view, edit, open, or show a file from the AI suggestions list, but the file was moved or deleted since the AI suggested it. {name} is the file's name. Use your language's quotation marks."
+    "description": "A short notice when the user tries to view, edit, open, or show an item from the AI suggestions list, but it was moved or deleted since the AI suggested it. {name} is the name of a file or a folder, so call it by the neutral word for either. Use your language's quotation marks."
   },
   "suggestedOps.fileMissing": "Moved or deleted",
   "@suggestedOps.fileMissing": {

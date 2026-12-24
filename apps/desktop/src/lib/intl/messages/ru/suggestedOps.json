@@ -132,9 +132,9 @@
   "@suggestedOps.rejectWithReason": {
     "sourceHash": "f24a68c"
   },
-  "suggestedOps.rejectWithReason.info": "Напишите, почему, и агент это запомнит. Дальше он будет учитывать вашу причину и не предложит то же самое снова.",
+  "suggestedOps.rejectWithReason.info": "Напишите, почему, и Cmdr это запомнит. Дальше он будет учитывать вашу причину и не предложит то же самое снова.",
   "@suggestedOps.rejectWithReason.info": {
-    "sourceHash": "c4e2919"
+    "sourceHash": "70c0abe"
   },
   "suggestedOps.rejectWithReason.infoLabel": "Зачем указывать причину",
   "@suggestedOps.rejectWithReason.infoLabel": {
@@ -318,7 +318,7 @@
   },
   "suggestedOps.rowGone": "Объекта «{name}» там больше нет: после предложения его переместили или удалили.",
   "@suggestedOps.rowGone": {
-    "sourceHash": "f2263f8"
+    "sourceHash": "055b56b"
   },
   "suggestedOps.fileMissing": "Перемещено или удалено",
   "@suggestedOps.fileMissing": {

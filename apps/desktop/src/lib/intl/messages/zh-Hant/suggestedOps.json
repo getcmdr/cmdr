@@ -132,9 +132,9 @@
   "@suggestedOps.rejectWithReason": {
     "sourceHash": "f24a68c"
   },
-  "suggestedOps.rejectWithReason.info": "說明理由，代理程式就會記住。它之後的建議會參考你的理由，不會再給出同樣的建議。",
+  "suggestedOps.rejectWithReason.info": "說明理由，Cmdr 就會記住。它之後的建議會參考你的理由，不會再給出同樣的建議。",
   "@suggestedOps.rejectWithReason.info": {
-    "sourceHash": "c4e2919"
+    "sourceHash": "70c0abe"
   },
   "suggestedOps.rejectWithReason.infoLabel": "為什麼要說明理由",
   "@suggestedOps.rejectWithReason.infoLabel": {
@@ -316,9 +316,9 @@
   "@suggestedOps.factChangedTooltip": {
     "sourceHash": "8bf4166"
   },
-  "suggestedOps.rowGone": "「{name}」已經不在那裡了：建議提出後，它已被移走或刪除。",
+  "suggestedOps.rowGone": "項目「{name}」已經不在那裡了：建議提出後，它已被移走或刪除。",
   "@suggestedOps.rowGone": {
-    "sourceHash": "f2263f8"
+    "sourceHash": "055b56b"
   },
   "suggestedOps.fileMissing": "已移走或刪除",
   "@suggestedOps.fileMissing": {

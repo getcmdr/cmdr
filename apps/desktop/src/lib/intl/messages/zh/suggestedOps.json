@@ -132,9 +132,9 @@
   "@suggestedOps.rejectWithReason": {
     "sourceHash": "f24a68c"
   },
-  "suggestedOps.rejectWithReason.info": "说明原因，代理就会记住。之后的建议会参考你的原因，不会再给出同样的建议。",
+  "suggestedOps.rejectWithReason.info": "说明原因，Cmdr 就会记住。之后的建议会参考你的原因，不会再给出同样的建议。",
   "@suggestedOps.rejectWithReason.info": {
-    "sourceHash": "c4e2919"
+    "sourceHash": "70c0abe"
   },
   "suggestedOps.rejectWithReason.infoLabel": "为什么要说明原因",
   "@suggestedOps.rejectWithReason.infoLabel": {
@@ -316,9 +316,9 @@
   "@suggestedOps.factChangedTooltip": {
     "sourceHash": "8bf4166"
   },
-  "suggestedOps.rowGone": "“{name}”已经不在那里了：建议提出后，它已被移走或删除。",
+  "suggestedOps.rowGone": "项目“{name}”已经不在那里了：建议提出后，它已被移走或删除。",
   "@suggestedOps.rowGone": {
-    "sourceHash": "f2263f8"
+    "sourceHash": "055b56b"
   },
   "suggestedOps.fileMissing": "已被移走或删除",
   "@suggestedOps.fileMissing": {

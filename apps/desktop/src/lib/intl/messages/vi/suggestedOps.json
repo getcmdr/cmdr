@@ -132,9 +132,9 @@
   "@suggestedOps.rejectWithReason": {
     "sourceHash": "f24a68c"
   },
-  "suggestedOps.rejectWithReason.info": "Cho biết lý do, tác nhân sẽ ghi nhớ. Các đề xuất tiếp theo sẽ dựa vào lý do của bạn, nên tác nhân sẽ không đề xuất lại điều tương tự.",
+  "suggestedOps.rejectWithReason.info": "Cho biết lý do, Cmdr sẽ ghi nhớ. Các đề xuất tiếp theo sẽ dựa vào lý do của bạn, nên Cmdr sẽ không đề xuất lại điều tương tự.",
   "@suggestedOps.rejectWithReason.info": {
-    "sourceHash": "c4e2919"
+    "sourceHash": "70c0abe"
   },
   "suggestedOps.rejectWithReason.infoLabel": "Tại sao nên nêu lý do",
   "@suggestedOps.rejectWithReason.infoLabel": {
@@ -318,7 +318,7 @@
   },
   "suggestedOps.rowGone": "“{name}” không còn ở đó nữa: mục này đã bị chuyển đi hoặc xóa kể từ lúc đề xuất.",
   "@suggestedOps.rowGone": {
-    "sourceHash": "f2263f8"
+    "sourceHash": "055b56b"
   },
   "suggestedOps.fileMissing": "Đã bị chuyển đi hoặc xóa",
   "@suggestedOps.fileMissing": {

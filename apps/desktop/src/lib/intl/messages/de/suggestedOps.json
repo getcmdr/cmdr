@@ -132,9 +132,9 @@
   "@suggestedOps.rejectWithReason": {
     "sourceHash": "f24a68c"
   },
-  "suggestedOps.rejectWithReason.info": "Sag, warum, und der Agent merkt sich das. Die nächsten Vorschläge richten sich dann nach deinem Grund, sodass derselbe Vorschlag nicht noch einmal kommt.",
+  "suggestedOps.rejectWithReason.info": "Sag, warum, und Cmdr merkt sich das. Die nächsten Vorschläge richten sich dann nach deinem Grund, sodass derselbe Vorschlag nicht noch einmal kommt.",
   "@suggestedOps.rejectWithReason.info": {
-    "sourceHash": "c4e2919"
+    "sourceHash": "70c0abe"
   },
   "suggestedOps.rejectWithReason.infoLabel": "Warum einen Grund angeben",
   "@suggestedOps.rejectWithReason.infoLabel": {
@@ -319,7 +319,7 @@
   },
   "suggestedOps.rowGone": "„{name}“ ist nicht mehr da: Seit dem Vorschlag hat etwas das Objekt bewegt oder gelöscht.",
   "@suggestedOps.rowGone": {
-    "sourceHash": "f2263f8"
+    "sourceHash": "055b56b"
   },
   "suggestedOps.fileMissing": "Bewegt oder gelöscht",
   "@suggestedOps.fileMissing": {

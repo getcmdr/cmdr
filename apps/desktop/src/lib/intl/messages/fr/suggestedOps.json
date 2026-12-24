@@ -132,9 +132,9 @@
   "@suggestedOps.rejectWithReason": {
     "sourceHash": "f24a68c"
   },
-  "suggestedOps.rejectWithReason.info": "Indiquez pourquoi, et l’agent s’en souvient. Ses prochaines suggestions tiennent compte de votre raison, donc il ne vous suggérera plus la même chose.",
+  "suggestedOps.rejectWithReason.info": "Indiquez pourquoi, et Cmdr s’en souvient. Ses prochaines suggestions tiennent compte de votre raison, donc il ne vous suggérera plus la même chose.",
   "@suggestedOps.rejectWithReason.info": {
-    "sourceHash": "c4e2919"
+    "sourceHash": "70c0abe"
   },
   "suggestedOps.rejectWithReason.infoLabel": "Pourquoi donner une raison",
   "@suggestedOps.rejectWithReason.infoLabel": {
@@ -319,7 +319,7 @@
   },
   "suggestedOps.rowGone": "« {name} » n’est plus là : l’élément a été déplacé ou supprimé depuis la suggestion.",
   "@suggestedOps.rowGone": {
-    "sourceHash": "f2263f8"
+    "sourceHash": "055b56b"
   },
   "suggestedOps.fileMissing": "Déplacé ou supprimé",
   "@suggestedOps.fileMissing": {
