@@ -165,7 +165,7 @@ recognize. Those older records still ship as-is: early beta, and new logs are wh
 - **`auto_sent.rs`**: the stash of what the last Flow B send shipped, plus `amend` (`POST /error-report/{id}/amend`). See "Amending an auto-sent report" below.
 - **`auto_sent_tests.rs`**: Unit tests: stash contents, overwrite-on-second-send, `can_amend`, the two ways an amend gives up before the network
 - **`breadcrumbs.rs`**: Bounded ring buffer of recent FE/BE triage events (capacity 50). Snapshot is shipped in the manifest.
-- **`state_history/`**: `mod.rs` (the ring, capture, and report transform), `report_types.rs` (the manifest's closed shape), `tests.rs`.
+- **`state_history/`**: `mod.rs` (the ring and the report transform), `provider.rs` (what the app hands over, and the provider slot), `report_types.rs` (the manifest's closed shape), `tests.rs`. The provider itself is `../report_state.rs`, outside this module.
 
 ## The command surface (rationale)
 
@@ -482,8 +482,10 @@ need stack context regardless of the user's env.
 `auto_dispatcher::on_error_logged` (called from every `log_error!`) reserves a capture in
 `state_history` at most once every 30 seconds, and `build_bundle` takes one more capture per report id
 (`capture_for_report`, outside the throttle; the send reuses the preview's capture), so a failure that logged below error level still ships the state at
-report time. The capture runs off the logging caller and
-clones typed in-memory facts into an eight-entry, oldest-first ring:
+report time. The capture runs off the logging caller. It asks the provider `lib.rs` connects at launch
+(`report_state::for_app` through `set_state_provider`), which clones typed in-memory facts, and keeps them in an
+eight-entry, oldest-first ring. This module names none of the stores behind them. A report built before the provider is
+connected ships with no state, and nothing else missing. What a capture holds:
 
 - **Panes**: path, volume, backend, connection, view/sort, counts, the cursor entry, selection split.
 - **Operations**: type, lifecycle, phase, source/destination, current file, progress counts.

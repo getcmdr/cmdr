@@ -142,6 +142,8 @@ async fn a_report_carries_every_field_of_the_running_app() {
     record_listing_failures();
     let _work = QueuedOperationFixture::park_on(crate::operations_host::app_engine(), "full-report");
 
+    crate::error_reporter::set_state_provider(crate::report_state::for_app(app.handle()));
+
     let request = BundleRequest {
         kind: BundleKind::User,
         scope: BundleScope::flow_a_default(),
@@ -314,4 +316,28 @@ async fn assert_state(history: &Value, generation: u64) {
             "recentListingFailures": failures,
         })
     );
+}
+
+/// A report built before the app connects its state still goes out whole, that part aside.
+#[tokio::test]
+async fn a_report_before_the_state_is_connected_goes_out_without_it() {
+    let _data = isolate_secrets();
+    let app = tauri::test::mock_app();
+    app.manage(PaneStateStore::new());
+    crate::error_reporter::state_history::capture_if_due();
+
+    let request = BundleRequest {
+        kind: BundleKind::User,
+        scope: BundleScope::flow_a_default(),
+        id: Some(REPORT_ID.to_string()),
+        user_note: Some("It stopped early".to_string()),
+        email: None,
+    };
+    let bundle = build_bundle(app.handle(), request).await.expect("a report");
+    let entries = read_zip_entries(&bundle.zip_bytes);
+    let manifest: Value = serde_json::from_str(&entries["manifest.json"]).expect("JSON");
+
+    assert_eq!(manifest["stateHistory"], json!([]));
+    assert_eq!(manifest["id"], REPORT_ID);
+    assert_eq!(manifest["userNote"], "It stopped early");
 }

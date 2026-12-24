@@ -9,7 +9,8 @@ Builds a redacted zip of recent logs plus a manifest for `POST /error-report`. F
 - `bundle_builder.rs` / `bundle_capper.rs` / `tail_walker.rs`: ZIP pipelines, cap pass, and read-from-end walker.
 - `preview_file.rs`: the bundle as one text file for the File viewer.
 - `auto_dispatcher.rs`: Flow B. `auto_sent.rs`: what the last auto-send shipped, plus the amend call.
-  `breadcrumbs.rs`: ring buffer of triage events. `state_history/`: the typed state ring and its report transform.
+  `breadcrumbs.rs`: ring buffer of triage events. `state_history/`: the typed state ring and its report transform; `../report_state.rs`
+  fills it.
 
 ## Must-knows
 

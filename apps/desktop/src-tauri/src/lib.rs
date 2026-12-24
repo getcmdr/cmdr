@@ -138,6 +138,7 @@ mod quick_look;
 mod quit;
 pub mod recents;
 mod redact;
+mod report_state;
 mod restricted_paths;
 // Not `#[cfg(target_os = "macos")]`, though every part of the mechanism is: `RevealDelivered`
 // has to resolve on every platform for `ipc.rs`'s `collect_events!`, which can't cfg-gate
@@ -416,6 +417,9 @@ pub fn run() {
             // Initialize crash reporter early, before anything that might crash
             crash_reporter::init(app.handle());
 
+            // What a report says about the panes, volumes, and running work. An error before this
+            // still gets its report, without that part.
+            error_reporter::set_state_provider(report_state::for_app(app.handle()));
             // Stash the AppHandle for the error-report auto-dispatcher (Flow B). The
             // `log_error!` macro doesn't thread an AppHandle through, so we leave one
             // here for it to find. Setting the opt-in flag happens further down, once
@@ -900,7 +904,7 @@ pub fn run() {
                     // day. The data dir is the isolated one for a dev or E2E instance, so those
                     // runs can't pollute the real ledger. See `usage/CLAUDE.md`.
                     usage::record_launch(&data_dir);
-                    search::set_drive_index_dir(index_host::drive_index_dir(&data_dir));
+                    search::set_drive_index_dir(config::drive_index_dir(&data_dir));
                     search::start_importance_weight_subscriber(data_dir);
                 }
                 Err(e) => log::warn!("search importance weights and the launch-day ledger not wired: {e}"),
