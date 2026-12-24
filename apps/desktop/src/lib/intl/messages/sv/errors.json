@@ -2709,6 +2709,10 @@
   "@errors.write.sourceNotRemoved.directConnectionOff": {
     "sourceHash": "ed2d8ce"
   },
+  "errors.write.sourceNotRemoved.zipChanged": "Allt kom fram till {landedAt}. Zip-filen {path} ändrades under tiden, så Cmdr lät den vara och ingenting togs bort ur den.",
+  "@errors.write.sourceNotRemoved.zipChanged": {
+    "sourceHash": "2e0cc4b"
+  },
   "errors.write.newFilesKept.landing.one": "{name} finns komplett på {volumeName} under ett tillfälligt namn och får sitt riktiga namn nästa gång Cmdr ansluter till {volumeName}.",
   "@errors.write.newFilesKept.landing.one": {
     "sourceHash": "ae7aea2"

@@ -2709,6 +2709,10 @@
   "@errors.write.sourceNotRemoved.directConnectionOff": {
     "sourceHash": "ed2d8ce"
   },
+  "errors.write.sourceNotRemoved.zipChanged": "所有內容都已經抵達 {landedAt}。位於 {path} 的 zip 在這段期間變動了，所以 Cmdr 沒有從裡面移除任何東西。",
+  "@errors.write.sourceNotRemoved.zipChanged": {
+    "sourceHash": "2e0cc4b"
+  },
   "errors.write.newFilesKept.landing.one": "{name} 已經完整存到 {volumeName} 上，只是目前用的是暫時的名稱。Cmdr 下次連線到 {volumeName} 時，會幫它換上正式的名稱。",
   "@errors.write.newFilesKept.landing.one": {
     "sourceHash": "ae7aea2"

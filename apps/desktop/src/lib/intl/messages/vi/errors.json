@@ -2709,6 +2709,10 @@
   "@errors.write.sourceNotRemoved.directConnectionOff": {
     "sourceHash": "ed2d8ce"
   },
+  "errors.write.sourceNotRemoved.zipChanged": "Mọi thứ đã tới {landedAt}. Tệp zip tại {path} đã thay đổi trong lúc đó, nên Cmdr không gỡ bỏ gì khỏi tệp.",
+  "@errors.write.sourceNotRemoved.zipChanged": {
+    "sourceHash": "2e0cc4b"
+  },
   "errors.write.newFilesKept.landing.one": "{name} đã có đầy đủ trên {volumeName} nhưng đang mang tên tạm, và sẽ được đặt đúng tên vào lần tới Cmdr kết nối với {volumeName}.",
   "@errors.write.newFilesKept.landing.one": {
     "sourceHash": "ae7aea2"

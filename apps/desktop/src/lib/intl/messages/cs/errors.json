@@ -2709,6 +2709,10 @@
   "@errors.write.sourceNotRemoved.directConnectionOff": {
     "sourceHash": "ed2d8ce"
   },
+  "errors.write.sourceNotRemoved.zipChanged": "Všechno je v umístění {landedAt}. Zip na cestě {path} se mezitím změnil, takže z něj Cmdr nic neodstranil.",
+  "@errors.write.sourceNotRemoved.zipChanged": {
+    "sourceHash": "2e0cc4b"
+  },
   "errors.write.newFilesKept.landing.one": "Soubor {name} je v umístění {volumeName} celý pod dočasným názvem a vlastní název dostane, až se Cmdr k umístění {volumeName} příště připojí.",
   "@errors.write.newFilesKept.landing.one": {
     "sourceHash": "ae7aea2"

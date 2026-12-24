@@ -2643,6 +2643,7 @@ export type MessageKey =
   | 'errors.write.sourceNotRemoved.message'
   | 'errors.write.sourceNotRemoved.suggestion'
   | 'errors.write.sourceNotRemoved.title'
+  | 'errors.write.sourceNotRemoved.zipChanged'
   | 'errors.write.sourcesSpanVolumes.message'
   | 'errors.write.sourcesSpanVolumes.suggestion'
   | 'errors.write.sourcesSpanVolumes.title'

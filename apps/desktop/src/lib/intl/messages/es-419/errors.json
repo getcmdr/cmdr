@@ -915,6 +915,10 @@
   "@errors.write.sourceNotRemoved.directConnectionOff": {
     "sourceHash": "691b69b"
   },
+  "errors.write.sourceNotRemoved.zipChanged": "Todo llegó a {landedAt}. El zip {path} cambió mientras tanto, así que Cmdr no quitó nada de él.",
+  "@errors.write.sourceNotRemoved.zipChanged": {
+    "sourceHash": "a2e7e4e"
+  },
   "errors.write.originalsKeptAside.replacementUnfinished": "{path} vuelve a estar en su lugar, porque su reemplazo no se completó. La parte de la carpeta que ya había llegado está ahora en {keptAt}.",
   "@errors.write.originalsKeptAside.replacementUnfinished": {
     "sourceHash": "cc5976a"

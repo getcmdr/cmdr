@@ -2709,6 +2709,10 @@
   "@errors.write.sourceNotRemoved.directConnectionOff": {
     "sourceHash": "ed2d8ce"
   },
+  "errors.write.sourceNotRemoved.zipChanged": "Minden megérkezett ide: {landedAt}. Ez a zip időközben megváltozott: {path}. A Cmdr ezért semmit sem távolított el belőle.",
+  "@errors.write.sourceNotRemoved.zipChanged": {
+    "sourceHash": "2e0cc4b"
+  },
   "errors.write.newFilesKept.landing.one": "„{name}” már teljesen ott van a célhelyen ({volumeName}), csak ideiglenes néven. A saját nevét akkor kapja meg, amikor a Cmdr legközelebb kapcsolódik ide: {volumeName}.",
   "@errors.write.newFilesKept.landing.one": {
     "sourceHash": "ae7aea2"

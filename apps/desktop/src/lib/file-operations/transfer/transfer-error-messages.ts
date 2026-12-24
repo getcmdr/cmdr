@@ -640,6 +640,18 @@ function sourceNotRemovedMessage(
   error: Extract<WriteOperationError, { type: 'source_not_removed' }>,
   operationType: TransferOperationType,
 ): FriendlyErrorMessage {
+  // ❗ Never "delete the original yourself" here: the newer zip may hold a newer one than the
+  // copy that arrived, or none at all.
+  if (error.cause.type === 'archive_changed_meanwhile') {
+    return {
+      title: w('archiveChangedMeanwhile.title'),
+      message: w('sourceNotRemoved.zipChanged', {
+        landedAt: pathHtml(error.landedAt),
+        path: pathHtml(error.cause.path),
+      }),
+      suggestion: w('archiveChangedMeanwhile.suggestion'),
+    }
+  }
   // ❗ Not the switch's own "start it again": that would only meet the files that arrived.
   const why =
     error.cause.type === 'direct_connection_off'

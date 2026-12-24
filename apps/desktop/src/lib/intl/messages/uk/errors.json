@@ -2709,6 +2709,10 @@
   "@errors.write.sourceNotRemoved.directConnectionOff": {
     "sourceHash": "ed2d8ce"
   },
+  "errors.write.sourceNotRemoved.zipChanged": "Усе вже дійшло до місця призначення ({landedAt}). Zip-архів {path} тим часом змінився, тож Cmdr нічого з нього не вилучив.",
+  "@errors.write.sourceNotRemoved.zipChanged": {
+    "sourceHash": "2e0cc4b"
+  },
   "errors.write.newFilesKept.landing.one": "Файл {name} уже повністю записано на «{volumeName}» під тимчасовою назвою. Він отримає свою назву, коли Cmdr наступного разу підʼєднається до «{volumeName}».",
   "@errors.write.newFilesKept.landing.one": {
     "sourceHash": "ae7aea2"

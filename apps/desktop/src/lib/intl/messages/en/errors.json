@@ -2781,7 +2781,7 @@
   },
   "errors.write.archiveChangedMeanwhile.suggestion": "The zip isn’t the one you started with anymore. Look at what’s in it now before you change it again.",
   "@errors.write.archiveChangedMeanwhile.suggestion": {
-    "description": "Recovery suggestion for that dialog: what the user wanted may no longer fit the newer zip. It also appears without the message above, after a move out of a zip whose copies arrived, followed by errors.write.sourceNotRemoved.suggestion (\"To finish the move, delete the original yourself.\") as a separate sentence, so it has to say on its own that the zip changed. Plain text. This is a raw errors.* string (no ICU).",
+    "description": "Recovery suggestion for that dialog: what the user wanted may no longer fit the newer zip. It also follows errors.write.sourceNotRemoved.zipChanged, after a move out of a zip whose copies arrived. Plain text. This is a raw errors.* string (no ICU).",
     "screenshot": "error-message-example.png",
     "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
   },
@@ -4330,6 +4330,22 @@
   "errors.write.sourceNotRemoved.directConnectionOff": "Cmdr’s direct connection to {volumeName} was switched off before the move was done.",
   "@errors.write.sourceNotRemoved.directConnectionOff": {
     "description": "First sentence of the recovery suggestion when everything a move copied arrived, but the person switched Cmdr's direct connection to the network share (SMB) off before Cmdr had removed the originals. At runtime errors.write.sourceNotRemoved.suggestion (\"To finish the move, delete the original yourself.\") follows as a separate sentence. The literal {volumeName} is a do-not-translate placeholder replaced at runtime with the share's name. Plain text. Raw errors.* string (no ICU).",
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "errors.write.sourceNotRemoved.zipChanged": "Everything arrived at {landedAt}. The zip at {path} changed meanwhile, so Cmdr removed nothing from it.",
+  "@errors.write.sourceNotRemoved.zipChanged": {
+    "description": "Explanation in the dialog titled errors.write.archiveChangedMeanwhile.title when the user moved something OUT of a zip: the copies arrived, but another app or person saved, moved, or deleted that zip while Cmdr was working, so Cmdr left the zip alone instead of removing the moved entries from it. The newer zip may still hold them, hold newer ones, or not hold them at all, so ❌ never say the original is still there. errors.write.archiveChangedMeanwhile.suggestion follows. The literal {landedAt} (where the copies are) and {path} (the zip) are do-not-translate placeholders substituted at runtime. Plain text. Raw errors.* string (no ICU).",
+    "placeholders": {
+      "landedAt": {
+        "type": "text",
+        "example": "~/Documents"
+      },
+      "path": {
+        "type": "text",
+        "example": "~/Downloads/project.zip"
+      }
+    },
     "screenshot": "error-message-example.png",
     "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
   },

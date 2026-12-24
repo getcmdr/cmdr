@@ -1712,6 +1712,24 @@ const cases: Case[] = [
         'Cmdr’s direct connection to media was switched off before the move was done. To finish the move, delete the original yourself.',
     },
   },
+  // ❗ Never told to delete the original: the newer zip may hold a newer one than the copy, or none.
+  {
+    name: 'source_not_removed (out of a zip that changed meanwhile)',
+    error: {
+      type: 'source_not_removed',
+      path: '/Users/me/a&b.zip/notes.txt',
+      landedAt: '/Users/me/notes',
+      cause: { type: 'archive_changed_meanwhile', path: '/Users/me/a&b.zip' },
+    },
+    op: 'move',
+    expected: {
+      title: 'The zip changed meanwhile',
+      message:
+        'Everything arrived at /Users/me/notes. The zip at /Users/me/a&amp;b.zip changed meanwhile, so Cmdr removed nothing from it.',
+      suggestion:
+        'The zip isn’t the one you started with anymore. Look at what’s in it now before you change it again.',
+    },
+  },
   // Said the same way whatever the operation was doing.
   {
     name: 'direct_connection_off',
