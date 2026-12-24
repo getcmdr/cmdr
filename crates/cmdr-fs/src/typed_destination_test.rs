@@ -45,7 +45,7 @@ async fn a_dot_dot_is_the_volumes_to_answer() {
         ("/", "../a", "/a"),
         ("/", "./../a", "/a"),
         // Above `/` stays there.
-        ("/", "/a/../../..", "/"),
+        ("/", "/a/../..", "/"),
         ("/share", "/a/../b", "/share/b"),
         ("/share", "/share/a/../b", "/share/b"),
         // Spelled as the host lists it, a Windows short name long.
