@@ -42,8 +42,8 @@ export interface ListingTags {
 export function createListingTags(deps: ListingTagsDeps): ListingTags {
   let known = $state.raw<ListingTag[] | null>(null)
   let reading: Promise<void> | null = null
-  /** The rows changed while a read was out, so its answer may be old. */
-  let isStale = false
+  /** Counts the rows' changes: one that lands while a read is out makes its answer old. */
+  let rowChanges = 0
   /** Bumped by `reset`: an older read's answer is another listing's. */
   let generation = 0
   /** Ends the wait `ready` is in, when Esc or a reset does. */
@@ -54,15 +54,16 @@ export function createListingTags(deps: ListingTagsDeps): ListingTags {
     const listingId = deps.getListingId()
     if (listingId === '') return
     try {
+      let readAt: number
       do {
-        isStale = false
+        readAt = rowChanges
         // The backend reads tags only for a pane that wants them, and `FilePane` says so from an
         // effect, which can run after this: say it here first.
         await setListingWants(listingId, { tags: true })
         const tags = await getListingTags(listingId, deps.getIncludeHidden())
         if (mine !== generation) return
         known = tags
-      } while (isStale)
+      } while (readAt !== rowChanges)
     } catch (error) {
       // Typed refusals: the listing is gone (a navigation), or the read was called off.
       log.debug("Reading a listing's tags ended early: {reason}", {
@@ -87,7 +88,7 @@ export function createListingTags(deps: ListingTagsDeps): ListingTags {
     load,
     refresh: () => {
       if (known === null) return
-      isStale = true
+      rowChanges++
       void load()
     },
     ready: async (onCancel) => {
@@ -112,7 +113,6 @@ export function createListingTags(deps: ListingTagsDeps): ListingTags {
       generation++
       known = null
       reading = null
-      isStale = false
       endWait?.()
     },
   }

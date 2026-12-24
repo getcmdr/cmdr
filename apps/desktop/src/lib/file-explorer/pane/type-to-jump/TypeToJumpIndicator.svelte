@@ -50,6 +50,8 @@
         caret?: boolean
         /** The filter's text and hint; the buffer shows as it is without one. */
         badge?: FilterBadge
+        /** No quick find hint: a tag is filtering, and a search can't take it along. */
+        hidesQuickFind?: boolean
         /** Opens or closes "Filter by tag…"; the badge is a button when set. */
         onTogglePopover?: () => void
         isPopoverOpen?: boolean
@@ -57,10 +59,10 @@
         onClear?: () => void
     }
 
-    const { buffer, visible, stale, kind = 'jump', caret = false, badge, onTogglePopover, isPopoverOpen = false, onClear }: Props = $props()
+    const { buffer, visible, stale, kind = 'jump', caret = false, badge, hidesQuickFind = false, onTogglePopover, isPopoverOpen = false, onClear }: Props = $props()
 
     const spans = $derived<BadgeSpan[]>(badge?.spans ?? [{ text: buffer, isQuiet: false }])
-    const hint = $derived<BadgeHint | null>(badge ? badge.hint : buffer === '' ? null : { kind: 'quickFind' })
+    const hint = $derived<BadgeHint | null>(badge ? badge.hint : buffer === '' || hidesQuickFind ? null : { kind: 'quickFind' })
 </script>
 
 {#snippet quickFindKeyChip(children: Snippet)}<ShortcutChip

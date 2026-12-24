@@ -391,7 +391,6 @@ export const DELEGATE_ROWS: DelegateRow[] = [
   {
     id: 'view.toggleColumnTags',
     expect: (e) => {
-      // No pane: the focused one.
       expect(e.toggleColumn).toHaveBeenCalledExactlyOnceWith('tags')
     },
   },
@@ -455,7 +454,12 @@ export const DELEGATE_ROWS: DelegateRow[] = [
       expect(e.copyPathBetweenPanes).toHaveBeenCalledExactlyOnceWith({ source: 'right', target: 'left' })
     },
   },
-  { id: 'pane.filterByTag', expect: (e) => void expect(e.openTagFilterPopover).toHaveBeenCalledOnce() },
+  {
+    id: 'pane.filterByTag',
+    expect: (e) => {
+      expect(e.openTagFilterPopover).toHaveBeenCalledOnce()
+    },
+  },
   {
     id: 'pane.quickFilter',
     expect: (e) => {
