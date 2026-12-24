@@ -1,5 +1,5 @@
 //! IPC for the reveal feature: the Settings rows' read/write pairs. The frontend's
-//! "I'm listening now" drain lives in `delivery`, since Windows has it too.
+//! "I'm listening now" drain is `crate::commands::platform::pending_reveals`, since Windows has it too.
 //!
 //! The two registration commands read through to the OS on every call. ❌ Never cache the
 //! answer in `settings.json`: the `NSFileViewer` key is machine state anyone can change

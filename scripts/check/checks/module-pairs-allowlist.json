@@ -45,7 +45,6 @@
     "network <-> server_volumes",
     "network <-> volume_host",
     "network <-> volumes",
-    "reveal <-> shell_open",
     "server_volumes <-> volume_listing"
   ]
 }

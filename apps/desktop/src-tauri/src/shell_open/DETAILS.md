@@ -13,7 +13,8 @@ does; the door crosses each to app text (`C:/Users/x`) only when it moves the pa
 
 With no Cmdr running, `send` finds no pipe, the process claims the instance lock, and `windows::start` opens the pipe,
 then dispatches its own request as a cold launch: paths park in the reveal buffer (`park_requests`), a task parks in
-`TASKS`, and both go out when the main window calls `drain_pending_reveals`.
+`TASKS`, and both go out when the main window calls `drain_pending_reveals`
+(`../commands/platform/pending_reveals.rs`, which runs the task first).
 
 ## Decision/Why: our own pipe, not `tauri-plugin-single-instance`
 

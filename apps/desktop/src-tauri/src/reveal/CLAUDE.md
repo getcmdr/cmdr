@@ -10,8 +10,8 @@ jump list (`../shell_open/`).
 - **`registration.rs`**: the `NSFileViewer` state machine and its `ViewerPreference` seam. Whether this build may write
   at all is `own_bundle_id` (`../prod_instance/platform/macos.rs`).
 - **`delivery.rs`**: `take_requests` is the one door; `requests_from_urls` sorts the URLs; `plan_moves` makes the pane
-  moves; `PendingReveals` parks what the frontend isn't up for yet (drained by `drain_pending_reveals`); `deliver` moves
-  the pane.
+  moves; `PendingReveals` parks what the frontend isn't up for yet (drained by `drain_pending_reveals`,
+  `../commands/platform/pending_reveals.rs`); `deliver` moves the pane.
 - **`service.rs`**: the provider behind "Open in Cmdr". **`finder_handoff.rs`**: Cmdr's own "Show in Finder".
 - **`mod.rs`**: the two event types and nothing else. **`commands.rs`**: the IPC commands.
 
