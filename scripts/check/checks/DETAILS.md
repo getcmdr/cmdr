@@ -1052,12 +1052,13 @@ input that reaches the check, plus a recorded change that breaks it. Ordinary ex
 
 **A property** is a fuzz target (`fuzz:<target>`, read from `fuzz/Cargo.toml`'s `[[bin]]` tables), a Kani proof
 (`kani:<crate>/<module path>::<fn>`, every `#[kani::proof]` in a library crate's `src/`, found by
-`desktop-rust-kani.go`'s `findKaniProofs`), or an interleaving test (`shuttle:<fn name>`, every `fn shuttle_*` in a
-`shuttleCrates` member, § "Interleaving tests (Shuttle)"). The Kani name is everything `cargo kani --harness … --exact`
-needs, because the mirror has no `.git` to rediscover proofs from. A new family is a `propertyKind` in its own
-`property-mutants-<kind>.go`, listed in `propertyKinds`: how to list its properties, check its own record fields,
-install its tools, and build and run one catcher in a tree. `property-mutants-fuzz.go` is the model;
-`property-mutants-kani.go` is the one with no input.
+`desktop-rust-kani.go`'s `findKaniProofs`), an interleaving test (`shuttle:<fn name>`, every `fn shuttle_*` in a
+`shuttleCrates` member, § "Interleaving tests (Shuttle)"), or a replayed seed list (`replay:<suite>`, `replaySuites` in
+`property-mutants-replay.go`: a harness's committed programs under one judge, for one that's no fuzz target). The Kani
+name is everything `cargo kani --harness … --exact` needs, because the mirror has no `.git` to rediscover proofs from. A
+new family is a `propertyKind` in its own `property-mutants-<kind>.go`, listed in `propertyKinds`: how to list its
+properties, check its own record fields, install its tools, and build and run one catcher in a tree.
+`property-mutants-fuzz.go` is the model; `property-mutants-kani.go` is the one with no input.
 
 **A record** sits beside its property in a `*.mutants.json` (fuzz: `fuzz/fuzz_targets/<target>.mutants.json`):
 
@@ -1083,6 +1084,7 @@ install its tools, and build and run one catcher in a tree. `property-mutants-fu
   deleted.
 - A shuttle record sits beside its tests (`<tests file>.mutants.json`), takes no `input` (the test is the input), and
   its catcher is that one test, run as the lane runs it.
+- A replay record's `input` names the one seed that catches it, a test in the suite's `file`.
 - `input` (fuzz only; a Kani record refuses one, since a proof covers every input up to its bound): the input that
   reaches the property, and it must be in the target's corpus: a seed in `fuzz/seeds/<target>/`, or one too big to
   commit raw, gzipped in `fuzz/large-seeds/<target>/` (the check decompresses it first). So every fuzz run starts from
