@@ -108,6 +108,7 @@ where
         state.skip_counts.note(reason, 1);
         state.skip_counts.note_source(source);
         if config.report_source_outcomes {
+            let reason = reason.or_else(|| state.skip_counts.why_kept_both(source));
             emit_source_outcome(events, operation_id, source, SourceVerdict::Skipped(reason), false);
         }
     };

@@ -1036,6 +1036,9 @@ archive is after everything else (`volume/DETAILS.md` § "An archive's links lan
 doesn't count there, since `.` and `..` lead to one from anywhere, and a link that's followed isn't asked: what lands is
 a file.
 
+**Every top-level skip says why** in its `source_item_done` too (`SkipCounts::why_kept_both`), which is what a
+synchronize run reports; without it a run called the file changed since the comparison.
+
 **How the answer is found.** The target is walked name by name from the folder the link really sits in, and meeting the
 place anywhere on the way counts, so a link standing at the place counts too: replaced, it'd lead to itself. A target
 that's gone, that no disk could hold, or that goes round in circles leads nowhere, so it still replaces.
@@ -1054,8 +1057,8 @@ link that leads to another file now and to itself once it lands, one server open
 and land at the same moment, and a link a server hides behind its target's own listing, where it leads INTO the folder
 it would replace.
 
-Pinned by `link_over_its_file_tests.rs`, `volume/replaced_by_link_tests.rs`, `volume/links_last_tests.rs`, and
-`../removal/replace_tests.rs`.
+Pinned by `link_over_its_file_tests.rs`, `volume/replaced_by_link_tests.rs`, `volume/links_last_tests.rs`,
+`../synchronize/broken_link_tests.rs`, and `../removal/replace_tests.rs`.
 
 ### Symlinks are opaque to a move
 

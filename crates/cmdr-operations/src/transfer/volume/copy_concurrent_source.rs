@@ -361,7 +361,7 @@ impl ConcurrentCopy<'_> {
             &*self.events,
             self.operation_id,
             source_path,
-            SourceVerdict::Skipped(reason),
+            SourceVerdict::Skipped(reason.or_else(|| self.state.skip_counts.why_kept_both(source_path))),
             false,
         );
     }

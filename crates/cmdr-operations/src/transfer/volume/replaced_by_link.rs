@@ -45,7 +45,7 @@ pub(super) async fn overwrite_keeps_both(
         "Overwrite: keeping {}, since the incoming link leads to it or can't be followed ({reason:?})",
         LogPrivate::path(place)
     );
-    state.skip_counts.note(Some(reason), 1);
+    state.skip_counts.note_kept_both(source, reason);
     Ok(Some(cause))
 }
 

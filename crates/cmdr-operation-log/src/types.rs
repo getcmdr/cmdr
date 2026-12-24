@@ -345,8 +345,8 @@ token_enum! {
         LinkNotHeld => "link_not_held",
         /// A copy or move left a symbolic link out because it leads to the very item it would
         /// have replaced, to something in there, or to a folder around it, so replacing that
-        /// would have destroyed what the link leads to. Only a finished transfer's counts carry
-        /// it; no rollback stores it.
+        /// would have destroyed what the link leads to. Only a transfer's `source_item_done` and
+        /// its counts carry it; no rollback stores it.
         LinkToDestination => "link_to_destination",
     }
 }

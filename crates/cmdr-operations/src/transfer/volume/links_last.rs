@@ -541,6 +541,7 @@ impl LinkPass<'_> {
                     self.state.skip_counts.note(reason, 1);
                     self.state.skip_counts.note_source(&source);
                     self.leaf_ledger.emit(super::listed_name::label_of(&source), snapshot);
+                    let reason = reason.or_else(|| self.state.skip_counts.why_kept_both(&source));
                     self.report(&source, SourceVerdict::Skipped(reason));
                 } else {
                     self.report(&source, SourceVerdict::Done);

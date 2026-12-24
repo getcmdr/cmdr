@@ -595,6 +595,39 @@ async fn what_a_link_leads_to_never_goes_to_make_room_for_the_link() {
     }
 }
 
+/// The same link over the file itself, which an ordinary overwriting step would replace (#2436): both
+/// stay, and the run says why, ❌ never that something changed since the comparison.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_link_never_overwrites_the_file_it_leads_to() {
+    for apart in [false, true] {
+        let rig = both_on_this_machine(apart).await;
+        rig.file(Right, "photo.jpg", b"the only copy").await;
+        rig.file(Left, "other.jpg", b"other").await;
+        symlink(rig.native(Right, "photo.jpg"), rig.native(Left, "photo.jpg")).expect("a link to the other side");
+        let steps = vec![
+            rig.copy(Left, "photo.jpg", true).await,
+            rig.copy(Left, "other.jpg", false).await,
+        ];
+
+        let (events, _) = rig.run(steps).await;
+
+        let what = format!("volumes apart: {apart}");
+        assert_eq!(completed(&events), (2, 1), "{what}");
+        assert_eq!(
+            rig.read(Right, "photo.jpg").await.as_deref(),
+            Some(&b"the only copy"[..]),
+            "{what}"
+        );
+        assert!(!rig.native(Right, "photo.jpg").is_symlink(), "{what}");
+        assert_eq!(
+            verdict_for(&events, &rig.path(Left, "photo.jpg")),
+            Some((SourceItemOutcome::Skipped, Some(SkipReason::LinkToDestination))),
+            "{what}"
+        );
+        assert_eq!(reasons(&events), [(SkipReason::LinkToDestination, 1)], "{what}");
+    }
+}
+
 /// A link to the folder that holds the replaced entry lands a copy of that folder where links are
 /// followed, so the entry stays. Stored as a link it leads to the same folder, so it replaces,
 /// as a link to anything else on the other side does.
