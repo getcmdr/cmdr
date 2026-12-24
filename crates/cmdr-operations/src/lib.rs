@@ -552,6 +552,8 @@ mod named_leaf_entry_tests;
 // The local move engine's own entry, driven by the engine's cells only.
 #[cfg(test)]
 mod cross_alphabet_undo_tests;
+#[cfg(test)]
+mod keep_both_undo_tests;
 #[cfg(all(test, not(target_family = "wasm")))]
 mod local_move_entry;
 #[cfg(test)]
