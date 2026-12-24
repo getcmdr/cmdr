@@ -200,7 +200,7 @@ xattr = "1"
 
 [target.'cfg(target_os = "macos")'.dev-dependencies]
 # The port of the fixture that keeps named streams, for the Finder tag cells (`smb_xattrs_test.rs`).
-smb2 = { version = "0.45.0", features = ["testing"] }
+smb2 = { version = "0.45.2", features = ["testing"] }
 
 [target.'cfg(target_os = "windows")'.dev-dependencies]
 # Turning the token's privileges off, so the write probe's cells run as a normal desktop

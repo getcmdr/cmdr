@@ -73,8 +73,9 @@ impl LiveConnection {
 /// How smb2's reading maps onto the watchdog's three-valued answer.
 ///
 /// - `Unresponsive` is `Dead`: the keepalive is armed, a request is out, and the
-///   server has put NOTHING on the wire past the liveness window, probe replies
-///   included. It's the reading `Error::ServerUnresponsive` rests on, read before
+///   server has put NOTHING on the wire past the liveness window, though it had
+///   every chance to (smb2 0.45.2: a probe that did leave went unanswered, or none
+///   could and none of our data was leaving either). It's the reading `Error::ServerUnresponsive` rests on, read before
 ///   any request has paid for it. A slow response can't produce it (every byte
 ///   counts as it lands), but a NAS saturated enough to drop ECHOs for a whole
 ///   window can, which is why it's only half of the watchdog's gate.
@@ -102,4 +103,4 @@ pub(super) fn verdict_for(liveness: Liveness) -> Option<ConnectionLiveness> {
 
 #[cfg(test)]
 #[path = "liveness_test.rs"]
-mod liveness_test;
+pub(super) mod liveness_test;

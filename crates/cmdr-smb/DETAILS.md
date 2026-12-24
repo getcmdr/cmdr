@@ -1848,7 +1848,10 @@ pays nothing for it. ❌ **A missed probe is NOT evidence of death** and nothing
 drops probes precisely while it writes (measured 2026-08-02: 1 of 3 dropped under write load, 0 of 3 idle). The crate
 agrees — its only death verdict, `Error::ServerUnresponsive`, needs a request to burn its whole deadline AND the
 connection to have put nothing at all on the wire meanwhile, the bytes of a response still arriving counted as they land
-(0.23.0+).
+(0.23.0+). Since 0.45.2 a probe still in line behind our own data counts for nothing while that data keeps leaving, and
+the log line of a session given up on says what the verdict rested on (`SmbVolumeInner::why_unresponsive`): a probe
+unanswered with nothing left to send points at the server or the network, one stuck behind unsent megabytes at a server
+that may only be busy.
 
 **The handshake is the one place we pick a number** (`connection::HANDSHAKE_RESPONSE_TIMEOUT`, 10 s, via
 `connect_volume_client`, used by `build_session` and the watcher's session). smb2 bounds NEGOTIATE only through
