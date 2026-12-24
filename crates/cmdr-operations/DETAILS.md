@@ -2719,8 +2719,8 @@ streaming transfer/delete ops.
   (`create_directory_managed_as` / `create_file_managed_as` / `rename_managed_as`; the plain names mint their own), and
   `reply_within` puts it on the `StillRunning` reply, so the new-entry dialog binds that operation's session to show the
   wait and cancel it, and the queue row shows the wait line (`apps/desktop/src/lib/file-operations/DETAILS.md` §
-  "Mutation refusals"). A routed start (into an archive, a copying rename) runs under an id of its own; the named one
-  then never speaks, and the dialog reads it as only slow.
+  "Mutation refusals"). A rename inside an archive keeps the named id. A create inside one, and a copying rename, run
+  under an id of their own; the named one then never speaks, and the dialog reads it as only slow.
 - **Queue surfacing.** They appear as a `Running` snapshot row that goes away almost immediately (the store prunes
   terminal/removed rows). A ~50 ms local rename may never render before it's pruned; a slow MTP rename shows a label +
   spinner with no progress bar (`fraction` is null). Local `root` ops cause NO busy-set churn (`root` is excluded), so
