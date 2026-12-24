@@ -476,7 +476,10 @@ impl Sweep<'_> {
         //
         // ❗ As a folder, never `delete`: once such a folder's last file goes, a
         // plain delete finds only a file of its name, which the move never copied.
-        match volume.delete_directory(&dir_app, None).await {
+        self.removals.asked_for(std::slice::from_ref(&dir_app));
+        let answer = volume.delete_directory(&dir_app, None).await;
+        self.removals.answered(&dir_app, &answer);
+        match answer {
             // A folder that only existed through what was in it (an object
             // store's prefix with no marker) went with its last file.
             Ok(()) => {

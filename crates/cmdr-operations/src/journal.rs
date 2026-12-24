@@ -29,7 +29,7 @@ use cmdr_operation_log::types::{SearchCoverage, SearchCoverageReason};
 /// The rows of a volume copy or a cross-volume move, a source at a time.
 #[path = "journal_volume_transfer.rs"]
 mod volume_transfer;
-pub(super) use volume_transfer::record_volume_transfer_source;
+pub(super) use volume_transfer::{record_moved_empty_folder, record_volume_transfer_source};
 /// Which original each landed file came from.
 #[path = "journal_landed_from.rs"]
 mod landed_from;

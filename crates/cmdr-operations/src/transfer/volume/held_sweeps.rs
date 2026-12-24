@@ -65,6 +65,22 @@ pub(super) struct HeldSource {
     pub(super) overwrote: bool,
 }
 
+impl HeldSource {
+    /// The folders the copy made and put nothing in.
+    fn empty_folders(&self) -> HashSet<AppPathBuf> {
+        let holding: HashSet<&AppPath> = (self.created_files.iter())
+            .map(|file| file.path.as_app_path())
+            .chain(self.created_dirs.iter().map(|folder| folder.as_app_path()))
+            .filter_map(|landed| landed.parent())
+            .collect();
+        let empty = self
+            .created_dirs
+            .iter()
+            .filter(|folder| !holding.contains(folder.as_app_path()));
+        empty.cloned().collect()
+    }
+}
+
 /// The move's held sweeps, and the context every sweep runs in.
 pub(super) struct HeldSweeps {
     pub(super) state: Arc<WriteOperationState>,
@@ -335,7 +351,7 @@ impl HeldSweeps {
         let Some((src_vol, dst_vol)) = self.journal_volumes.as_ref() else {
             return;
         };
-        let landed = crate::journal_landed::LandedReadBack::read_back(
+        let mut landed = crate::journal_landed::LandedReadBack::read_back(
             self.state.scope(),
             &*self.dest_volume,
             &held.landed,
@@ -343,14 +359,18 @@ impl HeldSweeps {
             &held.created_files,
         )
         .await;
+        let empty = held.empty_folders();
+        landed
+            .read_folders(self.state.scope(), &*self.dest_volume, &empty)
+            .await;
         self.record(src_vol, dst_vol, held, &held.created_files, &landed);
-        journal::record_created_dirs_on(self.state.scope(), dst_vol, &held.created_dirs);
+        self.record_folders((src_vol, dst_vol), held, &held.created_dirs, &empty, &landed);
     }
 
     /// Journals the part of a source that a stopped sweep had removed: each file
-    /// whose original went, and each folder the copy made that holds nothing but
-    /// those, so an undo brings home exactly what moved. A file still in both
-    /// places never moved, so it has no row, and nor has a folder holding one.
+    /// and empty folder whose original went, and each folder the copy made that
+    /// holds nothing but those, so an undo brings home exactly what moved. One still
+    /// in both places never moved, so it has no row, and nor has a folder holding it.
     ///
     /// What gets a row leaves `held`, so a sweep that gets back to the source writes
     /// none of them twice.
@@ -368,34 +388,65 @@ impl HeldSweeps {
             }
             return;
         }
+        let empty = held.empty_folders();
         let landed_files = std::mem::take(&mut held.created_files);
-        let roots = self.roots(held);
-        let (went, standing): (Vec<_>, Vec<_>) = landed_files.into_iter().partition(|landed| {
-            // One nothing places gets a row: the undo's own check skips it if the
-            // original is there after all.
-            held.landed_from
-                .original_of(roots, &landed.path)
-                .is_none_or(|original| removals.took(&original))
-        });
+        // One nothing places gets a row: the undo's own check skips it if the
+        // original is there after all.
+        let original_went = |landed: &AppPath| {
+            let original = held.landed_from.original_of(self.roots(held), landed);
+            original.is_none_or(|original| removals.took(&original))
+        };
+        let (went, standing): (Vec<_>, Vec<_>) =
+            landed_files.into_iter().partition(|landed| original_went(&landed.path));
+        let (empty_went, empty_standing): (HashSet<_>, HashSet<_>) =
+            empty.into_iter().partition(|folder| original_went(folder));
         self.record(src_vol, dst_vol, held, &went, &nothing_read);
         let mut holding: HashSet<&AppPath> = HashSet::new();
-        for landed in &standing {
+        let still_there = standing.iter().map(|file| file.path.as_app_path());
+        for landed in still_there.chain(empty_standing.iter().map(|folder| folder.as_app_path())) {
             // Up to the first folder already noted: everything above it is too.
-            for folder in std::iter::successors(landed.path.parent(), |folder| folder.parent()) {
+            for folder in std::iter::successors(landed.parent(), |folder| folder.parent()) {
                 if !holding.insert(folder) {
                     break;
                 }
             }
         }
-        if !went.is_empty() {
+        if !went.is_empty() || !empty_went.is_empty() {
             let created_dirs = std::mem::take(&mut held.created_dirs);
-            let (emptied, kept): (Vec<_>, Vec<_>) = created_dirs
+            let (moved, kept): (Vec<_>, Vec<_>) = created_dirs
                 .into_iter()
-                .partition(|dir| !holding.contains(dir.as_app_path()));
-            journal::record_created_dirs_on(self.state.scope(), dst_vol, &emptied);
+                .partition(|dir| !holding.contains(dir.as_app_path()) && !empty_standing.contains(dir));
+            self.record_folders((src_vol, dst_vol), held, &moved, &empty_went, &nothing_read);
             held.created_dirs = kept;
         }
         held.created_files = standing;
+    }
+
+    /// One row per folder of `folders`, which `held`'s copy made. Most go once they're empty
+    /// again. One of `empty` has no file to bring it home, so its row names where it came from.
+    fn record_folders(
+        &self,
+        (src_vol, dst_vol): (&str, &str),
+        held: &HeldSource,
+        folders: &[AppPathBuf],
+        empty: &HashSet<AppPathBuf>,
+        landed: &crate::journal_landed::LandedReadBack,
+    ) {
+        let scope = self.state.scope();
+        let mut made_here = Vec::new();
+        for folder in folders {
+            let original = (empty.contains(folder))
+                .then(|| held.landed_from.original_of(self.roots(held), folder))
+                .flatten();
+            match original {
+                Some(original) => {
+                    let node = landed.node(folder);
+                    journal::record_moved_empty_folder(scope, (src_vol, &original), (dst_vol, folder), node);
+                }
+                None => made_here.push(folder.clone()),
+            }
+        }
+        journal::record_created_dirs_on(scope, dst_vol, &made_here);
     }
 
     /// Where `held` came from and landed, which places every row under it.

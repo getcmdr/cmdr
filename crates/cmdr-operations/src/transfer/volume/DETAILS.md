@@ -1437,9 +1437,9 @@ wasn't there. The sweep answers `Swept::Stopped`; what's left stays, its folders
 source stays in the queue, so `originals_still_in_place` speaks (`../DETAILS.md` § "A stop in the source sweep says
 where the files are"), and the history gets what went (`held_sweeps.rs::journal_what_went`,
 `crates/cmdr-operation-log/DETAILS.md` § "What a volume leaf's snapshot carries"). A sweep that a refusal, or a source
-drive that left, ends partway journals the same. `Removals` notes each file BEFORE its request: a delete whose answer
-was lost may have happened, and a row too many is skipped by the undo's own check, while a row too few loses a file from
-it.
+drive that left, ends partway journals the same. `Removals` notes each file and folder BEFORE its request: a delete
+whose answer was lost may have happened, and a row too many is skipped by the undo's own check, while a row too few
+loses a file from it.
 
 **A Pause ends the run too, and the Resume sweeps again from the top**, ❌ never a park between a listing and its
 deletes: the stamps would be as old as the pause, and a file saved over meanwhile would go. Pinned by

@@ -54,6 +54,9 @@ use crate::validation::{
 };
 use cmdr_fs::staging::StagingTemp;
 
+#[path = "cross_fs_folders.rs"]
+mod folders;
+use folders::{StagedFolders, journal_made_folders};
 #[path = "cross_fs_stop.rs"]
 mod stop;
 pub(super) use stop::remove_staged_copy;
@@ -692,7 +695,13 @@ pub(in crate::transfer) fn move_with_staging(
     // empty skeleton at the destination. They land after every leaf row (phase 2
     // wrote those), so a `seq DESC` reversal still removes files before dirs. Where each LANDED,
     // so the staged folder of a source phase 3 skipped gets no row naming the destination's own.
-    journal::record_created_dirs(state.scope(), &final_created_dirs);
+    let staged = StagedFolders {
+        scan: &scan_result,
+        staged_at: &staged_at,
+        dir_remap: &dir_remap,
+        made: &transaction.created_dirs,
+    };
+    journal_made_folders(state.scope(), &staged, landed_as_itself, &final_created_dirs);
     // Everything is where its row says, and no original is gone yet.
     journal::release_rows(state.scope());
     // The staging tree is renamed into place, so nothing this transaction recorded

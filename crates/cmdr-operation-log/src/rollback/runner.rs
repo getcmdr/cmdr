@@ -111,6 +111,9 @@ pub enum InverseAct<'a> {
         /// folded onto one name by a case-insensitive volume. Only ever set for a
         /// same-volume restore (a cross-volume target can never be self).
         force: bool,
+        /// It's a folder. Where no rename can carry it, only an empty one goes home: made
+        /// there, then removed here if it's still empty.
+        is_directory: bool,
     },
     /// Delete the moved copy at `path`, whose file an earlier try brought home: verified
     /// unchanged, and the file at home verified as the one that came back. ❌ Never clears a

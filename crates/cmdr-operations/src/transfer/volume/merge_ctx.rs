@@ -319,8 +319,8 @@ impl CreatedPaths {
         *self.walk.lock_ignore_poison() = Some((source.to_owned(), source_namer, dest.to_owned()));
     }
 
-    /// Notes which original landed at `at`, for the history: the names can differ. Only inside a
-    /// walked folder; a picked file's own row has both ends already.
+    /// Notes which original, a file or a folder, landed at `at`, for the history: the names can
+    /// differ. Only inside a walked folder; a picked file's own row has both ends already.
     pub(super) fn record_landing(&self, original: &AppPath, at: &AppPath) {
         if let Some((source, source_namer, dest)) = &*self.walk.lock_ignore_poison() {
             let roots = TransferRoots {
@@ -384,7 +384,9 @@ impl CreatedPaths {
             .push(WrittenFile::volume_link(path, target));
     }
 
-    pub(super) fn record_dir(&self, path: AppPathBuf) {
+    /// Notes a folder the walk made at `path`, for the one it read at `source`.
+    pub(super) fn record_dir(&self, source: &AppPath, path: AppPathBuf) {
+        self.record_landing(source, &path);
         self.dirs.lock_ignore_poison().push(path);
     }
 

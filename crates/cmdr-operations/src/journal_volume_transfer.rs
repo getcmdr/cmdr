@@ -2,7 +2,7 @@
 //! file, each naming both ends.
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf, Namer};
-use cmdr_fs::volume::LandedModified;
+use cmdr_fs::volume::{LandedModified, NodeIdentity};
 use cmdr_operation_log::types::{EntryType, ItemOutcome, RowRole};
 
 use super::super::journal_landed::LandedReadBack;
@@ -105,4 +105,29 @@ pub(crate) fn record_volume_transfer_source(
             landed.node(dest_app),
         );
     }
+}
+
+/// Record the row of an EMPTY folder a cross-volume move carried from `original` to `landed`:
+/// no file brings it home, so its own row says where that is. No size and no date, which a folder
+/// proves nothing by; the undo checks that it's `node`, where one is known, and empty.
+pub(crate) fn record_moved_empty_folder(
+    scope: &OpScope,
+    (source_volume_id, original): (&str, &AppPath),
+    (dest_volume_id, landed): (&str, &AppPath),
+    node: Option<NodeIdentity>,
+) {
+    record_split_row(
+        scope,
+        EntryType::Dir,
+        RowRole::RollbackUnit,
+        source_volume_id,
+        journal_split_app(original),
+        Some((dest_volume_id, journal_split_app(landed))),
+        None,
+        None,
+        None,
+        false,
+        ItemOutcome::Done,
+        node,
+    );
 }

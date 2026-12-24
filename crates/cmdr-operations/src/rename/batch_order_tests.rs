@@ -567,3 +567,21 @@ async fn a_case_only_rename_onto_another_item_leaves_both() {
         }
     }
 }
+
+/// ❗ An empty folder in a chain goes home on its own row, and first: it stands on the name the
+/// next link goes back to.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_empty_folder_in_a_chain_goes_home_before_the_name_it_took_is_needed() {
+    let volume = seeded(Renames::ByCopying, &["b", "c/"]).await;
+    volume.create_directory(&at("/d/a")).await.expect("seed");
+
+    let ran = run(Arc::clone(&volume) as Arc<dyn Volume>, CHAIN).await;
+
+    assert_eq!(names_in(volume.as_ref(), "/d").await, ["b", "c", "e"]);
+    assert_eq!(ran.undo().await, 0, "undo left something");
+    assert_eq!(names_in(volume.as_ref(), "/d").await, ["a", "b", "c"]);
+    assert!(volume.is_directory(&at("/d/a")).await.expect("a kind"));
+    assert_eq!(names_in(volume.as_ref(), "/d/a").await, Vec::<String>::new());
+    assert!(!volume.is_directory(&at("/d/b")).await.expect("a kind"));
+    assert_eq!(names_in(volume.as_ref(), "/d/c").await, ["was c"]);
+}

@@ -9,7 +9,7 @@
 
 use cmdr_fs::app_path::AppPath;
 use cmdr_fs::entry::FileEntry;
-use cmdr_fs::volume::{Volume, VolumeError};
+use cmdr_fs::volume::{EntryKind, Volume, VolumeError};
 
 use super::super::store::{CameHome, RollbackUnit};
 use super::super::types::{EntryType, OpKind, SkipReason};
@@ -52,7 +52,7 @@ pub(super) async fn reverse_item(
             remove_file_if_unchanged(volumes, runner, unit, redundant, last_try).await
         }
         InverseAction::RemoveDirIfEmpty => remove_dir_if_empty(volumes, runner, unit, &mut originals.links).await,
-        InverseAction::RestoreMove => restore_move(volumes, runner, unit, last_try).await,
+        InverseAction::RestoreMove => restore_move(volumes, runner, kind, unit, &mut originals.links, last_try).await,
         InverseAction::RestoreTags => restore_tags(volumes, runner, unit).await,
         InverseAction::RestoreAttributes => restore_attributes(volumes, runner, unit).await,
     }
@@ -238,7 +238,9 @@ pub(super) async fn moved_on(volumes: &dyn VolumeLookup, unit: &RollbackUnit) ->
 async fn restore_move(
     volumes: &dyn VolumeLookup,
     runner: &dyn RollbackRunner,
+    kind: OpKind,
     unit: &RollbackUnit,
+    links: &mut LinksSinceCopy,
     last_try: &mut LastTry,
 ) -> ItemResult {
     if !unit.awaits_reversal() {
@@ -317,17 +319,27 @@ async fn restore_move(
     if let Ok(occupant) = to_volume.get_metadata(to_app).await {
         if is_self_collision(&*to_volume, same_volume, from_app, to_app, &from_entry, &occupant).await {
             force = true;
+        } else if kind == OpKind::Move && unit.entry_type == EntryType::Dir {
+            let [moved, home] =
+                [(&from_volume, from_app), (&to_volume, to_app)].map(|(volume, path)| End { volume, path });
+            return give_way_to_home(runner, unit, moved, home, links).await;
         } else {
             return ItemResult::Skipped(SkipReason::RestoreTargetOccupied);
         }
     }
 
-    // A cross-volume restore is always per-leaf (directories are recorded per file,
-    // and cross-volume can't be a self-collision, so the target is clear); a
-    // directory row reaching the streaming path would be a journal-shape bug, so
-    // refuse it here rather than asking the executor to guess.
+    // Only an EMPTY folder crosses volumes on a row of its own; one with files comes home
+    // with them, each on its own row. So one with something in it now holds something this
+    // operation didn't put there, and it stays. A folder where a FILE landed is somebody
+    // else's.
+    let is_directory = unit.entry_type == EntryType::Dir;
     if !same_volume && from_entry.is_directory {
-        return ItemResult::Skipped(SkipReason::Failed);
+        if !is_directory {
+            return ItemResult::Skipped(SkipReason::Failed);
+        }
+        if let Err(reason) = still_the_empty_folder(&*from_volume, from_app, unit, links).await {
+            return ItemResult::Skipped(reason);
+        }
     }
     match runner
         .perform(InverseAct::Restore {
@@ -337,6 +349,7 @@ async fn restore_move(
             to_path: to_app,
             same_volume,
             force,
+            is_directory,
         })
         .await
     {
@@ -358,4 +371,55 @@ async fn restore_move(
         Err(ActRefusal::Volume(e)) => ItemResult::Skipped(SkipReason::of_refusal(&e)),
         Err(ActRefusal::Locked | ActRefusal::NotTheCheckedItem) => ItemResult::Skipped(SkipReason::Failed),
     }
+}
+
+/// `Ok` while the folder at `path` is the one `unit`'s move landed, with nothing in it.
+async fn still_the_empty_folder(
+    volume: &dyn Volume,
+    path: &AppPath,
+    unit: &RollbackUnit,
+    links: &mut LinksSinceCopy,
+) -> Result<(), SkipReason> {
+    // A row that names its node was checked against it already.
+    if unit.dest_identity.is_none() {
+        links.reach_the_folder_made(volume, path).await?;
+    }
+    match volume.list_directory(path, None).await {
+        Ok(entries) if entries.is_empty() => Ok(()),
+        Ok(_) => Err(SkipReason::DirNotEmpty),
+        Err(e) => Err(SkipReason::of_refusal(&e)),
+    }
+}
+
+/// A moved folder whose home is taken. By a folder, which a file's undo made on its way in, or the
+/// person did: then an empty one here has nothing left to bring, and goes. Anything else at home,
+/// or a folder here with something in it, leaves both as they are.
+async fn give_way_to_home(
+    runner: &dyn RollbackRunner,
+    unit: &RollbackUnit,
+    moved: End<'_>,
+    home: End<'_>,
+    links: &mut LinksSinceCopy,
+) -> ItemResult {
+    let occupied = ItemResult::Skipped(SkipReason::RestoreTargetOccupied);
+    if !matches!(home.volume.entry_kind(home.path).await, Ok(EntryKind::Directory)) {
+        return occupied;
+    }
+    // A link made since can lead home to this very folder.
+    let node = moved.volume.node_identity(moved.path).await.ok().flatten();
+    if node.is_some() && node == home.volume.node_identity(home.path).await.ok().flatten() {
+        return occupied;
+    }
+    match still_the_empty_folder(&**moved.volume, moved.path, unit, links).await {
+        Ok(()) => {}
+        Err(SkipReason::DirNotEmpty) => return occupied,
+        Err(reason) => return ItemResult::Skipped(reason),
+    }
+    let removed = runner
+        .perform(InverseAct::RemoveDir {
+            volume: moved.volume,
+            path: moved.path,
+        })
+        .await;
+    removal_verdict(removed, &**moved.volume, moved.path)
 }

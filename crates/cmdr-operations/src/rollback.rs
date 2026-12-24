@@ -59,6 +59,9 @@ use super::transfer::volume::{MoveFileRefusal, move_file_across_volumes};
 use super::types::{DEFAULT_PROGRESS_INTERVAL_MS, WriteOperationPhase, WriteOperationType, WriteProgressEvent};
 use super::unblocked_removal::{NodeKind, RemovalRefused};
 
+#[path = "rollback/empty_folder.rs"]
+mod empty_folder;
+
 #[path = "rollback/hidden_item.rs"]
 mod hidden_item;
 use hidden_item::HiddenItems;
@@ -267,6 +270,7 @@ impl RollbackRunner for ReversalRunner {
                     to_path,
                     same_volume,
                     force,
+                    is_directory,
                 } => {
                     // Put the folder back before the file. A move of a FOLDER
                     // empties its source tree and removes it, so the original
@@ -318,6 +322,9 @@ impl RollbackRunner for ReversalRunner {
                             crate::delete::trash::forget_restored(&in_trash);
                         }
                         Ok(())
+                    } else if is_directory {
+                        let runtime = self.state.scope().host().runtime();
+                        empty_folder::remake_at_home(&runtime, (from, from_path), (to, to_path)).await
                     } else {
                         // Cross-volume, or a rename that copies: the staged per-file move, which is what buys
                         // mid-file cancel, byte progress, a `.cmdr-tmp-*` landing,

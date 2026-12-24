@@ -422,7 +422,7 @@ impl<'a> Walk<'a, '_> {
                         let level_pre_existed = if backend_create_directory_detects_collisions(dest_volume) {
                             match dest_volume.create_directory(dest_path_app).await {
                                 Ok(()) => {
-                                    created.record_dir(dest_path_app.to_owned());
+                                    created.record_dir(source_path, dest_path_app.to_owned());
                                     state.placed.note_app(dest_path_app);
                                     // Made here, so it is the extract's to quarantine, now rather than
                                     // in a pass a cancel or failure would skip (`extract_quarantine.rs`).
@@ -452,7 +452,7 @@ impl<'a> Walk<'a, '_> {
                             } else {
                                 match dest_volume.create_directory(dest_path_app).await {
                                     Ok(()) => {
-                                        created.record_dir(dest_path_app.to_owned());
+                                        created.record_dir(source_path, dest_path_app.to_owned());
                                         state.placed.note_app(dest_path_app);
                                         // Made here, so it is the extract's to quarantine, now rather than
                                         // in a pass a cancel or failure would skip (`extract_quarantine.rs`).

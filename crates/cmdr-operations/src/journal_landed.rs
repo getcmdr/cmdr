@@ -11,7 +11,7 @@
 //! keeps the checks a row from before identities gets.
 
 use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, PathArithmetic};
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs::Metadata;
 use std::path::Path;
 
@@ -93,6 +93,17 @@ impl LandedReadBack {
         Self {
             modified: Self::modified_times(dest, landed, source_is_dir, files).await,
             nodes: Self::nodes(scope, dest, landed, source_is_dir, files).await,
+        }
+    }
+
+    /// Reads the nodes of `folders` too, where the destination keeps one.
+    pub(crate) async fn read_folders(&mut self, scope: &OpScope, dest: &dyn Volume, folders: &HashSet<AppPathBuf>) {
+        for folder in folders {
+            if scope.records_landed_nodes(|| volume_keeps_landed_nodes(dest, folder))
+                && let Ok(Some(node)) = dest.node_identity(folder).await
+            {
+                self.nodes.insert(folder.clone(), node);
+            }
         }
     }
 

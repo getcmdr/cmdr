@@ -479,7 +479,11 @@ The per-kind record points:
   rows name the FINAL destination, never the staging path, and a phase-3 conflict makes the op not-rollbackable — see §
   "A staged write records where the file will LIVE". It records **created-directory rows** too, rebased through the same
   `staging_dir → destination` arithmetic phase 4's flush already uses; without them a reversal restores every file and
-  leaves the moved folder's empty skeleton at the destination.
+  leaves the moved folder's empty skeleton at the destination. **An EMPTY folder it moved is no such row**: nothing in
+  it would bring it home, so its row names where it came from, like a file's, with its landed node and no size or date
+  (`transfer/move_op/cross_fs_folders.rs`; between volumes `transfer/volume/held_sweeps.rs::record_folders`). Empty
+  means the scan found no file and no folder in it (on a volume: the copy put nothing in it), and it landed as itself:
+  one merged into a folder that stood there gets no row at all, as before.
 - **batch rename** (Ask Cmdr's reviewed plans, `rename/bulk.rs::record_bulk_rename_outcomes`) — one `rollback_unit` row
   per APPLIED row, source → destination, with the size + mtime the review preflight already fingerprinted (no new stat).
   **The mtime crosses a unit boundary here and `journal_snapshot` owns the conversion**: a local fingerprint holds
@@ -1407,7 +1411,12 @@ created-in-place override below and is the ONE per-item decision: the reversal a
   in-trash location; a same-volume undo is a `rename`, a cross-volume one goes through
   `transfer::volume::move_file_across_volumes` — the bytes land whole at the target (staged on a `.cmdr-tmp-*` and
   renamed into place) before the source side goes, so a stop mid-file leaves the source untouched and no partial behind.
-  A cross-volume restore of a DIRECTORY row is refused: those are recorded per leaf, so one is a journal-shape bug.
+  **A DIRECTORY row crosses volumes only for an empty folder** (`inverse.rs`, `cmdr-operations`'
+  `rollback/empty_folder.rs`; also on one volume whose renames copy, or refuse to cross a drive): made at home, then
+  removed here, each only while it's empty, ❌ never recursively. One with something in it by now stays (`DirNotEmpty`):
+  its files were somebody else's doing. Where a MOVE's folder finds a real folder at home (a file's undo just made it,
+  or the person did) and is empty itself, it goes and counts as done; anything else at home is `RestoreTargetOccupied`.
+  A rename's and a trash's folder never give way like that: that folder is the item itself.
 - **tag** → `RestoreTags` (write the file's prior Finder-tags value back, only while it still holds the value the write
   left, § "A tag write restores the exact prior value"). Its inverse is a `tag` op too, rows swapped.
 - **attributes** → `RestoreAttributes` (write the item's prior mode, flags, and DOS attributes back, only while it still
@@ -1459,9 +1468,12 @@ op's folder rows stay in the `seq DESC` stream instead (`sweeps_folders_last`, �
 exact prior state"), and so do a `rename`'s: each row is one hop of a whole item, and names that depend on each other
 (`a → b, b → c`, a swap's hops) are free again only in the exact reverse of the order they ran.
 
+**Deepest means where a folder stands NOW**, not where its home is: an empty folder goes home from inside the ones
+around it, and a parent tried before that would stay.
+
 ❗ **A move sweeps a folder early when it stands on a name an item goes back to** (`folder_sweep.rs`,
 `HeldFolders::in_the_way_of`). A batch of renames on a volume that copies is ONE move whose names can chain, so `b`
-going home from `c` finds the folder `a` landed as still on `b`. The topmost folder the op made at or above the item's
+going home from `c` finds the folder `a` landed as still on `b`. The topmost folder the op landed at or above the item's
 original place goes first, with everything held under it: the rows stream newest first, so its contents are through
 already. Held to the end instead, a file's old name stayed taken by an empty folder, and the undo left the rest of the
 chain under its new names. Pinned by `crates/cmdr-operations/src/rename/batch_order_tests.rs`. The sweep waits for the
