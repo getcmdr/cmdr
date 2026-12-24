@@ -514,7 +514,10 @@
     "chosen": "xóa",
     "confidence": "high",
     "forms": "clearing a field, search, or list removes no files",
-    "sources": "macOS AppKit (Xóa)"
+    "sources": "macOS AppKit (Xóa)",
+    "exceptions": {
+      "fileExplorer.tagFilter.clear": "unchecks the picked tags, so bỏ chọn (the deselect ruling); xóa thẻ would read as deleting the tags from files. Tentative: reference pile absent"
+    }
   },
   "client": {
     "chosen": "máy khách",

@@ -3924,7 +3924,10 @@
     "accept": ["címké"],
     "forms": "Tags → Címkék; Add „{color}” → „{color}” hozzáadása; the Finder colors: Piros, Narancs, Sárga, Zöld, Kék, Bíbor, Szürke",
     "confidence": "high",
-    "sources": "macOS Finder (TG5, TG6, N169.37, TG_COLOR_*)"
+    "sources": "macOS Finder (TG5, TG6, N169.37, TG_COLOR_*)",
+    "exceptions": {
+      "fileExplorer.tagFilter.clear": "Unchecks the picks in the tag filter; Címkék törlése would read as deleting the tags, so it names the check marks: Pipák törlése (tentative, reference pile absent)"
+    }
   },
   "tail": {
     "chosen": "Követés",

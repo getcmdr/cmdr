@@ -4285,7 +4285,7 @@
   },
   "fileExplorer.tagFilter.anyOf": "{count, plural, one {Any of {countText} tags} other {Any of {countText} tags}}",
   "@fileExplorer.tagFilter.anyOf": {
-    "description": "Right side of the tag filter popover's heading when two or more tags are checked, for example “Any of 3 tags”: a file shows when it has at least one of them, it needn't have all. With fewer checked, the folder's name stands here instead, so the count is never one.",
+    "description": "Right side of the tag filter popover's heading when two or more tags are checked, for example “Any of 3 tags”: a file shows when it has at least one of them, it needn't have all. With fewer checked, the folder's name stands here instead, so the count is never one. It shares one 320 px row with the heading and is cut off when it doesn't fit, so keep it short.",
     "placeholders": {
       "count": "how many tags are checked, two or more (drives the plural form)",
       "countText": "the same number, already formatted for display"
@@ -4329,11 +4329,11 @@
   },
   "fileExplorer.tagFilter.clear": "Clear tags",
   "@fileExplorer.tagFilter.clear": {
-    "description": "Small text button at the bottom right of the tag filter popover, shown once a tag is checked: unchecks them all. A name typed into the filter stays."
+    "description": "Small text button at the bottom right of the tag filter popover, shown once a tag is checked: unchecks them all, which only changes what the pane shows. It never takes a tag off a file, so avoid a verb that could mean deleting the tags. A name typed into the filter stays."
   },
   "fileExplorer.tagFilter.hint.noNames": "No names match. Type <tag>tag:</tag> to filter by tag",
   "@fileExplorer.tagFilter.hint.noNames": {
-    "description": "Hint in the pane's Filter badge, right after the typed text, when that text is “t”, “ta”, or “tag” and no filename contains it, so every file still shows. It tells people they can go on and type “tag:” and a tag's name. Keep “tag:” in English inside its <tag> tags: it's what people type, in every language.",
+    "description": "Hint in the pane's Filter badge, right after the typed text, when its last word is “t”, “ta”, or “tag” and no filename matches with it, so that word filters nothing. It tells people they can go on and type “tag:” and a tag's name. Keep “tag:” in English inside its <tag> tags: it's what people type, in every language.",
     "placeholders": {
       "tag": "wraps the literal text the person types; shown in a monospace font"
     }
@@ -4346,12 +4346,12 @@
   "@fileExplorer.tagFilter.hint.typeTag": {
     "description": "Hint in the pane's Filter badge right after the person types “tag:”: what to type next.",
     "placeholders": {
-      "example": "a tag that a file in this folder has, for example: red. A color is in lowercase"
+      "example": "a tag that a file in this folder has, for example: red. A color is in lowercase; any other tag is as the person named it, in any language"
     }
   },
   "fileExplorer.tagFilter.hint.unknownTag": "No “{name}” tag in this folder",
   "@fileExplorer.tagFilter.hint.unknownTag": {
-    "description": "Hint in the pane's Filter badge when the person typed a tag that no file in the folder has, so every file still shows.",
+    "description": "Hint in the pane's Filter badge when the person typed a tag that no file in the folder has. That tag filters nothing; a name or another tag typed beside it still does.",
     "placeholders": {
       "name": "the tag's name as typed, for example: teal"
     }

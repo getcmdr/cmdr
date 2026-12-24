@@ -71,6 +71,10 @@
   "@fileExplorer.pane.filterMatches": {
     "sourceHash": "22e1cd2"
   },
+  "fileExplorer.pane.tagFilterMatches": "{count, plural, =0 {这里没有项目匹配“{pattern}”} other {{countText} 个项目匹配“{pattern}”}}",
+  "@fileExplorer.pane.tagFilterMatches": {
+    "sourceHash": "c58cc06"
+  },
   "fileExplorer.pane.filterCleared": "{count, plural, =0 {已清除筛选} other {已清除筛选，{countText} 个名称}}",
   "@fileExplorer.pane.filterCleared": {
     "sourceHash": "f63111f"
@@ -1345,6 +1349,14 @@
   "fileExplorer.list.empty": "空文件夹",
   "@fileExplorer.list.empty": {
     "sourceHash": "ca1fd45"
+  },
+  "fileExplorer.list.noFilterMatch": "这里没有符合筛选条件的项目",
+  "@fileExplorer.list.noFilterMatch": {
+    "sourceHash": "02f4a2e"
+  },
+  "fileExplorer.list.noFilterMatchHowTo": "按 <key></key> 即可重新看到所有文件",
+  "@fileExplorer.list.noFilterMatchHowTo": {
+    "sourceHash": "0482caa"
   },
   "fileExplorer.list.hiddenItems": "{count, plural, other {这个文件夹里有 {countText} 个隐藏项目。}}",
   "@fileExplorer.list.hiddenItems": {
@@ -2678,6 +2690,66 @@
   "fileExplorer.tags.skipped": "{count, plural, other {Cmdr 让 {countText} 个项目的标签保持原样，因为读不到上面已有的标签。确认一下你能打开相关项目，或者改在 Finder 中添加标签。}}",
   "@fileExplorer.tags.skipped": {
     "sourceHash": "31363ee"
+  },
+  "fileExplorer.tagFilter.title": "按标签筛选",
+  "@fileExplorer.tagFilter.title": {
+    "sourceHash": "b927447"
+  },
+  "fileExplorer.tagFilter.anyOf": "{count, plural, other {{countText} 个标签中的任意一个}}",
+  "@fileExplorer.tagFilter.anyOf": {
+    "sourceHash": "873eacd"
+  },
+  "fileExplorer.tagFilter.find": "查找标签",
+  "@fileExplorer.tagFilter.find": {
+    "sourceHash": "e153276"
+  },
+  "fileExplorer.tagFilter.listLabel": "标签",
+  "@fileExplorer.tagFilter.listLabel": {
+    "sourceHash": "1331275"
+  },
+  "fileExplorer.tagFilter.reading": "正在读取标签…",
+  "@fileExplorer.tagFilter.reading": {
+    "sourceHash": "c4a8191"
+  },
+  "fileExplorer.tagFilter.noMatch": "没有匹配的标签",
+  "@fileExplorer.tagFilter.noMatch": {
+    "sourceHash": "bdca923"
+  },
+  "fileExplorer.tagFilter.none": "这个文件夹里还没有标签。按 <key></key> 即可给光标所在的文件加标签。",
+  "@fileExplorer.tagFilter.none": {
+    "sourceHash": "fd474ea"
+  },
+  "fileExplorer.tagFilter.noneNoKey": "这个文件夹里还没有标签。",
+  "@fileExplorer.tagFilter.noneNoKey": {
+    "sourceHash": "892a58c"
+  },
+  "fileExplorer.tagFilter.hintPick": "空格键选中，Esc 键关闭",
+  "@fileExplorer.tagFilter.hintPick": {
+    "sourceHash": "10c0958"
+  },
+  "fileExplorer.tagFilter.hintFind": "Enter 键选中匹配项",
+  "@fileExplorer.tagFilter.hintFind": {
+    "sourceHash": "caf83bc"
+  },
+  "fileExplorer.tagFilter.clear": "取消选中标签",
+  "@fileExplorer.tagFilter.clear": {
+    "sourceHash": "67cc86c"
+  },
+  "fileExplorer.tagFilter.hint.noNames": "没有匹配的名称。输入 <tag>tag:</tag> 即可按标签筛选",
+  "@fileExplorer.tagFilter.hint.noNames": {
+    "sourceHash": "da2bcd1"
+  },
+  "fileExplorer.tagFilter.hint.noTagsHere": "这个文件夹里没有标签",
+  "@fileExplorer.tagFilter.hint.noTagsHere": {
+    "sourceHash": "b42030b"
+  },
+  "fileExplorer.tagFilter.hint.typeTag": "输入标签，比如 {example}",
+  "@fileExplorer.tagFilter.hint.typeTag": {
+    "sourceHash": "3f7b633"
+  },
+  "fileExplorer.tagFilter.hint.unknownTag": "这个文件夹里没有“{name}”标签",
+  "@fileExplorer.tagFilter.hint.unknownTag": {
+    "sourceHash": "ea87fc8"
   },
   "fileExplorer.tagEditor.title": "标签",
   "@fileExplorer.tagEditor.title": {

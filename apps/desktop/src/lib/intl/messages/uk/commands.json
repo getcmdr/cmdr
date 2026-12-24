@@ -616,6 +616,14 @@
   "@commands.paneQuickFilter.description": {
     "sourceHash": "e531430"
   },
+  "commands.paneFilterByTag.label": "Фільтрувати за тегами…",
+  "@commands.paneFilterByTag.label": {
+    "sourceHash": "ce78a9f"
+  },
+  "commands.paneFilterByTag.description": "Показує лише файли, що мають хоча б один із вибраних тегів Finder",
+  "@commands.paneFilterByTag.description": {
+    "sourceHash": "982f0f7"
+  },
   "commands.fileMultiRename.label": "Групове перейменування",
   "@commands.fileMultiRename.label": {
     "sourceHash": "5ceb1a2"

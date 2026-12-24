@@ -72,6 +72,10 @@
   "@fileExplorer.pane.filterMatches": {
     "sourceHash": "22e1cd2"
   },
+  "fileExplorer.pane.tagFilterMatches": "{count, plural, =0 {Aquí nada coincide con “{pattern}”} one {{countText} elemento coincide con “{pattern}”} many {{countText} elementos coinciden con “{pattern}”} other {{countText} elementos coinciden con “{pattern}”}}",
+  "@fileExplorer.pane.tagFilterMatches": {
+    "sourceHash": "c58cc06"
+  },
   "fileExplorer.pane.filterCleared": "{count, plural, =0 {Filtro borrado} one {Filtro borrado, {countText} nombre} many {Filtro borrado, {countText} nombres} other {Filtro borrado, {countText} nombres}}",
   "@fileExplorer.pane.filterCleared": {
     "sourceHash": "f63111f"
@@ -1350,6 +1354,14 @@
   "fileExplorer.list.empty": "Carpeta vacía",
   "@fileExplorer.list.empty": {
     "sourceHash": "ca1fd45"
+  },
+  "fileExplorer.list.noFilterMatch": "Aquí nada coincide con este filtro",
+  "@fileExplorer.list.noFilterMatch": {
+    "sourceHash": "02f4a2e"
+  },
+  "fileExplorer.list.noFilterMatchHowTo": "Pulsa <key></key> para volver a ver todos los archivos",
+  "@fileExplorer.list.noFilterMatchHowTo": {
+    "sourceHash": "0482caa"
   },
   "fileExplorer.list.hiddenItems": "{count, plural, one {Hay un elemento oculto en esta carpeta.} many {Hay {countText} elementos ocultos en esta carpeta.} other {Hay {countText} elementos ocultos en esta carpeta.}}",
   "@fileExplorer.list.hiddenItems": {
@@ -2687,6 +2699,66 @@
   "fileExplorer.tags.skipped": "{count, plural, one {Cmdr ha dejado las etiquetas de un elemento como estaban, porque no ha podido leer las que ya tenía. Comprueba que puedes abrirlo o etiquétalo en el Finder.} many {Cmdr ha dejado las etiquetas de {countText} elementos como estaban, porque no ha podido leer las que ya tenían. Comprueba que puedes abrirlos o etiquétalos en el Finder.} other {Cmdr ha dejado las etiquetas de {countText} elementos como estaban, porque no ha podido leer las que ya tenían. Comprueba que puedes abrirlos o etiquétalos en el Finder.}}",
   "@fileExplorer.tags.skipped": {
     "sourceHash": "31363ee"
+  },
+  "fileExplorer.tagFilter.title": "Filtrar por etiqueta",
+  "@fileExplorer.tagFilter.title": {
+    "sourceHash": "b927447"
+  },
+  "fileExplorer.tagFilter.anyOf": "{count, plural, one {Alguna de {countText} etiquetas} many {Alguna de {countText} etiquetas} other {Alguna de {countText} etiquetas}}",
+  "@fileExplorer.tagFilter.anyOf": {
+    "sourceHash": "873eacd"
+  },
+  "fileExplorer.tagFilter.find": "Buscar una etiqueta",
+  "@fileExplorer.tagFilter.find": {
+    "sourceHash": "e153276"
+  },
+  "fileExplorer.tagFilter.listLabel": "Etiquetas",
+  "@fileExplorer.tagFilter.listLabel": {
+    "sourceHash": "1331275"
+  },
+  "fileExplorer.tagFilter.reading": "Leyendo etiquetas…",
+  "@fileExplorer.tagFilter.reading": {
+    "sourceHash": "c4a8191"
+  },
+  "fileExplorer.tagFilter.noMatch": "Ninguna etiqueta coincide",
+  "@fileExplorer.tagFilter.noMatch": {
+    "sourceHash": "bdca923"
+  },
+  "fileExplorer.tagFilter.none": "Aún no hay etiquetas en esta carpeta. Pulsa <key></key> para etiquetar el archivo bajo el cursor.",
+  "@fileExplorer.tagFilter.none": {
+    "sourceHash": "fd474ea"
+  },
+  "fileExplorer.tagFilter.noneNoKey": "Aún no hay etiquetas en esta carpeta.",
+  "@fileExplorer.tagFilter.noneNoKey": {
+    "sourceHash": "892a58c"
+  },
+  "fileExplorer.tagFilter.hintPick": "Espacio para elegir, Esc para cerrar",
+  "@fileExplorer.tagFilter.hintPick": {
+    "sourceHash": "10c0958"
+  },
+  "fileExplorer.tagFilter.hintFind": "Intro para elegir la coincidencia",
+  "@fileExplorer.tagFilter.hintFind": {
+    "sourceHash": "caf83bc"
+  },
+  "fileExplorer.tagFilter.clear": "Desmarcar etiquetas",
+  "@fileExplorer.tagFilter.clear": {
+    "sourceHash": "67cc86c"
+  },
+  "fileExplorer.tagFilter.hint.noNames": "Ningún nombre coincide. Escribe <tag>tag:</tag> para filtrar por etiqueta",
+  "@fileExplorer.tagFilter.hint.noNames": {
+    "sourceHash": "da2bcd1"
+  },
+  "fileExplorer.tagFilter.hint.noTagsHere": "No hay etiquetas en esta carpeta",
+  "@fileExplorer.tagFilter.hint.noTagsHere": {
+    "sourceHash": "b42030b"
+  },
+  "fileExplorer.tagFilter.hint.typeTag": "Escribe una etiqueta, como {example}",
+  "@fileExplorer.tagFilter.hint.typeTag": {
+    "sourceHash": "3f7b633"
+  },
+  "fileExplorer.tagFilter.hint.unknownTag": "No hay ninguna etiqueta “{name}” en esta carpeta",
+  "@fileExplorer.tagFilter.hint.unknownTag": {
+    "sourceHash": "ea87fc8"
   },
   "fileExplorer.tagEditor.title": "Etiquetas",
   "@fileExplorer.tagEditor.title": {

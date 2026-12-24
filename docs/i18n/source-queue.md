@@ -320,6 +320,13 @@ Process feedback (a translator's homemade scripts and workarounds) goes under it
   in sv the two read the same (`Jämför innehåll…`), so the status took the definite `Jämför innehållet…`. (all, sv)
 - `errors.write.archiveTooBigToOpen.message.items` puts a raw `{max}` before a counted noun, so a language whose noun
   form follows the number can only match it to today's 2,000,000. Safe until the limit moves. (cs, pt, ru, uk)
+- `fileExplorer.tagFilter.clear` "Clear tags" can read as taking the tags off the files, where it only unchecks picks,
+  so every locale wrote "uncheck" and carries an exception to `clear`. "Uncheck all" would say it without the warning in
+  its description. David approved the draft's wording, so it's his call. (cs, de, es, fr, hu, nl, pt, ru, sv, uk, vi,
+  zh)
+- No concept covers "matches a filter" as a verb, which `search-match` excludes: `fileExplorer.pane.tagFilterMatches`,
+  `fileExplorer.list.noFilterMatch`, `settings.sidebar.matchCount`. Add `filter-match`. (de, uk)
+- The tag filter's popover, badge hints, and empty pane have no screenshot. Needs a `pnpm i18n:shots` run. (ru)
 
 ## For the next translator pass
 
@@ -629,3 +636,8 @@ Locale-side fixes translators found, beyond the stale and missing keys the check
   throwaway files to the run directory. (all)
 - Shipped Russian `fileExplorer.open.noPlainPath` and `fileExplorer.reveal.noPlainPath` write `нём` where the style
   guide wants `е`, and `mechanics` doesn't catch it. (ru)
+- Tag filter batch (#2130), translated with no reference pile on the machine: wordings without a ruling rest on the
+  shipped catalog and are marked `tentative`; mine the pile for them once. (all)
+- Several translators measured text widths with one-off scripts: a width check for keys that share a row would replace
+  them. `pnpm i18n:check-locale` outlasts a two-minute limit when several run at once, and its citations line can't pass
+  in a main clone. (cs, de, es, hu, uk, ru, sv)

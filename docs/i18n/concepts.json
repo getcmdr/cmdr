@@ -2528,6 +2528,10 @@
       {
         "key": "fileExplorer.tagEditor.reading",
         "why": "The tag editor reads Finder color tags, not media tags"
+      },
+      {
+        "key": "fileExplorer.tagFilter.reading",
+        "why": "The tag filter reads Finder color tags, not media tags"
       }
     ],
     "sense": "The information stored inside a music, video, or photo file (ID3, MP4, FLAC, and Ogg tags like artist and title, loosely also EXIF), which Multi-rename reads for its media fields.",

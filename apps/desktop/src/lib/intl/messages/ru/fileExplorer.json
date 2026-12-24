@@ -72,6 +72,10 @@
   "@fileExplorer.pane.filterMatches": {
     "sourceHash": "22e1cd2"
   },
+  "fileExplorer.pane.tagFilterMatches": "{count, plural, =0 {Здесь ничего не подходит под фильтр «{pattern}»} one {{countText} объект подходит под фильтр «{pattern}»} few {{countText} объекта подходят под фильтр «{pattern}»} many {{countText} объектов подходят под фильтр «{pattern}»} other {{countText} объекта подходят под фильтр «{pattern}»}}",
+  "@fileExplorer.pane.tagFilterMatches": {
+    "sourceHash": "c58cc06"
+  },
   "fileExplorer.pane.filterCleared": "{count, plural, =0 {Фильтр очищен} one {Фильтр очищен, {countText} имя} few {Фильтр очищен, {countText} имени} many {Фильтр очищен, {countText} имен} other {Фильтр очищен, {countText} имени}}",
   "@fileExplorer.pane.filterCleared": {
     "sourceHash": "f63111f"
@@ -1348,6 +1352,14 @@
   "fileExplorer.list.empty": "Пустая папка",
   "@fileExplorer.list.empty": {
     "sourceHash": "ca1fd45"
+  },
+  "fileExplorer.list.noFilterMatch": "Здесь ничего не подходит под этот фильтр",
+  "@fileExplorer.list.noFilterMatch": {
+    "sourceHash": "02f4a2e"
+  },
+  "fileExplorer.list.noFilterMatchHowTo": "Нажмите <key></key>, чтобы снова увидеть все файлы",
+  "@fileExplorer.list.noFilterMatchHowTo": {
+    "sourceHash": "0482caa"
   },
   "fileExplorer.list.hiddenItems": "{count, plural, =1 {В этой папке один скрытый объект.} one {В этой папке {countText} скрытый объект.} few {В этой папке {countText} скрытых объекта.} many {В этой папке {countText} скрытых объектов.} other {В этой папке {countText} скрытого объекта.}}",
   "@fileExplorer.list.hiddenItems": {
@@ -2681,6 +2693,66 @@
   "fileExplorer.tags.skipped": "{count, plural, =1 {Один объект остался с прежними тегами: Cmdr не удалось прочитать уже имеющиеся на нем теги. Проверьте, можете ли вы открыть этот объект, или добавьте тег в Finder.} one {{countText} объект остался с прежними тегами: Cmdr не удалось прочитать уже имеющиеся на них теги. Проверьте, можете ли вы открыть эти объекты, или добавьте тег в Finder.} few {{countText} объекта остались с прежними тегами: Cmdr не удалось прочитать уже имеющиеся на них теги. Проверьте, можете ли вы открыть эти объекты, или добавьте тег в Finder.} many {{countText} объектов остались с прежними тегами: Cmdr не удалось прочитать уже имеющиеся на них теги. Проверьте, можете ли вы открыть эти объекты, или добавьте тег в Finder.} other {{countText} объекта остались с прежними тегами: Cmdr не удалось прочитать уже имеющиеся на них теги. Проверьте, можете ли вы открыть эти объекты, или добавьте тег в Finder.}}",
   "@fileExplorer.tags.skipped": {
     "sourceHash": "31363ee"
+  },
+  "fileExplorer.tagFilter.title": "Фильтровать по тегам",
+  "@fileExplorer.tagFilter.title": {
+    "sourceHash": "b927447"
+  },
+  "fileExplorer.tagFilter.anyOf": "{count, plural, one {Любой из {countText} тега} few {Любой из {countText} тегов} many {Любой из {countText} тегов} other {Любой из {countText} тега}}",
+  "@fileExplorer.tagFilter.anyOf": {
+    "sourceHash": "873eacd"
+  },
+  "fileExplorer.tagFilter.find": "Найти тег",
+  "@fileExplorer.tagFilter.find": {
+    "sourceHash": "e153276"
+  },
+  "fileExplorer.tagFilter.listLabel": "Теги",
+  "@fileExplorer.tagFilter.listLabel": {
+    "sourceHash": "1331275"
+  },
+  "fileExplorer.tagFilter.reading": "Чтение тегов…",
+  "@fileExplorer.tagFilter.reading": {
+    "sourceHash": "c4a8191"
+  },
+  "fileExplorer.tagFilter.noMatch": "Нет подходящих тегов",
+  "@fileExplorer.tagFilter.noMatch": {
+    "sourceHash": "bdca923"
+  },
+  "fileExplorer.tagFilter.none": "В этой папке пока нет тегов. Нажмите <key></key>, чтобы добавить тег файлу под курсором.",
+  "@fileExplorer.tagFilter.none": {
+    "sourceHash": "fd474ea"
+  },
+  "fileExplorer.tagFilter.noneNoKey": "В этой папке пока нет тегов.",
+  "@fileExplorer.tagFilter.noneNoKey": {
+    "sourceHash": "892a58c"
+  },
+  "fileExplorer.tagFilter.hintPick": "Пробел — выбрать, Esc — закрыть",
+  "@fileExplorer.tagFilter.hintPick": {
+    "sourceHash": "10c0958"
+  },
+  "fileExplorer.tagFilter.hintFind": "Enter — выбрать совпадение",
+  "@fileExplorer.tagFilter.hintFind": {
+    "sourceHash": "caf83bc"
+  },
+  "fileExplorer.tagFilter.clear": "Снять выбор",
+  "@fileExplorer.tagFilter.clear": {
+    "sourceHash": "67cc86c"
+  },
+  "fileExplorer.tagFilter.hint.noNames": "Нет подходящих имен. Введите <tag>tag:</tag>, чтобы фильтровать по тегам",
+  "@fileExplorer.tagFilter.hint.noNames": {
+    "sourceHash": "da2bcd1"
+  },
+  "fileExplorer.tagFilter.hint.noTagsHere": "В этой папке нет тегов",
+  "@fileExplorer.tagFilter.hint.noTagsHere": {
+    "sourceHash": "b42030b"
+  },
+  "fileExplorer.tagFilter.hint.typeTag": "Введите тег, например: {example}",
+  "@fileExplorer.tagFilter.hint.typeTag": {
+    "sourceHash": "3f7b633"
+  },
+  "fileExplorer.tagFilter.hint.unknownTag": "В этой папке нет тега «{name}»",
+  "@fileExplorer.tagFilter.hint.unknownTag": {
+    "sourceHash": "ea87fc8"
   },
   "fileExplorer.tagEditor.title": "Теги",
   "@fileExplorer.tagEditor.title": {

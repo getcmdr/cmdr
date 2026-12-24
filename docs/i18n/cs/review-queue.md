@@ -69,3 +69,6 @@ Awaiting a native read, from the keymap batch:
   or many (`Ostatní aplikace to nedokážou otevřít…`); confirm it reads naturally above a list.
 - `fileExplorer.openSelection.stayedClosed`: `2 z celkem 5 souborů` uses `celkem` to dodge `z` / `ze` before a numeral;
   confirm it reads lightly enough in a title.
+- `fileExplorer.tagFilter.anyOf`, `fileExplorer.tagFilter.clear`: `3 značky, stačí jedna` (at least one of the picked
+  tags) and `Zrušit výběr značek` (unchecks the picks, touches no file) are tentative, settled without the reference
+  pile; confirm both read clearly in the popover.

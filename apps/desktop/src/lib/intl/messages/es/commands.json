@@ -616,6 +616,14 @@
   "@commands.paneQuickFilter.description": {
     "sourceHash": "e531430"
   },
+  "commands.paneFilterByTag.label": "Filtrar por etiqueta…",
+  "@commands.paneFilterByTag.label": {
+    "sourceHash": "ce78a9f"
+  },
+  "commands.paneFilterByTag.description": "Muestra solo los archivos que tienen alguna de las etiquetas del Finder que elijas",
+  "@commands.paneFilterByTag.description": {
+    "sourceHash": "982f0f7"
+  },
   "commands.fileMultiRename.label": "Renombrado múltiple",
   "@commands.fileMultiRename.label": {
     "sourceHash": "5ceb1a2"

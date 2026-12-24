@@ -315,6 +315,10 @@
   "@menu.view.sortBy": {
     "sourceHash": "c912902"
   },
+  "menu.view.filterByTag": "按标签筛选…",
+  "@menu.view.filterByTag": {
+    "sourceHash": "ce78a9f"
+  },
   "menu.view.zoom": "缩放",
   "@menu.view.zoom": {
     "sourceHash": "509c517"

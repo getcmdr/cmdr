@@ -141,3 +141,7 @@ item once settled, and record the outcome in `terms.json` or `decisions.md`.
   `fileExplorer.openSelection.reason.noPlainPath`, `fileExplorer.openSelection.reason.timedOut`): a collective `это`
   stands for the listed files, so the heading fits one or many (`Другие приложения не могут это открыть…`). Confirm it
   reads naturally.
+- **Tag filter "Any of 3 tags"** (`fileExplorer.tagFilter.anyOf`): `Любой из 3 тегов` has to mean "at least one". Clear
+  beside `Фильтровать по тегам`, or is the longer `Хотя бы один из 3 тегов` needed (tight in a 320 px header)?
+- **Tag filter "Clear tags"** (`fileExplorer.tagFilter.clear`): `Снять выбор` drops the word `теги`, so it can't read as
+  taking tags off files. Clear enough on its own under the list?

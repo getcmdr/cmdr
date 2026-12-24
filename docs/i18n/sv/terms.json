@@ -623,7 +623,8 @@
     "confidence": "high",
     "exceptions": {
       "fileExplorer.navigation.favoriteShortcutAriaLabel": "Clearing one shortcut is ta bort den; rensa reads as emptying a list.",
-      "settings.mediaIndex.reclaim.alreadyCleared": "Index rows taken out of the image index are borttagna, the reclaim family's settled verb."
+      "settings.mediaIndex.reclaim.alreadyCleared": "Index rows taken out of the image index are borttagna, the reclaim family's settled verb.",
+      "fileExplorer.tagFilter.clear": "Clear tags only unchecks picks, so avmarkera (the catalog's uncheck verb); Rensa taggar could read as taking tags off files. Tentative: settled from the catalog, reference pile absent."
     },
     "forms": "Rensa sökning; emptying the trash → Töm papperskorgen",
     "sources": "macOS (Rensa, Töm papperskorgen)"

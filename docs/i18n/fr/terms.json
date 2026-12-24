@@ -650,7 +650,8 @@
     "confidence": "high",
     "exceptions": {
       "settings.mediaIndex.reclaim.alreadyCleared": "Index entries cleared are deleted from the index; supprimer, as in the sibling reclaim.couldNotDelete.",
-      "compare.entry.tooMany": "Clearing the pane's selection mirrors the shipped command Tout désélectionner (commands.selectionDeselectAll.label); « effacer la sélection » reads as erasing the selected files."
+      "compare.entry.tooMany": "Clearing the pane's selection mirrors the shipped command Tout désélectionner (commands.selectionDeselectAll.label); « effacer la sélection » reads as erasing the selected files.",
+      "fileExplorer.tagFilter.clear": "Unchecks the picked tags in the filter: Effacer les tags (or Retirer) reads as taking the tags off the files, so Décocher les tags. Tentative: settled from the catalog's décocher, the reference pile was absent."
     },
     "forms": "Clear jump → Effacer « Aller à » (the badge's own label; no French noun for a jump reads naturally)",
     "sources": "macOS; catalog"
@@ -3589,7 +3590,8 @@
     "confidence": "high",
     "decision": "Menus natifs",
     "forms": "tag colors Rouge, Orange, Jaune, Vert, Bleu, Violet, Gris; row label Tags; Ajouter « {color} » / Retirer « {color} »",
-    "sources": "macOS Finder fr (Attribuer les tags …, Aucun tag, TG_COLOR_*)"
+    "sources": "macOS Finder fr (Attribuer les tags …, Aucun tag, TG_COLOR_*)",
+    "note": "Tentative (2026-12-24, settled from the catalog, the reference pile was absent): filter by tag → Filtrer par tag, singular like Filtrer par type; same words in menu.view.filterByTag, commands.paneFilterByTag.label, and fileExplorer.tagFilter.title. Any of N tags → Au moins un tag sur N (L’un des N reads as exactly one)."
   },
   "tail": {
     "accept": ["suivre"],

@@ -106,3 +106,6 @@ wording into `terms.json` (and `decisions.md` when the reason is worth keeping).
 - **Several files on Enter** (`fileExplorer.openSelection.reason.*`): each reason heads one or many names, hence the
   neutral `Lo que se ha movido…`, `lo que no es un archivo normal…`, and `la apertura aún es posible`. No pile lookup.
   Confirm they read naturally in a small toast.
+- **Filter by tag** (`fileExplorer.tagFilter.*`): tentative, settled from the catalog with the reference pile absent.
+  `Desmarcar etiquetas` for "Clear tags" (`Borrar` or `Quitar` would read as taking the tags off the files), and
+  `Alguna de 3 etiquetas` for "Any of 3 tags" (at least one), want a native read.

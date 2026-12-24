@@ -368,7 +368,7 @@ const EXPECTED_DESCRIPTIONS: Record<string, string | undefined> = {
   'downloads.goToLatest': 'Opens ~/Downloads and selects the most recent file.',
   'pane.clone': 'Opens this pane’s folder in the other pane too.',
   'pane.quickFilter': 'Opens the badge with what you’ve typed so far. Press again to switch between Filter and Jump',
-  'pane.filterByTag': 'Show only the files that have the Finder tags you pick',
+  'pane.filterByTag': 'Show only the files that have any of the Finder tags you pick',
   'pane.focusControls':
     'Moves keyboard focus to the focused pane’s tabs, location bar, and sort buttons. Arrow keys move between them, and Escape takes you back to the files.',
   'app.focusNotifications':

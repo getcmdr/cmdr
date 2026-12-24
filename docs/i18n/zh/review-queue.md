@@ -107,3 +107,5 @@ settled wording into `terms.json` (and `decisions.md` when the reason is worth k
 - **`文稿` for office documents** (`ai.cloudConsent.askCmdr.contentsRule`, `ai.cloudConsent.changed.documents.body`,
   `askCmdr.gate.consentChanged.body`): follows Apple's word, but many people say `文档` for a Word file; confirm
   `办公文稿` and `文稿` read clearly on Windows and Linux too.
+- **Tag filter popover** (`fileExplorer.tagFilter.clear`, `fileExplorer.tagFilter.anyOf`): confirm `取消选中标签` reads
+  as unticking the picks, not removing tags from files, and that `3 个标签中的任意一个` reads as "at least one".

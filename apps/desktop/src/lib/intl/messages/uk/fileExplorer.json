@@ -72,6 +72,10 @@
   "@fileExplorer.pane.filterMatches": {
     "sourceHash": "22e1cd2"
   },
+  "fileExplorer.pane.tagFilterMatches": "{count, plural, =0 {Тут ніщо не відповідає фільтру «{pattern}»} one {{countText} елемент відповідає фільтру «{pattern}»} few {{countText} елементи відповідають фільтру «{pattern}»} many {{countText} елементів відповідають фільтру «{pattern}»} other {{countText} елемента відповідають фільтру «{pattern}»}}",
+  "@fileExplorer.pane.tagFilterMatches": {
+    "sourceHash": "c58cc06"
+  },
   "fileExplorer.pane.filterCleared": "{count, plural, =0 {Фільтр очищено} one {Фільтр очищено, {countText} назва} few {Фільтр очищено, {countText} назви} many {Фільтр очищено, {countText} назв} other {Фільтр очищено, {countText} назви}}",
   "@fileExplorer.pane.filterCleared": {
     "sourceHash": "f63111f"
@@ -1348,6 +1352,14 @@
   "fileExplorer.list.empty": "Порожня папка",
   "@fileExplorer.list.empty": {
     "sourceHash": "ca1fd45"
+  },
+  "fileExplorer.list.noFilterMatch": "Тут ніщо не відповідає цьому фільтру",
+  "@fileExplorer.list.noFilterMatch": {
+    "sourceHash": "02f4a2e"
+  },
+  "fileExplorer.list.noFilterMatchHowTo": "Натисніть <key></key>, щоб знову побачити всі файли",
+  "@fileExplorer.list.noFilterMatchHowTo": {
+    "sourceHash": "0482caa"
   },
   "fileExplorer.list.hiddenItems": "{count, plural, =1 {У цій папці один прихований елемент.} one {У цій папці {countText} прихований елемент.} few {У цій папці {countText} приховані елементи.} many {У цій папці {countText} прихованих елементів.} other {У цій папці {countText} прихованого елемента.}}",
   "@fileExplorer.list.hiddenItems": {
@@ -2681,6 +2693,66 @@
   "fileExplorer.tags.skipped": "{count, plural, =1 {Теги одного елемента залишено без змін, бо Cmdr не вдалося прочитати теги, які на ньому вже є. Перевірте, чи можна його відкрити, або додайте тег у Finder.} one {Теги на {countText} елементі залишено без змін, бо Cmdr не вдалося прочитати теги, які на них уже є. Перевірте, чи можна їх відкрити, або додайте теги у Finder.} few {Теги на {countText} елементах залишено без змін, бо Cmdr не вдалося прочитати теги, які на них уже є. Перевірте, чи можна їх відкрити, або додайте теги у Finder.} many {Теги на {countText} елементах залишено без змін, бо Cmdr не вдалося прочитати теги, які на них уже є. Перевірте, чи можна їх відкрити, або додайте теги у Finder.} other {Теги на {countText} елемента залишено без змін, бо Cmdr не вдалося прочитати теги, які на них уже є. Перевірте, чи можна їх відкрити, або додайте теги у Finder.}}",
   "@fileExplorer.tags.skipped": {
     "sourceHash": "31363ee"
+  },
+  "fileExplorer.tagFilter.title": "Фільтрувати за тегами",
+  "@fileExplorer.tagFilter.title": {
+    "sourceHash": "b927447"
+  },
+  "fileExplorer.tagFilter.anyOf": "{count, plural, one {Будь-який із {countText} тегу} few {Будь-який із {countText} тегів} many {Будь-який із {countText} тегів} other {Будь-який із {countText} тегу}}",
+  "@fileExplorer.tagFilter.anyOf": {
+    "sourceHash": "873eacd"
+  },
+  "fileExplorer.tagFilter.find": "Знайти тег",
+  "@fileExplorer.tagFilter.find": {
+    "sourceHash": "e153276"
+  },
+  "fileExplorer.tagFilter.listLabel": "Теги",
+  "@fileExplorer.tagFilter.listLabel": {
+    "sourceHash": "1331275"
+  },
+  "fileExplorer.tagFilter.reading": "Читання тегів…",
+  "@fileExplorer.tagFilter.reading": {
+    "sourceHash": "c4a8191"
+  },
+  "fileExplorer.tagFilter.noMatch": "Немає відповідних тегів",
+  "@fileExplorer.tagFilter.noMatch": {
+    "sourceHash": "bdca923"
+  },
+  "fileExplorer.tagFilter.none": "У цій папці ще немає тегів. Натисніть <key></key>, щоб додати тег до файлу під курсором.",
+  "@fileExplorer.tagFilter.none": {
+    "sourceHash": "fd474ea"
+  },
+  "fileExplorer.tagFilter.noneNoKey": "У цій папці ще немає тегів.",
+  "@fileExplorer.tagFilter.noneNoKey": {
+    "sourceHash": "892a58c"
+  },
+  "fileExplorer.tagFilter.hintPick": "Пробіл вибирає, Esc закриває",
+  "@fileExplorer.tagFilter.hintPick": {
+    "sourceHash": "10c0958"
+  },
+  "fileExplorer.tagFilter.hintFind": "Enter вибирає збіг",
+  "@fileExplorer.tagFilter.hintFind": {
+    "sourceHash": "caf83bc"
+  },
+  "fileExplorer.tagFilter.clear": "Скасувати вибір",
+  "@fileExplorer.tagFilter.clear": {
+    "sourceHash": "67cc86c"
+  },
+  "fileExplorer.tagFilter.hint.noNames": "Немає відповідних назв. Введіть <tag>tag:</tag>, щоб фільтрувати за тегами",
+  "@fileExplorer.tagFilter.hint.noNames": {
+    "sourceHash": "da2bcd1"
+  },
+  "fileExplorer.tagFilter.hint.noTagsHere": "У цій папці немає тегів",
+  "@fileExplorer.tagFilter.hint.noTagsHere": {
+    "sourceHash": "b42030b"
+  },
+  "fileExplorer.tagFilter.hint.typeTag": "Введіть тег, наприклад {example}",
+  "@fileExplorer.tagFilter.hint.typeTag": {
+    "sourceHash": "3f7b633"
+  },
+  "fileExplorer.tagFilter.hint.unknownTag": "У цій папці немає тегу «{name}»",
+  "@fileExplorer.tagFilter.hint.unknownTag": {
+    "sourceHash": "ea87fc8"
   },
   "fileExplorer.tagEditor.title": "Теги",
   "@fileExplorer.tagEditor.title": {

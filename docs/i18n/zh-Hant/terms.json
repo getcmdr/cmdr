@@ -664,7 +664,10 @@
     "chosen": "清除",
     "confidence": "high",
     "forms": "Clear search → 清除搜尋; Clear index → 清除索引; Clear filter → 清除篩選",
-    "sources": "macOS live zh_TW (Clear → 清除 101×); catalog (settings.sidebar.clearSearch, settings.fileSystemWatching.clearIndex, shortcuts.section.pressEscToClear)"
+    "sources": "macOS live zh_TW (Clear → 清除 101×); catalog (settings.sidebar.clearSearch, settings.fileSystemWatching.clearIndex, shortcuts.section.pressEscToClear)",
+    "exceptions": {
+      "fileExplorer.tagFilter.clear": "Unchecks the picked tags, never takes one off a file: 清除標籤 reads as removing the tags, so 取消選取標籤 (tentative, the reference pile was absent)."
+    }
   },
   "click": {
     "accept": ["按", "點擊"],
@@ -4096,7 +4099,8 @@
     "chosen": "標籤",
     "confidence": "high",
     "forms": "Finder colours (TW = HK): 紅色, 橙色, 黃色, 綠色, 藍色, 紫色, 灰色; No Color → 沒有顏色; tag row → 標籤, 加入「{color}」, 移除「{color}」",
-    "sources": "AP-TW = AP-HK Finder Tags (TG_COLOR_0–7, TG5, TG6)"
+    "sources": "AP-TW = AP-HK Finder Tags (TG_COLOR_0–7, TG5, TG6)",
+    "note": "Tentative (2026-12-24, settled from the catalog, the reference pile was absent): filter by tag → 依標籤篩選, on the frame of 依標籤排序 and 依類型篩選; same words in menu.view.filterByTag, commands.paneFilterByTag.label, and fileExplorer.tagFilter.title. Any of N tags → N 個標籤中的任一個."
   },
   "tap": {
     "avoid": [

@@ -616,6 +616,14 @@
   "@commands.paneQuickFilter.description": {
     "sourceHash": "e531430"
   },
+  "commands.paneFilterByTag.label": "Lọc theo thẻ…",
+  "@commands.paneFilterByTag.label": {
+    "sourceHash": "ce78a9f"
+  },
+  "commands.paneFilterByTag.description": "Chỉ hiển thị các tệp có ít nhất một trong các thẻ Finder bạn chọn",
+  "@commands.paneFilterByTag.description": {
+    "sourceHash": "982f0f7"
+  },
   "commands.fileMultiRename.label": "Đổi tên hàng loạt",
   "@commands.fileMultiRename.label": {
     "sourceHash": "5ceb1a2"

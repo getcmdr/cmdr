@@ -763,7 +763,10 @@
     "chosen": "Очистити",
     "accept": ["очист", "очищ"],
     "confidence": "high",
-    "sources": "macOS AppKit MenuCommands (Clear Menu → Очистити меню), live NotificationCenter (Clear → Очистити); MS (clear → очищати); DC (Clear → Очистити)"
+    "sources": "macOS AppKit MenuCommands (Clear Menu → Очистити меню), live NotificationCenter (Clear → Очистити); MS (clear → очищати); DC (Clear → Очистити)",
+    "exceptions": {
+      "fileExplorer.tagFilter.clear": "Unchecks the picked tags in the filter: «Скасувати вибір», like the deselect commands. «Очистити теги» would read as deleting the tags from the files. Tentative (2026-12-24, reference pile absent)."
+    }
   },
   "click": {
     "chosen": "клацнути",
@@ -1651,7 +1654,8 @@
     "chosen": "фільтр",
     "accept": ["фільтр"],
     "confidence": "high",
-    "sources": "macOS live CoreAudio (Filter → Фільтр), Feedback Assistant (Filters → Фільтри), Automator Filter Articles (Filter → Фільтрувати); MS (filter → фільтр); DC"
+    "sources": "macOS live CoreAudio (Filter → Фільтр), Feedback Assistant (Filters → Фільтри), Automator Filter Articles (Filter → Фільтрувати); MS (filter → фільтр); DC",
+    "note": "Tentative (2026-12-24, settled from the catalog, the reference pile was absent): an item matches a filter → «відповідає фільтру» (fileExplorer.pane.tagFilterMatches, fileExplorer.list.noFilterMatch), like queryUi.recent.emptyMessage; no X match → «Немає відповідних X»."
   },
   "find-replace": {
     "chosen": "Знайти",
@@ -4449,8 +4453,10 @@
       }
     ],
     "exceptions": {
-      "aboutThis.imageContents.nothing": "The image index's recognized labels, not Finder color tags: «позначки», as aboutThis.imageContents.tags and ai.cloudConsent.aboutThis.item.imageIndex say."
-    }
+      "aboutThis.imageContents.nothing": "The image index's recognized labels, not Finder color tags: «позначки», as aboutThis.imageContents.tags and ai.cloudConsent.aboutThis.item.imageIndex say.",
+      "fileExplorer.tagFilter.clear": "The button only unchecks the picked tags, so it's «Скасувати вибір», like the deselect commands; naming the tags would read as taking them off the files. Tentative (2026-12-24, reference pile absent)."
+    },
+    "note": "Tentative (2026-12-24, settled from the catalog, the reference pile was absent): filter by tag → «Фільтрувати за тегами», plural like commands.sortByTags.label «Сортувати за тегами»; same words in menu.view.filterByTag, commands.paneFilterByTag.label, and fileExplorer.tagFilter.title."
   },
   "tail": {
     "chosen": "стеження",

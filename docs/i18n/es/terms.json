@@ -576,7 +576,8 @@
     "confidence": "high",
     "sources": "macOS (Borrar búsquedas recientes)",
     "exceptions": {
-      "compare.entry.tooMany": "Clearing the file selection: borrar la selección reads as deleting the selected files, so vaciar la selección, as the catalog already says (commands.selectionSelectSameKind.description)."
+      "compare.entry.tooMany": "Clearing the file selection: borrar la selección reads as deleting the selected files, so vaciar la selección, as the catalog already says (commands.selectionSelectSameKind.description).",
+      "fileExplorer.tagFilter.clear": "Unchecks the picked tags in the filter: Borrar etiquetas (or Quitar) reads as taking the tags off the files, so Desmarcar etiquetas. Tentative: settled from the catalog's desmarcar, the reference pile was absent."
     }
   },
   "click": {
