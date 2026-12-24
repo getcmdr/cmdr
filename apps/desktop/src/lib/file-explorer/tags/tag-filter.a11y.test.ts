@@ -2,8 +2,10 @@
  * "Filter by tag…" on screen: a11y of each state, the keys end to end, and the host and slot that
  * open and close it. The rules are `tag-filter-model.test.ts`'s.
  */
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushSync, mount, tick, unmount } from 'svelte'
+import { runMenuClaim } from '#lib/commands/menu-claims.js'
+import { withCapabilities, withPlatform } from '#lib/platform/test-platform.js'
 import { expectNoA11yViolations } from '#lib/test-a11y.js'
 import { createTagFilterSlot, type TagFilterOpening } from '../pane/dialogs/tag-filter-slot.svelte'
 import type { PaneTagFilter } from '../pane/type-to-jump/pane-tag-filter.svelte'
@@ -25,11 +27,11 @@ function open(names: string[] | null, picked: string[] = []) {
   document.body.append(anchor)
   const filter = createReactiveTagFilter(names, picked)
   const onClose = vi.fn()
-  mounted.push(
-    mount(TagFilterPopover, { target: document.body, props: { anchor, filter, folderName: 'garden-shed', onClose } }),
-  )
+  const onEditTags = vi.fn()
+  const props = { anchor, filter, folderName: 'garden-shed', onClose, onEditTags }
+  mounted.push(mount(TagFilterPopover, { target: document.body, props }))
   flushSync()
-  return { filter, onClose }
+  return { filter, onClose, onEditTags }
 }
 
 const popover = () => document.querySelector('.ui-popover') as HTMLElement
@@ -37,11 +39,11 @@ const field = () => document.querySelector('input') as HTMLInputElement
 const options = () => [...document.querySelectorAll('[role="option"]')]
 const highlighted = () => document.querySelector('[aria-selected="true"] .name')?.textContent
 
-function press(key: string): void {
-  ;(document.activeElement ?? field()).dispatchEvent(
-    new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }),
-  )
+function press(key: string, init: KeyboardEventInit = {}): KeyboardEvent {
+  const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init })
+  ;(document.activeElement ?? field()).dispatchEvent(event)
   flushSync()
+  return event
 }
 
 function type(text: string): void {
@@ -156,6 +158,41 @@ describe('the popover', () => {
   })
 })
 
+describe('⌃T in the popover', () => {
+  beforeEach(() => withPlatform('macos'))
+  beforeEach(() => withCapabilities('colorTags'))
+
+  it('opens the tag editor where no file has a tag, from the key and from the menu', async () => {
+    const { onEditTags } = open([])
+    await tick()
+    await tick()
+    expect(press('t', { ctrlKey: true }).defaultPrevented).toBe(true)
+    expect(onEditTags).toHaveBeenCalledOnce()
+    expect(runMenuClaim('tags.edit')).toBe(true)
+    expect(onEditTags).toHaveBeenCalledTimes(2)
+  })
+
+  it.each([
+    ['still reads the tags', null],
+    ['lists some', ['Red']],
+  ])('leaves it alone while it %s', (_state, names) => {
+    const { filter, onEditTags } = open(names)
+    press('t', { ctrlKey: true })
+    expect(runMenuClaim('tags.edit')).toBe(false)
+    expect(onEditTags).not.toHaveBeenCalled()
+
+    filter.setNames([])
+    flushSync()
+    expect(runMenuClaim('tags.edit')).toBe(true)
+  })
+
+  it('gives the key back once the popover is gone', async () => {
+    open([])
+    for (const component of mounted.splice(0)) await unmount(component)
+    expect(runMenuClaim('tags.edit')).toBe(false)
+  })
+})
+
 describe('the slot, the opener, and the host', () => {
   function setup() {
     const onRefocus = vi.fn()
@@ -211,7 +248,9 @@ describe('the slot, the opener, and the host', () => {
     const { slot, filter, toggle } = setup()
     toggle()
     const onClose = vi.fn()
-    mounted.push(mount(TagFilterHost, { target: document.body, props: { opening: slot.opening, onClose } }))
+    mounted.push(
+      mount(TagFilterHost, { target: document.body, props: { opening: slot.opening, onClose, onEditTags: vi.fn() } }),
+    )
     flushSync()
     expect(onClose).not.toHaveBeenCalled()
     filter.setListing('listing-2')

@@ -35,21 +35,21 @@ export function typedName(tag: ListingTag): string {
 
 /**
  * The popover's rows: every tag on the folder's rows, `known`, plus a picked one the last file just
- * lost (`gone`), with no items, so it can still be unpicked. `filteringKeys` are the ones filtering.
+ * lost (`gone`), with no items, so it can still be unpicked. `pickedTagKeys` are the picked ones' keys.
  */
 export function tagFilterRows(
   known: readonly ListingTag[],
   gone: readonly ListingTag[],
-  filteringKeys: readonly string[],
+  pickedTagKeys: readonly string[],
 ): TagFilterRow[] {
   const here = new Set(known.map((tag) => tagKey(tag.name)))
   const lost = gone.filter((tag) => {
     const key = tagKey(tag.name)
-    return !here.has(key) && filteringKeys.includes(key)
+    return !here.has(key) && pickedTagKeys.includes(key)
   })
   return sortedTags([...known, ...lost.map((tag) => ({ ...tag, count: 0 }))]).map((tag) => {
     const key = tagKey(tag.name)
-    return { ...tag, key, isPicked: filteringKeys.includes(key) }
+    return { ...tag, key, isPicked: pickedTagKeys.includes(key) }
   })
 }
 

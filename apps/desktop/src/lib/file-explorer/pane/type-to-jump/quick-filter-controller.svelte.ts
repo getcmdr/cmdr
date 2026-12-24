@@ -100,6 +100,10 @@ export interface QuickFilterController {
   readonly pattern: string
   /** The keys (`tagKey`) of the tags the rows are filtered by now, ones no row has left out. */
   readonly filteringTagKeys: readonly string[]
+  /** The rows are the ones the pattern asks for: no change to it is on its way. */
+  readonly isSettled: boolean
+  /** A name or a tag narrows the rows now. A tag still being typed doesn't, nor a name nothing matched. */
+  readonly isNarrowing: boolean
   /** No name matched the pattern's last word, which may be `tag:` being typed, so it filters nothing. */
   readonly usedFallback: boolean
   /** Whether a quote is open after `tag:`, so Space types a space. */
@@ -130,9 +134,10 @@ function toBackend(indices: number[], hasParent: boolean): number[] {
 export function createQuickFilterController(deps: QuickFilterControllerDeps): QuickFilterController {
   let pattern = $state('')
   /** The pattern the backend's listing holds, per our last answered call. */
-  let applied = ''
+  let applied = $state('')
   /** What the last accepted answer said about it. */
   let filteringTagKeys = $state.raw<readonly string[]>([])
+  let isNarrowing = $state<boolean>(false)
   let fellBackOn = $state<string | null>(null)
   /** A pattern the popover wrote, to send as it is before anything typed since. */
   let picked: string | null = null
@@ -151,6 +156,8 @@ export function createQuickFilterController(deps: QuickFilterControllerDeps): Qu
     const unknown = result.unknownTags.map(tagKey)
     filteringTagKeys = asked.tags.map(tagKey).filter((key) => !unknown.includes(key))
     fellBackOn = result.usedFallback ? sent : null
+    const name = result.usedFallback ? asked.nameFallback : asked.name
+    isNarrowing = !!name || filteringTagKeys.length > 0
   }
 
   /** `undefined` when nothing came of it: the pane moved on, or Esc ended the wait for tags. */
@@ -291,6 +298,12 @@ export function createQuickFilterController(deps: QuickFilterControllerDeps): Qu
     get filteringTagKeys() {
       return filteringTagKeys
     },
+    get isSettled() {
+      return pattern === applied
+    },
+    get isNarrowing() {
+      return isNarrowing
+    },
     get usedFallback() {
       return fellBackOn !== null && fellBackOn === pattern
     },
@@ -327,6 +340,7 @@ export function createQuickFilterController(deps: QuickFilterControllerDeps): Qu
       picked = null
       filteringTagKeys = []
       fellBackOn = null
+      isNarrowing = false
     },
   }
 }

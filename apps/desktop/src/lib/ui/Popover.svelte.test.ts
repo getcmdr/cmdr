@@ -273,6 +273,45 @@ describe('Popover behavior', () => {
     })
   })
 
+  it('stays on its side of the anchor when its content shrinks and would fit on the other', async () => {
+    let resized: () => void = () => {}
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(onResize: () => void) {
+          resized = onResize
+        }
+        observe() {}
+        disconnect() {}
+      },
+    )
+    const anchor = makeAnchor()
+    const top = window.innerHeight - 100
+    vi.spyOn(anchor, 'getBoundingClientRect').mockReturnValue(new DOMRect(20, top, 80, 20))
+    let height = 200
+    const natural = vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockImplementation(() => height)
+    const component = mount(Popover, {
+      target: document.body,
+      props: { anchor, open: true, onClose: () => {}, children: emptyChildren },
+    })
+    const popover = () => document.querySelector('.ui-popover') as HTMLElement
+    await vi.waitFor(() => {
+      expect(popover().dataset.flipped).toBe('true')
+    })
+
+    // A search left one row, which would fit below too.
+    height = 30
+    resized()
+    await vi.waitFor(() => {
+      expect(popover().style.top).toBe(`${String(top - 2 - 30)}px`)
+    })
+    expect(popover().dataset.flipped).toBe('true')
+
+    void unmount(component)
+    natural.mockRestore()
+    vi.unstubAllGlobals()
+  })
+
   it('wears an opaque surface when asked, for content that must read cleanly over anything', async () => {
     const anchor = makeAnchor()
     const target = document.createElement('div')

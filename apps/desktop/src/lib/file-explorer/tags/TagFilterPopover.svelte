@@ -7,7 +7,8 @@
      * The picks are the pane's quick filter pattern (`../pane/type-to-jump/pane-tag-filter.svelte.ts`),
      * ❌ never state here. Keys while the field has focus: ↑ ↓ move and wrap, Space picks (with the
      * field empty), Return picks the match and empties the field, or closes with none, Esc closes
-     * (the `Popover` primitive's). The rules live in `tag-filter-model.ts`.
+     * (the `Popover` primitive's). The rules live in `tag-filter-model.ts`. With no tag in the folder
+     * there's no field, and the tag editor's key, which the text names, opens it in the popover's place.
      */
     import { tick, untrack, type Snippet } from 'svelte'
     import Popover from '#lib/ui/Popover.svelte'
@@ -16,7 +17,9 @@
     import Trans from '#lib/intl/Trans.svelte'
     import { tString } from '#lib/intl/messages.svelte.js'
     import { formatInteger } from '#lib/intl/number-format.js'
+    import { claimMenuCommand } from '#lib/commands/menu-claims.js'
     import { claimKey } from '#lib/shortcuts/claim-key.js'
+    import { eventMatchesCommand } from '#lib/shortcuts/index.js'
     import { commandHasShortcut } from '#lib/shortcuts/reactive-shortcuts.svelte.js'
     import type { PaneTagFilter } from '../pane/type-to-jump/pane-tag-filter.svelte'
     import { filterRows } from './tag-editor-model'
@@ -30,9 +33,11 @@
         /** The folder's name, for the header. */
         folderName: string
         onClose: () => void
+        /** The tag editor's key, pressed where no file has a tag: it takes the popover's place. */
+        onEditTags: () => void
     }
 
-    const { anchor, filter, folderName, onClose }: Props = $props()
+    const { anchor, filter, folderName, onClose, onEditTags }: Props = $props()
 
     const listboxId = `tag-filter-list-${Math.random().toString(36).slice(2)}`
     /** Between the badge and the popover, like the gap between the two badges. */
@@ -53,6 +58,29 @@
         const field = inputElement
         untrack(() => field?.focus())
     })
+
+    const hasNoTags = $derived(filter.rows?.length === 0)
+
+    // Every command waits while a popover is up, so the key the text names is claimed on both roads
+    // it can come by, the menu's and the keyboard's (`menu-claims.ts`).
+    $effect(() => {
+        if (!hasNoTags) return
+        const release = claimMenuCommand('tags.edit', () => {
+            onEditTags()
+            return true
+        })
+        document.addEventListener('keydown', onEditTagsKey, true)
+        return () => {
+            release()
+            document.removeEventListener('keydown', onEditTagsKey, true)
+        }
+    })
+
+    function onEditTagsKey(e: KeyboardEvent): void {
+        if (!eventMatchesCommand(e, 'tags.edit')) return
+        claimKey(e)
+        onEditTags()
+    }
 
     function optionId(index: number): string {
         return `${listboxId}-${String(index)}`
@@ -123,7 +151,7 @@
         </div>
         {#if filter.rows === null}
             <p class="note" role="status">{tString('fileExplorer.tagFilter.reading')}</p>
-        {:else if rows.length === 0}
+        {:else if hasNoTags}
             <p class="note">
                 {#if commandHasShortcut('tags.edit')}
                     <Trans key="fileExplorer.tagFilter.none" snippets={{ key: tagsKeyChip }} />

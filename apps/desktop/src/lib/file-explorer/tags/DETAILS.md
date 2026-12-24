@@ -53,6 +53,10 @@ the typed pattern: `../pane/DETAILS.md` § "Filtering by Finder tags".
 - **Keys**: ↑ ↓ move and wrap; Space with an empty field picks; Return with text picks the match and empties the field,
   with none it closes; Tab reaches "Clear tags", which keeps the name. Esc and a click outside close and keep the picks.
   With no field (tags unread, or none here) the popover itself holds focus, and hands it to the field once that shows.
+  With no tags here, the tag editor's key (⌃T) closes it and opens the editor, as its text says: commands wait while a
+  popover is up, so it claims the key on the keyboard and the menu road (`#lib/commands/menu-claims.ts`).
+- **A pick counts at once**: the rows show what the pattern asks for while the answer is on its way (`isSettled`), so a
+  quick second pick adds to the first.
 - **Focus goes back to the file list** on close, from the slot (`../pane/dialogs/tag-filter-slot.svelte.ts`): the anchor
   is the badge corner, which takes no focus.
 - **It closes with its folder**: `TagFilterHost` closes it once `isOpenOn` says the pane is on another listing (a

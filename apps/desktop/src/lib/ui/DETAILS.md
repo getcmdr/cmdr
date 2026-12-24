@@ -1312,7 +1312,8 @@ Props:
 - `alsoInside?: HTMLElement`: a mousedown in it isn't "outside" (the field a passive popover follows).
 - `align?: 'start' | 'end'` and `prefer?: 'below' | 'above'`: which edges line up, and the side to take when both fit.
   "Filter by tag…" hangs off a pane's bottom right corner, so it takes `end` and `above`. `gap?: number` overrides the 2
-  px.
+  px. When its content changes size, a popover is placed again on the side it's on while that fits, so a list getting
+  shorter as someone types never jumps across the anchor.
 - `surface?: 'glass' | 'solid'`: `solid` swaps the frosted glass for opaque `--color-bg-secondary`, for fields and
   numbers that must read cleanly over anything. Default `glass`.
 - `children: Snippet`: the floating content.

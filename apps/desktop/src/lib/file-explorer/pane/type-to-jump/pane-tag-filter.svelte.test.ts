@@ -139,6 +139,25 @@ describe('createPaneTagFilter', () => {
     expect(tagFilter.isFilteringByTag).toBe(false)
   })
 
+  it('counts a pick at once, so a quick second one adds to it and a repeat takes it back', async () => {
+    const { filter, tagFilter } = setup()
+    tagFilter.setPopoverOpen(true)
+    flushSync()
+    await settle()
+
+    // No answer came for the first pick yet.
+    tagFilter.toggle(row(tagFilter, 'Red'))
+    expect(row(tagFilter, 'Red').isPicked).toBe(true)
+    tagFilter.toggle(row(tagFilter, 'To do'))
+    expect(filter.pattern).toBe('tag:red,"To do" ')
+    tagFilter.toggle(row(tagFilter, 'Red'))
+    expect(filter.pattern).toBe('tag:"To do" ')
+
+    await settle()
+    expect(lastFilter().tags).toEqual(['To do'])
+    expect(row(tagFilter, 'Red').isPicked).toBe(false)
+  })
+
   it('keeps a picked tag in the list when its last file loses it', async () => {
     const { pane, filter, tagFilter } = setup()
     tagFilter.setPopoverOpen(true)
@@ -149,6 +168,28 @@ describe('createPaneTagFilter', () => {
     flushSync()
     await settle()
     expect(row(tagFilter, 'Red')).toMatchObject({ count: 0, isPicked: true, color: 6 })
+  })
+
+  it('starts filtering by a typed tag once a file gets it, and never sends it again for nothing', async () => {
+    const { pane, filter, tagFilter } = setup()
+    filter.replace('tag:teal')
+    await settle()
+    expect(tagFilter.isFilteringByTag).toBe(false)
+    expect(tagFilter.badge.hint).toEqual({ kind: 'unknownTag', name: 'teal' })
+    const sent = ipc.setListingNameFilter.mock.calls.length
+
+    here = [...here, { name: 'Teal', color: 0, count: 1 }]
+    pane.rows += 1
+    flushSync()
+    await settle()
+    expect(ipc.setListingNameFilter).toHaveBeenCalledTimes(sent + 1)
+    expect(lastFilter().tags).toEqual(['teal'])
+    expect(tagFilter.isFilteringByTag).toBe(true)
+
+    pane.rows += 1
+    flushSync()
+    await settle()
+    expect(ipc.setListingNameFilter).toHaveBeenCalledTimes(sent + 1)
   })
 
   it('forgets the tags once nothing needs them, and on another listing', async () => {
