@@ -236,9 +236,33 @@ async fn an_archive_of_only_rejected_names_extracts_nothing() {
     let mut bytes = build_zip(&[stored("xxxxxxxxxxx", "escapes")]);
     patch_equal_len(&mut bytes, b"xxxxxxxxxxx", b"../evil.txt");
     let zip = rig.zip("hostile.zip", &bytes);
-    let (_, token, _) = refused(extract(&rig, &rig.extract(&zip, "out")).await);
+    let answer = extract(&rig, &rig.extract(&zip, "out")).await;
+    let message = answer.as_ref().expect_err("a refusal").message.clone();
+    let (_, token, data) = refused(answer);
     assert_eq!(token, "emptyArchive");
+    assert_eq!(data["archiveEntriesRejected"], 1, "it isn't called empty: {data}");
+    assert!(message.ends_with(super::REJECTED_NOTE), "nor in words: {message}");
     assert!(!rig.started());
+}
+
+/// The answer's number is the pane's and the completion's (`ArchiveIndex::unlisted_files`): files, a
+/// folder with a refused name not among them, and its note names every way one is left out.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_rejected_count_is_the_files_the_window_counts() {
+    let rig = rig();
+    rig.dir("out");
+    let files = [
+        stored("a.txt", "a"),
+        stored("a.txt/below.txt", "beneath a file"),
+        stored("../up.txt", "up"),
+        cmdr_archive::test_fixtures::dir("../up/"),
+    ];
+    let zip = rig.zip("odd.zip", &build_zip(&files));
+    let mut params = rig.extract(&zip, "out");
+    params["dryRun"] = json!(true);
+    let answer = extract(&rig, &params).await.expect("a plan");
+    assert_eq!(answer["archiveEntriesRejected"], 2, "{answer}");
+    assert_eq!(answer["archiveEntriesRejectedNote"], super::REJECTED_NOTE);
 }
 
 // ============================================================================

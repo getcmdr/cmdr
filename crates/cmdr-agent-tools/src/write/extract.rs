@@ -49,6 +49,9 @@ use crate::path_fields::{WriteSourceText, WriteTargetText};
 use crate::place::LocationInput;
 use crate::tool::{Failure, Tool, WireRefusal};
 
+/// What a model hears about the files `archiveEntriesRejected` counts.
+const REJECTED_NOTE: &str = "archiveEntriesRejected counts files anywhere in the archive that no folder can take: named with .. or nested too deep, or in a place another entry already has. They stay in the archive and extract nowhere, so tell the user to keep it.";
+
 /// What one extract may hold. An agent past these asks the person to extract in Cmdr.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Limits {
@@ -126,8 +129,12 @@ pub(crate) enum ExtractOnly {
     Encrypted { path: String },
     /// The archive is damaged, in a format Cmdr can't read, or too large to open.
     ArchiveUnreadable { path: String },
-    /// Nothing sits there to extract (an empty archive, or one whose every name was rejected).
-    EmptyArchive { path: String },
+    /// Nothing sits there to extract: an empty archive or folder, or an archive holding only what the
+    /// reader left out, `archive_entries_rejected` files of it.
+    EmptyArchive {
+        path: String,
+        archive_entries_rejected: usize,
+    },
     /// More entries than one agent extract takes. `entries` is what was found (counting stops at
     /// the limit), `most` what an extract takes.
     TooManyEntries { path: String, entries: usize, most: usize },
@@ -168,9 +175,18 @@ impl WireRefusal for ExtractRefusal {
             Self::Extract(ExtractOnly::ArchiveUnreadable { path }) => format!(
                 "Cmdr couldn't read {path} as an archive (it may be damaged, in an unsupported format, or too large), so nothing happened."
             ),
-            Self::Extract(ExtractOnly::EmptyArchive { path }) => {
+            Self::Extract(ExtractOnly::EmptyArchive {
+                path,
+                archive_entries_rejected: 0,
+            }) => {
                 format!("There is nothing to extract in {path}, so nothing happened.")
             }
+            Self::Extract(ExtractOnly::EmptyArchive {
+                path,
+                archive_entries_rejected,
+            }) => format!(
+                "There is nothing Cmdr can extract in {path}, so nothing happened. But the archive isn't empty: {archive_entries_rejected} of its files can't be extracted. {REJECTED_NOTE}"
+            ),
             Self::Extract(ExtractOnly::TooManyEntries { path, most, .. }) => format!(
                 "{path}: it holds more entries than the limit of {most} for one agent extract, so nothing happened. Extract a folder inside it, call again with force: true, or tell the user to extract it in Cmdr."
             ),
@@ -209,7 +225,10 @@ impl WireRefusal for ExtractRefusal {
             Self::Extract(ExtractOnly::NotAFolder { path: path() }),
             Self::Extract(ExtractOnly::Encrypted { path: path() }),
             Self::Extract(ExtractOnly::ArchiveUnreadable { path: path() }),
-            Self::Extract(ExtractOnly::EmptyArchive { path: path() }),
+            Self::Extract(ExtractOnly::EmptyArchive {
+                path: path(),
+                archive_entries_rejected: 0,
+            }),
             Self::Extract(ExtractOnly::TooManyEntries {
                 path: path(),
                 entries: 0,
@@ -247,8 +266,8 @@ fn refuse<T>(only: ExtractOnly) -> Result<T, Failure<ExtractRefusal>> {
 
 /// What listing an archive found: the copy that extracts it, or a place that can't be placed.
 pub(super) enum Listed {
-    /// The extract as a copy of the entries, the terms it runs under, how many names the archive's
-    /// reader rejected, and how many top-level links stayed behind.
+    /// The extract as a copy of the entries, the terms it runs under, how many files the archive's
+    /// reader left out, and how many top-level links stayed behind.
     Ready {
         request: Box<TransferRequest>,
         terms: Terms,
@@ -359,7 +378,10 @@ pub(super) async fn list(
     // folder is the engine's to leave out), so it stays in the archive, counted.
     let (links, entries): (Vec<_>, Vec<_>) = listed.into_iter().partition(|entry| entry.is_symlink);
     if entries.is_empty() {
-        return refuse(ExtractOnly::EmptyArchive { path: shown });
+        return refuse(ExtractOnly::EmptyArchive {
+            path: shown,
+            archive_entries_rejected: index.unlisted_files(),
+        });
     }
     // Each entry that would land in protected ground where a folder meets an existing folder, named
     // exactly, so a person's yes covers those and never the whole place.
@@ -585,10 +607,7 @@ impl Tool for ExtractArchive {
             }
             if answer.rejected > 0 && (map.contains_key("started") || map.contains_key("wouldExtract")) {
                 map.insert("archiveEntriesRejected".into(), answer.rejected.into());
-                map.insert(
-                    "archiveEntriesRejectedNote".into(),
-                    "The archive holds entries named with .. or nested too deep for any folder; they stay in the archive and extract nowhere.".into(),
-                );
+                map.insert("archiveEntriesRejectedNote".into(), REJECTED_NOTE.into());
             }
         }
         shaped
