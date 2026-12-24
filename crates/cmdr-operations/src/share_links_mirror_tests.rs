@@ -5,7 +5,7 @@
 use super::*;
 
 /// Every item of `picked` as the mount lists it, the link's contents among them.
-const REVIEWED: [&str; 8] = [
+pub(super) const REVIEWED: [&str; 8] = [
     "picked",
     "picked/own.txt",
     "picked/sub",
@@ -19,7 +19,7 @@ const REVIEWED: [&str; 8] = [
 impl Rig {
     /// The mirror's steps: `items` of the share's folder `picked` go, and the disk's file of that
     /// name takes its place.
-    async fn file_for_picked(&self, items: &[&str]) -> Vec<SyncStep> {
+    pub(super) async fn file_for_picked(&self, items: &[&str]) -> Vec<SyncStep> {
         let newer = self.disk.join("picked");
         std::fs::write(&newer, b"a file now").expect("write");
         let volume = Self::volume(&self.share, Reached::Mounted, &self.questions);
@@ -48,7 +48,7 @@ impl Rig {
         steps
     }
 
-    async fn mirror(&self, steps: Vec<SyncStep>, accept: bool) -> Arc<CollectorEventSink> {
+    pub(super) async fn mirror(&self, steps: Vec<SyncStep>, accept: bool) -> Arc<CollectorEventSink> {
         let run = SyncRun {
             left_volume_id: "root".to_string(),
             left_root: app_path_of(&self.disk),

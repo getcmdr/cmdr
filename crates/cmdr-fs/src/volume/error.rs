@@ -326,8 +326,9 @@ pub enum VolumeError {
     /// what it leads to, so nothing was done to either. Carries the link's path.
     ///
     /// ❌ Never [`PermissionDenied`](Self::PermissionDenied), which sends the person after rights
-    /// that wouldn't change it: only the server itself can change such a link. Raised by a delete and a
-    /// rename on SMB (`cmdr-smb` `link_sense.rs`).
+    /// that wouldn't change it: only the server itself can change such a link. Raised by a delete, a
+    /// rename, and an xattr write on SMB (`cmdr-smb` `link_sense.rs`) and on a local path of a
+    /// mounted share (`dir_read::hidden_loops::refuse_acting_through`).
     LinkActsOnTarget(String),
     /// The destination can't promise that something new leaves what already holds
     /// its name alone, so nothing was put there. Carries the path that was asked for.
@@ -621,6 +622,7 @@ impl VolumeError {
             // Windows' sharing and lock violations: another app holds the file open, the
             // fact an SMB share's sharing violation states. ❌ Never `EBUSY` (`Busy`): that's
             // a busy mount or device, which no app closing fixes.
+            _ if crate::link_refusal::is_acts_on_target(err) => Self::LinkActsOnTarget(located()),
             _ if OsErrorClass::of_io(err) == Some(OsErrorClass::InUseByAnotherApp) => Self::FileInUse(located()),
             _ => Self::from_io_without_path(err),
         }

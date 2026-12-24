@@ -218,8 +218,9 @@ impl Volume for SmbVolume {
     fn undecided_folder<'a>(
         &'a self,
         picked: &'a [AppPathBuf],
+        go: cmdr_fs::volume::FoldersGo,
     ) -> Pin<Box<dyn Future<Output = Result<Option<cmdr_fs::volume::FolderTwins>, VolumeError>> + Send + 'a>> {
-        self.guarded(self.undecided_folder_impl(picked))
+        self.guarded(self.undecided_folder_impl(picked, go))
     }
 
     fn reached_node<'a>(

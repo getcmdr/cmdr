@@ -20,7 +20,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic as _};
-use cmdr_fs::volume::{EntryKind, Volume, VolumeError};
+use cmdr_fs::volume::{EntryKind, FoldersGo, Volume, VolumeError};
 
 use crate::held_volumes::is_switched_off;
 use crate::host::EngineHost;
@@ -64,6 +64,30 @@ pub(crate) async fn way_into(
     paths: &[AppPathBuf],
     accepted: bool,
 ) -> Result<WayIn, WriteOperationError> {
+    way_among(host, volume_id, paths, accepted, FoldersGo::Whole).await
+}
+
+/// [`way_into`] for folders an operation takes only some items from, by path (a synchronize).
+///
+/// # Errors
+///
+/// As [`way_into`].
+pub(crate) async fn way_into_parts_of(
+    host: &EngineHost,
+    volume_id: &str,
+    paths: &[AppPathBuf],
+    accepted: bool,
+) -> Result<WayIn, WriteOperationError> {
+    way_among(host, volume_id, paths, accepted, FoldersGo::InPart).await
+}
+
+async fn way_among(
+    host: &EngineHost,
+    volume_id: &str,
+    paths: &[AppPathBuf],
+    accepted: bool,
+    go: FoldersGo,
+) -> Result<WayIn, WriteOperationError> {
     let volumes = host.volumes();
     let Some(OnShare {
         share,
@@ -89,7 +113,7 @@ pub(crate) async fn way_into(
             Err(why) => Some((folder, why, None)),
             Ok(()) => match volumes.get(&share).filter(|_| by_its_name) {
                 Some(direct) if !direct.backend_kind().listings_mark_links() => {
-                    match tells(host, &share, &direct, paths).await {
+                    match tells(host, &share, &direct, paths, go).await {
                         Ok(()) => {
                             return Ok(WayIn::Direct {
                                 volume_id: share,
@@ -109,7 +133,7 @@ pub(crate) async fn way_into(
             },
         }
     } else {
-        match tells(host, &share, &volume, paths).await {
+        match tells(host, &share, &volume, paths, go).await {
             Ok(()) => None,
             Err(told) => {
                 let folder = match told.folder_among(paths) {
@@ -273,10 +297,16 @@ impl From<LinkDoubt> for Untold {
 
 /// Whether the server behind `share`'s direct connection says which of `paths` are links, and
 /// which of the folders in them.
-async fn tells(host: &EngineHost, share: &str, volume: &Arc<dyn Volume>, paths: &[AppPathBuf]) -> Result<(), Untold> {
+async fn tells(
+    host: &EngineHost,
+    share: &str,
+    volume: &Arc<dyn Volume>,
+    paths: &[AppPathBuf],
+    go: FoldersGo,
+) -> Result<(), Untold> {
     let asked = async {
         Ok(match volume.tells_links_apart().await? {
-            true => volume.undecided_folder(paths).await?.map(|twins| Untold {
+            true => volume.undecided_folder(paths, go).await?.map(|twins| Untold {
                 why: LinkDoubt::SameFolder,
                 picked: Some(twins.picked),
                 same_as: Some(twins.beside),
@@ -330,6 +360,33 @@ pub(crate) async fn refuse_links_given_away(
     }
 }
 
+/// Whether `volume` is a mount that gives `path` away as a link: for an item an operation reaches by
+/// itself, below what the person picked. One small read, and nothing where `volume` is no local folder.
+pub(crate) async fn is_given_away(runtime: &cmdr_fs::rt::Runtime, volume: &dyn Volume, path: &AppPath) -> bool {
+    let Some(at) = volume.local_path().and_then(|root| os_key_under(&root, path)) else {
+        return false;
+    };
+    let asked = runtime.spawn_blocking(move || cmdr_fs::dir_read::hidden_loops::gives_away_a_link(&at));
+    asked.await.unwrap_or(false)
+}
+
+/// `error` with the share and the way out in it, where it's about a link that the mount serving
+/// `volume` acts through: a direct connection may do better there. Any other error as it is.
+pub(crate) async fn name_the_way_out(
+    host: &EngineHost,
+    volume_id: &str,
+    volume: &dyn Volume,
+    error: WriteOperationError,
+) -> WriteOperationError {
+    let WriteOperationError::LinkActsOnTarget { path } = &error else {
+        return error;
+    };
+    match AppPathBuf::from_wire(path) {
+        Ok(link) if volume.local_path().is_some() => link_on_mount(host, volume_id, volume, &link).await,
+        _ => error,
+    }
+}
+
 /// [`refuse_links_given_away`] for what a running operation is about to act on.
 pub(crate) async fn refuse_picked_links(
     state: &Arc<WriteOperationState>,
@@ -361,6 +418,23 @@ pub(crate) fn refuse_links_given_away_on_disk<'p>(
         return Ok(());
     };
     Err(host.runtime().block_on(link_on_mount(host, local, &*volume, &app)))
+}
+
+/// [`name_the_way_out`] for a local operation, on the blocking thread it runs on.
+#[cfg(not(target_family = "wasm"))]
+pub(crate) fn name_the_way_out_on_disk(
+    state: &Arc<WriteOperationState>,
+    error: WriteOperationError,
+) -> WriteOperationError {
+    if !matches!(error, WriteOperationError::LinkActsOnTarget { .. }) {
+        return error;
+    }
+    let host = state.scope().host();
+    let local = cmdr_fs::volume::DEFAULT_VOLUME_ID;
+    match host.volumes().get(local) {
+        Some(volume) => host.runtime().block_on(name_the_way_out(host, local, &*volume, error)),
+        None => error,
+    }
 }
 
 /// The refusal for `link`, with what keeps its share off the direct connection. Connecting is tried

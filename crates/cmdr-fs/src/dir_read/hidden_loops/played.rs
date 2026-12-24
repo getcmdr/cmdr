@@ -134,6 +134,11 @@ pub(crate) fn gives_away_a_link(path: &Path) -> bool {
         && std::fs::symlink_metadata(path).is_ok_and(|m| m.file_type().is_symlink())
 }
 
+/// Whether `path` is on a played share that gives its links away.
+pub(crate) fn gives_links_away(path: &Path) -> bool {
+    mount_of(path).is_some_and(|mount| mount.gives_links_away)
+}
+
 /// Whether a listing or an `lstat` of the link at `path` shows what it points at instead, on a
 /// played share. For the readers that ask the OS themselves (`cmdr-local`'s listers), so a
 /// volume over a played share hides its links in every listing call it has.

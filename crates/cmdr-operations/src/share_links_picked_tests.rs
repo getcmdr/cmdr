@@ -17,7 +17,7 @@ impl Rig {
         volume.backend_kind() == BackendKind::Smb
     }
 
-    async fn rename_picked(&self, rel: &str, name: &str) -> Result<(), crate::MutationError> {
+    pub(super) async fn rename_picked(&self, rel: &str, name: &str) -> Result<(), crate::MutationError> {
         let to = crate::RenameTarget::edited_name(name);
         let from = app_path_of(&self.at(rel));
         self.engine

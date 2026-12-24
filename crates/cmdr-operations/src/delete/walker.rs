@@ -2,6 +2,7 @@
 //! The volume-aware twin is `volume_walker.rs`.
 
 use cmdr_fs::disk as fs;
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -22,6 +23,30 @@ use super::volume_loops::link_leads_back;
 // ============================================================================
 // Delete implementation
 // ============================================================================
+
+/// Refuses `leaf` where a folder on its way, up to the picked item, is a link that its mount gives
+/// away: the walk went through it, and `leaf` is a file of the folder it leads to. `sure` holds the
+/// folders asked about already, so each costs one `statfs`, and one small read on such a mount.
+fn refuse_below_a_given_link(
+    sources: &[PathBuf],
+    sure: &mut HashSet<PathBuf>,
+    leaf: &Path,
+) -> Result<(), WriteOperationError> {
+    let mut at = leaf;
+    while let Some(folder) = at.parent().filter(|_| !sources.iter().any(|source| source == at)) {
+        if sure.contains(folder) {
+            break;
+        }
+        if cmdr_fs::dir_read::hidden_loops::gives_away_a_link(folder) {
+            return Err(WriteOperationError::LinkActsOnTarget {
+                path: crate::wire_paths::engine_text(folder),
+            });
+        }
+        sure.insert(folder.to_path_buf());
+        at = folder;
+    }
+    Ok(())
+}
 
 /// Removes one leaf of a local delete (a file, or a link as itself) and journals it. An item
 /// already gone counts as done; a refusal is the delete's error.
@@ -180,6 +205,7 @@ pub(crate) fn delete_files_with_progress_inner(
 
     let mut tracker = SourceItemTracker::new(&scan_result.files);
 
+    let mut sure = HashSet::new();
     // Delete files
     for file_info in &scan_result.files {
         // The cooperative boundary, between files in the destructive phase.
@@ -203,7 +229,10 @@ pub(crate) fn delete_files_with_progress_inner(
         // `ScanResult::dedup_bytes`.
         let progress_bytes = file_info.progress_bytes;
 
-        if let Err(error) = remove_one_leaf(state, operation_id, &file_info.path, progress_bytes) {
+        let removed = refuse_below_a_given_link(sources, &mut sure, &file_info.path)
+            .and_then(|()| remove_one_leaf(state, operation_id, &file_info.path, progress_bytes));
+        if let Err(error) = removed {
+            let error = crate::share_links::name_the_way_out_on_disk(state, error);
             // The status cache is what the `write-error` reads for `progress_at_stop`, and
             // progress frames reach it only every `progress_interval`: without this, a
             // refusal inside the first frame said nothing was deleted while files were

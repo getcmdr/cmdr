@@ -8,6 +8,7 @@
 //! and the person's home folder. Each refuses the WHOLE run with the typed error
 //! the single-verb starts already use, so nothing half-starts.
 
+use std::collections::HashSet;
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
@@ -20,7 +21,7 @@ use cmdr_operation_log::types::Initiator;
 use super::super::event_sinks::OperationEventSink;
 use super::super::manager::{OperationDescriptor, OperationSummaryText};
 use super::super::routed_writes::first_routed;
-use super::super::share_links::{WayIn, way_into};
+use super::super::share_links::{WayIn, way_into_parts_of};
 use super::super::target_binding::ExpectedTargets;
 use super::super::transfer::volume::{PathRole, failed_path_text, share_one_namespace, unregistered_volume_error};
 use super::super::twin_names::shared_names;
@@ -29,10 +30,6 @@ use super::parts::Parts;
 use super::plan::{CopyBatch, CopyItem, DeleteItem, DeleteVia, Plan};
 use super::run::drive;
 use super::{SyncDeleteHow, SyncRun, SyncSide, SyncStarted, SyncStep, root_of, volume_id_of};
-
-/// How many of a side's folders its start asks about: the first one that's still a folder settles
-/// it, so this many leave room for some gone since the review.
-const FOLDERS_ASKED_ABOUT: usize = 32;
 
 impl crate::Operations {
     /// Starts a synchronize run: the reviewed `run`'s deletes, then its copies,
@@ -174,7 +171,10 @@ impl crate::Operations {
     /// connection where there can be one.
     async fn settle_hidden_links(&self, run: &mut SyncRun, side: SyncSide) -> Result<(), WriteOperationError> {
         let root = root_of(run, side).clone();
-        let mut folders = Vec::new();
+        // Every folder on the way to a delete, each once: a link among them leads it to a file that
+        // may be meant to stay, and one to the folder beside it only shows against that one.
+        let mut folders: Vec<AppPathBuf> = Vec::new();
+        let mut seen = HashSet::new();
         // A file a copy replaces can be a link as much as one a delete takes.
         let replaces = run.steps.iter().any(|step| match step {
             SyncStep::Copy { from, overwrite, .. } => *overwrite && *from != side,
@@ -188,19 +188,14 @@ impl crate::Operations {
                 continue;
             }
             let path = joined(&root, plain_rel_path(step.rel_path())?)?;
-            let folder = match (target, path.parent()) {
-                (super::TargetExpectation::Directory, _) => path,
-                (_, Some(parent)) if *parent != *root => parent.to_owned(),
-                _ => continue,
-            };
-            if !folders.contains(&folder) {
-                folders.push(folder);
-            }
-            if folders.len() == FOLDERS_ASKED_ABOUT {
-                break;
+            let own = matches!(target, super::TargetExpectation::Directory).then_some(&*path);
+            let mut at = own.or(path.parent());
+            while let Some(folder) = at.filter(|folder| **folder != *root && seen.insert((*folder).to_owned())) {
+                folders.push(folder.to_owned());
+                at = folder.parent();
             }
         }
-        let way = way_into(self.host(), volume_id_of(run, side), &folders, run.accept_hidden_links).await?;
+        let way = way_into_parts_of(self.host(), volume_id_of(run, side), &folders, run.accept_hidden_links).await?;
         match (way, side) {
             (WayIn::Direct { volume_id, .. }, SyncSide::Left) => run.left_volume_id = volume_id,
             (WayIn::Direct { volume_id, .. }, SyncSide::Right) => run.right_volume_id = volume_id,

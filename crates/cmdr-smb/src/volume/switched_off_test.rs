@@ -204,7 +204,9 @@ async fn a_question_about_links_answers_the_switch() {
 
     let after = share.tells_links_apart().await;
     assert!(is_switched_off(&after), "{after:?}");
-    let picked = share.undecided_folder(&[at("folder")]).await;
+    let picked = share
+        .undecided_folder(&[at("folder")], cmdr_fs::volume::FoldersGo::Whole)
+        .await;
     assert!(is_switched_off(&picked), "{picked:?}");
 }
 

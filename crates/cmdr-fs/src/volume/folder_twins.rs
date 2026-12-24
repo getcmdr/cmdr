@@ -9,3 +9,14 @@ pub struct FolderTwins {
     /// The other one's name, as the folder lists it. Nobody picked it.
     pub beside: String,
 }
+
+/// How much of the picked folders an operation takes, which decides whether two that are one folder
+/// may both go.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FoldersGo {
+    /// Everything in them. Picked under both names, the folder goes whichever is the link.
+    Whole,
+    /// Some items in them, by path, as a synchronize deletes. ❗ An item taken under one name is gone
+    /// under the other too, where it may have been meant to stay.
+    InPart,
+}

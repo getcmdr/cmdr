@@ -1493,11 +1493,12 @@ Where each operation asks (files under `src/`):
   (`FolderRemoval::for_a_merge`, `rename_merge.rs::direct_way_through`). A move ONTO a share asks nobody: its staged
   tree is its own.
 - **Overwrite of a folder**: `overwrite.rs` and `transfer/volume/displaced_destination.rs`, before the swap.
-- **Synchronize**: `synchronize/start.rs`, and each delete's own path again in `run_real_folders.rs`. A type replacement
-  asks about every folder of the old entry as it's looked at again, and about each one above an item right before that
-  item goes from the aside (`run_replacement.rs`): the listing the person reviewed had a link's contents in it, and the
-  removal is file by file. It goes over the connection the set-aside settled on (`DisplacedDestination::way_out`), also
-  where that came up after the run started on the mount.
+- **Synchronize**: `synchronize/start.rs`, about every folder on the way to a delete (`way_into_parts_of`), and each
+  delete's own path again in `run_real_folders.rs`. A type replacement asks about every folder of the old entry as it's
+  looked at again, and about each one above an item right before that item goes from the aside (`run_replacement.rs`):
+  the listing the person reviewed had a link's contents in it, and the removal is file by file. It goes over the
+  connection the set-aside settled on (`DisplacedDestination::way_out`), also where that came up after the run started
+  on the mount.
 - **The leftover sweep** asks nobody and dials nothing, so the record says it instead: an item moved to a name of Cmdr's
   own (an aside, a parked item) that may be a link its volume's listings hide is recorded so
   (`TrackedItem::hidden_link`, `hidden_links::may_be_a_hidden_link`), and waits while its share is only mounted. Put
@@ -1541,11 +1542,24 @@ Where each operation asks (files under `src/`):
   target, so there's no safe way to act on the link and the person's "go on" doesn't count. Asked only where the
   operation goes through the mount, about each picked item right before the first of them goes (delete, move, rename),
   and about each file or folder an Overwrite replaces, before a byte is written (`apply_resolution` and its volume
-  twin). One small read per item, one after the other. A synchronize leaves the item and carries on. ❗ No answer is ❌
-  never "no link": a share without named streams keeps it to itself, and there an item still goes as ever.
+  twin). One small read per item, one after the other. A synchronize leaves the item and carries on, and a mirror keeps
+  an old entry that is or holds one. An edit of a zip is refused as well: saved through the mount, the archive the link
+  leads to would hold nothing but an attribute. ❗ No answer is ❌ never "no link": a share without named streams keeps
+  it to itself, and there an item still goes as ever.
+- ❗ **And the call itself refuses** (`cmdr_fs::dir_read::hidden_loops::refuse_acting_through`, behind every rename,
+  removal, mode change, and tag write of `cmdr_fs::disk` and `cmdr-local`'s volume): one round trip lies between that
+  question and the act, where a big copy or a long delete lies between the first one and the act. It's also what covers
+  an undo, an original put back, the sweep, and a link below a folder the person went on with, so ❌ no new route has to
+  remember to ask. A lost connection there is the call's error, ❌ never "no link". A delete asks about each folder on
+  the way too (`delete/after_a_wait.rs`, `delete/walker.rs`), since below a link every item is a plain one.
+- **A link that only the server can change** (`LinkActsOnTarget`): the call's own refusal, and Samba 4.20 and 4.21's
+  over the direct connection. ❌ Never `PermissionDenied`, which sends the person after rights that change nothing. It's
+  met at the item, so a delete of the folder around it has removed others by then. Where the mount refused,
+  `share_links::name_the_way_out` turns a delete's into `LinkOnMount`, since connecting may do better.
 
-- **Change attributes and renaming a tag** still go through a hidden link on a share without a direct connection
-  (`src/attributes/DETAILS.md`): nothing is removed, and History takes it back.
+- **Change attributes** still goes through a hidden link on a share without a direct connection
+  (`src/attributes/DETAILS.md`): nothing is removed, and History takes it back. A tag does only where its value lands
+  beside the target's content, ❌ never in place of it (`crates/cmdr-smb/DETAILS.md` § "Which servers name a link").
 - **A link that leads back up its own path** has a refusal of its own, `LinkLeadsBack`, with the folder it leads to:
   through the mount nothing can remove it. `SymlinkLoop` stays for a tree too deep to walk.
 - **What nobody closes**: a server too old to say, once the person goes on; a link to a folder beside it that the share
@@ -1556,9 +1570,9 @@ Where each operation asks (files under `src/`):
 Cells: `share_links_tests.rs` (every row, over a played share with and without its connection) and
 `share_links_go_on_tests.rs` (after the person's answer, and the other ways onto a share), `share_links_mirror_tests.rs`
 (a replaced folder), `share_links_put_back_tests.rs` (the sweep), `share_links_picked_tests.rs` (a picked file or link),
-`share_links_given_away_tests.rs` (one the mount gives away), `share_links_mount_tests.rs` (real mounts, by hand),
-`src/transfer/move_op/move_hidden_link_tests.rs` (the copy-then-remove move, which needs two disks to be reached from a
-start).
+`share_links_given_away_tests.rs` (one the mount gives away), `share_links_at_the_door_tests.rs` (the call's own
+refusal), `share_links_mount_tests.rs` (real mounts, by hand), `src/transfer/move_op/move_hidden_link_tests.rs` (the
+copy-then-remove move, which needs two disks to be reached from a start).
 
 ## Look-alike names
 

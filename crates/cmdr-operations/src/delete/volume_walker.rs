@@ -559,7 +559,9 @@ pub(super) async fn delete_volume_files_with_progress_probed(
         }
 
         for entry in batch {
-            folders.still_lead_to(&*volume, sources, &entry.path).await?;
+            folders
+                .still_lead_to(&state.scope().host().runtime(), &*volume, sources, &entry.path)
+                .await?;
         }
 
         // A lock the OS would delete through (Windows' read-only file) stops the delete

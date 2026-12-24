@@ -26,6 +26,9 @@ use super::types::{PermissionSide, ReadOnlySide, WriteOperationError};
 /// (the wording localizes; the substrings don't match) and was the exact
 /// shape AGENTS.md bans.
 pub(super) fn classify_io_error(e: &std::io::Error, path: String) -> WriteOperationError {
+    if cmdr_fs::link_refusal::is_acts_on_target(e) {
+        return WriteOperationError::LinkActsOnTarget { path };
+    }
     // A few Windows codes mean the link dropped on a share and the drive leaving elsewhere
     // (`ERROR_DEV_NOT_EXIST`), so the class reads where the call failed.
     let class = OsErrorClass::of_io_at(e, &path);

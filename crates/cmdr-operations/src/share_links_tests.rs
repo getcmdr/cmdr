@@ -18,7 +18,7 @@ use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::testing::{
     FolderIds, HiddenLinks, TestDir, hide_links_under, skip_without_symlinks, symlink, wait_until_async,
 };
-use cmdr_fs::volume::{BackendKind, EntryKind, FolderTwins, ListingProgress, Volume, VolumeError};
+use cmdr_fs::volume::{BackendKind, EntryKind, FolderTwins, FoldersGo, ListingProgress, Volume, VolumeError};
 use cmdr_operation_log::types::{Initiator, OperationId, SkipReason};
 use tokio_util::sync::CancellationToken;
 
@@ -63,6 +63,17 @@ struct PlayedShare {
 type Hook = Box<dyn FnOnce() + Send>;
 
 impl PlayedShare {
+    /// What `cmdr-local`'s volume asks of the mount right before it removes or renames
+    /// (`refuse_acting_through`). A played share takes a link's target by itself, so it asks here.
+    fn asked_at_the_door(&self, paths: &[&AppPath]) -> Result<(), VolumeError> {
+        for path in paths.iter().filter(|_| self.reached == Reached::Mounted) {
+            let at = path.to_native().expect("a path");
+            cmdr_fs::dir_read::hidden_loops::refuse_acting_through(&at)
+                .map_err(|e| VolumeError::from_io_at(&e, &at))?;
+        }
+        Ok(())
+    }
+
     /// The server's own word on `path`, which only a direct connection to a current one gives. Read
     /// off the disk: `hide_links_under` hides it from every volume over the folder.
     fn names_a_link(&self, path: &AppPath) -> bool {
@@ -148,7 +159,12 @@ crate::forward_volume_methods!(impl Volume for PlayedShare, inner => every_other
 
     fn delete<'a>(&'a self, path: &'a AppPath) -> Answer<'a, Result<(), VolumeError>> {
         Box::pin(async move {
+            self.asked_at_the_door(&[path])?;
             match self.acts_through(path) {
+                // Over the connection the link goes as itself.
+                None if self.names_a_link(path) => {
+                    std::fs::remove_file(path.to_native().expect("a path")).expect("the server removes the link");
+                }
                 Some(target) => std::fs::remove_file(target).expect("the mount takes a link's target"),
                 None => self.inner.delete(path).await?,
             }
@@ -172,7 +188,16 @@ crate::forward_volume_methods!(impl Volume for PlayedShare, inner => every_other
                 std::fs::rename(from.to_native().expect("a path"), target).expect("the swap");
                 return Ok(());
             }
+            match force {
+                true => self.asked_at_the_door(&[from, to])?,
+                false => self.asked_at_the_door(&[from])?,
+            }
             match self.acts_through(from) {
+                None if self.names_a_link(from) => {
+                    std::fs::rename(from.to_native().expect("a path"), to.to_native().expect("a path"))
+                        .expect("the server renames the link");
+                    Ok(())
+                }
                 Some(target) => {
                     std::fs::rename(target, to.to_native().expect("a path")).expect("the mount moves a link's target");
                     Ok(())
@@ -190,10 +215,24 @@ crate::forward_volume_methods!(impl Volume for PlayedShare, inner => every_other
         self.delete(path)
     }
 
-    fn undecided_folder<'a>(&'a self, picked: &'a [AppPathBuf]) -> Answer<'a, Result<Option<FolderTwins>, VolumeError>> {
-        let picked = picked.iter().position(|path| path.wire().ends_with("/undecided"));
-        let beside = "undecided link".to_string();
-        Box::pin(async move { Ok(picked.map(|picked| FolderTwins { picked, beside })) })
+    /// `undecided` and `undecided link` beside it are one folder.
+    fn undecided_folder<'a>(
+        &'a self,
+        picked: &'a [AppPathBuf],
+        go: FoldersGo,
+    ) -> Answer<'a, Result<Option<FolderTwins>, VolumeError>> {
+        let place_of = |name: &str| picked.iter().position(|path| path.wire().ends_with(name));
+        let (real, link) = (place_of("/undecided"), place_of("/undecided link"));
+        let settled = go == FoldersGo::Whole && real.is_some() && link.is_some();
+        let twins = match real {
+            Some(picked) => Some((picked, "undecided link")),
+            None => link.map(|picked| (picked, "undecided")),
+        };
+        let found = twins.filter(|_| !settled).map(|(picked, beside)| FolderTwins {
+            picked,
+            beside: beside.to_string(),
+        });
+        Box::pin(async move { Ok(found) })
     }
 
     fn tells_links_apart<'a>(&'a self) -> Answer<'a, Result<bool, VolumeError>> {
@@ -563,23 +602,33 @@ async fn overwriting_a_folder_from_the_same_share_leaves_the_links_target() {
 impl Rig {
     /// Removes `rel`, a file, from the share as a reviewed synchronize does.
     async fn sync_away(&self, rel: &str, accept: bool) -> (Arc<CollectorEventSink>, Result<(), WriteOperationError>) {
+        self.sync_all_away(&[rel.to_string()], accept).await
+    }
+
+    async fn sync_all_away(
+        &self,
+        rels: &[String],
+        accept: bool,
+    ) -> (Arc<CollectorEventSink>, Result<(), WriteOperationError>) {
         let volume = Self::volume(&self.share, Reached::Mounted, &self.questions);
-        let target = TargetExpectation::read(&*volume, &app_path_of(&self.at(rel)))
-            .await
-            .expect("readable");
+        let mut steps = Vec::new();
+        for rel in rels {
+            let target = TargetExpectation::read(&*volume, &app_path_of(&self.at(rel))).await;
+            steps.push(SyncStep::Delete {
+                side: SyncSide::Right,
+                rel_path: rel.clone(),
+                how: SyncDeleteHow::Permanent,
+                target: target.expect("readable"),
+                size_hint: None,
+                replacement: None,
+            });
+        }
         let run = SyncRun {
             left_volume_id: "root".to_string(),
             left_root: app_path_of(&self.disk),
             right_volume_id: SHARE.to_string(),
             right_root: app_path_of(&self.share),
-            steps: vec![SyncStep::Delete {
-                side: SyncSide::Right,
-                rel_path: rel.to_string(),
-                how: SyncDeleteHow::Permanent,
-                target,
-                size_hint: None,
-                replacement: None,
-            }],
+            steps,
             progress_interval_ms: 0,
             space_shortfall: crate::types::SpaceShortfall::Refuse,
             accept_hidden_links: accept,
@@ -989,3 +1038,6 @@ mod put_back;
 
 #[path = "share_links_given_away_tests.rs"]
 mod given_away;
+
+#[path = "share_links_at_the_door_tests.rs"]
+mod at_the_door;

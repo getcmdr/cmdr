@@ -409,7 +409,10 @@ impl Runner {
                 true => (Some(&*at), inside + 1),
                 false => (at.parent(), inside),
             };
-            let behind_a_link = self.real_folders.link_among(&*volume, unit.side, folder, folders);
+            let runtime = self.state.scope().host().runtime();
+            let behind_a_link = self
+                .real_folders
+                .link_among(&runtime, &*volume, unit.side, folder, folders);
             if let Some(why) = behind_a_link.await {
                 self.keep_old(item, why);
                 continue;

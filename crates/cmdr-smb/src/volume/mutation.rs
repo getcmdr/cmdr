@@ -225,6 +225,7 @@ impl SmbVolume {
             self.plain_rename(&smb_from, &smb_to).await?;
         }
 
+        self.inner.link_sense.forget_ids();
         self.notify_renamed(from, to).await;
         Ok(())
     }

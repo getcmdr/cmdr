@@ -6,10 +6,12 @@ use std::sync::Arc;
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
 use cmdr_fs::entry::FileEntry;
+use cmdr_fs::rt::Runtime;
 use cmdr_fs::volume::{EntryKind, Volume, VolumeError};
 use cmdr_operation_log::types::SkipReason;
 
 use super::super::super::super::delete::first_locked_path;
+use super::super::super::super::share_links::is_given_away;
 use super::super::super::super::target_binding::TargetExpectation;
 use super::super::super::super::transfer::volume::{PathRole, PathedVolumeError, failed_path_text};
 use super::super::super::super::transfer::volume_outage::through_outages;
@@ -47,6 +49,11 @@ impl Runner {
             Ok(root) => root,
             Err(_) => return Ok(differs(&unit.place, SkipReason::UnverifiablePrecondition)),
         };
+        let runtime = self.state.scope().host().runtime();
+        // Set aside through its mount, what the link leads to would go.
+        if is_given_away(&runtime, &*volume, &unit.place).await {
+            return Ok(differs(&unit.place, SkipReason::UnverifiablePrecondition));
+        }
         let is_directory = root == TargetExpectation::Directory;
         // A lookup of one of these may open the file beside it, so nothing here may go by its path.
         let mut unreached: HashSet<AppPathBuf> = (unit.deletes.iter())
@@ -64,7 +71,7 @@ impl Runner {
                 return Err(Ending::Cancelled);
             }
             let listed = through_outages(&self.state, &[&volume], || async {
-                let listed = list_a_real_folder(&*volume, &folder).await;
+                let listed = list_a_real_folder(&runtime, &*volume, &folder).await;
                 listed.map_err(|e| PathedVolumeError::new(PathRole::Destination, &folder, e))
             })
             .await;
@@ -84,6 +91,10 @@ impl Runner {
                 }
                 if found.contains_key(&path) || is_out_of_reach(&*volume, &path).await {
                     unreached.insert(path.clone());
+                }
+                // It would go with the rest of the entry, and through the mount what it leads to instead.
+                if live != TargetExpectation::Directory && is_given_away(&runtime, &*volume, &path).await {
+                    return Ok(differs(&path, SkipReason::UnverifiablePrecondition));
                 }
                 found.insert(path, live);
             }
@@ -145,7 +156,14 @@ impl Runner {
 
 /// What `folder` holds, or `None` when it's a link that `volume`'s listings call a folder
 /// (`crate::share_links`): asked right before the listing, which would go through it.
-async fn list_a_real_folder(volume: &dyn Volume, folder: &AppPath) -> Result<Option<Vec<FileEntry>>, VolumeError> {
+async fn list_a_real_folder(
+    runtime: &Runtime,
+    volume: &dyn Volume,
+    folder: &AppPath,
+) -> Result<Option<Vec<FileEntry>>, VolumeError> {
+    if is_given_away(runtime, volume, folder).await {
+        return Ok(None);
+    }
     if !volume.backend_kind().listings_mark_links() && volume.entry_kind(folder).await? != EntryKind::Directory {
         return Ok(None);
     }

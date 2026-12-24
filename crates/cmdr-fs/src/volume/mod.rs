@@ -444,6 +444,7 @@ pub trait Volume: Send + Sync {
     fn undecided_folder<'a>(
         &'a self,
         _picked: &'a [AppPathBuf],
+        _go: FoldersGo,
     ) -> Pin<Box<dyn Future<Output = Result<Option<FolderTwins>, VolumeError>> + Send + 'a>> {
         Box::pin(async { Ok(None) })
     }
@@ -3029,7 +3030,7 @@ pub use connection_cell::{CellState, ConnectionCell};
 pub use connection_reporter::{ConnectionReporter, ReportedState};
 pub use entry_kind::EntryKind;
 pub use error::{ErrnoField, LinkSignIn, VolumeError};
-pub use folder_twins::FolderTwins;
+pub use folder_twins::{FolderTwins, FoldersGo};
 pub use ids::*;
 pub use presence::Presence;
 pub use server_side::{RenameWork, ServerCopyProgress, SubtreeTally};
