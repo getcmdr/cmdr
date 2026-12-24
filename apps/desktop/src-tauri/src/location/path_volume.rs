@@ -162,7 +162,7 @@ pub(crate) async fn resolve_path_to_volume(path: String, fs_timeout: Duration) -
         let archive_file = crate::wire_path::read_on_volume(&path)
             .ok()
             .and_then(|app_path| confirmer.confirm_on_disk(&app_path))
-            .and_then(|(zip_path, _inner, _format)| zip_path.to_native().ok());
+            .and_then(|(zip_path, _inner, _format)| crate::app_text::native(&zip_path.to_text()));
         match archive_file {
             Some(zip_path) => crate::volumes::resolve_path_volume_fast(&zip_path.to_string_lossy()),
             None => crate::volumes::resolve_path_volume_fast(&path),

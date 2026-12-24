@@ -14,7 +14,6 @@
     "apps/desktop/src-tauri/src/commands/native_paths.rs": 1,
     "apps/desktop/src-tauri/src/commands/security_log.rs": 1,
     "apps/desktop/src-tauri/src/commands/settings.rs": 1,
-    "apps/desktop/src-tauri/src/commands/volumes.rs": 1,
     "apps/desktop/src-tauri/src/drop_in/folders.rs": 1,
     "apps/desktop/src-tauri/src/file_system/git/arming.rs": 1,
     "apps/desktop/src-tauri/src/file_system/git/overlay.rs": 1,
