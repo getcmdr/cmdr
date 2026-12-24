@@ -87,6 +87,7 @@ mod fkey_mode;
 mod font_metrics;
 mod go_to_path;
 mod grants;
+mod host_wiring;
 pub mod icons;
 mod index_host;
 mod install_id;
@@ -309,7 +310,7 @@ pub fn run() {
             // Everything a storage backend needs from this app, in one place.
             // Must run before any volume is constructed. Mirror of
             // `cmdr_fs::volume::host`, which declares the other side of each seam.
-            volume_host::install(app.handle());
+            host_wiring::volumes::install(app.handle());
 
             // The operation log, detached until `operation_log_host::start` opens it
             // below: anything that journals or rolls back reaches this one handle.
@@ -494,9 +495,8 @@ pub fn run() {
             // Initialize the volume manager with the root volume
             file_system::init_volume_manager();
 
-            // Stash the AppHandle so a share that stays on the slow kernel mount
-            // can say so. Session-state transitions need no handle here: they go
-            // through the volume host's event seam, wired in `volume_host`.
+            // Stash the AppHandle so a share that stays on the slow kernel mount can say so.
+            // Session-state transitions need none: they go through the volume host's event seam.
             network::os_mount_notice::set_app_handle(app.handle().clone());
 
             // The `network` volume: the Servers list and each server's share list. It lists
