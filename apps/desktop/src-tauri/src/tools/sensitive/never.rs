@@ -1,5 +1,5 @@
 //! The host's answer to a grant's "is this place never grantable?" (`cmdr_grants::NeverGrantable`),
-//! over the one definition, [`never_grantable`](super::never_grantable).
+//! over the one definition, [`super::never_grantable`].
 //!
 //! Everything it compares with is read once, when it's built: this host's data dir, its moved
 //! per-user dirs, and its home, each as spelled and with its links followed. So judging a place is
