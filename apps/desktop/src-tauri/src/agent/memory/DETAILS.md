@@ -37,17 +37,17 @@ a "No home found for:" line.
 Every other write here happens because a model chose to make it. `outcomes.md` is written MECHANICALLY, once per
 decided proposal, by `../outcomes.rs`, with no model call in the loop. That one difference sets its whole shape.
 
-**Decision: a fixed-size ring, rewritten whole, with a RESERVED slice of the folder cap.**
+**Decision: a fixed-size ring, rewritten whole, in a budget of its own.**
 **Why**: a `DirectoryFull` refusal on this path has nobody to relay it to. The tool refusals work because a model reads
 them and prunes; a mechanical writer has no turn to answer in, so the write must be one that cannot be refused. Two
 halves make that true:
 
 - The ring is bounded at `OUTCOMES_MAX_BYTES` (8 KB, § Why 8 KB), and a write replaces the whole file.
-  `used − replaced + new` therefore nets to roughly zero however many decisions land.
-- `MemoryStore::write` and `edit` price against `MEMORY_MODEL_MAX_BYTES`, and the folder cap is that PLUS the reserve.
-  Without the reserve, a model that filled its own notes would silence the channel that teaches it what the user wants:
-  silently, and worst for the person who uses the agent most. Added up rather than split, so a bigger ring can't be
-  refused in a folder whose notes were already near their limit.
+- `store.rs`'s `Budget` prices a write by the file it lands in: `outcomes.md` against the ring's cap alone, every other
+  `.md` against `MEMORY_MODEL_MAX_BYTES`. If notes counted against the ring, a full folder would silence the channel that
+  teaches the agent what the user wants: silently, and worst for the person who uses the agent most. If the ring counted
+  against the notes, each lesson would shrink what the agent may keep, and an agent near its cap would have even its
+  pruning refused. The tools can edit the ring, and hit the ring's cap there.
 
 **Decision: its own file rather than a section of the hub.**
 **Why**: the prompt slice takes the hub's HEAD, so a section appended to `AGENTS.md` would either be cut off first or
@@ -60,7 +60,7 @@ suggestions nobody has made yet. So the freshest lessons fill half the room what
 with a reason, then the older plain ones, each kind newest first. The fresh half is there because only a "no" can carry a
 reason: with reasons first alone, a person who explains a lot would push out every approval, and an agent that hears
 only "no" stops suggesting. A lesson with a reason carries `[why]` after its bullet, written from the typed decision
-(`LessonWeight`), so eviction never reads the sentence. The hub is cut the other way round, from its tail: its head is
+(`LessonWeight`), so eviction doesn't read the sentence. The hub is cut the other way round, from its tail: its head is
 the model's own summary of the person.
 
 ### Why 8 KB
@@ -71,9 +71,9 @@ table, 2026-12-24). "Reach" is how many decisions ago the oldest reason was give
 
 | Limit | Lessons | With a reason | Approvals | Reach | Same limit, oldest first only              | Tokens per call |
 | ----- | ------- | ------------- | --------- | ----- | ------------------------------------------ | --------------- |
-| 4 KB  | 16      | 10            | 4         | 37    | 18 lessons, 5 with a reason, reach 17      | 1,000–1,200     |
+| 4 KB  | 16      | 11            | 4         | 41    | 18 lessons, 5 with a reason, reach 17      | 1,000–1,100     |
 | 8 KB  | 33      | 20            | 10        | 77    | 37 lessons, 10 with a reason, reach 37     | 2,000–2,300     |
-| 16 KB | 68      | 41            | 20        | 161   | 76 lessons, 19 with a reason, reach 72     | 4,100–4,600     |
+| 16 KB | 67      | 40            | 20        | 157   | 76 lessons, 19 with a reason, reach 72     | 4,100–4,600     |
 
 Tokens are the file's size at 4 and at 3.5 characters a token, not a provider's count. No model was asked, so whether
 answers get BETTER with more lessons is unmeasured; the choice rests on what fits and what it costs:
@@ -92,6 +92,14 @@ There is no cap on the count: lines run from under 100 to over 500 bytes, so the
 
 What a try with a real model should compare: 4, 8, and 16 KB of the same history, on whether it proposes something an
 older reason rules out, whether it still proposes what was approved before, and how often it proposes at all.
+
+**What an odd file costs.** People open this folder, and older versions wrote this file, so `keep` meets more than its
+own lines:
+
+- A line too big for half the room (pasted in by hand, or a long reason in a small model's slice) is passed over, ❌
+  never where a step stops: it would take every older lesson with it, or leave the slice empty.
+- A reason without its `[why]` counts as one (`marked`): Cmdr 0.65 wrote reasons before the mark. That's the one place
+  the sentence is read, by `REASON_CLAUSE`, which nothing quoted on the line can spell.
 
 Non-entry lines (a heading, a note the model added with `memory_edit`) are dropped on the next rewrite: the file is the
 ring's, and keeping stray prose would grow it without bound. Everything else here applies unchanged: the jail, the
@@ -132,14 +140,15 @@ through the kind's own token, so the writer and the reader can't drift; a test r
 
 ## The two caps
 
-**`MEMORY_DIR_MAX_BYTES` = 68 KB, across every `.md` under the root.** A disk guard. `used_bytes()` walks the folder and
-counts `.md` files only, so a stale temp or something the user dropped in can't jam the agent out of its own memory. A
-write is priced as `used − replaced + new`, so rewriting the hub reclaims what the old copy held; without that, memory
-would jam at half the cap and never recover.
+**`MEMORY_DIR_MAX_BYTES` = 68 KB, across every `.md` under the root.** A disk guard, and only a sum: the notes' 60 KB
+(`MEMORY_MODEL_MAX_BYTES`) and the ring's 8 KB (`OUTCOMES_MAX_BYTES`), each checked on its own (`Budget`, § The decision
+ring). `used_bytes()` walks the folder and counts `.md` files only, so a stale temp or something the user dropped in
+can't jam the agent out of its own memory. A write is priced as `used − replaced + new`, so rewriting the hub reclaims
+what the old copy held; without that, memory would jam at half the cap and never recover. A write that makes its file
+smaller always lands: a person can put more here by hand than the cap, and pruning is the way back.
 
-The TOOLS price against `MEMORY_MODEL_MAX_BYTES` (60 KB), which is that cap minus the decision ring's reserve. Over it,
-`MemoryRefusal::DirectoryFull { used, cap, wanted }` comes back and the tool turns it into a sentence telling the model
-to prune with `memory_edit`, quoting the refusal's own `cap`. ⚠️ Never the folder constant, or the model prunes toward
+Over a budget, `MemoryRefusal::DirectoryFull { used, cap, wanted }` comes back and the tool turns it into a sentence
+telling the model to prune with `memory_edit`, quoting the refusal's own `cap`. ⚠️ Never the folder constant, or the model prunes toward
 a ceiling it cannot reach. ⚠️ Never a silent failure either: a model that believes it saved something it didn't will
 keep answering as if it had.
 
