@@ -50,6 +50,8 @@ import {
 } from '#lib/tauri-commands/index.js'
 import type { SyncStatus } from '../../types'
 import { getMediaIndexEnabled, getMediaIndexShowFileStatusIcons } from '#lib/settings/reactive-settings.svelte.js'
+import { ROOT_VOLUME_ID } from '#lib/indexing/index.js'
+import { volumeScheme } from '#lib/volume-scheme.js'
 import { createCoalesced, createDebounce } from '#lib/utils/timing.js'
 
 /** How often the idle poll re-reads the sync status of the visible paths. */
@@ -76,7 +78,7 @@ const SYNC_RETRY_DELAY_MS = 5000
 const ENRICH_REFRESH_DEBOUNCE_MS = 400
 
 export interface RowOverlaysDeps {
-  /** The pane's volume id, scoping every image-index query (reactive read). */
+  /** The pane's volume id, which picks the image index to ask (reactive read). */
   getVolumeId: () => string
   /** The pane's listing id, or `''` when it has none yet (reactive read). */
   getListingId: () => string
@@ -115,6 +117,16 @@ export function createRowOverlays(deps: RowOverlaysDeps): RowOverlays {
   let syncStatusMap = $state<Record<string, SyncStatus>>({})
   let indexStatusMap = $state<Record<string, FileIndexState>>({})
   let folderCoverageMap = $state<Record<string, FolderCoverage>>({})
+
+  /**
+   * The volume whose image index holds this pane's photos. A cloud drive (iCloud Drive, a
+   * `~/Library/CloudStorage` provider) is a folder on the startup disk, so that's `root`: asked
+   * under its own ID, no photo in it would ever wear a badge.
+   */
+  const indexVolumeId = (): string => {
+    const volumeId = deps.getVolumeId()
+    return volumeScheme(volumeId) === 'cloud' ? ROOT_VOLUME_ID : volumeId
+  }
 
   const fileStatusEnabled = $derived(
     deps.getIsLocalPane() && getMediaIndexEnabled() && getMediaIndexShowFileStatusIcons(),
@@ -168,7 +180,7 @@ export function createRowOverlays(deps: RowOverlaysDeps): RowOverlays {
     // saves the pointless query and the badge flicker on the way.
     if (!fileStatusEnabled) return
     try {
-      const statuses = await mediaIndexFileStatus(deps.getVolumeId(), paths)
+      const statuses = await mediaIndexFileStatus(indexVolumeId(), paths)
       const next: Record<string, FileIndexState> = { ...indexStatusMap }
       for (const status of statuses) {
         next[status.path] = status.state
@@ -183,7 +195,7 @@ export function createRowOverlays(deps: RowOverlaysDeps): RowOverlays {
   const folderCoverageFetch = createCoalesced(async (folderPaths: string[]) => {
     if (!folderCoverageEnabled) return // same re-check as above
     try {
-      const coverages = await mediaIndexFolderCoverage(deps.getVolumeId(), folderPaths)
+      const coverages = await mediaIndexFolderCoverage(indexVolumeId(), folderPaths)
       const next: Record<string, FolderCoverage> = { ...folderCoverageMap }
       for (const coverage of coverages) {
         next[coverage.path] = coverage
@@ -267,14 +279,14 @@ export function createRowOverlays(deps: RowOverlaysDeps): RowOverlays {
         void fetchSyncStatusForPaths(paths)
       }, SYNC_POLL_INTERVAL_MS)
 
-      // Refresh the image-index overlays when THIS volume enriches (event-driven, not
+      // Refresh the image-index overlays when this pane's index enriches (event-driven, not
       // polled). The terminal event refreshes immediately so the last images flip to
       // `indexed` without waiting out the progress debounce.
       void onMediaEnrichProgress((payload) => {
-        if (payload.volumeId === deps.getVolumeId()) debouncedRefreshIndexStatus.call()
+        if (payload.volumeId === indexVolumeId()) debouncedRefreshIndexStatus.call()
       }).then((unlisten) => enrichUnlisten.push(unlisten))
       void onMediaEnrichTerminal((payload) => {
-        if (payload.volumeId !== deps.getVolumeId()) return
+        if (payload.volumeId !== indexVolumeId()) return
         refreshKnownIndexPaths()
       }).then((unlisten) => enrichUnlisten.push(unlisten))
     },

@@ -103,7 +103,8 @@ anywhere else), the DOM/component refs, the factory wiring, and the template. Ev
 suite:
 
 - `row-overlays.svelte.ts`: the cloud-sync, image-index file, and folder-coverage badge feeds (maps, fetchers, live
-  setting gates, idle poll, enrich-driven refresh).
+  setting gates, idle poll, enrich-driven refresh). A cloud drive's pane asks `root`'s image index, which holds its
+  photos: under the drive's own ID, none of them would wear a badge.
   - **The 3 s sync poll skips a folder holding no cloud files.** `unknown` is what a plain local file reports and it
     cannot become a live cloud status without the file moving, which re-lists and re-fetches anyway. Without the skip
     every pane re-asked the provider about every visible row every three seconds forever: measured at two batches of 267

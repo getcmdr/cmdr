@@ -439,6 +439,26 @@ describe('createRowOverlays', () => {
     })
   })
 
+  // iCloud Drive and Dropbox are folders on the startup disk, so `root`'s index holds their photos.
+  // Asked under the drive's own ID, no photo in one ever wore a badge.
+  describe('on a cloud drive', () => {
+    it("asks the startup disk's index, and refreshes as that one works", async () => {
+      const photo = '/Users/test_user_1/Library/CloudStorage/Dropbox/a.jpg'
+      const folder = '/Users/test_user_1/Library/CloudStorage/Dropbox/trip'
+      ipc.mediaIndexFileStatus.mockResolvedValue([{ path: photo, state: 'onlineOnly' }])
+      const { overlays } = create({ volumeId: 'cloud-dropbox' })
+      overlays.start()
+      await overlays.fetchIndexStatusForPaths([photo])
+      await overlays.fetchFolderCoverageForPaths([folder])
+      expect(ipc.mediaIndexFileStatus).toHaveBeenCalledWith('root', [photo])
+      expect(ipc.mediaIndexFolderCoverage).toHaveBeenCalledWith('root', [folder])
+
+      terminalHandler?.({ volumeId: 'root' })
+      await vi.advanceTimersByTimeAsync(0)
+      expect(ipc.mediaIndexFileStatus).toHaveBeenCalledTimes(2)
+    })
+  })
+
   describe('cleanup', () => {
     it('stops the poll, the retry, the debounce, and the listeners', async () => {
       ipc.getSyncStatus.mockResolvedValue({ data: { '/a': 'synced' }, timedOut: true })
