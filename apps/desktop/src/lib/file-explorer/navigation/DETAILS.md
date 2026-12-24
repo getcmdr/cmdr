@@ -1026,10 +1026,11 @@ fully enriched), green `done` (idle with nothing left to index). The dot reuses 
   (`enabled` + the covered/enriched counts), and `getVolumeEnrichActivity(volumeId)` (live, reactive; a PAUSED pass
   reads `indexing`, not `done`). The tooltip's `done / total` comes from `imageIndexDriveCoverage`: total is
   `coveredQualifyingCount ?? qualifyingCount` (the in-scope denominator, so a narrow scope can still reach `done`), done
-  is `enrichedCount` clamped to it. Photos only in the cloud (`onlineOnlyCount`) are neither done nor work that's left:
-  they don't hold the dot at yellow, and the tooltip then counts them instead of saying "All N images"
-  (`#lib/media-index/online-only.ts`, the one wording every surface shares). It hides itself entirely when
-  `qualifyingCount` is `0` or `null`, so drives with no images (or not scored yet) stay clean.
+  is `enrichedCount` without `keptCount` (rows a broader setting left), clamped to it. Photos only in the cloud
+  (`onlineOnlyCount`) are neither done nor work that's left: they don't hold the dot at yellow, and the tooltip then
+  counts them instead of saying "All N images" (`#lib/media-index/online-only.ts`, the one wording every surface
+  shares). It hides itself entirely when `qualifyingCount` is `0` or `null`, so drives with no images (or not scored
+  yet) stay clean.
 - **Data + refresh**: `VolumeBreadcrumb` owns a `SvelteMap<volumeId, MediaIndexVolumeState>` filled by
   `mediaIndexVolumeState` — the active drive on change, dropdown rows once on open — and refetched on that volume's
   `media-enrich-progress` / `media-enrich-terminal` (only for volumes already in the map, so off-screen drives aren't

@@ -178,6 +178,18 @@ describe('media-enrich-state listen-first-then-query seeding', () => {
     expect(getVolumeEnrichActivity('root')).toMatchObject({ done: 1_200, total: 2_000 })
   })
 
+  it('seeds progress without the rows a broader setting left', async () => {
+    volumeStateSnapshot = {
+      ...notIndexing(),
+      indexing: true,
+      enrichedCount: 1_200,
+      keptCount: 1_000,
+      coveredQualifyingCount: 5_000,
+    }
+    await initMediaEnrichState()
+    expect(getVolumeEnrichActivity('root')).toMatchObject({ done: 200, total: 5_000 })
+  })
+
   it('does not seed a row when nothing is enriching at mount', async () => {
     volumeStateSnapshot = { ...notIndexing(), indexing: false }
     await initMediaEnrichState()

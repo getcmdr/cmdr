@@ -126,7 +126,7 @@ export async function initMediaEnrichState(): Promise<void> {
     if (state.enabled && state.indexing && total > 0 && !activity.has(ROOT_VOLUME_ID)) {
       activity.set(ROOT_VOLUME_ID, {
         volumeId: ROOT_VOLUME_ID,
-        done: Math.min(state.enrichedCount, total),
+        done: Math.min(Math.max(0, state.enrichedCount - (state.keptCount ?? 0)), total),
         total,
         // Bytes are unknown at snapshot; the next progress tick fills them in.
         bytesDone: 0,

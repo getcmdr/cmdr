@@ -217,6 +217,24 @@ fn derive_coverage_prefers_the_scope_aware_denominator() {
     assert!(derive_coverage("root", &fallback).incomplete);
 }
 
+/// Entries an earlier, broader setting left are searchable, but they aren't progress on the folders the
+/// setting covers now: 100 of them would hide the two photos still waiting.
+#[test]
+fn derive_coverage_leaves_out_entries_from_an_earlier_setting() {
+    let mut narrowed = state(false, 102, Some(229_945));
+    narrowed.covered_qualifying_count = Some(10);
+    narrowed.kept_count = Some(100);
+    narrowed.online_only_count = Some(6);
+    let coverage = derive_coverage("root", &narrowed);
+    assert_eq!(coverage.enriched_count, 2);
+    assert!(coverage.incomplete);
+    assert!(
+        build_note(false, &[coverage])
+            .expect("a note")
+            .contains("still indexing")
+    );
+}
+
 #[test]
 fn build_note_leads_with_degradation_then_indexing() {
     let complete = vec![VolumeCoverage {

@@ -96,7 +96,7 @@ pub struct VolumeCoverage {
     pub volume: String,
     /// Whether an enrichment pass is running for this volume right now.
     pub indexing: bool,
-    /// How many images are already enriched (searchable) on this volume.
+    /// How many of those images are already enriched (searchable).
     pub enriched_count: u64,
     /// How many images qualify for enrichment per the drive index — the honest denominator.
     /// `None` when the index isn't ready (offline / still scanning).
@@ -317,11 +317,17 @@ pub(super) fn derive_coverage(volume: &str, state: &MediaIndexVolumeState) -> Vo
     // `covered_qualifying_count` is the scope-aware count the settings progress line
     // already uses; fall back to the volume total only when it isn't available.
     let denominator = state.covered_qualifying_count.or(state.qualifying_count);
-    let incomplete = state.indexing || denominator.is_some_and(|q| state.enriched_count < q);
+    // The same for what's done: entries a broader setting left stay searchable, but they'd hide
+    // the photos still waiting in the folders the setting covers now.
+    let enriched_count = match state.covered_qualifying_count {
+        Some(_) => state.enriched_count.saturating_sub(state.kept_count.unwrap_or(0)),
+        None => state.enriched_count,
+    };
+    let incomplete = state.indexing || denominator.is_some_and(|q| enriched_count < q);
     VolumeCoverage {
         volume: volume.to_string(),
         indexing: state.indexing,
-        enriched_count: state.enriched_count,
+        enriched_count,
         qualifying_count: denominator,
         online_only_count: state.online_only_count.filter(|count| *count > 0),
         incomplete,

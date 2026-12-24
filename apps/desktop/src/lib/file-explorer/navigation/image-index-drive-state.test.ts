@@ -94,6 +94,13 @@ describe('photos only in the cloud', () => {
     expect(imageIndexDriveState({ enabled: true, volumeState: vs, enrichActivity: undefined })).toBe('indexing')
   })
 
+  it('do not let rows from a broader setting hide the work that is left', () => {
+    // Four of the ten covered photos are on the disk, and two of those are still waiting.
+    const vs = volumeState({ enrichedCount: 102, keptCount: 100, coveredQualifyingCount: 10, onlineOnlyCount: 6 })
+    expect(imageIndexDriveCoverage(vs)).toEqual({ done: 2, total: 10, onlineOnly: 6 })
+    expect(imageIndexDriveState({ enabled: true, volumeState: vs, enrichActivity: undefined })).toBe('indexing')
+  })
+
   it('never count as done, however many rows an earlier, broader setting left', () => {
     const vs = volumeState({ enrichedCount: 500, onlineOnlyCount: 40 })
     expect(imageIndexDriveCoverage(vs)?.done).toBe(60)
