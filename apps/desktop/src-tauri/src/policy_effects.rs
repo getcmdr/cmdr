@@ -48,6 +48,7 @@ pub(crate) fn stop_what_needs_no_app(change: &PolicyChange) {
 
 #[cfg(test)]
 mod tests {
+    use crate::test_support::place_in_lib_rs as place;
     use std::sync::Arc;
 
     use super::*;
@@ -75,18 +76,9 @@ mod tests {
 
     /// What a policy can forbid starts only after `managed_policy::init` in `setup()`, so a change
     /// noticed before it finds nothing to stop, and everything that starts later reads the policy
-    /// itself. Reads the source: it can't see a call moved into another file.
+    /// itself.
     #[test]
     fn nothing_a_policy_can_forbid_starts_before_the_policy_is_in_force() {
-        let code: String = include_str!("lib.rs")
-            .lines()
-            .filter(|line| !line.trim_start().starts_with("//"))
-            .collect::<Vec<_>>()
-            .join("\n");
-        let place = |call: &str| {
-            code.find(call)
-                .unwrap_or_else(|| panic!("`lib.rs` no longer calls `{call}`"))
-        };
         let policy = place("managed_policy::init(policy_effects::for_app(app.handle()))");
 
         assert!(place("security_log::init(") < policy, "a launch entry needs its log");

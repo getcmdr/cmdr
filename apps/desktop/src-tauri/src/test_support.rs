@@ -55,6 +55,19 @@ pub(crate) fn native_app_path(path: impl AsRef<Path>) -> cmdr_fs::app_path::AppP
     cmdr_fs::app_path::AppPathBuf::from_native(path.as_ref()).expect("a fixture path is Unicode")
 }
 
+/// Where `lib.rs` writes `call`, comments left out, for a test that holds the order of `setup()`.
+/// Reads the source, so it can't see a call moved into another file. Panics when it's gone.
+#[track_caller]
+pub(crate) fn place_in_lib_rs(call: &str) -> usize {
+    let code: Vec<&str> = include_str!("lib.rs")
+        .lines()
+        .filter(|line| !line.trim_start().starts_with("//"))
+        .collect();
+    code.join("\n")
+        .find(call)
+        .unwrap_or_else(|| panic!("`lib.rs` no longer calls `{call}`"))
+}
+
 /// Registers the boot disk as `root` (if nothing has yet), the way the app does, so the
 /// resolver places a scratch path: rooted at the scratch folder's filesystem root, which is
 /// `/` on macOS and Linux and the drive on Windows. Idempotent.
