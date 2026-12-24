@@ -1628,10 +1628,14 @@ reimplementing it. **Progress** is honest: the plan pass touches no bytes (a fas
 the data pass emits real per-file byte progress as each member lands. **Cancellation** is checked between members in the
 data pass, and between the chunks of every drain (`SequentialExtract::step` yields `ExtractStep::Draining` per chunk of
 a solid prefix or a released member's rest), and between entries in the plan pass (by `copy_directory_streaming`'s
-existing check), so a cancel or pause lands within a chunk — the in-flight partial is cleaned by `write_from_stream`'s
-abort, exactly as on the per-entry path. Archive sources report `max_concurrent_ops() == 1`, so this always runs on the
-serial copy path. Pinned by `strategy_sequential_tests.rs` (nested-subtree correctness, the random-vs-sequential routing
-gate, empty dirs + symlinks + out-of-order entries, and cancel-between-members).
+existing check), so a pause lands within a chunk. A cancel doesn't wait for one: `stoppable_extract.rs` races it against
+every wait on the archive, a member's stream and a lone file's included, since a crafted archive's decoder can work for
+hours without a byte coming out (`stoppable_extract_tests.rs`). ❌ Only for a sequential archive's reads, whose decoder
+runs on a thread of its own: dropping another backend's read mid-wait can wedge a device. Either way the in-flight
+partial is cleaned by `write_from_stream`'s abort, exactly as on the per-entry path. Archive sources report
+`max_concurrent_ops() == 1`, so this always runs on the serial copy path. Pinned by `strategy_sequential_tests.rs`
+(nested-subtree correctness, the random-vs-sequential routing gate, empty dirs + symlinks + out-of-order entries, and
+cancel-between-members).
 
 **Several selected FILES** (F5 on twenty files of a solid archive, folders beside them or not) would each take the
 per-file pipe and re-decode the prefix per file. `sequential_batch.rs::SequentialBatch` forms in the serial driver for

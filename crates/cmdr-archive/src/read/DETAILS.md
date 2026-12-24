@@ -645,9 +645,10 @@ correct and bounded:
   it (a compressed tar, a 7z, a cab folder, a solid RAR group with a wanted member after it). Each dropped chunk, there
   and for members nobody asked for, sends a `Pulse` frame, which the consumer sees as `ExtractStep::Draining`: the copy
   engine stops or parks on each (`land_members`, `SequentialBatch::take`), so a drain is interruptible within a chunk,
-  and a parked consumer parks the producer. The price: through members nobody wants the producer runs at most the
-  channel's depth ahead. Why: a file skipped on a conflict in a multi-file F5 used to be fully decoded and drained, even
-  where a seek would do, with no cancel point in the drain. Pinned by
+  and a parked consumer parks the producer. A decoder that hands out nothing pulses nothing either, so a stop also races
+  the wait itself, by dropping it (`cmdr-operations`' `stoppable_extract.rs`). The price: through members nobody wants
+  the producer runs at most the channel's depth ahead. Why: a file skipped on a conflict in a multi-file F5 used to be
+  fully decoded and drained, even where a seek would do, with no cancel point in the drain. Pinned by
   `rar/solid_test.rs::a_member_passed_unread_outside_a_solid_group_is_seeked_past` and
   `::a_solid_prefix_drains_one_step_per_chunk`,
   `multiformat_test.rs::one_pass_7z_member_let_go_mid_read_still_serves_the_next`, and in `cmdr-operations`

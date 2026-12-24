@@ -66,7 +66,7 @@ use crate::file_system::volume::manager::{app_path_routes_over_its_parent, get_v
 mod stream;
 
 use stream::stream_to_file;
-pub(crate) use stream::{StreamedMember, stream_member_to_temp_in};
+pub(crate) use stream::{StreamedMember, stream_member_to_temp_in, unless_stopped};
 
 /// Max bytes to materialize for a single preview. Above this the open is refused
 /// (typed) before any extraction, which doubles as the zip-bomb guard.
