@@ -394,10 +394,11 @@ async fn an_aside_beside_a_backslash_name_is_its_sibling_on_every_host() {
     use cmdr_fs::app_path::{AppPath, PathArithmetic, PathFlavor};
     let engine = TestOperations::new();
     let state = Arc::new(engine.new_operation_state(Duration::from_millis(50)));
+    let volume = Arc::new(InMemoryVolume::new("share")) as Arc<dyn Volume>;
     for name in [r"a\b", r"foo\..", r"..\bar"] {
         let text = format!("/dst/{name}");
         let original = AppPath::from_normalized_as(&text, PathFlavor::Posix).expect("a canonical path");
-        let aside = DisplacedDestination::hold_for_swap(&state, None, original, 1)
+        let aside = DisplacedDestination::hold_for_swap(&state, &volume, None, original, 1)
             .await
             .expect("no ledger home, nothing to confirm");
         let aside_app = aside.aside_app().to_owned();

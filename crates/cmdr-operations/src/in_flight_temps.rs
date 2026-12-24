@@ -453,6 +453,7 @@ fn tracked_record(home: &RecordHome, kind: ItemKind<PathBuf>, absolute: &Path) -
         kind: kind.map_destination(|destination| RecordPath::Native(home.record_path(&destination))),
         path: RecordPath::Native(home.record_path(absolute)),
         home: home.home.clone(),
+        hidden_link: false,
     })
 }
 
@@ -465,6 +466,7 @@ fn volume_record(home: &VolumeHome, kind: ItemKind<AppPathBuf>, path: &AppPath) 
         kind: kind.map_destination(RecordPath::App),
         path: RecordPath::App(path.to_owned()),
         home: home.home(),
+        hidden_link: home.hidden_link,
     })
 }
 

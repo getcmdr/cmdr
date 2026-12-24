@@ -554,7 +554,7 @@ fn a_move_into_a_zip_whose_session_goes_mid_swap_keeps_its_dest_only_entries_at_
 
 /// The sweep's clause-8 finding (#881), shrunk: a Local file `/a` copied onto
 /// SMB's folder `/a` under Overwrite, with a full disk answering the tree
-/// sweep's `entry_kind` of the folder's aside (call 17). The sweep read that as
+/// sweep's `entry_kind` of the folder's aside (call 18). The sweep read that as
 /// "already gone", so the discard retired the aside's record and the user's old
 /// folder stayed under its scratch name with nothing that knew it. The sweep
 /// now fails on it, the aside keeps its record for the share's next sweep, and
@@ -562,7 +562,7 @@ fn a_move_into_a_zip_whose_session_goes_mid_swap_keeps_its_dest_only_entries_at_
 #[test]
 fn a_cross_type_overwrite_whose_aside_cant_be_classified_keeps_it_for_the_next_sweep() {
     let program = Program::decode(&[
-        0x01, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0xaa, 0x00, 0x00, 0x00, 0x01, 0x21, 0x11,
+        0x01, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0xaa, 0x00, 0x00, 0x00, 0x01, 0x21, 0x12,
     ]);
     let ran = run_program(&program);
     let transfer = transfer_of(&ran);
@@ -694,7 +694,7 @@ fn a_rescued_file_the_next_step_moves_keeps_its_name_and_its_bytes() {
 #[test]
 fn an_overwrite_of_a_folder_from_a_zip_whose_session_blips_names_the_folder_at_its_aside() {
     let program = Program::decode(&[
-        0x01, 0x41, 0x00, 0x00, 0x00, 0x03, 0x00, 0x1d, 0x84, 0x50, 0x00, 0x01, 0x06, 0x1f,
+        0x01, 0x41, 0x00, 0x00, 0x00, 0x03, 0x00, 0x1d, 0x84, 0x50, 0x00, 0x01, 0x06, 0x20,
     ]);
     let ran = run_program(&program);
     let Some(super::Terminal::Failed(event)) = ran.steps[0].terminal.as_ref() else {

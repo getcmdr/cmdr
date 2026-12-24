@@ -973,3 +973,9 @@ mod mounted;
 
 #[path = "share_links_picked_tests.rs"]
 mod picked;
+
+#[path = "share_links_mirror_tests.rs"]
+mod mirrored;
+
+#[path = "share_links_put_back_tests.rs"]
+mod put_back;

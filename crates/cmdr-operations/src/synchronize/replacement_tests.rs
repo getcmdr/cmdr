@@ -306,7 +306,7 @@ async fn a_restart_gathers_a_folder_that_was_half_set_aside() {
     let kind = ItemKind::VolumeAside {
         destination: place.clone(),
     };
-    let old = DisplacedDestination::recorded(&Arc::new(state), &place, true, kind).await;
+    let old = DisplacedDestination::recorded(&Arc::new(state), swap.rig.volume(swap.to), &place, true, kind).await;
     let after_one = StopsAfter::files(1);
     let stopped = carry(&**swap.rig.volume(swap.to), &place, old.aside_app(), &after_one).await;
     assert!(stopped.is_err(), "{stopped:?}");

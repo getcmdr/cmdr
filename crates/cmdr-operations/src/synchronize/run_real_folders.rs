@@ -9,7 +9,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
 
-use cmdr_fs::app_path::{AppPathBuf, PathArithmetic as _};
+use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic as _};
 use cmdr_fs::volume::{EntryKind, Volume, VolumeError};
 use cmdr_operation_log::types::SkipReason;
 
@@ -50,20 +50,29 @@ impl RealFolders {
     /// Why `item` stays: a folder on its way is a link now, or won't say. `None` when it may go,
     /// with no question at all where listings show their links.
     async fn link_on_the_way(&mut self, volume: &Arc<dyn Volume>, item: &DeleteItem) -> Option<SkipReason> {
+        // `depth` names below the root, the item's own among them.
+        let above = item.depth.saturating_sub(1);
+        self.link_among(&**volume, item.side, item.path.parent(), above).await
+    }
+
+    /// [`Self::link_on_the_way`] for `folder` on `side` and the ones above it, `count` in all.
+    pub(super) async fn link_among(
+        &mut self,
+        volume: &dyn Volume,
+        side: SyncSide,
+        folder: Option<&AppPath>,
+        count: usize,
+    ) -> Option<SkipReason> {
         if volume.backend_kind().listings_mark_links() {
             return None;
         }
-        let mut on_the_way: Vec<AppPathBuf> = Vec::new();
-        let mut folder = item.path.parent();
-        // `depth` names below the root, the item's own among them.
-        for _ in 1..item.depth {
-            let Some(at) = folder else { break };
-            on_the_way.push(at.to_owned());
-            folder = at.parent();
-        }
+        let on_the_way: Vec<AppPathBuf> = std::iter::successors(folder, |folder| folder.parent())
+            .take(count)
+            .map(ToOwned::to_owned)
+            .collect();
         // From the top: below a link, every answer is the target's.
         for folder in on_the_way.into_iter().rev() {
-            let key = (item.side, folder);
+            let key = (side, folder);
             if self
                 .seen
                 .get(&key)

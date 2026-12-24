@@ -10,9 +10,9 @@
 //! 3. It goes aside, recorded in the in-flight ledger, so a crash from here on is the sweep's to
 //!    settle (`in_flight_sweep.rs`).
 //! 4. Its copies run, every batch of them.
-//! 5. A complete replacement lets the reviewed files go, each checked once more, and the folders
-//!    once they're empty: ❌ never the whole tree. What's left is kept beside it. Anything less
-//!    than complete brings the old entry back to its name, and what had landed is kept beside it.
+//! 5. A complete replacement lets the reviewed files go, each checked once more with the folders
+//!    above it, and the folders once they're empty: ❌ never the whole tree, ❌ never through a
+//!    link a share calls a folder. What's left is kept beside it. Anything less than complete brings the old entry back to its name, and what had landed is kept beside it.
 //!
 //! `crates/cmdr-operations/DETAILS.md` § "Synchronize" has the decisions.
 
@@ -20,6 +20,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
+use cmdr_fs::entry::FileEntry;
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::volume::{EntryKind, RenameWork, Volume, VolumeError};
 use cmdr_operation_log::types::SkipReason;
@@ -258,12 +259,14 @@ impl Runner {
                 return Err(Ending::Cancelled);
             }
             let listed = through_outages(&self.state, &[&volume], || async {
-                let listed = volume.list_directory(&folder, None).await;
+                let listed = list_a_real_folder(&*volume, &folder).await;
                 listed.map_err(|e| PathedVolumeError::new(PathRole::Destination, &folder, e))
             })
             .await;
             let entries = match listed {
-                Ok(entries) => entries,
+                Ok(Some(entries)) => entries,
+                // What it leads to was never this entry's to replace, whatever the review listed.
+                Ok(None) => return Ok(differs(&folder, SkipReason::TargetChanged)),
                 Err(failure) if failure.error.transport_fault().is_some() => return Err(ended_by(failure)),
                 Err(failure) if matches!(failure.error, VolumeError::Cancelled(_)) => return Err(Ending::Cancelled),
                 Err(_) => return Ok(differs(&folder, SkipReason::UnverifiablePrecondition)),
@@ -378,7 +381,8 @@ impl Runner {
             }
             Ok(RenameWork::CopyThenDelete) => {
                 let held =
-                    DisplacedDestination::recorded(state, &unit.place, is_directory, kind(unit.place.clone())).await;
+                    DisplacedDestination::recorded(state, volume, &unit.place, is_directory, kind(unit.place.clone()))
+                        .await;
                 let frame = self.rebase.lock_ignore_poison().frame(&self.id, PHASE);
                 let along = GoingAside {
                     state,
@@ -500,7 +504,9 @@ impl Runner {
             let destination = unit.place.clone();
             old.held.record_as(ItemKind::VolumeAside { destination }).await;
         }
-        let volume = Arc::clone(self.volume(unit.side));
+        // ❗ The way settled as it was set aside: a mount would go into a link it calls a folder.
+        let volume = old.held.way_out(self.volume(unit.side));
+        let aside_names = old.held.aside_app().names().count();
         let mut ended = None;
         // The entry itself went, so nothing of it is left.
         let mut gone = false;
@@ -512,6 +518,18 @@ impl Runner {
             let Some(at) = item.path.rebase(&unit.place, old.held.aside_app()) else {
                 continue;
             };
+            // Below a link stands somebody else's entry, however alike it looks. A folder has to be
+            // one itself too.
+            let inside = at.names().count().saturating_sub(aside_names);
+            let (folder, folders) = match item.is_folder() {
+                true => (Some(&*at), inside + 1),
+                false => (at.parent(), inside),
+            };
+            let behind_a_link = self.real_folders.link_among(&*volume, unit.side, folder, folders);
+            if let Some(why) = behind_a_link.await {
+                self.keep_old(item, why);
+                continue;
+            }
             let removed = if item.is_folder() {
                 self.remove_old_folder(&volume, item, &at).await
             } else {
@@ -735,6 +753,15 @@ fn still_reviewed(volume: &dyn Volume, reviewed: &TargetExpectation, live: &Targ
         }
         _ => reviewed.is_met_by(live),
     }
+}
+
+/// What `folder` holds, or `None` when it's a link that `volume`'s listings call a folder
+/// (`crate::share_links`): asked right before the listing, which would go through it.
+async fn list_a_real_folder(volume: &dyn Volume, folder: &AppPath) -> Result<Option<Vec<FileEntry>>, VolumeError> {
+    if !volume.backend_kind().listings_mark_links() && volume.entry_kind(folder).await? != EntryKind::Directory {
+        return Ok(None);
+    }
+    volume.list_directory(folder, None).await.map(Some)
 }
 
 fn differs(at: &AppPath, why: SkipReason) -> Look {

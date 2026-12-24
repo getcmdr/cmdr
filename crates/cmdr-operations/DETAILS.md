@@ -1491,7 +1491,15 @@ Where each operation asks (files under `src/`):
   (`FolderRemoval::for_a_merge`, `rename_merge.rs::direct_way_through`). A move ONTO a share asks nobody: its staged
   tree is its own.
 - **Overwrite of a folder**: `overwrite.rs` and `transfer/volume/displaced_destination.rs`, before the swap.
-- **Synchronize**: `synchronize/start.rs`, and each delete's own path again in `run_real_folders.rs`.
+- **Synchronize**: `synchronize/start.rs`, and each delete's own path again in `run_real_folders.rs`. A type replacement
+  asks about every folder of the old entry as it's looked at again, and about each one above an item right before that
+  item goes from the aside (`run_replacement.rs`): the listing the person reviewed had a link's contents in it, and the
+  removal is file by file. It goes over the connection the set-aside settled on (`DisplacedDestination::way_out`), also
+  where that came up after the run started on the mount.
+- **The leftover sweep** asks nobody and dials nothing, so the record says it instead: an item moved to a name of Cmdr's
+  own (an aside, a parked item) that may be a link its volume's listings hide is recorded so
+  (`TrackedItem::hidden_link`, `hidden_links::may_be_a_hidden_link`), and waits while its share is only mounted. Put
+  back through the mount, the file or folder it leads to would take its name. Anything else goes back right away.
 
 - **Asked twice.** An operation can wait in the queue while a file becomes a link or a switch goes off, so whatever
   still runs through the mount asks again as it starts (`still_as_asked`, `still_as_asked_on_disk`), and refuses if it
@@ -1534,9 +1542,10 @@ Where each operation asks (files under `src/`):
   and what to delete by path, so no client can hold the folder it asked about.
 
 Cells: `share_links_tests.rs` (every row, over a played share with and without its connection) and
-`share_links_go_on_tests.rs` (after the person's answer, and the other ways onto a share), `share_links_picked_tests.rs`
-(a picked file or link), `src/transfer/move_op/move_hidden_link_tests.rs` (the copy-then-remove move, which needs two
-disks to be reached from a start).
+`share_links_go_on_tests.rs` (after the person's answer, and the other ways onto a share), `share_links_mirror_tests.rs`
+(a replaced folder), `share_links_put_back_tests.rs` (the sweep), `share_links_picked_tests.rs` (a picked file or link),
+`src/transfer/move_op/move_hidden_link_tests.rs` (the copy-then-remove move, which needs two disks to be reached from a
+start).
 
 ## Look-alike names
 
@@ -4370,6 +4379,8 @@ plugged in at launch.
   path isn't under the drive's root any more (`/Volumes/Backup 1`), in `locate`.
 - **A parked item** (`.cmdr-bulk-rename-*`) is a whole file or folder a batch rename holds under a private name. ❌
   Never removed, and nothing replaces it: it gets a name back (§ "An item parked under a private name").
+- **An aside or a parked item recorded as a hidden link** waits while its share is on the OS's mount (`locate`, § "Links
+  a share hides").
 - **A staging directory** (`.cmdr-staging-<op>`) is a cross-filesystem move's half-built tree. ❌ Only ever
   `remove_dir`, never recursively: a destination that left the mount table returns before Phase 5, and if it left before
   Phase 3 that folder holds the whole staged tree on a drive that comes back later, with the originals possibly already

@@ -15,6 +15,7 @@ use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::volume::Volume;
 
+use super::super::hidden_links::may_be_a_hidden_link;
 use super::super::host::EngineHost;
 use super::super::scope::OpScope;
 use super::super::sync_primitives::mpsc;
@@ -91,10 +92,11 @@ impl ParkedItems {
         from: &AppPath,
         onward: &AppPath,
     ) -> Result<Parked, NotOnDisk> {
+        let hidden_link = may_be_a_hidden_link(volume, from).await;
         let record = self
             .space
             .get_or_init(|| self.space_of(volume_id, volume))
-            .record(parked, from, onward)
+            .record(parked, (from, onward), hidden_link)
             .ok_or(NotOnDisk)?;
         let (done, reached) = tokio::sync::oneshot::channel();
         let answered = self.ledger.record_confirmed(&record, move |written| {
@@ -171,7 +173,7 @@ impl ParkedItems {
 
 impl Space {
     /// `None` for a path this machine can't spell.
-    fn record(&self, parked: &AppPath, from: &AppPath, onward: &AppPath) -> Option<Record> {
+    fn record(&self, parked: &AppPath, (from, onward): (&AppPath, &AppPath), hidden_link: bool) -> Option<Record> {
         Some(match self {
             Self::Native { root, home } => {
                 let kind = ItemKind::Parked {
@@ -185,7 +187,7 @@ impl Space {
                     destination: from.to_owned(),
                     onward: onward.to_owned(),
                 };
-                volume_record(home, kind, parked)
+                volume_record(&home.clone().of_a_hidden_link(hidden_link), kind, parked)
             }
         })
     }

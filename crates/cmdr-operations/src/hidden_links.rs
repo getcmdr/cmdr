@@ -116,3 +116,15 @@ pub(crate) async fn replaces_in_one_step(volume: &dyn Volume, path: &AppPath) ->
         Ok(EntryKind::Symlink) | Err(_) => Ok(false),
     }
 }
+
+/// Whether what's at `path` is a link that `volume`'s listings call the file or folder it leads to.
+/// "Won't say" counts as one. For the record of an item about to move to a name of Cmdr's own: a
+/// sweep that meets the share on the OS's mount would move what the link leads to
+/// (`in_flight_sweep.rs`). One `entry_kind` on such a backend, none anywhere else.
+pub(crate) async fn may_be_a_hidden_link(volume: &dyn Volume, path: &AppPath) -> bool {
+    !volume.backend_kind().listings_mark_links()
+        && !matches!(
+            volume.entry_kind(path).await,
+            Ok(EntryKind::File | EntryKind::Directory) | Err(VolumeError::NotFound(_))
+        )
+}

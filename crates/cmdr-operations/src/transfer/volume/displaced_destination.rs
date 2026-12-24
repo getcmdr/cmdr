@@ -26,6 +26,7 @@ use super::super::staged_paths::aside_sibling;
 use super::super::volume_outage::{OutageEnd, OutageFailure, StartedOn, lost_connection, wait_after_failure};
 use super::cleanup::{TreeRemoval, remove_tree};
 use super::transfer_error::{FailedAt, PathRole, PathedVolumeError, failed_path_text};
+use crate::hidden_links::may_be_a_hidden_link;
 use crate::share_links::{WayIn, may_hide_links, way_into};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::log_error::LogError;
@@ -72,6 +73,8 @@ pub(crate) struct DisplacedDestination {
     /// The share's direct connection, for a folder on a mounted share: it takes a link inside as
     /// a link, where the mount calls it a folder (`../../share_links.rs`).
     direct: Option<Arc<dyn Volume>>,
+    /// It may be a link that the volume's listings don't mark, which its record says too.
+    hidden_link: bool,
 }
 
 /// Hand-rolled: the operation's state has no `Debug`, and the two paths are the
@@ -165,7 +168,7 @@ pub(crate) async fn displace_destination_as(
         None
     };
     let mut displaced =
-        DisplacedDestination::recorded(state, original_app, is_directory, kind(original_app.to_owned())).await;
+        DisplacedDestination::recorded(state, volume, original_app, is_directory, kind(original_app.to_owned())).await;
     displaced.direct = direct;
     let volumes = [volume];
     let mut outages = 0;
@@ -303,7 +306,14 @@ impl DisplacedDestination {
             waits_because: KeptAsideReason::ReplaceInterrupted,
             state: Arc::clone(state),
             direct: None,
+            hidden_link: false,
         }
+    }
+
+    /// The volume that takes down what was set aside: the share's direct connection for a folder
+    /// on a mount that calls links folders, else `volume`, which it was set aside on.
+    pub(crate) fn way_out(&self, volume: &Arc<dyn Volume>) -> Arc<dyn Volume> {
+        Arc::clone(self.direct.as_ref().unwrap_or(volume))
     }
 
     /// Mints the aside for `original_app` and records it as `kind`, moving nothing. The line is
@@ -311,20 +321,23 @@ impl DisplacedDestination {
     /// rename goes ahead whether or not the line made it.
     pub(crate) async fn recorded(
         state: &Arc<WriteOperationState>,
+        volume: &Arc<dyn Volume>,
         original_app: &AppPath,
         is_directory: bool,
         kind: ItemKind<AppPathBuf>,
     ) -> Self {
         let (aside, aside_app) = mint_aside(original_app, state);
+        let hidden_link = may_be_a_hidden_link(&**volume, original_app).await;
         let record = match state.dest_volume_id() {
-            Some(volume_id) => Some(
-                in_flight_temps::track_in(state, VolumeHome::new(volume_id), kind, &aside_app)
-                    .await
-                    .0,
-            ),
+            Some(volume_id) => {
+                let home = VolumeHome::new(volume_id).of_a_hidden_link(hidden_link);
+                Some(in_flight_temps::track_in(state, home, kind, &aside_app).await.0)
+            }
             None => None,
         };
-        Self::new(aside, aside_app, original_app, is_directory, record, state)
+        let mut recorded = Self::new(aside, aside_app, original_app, is_directory, record, state);
+        recorded.hidden_link = hidden_link;
+        recorded
     }
 
     /// Records this aside as `kind` from here on: the new line first, then the old one retires,
@@ -333,8 +346,8 @@ impl DisplacedDestination {
         let Some(volume_id) = self.state.dest_volume_id() else {
             return;
         };
-        let (record, _) =
-            in_flight_temps::track_in(&self.state, VolumeHome::new(volume_id), kind, &self.aside_app).await;
+        let home = VolumeHome::new(volume_id).of_a_hidden_link(self.hidden_link);
+        let (record, _) = in_flight_temps::track_in(&self.state, home, kind, &self.aside_app).await;
         retire(&self.state, self.record.as_ref());
         self.record = Some(record);
     }
@@ -352,11 +365,14 @@ impl DisplacedDestination {
     /// must ❌ not be renamed.
     pub(crate) async fn hold_for_swap(
         state: &Arc<WriteOperationState>,
+        volume: &Arc<dyn Volume>,
         home: Option<VolumeHome>,
         original_app: &AppPath,
         replacement_size: u64,
     ) -> Result<Self, NotOnDisk> {
         let (aside, aside_app) = mint_aside(original_app, state);
+        let hidden_link = may_be_a_hidden_link(&**volume, original_app).await;
+        let home = home.map(|home| home.of_a_hidden_link(hidden_link));
         let record = in_flight_temps::hold_aside(state, home, &aside_app, original_app, replacement_size).await?;
         Ok(Self::new(aside, aside_app, original_app, false, record, state))
     }
@@ -407,10 +423,13 @@ impl DisplacedDestination {
     /// prompt naming both types, and what replaced it has fully landed.
     pub(crate) async fn discard(self, volume: &Arc<dyn Volume>) {
         let removed = if self.is_directory {
-            let volume = self.direct.as_ref().unwrap_or(volume);
-            remove_tree(volume, &self.aside_app, TreeRemoval::UserChoseOverwriteAcrossTypes)
-                .await
-                .map_err(|e| e.error)
+            remove_tree(
+                &self.way_out(volume),
+                &self.aside_app,
+                TreeRemoval::UserChoseOverwriteAcrossTypes,
+            )
+            .await
+            .map_err(|e| e.error)
         } else {
             volume.delete(&self.aside_app).await
         };

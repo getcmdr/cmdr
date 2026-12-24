@@ -336,6 +336,11 @@ pub(crate) struct TrackedItem {
     /// different mount point is still found), and the volume's own app path for
     /// [`ItemHome::VolumeSpace`].
     pub(crate) path: RecordPath,
+    /// It may be a link that its volume's listings call what it leads to, as a Samba share's do.
+    /// ❗ Through the OS's mount of that share, moving or deleting it would move or delete what it
+    /// leads to, so a sweep waits for the direct connection it was recorded over (#2298).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) hidden_link: bool,
 }
 
 impl TrackedItem {
@@ -611,6 +616,8 @@ impl RecordHome {
 #[derive(Clone, Debug)]
 pub(crate) struct VolumeHome {
     volume_id: String,
+    /// What a record made with it says of its item ([`TrackedItem::hidden_link`]).
+    pub(crate) hidden_link: bool,
 }
 
 impl VolumeHome {
@@ -618,7 +625,15 @@ impl VolumeHome {
     pub(crate) fn new(volume_id: &str) -> Self {
         Self {
             volume_id: volume_id.to_string(),
+            hidden_link: false,
         }
+    }
+
+    /// The same, for a record of an item that may be a link the volume's listings don't mark
+    /// (`hidden_links::may_be_a_hidden_link`).
+    pub(crate) fn of_a_hidden_link(mut self, may_be: bool) -> Self {
+        self.hidden_link = may_be;
+        self
     }
 
     /// The home a record of it names.

@@ -460,6 +460,11 @@ async fn locate(host: &EngineHost, item: &TrackedItem) -> Located {
             if volume.local_path().is_some() && !resolved.path.starts_with(volume.root()) {
                 return Located::Unreachable;
             }
+            // The share is on the OS's mount now, which would move or delete what the link leads to.
+            // Its direct connection announces itself once it's back.
+            if item.hidden_link && volume.local_path().is_some() {
+                return Located::Unreachable;
+            }
             let drive_name = Some(volume.name().to_string());
             Located::Volume(At {
                 surface: VolumeSurface(volume),

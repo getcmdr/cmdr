@@ -33,6 +33,7 @@ impl Fixture {
         std::fs::write(dir.join(&private).join("1.jpg"), "a photo").expect("seed");
         let native = |name: &str| RecordPath::Native(dir.join(name));
         let item = TrackedItem {
+            hidden_link: false,
             kind: ItemKind::Parked {
                 destination: native("Photos"),
                 onward: native("Trip"),
@@ -204,6 +205,7 @@ async fn it_waits_when_a_server_has_no_such_folder() {
     let share = Arc::new(InMemoryVolume::new("share"));
     fixture.engine.volumes().register("share", share as Arc<dyn Volume>);
     fixture.item = TrackedItem {
+        hidden_link: false,
         kind: ItemKind::Parked {
             destination: app("/d/Photos"),
             onward: app("/d/Trip"),
@@ -244,6 +246,7 @@ async fn a_drive_that_cant_say_is_asked_again_later() {
         engine.volumes().register("drive", faulty.arc() as Arc<dyn Volume>);
         let app = |path: &str| RecordPath::App(at(path));
         let record = Record::Tracked(TrackedItem {
+            hidden_link: false,
             kind: ItemKind::Parked {
                 destination: app("/d/Photos"),
                 onward: app("/d/Trip"),
