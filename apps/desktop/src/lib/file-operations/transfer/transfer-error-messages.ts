@@ -427,6 +427,16 @@ export function offersRetry(error: WriteOperationError): boolean {
 export function hiddenLinksMessage(
   error: Extract<WriteOperationError, { type: 'folders_may_be_links' }>,
 ): FriendlyErrorMessage {
+  if (error.why === 'sameFolder') {
+    return {
+      title: w('foldersMayBeLinks.sameFolder.title'),
+      message: w('foldersMayBeLinks.sameFolder.message', {
+        name: escapeHtml(withoutEscapes(lastName(error.path))),
+        other: escapeHtml(error.sameAs ?? ''),
+      }),
+      suggestion: w('foldersMayBeLinks.sameFolder.suggestion'),
+    }
+  }
   const off = isSwitchedOff(error.why)
   return {
     title: w('foldersMayBeLinks.title'),
@@ -438,6 +448,11 @@ export function hiddenLinksMessage(
 /** Whether the person's own switch is why nobody can ask, so there's no going on. */
 export function isSwitchedOff(why: LinkDoubt): why is 'switchedOffForShare' | 'switchedOffForAll' {
   return why === 'switchedOffForShare' || why === 'switchedOffForAll'
+}
+
+/** Whether connecting directly could get another answer: not where the server itself gave this one. */
+export function connectingMayHelp(why: LinkDoubt): boolean {
+  return why !== 'serverTooOld' && why !== 'sameFolder'
 }
 
 /** A link Cmdr left alone, since its mount would have acted on what it leads to. */

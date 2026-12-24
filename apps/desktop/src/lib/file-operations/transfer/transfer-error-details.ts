@@ -90,7 +90,12 @@ const variantDetailFormatters: VariantDetailFormatters = {
   destination_inside_source: (error) => [`Source: ${error.source}`, `Destination: ${error.destination}`],
   lands_on_its_own_archive: (error) => [`Source: ${error.source}`, `Archive: ${error.archive}`],
   mounted_volume_inside: (error) => [`Mount point: ${error.mountPoint}`],
-  folders_may_be_links: (error) => [`Path: ${error.path}`, `Share: ${error.volumeId}`, `Reason: ${error.why}`],
+  folders_may_be_links: (error) => [
+    `Path: ${error.path}`,
+    ...(error.sameAs ? [`Same as: ${error.sameAs}`] : []),
+    `Share: ${error.volumeId}`,
+    `Reason: ${error.why}`,
+  ],
   link_on_mount: (error) => [`Link: ${error.path}`, `Share: ${error.volumeId}`, `Reason: ${error.why}`],
   link_leads_back: (error) => [`Link: ${error.path}`, `Leads to: ${error.leadsTo}`],
   home_folder: (error) => [`Path: ${error.path}`, `Relation: ${error.relation}`, `Action: ${error.action}`],

@@ -30,7 +30,7 @@ use std::sync::Mutex;
 use cmdr_fs::app_path::AppPathBuf;
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::name_fold::fold_name;
-use cmdr_fs::volume::{EntryKind, VolumeError};
+use cmdr_fs::volume::{EntryKind, FolderTwins, VolumeError};
 use smb2::client::connection::{CompoundOp, Connection, Frame};
 use smb2::msg::close::CloseRequest;
 use smb2::msg::create::{CreateDisposition, CreateRequest, ImpersonationLevel, ShareAccess};
@@ -82,7 +82,8 @@ pub(super) enum LinkSense {
     /// Samba 4.21 (and a 4.22 that can't be told from it): a stat may name one, and the name it
     /// resolves to always does, but for `wide links`.
     StatAndName,
-    /// Samba 4.18 to 4.20: the name gives a link away on 4.20, and nothing says which it is.
+    /// Samba 4.18 to 4.20: the name gives a link away on 4.20, and nothing says which it is. A
+    /// link's place does on all three.
     PerhapsName,
     /// An older Samba: only a link's place gives it away.
     Place,
@@ -94,7 +95,18 @@ impl LinkSense {
     /// Whether every link this server serves can be told from a folder, but for one to a folder
     /// beside it ([`SmbVolume::undecided_folder_impl`]).
     fn tells(self) -> bool {
-        matches!(self, Self::Windows | Self::Stat | Self::StatAndName)
+        matches!(self, Self::Windows | Self::Stat | Self::StatAndName | Self::PerhapsName)
+    }
+
+    /// Whether a link that a server of `other`'s kind names can go unnamed here.
+    fn names_fewer_than(self, other: Self) -> bool {
+        let named = |sense| match sense {
+            Self::Windows | Self::Stat => 3,
+            Self::StatAndName => 2,
+            Self::PerhapsName => 1,
+            Self::Place | Self::Nothing => 0,
+        };
+        named(self) < named(other)
     }
 
     fn asks_the_name(self) -> bool {
@@ -124,7 +136,7 @@ pub(super) struct LinkSenseCell(Mutex<Learned>);
 struct Learned {
     sense: Option<(SessionGeneration, LinkSense)>,
     /// Somebody was told that this server tells its links apart, and may still be working on it.
-    relied_on: bool,
+    relied_on: Option<LinkSense>,
     /// Share paths of links the server would act through.
     told_apart: HashSet<String>,
     /// The ids of folders asked about lately, by share path.
@@ -144,15 +156,16 @@ impl LinkSenseCell {
     }
 
     /// What `tells_links_apart` answers, remembered for [`Self::broke_its_word`].
-    fn answer(&self, tells: bool) -> bool {
-        self.0.lock_ignore_poison().relied_on = tells;
-        tells
+    fn answer(&self, sense: LinkSense) -> bool {
+        self.0.lock_ignore_poison().relied_on = sense.tells().then_some(sense);
+        sense.tells()
     }
 
-    /// Whether an operation may run on the word of a server that told its links apart, where the
-    /// one that's there now can't.
+    /// Whether an operation may run on the word of a server that named more links than the one
+    /// that's there now.
     fn broke_its_word(&self, sense: LinkSense) -> bool {
-        self.0.lock_ignore_poison().relied_on && !sense.tells()
+        let relied_on = self.0.lock_ignore_poison().relied_on;
+        relied_on.is_some_and(|told| sense.names_fewer_than(told))
     }
 
     /// What `entry_kind` just learned about `smb_path`: a link the server would act through, or not.
@@ -202,7 +215,7 @@ impl SmbVolume {
     pub(super) async fn tells_links_apart_impl(&self) -> Result<bool, VolumeError> {
         let mut lease = self.clone_session().await?;
         let sense = self.link_sense_on(&mut lease).await?;
-        Ok(self.inner.link_sense.answer(sense.tells()))
+        Ok(self.inner.link_sense.answer(sense))
     }
 
     /// How the server behind `lease` is asked, learned now if this session hasn't been.
@@ -364,7 +377,10 @@ impl SmbVolume {
     /// `Volume::undecided_folder`: a link to a folder beside it has the right `..`, so on a share
     /// that hides its links it's only given away by the id it shares with that folder. One listing
     /// per folder the picked ones sit in.
-    pub(super) async fn undecided_folder_impl(&self, picked: &[AppPathBuf]) -> Result<Option<usize>, VolumeError> {
+    pub(super) async fn undecided_folder_impl(
+        &self,
+        picked: &[AppPathBuf],
+    ) -> Result<Option<FolderTwins>, VolumeError> {
         let mut lease = self.clone_session().await?;
         let sense = self.link_sense_on(&mut lease).await?;
         if !(sense.tells() && sense.asks_the_place()) {
@@ -378,7 +394,7 @@ impl SmbVolume {
                 by_folder.entry(folder).or_default().push((index, smb_path));
             }
         }
-        let mut undecided: Option<usize> = None;
+        let mut undecided: Option<FolderTwins> = None;
         for (folder, mut picks) in by_folder {
             // A few items say cheaper what they are than a listing of a big folder.
             if picks.len() <= FEW {
@@ -416,8 +432,9 @@ impl SmbVolume {
                         .iter()
                         .find(|(_, path)| fold_name(name) == fold_name(split(path).1))
                 };
-                let picked: Vec<usize> = twins.iter().filter_map(pick_of).map(|(index, _)| *index).collect();
-                let Some(index) = picked.iter().min().filter(|_| picked.len() < twins.len()) else {
+                let picked = twins.iter().filter_map(pick_of).map(|(index, _)| *index).min();
+                let beside = twins.iter().find(|name| pick_of(name).is_none());
+                let Some((picked, beside)) = picked.zip(beside) else {
                     continue;
                 };
                 let mut folders = 0;
@@ -428,8 +445,9 @@ impl SmbVolume {
                     };
                     folders += usize::from(self.entry_kind_at(&twin).await? == EntryKind::Directory);
                 }
-                if folders > 1 {
-                    undecided = Some(undecided.map_or(*index, |found| found.min(*index)));
+                if folders > 1 && undecided.as_ref().is_none_or(|found| picked < found.picked) {
+                    let beside = beside.clone();
+                    undecided = Some(FolderTwins { picked, beside });
                 }
             }
         }

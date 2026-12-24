@@ -1697,7 +1697,7 @@ date):
   (six bytes for `-> target`), so a copy streamed a selected folder symlink as a file and its READ failed with
   `STATUS_INVALID_DEVICE_REQUEST`; `stat_through_link` resolves it to its target.
 - **4.20 ignores the flag**: a stat follows the link, and deleting a link deletes its target, whatever the client sends.
-  What removes folders there asks the person first (below).
+  What removes something there asks about each path first (below).
 
 ### Which servers name a link
 
@@ -1723,13 +1723,17 @@ Measured with links to a folder elsewhere, a folder beside, a folder above, and 
   is kept from that folder's own question. ❗ Ask for `*`: from 4.20 on, `..` as a pattern finds nothing.
 - **A link to a folder BESIDE it has the right `..`.** Inside a picked folder it costs nothing, since both go. Picked
   itself, it's the one its target would go for, so `Volume::undecided_folder` lists the folder it sits in and looks for
-  a second folder with its id; where neither is named as the link, the person is asked. ❗ Only where a folder is among
-  the picked items (asked one by one, up to 256): a listing costs what the folder holds, so a few photos picked out of a
-  big folder would wait for all of its rows, twice.
-- **What nothing gives away**: with `wide links`, a link to a folder beside it that the share keeps out of listings
-  (`veto files`). Samba before 4.21 has the same gap without `wide links`, and a NAS's own build may answer in ways
-  nobody measured, so these never count as telling (`LinkSense::tells`): an operation there still asks the person. The
-  same questions are asked all the same, so what the person agreed to rarely costs a file.
+  a second folder with its id; where neither is named as the link (`FolderTwins`), the person is asked, with both names.
+  ❗ Only where a folder is among the picked items (asked one by one, up to 256): a listing costs what the folder holds,
+  so a few photos picked out of a big folder would wait for all of its rows, twice.
+- **That's enough from 4.18 on** (`LinkSense::tells`): 4.18 to 4.20 name fewer links than later versions, but the place
+  gives every one away except a link to a folder beside it, and `undecided_folder` finds that one. So a plain folder
+  there goes without a question (#2439).
+- **What nothing gives away, and nobody is asked about**: a picked link to a folder beside it that the share keeps out
+  of listings (`veto files`), with `wide links` on any version, and on 4.18 and 4.19 without. Going through it takes
+  that folder's files.
+- **What never counts as telling**: Samba before 4.18, and a server nobody measured. An operation there asks the person.
+  The same questions are asked all the same, so what the person agreed to rarely costs a file.
 - **`PerhapsName` and `StatAndName` act on a link's target**: `del link.txt` removed the target FILE, `rename` moved the
   target folder away, and deleting a link to an empty folder removed that folder (4.20.4 and 4.21.4, any client that
   opens by path). So there `delete` and `rename` ask about their own path first (`refuse_acting_through`), files too,
@@ -1760,9 +1764,10 @@ Measured with links to a folder elsewhere, a folder beside, a folder above, and 
   anything either way.
 - **`FILE_SUPPORTS_REPARSE_POINTS`** in the file system's attributes means Windows, whose stat names links (from the
   spec, not run against a Windows server). Every Samba measured leaves it unset, with `vfs objects = offline` too.
-- **What was learned holds for one session.** A server can come back from a restart as another Samba. `entry_kind` then
-  refuses to call anything a folder while somebody may still work on the old answer (`LinkSenseCell::broke_its_word`),
-  until `tells_links_apart` is asked anew. The gap: an operation paused across such a swap while another one asks.
+- **What was learned holds for one session.** A server can come back from a restart as another Samba. Where the new one
+  names fewer links, `entry_kind` refuses to call anything a folder while somebody may still work on the old answer
+  (`LinkSenseCell::broke_its_word`), until `tells_links_apart` is asked anew. The gap: an operation paused across such a
+  swap while another one asks.
 - **Any other answer reads as `Nothing`**: a server nobody measured, or one without file ids, gets the person asked, ❌
   never a guess that it can.
 - **Cost**: 1,000 folders one after another over loopback took 1.2 to 1.6 s (debug build, 2026-12-23), a stat and the
