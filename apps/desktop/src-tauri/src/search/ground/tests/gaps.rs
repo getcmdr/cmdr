@@ -86,6 +86,44 @@ fn a_folder_read_with_the_one_its_in_isnt_reported_as_missing() {
     }
 }
 
+// ── The index moving on behind an arena ──────────────────────────────
+
+/// The arena has to learn of a folder the index lists after a search showed it, whatever was searched in
+/// between.
+#[test]
+fn a_search_elsewhere_doesnt_cost_the_next_one_its_rows() {
+    let bench = Bench::with(&drive_of(&[("s/one.txt", 1), ("t/two.txt", 2)]));
+    bench.index_folder("t");
+    assert_eq!(enter("s", "txt").match_count, 1);
+    assert_eq!(enter("t", "txt").match_count, 1, "all of it from the index");
+    bench.index_folder("s");
+    assert_eq!(found(&typed(query("s", "txt"))), ["s/one.txt"], "typed");
+    assert_eq!(enter("s", "txt").match_count, 1, "and on Enter");
+}
+
+/// And a search of one part of what was shown doesn't settle it for the rest.
+#[test]
+fn a_search_of_a_part_doesnt_cost_the_whole_its_rows() {
+    let bench = Bench::with(&drive_of(&[
+        ("s/a/one.txt", 1),
+        ("s/b/two.txt", 2),
+        ("s/b/c/three.txt", 3),
+        ("t/x.txt", 4),
+    ]));
+    bench.index_folder("t");
+    assert_eq!(enter("s", "txt").match_count, 3);
+    bench.index_folder("s/a");
+    assert_eq!(found(&typed(query("s/a", "txt"))), ["s/a/one.txt"]);
+    bench.index_folder("s/b");
+    assert_eq!(enter("s/b/c", "txt").match_count, 1);
+    bench.index_folder("s");
+    assert_eq!(found(&typed(query("s/b", "txt"))), ["s/b/c/three.txt", "s/b/two.txt"]);
+    assert_eq!(
+        found(&typed(query("s", "txt"))),
+        ["s/a/one.txt", "s/b/c/three.txt", "s/b/two.txt"]
+    );
+}
+
 // ── A volume that won't be read ──────────────────────────────────────
 
 /// A read of one folder is going on, and by the time a search wants another one too the drive can't be read.
