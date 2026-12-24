@@ -45,6 +45,9 @@ static ABOUT: OnceLock<Arc<dyn About>> = OnceLock::new();
 /// Hands over the card lookup `about_item` reads. `lib.rs` calls it before anything can ask for a
 /// [`host`]: the card is `about`'s, and `about` reads through these tools, so naming it here would
 /// tie the two together. A second call keeps the first lookup.
+///
+/// That call is this function's only one, so dropping it leaves dead code, which our `unused = deny`
+/// refuses to compile, test build included. ❌ No `allow(dead_code)` here: it's what guards the wiring.
 pub(crate) fn set_about(lookup: Arc<dyn About>) {
     if ABOUT.set(lookup).is_err() {
         log::warn!("the card lookup was handed over twice; keeping the first");

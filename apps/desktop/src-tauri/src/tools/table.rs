@@ -699,7 +699,7 @@ mcp_tools! {
     // ── Diagnostics ───────────────────────────────────────────────────────────
     // The one tool that answers a question about CMDR ITSELF rather than the user's files.
     // `access: Read` is the honest classification: every field is a byte count, a region count,
-    // or a fixed tag name (`commands/memory_diagnostics.rs` § Privacy).
+    // or a fixed tag name (`system_memory/platform/diagnostics.rs` § Privacy).
     "memory_diagnostics" => {
         id: MemoryDiagnostics,
         brief: "Show what Cmdr's own process holds in memory right now.",
