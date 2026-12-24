@@ -59,6 +59,10 @@
   "@fileExplorer.openWith.notOnThisMac": {
     "sourceHash": "d5778f7"
   },
+  "fileExplorer.list.noFilterMatchHowTo": "Presiona <key></key> para volver a ver todos los archivos",
+  "@fileExplorer.list.noFilterMatchHowTo": {
+    "sourceHash": "1e86e56"
+  },
   "fileExplorer.attributes.appendOnly": "Solo agregar",
   "@fileExplorer.attributes.appendOnly": {
     "sourceHash": "a13b066"
@@ -542,6 +546,10 @@
   "fileExplorer.pane.ejectAllHeldToast": "No se expulsó nada de este disco: {message}",
   "@fileExplorer.pane.ejectAllHeldToast": {
     "sourceHash": "3011356"
+  },
+  "fileExplorer.tagFilter.none": "Aún no hay etiquetas en esta carpeta. Presiona <key></key> para etiquetar el archivo bajo el cursor.",
+  "@fileExplorer.tagFilter.none": {
+    "sourceHash": "abd5659"
   },
   "fileExplorer.tagEditor.placeholder": "Agregar o buscar una etiqueta",
   "@fileExplorer.tagEditor.placeholder": {

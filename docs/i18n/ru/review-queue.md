@@ -137,3 +137,7 @@ item once settled, and record the outcome in `terms.json` or `decisions.md`.
   (`Поиск`, `Выделить файлы`).
 - **Cloud AI consent notices** (`ai.cloudConsent.changed.*`, `askCmdr.gate.consentChanged.*`): "the terms" is
   `то, что отправляет Cmdr` (`условия` reads legal), and "pls" is a plain `пожалуйста`. Confirm it sounds casual enough.
+- **Tag filter "Any of 3 tags"** (`fileExplorer.tagFilter.anyOf`): `Любой из 3 тегов` has to mean "at least one". Clear
+  beside `Фильтровать по тегам`, or is the longer `Хотя бы один из 3 тегов` needed (tight in a 320 px header)?
+- **Tag filter "Clear tags"** (`fileExplorer.tagFilter.clear`): `Снять выбор` drops the word `теги`, so it can't read as
+  taking tags off files. Clear enough on its own under the list?

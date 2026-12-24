@@ -590,7 +590,8 @@
     "confidence": "high",
     "sources": "MS terminology pt-BR; shipped pt catalog",
     "exceptions": {
-      "settings.mediaIndex.reclaim.alreadyCleared": "The reclaim family deletes these entries, so apagadas matches its Apagar buttons."
+      "settings.mediaIndex.reclaim.alreadyCleared": "The reclaim family deletes these entries, so apagadas matches its Apagar buttons.",
+      "fileExplorer.tagFilter.clear": "Unchecks the picked tags in the filter; Limpar etiquetas could read as removing tags from files, so Desmarcar, the catalog's verb for deselecting. Tentative: the pile was absent."
     }
   },
   "click": {
@@ -3272,7 +3273,8 @@
       "aboutThis.gitSnapshot.from": "a git tag, not a Finder color tag: pt-BR git says tag (git.po)",
       "aboutThis.headline.fromGitHistory": "a git tag, not a Finder color tag: pt-BR git says tag (git.po)",
       "ai.cloudConsent.aboutThis.item.git": "a git tag, not a Finder color tag: pt-BR git says tag (git.po)",
-      "aboutThis.imageContents.nothing": "the image index's labels, not Finder color tags → rótulo, matching aboutThis.imageContents.tags (Rótulos: {tags})"
+      "aboutThis.imageContents.nothing": "the image index's labels, not Finder color tags → rótulo, matching aboutThis.imageContents.tags (Rótulos: {tags})",
+      "fileExplorer.tagFilter.anyOf": "The heading beside it already says Filtrar por etiqueta, and the full Qualquer uma de 3 etiquetas risks being cut off in the 320 px header. Tentative: the pile was absent."
     }
   },
   "tail": {

@@ -681,7 +681,8 @@
     "exceptions": {
       "fileExplorer.navigation.favoriteShortcutAriaLabel": "Delete removes the shortcut assignment, so entfernen, like the sibling remove actions.",
       "fileExplorer.searchResults.unavailableBody": "Cmdr threw the result set away, it didn't empty a field: verworfen.",
-      "compare.entry.tooMany": "Clearing the file selection takes the catalog's Auswahl aufheben (commands.selectionDeselectAll.label, menu.select.deselectAll); Auswahl löschen would read as deleting the selected files."
+      "compare.entry.tooMany": "Clearing the file selection takes the catalog's Auswahl aufheben (commands.selectionDeselectAll.label, menu.select.deselectAll); Auswahl löschen would read as deleting the selected files.",
+      "fileExplorer.tagFilter.clear": "Unchecks the picked tags in the filter: abwählen, like commands.operationLogDeselectAll.label. Tags löschen would read as deleting the tags from the files. Tentative (2026-12-24, reference pile absent)."
     },
     "forms": "Clear search → Suche löschen; Clear index → Index löschen; Clear filter → Filter löschen",
     "note": "Shares its verb with delete; the object (Suche, Filter, Index) keeps it from reading as deleting files.",
@@ -1518,7 +1519,8 @@
     "chosen": "filtern",
     "confidence": "high",
     "forms": "noun Filter (Filter löschen, Schnellfilter); the typing-mode name and badge Filtern (Filtern: …), beside Springen",
-    "sources": "macOS live (Filter → Filter 59×, Filtern 4×; Clear Filter → Filter löschen); DC, MC (Filter); catalog (selection.runHint, Größenfilter)"
+    "sources": "macOS live (Filter → Filter 59×, Filtern 4×; Clear Filter → Filter löschen); DC, MC (Filter); catalog (selection.runHint, Größenfilter)",
+    "note": "Tentative (2026-12-24, settled from the catalog, the reference pile was absent): an item matches a filter → passt zu (fileExplorer.pane.tagFilterMatches, fileExplorer.list.noFilterMatch), like settings.sidebar.matchCount; no X match → Keine passenden X."
   },
   "finder": {
     "chosen": "Finder",
@@ -3605,7 +3607,7 @@
     "chosen": "Tag",
     "confidence": "high",
     "forms": "Finder tag colors: Rot, Orange, Gelb, Grün, Blau, Lila, Grau; the tag row → Tags, „{color}“ hinzufügen / „{color}“ entfernen",
-    "note": "Purple is Lila as a Finder tag color and Violett in Cmdr's own tint palette.",
+    "note": "Purple is Lila as a Finder tag color and Violett in Cmdr's own tint palette. Tentative (2026-12-24, settled from the catalog, the reference pile was absent): filter by tag → Nach Tags filtern, always plural, because „nach Tag“ reads as „by day“; same words in menu.view.filterByTag, commands.paneFilterByTag.label, and fileExplorer.tagFilter.title.",
     "sources": "macOS Finder (TG_COLOR_*, TG5, TG6, N169.37)"
   },
   "tail": {

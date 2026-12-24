@@ -68,6 +68,10 @@
   "@fileExplorer.pane.filterMatches": {
     "sourceHash": "22e1cd2"
   },
+  "fileExplorer.pane.tagFilterMatches": "{count, plural, =0 {Aucun élément ne correspond à « {pattern} »} one {{countText} élément correspond à « {pattern} »} many {{countText} éléments correspondent à « {pattern} »} other {{countText} éléments correspondent à « {pattern} »}}",
+  "@fileExplorer.pane.tagFilterMatches": {
+    "sourceHash": "c58cc06"
+  },
   "fileExplorer.pane.filterCleared": "{count, plural, =0 {Filtre effacé} one {Filtre effacé, {countText} nom} many {Filtre effacé, {countText} noms} other {Filtre effacé, {countText} noms}}",
   "@fileExplorer.pane.filterCleared": {
     "sourceHash": "f63111f"
@@ -1288,6 +1292,14 @@
   "fileExplorer.list.empty": "Dossier vide",
   "@fileExplorer.list.empty": {
     "sourceHash": "ca1fd45"
+  },
+  "fileExplorer.list.noFilterMatch": "Aucun élément ne correspond à ce filtre",
+  "@fileExplorer.list.noFilterMatch": {
+    "sourceHash": "02f4a2e"
+  },
+  "fileExplorer.list.noFilterMatchHowTo": "Appuyez sur <key></key> pour revoir tous les fichiers",
+  "@fileExplorer.list.noFilterMatchHowTo": {
+    "sourceHash": "0482caa"
   },
   "fileExplorer.list.hiddenItems": "{count, plural, =1 {Ce dossier contient un élément caché.} one {Ce dossier contient {countText} élément caché.} many {Ce dossier contient {countText} éléments cachés.} other {Ce dossier contient {countText} éléments cachés.}}",
   "@fileExplorer.list.hiddenItems": {
@@ -2618,6 +2630,67 @@
   "fileExplorer.tags.skipped": "{count, plural, one {Cmdr n’a pas pu lire les tags déjà présents sur un élément et les a donc laissés tels quels. Vérifiez que vous pouvez ouvrir cet élément, ou ajoutez le tag dans le Finder.} many {Cmdr n’a pas pu lire les tags déjà présents sur {countText} éléments et les a donc laissés tels quels. Vérifiez que vous pouvez ouvrir ces éléments, ou ajoutez le tag dans le Finder.} other {Cmdr n’a pas pu lire les tags déjà présents sur {countText} éléments et les a donc laissés tels quels. Vérifiez que vous pouvez ouvrir ces éléments, ou ajoutez le tag dans le Finder.}}",
   "@fileExplorer.tags.skipped": {
     "sourceHash": "31363ee"
+  },
+  "fileExplorer.tagFilter.title": "Filtrer par tag",
+  "@fileExplorer.tagFilter.title": {
+    "sourceHash": "b927447"
+  },
+  "fileExplorer.tagFilter.anyOf": "{count, plural, one {Au moins un tag sur {countText}} many {Au moins un tag sur {countText}} other {Au moins un tag sur {countText}}}",
+  "@fileExplorer.tagFilter.anyOf": {
+    "sourceHash": "873eacd"
+  },
+  "fileExplorer.tagFilter.find": "Rechercher un tag",
+  "@fileExplorer.tagFilter.find": {
+    "sourceHash": "e153276"
+  },
+  "fileExplorer.tagFilter.listLabel": "Tags",
+  "@fileExplorer.tagFilter.listLabel": {
+    "sourceHash": "1331275",
+    "sameAsSourceJustification": "« Tags » est le mot du Finder français pour les tags, comme fileExplorer.tagEditor.listLabel."
+  },
+  "fileExplorer.tagFilter.reading": "Lecture des tags…",
+  "@fileExplorer.tagFilter.reading": {
+    "sourceHash": "c4a8191"
+  },
+  "fileExplorer.tagFilter.noMatch": "Aucun tag ne correspond",
+  "@fileExplorer.tagFilter.noMatch": {
+    "sourceHash": "bdca923"
+  },
+  "fileExplorer.tagFilter.none": "Aucun tag dans ce dossier pour l’instant. Appuyez sur <key></key> pour ajouter un tag au fichier sous le curseur.",
+  "@fileExplorer.tagFilter.none": {
+    "sourceHash": "fd474ea"
+  },
+  "fileExplorer.tagFilter.noneNoKey": "Aucun tag dans ce dossier pour l’instant.",
+  "@fileExplorer.tagFilter.noneNoKey": {
+    "sourceHash": "892a58c"
+  },
+  "fileExplorer.tagFilter.hintPick": "Espace coche, Échap ferme",
+  "@fileExplorer.tagFilter.hintPick": {
+    "sourceHash": "10c0958"
+  },
+  "fileExplorer.tagFilter.hintFind": "Entrée choisit la correspondance",
+  "@fileExplorer.tagFilter.hintFind": {
+    "sourceHash": "caf83bc"
+  },
+  "fileExplorer.tagFilter.clear": "Décocher les tags",
+  "@fileExplorer.tagFilter.clear": {
+    "sourceHash": "67cc86c"
+  },
+  "fileExplorer.tagFilter.hint.noNames": "Aucun nom ne correspond. Saisissez <tag>tag:</tag> pour filtrer par tag",
+  "@fileExplorer.tagFilter.hint.noNames": {
+    "sourceHash": "da2bcd1"
+  },
+  "fileExplorer.tagFilter.hint.noTagsHere": "Aucun tag dans ce dossier",
+  "@fileExplorer.tagFilter.hint.noTagsHere": {
+    "sourceHash": "b42030b"
+  },
+  "fileExplorer.tagFilter.hint.typeTag": "Saisissez un tag, par exemple {example}",
+  "@fileExplorer.tagFilter.hint.typeTag": {
+    "sourceHash": "3f7b633"
+  },
+  "fileExplorer.tagFilter.hint.unknownTag": "Aucun tag « {name} » dans ce dossier",
+  "@fileExplorer.tagFilter.hint.unknownTag": {
+    "sourceHash": "ea87fc8"
   },
   "fileExplorer.tagEditor.title": "Tags",
   "@fileExplorer.tagEditor.title": {

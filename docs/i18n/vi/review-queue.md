@@ -154,3 +154,6 @@ wording into `terms.json` (and `decisions.md` when the reason is worth keeping).
   uappnd and nodump flags (no pile source); confirm they read as flag names in a hover list beside `Đã khóa`, `Ẩn`.
 - **`bài thuyết trình`** (`ai.cloudConsent.askCmdr.contentsRule`, `onboarding.stepAi.table.searchWith`): the file kind
   follows macOS, but onboarding already ships `bài trình bày`; confirm whether to align the onboarding line.
+- **`Bỏ chọn thẻ` / `Ít nhất một trong {countText} thẻ`** (`fileExplorer.tagFilter.clear`, `.anyOf`): tentative, settled
+  from the catalog without the reference pile. "Clear tags" only unchecks picks, so `xóa` would mislead; "Any of 3 tags"
+  spells out "at least one". Confirm both read naturally in a small popover.

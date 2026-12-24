@@ -103,3 +103,6 @@ wording into `terms.json` (and `decisions.md` when the reason is worth keeping).
 - **Cloud AI consent notices** (`ai.cloudConsent.changed.*`, `askCmdr.gate.consentChanged.*`): "the terms" is
   `lo que envía Cmdr`, consent is `tu visto bueno`, "pls" is `porfa`, and an office document is `documento ofimático`.
   Confirm the tone, and that `porfa` and `ofimático` also work in Latin America (`es-419` shares them).
+- **Filter by tag** (`fileExplorer.tagFilter.*`): tentative, settled from the catalog with the reference pile absent.
+  `Desmarcar etiquetas` for "Clear tags" (`Borrar` or `Quitar` would read as taking the tags off the files), and
+  `Alguna de 3 etiquetas` for "Any of 3 tags" (at least one), want a native read.

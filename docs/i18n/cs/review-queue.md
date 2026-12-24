@@ -64,3 +64,6 @@ Awaiting a native read, from the keymap batch:
   tentative), and `sync.problem.reviewChanged` otevřeli změny k posouzení; confirm they read naturally.
 - `ai.cloudConsent.changed.*`, `askCmdr.gate.consentChanged.*`: "the terms" is `co Cmdr odesílá` (`podmínky` reads
   legal), and "pls see" is `Mrkněte prosím`; confirm the casual tone fits beside the polite plural.
+- `fileExplorer.tagFilter.anyOf`, `fileExplorer.tagFilter.clear`: `3 značky, stačí jedna` (at least one of the picked
+  tags) and `Zrušit výběr značek` (unchecks the picks, touches no file) are tentative, settled without the reference
+  pile; confirm both read clearly in the popover.

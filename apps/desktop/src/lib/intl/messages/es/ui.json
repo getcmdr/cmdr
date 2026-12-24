@@ -156,6 +156,10 @@
   "@ui.loadingIcon.readingTagsWhy": {
     "sourceHash": "10241fe"
   },
+  "ui.loadingIcon.readingTagsWhyFilter": "Esto pasa porque estás filtrando por etiqueta.",
+  "@ui.loadingIcon.readingTagsWhyFilter": {
+    "sourceHash": "fade135"
+  },
   "ui.loadingIcon.readingTagsAria": "Leyendo etiquetas",
   "@ui.loadingIcon.readingTagsAria": {
     "sourceHash": "42e0dd1"

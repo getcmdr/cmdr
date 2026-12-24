@@ -616,6 +616,14 @@
   "@commands.paneQuickFilter.description": {
     "sourceHash": "e531430"
   },
+  "commands.paneFilterByTag.label": "依標籤篩選⋯",
+  "@commands.paneFilterByTag.label": {
+    "sourceHash": "ce78a9f"
+  },
+  "commands.paneFilterByTag.description": "選取 Finder 標籤，只顯示至少有其中一個標籤的檔案",
+  "@commands.paneFilterByTag.description": {
+    "sourceHash": "982f0f7"
+  },
   "commands.fileMultiRename.label": "多檔重新命名",
   "@commands.fileMultiRename.label": {
     "sourceHash": "5ceb1a2"

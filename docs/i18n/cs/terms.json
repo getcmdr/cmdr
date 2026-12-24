@@ -179,7 +179,8 @@
     "confidence": "high",
     "sources": "macOS SystemSettings (Vymazat); Double Commander (Vymazat); TC (Vymazat příkazový řádek); MS (vymazat)",
     "exceptions": {
-      "compare.entry.tooMany": "Clearing a file selection is „zrušit výběr“, the catalog's deselect wording (commands.selectionDeselectAll.label „Zrušit výběr všech“, menu.select.deselectAll); „vymazat výběr“ reads as deleting."
+      "compare.entry.tooMany": "Clearing a file selection is „zrušit výběr“, the catalog's deselect wording (commands.selectionDeselectAll.label „Zrušit výběr všech“, menu.select.deselectAll); „vymazat výběr“ reads as deleting.",
+      "fileExplorer.tagFilter.clear": "Unchecks the picked tags; vymazat značky reads as deleting them from the files, so it takes the deselect wording zrušit výběr. Tentative: settled from the catalog, the reference pile was absent."
     }
   },
   "click": {
@@ -1868,10 +1869,10 @@
   "tag": {
     "chosen": "značka",
     "accept": ["značk", "značek", "značc"],
-    "forms": "f.: Tags → Značky; tag color → barva značky",
+    "forms": "f.: Tags → Značky; tag color → barva značky; Filter by tag → Filtrovat podle značek (plural, like Seřadit podle značek)",
     "confidence": "high",
     "sources": "macOS Finder (Značky…, Upravit značky, Odstranit značku); Dolphin (Značky); MS (značka)",
-    "note": "A git tag in the .git portal is also značka (MS tag → značka, Pro Git cs Značky); a tagged commit → označený commit."
+    "note": "A git tag in the .git portal is also značka (MS tag → značka, Pro Git cs Značky); a tagged commit → označený commit. Tentative, settled from the catalog without the pile: Any of N tags → N značek, stačí jedna (no choice of z or ze before the number)."
   },
   "terminal": {
     "chosen": "Terminál",

@@ -156,6 +156,10 @@
   "@ui.loadingIcon.readingTagsWhy": {
     "sourceHash": "10241fe"
   },
+  "ui.loadingIcon.readingTagsWhyFilter": "Lý do là bạn đang lọc theo thẻ.",
+  "@ui.loadingIcon.readingTagsWhyFilter": {
+    "sourceHash": "fade135"
+  },
   "ui.loadingIcon.readingTagsAria": "Đang đọc thẻ",
   "@ui.loadingIcon.readingTagsAria": {
     "sourceHash": "42e0dd1"

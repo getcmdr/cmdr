@@ -886,7 +886,8 @@
     "exceptions": {
       "settings.mediaIndex.reclaim.alreadyCleared": "Index entries are deleted, not a field or list being emptied; «записи уже удалены» matches the sibling reclaim strings.",
       "fileExplorer.quickFilter.clear": "The × lifts the quick filter: macOS says Clear Filter → Снять фильтр (one exact hit), the idiomatic verb for removing a filter.",
-      "compare.entry.tooMany": "Clearing the file selection is the deselect command, «снять выделение» (Total Commander), never «очистить»."
+      "compare.entry.tooMany": "Clearing the file selection is the deselect command, «снять выделение» (Total Commander), never «очистить».",
+      "fileExplorer.tagFilter.clear": "The button unchecks picks and never touches files: «Снять выбор», like commands.operationLogDeselectAll.label. «Очистить теги» or «Снять теги» would read as taking tags off files."
     }
   },
   "click": {
@@ -5436,7 +5437,7 @@
   "tag": {
     "chosen": "Тег",
     "accept": ["тег"],
-    "forms": "pl. теги; sort item «по тегам»; «красный тег»",
+    "forms": "pl. теги; sort item «по тегам»; «красный тег»; Filter by tag → Фильтровать по тегам (tentative)",
     "avoid": [
       {
         "form": "Метка",
@@ -5444,7 +5445,11 @@
       }
     ],
     "confidence": "high",
-    "sources": "Finder LocalizableMerged.json GT10: Tags → Теги; Finder ArrangeByMenu: Tags → по тегам; AppKit: tag → тег; Dolphin: Tags → Метки"
+    "sources": "Finder LocalizableMerged.json GT10: Tags → Теги; Finder ArrangeByMenu: Tags → по тегам; AppKit: tag → тег; Dolphin: Tags → Метки",
+    "exceptions": {
+      "fileExplorer.tagFilter.clear": "Names the picks, not the tags: a verb plus «теги» would read as taking tags off files."
+    },
+    "note": "Filter by tag is a verb phrase after «Сортировать по тегам» (commands.sortByTags.label); settled from the shipped catalog, the reference pile was absent. «Любой из N тегов» means at least one."
   },
   "tail": {
     "chosen": "Следить",

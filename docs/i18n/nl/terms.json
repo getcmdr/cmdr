@@ -597,7 +597,8 @@
       "settings.mediaIndex.reclaim.alreadyCleared": "Index entries that are gone: al verwijderd."
     },
     "forms": "Index wissen, Zoekopdracht wissen, Druk op ESC om te wissen",
-    "sources": "macOS Finder + AppKit (Clear Menu → Wis menu)"
+    "sources": "macOS Finder + AppKit (Clear Menu → Wis menu)",
+    "note": "Tentative (settled from the catalog, reference pile absent): “Clear tags” in the tag filter → Tagkeuze wissen, because it only unchecks picks and Tags wissen could read as taking tags off files (fileExplorer.tagFilter.clear)."
   },
   "client": {
     "accept": ["clients"],
@@ -3578,7 +3579,8 @@
     "chosen": "tag",
     "confidence": "high",
     "forms": "row Tags; Voeg ‘{color}’ toe / Verwijder ‘{color}’; Finder tag colors Rood, Oranje, Geel, Groen, Blauw, Paars, Grijs",
-    "sources": "macOS Finder (TG5, TG6, N169.37, TG_COLOR_*)"
+    "sources": "macOS Finder (TG5, TG6, N169.37, TG_COLOR_*)",
+    "note": "Tentative (settled from the catalog, reference pile absent): “Filter by tag” → Filter op tag in the menu row, the command, and the popover title, like Filter op type and Sorteer op; “any of N tags” → minstens één van N tags, never bare een van, which can read as exactly one."
   },
   "tail": {
     "chosen": "Tail",

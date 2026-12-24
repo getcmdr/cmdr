@@ -563,7 +563,10 @@
     "chosen": "清除",
     "confidence": "high",
     "forms": "清除索引, 清除搜索; Forget saved password → 清除保存的密码",
-    "sources": "macOS (Clear Menu → 清除菜单)"
+    "sources": "macOS (Clear Menu → 清除菜单)",
+    "exceptions": {
+      "fileExplorer.tagFilter.clear": "Tentative (reference pile absent, settled from the shipped catalog): this button unticks the picked tags, and 清除标签 would read as taking the tags off the files. 取消选中 matches the popover's 选中 hints; 取消全选 is the pane's own Deselect all."
+    }
   },
   "click": {
     "avoid": [

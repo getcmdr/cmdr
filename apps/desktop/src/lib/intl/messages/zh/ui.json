@@ -155,6 +155,10 @@
   "@ui.loadingIcon.readingTagsWhy": {
     "sourceHash": "10241fe"
   },
+  "ui.loadingIcon.readingTagsWhyFilter": "这是因为你正在按标签筛选。",
+  "@ui.loadingIcon.readingTagsWhyFilter": {
+    "sourceHash": "fade135"
+  },
   "ui.loadingIcon.readingTagsAria": "正在读取标签",
   "@ui.loadingIcon.readingTagsAria": {
     "sourceHash": "42e0dd1"

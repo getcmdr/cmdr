@@ -69,6 +69,10 @@
   "@fileExplorer.pane.filterMatches": {
     "sourceHash": "22e1cd2"
   },
+  "fileExplorer.pane.tagFilterMatches": "{count, plural, =0 {Hier voldoet niets aan ‘{pattern}’} one {{countText} onderdeel voldoet aan ‘{pattern}’} other {{countText} onderdelen voldoen aan ‘{pattern}’}}",
+  "@fileExplorer.pane.tagFilterMatches": {
+    "sourceHash": "c58cc06"
+  },
   "fileExplorer.pane.filterCleared": "{count, plural, =0 {Filter gewist} one {Filter gewist, {countText} naam} other {Filter gewist, {countText} namen}}",
   "@fileExplorer.pane.filterCleared": {
     "sourceHash": "f63111f"
@@ -1294,6 +1298,14 @@
   "fileExplorer.list.empty": "Lege map",
   "@fileExplorer.list.empty": {
     "sourceHash": "ca1fd45"
+  },
+  "fileExplorer.list.noFilterMatch": "Hier voldoet niets aan dit filter",
+  "@fileExplorer.list.noFilterMatch": {
+    "sourceHash": "02f4a2e"
+  },
+  "fileExplorer.list.noFilterMatchHowTo": "Druk op <key></key> om weer alle bestanden te zien",
+  "@fileExplorer.list.noFilterMatchHowTo": {
+    "sourceHash": "0482caa"
   },
   "fileExplorer.list.hiddenItems": "{count, plural, one {Er staat één verborgen onderdeel in deze map.} other {Er staan {countText} verborgen onderdelen in deze map.}}",
   "@fileExplorer.list.hiddenItems": {
@@ -2627,6 +2639,67 @@
   "fileExplorer.tags.skipped": "{count, plural, one {Cmdr heeft de tags van één onderdeel gelaten zoals ze waren, omdat de tags die er al op zaten niet te lezen waren. Controleer of je het onderdeel kunt openen, of geef het in Finder een tag.} other {Cmdr heeft de tags van {countText} onderdelen gelaten zoals ze waren, omdat de tags die er al op zaten niet te lezen waren. Controleer of je de onderdelen kunt openen, of geef ze in Finder een tag.}}",
   "@fileExplorer.tags.skipped": {
     "sourceHash": "31363ee"
+  },
+  "fileExplorer.tagFilter.title": "Filter op tag",
+  "@fileExplorer.tagFilter.title": {
+    "sourceHash": "b927447"
+  },
+  "fileExplorer.tagFilter.anyOf": "{count, plural, one {Minstens één van {countText} tags} other {Minstens één van {countText} tags}}",
+  "@fileExplorer.tagFilter.anyOf": {
+    "sourceHash": "873eacd"
+  },
+  "fileExplorer.tagFilter.find": "Tag zoeken",
+  "@fileExplorer.tagFilter.find": {
+    "sourceHash": "e153276"
+  },
+  "fileExplorer.tagFilter.listLabel": "Tags",
+  "@fileExplorer.tagFilter.listLabel": {
+    "sourceHash": "1331275",
+    "sameAsSourceJustification": "Dutch macOS Finder calls these tags too; same word as fileExplorer.tagEditor.listLabel."
+  },
+  "fileExplorer.tagFilter.reading": "Tags lezen…",
+  "@fileExplorer.tagFilter.reading": {
+    "sourceHash": "c4a8191"
+  },
+  "fileExplorer.tagFilter.noMatch": "Geen overeenkomende tags",
+  "@fileExplorer.tagFilter.noMatch": {
+    "sourceHash": "bdca923"
+  },
+  "fileExplorer.tagFilter.none": "Nog geen tags in deze map. Druk op <key></key> om het bestand onder de cursor te taggen.",
+  "@fileExplorer.tagFilter.none": {
+    "sourceHash": "fd474ea"
+  },
+  "fileExplorer.tagFilter.noneNoKey": "Nog geen tags in deze map.",
+  "@fileExplorer.tagFilter.noneNoKey": {
+    "sourceHash": "892a58c"
+  },
+  "fileExplorer.tagFilter.hintPick": "Spatie kiest, Esc sluit",
+  "@fileExplorer.tagFilter.hintPick": {
+    "sourceHash": "10c0958"
+  },
+  "fileExplorer.tagFilter.hintFind": "Enter kiest de gevonden tag",
+  "@fileExplorer.tagFilter.hintFind": {
+    "sourceHash": "caf83bc"
+  },
+  "fileExplorer.tagFilter.clear": "Tagkeuze wissen",
+  "@fileExplorer.tagFilter.clear": {
+    "sourceHash": "67cc86c"
+  },
+  "fileExplorer.tagFilter.hint.noNames": "Geen overeenkomende namen. Typ <tag>tag:</tag> om op tag te filteren",
+  "@fileExplorer.tagFilter.hint.noNames": {
+    "sourceHash": "da2bcd1"
+  },
+  "fileExplorer.tagFilter.hint.noTagsHere": "Geen tags in deze map",
+  "@fileExplorer.tagFilter.hint.noTagsHere": {
+    "sourceHash": "b42030b"
+  },
+  "fileExplorer.tagFilter.hint.typeTag": "Typ een tag, zoals {example}",
+  "@fileExplorer.tagFilter.hint.typeTag": {
+    "sourceHash": "3f7b633"
+  },
+  "fileExplorer.tagFilter.hint.unknownTag": "Geen tag ‘{name}’ in deze map",
+  "@fileExplorer.tagFilter.hint.unknownTag": {
+    "sourceHash": "ea87fc8"
   },
   "fileExplorer.tagEditor.title": "Tags",
   "@fileExplorer.tagEditor.title": {
