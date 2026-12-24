@@ -4459,7 +4459,7 @@ plugged in at launch.
 - **An aside or a parked item recorded as a hidden link** waits while its share is on the OS's mount (`locate`, § "Links
   a share hides").
 - **A staging directory** (`.cmdr-staging-<op>`) is a cross-filesystem move's half-built tree. ❌ Only ever
-  `remove_dir`, never recursively: a destination that left the mount table returns before Phase 5, and if it left before
+  `remove_dir`, never recursively: a destination that leaves the mount table can't be cleaned up, and if it left before
   Phase 3 that folder holds the whole staged tree on a drive that comes back later, with the originals possibly already
   gone. A non-empty one stays, warns, and raises `leftovers-kept`.
 

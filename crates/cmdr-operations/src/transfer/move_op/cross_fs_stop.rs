@@ -12,6 +12,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use cmdr_fs::disk as fs;
+use cmdr_fs::log_private::LogPrivate;
 use cmdr_operation_log::types::NotRollbackableReason;
 
 use super::super::super::named_destination::Landings;
@@ -19,6 +20,7 @@ use super::super::super::recovered_name::take_kept_originals;
 use super::super::source_sweep::LandedOriginal;
 use crate::cancellable::remove_staging_tree_in_background;
 use crate::event_sinks::OperationEventSink;
+use crate::in_flight_temps::{self, TrackedRecord};
 use crate::journal;
 use crate::ledger::CopyTransaction;
 use crate::scan_cache::ScanResult;
@@ -51,20 +53,57 @@ pub(super) fn discard_staging_tree(transaction: CopyTransaction, staging_dir: Pa
 pub(super) fn leave_staged_source(state: &WriteOperationState, source: &Path, staged_path: &Path, final_path: &Path) {
     // Whether phase 2 wrote a file for it: only then must the journal hold rows to take back.
     let staged_rows = holds_a_staged_file(staged_path);
+    remove_staged_copy(staged_path);
+    let unlanded = [journal::Unlanded { source, staged_rows }];
+    if state.requires_rollbackable() && journal::retract_sources(state.scope(), &unlanded, final_path) {
+        return;
+    }
+    journal::note_not_rollbackable(state.scope(), NotRollbackableReason::StagedConflictResolved);
+}
+
+/// Removes what this move staged at `staged_path` and won't land, a folder with all it holds.
+/// ❗ Only ever a copy of the move's own, whose original still stands.
+pub(in crate::transfer::move_op) fn remove_staged_copy(staged_path: &Path) {
     let removed = if fs::is_dir(staged_path) {
         cmdr_fs::dir_read::remove_dir_all(staged_path)
     } else {
         fs::remove_file(staged_path)
     };
     if let Err(e) = removed {
-        // The staging sweep takes what stays behind.
+        // The staging folder stays with it, and its record, which the sweep reads.
         log::debug!(target: "copy", "move_with_staging: couldn't remove a skipped staged item: {e}");
     }
-    let unlanded = [journal::Unlanded { source, staged_rows }];
-    if state.requires_rollbackable() && journal::retract_sources(state.scope(), &unlanded, final_path) {
-        return;
+}
+
+/// The staging folder of a move, as its end finds it.
+pub(super) struct StagingFolder<'a> {
+    pub(super) dir: &'a Path,
+    /// What stands in for the destination under it (`Landings::apart`).
+    pub(super) apart_folders: &'a [PathBuf],
+    pub(super) record: TrackedRecord,
+}
+
+/// Takes the staging folder away once Phase 3 has emptied it, on every way out from there: a stray
+/// `.cmdr-staging-<op>` would stay in the person's folder for good.
+///
+/// ❌ Never more than `remove_dir`, which refuses a folder with something in it: a surprise keeps
+/// its contents, and then the record too, so the sweep meets it at the next launch or the drive's
+/// return rather than nothing ever looking at it again.
+pub(super) fn retire_staging_folder(state: &WriteOperationState, operation_id: &str, staging: StagingFolder<'_>) {
+    // The apart folders go first, or the staging folder isn't empty.
+    for folder in staging.apart_folders {
+        drop(fs::remove_dir(folder));
     }
-    journal::note_not_rollbackable(state.scope(), NotRollbackableReason::StagedConflictResolved);
+    match fs::remove_dir(staging.dir) {
+        Ok(()) => in_flight_temps::retire(state, &staging.record),
+        Err(e) => {
+            log::warn!(
+                "move_with_staging: op={operation_id} left {} in place: {e}",
+                LogPrivate::dir_path(staging.dir)
+            );
+            in_flight_temps::keep_for_arrival(state, staging.record);
+        }
+    }
 }
 
 /// Whether `path` is a staged file or link, or a folder with one somewhere below it.

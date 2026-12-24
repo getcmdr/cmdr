@@ -386,12 +386,14 @@ own partial temp and never records it.
 **Move strategy.** Same filesystem detected via device ID comparison (`MetadataExt::dev`). Cross-filesystem move uses a
 `.cmdr-staging-<uuid>` dir at the destination root, then atomic `rename` into place, then source deletion.
 
-**A cross-FS move removes its staging folder on EVERY path out of Phase 4, cancel included.** Phase 5's
-`remove_dir(&staging_dir)` sits after the Phase-4 source delete, which returns `Err` on cancel — so with a bare `?` a
-cancel there left a stray `.cmdr-staging-<op>` folder in the user's destination for good (reproduced 3/3). The engine
-now keeps Phase 4's result, runs Phase 5, and only then propagates. Safe by construction: Phase 3 already renamed the
-staged tree into place, so the folder is an empty shell whichever way Phase 4 ended, and `remove_dir` refuses a
-non-empty directory. Pinned by `move_interruption_tests.rs::a_cancelled_cross_fs_move_takes_its_staging_folder_with_it`.
+**A cross-FS move removes its staging folder on EVERY path out once Phase 3 is done**: a finished move, a cancel or a
+refusal in Phase 4, a flush that failed, a drive that left. One helper, `cross_fs_stop.rs::retire_staging_folder`, or a
+stray `.cmdr-staging-<op>` stays in the person's folder for good. Phase 3 renamed the staged tree into place, so the
+folder is an empty shell, and `remove_dir` refuses one that isn't: then it stays, and its record with it. ❗ Empty only
+because a skip takes the staged copy along: a top-level one through `leave_staged_source`, one inside a merge through
+`LocalMerge::leave`, which removes the copy only in a staged tree (elsewhere that path is the person's own item). Pinned
+by `move_staging_folder_tests.rs`, `move_vanished_tests.rs`, and
+`move_interruption_tests.rs::a_cancelled_cross_fs_move_takes_its_staging_folder_with_it`.
 
 **A staged move that stops before Phase 4 keeps in its history what arrived, and nothing else** (`cross_fs_stop.rs`).
 Phase 2 journals and counts everything while it sits in staging, so the stop works out what never got to the destination
@@ -1684,7 +1686,7 @@ can leave the moved files absent from their final paths, recoverable only as orp
 everything that landed (the transaction is already committed), logs a `warn` naming the path and errno, emits
 `write-error`, and answers `WriteOperationError::MoveNotConfirmed { path, errno, volume_name }`, built from the
 `FlushFailure` rather than re-deriving the errno, so the user reads "Cmdr kept your originals where they were" and not a
-generic failure. Phase 5 is skipped too, so the empty `.cmdr-staging-<op>` shell stays behind.
+generic failure. The emptied staging folder goes all the same (§ "No partial ever wears a final name").
 
 **The destination-listed gate (the second half of the same decision).** An `Ok` flush is not proof the drive is still
 there: the kernel can accept writes moments before a cable leaves, and the fsyncs that would have failed never ran. So
