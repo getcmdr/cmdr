@@ -453,8 +453,10 @@ same, also with nothing else in it. An undo of PICKED items leaves the pending o
 nobody could pick them, so the op stays partial and "Roll back the rest" takes them.
 
 - **The caller's half is one per host**: `crates/cmdr-operations/src/journal_in_place.rs` for Change attributes and the
-  tag rename, `tags_journal.rs` beside the app's tag writers. Both wait for the commit on a blocking thread. ❗ Both
-  read each item AGAIN right before its write: the rest of the chunk, or a pause, sits between.
+  tag rename, `tags_journal.rs` beside the app's tag writers. Both wait for the commit on a blocking thread. ❗ The two
+  walks read each item AGAIN right before its write: the rest of the chunk, or a pause, sits between. The app's writers
+  don't: they have no pause, and write from the one read of the whole selection their action decides on (a toggle asks
+  what ALL files carry), so a tag another app sets in between is overwritten.
 - **❌ No lock is held while the chunk commits.** The `seq`s are taken under the ops lock, the wait comes after it, and
   the counts after that.
 - **A history that can't take the chunk costs one wait** (up to the 5 s busy timeout), ❌ never one per chunk: from
@@ -462,17 +464,19 @@ nobody could pick them, so the op stays partial and "Roll back the rest" takes t
   ends the op as `journal_incomplete`, through the completeness check. A chunk goes in whole or not at all, so nobody
   writes on half a promise.
 - **The completeness check counts a pending row as written.** A settle the database refuses leaves its rows pending,
-  which is still true of them, so the op stays undoable.
+  which is still true of them, so the op stays undoable. The writer keeps what was refused and says it again before an
+  operation ends (`writer/intend.rs::settle_again`), so a file another program holds for a moment leaves nothing in
+  doubt.
 - **It covers the app dying, ❌ not a power cut.** `synchronous = NORMAL` commits without flushing the disk, so after a
   power cut the newest commits can be gone, a chunk's rows with them, while its writes are on disk. Those files then
   have no undo. Flushing per chunk would cost every edit a disk flush per 256 files for that.
 - **Not for a kind whose items say what happened.** A copy, a move, or a trash leaves its evidence on disk, and its rows
   aren't the only record of what was there.
 
-Pinned by `src/capture/intended_tests.rs` (durable before the first write, unseen, settled three ways, a file that takes
-no rows, nobody else waiting), `planner_tests/pending_tests.rs` (what the undo does with each), and end to end, a crash
-before, inside, and after a chunk: `crates/cmdr-operations/src/attributes/crash_tests.rs` and
-`tag_rename/crash_tests.rs`.
+Pinned by `src/capture/intended_tests.rs` (durable before the first write, unseen, settled three ways, settled at the
+end after a refusal, a file that takes no rows, nobody else waiting), `planner_tests/pending_tests.rs` (what the undo
+does with each), and end to end, a crash before, inside, and after a chunk:
+`crates/cmdr-operations/src/attributes/crash_tests.rs` and `tag_rename/crash_tests.rs`.
 
 ### Why a reader waits for `write-settled`
 

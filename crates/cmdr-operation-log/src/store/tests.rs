@@ -646,6 +646,67 @@ fn the_pending_outcome_leaves_older_rows_alone_and_an_older_build_refuses_the_fi
     assert!(after.iter().all(|row| row.outcome == ItemOutcome::Pending));
 }
 
+/// A quit in the middle of the pending step leaves the version before it, which the next launch
+/// migrates; and an older app that opens the newer file leaves every
+/// byte of it as it is, a write in doubt included.
+#[test]
+fn the_pending_step_survives_a_crash_halfway_and_an_older_app() {
+    let step = MIGRATIONS
+        .iter()
+        .position(|step| step.description.contains("pending"))
+        .expect("the step is on the ladder");
+    let (older, version) = (&MIGRATIONS[..step], MIGRATIONS[step].version);
+    let dir = tempfile::tempdir().expect("temp dir");
+    let live = operation_log_db_path(dir.path());
+    let conn = cmdr_fs::sqlite_util::open(&live).expect("open");
+    conn.execute_batch("PRAGMA journal_mode = WAL;").expect("wal");
+    seed_a_v8_copy(&conn);
+    run_migrations(&conn, older).expect("migrate to the version before");
+
+    // The disk as a crash finds it: the step ran and stamped its version, its commit never came.
+    let crashed_dir = tempfile::tempdir().expect("temp dir");
+    let crashed = operation_log_db_path(crashed_dir.path());
+    let tx = conn.unchecked_transaction().expect("begin");
+    (MIGRATIONS[step].up)(&tx).expect("run the step");
+    tx.execute(
+        "UPDATE meta SET value = ?1 WHERE key = 'schema_version'",
+        [version.to_string()],
+    )
+    .expect("stamp");
+    for suffix in ["", "-wal"] {
+        let beside = |path: &Path| PathBuf::from(format!("{}{suffix}", path.display()));
+        std::fs::copy(beside(&live), beside(&crashed)).expect("copy the crash's files");
+    }
+    drop(tx);
+
+    let conn = cmdr_fs::sqlite_util::open(&crashed).expect("the next launch opens it");
+    assert_eq!(
+        read_schema_version(&conn).expect("version"),
+        MIGRATIONS[step - 1].version
+    );
+    run_migrations(&conn, &MIGRATIONS[..=step]).expect("migrate again");
+    conn.execute_batch("UPDATE operation_items SET outcome = 'pending';")
+        .expect("a newer app records a write ahead");
+    conn.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()))
+        .expect("checkpoint");
+    let before = std::fs::read(&crashed).expect("the newer file");
+
+    assert!(matches!(
+        run_migrations(&conn, older),
+        Err(OperationLogStoreError::SchemaDowngrade { found, .. }) if found == version
+    ));
+
+    conn.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()))
+        .expect("checkpoint");
+    assert!(
+        std::fs::read(&crashed).expect("the refused file") == before,
+        "the older app changes nothing in the file"
+    );
+    run_migrations(&conn, MIGRATIONS).expect("the newer app opens it again");
+    let units = read_typed_rollback_units(&conn, "op", i64::MAX, 10).expect("units");
+    assert_eq!(units[0].outcome, ItemOutcome::Pending, "still there for the undo");
+}
+
 /// The startup reconcile's two reads never scan a table: the original's rows come off
 /// `operation_items_op_seq` (by `op_id`), and its inverses off `operations_rolls_back`
 /// then each inverse's rows off the same item index. A bare `SCAN operation_items`
