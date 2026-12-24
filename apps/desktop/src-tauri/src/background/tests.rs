@@ -116,3 +116,24 @@ fn the_menu_bar_item_shows_with_the_mode_on_or_no_window() {
     assert!(shows_item(false, true));
     assert!(shows_item(true, true));
 }
+
+/// Every Quit background mode offers runs the gated quit it was handed, and nothing else.
+#[test]
+fn a_quit_runs_the_road_it_was_handed() {
+    static ASKED: AtomicU32 = AtomicU32::new(0);
+    let app = tauri::test::mock_app();
+
+    quit_through_gate(app.handle());
+    assert_eq!(
+        ASKED.load(Ordering::SeqCst),
+        0,
+        "nothing handed over yet: Cmdr keeps running"
+    );
+
+    app.manage(QuitRoad(|_: &AppHandle<tauri::test::MockRuntime>| {
+        ASKED.fetch_add(1, Ordering::SeqCst);
+        QuitOutcome::Proceed
+    }));
+    quit_through_gate(app.handle());
+    assert_eq!(ASKED.load(Ordering::SeqCst), 1);
+}

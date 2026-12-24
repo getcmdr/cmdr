@@ -369,7 +369,7 @@ fn quit(app: &AppHandle<Wry>) {
     if crate::main_window_visibility::is_windowless() && crate::quit::would_hold() {
         super::when_frontend_ready(app, WhenReady::Quit);
     } else {
-        let _held = crate::app_lifecycle::quit_through_gate(app);
+        super::quit_through_gate(app);
     }
 }
 
