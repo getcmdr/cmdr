@@ -11,7 +11,7 @@ use zip::ZipArchive;
 use zip::read::ZipFile;
 
 use super::changeset::{Changeset, MutationError};
-use super::original::OriginalZip;
+use super::original::HeldZip;
 use super::pick::{ByHeaderOffset, Fate, Listing, Picks, Seen, picks_anything, unreadable, with_parents};
 use crate::apple_double;
 use crate::read::{ZipListing, cleaned_entry_name};
@@ -76,7 +76,7 @@ pub(super) struct Replacement {
 /// there refuses the whole edit.
 pub(super) fn plan_retained(
     src: &mut ZipArchive<File>,
-    original: &OriginalZip,
+    original: &HeldZip,
     changeset: &Changeset,
 ) -> Result<RetainedPlan, MutationError> {
     let listing = Listing::read(original, changeset);

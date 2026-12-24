@@ -10,7 +10,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use super::changeset::{Changeset, MutationError};
-use super::original::OriginalZip;
+use super::original::HeldZip;
 use crate::apple_double;
 use crate::read::{
     ArchiveByteSource, ArchiveError, ArchiveIndex, ZipListing, cleaned_entry_name, renamed_entry_name, zip_listing,
@@ -34,7 +34,7 @@ struct Tree {
 impl Listing {
     /// Lists the zip `original` holds open, with its tree when `changeset` picks
     /// anything in it.
-    pub(super) fn read(original: &OriginalZip, changeset: &Changeset) -> Result<Self, ArchiveError> {
+    pub(super) fn read(original: &HeldZip, changeset: &Changeset) -> Result<Self, ArchiveError> {
         let source = original.source()?;
         if !picks_anything(changeset) {
             return Ok(Self {

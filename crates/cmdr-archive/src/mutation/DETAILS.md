@@ -276,20 +276,27 @@ reader shows: what was picked goes, everything else still shows with its own sid
 A sync app or a colleague can save the zip while an edit runs. Theirs stays, byte for byte, the build goes, and the edit
 ends with `ChangedMeanwhile` (#2437).
 
-- **One handle** (`original.rs`, `OriginalZip`): the edit opens the zip once and reads all of it through that handle,
-  the `zip` crate, rc-zip, the stub ahead of the entries, the kept bytes, the old directory, and the metadata alike. So
-  a file put at the name can't get mixed in, and the open handle keeps its node's number from being reused. ❗ The
-  readers share ONE position: each seeks before it reads, and none stops half way through while another runs. Not
-  positioned-io's `RandomAccessFile`, whose random-access hint on Linux would slow the big sequential copies.
+- **One handle** (`original.rs`, `HeldZip`): the edit reads all of the zip through one handle, the `zip` crate, rc-zip,
+  the stub ahead of the entries, the kept bytes, the old directory, and the metadata alike. So a file put at the name
+  can't get mixed in, and the open handle keeps its node's number from being reused. ❗ The readers share ONE position:
+  each seeks before it reads, and none stops half way through while another runs. Not positioned-io's
+  `RandomAccessFile`, whose random-access hint on Linux would slow the big sequential copies.
 - **A host that plans first opens first**: `OriginalZip::open`, then the plan, then `apply_to`. A plan can wait hours
-  for the person's answer about a clash, which is about an entry of the zip as it was.
+  for the person's answer about a clash, which is about an entry of the zip as it was. On macOS and Linux the zip stays
+  open all that time; on Windows only how it looked is kept (`OriginalZip::pinned`), and `apply_to` looks before its
+  first read, since an open file there can refuse the other app's save.
 - **The look** (`ensure_unchanged`): the node's number, the size, and the date of what a new open at the path finds,
   compared with the handle's at the start. ❗ The one that counts is the last thing before the rename. The lean append
   looks once more before its first new byte: `clonefile` goes by path, so it may have cloned the other app's file.
-- **"Can't tell" is a change**: nothing at the name, a link there, an open that fails, a date that can't be read, or a
-  number on one side only. No number on both leaves it to size and date.
+- **"Can't tell" is a change** (`Verdict`): nothing at the name, a link there, an open that fails, a date that can't be
+  read, or a number on one side only. No number on both leaves it to size and date.
+- **A date given back coarser is the same date** (`is_one_date`), since an app that syncs a folder may put the date its
+  server keeps on a file it uploaded, maybe right after Cmdr's own last edit. Ticks: 100 ns, 1 µs, 1 ms, one second, and
+  FAT's two. Two whole seconds are never one, so a disk that keeps only those still tells a save a second later.
 - **A failed build looks too**: a zip saved in place reads as damaged or cut short half way through, and the truth is
-  that it changed.
+  that it changed. ❗ Only a proven change speaks over the build's own failure: with a drive pulled out, the disk can't
+  tell, and the drive is the reason.
+- **An edit that needs no rewrite** and still lets originals go asks by itself (`OriginalZip::ensure_unchanged`).
 
 **The lean append never writes into the zip itself**: it builds in the temp like the full rewrite, so the one look
 before the rename covers both, and no save can leave a zip half Cmdr's.
@@ -297,17 +304,21 @@ before the rename covers both, and no save can leave a zip half Cmdr's.
 What it can't see:
 
 - **A save between the look and the rename** is lost. No filesystem renames "only if it's still that file", so nothing
-  goes between the two calls.
+  but closing the zip goes between the two calls (`HeldZip::into_unchanged_path`). That close can't go: `std`'s rename
+  onto an open file works through Windows' POSIX renames, which NTFS has and FAT, exFAT, and network drives don't (from
+  Microsoft's docs and `std`'s source, not tried on such a drive), so an open handle would refuse Cmdr's own swap there.
 - **An app that keeps writing into the zip it opened before the swap** writes on into the replaced file.
-- **A save in place that keeps the size and lands on the same date**: a tool that puts the old date back, or a second
-  save within one tick of the disk's clock (two seconds on FAT). Its bytes may be half read by then, so this is the one
-  way left to a damaged entry. The change time isn't asked, since a tag or a permission set meanwhile moves it too, and
-  those are kept.
+- **A save in place that keeps the size and lands on the same date**: a tool that puts the old date back (or a coarser
+  one), or a second save within one tick of the disk's clock (two seconds on FAT). Its bytes may be half read by then,
+  so this is the one way left to a damaged entry. The change time isn't asked, since a tag or a permission set meanwhile
+  moves it too, and those are kept.
 - **On Windows, a save by an app that still holds the zip open** may show its new date only once it closes it. The size
   shows at once.
 
-On Windows an app that opened the zip without sharing makes the swap's rename fail, which leaves its zip there too.
-Cmdr's own handle shares everything, so it blocks nobody's save.
+On Windows an app that opened the zip without sharing makes the look or the swap fail, which leaves its zip there too.
+The other way round, Cmdr's handle shares everything, and still stands in the way of an app that wants the zip to itself
+or renames onto it: that app's save is refused while Cmdr builds and lands the new zip, ❌ not while a plan waits for an
+answer.
 
 Pinned by `mutator_changed_meanwhile_test.rs`: both edit shapes, a save at every step the hooks name, shorter, longer,
 and the same size, renamed over the zip and written in place.

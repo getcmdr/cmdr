@@ -1,5 +1,5 @@
-//! The zip an edit started from ([`OriginalZip`]): opened once, read through
-//! that one handle, and looked at again right before the edit takes its name.
+//! The zip an edit started from ([`OriginalZip`]): read through one handle
+//! ([`HeldZip`]), and looked at again right before the edit takes its name.
 //! DETAILS § "Another app saves the zip during an edit".
 
 use std::fs::{File, Metadata};
@@ -8,16 +8,14 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::SystemTime;
 
+use cmdr_fs::app_path::PathFlavor;
 use cmdr_fs::file_identity::FileId;
 use cmdr_fs::ignore_poison::IgnorePoison;
 
 use super::changeset::MutationError;
 use crate::read::ArchiveByteSource;
 
-/// The zip an edit works on, held open from before its first read until its
-/// swap. Everything the edit takes from it comes through this handle, so a file
-/// another app puts at the name can't get mixed in, and the handle keeps the
-/// node's number from being given to that file.
+/// The zip an edit is about, as it was before the edit's plan.
 ///
 /// Open it BEFORE planning an edit against the archive, then hand it to
 /// [`apply_to`](super::mutator::apply_to), which refuses with
@@ -25,19 +23,75 @@ use crate::read::ArchiveByteSource;
 /// any more.
 pub struct OriginalZip {
     path: PathBuf,
+    look: ZipLook,
+    /// Keeps the node's number from being given to another app's file. `None` on
+    /// Windows, where an open file can refuse that app's save and a plan can wait
+    /// hours for an answer: NTFS counts a number's uses into the number instead.
+    pinned: Option<File>,
+}
+
+impl OriginalZip {
+    /// Looks at the zip at `archive_path`, or the one a symlink there leads to.
+    pub fn open(archive_path: &Path) -> Result<Self, MutationError> {
+        Self::open_pinning(archive_path, PathFlavor::HOST != PathFlavor::Windows)
+    }
+
+    fn open_pinning(archive_path: &Path, pin: bool) -> Result<Self, MutationError> {
+        let path = link_target(archive_path).map_err(MutationError::OpenOriginal)?;
+        let file = cmdr_fs::disk::open(&path).map_err(MutationError::OpenOriginal)?;
+        let look = ZipLook::of(&file).map_err(MutationError::OpenOriginal)?;
+        let pinned = pin.then_some(file);
+        Ok(Self { path, look, pinned })
+    }
+
+    /// Refuses once the zip at the path isn't provably this one, for an edit that
+    /// turns out to need no rewrite and still acts on what the zip holds.
+    pub fn ensure_unchanged(&self) -> Result<(), MutationError> {
+        self.look.look_again(&self.path).refuse_unless_the_same()
+    }
+
+    /// The zip held open, for the edit to read.
+    pub(super) fn hold(self) -> Result<HeldZip, MutationError> {
+        let Self { path, look, pinned } = self;
+        let file = match pinned {
+            Some(file) => file,
+            None => {
+                let file = open_the_zip_itself(&path).map_err(|error| match error.kind() {
+                    io::ErrorKind::NotFound => MutationError::ChangedMeanwhile,
+                    _ => MutationError::OpenOriginal(error),
+                })?;
+                let now = ZipLook::of(&file).map_err(MutationError::OpenOriginal)?;
+                look.compare(&now).refuse_unless_the_same()?;
+                file
+            }
+        };
+        Ok(HeldZip { path, file, look })
+    }
+
+    /// This zip as Windows sees it: nothing keeps it open.
+    #[cfg(test)]
+    pub(super) fn open_unpinned(archive_path: &Path) -> Self {
+        Self::open_pinning(archive_path, false).expect("the zip opens")
+    }
+
+    /// This zip as a disk that gave no number for it would have shown it.
+    #[cfg(test)]
+    pub(super) fn without_a_node(mut self) -> Self {
+        self.look.node = None;
+        self
+    }
+}
+
+/// An [`OriginalZip`] held open while the edit runs. Everything the edit takes
+/// from the zip comes through this handle, so a file another app puts at the name
+/// can't get mixed in.
+pub(super) struct HeldZip {
+    path: PathBuf,
     file: File,
     look: ZipLook,
 }
 
-impl OriginalZip {
-    /// Opens the zip at `archive_path`, or the one a symlink there leads to.
-    pub fn open(archive_path: &Path) -> Result<Self, MutationError> {
-        let path = link_target(archive_path).map_err(MutationError::OpenOriginal)?;
-        let file = cmdr_fs::disk::open(&path).map_err(MutationError::OpenOriginal)?;
-        let look = ZipLook::of(&file).map_err(MutationError::OpenOriginal)?;
-        Ok(Self { path, file, look })
-    }
-
+impl HeldZip {
     /// Where the zip is, links at its own name resolved: the path the edit replaces.
     pub(super) fn path(&self) -> &Path {
         &self.path
@@ -71,30 +125,39 @@ impl OriginalZip {
     /// Refuses once the zip at the path isn't provably the one opened: another
     /// app saved it, moved it, or deleted it, or the disk can't say.
     pub(super) fn ensure_unchanged(&self) -> Result<(), MutationError> {
-        if self.is_unchanged() {
-            Ok(())
-        } else {
-            Err(MutationError::ChangedMeanwhile)
+        self.look.look_again(&self.path).refuse_unless_the_same()
+    }
+
+    /// Whether the zip at the path is provably another one now.
+    pub(super) fn has_changed(&self) -> bool {
+        self.look.look_again(&self.path) == Verdict::Changed
+    }
+
+    /// The last look, with the path the edit takes next. ❗ The handle closes with
+    /// it: Windows renames onto an open file on NTFS alone, so on a FAT, exFAT, or
+    /// network drive a handle left open would refuse the edit's own swap.
+    pub(super) fn into_unchanged_path(self) -> Result<PathBuf, MutationError> {
+        self.ensure_unchanged()?;
+        Ok(self.path)
+    }
+}
+
+/// What a second look at a zip came to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Verdict {
+    TheSame,
+    Changed,
+    /// The disk didn't answer, or left out what would tell.
+    CantTell,
+}
+
+impl Verdict {
+    /// No proof that it's the same zip refuses an edit as a change does.
+    fn refuse_unless_the_same(self) -> Result<(), MutationError> {
+        match self {
+            Self::TheSame => Ok(()),
+            Self::Changed | Self::CantTell => Err(MutationError::ChangedMeanwhile),
         }
-    }
-
-    /// This zip as a disk that gave no number for it would have shown it.
-    #[cfg(test)]
-    pub(super) fn without_a_node(mut self) -> Self {
-        self.look.node = None;
-        self
-    }
-
-    fn is_unchanged(&self) -> bool {
-        // Opened, ❌ not only looked up by name: on a network mount the open is what makes
-        // the computer ask the server again. The link check first, since an open follows one.
-        let now = cmdr_fs::disk::symlink_metadata(&self.path)
-            .and_then(|metadata| match metadata.is_file() {
-                true => cmdr_fs::disk::open(&self.path),
-                false => Err(io::ErrorKind::InvalidInput.into()),
-            })
-            .and_then(|file| ZipLook::of(&file));
-        now.is_ok_and(|now| self.look.is_the_same_as(&now))
     }
 }
 
@@ -117,14 +180,75 @@ impl ZipLook {
         })
     }
 
-    /// Whether `now` is provably the same zip, untouched. A date that can't be
-    /// read proves nothing. No number both times leaves it to size and date.
-    fn is_the_same_as(&self, now: &Self) -> bool {
-        self.modified.is_some() && self.modified == now.modified && self.len == now.len && self.node == now.node
+    /// Looks at what's at `path` now.
+    fn look_again(&self, path: &Path) -> Verdict {
+        match open_the_zip_itself(path).and_then(|file| Self::of(&file)) {
+            Ok(now) => self.compare(&now),
+            Err(error) if error.kind() == io::ErrorKind::InvalidInput => Verdict::Changed,
+            // Gone from a folder that's still there. With the folder gone too, the drive may be.
+            Err(error) if error.kind() == io::ErrorKind::NotFound && folder_is_there(path) => Verdict::Changed,
+            Err(_) => Verdict::CantTell,
+        }
+    }
+
+    /// No number both times leaves it to size and date.
+    fn compare(&self, now: &Self) -> Verdict {
+        if self.len != now.len {
+            return Verdict::Changed;
+        }
+        let same_node = match (self.node, now.node) {
+            (Some(was), Some(is)) => was == is,
+            (None, None) => true,
+            _ => return Verdict::CantTell,
+        };
+        match (self.modified, now.modified) {
+            (Some(was), Some(is)) if same_node && is_one_date(was, is) => Verdict::TheSame,
+            (Some(_), Some(_)) => Verdict::Changed,
+            _ => Verdict::CantTell,
+        }
     }
 }
 
-/// [`OriginalZip`]'s bytes for the reading core, which asks by position.
+fn folder_is_there(path: &Path) -> bool {
+    path.parent()
+        .is_some_and(|folder| cmdr_fs::disk::metadata(folder).is_ok())
+}
+
+/// Opened, ❌ not only looked up by name: on a network mount the open is what makes
+/// the computer ask the server again. The link check first, since an open follows
+/// one: anything but a file there is `InvalidInput`.
+fn open_the_zip_itself(path: &Path) -> io::Result<File> {
+    match cmdr_fs::disk::symlink_metadata(path)?.is_file() {
+        true => cmdr_fs::disk::open(path),
+        false => Err(io::ErrorKind::InvalidInput.into()),
+    }
+}
+
+/// In nanoseconds, as [`COARSE_CLOCKS`].
+const SECOND: u128 = 1_000_000_000;
+
+/// What a date gets rounded to: Windows' ticks, micro- and milliseconds, seconds, and
+/// FAT's two.
+const COARSE_CLOCKS: [u128; 5] = [100, 1_000, 1_000_000, SECOND, 2 * SECOND];
+
+/// Whether two dates are one, given back coarser: a sync app that puts the date its
+/// server keeps on a file it uploaded changed nothing in it. That's an exact date and
+/// one within a tick of it that sits on that tick. ❗ Two whole seconds are never one,
+/// so a disk that keeps only those still tells a save a second later.
+fn is_one_date(was: SystemTime, is: SystemTime) -> bool {
+    let nanos = |date: SystemTime| date.duration_since(SystemTime::UNIX_EPOCH).ok().map(|d| d.as_nanos());
+    let (Some(was_at), Some(is_at)) = (nanos(was), nanos(is)) else {
+        return was == is;
+    };
+    let is_rounded = |exact: u128, coarse: u128| {
+        COARSE_CLOCKS.iter().any(|&tick| {
+            coarse.is_multiple_of(tick) && !exact.is_multiple_of(tick.min(SECOND)) && exact.abs_diff(coarse) < tick
+        })
+    };
+    was_at == is_at || is_rounded(was_at, is_at) || is_rounded(is_at, was_at)
+}
+
+/// [`HeldZip`]'s bytes for the reading core, which asks by position.
 struct HeldSource {
     file: Mutex<File>,
     size: u64,

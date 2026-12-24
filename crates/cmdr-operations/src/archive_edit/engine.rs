@@ -142,7 +142,7 @@ pub(super) fn open_for_edit(working: &Path) -> Result<OriginalZip, EditError> {
 /// Applies `changeset` to `original`, opened at `working`.
 pub(super) fn apply_edit(
     working: &Path,
-    original: &OriginalZip,
+    original: OriginalZip,
     changeset: &Changeset,
     hooks: &MutatorHooks,
 ) -> Result<(), EditError> {

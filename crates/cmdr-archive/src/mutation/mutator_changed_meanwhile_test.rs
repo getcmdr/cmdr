@@ -200,7 +200,7 @@ fn edit(
         act();
     }
     let hooks = At::new(moment, &fixture.zip, act);
-    let result = apply_to(&original, changeset, &hooks);
+    let result = apply_to(original, changeset, &hooks);
     assert!(
         moment == Moment::BeforeTheRead || hooks.done.load(Ordering::SeqCst),
         "{moment:?} came"
@@ -257,13 +257,37 @@ fn without_file_numbers_the_size_and_date_decide() {
     }
 }
 
+/// Windows keeps no zip open while an edit is planned, so another app can save it then. It's
+/// looked at before the edit's first read, and an untouched one takes the edit.
+#[test]
+fn a_zip_nothing_holds_open_while_the_edit_is_planned_is_looked_at_first() {
+    for how in [How::Renamed, How::InPlace] {
+        for (size, other) in other_versions() {
+            let fixture = Fixture::new();
+            let original = OriginalZip::open_unpinned(&fixture.zip);
+            assert!(save(&fixture.zip, &other, how), "nothing holds it open");
+
+            let result = apply_to(original, &an_add(), &NoHooks);
+
+            assert!(
+                matches!(result, Err(MutationError::ChangedMeanwhile)),
+                "{size}, {how:?}: {result:?}"
+            );
+            assert_eq!(fixture.bytes(), other, "{size}, {how:?}");
+        }
+    }
+    let fixture = Fixture::new();
+    let original = OriginalZip::open_unpinned(&fixture.zip);
+    apply_to(original, &an_add(), &NoHooks).expect("nobody saved it");
+}
+
 /// A number the disk gave once and then not is no proof, so the zip stays.
 #[test]
 fn a_zip_that_cant_be_told_apart_stays() {
     let fixture = Fixture::new();
     let original = OriginalZip::open(&fixture.zip).expect("open").without_a_node();
 
-    let result = apply_to(&original, &an_add(), &NoHooks);
+    let result = apply_to(original, &an_add(), &NoHooks);
 
     assert!(matches!(result, Err(MutationError::ChangedMeanwhile)), "{result:?}");
     assert_eq!(fixture.bytes(), original_bytes());
@@ -338,7 +362,129 @@ fn a_cancel_stays_a_cancel() {
     let other = zip_holding(b"2nd");
     save(&fixture.zip, &other, How::InPlace);
 
-    let result = apply_to(&original, &an_add(), &Cancelled);
+    let result = apply_to(original, &an_add(), &Cancelled);
 
     assert!(matches!(result, Err(MutationError::Cancelled)), "{result:?}");
+}
+
+/// A date in the middle of a second, to the nanosecond.
+fn an_exact_date() -> SystemTime {
+    SystemTime::UNIX_EPOCH + Duration::new(1_700_000_003, 123_456_789)
+}
+
+/// Nobody changed a zip whose date only got coarser: a sync app puts the date its server
+/// keeps on the file once it uploaded it, which it may do right after Cmdr's own last edit.
+#[test]
+fn a_date_given_back_coarser_is_no_change() {
+    let at = |seconds: u64, nanos: u32| SystemTime::UNIX_EPOCH + Duration::new(seconds, nanos);
+    for coarser in [
+        at(1_700_000_003, 123_456_700),
+        at(1_700_000_003, 123_456_000),
+        at(1_700_000_003, 123_000_000),
+        at(1_700_000_003, 0),
+        at(1_700_000_004, 0),
+        // FAT's two seconds, cut (Linux) and rounded up (Windows).
+        at(1_700_000_002, 0),
+    ] {
+        let fixture = Fixture::new();
+        date(&fixture.zip, an_exact_date());
+
+        let result = edit(&fixture, &an_add(), Moment::MidBuild, &|| date(&fixture.zip, coarser));
+
+        assert!(result.is_ok(), "{coarser:?}: {result:?}");
+    }
+}
+
+/// A date that moved is a save, on a disk that keeps whole seconds too.
+#[test]
+fn a_date_that_moved_is_a_change() {
+    let whole = SystemTime::UNIX_EPOCH + Duration::from_secs(1_700_000_003);
+    for (was, is) in [
+        (whole, whole + Duration::from_secs(1)),
+        (whole, whole - Duration::from_secs(1)),
+        (whole, an_exact_date() + Duration::from_secs(1)),
+        (an_exact_date(), an_exact_date() + Duration::from_millis(4)),
+        (an_exact_date(), whole + Duration::from_secs(3)),
+    ] {
+        let fixture = Fixture::new();
+        date(&fixture.zip, was);
+
+        let result = edit(&fixture, &an_add(), Moment::MidBuild, &|| date(&fixture.zip, is));
+
+        assert!(
+            matches!(result, Err(MutationError::ChangedMeanwhile)),
+            "{was:?} to {is:?}: {result:?}"
+        );
+    }
+}
+
+/// An edit that stops for a reason of its own says that one, unless the zip provably
+/// changed: a drive that went away, or a disk that can't tell, is no word about the zip.
+/// ❗ Not on Windows, which looks before the build too, and lets no open folder go.
+#[cfg(unix)]
+#[test]
+fn a_build_that_stops_says_the_zip_changed_only_when_it_did() {
+    #[derive(Debug, PartialEq)]
+    enum Meanwhile {
+        Saved,
+        CantTell,
+        DriveGone,
+    }
+    for meanwhile in [Meanwhile::Saved, Meanwhile::CantTell, Meanwhile::DriveGone] {
+        let fixture = Fixture::new();
+        let mut original = OriginalZip::open(&fixture.zip).expect("open");
+        if meanwhile == Meanwhile::CantTell {
+            original = original.without_a_node();
+        }
+        let changeset = Changeset {
+            adds: vec![AddEntry {
+                inner_path: "added.txt".to_string(),
+                source: AddSource::LocalPath(fixture.tmp.path().join("nowhere.txt")),
+            }],
+            ..a_delete_and_an_add()
+        };
+        match meanwhile {
+            Meanwhile::Saved => assert!(save(&fixture.zip, &zip_holding(b"2nd"), How::InPlace)),
+            Meanwhile::CantTell => {}
+            Meanwhile::DriveGone => std::fs::remove_dir_all(fixture.tmp.path()).expect("the drive goes"),
+        }
+
+        let result = apply_to(original, &changeset, &NoHooks);
+
+        match meanwhile {
+            Meanwhile::Saved => assert!(matches!(result, Err(MutationError::ChangedMeanwhile)), "{result:?}"),
+            Meanwhile::CantTell => assert!(matches!(result, Err(MutationError::ReadSource { .. })), "{result:?}"),
+            Meanwhile::DriveGone => assert!(matches!(result, Err(MutationError::Io(_))), "{result:?}"),
+        }
+    }
+}
+
+/// Windows renames onto an open file on NTFS alone, so by the swap nothing of the edit
+/// may still hold the zip open.
+#[cfg(target_os = "linux")]
+#[test]
+fn nothing_holds_the_zip_open_by_the_time_the_new_one_landed() {
+    struct OpenZips<'a> {
+        folder: &'a Path,
+        at_the_end: std::sync::Mutex<Option<Vec<PathBuf>>>,
+    }
+    impl MutationHooks for OpenZips<'_> {
+        fn on_landed(&self, _rewrite: Option<TailRewrite>) {
+            let open = std::fs::read_dir("/proc/self/fd").expect("the open files");
+            let open = open.filter_map(|fd| std::fs::read_link(fd.ok()?.path()).ok());
+            let ours = open.filter(|path| path.starts_with(self.folder)).collect();
+            *self.at_the_end.lock().expect("lock") = Some(ours);
+        }
+    }
+    for changeset in [an_add(), a_delete_and_an_add()] {
+        let fixture = Fixture::new();
+        let hooks = OpenZips {
+            folder: fixture.tmp.path(),
+            at_the_end: std::sync::Mutex::new(None),
+        };
+
+        apply(&fixture.zip, &changeset, &hooks).expect("the edit lands");
+
+        assert_eq!(hooks.at_the_end.into_inner().expect("lock"), Some(Vec::new()));
+    }
 }

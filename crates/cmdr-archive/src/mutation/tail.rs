@@ -21,7 +21,7 @@ use std::path::Path;
 use zip::{ZipArchive, ZipWriter};
 
 use super::changeset::{Changeset, MutationError};
-use super::original::OriginalZip;
+use super::original::HeldZip;
 use super::plan::RetainedPlan;
 
 /// Central directory end record signature (`PK\x05\x06`).
@@ -221,7 +221,7 @@ fn last_end_record(tail: &[u8]) -> Option<usize> {
 ///
 /// ❗ The clone goes by the zip's PATH, so it may be of a file another app put
 /// there: the caller looks again before it writes behind it.
-pub(super) fn start_from_original(original: &OriginalZip, temp: &Path, kept_len: u64) -> io::Result<File> {
+pub(super) fn start_from_original(original: &HeldZip, temp: &Path, kept_len: u64) -> io::Result<File> {
     if let Some(mut clone) = cmdr_fs::clone_file::clone_writable(original.path(), temp)? {
         clone.set_len(kept_len)?;
         clone.seek(SeekFrom::Start(kept_len))?;
@@ -244,7 +244,7 @@ pub(super) fn start_from_original(original: &OriginalZip, temp: &Path, kept_len:
 /// record for all of them, then cuts the temp there.
 pub(super) fn finish(
     writer: ZipWriter<File>,
-    original: &OriginalZip,
+    original: &HeldZip,
     end: &ZipEnd,
 ) -> Result<(File, TailRewrite), MutationError> {
     // The writer's own directory and end record name only the new entries;

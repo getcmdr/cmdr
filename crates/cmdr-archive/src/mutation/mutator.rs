@@ -57,6 +57,7 @@ pub use super::local_sidecar::{
     apple_double_would_be_missed, archive_holds_xattrs, archive_holds_xattrs_at, local_file_sidecar,
     local_folder_sidecar, may_be_missed, sidecar_holds,
 };
+use super::original::HeldZip;
 pub use super::original::OriginalZip;
 use super::plan::{Replacement, RetainedPlan, plan_retained};
 pub use super::tail::TailRewrite;
@@ -141,20 +142,26 @@ impl MutationHooks for NoHooks {}
 /// For an edit planned against the archive first, open an [`OriginalZip`]
 /// before the plan and call [`apply_to`].
 pub fn apply(archive_path: &Path, changeset: &Changeset, hooks: &dyn MutationHooks) -> Result<(), MutationError> {
-    apply_to(&OriginalZip::open(archive_path)?, changeset, hooks)
+    apply_to(OriginalZip::open(archive_path)?, changeset, hooks)
 }
 
-/// [`apply`] on the zip `original` holds open.
+/// [`apply`] on the zip `original` is.
 ///
 /// Refuses with [`MutationError::ChangedMeanwhile`] when the zip at the path
 /// isn't provably that one any more, looked at right before the swap: the newer
 /// zip stays as it is and the temp goes. DETAILS § "Another app saves the zip
 /// during an edit".
-pub fn apply_to(original: &OriginalZip, changeset: &Changeset, hooks: &dyn MutationHooks) -> Result<(), MutationError> {
-    let built = build(original, changeset, hooks).map_err(|error| match error {
+pub fn apply_to(original: OriginalZip, changeset: &Changeset, hooks: &dyn MutationHooks) -> Result<(), MutationError> {
+    if hooks.is_cancelled() {
+        return Err(MutationError::Cancelled);
+    }
+    let original = original.hold()?;
+    let built = build(&original, changeset, hooks).map_err(|error| match error {
         MutationError::Cancelled => MutationError::Cancelled,
-        // A zip saved in place reads as damaged or cut short half way through.
-        other => original.ensure_unchanged().err().unwrap_or(other),
+        // A zip saved in place reads as damaged or cut short half way through. ❌ Not when
+        // the disk can't tell: a drive that went away is the reason, not another app.
+        _ if original.has_changed() => MutationError::ChangedMeanwhile,
+        other => other,
     })?;
     swap(original, built, hooks)
 }
@@ -171,7 +178,7 @@ struct Built {
 
 /// Builds the new archive into a sibling temp, flushed and wearing the
 /// original's metadata. Nothing at the original's name changes.
-fn build(original: &OriginalZip, changeset: &Changeset, hooks: &dyn MutationHooks) -> Result<Built, MutationError> {
+fn build(original: &HeldZip, changeset: &Changeset, hooks: &dyn MutationHooks) -> Result<Built, MutationError> {
     let archive_path = original.path();
 
     // Reap any abandoned build from a prior crashed edit of THIS archive before
@@ -260,8 +267,7 @@ fn build(original: &OriginalZip, changeset: &Changeset, hooks: &dyn MutationHook
 }
 
 /// Puts the built archive at the original's name, if the original is still what's there.
-fn swap(original: &OriginalZip, built: Built, hooks: &dyn MutationHooks) -> Result<(), MutationError> {
-    let archive_path = original.path();
+fn swap(original: HeldZip, built: Built, hooks: &dyn MutationHooks) -> Result<(), MutationError> {
     let Built {
         mut guard,
         _staged,
@@ -271,10 +277,10 @@ fn swap(original: &OriginalZip, built: Built, hooks: &dyn MutationHooks) -> Resu
 
     // The atomic swap: on one filesystem this is the single instant the archive
     // changes. A concurrent reader sees either the old-complete or new-complete
-    // inode, never a torn read. ❗ Nothing goes between the look and the rename:
-    // a save that lands there is the one that's still lost.
-    hooks.note_pending(archive_path);
-    original.ensure_unchanged()?;
+    // inode, never a torn read. ❗ Nothing but closing the zip goes between the look
+    // and the rename: a save that lands there is the one that's still lost.
+    hooks.note_pending(original.path());
+    let archive_path = &original.into_unchanged_path()?;
     cmdr_fs::disk::rename(&guard.path, archive_path).map_err(MutationError::Io)?;
     guard.disarm();
 
@@ -301,7 +307,7 @@ fn swap(original: &OriginalZip, built: Built, hooks: &dyn MutationHooks) -> Resu
 /// central directory starts and how many entries it holds: any doubt takes
 /// the full rewrite, which is always correct.
 fn lean_append_end(
-    original: &OriginalZip,
+    original: &HeldZip,
     src: &ZipArchive<File>,
     plan: &RetainedPlan,
     changeset: &Changeset,
@@ -318,7 +324,7 @@ fn lean_append_end(
 /// directory, the new entries go after, then [`tail::finish`] writes the whole
 /// directory and its end record.
 fn append_tail(
-    original: &OriginalZip,
+    original: &HeldZip,
     temp_path: &Path,
     end: &ZipEnd,
     changeset: &Changeset,
@@ -337,7 +343,7 @@ fn append_tail(
 /// The full rewrite: every kept entry raw-copied into a fresh temp, then the
 /// new ones, then the `zip` crate's central directory.
 fn rewrite_whole(
-    original: &OriginalZip,
+    original: &HeldZip,
     temp_path: &Path,
     (src, plan): (&mut ZipArchive<File>, RetainedPlan),
     changeset: &Changeset,
@@ -627,7 +633,7 @@ fn add_source_len(add: &AddEntry) -> u64 {
 }
 
 /// Copies the first `len` bytes of the original archive into the temp.
-fn copy_prefix(original: &OriginalZip, len: u64, temp: &mut File) -> Result<(), MutationError> {
+fn copy_prefix(original: &HeldZip, len: u64, temp: &mut File) -> Result<(), MutationError> {
     let source = original.reader().map_err(MutationError::OpenOriginal)?;
     let copied = io::copy(&mut source.take(len), temp).map_err(MutationError::Io)?;
     if copied != len {
@@ -673,7 +679,7 @@ fn fsync_parent_dir(archive_path: &Path) {
 /// swap: its ACL and user flags. The shared helper (`cmdr_fs::metadata`) owns
 /// the order. `com.apple.FinderInfo` is copied VERBATIM, a faithful copy that
 /// keeps the custom-icon flag, so the `tags.rs` FinderInfo gotcha doesn't apply.
-fn carry_archive_metadata(original: &OriginalZip, temp: &File) -> LandedMetadata {
+fn carry_archive_metadata(original: &HeldZip, temp: &File) -> LandedMetadata {
     let path = original.path();
     let meta = match original.metadata() {
         Ok(meta) => meta,

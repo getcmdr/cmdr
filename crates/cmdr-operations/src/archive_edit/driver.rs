@@ -377,7 +377,7 @@ impl crate::Operations {
                                 return Err(EditError::Cancelled);
                             }
                         }
-                        apply_edit(working, &zip, &changeset, &hooks_for_blocking)
+                        apply_edit(working, zip, &changeset, &hooks_for_blocking)
                     },
                 )
                 .await;

@@ -400,7 +400,7 @@ impl crate::Operations {
                                 archive_path.clone(),
                                 Arc::clone(&state),
                                 hooks.remote_commit(),
-                                move |working: &Path| apply_edit(working, &zip, &changeset, &hooks_for_blocking),
+                                move |working: &Path| apply_edit(working, zip, &changeset, &hooks_for_blocking),
                             )
                             .await
                         }
@@ -412,7 +412,7 @@ impl crate::Operations {
                                 hooks.remote_commit().since(look),
                                 move |working: &Path| {
                                     let zip = open_for_edit(working)?;
-                                    apply_edit(working, &zip, &changeset, &hooks_for_blocking)
+                                    apply_edit(working, zip, &changeset, &hooks_for_blocking)
                                 },
                             )
                             .await
