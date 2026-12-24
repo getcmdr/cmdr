@@ -72,9 +72,30 @@ pub(super) fn apply_intend_items(
     Ok(())
 }
 
-/// `SettleItems` on the writer thread. Rows it can't settle stay pending, which is still true of
-/// them: the undo looks at their items.
-pub(super) fn apply_settle_items(conn: &mut Connection, rows: &SettledRows) -> Result<(), OperationLogStoreError> {
+/// `SettleItems` on the writer thread. Rows the history refuses (another program holds the file for
+/// longer than the writer waits) stay pending, which is still true of them, and go to `refused`:
+/// an operation's end says them again ([`settle_again`]).
+pub(super) fn settle_or_keep(conn: &mut Connection, refused: &mut Vec<SettledRows>, rows: SettledRows) {
+    if let Err(e) = apply_settle_items(conn, &rows) {
+        log::warn!(target: "operation_log", "settle_items({}) failed, so its rows stay pending for now: {e}", rows.op_id);
+        refused.push(rows);
+    }
+}
+
+/// Settle what [`settle_or_keep`] couldn't, before an operation ends. It gives up at the first refusal
+/// and keeps the rest for the next end, so a history that still refuses costs one wait. A row an
+/// undo has dealt with meanwhile isn't pending any more, so it's left alone.
+pub(super) fn settle_again(conn: &mut Connection, refused: &mut Vec<SettledRows>) {
+    while let Some(rows) = refused.first() {
+        if let Err(e) = apply_settle_items(conn, rows) {
+            log::warn!(target: "operation_log", "settle_items({}) failed again, so its rows stay pending: {e}", rows.op_id);
+            return;
+        }
+        refused.remove(0);
+    }
+}
+
+fn apply_settle_items(conn: &mut Connection, rows: &SettledRows) -> Result<(), OperationLogStoreError> {
     let tx = conn.unchecked_transaction()?;
     let mut summary = SummaryBatch::begin(&tx, &rows.op_id);
     {

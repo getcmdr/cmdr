@@ -281,6 +281,40 @@ fn a_chunk_goes_in_whole_or_not_at_all() {
     assert_eq!(disk.state(), (RollbackState::Rollbackable, None));
 }
 
+/// The history won't say what became of a chunk just then (another program holds the file for longer
+/// than the writer waits). The operation's end says it again, so nothing is left in doubt.
+#[test]
+fn what_became_of_a_chunk_is_said_again_at_the_end_when_the_history_refused_it() {
+    let disk = OnDisk::new();
+    let other = cmdr_fs::sqlite_util::open(&disk.path).expect("another connection");
+    let journal = disk.start();
+    let mut chunk = journal.intend(vec![tagged("written", b"red"), tagged("refused", b"red")]);
+    other
+        .execute_batch(
+            "CREATE TRIGGER no_change BEFORE UPDATE OF outcome ON operation_items \
+             BEGIN SELECT RAISE(ABORT, 'no'); END;",
+        )
+        .expect("the file takes no change");
+    chunk.wrote(0, tagged("written", b"red"));
+    chunk.settle();
+    disk.written();
+    let outcomes: Vec<_> = disk.held().into_iter().map(|(_, _, outcome, _)| outcome).collect();
+    assert_eq!(
+        outcomes,
+        [ItemOutcome::Pending; 2],
+        "nothing said yet, and nothing said wrong"
+    );
+
+    other
+        .execute_batch("DROP TRIGGER no_change;")
+        .expect("and takes it again");
+    let _ = journal.finalize(ended());
+
+    assert_eq!(disk.held(), [(0, "written".into(), ItemOutcome::Done, b"red".to_vec())]);
+    assert_eq!(disk.shown(), (vec!["written".into()], 1));
+    assert_eq!(disk.state(), (RollbackState::Rollbackable, None));
+}
+
 /// While one operation waits for its rows, the journal's lock is free: another records, and the
 /// timer runs. A lock held across that wait would hang this cell.
 #[test]

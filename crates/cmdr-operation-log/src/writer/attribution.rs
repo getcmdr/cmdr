@@ -14,7 +14,7 @@ use rusqlite::{Connection, Transaction};
 use super::op_state::apply_open;
 #[cfg(not(target_family = "wasm"))]
 use super::writer_gone;
-use super::{OpenOperation, OperationLogWriter, WriteMessage};
+use super::{OpenOperation, OperationLogWriter, SettledRows, WriteMessage};
 use crate::store::{OperationLogStoreError, agents};
 use crate::types::{OperationAgent, OperationId};
 
@@ -72,11 +72,12 @@ impl OperationLogWriter {
     }
 }
 
-/// What the writer owns: the one write connection, and the credits still waiting for their
-/// operation's row.
+/// What the writer owns: the one write connection, the credits still waiting for their
+/// operation's row, and the settled rows the history refused.
 pub(super) struct WriterState {
     pub(super) conn: Connection,
     pub(super) held: HeldAttributions,
+    pub(super) refused: Vec<SettledRows>,
 }
 
 impl WriterState {
@@ -84,6 +85,7 @@ impl WriterState {
         Self {
             conn,
             held: HeldAttributions::new(),
+            refused: Vec::new(),
         }
     }
 }

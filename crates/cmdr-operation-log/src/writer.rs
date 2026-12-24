@@ -301,8 +301,8 @@ pub struct OperationLogWriter {
     sender: mpsc::SyncSender<WriteMessage>,
     #[cfg(not(target_family = "wasm"))]
     thread_handle: Arc<Mutex<Option<thread::JoinHandle<()>>>>,
-    /// The browser build's write connection, applied to inline; `None` once shut
-    /// down (as a gone thread is).
+    /// The browser build's writer, applied to inline; `None` once shut down (as a gone
+    /// thread is).
     #[cfg(target_family = "wasm")]
     inline: Arc<Mutex<Option<WriterState>>>,
     db_path: PathBuf,
@@ -519,10 +519,11 @@ fn writer_loop(mut state: WriterState, receiver: mpsc::Receiver<WriteMessage>) {
 }
 
 /// Applies one message to the write connection: what the writer thread does with
-/// each (and the browser build's inline writer, with each call). `Break` is
-/// `Shutdown`.
+/// each (and the browser build's inline writer, with each call). `refused` keeps the
+/// settled rows the history wouldn't take, for the next operation's end to say again.
+/// `Break` is `Shutdown`.
 fn apply_message(state: &mut WriterState, msg: WriteMessage) -> std::ops::ControlFlow<()> {
-    let WriterState { conn, held } = state;
+    let WriterState { conn, held, refused } = state;
     match msg {
         WriteMessage::OpenOperation(open) => {
             if let Err(e) = apply_open_credited(conn, &open, held.take(open.op_id.as_str())) {
@@ -533,14 +534,11 @@ fn apply_message(state: &mut WriterState, msg: WriteMessage) -> std::ops::Contro
         WriteMessage::IntendItems { op_id, items, reply } => {
             let _ = reply.send(apply_intend_items(conn, &op_id, &items));
         }
-        WriteMessage::SettleItems(rows) => {
-            if let Err(e) = apply_settle_items(conn, &rows) {
-                log::warn!(target: "operation_log", "settle_items({}) failed, so its rows stay pending: {e}", rows.op_id);
-            }
-        }
+        WriteMessage::SettleItems(rows) => settle_or_keep(conn, refused, rows),
         WriteMessage::RecordOriginals(batch) => apply_record_originals(conn, &batch),
         WriteMessage::NoteOriginalHeldBy(note) => apply_note_original_held_by(conn, &note),
         WriteMessage::FinalizeOperation { finalize, reply } => {
+            settle_again(conn, refused);
             let outcome = apply_finalize(conn, &finalize).unwrap_or_else(|e| {
                 log::warn!(target: "operation_log", "finalize_operation({}) failed: {e}", finalize.op_id);
                 FinalizeOutcome {
@@ -697,7 +695,7 @@ use items::{apply_record_items, insert_one_item};
 
 /// Rows recorded before their item's write, and what became of them.
 mod intend;
-use intend::{SettledRows, apply_intend_items, apply_settle_items};
+use intend::{SettledRows, apply_intend_items, settle_again, settle_or_keep};
 
 /// Taking a staged write's rows back: the rows and the tree summary, one transaction.
 mod retract;
