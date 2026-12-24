@@ -137,6 +137,7 @@ impl Mounted {
         let started = match what {
             "delete" => delete(picked).await,
             "delete the link" => delete(picked.join("link")).await,
+            "delete the plain folder" => delete(picked.join("sub")).await,
             "move away" => {
                 let (from, to) = (vec![app_path_of(&picked)], wire(&self.disk));
                 self.engine
@@ -291,6 +292,43 @@ async fn smb_integration_a_link_the_mount_gives_away_is_left_alone() {
                 assert_eq!(std::fs::read(at("own.txt")).expect("landed"), b"new", "{name}: {what}");
             }
         }
+    }
+}
+
+/// Over the direct connection, a plain folder goes without a word on every server that tells, 4.18
+/// to 4.20 among them, and of two that are one folder, both are named (#2439).
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore = "Requires Samba containers with their shares mounted, named in SMB_MOUNTED_SHARES"]
+async fn smb_integration_only_a_folder_listed_twice_is_asked_about() {
+    for (name, mount) in Mounted::named() {
+        let rig = Mounted::new(&name, &mount, "twice", None).await;
+        rig.on_server(
+            "mkdir photos && echo photo > photos/one.jpg && ln -s photos 'photos link' && chmod -R a+rwX photos",
+        );
+        let guard = async |folder: &str| {
+            let picked = [app_path_of(&rig.at.join(folder))];
+            match rig.engine.hidden_links_guard(SHARE, &picked).await {
+                Some(WriteOperationError::FoldersMayBeLinks { why, same_as, .. }) => Some((why, same_as)),
+                None => None,
+                other => panic!("{name}: {folder}: {other:?}"),
+            }
+        };
+        let (real, link) = (guard("photos").await, guard("photos link").await);
+        println!("{name}: photos: {real:?}, photos link: {link:?}");
+        for (asked, other) in [(&real, "photos link"), (&link, "photos")] {
+            if let Some((why, same_as)) = asked {
+                assert_eq!(*why, LinkDoubt::SameFolder, "{name}");
+                assert_eq!(same_as.as_deref(), Some(other), "{name}");
+            }
+        }
+        assert_eq!(real.is_some(), link.is_some(), "{name}: the two are doubted together");
+        for plain in ["picked", "picked/sub", "elsewhere"] {
+            assert_eq!(guard(plain).await, None, "{name}: {plain}");
+        }
+        let sub = rig.at.join("picked").join("sub");
+        rig.run("delete the plain folder", false).await.expect("no question");
+        assert!(!sub.exists() && rig.target_is_whole(), "{name}");
+        assert_eq!(rig.on_server("cat photos/one.jpg"), "photo\n", "{name}");
     }
 }
 

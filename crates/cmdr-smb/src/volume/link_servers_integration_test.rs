@@ -13,7 +13,7 @@ use std::sync::atomic::{AtomicU16, Ordering};
 use cmdr_fs::app_path::AppPathBuf;
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::volume::host::VolumeHost;
-use cmdr_fs::volume::{EntryKind, Volume, VolumeError};
+use cmdr_fs::volume::{EntryKind, FolderTwins, Volume, VolumeError};
 use tokio_util::sync::CancellationToken;
 
 use super::super::test_support::{docker, *};
@@ -127,7 +127,14 @@ impl Drop for Server {
 async fn smb_integration_a_link_is_never_called_a_folder_where_the_server_is_said_to_tell() {
     for server in Server::all().await {
         let tells = server.volume.tells_links_apart().await.expect("asked");
-        println!("{}: {:?}, tells: {tells}", server.name, server.sense().await);
+        let sense = server.sense().await;
+        println!("{}: {sense:?}, tells: {tells}", server.name);
+        assert_eq!(
+            tells,
+            !matches!(sense, LinkSense::Place | LinkSense::Nothing),
+            "{}",
+            server.name
+        );
         for real in ["picked", "picked/sub", "picked/sibling", "empty", "elsewhere/deep"] {
             assert_eq!(server.kind(real).await, EntryKind::Directory, "{}: {real}", server.name);
         }
@@ -137,13 +144,21 @@ async fn smb_integration_a_link_is_never_called_a_folder_where_the_server_is_sai
         }
         // Its `..` is right, so only a name can.
         let beside = server.kind("picked/siblink").await;
+        let link_unnamed = beside == EntryKind::Directory;
         let picked = [server.at("picked/sub"), server.at("picked/siblink")];
         let undecided = server.volume.undecided_folder(&picked).await.expect("asked");
-        if tells && beside == EntryKind::Directory {
-            assert_eq!(undecided, Some(1), "{}: a link to the folder beside it", server.name);
-        } else {
-            assert_eq!(undecided, None, "{}: {beside:?}", server.name);
-        }
+        // The real one of the two is as doubtful, and a folder with no other beside it never is.
+        let real = [server.at("picked/sibling")];
+        let the_real_one = server.volume.undecided_folder(&real).await.expect("asked");
+        let twins = |picked, beside: &str| {
+            let beside = beside.to_string();
+            (tells && link_unnamed).then_some(FolderTwins { picked, beside })
+        };
+        assert_eq!(undecided, twins(1, "sibling"), "{}: {beside:?}", server.name);
+        assert_eq!(the_real_one, twins(0, "siblink"), "{}: {beside:?}", server.name);
+        let plain = [server.at("picked/sub"), server.at("empty"), server.at("elsewhere")];
+        let none = server.volume.undecided_folder(&plain).await.expect("asked");
+        assert_eq!(none, None, "{}: plain folders", server.name);
         // Through a link further up, a real folder is still one.
         for real in ["picked/link/deep", "picked/up/picked/sub"] {
             assert_eq!(server.kind(real).await, EntryKind::Directory, "{}: {real}", server.name);

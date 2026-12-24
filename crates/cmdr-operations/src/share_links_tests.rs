@@ -18,7 +18,7 @@ use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::testing::{
     FolderIds, HiddenLinks, TestDir, hide_links_under, skip_without_symlinks, symlink, wait_until_async,
 };
-use cmdr_fs::volume::{BackendKind, EntryKind, ListingProgress, Volume, VolumeError};
+use cmdr_fs::volume::{BackendKind, EntryKind, FolderTwins, ListingProgress, Volume, VolumeError};
 use cmdr_operation_log::types::{Initiator, OperationId, SkipReason};
 use tokio_util::sync::CancellationToken;
 
@@ -190,8 +190,10 @@ crate::forward_volume_methods!(impl Volume for PlayedShare, inner => every_other
         self.delete(path)
     }
 
-    fn undecided_folder<'a>(&'a self, picked: &'a [AppPathBuf]) -> Answer<'a, Result<Option<usize>, VolumeError>> {
-        Box::pin(async move { Ok(picked.iter().position(|path| path.wire().ends_with("/undecided"))) })
+    fn undecided_folder<'a>(&'a self, picked: &'a [AppPathBuf]) -> Answer<'a, Result<Option<FolderTwins>, VolumeError>> {
+        let picked = picked.iter().position(|path| path.wire().ends_with("/undecided"));
+        let beside = "undecided link".to_string();
+        Box::pin(async move { Ok(picked.map(|picked| FolderTwins { picked, beside })) })
     }
 
     fn tells_links_apart<'a>(&'a self) -> Answer<'a, Result<bool, VolumeError>> {

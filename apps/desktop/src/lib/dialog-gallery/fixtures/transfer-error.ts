@@ -719,23 +719,24 @@ const extraStates: Record<string, TransferErrorFixture> = {
       why: 'serverTooOld',
     },
   },
-  // A move off a share Cmdr has no password for.
-  'folders_may_be_links-sign-in': {
+  // A move of a folder the server lists a second time, as a link beside it.
+  'folders_may_be_links-same-folder': {
     operationType: 'move',
     error: {
       type: 'folders_may_be_links',
       path: '/Volumes/Photos/album',
       volumeId: 'smb://testnas.local/photos',
       share: 'Photos',
-      why: 'signInNeeded',
+      why: 'sameFolder',
+      sameAs: 'album link',
     },
   },
-  // A delete of a link on a share Cmdr has no password for.
-  'link_on_mount-sign-in': {
-    operationType: 'delete',
+  // A move off a share Cmdr has no password for.
+  'folders_may_be_links-sign-in': {
+    operationType: 'move',
     error: {
-      type: 'link_on_mount',
-      path: '/Volumes/Photos/album/cover.jpg',
+      type: 'folders_may_be_links',
+      path: '/Volumes/Photos/album',
       volumeId: 'smb://testnas.local/photos',
       share: 'Photos',
       why: 'signInNeeded',

@@ -183,9 +183,24 @@ async fn a_share_nobody_registered_yet_is_a_doubt() {
 async fn a_folder_the_server_cant_settle_waits_for_the_persons_word() {
     let rig = Rig::connectable("undecided");
     std::fs::create_dir(rig.at("undecided")).expect("mkdir");
+    // Picked behind another folder, and still the one that's named, with the one it's the same as.
+    let picked = ["picked/sub", "undecided"].map(|rel| app_path_of(&rig.at(rel)));
+    let guarded = rig.engine.hidden_links_guard(SHARE, &picked).await;
+    match guarded {
+        Some(WriteOperationError::FoldersMayBeLinks { path, same_as, why, .. }) => {
+            assert_eq!(path, picked[1].wire());
+            assert_eq!(same_as.as_deref(), Some("undecided link"));
+            assert_eq!(why, LinkDoubt::SameFolder);
+        }
+        other => panic!("{other:?}"),
+    }
     let outcome = rig.delete(SHARE, "undecided", false).await;
-    assert_eq!(doubt_of(outcome, "delete"), LinkDoubt::ServerTooOld);
-    assert!(rig.at("undecided").exists());
+    assert_eq!(doubt_of(outcome, "delete"), LinkDoubt::SameFolder);
+    assert!(rig.at("undecided").exists() && rig.at("picked/sub").exists());
+    assert!(
+        rig.engine.hidden_links_guard(SHARE, &picked[..1]).await.is_none(),
+        "a plain one"
+    );
     rig.delete(SHARE, "undecided", true)
         .await
         .expect("the person said go on");

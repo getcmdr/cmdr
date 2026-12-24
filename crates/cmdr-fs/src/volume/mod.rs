@@ -422,8 +422,8 @@ pub trait Volume: Send + Sync {
 
     /// Whether [`entry_kind`](Self::entry_kind) can tell a link from a folder here.
     ///
-    /// `true` for every backend that reads links itself. A server can be too old to say (Samba up
-    /// to 4.20 answers for the link's target), and then a walk that removes things may go through
+    /// `true` for every backend that reads links itself. A server can be too old to say, or one nobody
+    /// measured, and then a walk that removes things may go through
     /// one: the caller owes the person that warning before it starts.
     ///
     /// # Errors
@@ -433,9 +433,9 @@ pub trait Volume: Send + Sync {
         Box::pin(async { Ok(true) })
     }
 
-    /// The first of `picked`, by its place in the slice, that may be a link to a folder beside it
-    /// after all, where [`entry_kind`](Self::entry_kind) says "folder": the server lists the two as
-    /// one and the same folder and names neither as the link. `None` for every backend whose
+    /// The first of `picked` that may be a link to a folder beside it after all, where
+    /// [`entry_kind`](Self::entry_kind) says "folder": the server lists the two as one and the same
+    /// folder and names neither as the link. `None` for every backend whose
     /// `entry_kind` settles that by itself.
     ///
     /// # Errors
@@ -444,7 +444,7 @@ pub trait Volume: Send + Sync {
     fn undecided_folder<'a>(
         &'a self,
         _picked: &'a [AppPathBuf],
-    ) -> Pin<Box<dyn Future<Output = Result<Option<usize>, VolumeError>> + Send + 'a>> {
+    ) -> Pin<Box<dyn Future<Output = Result<Option<FolderTwins>, VolumeError>> + Send + 'a>> {
         Box::pin(async { Ok(None) })
     }
 
@@ -3009,6 +3009,7 @@ pub mod published_locations;
 pub mod smb_mount_source;
 
 /// Typed, word-free classification of why a volume operation failed.
+mod folder_twins;
 pub mod friendly_error;
 
 /// The safety promises every `Volume` implementation is asserted against, so a
@@ -3028,6 +3029,7 @@ pub use connection_cell::{CellState, ConnectionCell};
 pub use connection_reporter::{ConnectionReporter, ReportedState};
 pub use entry_kind::EntryKind;
 pub use error::{ErrnoField, LinkSignIn, VolumeError};
+pub use folder_twins::FolderTwins;
 pub use ids::*;
 pub use presence::Presence;
 pub use server_side::{RenameWork, ServerCopyProgress, SubtreeTally};

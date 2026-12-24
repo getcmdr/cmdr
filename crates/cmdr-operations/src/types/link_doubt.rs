@@ -19,6 +19,9 @@ pub enum LinkDoubt {
     SwitchedOffForAll,
     /// The server answered, and it's too old to say which folders are links.
     ServerTooOld,
+    /// The server lists two folders as the same one, so one is a link to the other, and it doesn't
+    /// say which.
+    SameFolder,
     /// The server turned the sign-in down, or nothing is saved to sign in with.
     SignInNeeded,
     /// The direct connection couldn't be made, or it dropped before the server answered.
@@ -30,5 +33,11 @@ impl LinkDoubt {
     #[must_use]
     pub fn is_switched_off(self) -> bool {
         matches!(self, Self::SwitchedOffForShare | Self::SwitchedOffForAll)
+    }
+
+    /// Whether the server itself answered, so no connection gets more out of it.
+    #[must_use]
+    pub fn is_the_servers_word(self) -> bool {
+        matches!(self, Self::ServerTooOld | Self::SameFolder)
     }
 }

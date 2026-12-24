@@ -165,8 +165,8 @@ describe('TransferErrorDialog keys', () => {
     },
   )
 
-  it('offers no connection to a server too old to say, which is connected already', () => {
-    const target = render(mayBeLinks('serverTooOld'), { hiddenLinks: true })
+  it.each(['serverTooOld', 'sameFolder'] as const)('offers no connection where the server answered (%s)', (why) => {
+    const target = render(mayBeLinks(why), { hiddenLinks: true })
     arm()
     press(target, letter(ERROR_KEYS.connectDirectly))
     expect(onConnectDirectly).not.toHaveBeenCalled()

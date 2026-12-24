@@ -1409,6 +1409,18 @@
   "@errors.write.foldersMayBeLinks.suggestion.goOn": {
     "sourceHash": "98a4d8f"
   },
+  "errors.write.foldersMayBeLinks.sameFolder.title": "Ces deux dossiers n’en font qu’un",
+  "@errors.write.foldersMayBeLinks.sameFolder.title": {
+    "sourceHash": "4ad19a4"
+  },
+  "errors.write.foldersMayBeLinks.sameFolder.message": "« {name} » et « {other} » sont le même dossier sur le serveur : l’un est un lien vers l’autre, et Cmdr ne peut pas savoir lequel. Si vous continuez, les fichiers disparaîtront des deux.",
+  "@errors.write.foldersMayBeLinks.sameFolder.message": {
+    "sourceHash": "4a2ef74"
+  },
+  "errors.write.foldersMayBeLinks.sameFolder.suggestion": "Pour garder les fichiers, annulez et supprimez le lien sur le serveur lui-même.",
+  "@errors.write.foldersMayBeLinks.sameFolder.suggestion": {
+    "sourceHash": "31ec06b"
+  },
   "errors.write.linkOnMount.title": "Cmdr n’a pas touché à un lien",
   "@errors.write.linkOnMount.title": {
     "sourceHash": "62226d1"

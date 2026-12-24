@@ -6,6 +6,7 @@
         getUserFriendlyMessage,
         getTechnicalDetails,
         getErrorDisplayMeta,
+        connectingMayHelp,
         isSwitchedOff,
         offersRetry,
     } from './transfer-error-messages'
@@ -79,9 +80,8 @@
             linkDoubt !== null &&
             !isSwitchedOff(linkDoubt),
     )
-    /** A server too old to say stays too old, however it's reached. */
     const showConnectDirectly = $derived(
-        onConnectDirectly !== undefined && linkDoubt !== null && linkDoubt !== 'serverTooOld',
+        onConnectDirectly !== undefined && linkDoubt !== null && connectingMayHelp(linkDoubt),
     )
     const connectLabel = $derived(
         linkDoubt !== null && isSwitchedOff(linkDoubt)

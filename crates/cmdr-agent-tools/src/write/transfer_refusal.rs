@@ -126,13 +126,28 @@ pub(crate) enum TransferRefusal {
 /// Why the engine wouldn't touch folders on a share that shows links as folders, and what the
 /// person can do about it: going on is theirs to choose, ❌ never an agent's.
 fn hidden_links_message(error: &WriteOperationError) -> Option<String> {
-    let WriteOperationError::FoldersMayBeLinks { share, why, .. } = error else {
+    let WriteOperationError::FoldersMayBeLinks {
+        path,
+        share,
+        why,
+        same_as,
+        ..
+    } = error
+    else {
         return None;
     };
+    if let (LinkDoubt::SameFolder, Some(other)) = (why, same_as) {
+        return Some(format!(
+            "{path} and '{other}' beside it are the same folder on the share '{share}': one is a link to the other, and \
+             the server doesn't say which. Moving or removing one would take the files of both, so nothing happened. \
+             Ask the user to do this from Cmdr, which lets them go on anyway, or on the server itself."
+        ));
+    }
     let reason = match why {
         LinkDoubt::SwitchedOffForShare => "its direct connection is switched off",
         LinkDoubt::SwitchedOffForAll => "direct connections are switched off for every share",
         LinkDoubt::ServerTooOld => "its server is too old to say",
+        LinkDoubt::SameFolder => "it lists two folders as the same one",
         LinkDoubt::SignInNeeded => "Cmdr would need to sign in to its server first",
         LinkDoubt::NotReachable => "Cmdr couldn't connect to its server directly",
     };
