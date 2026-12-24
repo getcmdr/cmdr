@@ -352,6 +352,12 @@ pub(super) fn resolution_onto_own_landing(
     }
 }
 
+/// Whether `resolution` could end with the entry at the destination replaced, a question still to
+/// be answered included. The other two never do, so they need no look at what stands there.
+pub(super) fn may_replace(resolution: ConflictResolution) -> bool {
+    !matches!(resolution, ConflictResolution::Rename | ConflictResolution::Skip)
+}
+
 /// [`resolution_for_clash`] for the answer a person has just given on a Stop
 /// prompt for this very clash.
 ///

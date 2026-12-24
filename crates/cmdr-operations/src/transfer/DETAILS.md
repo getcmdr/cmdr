@@ -1158,6 +1158,13 @@ folder is fine: its children then clash one by one) and before the Stop arm. Wha
 `WriteOperationState::placed` (`../placed_entries.rs`), plus, on a volume, a ` (N)` name this operation handed out whose
 bytes haven't landed yet (`ClaimedNames::picked_on_volume`).
 
+**By which name, on a volume** (`volume/item_identity.rs::is_the_operations_own`). A destination that ignores capitals
+answers for `Notes.txt` with the `notes.txt` this operation just landed, and the resolver is handed the name it asked
+by. So our paths are found folded, and a match that isn't exact is proven by listing the folder where the two spellings
+part: listed side by side, they're two entries, and the person's own is replaced as they said. Asked only when the
+answer may replace something, so an exact match, and a run without such names, lists nothing. Pinned by
+`volume/merge_case_fold_tests.rs`.
+
 **Why.** An Overwrite consents to replacing what was at the destination BEFORE the operation, ❌ never an item the same
 batch just put there. Two items of one batch meet at one name when their names differ only in Unicode form (a byte-exact
 share, SFTP server, or phone holds `café` composed and decomposed side by side, and the second takes the first's landing

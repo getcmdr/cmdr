@@ -18,6 +18,7 @@ use super::super::super::conflict_responder_test_support::{ConflictResponderSink
 use super::tests::make_state;
 use super::*;
 use crate::testing::TestOperations;
+use crate::transfer::volume::{move_volumes_with_progress, move_within_same_volume_with_progress};
 use crate::types::{ConflictResolution, VolumeCopyConfig, WriteOperationError};
 use cmdr_fs::app_path;
 use cmdr_fs::app_path::{AppName, AppPathBuf, PathArithmetic as _};
@@ -677,4 +678,193 @@ async fn an_ordinary_merge_costs_no_probes() {
         Some(&b"SOURCE"[..]),
         "and it still copies what it should"
     );
+}
+
+// ── The batch's own items, by a name only the destination tells apart ─
+
+/// What a move left, wherever it is.
+#[derive(Debug, PartialEq)]
+struct Moved {
+    /// Every file's content on both sides, sorted: an incoming one's is its own path, the
+    /// person's own say so.
+    contents: Vec<String>,
+    skipped: usize,
+    asked: usize,
+}
+
+/// Which volume `/inbox` is on.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Inbox {
+    IgnoringCapitals,
+    /// As above, with the incoming files on it too, so each is renamed in.
+    OnTheSameVolume,
+    TellingThemApart,
+}
+
+/// Moves `picked` out of `files` into an `/inbox` holding `there`, any question answered with
+/// "Keep both" for that one file.
+async fn move_into(inbox: Inbox, files: &[&str], picked: &[&str], there: &[&str], policy: ConflictResolution) -> Moved {
+    let engine = TestOperations::new();
+    let state = make_state(&engine);
+    let dest_inner = Arc::new(InMemoryVolume::new("Dest").with_space_info(10_000_000, 10_000_000));
+    let source_inner = match inbox {
+        Inbox::OnTheSameVolume => Arc::clone(&dest_inner),
+        _ => Arc::new(InMemoryVolume::new("Source").with_space_info(10_000_000, 10_000_000)),
+    };
+    dest_inner.create_directory(app_path!("/inbox")).await.unwrap();
+    let theirs = there
+        .iter()
+        .map(|name| (&dest_inner, format!("/inbox/{name}"), "THE USER'S FILE"));
+    let incoming = files.iter().map(|path| (&source_inner, path.to_string(), *path));
+    for (volume, path, content) in theirs.chain(incoming) {
+        let path = AppPath::from_normalized(&path).expect("a canonical path");
+        let folder = path.parent().expect("a file sits in a folder");
+        if !volume.exists(folder).await {
+            volume.create_directory_all(folder).await.unwrap();
+        }
+        volume.create_file(path, content.as_bytes()).await.unwrap();
+    }
+    let dest: Arc<dyn Volume> = match inbox {
+        Inbox::TellingThemApart => Arc::clone(&dest_inner) as Arc<dyn Volume>,
+        _ => Arc::new(CaseFoldingDest::new(&dest_inner)),
+    };
+    let events = Arc::new(ConflictResponderSink::new(&state, ConflictResolution::Rename, false));
+    let config = VolumeCopyConfig {
+        conflict_resolution: policy,
+        progress_interval_ms: 0,
+        ..VolumeCopyConfig::default()
+    };
+    let (sink, id, picked, into) = (
+        events.clone(),
+        "op-fold-own",
+        crate::testing::app_path_bufs(picked),
+        app_path!("/inbox"),
+    );
+    let failed = match inbox {
+        Inbox::OnTheSameVolume => move_within_same_volume_with_progress(sink, id, &state, dest, &picked, into, &config)
+            .await
+            .err(),
+        _ => {
+            let source = Arc::clone(&source_inner) as Arc<dyn Volume>;
+            move_volumes_with_progress(sink, id, &state, source, &picked, dest, into, &config)
+                .await
+                .err()
+                .map(|failure| failure.error)
+        }
+    };
+    assert!(
+        failed.is_none(),
+        "{inbox:?}: the move settles its own clashes, got {failed:?}"
+    );
+
+    let mut contents = Vec::new();
+    let mut volumes = vec![&dest_inner];
+    if inbox != Inbox::OnTheSameVolume {
+        volumes.push(&source_inner);
+    }
+    for volume in volumes {
+        let mut folders = vec!["/".to_owned()];
+        while let Some(folder) = folders.pop() {
+            let folder = AppPath::from_normalized(&folder).expect("a canonical path");
+            for entry in volume.list_directory(folder, None).await.unwrap() {
+                if entry.is_directory {
+                    folders.push(entry.path.as_str().to_owned());
+                } else {
+                    let bytes = stored_bytes(volume, entry.path.as_str()).await.expect("a listed file");
+                    contents.push(String::from_utf8(bytes).unwrap());
+                }
+            }
+        }
+    }
+    contents.sort();
+    Moved {
+        contents,
+        skipped: events.inner.complete.lock_ignore_poison()[0].files_skipped,
+        asked: file_conflict_count(&events.inner),
+    }
+}
+
+/// `contents` in the order a [`Moved`] lists them, one of them skipped.
+fn one_skipped(contents: &[&str], asked: usize) -> Moved {
+    let mut contents: Vec<String> = contents.iter().map(|text| text.to_string()).collect();
+    contents.sort();
+    Moved {
+        contents,
+        skipped: 1,
+        asked,
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_move_keeps_an_item_its_destination_knows_by_another_spelling() {
+    let nfc_and_nfd = ["/caf\u{e9}.txt", "/cafe\u{301}.txt"];
+    // What's incoming, what's picked, and what's there already.
+    let batches: [(&[&str], &[&str], &[&str]); 4] = [
+        (&["/album/B.txt", "/album/b.txt"], &["/album"], &["album/b.txt"]),
+        (&["/Album/b.txt", "/album/b.txt"], &["/Album", "/album"], &[]),
+        (&["/B.txt", "/b.txt"], &["/B.txt", "/b.txt"], &[]),
+        (&nfc_and_nfd, &nfc_and_nfd, &[]),
+    ];
+    for (files, picked, there) in batches {
+        for policy in [ConflictResolution::Overwrite, ConflictResolution::Stop] {
+            if policy == ConflictResolution::Stop && !there.is_empty() {
+                continue; // Both items meet the person's file, so they're asked, and keep all three.
+            }
+            let moved = move_into(Inbox::IgnoringCapitals, files, picked, there, policy).await;
+            assert_eq!(moved, one_skipped(files, 0), "{files:?} under {policy:?}");
+        }
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_move_on_one_volume_keeps_an_item_it_knows_by_another_spelling() {
+    let files = ["/x/B.txt", "/y/b.txt"];
+    let moved = move_into(
+        Inbox::OnTheSameVolume,
+        &files,
+        &files,
+        &[],
+        ConflictResolution::Overwrite,
+    )
+    .await;
+    assert_eq!(moved, one_skipped(&files, 0));
+}
+
+/// A number just handed out is the operation's own too, in whatever capitals.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_move_keeps_a_file_whose_number_its_destination_knows_by_another_spelling() {
+    let picked = ["/x/album", "/y/album"];
+    for (inbox, second) in [
+        (Inbox::IgnoringCapitals, "/y/album/A (1).txt"),
+        (Inbox::TellingThemApart, "/y/album/a (1).txt"),
+    ] {
+        let files = ["/x/album/a.txt", second];
+        let moved = move_into(inbox, &files, &picked, &["album/a.txt"], ConflictResolution::Stop).await;
+        assert_eq!(
+            moved,
+            one_skipped(&["THE USER'S FILE", files[0], second], 1),
+            "{inbox:?}"
+        );
+    }
+}
+
+/// ❗ Where the two spellings are two entries, the person's own is still replaced as they said.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_file_beside_the_batchs_own_in_other_capitals_is_still_overwritten() {
+    let files = ["/B.txt", "/b.txt"];
+    let there = ["b.txt"];
+    let moved = move_into(
+        Inbox::TellingThemApart,
+        &files,
+        &files,
+        &there,
+        ConflictResolution::Overwrite,
+    )
+    .await;
+    let expected = Moved {
+        contents: files.map(str::to_owned).to_vec(),
+        skipped: 0,
+        asked: 0,
+    };
+    assert_eq!(moved, expected);
 }

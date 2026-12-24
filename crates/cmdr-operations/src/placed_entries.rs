@@ -8,21 +8,26 @@
 //! and the destination takes the second as a look-alike of the first) or when
 //! one name is selected from two folders. A move had already swept the first
 //! item's source by then, so replacing its landing lost it outright (#1691).
-//! Both conflict resolvers ask [`PlacedEntries::holds`] (or `holds_app`) before any policy or
-//! prompt, and `crate::conflict::resolution_onto_own_landing` answers.
+//! Both conflict resolvers ask before any policy or prompt, and `crate::conflict::resolution_onto_own_landing` answers.
 //! `transfer/DETAILS.md` § "An item the batch itself placed".
 //!
 //! Two key spaces, one per engine: the local engine names a destination by its
 //! `std::path`, the volume engine by its app path. An operation runs on one
 //! engine, so the two never meet. A look-alike clash reaches the resolver as the
-//! STORED entry's path, so an exact key finds it.
+//! STORED entry's path, so an exact key finds it. Where only the volume can say
+//! whether two spellings are one entry, the volume engine asks for the candidates
+//! ([`PlacedEntries::folding_onto_app`]) and has it proven
+//! (`transfer/volume/item_identity.rs::is_the_operations_own`).
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
+use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
 use cmdr_fs::ignore_poison::IgnorePoison;
+
+use super::unique_name::volume_key;
 
 /// What this operation placed at its destination, for its own conflict
 /// resolvers. Lives on the op state (`WriteOperationState::placed`).
@@ -31,7 +36,8 @@ use cmdr_fs::ignore_poison::IgnorePoison;
 #[derive(Debug, Default)]
 pub(crate) struct PlacedEntries {
     paths: Mutex<HashSet<PathBuf>>,
-    apps: Mutex<HashSet<AppPathBuf>>,
+    /// By the hash of the folded path, which keeps a big copy's ledger to one path per entry.
+    apps: Mutex<HashMap<u64, Vec<AppPathBuf>>>,
 }
 
 impl PlacedEntries {
@@ -51,14 +57,32 @@ impl PlacedEntries {
 
     /// [`Self::note`] for a volume path.
     pub(crate) fn note_app(&self, path: &AppPath) {
-        self.apps.lock_ignore_poison().insert(path.to_owned());
+        let mut apps = self.apps.lock_ignore_poison();
+        let noted = apps.entry(folded_hash(path)).or_default();
+        if !noted.iter().any(|placed| **placed == *path) {
+            noted.push(path.to_owned());
+        }
     }
 
-    /// [`Self::holds`] for a volume path.
-    pub(crate) fn holds_app(&self, path: &AppPath) -> bool {
+    /// [`Self::holds`] for a volume path, as far as names alone say: every placed path that is one
+    /// entry with `path`, or with a folder above it, unless the volume tells their capitals or
+    /// Unicode forms apart. Each comes beside the spelling it was met by; an equal pair is settled.
+    pub(crate) fn folding_onto_app(&self, path: &AppPath) -> Vec<(AppPathBuf, AppPathBuf)> {
         let apps = self.apps.lock_ignore_poison();
-        !apps.is_empty() && std::iter::successors(Some(path), |path| path.parent()).any(|placed| apps.contains(placed))
+        if apps.is_empty() {
+            return Vec::new();
+        }
+        std::iter::successors(Some(path), |path| path.parent())
+            .filter_map(|met| Some((met, apps.get(&folded_hash(met))?)))
+            .flat_map(|(met, placed)| placed.iter().map(|placed| (placed.clone(), met.to_owned())))
+            .collect()
     }
+}
+
+fn folded_hash(path: &AppPath) -> u64 {
+    let mut hasher = DefaultHasher::new();
+    volume_key(path).hash(&mut hasher);
+    hasher.finish()
 }
 
 #[cfg(test)]
@@ -85,10 +109,18 @@ mod tests {
         }
         let placed = PlacedEntries::default();
         placed.note_app(app("/inbox/album"));
-        assert!(placed.holds_app(app("/inbox/album")));
-        assert!(placed.holds_app(app("/inbox/album/deep/x.txt")));
-        assert!(!placed.holds_app(app("/inbox/albums")));
-        assert!(!placed.holds_app(app("/inbox")));
+        placed.note_app(app("/inbox/album"));
+        let met = |path| placed.folding_onto_app(app(path));
+        let pair = |placed, met| vec![(app(placed).to_owned(), app(met).to_owned())];
+        assert_eq!(met("/inbox/album"), pair("/inbox/album", "/inbox/album"));
+        assert_eq!(met("/inbox/album/deep/x.txt"), pair("/inbox/album", "/inbox/album"));
+        assert_eq!(met("/inbox/albums"), []);
+        assert_eq!(met("/inbox"), []);
+        assert_eq!(
+            met("/inbox/Album/x.txt"),
+            pair("/inbox/album", "/inbox/Album"),
+            "the volume says whether they're one"
+        );
         assert!(
             !placed.holds(Path::new("/inbox/album")),
             "the two key spaces never meet"
