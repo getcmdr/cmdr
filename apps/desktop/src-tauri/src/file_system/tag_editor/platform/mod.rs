@@ -1,6 +1,8 @@
 //! Which OS edits Finder tags: macOS. The others answer "nothing to do"
 //! (`docs/guides/platform-seams.md`).
 
+#[cfg(any(target_os = "macos", test))]
+mod color_names;
 #[cfg_attr(target_os = "macos", path = "macos.rs")]
 #[cfg_attr(any(target_os = "linux", target_os = "windows"), path = "elsewhere.rs")]
 mod imp;

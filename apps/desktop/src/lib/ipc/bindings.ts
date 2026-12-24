@@ -1161,9 +1161,10 @@ export const commands = {
   /**
    *  Every name macOS gives the seven system color tags, in every language it ships: per color
    *  index 1-7 (slot 0 is gray), so a tag Finder wrote as "Piros" draws as the red dot whatever the
-   *  app's language. Empty lists off macOS, or where Finder's table moved.
+   *  app's language, plus red's name on this Mac today. Empty off macOS, or where Finder's table
+   *  moved.
    */
-  getSystemTagColorNames: () => __TAURI_INVOKE<string[][]>('get_system_tag_color_names'),
+  getSystemTagColorNames: () => __TAURI_INVOKE<SystemTagColorNames>('get_system_tag_color_names'),
   /**
    *  Counts what `request` would rename on `volume_id`, reading without writing: how many items
    *  carry the old name, how many already carry the new one (a merge), and the color a merge
@@ -29785,6 +29786,17 @@ export type SystemSnapshot = {
   indexDbSizes: number[]
   // Per-moment state, present only for error reports (see module docs).
   live: LiveSystemState | null
+}
+
+// What macOS calls the seven system color tags.
+export type SystemTagColorNames = {
+  // Per color index 1-7 (slot 0 is gray), its name in every language macOS ships.
+  byColor: string[][]
+  /**
+   *  The name Finder gives a red tag on this Mac today, in the system's language ("Rot" on a
+   *  German Mac, whatever Cmdr speaks). `None` where it isn't known.
+   */
+  currentRed: string | null
 }
 
 /**

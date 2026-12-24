@@ -6,7 +6,8 @@ use cmdr_fs::entry::TagRef;
 use cmdr_listing::ListingId;
 
 use super::super::{
-    TagEditRefusal, TagEditReply, TagEditRequest, TagRenameCountRefusal, TagsOnSelection, writer_edits,
+    SystemTagColorNames, TagEditRefusal, TagEditReply, TagEditRequest, TagRenameCountRefusal, TagsOnSelection,
+    writer_edits,
 };
 
 /// Why Spotlight has no hits to give: off a Mac there is only "not here".
@@ -73,8 +74,11 @@ pub(crate) fn merge_color(_to: &str, in_scope: Option<u8>) -> Option<u8> {
 }
 
 /// No system color tags off macOS.
-pub(crate) fn system_color_names() -> Vec<Vec<String>> {
-    vec![Vec::new(); 7]
+pub(crate) fn system_color_names() -> SystemTagColorNames {
+    SystemTagColorNames {
+        by_color: vec![Vec::new(); 7],
+        current_red: None,
+    }
 }
 
 /// The `get_tag_suggestions` command. No tags to suggest.

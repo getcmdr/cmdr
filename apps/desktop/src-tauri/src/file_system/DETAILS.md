@@ -857,6 +857,9 @@ same way in the summary, the apply, the suggestions, and the rename.
   and nothing writes Finder's preferences: a rename leaves Finder's sidebar list alone, and its dialog says so.
 - **System color names in every language** (`tag_editor/platform/macos_color_names.rs`, `get_system_tag_color_names`):
   Finder's own string table, so the frontend's one `isSystemColorTag` knows "Piros" is red whatever the languages.
+  The same answer names red in the language this Mac speaks (`current_red`, for the search dialog's example): the first
+  of the `AppleLanguages` the table has, matched by `tag_editor/platform/color_names.rs`, which also tries Apple's older locale
+  names (`zh_CN` for `zh-Hans`, `zh_TW` for `zh-Hant`, `no` for `nb`). ❌ No fallback to English: an unknown name is `None`.
 - **Rename** (`count_tag_rename`, `start_tag_rename`): the engine's `tag_rename` (`crates/cmdr-operations/src/tag_rename/CLAUDE.md`).
   The Spotlight scope (`macos_spotlight.rs`) runs `mdfind -onlyin <volume root> "kMDItemUserTags == '<name>'cd"` on a
   local volume and keeps the hits that belong to that volume (another drive mounted inside it is its own volume, and

@@ -136,8 +136,8 @@ the words; "named tags plus a color count" would hide which colors. The row's sp
   (`menu.tag.*`), or ANY language macOS ships. Finder writes the name in the macOS language at tagging time and keeps
   it, so "Piros" from a Hungarian Mac stays the red dot after either language changes. The every-language names come
   from Finder's own string table, read once at startup (`get_system_tag_color_names`; source and evidence:
-  `src-tauri/src/file_system/tag_editor/platform/macos_color_names.rs`). A named tag at a color ("Urgent" at red) is a
-  pill.
+  `src-tauri/src/file_system/tag_editor/platform/macos_color_names.rs`), together with red's name on this Mac today
+  (`currentRedTagName`, for the search dialog's `tag:` example). A named tag at a color ("Urgent" at red) is a pill.
 - **Order**: dots first (capped to three, then two plus `+N`, like the Name cell), then pills; each group keeps Finder's
   order. The native menu's `SWATCHES` (`src-tauri/src/menu/tag_row/model.rs`) are NOT adjusted: they sit on the menu's
   surface and carry no text.

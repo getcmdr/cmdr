@@ -469,7 +469,8 @@ builds on live in `#lib/ui/`. Only the layout facts that none of those carry liv
   was `tabindex="-1"`, so no keyboard route was lost). Don't re-add a per-row button: the column ate width the Path
   column needs, and its header label ellipsized to "Ac…" at the dialog's width.
 - **`EmptyState`'s example chips come from `config.emptyState.examples`** (forwarded by `QueryResults`), falling back to
-  Search-flavoured defaults when a consumer omits them.
+  Search-flavoured defaults when a consumer omits them. `moreExamples` go after either (Search's `tag:` one); the row
+  wraps.
 - **The no-results state lists the SCOPE too, because it's the criterion nobody chose.** `scope-summary.ts` turns the
   dialog's scope state into a name for the bullet (`scopeSummaryFor`) and the path a widen compares against
   (`effectiveScopePath`); `QueryDialog` gates both on `visibleChips.scope`, so Selection renders neither. The widen
