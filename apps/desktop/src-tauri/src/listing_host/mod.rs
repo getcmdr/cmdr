@@ -186,7 +186,7 @@ pub(crate) fn engine_reporting_to(events: Arc<dyn ListingEvents>) -> Listings {
 /// The coupling is one-directional: listing → indexer, never the reverse.
 pub(crate) fn directory_changed(volume_id: &VolumeId, parent_path: &AppPath, change: DirectoryChange) {
     #[cfg(any(target_os = "macos", target_os = "linux"))]
-    crate::index_host::index().apply_directory_change(volume_id.as_str(), parent_path, &change);
+    crate::index_host::index().apply_directory_change(volume_id, parent_path, &change);
 
     // The badges cache local folders by their native path; a folder with none (a
     // scheme path) holds no badge.

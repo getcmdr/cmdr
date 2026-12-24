@@ -7,6 +7,8 @@
 //! tidy-up: it leaves every hourglass lit until the next launch.
 
 use super::*;
+use cmdr_fs::testing::test_volume_id;
+use cmdr_fs::volume::VolumeId;
 
 /// ❗ A stamp is a claim about a DRIVE, not about a database.
 ///
@@ -17,7 +19,7 @@ use super::*;
 /// completion marker is exactly what makes the next launch skip the heal.
 #[test]
 fn a_pass_whose_drive_left_stamps_nothing() {
-    let drive = Drive::that_vanishes_mid_run("phased-drive-left", |root| {
+    let drive = Drive::that_vanishes_mid_run(test_volume_id("phased-drive-left"), |root| {
         std::fs::create_dir_all(root.join("one/two")).expect("dirs");
         std::fs::write(root.join("one/a.txt"), "a").expect("file");
     });
@@ -40,7 +42,7 @@ fn a_pass_whose_drive_left_stamps_nothing() {
 #[test]
 fn a_pass_on_a_drive_that_stays_still_stamps() {
     let drive = Drive::new(
-        "phased-drive-stays",
+        test_volume_id("phased-drive-stays"),
         |root| {
             std::fs::create_dir_all(root.join("one/two")).expect("dirs");
             std::fs::write(root.join("one/a.txt"), "a").expect("file");
@@ -68,7 +70,10 @@ fn a_pass_on_a_drive_that_stays_still_stamps() {
 /// producers of the cause.
 #[test]
 fn a_permanently_timing_out_directory_still_lets_completion_happen() {
-    completion_survives("phased-timed-out", crate::indexing::store::UnreadableCause::Abandoned);
+    completion_survives(
+        test_volume_id("phased-timed-out"),
+        crate::indexing::store::UnreadableCause::Abandoned,
+    );
 }
 
 /// The same rule for the other shape it arrives in: a subtree the walker's
@@ -76,10 +81,13 @@ fn a_permanently_timing_out_directory_still_lets_completion_happen() {
 /// and has to behave the same way.
 #[test]
 fn a_subtree_pruned_by_the_failure_budget_still_lets_completion_happen() {
-    completion_survives("phased-pruned", crate::indexing::store::UnreadableCause::Abandoned);
+    completion_survives(
+        test_volume_id("phased-pruned"),
+        crate::indexing::store::UnreadableCause::Abandoned,
+    );
 }
 
-fn completion_survives(volume_id: &'static str, cause: crate::indexing::store::UnreadableCause) {
+fn completion_survives(volume_id: VolumeId, cause: crate::indexing::store::UnreadableCause) {
     let drive = Drive::new(
         volume_id,
         |root| {
@@ -126,7 +134,7 @@ fn completion_survives(volume_id: &'static str, cause: crate::indexing::store::U
 #[test]
 fn completion_pays_the_ledger_and_seeds_the_sweep_keys() {
     let drive = Drive::new(
-        "phased-completion-owes",
+        test_volume_id("phased-completion-owes"),
         |root| {
             std::fs::create_dir_all(root.join("one")).expect("dirs");
         },
@@ -167,7 +175,7 @@ fn completion_pays_the_ledger_and_seeds_the_sweep_keys() {
 #[test]
 fn the_completion_sequence_runs_once_however_often_the_machine_takes_stock() {
     let drive = Drive::new(
-        "phased-completes-once",
+        test_volume_id("phased-completes-once"),
         |root| {
             // Several frontier roots, so the run drains and takes stock repeatedly.
             for name in ["a", "b", "c", "d"] {
@@ -183,7 +191,7 @@ fn the_completion_sequence_runs_once_however_often_the_machine_takes_stock() {
     assert_eq!(
         drive
             .events
-            .kinds_for(drive.volume_id)
+            .kinds_for(&drive.volume_id)
             .iter()
             .filter(|kind| **kind == crate::indexing::events::IndexEventKind::ScanComplete)
             .count(),
@@ -222,7 +230,7 @@ fn nothing_aggregates_after_the_volume_says_aggregation_is_done() {
     use crate::indexing::events::IndexEventKind;
 
     let drive = Drive::new(
-        "phased-terminal-aggregation",
+        test_volume_id("phased-terminal-aggregation"),
         |root| {
             for name in ["a", "b"] {
                 std::fs::create_dir_all(root.join(name).join("inner")).expect("dirs");
@@ -233,7 +241,7 @@ fn nothing_aggregates_after_the_volume_says_aggregation_is_done() {
     drive.start();
     drive.wait_for_the_machine();
 
-    let kinds = drive.events.kinds_for(drive.volume_id);
+    let kinds = drive.events.kinds_for(&drive.volume_id);
     let terminal = kinds
         .iter()
         .position(|kind| *kind == IndexEventKind::AggregationComplete)
@@ -259,14 +267,14 @@ fn the_outer_phase_says_so_again_after_a_visited_root_interrupts_it() {
     use crate::indexing::events::CoveragePhase;
 
     let drive = Drive::with_host(
-        "phased-phase-reasserts",
+        test_volume_id("phased-phase-reasserts"),
         |root| {
             for name in ["a", "b", "zzz-visited"] {
                 std::fs::create_dir_all(root.join(name).join("inner")).expect("dirs");
             }
         },
         |host, root| {
-            host.note_open_listing("phased-phase-reasserts", root.join("zzz-visited"));
+            host.note_open_listing(&test_volume_id("phased-phase-reasserts"), root.join("zzz-visited"));
         },
         &[],
         true,
@@ -295,7 +303,7 @@ fn the_outer_phase_says_so_again_after_a_visited_root_interrupts_it() {
 #[test]
 fn home_coverage_fires_the_early_media_signal_without_claiming_fresh() {
     let drive = Drive::new(
-        "phased-home-signal",
+        test_volume_id("phased-home-signal"),
         |root| {
             std::fs::create_dir_all(root.join("home/Documents")).expect("dirs");
             // The rest of the drive, which the signal must not wait for.
@@ -304,7 +312,7 @@ fn home_coverage_fires_the_early_media_signal_without_claiming_fresh() {
         &[],
     );
     let _home = set_home_override(drive.tree.path().join("home"));
-    let mut signal = crate::indexing::lifecycle::lifecycle_bus::subscribe_home_covered(drive.volume_id);
+    let mut signal = crate::indexing::lifecycle::lifecycle_bus::subscribe_home_covered(&drive.volume_id);
 
     drive.start();
     // ⚠️ Wait on the SIGNAL, ❌ not the stamp: the stamp is committed first and the
@@ -334,7 +342,7 @@ fn home_coverage_fires_the_early_media_signal_without_claiming_fresh() {
 #[test]
 fn a_relaunch_mid_coverage_still_wires_the_media_subscriptions() {
     let drive = Drive::new(
-        "phased-relaunch-wires",
+        test_volume_id("phased-relaunch-wires"),
         |root| {
             std::fs::create_dir_all(root.join("home/Documents")).expect("dirs");
         },
@@ -350,13 +358,13 @@ fn a_relaunch_mid_coverage_still_wires_the_media_subscriptions() {
         IndexStore::delete_meta(&conn, "scan_completed_at").expect("clear the completion marker");
     }
     crate::indexing::lifecycle::state::apply_freshness_event(
-        drive.volume_id,
+        &drive.volume_id,
         crate::indexing::lifecycle::freshness::FreshnessEvent::ScanStarted,
     );
 
     let ready = crate::indexing::lifecycle::state::ready_volumes_with_kind();
     assert!(
-        ready.iter().any(|(vid, _)| vid == drive.volume_id),
+        ready.iter().any(|(vid, _)| *vid == drive.volume_id),
         "a home-covered volume is admitted even though it is honestly not Fresh: {ready:?}"
     );
 }

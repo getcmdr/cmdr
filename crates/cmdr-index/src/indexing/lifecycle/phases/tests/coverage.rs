@@ -3,6 +3,8 @@
 //! every coverage answer depends on, and the refusal that keeps a truncating scan
 //! out while the machine has work.
 
+use cmdr_fs::testing::test_volume_id;
+
 use super::*;
 use crate::indexing::paths::app_text::native_text;
 
@@ -15,7 +17,7 @@ use crate::indexing::paths::app_text::native_text;
 #[test]
 fn a_fresh_phased_volume_s_frontier_shrinks_after_one_walk() {
     let drive = Drive::new(
-        "phased-converges",
+        test_volume_id("phased-converges"),
         |root| {
             std::fs::create_dir_all(root.join("one/inside")).expect("dirs");
             std::fs::create_dir_all(root.join("two")).expect("dirs");
@@ -110,7 +112,7 @@ fn a_stitched_directory_lists_its_files_not_only_its_subdirectories() {
 #[test]
 fn a_changed_exclusion_fingerprint_rebuilds_a_phased_index() {
     let drive = Drive::new(
-        "phased-fingerprint",
+        test_volume_id("phased-fingerprint"),
         |root| {
             std::fs::create_dir_all(root.join("kept")).expect("dirs");
         },
@@ -156,7 +158,7 @@ fn a_changed_exclusion_fingerprint_rebuilds_a_phased_index() {
 #[test]
 fn a_completed_index_under_an_older_policy_is_rebuilt_and_re_stamped() {
     let drive = Drive::new(
-        "phased-fingerprint-once",
+        test_volume_id("phased-fingerprint-once"),
         |root| {
             std::fs::create_dir_all(root.join("kept")).expect("dirs");
         },
@@ -206,7 +208,7 @@ fn a_completed_index_under_an_older_policy_is_rebuilt_and_re_stamped() {
 #[test]
 fn start_scan_refuses_while_a_phase_is_active() {
     let drive = Drive::new(
-        "phased-refuses-rescan",
+        test_volume_id("phased-refuses-rescan"),
         |root| {
             // Enough ground that the machine is provably still working a moment
             // after it is handed the volume; the assertion below says so out loud
@@ -222,18 +224,18 @@ fn start_scan_refuses_while_a_phase_is_active() {
     // Parked in front of its first walk, so it still has work for as long as the
     // test asks. The tree alone made that a bet on 400 folders outlasting a test
     // thread the scheduler could stall (#732).
-    let gate = crate::indexing::lifecycle::phases::walk_gate::arm(drive.volume_id);
+    let gate = crate::indexing::lifecycle::phases::walk_gate::arm(&drive.volume_id);
     drive.start();
     gate.wait_until_parked();
 
     // The machine holds the volume from the moment it is handed over until it has
     // nothing queued, so this is a refusal rather than a race.
     assert!(
-        drive.index.status(drive.volume_id).is_ok_and(|status| status.scanning),
+        drive.index.status(&drive.volume_id).is_ok_and(|status| status.scanning),
         "precondition: the machine has work the moment the volume is handed to it"
     );
     let epoch = drive.current_epoch();
-    let outcome = crate::indexing::lifecycle::state::force_scan(drive.volume_id);
+    let outcome = crate::indexing::lifecycle::state::force_scan(&drive.volume_id);
     assert!(outcome.is_ok(), "the request is answered, not an error: {outcome:?}");
     // The durable evidence, and the one that doesn't race the machine's own
     // event: every `start_scan` bumps `current_epoch` before it walks, so an

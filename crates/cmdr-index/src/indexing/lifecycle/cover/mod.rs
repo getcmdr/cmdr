@@ -17,6 +17,7 @@ use std::sync::Mutex;
 use std::sync::mpsc::{Receiver, SyncSender, sync_channel};
 use std::thread::JoinHandle;
 
+use cmdr_fs::volume::VolumeId;
 use tokio_util::sync::CancellationToken;
 
 use self::ground::{Ground, RootOutcome};
@@ -217,7 +218,7 @@ impl CoverWalk {
 /// Everything one walk needs, resolved on the caller's thread so a bad request
 /// fails before a thread is spawned.
 pub(crate) struct CoverContext {
-    pub volume_id: String,
+    pub volume_id: VolumeId,
     pub writer: IndexWriter,
     pub space: IndexPathSpace,
     /// Which half of [`Ground`] this volume's rows come from. The ONE thing the
@@ -407,7 +408,7 @@ pub(crate) fn start(context: CoverContext, frontier: Vec<String>, dimension: Cov
 /// the claim is a lock-level primitive that tests take and release freely, and a
 /// scan spawning out of a destructor is a side effect nobody reading `Claim` would
 /// expect.
-fn release_ground(volume_id: &str, branches: &Arc<BranchWatch>, claim: Claim) {
+fn release_ground(volume_id: &VolumeId, branches: &Arc<BranchWatch>, claim: Claim) {
     finish_branch_coverage(volume_id, branches, claim.mine());
     drop(claim);
     super::rescan_request::run_if_owed(volume_id);

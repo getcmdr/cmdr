@@ -2,6 +2,8 @@
 //! can't be read. The writer-loop tests (transaction, re-queue, live changes in
 //! between) are in `../aggregation/rollup_tests.rs`.
 
+use cmdr_fs::testing::test_volume_id;
+
 use super::*;
 use crate::indexing::stress_test_helpers::check_db_consistency;
 use crate::indexing::writer::entry_fixtures::{dir_entry, file_entry};
@@ -9,7 +11,7 @@ use crate::indexing::writer::tests::{settle_the_writer, setup_db};
 use crate::indexing::writer::{AggSource, IndexWriter, WriteMessage};
 
 fn rollups() -> PendingRollups {
-    PendingRollups::new("test-volume", Arc::new(RollupGauges::default()))
+    PendingRollups::new(&test_volume_id("test-volume"), Arc::new(RollupGauges::default()))
 }
 
 /// The whole point of the set: a burst of roots sharing one parent owes ONE

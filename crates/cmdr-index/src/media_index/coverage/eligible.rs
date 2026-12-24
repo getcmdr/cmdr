@@ -17,6 +17,7 @@
 use std::collections::HashMap;
 use std::sync::{Arc, LazyLock, Mutex};
 
+use cmdr_fs::volume::VolumeId;
 use rusqlite::Connection;
 
 use cmdr_fs::ignore_poison::IgnorePoison;
@@ -37,13 +38,14 @@ pub struct FolderImageCounts {
 }
 
 /// The process-global per-volume counts cache.
-static COUNTS: LazyLock<Mutex<HashMap<String, Arc<FolderImageCounts>>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+static COUNTS: LazyLock<Mutex<HashMap<VolumeId, Arc<FolderImageCounts>>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
 
 /// One build lock per volume, so concurrent cold callers run ONE walk between them
 /// instead of each paying the full O(entries) walk (and its transient heap). Bounded by
 /// the volume count, and entries are kept (a `()` mutex costs nothing) so the lock
 /// identity survives an [`invalidate`] and a later rebuild.
-static BUILD_LOCKS: LazyLock<Mutex<HashMap<String, Arc<Mutex<()>>>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+static BUILD_LOCKS: LazyLock<Mutex<HashMap<VolumeId, Arc<Mutex<()>>>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
 
 /// A shared, immutable subtree rollup (`dir → subtree total`), cached per volume.
 type SharedRollup = Arc<HashMap<String, u64>>;
@@ -51,13 +53,13 @@ type SharedRollup = Arc<HashMap<String, u64>>;
 /// Cached subtree rollups, built on demand from a volume's `per_folder` and dropped
 /// whenever `COUNTS` for the volume changes ([`invalidate_eligible_rollup`] at every
 /// `COUNTS` mutation site).
-static ELIGIBLE_ROLLUP: LazyLock<Mutex<HashMap<String, SharedRollup>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+static ELIGIBLE_ROLLUP: LazyLock<Mutex<HashMap<VolumeId, SharedRollup>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
 
 /// Get the cached folder image counts for `volume_id`, building them from the drive
 /// index on first use (or after an [`invalidate`]). `None` when the volume's index
 /// isn't registered (offline / never scanned) — the caller reports that volume as
 /// still pending rather than counting a wrong number.
-pub fn get_or_build(volume_id: &str) -> Option<Arc<FolderImageCounts>> {
+pub fn get_or_build(volume_id: &VolumeId) -> Option<Arc<FolderImageCounts>> {
     get_or_build_with(volume_id, || {
         let pool = crate::indexing::get_read_pool_for(volume_id)?;
         pool.with_conn(count_qualifying_images).ok()?.ok()
@@ -71,7 +73,7 @@ pub fn get_or_build(volume_id: &str) -> Option<Arc<FolderImageCounts>> {
 /// The build runs under the volume's [`BUILD_LOCKS`] entry, never under the `COUNTS` lock:
 /// holding `COUNTS` across a walk that takes tens of seconds would stall every other
 /// volume's cheap cached read (and the live tick's patch).
-fn get_or_build_with<F>(volume_id: &str, build: F) -> Option<Arc<FolderImageCounts>>
+fn get_or_build_with<F>(volume_id: &VolumeId, build: F) -> Option<Arc<FolderImageCounts>>
 where
     F: FnOnce() -> Option<FolderImageCounts>,
 {
@@ -80,7 +82,7 @@ where
     }
     let build_lock = {
         let mut locks = BUILD_LOCKS.lock_ignore_poison();
-        Arc::clone(locks.entry(volume_id.to_string()).or_default())
+        Arc::clone(locks.entry(volume_id.clone()).or_default())
     };
     let _building = build_lock.lock_ignore_poison();
     // Re-check under the build lock: a caller that queued behind the winner finds the
@@ -91,7 +93,7 @@ where
     let counts = Arc::new(build()?);
     COUNTS
         .lock_ignore_poison()
-        .insert(volume_id.to_string(), Arc::clone(&counts));
+        .insert(volume_id.clone(), Arc::clone(&counts));
     Some(counts)
 }
 
@@ -104,7 +106,7 @@ where
 /// so report it as unknown; ❌ never substitute `0`. The cache is filled by the passes
 /// (`replace_from_entries` / `patch_touched_dirs`) and by the user-initiated settings reads
 /// that legitimately call [`get_or_build`].
-pub fn cached(volume_id: &str) -> Option<Arc<FolderImageCounts>> {
+pub fn cached(volume_id: &VolumeId) -> Option<Arc<FolderImageCounts>> {
     COUNTS.lock_ignore_poison().get(volume_id).map(Arc::clone)
 }
 
@@ -159,10 +161,10 @@ pub(crate) fn build_counts(entries: &[ImageEntry]) -> FolderImageCounts {
 /// counts every qualifying image per folder, and the slider applies the threshold later.
 ///
 /// [`walk_image_entries`]: crate::media_index::scheduler::enrich::walk_image_entries
-pub(crate) fn replace_from_entries(volume_id: &str, entries: &[ImageEntry]) {
+pub(crate) fn replace_from_entries(volume_id: &VolumeId, entries: &[ImageEntry]) {
     COUNTS
         .lock_ignore_poison()
-        .insert(volume_id.to_string(), Arc::new(build_counts(entries)));
+        .insert(volume_id.clone(), Arc::new(build_counts(entries)));
     // The eligible set changed, so its cached subtree rollup is stale.
     invalidate_eligible_rollup(volume_id);
 }
@@ -227,7 +229,7 @@ fn patch_counts(
 ///
 /// The flip side: a dir the tick's coverage filter dropped keeps whatever count the last
 /// whole-volume walk gave it, until a full pass refills the cache.
-pub(crate) fn patch_touched_dirs(volume_id: &str, walked: WalkedDirs<'_>, entries: &[ImageEntry]) {
+pub(crate) fn patch_touched_dirs(volume_id: &VolumeId, walked: WalkedDirs<'_>, entries: &[ImageEntry]) {
     let mut cache = COUNTS.lock_ignore_poison();
     let Some(existing) = cache.get(volume_id) else {
         return;
@@ -235,7 +237,7 @@ pub(crate) fn patch_touched_dirs(volume_id: &str, walked: WalkedDirs<'_>, entrie
     let Some(patched) = patch_counts(existing, walked, entries) else {
         return;
     };
-    cache.insert(volume_id.to_string(), Arc::new(patched));
+    cache.insert(volume_id.clone(), Arc::new(patched));
     drop(cache);
     // The eligible set moved for the touched dirs, so its cached rollup is stale.
     invalidate_eligible_rollup(volume_id);
@@ -244,14 +246,14 @@ pub(crate) fn patch_touched_dirs(volume_id: &str, walked: WalkedDirs<'_>, entrie
 /// Drop a volume's cached counts. Used by the rare reclaim / retro-delete prunes, which
 /// don't have a fresh walk in hand to refill from; the background passes keep the cache warm
 /// instead ([`replace_from_entries`] / [`patch_touched_dirs`]). The next preview rebuilds.
-pub fn invalidate(volume_id: &str) {
+pub fn invalidate(volume_id: &VolumeId) {
     COUNTS.lock_ignore_poison().remove(volume_id);
     invalidate_eligible_rollup(volume_id);
 }
 
 /// The cached subtree rollup for `volume_id`, built on demand from `COUNTS`. `None` when
 /// the volume's index isn't ready ([`get_or_build`] returns `None`).
-fn eligible_rollup(volume_id: &str) -> Option<SharedRollup> {
+fn eligible_rollup(volume_id: &VolumeId) -> Option<SharedRollup> {
     if let Some(rollup) = ELIGIBLE_ROLLUP.lock_ignore_poison().get(volume_id) {
         return Some(Arc::clone(rollup));
     }
@@ -259,13 +261,13 @@ fn eligible_rollup(volume_id: &str) -> Option<SharedRollup> {
     let rollup = Arc::new(build_subtree_rollup(&counts.per_folder));
     ELIGIBLE_ROLLUP
         .lock_ignore_poison()
-        .insert(volume_id.to_string(), Arc::clone(&rollup));
+        .insert(volume_id.clone(), Arc::clone(&rollup));
     Some(rollup)
 }
 
 /// The eligible subtree total for each of `folders`. `0` for a folder with no qualifying
 /// images beneath it, or for every folder when the index isn't ready.
-pub(super) fn eligible_subtrees(volume_id: &str, folders: &[String]) -> Vec<u64> {
+pub(super) fn eligible_subtrees(volume_id: &VolumeId, folders: &[String]) -> Vec<u64> {
     match eligible_rollup(volume_id) {
         Some(rollup) => folders.iter().map(|f| rollup.get(f).copied().unwrap_or(0)).collect(),
         None => vec![0; folders.len()],
@@ -273,7 +275,7 @@ pub(super) fn eligible_subtrees(volume_id: &str, folders: &[String]) -> Vec<u64>
 }
 
 /// Drop the cached rollup for a volume (its `COUNTS` changed).
-fn invalidate_eligible_rollup(volume_id: &str) {
+fn invalidate_eligible_rollup(volume_id: &VolumeId) {
     ELIGIBLE_ROLLUP.lock_ignore_poison().remove(volume_id);
 }
 

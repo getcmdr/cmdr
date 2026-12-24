@@ -2,6 +2,8 @@
 //! claims, what a second walk reuses, what a later enable does to it, and the
 //! coverage stamp that decides whether any of it counts.
 
+use cmdr_fs::testing::test_volume_id;
+
 use super::*;
 
 /// A drive nobody ever indexed, driven through the public handle: the walk
@@ -16,7 +18,7 @@ use super::*;
 /// materialize to reach the scope — must still read as uncovered afterwards.
 #[test]
 fn a_cold_volume_bootstraps_and_claims_only_what_it_walked() {
-    let drive = ColdDrive::new("cover-cold-bootstrap-test");
+    let drive = ColdDrive::new(test_volume_id("cover-cold-bootstrap-test"));
     std::fs::create_dir_all(drive.tree.path().join("scope/inner")).expect("dirs");
     std::fs::write(drive.tree.path().join("scope/inner/found.txt"), "x").expect("file");
     std::fs::create_dir_all(drive.tree.path().join("elsewhere")).expect("dirs");
@@ -54,7 +56,7 @@ fn a_cold_volume_bootstraps_and_claims_only_what_it_walked() {
 /// over an index nobody has verified since the app was last open.
 #[test]
 fn a_walk_on_a_left_over_index_reads_it_as_stale() {
-    let drive = ColdDrive::new("cover-cold-leftover-test");
+    let drive = ColdDrive::new(test_volume_id("cover-cold-leftover-test"));
     {
         // A local index a previous session completed, with nothing running it now.
         drop(IndexStore::open(&drive.db_path()).expect("open store"));
@@ -65,7 +67,7 @@ fn a_walk_on_a_left_over_index_reads_it_as_stale() {
     // Started as the JOURNALED kind on purpose: the boot disk is the only kind
     // that can load Fresh at all, so it's the only one where this can go wrong.
     crate::indexing::lifecycle::state::start_indexing_for(
-        drive.volume_id,
+        &drive.volume_id,
         cmdr_fs::app_path::AppPathBuf::from_native(drive.tree.path()).expect("a Unicode tempdir"),
         IndexVolumeKind::Local,
         true,
@@ -74,7 +76,7 @@ fn a_walk_on_a_left_over_index_reads_it_as_stale() {
     .expect("stand the index up for a walk");
 
     assert_eq!(
-        crate::indexing::lifecycle::state::get_freshness(drive.volume_id),
+        crate::indexing::lifecycle::state::get_freshness(&drive.volume_id),
         Some(crate::indexing::lifecycle::freshness::Freshness::Stale),
         "a walk replays no journal, so it verifies nothing and may not claim Fresh"
     );
@@ -88,7 +90,7 @@ fn a_walk_on_a_left_over_index_reads_it_as_stale() {
 /// the database would throw the first walk's ground away.
 #[test]
 fn a_second_walk_reuses_the_index_the_first_one_stood_up() {
-    let drive = ColdDrive::new("cover-cold-second-walk-test");
+    let drive = ColdDrive::new(test_volume_id("cover-cold-second-walk-test"));
     for name in ["first", "second"] {
         std::fs::create_dir_all(drive.tree.path().join(name)).expect("dirs");
         std::fs::write(drive.tree.path().join(name).join("f.txt"), "x").expect("file");
@@ -124,7 +126,7 @@ fn a_second_walk_reuses_the_index_the_first_one_stood_up() {
     reason = "the fixture holds the process-wide seams for the whole test; holding it across the await IS the point"
 )]
 async fn turning_indexing_on_after_a_walk_covers_the_drive_without_truncating_it() {
-    let drive = ColdDrive::new("cover-cold-then-enable-test");
+    let drive = ColdDrive::new(test_volume_id("cover-cold-then-enable-test"));
     std::fs::create_dir_all(drive.tree.path().join("walked")).expect("dirs");
     std::fs::create_dir_all(drive.tree.path().join("never-walked")).expect("dirs");
     let volume_root = drive.path("");
@@ -138,7 +140,7 @@ async fn turning_indexing_on_after_a_walk_covers_the_drive_without_truncating_it
 
     drive
         .index
-        .start_volume(drive.volume_id)
+        .start_volume(&drive.volume_id)
         .await
         .expect("the drive starts indexing");
 
@@ -156,7 +158,7 @@ async fn turning_indexing_on_after_a_walk_covers_the_drive_without_truncating_it
     cmdr_fs::testing::wait_until_async(
         std::time::Duration::from_secs(20),
         "the full scan to finish and record itself",
-        || drive.index.volume_status(drive.volume_id).scan_completed_at.is_some(),
+        || drive.index.volume_status(&drive.volume_id).scan_completed_at.is_some(),
     )
     .await;
     assert!(
@@ -170,7 +172,7 @@ async fn turning_indexing_on_after_a_walk_covers_the_drive_without_truncating_it
     // everything — minutes on a NAS — off one stray click.
     drive
         .index
-        .start_volume(drive.volume_id)
+        .start_volume(&drive.volume_id)
         .await
         .expect("a second enable is a no-op");
     assert_eq!(drive.scans_started(), 1, "an indexed drive is left alone");
@@ -189,7 +191,7 @@ async fn turning_indexing_on_after_a_walk_covers_the_drive_without_truncating_it
 /// convergence back.
 #[test]
 fn an_index_that_predates_the_exclusion_policy_is_dropped_before_the_next_walk() {
-    let drive = ColdDrive::new("cover-stale-policy-test");
+    let drive = ColdDrive::new(test_volume_id("cover-stale-policy-test"));
     std::fs::create_dir_all(drive.tree.path().join("scope/inner")).expect("dirs");
     std::fs::write(drive.tree.path().join("scope/inner/found.txt"), "x").expect("file");
     let scope = drive.path("scope");
@@ -203,7 +205,7 @@ fn an_index_that_predates_the_exclusion_policy_is_dropped_before_the_next_walk()
     // The drive stops being indexed (the user turned it off, or the app simply
     // restarted and nothing registered a drive nobody indexes), and a release
     // edits the exclusion lists behind its back.
-    drive.index.disable_volume(drive.volume_id).expect("disable");
+    drive.index.disable_volume(&drive.volume_id).expect("disable");
     {
         let conn = IndexStore::open_write_connection(&drive.db_path()).expect("write conn");
         IndexStore::update_meta(&conn, crate::indexing::store::EXCLUSION_POLICY_KEY, "0000000000000000")

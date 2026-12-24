@@ -19,6 +19,8 @@ use crate::indexing::store::{self, IndexStore};
 use crate::indexing::writer::tests::settle_the_writer;
 use std::fs;
 
+use cmdr_fs::testing::test_volume_id;
+
 /// Walk `walked/` (30 bytes in two files) with `walk`, then run a `Maps` full
 /// aggregate and report the recursive size of the walk root's parent.
 fn parent_size_after_a_maps_aggregate(walk: impl FnOnce(&Path, &IndexWriter)) -> u64 {
@@ -60,7 +62,7 @@ fn a_cover_walk_leaves_the_accumulator_maps_empty() {
             &IndexPathSpace::root(),
             writer,
             None,
-            &VolumeWork::for_test("maps-feed-test"),
+            &VolumeWork::for_test(&test_volume_id("maps-feed-test")),
             &WalkHeartbeat::new(),
         )
         .expect("the cover walk runs");
@@ -78,7 +80,7 @@ fn a_subtree_rebuild_leaves_the_accumulator_maps_empty() {
             root,
             &IndexPathSpace::root(),
             writer,
-            &VolumeWork::for_test("maps-feed-test"),
+            &VolumeWork::for_test(&test_volume_id("maps-feed-test")),
         )
         .expect("the rebuild runs");
     });

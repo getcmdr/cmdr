@@ -27,7 +27,7 @@ use std::sync::mpsc::SyncSender;
 use std::sync::{Arc, Condvar, LazyLock, Mutex, PoisonError, Weak};
 use std::time::Duration;
 
-use cmdr_fs::volume::Volume;
+use cmdr_fs::volume::{Volume, VolumeId};
 use cmdr_index::store::UnreadableCause;
 use cmdr_index::{GroundBatch, GroundOutcome, GroundRead, GroundRoot, IndexError};
 use tokio_util::sync::CancellationToken;
@@ -188,7 +188,7 @@ fn start(
     let paths: Vec<String> = roots.iter().map(|root| root.path.clone()).collect();
     // Asked first: a drive swapped for another while the read starts is then taken for the one that left.
     let volume = registered(volume_id).as_ref().map(Arc::downgrade);
-    let read = index().read_ground(volume_id, roots, &cancel)?;
+    let read = index().read_ground(&VolumeId::from_wire(volume_id), roots, &cancel)?;
     let first = Follower { id: 0, tag, news };
     let ground = Arc::new(Ground {
         volume_id: volume_id.to_string(),

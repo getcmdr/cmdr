@@ -7,6 +7,8 @@ use std::sync::mpsc;
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::Duration;
 
+use cmdr_fs::testing::test_volume_id;
+use cmdr_fs::volume::VolumeId;
 use cmdr_index::{IndexVolumeKind, ROOT_VOLUME_ID, RemovableStop};
 
 use super::release::{LateRelease, VolumeRelease};
@@ -59,7 +61,7 @@ impl DriveRelease {
 struct FakeDoor {
     /// Volumes with a local external index.
     indexed: Mutex<HashSet<String>>,
-    intent: Mutex<HashSet<String>>,
+    intent: Mutex<HashSet<VolumeId>>,
     intent_reads: AtomicUsize,
     /// Every resumed start, with its ticket while the start call is still "running".
     resumed: Mutex<Vec<(String, Option<Ticket>)>>,
@@ -73,7 +75,7 @@ impl FakeDoor {
     }
 
     fn intend(&self, volume_id: &str) {
-        self.intent.lock_ignore_poison().insert(volume_id.to_string());
+        self.intent.lock_ignore_poison().insert(test_volume_id(volume_id));
     }
 
     fn resumed_ids(&self) -> Vec<String> {
@@ -105,7 +107,7 @@ impl IndexDoor for FakeDoor {
             .then_some(IndexVolumeKind::LocalExternal)
     }
 
-    fn drives_to_resume(&self) -> Vec<String> {
+    fn drives_to_resume(&self) -> Vec<VolumeId> {
         self.intent_reads.fetch_add(1, Ordering::SeqCst);
         self.intent.lock_ignore_poison().iter().cloned().collect()
     }

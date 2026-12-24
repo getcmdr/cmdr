@@ -17,7 +17,8 @@ use crate::indexing::lifecycle::signals::VolumeSignals;
 use crate::indexing::scanner::ScanProgress;
 use crate::indexing::volume::IndexVolumeKind;
 use crate::indexing::writer::{AggSource, IndexWriter};
-use cmdr_fs::testing::wait_until_async;
+use cmdr_fs::testing::{test_volume_id, wait_until_async};
+use cmdr_fs::volume::VolumeId;
 
 /// A temp volume root with a couple of files and a subdirectory, plus the temp
 /// dir the index DB lives in. Both are returned so the caller keeps them alive.
@@ -61,13 +62,13 @@ impl Root {
 
 /// Build a manager for `volume_id` over `root`, reporting into `events`.
 fn manager_for(
-    volume_id: &str,
+    volume_id: &VolumeId,
     root: &std::path::Path,
     data_dir: &std::path::Path,
     events: Arc<RecordingSink>,
 ) -> IndexManager {
     IndexManager::new_for_kind(
-        volume_id.to_string(),
+        volume_id.clone(),
         cmdr_fs::app_path::AppPathBuf::from_native(root).expect("a Unicode tempdir"),
         data_dir.join(format!("index-{volume_id}.db")),
         // A mount-rooted local drive: the guarded walker, scoped to the fixture
@@ -81,7 +82,7 @@ fn manager_for(
 }
 
 /// Wait for `volume_id`'s stream to reach `ScanComplete`.
-async fn wait_for_scan_complete(events: &RecordingSink, volume_id: &str) {
+async fn wait_for_scan_complete(events: &RecordingSink, volume_id: &VolumeId) {
     wait_until_async(Duration::from_secs(20), "the fixture scan to complete", || {
         events.kinds_for(volume_id).contains(&IndexEventKind::ScanComplete)
     })
@@ -92,13 +93,18 @@ async fn wait_for_scan_complete(events: &RecordingSink, volume_id: &str) {
 async fn a_fixture_scan_reports_started_then_complete_for_its_volume() {
     let (root, data) = fixture_volume("solo");
     let events = Arc::new(RecordingSink::new());
-    let mut manager = manager_for("evt-solo", root.path(), data.path(), Arc::clone(&events));
+    let mut manager = manager_for(
+        &test_volume_id("evt-solo"),
+        root.path(),
+        data.path(),
+        Arc::clone(&events),
+    );
 
     manager.start_scan("event stream test").expect("start the scan");
-    wait_for_scan_complete(&events, "evt-solo").await;
+    wait_for_scan_complete(&events, &test_volume_id("evt-solo")).await;
     manager.stop_scan();
 
-    let kinds = events.kinds_for("evt-solo");
+    let kinds = events.kinds_for(&test_volume_id("evt-solo"));
     assert_eq!(
         kinds.first(),
         Some(&IndexEventKind::ScanStarted),
@@ -131,7 +137,11 @@ async fn a_fixture_scan_reports_started_then_complete_for_its_volume() {
     // Nothing in this scan may speak for another volume.
     for event in events.events() {
         if let Some(vid) = event.volume_id() {
-            assert_eq!(vid, "evt-solo", "a scan reported under the wrong volume: {event:?}");
+            assert_eq!(
+                vid.as_str(),
+                "evt-solo",
+                "a scan reported under the wrong volume: {event:?}"
+            );
         }
     }
 }
@@ -153,13 +163,15 @@ async fn the_progress_reporter_reports_progress_for_its_own_volume() {
         Arc::new(ScanProgress::new()),
         writer.clone(),
         Arc::clone(&events) as Arc<dyn crate::EventSink>,
-        "evt-tick".to_string(),
+        test_volume_id("evt-tick"),
         AggSource::Maps,
     );
     let handle = reporter.spawn(Arc::clone(&scan_done));
 
     wait_until_async(Duration::from_secs(5), "the reporter's first progress tick", || {
-        events.kinds_for("evt-tick").contains(&IndexEventKind::ScanProgress)
+        events
+            .kinds_for(&test_volume_id("evt-tick"))
+            .contains(&IndexEventKind::ScanProgress)
     })
     .await;
 
@@ -178,14 +190,24 @@ async fn two_concurrent_scans_produce_two_independent_streams() {
     let events_a = Arc::new(RecordingSink::new());
     let events_b = Arc::new(RecordingSink::new());
 
-    let mut manager_a = manager_for("evt-alpha", root_a.path(), data_a.path(), Arc::clone(&events_a));
-    let mut manager_b = manager_for("evt-beta", root_b.path(), data_b.path(), Arc::clone(&events_b));
+    let mut manager_a = manager_for(
+        &test_volume_id("evt-alpha"),
+        root_a.path(),
+        data_a.path(),
+        Arc::clone(&events_a),
+    );
+    let mut manager_b = manager_for(
+        &test_volume_id("evt-beta"),
+        root_b.path(),
+        data_b.path(),
+        Arc::clone(&events_b),
+    );
 
     manager_a.start_scan("event stream test").expect("start scan a");
     manager_b.start_scan("event stream test").expect("start scan b");
 
-    wait_for_scan_complete(&events_a, "evt-alpha").await;
-    wait_for_scan_complete(&events_b, "evt-beta").await;
+    wait_for_scan_complete(&events_a, &test_volume_id("evt-alpha")).await;
+    wait_for_scan_complete(&events_b, &test_volume_id("evt-beta")).await;
     manager_a.stop_scan();
     manager_b.stop_scan();
 
@@ -194,16 +216,17 @@ async fn two_concurrent_scans_produce_two_independent_streams() {
         (&events_b, "evt-beta", "evt-alpha"),
     ] {
         assert!(
-            sink.kinds_for(own).contains(&IndexEventKind::ScanComplete),
+            sink.kinds_for(&test_volume_id(own))
+                .contains(&IndexEventKind::ScanComplete),
             "{own} must complete on its own stream"
         );
         assert!(
-            sink.kinds_for(other).is_empty(),
+            sink.kinds_for(&test_volume_id(other)).is_empty(),
             "{own}'s sink must never hear about {other}"
         );
         for event in sink.events() {
             if let Some(vid) = event.volume_id() {
-                assert_eq!(vid, own, "{own}'s stream carried a foreign volume: {event:?}");
+                assert_eq!(vid.as_str(), own, "{own}'s stream carried a foreign volume: {event:?}");
             }
         }
     }

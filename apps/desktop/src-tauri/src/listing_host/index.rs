@@ -13,10 +13,10 @@ pub(crate) struct AppListingIndex;
 
 impl ListingIndex for AppListingIndex {
     fn enrich(&self, volume_id: &VolumeId, entries: &mut [FileEntry]) {
-        crate::index_host::index().enrich(volume_id.as_str(), entries);
+        crate::index_host::index().enrich(volume_id, entries);
     }
 
     fn verify_directory(&self, volume_id: &VolumeId, path: &AppPath) {
-        crate::index_host::index().verify_directory(volume_id.as_str(), &path.wire());
+        crate::index_host::index().verify_directory(volume_id, &path.wire());
     }
 }

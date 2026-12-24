@@ -1,6 +1,8 @@
 //! What covering a REAL home folder costs. `#[ignore]`d, and a measurement rather
 //! than a test.
 
+use cmdr_fs::testing::test_volume_id;
+
 use super::*;
 use crate::indexing::paths::app_text::native_text;
 
@@ -19,6 +21,7 @@ use crate::indexing::paths::app_text::native_text;
 #[test]
 #[ignore = "walks a real home folder; run it explicitly"]
 fn how_long_home_takes() {
+    let volume_id = test_volume_id("phased-measure");
     let home = cmdr_fs::native_text::env_path("CMDR_PHASE_HOME")
         .unwrap_or_else(|| dirs::home_dir().expect("a home directory"));
 
@@ -26,7 +29,7 @@ fn how_long_home_takes() {
     let data = tempfile::tempdir().expect("index data dir");
     let volumes = crate::indexing::host::volumes::FakeVolumeProvider::shared();
     volumes.register(
-        "phased-measure",
+        &volume_id,
         std::sync::Arc::new(
             cmdr_fs::volume::InMemoryVolume::new("Measured")
                 .with_root(&home)
@@ -48,7 +51,7 @@ fn how_long_home_takes() {
     use std::io::Write;
     let mut out = std::io::stderr();
     let started = std::time::Instant::now();
-    crate::indexing::host::runtime::block_on(index.start_volume("phased-measure")).expect("indexing starts");
+    crate::indexing::host::runtime::block_on(index.start_volume(&volume_id)).expect("indexing starts");
 
     let mut home_covered = None;
     loop {
@@ -75,7 +78,7 @@ fn how_long_home_takes() {
         // sit out its whole patience and record a run that ended in 90 s as one that
         // took ten minutes. That is exactly how one run got filed with no
         // explanation (`docs/notes/churn-against-completion-2026-08-15.md`).
-        if !index.status("phased-measure").is_ok_and(|status| status.scanning) {
+        if !index.status(&volume_id).is_ok_and(|status| status.scanning) {
             let _ = writeln!(
                 out,
                 "the machine stopped after {:?} with nothing marking {} done; \
@@ -108,7 +111,7 @@ fn how_long_home_takes() {
             None => "never".to_string(),
         }
     );
-    let _ = index.forget_volume("phased-measure");
+    let _ = index.forget_volume(&volume_id);
 }
 
 /// What the index still says it hasn't walked, straight off the database file. The

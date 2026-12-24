@@ -10,6 +10,7 @@ use crate::indexing::reconcile::reconciler;
 use crate::indexing::scanner::ScanSummary;
 use crate::indexing::store::{IndexStore, ScanCalibrationKind, StepDurations, WalkHistory};
 use crate::indexing::writer::{IndexWriter, WriteMessage};
+use cmdr_fs::volume::VolumeId;
 
 /// Stamp the completion marker, restart the shallow-`MustScanSubDirs` sweep window,
 /// record this walk kind's calibration numbers, and store the volume's root path.
@@ -20,7 +21,7 @@ use crate::indexing::writer::{IndexWriter, WriteMessage};
 /// half-built index. A cancelled scan leaves NO completion marker, so it heals on
 /// restart.
 pub(super) fn stamp_a_completed_walk(
-    volume_id: &str,
+    volume_id: &VolumeId,
     summary: &ScanSummary,
     space: &IndexPathSpace,
     calibration_kind: ScanCalibrationKind,

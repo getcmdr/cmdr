@@ -21,7 +21,7 @@ use std::sync::{Arc, Mutex};
 
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::ignore_poison::IgnorePoison;
-use cmdr_fs::volume::{InMemoryVolume, ListingProgress, Volume, VolumeError};
+use cmdr_fs::volume::{InMemoryVolume, ListingProgress, Volume, VolumeError, VolumeId};
 
 use super::*;
 use crate::indexing::read::coverage::CoverageMap;
@@ -41,7 +41,7 @@ pub(super) fn drain(walk: CoverWalk) -> (Vec<CoveredEntry>, CoverOutcome) {
 /// (`cmdr_fs::mount_layout`), so a hardcoded `/Volumes/…` would route back to
 /// `root`'s index on Linux. Windows names no prefix, so a share sits at its UNC
 /// root, the shape D1 gives it (windows-port plan).
-fn share_root(volume_id: &str) -> String {
+fn share_root(volume_id: &VolumeId) -> String {
     match cmdr_fs::mount_layout::user_mount_prefixes().last() {
         Some(prefix) => format!("{prefix}{volume_id}"),
         None => format!("//testnas.local/{volume_id}"),
@@ -58,7 +58,7 @@ fn share_root(volume_id: &str) -> String {
 pub(super) struct Share {
     _installed: crate::indexing::handle::TestInstallGuard,
     index: crate::indexing::handle::Index,
-    volume_id: &'static str,
+    volume_id: VolumeId,
     root: String,
     _data: tempfile::TempDir,
     _serialized: std::sync::MutexGuard<'static, ()>,
@@ -68,7 +68,7 @@ impl Share {
     /// A share whose contents are what `build` puts under its mount root,
     /// registered as a network mount (which is what keeps the LOCAL guarded
     /// walker off it).
-    pub(super) fn new(volume_id: &'static str, build: impl FnOnce(&Tree) -> Vec<FileEntry>) -> Self {
+    pub(super) fn new(volume_id: VolumeId, build: impl FnOnce(&Tree) -> Vec<FileEntry>) -> Self {
         Self::with_volume(volume_id, |root| {
             let entries = build(&Tree(root.to_string()));
             Arc::new(InMemoryVolume::with_entries("Share", entries).with_root(root))
@@ -79,7 +79,7 @@ impl Share {
     /// so a test can read what the walk did to the backend. `gate` names the one
     /// listing that blocks until the test releases it, relative to the mount root.
     pub(super) fn instrumented(
-        volume_id: &'static str,
+        volume_id: VolumeId,
         build: impl FnOnce(&Tree) -> Vec<FileEntry>,
         gate: Option<&str>,
     ) -> (Self, Arc<Instrumented>) {
@@ -100,13 +100,13 @@ impl Share {
 
     /// The same, with the registered volume built by `describe` — a wrapper that
     /// counts scan sessions, one that stalls, whatever the test needs.
-    pub(super) fn with_volume(volume_id: &'static str, describe: impl FnOnce(&str) -> Arc<dyn Volume>) -> Self {
+    pub(super) fn with_volume(volume_id: VolumeId, describe: impl FnOnce(&str) -> Arc<dyn Volume>) -> Self {
         let serialized = crate::indexing::handle::test_lock();
         let data = tempfile::tempdir().expect("index data dir");
-        let root = share_root(volume_id);
+        let root = share_root(&volume_id);
 
         let volumes = crate::indexing::host::volumes::FakeVolumeProvider::shared();
-        volumes.register(volume_id, describe(&root)).mark_network(&root);
+        volumes.register(&volume_id, describe(&root)).mark_network(&root);
 
         let events = Arc::new(crate::indexing::events::RecordingSink::new());
         let (index, installed) = crate::indexing::handle::Index::builder()
@@ -131,7 +131,7 @@ impl Share {
 
     pub(super) fn coverage(&self, path: &str) -> CoverageMap {
         self.index
-            .coverage(self.volume_id, path, CoverageDimension::Listing)
+            .coverage(&self.volume_id, path, CoverageDimension::Listing)
             .expect("the volume answers for its own coverage")
     }
 
@@ -178,7 +178,7 @@ impl Share {
 
     /// The share's badge status, as the app reads it.
     pub(super) fn status(&self) -> crate::indexing::events::VolumeIndexStatus {
-        self.index.volume_status(self.volume_id)
+        self.index.volume_status(&self.volume_id)
     }
 
     /// Start a walk over one scope, with the token that stops it.
@@ -194,7 +194,7 @@ impl Share {
         let walk = self
             .index
             .cover(
-                self.volume_id,
+                &self.volume_id,
                 scopes.iter().map(|s| (*s).to_string()).collect(),
                 CoverageDimension::Listing,
                 cancel.clone(),
@@ -220,7 +220,7 @@ impl Share {
 
 impl Drop for Share {
     fn drop(&mut self) {
-        let _ = self.index.forget_volume(self.volume_id);
+        let _ = self.index.forget_volume(&self.volume_id);
     }
 }
 
@@ -504,18 +504,14 @@ impl Volume for RefusesToList {
 impl Share {
     /// A share that refuses to list the paths `refuse` names, relative to its
     /// mount root.
-    pub(super) fn refusing(
-        volume_id: &'static str,
-        build: impl FnOnce(&Tree) -> Vec<FileEntry>,
-        refuse: &[&str],
-    ) -> Self {
+    pub(super) fn refusing(volume_id: VolumeId, build: impl FnOnce(&Tree) -> Vec<FileEntry>, refuse: &[&str]) -> Self {
         Self::refusing_for_now(volume_id, build, refuse).0
     }
 
     /// The same, handing the backend back so a test can lift the refusals partway
     /// through and watch the ground heal.
     pub(super) fn refusing_for_now(
-        volume_id: &'static str,
+        volume_id: VolumeId,
         build: impl FnOnce(&Tree) -> Vec<FileEntry>,
         refuse: &[&str],
     ) -> (Self, Arc<RefusesToList>) {
@@ -548,7 +544,7 @@ impl Share {
     /// consecutive-failure backstop exists (~6,475 directories churned into empty
     /// rows in about a second, in the reported bug).
     pub(super) fn going_away_after(
-        volume_id: &'static str,
+        volume_id: VolumeId,
         build: impl FnOnce(&Tree) -> Vec<FileEntry>,
         answers: i64,
     ) -> Self {
@@ -723,7 +719,7 @@ impl Share {
     /// A share that answers until a test takes it away, handed back alongside the
     /// backend that decides when.
     pub(super) fn that_stops_answering(
-        volume_id: &'static str,
+        volume_id: VolumeId,
         build: impl FnOnce(&Tree) -> Vec<FileEntry>,
     ) -> (Self, Arc<StopsAnswering>) {
         let mut backend = None;

@@ -8,6 +8,8 @@
 
 use std::collections::{HashMap, HashSet};
 
+use cmdr_fs::volume::VolumeId;
+
 use crate::indexing::store::{DirTree, IndexStore, resolve_path};
 use crate::media_index::backend::{Analysis, MediaAnalysis, VisionBackend};
 use crate::media_index::paths::parent_dir;
@@ -565,7 +567,7 @@ pub(crate) fn to_upsert_analysis(analysis: Analysis) -> UpsertAnalysis {
 
 /// Load every stored `media_status` row for a volume into a `path → row` map. A
 /// missing/unopenable DB yields an empty map (a first pass has none).
-pub(crate) fn load_statuses(data_dir: &std::path::Path, volume_id: &str) -> HashMap<String, MediaStatusRow> {
+pub(crate) fn load_statuses(data_dir: &std::path::Path, volume_id: &VolumeId) -> HashMap<String, MediaStatusRow> {
     let db_path = crate::media_index::store::media_db_path(data_dir, volume_id);
     let mut out = HashMap::new();
     if let Ok(conn) = crate::media_index::store::open_read_connection(&db_path)

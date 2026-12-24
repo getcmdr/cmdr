@@ -108,7 +108,7 @@ fn resolve_target(query: &SearchQuery) -> Result<Target, ScopeError> {
 
     let mut volume_ids: Vec<String> = Vec::new();
     for path in paths {
-        let volume_id = index().volume_id_for_path(path);
+        let volume_id = index().volume_id_for_path(path).into_unswept();
         if !volume_ids.contains(&volume_id) {
             volume_ids.push(volume_id);
         }

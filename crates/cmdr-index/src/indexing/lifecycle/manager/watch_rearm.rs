@@ -23,6 +23,8 @@
 
 use std::time::Duration;
 
+use cmdr_fs::volume::VolumeId;
+
 use super::super::state::{self, Handover};
 use super::IndexManager;
 use crate::indexing::lifecycle::rescan_request::ScanStartError;
@@ -104,7 +106,7 @@ enum Attempt {
 /// keep trying on the same backoff until it holds. Spawned by `after_live_loop`, never
 /// awaited in place: it retires the loop that asked for it. Ends when the volume does
 /// (its work is cancelled) or the runtime shuts down.
-pub(in crate::indexing::lifecycle) async fn rearm_after_watch_lost(volume_id: String, lived: Duration) {
+pub(in crate::indexing::lifecycle) async fn rearm_after_watch_lost(volume_id: VolumeId, lived: Duration) {
     let mut lived = lived;
     let mut tries = Tries::default();
     loop {
@@ -146,7 +148,7 @@ struct Tries {
 }
 
 /// One try, with the manager held off the registry.
-fn attempt(volume_id: &str, tries: &mut Tries) -> Attempt {
+fn attempt(volume_id: &VolumeId, tries: &mut Tries) -> Attempt {
     let handover = state::off_the_registry(volume_id, "re-arming a watch the system ended", |mgr| {
         try_rearm(mgr, tries)
     });

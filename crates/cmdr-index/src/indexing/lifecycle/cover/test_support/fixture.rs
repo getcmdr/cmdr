@@ -4,6 +4,8 @@
 //! the same shape of disk. The `Volume`-trait fakes are the parent module.
 
 use crate::indexing::paths::app_text::native_text;
+use cmdr_fs::testing::test_volume_id;
+use cmdr_fs::volume::VolumeId;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
 
@@ -26,7 +28,7 @@ pub(in crate::indexing::lifecycle::cover) struct Fixture {
     /// A volume id of its own, because the in-flight frontier claims
     /// (`live.rs`) are keyed by one and these tests run in parallel over paths
     /// that would otherwise look like each other's ground.
-    pub(in crate::indexing::lifecycle::cover) volume_id: String,
+    pub(in crate::indexing::lifecycle::cover) volume_id: VolumeId,
 }
 
 impl Fixture {
@@ -47,7 +49,7 @@ impl Fixture {
             _db_dir: db_dir,
             db_path,
             writer,
-            volume_id: format!("cover-fixture-{}", next_fixture_id()),
+            volume_id: test_volume_id(&format!("cover-fixture-{}", next_fixture_id())),
         };
         fixture.seed_chain(fixture.tree.path());
         fixture

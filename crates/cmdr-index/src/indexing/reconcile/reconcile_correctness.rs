@@ -25,6 +25,7 @@ mod tests {
     use std::path::{Path, PathBuf};
     use std::sync::atomic::Ordering;
 
+    use cmdr_fs::testing::test_volume_id;
     use rusqlite::Connection;
 
     use crate::indexing::hold::VolumeWork;
@@ -134,7 +135,7 @@ mod tests {
 
     /// Run a full (uninterrupted) reconcile and flush.
     fn reconcile_full(h: &Harness, root: &Path) {
-        let work = VolumeWork::for_test("reconcile-correctness");
+        let work = VolumeWork::for_test(&test_volume_id("reconcile-correctness"));
         reconcile_subtree(
             root,
             &crate::indexing::IndexPathSpace::root(),
@@ -321,7 +322,7 @@ mod tests {
             // (c) Interrupted reconcile: cancel pre-tripped so it stops right after listing the root
             //     (children pushed, but none of them visited). This is the worst case: the deleted
             //     subtree's rows are NOT swept by this pass.
-            let pretripped = VolumeWork::for_test("reconcile-correctness");
+            let pretripped = VolumeWork::for_test(&test_volume_id("reconcile-correctness"));
             pretripped.cancel.cancel();
             let _ = reconcile_subtree(
                 root_path,
@@ -433,7 +434,7 @@ mod tests {
         cmdr_fs::dir_read::remove_dir_all(root_path.join("beta")).unwrap();
         bump_epoch(&h);
 
-        let pretripped = VolumeWork::for_test("reconcile-correctness");
+        let pretripped = VolumeWork::for_test(&test_volume_id("reconcile-correctness"));
         pretripped.cancel.cancel();
         let _ = reconcile_subtree(
             root_path,

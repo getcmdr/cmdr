@@ -32,6 +32,8 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
+use cmdr_fs::testing::test_volume_id;
+
 use super::resume_bench::build_tree;
 use super::*;
 
@@ -171,7 +173,7 @@ impl ChurnShape {
 /// next batch of new folders falls against the walk.
 fn one_arm(dirs: usize, shape: ChurnShape) -> Arm {
     let drive = Drive::new(
-        "phased-churn-bench",
+        test_volume_id("phased-churn-bench"),
         |root| {
             build_tree(root, dirs);
             std::fs::create_dir_all(root.join(CHURN_DIR)).expect("the churn folder");
@@ -187,7 +189,7 @@ fn one_arm(dirs: usize, shape: ChurnShape) -> Arm {
     let mut first_indexes = Vec::new();
     while first_indexes.len() < TRIALS_MAX {
         if !first_indexes.is_empty() {
-            drive.index.forget_volume(drive.volume_id).expect("the index goes");
+            drive.index.forget_volume(&drive.volume_id).expect("the index goes");
         }
         let take = one_launch(&drive, shape.writing);
         let stuck = !take.completed;
@@ -261,7 +263,7 @@ fn one_launch(drive: &Drive, writing: Writing) -> Take {
 /// recorded with no explanation.
 fn wait_for_the_machine_to_stop(drive: &Drive, started: Instant) -> Option<Duration> {
     loop {
-        if !drive.index.status(drive.volume_id).is_ok_and(|status| status.scanning) {
+        if !drive.index.status(&drive.volume_id).is_ok_and(|status| status.scanning) {
             return Some(started.elapsed());
         }
         if started.elapsed() > PATIENCE {

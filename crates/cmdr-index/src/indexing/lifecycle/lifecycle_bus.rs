@@ -31,6 +31,7 @@ use std::collections::HashMap;
 use std::sync::LazyLock;
 use std::sync::Mutex;
 
+use cmdr_fs::volume::VolumeId;
 use tokio::sync::broadcast;
 use tokio::sync::watch;
 use tokio_util::sync::CancellationToken;
@@ -86,12 +87,12 @@ pub(crate) struct DirsChanged {
 /// `publish`/`subscribe` for a volume and lives for the process, so a receiver
 /// keeps replaying the last state even after the volume's index instance is
 /// gone. Keyed by volume id, independent of `INDEX_REGISTRY`.
-static BUS: LazyLock<Mutex<HashMap<String, watch::Sender<ScanState>>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+static BUS: LazyLock<Mutex<HashMap<VolumeId, watch::Sender<ScanState>>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
 
 /// The per-volume dir-changed senders, separate from `BUS` for the same
 /// lifecycle-independence reason. A live listing change publishes the changed
 /// paths here.
-static DIR_BUS: LazyLock<Mutex<HashMap<String, watch::Sender<DirsChanged>>>> =
+static DIR_BUS: LazyLock<Mutex<HashMap<VolumeId, watch::Sender<DirsChanged>>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
 
 /// A registered volume, as a subsystem that wires per-volume work receives it:
@@ -103,7 +104,7 @@ static DIR_BUS: LazyLock<Mutex<HashMap<String, watch::Sender<DirsChanged>>>> =
 /// work it starts ends with this life of the volume.
 #[derive(Debug, Clone)]
 pub(crate) struct RegisteredVolume {
-    pub volume_id: String,
+    pub volume_id: VolumeId,
     pub kind: IndexVolumeKind,
     /// A CHILD of the volume's root stop signal, minted by whoever held the
     /// instance, so it's handed down rather than looked up by id later
@@ -130,10 +131,10 @@ pub(crate) struct RegisteredVolume {
 static REGISTRATION_BUS: LazyLock<broadcast::Sender<RegisteredVolume>> = LazyLock::new(|| broadcast::channel(256).0);
 
 /// Get (or lazily create) the dir-changed `watch::Sender` for a volume.
-fn with_dir_sender<T>(volume_id: &str, f: impl FnOnce(&watch::Sender<DirsChanged>) -> T) -> T {
+fn with_dir_sender<T>(volume_id: &VolumeId, f: impl FnOnce(&watch::Sender<DirsChanged>) -> T) -> T {
     let mut bus = DIR_BUS.lock_ignore_poison();
     let sender = bus
-        .entry(volume_id.to_string())
+        .entry(volume_id.clone())
         .or_insert_with(|| watch::channel(DirsChanged::default()).0);
     f(sender)
 }
@@ -146,7 +147,7 @@ fn with_dir_sender<T>(volume_id: &str, f: impl FnOnce(&watch::Sender<DirsChanged
 /// closure. `indexing/` publishes without knowing who listens (the one-way
 /// boundary); the importance scheduler subscribes and rescopes an incremental
 /// rescore to these paths' subtrees. A no-op if `origins` is empty.
-pub(crate) fn publish_dirs_changed(volume_id: &str, origins: &[String]) {
+pub(crate) fn publish_dirs_changed(volume_id: &VolumeId, origins: &[String]) {
     if origins.is_empty() {
         return;
     }
@@ -161,7 +162,7 @@ pub(crate) fn publish_dirs_changed(volume_id: &str, origins: &[String]) {
 
 /// Subscribe to a volume's dir-changed bus. The returned receiver carries the
 /// last published batch (or the empty initial value); a change bumps `batch`.
-pub(crate) fn subscribe_dirs_changed(volume_id: &str) -> watch::Receiver<DirsChanged> {
+pub(crate) fn subscribe_dirs_changed(volume_id: &VolumeId) -> watch::Receiver<DirsChanged> {
     with_dir_sender(volume_id, |sender| sender.subscribe())
 }
 
@@ -170,13 +171,11 @@ pub(crate) fn subscribe_dirs_changed(volume_id: &str) -> watch::Receiver<DirsCha
 /// a different question: "may the expensive passes start?" rather than "is this
 /// volume complete?". Folding it into `ScanState` would make every consumer of a
 /// completion handle a half-completion.
-static HOME_BUS: LazyLock<Mutex<HashMap<String, watch::Sender<bool>>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+static HOME_BUS: LazyLock<Mutex<HashMap<VolumeId, watch::Sender<bool>>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
 
-fn with_home_sender<T>(volume_id: &str, f: impl FnOnce(&watch::Sender<bool>) -> T) -> T {
+fn with_home_sender<T>(volume_id: &VolumeId, f: impl FnOnce(&watch::Sender<bool>) -> T) -> T {
     let mut bus = HOME_BUS.lock_ignore_poison();
-    let sender = bus
-        .entry(volume_id.to_string())
-        .or_insert_with(|| watch::channel(false).0);
+    let sender = bus.entry(volume_id.clone()).or_insert_with(|| watch::channel(false).0);
     f(sender)
 }
 
@@ -187,7 +186,7 @@ fn with_home_sender<T>(volume_id: &str, f: impl FnOnce(&watch::Sender<bool>) -> 
 /// whole drive is minutes of the most visibly valuable feature sitting idle. It
 /// says nothing about freshness — the volume is genuinely incomplete — so ❌ don't
 /// wire anything else to it.
-pub(crate) fn publish_home_covered(volume_id: &str) {
+pub(crate) fn publish_home_covered(volume_id: &VolumeId) {
     // `send_replace` for the same reason the scan bus uses it: the retained value
     // has to move even with no receivers, or a signal fired before the schedulers
     // subscribe is lost.
@@ -196,7 +195,7 @@ pub(crate) fn publish_home_covered(volume_id: &str) {
 
 /// Subscribe to a volume's home-coverage signal. The receiver carries the last
 /// value, so a subscription created after the signal still sees it.
-pub(crate) fn subscribe_home_covered(volume_id: &str) -> watch::Receiver<bool> {
+pub(crate) fn subscribe_home_covered(volume_id: &VolumeId) -> watch::Receiver<bool> {
     with_home_sender(volume_id, |sender| sender.subscribe())
 }
 
@@ -204,10 +203,10 @@ pub(crate) fn subscribe_home_covered(volume_id: &str) -> watch::Receiver<bool> {
 ///
 /// Centralizes the create-if-absent so `publish` and `subscribe` can't diverge
 /// on the initial value.
-fn with_sender<T>(volume_id: &str, f: impl FnOnce(&watch::Sender<ScanState>) -> T) -> T {
+fn with_sender<T>(volume_id: &VolumeId, f: impl FnOnce(&watch::Sender<ScanState>) -> T) -> T {
     let mut bus = BUS.lock_ignore_poison();
     let sender = bus
-        .entry(volume_id.to_string())
+        .entry(volume_id.clone())
         .or_insert_with(|| watch::channel(ScanState::Pending).0);
     f(sender)
 }
@@ -217,7 +216,7 @@ fn with_sender<T>(volume_id: &str, f: impl FnOnce(&watch::Sender<ScanState>) -> 
 /// Called from the neutral scan-completion chokepoint. Idempotent in the sense
 /// that every call bumps the generation and notifies subscribers; a coalescing
 /// consumer decides whether a given completion means new work.
-pub(crate) fn publish_scan_completed(volume_id: &str) {
+pub(crate) fn publish_scan_completed(volume_id: &VolumeId) {
     with_sender(volume_id, |sender| {
         let next = match *sender.borrow() {
             ScanState::Pending => ScanState::Completed { generation: 1 },
@@ -240,7 +239,7 @@ pub(crate) fn publish_scan_completed(volume_id: &str) {
 /// [`ScanState::Pending`] if nothing has published yet) — the late-subscriber
 /// replay a `broadcast` couldn't give. A subscription created before any publish
 /// still sees the first completion.
-pub(crate) fn subscribe(volume_id: &str) -> watch::Receiver<ScanState> {
+pub(crate) fn subscribe(volume_id: &VolumeId) -> watch::Receiver<ScanState> {
     with_sender(volume_id, |sender| sender.subscribe())
 }
 
@@ -251,9 +250,9 @@ pub(crate) fn subscribe(volume_id: &str) -> watch::Receiver<ScanState> {
 /// right after the reservation wins). A `send` with no receivers is a harmless
 /// no-op — the consumer's startup sweep covers any volume that registered before
 /// it subscribed, so nothing is lost.
-pub(crate) fn publish_volume_registered(volume_id: &str, kind: IndexVolumeKind, stop: CancellationToken) {
+pub(crate) fn publish_volume_registered(volume_id: &VolumeId, kind: IndexVolumeKind, stop: CancellationToken) {
     let _ = REGISTRATION_BUS.send(RegisteredVolume {
-        volume_id: volume_id.to_string(),
+        volume_id: volume_id.clone(),
         kind,
         stop,
     });
@@ -271,7 +270,7 @@ pub(crate) fn subscribe_registrations() -> broadcast::Receiver<RegisteredVolume>
 /// dir-changed) hold between them: for a test that pins how long a subscriber keeps
 /// listening.
 #[cfg(test)]
-pub(crate) fn subscriber_count_for_test(volume_id: &str) -> usize {
+pub(crate) fn subscriber_count_for_test(volume_id: &VolumeId) -> usize {
     with_sender(volume_id, |sender| sender.receiver_count())
         + with_home_sender(volume_id, |sender| sender.receiver_count())
         + with_dir_sender(volume_id, |sender| sender.receiver_count())
@@ -280,11 +279,12 @@ pub(crate) fn subscriber_count_for_test(volume_id: &str) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use cmdr_fs::testing::test_volume_id;
 
     /// Clear the bus so ids don't leak between tests (the map is a process
     /// global). Tests use unique ids anyway, but this keeps assertions on
     /// generation counts deterministic.
-    fn reset(volume_id: &str) {
+    fn reset(volume_id: &VolumeId) {
         BUS.lock_ignore_poison().remove(volume_id);
     }
 
@@ -293,58 +293,58 @@ mod tests {
     /// the receiver would see nothing until the NEXT completion.
     #[test]
     fn late_subscriber_sees_the_last_completion() {
-        let vid = "bus-late-subscriber";
-        reset(vid);
+        let vid = test_volume_id("bus-late-subscriber");
+        reset(&vid);
 
         // A scan completes BEFORE anyone subscribes.
-        publish_scan_completed(vid);
+        publish_scan_completed(&vid);
 
         // Now subscribe. The retained value must already be Completed.
-        let rx = subscribe(vid);
+        let rx = subscribe(&vid);
         assert_eq!(
             *rx.borrow(),
             ScanState::Completed { generation: 1 },
             "a late subscriber must replay the completion fired before it subscribed"
         );
 
-        reset(vid);
+        reset(&vid);
     }
 
     /// A subscriber created before any publish starts at `Pending`, then observes
     /// the completion once it fires.
     #[test]
     fn early_subscriber_starts_pending_then_sees_completion() {
-        let vid = "bus-early-subscriber";
-        reset(vid);
+        let vid = test_volume_id("bus-early-subscriber");
+        reset(&vid);
 
-        let mut rx = subscribe(vid);
+        let mut rx = subscribe(&vid);
         assert_eq!(*rx.borrow(), ScanState::Pending, "no completion yet ⇒ Pending");
 
-        publish_scan_completed(vid);
+        publish_scan_completed(&vid);
         // `has_changed` is true because a new value was sent after the last borrow.
         assert!(rx.has_changed().expect("sender alive"));
         assert_eq!(*rx.borrow_and_update(), ScanState::Completed { generation: 1 });
 
-        reset(vid);
+        reset(&vid);
     }
 
     /// Each completion bumps the generation, so a consumer can distinguish two
     /// separate scans and coalesce a repeat of the same one.
     #[test]
     fn each_completion_advances_the_generation() {
-        let vid = "bus-generation";
-        reset(vid);
+        let vid = test_volume_id("bus-generation");
+        reset(&vid);
 
-        publish_scan_completed(vid);
-        publish_scan_completed(vid);
-        let rx = subscribe(vid);
+        publish_scan_completed(&vid);
+        publish_scan_completed(&vid);
+        let rx = subscribe(&vid);
         assert_eq!(
             *rx.borrow(),
             ScanState::Completed { generation: 2 },
             "two completions ⇒ generation 2"
         );
 
-        reset(vid);
+        reset(&vid);
     }
 
     /// The sender outlives an "unmount": dropping every receiver doesn't drop the
@@ -352,24 +352,24 @@ mod tests {
     /// why the sender lives in the module map, not in `IndexInstance`.
     #[test]
     fn retained_value_survives_all_receivers_dropping() {
-        let vid = "bus-survives-drop";
-        reset(vid);
+        let vid = test_volume_id("bus-survives-drop");
+        reset(&vid);
 
-        publish_scan_completed(vid);
+        publish_scan_completed(&vid);
         {
-            let rx = subscribe(vid);
+            let rx = subscribe(&vid);
             assert_eq!(*rx.borrow(), ScanState::Completed { generation: 1 });
             // rx drops here — the only receiver gone.
         }
         // A new subscriber still replays the retained completion.
-        let rx2 = subscribe(vid);
+        let rx2 = subscribe(&vid);
         assert_eq!(
             *rx2.borrow(),
             ScanState::Completed { generation: 1 },
             "the retained value must survive all receivers dropping (sender lives in the module map)"
         );
 
-        reset(vid);
+        reset(&vid);
     }
 
     /// A dir-changed publish carries the paths and bumps the batch; an empty
@@ -377,26 +377,26 @@ mod tests {
     /// batch (the same late-subscriber replay as the scan bus).
     #[test]
     fn dir_changed_publishes_paths_and_coalesces_batch() {
-        let vid = "dir-bus-test";
-        DIR_BUS.lock_ignore_poison().remove(vid);
+        let vid = test_volume_id("dir-bus-test");
+        DIR_BUS.lock_ignore_poison().remove(&vid);
 
         // An empty publish is a no-op: nothing to rescore.
-        publish_dirs_changed(vid, &[]);
+        publish_dirs_changed(&vid, &[]);
         assert_eq!(
-            subscribe_dirs_changed(vid).borrow().batch,
+            subscribe_dirs_changed(&vid).borrow().batch,
             0,
             "empty publish is a no-op"
         );
 
         // A real publish carries the paths and bumps the batch.
-        publish_dirs_changed(vid, &["/a".to_string(), "/b".to_string()]);
-        let rx = subscribe_dirs_changed(vid);
+        publish_dirs_changed(&vid, &["/a".to_string(), "/b".to_string()]);
+        let rx = subscribe_dirs_changed(&vid);
         let state = rx.borrow();
         assert_eq!(state.batch, 1);
         assert_eq!(state.origins, vec!["/a".to_string(), "/b".to_string()]);
         drop(state);
 
-        DIR_BUS.lock_ignore_poison().remove(vid);
+        DIR_BUS.lock_ignore_poison().remove(&vid);
     }
 
     /// A late-registering volume (a share mounted mid-session) reaches a subscriber
@@ -410,7 +410,11 @@ mod tests {
 
         // A share registers AFTER the subscribe (the mid-session mount case).
         let volume_stop = CancellationToken::new();
-        publish_volume_registered("smb-late", IndexVolumeKind::Smb, volume_stop.child_token());
+        publish_volume_registered(
+            &test_volume_id("smb-late"),
+            IndexVolumeKind::Smb,
+            volume_stop.child_token(),
+        );
 
         let got = rx.try_recv().expect("the late registration is delivered");
         assert_eq!(
@@ -429,7 +433,11 @@ mod tests {
 
         // An MTP registration is delivered too (the consumer, not the bus, applies
         // the exclusion) — the bus stays a neutral publisher.
-        publish_volume_registered("mtp-cam:1", IndexVolumeKind::Mtp, CancellationToken::new());
+        publish_volume_registered(
+            &test_volume_id("mtp-cam:1"),
+            IndexVolumeKind::Mtp,
+            CancellationToken::new(),
+        );
         let mtp = rx.try_recv().expect("mtp registration delivered");
         assert_eq!(mtp.kind, IndexVolumeKind::Mtp, "the bus reports the kind verbatim");
     }
@@ -438,18 +446,21 @@ mod tests {
     #[test]
     fn volumes_are_independent() {
         let (a, b) = ("bus-vol-a", "bus-vol-b");
-        reset(a);
-        reset(b);
+        reset(&test_volume_id(a));
+        reset(&test_volume_id(b));
 
-        publish_scan_completed(a);
-        assert_eq!(*subscribe(a).borrow(), ScanState::Completed { generation: 1 });
+        publish_scan_completed(&test_volume_id(a));
         assert_eq!(
-            *subscribe(b).borrow(),
+            *subscribe(&test_volume_id(a)).borrow(),
+            ScanState::Completed { generation: 1 }
+        );
+        assert_eq!(
+            *subscribe(&test_volume_id(b)).borrow(),
             ScanState::Pending,
             "publishing on A must not move B"
         );
 
-        reset(a);
-        reset(b);
+        reset(&test_volume_id(a));
+        reset(&test_volume_id(b));
     }
 }

@@ -36,6 +36,7 @@ use crate::indexing::writer::{IndexWriter, WriteMessage};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::log_error::LogError;
 use cmdr_fs::pluralize::pluralize_with;
+use cmdr_fs::volume::VolumeId;
 
 /// A manager's "a branch watch start is in flight" mark, cleared when the start
 /// ends however it ends: installed, refused, failed, or unwound.
@@ -55,7 +56,7 @@ impl Drop for InFlight {
 /// everything the slow part needs so it never reaches back into the manager.
 pub(in crate::indexing) struct BranchWatchStart {
     in_flight: InFlight,
-    volume_id: String,
+    volume_id: VolumeId,
     volume_root: PathBuf,
     db_path: PathBuf,
     writer: IndexWriter,

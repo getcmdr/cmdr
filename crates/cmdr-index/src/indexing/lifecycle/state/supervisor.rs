@@ -8,6 +8,7 @@
 use std::sync::Arc;
 
 use cmdr_fs::ignore_poison::IgnorePoison;
+use cmdr_fs::volume::VolumeId;
 
 use super::{INDEX_REGISTRY, IndexPhase, TeardownClaim, apply_freshness_event};
 use crate::indexing::lifecycle::failure::{IndexFailureSignal, IndexStop};
@@ -25,7 +26,7 @@ use crate::indexing::store::IndexFailure;
 /// spawned right after Running never misses an early failure.
 pub(crate) fn spawn_failure_supervisor(
     events: Arc<dyn crate::EventSink>,
-    volume_id: String,
+    volume_id: VolumeId,
     signal: Arc<IndexFailureSignal>,
 ) {
     crate::indexing::host::runtime::spawn(async move {
@@ -75,7 +76,7 @@ pub(crate) fn spawn_failure_supervisor(
 /// - anything else (a concurrent `stop_indexing` / `clear_index` already removed
 ///   or replaced it): a no-op. The trip just meant "stop", and stopping already
 ///   happened.
-fn fail_index(events: &dyn crate::EventSink, volume_id: &str, reason: IndexFailure) {
+fn fail_index(events: &dyn crate::EventSink, volume_id: &VolumeId, reason: IndexFailure) {
     // Withdraw + invalidate the read-path handles BEFORE the phase flips to
     // `Failed`. A `Failed` instance stays registered so the badge can be honest,
     // but its DB is dead, so reads must skip: withdrawing the handles here is what
@@ -127,7 +128,7 @@ fn fail_index(events: &dyn crate::EventSink, volume_id: &str, reason: IndexFailu
 /// The `Failed` transition the supervisor runs, driven directly so a test can
 /// place it in a chosen window rather than racing a real writer death.
 #[cfg(test)]
-pub(crate) fn fail_index_for_test(events: &dyn crate::EventSink, volume_id: &str, reason: IndexFailure) {
+pub(crate) fn fail_index_for_test(events: &dyn crate::EventSink, volume_id: &VolumeId, reason: IndexFailure) {
     fail_index(events, volume_id, reason);
 }
 
@@ -137,7 +138,7 @@ pub(crate) fn fail_index_for_test(events: &dyn crate::EventSink, volume_id: &str
 /// that didn't.
 pub(super) fn finish_failing(
     events: &dyn crate::EventSink,
-    volume_id: &str,
+    volume_id: &VolumeId,
     mgr: Box<IndexManager>,
     reason: IndexFailure,
 ) {

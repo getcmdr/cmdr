@@ -2,6 +2,8 @@
 //! events that reach the index through it, and every path that releases or
 //! retires one.
 
+use cmdr_fs::testing::test_volume_id;
+
 use super::*;
 
 /// The walk's other half of Decision 9: it writes down the ground it covered, on
@@ -12,7 +14,7 @@ use super::*;
 /// to either re-walk it or serve rows it can't vouch for.
 #[test]
 fn a_walk_leaves_the_ground_it_covered_watched_and_written_down() {
-    let drive = ColdDrive::new("cover-branch-watch-test");
+    let drive = ColdDrive::new(test_volume_id("cover-branch-watch-test"));
     std::fs::create_dir_all(drive.tree.path().join("scope/inner")).expect("dirs");
     std::fs::write(drive.tree.path().join("scope/inner/found.txt"), "x").expect("file");
     let scope = drive.path("scope");
@@ -20,7 +22,7 @@ fn a_walk_leaves_the_ground_it_covered_watched_and_written_down() {
     drive.cover(&scope);
 
     assert_eq!(
-        crate::indexing::watch::branches::live_for(drive.volume_id).branch_paths(),
+        crate::indexing::watch::branches::live_for(&drive.volume_id).branch_paths(),
         [scope.as_str()],
         "the walked branch is the volume's to keep current now"
     );
@@ -52,7 +54,7 @@ fn a_walk_leaves_the_ground_it_covered_watched_and_written_down() {
     reason = "the fixture holds the process-wide seams for the whole test; holding it across the await IS the point"
 )]
 async fn a_change_inside_a_walked_branch_reaches_the_index_and_one_beside_it_does_not() {
-    let drive = ColdDrive::watched_for_real("cover-branch-live-test");
+    let drive = ColdDrive::watched_for_real(test_volume_id("cover-branch-live-test"));
     std::fs::create_dir_all(drive.tree.path().join("walked")).expect("dirs");
     std::fs::create_dir_all(drive.tree.path().join("beside")).expect("dirs");
     std::fs::write(drive.tree.path().join("walked/already-there.txt"), "x").expect("file");
@@ -60,7 +62,7 @@ async fn a_change_inside_a_walked_branch_reaches_the_index_and_one_beside_it_doe
 
     drive.cover(&branch);
     assert!(
-        !crate::indexing::watch::branches::live_for(drive.volume_id)
+        !crate::indexing::watch::branches::live_for(&drive.volume_id)
             .branch_paths()
             .is_empty(),
         "precondition: the walk left a branch to watch"
@@ -98,12 +100,12 @@ fn a_walk_that_finishes_while_the_manager_is_detached_still_releases_its_branch(
     use crate::indexing::watch::branches::{self, WatchScope};
     use crate::indexing::watch::watcher::{FsChangeEvent, FsEventFlags};
 
-    let drive = ColdDrive::new("cover-branch-shutdown-finish-test");
+    let drive = ColdDrive::new(test_volume_id("cover-branch-shutdown-finish-test"));
     std::fs::create_dir_all(drive.tree.path().join("scope")).expect("dirs");
     let scope = drive.path("scope");
     let branch = vec![scope.clone()];
     crate::indexing::lifecycle::state::start_indexing_for(
-        drive.volume_id,
+        &drive.volume_id,
         cmdr_fs::app_path::AppPathBuf::from_native(drive.tree.path()).expect("a Unicode tempdir"),
         IndexVolumeKind::LocalExternal,
         true,
@@ -111,8 +113,8 @@ fn a_walk_that_finishes_while_the_manager_is_detached_still_releases_its_branch(
     )
     .expect("stand the index up");
 
-    begin_branch_coverage(drive.volume_id, &branch);
-    let watch = branches::live_for(drive.volume_id);
+    begin_branch_coverage(&drive.volume_id, &branch);
+    let watch = branches::live_for(&drive.volume_id);
     assert!(
         watch.is_being_walked(Path::new(&scope)),
         "precondition: the ground is registered and its events wait for the walk"
@@ -128,8 +130,8 @@ fn a_walk_that_finishes_while_the_manager_is_detached_still_releases_its_branch(
     };
     let _ = WatchScope::Branches(Arc::clone(&watch)).admit(held);
 
-    crate::indexing::lifecycle::state::while_detached_for_test(drive.volume_id, || {
-        finish_branch_coverage(drive.volume_id, &watch, &branch);
+    crate::indexing::lifecycle::state::while_detached_for_test(&drive.volume_id, || {
+        finish_branch_coverage(&drive.volume_id, &watch, &branch);
     });
 
     assert!(
@@ -151,7 +153,7 @@ fn a_walk_that_finishes_while_the_manager_is_detached_still_releases_its_branch(
 /// else has to notice.
 #[test]
 fn clearing_a_drives_index_drops_the_branches_with_the_coverage() {
-    let drive = ColdDrive::new("cover-branch-clear-test");
+    let drive = ColdDrive::new(test_volume_id("cover-branch-clear-test"));
     std::fs::create_dir_all(drive.tree.path().join("scope")).expect("dirs");
     std::fs::write(drive.tree.path().join("scope/found.txt"), "x").expect("file");
 
@@ -166,7 +168,7 @@ fn clearing_a_drives_index_drops_the_branches_with_the_coverage() {
         || drive.persisted_branches().is_some(),
     );
 
-    drive.index.forget_volume(drive.volume_id).expect("clear the index");
+    drive.index.forget_volume(&drive.volume_id).expect("clear the index");
 
     assert_eq!(
         drive.persisted_branches(),
@@ -174,7 +176,7 @@ fn clearing_a_drives_index_drops_the_branches_with_the_coverage() {
         "the database went, and the set with it"
     );
     assert!(
-        crate::indexing::watch::branches::live_for(drive.volume_id)
+        crate::indexing::watch::branches::live_for(&drive.volume_id)
             .branch_paths()
             .is_empty(),
         "and nothing in memory still claims to watch it"
@@ -195,7 +197,7 @@ fn clearing_a_drives_index_drops_the_branches_with_the_coverage() {
 /// walked ground from ground nobody ever asked about.
 #[test]
 fn a_vetoed_drive_is_walked_and_left_unwatched() {
-    let drive = ColdDrive::new("cover-branch-veto-test");
+    let drive = ColdDrive::new(test_volume_id("cover-branch-veto-test"));
     std::fs::create_dir_all(drive.tree.path().join("scope")).expect("dirs");
     std::fs::write(drive.tree.path().join("scope/found.txt"), "x").expect("file");
     drop(IndexStore::open(&drive.db_path()).expect("open store"));
@@ -206,11 +208,11 @@ fn a_vetoed_drive_is_walked_and_left_unwatched() {
     assert_eq!(outcome.roots_covered, 1, "the search still got its answer");
 
     assert!(
-        !crate::indexing::lifecycle::state::is_watching_for_test(drive.volume_id),
+        !crate::indexing::lifecycle::state::is_watching_for_test(&drive.volume_id),
         "and nothing is watching it: the veto stops everything that runs uninvited"
     );
     assert_eq!(
-        crate::indexing::watch::branches::live_for(drive.volume_id).branch_paths(),
+        crate::indexing::watch::branches::live_for(&drive.volume_id).branch_paths(),
         [scope],
         "while what the walk covered is still written down"
     );
@@ -235,22 +237,22 @@ fn a_vetoed_drive_is_walked_and_left_unwatched() {
 /// returns.
 #[test]
 fn a_branch_comes_back_when_the_volume_does() {
-    let drive = ColdDrive::new("cover-branch-resume-test");
+    let drive = ColdDrive::new(test_volume_id("cover-branch-resume-test"));
     std::fs::create_dir_all(drive.tree.path().join("scope")).expect("dirs");
     std::fs::write(drive.tree.path().join("scope/found.txt"), "x").expect("file");
     let scope = drive.path("scope");
 
     drive.cover(&scope);
-    crate::indexing::lifecycle::state::stop_indexing(drive.volume_id).expect("stop the volume");
+    crate::indexing::lifecycle::state::stop_indexing(&drive.volume_id).expect("stop the volume");
     assert!(
-        crate::indexing::watch::branches::live_for(drive.volume_id)
+        crate::indexing::watch::branches::live_for(&drive.volume_id)
             .branch_paths()
             .is_empty(),
         "precondition: the set goes with the instance that watched it"
     );
 
     crate::indexing::lifecycle::state::start_indexing_for(
-        drive.volume_id,
+        &drive.volume_id,
         cmdr_fs::app_path::AppPathBuf::from_native(drive.tree.path()).expect("a Unicode tempdir"),
         IndexVolumeKind::LocalExternal,
         true,
@@ -259,7 +261,7 @@ fn a_branch_comes_back_when_the_volume_does() {
     .expect("stand the index back up");
 
     assert_eq!(
-        crate::indexing::watch::branches::live_for(drive.volume_id).branch_paths(),
+        crate::indexing::watch::branches::live_for(&drive.volume_id).branch_paths(),
         [scope],
         "and the volume comes back watching what it walked last time"
     );

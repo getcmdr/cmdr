@@ -3,6 +3,7 @@
 use std::path::{Path, PathBuf};
 
 use cmdr_fs::app_path::AppPathBuf;
+use cmdr_fs::volume::VolumeId;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
@@ -52,7 +53,7 @@ pub(crate) enum StartCause {
 /// Accessed by module-level functions that lock the `INDEXING` static.
 pub(crate) struct IndexManager {
     /// Volume ID (for example, "root" for /)
-    pub(super) volume_id: String,
+    pub(super) volume_id: VolumeId,
     /// What kind of volume this is, which selects the scan strategy (the guarded
     /// walker + FSEvents for `Local`, the `Volume`-trait scanner with no journal for
     /// `Smb`) and the launch-time freshness. See `IndexVolumeKind`.
@@ -290,7 +291,7 @@ impl IndexManager {
     /// strategy. Takes the resolved path rather than resolving it, so nothing here
     /// needs to reach app-owned configuration.
     pub fn new_for_kind(
-        volume_id: String,
+        volume_id: VolumeId,
         volume_root: AppPathBuf,
         db_path: PathBuf,
         kind: IndexVolumeKind,

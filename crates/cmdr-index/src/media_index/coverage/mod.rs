@@ -40,6 +40,8 @@ mod tests;
 
 use std::path::Path;
 
+use cmdr_fs::volume::VolumeId;
+
 use super::gate::IndexScope;
 use super::paths::parent_dir;
 
@@ -74,7 +76,7 @@ pub struct FolderCoverageCounts {
 /// this session (the feature was just enabled, or the volume never enriched). Folder
 /// paths are in the volume's INDEX-path space (== the OS path for a local volume),
 /// matching the stored rows and the eligible cache.
-pub fn folder_coverage(data_dir: &Path, volume_id: &str, folders: &[String]) -> Vec<FolderCoverageCounts> {
+pub fn folder_coverage(data_dir: &Path, volume_id: &VolumeId, folders: &[String]) -> Vec<FolderCoverageCounts> {
     accounted::ensure_seeded(volume_id, &super::store::media_db_path(data_dir, volume_id));
     let eligible = eligible::eligible_subtrees(volume_id, folders);
     let accounted = accounted::subtrees(volume_id, folders);

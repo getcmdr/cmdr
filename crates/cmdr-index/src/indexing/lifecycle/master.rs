@@ -35,6 +35,8 @@
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use cmdr_fs::volume::{VolumeId, root_volume_id};
+
 use crate::indexing::store::IndexStore;
 
 /// The master drive-indexing switch, mirrored from `indexing.enabled`.
@@ -185,13 +187,13 @@ pub(crate) fn stop_every_drive() {
 /// walking itself on every launch and every replug. ❌ Don't wire this into the
 /// launch path because it looks one line away — `DETAILS.md` § "What a launch
 /// deliberately does NOT start" is the decision and why.
-pub(crate) fn drives_to_resume() -> Vec<String> {
-    let mut ids = vec![crate::ROOT_VOLUME_ID.to_string()];
+pub(crate) fn drives_to_resume() -> Vec<VolumeId> {
+    let mut ids = vec![root_volume_id()];
     ids.extend(
         crate::indexing::host::volumes::current()
             .volume_ids()
             .into_iter()
-            .filter(|id| id != crate::ROOT_VOLUME_ID),
+            .filter(|id| id.as_str() != crate::ROOT_VOLUME_ID),
     );
     ids.retain(|id| {
         // ❌ Not `is_active`: a drive whose stop is claimed but not carried out yet still
@@ -200,7 +202,7 @@ pub(crate) fn drives_to_resume() -> Vec<String> {
             return false;
         }
         match super::state::resolved_index_db_path(id) {
-            Ok(db_path) => drive_index_should_run(true, &db_path, id == crate::ROOT_VOLUME_ID),
+            Ok(db_path) => drive_index_should_run(true, &db_path, id.as_str() == crate::ROOT_VOLUME_ID),
             Err(e) => {
                 log::debug!(target: "indexing::master", "drives_to_resume: can't resolve db path for '{id}': {e}");
                 false

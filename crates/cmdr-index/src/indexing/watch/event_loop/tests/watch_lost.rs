@@ -4,6 +4,9 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use cmdr_fs::testing::test_volume_id;
+use cmdr_fs::volume::VolumeId;
+
 use super::*;
 use crate::indexing::hold::{HoldKind, VolumeWork};
 use crate::indexing::reconcile::reconciler::EventReconciler;
@@ -22,7 +25,7 @@ enum WatcherFate {
 }
 
 /// Run a live loop over a watcher that meets `fate`, and return how the loop ended.
-async fn end_of_a_loop(volume_id: &str, fate: WatcherFate) -> LiveLoopEnd {
+async fn end_of_a_loop(volume_id: &VolumeId, fate: WatcherFate) -> LiveLoopEnd {
     let dir = tempfile::tempdir().expect("temp dir");
     let db_path = dir.path().join("live-loop.db");
     IndexStore::open(&db_path).expect("open store");
@@ -30,7 +33,7 @@ async fn end_of_a_loop(volume_id: &str, fate: WatcherFate) -> LiveLoopEnd {
     let (watcher, watched) = tokio::sync::mpsc::unbounded_channel();
     let volume = VolumeWork::for_test(volume_id);
     let reconciler = EventReconciler::new_for(
-        volume_id.to_string(),
+        volume_id.clone(),
         IndexPathSpace::root(),
         volume.child(HoldKind::LiveLoop),
     );
@@ -43,7 +46,7 @@ async fn end_of_a_loop(volume_id: &str, fate: WatcherFate) -> LiveLoopEnd {
         writer.clone(),
         crate::NoopEventSink::shared(),
         LiveConfig {
-            volume_id: volume_id.to_string(),
+            volume_id: volume_id.clone(),
             space: IndexPathSpace::root(),
             watcher_overflow: Some(Arc::clone(&overflow)),
             watch_ended: Some(Arc::clone(&ended)),
@@ -77,7 +80,7 @@ async fn end_of_a_loop(volume_id: &str, fate: WatcherFate) -> LiveLoopEnd {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_watch_the_os_ended_asks_its_owner_for_a_re_arm() {
     assert!(matches!(
-        end_of_a_loop("live-loop-test-watch-lost", WatcherFate::Ended).await,
+        end_of_a_loop(&test_volume_id("live-loop-test-watch-lost"), WatcherFate::Ended).await,
         LiveLoopEnd::WatchLost { .. }
     ));
 }
@@ -85,7 +88,7 @@ async fn a_watch_the_os_ended_asks_its_owner_for_a_re_arm() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_watcher_that_was_stopped_leaves_nothing_owed() {
     assert_eq!(
-        end_of_a_loop("live-loop-test-watch-stopped", WatcherFate::Stopped).await,
+        end_of_a_loop(&test_volume_id("live-loop-test-watch-stopped"), WatcherFate::Stopped).await,
         LiveLoopEnd::Stopped
     );
 }
@@ -95,7 +98,11 @@ async fn a_watcher_that_was_stopped_leaves_nothing_owed() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_watcher_that_dropped_events_asks_its_owner_for_a_rescan() {
     assert_eq!(
-        end_of_a_loop("live-loop-test-watch-overflowed", WatcherFate::Overflowed).await,
+        end_of_a_loop(
+            &test_volume_id("live-loop-test-watch-overflowed"),
+            WatcherFate::Overflowed
+        )
+        .await,
         LiveLoopEnd::WatcherOverflow
     );
 }

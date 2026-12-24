@@ -58,6 +58,7 @@ use std::sync::Mutex;
 use std::sync::mpsc;
 use std::thread;
 
+use cmdr_fs::volume::VolumeId;
 use rusqlite::Connection;
 
 use ann_pending::AnnPending;
@@ -194,10 +195,10 @@ impl MediaWriter {
     /// per-volume `accounted` aggregate ([`coverage`](super::coverage)) as rows are inserted/deleted.
     ///
     /// [`MediaStore`]: super::store::MediaStore
-    pub fn spawn(db_path: &Path, volume_id: &str) -> Result<Self, MediaStoreError> {
+    pub fn spawn(db_path: &Path, volume_id: &VolumeId) -> Result<Self, MediaStoreError> {
         let conn = open_write_connection(db_path)?;
         let (sender, receiver) = mpsc::sync_channel::<WriteMessage>(CHANNEL_CAPACITY);
-        let volume_id = volume_id.to_string();
+        let volume_id = volume_id.clone();
         let loop_db_path = db_path.to_path_buf();
         let handle = thread::Builder::new()
             .name("media-writer".into())
@@ -405,7 +406,7 @@ fn writer_gone() -> MediaStoreError {
 /// baseline), increments on a genuinely-new `done`/`failed` insert and decrements on
 /// each deleted row, and buffers an ANN op per CLIP write/delete
 /// ([`AnnPending`]).
-fn writer_loop(mut conn: Connection, receiver: mpsc::Receiver<WriteMessage>, volume_id: String, db_path: PathBuf) {
+fn writer_loop(mut conn: Connection, receiver: mpsc::Receiver<WriteMessage>, volume_id: VolumeId, db_path: PathBuf) {
     // A dirty marker from a previous session means that session crashed with
     // unflushed ANN ops, so the on-disk index silently lags the DB: wipe it (the
     // next query rebuilds from the DB, the truth). Before any write.
@@ -572,7 +573,7 @@ fn writer_loop(mut conn: Connection, receiver: mpsc::Receiver<WriteMessage>, vol
 /// The deletion bookkeeping GC and both prunes share: decrement the accounted
 /// aggregate per removed row, and buffer an ANN remove per id (an absent key is a
 /// no-op at flush, so rows without a CLIP vector cost nothing).
-fn note_deleted(volume_id: &str, ann_pending: &mut AnnPending, deleted: &[DeletedRow]) {
+fn note_deleted(volume_id: &VolumeId, ann_pending: &mut AnnPending, deleted: &[DeletedRow]) {
     for row in deleted {
         accounted::dec(volume_id, parent_dir(&row.path));
         ann_pending.push(ann::AnnOp::Remove {

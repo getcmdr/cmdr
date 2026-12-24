@@ -10,6 +10,8 @@ use std::sync::atomic::{AtomicI64, AtomicU64, AtomicUsize, Ordering};
 use std::sync::mpsc;
 use std::thread;
 
+use cmdr_fs::testing::test_volume_id;
+
 use super::*;
 use crate::indexing::store::{IndexStore, ROOT_ID};
 use crate::indexing::writer::flush_wait::BusyOn;
@@ -204,7 +206,7 @@ fn close_forgets_a_batch_that_was_rolled_back_underneath_it() {
     conn.execute_batch("ROLLBACK").expect("something rolled it back");
     assert!(conn.is_autocommit(), "the transaction is gone");
 
-    let mut probe = ProbeStats::new("test-volume");
+    let mut probe = ProbeStats::new(&test_volume_id("test-volume"));
     let signal = IndexFailureSignal::new(crate::NoopEventSink::shared());
     let mut deferred = false;
     batch.close(&conn, &mut probe, &signal, &mut deferred);
@@ -313,7 +315,7 @@ fn run_prefilled_loop(db_path: &Path, messages: Vec<WriteMessage>) -> usize {
             conn,
             receiver,
             crate::NoopEventSink::shared(),
-            "root".to_string(),
+            test_volume_id("root"),
             Arc::new(AtomicU64::new(0)),
             Arc::new(AtomicU64::new(0)),
             Arc::new(AtomicI64::new(2)),
@@ -389,7 +391,7 @@ fn a_flush_reply_means_the_batched_rows_are_already_committed() {
             conn,
             receiver,
             crate::NoopEventSink::shared(),
-            "root".to_string(),
+            test_volume_id("root"),
             Arc::new(AtomicU64::new(0)),
             Arc::new(AtomicU64::new(0)),
             Arc::new(AtomicI64::new(2)),

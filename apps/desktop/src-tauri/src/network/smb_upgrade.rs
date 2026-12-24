@@ -526,7 +526,7 @@ pub(crate) async fn register_smb_volume(
             // scan), resume it — the backend-autonomous recovery that keeps a NAS
             // index from silently going dark after a disconnect/restart. No-op for
             // a never-enabled share.
-            crate::index_host::index().resume_after_reconnect(volume_id.to_string());
+            crate::index_host::index().resume_after_reconnect(volume_id.clone());
         }
         Err(dial) => {
             let security = record_security_refusal(volume_id.as_str(), &dial);
@@ -757,7 +757,7 @@ pub(crate) async fn try_smb_upgrade(
             // Manual "Connect directly" also installs a Direct session; resume the
             // drive index the same way the auto-upgrade path does (no-op unless the
             // user had it enabled), so the two install paths stay consistent.
-            crate::index_host::index().resume_after_reconnect(volume_id.to_string());
+            crate::index_host::index().resume_after_reconnect(volume_id.clone());
             Ok(())
         }
         Err(dial) => {

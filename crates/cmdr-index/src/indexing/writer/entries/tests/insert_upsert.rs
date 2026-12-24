@@ -2,6 +2,8 @@
 //! accumulator that only counts rows that landed, and `upsert_entry_v2`
 //! insert/update plus its `dir_stats` init for new dirs.
 
+use cmdr_fs::testing::test_volume_id;
+
 use super::*;
 
 #[test]
@@ -97,7 +99,7 @@ fn handle_insert_entries_v2_only_accumulates_rows_that_landed() {
         entries_dup,
         Some(&mut accumulator),
         &crate::NoopEventSink,
-        "root",
+        &test_volume_id("root"),
         &expected,
         &mutation_tracker,
         &signal,

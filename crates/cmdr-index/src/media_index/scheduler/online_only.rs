@@ -13,6 +13,7 @@ use std::sync::Arc;
 
 use cmdr_fs::cloud_files::{BytesPlace, DeviceFiles};
 use cmdr_fs::native_text::os_path;
+use cmdr_fs::volume::VolumeId;
 
 use super::MediaScheduler;
 use super::enrich::{EnrichGates, ImageEntry, WalkedDirs};
@@ -67,7 +68,7 @@ impl MediaScheduler {
     /// volume when that's `None`.
     pub(super) fn leave_out_online_only(
         &self,
-        volume_id: &str,
+        volume_id: &VolumeId,
         images: &[ImageEntry],
         statuses: &HashMap<String, MediaStatusRow>,
         gates: &EnrichGates,

@@ -4,6 +4,8 @@ use std::collections::HashMap;
 use std::path::Path;
 use std::sync::Arc;
 
+use cmdr_fs::testing::test_volume_id;
+use cmdr_fs::volume::VolumeId;
 use rusqlite::Connection;
 
 use crate::indexing::lifecycle::signals::VolumeSignals;
@@ -38,7 +40,7 @@ use cmdr_fs::entry::FileEntry;
 /// See `writer/DETAILS.md` § "Test isolation".
 pub struct TestInstanceGuard {
     /// The unique volume id this instance is registered under.
-    pub volume_id: String,
+    pub volume_id: VolumeId,
     /// The private pending-sizes tracker this volume's writer/reads route to.
     pub tracker: Arc<PendingSizes>,
 }
@@ -47,7 +49,7 @@ impl TestInstanceGuard {
     /// Register a private instance for `volume_id` over `db_path`, with an
     /// explicit `kind`. Use for tests that read the tracker DIRECTLY (the writer
     /// and reconciler cases); a `smb://…` id is conventional there.
-    pub fn register(volume_id: impl Into<String>, db_path: &Path, kind: IndexVolumeKind) -> Self {
+    pub fn register(volume_id: VolumeId, db_path: &Path, kind: IndexVolumeKind) -> Self {
         let volume_id = volume_id.into();
         let tracker = Arc::new(PendingSizes::new());
         // Mirror production: the handles go into the read-side tables keyed by this
@@ -84,7 +86,11 @@ impl TestInstanceGuard {
     /// volume-manager setup. The MTP kind is incidental here; only the identity
     /// path mapping matters. `tag` disambiguates the id per test.
     pub fn register_identity_paths(tag: &str, db_path: &Path) -> Self {
-        Self::register(format!("mtp-test-{tag}:1"), db_path, IndexVolumeKind::Mtp)
+        Self::register(
+            test_volume_id(&format!("mtp-test-{tag}:1")),
+            db_path,
+            IndexVolumeKind::Mtp,
+        )
     }
 }
 
@@ -536,7 +542,7 @@ pub fn make_file_entry(name: &str, path: &str, is_directory: bool) -> FileEntry 
 /// `uninstall_pending_sizes` all key on process-global state, so a copy that drops one leaks into whatever
 /// test runs next. Freshness lives on the instance, so removing it fully resets the volume.
 pub fn with_reserved_volume(
-    vid: &str,
+    vid: &VolumeId,
     kind: IndexVolumeKind,
     initial: crate::indexing::lifecycle::freshness::Freshness,
     body: impl FnOnce(),

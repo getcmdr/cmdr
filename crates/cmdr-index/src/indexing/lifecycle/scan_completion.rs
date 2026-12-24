@@ -33,6 +33,7 @@ use crate::indexing::watch::watcher::FsChangeEvent;
 use crate::indexing::writer::{IndexWriter, WriteMessage};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::pluralize::pluralize;
+use cmdr_fs::volume::VolumeId;
 
 use crate::indexing::hold::{HoldKind, VolumeWork};
 
@@ -74,7 +75,7 @@ pub(super) struct ScanCompletion {
     /// (`DriveWatcher::ended_flag`), passed to the live loop.
     pub watch_ended_flag: Option<Arc<AtomicBool>>,
     /// Volume id (for events, phases, and freshness).
-    pub volume_id: String,
+    pub volume_id: VolumeId,
     /// The volume's path space (pass-through for the boot disk, mount-relative strip
     /// for a mount-rooted external drive). Threaded to the reconciler's post-scan
     /// buffered replay and the live event loop so both resolve in the right space.

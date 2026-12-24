@@ -2,6 +2,8 @@
 //! discipline, the as-of-generation staleness predicate, and the visits file
 //! beside it. The older build's split is in `legacy_split_tests.rs`.
 
+use cmdr_fs::testing::test_volume_id;
+
 use super::*;
 use crate::importance::writer::{ImportanceWriter, SUBTREE_READ_SQL, WeightRow};
 
@@ -36,7 +38,7 @@ fn explain_plan(conn: &Connection, sql: &str) -> String {
 #[test]
 fn subtree_read_is_index_served() {
     let dir = tempfile::tempdir().expect("temp dir");
-    let path = importance_db_path(dir.path(), "root");
+    let path = importance_db_path(dir.path(), &test_volume_id("root"));
     let writer = ImportanceWriter::spawn(&path, None).expect("spawn");
 
     // Populate a realistically-shaped tree so the planner sees a genuine b-tree.
@@ -65,7 +67,7 @@ fn subtree_read_is_index_served() {
 /// Open a fresh store in a temp dir, returning it plus the temp dir (kept alive).
 fn fresh_store() -> (ImportanceStore, tempfile::TempDir) {
     let dir = tempfile::tempdir().expect("temp dir");
-    let path = importance_db_path(dir.path(), "root");
+    let path = importance_db_path(dir.path(), &test_volume_id("root"));
     let store = ImportanceStore::open(&path).expect("open importance store");
     (store, dir)
 }
@@ -75,7 +77,7 @@ fn fresh_store() -> (ImportanceStore, tempfile::TempDir) {
 #[test]
 fn smoke_round_trips_one_weight() {
     let dir = tempfile::tempdir().expect("temp dir");
-    let path = importance_db_path(dir.path(), "root");
+    let path = importance_db_path(dir.path(), &test_volume_id("root"));
 
     // Open (creates the file + schema) and confirm no weight yet.
     let store = ImportanceStore::open(&path).expect("open");
@@ -114,7 +116,7 @@ fn smoke_round_trips_one_weight() {
 #[test]
 fn schema_mismatch_recreates_the_db() {
     let dir = tempfile::tempdir().expect("temp dir");
-    let path = importance_db_path(dir.path(), "root");
+    let path = importance_db_path(dir.path(), &test_volume_id("root"));
 
     // Create a DB and write a weight.
     {
@@ -249,7 +251,7 @@ fn incremental_write_resolves_a_case_and_nfd_variant() {
 #[test]
 fn a_full_pass_replaces_the_table_and_restamps_the_generation() {
     let dir = tempfile::tempdir().expect("temp dir");
-    let path = importance_db_path(dir.path(), "root");
+    let path = importance_db_path(dir.path(), &test_volume_id("root"));
     let writer = ImportanceWriter::spawn(&path, None).expect("spawn");
 
     // Pass 1 writes /old and /keep at generation 1.
@@ -359,7 +361,7 @@ fn writing_the_same_path_upserts() {
 fn purge_clears_weights_and_visits() {
     let (store, dir) = fresh_store();
     let path = store.db_path().to_path_buf();
-    let visits_db = visits_db_path(dir.path(), "root");
+    let visits_db = visits_db_path(dir.path(), &test_volume_id("root"));
     let writer = ImportanceWriter::spawn(&path, Some(&visits_db)).expect("spawn");
     writer
         .write_weights(
@@ -394,7 +396,7 @@ fn purge_clears_weights_and_visits() {
 fn record_visit_accumulates_count_and_recency() {
     let (store, dir) = fresh_store();
     let path = store.db_path().to_path_buf();
-    let visits_db = visits_db_path(dir.path(), "root");
+    let visits_db = visits_db_path(dir.path(), &test_volume_id("root"));
     let writer = ImportanceWriter::spawn(&path, Some(&visits_db)).expect("spawn");
 
     writer.record_visit("/Users/me/docs", 1000).expect("visit 1");
@@ -424,7 +426,7 @@ fn a_weights_only_writer_records_no_visit() {
     writer.record_visit("/Users/me/docs", 1000).expect("queued");
     writer.flush_blocking().expect("flush");
     assert!(!holds_visits(&path));
-    assert!(!visits_db_path(dir.path(), "root").exists());
+    assert!(!visits_db_path(dir.path(), &test_volume_id("root")).exists());
     writer.shutdown();
 }
 
@@ -434,7 +436,7 @@ fn a_weights_only_writer_records_no_visit() {
 #[test]
 fn a_weights_open_never_recreates_a_file_still_holding_visits() {
     let dir = tempfile::tempdir().expect("temp dir");
-    let path = importance_db_path(dir.path(), "root");
+    let path = importance_db_path(dir.path(), &test_volume_id("root"));
     {
         let conn = cmdr_fs::sqlite_util::open(&path).expect("open");
         conn.execute_batch(
@@ -452,7 +454,7 @@ fn a_weights_open_never_recreates_a_file_still_holding_visits() {
         Err(ImportanceStoreError::HoldsVisits)
     ));
     assert!(matches!(
-        needs_full_pass(dir.path(), "root", None),
+        needs_full_pass(dir.path(), &test_volume_id("root"), None),
         Err(ImportanceStoreError::HoldsVisits)
     ));
     assert!(holds_visits(&path), "the visits are still there");
@@ -477,7 +479,7 @@ fn a_weights_open_never_recreates_a_file_still_holding_visits() {
 #[test]
 fn needs_full_pass_binds_to_the_write_path_open_not_a_read_probe() {
     let dir = tempfile::tempdir().expect("temp dir");
-    let path = importance_db_path(dir.path(), "root");
+    let path = importance_db_path(dir.path(), &test_volume_id("root"));
 
     // Seed an OLD-schema store WITH a stamped generation (prod's schema-2 db).
     {
@@ -508,7 +510,7 @@ fn needs_full_pass_binds_to_the_write_path_open_not_a_read_probe() {
     // The fix: the write-path-bound probe forces the delete-and-recreate first
     // (schema 2 → 3), so it reads generation 0 and reports "needs a full pass".
     assert!(
-        needs_full_pass(dir.path(), "root", None).expect("probe"),
+        needs_full_pass(dir.path(), &test_volume_id("root"), None).expect("probe"),
         "binding to the write-path open recreates the store, so no generation remains ⇒ full pass needed"
     );
 
@@ -534,11 +536,11 @@ fn needs_full_pass_binds_to_the_write_path_open_not_a_read_probe() {
 #[test]
 fn needs_full_pass_is_false_for_an_already_scored_store() {
     let dir = tempfile::tempdir().expect("temp dir");
-    let path = importance_db_path(dir.path(), "root");
+    let path = importance_db_path(dir.path(), &test_volume_id("root"));
     write_one_full_pass(&path);
 
     assert!(
-        !needs_full_pass(dir.path(), "root", None).expect("probe"),
+        !needs_full_pass(dir.path(), &test_volume_id("root"), None).expect("probe"),
         "a generation-stamped store scored under the current policy is done ⇒ no full pass"
     );
 }
@@ -568,7 +570,7 @@ fn write_one_full_pass(path: &Path) {
 #[test]
 fn a_full_pass_stamps_the_scoring_policy_it_scored_under() {
     let dir = tempfile::tempdir().expect("temp dir");
-    let path = importance_db_path(dir.path(), "root");
+    let path = importance_db_path(dir.path(), &test_volume_id("root"));
     write_one_full_pass(&path);
 
     let store = ImportanceStore::open(&path).expect("open");
@@ -591,11 +593,12 @@ fn a_full_pass_stamps_the_scoring_policy_it_scored_under() {
 /// user's volume already holds.
 #[test]
 fn a_store_scored_under_a_superseded_policy_needs_a_full_pass() {
+    let volume_id = test_volume_id("root");
     let dir = tempfile::tempdir().expect("temp dir");
-    let path = importance_db_path(dir.path(), "root");
+    let path = importance_db_path(dir.path(), &volume_id);
     write_one_full_pass(&path);
     assert!(
-        !needs_full_pass(dir.path(), "root", None).expect("probe"),
+        !needs_full_pass(dir.path(), &volume_id, None).expect("probe"),
         "test setup: freshly scored, so no pass is due yet"
     );
 
@@ -611,7 +614,7 @@ fn a_store_scored_under_a_superseded_policy_needs_a_full_pass() {
     }
 
     assert!(
-        needs_full_pass(dir.path(), "root", None).expect("probe"),
+        needs_full_pass(dir.path(), &volume_id, None).expect("probe"),
         "rows computed under a policy we no longer apply can't be trusted ⇒ full pass"
     );
 }
@@ -623,7 +626,7 @@ fn a_store_scored_under_a_superseded_policy_needs_a_full_pass() {
 #[test]
 fn an_unstamped_store_needs_a_full_pass() {
     let dir = tempfile::tempdir().expect("temp dir");
-    let path = importance_db_path(dir.path(), "root");
+    let path = importance_db_path(dir.path(), &test_volume_id("root"));
     write_one_full_pass(&path);
 
     {
@@ -633,7 +636,7 @@ fn an_unstamped_store_needs_a_full_pass() {
     }
 
     assert!(
-        needs_full_pass(dir.path(), "root", None).expect("probe"),
+        needs_full_pass(dir.path(), &test_volume_id("root"), None).expect("probe"),
         "an absent stamp is stale, not trusted"
     );
 }
@@ -642,9 +645,10 @@ fn an_unstamped_store_needs_a_full_pass() {
 /// survives.
 #[test]
 fn re_arming_the_scoring_policy_keeps_the_visit_history() {
+    let volume_id = test_volume_id("root");
     let dir = tempfile::tempdir().expect("temp dir");
-    let path = importance_db_path(dir.path(), "root");
-    let visits_db = visits_db_path(dir.path(), "root");
+    let path = importance_db_path(dir.path(), &volume_id);
+    let visits_db = visits_db_path(dir.path(), &volume_id);
     let writer = ImportanceWriter::spawn(&path, Some(&visits_db)).expect("spawn");
     writer.record_visit("/Users/me/projects/thing", 1_000).expect("visit");
     writer.flush_blocking().expect("flush");
@@ -660,7 +664,7 @@ fn re_arming_the_scoring_policy_keeps_the_visit_history() {
         .expect("rewind stamp");
     }
     assert!(
-        needs_full_pass(dir.path(), "root", None).expect("probe"),
+        needs_full_pass(dir.path(), &volume_id, None).expect("probe"),
         "a pass is due"
     );
 
@@ -681,7 +685,7 @@ fn read_connections_get_a_smaller_page_cache_than_write_connections() {
     use cmdr_fs::sqlite_util::{READ_PAGE_CACHE_KIB, WRITE_PAGE_CACHE_KIB, page_cache_kib};
 
     let dir = tempfile::tempdir().expect("temp dir");
-    let path = importance_db_path(dir.path(), "root");
+    let path = importance_db_path(dir.path(), &test_volume_id("root"));
     let write = open_write_connection(&path).expect("write conn");
     let read = open_read_connection(&path).expect("read conn");
 
@@ -715,20 +719,21 @@ fn write_a_pass_against(path: &Path, scan: Option<&str>) {
 /// owing one here would stack a pass on a cold-start scan.
 #[test]
 fn needs_full_pass_owes_a_pass_when_the_scores_trail_the_index_scan() {
+    let volume_id = test_volume_id("root");
     let dir = tempfile::tempdir().expect("temp dir");
-    let path = importance_db_path(dir.path(), "root");
+    let path = importance_db_path(dir.path(), &volume_id);
     write_a_pass_against(&path, Some("1000"));
 
     assert!(
-        !needs_full_pass(dir.path(), "root", Some("1000")).expect("probe"),
+        !needs_full_pass(dir.path(), &volume_id, Some("1000")).expect("probe"),
         "the scan it scored"
     );
     assert!(
-        needs_full_pass(dir.path(), "root", Some("2000")).expect("probe"),
+        needs_full_pass(dir.path(), &volume_id, Some("2000")).expect("probe"),
         "a newer scan"
     );
     assert!(
-        !needs_full_pass(dir.path(), "root", None).expect("probe"),
+        !needs_full_pass(dir.path(), &volume_id, None).expect("probe"),
         "no completed scan"
     );
 }
@@ -737,12 +742,13 @@ fn needs_full_pass_owes_a_pass_when_the_scores_trail_the_index_scan() {
 /// completed scan beside it owes one pass (the same call as an absent policy stamp).
 #[test]
 fn a_store_with_no_scan_stamp_owes_a_pass_once_the_index_has_a_scan() {
+    let volume_id = test_volume_id("root");
     let dir = tempfile::tempdir().expect("temp dir");
-    let path = importance_db_path(dir.path(), "root");
+    let path = importance_db_path(dir.path(), &volume_id);
     write_one_full_pass(&path);
 
-    assert!(needs_full_pass(dir.path(), "root", Some("1000")).expect("probe"));
-    assert!(!needs_full_pass(dir.path(), "root", None).expect("probe"));
+    assert!(needs_full_pass(dir.path(), &volume_id, Some("1000")).expect("probe"));
+    assert!(!needs_full_pass(dir.path(), &volume_id, None).expect("probe"));
 }
 
 /// A pass over an index with no completed scan CLEARS the stamp: an older scan's stamp
@@ -750,13 +756,13 @@ fn a_store_with_no_scan_stamp_owes_a_pass_once_the_index_has_a_scan() {
 #[test]
 fn a_pass_over_an_index_with_no_completed_scan_clears_the_stamp() {
     let dir = tempfile::tempdir().expect("temp dir");
-    let path = importance_db_path(dir.path(), "root");
+    let path = importance_db_path(dir.path(), &test_volume_id("root"));
     write_a_pass_against(&path, Some("1000"));
     write_a_pass_against(&path, None);
 
     let store = ImportanceStore::open(&path).expect("open");
     assert_eq!(read_meta_value(store.read_conn(), SCORED_SCAN_KEY).expect("meta"), None);
-    assert!(needs_full_pass(dir.path(), "root", Some("1000")).expect("probe"));
+    assert!(needs_full_pass(dir.path(), &test_volume_id("root"), Some("1000")).expect("probe"));
 }
 
 /// A visit's `path` is user data, stored as recorded: every shape a pane path takes
@@ -766,7 +772,7 @@ fn a_pass_over_an_index_with_no_completed_scan_clears_the_stamp() {
 fn a_visit_path_reads_back_byte_for_byte_and_a_trailing_slash_is_its_own_row() {
     let (store, dir) = fresh_store();
     let path = store.db_path().to_path_buf();
-    let visits_db = visits_db_path(dir.path(), "root");
+    let visits_db = visits_db_path(dir.path(), &test_volume_id("root"));
     let writer = ImportanceWriter::spawn(&path, Some(&visits_db)).expect("spawn");
     let visited = [
         "/Users/test_user_1/a b",

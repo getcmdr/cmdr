@@ -9,6 +9,7 @@ use crate::indexing::events::{ActivityPhase, EventSink, IndexEvent, set_phase_fo
 use crate::indexing::lifecycle::{freshness, signals};
 use crate::indexing::scanner::{ScanError, ScanSummary};
 use cmdr_fs::log_error::LogError;
+use cmdr_fs::volume::VolumeId;
 
 /// Whether a failed local scan should emit `index-scan-aborted`: only when the
 /// volume VANISHED (its root became unlistable), never for a legitimately empty
@@ -27,7 +28,7 @@ pub(super) fn scan_failure_is_vanished_volume(err: &ScanError) -> bool {
 /// the same drive one step later: a walk can end `Ok` and its drive still be gone
 /// by the time anything would be stamped. ❌ Freshness is the CALLER's, because the
 /// two callers reach here with it in different states.
-pub(super) fn report_a_vanished_drive(events: &dyn EventSink, volume_id: &str) {
+pub(super) fn report_a_vanished_drive(events: &dyn EventSink, volume_id: &VolumeId) {
     set_phase_for(
         events,
         volume_id,
@@ -35,7 +36,7 @@ pub(super) fn report_a_vanished_drive(events: &dyn EventSink, volume_id: &str) {
         "local scan aborted (volume vanished)",
     );
     events.emit(IndexEvent::ScanAborted {
-        volume_id: volume_id.to_string(),
+        volume_id: volume_id.clone(),
     });
 }
 
@@ -45,7 +46,7 @@ pub(super) fn report_a_vanished_drive(events: &dyn EventSink, volume_id: &str) {
 pub(super) fn report_unfinished_scan(
     result: &std::thread::Result<Result<ScanSummary, ScanError>>,
     events: &dyn EventSink,
-    volume_id: &str,
+    volume_id: &VolumeId,
     freshness_slot: &std::sync::Mutex<Option<freshness::Freshness>>,
 ) {
     match result {

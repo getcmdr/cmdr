@@ -3,6 +3,7 @@
 //! reads in `queries.rs` (a volume the host doesn't serve answers from its stored database).
 
 use cmdr_fs::firmlinks;
+use cmdr_fs::volume::VolumeId;
 
 use super::queries::IndexReader;
 use crate::indexing::store::{self, EntryRow, IndexStore};
@@ -12,7 +13,7 @@ use crate::indexing::store::{self, EntryRow, IndexStore};
 /// the volume has no index to read or the path has no row. Reads the index only, never the disk,
 /// so it's safe on a dead mount. A row under a directory nothing has LISTED still answers: it's
 /// a fact about that entry, and only the directory's CONTENTS are a lower bound.
-pub fn get_entry_on_volume(volume_id: &str, path: &str) -> Result<Option<EntryRow>, String> {
+pub fn get_entry_on_volume(volume_id: &VolumeId, path: &str) -> Result<Option<EntryRow>, String> {
     let Some(reader) = IndexReader::for_volume(volume_id) else {
         return Ok(None);
     };

@@ -36,6 +36,23 @@ Three reasons, in priority order. When a decision here is ambiguous, resolve it 
 8. **Ingest and query are equal citizens.** `observe_listing` and `size_of` are designed and compiled, returning
    `NotImplemented` until they're built. They exist so the two features that need them can't force a redesign.
 
+## Volume ids
+
+Every volume id here is a `cmdr_fs::volume::VolumeId`, from `Index`'s methods and the host traits down to the maps keyed
+by one, so a path, a device id, or a label can't stand in for it. The type and its doors: `crates/cmdr-fs/DETAILS.md` §
+"`VolumeId`: the funnel as a type". An id gets in here three ways:
+
+- **From the host**, already typed.
+- **From a path that names its volume**: `routing.rs` mints it through the funnel (`mtp://`, `adb://`, a server).
+- **From a database's file name**: `VolumeStore::volume_id_of`, the crate's one `from_wire`.
+
+Two texts look like an id and aren't typed as one:
+
+- **A `PassCoordinator` slot key**: an id for a full pass, an id plus `#live` or `#incremental` for the pass that must
+  not share its slot.
+- **`IndexEvent::DirsUpdated`'s `paths`** after a finished network scan: the volume's id in place of a path, which is
+  how that scan says "every listing on this volume" (`listing_index_sizes/touched.rs` in the app reads it).
+
 ## What the host has to answer
 
 `indexing/host/` declares five seams and nothing else may cross the boundary. In Cmdr, `src/index_host.rs` answers all

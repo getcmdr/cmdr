@@ -4,6 +4,7 @@
 //! test bodies read the same as when they all lived in one `tests.rs`.
 
 use super::*;
+use cmdr_fs::volume::{VolumeId, root_volume_id};
 
 // Re-exports the split test bodies reference by bare name (the scheduler's
 // glob doesn't cover the recompute internals or these crate paths).
@@ -12,7 +13,6 @@ pub(super) use super::recompute::{
     touched_folder_set,
 };
 pub(super) use super::walk::WalkedFolders;
-pub(super) use crate::ROOT_VOLUME_ID;
 pub(super) use crate::importance::signals::OptionalSignals;
 pub(super) use crate::importance::store::{ImportanceStore, importance_db_path};
 pub(super) use crate::importance::writer::WeightRow;
@@ -26,7 +26,7 @@ pub(super) static NEVER_STOPPED: std::sync::LazyLock<CancellationToken> =
 /// Full-pass a hand-built walk, returning the writer + store path for a follow-up
 /// incremental. Shared by the two transition tests.
 pub(super) fn full_pass_walk(dir: &std::path::Path, home: &str, folders: &mut WalkedFolders) -> ImportanceWriter {
-    let writer = ImportanceWriter::spawn(&importance_db_path(dir, ROOT_VOLUME_ID), None).expect("writer");
+    let writer = ImportanceWriter::spawn(&importance_db_path(dir, &root_volume_id()), None).expect("writer");
     recompute_folders(
         &RecomputeInputs {
             writer: &writer,
@@ -113,7 +113,7 @@ pub(super) fn build_folder_heavy_index(
 /// the volume's read pool at it, so a pass has something real to walk. Without a
 /// pool, a pass reads nothing and writes nothing, and a test asserting "no pass
 /// ran" would pass for the wrong reason. Pair it with `uninstall_read_pool`.
-pub(super) fn install_index_for(data_dir: &std::path::Path, volume_id: &str) {
+pub(super) fn install_index_for(data_dir: &std::path::Path, volume_id: &VolumeId) {
     let index_path = data_dir.join(format!("index-{volume_id}.db"));
     build_index_from_home(
         &index_path,

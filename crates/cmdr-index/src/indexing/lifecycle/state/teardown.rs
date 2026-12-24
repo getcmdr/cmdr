@@ -9,6 +9,7 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use cmdr_fs::ignore_poison::IgnorePoison;
+use cmdr_fs::volume::VolumeId;
 
 use super::{
     INDEX_REGISTRY, IndexPhase, PersistDisable, Registry, StartRequest, TeardownClaim, all_registered_volume_ids,
@@ -40,7 +41,7 @@ use crate::volume_files::{self, Removal, StoreDirs};
 /// a teardown that CLAIMED a detached volume runs this at request time, while the
 /// scan start still holding the manager can register a rescan of its own before it
 /// hands back. Every call is idempotent (a second withdraw finds nothing).
-pub(super) fn withdraw_from_the_read_path(volume_id: &str) {
+pub(super) fn withdraw_from_the_read_path(volume_id: &VolumeId) {
     if let Some(pool) = uninstall_read_pool(volume_id) {
         pool.invalidate();
         volume_files::retire_read_connections(&StoreDirs::around_index_db(pool.db_path()), volume_id);
@@ -55,7 +56,7 @@ pub(super) fn withdraw_from_the_read_path(volume_id: &str) {
 ///
 /// The pending-sizes tracker goes because nothing will ever drain the queue that
 /// would clear it: an hourglass left installed would stick for the whole pause.
-pub(super) fn drop_what_a_stopped_writer_is_owed(volume_id: &str) {
+pub(super) fn drop_what_a_stopped_writer_is_owed(volume_id: &VolumeId) {
     verifier::invalidate();
     uninstall_pending_sizes(volume_id);
     // The branch set goes with the instance that watched it. A cleared index
@@ -78,7 +79,7 @@ pub(super) fn drop_what_a_stopped_writer_is_owed(volume_id: &str) {
 /// direct path runs, so a claimed teardown and an immediate one cannot end the
 /// volume in different places.
 pub(super) fn finish_the_claimed_teardown(
-    volume_id: &str,
+    volume_id: &VolumeId,
     claim: TeardownClaim,
     mgr: Box<IndexManager>,
     events: &dyn crate::EventSink,
@@ -99,7 +100,7 @@ pub(super) fn finish_the_claimed_teardown(
 ///
 /// Called when the user disables indexing via settings. The index stays on disk
 /// but no scanning or watching runs. Directory sizes revert to `<dir>`.
-pub fn stop_indexing(volume_id: &str) -> Result<(), String> {
+pub fn stop_indexing(volume_id: &VolumeId) -> Result<(), String> {
     stop_the_volume(volume_id, PersistDisable::No)
 }
 
@@ -144,7 +145,7 @@ pub enum RemovableStop {
 /// the root while the drive stays mounted, and its work still reads the drive.
 /// Whatever is still held of a vanished generation once the wait ends turns zombie
 /// with one `warn` (`../../hold.rs`).
-pub(crate) fn stop_removable_volume(volume_id: &str, wait_at_most: Duration) -> RemovableStop {
+pub(crate) fn stop_removable_volume(volume_id: &VolumeId, wait_at_most: Duration) -> RemovableStop {
     let started = Instant::now();
     // A read of a drive nothing has indexed answers to no instance, so it's stopped by name. The wait
     // below sees it out through the hold it keeps.
@@ -184,7 +185,7 @@ pub(crate) fn stop_removable_volume(volume_id: &str, wait_at_most: Duration) -> 
 /// writer thread alive, so it is skipped here: the gates' own in-session write
 /// through that writer is what covers it (`indexing/deletes.rs`). A volume with
 /// nothing outstanding writes nothing either way.
-fn mark_a_vanished_drive_for_a_rebuild(volume_id: &str, stopped: RemovableStop) {
+fn mark_a_vanished_drive_for_a_rebuild(volume_id: &VolumeId, stopped: RemovableStop) {
     if stopped == RemovableStop::StillReleasing {
         return;
     }
@@ -198,7 +199,7 @@ fn mark_a_vanished_drive_for_a_rebuild(volume_id: &str, stopped: RemovableStop) 
 
 /// Wait out what's left of a removable stop's bound for the volume's live
 /// generations to let go, naming the work that still holds it when they don't.
-fn wait_for_the_release(volume_id: &str, wait_at_most: Duration, started: Instant) -> RemovableStop {
+fn wait_for_the_release(volume_id: &VolumeId, wait_at_most: Duration, started: Instant) -> RemovableStop {
     match hold::wait_until_released(volume_id, wait_at_most.saturating_sub(started.elapsed())) {
         hold::Release::Released => RemovableStop::Released,
         hold::Release::StillHeld(holders) => {
@@ -232,7 +233,7 @@ enum StopTarget {
 /// a live writer thread on the same database is what that contract forbids — so a
 /// stop that lands mid-scan-start hands `persist` to `finish_stopping`, which
 /// writes it on the far side of the drain like every other path does.
-fn stop_the_volume(volume_id: &str, persist: PersistDisable) -> Result<(), String> {
+fn stop_the_volume(volume_id: &VolumeId, persist: PersistDisable) -> Result<(), String> {
     withdraw_from_the_read_path(volume_id);
 
     // Take the instance out under the lock, publish `ShuttingDown`, then release
@@ -339,7 +340,7 @@ fn stop_the_volume(volume_id: &str, persist: PersistDisable) -> Result<(), Strin
 /// record the veto if the stop was the user asking for one. The half of
 /// [`stop_indexing`] that runs OFF the lock, shared with the deferred path so both
 /// end the volume in exactly the same place.
-pub(super) fn finish_stopping(volume_id: &str, mut mgr: Box<IndexManager>, persist: PersistDisable) {
+pub(super) fn finish_stopping(volume_id: &VolumeId, mut mgr: Box<IndexManager>, persist: PersistDisable) {
     withdraw_from_the_read_path(volume_id);
     // Guard released: run the blocking drain without holding the registry lock.
     let db_path = mgr.db_path().to_path_buf();
@@ -355,7 +356,7 @@ pub(super) fn finish_stopping(volume_id: &str, mut mgr: Box<IndexManager>, persi
 /// record the veto. Shared with a space pause whose drain somebody else's stop
 /// or clear landed in (`space_pause::finish_pausing`), so that pause ends the
 /// volume exactly where the stop would have.
-pub(super) fn retire_after_the_drain(volume_id: &str, db_path: &std::path::Path, persist: PersistDisable) {
+pub(super) fn retire_after_the_drain(volume_id: &VolumeId, db_path: &std::path::Path, persist: PersistDisable) {
     let Retired { restart, then_clear } = retire_the_instance(volume_id);
     if let Some(why) = then_clear {
         // A forget met this drain. It deletes now, and a start that came after it
@@ -395,7 +396,7 @@ struct Retired {
 /// recorded, and this is the only moment anything looks at it: the slot has to be
 /// free before it can be reserved, and nothing else is watching for the moment it
 /// becomes free.
-fn retire_the_instance(volume_id: &str) -> Retired {
+fn retire_the_instance(volume_id: &VolumeId) -> Retired {
     INDEX_REGISTRY
         .lock_ignore_poison()
         .remove(volume_id)
@@ -412,7 +413,7 @@ fn retire_the_instance(volume_id: &str) -> Retired {
 /// Off the registry lock, on the thread that freed the slot. It goes back through
 /// the full `start_indexing_for`, so the master switch and every transport gate get
 /// their say again.
-pub(super) fn start_again(volume_id: &str, request: StartRequest) {
+pub(super) fn start_again(volume_id: &VolumeId, request: StartRequest) {
     log::info!("Indexing for '{volume_id}' was asked for again while it stopped; starting it now");
     if let Err(e) = request.start(volume_id) {
         log::warn!("Starting '{volume_id}' again after its teardown failed: {e}");
@@ -429,7 +430,7 @@ pub(super) fn start_again(volume_id: &str, request: StartRequest) {
 /// phase, the same `finish_stopping` on the far side, the same
 /// [`PersistDisable::Yes`] the disable command carries.
 #[cfg(test)]
-pub(crate) fn while_stopping_for_test(volume_id: &str, f: impl FnOnce()) {
+pub(crate) fn while_stopping_for_test(volume_id: &VolumeId, f: impl FnOnce()) {
     withdraw_from_the_read_path(volume_id);
     let mgr = {
         let mut reg = INDEX_REGISTRY.lock_ignore_poison();
@@ -459,7 +460,7 @@ pub(crate) fn while_stopping_for_test(volume_id: &str, f: impl FnOnce()) {
 /// just to record that it stays off: absent markers already read as "off" for every
 /// drive but the boot disk. Best-effort (a failure only means a future reconnect
 /// might re-resume; logged).
-fn record_the_disable(volume_id: &str, persist: PersistDisable) {
+fn record_the_disable(volume_id: &VolumeId, persist: PersistDisable) {
     if persist == PersistDisable::No {
         return;
     }
@@ -479,7 +480,7 @@ fn record_the_disable(volume_id: &str, persist: PersistDisable) {
 /// the writer first. The DB file stays on disk but carries no `scan_completed_at`
 /// (the scan path cleared it at start), so a future enable does a clean fresh
 /// scan. Equivalent to `stop_indexing` for this purpose, named for intent.
-pub(crate) fn reset_to_not_indexed(volume_id: &str) {
+pub(crate) fn reset_to_not_indexed(volume_id: &VolumeId) {
     if let Err(e) = stop_indexing(volume_id) {
         log::warn!("reset_to_not_indexed('{volume_id}') failed: {e}");
     }
@@ -497,7 +498,7 @@ pub(crate) fn reset_to_not_indexed(volume_id: &str) {
 /// of per-drive intent stay one fact. It travels as [`PersistDisable::Yes`] so it
 /// lands AFTER the drain on every path, deferred stops included, and no writer
 /// thread contends for the database.
-pub fn disable_drive_index_persist_intent(volume_id: &str) -> Result<(), String> {
+pub fn disable_drive_index_persist_intent(volume_id: &VolumeId) -> Result<(), String> {
     stop_the_volume(volume_id, PersistDisable::Yes)
 }
 
@@ -520,13 +521,13 @@ pub fn disable_drive_index_persist_intent(volume_id: &str) -> Result<(), String>
 /// The other teardown paths (`stop_indexing`, `clear_index`, `fail_index`) withdraw
 /// BEFORE they touch the registry and are safe for the mirror-image reason: the key
 /// still exists while they withdraw, so no competing start can reserve yet.
-pub(super) fn remove_instance_and_handles(volume_id: &str) {
+pub(super) fn remove_instance_and_handles(volume_id: &VolumeId) {
     remove_instance_and_handles_on(&INDEX_REGISTRY, volume_id);
 }
 
 /// [`remove_instance_and_handles`] against a registry passed in, so a test can
 /// drive the removal through a poisoned lock of its own.
-pub(super) fn remove_instance_and_handles_on(registry: &Registry, volume_id: &str) {
+pub(super) fn remove_instance_and_handles_on(registry: &Registry, volume_id: &VolumeId) {
     let pool = {
         let mut reg = registry.lock_ignore_poison();
         reg.remove(volume_id);
@@ -559,7 +560,7 @@ pub(super) fn remove_instance_and_handles_on(registry: &Registry, volume_id: &st
 /// left behind by a path written before it existed.
 ///
 /// Call `start_indexing()` to create a fresh index afterward.
-pub(crate) fn clear_index(volume_id: &str, why: Removal) -> Result<(), String> {
+pub(crate) fn clear_index(volume_id: &VolumeId, why: Removal) -> Result<(), String> {
     withdraw_from_the_read_path(volume_id);
 
     // Take the instance out under the lock, publish `ShuttingDown`, then release
@@ -701,7 +702,7 @@ const CLEAR_WAITS_FOR_RELEASE: Duration = Duration::from_secs(5);
 /// Still held when the wait runs out ⇒ the files stay and this is an error: a
 /// dead index left on disk is a rebuild later, a truncated `-shm` under a live
 /// writer is a crash now.
-fn remove_once_let_go(volume_id: &str, db_path: &std::path::Path, why: Removal) -> Result<(), String> {
+fn remove_once_let_go(volume_id: &VolumeId, db_path: &std::path::Path, why: Removal) -> Result<(), String> {
     // One of a volume with no instance opens no database, but it holds the volume like any other.
     hold::stop_unindexed_reads(volume_id);
     if let hold::Release::StillHeld(holders) = hold::wait_until_released(volume_id, CLEAR_WAITS_FOR_RELEASE) {
@@ -721,7 +722,7 @@ fn remove_once_let_go(volume_id: &str, db_path: &std::path::Path, why: Removal) 
 /// `mgr.shutdown()` fires the volume's stop signal, which is what stops an
 /// importance pass, so by the time `volume_files::remove` asks the importance
 /// writer to let go nothing is feeding it.
-fn finish_clearing(volume_id: &str, mut mgr: Box<IndexManager>, why: Removal) -> Result<(), String> {
+fn finish_clearing(volume_id: &VolumeId, mut mgr: Box<IndexManager>, why: Removal) -> Result<(), String> {
     withdraw_from_the_read_path(volume_id);
     let db_path = mgr.db_path().to_path_buf();
     mgr.shutdown();

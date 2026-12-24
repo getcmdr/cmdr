@@ -13,6 +13,7 @@ use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 
 use cmdr_fs::ignore_poison::IgnorePoison;
+use cmdr_fs::volume::VolumeId;
 
 use crate::indexing::host::policy::OpenListing;
 
@@ -39,9 +40,9 @@ impl VisitLog {
     ///
     /// A directory already remembered moves back to the front rather than
     /// doubling: a pane sitting on one folder answers the same thing every tick.
-    pub(crate) fn note(&self, listings: &[OpenListing], volume_id: &str) {
+    pub(crate) fn note(&self, listings: &[OpenListing], volume_id: &VolumeId) {
         let mut seen = self.seen.lock_ignore_poison();
-        for listing in listings.iter().filter(|listing| listing.volume_id == volume_id) {
+        for listing in listings.iter().filter(|listing| listing.volume_id == volume_id.clone()) {
             if let Some(index) = seen.iter().position(|path| *path == listing.path) {
                 seen.remove(index);
             }
@@ -71,10 +72,11 @@ impl VisitLog {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use cmdr_fs::testing::test_volume_id;
 
-    fn listing(volume_id: &str, path: &str) -> OpenListing {
+    fn listing(volume_id: &VolumeId, path: &str) -> OpenListing {
         OpenListing {
-            volume_id: volume_id.to_string(),
+            volume_id: volume_id.clone(),
             path: cmdr_fs::native_text::os_path_buf(path),
         }
     }
@@ -84,9 +86,15 @@ mod tests {
     #[test]
     fn the_most_recently_opened_folder_is_taken_first() {
         let log = VisitLog::new();
-        log.note(&[listing("root", "/a"), listing("smb-nas", "/elsewhere")], "root");
-        log.note(&[listing("root", "/b")], "root");
-        log.note(&[listing("root", "/a")], "root");
+        log.note(
+            &[
+                listing(&test_volume_id("root"), "/a"),
+                listing(&test_volume_id("smb-nas"), "/elsewhere"),
+            ],
+            &test_volume_id("root"),
+        );
+        log.note(&[listing(&test_volume_id("root"), "/b")], &test_volume_id("root"));
+        log.note(&[listing(&test_volume_id("root"), "/a")], &test_volume_id("root"));
 
         assert_eq!(log.take(), Some(PathBuf::from("/a")));
         assert_eq!(log.take(), Some(PathBuf::from("/b")));
@@ -98,9 +106,10 @@ mod tests {
     /// front folder alone, the machine would never stop a walk for the second pane.
     #[test]
     fn a_folder_behind_one_that_had_its_turn_is_still_waiting() {
+        let volume_id = test_volume_id("root");
         let log = VisitLog::new();
-        log.note(&[listing("root", "/opened")], "root");
-        log.note(&[listing("root", "/parked")], "root");
+        log.note(&[listing(&volume_id, "/opened")], &volume_id);
+        log.note(&[listing(&volume_id, "/parked")], &volume_id);
 
         assert!(
             log.any_waiting(|path| path == Path::new("/parked")),
@@ -115,7 +124,10 @@ mod tests {
     fn the_log_stays_small() {
         let log = VisitLog::new();
         for n in 0..(REMEMBERED * 3) {
-            log.note(&[listing("root", &format!("/dir-{n}"))], "root");
+            log.note(
+                &[listing(&test_volume_id("root"), &format!("/dir-{n}"))],
+                &test_volume_id("root"),
+            );
         }
         assert_eq!(log.seen.lock_ignore_poison().len(), REMEMBERED);
     }
