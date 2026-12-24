@@ -50,7 +50,7 @@ use super::transfer_error::{PathRole, PathedVolumeError, WriteFailure};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::{EntryKind, RenameWork, Volume, VolumeError};
-use cmdr_operation_log::types::OpKind;
+use cmdr_operation_log::types::{NotRollbackableReason, OpKind};
 
 /// One item's rename landed: its row is done, and its verdict says whether the
 /// source is gone. The caller answers that: a plain rename that returned `Ok`
@@ -810,6 +810,7 @@ pub async fn move_within_same_volume_with_progress(
                             });
                         }
                         if source_is_dir && dest_item_is_dir {
+                            let moved_any = std::sync::atomic::AtomicBool::new(false);
                             let merge_ctx = RenameMergeCtx {
                                 volume: &volume,
                                 events: &*events,
@@ -818,6 +819,7 @@ pub async fn move_within_same_volume_with_progress(
                                 state: &state,
                                 apply_to_all: &apply_to_all,
                                 overwrote: &merge_overwrote,
+                                moved_any: &moved_any,
                             };
                             // Register both halves of every deep child rename with
                             // the downloads watcher's ignore set. No-ops on
@@ -826,7 +828,13 @@ pub async fn move_within_same_volume_with_progress(
                                 state.scope().host().announce_app_on(&*volume, from);
                                 state.scope().host().announce_app_on(&*volume, to);
                             };
-                            rename_merge_directory(&merge_ctx, &source_app, &dest_item_app, &note).await?;
+                            let merged = rename_merge_directory(&merge_ctx, &source_app, &dest_item_app, &note).await;
+                            // One that stopped partway moved children no row names. As the local
+                            // twin in `move_op/same_fs.rs`.
+                            if merged.is_err() && moved_any.load(std::sync::atomic::Ordering::Relaxed) {
+                                journal::note_not_rollbackable(state.scope(), NotRollbackableReason::DirectoryMerge);
+                            }
+                            merged?;
                             // The row below names the PRE-EXISTING destination folder,
                             // which also holds files this operation never touched, so
                             // renaming it back would carry them off to the source. The
@@ -835,10 +843,7 @@ pub async fn move_within_same_volume_with_progress(
                             // same way. Mirrors the local path in `move_op.rs`;
                             // rationale in `crates/cmdr-operation-log/DETAILS.md` § "Why a
                             // directory merge isn't reversible".
-                            journal::note_not_rollbackable(
-                                state.scope(),
-                                cmdr_operation_log::types::NotRollbackableReason::DirectoryMerge,
-                            );
+                            journal::note_not_rollbackable(state.scope(), NotRollbackableReason::DirectoryMerge);
                             journal_same_volume_moved_item(
                                 state.scope(),
                                 journal_volumes.as_ref(),

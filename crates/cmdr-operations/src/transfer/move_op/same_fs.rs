@@ -31,6 +31,7 @@ use crate::types::{
 };
 use crate::validation::{is_real_directory, path_exists_or_is_symlink};
 use crate::{journal, journal_search};
+use cmdr_operation_log::types::NotRollbackableReason;
 
 /// `already_in_place` counts the top-level sources the caller dropped as already
 /// living at the destination. They wrote nothing, but the user asked for them,
@@ -260,7 +261,7 @@ pub(super) fn move_with_rename(
                 // bookkeeping is needed (there's no later source-delete phase).
                 let (steps_before, skipped_before) = (move_tx.steps.len(), files_skipped);
                 let out_of_reach_before = state.out_of_reach_count();
-                merge_move_directory(
+                let merged = merge_move_directory(
                     source,
                     &dest_path,
                     config,
@@ -273,7 +274,13 @@ pub(super) fn move_with_rename(
                     &mut None,
                     None,
                     &locked,
-                )?;
+                );
+                // A merge that stopped partway moved children no row names, so the history has to
+                // say that it can't bring them back. One that moved nothing has nothing to say.
+                if merged.is_err() && move_tx.steps.len() > steps_before {
+                    journal::note_not_rollbackable(state.scope(), NotRollbackableReason::DirectoryMerge);
+                }
+                merged?;
                 let out_of_reach = state.out_of_reach_count() > out_of_reach_before;
                 // Every child stayed, so the folder moved nothing: it's skipped, like one refused whole.
                 if move_tx.steps.len() == steps_before && (files_skipped > skipped_before || out_of_reach) {
@@ -301,10 +308,7 @@ pub(super) fn move_with_rename(
                 // the same failure. Per-child rows would make it reversible;
                 // `crates/cmdr-operation-log/DETAILS.md` § "Why a directory merge isn't
                 // reversible" holds that decision.
-                journal::note_not_rollbackable(
-                    state.scope(),
-                    cmdr_operation_log::types::NotRollbackableReason::DirectoryMerge,
-                );
+                journal::note_not_rollbackable(state.scope(), NotRollbackableReason::DirectoryMerge);
                 source_node_landed = false;
             } else if clashed {
                 // File-to-file (or type mismatch) conflict

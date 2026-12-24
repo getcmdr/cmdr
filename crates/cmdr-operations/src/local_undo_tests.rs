@@ -5,8 +5,9 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::testing::TestDir;
-use cmdr_operation_log::types::OperationId;
+use cmdr_operation_log::types::{OperationId, RollbackState};
 
 use crate::host::OperationEventSink;
 use crate::testing::app_path_of;
@@ -21,7 +22,10 @@ struct Rig {
 
 impl Rig {
     fn new() -> Self {
-        let engine = Journaled::new();
+        Self::over(Journaled::new())
+    }
+
+    fn over(engine: Journaled) -> Self {
         let dir = TestDir::new("undo");
         for side in ["from", "to"] {
             std::fs::create_dir(dir.join(side)).expect("mkdir");
@@ -51,6 +55,11 @@ impl Rig {
             .transfer(Route::on_the_disk(is_move), sources, &into, policy, sink)
             .await
     }
+
+    async fn run(&self, is_move: bool, name: &str) -> OperationId {
+        self.transfer(is_move, name, ConflictResolution::Skip, self.engine.events.clone())
+            .await
+    }
 }
 
 #[tokio::test]
@@ -69,4 +78,41 @@ async fn a_copy_that_put_a_folder_in_a_files_place_cannot_be_undone() {
         report.operations[0].refusal.is_some(),
         "it says all went well, and the file is gone: {report:?}"
     );
+}
+
+#[tokio::test]
+async fn undoing_a_folder_merge_cancelled_midway_brings_back_what_moved_or_says_it_cannot() {
+    let rig = Rig::over(Journaled::stopping_at(|path| {
+        path.parent().is_some_and(|folder| folder.ends_with("to/album"))
+    }));
+    for name in ["one", "two", "three"] {
+        rig.write(&format!("from/album/{name}"), name);
+    }
+    std::fs::create_dir(rig.at("to/album")).unwrap();
+
+    let id = rig.run(true, "album").await;
+
+    assert_eq!(rig.engine.events.cancelled.lock_ignore_poison().len(), 1);
+    let moved = std::fs::read_dir(rig.at("to/album")).unwrap().count();
+    assert_eq!(moved, 1, "one file moved before the cancel");
+    let report = rig.engine.undo(&id).await;
+    let home = std::fs::read_dir(rig.at("to/album")).unwrap().count() == 0;
+    assert!(
+        home || report.operations[0].refusal.is_some() || report.skipped > 0,
+        "{report:?}"
+    );
+}
+
+/// A merge stopped before it moved anything has nothing an undo could get wrong.
+#[tokio::test]
+async fn a_folder_merge_cancelled_before_its_first_file_is_no_reason_against_an_undo() {
+    let rig = Rig::over(Journaled::stopping_at(|path| path.ends_with("to/album")));
+    rig.write("from/album/one", "one");
+    std::fs::create_dir(rig.at("to/album")).unwrap();
+
+    let id = rig.run(true, "album").await;
+
+    assert_eq!(rig.engine.events.cancelled.lock_ignore_poison().len(), 1);
+    assert!(rig.at("from/album/one").is_file(), "nothing moved");
+    assert_eq!(rig.engine.row(&id).rollback_state, RollbackState::Rollbackable);
 }

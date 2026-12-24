@@ -1,16 +1,18 @@
 //! A journaled copy or move through the engine's own starts, undone the way the app undoes it, and
-//! the sink that answers it: for the cells about an undo that does what it says
+//! the sinks that stop one or answer it: for the cells about an undo that does what it says
 //! (`local_undo_tests.rs`, `volume_undo_tests.rs`).
 
-use std::sync::Arc;
+use std::path::Path;
+use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use cmdr_fs::ignore_poison::IgnorePoison;
+use cmdr_operation_log::store::{OperationRow, open_read_connection, read_operation};
 use cmdr_operation_log::types::{Initiator, OperationId};
 
 use crate::event_sinks::CollectorEventSink;
-use crate::host::{OperationEventSink, SinkDecorator};
+use crate::host::{OperationEventSink, OwnWrites, SinkDecorator};
 use crate::rollback::UndoReport;
 use crate::testing::{TestOperationLog, TestOperations};
 use crate::types::{ConflictResolution, VolumeCopyConfig};
@@ -44,6 +46,18 @@ impl Journaled {
     pub(crate) fn new() -> Self {
         let log = TestOperationLog::opened("undo");
         Self::over(TestOperations::journaling_into(&log), log)
+    }
+
+    /// One whose operation is cancelled when it's about to write a path `at` picks.
+    pub(crate) fn stopping_at(at: fn(&Path) -> bool) -> Self {
+        let log = TestOperationLog::opened("undo");
+        let stop = Arc::new(StopAt {
+            at,
+            engine: OnceLock::new(),
+        });
+        let engine = TestOperations::with(|b| b.operation_log(log.log().clone()).own_writes(stop.clone()));
+        stop.engine.set(engine.clone()).ok().expect("set once");
+        Self::over(engine, log)
     }
 
     fn over(engine: TestOperations, log: TestOperationLog) -> Self {
@@ -98,6 +112,31 @@ impl Journaled {
                 Arc::new(CollectorEventSink::new()),
             )
             .await
+    }
+
+    /// What the history says of `id`.
+    pub(crate) fn row(&self, id: &OperationId) -> OperationRow {
+        let conn = open_read_connection(self.log.db()).expect("a read connection");
+        read_operation(&conn, id.as_str())
+            .expect("reads")
+            .expect("it's journaled")
+    }
+}
+
+/// Cancels the running operation, keeping what landed, when it's about to write a path `at` picks.
+struct StopAt {
+    at: fn(&Path) -> bool,
+    engine: OnceLock<crate::Operations>,
+}
+
+impl OwnWrites for StopAt {
+    fn announce(&self, path: &Path) {
+        if (self.at)(path) {
+            let engine = self.engine.get().expect("the engine is set before it runs");
+            for id in engine.live_operation_ids() {
+                engine.cancel_write_operation(&id, false);
+            }
+        }
     }
 }
 

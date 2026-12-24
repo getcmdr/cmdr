@@ -99,6 +99,10 @@ pub(super) struct RenameMergeCtx<'a> {
     /// `not_rollbackable` (moving the subtree back can't restore the overwritten
     /// entry). Shared across levels (every level reads the same `ctx`).
     pub overwrote: &'a std::sync::atomic::AtomicBool,
+    /// Set `true` once any child was renamed across, or an emptied source folder went, so a merge
+    /// that stops partway knows whether it did something an undo can't take back. Shared across
+    /// levels, as `overwrote` is.
+    pub moved_any: &'a std::sync::atomic::AtomicBool,
 }
 
 /// May this entry be MERGED into, rather than renamed as one opaque thing?
@@ -360,7 +364,10 @@ impl MergeLevel {
                 // A dropped session's lost reply settles from both ends
                 // (`cut_off_rename.rs`).
                 match rename_riding_out_drops(ctx.state, ctx.volume, &child_source, &child_dest).await {
-                    Ok(()) => None,
+                    Ok(()) => {
+                        ctx.moved_any.store(true, std::sync::atomic::Ordering::Relaxed);
+                        None
+                    }
                     // The exact-match map missed it, but the backend rejects the
                     // name — a case-folded (SMB/APFS) or TOCTOU collision. Treat it
                     // as a late-detected conflict; the backend is the authority.
@@ -391,7 +398,8 @@ impl MergeLevel {
     /// never a file of its name (`Volume::delete_directory`).
     async fn finish(self, ctx: &RenameMergeCtx<'_>) {
         match ctx.volume.delete_directory(&self.source_dir, None).await {
-            Ok(()) | Err(VolumeError::NotFound(_)) => {}
+            Ok(()) => ctx.moved_any.store(true, std::sync::atomic::Ordering::Relaxed),
+            Err(VolumeError::NotFound(_)) => {}
             Err(_non_empty_or_other) => {
                 // Non-empty (children left behind) or a transient backend error:
                 // leave the directory in place. This is the intended outcome for any
@@ -681,6 +689,7 @@ async fn rename_replacing(
 ) -> Result<(), WriteOperationError> {
     match rename_riding_out_drops(ctx.state, ctx.volume, child_source, target).await {
         Ok(()) => {
+            ctx.moved_any.store(true, std::sync::atomic::Ordering::Relaxed);
             if let Some(displaced) = displaced {
                 displaced.discard(ctx.volume).await;
             }

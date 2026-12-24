@@ -617,7 +617,9 @@ A move whose source folder collides with a folder at the destination MERGES, chi
 touched, so reversing the row (a rename-back of the whole folder) would carry them to the source and leave nothing at
 the destination. Both merging paths therefore call `journal::note_not_rollbackable(DirectoryMerge)` at the merge branch:
 `transfer/move_op/` (same-FS and the cross-FS phase-3 merge) and `transfer/volume/move_same.rs` (same-volume
-rename-merge).
+rename-merge). **A merge that stops partway notes it too**, on its way out: its one row is only written at the end, so
+the children that moved have none, and without the note an undo does nothing and says it went well. One that stops
+before it moved anything notes nothing.
 
 **The disqualifying condition is "merged", NOT "overwrote something".** A merge that overwrites nothing has the same
 single row and the same failure: pre-existing `B/A` holding a dest-only `x`, source `A/` holding only `y`, the merge
