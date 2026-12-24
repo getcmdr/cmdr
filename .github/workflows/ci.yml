@@ -427,6 +427,7 @@ jobs:
               - 'Cargo.lock'
               - '.config/nextest.toml'
               - 'rust-toolchain.toml'
+              - '.cargo/config.toml'
               # clippy and rustfmt read these (`ci-coverage` rule 8 names every check input
               # a lane's filter misses).
               - 'clippy.toml'
@@ -542,6 +543,33 @@ jobs:
               - 'apps/desktop/tsconfig.json'
               - 'apps/desktop/tsconfig.lint-svelte.json'
               - 'apps/desktop/tsconfig.svelte-check.json'
+              - 'apps/desktop/oxlint.type-aware.config.js'
+              # JSON the frontend imports from outside its own tree.
+              - 'feature-status.json'
+              - 'apps/desktop/src-tauri/tauri.conf.json'
+              - 'apps/desktop/src-tauri/tauri.macos.conf.json'
+              # Case files, lists, and images that live elsewhere and the frontend's tests or sources read.
+              - 'apps/desktop/src-tauri/capabilities/*.json'
+              - 'apps/desktop/src-tauri/src/commands/settings.rs'
+              - 'apps/desktop/src-tauri/src/network/known_shares.rs'
+              - 'apps/desktop/src-tauri/src/network/smb_client.rs'
+              - 'apps/desktop/src-tauri/src/os_app_dirs_cases.json'
+              - 'apps/desktop/src-tauri/src/settings/archive_extension_fold_cases.json'
+              - 'apps/desktop/src-tauri/src/settings/archive_extensions.rs'
+              - 'brand/screenshots/app-main-dark.webp'
+              - 'brand/screenshots/app-main-light.webp'
+              - 'brand/screenshots/chat-light.webp'
+              - 'brand/screenshots/search-dark.webp'
+              - 'crates/cmdr-fs/src/archive_continuation_cases.txt'
+              - 'crates/cmdr-fs/src/archive_format.rs'
+              - 'crates/cmdr-fs/src/file_extension_cases.json'
+              - 'crates/cmdr-fs/src/name_rules_cases.json'
+              - 'crates/cmdr-fs/src/volume/path_grammar_cases.json'
+              - 'crates/cmdr-image-formats/src/lib.rs'
+              - 'crates/cmdr-menu/src/page/bar_keys.tsv'
+              - 'crates/cmdr-operations/src/write_error_log_levels.json'
+              - 'docs/i18n/concepts.json'
+              - 'docs/i18n/en/mechanics.json'
               - 'pnpm-lock.yaml'
               - 'scripts/check.sh'
               - 'scripts/check/**'
@@ -569,6 +597,7 @@ jobs:
               - 'Cargo.toml'
               - 'Cargo.lock'
               - 'rust-toolchain.toml'
+              - '.cargo/config.toml'
               - '.mise.toml'
               - '.github/workflows/ci.yml'
               - '.github/actions/lane-marker/**'
@@ -577,6 +606,12 @@ jobs:
             # Gates the Linux E2E lane.
             desktop:
               - *desktop-inputs
+              # `e2e-linux.sh` takes its fixture leases with this tool.
+              - 'scripts/check/go.mod'
+              - 'scripts/check/go.sum'
+              - 'scripts/check/stack-lease/**'
+              - 'scripts/check/stacklease/**'
+              - 'scripts/check/filelock/**'
               - '.github/workflows/e2e-linux-lane.yml'
             # Gates the Windows E2E smoke lane.
             desktop-windows:
@@ -639,6 +674,9 @@ jobs:
               - 'scripts/check/checks/website-e2e.go'
               - '.github/actions/website-demo-suite/**'
               - '.github/actions/build-website-demo/**'
+              # Which builds the listing engine with these.
+              - 'scripts/build-demo-wasm.sh'
+              - 'scripts/build-demo-wasm/**'
               # The lane's own definition, as the `website` filter lists it (`ci-coverage`).
               - '.mise.toml'
               - '.github/workflows/ci.yml'
@@ -716,6 +754,7 @@ jobs:
               - 'scripts/check/stacklease/**'
               - 'scripts/check/filelock/**'
               - 'scripts/check/cpubudget/**'
+              - 'scripts/check/targetprune/**'
               - 'scripts/check/checks/cache.go'
               - 'scripts/check/checks/common.go'
               - 'scripts/check/checks/procgroup_*.go'
@@ -748,6 +787,7 @@ jobs:
               - 'scripts/check/stacklease/**'
               - 'scripts/check/filelock/**'
               - 'scripts/check/cpubudget/**'
+              - 'scripts/check/targetprune/**'
               - 'scripts/check/checks/cache.go'
               - 'scripts/check/checks/common.go'
               - 'scripts/check/checks/procgroup_*.go'
@@ -844,6 +884,7 @@ jobs:
               - 'scripts/check/stacklease/**'
               - 'scripts/check/filelock/**'
               - 'scripts/check/cpubudget/**'
+              - 'scripts/check/targetprune/**'
               - 'scripts/check/checks/cache.go'
               - 'scripts/check/checks/common.go'
               - 'scripts/check/checks/procgroup_*.go'
