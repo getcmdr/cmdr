@@ -216,7 +216,9 @@ download, and the user-initiated feedback and beta signup.
   burst of writes is one read. If the watch stops, it logs, and egress reads and the next launch still apply a change.
 - **Every egress**: `for_egress().await`, coalesced to one read per second, behind a lock so racing callers make one
   trip.
-- A change is logged and goes through § What a change does, on the thread that noticed it.
+- A change is logged and goes through § What a change does, on the thread that read it. ❗ For an egress read
+  that's its blocking thread, not the caller after its `await`: a request dropped while it waits (a
+  stopped Ask Cmdr turn) would otherwise leave the new policy cached and its stops never run.
 
 ## What a change does
 

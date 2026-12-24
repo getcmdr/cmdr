@@ -51,15 +51,22 @@ pub async fn for_egress() -> Arc<ManagedPolicy> {
         return policy;
     }
     if !CACHE.is_fresh(EGRESS_MAX_AGE) {
-        match tauri::async_runtime::spawn_blocking(|| CACHE.refresh_if_older_than(EGRESS_MAX_AGE)).await {
-            Ok(Some(change)) => effects::apply_change(change),
-            Ok(None) => {}
-            Err(e) => {
-                log::warn!(target: "managed_policy", "The egress policy read panicked ({e}); using the cached policy")
-            }
-        }
+        reread_for_egress(|| CACHE.refresh_if_older_than(EGRESS_MAX_AGE)).await;
     }
     current()
+}
+
+/// Re-reads on a blocking thread, and runs a change's effects there too. ❗ Not after the `await`:
+/// a caller dropped while it waits would leave the new policy in the cache with its stops never run.
+async fn reread_for_egress(reread: impl FnOnce() -> Option<PolicyChange> + Send + 'static) {
+    let applied = tauri::async_runtime::spawn_blocking(move || {
+        if let Some(change) = reread() {
+            effects::apply_change(change);
+        }
+    });
+    if let Err(e) = applied.await {
+        log::warn!(target: "managed_policy", "The egress policy read panicked ({e}); using the cached policy");
+    }
 }
 
 #[cfg(test)]
@@ -210,6 +217,7 @@ mod tests {
     use crate::managed_policy::keys::{DISABLE_UPDATES, DISABLE_USAGE_STATS};
     use crate::managed_policy::source::FakeSource;
     use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::mpsc;
 
     fn updates_off() -> Parsed {
         keys::parse(&FakeSource::with(&[(DISABLE_UPDATES, plist::Value::Boolean(true))]))
@@ -219,6 +227,32 @@ mod tests {
     fn the_first_read_returns_the_real_policy_not_the_default() {
         let cache = PolicyCache::new(updates_off);
         assert_eq!(cache.current().updates(), UpdatePolicy::Disabled);
+    }
+
+    /// The request that noticed a change can be dropped while it waits for the read (a stopped Ask
+    /// Cmdr turn). The change's effects still run.
+    #[tokio::test]
+    async fn a_change_applies_though_the_request_that_noticed_it_was_dropped() {
+        let (applied, heard) = mpsc::channel();
+        effects::connect_for_test(move |_| applied.send(()).expect("the test listens"));
+        let (finish_read, read_waits) = mpsc::channel();
+        let mut request = Box::pin(reread_for_egress(move || {
+            read_waits.recv().expect("the test lets it finish");
+            Some(PolicyChange {
+                old: Arc::new(ManagedPolicy::default()),
+                new: Arc::new(updates_off().policy),
+            })
+        }));
+        tokio::select! {
+            biased;
+            () = &mut request => panic!("the read is still waiting"),
+            () = std::future::ready(()) => {}
+        }
+
+        drop(request);
+        finish_read.send(()).expect("the read is still waiting");
+
+        heard.recv_timeout(Duration::from_secs(5)).expect("the effects ran");
     }
 
     static READS: AtomicUsize = AtomicUsize::new(0);
