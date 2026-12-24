@@ -12,14 +12,14 @@ use cmdr_fs::rt::Runtime;
 use jiff::tz::TimeZone;
 
 use super::super::error::ArchiveError;
-use super::super::format::{ArchiveFormat, RAR3_MAX_BUFFERED_INPUT};
+use super::super::format::ArchiveFormat;
 use super::super::index::ArchiveIndex;
 use super::super::reader::CHUNK_SIZE;
 use super::super::source::{ArchiveByteSource, BytesSource};
 use super::decode::{Unpacker, codec_for_run};
-use super::entry::Entry;
+use super::entry::{Entry, Kind};
 use super::golden::{fixture_bytes, sha256_hex};
-use super::test_builder::{Builder, Builder4, File, File4};
+use super::test_builder::{Builder, File};
 
 /// `story.txt` in `cmdr5_compressed.rar`, `cmdr4_normal.rar`, and `cmdr4_ppmd.rar`.
 const STORY_SHA256: &str = "088d90fac452d523cfde86db9188c20dcd6b7a8a48f8156c2aac855570003b08";
@@ -78,7 +78,7 @@ fn rar5_is_fed_a_block_at_a_time() {
     let first_block = 2 + size_len + body;
     assert!(first_block + FEED < packed.len(), "the fixture holds two blocks");
 
-    let codec = codec_for_run(&[(big.method, big.packed_size)], BIG_NOTES_SIZE)
+    let codec = codec_for_run(&[big.method], BIG_NOTES_SIZE)
         .expect("a codec")
         .expect("compressed");
     let taken = Cell::new(0);
@@ -117,7 +117,7 @@ fn unpack_unsized(ceiling: u64) -> Result<Vec<u8>, ArchiveError> {
     let bytes = fixture_bytes("cmdr5_two_blocks.rar");
     let big = entry(&bytes, "big_notes.txt");
     let packed = &bytes[packed_range(&big)];
-    let codec = codec_for_run(&[(big.method, big.packed_size)], u64::MAX)?.expect("compressed");
+    let codec = codec_for_run(&[big.method], u64::MAX)?.expect("compressed");
     let taken = Cell::new(0);
     let mut read = |_member: usize, buf: &mut [u8]| {
         let at = taken.get();
@@ -161,6 +161,50 @@ fn the_unknown_size_ceiling_is_a_ratio_with_a_floor() {
     assert_eq!(rar_unknown_size_limit(1 << 20), 4 << 30);
     assert_eq!(rar_unknown_size_limit(10 << 20), 20 << 30);
     assert_eq!(rar_unknown_size_limit(u64::MAX), u64::MAX);
+}
+
+/// rar3 decodes its input as it arrives, so where a feed ends changes nothing: LZ,
+/// PPMd, a filter, and solid members, whose end marker is read from the last feed.
+#[test]
+fn rar3_unpacks_the_same_from_feeds_of_any_size() {
+    for fixture in ["cmdr4_normal.rar", "cmdr4_ppmd.rar", "cmdr4_x86.rar", "cmdr4_solid.rar"] {
+        let bytes = fixture_bytes(fixture);
+        let (_, parsed) = super::parse_in(&BytesSource::new(bytes.clone()), "", &TimeZone::UTC, None).expect("parse");
+        let files: Vec<&Entry> = parsed.entries().iter().filter(|e| e.kind == Kind::File).collect();
+        for feed in [1, 7, 4096] {
+            for run in files.chunk_by(|a, b| a.group_start == b.group_start) {
+                let methods: Vec<_> = run.iter().map(|entry| entry.method).collect();
+                let sizes: Vec<u64> = run.iter().map(|entry| entry.size.expect("a size")).collect();
+                let Some(codec) = codec_for_run(&methods, sizes.iter().sum()).expect("a codec") else {
+                    continue;
+                };
+                let mut packed: Vec<&[u8]> = run.iter().map(|entry| &bytes[packed_range(entry)]).collect();
+                let mut read = |member: usize, buf: &mut [u8]| {
+                    let (now, later) = packed[member].split_at(packed[member].len().min(buf.len()));
+                    buf[..now.len()].copy_from_slice(now);
+                    packed[member] = later;
+                    Ok(now.len())
+                };
+                let mut unpacker = Unpacker::new(codec, sizes, &vec![false; run.len()], &mut read)
+                    .expect("a decoder")
+                    .with_feed_size(feed);
+                for entry in run {
+                    let mut out = Vec::new();
+                    let mut emit = |chunk: Vec<u8>| {
+                        out.extend_from_slice(&chunk);
+                        Ok(true)
+                    };
+                    assert!(unpacker.next_member(&mut emit).expect("unpack"));
+                    assert_eq!(
+                        Some(crc32fast::hash(&out)),
+                        entry.checksums.crc32,
+                        "{fixture} {}, feeds of {feed}",
+                        entry.name
+                    );
+                }
+            }
+        }
+    }
 }
 
 /// A RAR 4 decoder needs a size (only RAR 5 writes entries without one).
@@ -240,20 +284,6 @@ async fn an_over_cap_dictionary_refuses_before_allocating() {
     file.compression = (3 << 7) | (14 << 10);
     file.unpacked = Some(3 << 30);
     let bytes = Builder::new().file(&file).end().build();
-    let source: Arc<dyn ArchiveByteSource> = Arc::new(BytesSource::new(bytes));
-    let index = index_over(&source);
-    let opened = index.open_read("huge.bin", source, None, &Runtime::current());
-    assert!(matches!(opened, Err(ArchiveError::TooLarge(_))), "{:?}", opened.err());
-}
-
-/// A RAR 4 compressed member over what compcol's `rar3` would hold in memory
-/// refuses `TooLarge` at open, judged by its header before a byte is read.
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn an_over_cap_rar4_member_refuses_before_reading() {
-    let mut file = File4::stored("huge.bin", b"x");
-    file.method = 0x33;
-    file.pack_size = Some(u32::try_from(RAR3_MAX_BUFFERED_INPUT + 1).expect("fits a u32"));
-    let bytes = Builder4::new().file(&file).build();
     let source: Arc<dyn ArchiveByteSource> = Arc::new(BytesSource::new(bytes));
     let index = index_over(&source);
     let opened = index.open_read("huge.bin", source, None, &Runtime::current());

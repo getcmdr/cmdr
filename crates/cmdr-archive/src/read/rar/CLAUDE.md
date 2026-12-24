@@ -11,8 +11,8 @@ Stored and compressed entries, solid groups, encryption, and multi-volume sets a
   across parts, decrypted. `decode.rs`: the ONLY `compcol` importer. `crypto.rs`: KDFs, AES, tweaked checksums
   (`fuzz_kdf.rs`: the fuzz-only memo and lower cost cap). `checksum.rs`: CRC32, BLAKE2sp.
 - Tests: `golden_test.rs` (every fixture against its golden), `hostile*_test.rs`, `decode_test.rs`, `solid_test.rs`,
-  `encrypted_test.rs`, `volumes_test.rs`; the oracle in `oracle_test.rs` + `oracle_test_support.rs` +
-  `fixture_patches.rs`.
+  `encrypted_test.rs`, `volumes_test.rs`, `rar4_big_member_test.rs` (members made at run time by `rar3_streams.rs`); the
+  oracle in `oracle_test.rs` + `oracle_test_support.rs` + `fixture_patches.rs`.
 
 ## Must-knows
 
@@ -26,7 +26,8 @@ Stored and compressed entries, solid groups, encryption, and multi-volume sets a
   KDF over its cap refuse first. A decode or checksum failure blames the password unless a check value proved it. ❌
   Never log a password, salt, or key.
 - **compcol stays behind `decode.rs`**: no compcol type leaves it, every current `compcol::Error` variant is named, and
-  whatever a header sizes is capped `TooLarge` before the decoder exists. Re-read compcol's `Error` on every bump.
+  whatever a header or the data sizes is capped `TooLarge` before it's allocated. Re-read compcol's `Error` on every
+  bump.
 - **Reads refuse up front** (`read::plan`): a one-pass extract plans every wanted member first, matches by the tree's
   kept entry index, and ❌ never skips one.
 - **A hard link resolves at parse to an EARLIER regular file**, else `Corrupt`; links never chain.

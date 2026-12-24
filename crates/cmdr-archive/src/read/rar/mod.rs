@@ -58,6 +58,10 @@ mod oracle_test;
 #[cfg(test)]
 mod oracle_test_support;
 #[cfg(test)]
+mod rar3_streams;
+#[cfg(test)]
+mod rar4_big_member_test;
+#[cfg(test)]
 mod solid_test;
 // Also under `testing`, for the host's tests (`test_fixtures::build_stored_rar`),
 // which use only its stored-file writer.

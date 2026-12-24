@@ -89,10 +89,11 @@ lzma-rust2 = "0.26.0"
 # `lzx` and `quantum` a cabinet's LZX (window ≤ 2 MiB) and Quantum (≤ 2 MiB).
 # `rar2`, `rar3`, and `rar5` are RAR's decompressors (RAR 5, RAR 2.9–4.x with PPMd,
 # RAR 2.x). Young and breaking in minors, so RAR's use stays behind one seam
-# (`src/read/rar/decode.rs`).
+# (`src/read/rar/decode.rs`). 0.8.1 is the first whose `rar3` streams its input and
+# takes a PPMd memory limit.
 lz4rip = "0.12.22"
 brotli-decompressor = "6.4.0"
-compcol = { version = "0.8.0", default-features = false, features = [
+compcol = { version = "0.8.1", default-features = false, features = [
   "std",
   "lzw",
   "lha",
@@ -186,7 +187,11 @@ zstd = "0.14"
 zip = { version = "9.10.0", default-features = false, features = ["zstd"] }
 # The brotli ENCODER for in-memory `.tar.br` fixtures; `lzw` is the `.Z` one the
 # lib already links. Test builds only.
-compcol = { version = "0.8.0", default-features = false, features = ["std", "lzw", "lha", "lzx", "quantum", "brotli"] }
+compcol = { version = "0.8.1", default-features = false, features = ["std", "lzw", "lha", "lzx", "quantum", "brotli"] }
+# The PPMd ENCODER for RAR 4 members made at run time (`src/read/rar/rar3_streams.rs`):
+# its `Ppmd7a` flavor is the range coder RAR 4 uses. Already in the graph through
+# `sevenz-rust2`; the decoder a read uses is `compcol`'s.
+ppmd-rust = "1.6.0"
 # `CancellationToken`, for the cancelable-listing test. Same version and feature
 # shape as `cmdr-fs`'s, so no second copy enters the graph.
 tokio-util = { version = "0.7.18", default-features = false }
