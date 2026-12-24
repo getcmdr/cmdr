@@ -54,6 +54,7 @@
 
 use cmdr_fs::firmlinks;
 use cmdr_fs::log_private::LogPrivate;
+use cmdr_fs::volume::VolumeId;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use super::enrichment::get_read_pool_for;
@@ -248,7 +249,7 @@ impl DirCoverage {
 /// Paths come back firmlink-normalized (`/tmp` reads as `/private/tmp`), because
 /// that's the space the index stores and the walk has to work in.
 pub(crate) fn coverage_on_volume(
-    volume_id: &str,
+    volume_id: &VolumeId,
     scope_path: &str,
     dimension: CoverageDimension,
 ) -> Result<CoverageMap, String> {
@@ -280,7 +281,7 @@ pub(crate) fn coverage_on_volume(
 /// Which state of a volume's index is current right now, so a caller can take one
 /// alongside the snapshot it's loading and compare it against a coverage answer's.
 /// [`CoverageToken::UNINDEXED`] when the volume has no index.
-pub(crate) fn coverage_token_on_volume(volume_id: &str) -> CoverageToken {
+pub(crate) fn coverage_token_on_volume(volume_id: &VolumeId) -> CoverageToken {
     let Some(pool) = get_read_pool_for(volume_id) else {
         return CoverageToken::UNINDEXED;
     };

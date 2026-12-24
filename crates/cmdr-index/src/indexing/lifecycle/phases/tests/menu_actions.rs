@@ -15,6 +15,8 @@
 //! one the badge invokes.
 
 use super::*;
+use cmdr_fs::testing::test_volume_id;
+use cmdr_fs::volume::VolumeId;
 
 use crate::indexing::lifecycle::phases::walk_gate;
 use crate::indexing::lifecycle::state;
@@ -26,7 +28,7 @@ use crate::indexing::watch::branches::COVERED_BRANCHES_KEY;
 #[test]
 fn stopping_a_half_covered_drive_leaves_it_resumable() {
     let drive = Drive::new(
-        "phased-menu-stop",
+        test_volume_id("phased-menu-stop"),
         |root| {
             std::fs::create_dir_all(root.join("covered/inner")).expect("dirs");
         },
@@ -37,7 +39,7 @@ fn stopping_a_half_covered_drive_leaves_it_resumable() {
 
     drive
         .index
-        .disable_volume(drive.volume_id)
+        .disable_volume(&drive.volume_id)
         .expect("the menu's Stop goes through");
 
     assert!(
@@ -68,7 +70,7 @@ fn stopping_a_half_covered_drive_leaves_it_resumable() {
 #[test]
 fn forgetting_a_half_covered_drive_takes_the_branch_set_with_the_database() {
     let drive = Drive::new(
-        "phased-menu-forget",
+        test_volume_id("phased-menu-forget"),
         |root| {
             std::fs::create_dir_all(root.join("covered/inner")).expect("dirs");
         },
@@ -80,7 +82,7 @@ fn forgetting_a_half_covered_drive_takes_the_branch_set_with_the_database() {
 
     drive
         .index
-        .forget_volume(drive.volume_id)
+        .forget_volume(&drive.volume_id)
         .expect("the menu's Forget goes through");
 
     assert!(
@@ -117,7 +119,7 @@ fn stopping_a_drive_ends_the_run_before_the_call_returns() {
     // Wide enough that the machine has phases queued behind the one it is on, so
     // "the queue is cleared" is a claim with something to clear.
     let drive = Drive::new(
-        "phased-menu-stop-queue",
+        test_volume_id("phased-menu-stop-queue"),
         |root| {
             for i in 0..40 {
                 std::fs::create_dir_all(root.join(format!("branch-{i}/inner/deeper"))).expect("dirs");
@@ -134,10 +136,10 @@ fn stopping_a_drive_ends_the_run_before_the_call_returns() {
 
     drive
         .index
-        .disable_volume(drive.volume_id)
+        .disable_volume(&drive.volume_id)
         .expect("the menu's Stop goes through");
 
-    let status = drive.index.status(drive.volume_id);
+    let status = drive.index.status(&drive.volume_id);
     assert!(
         !status.is_ok_and(|status| status.scanning),
         "❌ Stop returning while the volume still reports work leaves a badge spinning for a run that is over"
@@ -160,29 +162,29 @@ fn stopping_a_drive_ends_the_run_before_the_call_returns() {
 #[test]
 fn a_walk_the_machine_was_about_to_take_cant_bring_a_stopped_drive_back() {
     let drive = Drive::new(
-        "phased-menu-stop-late-walk",
+        test_volume_id("phased-menu-stop-late-walk"),
         |root| {
             std::fs::create_dir_all(root.join("branch/inner")).expect("dirs");
         },
         &[],
     );
-    let gate = walk_gate::arm(drive.volume_id);
+    let gate = walk_gate::arm(&drive.volume_id);
     drive.start();
     gate.wait_until_parked();
 
     drive
         .index
-        .disable_volume(drive.volume_id)
+        .disable_volume(&drive.volume_id)
         .expect("the menu's Stop goes through");
     gate.release();
     gate.wait_until_resolved();
 
     assert!(
-        !state::is_active(drive.volume_id),
+        !state::is_active(&drive.volume_id),
         "❌ the late walk stood a new index up for a drive the user just stopped"
     );
     assert!(
-        !drive.index.status(drive.volume_id).is_ok_and(|status| status.scanning),
+        !drive.index.status(&drive.volume_id).is_ok_and(|status| status.scanning),
         "and nothing reads as scanning once Stop has returned"
     );
     assert!(
@@ -198,23 +200,23 @@ fn a_walk_the_machine_was_about_to_take_cant_bring_a_stopped_drive_back() {
 #[test]
 fn a_walk_that_lands_in_the_stops_drain_cant_bring_the_drive_back_either() {
     let drive = Drive::new(
-        "phased-menu-stop-walk-in-drain",
+        test_volume_id("phased-menu-stop-walk-in-drain"),
         |root| {
             std::fs::create_dir_all(root.join("branch/inner")).expect("dirs");
         },
         &[],
     );
-    let gate = walk_gate::arm(drive.volume_id);
+    let gate = walk_gate::arm(&drive.volume_id);
     drive.start();
     gate.wait_until_parked();
 
-    state::while_stopping_for_test(drive.volume_id, || {
+    state::while_stopping_for_test(&drive.volume_id, || {
         gate.release();
         gate.wait_until_resolved();
     });
 
     assert!(
-        !state::is_active(drive.volume_id),
+        !state::is_active(&drive.volume_id),
         "❌ the walk's start rode the drain and brought the drive back"
     );
     assert!(
@@ -227,7 +229,7 @@ fn a_walk_that_lands_in_the_stops_drain_cant_bring_the_drive_back_either() {
 /// whether the start was still standing its manager up.
 struct NotesWhenTheBadgeTurnsBlue {
     recorder: std::sync::Arc<crate::indexing::events::RecordingSink>,
-    volume_id: &'static str,
+    volume_id: VolumeId,
     /// `Some(still initializing?)` once the first `Scanning` went out.
     first_blue: std::sync::Mutex<Option<bool>>,
 }
@@ -236,12 +238,12 @@ impl crate::indexing::events::EventSink for NotesWhenTheBadgeTurnsBlue {
     fn emit(&self, event: crate::indexing::events::IndexEvent) {
         use cmdr_fs::ignore_poison::IgnorePoison;
         if let crate::indexing::events::IndexEvent::FreshnessChanged { volume_id, freshness } = &event
-            && volume_id == self.volume_id
+            && *volume_id == self.volume_id
             && *freshness == crate::indexing::lifecycle::freshness::Freshness::Scanning
         {
             let mut first = self.first_blue.lock_ignore_poison();
             if first.is_none() {
-                *first = Some(state::is_initializing_for_test(self.volume_id));
+                *first = Some(state::is_initializing_for_test(&self.volume_id));
             }
         }
         self.recorder.emit(event);
@@ -256,10 +258,10 @@ impl crate::indexing::events::EventSink for NotesWhenTheBadgeTurnsBlue {
 fn turning_a_drive_on_announces_scanning_before_the_launch_work() {
     use cmdr_fs::ignore_poison::IgnorePoison;
     let recorder = std::sync::Arc::new(crate::indexing::events::RecordingSink::new());
-    let volume_id = "phased-menu-enable-blue-at-once";
+    let volume_id = test_volume_id("phased-menu-enable-blue-at-once");
     let sink = std::sync::Arc::new(NotesWhenTheBadgeTurnsBlue {
         recorder: std::sync::Arc::clone(&recorder),
-        volume_id,
+        volume_id: volume_id.clone(),
         first_blue: std::sync::Mutex::new(None),
     });
     let drive = Drive::assembled(

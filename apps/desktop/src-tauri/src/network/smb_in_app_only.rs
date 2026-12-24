@@ -256,7 +256,7 @@ pub(crate) async fn register_smb_volume_in_app_only(
                 LogPrivate::dir_path(&served_root),
             );
             crate::network::os_mount_notice::clear_os_mount_notice(server);
-            crate::index_host::index().resume_after_reconnect(volume_id.to_string());
+            crate::index_host::index().resume_after_reconnect(volume_id.clone());
             // The root the registry serves may be an incumbent's (an OS mount
             // that won the seat in the race): answer that one, so the pane
             // lands where listing actually happens.

@@ -6,6 +6,7 @@
 //! off the query on a blocking worker. They answer from `media.db`, so an offline volume
 //! (a NAS unplugged) still returns results.
 
+use cmdr_fs::volume::VolumeId;
 use tauri::AppHandle;
 
 use super::resolve_limit;
@@ -39,7 +40,7 @@ pub async fn media_index_search_ocr(
 
     // Do the DB work off the IPC thread.
     tauri::async_runtime::spawn_blocking(move || {
-        MediaIndex::open(&data_dir, &volume_id)
+        MediaIndex::open(&data_dir, &VolumeId::from_wire(volume_id))
             .search_ocr(&query, limit)
             .map_err(|e| e.to_string())
     })
@@ -62,7 +63,7 @@ pub async fn media_index_find_similar(
     let data_dir = crate::config::resolved_app_data_dir(&app)?;
     let k = resolve_limit(limit);
     tauri::async_runtime::spawn_blocking(move || {
-        MediaIndex::open(&data_dir, &volume_id)
+        MediaIndex::open(&data_dir, &VolumeId::from_wire(volume_id))
             .find_similar(&source_path, k)
             .map_err(|e| e.to_string())
     })
@@ -85,9 +86,11 @@ pub async fn media_index_dedup_clusters(
 ) -> Result<Vec<DedupCluster>, String> {
     let data_dir = crate::config::resolved_app_data_dir(&app)?;
     let threshold = threshold.unwrap_or(DEFAULT_DEDUP_THRESHOLD).clamp(-1.0, 1.0);
-    tauri::async_runtime::spawn_blocking(move || Ok(MediaIndex::open(&data_dir, &volume_id).dedup_clusters(threshold)))
-        .await
-        .map_err(|e| format!("dedup task panicked: {e}"))?
+    tauri::async_runtime::spawn_blocking(move || {
+        Ok(MediaIndex::open(&data_dir, &VolumeId::from_wire(volume_id)).dedup_clusters(threshold))
+    })
+    .await
+    .map_err(|e| format!("dedup task panicked: {e}"))?
 }
 
 /// The images on `volume_id` tagged `label` at or above `min_score` (default `0.0` =
@@ -104,7 +107,7 @@ pub async fn media_index_search_tag(
     let data_dir = crate::config::resolved_app_data_dir(&app)?;
     let min_score = min_score.unwrap_or(0.0);
     tauri::async_runtime::spawn_blocking(move || {
-        MediaIndex::open(&data_dir, &volume_id)
+        MediaIndex::open(&data_dir, &VolumeId::from_wire(volume_id))
             .images_with_tag(&label, min_score)
             .map_err(|e| e.to_string())
     })
@@ -140,7 +143,7 @@ pub async fn media_index_search_semantic(
         let Ok(query_vec) = clip::encode_text_query(&query) else {
             return Ok(Vec::new());
         };
-        Ok(MediaIndex::open(&data_dir, &volume_id).search_semantic(&query_vec, limit))
+        Ok(MediaIndex::open(&data_dir, &VolumeId::from_wire(volume_id)).search_semantic(&query_vec, limit))
     })
     .await
     .map_err(|e| format!("semantic search task panicked: {e}"))?

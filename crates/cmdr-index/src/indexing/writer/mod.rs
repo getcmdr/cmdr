@@ -12,6 +12,7 @@ use std::sync::mpsc;
 use std::thread;
 use std::time::{Duration, Instant};
 
+use cmdr_fs::volume::VolumeId;
 use tokio::sync::oneshot;
 
 use crate::indexing::IndexFailureSignal;
@@ -636,7 +637,7 @@ pub struct IndexWriter {
     /// waited long enough to say what it's stuck behind (`flush_wait.rs`).
     busy_on: Arc<BusyOn>,
     /// The volume this writer belongs to, for that same line.
-    volume_id: Arc<str>,
+    volume_id: Arc<VolumeId>,
 }
 
 impl IndexWriter {
@@ -658,7 +659,7 @@ impl IndexWriter {
     /// volume and whether it feeds search, through `spawn_for`.
     #[cfg(any(test, feature = "testing"))]
     pub fn spawn(db_path: &Path, events: Arc<dyn EventSink>) -> Result<Self, IndexStoreError> {
-        Self::spawn_for(db_path, events, true, crate::ROOT_VOLUME_ID.to_string())
+        Self::spawn_for(db_path, events, true, cmdr_fs::volume::root_volume_id())
     }
 
     /// Spawn a writer, explicitly choosing whether it feeds the search index.
@@ -670,7 +671,7 @@ impl IndexWriter {
         db_path: &Path,
         events: Arc<dyn EventSink>,
         feeds_search: bool,
-        volume_id: String,
+        volume_id: VolumeId,
     ) -> Result<Self, IndexStoreError> {
         let mut conn = IndexStore::open_write_connection(db_path)?;
         // SQLite busy retry accounting. The handler only tallies the attempt; the ONE
@@ -713,7 +714,7 @@ impl IndexWriter {
         let failure_signal_clone = Arc::clone(&failure_signal);
         let busy_on = Arc::new(BusyOn::default());
         let busy_on_clone = Arc::clone(&busy_on);
-        let volume_id_shared: Arc<str> = Arc::from(volume_id.as_str());
+        let volume_id_shared = Arc::new(volume_id.clone());
 
         let handle = thread::Builder::new()
             .name("index-writer".into())
@@ -1241,7 +1242,7 @@ fn writer_loop(
     conn: rusqlite::Connection,
     receiver: mpsc::Receiver<WriteMessage>,
     events: Arc<dyn EventSink>,
-    volume_id: String,
+    volume_id: VolumeId,
     expected_total_entries: Arc<AtomicU64>,
     last_full_aggregate_ms: Arc<AtomicU64>,
     next_id: Arc<AtomicI64>,
@@ -1559,7 +1560,7 @@ struct Between<'a> {
     signal: &'a IndexFailureSignal,
     events: &'a dyn EventSink,
     busy_on: &'a BusyOn,
-    volume_id: &'a str,
+    volume_id: &'a VolumeId,
     queue_depth: &'a AtomicUsize,
 }
 
@@ -1609,7 +1610,7 @@ fn process_message(
     msg: WriteMessage,
     accumulator: &mut AccumulatorMaps,
     events: &dyn EventSink,
-    volume_id: &str,
+    volume_id: &VolumeId,
     expected_total_entries: &AtomicU64,
     last_full_aggregate_ms: &AtomicU64,
     next_id: &AtomicI64,

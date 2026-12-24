@@ -19,6 +19,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
+use cmdr_fs::volume::VolumeId;
 use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
 
@@ -45,7 +46,7 @@ pub(crate) struct ScanProgressReporter {
     /// directory refresh the writer fires).
     events: Arc<dyn EventSink>,
     /// The scanned volume's id: rides every event payload and filters hot paths.
-    volume_id: String,
+    volume_id: VolumeId,
     /// Which source mid-scan partial aggregation computes from, chosen by the
     /// caller per scan kind: `Maps` for a fresh scan (accumulator maps populated
     /// by `InsertEntriesV2`), `Sql` for a reconcile rescan (maps empty, recompute
@@ -77,7 +78,7 @@ impl ScanProgressReporter {
         progress: Arc<ScanProgress>,
         writer: IndexWriter,
         events: Arc<dyn EventSink>,
-        volume_id: String,
+        volume_id: VolumeId,
         partial_agg_source: AggSource,
     ) -> Self {
         Self {

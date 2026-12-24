@@ -18,6 +18,7 @@ use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Mutex, mpsc};
 use std::time::{Duration, Instant};
 
+use cmdr_fs::volume::VolumeId;
 use tokio::sync::oneshot;
 
 use cmdr_fs::ignore_poison::IgnorePoison;
@@ -95,7 +96,7 @@ impl FlushTicket {
 /// logger so the wording and the level are testable.
 struct WaitTracker<'a> {
     busy_on: &'a BusyOn,
-    volume_id: &'a str,
+    volume_id: &'a VolumeId,
     ticket: FlushTicket,
     interval: Duration,
     started: Instant,
@@ -103,7 +104,7 @@ struct WaitTracker<'a> {
 }
 
 impl<'a> WaitTracker<'a> {
-    fn new(busy_on: &'a BusyOn, volume_id: &'a str, ticket: FlushTicket, interval: Duration) -> Self {
+    fn new(busy_on: &'a BusyOn, volume_id: &'a VolumeId, ticket: FlushTicket, interval: Duration) -> Self {
         WaitTracker {
             busy_on,
             volume_id,
@@ -135,7 +136,7 @@ impl<'a> WaitTracker<'a> {
 pub(super) async fn wait_async(
     mut reply: oneshot::Receiver<()>,
     busy_on: &BusyOn,
-    volume_id: &str,
+    volume_id: &VolumeId,
     ticket: FlushTicket,
 ) -> Result<(), IndexStoreError> {
     let mut tracker = WaitTracker::new(busy_on, volume_id, ticket, STALL_REPORT_INTERVAL);
@@ -152,7 +153,7 @@ pub(super) fn wait_blocking(
     reply: &mpsc::Receiver<()>,
     interval: Duration,
     busy_on: &BusyOn,
-    volume_id: &str,
+    volume_id: &VolumeId,
     ticket: FlushTicket,
 ) -> Result<(), IndexStoreError> {
     let mut tracker = WaitTracker::new(busy_on, volume_id, ticket, interval);
@@ -226,7 +227,7 @@ struct WaitState {
 /// The "still waiting" line and whether it's a warning: `(warn, line)`. A wedge
 /// warns (one message held the writer a whole interval, or the queue didn't move);
 /// a queue that keeps draining is information.
-fn wait_report(volume_id: &str, waited: Duration, interval: Duration, state: WaitState) -> (bool, String) {
+fn wait_report(volume_id: &VolumeId, waited: Duration, interval: Duration, state: WaitState) -> (bool, String) {
     let stuck_on_one = state.busy_on.is_some_and(|(_, on_it)| on_it >= interval);
     let warn = stuck_on_one || !state.progressed;
     let head = format!(
@@ -259,6 +260,7 @@ fn wait_report(volume_id: &str, waited: Duration, interval: Duration, state: Wai
 #[cfg(test)]
 mod tests {
     use super::*;
+    use cmdr_fs::testing::test_volume_id;
 
     #[test]
     fn the_snapshot_names_the_message_until_it_ends() {
@@ -332,7 +334,7 @@ mod tests {
     #[test]
     fn one_message_holding_the_writer_is_a_warning() {
         let (warn, line) = wait_report(
-            "root",
+            &test_volume_id("root"),
             Duration::from_secs(60),
             STALL_REPORT_INTERVAL,
             state(0, Some(("DeleteSubtreeById", Duration::from_secs(61))), true),
@@ -351,7 +353,7 @@ mod tests {
     #[test]
     fn a_long_queue_that_keeps_draining_is_information_with_a_count() {
         let (warn, line) = wait_report(
-            "root",
+            &test_volume_id("root"),
             Duration::from_secs(120),
             STALL_REPORT_INTERVAL,
             state(3_111, Some(("InsertSubtreeEntries", Duration::from_millis(120))), true),
@@ -369,7 +371,7 @@ mod tests {
     #[test]
     fn a_queue_that_stopped_moving_is_a_warning() {
         let (warn, line) = wait_report(
-            "root",
+            &test_volume_id("root"),
             Duration::from_secs(30),
             STALL_REPORT_INTERVAL,
             state(1, None, false),

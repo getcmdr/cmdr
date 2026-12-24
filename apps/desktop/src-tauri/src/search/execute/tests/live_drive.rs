@@ -11,6 +11,7 @@
 //! its frontier claim) open long enough for a second search to meet it.
 
 use cmdr_fs::app_path::AppPath;
+use cmdr_fs::testing::test_volume_id;
 use std::future::Future;
 use std::path::Path;
 use std::sync::Arc;
@@ -290,7 +291,7 @@ pub(super) fn settled(ending: &AnswerEnding) -> &SearchRunCoverage {
 pub(super) fn cover_to_completion(index: &Index, root: &str) {
     let walk = index
         .cover(
-            VOLUME_ID,
+            &test_volume_id(VOLUME_ID),
             vec![root.to_string()],
             CoverageDimension::Listing,
             tokio_util::sync::CancellationToken::new(),
@@ -305,7 +306,9 @@ pub(super) fn cover_to_completion(index: &Index, root: &str) {
 pub(super) fn drive_with_a_covered(data: &Path) -> (Index, impl Sized, String) {
     let root = format!("{MOUNT_PREFIX}/{VOLUME_ID}");
     let provider = FakeVolumeProvider::shared();
-    provider.register(VOLUME_ID, drive(&root)).mark_network(&root);
+    provider
+        .register(&test_volume_id(VOLUME_ID), drive(&root))
+        .mark_network(&root);
     let (index, installed) = Index::builder()
         .data_dir(data)
         .volumes(Arc::clone(&provider) as Arc<_>)

@@ -30,6 +30,7 @@ use std::time::Duration;
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::sqlite_util;
+use cmdr_fs::volume::VolumeId;
 
 /// One of the per-volume stores.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -131,7 +132,7 @@ impl StoreDirs {
     }
 
     /// `store`'s database for `volume_id`.
-    pub(crate) fn db_path(&self, store: VolumeStore, volume_id: &str) -> PathBuf {
+    pub(crate) fn db_path(&self, store: VolumeStore, volume_id: &VolumeId) -> PathBuf {
         store.db_path(self.of(store), volume_id)
     }
 
@@ -171,7 +172,7 @@ impl VolumeStore {
 
     /// The store's database for `volume_id` in `dir`, which is this store's own
     /// folder ([`StoreDirs::of`]).
-    pub(crate) fn db_path(self, dir: &Path, volume_id: &str) -> PathBuf {
+    pub(crate) fn db_path(self, dir: &Path, volume_id: &VolumeId) -> PathBuf {
         dir.join(format!("{}{volume_id}.db", self.prefix()))
     }
 
@@ -179,18 +180,22 @@ impl VolumeStore {
     /// isn't this store's database (a sidecar, another store's file, an unrelated
     /// one). A volume id may itself contain `-` and `.`, so this strips the fixed
     /// prefix and suffix and never splits.
-    pub(crate) fn volume_id_of(self, file_name: &str) -> Option<&str> {
-        file_name.strip_prefix(self.prefix())?.strip_suffix(".db")
+    ///
+    /// Adopts what [`db_path`](Self::db_path) wrote into the name, so this is where every
+    /// id read back from a store's folder becomes a [`VolumeId`].
+    pub(crate) fn volume_id_of(self, file_name: &str) -> Option<VolumeId> {
+        let id = file_name.strip_prefix(self.prefix())?.strip_suffix(".db")?;
+        Some(VolumeId::from_wire(id))
     }
 
     /// Every volume with any of this store's SQLite files in `dir`: its database,
     /// or a sidecar whose database is gone. Each id once; an unreadable `dir`
     /// answers none.
-    pub(crate) fn volume_ids_in(self, dir: &Path) -> Vec<String> {
+    pub(crate) fn volume_ids_in(self, dir: &Path) -> Vec<VolumeId> {
         let Ok(read_dir) = cmdr_fs::dir_read::read_dir(dir) else {
             return Vec::new();
         };
-        let mut volume_ids: Vec<String> = Vec::new();
+        let mut volume_ids: Vec<VolumeId> = Vec::new();
         for entry in read_dir.flatten() {
             let file_name = entry.file_name();
             let Some(file_name) = file_name.to_str() else {
@@ -201,9 +206,9 @@ impl VolumeStore {
                 .or_else(|| file_name.strip_suffix("-shm"))
                 .unwrap_or(file_name);
             if let Some(volume_id) = self.volume_id_of(db_name)
-                && !volume_ids.iter().any(|seen| seen == volume_id)
+                && !volume_ids.contains(&volume_id)
             {
-                volume_ids.push(volume_id.to_string());
+                volume_ids.push(volume_id);
             }
         }
         volume_ids
@@ -294,7 +299,7 @@ impl Removal {
 
 /// A subsystem's way of letting go of a store it holds open for a volume, given
 /// the data dir and the volume id.
-type Release = Box<dyn Fn(&Path, &str) + Send + Sync>;
+type Release = Box<dyn Fn(&Path, &VolumeId) + Send + Sync>;
 
 /// Who holds a store's files open outside the lifecycle registry. Process-global
 /// and append-only, like the subsystem stop hooks: a holder registers once at
@@ -318,7 +323,7 @@ pub(crate) fn register_holder(store: VolumeStore, release: Release) {
     HOLDERS.lock_ignore_poison().push((store, release));
 }
 
-fn release_holders(store: VolumeStore, data_dir: &Path, volume_id: &str) {
+fn release_holders(store: VolumeStore, data_dir: &Path, volume_id: &VolumeId) {
     for (held, release) in HOLDERS.lock_ignore_poison().iter() {
         if *held == store {
             release(data_dir, volume_id);
@@ -387,7 +392,7 @@ pub(crate) fn wait_for_store_work() {
 ///
 /// ⚠️ The caller has already made sure nothing reads or writes the INDEX database:
 /// its holders are the lifecycle's, not this module's.
-pub(crate) fn remove(dirs: &StoreDirs, volume_id: &str, why: Removal) -> Result<(), String> {
+pub(crate) fn remove(dirs: &StoreDirs, volume_id: &VolumeId, why: Removal) -> Result<(), String> {
     wait_for_store_work();
     let mut first_refusal = None;
     for store in why.stores() {
@@ -427,7 +432,7 @@ pub(crate) fn remove_every_media_store(dirs: &StoreDirs) -> Result<(), String> {
 /// Delete one store's files for `volume_id`: ask its holders to let go, then the
 /// database (through [`sqlite_util::delete_database`]), then what it derives. A file
 /// that isn't there is fine; a refusal lands in `first_refusal` unless one already did.
-fn delete_store(dirs: &StoreDirs, store: VolumeStore, volume_id: &str, first_refusal: &mut Option<String>) {
+fn delete_store(dirs: &StoreDirs, store: VolumeStore, volume_id: &VolumeId, first_refusal: &mut Option<String>) {
     let db_path = dirs.db_path(store, volume_id);
     release_holders(store, &dirs.data, volume_id);
     if let Err(e) = sqlite_util::delete_database(&db_path) {
@@ -463,7 +468,7 @@ pub(crate) fn holds_visit_rows(db_path: &Path) -> bool {
 /// A stopped share's connections would otherwise sit in each blocking thread's
 /// cache until something else pushed them out. The files stay, so a later read
 /// (an offline importance lookup, a restart of the volume) reopens.
-pub(crate) fn retire_read_connections(dirs: &StoreDirs, volume_id: &str) {
+pub(crate) fn retire_read_connections(dirs: &StoreDirs, volume_id: &VolumeId) {
     for store in VolumeStore::ALL {
         sqlite_util::retire_read_connections(&dirs.db_path(store, volume_id));
     }
@@ -476,8 +481,8 @@ pub(crate) fn retire_read_connections(dirs: &StoreDirs, volume_id: &str) {
 /// store's database can outlive the index beside it (a share forgotten before the
 /// stores were removed together), and a sweep that only looked for indexes would
 /// never find it.
-pub(crate) fn volume_ids_on_disk(dirs: &StoreDirs, why: Removal) -> Vec<String> {
-    let mut volume_ids: Vec<String> = Vec::new();
+pub(crate) fn volume_ids_on_disk(dirs: &StoreDirs, why: Removal) -> Vec<VolumeId> {
+    let mut volume_ids: Vec<VolumeId> = Vec::new();
     for dir in dirs.distinct() {
         let read_dir = match cmdr_fs::dir_read::read_dir(dir) {
             Ok(read_dir) => read_dir,
@@ -501,8 +506,8 @@ pub(crate) fn volume_ids_on_disk(dirs: &StoreDirs, why: Removal) -> Vec<String> 
             else {
                 continue;
             };
-            if !volume_ids.iter().any(|seen| seen == volume_id) {
-                volume_ids.push(volume_id.to_string());
+            if !volume_ids.contains(&volume_id) {
+                volume_ids.push(volume_id);
             }
         }
     }
@@ -511,7 +516,7 @@ pub(crate) fn volume_ids_on_disk(dirs: &StoreDirs, why: Removal) -> Vec<String> 
 
 /// How many bytes [`remove`] would give back for `volume_id` under `why`. A file
 /// that can't be read counts as zero.
-pub(crate) fn bytes_on_disk(dirs: &StoreDirs, volume_id: &str, why: Removal) -> u64 {
+pub(crate) fn bytes_on_disk(dirs: &StoreDirs, volume_id: &VolumeId, why: Removal) -> u64 {
     why.stores()
         .flat_map(|store| store.files(&dirs.db_path(store, volume_id)))
         .map(|file| std::fs::metadata(file).map(|m| m.len()).unwrap_or(0))

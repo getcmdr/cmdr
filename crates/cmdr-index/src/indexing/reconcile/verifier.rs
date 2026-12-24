@@ -11,6 +11,7 @@ use std::time::Instant;
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::log_error::LogError;
 use cmdr_fs::log_private::LogPrivate;
+use cmdr_fs::volume::VolumeId;
 
 use super::reconciler;
 use crate::indexing::IndexPathSpace;
@@ -96,7 +97,7 @@ fn diff_sample(sign: char, name: &str, is_dir: bool) -> String {
 /// volume stays held until the verification's last read returns. A request this
 /// declines drops it at once.
 pub(crate) fn maybe_verify(
-    volume_id: String,
+    volume_id: VolumeId,
     dir_path: String,
     space: IndexPathSpace,
     writer: IndexWriter,
@@ -215,7 +216,7 @@ struct DiskEntry {
 /// returned set — and crosses into index-relative space at exactly one point, the
 /// `resolve_abs` below (`../paths/CLAUDE.md` § three path spaces).
 async fn verify_and_correct(
-    volume_id: &str,
+    volume_id: &VolumeId,
     dir_path: &str,
     space: &IndexPathSpace,
     writer: &IndexWriter,

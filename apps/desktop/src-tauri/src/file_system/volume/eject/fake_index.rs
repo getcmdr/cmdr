@@ -5,6 +5,8 @@
 use std::collections::HashSet;
 use std::sync::{Arc, Mutex};
 
+use cmdr_fs::testing::test_volume_id;
+use cmdr_fs::volume::VolumeId;
 use cmdr_index::{IndexVolumeKind, RemovableStop};
 
 use crate::file_system::volume::drive_release::{IndexDoor, Ticket};
@@ -15,7 +17,7 @@ use crate::ignore_poison::IgnorePoison;
 #[derive(Default)]
 pub(in crate::file_system::volume::eject) struct FakeIndex {
     indexing: Mutex<HashSet<String>>,
-    intent: Mutex<HashSet<String>>,
+    intent: Mutex<HashSet<VolumeId>>,
     started: Mutex<Vec<String>>,
 }
 
@@ -23,7 +25,7 @@ impl FakeIndex {
     /// The volume is indexing, and its intent says it should be.
     pub(in crate::file_system::volume::eject) fn indexes(&self, volume_id: &str) {
         self.indexing.lock_ignore_poison().insert(volume_id.to_string());
-        self.intent.lock_ignore_poison().insert(volume_id.to_string());
+        self.intent.lock_ignore_poison().insert(test_volume_id(volume_id));
     }
 
     /// Every volume a resume started again, sorted.
@@ -56,7 +58,7 @@ impl IndexDoor for FakeIndex {
             .then_some(IndexVolumeKind::LocalExternal)
     }
 
-    fn drives_to_resume(&self) -> Vec<String> {
+    fn drives_to_resume(&self) -> Vec<VolumeId> {
         self.intent.lock_ignore_poison().iter().cloned().collect()
     }
 

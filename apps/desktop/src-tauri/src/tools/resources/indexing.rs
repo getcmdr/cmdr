@@ -17,6 +17,7 @@
 //! reads.
 
 use cmdr_fs::pluralize::grouped;
+use cmdr_fs::volume::VolumeId;
 
 use crate::events::index_mapping::StepsAheadMs;
 use crate::index_host::index;
@@ -447,7 +448,7 @@ fn kind_token(kind: cmdr_index::IndexVolumeKind) -> &'static str {
 /// the deep-view detail. Freshness / scan facts come from
 /// `get_volume_index_status`; phase, counts, and DB internals from
 /// `get_debug_status`.
-fn collect_volume_snapshot(volume_id: &str, with_debug: bool) -> VolumeIndexingSnapshot {
+fn collect_volume_snapshot(volume_id: &VolumeId, with_debug: bool) -> VolumeIndexingSnapshot {
     let status = index().volume_status(volume_id);
     let debug_status = index().debug_status(volume_id).ok();
     let kind = index().volume_kind(volume_id).map(kind_token);
@@ -551,10 +552,10 @@ fn collect_volume_snapshot(volume_id: &str, with_debug: bool) -> VolumeIndexingS
 
 /// The set of known (registered) volume ids, root first then the rest sorted, so
 /// the resource order is stable.
-fn known_volume_ids() -> Vec<String> {
+fn known_volume_ids() -> Vec<VolumeId> {
     let mut ids = index().volume_ids();
     ids.sort();
-    ids.sort_by_key(|id| id != cmdr_index::ROOT_VOLUME_ID);
+    ids.sort_by_key(|id| id.as_str() != cmdr_index::ROOT_VOLUME_ID);
     ids
 }
 
@@ -570,10 +571,8 @@ pub(crate) fn snapshot_indexing() -> Vec<VolumeIndexingSnapshot> {
 /// volume isn't a known (registered) index — an honest "no index" beats showing
 /// another volume's global phase timeline.
 pub(crate) fn snapshot_volume_indexing(volume_id: &str) -> Option<VolumeIndexingSnapshot> {
-    if !index().volume_ids().iter().any(|id| id == volume_id) {
-        return None;
-    }
-    Some(collect_volume_snapshot(volume_id, true))
+    let volume_id = index().volume_ids().into_iter().find(|id| id.as_str() == volume_id)?;
+    Some(collect_volume_snapshot(&volume_id, true))
 }
 
 /// Current wall-clock time in Unix seconds, for the production builders.

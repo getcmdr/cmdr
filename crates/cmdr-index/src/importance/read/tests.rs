@@ -8,6 +8,7 @@ use super::*;
 use crate::importance::scorer::{FolderSignals, PathClass, SignalSet};
 use crate::importance::writer::{ImportanceWriter, WeightRow};
 use cmdr_fs::app_path::PathFlavor;
+use cmdr_fs::testing::test_volume_id;
 
 /// A serialized signal vector for a folder with a given path class, so a stored
 /// row carries a real `FolderSignals` `explain` can re-score.
@@ -24,7 +25,7 @@ fn signals_json(path_class: PathClass, mtime: Option<u64>) -> String {
 /// rows at generation 1, returning an `ImportanceIndex` over it plus the temp dir.
 fn populated_index(rows: &[(&str, f64, PathClass)]) -> (ImportanceIndex, tempfile::TempDir) {
     let dir = tempfile::tempdir().expect("temp dir");
-    let db_path = importance_db_path(dir.path(), "root");
+    let db_path = importance_db_path(dir.path(), &test_volume_id("root"));
     let writer = ImportanceWriter::spawn(&db_path, None).expect("spawn writer");
     let weight_rows: Vec<WeightRow> = rows
         .iter()
@@ -38,7 +39,7 @@ fn populated_index(rows: &[(&str, f64, PathClass)]) -> (ImportanceIndex, tempfil
     writer.flush_blocking().expect("flush");
     writer.shutdown();
 
-    let index = ImportanceIndex::open(dir.path(), "root", SignalSet::all());
+    let index = ImportanceIndex::open(dir.path(), &test_volume_id("root"), SignalSet::all());
     (index, dir)
 }
 
@@ -173,7 +174,7 @@ fn explain_round_trips_the_stored_signals_and_sums_to_score() {
     let expected = crate::importance::score(&signals, &SignalSet::all(), &Weights::default(), now);
 
     let dir = tempfile::tempdir().expect("temp dir");
-    let db_path = importance_db_path(dir.path(), "root");
+    let db_path = importance_db_path(dir.path(), &test_volume_id("root"));
     let writer = ImportanceWriter::spawn(&db_path, None).expect("spawn");
     writer
         .write_weights(
@@ -188,7 +189,7 @@ fn explain_round_trips_the_stored_signals_and_sums_to_score() {
     writer.flush_blocking().expect("flush");
     writer.shutdown();
 
-    let index = ImportanceIndex::open(dir.path(), "root", SignalSet::all());
+    let index = ImportanceIndex::open(dir.path(), &test_volume_id("root"), SignalSet::all());
     let explanation = index
         .explain("/Users/me/Documents/work", now)
         .expect("explain")
@@ -248,7 +249,7 @@ fn for_each_nonzero_weight_omits_zero_scores() {
 #[test]
 fn for_each_nonzero_weight_missing_db_visits_nothing() {
     let dir = tempfile::tempdir().expect("temp dir");
-    let index = ImportanceIndex::open(dir.path(), "never-scored", SignalSet::all());
+    let index = ImportanceIndex::open(dir.path(), &test_volume_id("never-scored"), SignalSet::all());
     assert!(streamed_weights(&index).is_empty(), "no db ⇒ no weights");
 }
 
@@ -369,7 +370,7 @@ fn a_stored_weight_carries_the_raw_signal_vector() {
 #[test]
 fn as_of_generation_reflects_the_latest_full_pass() {
     let dir = tempfile::tempdir().expect("temp dir");
-    let db_path = importance_db_path(dir.path(), "root");
+    let db_path = importance_db_path(dir.path(), &test_volume_id("root"));
     let writer = ImportanceWriter::spawn(&db_path, None).expect("spawn");
     // Full pass 1 writes /old at gen 1.
     writer
@@ -397,7 +398,7 @@ fn as_of_generation_reflects_the_latest_full_pass() {
     writer.flush_blocking().expect("flush");
     writer.shutdown();
 
-    let index = ImportanceIndex::open(dir.path(), "root", SignalSet::all());
+    let index = ImportanceIndex::open(dir.path(), &test_volume_id("root"), SignalSet::all());
     let current = index.recompute_generation().expect("gen");
     assert_eq!(current, 2);
     assert_eq!(
@@ -416,8 +417,8 @@ fn as_of_generation_reflects_the_latest_full_pass() {
 /// carrying the finished generation and what the pass changed.
 #[test]
 fn subscription_fires_once_per_recompute() {
-    let vid = "sub-once-test";
-    let mut rx = subscribe(vid);
+    let vid = test_volume_id("sub-once-test");
+    let mut rx = subscribe(&vid);
     assert!(
         matches!(rx.try_recv(), Err(broadcast::error::TryRecvError::Empty)),
         "no recompute completed yet"
@@ -425,7 +426,7 @@ fn subscription_fires_once_per_recompute() {
 
     // A full pass completes at generation 5: the whole table was replaced, so the
     // notice tells a cached-weight consumer to rebuild.
-    notify_recompute_completed(vid, WeightsChanged::ReloadAll { generation: 5 });
+    notify_recompute_completed(&vid, WeightsChanged::ReloadAll { generation: 5 });
     assert!(
         matches!(rx.try_recv(), Ok(WeightsChanged::ReloadAll { generation: 5 })),
         "the subscription observed the completion, carrying the finished generation"
@@ -439,7 +440,7 @@ fn subscription_fires_once_per_recompute() {
 
     // An incremental pass at the same generation ships its row-level edits instead.
     notify_recompute_completed(
-        vid,
+        &vid,
         WeightsChanged::Delta {
             generation: 5,
             upserted: [("/proj".to_string(), 0.7)].into(),
@@ -465,14 +466,14 @@ fn subscription_fires_once_per_recompute() {
 /// missed delta leaves a cached weight map wrong until the next full pass.
 #[test]
 fn a_consumer_that_falls_behind_is_told_it_lagged() {
-    let vid = "sub-lagged-test";
-    let mut rx = subscribe(vid);
+    let vid = test_volume_id("sub-lagged-test");
+    let mut rx = subscribe(&vid);
 
     // Overrun the buffer without reading: every notice is a delta, so a lossy channel
     // would drop real edits here.
     for generation in 0..(NOTICE_BUFFER as u64 + 4) {
         notify_recompute_completed(
-            vid,
+            &vid,
             WeightsChanged::Delta {
                 generation,
                 upserted: [].into(),

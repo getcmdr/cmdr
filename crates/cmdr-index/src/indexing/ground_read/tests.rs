@@ -12,8 +12,8 @@ use std::time::Duration;
 
 use cmdr_fs::app_path::AppPath;
 use cmdr_fs::entry::FileEntry;
-use cmdr_fs::testing::wait_until;
-use cmdr_fs::volume::{InMemoryVolume, ListingProgress, VolumeError};
+use cmdr_fs::testing::{test_volume_id, wait_until};
+use cmdr_fs::volume::{InMemoryVolume, ListingProgress, VolumeError, VolumeId};
 
 use super::*;
 use crate::indexing::handle::{Index, IndexError, TestInstallGuard};
@@ -34,16 +34,16 @@ struct Drive {
     data: tempfile::TempDir,
     root: String,
     index: Index,
-    volume_id: &'static str,
+    volume_id: VolumeId,
     _serialized: std::sync::MutexGuard<'static, ()>,
 }
 
 impl Drive {
-    fn new(volume_id: &'static str, root: &str, volume: Arc<dyn Volume>, is_share: bool) -> Self {
+    fn new(volume_id: VolumeId, root: &str, volume: Arc<dyn Volume>, is_share: bool) -> Self {
         let serialized = crate::indexing::handle::test_lock();
         let data = tempfile::tempdir().expect("index data dir");
         let volumes = FakeVolumeProvider::shared();
-        volumes.register(volume_id, volume);
+        volumes.register(&volume_id, volume);
         if is_share {
             volumes.mark_network(root);
         }
@@ -74,7 +74,7 @@ impl Drive {
             })
             .collect();
         self.index
-            .read_ground(self.volume_id, roots, cancel)
+            .read_ground(&self.volume_id, roots, cancel)
             .expect("the volume can be read")
     }
 
@@ -84,13 +84,13 @@ impl Drive {
 
     /// Whether the index has any trace of the volume.
     fn has_an_index(&self) -> bool {
-        self.data.path().join(format!("index-{}.db", self.volume_id)).exists() || state::is_active(self.volume_id)
+        self.data.path().join(format!("index-{}.db", self.volume_id)).exists() || state::is_active(&self.volume_id)
     }
 }
 
 impl Drop for Drive {
     fn drop(&mut self) {
-        let _ = self.index.forget_volume(self.volume_id);
+        let _ = self.index.forget_volume(&self.volume_id);
     }
 }
 
@@ -163,7 +163,7 @@ impl Found {
 
 /// A temp tree as a plugged-in drive. In the working folder, since `/tmp` is a place the walk leaves out
 /// on Linux and a link on a Mac.
-fn local(volume_id: &'static str) -> (Drive, tempfile::TempDir) {
+fn local(volume_id: VolumeId) -> (Drive, tempfile::TempDir) {
     let tree = tempfile::Builder::new()
         .prefix("cmdr-ground-read-")
         .tempdir_in(std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")))
@@ -183,7 +183,7 @@ fn write(tree: &Path, files: &[&str]) {
 
 #[test]
 fn a_local_read_finds_everything_and_leaves_no_index() {
-    let (drive, tree) = local("ground-local-test");
+    let (drive, tree) = local(test_volume_id("ground-local-test"));
     write(tree.path(), &["scope/a.txt", "scope/deep/er/b.txt", "beside.txt"]);
     std::fs::create_dir_all(tree.path().join("scope/empty")).expect("dir");
 
@@ -212,7 +212,7 @@ fn a_local_read_finds_everything_and_leaves_no_index() {
     assert_eq!(
         drive
             .index
-            .coverage(drive.volume_id, &drive.path("scope"), CoverageDimension::Listing)
+            .coverage(&drive.volume_id, &drive.path("scope"), CoverageDimension::Listing)
             .expect("the volume answers")
             .frontier,
         [drive.path("scope")],
@@ -223,7 +223,7 @@ fn a_local_read_finds_everything_and_leaves_no_index() {
 #[test]
 fn a_read_finds_what_a_cover_walk_would_index() {
     // One policy: an entry only one of them keeps would be a search that changes with the index.
-    let (drive, tree) = local("ground-same-as-cover-test");
+    let (drive, tree) = local(test_volume_id("ground-same-as-cover-test"));
     write(
         tree.path(),
         &[
@@ -240,7 +240,7 @@ fn a_read_finds_what_a_cover_walk_would_index() {
     let walk = drive
         .index
         .cover(
-            drive.volume_id,
+            &drive.volume_id,
             vec![drive.path("s")],
             CoverageDimension::Listing,
             CancellationToken::new(),
@@ -258,28 +258,28 @@ fn a_read_finds_what_a_cover_walk_would_index() {
 
 #[test]
 fn a_read_beside_a_running_index_adds_nothing_to_it() {
-    let (drive, tree) = local("ground-beside-index-test");
+    let (drive, tree) = local(test_volume_id("ground-beside-index-test"));
     write(tree.path(), &["indexed/a.txt", "other/b.txt"]);
     let walk = drive
         .index
         .cover(
-            drive.volume_id,
+            &drive.volume_id,
             vec![drive.path("indexed")],
             CoverageDimension::Listing,
             CancellationToken::new(),
         )
         .expect("the drive is walkable");
     let _ = walk.finish();
-    let token = drive.index.coverage_token(drive.volume_id);
+    let token = drive.index.coverage_token(&drive.volume_id);
 
     assert_eq!(drive.read(&["other"]).paths().len(), 1);
 
-    assert!(drive.index.coverage_token(drive.volume_id) == token, "no row went in");
+    assert!(drive.index.coverage_token(&drive.volume_id) == token, "no row went in");
 }
 
 #[test]
 fn a_root_says_what_it_is_unless_the_caller_knows() {
-    let (drive, tree) = local("ground-roots-test");
+    let (drive, tree) = local(test_volume_id("ground-roots-test"));
     write(tree.path(), &["one/a.txt", "two/b.txt", "file.txt"]);
     let root = |name: &str, known| GroundRoot {
         path: drive.path(name),
@@ -293,7 +293,7 @@ fn a_root_says_what_it_is_unless_the_caller_knows() {
     ];
     let read = drive
         .index
-        .read_ground(drive.volume_id, roots, &CancellationToken::new())
+        .read_ground(&drive.volume_id, roots, &CancellationToken::new())
         .expect("the drive can be read");
     let found = Found::of(read);
 
@@ -317,7 +317,7 @@ fn a_root_says_what_it_is_unless_the_caller_knows() {
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 #[test]
 fn a_second_name_for_a_file_is_told_apart() {
-    let (drive, tree) = local("ground-hardlink-test");
+    let (drive, tree) = local(test_volume_id("ground-hardlink-test"));
     write(tree.path(), &["s/first"]);
     std::fs::hard_link(tree.path().join("s/first"), tree.path().join("s/second")).expect("link");
     let found = drive.read(&["s"]);
@@ -329,7 +329,7 @@ fn a_second_name_for_a_file_is_told_apart() {
 
 #[test]
 fn a_cancelled_read_stops_and_says_it_is_cut_short() {
-    let (drive, tree) = local("ground-cancel-test");
+    let (drive, tree) = local(test_volume_id("ground-cancel-test"));
     write(tree.path(), &["s/deep/a.txt"]);
     let park = ParkHandle::arm(&tree.path().join("s"), 1);
     let cancel = CancellationToken::new();
@@ -343,7 +343,7 @@ fn a_cancelled_read_stops_and_says_it_is_cut_short() {
 #[test]
 fn an_eject_stops_a_read_of_a_drive_nothing_has_indexed_and_waits_for_it() {
     // No index instance hears the stop for it, and a `readdir` in flight would refuse the unmount.
-    let (drive, tree) = local("ground-eject-test");
+    let (drive, tree) = local(test_volume_id("ground-eject-test"));
     write(tree.path(), &["s/deep/a.txt"]);
     let park = ParkHandle::arm(&tree.path().join("s"), 1);
     let search = CancellationToken::new();
@@ -351,16 +351,16 @@ fn an_eject_stops_a_read_of_a_drive_nothing_has_indexed_and_waits_for_it() {
     assert!(park.wait_until_parked(PATIENCE), "the read reaches the folder");
 
     assert_eq!(
-        drive.index.stop_removable_volume(drive.volume_id, Duration::ZERO),
+        drive.index.stop_removable_volume(&drive.volume_id, Duration::ZERO),
         RemovableStop::StillReleasing,
         "a worker is still in the drive"
     );
     park.release();
     assert!(!Found::of(read).outcome.finished, "the eject stopped it");
     assert!(!search.is_cancelled(), "and not the search");
-    assert_eq!(hold::wait_until_released(drive.volume_id, PATIENCE), Release::Released);
+    assert_eq!(hold::wait_until_released(&drive.volume_id, PATIENCE), Release::Released);
     assert_eq!(
-        drive.index.stop_removable_volume(drive.volume_id, Duration::ZERO),
+        drive.index.stop_removable_volume(&drive.volume_id, Duration::ZERO),
         RemovableStop::NothingToStop
     );
 }
@@ -368,14 +368,14 @@ fn an_eject_stops_a_read_of_a_drive_nothing_has_indexed_and_waits_for_it() {
 #[test]
 fn a_read_nobody_takes_stops_by_itself() {
     // It keeps nothing, so with nobody listening there's nothing left to read for.
-    let (drive, tree) = local("ground-dropped-test");
+    let (drive, tree) = local(test_volume_id("ground-dropped-test"));
     write(tree.path(), &["s/deep/a.txt"]);
     let park = ParkHandle::arm(&tree.path().join("s"), 1);
     let read = drive.start(&["s"], &CancellationToken::new());
     assert!(park.wait_until_parked(PATIENCE), "the read reaches the folder");
     drop(read);
     park.release();
-    assert_eq!(hold::wait_until_released(drive.volume_id, PATIENCE), Release::Released);
+    assert_eq!(hold::wait_until_released(&drive.volume_id, PATIENCE), Release::Released);
 }
 
 // ── A share ──────────────────────────────────────────────────────────
@@ -436,7 +436,7 @@ impl Volume for Share {
 }
 
 /// A share holding `paths`, folders by their `/` at the end.
-fn share(volume_id: &'static str, paths: &[&str], refuses: &[&str], leaves_at: Option<&str>) -> Drive {
+fn share(volume_id: VolumeId, paths: &[&str], refuses: &[&str], leaves_at: Option<&str>) -> Drive {
     let at = |path: &str| format!("{SHARE_ROOT}/{}", path.trim_end_matches('/'));
     let entries = paths
         .iter()
@@ -460,7 +460,7 @@ fn share(volume_id: &'static str, paths: &[&str], refuses: &[&str], leaves_at: O
 #[test]
 fn a_share_is_read_through_its_volume_and_gets_no_index() {
     let drive = share(
-        "ground-share-test",
+        test_volume_id("ground-share-test"),
         &[
             "s/",
             "s/a.txt",
@@ -490,14 +490,19 @@ fn a_share_is_read_through_its_volume_and_gets_no_index() {
 #[test]
 fn a_whole_share_is_read_from_its_root() {
     // The in-memory volume has no entry for its own root, as some backends don't.
-    let drive = share("ground-share-root-test", &["a.txt", "deep/", "deep/b.txt"], &[], None);
+    let drive = share(
+        test_volume_id("ground-share-root-test"),
+        &["a.txt", "deep/", "deep/b.txt"],
+        &[],
+        None,
+    );
     let roots = vec![GroundRoot {
         path: SHARE_ROOT.to_string(),
         known: false,
     }];
     let read = drive
         .index
-        .read_ground(drive.volume_id, roots, &CancellationToken::new())
+        .read_ground(&drive.volume_id, roots, &CancellationToken::new())
         .expect("the share can be read");
     let found = Found::of(read);
     assert_eq!(found.outcome.failed_roots, [""; 0]);
@@ -507,7 +512,7 @@ fn a_whole_share_is_read_from_its_root() {
 #[test]
 fn a_folder_the_share_wont_list_is_named_and_the_rest_is_read() {
     let drive = share(
-        "ground-share-refusal-test",
+        test_volume_id("ground-share-refusal-test"),
         &["s/", "s/no/", "s/no/x", "s/yes/", "s/yes/deep/", "s/yes/deep/y"],
         &["s/no"],
         None,
@@ -524,7 +529,7 @@ fn a_folder_the_share_wont_list_is_named_and_the_rest_is_read() {
 #[test]
 fn a_share_that_goes_away_cuts_the_read_short_and_condemns_nothing() {
     let drive = share(
-        "ground-share-leaves-test",
+        test_volume_id("ground-share-leaves-test"),
         &["s/", "s/no/", "s/z/", "s/z/deep/", "s/z/deep/y", "t/", "t/x"],
         &["s/no"],
         Some("s/z"),
@@ -540,7 +545,12 @@ fn a_share_that_goes_away_cuts_the_read_short_and_condemns_nothing() {
 
 #[test]
 fn a_root_the_share_wont_open_is_a_failed_root() {
-    let drive = share("ground-share-failed-root-test", &["s/", "t/", "t/x"], &["s"], None);
+    let drive = share(
+        test_volume_id("ground-share-failed-root-test"),
+        &["s/", "t/", "t/x"],
+        &["s"],
+        None,
+    );
     let found = drive.read(&["s", "t"]);
     assert_eq!(found.outcome.failed_roots, [drive.path("s")]);
     assert!(found.outcome.finished, "the share is still there");
@@ -549,8 +559,12 @@ fn a_root_the_share_wont_open_is_a_failed_root() {
 
 #[test]
 fn a_volume_that_isnt_there_is_refused() {
-    let drive = share("ground-absent-test", &["s/"], &[], None);
-    let refused = drive.index.read_ground("nobody", Vec::new(), &CancellationToken::new());
+    let drive = share(test_volume_id("ground-absent-test"), &["s/"], &[], None);
+    let refused = drive
+        .index
+        .read_ground(&test_volume_id("nobody"), Vec::new(), &CancellationToken::new());
     assert!(matches!(refused.err(), Some(IndexError::NotIndexed { .. })));
-    wait_until(PATIENCE, "nothing to hold the volume", || !hold::is_held("nobody"));
+    wait_until(PATIENCE, "nothing to hold the volume", || {
+        !hold::is_held(&test_volume_id("nobody"))
+    });
 }

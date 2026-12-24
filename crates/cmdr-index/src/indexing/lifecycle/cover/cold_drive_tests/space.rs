@@ -2,6 +2,8 @@
 //! to the error pipeline, and comes back by itself once there's room
 //! (cmdr-reports#100, `state/space_pause.rs`).
 
+use cmdr_fs::testing::test_volume_id;
+
 use super::toggles::{an_indexed_drive, turn_on};
 use super::*;
 use crate::indexing::host::policy::{FakeHostPolicy, HostPolicy, install_for_test};
@@ -17,13 +19,13 @@ fn pause_for_low_disk(drive: &ColdDrive, host: &FakeHostPolicy) {
         std::time::Duration::from_secs(10),
         "the drive to pause while the disk is low",
         || {
-            if let Some((writer, _)) = state::get_writer_and_flux_for(drive.volume_id) {
+            if let Some((writer, _)) = state::get_writer_and_flux_for(&drive.volume_id) {
                 let _ = writer.send(WriteMessage::UpdateMeta {
                     key: "space-pause-test".to_string(),
                     value: "x".to_string(),
                 });
             }
-            state::get_freshness(drive.volume_id) == Some(Freshness::Paused)
+            state::get_freshness(&drive.volume_id) == Some(Freshness::Paused)
         },
     );
 }
@@ -38,9 +40,9 @@ fn pause_for_low_disk(drive: &ColdDrive, host: &FakeHostPolicy) {
 /// drive with no event history at all (a share, a phone).
 #[test]
 fn a_paused_external_drive_keeps_serving_its_sizes_and_rescans_itself_when_room_returns() {
-    let drive = an_indexed_drive("cover-space-pause-reads-test");
+    let drive = an_indexed_drive(test_volume_id("cover-space-pause-reads-test"));
     assert_eq!(
-        state::volume_kind(drive.volume_id),
+        state::volume_kind(&drive.volume_id),
         Some(IndexVolumeKind::LocalExternal)
     );
     let host = FakeHostPolicy::shared();
@@ -48,8 +50,8 @@ fn a_paused_external_drive_keeps_serving_its_sizes_and_rescans_itself_when_room_
     let scans_before = drive.scans_started();
     pause_for_low_disk(&drive, &host);
 
-    assert!(!state::is_active(drive.volume_id), "paused is not active");
-    let status = drive.index.volume_status(drive.volume_id);
+    assert!(!state::is_active(&drive.volume_id), "paused is not active");
+    let status = drive.index.volume_status(&drive.volume_id);
     assert_eq!(status.freshness, Some(Freshness::Paused), "the badge says paused");
     assert!(status.scan_completed_at.is_some(), "with its last-scan facts intact");
     assert!(
@@ -57,13 +59,13 @@ fn a_paused_external_drive_keeps_serving_its_sizes_and_rescans_itself_when_room_
         "an external drive isn't where the index lives"
     );
     assert!(
-        drive.index.read_pool(drive.volume_id).is_some(),
+        drive.index.read_pool(&drive.volume_id).is_some(),
         "the read pool stays installed while nothing writes"
     );
     assert!(
         drive
             .index
-            .dir_stats(drive.volume_id, &drive.path("scope"))
+            .dir_stats(&drive.volume_id, &drive.path("scope"))
             .expect("a read")
             .is_some(),
         "and listings keep their last-known sizes"
@@ -84,15 +86,15 @@ fn a_paused_external_drive_keeps_serving_its_sizes_and_rescans_itself_when_room_
         std::time::Duration::from_secs(20),
         "the drive to come back and rescan itself once there's room",
         || {
-            state::is_active(drive.volume_id)
+            state::is_active(&drive.volume_id)
                 && drive.scans_started() > scans_before
-                && state::get_freshness(drive.volume_id) == Some(Freshness::Fresh)
+                && state::get_freshness(&drive.volume_id) == Some(Freshness::Fresh)
         },
     );
     assert!(
         drive
             .index
-            .dir_stats(drive.volume_id, &drive.path("scope"))
+            .dir_stats(&drive.volume_id, &drive.path("scope"))
             .expect("a read")
             .is_some(),
         "the restart serves the same sizes"
@@ -113,24 +115,24 @@ fn a_paused_external_drive_keeps_serving_its_sizes_and_rescans_itself_when_room_
 /// (gray), its reads with it, and room coming back doesn't restart it.
 #[test]
 fn stopping_a_paused_drive_keeps_it_stopped_when_space_returns() {
-    let drive = an_indexed_drive("cover-space-pause-stop-test");
+    let drive = an_indexed_drive(test_volume_id("cover-space-pause-stop-test"));
     let host = FakeHostPolicy::shared();
     let _host = install_for_test(Arc::clone(&host) as Arc<dyn HostPolicy>);
     pause_for_low_disk(&drive, &host);
 
-    drive.index.disable_volume(drive.volume_id).expect("the drive stops");
-    assert_eq!(drive.index.volume_status(drive.volume_id).freshness, None, "gray");
-    assert!(drive.index.read_pool(drive.volume_id).is_none(), "reads skip");
+    drive.index.disable_volume(&drive.volume_id).expect("the drive stops");
+    assert_eq!(drive.index.volume_status(&drive.volume_id).freshness, None, "gray");
+    assert!(drive.index.read_pool(&drive.volume_id).is_none(), "reads skip");
 
     host.note_index_storage_low(false);
     // allowed-test-sleep: proves an ABSENCE (no restart) across several of the test
     // build's 50 ms rechecks (`space_pause::RECHECK_EVERY`).
     std::thread::sleep(std::time::Duration::from_millis(300));
     assert!(
-        !state::is_active(drive.volume_id),
+        !state::is_active(&drive.volume_id),
         "the stop wins over the pause's restart"
     );
-    assert_eq!(drive.index.volume_status(drive.volume_id).freshness, None);
+    assert_eq!(drive.index.volume_status(&drive.volume_id).freshness, None);
 }
 
 /// The memory watchdog stops ALL indexing and nothing restarts it but the user. A
@@ -138,7 +140,7 @@ fn stopping_a_paused_drive_keeps_it_stopped_when_space_returns() {
 /// into the memory pressure that stopped every other volume.
 #[test]
 fn a_watchdog_stop_during_the_pause_keeps_the_drive_stopped_when_space_returns() {
-    let drive = an_indexed_drive("cover-space-pause-watchdog-test");
+    let drive = an_indexed_drive(test_volume_id("cover-space-pause-watchdog-test"));
     let host = FakeHostPolicy::shared();
     let _host = install_for_test(Arc::clone(&host) as Arc<dyn HostPolicy>);
     pause_for_low_disk(&drive, &host);
@@ -149,18 +151,18 @@ fn a_watchdog_stop_during_the_pause_keeps_the_drive_stopped_when_space_returns()
     // build's 50 ms rechecks (`space_pause::RECHECK_EVERY`).
     std::thread::sleep(std::time::Duration::from_millis(300));
     assert!(
-        !state::is_active(drive.volume_id),
+        !state::is_active(&drive.volume_id),
         "the watchdog's stop wins over the space pause's restart"
     );
 }
 
 #[test]
 fn a_drive_pauses_while_the_disk_is_low_and_resumes_when_there_is_room() {
-    let drive = an_indexed_drive("cover-space-pause-test");
+    let drive = an_indexed_drive(test_volume_id("cover-space-pause-test"));
     let host = FakeHostPolicy::shared();
     let _host = install_for_test(Arc::clone(&host) as Arc<dyn HostPolicy>);
     pause_for_low_disk(&drive, &host);
-    assert!(!state::is_failed(drive.volume_id), "a pause, not a failure");
+    assert!(!state::is_failed(&drive.volume_id), "a pause, not a failure");
     assert!(
         !drive
             .events
@@ -174,7 +176,7 @@ fn a_drive_pauses_while_the_disk_is_low_and_resumes_when_there_is_room() {
     // test build's 50 ms rechecks (`space_pause::RECHECK_EVERY`).
     std::thread::sleep(std::time::Duration::from_millis(300));
     assert!(
-        !state::is_active(drive.volume_id),
+        !state::is_active(&drive.volume_id),
         "it waits while the disk is still low"
     );
 
@@ -182,7 +184,7 @@ fn a_drive_pauses_while_the_disk_is_low_and_resumes_when_there_is_room() {
     cmdr_fs::testing::wait_until(
         std::time::Duration::from_secs(20),
         "the drive to resume once there's room",
-        || state::is_active(drive.volume_id),
+        || state::is_active(&drive.volume_id),
     );
     assert!(
         drive.is_indexed(&drive.path("scope/found.txt")),
@@ -206,7 +208,7 @@ fn a_drive_pauses_while_the_disk_is_low_and_resumes_when_there_is_room() {
 /// threshold doesn't wait out the backoff.
 #[test]
 fn nothing_but_the_waiter_restarts_a_paused_drive_while_the_disk_is_low() {
-    let drive = an_indexed_drive("cover-space-pause-no-bypass-test");
+    let drive = an_indexed_drive(test_volume_id("cover-space-pause-no-bypass-test"));
     let host = FakeHostPolicy::shared();
     let _host = install_for_test(Arc::clone(&host) as Arc<dyn HostPolicy>);
     pause_for_low_disk(&drive, &host);
@@ -232,7 +234,7 @@ fn nothing_but_the_waiter_restarts_a_paused_drive_while_the_disk_is_low() {
         drive
             .index
             .cover(
-                drive.volume_id,
+                &drive.volume_id,
                 vec![drive.path("scope")],
                 CoverageDimension::Listing,
                 CancellationToken::new(),
@@ -241,18 +243,18 @@ fn nothing_but_the_waiter_restarts_a_paused_drive_while_the_disk_is_low() {
         "a search walk doesn't stand a writer up on a paused drive"
     );
     turn_on(&drive);
-    assert!(!state::is_active(drive.volume_id), "a start leaves the pause alone");
-    assert_eq!(state::get_freshness(drive.volume_id), Some(Freshness::Paused));
+    assert!(!state::is_active(&drive.volume_id), "a start leaves the pause alone");
+    assert_eq!(state::get_freshness(&drive.volume_id), Some(Freshness::Paused));
     assert_eq!(pauses(), pauses_before, "and nothing paused it again");
     assert!(
-        drive.index.read_pool(drive.volume_id).is_some(),
+        drive.index.read_pool(&drive.volume_id).is_some(),
         "its reads still serve"
     );
 
     host.note_index_storage_low(false);
     turn_on(&drive);
     assert!(
-        state::is_active(drive.volume_id),
+        state::is_active(&drive.volume_id),
         "with room again, a start takes the slot over right away"
     );
 }
@@ -262,28 +264,28 @@ fn nothing_but_the_waiter_restarts_a_paused_drive_while_the_disk_is_low() {
 /// bounced trip would leave the volume running over a writer that already exited.
 #[test]
 fn a_pause_landing_mid_scan_start_still_ends_paused() {
-    let drive = an_indexed_drive("cover-space-pause-detached-test");
+    let drive = an_indexed_drive(test_volume_id("cover-space-pause-detached-test"));
     let host = FakeHostPolicy::shared();
     let _host = install_for_test(Arc::clone(&host) as Arc<dyn HostPolicy>);
     host.note_index_storage_low(true);
 
-    state::while_detached_for_test(drive.volume_id, || {
+    state::while_detached_for_test(&drive.volume_id, || {
         state::pause_for_space(
-            drive.volume_id,
+            &drive.volume_id,
             crate::indexing::lifecycle::failure::SpaceStop::DiskFull,
         );
     });
     assert_eq!(
-        state::get_freshness(drive.volume_id),
+        state::get_freshness(&drive.volume_id),
         Some(Freshness::Paused),
         "the handback carried the pause out"
     );
-    assert!(drive.index.read_pool(drive.volume_id).is_some(), "reads kept");
+    assert!(drive.index.read_pool(&drive.volume_id).is_some(), "reads kept");
 
     host.note_index_storage_low(false);
     cmdr_fs::testing::wait_until(
         std::time::Duration::from_secs(20),
         "the drive to come back once there's room",
-        || state::is_active(drive.volume_id),
+        || state::is_active(&drive.volume_id),
     );
 }

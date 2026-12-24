@@ -7,6 +7,7 @@
 use super::file_status::{classify_all, classify_one};
 use super::policy::{folder_override_should_kick, scope_change_should_kick, threshold_change_should_kick};
 use super::{DEFAULT_LIMIT, FileIndexState, MAX_LIMIT, resolve_limit};
+use cmdr_fs::testing::test_volume_id;
 use cmdr_index::media_index::gate::IndexScope;
 
 #[test]
@@ -153,7 +154,7 @@ mod file_status {
             Some("e1"),
             None,
             config,
-            "vol",
+            &test_volume_id("vol"),
             false,
             &|_| false,
         )
@@ -173,7 +174,7 @@ mod file_status {
             Some("e1"),
             None,
             config,
-            "vol",
+            &test_volume_id("vol"),
             true,
             &|_| false,
         )
@@ -181,7 +182,7 @@ mod file_status {
 
     fn cover_all() -> NetworkEnrichConfig {
         NetworkEnrichConfig {
-            always_index_volumes: ["vol".to_string()].into_iter().collect(),
+            always_index_volumes: [test_volume_id("vol")].into_iter().collect(),
             ..Default::default()
         }
     }
@@ -304,7 +305,7 @@ mod file_status {
             Some("e1"),
             None,
             config,
-            "vol",
+            &test_volume_id("vol"),
             is_enriching,
             &|asked| asked == path,
         )
@@ -362,7 +363,7 @@ mod file_status {
         // folder's un-enriched image pending.
         let e = entry("/photos/a.jpg", 1, 2);
         let config = NetworkEnrichConfig {
-            always_index_volumes: ["vol".to_string()].into_iter().collect(),
+            always_index_volumes: [test_volume_id("vol")].into_iter().collect(),
             excluded_folders: ["/photos".to_string()].into_iter().collect(),
             ..Default::default()
         };
@@ -400,7 +401,7 @@ mod file_status {
             Some("e1"),
             None,
             &cover_all(),
-            "vol",
+            &test_volume_id("vol"),
             false,
             &|_| false,
         );

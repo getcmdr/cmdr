@@ -10,6 +10,7 @@
 //! touches the registry at all (so it lives in that leaf, outside `state`).
 
 use cmdr_fs::ignore_poison::IgnorePoison;
+use cmdr_fs::volume::VolumeId;
 use std::sync::Arc;
 
 use super::{INDEX_REGISTRY, get_writer_and_flux_for};
@@ -32,7 +33,7 @@ use crate::indexing::writer::WriteMessage;
 /// events via `apply_freshness_event_on(&self.freshness, …)` using the `Arc` it
 /// holds directly, so a `force_scan`/fallback caller can hold the registry lock
 /// across `start_scan` without self-deadlocking on this re-lock.
-pub(crate) fn apply_freshness_event(volume_id: &str, event: FreshnessEvent) {
+pub(crate) fn apply_freshness_event(volume_id: &VolumeId, event: FreshnessEvent) {
     // Resolve the volume's freshness Arc and sink UNDER the registry lock, clone
     // them, then DROP the lock before the transition + report. The transition
     // itself never needs the registry, so holding it across the report is both
@@ -62,7 +63,7 @@ pub(crate) fn apply_freshness_event(volume_id: &str, event: FreshnessEvent) {
 /// in-flight writes, so a subsequent read may briefly see the old epoch. That's
 /// benign — the freshness badge already flips Stale alongside this call, and the
 /// per-dir stale derivation self-corrects once the bump commits.
-pub(crate) fn bump_current_epoch_for(volume_id: &str) {
+pub(crate) fn bump_current_epoch_for(volume_id: &VolumeId) {
     if let Some((writer, _scanning)) = get_writer_and_flux_for(volume_id)
         && let Err(e) = writer.send(WriteMessage::BumpCurrentEpoch)
     {
@@ -71,7 +72,7 @@ pub(crate) fn bump_current_epoch_for(volume_id: &str) {
 }
 
 /// Read a volume's current freshness, if it has a registered instance.
-pub(crate) fn get_freshness(volume_id: &str) -> Option<Freshness> {
+pub(crate) fn get_freshness(volume_id: &VolumeId) -> Option<Freshness> {
     INDEX_REGISTRY
         .lock_ignore_poison()
         .get(volume_id)

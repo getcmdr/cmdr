@@ -37,6 +37,7 @@ use std::path::Path;
 
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::sqlite_util;
+use cmdr_fs::volume::VolumeId;
 
 use crate::volume_files::VolumeStore;
 
@@ -44,14 +45,14 @@ use crate::volume_files::VolumeStore;
 #[derive(Debug, Default, PartialEq, Eq)]
 pub(crate) struct DriveIndexRelocation {
     /// Volumes whose index now lives in the new folder.
-    pub(crate) moved: Vec<String>,
+    pub(crate) moved: Vec<VolumeId>,
     /// Volumes whose old copy was thrown away instead: the new folder already had
     /// one, or the old one couldn't be moved whole. Each rebuilds like any index
     /// that's missing.
-    pub(crate) discarded: Vec<String>,
+    pub(crate) discarded: Vec<VolumeId>,
     /// Volumes whose old files are still in the old folder, with why. The next
     /// launch tries again.
-    pub(crate) left: Vec<(String, String)>,
+    pub(crate) left: Vec<(VolumeId, String)>,
 }
 
 /// Move every drive-index database in `from` to `to`, creating `to` if needed.
@@ -88,7 +89,7 @@ enum Outcome {
     Left(String),
 }
 
-fn relocate_one(from: &Path, to: &Path, volume_id: &str) -> Outcome {
+fn relocate_one(from: &Path, to: &Path, volume_id: &VolumeId) -> Outcome {
     let old_db = VolumeStore::Index.db_path(from, volume_id);
     let new_db = VolumeStore::Index.db_path(to, volume_id);
 

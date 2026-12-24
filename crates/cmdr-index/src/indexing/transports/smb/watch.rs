@@ -59,7 +59,7 @@ use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::log_private::LogPrivate;
-use cmdr_fs::volume::DirectoryChange;
+use cmdr_fs::volume::{DirectoryChange, VolumeId};
 
 /// Per-volume buffer of SMB changes that arrived DURING a full (re)scan.
 ///
@@ -76,7 +76,7 @@ use cmdr_fs::volume::DirectoryChange;
 /// Bounded: past `MAX_BUFFERED_CHANGES` we stop stashing and mark the volume
 /// overflowed, so a storm during a long scan can't grow unbounded; the overflow
 /// then forces Stale at replay (honest: we couldn't track every change).
-static SCAN_CHANGE_BUFFER: LazyLock<Mutex<HashMap<String, BufferedVolume>>> =
+static SCAN_CHANGE_BUFFER: LazyLock<Mutex<HashMap<VolumeId, BufferedVolume>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
 
 /// Cap on buffered mid-scan changes per volume. A normal scan sees a handful;
@@ -244,10 +244,10 @@ impl ResolvedWrite {
 /// composer (the app's `listing_host::directory_changed`). No-op (cheap early return) when the volume isn't a
 /// live non-`root` index, so wiring this in costs one `Arc`-clone check for
 /// non-indexed shares and for every `root` (local-disk) change.
-pub(crate) fn apply_smb_change(volume_id: &str, parent_path: &AppPath, change: &DirectoryChange) {
+pub(crate) fn apply_smb_change(volume_id: &VolumeId, parent_path: &AppPath, change: &DirectoryChange) {
     // `root` (local disk) feeds its index from FSEvents, not from this listing
     // hook; never double-index it here.
-    if volume_id == crate::ROOT_VOLUME_ID {
+    if volume_id.as_str() == crate::ROOT_VOLUME_ID {
         return;
     }
 
@@ -271,9 +271,9 @@ pub(crate) fn apply_smb_change(volume_id: &str, parent_path: &AppPath, change: &
 /// Stash a change that arrived during a full scan for post-scan replay. Bounded:
 /// past `MAX_BUFFERED_CHANGES` we stop stashing and flag overflow (replay then
 /// forces Stale).
-fn buffer_change_during_scan(volume_id: &str, parent_path: &AppPath, change: &DirectoryChange) {
+fn buffer_change_during_scan(volume_id: &VolumeId, parent_path: &AppPath, change: &DirectoryChange) {
     let mut buf = SCAN_CHANGE_BUFFER.lock_ignore_poison();
-    let entry = buf.entry(volume_id.to_string()).or_default();
+    let entry = buf.entry(volume_id.clone()).or_default();
     if entry.overflowed {
         return;
     }
@@ -294,7 +294,7 @@ fn buffer_change_during_scan(volume_id: &str, parent_path: &AppPath, change: &Di
 /// index may have drifted, so we signal `OverflowUnrecoverable` ⇒ Stale rather
 /// than claim Fresh — the honest outcome. Returns whether the volume should be
 /// considered Fresh (true) or was forced Stale by overflow (false).
-pub(crate) fn replay_buffered_changes(volume_id: &str) -> bool {
+pub(crate) fn replay_buffered_changes(volume_id: &VolumeId) -> bool {
     let buffered = {
         let mut buf = SCAN_CHANGE_BUFFER.lock_ignore_poison();
         buf.remove(volume_id)
@@ -331,7 +331,7 @@ pub(crate) fn replay_buffered_changes(volume_id: &str) -> bool {
 /// non-buffering path: used live (not scanning) and during replay. The writer
 /// resolves its ids when it gets to it (`send_change`), so nothing here takes
 /// the registry lock or a connection.
-fn apply_one_change(volume_id: &str, writer: &IndexWriter, parent_path: &AppPath, change: &DirectoryChange) {
+fn apply_one_change(volume_id: &VolumeId, writer: &IndexWriter, parent_path: &AppPath, change: &DirectoryChange) {
     let Some(volume) = crate::indexing::host::volumes::current().get(volume_id) else {
         return; // share unmounted; the freshness layer will flip it Stale
     };
@@ -413,7 +413,7 @@ pub fn resolve_and_send_for_test(
 /// Discard any buffered mid-scan changes for a volume without replaying them.
 /// Called when a scan is interrupted/discarded (D-interrupted): the partial index
 /// is reset to gray, so its buffered changes are meaningless.
-pub(crate) fn discard_buffered_changes(volume_id: &str) {
+pub(crate) fn discard_buffered_changes(volume_id: &VolumeId) {
     SCAN_CHANGE_BUFFER.lock_ignore_poison().remove(volume_id);
 }
 

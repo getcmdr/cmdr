@@ -17,6 +17,7 @@
 
 use std::path::PathBuf;
 
+use cmdr_fs::volume::VolumeId;
 use serde::{Deserialize, Serialize};
 
 use crate::indexing::aggregator::AggregationPhase;
@@ -138,7 +139,7 @@ pub enum IndexEvent {
     /// pick and seed a progress tier.
     ScanStarted {
         /// The volume being scanned.
-        volume_id: String,
+        volume_id: VolumeId,
         /// What kind of run this is.
         run_kind: ScanRunKind,
         /// The previous completed scan of this kind's entry count.
@@ -174,7 +175,7 @@ pub enum IndexEvent {
     /// host's to decide.
     CoverageBranchStarted {
         /// The volume being covered.
-        volume_id: String,
+        volume_id: VolumeId,
         /// The roots under the walker, absolute in the volume's own path space.
         roots: Vec<String>,
     },
@@ -182,7 +183,7 @@ pub enum IndexEvent {
     /// walk, or cancelled. Always emitted, so nothing can stay marked in flux.
     CoverageBranchEnded {
         /// The volume being covered.
-        volume_id: String,
+        volume_id: VolumeId,
         /// The roots that were under the walker.
         roots: Vec<String>,
     },
@@ -196,7 +197,7 @@ pub enum IndexEvent {
     /// instead.
     CoveragePhaseStarted {
         /// The volume being covered.
-        volume_id: String,
+        volume_id: VolumeId,
         /// Which phase it is. ❌ Don't re-derive this from `root`: an app-side
         /// home path can disagree with `IndexPathSpace` about firmlinks, which
         /// works on one machine and mislabels on another.
@@ -213,12 +214,12 @@ pub enum IndexEvent {
     /// user-facing claim covering a drive in phases makes.
     HomeCovered {
         /// The volume whose home folder is covered.
-        volume_id: String,
+        volume_id: VolumeId,
     },
     /// The running scan's moving counters, emitted on the reporter's tick.
     ScanProgress {
         /// The volume being scanned.
-        volume_id: String,
+        volume_id: VolumeId,
         /// Entries walked so far.
         entries_scanned: u64,
         /// Directories found so far.
@@ -229,7 +230,7 @@ pub enum IndexEvent {
     /// A scan finished cleanly.
     ScanComplete {
         /// The volume that finished scanning.
-        volume_id: String,
+        volume_id: VolumeId,
         /// Entries in the finished index.
         total_entries: u64,
         /// Directories in the finished index.
@@ -241,7 +242,7 @@ pub enum IndexEvent {
     /// unlistable root), so the volume's live activity must be cleared.
     ScanAborted {
         /// The volume whose scan ended.
-        volume_id: String,
+        volume_id: VolumeId,
     },
     /// These directories' sizes changed, so any listing showing them is stale.
     DirsUpdated {
@@ -251,7 +252,7 @@ pub enum IndexEvent {
     /// Journal replay is working through the backlog.
     ReplayProgress {
         /// The volume being replayed.
-        volume_id: String,
+        volume_id: VolumeId,
         /// Events applied so far.
         events_processed: u64,
         /// An approximate total, when the journal offers one.
@@ -260,14 +261,14 @@ pub enum IndexEvent {
     /// Journal replay finished.
     ReplayComplete {
         /// The volume that finished replaying.
-        volume_id: String,
+        volume_id: VolumeId,
         /// How long replay took.
         duration_ms: u64,
     },
     /// A full rescan was chosen over incremental replay, and why.
     RescanScheduled {
         /// The volume being rescanned.
-        volume_id: String,
+        volume_id: VolumeId,
         /// The typed trigger, which the frontend maps to its own copy.
         reason: RescanReason,
         /// The specifics, for the log only.
@@ -276,7 +277,7 @@ pub enum IndexEvent {
     /// A writer's aggregation pass moved through one of its phases.
     AggregationProgress {
         /// The volume whose writer is aggregating.
-        volume_id: String,
+        volume_id: VolumeId,
         /// Which phase of the pass.
         phase: AggregationPhase,
         /// Units done in this phase.
@@ -287,7 +288,7 @@ pub enum IndexEvent {
     /// A full-scan aggregation pass finished, so the progress overlay can go.
     AggregationComplete {
         /// The volume that finished aggregating.
-        volume_id: String,
+        volume_id: VolumeId,
     },
     /// The memory watchdog acted, with the figures a shipped report needs.
     ///
@@ -312,21 +313,21 @@ pub enum IndexEvent {
     /// A volume's freshness moved to a new value.
     FreshnessChanged {
         /// The volume whose badge changes.
-        volume_id: String,
+        volume_id: VolumeId,
         /// The new freshness.
         freshness: Freshness,
     },
     /// A volume moved to a new top-level pipeline phase.
     PhaseChanged {
         /// The volume that changed phase.
-        volume_id: String,
+        volume_id: VolumeId,
         /// The phase it moved to.
         phase: ActivityPhase,
     },
     /// An image-enrichment pass reported progress over its enrichable subset.
     MediaEnrichProgress {
         /// The volume being enriched.
-        volume_id: String,
+        volume_id: VolumeId,
         /// Images processed so far.
         done: u64,
         /// Images in the enrichable subset.
@@ -339,7 +340,7 @@ pub enum IndexEvent {
     /// An image-enrichment pass ended, on any exit path.
     MediaEnrichTerminal {
         /// The volume whose pass ended.
-        volume_id: String,
+        volume_id: VolumeId,
         /// Why it ended.
         reason: MediaEnrichTerminalReason,
     },
@@ -373,7 +374,7 @@ pub enum IndexEvent {
     /// contract look silently violated.
     FolderActivity {
         /// The volume the batch belongs to.
-        volume_id: String,
+        volume_id: VolumeId,
         /// The batch's own instant, unix seconds. ❌ Never a window start: any
         /// coalescing window is the HOST's policy, and a field named for one
         /// here would lie about who decided it.
@@ -393,7 +394,7 @@ pub enum IndexEvent {
     /// recomputed.
     IndexNeedsFreshScan {
         /// The volume whose index is marked.
-        volume_id: String,
+        volume_id: VolumeId,
     },
 }
 
@@ -583,7 +584,7 @@ impl IndexEvent {
     /// host (or a test) routing an event stream reads the id from here rather
     /// than matching each variant.
     #[must_use]
-    pub fn volume_id(&self) -> Option<&str> {
+    pub fn volume_id(&self) -> Option<&VolumeId> {
         match self {
             Self::ScanStarted { volume_id, .. }
             | Self::CoverageBranchStarted { volume_id, .. }

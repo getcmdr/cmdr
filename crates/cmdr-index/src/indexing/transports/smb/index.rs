@@ -21,7 +21,7 @@ use crate::indexing::host::volumes::SmbUpgradeRefusal;
 use crate::indexing::lifecycle::freshness;
 use crate::indexing::lifecycle::master;
 use crate::indexing::lifecycle::state;
-use cmdr_fs::volume::{BackendKind, ConnectionState};
+use cmdr_fs::volume::{BackendKind, ConnectionState, VolumeId};
 
 /// Whether the volume registered under `volume_id` is a live, direct (smb2)
 /// SMB volume ready to index right now. Pure inspection — no upgrade attempt.
@@ -29,7 +29,7 @@ use cmdr_fs::volume::{BackendKind, ConnectionState};
 /// ❗ Both halves are load-bearing: four backends answer `connection_state()`, so
 /// a `Direct` alone would let a live SFTP or WebDAV session through this gate and
 /// hand its `sftp://` root to the smb2 walker.
-fn is_direct_smb(volume_id: &str) -> bool {
+fn is_direct_smb(volume_id: &VolumeId) -> bool {
     crate::indexing::host::volumes::current()
         .get(volume_id)
         .is_some_and(|v| v.backend_kind() == BackendKind::Smb && v.connection_state() == Some(ConnectionState::Direct))
@@ -42,7 +42,7 @@ fn is_direct_smb(volume_id: &str) -> bool {
 /// Mirrors the FE "Turn on indexing" intent: an `os_mount` share triggers/awaits
 /// the host's `ensure_direct_smb`; a failed/credential-needing upgrade keeps
 /// indexing disabled with a typed reason.
-async fn ensure_direct_smb(volume_id: &str) -> Result<AppPathBuf, DriveIndexRefusal> {
+async fn ensure_direct_smb(volume_id: &VolumeId) -> Result<AppPathBuf, DriveIndexRefusal> {
     let volumes = crate::indexing::host::volumes::current();
 
     let Some(volume) = volumes.get(volume_id) else {
@@ -120,7 +120,7 @@ async fn ensure_direct_smb(volume_id: &str) -> Result<AppPathBuf, DriveIndexRefu
 /// by design (network paths aren't TCC-protected). Returns the typed gate reason
 /// on refusal so the caller (and the per-drive UX) can show an honest, non-string-matched
 /// status. A no-op if the volume's index is already active.
-pub async fn start_indexing_for_smb(volume_id: String) -> Result<(), DriveIndexRefusal> {
+pub async fn start_indexing_for_smb(volume_id: VolumeId) -> Result<(), DriveIndexRefusal> {
     // ❌ Not `is_active`: a volume with a teardown claimed on it is active right up
     // to the moment it stops, and this is the enable that has to bring it back.
     if state::is_active_and_staying(&volume_id) {
@@ -188,7 +188,7 @@ pub async fn start_indexing_for_smb(volume_id: String) -> Result<(), DriveIndexR
 /// marker) on disk so a re-enable resumes fast rather than rescanning, and records
 /// the veto so a reconnect never turns back on what the user turned off;
 /// `forget_drive_index` deletes the whole DB, so intent goes with it.
-pub(crate) fn smb_index_was_enabled(volume_id: &str) -> bool {
+pub(crate) fn smb_index_was_enabled(volume_id: &VolumeId) -> bool {
     match state::resolved_index_db_path(volume_id) {
         // An SMB share is opt-IN (`is_root: false`), so it needs the user's enable
         // (or, on an index that predates the marker, a completed scan) on record
@@ -225,7 +225,7 @@ pub(crate) fn smb_index_was_enabled(volume_id: &str) -> bool {
 /// before `setup`), `smb_index_was_enabled` can't resolve a DB path and refuses,
 /// so this is a no-op there. Keyed on the canonical volume id both install paths
 /// agree on.
-pub(crate) fn resume_smb_index_if_enabled(volume_id: String) {
+pub(crate) fn resume_smb_index_if_enabled(volume_id: VolumeId) {
     if state::is_active(&volume_id) {
         return;
     }
@@ -259,7 +259,7 @@ pub(crate) fn resume_smb_index_if_enabled(volume_id: String) {
 ///
 /// Deliberately NOT fired on a clean watcher cancel (volume unmount / deliberate
 /// stop): that's a teardown, not a continuity break to surface as Stale.
-pub(crate) fn on_smb_watcher_died(volume_id: &str) {
+pub(crate) fn on_smb_watcher_died(volume_id: &VolumeId) {
     // Continuity broke: bump the epoch so the persisted dirs read stale (the
     // honest-sizes model), then flip the badge Stale.
     state::bump_current_epoch_for(volume_id);
@@ -280,7 +280,7 @@ pub(crate) fn on_smb_watcher_died(volume_id: &str) {
 /// Distinct from `on_smb_watcher_died`: overflow keeps the watcher alive (the
 /// session is fine), so it's a different code path, never conflated with a
 /// disconnect. No-op for an unindexed volume.
-pub(crate) fn on_smb_overflow(volume_id: &str) {
+pub(crate) fn on_smb_overflow(volume_id: &VolumeId) {
     // Continuity broke (the index may have drifted): bump the epoch so persisted
     // dirs read stale, then flip the badge Stale.
     state::bump_current_epoch_for(volume_id);
@@ -324,11 +324,11 @@ mod tests {
             .with_connection_state(ConnectionState::Direct)
             .with_backend_kind(BackendKind::Sftp);
         let provider = crate::indexing::host::volumes::FakeVolumeProvider::shared();
-        provider.register("sftp-nas-22-test_user_1", Arc::new(sftp));
+        provider.register(&test_volume_id("sftp-nas-22-test_user_1"), Arc::new(sftp));
         let _installed = crate::indexing::host::volumes::install_for_test(provider);
 
         assert_eq!(
-            ensure_direct_smb("sftp-nas-22-test_user_1").await,
+            ensure_direct_smb(&test_volume_id("sftp-nas-22-test_user_1")).await,
             Err(DriveIndexRefusal::NotIndexable),
             "a live SFTP session is not a share this transport may walk",
         );
@@ -341,7 +341,7 @@ mod tests {
     ///
     /// The data dir is a process-wide seam, so this holds the handle's test lock
     /// for the whole body and restores the previous dir on the way out.
-    fn with_share_db(volume_id: &str, body: impl FnOnce(&std::path::Path)) {
+    fn with_share_db(volume_id: &VolumeId, body: impl FnOnce(&std::path::Path)) {
         let _serialized = crate::indexing::handle::test_lock();
         let dir = tempfile::tempdir().expect("temp dir");
         let (_index, _installed) = crate::indexing::handle::Index::builder()
@@ -357,7 +357,7 @@ mod tests {
         // for a NAS share, the first index is minutes long, and the share drops part
         // way through. Nothing completed, so a gate reading completion left the share
         // dark until they noticed and re-enabled it by hand.
-        with_share_db("smb-first-index-interrupted-test", |db_path| {
+        with_share_db(&test_volume_id("smb-first-index-interrupted-test"), |db_path| {
             IndexStore::set_drive_index_intent(db_path, true).expect("record the enable");
 
             assert!(
@@ -365,7 +365,7 @@ mod tests {
                 "precondition: the first index never finished",
             );
             assert!(
-                smb_index_was_enabled("smb-first-index-interrupted-test"),
+                smb_index_was_enabled(&test_volume_id("smb-first-index-interrupted-test")),
                 "a share the user turned on resumes when it comes back, finished or not",
             );
         });
@@ -373,32 +373,32 @@ mod tests {
 
     #[test]
     fn a_share_nobody_turned_on_never_resumes_on_reconnect() {
+        let volume_id = test_volume_id("smb-never-enabled-test");
         // The opt-in half. A share with a database but no enable — one a search walked,
         // or one whose enable was withdrawn — must stay dark however often it
         // reconnects.
-        with_share_db("smb-never-enabled-test", |db_path| {
+        with_share_db(&volume_id, |db_path| {
             assert!(
-                !smb_index_was_enabled("smb-never-enabled-test"),
+                !smb_index_was_enabled(&volume_id),
                 "no database at all ⇒ nothing to resume",
             );
 
             drop(IndexStore::open(db_path).expect("open store"));
             assert!(
-                !smb_index_was_enabled("smb-never-enabled-test"),
+                !smb_index_was_enabled(&volume_id),
                 "a database nobody enabled is not a request to index the share",
             );
 
             IndexStore::set_drive_index_intent(db_path, false).expect("record a disable");
-            assert!(
-                !smb_index_was_enabled("smb-never-enabled-test"),
-                "and an explicit off stays off",
-            );
+            assert!(!smb_index_was_enabled(&volume_id), "and an explicit off stays off",);
         });
     }
 
     // ── Freshness call sites (the live-watch wiring) ──────────────────────
 
     use std::sync::Arc;
+
+    use cmdr_fs::testing::test_volume_id;
 
     use crate::indexing::lifecycle::freshness::Freshness;
     use crate::indexing::lifecycle::state::get_freshness;
@@ -407,18 +407,19 @@ mod tests {
     use crate::indexing::volume::IndexVolumeKind;
 
     /// Reserve a volume's registry instance at a given freshness for one test body.
-    fn with_reserved_volume(vid: &str, initial: Freshness, body: impl FnOnce()) {
+    fn with_reserved_volume(vid: &VolumeId, initial: Freshness, body: impl FnOnce()) {
         stress_test_helpers::with_reserved_volume(vid, IndexVolumeKind::Smb, initial, body);
     }
 
     #[test]
     fn watcher_died_flips_a_fresh_smb_volume_to_stale() {
+        let volume_id = test_volume_id("smb-watcher-died-test");
         // The headline live-watch transition wired at the call site: when the live SMB
         // watcher dies, `on_smb_watcher_died` must drive the index Fresh ⇒ Stale.
-        with_reserved_volume("smb-watcher-died-test", Freshness::Fresh, || {
-            on_smb_watcher_died("smb-watcher-died-test");
+        with_reserved_volume(&volume_id, Freshness::Fresh, || {
+            on_smb_watcher_died(&volume_id);
             assert_eq!(
-                get_freshness("smb-watcher-died-test"),
+                get_freshness(&volume_id),
                 Some(Freshness::Stale),
                 "a dead watcher must mark a Fresh index Stale",
             );
@@ -429,18 +430,19 @@ mod tests {
     fn watcher_died_is_a_noop_for_an_unindexed_volume() {
         // No registered instance ⇒ nothing to transition; must not panic or
         // spuriously register anything.
-        on_smb_watcher_died("smb-never-registered");
-        assert_eq!(get_freshness("smb-never-registered"), None);
+        on_smb_watcher_died(&test_volume_id("smb-never-registered"));
+        assert_eq!(get_freshness(&test_volume_id("smb-never-registered")), None);
     }
 
     #[test]
     fn overflow_flips_a_fresh_smb_volume_to_stale() {
+        let volume_id = test_volume_id("smb-overflow-test");
         // Overflow policy: an unrecoverable CHANGE_NOTIFY overflow drives
         // Fresh ⇒ Stale (the index may have drifted), distinct from a disconnect.
-        with_reserved_volume("smb-overflow-test", Freshness::Fresh, || {
-            on_smb_overflow("smb-overflow-test");
+        with_reserved_volume(&volume_id, Freshness::Fresh, || {
+            on_smb_overflow(&volume_id);
             assert_eq!(
-                get_freshness("smb-overflow-test"),
+                get_freshness(&volume_id),
                 Some(Freshness::Stale),
                 "an unrecoverable overflow must mark a Fresh index Stale",
             );

@@ -65,6 +65,7 @@ use std::sync::Arc;
 
 use crate::device_volumes::DeviceVolumeProvider;
 use cmdr_fs::log_private::LogPrivate;
+use cmdr_fs::volume::VolumeId;
 use unmount_tool::UnmountVerb;
 
 // The whole vocabulary, so a caller reaches `eject::EjectError` rather than
@@ -531,7 +532,7 @@ where
 /// The index stop an eject runs: the drive's own index, waiting for it to let go
 /// of the drive for as long as the eject waits for the stop.
 fn stop_removable_index(volume_id: &str) -> cmdr_index::RemovableStop {
-    crate::index_host::index().stop_removable_volume(volume_id, INDEX_STOP_DEADLINE)
+    crate::index_host::index().stop_removable_volume(&VolumeId::from_wire(volume_id), INDEX_STOP_DEADLINE)
 }
 
 /// How the pre-unmount index stop of a drive's volumes ended.

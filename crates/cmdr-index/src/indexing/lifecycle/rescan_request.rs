@@ -24,6 +24,8 @@
 //! that can disagree. What lives here is what the request MEANS and what running
 //! it does.
 
+use cmdr_fs::volume::VolumeId;
+
 /// Why a (re)scan didn't start.
 ///
 /// The first three variants are single-flight refusals: something else owns this
@@ -102,13 +104,13 @@ pub(crate) enum RescanOutcome {
 /// a truncating rescan landing in that window would stamp the old scan's marker
 /// onto the new scan's partial index. Guarded by
 /// `tests::every_whole_volume_holder_runs_the_rescan_it_owes`.
-pub(in crate::indexing) fn run_if_owed(volume_id: &str) {
+pub(in crate::indexing) fn run_if_owed(volume_id: &VolumeId) {
     // A first index waits for ground its own way: it resumes, ❌ never rescans.
     super::completion_retry::the_ground_came_free(volume_id);
     if !super::cover::a_rescan_can_start(volume_id) {
         return;
     }
-    let volume_id = volume_id.to_string();
+    let volume_id = volume_id.clone();
     crate::indexing::host::runtime::spawn(async move { run_owed_now(&volume_id) });
 }
 
@@ -119,7 +121,7 @@ pub(in crate::indexing) fn run_if_owed(volume_id: &str) {
 /// The request is spent only with the volume's manager in hand
 /// (`state::run_the_owed_scan`). One that finds the manager out for something else stays
 /// remembered, and whoever hands that manager back asks again.
-pub(in crate::indexing) fn run_owed_now(volume_id: &str) {
+pub(in crate::indexing) fn run_owed_now(volume_id: &VolumeId) {
     match super::state::run_the_owed_scan(volume_id) {
         Ok(None) => {}
         Ok(Some(RescanOutcome::Started)) => {

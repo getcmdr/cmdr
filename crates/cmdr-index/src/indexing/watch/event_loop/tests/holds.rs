@@ -2,6 +2,8 @@
 
 use std::time::Duration;
 
+use cmdr_fs::testing::test_volume_id;
+
 use super::*;
 use crate::indexing::hold::{self, HoldKind, Release, VolumeWork};
 use crate::indexing::reconcile::reconciler::EventReconciler;
@@ -13,15 +15,15 @@ use crate::indexing::writer::IndexWriter;
 /// and it lets go only once it ends.
 #[tokio::test(flavor = "multi_thread")]
 async fn the_live_loop_holds_its_volume_until_it_ends() {
-    let volume_id = "live-loop-test-holds";
+    let volume_id = test_volume_id("live-loop-test-holds");
     let dir = tempfile::tempdir().expect("temp dir");
     let db_path = dir.path().join("live-loop.db");
     IndexStore::open(&db_path).expect("open store");
     let writer = IndexWriter::spawn(&db_path, crate::NoopEventSink::shared()).expect("spawn writer");
     let (watcher, watched) = tokio::sync::mpsc::unbounded_channel();
-    let volume = VolumeWork::for_test(volume_id);
+    let volume = VolumeWork::for_test(&volume_id);
     let reconciler = EventReconciler::new_for(
-        volume_id.to_string(),
+        test_volume_id(volume_id.as_str()),
         IndexPathSpace::root(),
         volume.child(HoldKind::LiveLoop),
     );
@@ -32,17 +34,17 @@ async fn the_live_loop_holds_its_volume_until_it_ends() {
         writer.clone(),
         crate::NoopEventSink::shared(),
         LiveConfig {
-            volume_id: volume_id.to_string(),
+            volume_id: test_volume_id(volume_id.as_str()),
             space: IndexPathSpace::root(),
             watcher_overflow: None,
             watch_ended: None,
-            scope: WatchScope::WholeVolume(branches::live_for(volume_id)),
+            scope: WatchScope::WholeVolume(branches::live_for(&volume_id)),
             history_check: None,
         },
     ));
     drop(volume);
     assert_eq!(
-        hold::wait_until_released(volume_id, Duration::ZERO),
+        hold::wait_until_released(&volume_id, Duration::ZERO),
         Release::StillHeld(vec![(HoldKind::LiveLoop, 1)]),
         "the loop still holds the drive once its manager is gone"
     );
@@ -54,7 +56,7 @@ async fn the_live_loop_holds_its_volume_until_it_ends() {
         "a closed channel leaves the owner nothing to run"
     );
     assert_eq!(
-        hold::wait_until_released(volume_id, Duration::from_secs(5)),
+        hold::wait_until_released(&volume_id, Duration::from_secs(5)),
         Release::Released,
         "and lets go as it ends"
     );

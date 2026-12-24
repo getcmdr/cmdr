@@ -53,6 +53,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Instant;
 
 use cmdr_fs::log_private::LogPrivate;
+use cmdr_fs::volume::VolumeId;
 use tokio_util::sync::CancellationToken;
 
 use crate::indexing::IndexPathSpace;
@@ -250,7 +251,7 @@ impl PhaseHandle {
 
 /// Everything one run needs, resolved on the caller's thread.
 pub(crate) struct MachineContext {
-    pub volume_id: String,
+    pub volume_id: VolumeId,
     pub volume_root: PathBuf,
     pub space: IndexPathSpace,
     pub writer: IndexWriter,
@@ -405,7 +406,7 @@ struct Machine {
     /// The machine's stop signal and its share of the volume's hold, dropped when
     /// the driver thread ends.
     work: VolumeWork,
-    volume_id: String,
+    volume_id: VolumeId,
     volume_root: PathBuf,
     space: IndexPathSpace,
     writer: IndexWriter,

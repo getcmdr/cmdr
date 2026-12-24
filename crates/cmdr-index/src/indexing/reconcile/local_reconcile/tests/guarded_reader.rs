@@ -1,6 +1,8 @@
 //! The per-read wall-clock guard: a hung directory read is abandoned near the
 //! timeout and the reader serves the next one.
 
+use cmdr_fs::testing::test_volume_id;
+
 use super::*;
 
 #[test]
@@ -14,7 +16,7 @@ fn guarded_reader_returns_a_quick_result() {
     let mut reader = GuardedReader::with_read_fn(
         Duration::from_secs(5),
         read_fn,
-        VolumeWork::for_test("guarded-reader-test"),
+        VolumeWork::for_test(&test_volume_id("guarded-reader-test")),
     );
     assert!(
         reader.read(Path::new("/x")).listing.is_some(),
@@ -46,7 +48,7 @@ fn guarded_reader_abandons_a_hung_read_and_recovers() {
     let mut reader = GuardedReader::with_read_fn(
         Duration::from_millis(50),
         read_fn,
-        VolumeWork::for_test("guarded-reader-test"),
+        VolumeWork::for_test(&test_volume_id("guarded-reader-test")),
     );
 
     let start = Instant::now();
@@ -70,7 +72,7 @@ fn guarded_reader_abandons_a_hung_read_and_recovers() {
 /// read in flight.
 #[test]
 fn an_abandoned_reader_holds_its_volume_until_its_read_returns() {
-    let volume_id = "guarded-reader-test-abandoned";
+    let volume_id = test_volume_id("guarded-reader-test-abandoned");
     let (release, released) = channel::<()>();
     let released = std::sync::Mutex::new(released);
     let read_fn: ReadFn = Arc::new(move |p| {
@@ -82,7 +84,7 @@ fn an_abandoned_reader_holds_its_volume_until_its_read_returns() {
             complete: true,
         })
     });
-    let volume = VolumeWork::for_test(volume_id);
+    let volume = VolumeWork::for_test(&volume_id);
     let mut reader = GuardedReader::with_read_fn(
         Duration::from_millis(50),
         read_fn,
@@ -101,13 +103,13 @@ fn an_abandoned_reader_holds_its_volume_until_its_read_returns() {
         Duration::from_secs(5),
         "only the abandoned reader to still hold the volume",
         || {
-            hold::wait_until_released(volume_id, Duration::ZERO)
+            hold::wait_until_released(&volume_id, Duration::ZERO)
                 == Release::StillHeld(vec![(HoldKind::ReconcileRead, 1)])
         },
     );
     release.send(()).expect("the abandoned read is still waiting");
     assert_eq!(
-        hold::wait_until_released(volume_id, Duration::from_secs(5)),
+        hold::wait_until_released(&volume_id, Duration::from_secs(5)),
         Release::Released,
         "and it lets go once its read returns"
     );

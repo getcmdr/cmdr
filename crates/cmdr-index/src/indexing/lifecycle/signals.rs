@@ -9,6 +9,7 @@
 //! stays beside the registry it locks.
 
 use cmdr_fs::ignore_poison::IgnorePoison;
+use cmdr_fs::volume::VolumeId;
 use std::sync::Arc;
 
 use super::freshness::{Freshness, FreshnessEvent};
@@ -56,7 +57,7 @@ impl VolumeSignals {
 pub(crate) fn apply_freshness_event_on(
     freshness: &std::sync::Mutex<Option<Freshness>>,
     events: &dyn crate::EventSink,
-    volume_id: &str,
+    volume_id: &VolumeId,
     event: FreshnessEvent,
 ) {
     // `ScanStarted` is total even from "not yet determined": a scan can begin on
@@ -78,7 +79,7 @@ pub(crate) fn apply_freshness_event_on(
 
     if let Some(next) = changed_to {
         events.emit(crate::IndexEvent::FreshnessChanged {
-            volume_id: volume_id.to_string(),
+            volume_id: volume_id.clone(),
             freshness: next,
         });
     }

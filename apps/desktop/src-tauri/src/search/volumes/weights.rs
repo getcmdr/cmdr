@@ -18,6 +18,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock, Mutex};
 
 use crate::ignore_poison::IgnorePoison;
+use cmdr_fs::volume::{VolumeId, root_volume_id};
 use cmdr_index::ROOT_VOLUME_ID;
 
 use super::set_data_dir;
@@ -103,7 +104,7 @@ pub(super) fn load_weights(data_dir: &Path, volume_id: &str) -> ImportanceWeight
     use cmdr_index::importance::{ImportanceIndex, SignalSet};
     // `SignalSet::all()` matters only for `explain`, which the bulk weight read
     // ignores; it's the correct default regardless.
-    let index = ImportanceIndex::open(data_dir, volume_id, SignalSet::all());
+    let index = ImportanceIndex::open(data_dir, &VolumeId::from_wire(volume_id), SignalSet::all());
     let mut weights = ImportanceWeights::empty();
     match index.for_each_nonzero_weight(|path, score| weights.insert(path, score)) {
         Ok(()) => {
@@ -140,7 +141,7 @@ pub(super) fn load_weights(data_dir: &Path, volume_id: &str) -> ImportanceWeight
 /// to the newest fact either way.
 pub(crate) fn start_importance_weight_subscriber(data_dir: PathBuf) {
     set_data_dir(data_dir.clone());
-    let mut rx = cmdr_index::importance::read::subscribe(ROOT_VOLUME_ID);
+    let mut rx = cmdr_index::importance::read::subscribe(&root_volume_id());
     tauri::async_runtime::spawn(async move {
         let reload = {
             let dir = data_dir.clone();

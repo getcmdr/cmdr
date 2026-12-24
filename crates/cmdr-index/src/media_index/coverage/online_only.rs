@@ -13,6 +13,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, LazyLock, Mutex};
 
 use cmdr_fs::ignore_poison::IgnorePoison;
+use cmdr_fs::volume::VolumeId;
 
 use crate::media_index::scheduler::enrich::WalkedDirs;
 
@@ -27,20 +28,20 @@ struct VolumeOnlineOnly {
 }
 
 /// Per volume id. No entry means no pass has asked yet: unknown, ❌ never zero.
-static ONLINE_ONLY: LazyLock<Mutex<HashMap<String, VolumeOnlineOnly>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+static ONLINE_ONLY: LazyLock<Mutex<HashMap<VolumeId, VolumeOnlineOnly>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
 
 /// Replaces a volume's counts with what a full pass found.
-pub(crate) fn replace(volume_id: &str, per_folder: HashMap<String, u64>) {
+pub(crate) fn replace(volume_id: &VolumeId, per_folder: HashMap<String, u64>) {
     let entry = VolumeOnlineOnly {
         counts: Arc::new(totaled(per_folder)),
         subtree: None,
     };
-    ONLINE_ONLY.lock_ignore_poison().insert(volume_id.to_string(), entry);
+    ONLINE_ONLY.lock_ignore_poison().insert(volume_id.clone(), entry);
 }
 
 /// Replaces the counts of exactly the folders a live tick walked. Nothing to patch while the volume
 /// has no counts: a few folders' worth would read as the whole drive's.
-pub(crate) fn patch_walked_dirs(volume_id: &str, walked: WalkedDirs<'_>, found: &HashMap<String, u64>) {
+pub(crate) fn patch_walked_dirs(volume_id: &VolumeId, walked: WalkedDirs<'_>, found: &HashMap<String, u64>) {
     edit(volume_id, |per_folder| {
         for dir in walked.iter() {
             per_folder.remove(dir);
@@ -52,7 +53,7 @@ pub(crate) fn patch_walked_dirs(volume_id: &str, walked: WalkedDirs<'_>, found: 
 }
 
 /// Adds photos a running pass found freed, per folder.
-pub(crate) fn add(volume_id: &str, freed: &HashMap<String, u64>) {
+pub(crate) fn add(volume_id: &VolumeId, freed: &HashMap<String, u64>) {
     if freed.is_empty() {
         return;
     }
@@ -64,18 +65,18 @@ pub(crate) fn add(volume_id: &str, freed: &HashMap<String, u64>) {
 }
 
 /// Drops the folders `drop_folder` names: an excluded folder isn't left out for being in the cloud.
-pub(crate) fn forget_folders(volume_id: &str, drop_folder: &dyn Fn(&str) -> bool) {
+pub(crate) fn forget_folders(volume_id: &VolumeId, drop_folder: &dyn Fn(&str) -> bool) {
     edit(volume_id, |per_folder| per_folder.retain(|dir, _| !drop_folder(dir)));
 }
 
 /// The volume's counts, or `None` while no pass has asked.
-pub(crate) fn cached(volume_id: &str) -> Option<Arc<FolderImageCounts>> {
+pub(crate) fn cached(volume_id: &VolumeId) -> Option<Arc<FolderImageCounts>> {
     let cache = ONLINE_ONLY.lock_ignore_poison();
     cache.get(volume_id).map(|entry| Arc::clone(&entry.counts))
 }
 
 /// Each folder's count over itself and everything below it, or `None` while no pass has asked.
-pub(super) fn subtrees(volume_id: &str, folders: &[String]) -> Vec<Option<u64>> {
+pub(super) fn subtrees(volume_id: &VolumeId, folders: &[String]) -> Vec<Option<u64>> {
     let mut cache = ONLINE_ONLY.lock_ignore_poison();
     let Some(VolumeOnlineOnly { counts, subtree }) = cache.get_mut(volume_id) else {
         return vec![None; folders.len()];
@@ -89,11 +90,11 @@ pub(super) fn subtrees(volume_id: &str, folders: &[String]) -> Vec<Option<u64>> 
 
 /// Forgets a volume, so a test starts at "no pass has asked".
 #[cfg(test)]
-pub(crate) fn forget(volume_id: &str) {
+pub(crate) fn forget(volume_id: &VolumeId) {
     ONLINE_ONLY.lock_ignore_poison().remove(volume_id);
 }
 
-fn edit(volume_id: &str, change: impl FnOnce(&mut HashMap<String, u64>)) {
+fn edit(volume_id: &VolumeId, change: impl FnOnce(&mut HashMap<String, u64>)) {
     let mut cache = ONLINE_ONLY.lock_ignore_poison();
     if let Some(entry) = cache.get_mut(volume_id) {
         let mut per_folder = std::mem::take(&mut Arc::make_mut(&mut entry.counts).per_folder);

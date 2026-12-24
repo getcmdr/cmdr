@@ -5,6 +5,7 @@
 use std::path::Path;
 use std::sync::atomic::AtomicBool;
 
+use cmdr_fs::testing::test_volume_id;
 use cmdr_index::store::{IndexStore, ROOT_ID};
 
 use super::*;
@@ -38,7 +39,7 @@ fn make_index_db(data_dir: &Path, volume_id: &str, volume_path: &str) {
 pub(crate) fn make_importance_db(data_dir: &Path, volume_id: &str, rows: &[(&str, f64)]) {
     use cmdr_index::importance::testing::importance_db_path;
     use cmdr_index::importance::testing::{ImportanceWriter, WeightRow};
-    let db_path = importance_db_path(data_dir, volume_id);
+    let db_path = importance_db_path(data_dir, &test_volume_id(volume_id));
     let writer = ImportanceWriter::spawn(&db_path, None).expect("spawn writer");
     let weight_rows: Vec<WeightRow> = rows
         .iter()
@@ -150,7 +151,7 @@ fn mount_root_falls_back_to_the_volume_registry() {
 
     let manager = get_volume_manager();
     manager.register(
-        &cmdr_fs::testing::test_volume_id(vid),
+        &test_volume_id(vid),
         Arc::new(LocalVolume::local_folder("Fallback", root, crate::volume_host::host())),
     );
 
@@ -188,7 +189,7 @@ fn a_live_volumes_root_beats_the_root_its_last_scan_recorded() {
 
     let manager = get_volume_manager();
     manager.register(
-        &cmdr_fs::testing::test_volume_id(vid),
+        &test_volume_id(vid),
         Arc::new(LocalVolume::local_folder(
             "Remounted",
             live_root,

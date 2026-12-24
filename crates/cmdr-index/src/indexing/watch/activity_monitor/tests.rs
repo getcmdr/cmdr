@@ -4,6 +4,8 @@
 use crate::indexing::paths::app_text::native_name;
 use std::sync::Arc;
 
+use cmdr_fs::testing::test_volume_id;
+
 use super::*;
 use crate::indexing::events::{IndexEvent, RecordingSink};
 
@@ -21,7 +23,7 @@ fn flags(created: bool, removed: bool, renamed: bool, modified: bool) -> FsEvent
 /// An observer plus the sink it reports into.
 fn observer() -> (ActivityObserver, Arc<RecordingSink>) {
     let sink = Arc::new(RecordingSink::new());
-    (ActivityObserver::new("root", sink.clone()), sink)
+    (ActivityObserver::new(&test_volume_id("root"), sink.clone()), sink)
 }
 
 /// The rollups of the single `FolderActivity` the sink recorded, folder-sorted.

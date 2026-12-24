@@ -12,6 +12,7 @@ use std::sync::atomic::{AtomicBool, AtomicI64};
 use std::time::Instant;
 
 use crate::indexing::hold::{self, HoldKind, VolumeWork};
+use cmdr_fs::testing::test_volume_id;
 use cmdr_fs::utility_pool::UtilityPool;
 
 // ── Mock filesystem + reader ─────────────────────────────────────────
@@ -261,7 +262,7 @@ fn walk_plan(plan: BatchPlan, cfg: WalkConfig) -> (WalkStats, bool) {
         cfg,
         batched_reader(plan),
         visitor.clone(),
-        VolumeWork::for_test("walker-test"),
+        VolumeWork::for_test(&test_volume_id("walker-test")),
     );
     let rec = visitor.rec.lock().unwrap_or_else(|e| e.into_inner());
     let read = rec.read_ok.contains(Path::new("/r/big"));
@@ -343,7 +344,7 @@ fn a_read_that_stops_delivering_is_abandoned_promptly() {
         cfg,
         reader,
         visitor.clone(),
-        VolumeWork::for_test("walker-test"),
+        VolumeWork::for_test(&test_volume_id("walker-test")),
     );
     let elapsed = start.elapsed();
 
@@ -430,7 +431,7 @@ fn walks_full_tree_and_attributes_parents() {
         fast_cfg(4),
         fs.clone().reader(),
         visitor.clone(),
-        VolumeWork::for_test("walker-test"),
+        VolumeWork::for_test(&test_volume_id("walker-test")),
     );
 
     let (ref_ok, ref_edges) = reference_walk(&fs, Path::new("/r"));
@@ -466,7 +467,7 @@ fn abandons_a_hung_dir_and_finishes_the_rest() {
         fast_cfg(4),
         fs.clone().reader(),
         visitor.clone(),
-        VolumeWork::for_test("walker-test"),
+        VolumeWork::for_test(&test_volume_id("walker-test")),
     );
     let elapsed = start.elapsed();
 
@@ -518,7 +519,7 @@ fn multiple_hung_dirs_do_not_starve_the_pool() {
         fast_cfg(2), // fewer threads than hung dirs
         fs.clone().reader(),
         visitor.clone(),
-        VolumeWork::for_test("walker-test"),
+        VolumeWork::for_test(&test_volume_id("walker-test")),
     );
     let elapsed = start.elapsed();
 
@@ -548,7 +549,7 @@ fn io_error_dir_is_reported_and_pruned() {
         fast_cfg(4),
         fs.clone().reader(),
         visitor.clone(),
-        VolumeWork::for_test("walker-test"),
+        VolumeWork::for_test(&test_volume_id("walker-test")),
     );
 
     assert_eq!(stats.io_errors, 1, "the missing dir surfaces as an io error");
@@ -597,7 +598,7 @@ fn parallel_result_matches_serial_reference() {
         fast_cfg(6),
         fs.clone().reader(),
         visitor.clone(),
-        VolumeWork::for_test("walker-test"),
+        VolumeWork::for_test(&test_volume_id("walker-test")),
     );
 
     let (ref_ok, ref_edges) = reference_walk(&fs, Path::new("/r"));
@@ -627,7 +628,7 @@ fn cancellation_returns_promptly() {
     let hang: HashSet<PathBuf> = [PathBuf::from("/r/slow")].into_iter().collect();
     let fs = b.build(hang, Duration::from_secs(5));
 
-    let work = VolumeWork::for_test("walker-test");
+    let work = VolumeWork::for_test(&test_volume_id("walker-test"));
     let cancelled = work.cancel.clone();
     let visitor = Arc::new(RecordingVisitor::new());
     {
@@ -693,7 +694,7 @@ fn a_tiny_walk_returns_without_waiting_out_the_watchdog() {
         },
         fs.reader(),
         Arc::new(RecordingVisitor::new()),
-        VolumeWork::for_test("walker-test"),
+        VolumeWork::for_test(&test_volume_id("walker-test")),
     );
     assert_eq!(stats.dirs_read, 1, "it did read the one directory");
     assert!(
@@ -751,7 +752,7 @@ fn gives_up_on_a_dead_subtree_and_keeps_walking_a_healthy_sibling() {
         cfg,
         fs.clone().reader(),
         visitor.clone(),
-        VolumeWork::for_test("walker-test"),
+        VolumeWork::for_test(&test_volume_id("walker-test")),
     );
 
     let rec = visitor.rec.lock().unwrap_or_else(|e| e.into_inner());
@@ -851,7 +852,7 @@ fn a_run_of_walks_reuses_its_threads() {
             },
             Arc::clone(&reader),
             Arc::new(RecordingVisitor::new()),
-            VolumeWork::for_test("walker-test"),
+            VolumeWork::for_test(&test_volume_id("walker-test")),
         );
         assert_eq!(stats.dirs_read, 3, "each walk reads the whole tree");
     }
@@ -909,7 +910,7 @@ fn a_parked_walk_holds_between_directories_with_nothing_in_flight_until_released
             fast_cfg(4),
             reader,
             walk_visitor,
-            VolumeWork::for_test("walker-test"),
+            VolumeWork::for_test(&test_volume_id("walker-test")),
         )
     });
 
@@ -944,7 +945,7 @@ fn a_park_armed_for_another_root_leaves_a_walk_alone() {
         fast_cfg(4),
         reader,
         Arc::new(RecordingVisitor::new()),
-        VolumeWork::for_test("walker-test"),
+        VolumeWork::for_test(&test_volume_id("walker-test")),
     );
     assert_eq!(stats.dirs_read, 9);
 }
@@ -956,7 +957,7 @@ fn a_park_armed_for_another_root_leaves_a_walk_alone() {
 /// unmount under a read in flight. It lets go the moment that read returns.
 #[test]
 fn an_abandoned_worker_holds_its_volume_until_its_read_returns() {
-    let volume_id = "walker-test-abandoned-worker";
+    let volume_id = test_volume_id("walker-test-abandoned-worker");
     let (release, released) = std::sync::mpsc::channel::<()>();
     let released = StdMutex::new(released);
     let reader: ReadDirFn = Arc::new(move |path: &Path, _progress: &ReadProgress| {
@@ -971,7 +972,7 @@ fn an_abandoned_worker_holds_its_volume_until_its_read_returns() {
         let _ = released.lock().unwrap_or_else(|e| e.into_inner()).recv();
         Ok(Vec::new())
     });
-    let volume = VolumeWork::for_test(volume_id);
+    let volume = VolumeWork::for_test(&volume_id);
 
     let stats = walk(
         root_task("/r"),
@@ -987,13 +988,13 @@ fn an_abandoned_worker_holds_its_volume_until_its_read_returns() {
     drop(volume);
 
     assert_eq!(
-        hold::wait_until_released(volume_id, Duration::ZERO),
+        hold::wait_until_released(&volume_id, Duration::ZERO),
         hold::Release::StillHeld(vec![(HoldKind::WalkerWorker, 1)]),
         "the abandoned worker is still reading the volume"
     );
     release.send(()).expect("the stuck read is still waiting");
     assert_eq!(
-        hold::wait_until_released(volume_id, Duration::from_secs(5)),
+        hold::wait_until_released(&volume_id, Duration::from_secs(5)),
         hold::Release::Released,
         "and lets go once its read returns"
     );

@@ -9,7 +9,7 @@ use crate::indexing::store::{self, DirStatsById, IndexStore, ROOT_ID};
 use crate::indexing::stress_test_helpers::check_db_consistency;
 use crate::indexing::writer::{IndexWriter, WriteMessage};
 use cmdr_fs::firmlinks;
-use cmdr_fs::testing::TestDir;
+use cmdr_fs::testing::{TestDir, test_volume_id};
 
 struct Harness {
     writer: IndexWriter,
@@ -160,12 +160,12 @@ fn a_local_reconcile_holds_its_volume_until_its_thread_is_done() {
     let root = tree_root();
     let rp = root.path();
     ensure_path_in_db(&h, &norm(rp));
-    let volume_id = "local-reconcile-test-holds";
+    let volume_id = test_volume_id("local-reconcile-test-holds");
     let (entered, reading) = channel::<()>();
     let (release, released) = channel::<()>();
     let entered = std::sync::Mutex::new(entered);
     let released = std::sync::Mutex::new(released);
-    let volume = VolumeWork::for_test(volume_id);
+    let volume = VolumeWork::for_test(&volume_id);
 
     let (_handle, walk) = start_local_reconcile_with(
         rp.to_path_buf(),
@@ -195,7 +195,7 @@ fn a_local_reconcile_holds_its_volume_until_its_thread_is_done() {
         .expect("the reconcile reads its root");
     drop(volume);
 
-    let held = match hold::wait_until_released(volume_id, Duration::ZERO) {
+    let held = match hold::wait_until_released(&volume_id, Duration::ZERO) {
         Release::Released => Vec::new(),
         Release::StillHeld(holders) => holders,
     };
@@ -207,7 +207,7 @@ fn a_local_reconcile_holds_its_volume_until_its_thread_is_done() {
     drop(release);
     let _ = walk.join().expect("the reconcile thread");
     assert_eq!(
-        hold::wait_until_released(volume_id, Duration::from_secs(5)),
+        hold::wait_until_released(&volume_id, Duration::from_secs(5)),
         Release::Released,
         "and both let go once the walk is done"
     );
@@ -216,7 +216,11 @@ fn a_local_reconcile_holds_its_volume_until_its_thread_is_done() {
 /// The shipped reader and budget, for the tests that don't script either.
 fn production_tools(space: IndexPathSpace) -> WalkTools {
     WalkTools {
-        reader: GuardedReader::for_fs(LOCAL_LIST_TIMEOUT, space, VolumeWork::for_test("local-reconcile-test")),
+        reader: GuardedReader::for_fs(
+            LOCAL_LIST_TIMEOUT,
+            space,
+            VolumeWork::for_test(&test_volume_id("local-reconcile-test")),
+        ),
         budget: CostBudget::production(),
     }
 }
@@ -244,7 +248,7 @@ fn run_reconcile_in(
     cancel: bool,
 ) -> Result<ScanSummary, ScanError> {
     let progress = ScanProgress::new();
-    let flag = VolumeWork::for_test("local-reconcile-test");
+    let flag = VolumeWork::for_test(&test_volume_id("local-reconcile-test"));
     if cancel {
         flag.cancel.cancel();
     }
@@ -478,7 +482,7 @@ fn reconcile_after_real_fresh_scan_of_unchanged_tree_is_a_no_op() {
     std::fs::write(rp.join("top.txt"), b"topfil").unwrap(); // 6
 
     // Build the index with the REAL fresh scanner (epoch 1).
-    let work = VolumeWork::for_test("local-reconcile-test");
+    let work = VolumeWork::for_test(&test_volume_id("local-reconcile-test"));
     let scan_summary = scan_subtree(rp, &IndexPathSpace::root(), &h.writer, &work).expect("fresh scan");
     h.writer.flush_blocking().unwrap();
     // 4 dirs (a, a/deep, b — the subtree root itself isn't counted by run_scan's
@@ -606,7 +610,7 @@ fn reconcile_after_fresh_scan_does_not_double_count_hardlinks() {
     }
 
     // Build the index with the REAL fresh scanner (which dedups hardlinks).
-    let work = VolumeWork::for_test("local-reconcile-test");
+    let work = VolumeWork::for_test(&test_volume_id("local-reconcile-test"));
     let fresh_summary = scan_subtree(rp, &IndexPathSpace::root(), &h.writer, &work).expect("fresh scan");
     h.writer.flush_blocking().unwrap();
 
@@ -834,7 +838,7 @@ fn a_reconcile_cancelled_after_discovering_a_dir_leaves_no_exact_size_lies() {
     // and be cancelled before the queue reaches it.
     std::fs::create_dir(rp.join("sub/fresh")).unwrap();
 
-    let cancel = VolumeWork::for_test("local-reconcile-test");
+    let cancel = VolumeWork::for_test(&test_volume_id("local-reconcile-test"));
     let trip = cancel.cancel.clone();
     let space = IndexPathSpace::root();
     let reader = GuardedReader::with_read_fn(
@@ -846,7 +850,7 @@ fn a_reconcile_cancelled_after_discovering_a_dir_leaves_no_exact_size_lies() {
             }
             children
         }),
-        VolumeWork::for_test("local-reconcile-test"),
+        VolumeWork::for_test(&test_volume_id("local-reconcile-test")),
     );
     let progress = ScanProgress::new();
     let summary = run_local_reconcile(

@@ -4,6 +4,7 @@
 
 use cmdr_about::digest::FolderClass;
 use cmdr_about::owner::OwnerPlace;
+use cmdr_fs::testing::test_volume_id;
 use cmdr_index::store::{DirStatsById, IndexStore, ROOT_ID};
 use rusqlite::Connection;
 use std::path::Path;
@@ -74,7 +75,7 @@ impl Fixture {
 
 fn place(path: &str) -> IndexPlace {
     IndexPlace {
-        index_id: VOLUME.to_string(),
+        index_id: test_volume_id(VOLUME),
         path: path.to_string(),
         importance: None,
         data_dir: None,
@@ -220,7 +221,7 @@ fn an_apps_library_folders_are_found_by_id_and_a_name_only_vendor_folder_is_not(
     fx.size(by_name, 9_000_000_000, true);
 
     let home_path = format!("{ROOT}/home");
-    let Fact::Known(data) = app_data_fact(Some("com.example.tessera"), &home_path, VOLUME) else {
+    let Fact::Known(data) = app_data_fact(Some("com.example.tessera"), &home_path, &test_volume_id(VOLUME)) else {
         panic!("three places were looked in");
     };
     let found: Vec<(&str, OwnerPlace)> = data
@@ -254,11 +255,15 @@ fn with_no_library_in_the_index_cmdr_cant_tell_what_an_app_leaves() {
     let fx = Fixture::new(&data);
     fx.listed(&[ROOT_ID]);
     assert_eq!(
-        app_data_fact(Some("com.example.tessera"), &format!("{ROOT}/home"), VOLUME),
+        app_data_fact(
+            Some("com.example.tessera"),
+            &format!("{ROOT}/home"),
+            &test_volume_id(VOLUME)
+        ),
         Fact::unknown(UnknownWhy::NotIndexed)
     );
     assert_eq!(
-        app_data_fact(None, &format!("{ROOT}/home"), VOLUME),
+        app_data_fact(None, &format!("{ROOT}/home"), &test_volume_id(VOLUME)),
         Fact::unknown(UnknownWhy::NoRecord)
     );
 }

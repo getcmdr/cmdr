@@ -1,6 +1,8 @@
 //! The coverage rule (what counts as covered at a threshold, in each scope, for a
 //! preview and for a reclaim) and the joined per-folder read over both caches.
 
+use cmdr_fs::testing::test_volume_id;
+
 use super::*;
 use crate::media_index::scheduler::enrich::ImageEntry;
 
@@ -239,18 +241,18 @@ fn partition_at_threshold_zero_still_dooms_a_floored_folder() {
 
 #[test]
 fn folder_coverage_rolls_up_eligible_and_accounted_over_subtrees() {
-    let vid = "coverage-test-folder-coverage";
-    invalidate(vid);
-    accounted::invalidate(vid);
+    let vid = test_volume_id("coverage-test-folder-coverage");
+    invalidate(&vid);
+    accounted::invalidate(&vid);
     // Eligible: three qualifying images across two leaf dirs under /a.
-    replace_from_entries(vid, &[img("/a/b/x.jpg"), img("/a/b/y.jpg"), img("/a/c/z.jpg")]);
+    replace_from_entries(&vid, &[img("/a/b/x.jpg"), img("/a/b/y.jpg"), img("/a/c/z.jpg")]);
     // Accounted: seed from a missing `media.db` (no enriched rows), then let the
     // writer's delta land — only one of the three has been enriched so far, in /a/b.
-    accounted::ensure_seeded(vid, Path::new("/nonexistent"));
-    accounted::inc(vid, "/a/b");
+    accounted::ensure_seeded(&vid, Path::new("/nonexistent"));
+    accounted::inc(&vid, "/a/b");
 
     let folders = vec!["/a".to_string(), "/a/b".to_string(), "/a/c".to_string()];
-    let cov = folder_coverage(Path::new("/nonexistent"), vid, &folders);
+    let cov = folder_coverage(Path::new("/nonexistent"), &vid, &folders);
     assert_eq!(
         cov[0],
         FolderCoverageCounts {
@@ -278,18 +280,18 @@ fn folder_coverage_rolls_up_eligible_and_accounted_over_subtrees() {
         },
         "/a/c has an eligible image but nothing accounted yet"
     );
-    invalidate(vid);
-    accounted::invalidate(vid);
+    invalidate(&vid);
+    accounted::invalidate(&vid);
 }
 
 #[test]
 fn folder_coverage_is_zero_for_an_unseeded_unbuilt_volume() {
     // No eligible cache and no accounted seed ⇒ honest zeros, not a panic.
-    let vid = "coverage-test-folder-coverage-empty";
-    invalidate(vid);
-    accounted::invalidate(vid);
+    let vid = test_volume_id("coverage-test-folder-coverage-empty");
+    invalidate(&vid);
+    accounted::invalidate(&vid);
     // The read seeds the accounted side itself; eligible has no index, so it stays zero.
-    let cov = folder_coverage(Path::new("/nonexistent"), vid, &["/anything".to_string()]);
+    let cov = folder_coverage(Path::new("/nonexistent"), &vid, &["/anything".to_string()]);
     assert_eq!(
         cov,
         vec![FolderCoverageCounts {
@@ -298,5 +300,5 @@ fn folder_coverage_is_zero_for_an_unseeded_unbuilt_volume() {
             online_only: None,
         }]
     );
-    accounted::invalidate(vid);
+    accounted::invalidate(&vid);
 }

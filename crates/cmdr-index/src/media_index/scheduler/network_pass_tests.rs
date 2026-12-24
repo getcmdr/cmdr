@@ -6,7 +6,7 @@
 
 use std::sync::Arc;
 
-use cmdr_fs::testing::wait_until;
+use cmdr_fs::testing::{test_volume_id, wait_until};
 use cmdr_fs::volume::InMemoryVolume;
 
 use super::kick_tests::{fake_backend, reset_gate};
@@ -32,34 +32,34 @@ fn a_network_pass_refuses_a_local_drive_before_reading_anything() {
     let _host = install_for_test(Arc::clone(&volumes) as Arc<dyn crate::indexing::host::volumes::VolumeProvider>);
     let sched = MediaScheduler::new(data.path().to_path_buf(), fake_backend());
 
-    let drive = "media-network-pass-local-drive";
-    volumes.register(drive, Arc::new(InMemoryVolume::new("Stick")));
-    network::config::set_opted_in(drive, true);
-    let _drive_index = reserve_initializing_index_for_test(drive, IndexVolumeKind::LocalExternal);
+    let drive = test_volume_id("media-network-pass-local-drive");
+    volumes.register(&test_volume_id(drive.as_str()), Arc::new(InMemoryVolume::new("Stick")));
+    network::config::set_opted_in(&drive, true);
+    let _drive_index = reserve_initializing_index_for_test(&drive, IndexVolumeKind::LocalExternal);
 
     assert!(
-        matches!(sched.run_network_pass_blocking(drive), Ok(PassOutcome::Done(0))),
+        matches!(sched.run_network_pass_blocking(&drive), Ok(PassOutcome::Done(0))),
         "a local drive's network pass enriches nothing"
     );
     assert!(
-        !media_db_path(data.path(), drive).exists(),
+        !media_db_path(data.path(), &drive).exists(),
         "and never gets as far as the drive's media store"
     );
 
-    let share = "media-network-pass-share";
-    volumes.register(share, Arc::new(InMemoryVolume::new("Share")));
-    network::config::set_opted_in(share, true);
-    let _share_index = reserve_initializing_index_for_test(share, IndexVolumeKind::Smb);
+    let share = test_volume_id("media-network-pass-share");
+    volumes.register(&test_volume_id(share.as_str()), Arc::new(InMemoryVolume::new("Share")));
+    network::config::set_opted_in(&share, true);
+    let _share_index = reserve_initializing_index_for_test(&share, IndexVolumeKind::Smb);
 
-    assert!(sched.run_network_pass_blocking(share).is_ok());
+    assert!(sched.run_network_pass_blocking(&share).is_ok());
     wait_until(
         Duration::from_secs(10),
         "the share's pass to record its mount root",
-        || !read_mount_roots(&media_db_path(data.path(), share)).is_empty(),
+        || !read_mount_roots(&media_db_path(data.path(), &share)).is_empty(),
     );
 
     for volume_id in [drive, share] {
-        stop_indexing(volume_id).expect("stop the test index");
+        stop_indexing(&test_volume_id(volume_id.as_str())).expect("stop the test index");
     }
     reset_gate();
 }

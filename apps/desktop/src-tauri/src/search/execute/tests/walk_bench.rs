@@ -9,6 +9,7 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use cmdr_fs::testing::test_volume_id;
 use cmdr_fs::volume::InMemoryVolume;
 use cmdr_index::testing::host::{FakeVolumeProvider, test_lock};
 use cmdr_index::{Index, NoopEventSink};
@@ -118,7 +119,7 @@ fn bench_a_walked_drive() {
     let root = mount.path().to_str().expect("a plain path").to_string();
     let volumes = FakeVolumeProvider::shared();
     volumes.register(
-        VOLUME_ID,
+        &test_volume_id(VOLUME_ID),
         Arc::new(InMemoryVolume::new("Bench").with_root(&root).with_local_fs_access()),
     );
 
@@ -154,7 +155,7 @@ fn bench_a_walked_drive() {
         typing.push(time);
         seen = vec![matched, matched_again, rows as u32, total, all_rows as u32];
         volumes::forget_volume_for_test(VOLUME_ID);
-        let _ = index.forget_volume(VOLUME_ID);
+        let _ = index.forget_volume(&test_volume_id(VOLUME_ID));
     }
     println!("  files: {files}, passes: {PASSES}; matched, matched again, page rows, page total, all rows: {seen:?}");
     println!("  the walk, to its first rows     {}", best_and_median(first_rows));

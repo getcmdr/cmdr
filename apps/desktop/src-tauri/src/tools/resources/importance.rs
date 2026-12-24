@@ -25,6 +25,7 @@
 
 use std::path::Path;
 
+use cmdr_fs::volume::{VolumeId, root_volume_id};
 use cmdr_index::importance::read::scored_volume_ids;
 use cmdr_index::importance::{
     Explanation, FloorReason, FolderSignals, ImportanceIndex, PathClass, ScoredWeight, SignalKind, SignalSet,
@@ -60,7 +61,7 @@ pub(crate) enum PathImportance {
     /// ❌ An agent gets `why`, never `explanation`, whose arithmetic gives the visit
     /// count away ([`signal_reason`]).
     Scored {
-        volume_id: String,
+        volume_id: VolumeId,
         weight: ScoredWeight,
         explanation: Option<Explanation>,
         why: String,
@@ -76,7 +77,7 @@ pub(crate) enum PathImportance {
 /// descendants were folded into it.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct RankedFolder {
-    pub volume_id: String,
+    pub volume_id: VolumeId,
     pub path: String,
     pub score: f64,
     /// Its strongest signals in reading order, like `projectRoot, changed today, holds projects`.
@@ -122,7 +123,7 @@ const MAX_FOLD_WINDOW: usize = 20_000;
 /// One volume's line in the no-query overview.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct VolumeOverview {
-    pub volume_id: String,
+    pub volume_id: VolumeId,
     /// `local` / `smb`, or `None` for an offline volume whose kind isn't registered.
     pub kind: Option<&'static str>,
     pub generation: u64,
@@ -136,7 +137,7 @@ pub(crate) struct VolumeOverview {
 ///
 /// Shared with the wake loop's importance cache, which opens the same indexes for
 /// the same reason and must not fork the mask.
-pub(crate) fn available_for(volume_id: &str) -> SignalSet {
+pub(crate) fn available_for(volume_id: &VolumeId) -> SignalSet {
     crate::index_host::index()
         .volume_kind(volume_id)
         .and_then(cmdr_index::importance::signal_availability)
@@ -147,8 +148,8 @@ pub(crate) fn available_for(volume_id: &str) -> SignalSet {
 /// share's own top-level `Library` or `tmp` is the user's, never the OS's. The boot disk is
 /// the one volume with a fixed id, so an offline volume (kind unregistered) is some other
 /// disk.
-pub(crate) fn floor_kind(volume_id: &str) -> IndexVolumeKind {
-    let unregistered = match volume_id {
+pub(crate) fn floor_kind(volume_id: &VolumeId) -> IndexVolumeKind {
+    let unregistered = match volume_id.as_str() {
         ROOT_VOLUME_ID => IndexVolumeKind::Local,
         _ => IndexVolumeKind::LocalExternal,
     };
@@ -159,7 +160,7 @@ pub(crate) fn floor_kind(volume_id: &str) -> IndexVolumeKind {
 
 /// The kind token for a volume, or `None` when it isn't a registered index
 /// (offline). Never string-matches the id — routes through the typed `volume_kind`.
-fn kind_token(volume_id: &str) -> Option<&'static str> {
+fn kind_token(volume_id: &VolumeId) -> Option<&'static str> {
     crate::index_host::index().volume_kind(volume_id).map(|k| match k {
         IndexVolumeKind::Local => "local",
         IndexVolumeKind::LocalExternal => "external",
@@ -180,7 +181,7 @@ fn kind_token(volume_id: &str) -> Option<&'static str> {
 /// absent — the read guard handles that).
 pub(crate) fn snapshot_path(data_dir: &Path, boot: &BootDisk, path: &str, now_secs: u64) -> PathImportance {
     for volume_id in scored_volume_ids(data_dir) {
-        let in_store = boot.store_path_on(&volume_id, path);
+        let in_store = boot.store_path_on(volume_id.as_str(), path);
         let found = snapshot_path_on(data_dir, &volume_id, &in_store, now_secs);
         if matches!(found, PathImportance::Scored { .. }) {
             return found;
@@ -188,7 +189,7 @@ pub(crate) fn snapshot_path(data_dir: &Path, boot: &BootDisk, path: &str, now_se
     }
 
     // No stored row on any volume: derive floored vs unscored from the path alone.
-    let index = ImportanceIndex::open(data_dir, ROOT_VOLUME_ID, SignalSet::all());
+    let index = ImportanceIndex::open(data_dir, &root_volume_id(), SignalSet::all());
     match index.lookup(&boot.store_path_on(ROOT_VOLUME_ID, path)) {
         Ok(WeightLookup::Floored(reason)) => PathImportance::Floored { reason },
         _ => PathImportance::Unscored,
@@ -198,13 +199,13 @@ pub(crate) fn snapshot_path(data_dir: &Path, boot: &BootDisk, path: &str, now_se
 /// One folder's importance on ONE volume's store, `path` in that store's own path
 /// space (volume-relative, absolute only on the boot disk). Reads no other store,
 /// so a share's `/documents` never answers for another share's.
-pub(crate) fn snapshot_path_on(data_dir: &Path, volume_id: &str, path: &str, now_secs: u64) -> PathImportance {
+pub(crate) fn snapshot_path_on(data_dir: &Path, volume_id: &VolumeId, path: &str, now_secs: u64) -> PathImportance {
     let index = ImportanceIndex::open(data_dir, volume_id, available_for(volume_id)).with_kind(floor_kind(volume_id));
     match index.lookup(path) {
         Ok(WeightLookup::Scored(weight)) => {
             let explanation = index.explain(path, now_secs).ok().flatten();
             PathImportance::Scored {
-                volume_id: volume_id.to_string(),
+                volume_id: volume_id.clone(),
                 why: explanation
                     .as_ref()
                     .map(|explanation| why_text(&weight.signals, explanation, now_secs))
@@ -221,14 +222,16 @@ pub(crate) fn snapshot_path_on(data_dir: &Path, volume_id: &str, path: &str, now
 /// The scored volumes to read for a ranked query: the one named `volume`, or all of
 /// them (only those in `among`, when given). Returns an honest error when a named
 /// volume has no importance data.
-fn ranked_volumes(data_dir: &Path, scope: RankedScope<'_>) -> Result<Vec<String>, String> {
+fn ranked_volumes(data_dir: &Path, scope: RankedScope<'_>) -> Result<Vec<VolumeId>, String> {
     let all = scored_volume_ids(data_dir);
     match scope.volume {
-        Some(v) if all.iter().any(|id| id == v) => Ok(vec![v.to_string()]),
-        Some(v) => Err(format!("No importance data for volume '{v}'.")),
+        Some(v) => match all.into_iter().find(|id| id.as_str() == v) {
+            Some(id) => Ok(vec![id]),
+            None => Err(format!("No importance data for volume '{v}'.")),
+        },
         None => Ok(all
             .into_iter()
-            .filter(|id| scope.among.is_none_or(|among| among.contains(id)))
+            .filter(|id| scope.among.is_none_or(|among| among.iter().any(|a| a == id.as_str())))
             .collect()),
     }
 }
@@ -674,7 +677,7 @@ fn build_on(boot: &BootDisk, data_dir: &Path, facts: &VolumeFacts, q: &Query, no
         .filter(|_| asked.volume.is_none())
         .and_then(|under| on_another_disk(data_dir, facts, under));
     let (volume, under) = match elsewhere {
-        Some(place) => (Some(place.volume_id), Some(place.in_store)),
+        Some(place) => (Some(place.volume_id.into_unswept()), Some(place.in_store)),
         None => boot.store_scope(asked.volume, asked.under),
     };
     let in_store = RankedScope {
@@ -684,7 +687,7 @@ fn build_on(boot: &BootDisk, data_dir: &Path, facts: &VolumeFacts, q: &Query, no
     };
     let as_the_app_names_them = |mut folders: Vec<RankedFolder>| {
         for folder in &mut folders {
-            folder.path = boot.app_path_of(&folder.volume_id, &folder.path);
+            folder.path = boot.app_path_of(folder.volume_id.as_str(), &folder.path);
         }
         folders
     };

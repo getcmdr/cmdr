@@ -22,6 +22,8 @@
 use std::io::Write;
 use std::time::{Duration, Instant};
 
+use cmdr_fs::testing::test_volume_id;
+
 use super::*;
 use crate::indexing::events::EventSink;
 
@@ -217,7 +219,7 @@ struct Run {
 fn one_width(width: usize, shape: Shape) -> Run {
     let built = std::sync::Mutex::new(Duration::ZERO);
     let drive = Drive::assembled(
-        "wide-dir-bench",
+        test_volume_id("wide-dir-bench"),
         |root| {
             let started = Instant::now();
             build_wide(&root.join("big"), width, shape);
@@ -257,7 +259,7 @@ fn wait_out(drive: &Drive, started: Instant, width: usize) -> (bool, Instant) {
     let mut next_report = Instant::now() + Duration::from_secs(10);
     let patience = patience();
     while started.elapsed() < patience {
-        let Ok(status) = drive.index.status(drive.volume_id) else {
+        let Ok(status) = drive.index.status(&drive.volume_id) else {
             return (false, last_moved);
         };
         if !status.scanning {

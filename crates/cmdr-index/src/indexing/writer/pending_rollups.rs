@@ -55,6 +55,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 use cmdr_fs::pluralize::pluralize;
+use cmdr_fs::volume::VolumeId;
 
 use crate::indexing::IndexFailureSignal;
 use crate::indexing::events::{EventSink, emit_dir_updated};
@@ -152,7 +153,7 @@ impl RollupGauges {
 /// even when a whole phase's parents pile up. ❌ Don't cap it — an id dropped here
 /// is a directory whose size stays wrong until a full aggregate rebuilds the volume.
 pub(super) struct PendingRollups {
-    volume_id: String,
+    volume_id: VolumeId,
     /// Newly queued ids whose depth the next drain reads.
     queued: RefCell<BTreeSet<i64>>,
     /// What a yield left owed, kept across drains so a resumed drain re-reads nothing.
@@ -214,9 +215,9 @@ impl Work {
 }
 
 impl PendingRollups {
-    pub(super) fn new(volume_id: &str, gauges: Arc<RollupGauges>) -> Self {
+    pub(super) fn new(volume_id: &VolumeId, gauges: Arc<RollupGauges>) -> Self {
         Self {
-            volume_id: volume_id.to_string(),
+            volume_id: volume_id.clone(),
             queued: RefCell::new(BTreeSet::new()),
             work: RefCell::new(Work::default()),
             gauges,

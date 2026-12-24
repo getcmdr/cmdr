@@ -22,6 +22,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use cmdr_fs::volume::VolumeId;
 use cmdr_index::IndexEvent;
 
 use crate::ignore_poison::IgnorePoison;
@@ -53,7 +54,7 @@ pub(crate) struct WalkAnnouncer {
     /// One entry per volume with a walk in flight. The phase machine runs its
     /// walks one at a time per volume, so a second start on the same volume
     /// supersedes the first rather than joining it.
-    branches: Mutex<HashMap<String, PendingBranch>>,
+    branches: Mutex<HashMap<VolumeId, PendingBranch>>,
 }
 
 impl WalkAnnouncer {
@@ -89,19 +90,19 @@ impl WalkAnnouncer {
 
     /// This volume's run ended, however it ended. Any branch still in flight goes
     /// out as an end (if it was ever announced) and the volume is forgotten.
-    pub(crate) fn run_ended(&self, volume_id: &str) {
+    pub(crate) fn run_ended(&self, volume_id: &VolumeId) {
         let Some(pending) = self.branches.lock_ignore_poison().remove(volume_id) else {
             return;
         };
         if pending.announced {
             (self.forward)(IndexEvent::CoverageBranchEnded {
-                volume_id: volume_id.to_string(),
+                volume_id: volume_id.clone(),
                 roots: pending.roots,
             });
         }
     }
 
-    fn started(self: &Arc<Self>, volume_id: String, roots: Vec<String>) {
+    fn started(self: &Arc<Self>, volume_id: VolumeId, roots: Vec<String>) {
         let generation = {
             let mut branches = self.branches.lock_ignore_poison();
             let generation = branches.get(&volume_id).map_or(0, |b| b.generation + 1);
@@ -136,7 +137,7 @@ impl WalkAnnouncer {
 
     /// The branch has been under the walker long enough. Announce it, unless a
     /// newer walk took its place or it ended while we waited.
-    fn wait_is_over(&self, volume_id: &str, generation: u64) {
+    fn wait_is_over(&self, volume_id: &VolumeId, generation: u64) {
         let roots = {
             let mut branches = self.branches.lock_ignore_poison();
             match branches.get_mut(volume_id) {
@@ -148,12 +149,12 @@ impl WalkAnnouncer {
             }
         };
         (self.forward)(IndexEvent::CoverageBranchStarted {
-            volume_id: volume_id.to_string(),
+            volume_id: volume_id.clone(),
             roots,
         });
     }
 
-    fn ended(&self, volume_id: &str, roots: Vec<String>) {
+    fn ended(&self, volume_id: &VolumeId, roots: Vec<String>) {
         let announced = self
             .branches
             .lock_ignore_poison()
@@ -161,7 +162,7 @@ impl WalkAnnouncer {
             .is_some_and(|b| b.announced);
         if announced {
             (self.forward)(IndexEvent::CoverageBranchEnded {
-                volume_id: volume_id.to_string(),
+                volume_id: volume_id.clone(),
                 roots,
             });
         }
@@ -173,6 +174,7 @@ mod tests {
     use std::sync::Mutex;
     use std::time::Duration;
 
+    use cmdr_fs::testing::test_volume_id;
     use cmdr_index::{IndexEvent, IndexEventKind};
 
     use super::*;
@@ -215,16 +217,16 @@ mod tests {
         }
     }
 
-    fn started(volume_id: &str, root: &str) -> IndexEvent {
+    fn started(volume_id: &VolumeId, root: &str) -> IndexEvent {
         IndexEvent::CoverageBranchStarted {
-            volume_id: volume_id.to_string(),
+            volume_id: volume_id.clone(),
             roots: vec![root.to_string()],
         }
     }
 
-    fn ended(volume_id: &str, root: &str) -> IndexEvent {
+    fn ended(volume_id: &VolumeId, root: &str) -> IndexEvent {
         IndexEvent::CoverageBranchEnded {
-            volume_id: volume_id.to_string(),
+            volume_id: volume_id.clone(),
             roots: vec![root.to_string()],
         }
     }
@@ -234,7 +236,7 @@ mod tests {
         let recorder = Arc::new(Recorder::default());
         let announcer = WalkAnnouncer::with_delay(TEST_DELAY, recorder.forward());
 
-        announcer.observe(started("root", "/Users/someone/Library"));
+        announcer.observe(started(&test_volume_id("root"), "/Users/someone/Library"));
 
         assert_eq!(recorder.kinds(), Vec::new(), "nothing goes out before the wait is over");
         wait_until(SETTLE, "the branch is announced", || {
@@ -248,8 +250,8 @@ mod tests {
         let recorder = Arc::new(Recorder::default());
         let announcer = WalkAnnouncer::with_delay(TEST_DELAY, recorder.forward());
 
-        announcer.observe(started("root", "/opt/small"));
-        announcer.observe(ended("root", "/opt/small"));
+        announcer.observe(started(&test_volume_id("root"), "/opt/small"));
+        announcer.observe(ended(&test_volume_id("root"), "/opt/small"));
 
         // Well past the wait: a start held back and then cancelled must not
         // surface late either, or the row lights up for a walk that is over.
@@ -266,10 +268,10 @@ mod tests {
         let recorder = Arc::new(Recorder::default());
         let announcer = WalkAnnouncer::with_delay(TEST_DELAY, recorder.forward());
 
-        announcer.observe(started("root", "/Users/someone/Downloads"));
+        announcer.observe(started(&test_volume_id("root"), "/Users/someone/Downloads"));
         wait_until(SETTLE, "the branch is announced", || !recorder.kinds().is_empty());
 
-        announcer.observe(ended("root", "/Users/someone/Downloads"));
+        announcer.observe(ended(&test_volume_id("root"), "/Users/someone/Downloads"));
 
         assert_eq!(
             recorder.kinds(),
@@ -286,10 +288,10 @@ mod tests {
         let recorder = Arc::new(Recorder::default());
         let announcer = WalkAnnouncer::with_delay(TEST_DELAY, recorder.forward());
 
-        announcer.observe(started("root", "/Users/someone/Documents"));
+        announcer.observe(started(&test_volume_id("root"), "/Users/someone/Documents"));
         wait_until(SETTLE, "the branch is announced", || !recorder.kinds().is_empty());
 
-        announcer.run_ended("root");
+        announcer.run_ended(&test_volume_id("root"));
 
         assert_eq!(
             recorder.kinds(),
@@ -305,8 +307,8 @@ mod tests {
         let recorder = Arc::new(Recorder::default());
         let announcer = WalkAnnouncer::with_delay(TEST_DELAY, recorder.forward());
 
-        announcer.observe(started("root", "/opt/small"));
-        announcer.run_ended("root");
+        announcer.observe(started(&test_volume_id("root"), "/opt/small"));
+        announcer.run_ended(&test_volume_id("root"));
 
         std::thread::sleep(SETTLE); // allowed-test-sleep: same as above, absence needs elapsed time
         assert_eq!(recorder.kinds(), Vec::new());
@@ -317,11 +319,11 @@ mod tests {
         let recorder = Arc::new(Recorder::default());
         let announcer = WalkAnnouncer::with_delay(TEST_DELAY, recorder.forward());
 
-        announcer.observe(started("root", "/Users/someone/Music"));
-        announcer.observe(started("smb-nas", "/Volumes/nas/photos"));
+        announcer.observe(started(&test_volume_id("root"), "/Users/someone/Music"));
+        announcer.observe(started(&test_volume_id("smb-nas"), "/Volumes/nas/photos"));
         wait_until(SETTLE, "both branches are announced", || recorder.kinds().len() == 2);
 
-        announcer.observe(ended("root", "/Users/someone/Music"));
+        announcer.observe(ended(&test_volume_id("root"), "/Users/someone/Music"));
 
         assert_eq!(recorder.kinds().len(), 3, "ending one volume's walk leaves the other's");
         assert_eq!(

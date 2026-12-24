@@ -1,6 +1,7 @@
 //! What the index's public calls fail with.
 
 use crate::indexing::events::Diagnostic;
+use cmdr_fs::volume::VolumeId;
 
 /// Why an index operation couldn't be done.
 ///
@@ -17,7 +18,7 @@ pub enum IndexError {
     #[error("no index registered for volume '{volume_id}'")]
     NotIndexed {
         /// The volume that isn't indexed.
-        volume_id: String,
+        volume_id: VolumeId,
     },
     /// The index has no data directory, so nothing can be opened on disk. Means
     /// the host never handed the index its configuration.
@@ -28,7 +29,7 @@ pub enum IndexError {
     #[error("volume '{volume_id}' has no indexing transport on this platform")]
     UnsupportedVolume {
         /// The volume that has nowhere to run.
-        volume_id: String,
+        volume_id: VolumeId,
     },
     /// No drive index can serve this volume's backend at all (a server over SFTP
     /// or WebDAV), so nothing is built for it and no walk runs. The same refusal
@@ -37,7 +38,7 @@ pub enum IndexError {
     #[error("volume '{volume_id}' has a backend no drive index can serve")]
     NotIndexable {
         /// The volume no drive index can serve.
-        volume_id: String,
+        volume_id: VolumeId,
     },
     /// Something below the API failed. Log-only detail; classify by the variants
     /// above, never by this text.

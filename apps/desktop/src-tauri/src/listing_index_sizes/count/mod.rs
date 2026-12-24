@@ -107,7 +107,7 @@ pub(crate) fn plan(
     listing_id: &ListingId,
     include_hidden: bool,
     only: Option<&[String]>,
-    index_owns: impl Fn(&str) -> bool,
+    index_owns: impl Fn(&VolumeId) -> bool,
 ) -> Result<CountPlan, CountFolderSizesError> {
     let manual = jobs::manual_paths(listing_id, publish::listing_is_open);
     let listings = crate::listing_host::listings();
@@ -115,7 +115,7 @@ pub(crate) fn plan(
         listing_id: listing_id.to_string(),
     };
     let (volume_id, dir) = listings.location(listing_id).ok_or_else(gone)?;
-    let owned = index_owns(volume_id.as_str());
+    let owned = index_owns(&volume_id);
     let folders = listings
         .with_rows(listing_id, include_hidden, |rows| {
             rows.iter()

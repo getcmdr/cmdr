@@ -10,10 +10,11 @@ use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use std::time::Duration;
 
 use cmdr_fs::ignore_poison::IgnorePoison;
+use cmdr_fs::volume::VolumeId;
 
 /// Gates waiting for their volume's next walk to end. One-shot: the first arrival
 /// takes it.
-static ARMED: Mutex<Vec<(String, Arc<GateState>)>> = Mutex::new(Vec::new());
+static ARMED: Mutex<Vec<(VolumeId, Arc<GateState>)>> = Mutex::new(Vec::new());
 
 /// Long enough for any machine on any load; it only ever fires on a broken test.
 const DEADLOCK_GUARD: Duration = Duration::from_secs(60);
@@ -33,11 +34,9 @@ impl GateState {
 }
 
 /// Park `volume_id`'s next walk once it has walked, before it releases.
-pub(in crate::indexing) fn arm(volume_id: &str) -> FinishGate {
+pub(in crate::indexing) fn arm(volume_id: &VolumeId) -> FinishGate {
     let state = Arc::new(GateState::default());
-    ARMED
-        .lock_ignore_poison()
-        .push((volume_id.to_string(), Arc::clone(&state)));
+    ARMED.lock_ignore_poison().push((volume_id.clone(), Arc::clone(&state)));
     FinishGate(state)
 }
 
@@ -75,7 +74,7 @@ impl Drop for FinishGate {
 /// Called between a walk and its release (a cover walk's thread, or the task that ends a
 /// whole-volume scan): parks there if a gate is armed for the volume, until the test
 /// releases it. Blocks, so an async caller goes through `spawn_blocking`.
-pub(in crate::indexing::lifecycle) fn arrive(volume_id: &str) {
+pub(in crate::indexing::lifecycle) fn arrive(volume_id: &VolumeId) {
     let state = {
         let mut armed = ARMED.lock_ignore_poison();
         let Some(index) = armed.iter().position(|(id, _)| id == volume_id) else {

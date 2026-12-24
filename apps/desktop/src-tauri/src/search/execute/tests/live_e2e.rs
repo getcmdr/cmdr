@@ -17,6 +17,7 @@
 
 use std::sync::Arc;
 
+use cmdr_fs::testing::test_volume_id;
 use cmdr_fs::volume::Volume;
 use cmdr_index::testing::host::{FakeVolumeProvider, test_lock};
 use cmdr_index::{CoverageDimension, Index, NoopEventSink};
@@ -70,12 +71,12 @@ fn a_cold_arena_is_built_once_even_though_the_index_moved_while_it_loaded() {
     };
     assert_eq!(
         loaded.coverage_token,
-        index.coverage_token(VOLUME_ID),
+        index.coverage_token(&test_volume_id(VOLUME_ID)),
         "and it is the current state of the index, so nothing the answer calls covered is missing from it"
     );
 
     volumes::forget_volume_for_test(VOLUME_ID);
-    let _ = index.forget_volume(VOLUME_ID);
+    let _ = index.forget_volume(&test_volume_id(VOLUME_ID));
 }
 
 #[test]
@@ -144,12 +145,12 @@ fn a_warm_arena_a_walk_wrote_behind_catches_up_in_place_before_it_answers() {
     );
     assert_eq!(
         loaded.coverage_token,
-        index.coverage_token(VOLUME_ID),
+        index.coverage_token(&test_volume_id(VOLUME_ID)),
         "it is the state the answer describes"
     );
 
     volumes::forget_volume_for_test(VOLUME_ID);
-    let _ = index.forget_volume(VOLUME_ID);
+    let _ = index.forget_volume(&test_volume_id(VOLUME_ID));
 }
 
 /// Recreating an index restarts its row-id sequence, so the old arena cannot be
@@ -192,7 +193,9 @@ fn an_agent_search_walks_the_same_ground_and_gets_the_same_union() {
     let root = format!("{MOUNT_PREFIX}/{VOLUME_ID}");
 
     let volumes = FakeVolumeProvider::shared();
-    volumes.register(VOLUME_ID, drive(&root)).mark_network(&root);
+    volumes
+        .register(&test_volume_id(VOLUME_ID), drive(&root))
+        .mark_network(&root);
     let (index, _installed) = Index::builder()
         .data_dir(data.path())
         .volumes(Arc::clone(&volumes) as Arc<_>)
@@ -233,11 +236,12 @@ fn an_agent_search_walks_the_same_ground_and_gets_the_same_union() {
     assert_eq!(again.dirs_found, 0, "an index-served answer walked nothing");
 
     volumes::forget_volume_for_test(VOLUME_ID);
-    let _ = index.forget_volume(VOLUME_ID);
+    let _ = index.forget_volume(&test_volume_id(VOLUME_ID));
 }
 
 #[test]
 fn a_scoped_search_answers_with_its_own_folder_whether_or_not_the_drive_is_indexed() {
+    let volume_id = test_volume_id(VOLUME_ID);
     // The definition of done, on the folder the user pointed at: the same result
     // set indexed or not. A scope root matches its own query as readily as
     // anything under it, and the index has always answered with it — the walk
@@ -253,7 +257,7 @@ fn a_scoped_search_answers_with_its_own_folder_whether_or_not_the_drive_is_index
     let scope = format!("{root}/a/nested");
 
     let volumes = FakeVolumeProvider::shared();
-    volumes.register(VOLUME_ID, drive(&root)).mark_network(&root);
+    volumes.register(&volume_id, drive(&root)).mark_network(&root);
     let (index, _installed) = Index::builder()
         .data_dir(data.path())
         .volumes(Arc::clone(&volumes) as Arc<_>)
@@ -276,7 +280,7 @@ fn a_scoped_search_answers_with_its_own_folder_whether_or_not_the_drive_is_index
     // 2. Unindexed. The drive forgets everything it learned, so the same search
     //    runs over ground nothing has ever listed.
     volumes::forget_volume_for_test(VOLUME_ID);
-    index.forget_volume(VOLUME_ID).expect("the drive forgets its index");
+    index.forget_volume(&volume_id).expect("the drive forgets its index");
     let unindexed = search_for("scope-root-unindexed", &scope, "nested");
     assert_eq!(unindexed.walk, WalkEnding::Completed, "and it walked to the end");
     assert_eq!(
@@ -294,7 +298,7 @@ fn a_scoped_search_answers_with_its_own_folder_whether_or_not_the_drive_is_index
     assert_eq!(converged.match_count, indexed.match_count);
 
     volumes::forget_volume_for_test(VOLUME_ID);
-    let _ = index.forget_volume(VOLUME_ID);
+    let _ = index.forget_volume(&volume_id);
 }
 
 #[test]
@@ -311,7 +315,7 @@ fn a_second_search_joins_the_read_the_first_one_is_in() {
     let gated = Arc::new(GatedDrive::new(&root, &format!("{root}/a/nested")));
     let volumes = FakeVolumeProvider::shared();
     volumes
-        .register(VOLUME_ID, Arc::clone(&gated) as Arc<dyn Volume>)
+        .register(&test_volume_id(VOLUME_ID), Arc::clone(&gated) as Arc<dyn Volume>)
         .mark_network(&root);
     let (_index, _installed) = Index::builder()
         .data_dir(data.path())
@@ -353,6 +357,7 @@ fn a_second_search_joins_the_read_the_first_one_is_in() {
 
 #[test]
 fn a_drive_with_no_index_is_read_live_then_answered_from_memory_and_never_indexed() {
+    let volume_id = test_volume_id(VOLUME_ID);
     let _serialized = test_lock();
     let _one_run_at_a_time = live::test_registry_lock();
     let data = tempfile::tempdir().expect("index data dir");
@@ -360,7 +365,7 @@ fn a_drive_with_no_index_is_read_live_then_answered_from_memory_and_never_indexe
     let root = format!("{MOUNT_PREFIX}/{VOLUME_ID}");
 
     let volumes = FakeVolumeProvider::shared();
-    volumes.register(VOLUME_ID, drive(&root)).mark_network(&root);
+    volumes.register(&volume_id, drive(&root)).mark_network(&root);
     let (index, _installed) = Index::builder()
         .data_dir(data.path())
         .volumes(Arc::clone(&volumes) as Arc<_>)
@@ -461,10 +466,10 @@ fn a_drive_with_no_index_is_read_live_then_answered_from_memory_and_never_indexe
         !data.path().join(format!("index-{VOLUME_ID}.db")).exists(),
         "searching a drive must not index it"
     );
-    assert!(!index.volume_ids().contains(&VOLUME_ID.to_string()));
+    assert!(!index.volume_ids().contains(&volume_id));
     assert_eq!(
         index
-            .coverage(VOLUME_ID, &root, CoverageDimension::Listing)
+            .coverage(&volume_id, &root, CoverageDimension::Listing)
             .expect("the drive answers for its own coverage")
             .frontier,
         std::slice::from_ref(&root),

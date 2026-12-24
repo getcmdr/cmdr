@@ -2,6 +2,8 @@
 //! read, and — the data-safety half — what must NOT happen to the rows and epochs
 //! of the ones that don't. The pure decision is tested in `cost_budget.rs`.
 
+use cmdr_fs::testing::test_volume_id;
+
 use super::*;
 use crate::indexing::paths::app_text::native_text;
 
@@ -20,7 +22,7 @@ fn scripted_reader(marker: &'static str, slow: Duration) -> GuardedReader {
             }
             reconciler::read_fs_children(p, &space)
         }),
-        VolumeWork::for_test("cost-budget-walk-test"),
+        VolumeWork::for_test(&test_volume_id("cost-budget-walk-test")),
     )
 }
 
@@ -217,7 +219,7 @@ fn once_bad_reader(marker: &'static str, timeout: Duration, first: Duration) -> 
             }
             reconciler::read_fs_children(p, &space)
         }),
-        VolumeWork::for_test("cost-budget-walk-test"),
+        VolumeWork::for_test(&test_volume_id("cost-budget-walk-test")),
     )
 }
 
@@ -294,7 +296,7 @@ fn a_read_that_times_out_twice_is_abandoned() {
                 }
                 reconciler::read_fs_children(p, &space)
             }),
-            VolumeWork::for_test("cost-budget-walk-test"),
+            VolumeWork::for_test(&test_volume_id("cost-budget-walk-test")),
         ),
         budget: CostBudget::production(),
     };
@@ -333,7 +335,7 @@ fn a_new_directory_is_descended_when_the_level_ends_on_an_unlistable_one() {
                 }
                 reconciler::read_fs_children(p, &space)
             }),
-            VolumeWork::for_test("cost-budget-walk-test"),
+            VolumeWork::for_test(&test_volume_id("cost-budget-walk-test")),
         ),
         budget: CostBudget::production(),
     };

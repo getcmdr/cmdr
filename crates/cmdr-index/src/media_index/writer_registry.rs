@@ -14,11 +14,12 @@ use std::sync::Mutex;
 use super::store::{MediaStoreError, media_db_path};
 use super::writer::MediaWriter;
 use cmdr_fs::ignore_poison::IgnorePoison;
+use cmdr_fs::volume::VolumeId;
 
 /// The long-lived per-volume writers, keyed by volume id.
 #[derive(Default)]
 pub struct WriterRegistry {
-    writers: Mutex<HashMap<String, MediaWriter>>,
+    writers: Mutex<HashMap<VolumeId, MediaWriter>>,
 }
 
 impl WriterRegistry {
@@ -32,7 +33,7 @@ impl WriterRegistry {
     /// owns the schema stamp) so the writer's connection finds the tables. Creation
     /// reserves the slot outside the map lock, so two concurrent first-uses can't
     /// race two threads onto one DB.
-    pub fn writer_for(&self, data_dir: &Path, volume_id: &str) -> Result<MediaWriter, MediaStoreError> {
+    pub fn writer_for(&self, data_dir: &Path, volume_id: &VolumeId) -> Result<MediaWriter, MediaStoreError> {
         if let Some(writer) = self.writers.lock_ignore_poison().get(volume_id).cloned() {
             return Ok(writer);
         }
@@ -41,7 +42,7 @@ impl WriterRegistry {
         let built = MediaWriter::spawn(&db_path, volume_id)?;
 
         let mut map = self.writers.lock_ignore_poison();
-        let entry = map.entry(volume_id.to_string()).or_insert(built);
+        let entry = map.entry(volume_id.clone()).or_insert(built);
         Ok(entry.clone())
     }
 
@@ -66,16 +67,18 @@ mod tests {
     use super::*;
     use crate::media_index::predicate::MediaKind;
     use crate::media_index::store::{EnrichmentState, MediaStatusRow, MediaStore, media_db_path};
+    use cmdr_fs::testing::test_volume_id;
 
     /// Two `writer_for` calls for one volume return handles to the SAME writer
     /// thread, and a write through one is visible via the store.
     #[test]
     fn writer_for_shares_one_writer_per_volume() {
+        let volume_id = test_volume_id("root");
         let dir = tempfile::tempdir().expect("temp dir");
         let registry = WriterRegistry::new();
 
-        let w1 = registry.writer_for(dir.path(), "root").expect("writer 1");
-        let w2 = registry.writer_for(dir.path(), "root").expect("writer 2");
+        let w1 = registry.writer_for(dir.path(), &volume_id).expect("writer 1");
+        let w2 = registry.writer_for(dir.path(), &volume_id).expect("writer 2");
         assert_eq!(w1.db_path(), w2.db_path(), "both handles serve the same DB");
 
         w1.upsert(
@@ -93,7 +96,7 @@ mod tests {
         .expect("upsert");
         w2.flush_blocking().expect("flush through the shared writer");
 
-        let store = MediaStore::open(&media_db_path(dir.path(), "root")).expect("open");
+        let store = MediaStore::open(&media_db_path(dir.path(), &volume_id)).expect("open");
         assert!(
             store.status_for("/p.jpg").expect("read").is_some(),
             "a write through the shared writer is persisted"

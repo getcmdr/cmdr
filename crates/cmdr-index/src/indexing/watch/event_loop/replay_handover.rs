@@ -8,6 +8,7 @@ use super::replay_cost::ReplayBudget;
 use super::replay_pace::{PACE_CHECK_EVERY, PACE_STRIKES_TO_SWITCH, PACE_SWITCH_RATIO, PaceCheck, PaceVerdict};
 use crate::indexing::events::{EventSink, RescanReason, emit_rescan_notification};
 use cmdr_fs::pluralize::pluralize;
+use cmdr_fs::volume::VolumeId;
 
 type FallbackTx = Option<tokio::sync::oneshot::Sender<RescanReason>>;
 
@@ -16,7 +17,7 @@ type FallbackTx = Option<tokio::sync::oneshot::Sender<RescanReason>>;
 /// here, because the walk that follows reads the disk whole.
 pub(super) fn fall_back_over_budget(
     events: &dyn EventSink,
-    volume_id: &str,
+    volume_id: &VolumeId,
     budget: &ReplayBudget,
     event_count: u64,
     fallback_tx: &mut FallbackTx,
@@ -46,7 +47,7 @@ pub(super) fn judge_pace(
     check: &PaceCheck,
     queued: usize,
     events: &dyn EventSink,
-    volume_id: &str,
+    volume_id: &VolumeId,
     event_count: u64,
     fallback_tx: &mut FallbackTx,
 ) -> bool {

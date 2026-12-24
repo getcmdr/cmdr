@@ -14,6 +14,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use cmdr_adb::testing::{FakeAdbServer, FakeTree};
+use cmdr_fs::testing::test_volume_id;
 use cmdr_fs::volume::adb_app_root;
 use cmdr_index::testing::host::test_lock;
 use cmdr_index::{Freshness, Index, StartOutcome};
@@ -97,11 +98,14 @@ async fn a_search_scoped_to_an_indexed_phone_finds_its_files_as_phone_paths() {
     let phone = dialed_phone(serial).await;
 
     assert_eq!(
-        index.start_volume(&phone.volume_id).await.expect("the enable"),
+        index
+            .start_volume(&test_volume_id(&phone.volume_id))
+            .await
+            .expect("the enable"),
         StartOutcome::Started
     );
     wait_until_async(WALK_BUDGET, "the phone's first walk to finish", || {
-        let status = index.volume_status(&phone.volume_id);
+        let status = index.volume_status(&test_volume_id(&phone.volume_id));
         status.scan_completed_at.is_some() && status.freshness == Some(Freshness::Stale)
     })
     .await;
@@ -138,7 +142,7 @@ async fn a_search_scoped_to_an_indexed_phone_finds_its_files_as_phone_paths() {
     );
 
     volumes::forget_volume_for_test(&phone.volume_id);
-    let _ = index.forget_volume(&phone.volume_id);
+    let _ = index.forget_volume(&test_volume_id(&phone.volume_id));
 }
 
 /// A phone nobody indexed is walked live from a phone pane's scope, exactly as an
@@ -174,5 +178,5 @@ async fn a_live_search_over_a_phone_nobody_indexed_walks_it() {
     );
 
     volumes::forget_volume_for_test(&phone.volume_id);
-    let _ = index.forget_volume(&phone.volume_id);
+    let _ = index.forget_volume(&test_volume_id(&phone.volume_id));
 }

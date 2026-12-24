@@ -23,6 +23,7 @@ use std::sync::{LazyLock, Mutex};
 use std::time::{Duration, Instant};
 
 use cmdr_fs::ignore_poison::IgnorePoison;
+use cmdr_fs::volume::VolumeId;
 
 /// How long a window of arrivals is measured over. Matches [`super::churn`]'s
 /// window so the two read the same stretch of time: when a churn line names a
@@ -133,14 +134,14 @@ impl AnchorArrivals {
 /// Per VOLUME, not process-wide like [`super::churn`]: the verdict routes one
 /// volume to its own whole-volume sweep, so a churning boot disk must not send a
 /// quiet external drive off to re-walk itself.
-static ARRIVALS: LazyLock<Mutex<HashMap<String, AnchorArrivals>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+static ARRIVALS: LazyLock<Mutex<HashMap<VolumeId, AnchorArrivals>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
 
 /// Note one anchor arriving on `volume_id`, and answer whether the volume is now
 /// in the high-cardinality state.
-pub(super) fn note_arrival(volume_id: &str, anchor: &Path, now: Instant) -> bool {
+pub(super) fn note_arrival(volume_id: &VolumeId, anchor: &Path, now: Instant) -> bool {
     ARRIVALS
         .lock_ignore_poison()
-        .entry(volume_id.to_string())
+        .entry(volume_id.clone())
         .or_insert_with(|| AnchorArrivals::new(now))
         .note_arrival(anchor, now)
 }

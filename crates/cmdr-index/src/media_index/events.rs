@@ -21,6 +21,7 @@ use std::time::Instant;
 
 use crate::{EventSink, IndexEvent};
 use cmdr_fs::ignore_poison::IgnorePoison;
+use cmdr_fs::volume::VolumeId;
 
 /// Re-exported so the scheduler's ~20 call sites keep their `events::…` path. The
 /// enum itself lives beside the `IndexEvent` variant that carries it: an event's
@@ -50,14 +51,14 @@ struct ThrottleState {
 /// [`report`](Self::report) once at start (`done == 0`) and once per processed image.
 pub(crate) struct EnrichProgressEmitter {
     events: Arc<dyn EventSink>,
-    volume_id: String,
+    volume_id: VolumeId,
     clock: Instant,
     state: Mutex<ThrottleState>,
 }
 
 impl EnrichProgressEmitter {
     /// A sink reporting for `volume_id` through `events`, its clock starting now.
-    pub(crate) fn new(events: Arc<dyn EventSink>, volume_id: String) -> Self {
+    pub(crate) fn new(events: Arc<dyn EventSink>, volume_id: VolumeId) -> Self {
         Self {
             events,
             volume_id,
@@ -125,7 +126,7 @@ impl EnrichTerminalGuard {
     }
 
     /// A guard that reports the terminal for `volume_id` through `events`.
-    pub(crate) fn for_sink(events: Arc<dyn EventSink>, volume_id: String) -> Self {
+    pub(crate) fn for_sink(events: Arc<dyn EventSink>, volume_id: VolumeId) -> Self {
         Self::new(Box::new(move |reason| {
             events.emit(IndexEvent::MediaEnrichTerminal { volume_id, reason });
         }))

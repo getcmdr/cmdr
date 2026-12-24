@@ -1,3 +1,5 @@
+use cmdr_fs::testing::test_volume_id;
+
 use super::holders::{HolderKind, HolderScan, VolumeHolder};
 use super::*;
 
@@ -232,20 +234,20 @@ async fn eject_stops_the_index_before_the_unmount() {
     // This drives the REAL
     // `stop_indexing` through the ordering seam with a fake unmount that records
     // whether the index was still active when it ran.
-    let vid = "volumes-cmdr-test-eject-stop-order";
-    let _tmp = reserve_initializing_index_for_test(vid, IndexVolumeKind::LocalExternal);
-    assert!(is_index_active(vid), "precondition: the index is active");
+    let vid = test_volume_id("volumes-cmdr-test-eject-stop-order");
+    let _tmp = reserve_initializing_index_for_test(&vid, IndexVolumeKind::LocalExternal);
+    assert!(is_index_active(&vid), "precondition: the index is active");
 
     let active_when_unmount_ran = Arc::new(AtomicBool::new(true));
     let observed = Arc::clone(&active_when_unmount_ran);
     let vid_for_unmount = vid.to_string();
 
     let result = stop_index_then_unmount(
-        vid,
+        vid.as_str(),
         stop_index_blocking(vid.to_string(), stop_removable_index),
         || async move {
             // Record the index state at the exact moment the unmount would run.
-            observed.store(is_index_active(&vid_for_unmount), Ordering::SeqCst);
+            observed.store(is_index_active(&test_volume_id(&vid_for_unmount)), Ordering::SeqCst);
             Ok(())
         },
     )
@@ -256,7 +258,7 @@ async fn eject_stops_the_index_before_the_unmount() {
         !active_when_unmount_ran.load(Ordering::SeqCst),
         "the index must be stopped BEFORE the unmount runs"
     );
-    assert!(!is_index_active(vid), "the index instance is gone after eject");
+    assert!(!is_index_active(&vid), "the index instance is gone after eject");
 }
 
 /// An index still letting go of the drive when its stop's wait ran out must

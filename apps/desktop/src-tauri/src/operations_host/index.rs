@@ -8,6 +8,7 @@
 
 use std::path::{Path, PathBuf};
 
+use cmdr_fs::volume::VolumeId;
 use rusqlite::Connection;
 
 use crate::index_host::index;
@@ -40,6 +41,7 @@ impl OperationIndex for AppOperationIndex {
     /// Applies the Live gate (the volume's index must be active AND `Fresh`),
     /// path resolution, the epoch/coverage gate, and the leaf cap.
     fn search_leaves(&self, volume_id: &str, abs_source: &Path, cap: usize) -> BufferedLeaves {
+        let volume_id = &VolumeId::from_wire(volume_id);
         // Live gate: never trust index enumeration for a scanning / stale / unindexed
         // volume — a downgrade is the honest verdict.
         if !index().is_fresh(volume_id) {

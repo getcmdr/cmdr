@@ -12,6 +12,7 @@
 
 use std::collections::HashMap;
 
+use cmdr_fs::volume::VolumeId;
 use tokio_util::sync::CancellationToken;
 
 #[cfg(any(test, feature = "tooling"))]
@@ -328,7 +329,7 @@ pub fn measure_last_used_sample(
         let floored = paths.iter().filter(|p| floors_by_path(p, space)).count();
         let queried = paths.len();
         let started = std::time::Instant::now();
-        let dated = crate::importance::last_used::sample_last_used(crate::ROOT_VOLUME_ID, &paths, cap);
+        let dated = crate::importance::last_used::sample_last_used(&cmdr_fs::volume::root_volume_id(), &paths, cap);
         let elapsed = started.elapsed();
         out.push(SampleCost {
             queried,
@@ -355,7 +356,7 @@ fn footprint_growth(before: Option<u64>) -> Option<u64> {
 /// Read the volume's visits file into a path→count map for the recompute pass. A
 /// missing or unopenable DB yields an empty map (the visit signal is absent, not
 /// an error).
-pub(super) fn load_visits(data_dir: &std::path::Path, volume_id: &str) -> HashMap<String, u32> {
+pub(super) fn load_visits(data_dir: &std::path::Path, volume_id: &VolumeId) -> HashMap<String, u32> {
     crate::importance::store::wait_for_background_split();
     let db_path = visits_db_path(data_dir, volume_id);
     let mut out = HashMap::new();
@@ -429,7 +430,7 @@ pub(super) fn dedupe_nested_origins(origins: &[String], demoted: &std::collectio
 /// from the result has no stored row.
 pub(super) fn load_previous_markers(
     data_dir: &std::path::Path,
-    volume_id: &str,
+    volume_id: &VolumeId,
     origins: &[String],
 ) -> HashMap<String, Option<u8>> {
     let db_path = importance_db_path(data_dir, volume_id);
@@ -462,7 +463,7 @@ pub(super) struct ScoringInputs<'a> {
 /// The inputs to an incremental rescore, bundled like [`RecomputeInputs`].
 pub(super) struct IncrementalInputs<'a> {
     /// The volume being rescored, so the Spotlight sample can find its folders on disk.
-    pub(super) volume_id: &'a str,
+    pub(super) volume_id: &'a VolumeId,
     pub(super) writer: &'a ImportanceWriter,
     pub(super) weights: &'a Weights,
     pub(super) space: PathSpace<'a>,

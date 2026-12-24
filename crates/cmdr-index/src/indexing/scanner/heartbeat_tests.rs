@@ -13,6 +13,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
+use cmdr_fs::testing::test_volume_id;
+
 use super::test_fixtures::setup_writer;
 use super::walker::{RawDirEntry, RawFileType, ReadDirFn, ReadProgress};
 use super::{ScanRoot, WalkHeartbeat, WalkPolicy, run_scan};
@@ -56,7 +58,7 @@ fn walk_with_heartbeat(
     let progress = Arc::new(ScanProgress::new());
     run_scan(
         root,
-        &crate::indexing::hold::VolumeWork::for_test("heartbeat-test"),
+        &crate::indexing::hold::VolumeWork::for_test(&test_volume_id("heartbeat-test")),
         &progress,
         &writer,
         100,

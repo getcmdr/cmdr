@@ -3,6 +3,8 @@
 
 use std::fs;
 
+use cmdr_fs::testing::test_volume_id;
+
 use super::test_fixtures::{scan_test_tempdir, setup_writer};
 use super::*;
 use crate::indexing::paths::app_text::native_text;
@@ -24,7 +26,7 @@ fn a_parents_total_counts_a_folder_ending_in_a_dot_and_its_sibling_once_each() {
         space: IndexPathSpace::mount_rooted(native_text(dir.path()).into_owned()),
     };
 
-    let (_handle, scan) = scan_volume(config, &writer, VolumeWork::for_test("dotted-names")).unwrap();
+    let (_handle, scan) = scan_volume(config, &writer, VolumeWork::for_test(&test_volume_id("dotted-names"))).unwrap();
     scan.join().expect("no panic").expect("the scan");
     writer.flush_blocking().unwrap();
     writer

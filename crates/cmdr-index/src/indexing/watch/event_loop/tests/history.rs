@@ -7,6 +7,7 @@ use crate::indexing::paths::app_text::native_text;
 use crate::indexing::reconcile::reconciler::EventReconciler;
 use crate::indexing::watch::branches::{self, WatchScope};
 use crate::indexing::writer::IndexWriter;
+use cmdr_fs::testing::test_volume_id;
 
 const SINCE: u64 = 4_000_000_000;
 
@@ -34,9 +35,9 @@ async fn epochs_after_first_event(name: &str, history_check: Option<u64>, first_
         .expect("epoch before");
     let writer = IndexWriter::spawn(&db_path, crate::NoopEventSink::shared()).expect("spawn writer");
     let (watcher, watched) = tokio::sync::mpsc::unbounded_channel();
-    let volume = VolumeWork::for_test(name);
+    let volume = VolumeWork::for_test(&test_volume_id(name));
     let reconciler = EventReconciler::new_for(
-        name.to_string(),
+        test_volume_id(name),
         IndexPathSpace::root(),
         volume.child(HoldKind::LiveLoop),
     );
@@ -46,11 +47,11 @@ async fn epochs_after_first_event(name: &str, history_check: Option<u64>, first_
         writer.clone(),
         crate::NoopEventSink::shared(),
         LiveConfig {
-            volume_id: name.to_string(),
+            volume_id: test_volume_id(name),
             space: IndexPathSpace::root(),
             watcher_overflow: None,
             watch_ended: None,
-            scope: WatchScope::WholeVolume(branches::live_for(name)),
+            scope: WatchScope::WholeVolume(branches::live_for(&test_volume_id(name))),
             history_check,
         },
     ));

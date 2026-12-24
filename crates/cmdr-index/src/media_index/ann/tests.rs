@@ -6,6 +6,9 @@
 
 use std::path::{Path, PathBuf};
 
+use cmdr_fs::testing::test_volume_id;
+use cmdr_fs::volume::VolumeId;
+
 use super::cache::Route;
 use super::*;
 use crate::media_index::coverage::accounted;
@@ -17,7 +20,7 @@ use crate::media_index::writer::{MediaWriter, UpsertAnalysis};
 
 /// A fresh media store + writer over a scratch volume. Volume ids are unique per
 /// test (the accounted cache is process-global and keyed by volume id).
-fn writer(dir: &Path, volume_id: &str) -> (MediaWriter, PathBuf) {
+fn writer(dir: &Path, volume_id: &VolumeId) -> (MediaWriter, PathBuf) {
     let db_path = media_db_path(dir, volume_id);
     MediaStore::open(&db_path).expect("open media store");
     let w = MediaWriter::spawn(&db_path, volume_id).expect("media writer");
@@ -127,7 +130,7 @@ fn an_ann_search_returns_the_k_nearest_visible_hits_when_its_candidates_are_all_
     }
 
     let dir = tempfile::tempdir().expect("temp");
-    let (w, db_path) = writer(dir.path(), "ann-excluded-candidates");
+    let (w, db_path) = writer(dir.path(), &test_volume_id("ann-excluded-candidates"));
     for i in 0..12 {
         seed_clip(&w, &format!("/secret/{i:03}.jpg"), query());
     }
@@ -146,7 +149,7 @@ fn an_ann_search_returns_the_k_nearest_visible_hits_when_its_candidates_are_all_
     assert_eq!(paths_of(&hits), vec!["/p/000.jpg", "/p/001.jpg", "/p/002.jpg"]);
 
     w.shutdown();
-    accounted::invalidate("ann-excluded-candidates");
+    accounted::invalidate(&test_volume_id("ann-excluded-candidates"));
 }
 
 #[test]
@@ -162,7 +165,7 @@ fn expansion_search_scales_with_corpus_size() {
 #[test]
 fn below_the_threshold_search_stays_brute_force_and_builds_no_index() {
     let dir = tempfile::tempdir().expect("temp");
-    let (w, db_path) = writer(dir.path(), "ann-below-threshold");
+    let (w, db_path) = writer(dir.path(), &test_volume_id("ann-below-threshold"));
     seed_corpus(&w, 3);
 
     let index = MediaIndex::open_at(db_path.clone());
@@ -175,13 +178,13 @@ fn below_the_threshold_search_stays_brute_force_and_builds_no_index() {
     assert!(!index_path(&db_path, AnnSpace::Clip).exists(), "no index file is built");
 
     w.shutdown();
-    accounted::invalidate("ann-below-threshold");
+    accounted::invalidate(&test_volume_id("ann-below-threshold"));
 }
 
 #[test]
 fn at_the_threshold_a_missing_index_falls_back_exactly_until_a_rebuild_serves_ann() {
     let dir = tempfile::tempdir().expect("temp");
-    let (w, db_path) = writer(dir.path(), "ann-missing-index");
+    let (w, db_path) = writer(dir.path(), &test_volume_id("ann-missing-index"));
     seed_corpus(&w, 6);
 
     // No index exists yet: the search still answers, exactly (the fallback; this
@@ -202,13 +205,13 @@ fn at_the_threshold_a_missing_index_falls_back_exactly_until_a_rebuild_serves_an
 
     wait_for_the_heal_to_end(&db_path);
     w.shutdown();
-    accounted::invalidate("ann-missing-index");
+    accounted::invalidate(&test_volume_id("ann-missing-index"));
 }
 
 #[test]
 fn ann_results_match_brute_force_ordering_exactly() {
     let dir = tempfile::tempdir().expect("temp");
-    let (w, db_path) = writer(dir.path(), "ann-vs-brute");
+    let (w, db_path) = writer(dir.path(), &test_volume_id("ann-vs-brute"));
     seed_corpus(&w, 40);
     let index = MediaIndex::open_at(db_path.clone());
 
@@ -235,13 +238,13 @@ fn ann_results_match_brute_force_ordering_exactly() {
     }
 
     w.shutdown();
-    accounted::invalidate("ann-vs-brute");
+    accounted::invalidate(&test_volume_id("ann-vs-brute"));
 }
 
 #[test]
 fn re_rank_orders_by_db_truth_not_by_ann_distances() {
     let dir = tempfile::tempdir().expect("temp");
-    let (w, db_path) = writer(dir.path(), "ann-rerank-truth");
+    let (w, db_path) = writer(dir.path(), &test_volume_id("ann-rerank-truth"));
     // Five honest rows... and one decoy whose DB truth is orthogonal to the query.
     seed_corpus(&w, 5);
     seed_clip(&w, "/p/decoy.jpg", vec![0.0, 1.0, 0.0, 0.0]);
@@ -285,13 +288,13 @@ fn re_rank_orders_by_db_truth_not_by_ann_distances() {
     );
 
     w.shutdown();
-    accounted::invalidate("ann-rerank-truth");
+    accounted::invalidate(&test_volume_id("ann-rerank-truth"));
 }
 
 #[test]
 fn ghost_keys_in_the_index_drop_out_of_results() {
     let dir = tempfile::tempdir().expect("temp");
-    let (w, db_path) = writer(dir.path(), "ann-ghost-keys");
+    let (w, db_path) = writer(dir.path(), &test_volume_id("ann-ghost-keys"));
     seed_corpus(&w, 5);
     rebuild_now(&db_path);
 
@@ -308,13 +311,13 @@ fn ghost_keys_in_the_index_drop_out_of_results() {
     );
 
     w.shutdown();
-    accounted::invalidate("ann-ghost-keys");
+    accounted::invalidate(&test_volume_id("ann-ghost-keys"));
 }
 
 #[test]
 fn writer_fed_upserts_land_on_flush_and_re_embeds_overwrite() {
     let dir = tempfile::tempdir().expect("temp");
-    let (w, db_path) = writer(dir.path(), "ann-writer-upserts");
+    let (w, db_path) = writer(dir.path(), &test_volume_id("ann-writer-upserts"));
     seed_corpus(&w, 4);
     rebuild_now(&db_path);
     let index = MediaIndex::open_at(db_path.clone());
@@ -349,13 +352,13 @@ fn writer_fed_upserts_land_on_flush_and_re_embeds_overwrite() {
     );
 
     w.shutdown();
-    accounted::invalidate("ann-writer-upserts");
+    accounted::invalidate(&test_volume_id("ann-writer-upserts"));
 }
 
 #[test]
 fn gc_removes_keys_from_the_index_on_flush() {
     let dir = tempfile::tempdir().expect("temp");
-    let (w, db_path) = writer(dir.path(), "ann-gc-removes");
+    let (w, db_path) = writer(dir.path(), &test_volume_id("ann-gc-removes"));
     seed_corpus(&w, 4);
     rebuild_now(&db_path);
 
@@ -371,13 +374,13 @@ fn gc_removes_keys_from_the_index_on_flush() {
     assert_eq!(paths_of(&hits), vec!["/p/001.jpg", "/p/002.jpg", "/p/003.jpg"]);
 
     w.shutdown();
-    accounted::invalidate("ann-gc-removes");
+    accounted::invalidate(&test_volume_id("ann-gc-removes"));
 }
 
 #[test]
 fn a_rename_touches_neither_the_index_nor_the_dirty_marker_and_hits_follow() {
     let dir = tempfile::tempdir().expect("temp");
-    let (w, db_path) = writer(dir.path(), "ann-rename");
+    let (w, db_path) = writer(dir.path(), &test_volume_id("ann-rename"));
     seed_corpus(&w, 3);
     rebuild_now(&db_path);
     // Land the seeding ops so the dirty marker is clear BEFORE the rename — the
@@ -406,13 +409,13 @@ fn a_rename_touches_neither_the_index_nor_the_dirty_marker_and_hits_follow() {
     assert_eq!(paths_of(&hits), vec!["/q/renamed.jpg"], "the hit follows the rename");
 
     w.shutdown();
-    accounted::invalidate("ann-rename");
+    accounted::invalidate(&test_volume_id("ann-rename"));
 }
 
 #[test]
 fn a_corrupt_index_file_falls_back_to_exact_results() {
     let dir = tempfile::tempdir().expect("temp");
-    let (w, db_path) = writer(dir.path(), "ann-corrupt");
+    let (w, db_path) = writer(dir.path(), &test_volume_id("ann-corrupt"));
     seed_corpus(&w, 5);
     rebuild_now(&db_path);
 
@@ -428,13 +431,13 @@ fn a_corrupt_index_file_falls_back_to_exact_results() {
 
     wait_for_the_heal_to_end(&db_path);
     w.shutdown();
-    accounted::invalidate("ann-corrupt");
+    accounted::invalidate(&test_volume_id("ann-corrupt"));
 }
 
 #[test]
 fn a_bad_index_kicks_a_background_rebuild_that_heals_it() {
     let dir = tempfile::tempdir().expect("temp");
-    let (w, db_path) = writer(dir.path(), "ann-background-heal");
+    let (w, db_path) = writer(dir.path(), &test_volume_id("ann-background-heal"));
     seed_corpus(&w, 5);
     rebuild_now(&db_path);
     std::fs::write(index_path(&db_path, AnnSpace::Clip), b"garbage").expect("corrupt");
@@ -463,13 +466,13 @@ fn a_bad_index_kicks_a_background_rebuild_that_heals_it() {
 
     wait_for_the_heal_to_end(&db_path);
     w.shutdown();
-    accounted::invalidate("ann-background-heal");
+    accounted::invalidate(&test_volume_id("ann-background-heal"));
 }
 
 #[test]
 fn a_flush_during_an_in_flight_rebuild_retains_ops_and_replays_them_after() {
     let dir = tempfile::tempdir().expect("temp");
-    let (w, db_path) = writer(dir.path(), "ann-rebuild-race");
+    let (w, db_path) = writer(dir.path(), &test_volume_id("ann-rebuild-race"));
     seed_corpus(&w, 5);
     rebuild_now(&db_path);
     w.flush_ann_index().expect("flush ann"); // land the seeding ops; marker clear
@@ -516,14 +519,14 @@ fn a_flush_during_an_in_flight_rebuild_retains_ops_and_replays_them_after() {
     );
 
     w.shutdown();
-    accounted::invalidate("ann-rebuild-race");
+    accounted::invalidate(&test_volume_id("ann-rebuild-race"));
 }
 
 #[test]
 fn a_shutdown_during_an_in_flight_rebuild_keeps_the_marker_and_the_next_spawn_wipes() {
     let dir = tempfile::tempdir().expect("temp");
-    let vid = "ann-shutdown-mid-rebuild";
-    let (w, db_path) = writer(dir.path(), vid);
+    let vid = test_volume_id("ann-shutdown-mid-rebuild");
+    let (w, db_path) = writer(dir.path(), &vid);
     seed_corpus(&w, 4);
     rebuild_now(&db_path);
     w.flush_ann_index().expect("flush ann");
@@ -542,7 +545,7 @@ fn a_shutdown_during_an_in_flight_rebuild_keeps_the_marker_and_the_next_spawn_wi
     );
     rebuild::test_release_in_flight(&db_path, AnnSpace::Clip);
 
-    let (w2, _) = writer(dir.path(), vid);
+    let (w2, _) = writer(dir.path(), &vid);
     w2.flush_blocking().expect("spawn ran");
     assert!(
         !index_path(&db_path, AnnSpace::Clip).exists(),
@@ -550,13 +553,13 @@ fn a_shutdown_during_an_in_flight_rebuild_keeps_the_marker_and_the_next_spawn_wi
     );
 
     w2.shutdown();
-    accounted::invalidate(vid);
+    accounted::invalidate(&vid);
 }
 
 #[test]
 fn a_model_mismatch_in_the_sidecar_is_detected_and_a_rebuild_recovers() {
     let dir = tempfile::tempdir().expect("temp");
-    let (w, db_path) = writer(dir.path(), "ann-model-mismatch");
+    let (w, db_path) = writer(dir.path(), &test_volume_id("ann-model-mismatch"));
     seed_corpus(&w, 5);
     rebuild_now(&db_path);
 
@@ -585,13 +588,13 @@ fn a_model_mismatch_in_the_sidecar_is_detected_and_a_rebuild_recovers() {
 
     wait_for_the_heal_to_end(&db_path);
     w.shutdown();
-    accounted::invalidate("ann-model-mismatch");
+    accounted::invalidate(&test_volume_id("ann-model-mismatch"));
 }
 
 #[test]
 fn a_format_bump_in_the_sidecar_reads_as_incompatible() {
     let dir = tempfile::tempdir().expect("temp");
-    let (w, db_path) = writer(dir.path(), "ann-format-bump");
+    let (w, db_path) = writer(dir.path(), &test_volume_id("ann-format-bump"));
     seed_corpus(&w, 5);
     rebuild_now(&db_path);
 
@@ -606,13 +609,13 @@ fn a_format_bump_in_the_sidecar_reads_as_incompatible() {
     ));
 
     w.shutdown();
-    accounted::invalidate("ann-format-bump");
+    accounted::invalidate(&test_volume_id("ann-format-bump"));
 }
 
 #[test]
 fn a_flush_over_a_stale_sidecar_deletes_the_index_for_rebuild() {
     let dir = tempfile::tempdir().expect("temp");
-    let (w, db_path) = writer(dir.path(), "ann-flush-stale");
+    let (w, db_path) = writer(dir.path(), &test_volume_id("ann-flush-stale"));
     seed_corpus(&w, 5);
     rebuild_now(&db_path);
     let stale = AnnMeta {
@@ -635,13 +638,14 @@ fn a_flush_over_a_stale_sidecar_deletes_the_index_for_rebuild() {
     );
 
     w.shutdown();
-    accounted::invalidate("ann-flush-stale");
+    accounted::invalidate(&test_volume_id("ann-flush-stale"));
 }
 
 #[test]
 fn a_crashed_session_wipes_the_stale_index_at_writer_spawn() {
+    let volume_id = test_volume_id("ann-crash-wipe");
     let dir = tempfile::tempdir().expect("temp");
-    let (w, db_path) = writer(dir.path(), "ann-crash-wipe");
+    let (w, db_path) = writer(dir.path(), &volume_id);
     seed_corpus(&w, 5);
     rebuild_now(&db_path);
     w.shutdown();
@@ -654,7 +658,7 @@ fn a_crashed_session_wipes_the_stale_index_at_writer_spawn() {
     );
 
     // The next session's writer spawn detects it and wipes the lagging index.
-    let (w2, _) = writer(dir.path(), "ann-crash-wipe");
+    let (w2, _) = writer(dir.path(), &volume_id);
     w2.flush_blocking().expect("flush (spawn ran)");
     assert!(
         !index_path(&db_path, AnnSpace::Clip).exists(),
@@ -666,13 +670,13 @@ fn a_crashed_session_wipes_the_stale_index_at_writer_spawn() {
     );
 
     w2.shutdown();
-    accounted::invalidate("ann-crash-wipe");
+    accounted::invalidate(&volume_id);
 }
 
 #[test]
 fn a_clean_shutdown_flushes_pending_ops_and_does_not_look_like_a_crash() {
     let dir = tempfile::tempdir().expect("temp");
-    let (w, db_path) = writer(dir.path(), "ann-clean-shutdown");
+    let (w, db_path) = writer(dir.path(), &test_volume_id("ann-clean-shutdown"));
     seed_corpus(&w, 4);
     rebuild_now(&db_path);
 
@@ -689,13 +693,13 @@ fn a_clean_shutdown_flushes_pending_ops_and_does_not_look_like_a_crash() {
     let meta = read_meta(&db_path, AnnSpace::Clip, AnnSpace::Clip.current_model_id()).expect("meta");
     assert_eq!(meta.rows, 5, "the late op landed before the thread died");
 
-    accounted::invalidate("ann-clean-shutdown");
+    accounted::invalidate(&test_volume_id("ann-clean-shutdown"));
 }
 
 #[test]
 fn a_flush_with_no_index_drops_ops_and_clears_the_marker() {
     let dir = tempfile::tempdir().expect("temp");
-    let (w, db_path) = writer(dir.path(), "ann-no-index-flush");
+    let (w, db_path) = writer(dir.path(), &test_volume_id("ann-no-index-flush"));
     seed_corpus(&w, 2); // below any real threshold; no index file exists
 
     assert!(
@@ -713,13 +717,13 @@ fn a_flush_with_no_index_drops_ops_and_clears_the_marker() {
     );
 
     w.shutdown();
-    accounted::invalidate("ann-no-index-flush");
+    accounted::invalidate(&test_volume_id("ann-no-index-flush"));
 }
 
 #[test]
 fn prune_all_clip_deletes_the_index_files() {
     let dir = tempfile::tempdir().expect("temp");
-    let (w, db_path) = writer(dir.path(), "ann-prune-all-clip");
+    let (w, db_path) = writer(dir.path(), &test_volume_id("ann-prune-all-clip"));
     seed_corpus(&w, 5);
     rebuild_now(&db_path);
     assert!(index_path(&db_path, AnnSpace::Clip).exists());
@@ -733,13 +737,13 @@ fn prune_all_clip_deletes_the_index_files() {
     assert!(!dirty_path(&db_path, AnnSpace::Clip).exists());
 
     w.shutdown();
-    accounted::invalidate("ann-prune-all-clip");
+    accounted::invalidate(&test_volume_id("ann-prune-all-clip"));
 }
 
 #[test]
 fn a_schema_recreate_takes_the_index_files_with_it() {
     let dir = tempfile::tempdir().expect("temp");
-    let (w, db_path) = writer(dir.path(), "ann-schema-wipe");
+    let (w, db_path) = writer(dir.path(), &test_volume_id("ann-schema-wipe"));
     seed_corpus(&w, 5);
     rebuild_now(&db_path);
     w.shutdown();
@@ -760,7 +764,7 @@ fn a_schema_recreate_takes_the_index_files_with_it() {
     );
     assert!(!meta_path(&db_path, AnnSpace::Clip).exists(), "…and the sidecar");
 
-    accounted::invalidate("ann-schema-wipe");
+    accounted::invalidate(&test_volume_id("ann-schema-wipe"));
 }
 
 // ── Real-corpus recall + latency harness (plan M6 verification) ──────────────

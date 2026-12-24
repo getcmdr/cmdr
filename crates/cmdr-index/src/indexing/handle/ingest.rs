@@ -33,6 +33,7 @@
 
 use cmdr_fs::log_error::{ErrorLogText, ErrorText, write_plain};
 use cmdr_fs::log_private::LogPrivate;
+use cmdr_fs::volume::VolumeId;
 use std::path::PathBuf;
 
 /// One entry as the host actually saw it on disk.
@@ -79,7 +80,7 @@ pub struct ListingAgreement {
 #[derive(Debug, Clone)]
 pub struct ListingObservation {
     /// Which volume's index this belongs to.
-    pub volume_id: String,
+    pub volume_id: VolumeId,
     /// The absolute path of the directory that was listed.
     pub directory: PathBuf,
     /// Its direct children, as seen. Order is irrelevant.
@@ -107,7 +108,7 @@ pub enum IngestError {
     #[error("no index registered for volume '{volume_id}'")]
     NotIndexed {
         /// The volume the observation named.
-        volume_id: String,
+        volume_id: VolumeId,
     },
 }
 
@@ -126,7 +127,7 @@ pub enum SizeFreshness {
 #[derive(Debug, Clone)]
 pub struct SizeRequest {
     /// Which volume the path is on. It does NOT have to be indexed.
-    pub volume_id: String,
+    pub volume_id: VolumeId,
     /// The absolute path of the subtree to total up.
     pub path: PathBuf,
     /// How current the answer has to be.
@@ -202,7 +203,7 @@ pub enum SizeError {
     /// reached.
     VolumeUnavailable {
         /// The volume the request named.
-        volume_id: String,
+        volume_id: VolumeId,
     },
     /// The path isn't there.
     NotFound {

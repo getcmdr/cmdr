@@ -2,6 +2,8 @@
 //! meaningful folders above machine output, the O(dirs)-walk aggregate
 //! characterization, and the descendant-floor invariant.
 
+use cmdr_fs::volume::root_volume_id;
+
 use super::test_support::*;
 use super::*;
 
@@ -34,7 +36,7 @@ fn full_recompute_ranks_meaningful_folders_above_machine_output() {
         .with_conn(|conn| walk_index_folders(conn, &home.home, &NEVER_STOPPED))
         .expect("pool")
         .expect("walk");
-    let writer = ImportanceWriter::spawn(&importance_db_path(dir.path(), ROOT_VOLUME_ID), None).expect("writer");
+    let writer = ImportanceWriter::spawn(&importance_db_path(dir.path(), &root_volume_id()), None).expect("writer");
     let weights = Weights::default();
     let outcome = recompute_folders(
         &RecomputeInputs {
@@ -55,7 +57,7 @@ fn full_recompute_ranks_meaningful_folders_above_machine_output() {
     assert!(outcome.count > 0, "recompute must score folders");
 
     // Read the resulting weights back.
-    let imp_path = importance_db_path(dir.path(), ROOT_VOLUME_ID);
+    let imp_path = importance_db_path(dir.path(), &root_volume_id());
     let store = ImportanceStore::open(&imp_path).expect("open importance store");
     // A scored folder's stored score, or `-1.0` when it has NO row. Floored folders
     // deliberately get no row (storage compaction), so their lookup is absent.
@@ -301,7 +303,7 @@ fn descendants_of_a_floored_folder_floor_too() {
     }
 
     // Score the walk and assert the deep dist floors to 0 despite mixed, recent files.
-    let writer = ImportanceWriter::spawn(&importance_db_path(dir.path(), ROOT_VOLUME_ID), None).expect("writer");
+    let writer = ImportanceWriter::spawn(&importance_db_path(dir.path(), &root_volume_id()), None).expect("writer");
     let weights = Weights::default();
     recompute_folders(
         &RecomputeInputs {
@@ -320,7 +322,7 @@ fn descendants_of_a_floored_folder_floor_too() {
     .expect("recompute");
     writer.flush_blocking().expect("flush");
 
-    let store = ImportanceStore::open(&importance_db_path(dir.path(), ROOT_VOLUME_ID)).expect("open");
+    let store = ImportanceStore::open(&importance_db_path(dir.path(), &root_volume_id())).expect("open");
     let score_of = |p: &str| store.weight_for(p).expect("read").map(|w| w.score).unwrap_or(-1.0);
     let has_row = |p: &str| store.weight_for(p).expect("read").is_some();
     // Floored folders get no row at all (storage compaction), so their subtree

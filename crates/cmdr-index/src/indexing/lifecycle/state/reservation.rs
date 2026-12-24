@@ -7,6 +7,7 @@
 //! of bootstrap around it.
 
 use cmdr_fs::ignore_poison::IgnorePoison;
+use cmdr_fs::volume::VolumeId;
 use std::sync::Arc;
 
 use super::{INDEX_REGISTRY, IndexInstance, IndexPhase, Registry, StartRequest, VolumeSignals};
@@ -86,7 +87,7 @@ pub(crate) fn is_initializing_phase(phase: &IndexPhase) -> bool {
 /// the registry); the instance stores the same `Arc`, so the manager and the
 /// registry never disagree about freshness.
 pub(crate) fn try_reserve_initializing_phase(
-    volume_id: &str,
+    volume_id: &VolumeId,
     request: StartRequest,
     store: IndexStore,
     read_pool: Arc<ReadPool>,
@@ -109,7 +110,7 @@ pub(crate) fn try_reserve_initializing_phase(
 /// one-writer-per-DB gate still refuses a volume that is already registered.
 pub(super) fn try_reserve_initializing_phase_on(
     registry: &Registry,
-    volume_id: &str,
+    volume_id: &VolumeId,
     request: StartRequest,
     store: IndexStore,
     read_pool: Arc<ReadPool>,
@@ -159,7 +160,7 @@ pub(super) fn try_reserve_initializing_phase_on(
     install_pending_sizes(volume_id, pending_sizes);
     let work = VolumeWork::take(volume_id, mount_identity);
     reg.insert(
-        volume_id.to_string(),
+        volume_id.clone(),
         IndexInstance {
             phase: IndexPhase::Initializing { store },
             started_as: request.into_recorded(),
@@ -177,7 +178,7 @@ pub(super) fn try_reserve_initializing_phase_on(
         // `startup.rs`.)
         if let Some(freshness) = seeded {
             events.emit(crate::IndexEvent::FreshnessChanged {
-                volume_id: volume_id.to_string(),
+                volume_id: volume_id.clone(),
                 freshness,
             });
         }
@@ -193,7 +194,7 @@ pub(super) fn try_reserve_initializing_phase_on(
 /// Lets cross-module tests (the eject-stop ordering, the unmount cleanup) exercise
 /// the REAL registry + `stop_indexing` without a Tauri runtime.
 #[cfg(any(test, feature = "testing"))]
-pub fn reserve_initializing_index_for_test(volume_id: &str, kind: IndexVolumeKind) -> tempfile::TempDir {
+pub fn reserve_initializing_index_for_test(volume_id: &VolumeId, kind: IndexVolumeKind) -> tempfile::TempDir {
     let dir = tempfile::tempdir().expect("temp dir for test index");
     let db_path = dir.path().join("test-index.db");
     let store = IndexStore::open(&db_path).expect("open test store");

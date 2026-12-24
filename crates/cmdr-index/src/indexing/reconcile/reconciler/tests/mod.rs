@@ -5,6 +5,7 @@
 
 use super::rescan::cardinality::HIGH_CARDINALITY_ANCHORS;
 use super::*;
+use cmdr_fs::volume::VolumeId;
 // The themes below reach these through their own `use super::*`. They're named
 // here rather than inherited from `reconciler.rs`, which no longer imports what
 // its submodules took with them.
@@ -102,14 +103,14 @@ pub(super) fn setup_test_writer() -> (IndexWriter, tempfile::TempDir, Connection
 /// the shallow once-a-day sweep-window semantics are unchanged; only the volume
 /// id is private. The writer is spawned NON-root for the same id so ITS
 /// end-of-drain clear also targets the private tracker, never the shared global.
-fn setup_private_writer(volume_id: &str) -> (IndexWriter, tempfile::TempDir, Connection, TestInstanceGuard) {
+fn setup_private_writer(volume_id: &VolumeId) -> (IndexWriter, tempfile::TempDir, Connection, TestInstanceGuard) {
     let dir = tempfile::tempdir().expect("temp dir");
     let db_path = dir.path().join("test-reconciler.db");
     let _store = IndexStore::open(&db_path).expect("open store");
-    let writer = IndexWriter::spawn_for(&db_path, crate::NoopEventSink::shared(), false, volume_id.to_string())
+    let writer = IndexWriter::spawn_for(&db_path, crate::NoopEventSink::shared(), false, volume_id.clone())
         .expect("spawn writer");
     let conn = IndexStore::open_write_connection(&db_path).expect("open WAL conn for reads");
-    let instance = TestInstanceGuard::register(volume_id, &db_path, IndexVolumeKind::Smb);
+    let instance = TestInstanceGuard::register(volume_id.clone(), &db_path, IndexVolumeKind::Smb);
     (writer, dir, conn, instance)
 }
 
