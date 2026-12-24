@@ -207,6 +207,10 @@
   "@ai.cloudConsent.askCmdr.item.memory": {
     "sourceHash": "7779513"
   },
+  "ai.cloudConsent.askCmdr.item.cmdrMd": "Co jste napsali do vlastního souboru CMDR.md, pokud ho máte, odesílané znovu s každou zprávou",
+  "@ai.cloudConsent.askCmdr.item.cmdrMd": {
+    "sourceHash": "cdba87c"
+  },
   "ai.cloudConsent.askCmdr.contentsRule": "Cmdr nikdy neodesílá celé soubory, fotky ani miniatury. Když potřebuje o nějakém souboru zjistit víc, může z něj přečíst omezenou část: několik řádků textu, několik stránek PDF spolu s jeho názvem a autorem, názvy listů a některé řádky tabulky, část textu kancelářského dokumentu (třeba souboru Wordu nebo prezentace), seznam souborů v archivu nebo u fotky údaje z fotoaparátu včetně místa, kde byla pořízena. Hledání ve fotkách funguje stejně: text, který Cmdr rozpoznal v odpovídajících fotkách, a jejich značky putují k vašemu poskytovateli, aby je mohl najít.",
   "@ai.cloudConsent.askCmdr.contentsRule": {
     "sourceHash": "a227873"

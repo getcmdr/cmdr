@@ -207,6 +207,10 @@
   "@ai.cloudConsent.askCmdr.item.memory": {
     "sourceHash": "7779513"
   },
+  "ai.cloudConsent.askCmdr.item.cmdrMd": "Amit a saját CMDR.md fájlodba írtál, ha van ilyen, minden üzenettel újra elküldve",
+  "@ai.cloudConsent.askCmdr.item.cmdrMd": {
+    "sourceHash": "cdba87c"
+  },
   "ai.cloudConsent.askCmdr.contentsRule": "A Cmdr soha nem küld el egész fájlokat, fotókat vagy bélyegképeket. Ha többet kell tudnia egy fájlról, annak egy korlátozott részét olvashatja el: néhány sor szöveget, egy PDF néhány oldalát a címével és a szerzőjével együtt, egy táblázat munkalapjainak nevét és néhány sorát, egy irodai dokumentum (például egy Word-fájl vagy egy prezentáció) szövegének egy részét, egy archívumban lévő fájlok listáját, vagy egy fotó kameraadatait, beleértve azt, hogy hol készült. A fotókeresés ugyanígy működik: a Cmdr által a találati fotókban felismert szöveg és azok címkéi a szolgáltatódhoz kerülnek, hogy meg tudja találni őket.",
   "@ai.cloudConsent.askCmdr.contentsRule": {
     "sourceHash": "a227873"
