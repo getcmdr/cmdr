@@ -297,17 +297,23 @@ alone cannot tell you.
 - `fadedNumbers`: set while those three answer `null` because nothing moves, holding what was on screen as they went, so
   the readout can fade it out in place. `speed-freshness.ts` decides, for every view at once:
   - **Five seconds without a byte or an item, and they go.** The session runs its own clock for it, since an operation
-    with no in-flight table (a local copy, a delete) sends nothing while it stands still; the backend's
-    `stillForSeconds` counts too, so a view opened mid-wait agrees.
-  - **They come back after three seconds of progress.** The backend averages its rates over about that long, so right
-    after a wait they mostly measure the wait: a copy with seconds to go read "29h 19m left". The smoother starts over
-    with them, or it would drag those hours along.
+    with no in-flight table (a local copy, a delete) sends nothing while it stands still. Until this window has seen a
+    movement itself, the backend's `stillForSeconds` counts too, so a view opened mid-wait agrees. ❌ Not after that: a
+    tick right behind a movement can still carry the stillness from before it.
+  - **They come back after three seconds of progress.** The backend starts its rates over after a standstill
+    (`crates/cmdr-operations/DETAILS.md` § "ETA + throughput") and has them after one; the rest is for them to settle.
+    The smoother starts over with them, or it would drag the wait along.
+  - **A slow link's rhythm isn't a standstill.** Two rests of 5–15 seconds within half a minute (one big chunk at a
+    time) make that the operation's pace: the numbers come back at once, and only a rest of 15 seconds takes them away,
+    until half a minute has gone by without such a rest. So the first long rest fades them once, and they stay from the
+    second.
   - **A pause, an open question, and a dropped server stop the clock** and keep their own rule above. Once one ends, all
     three numbers wait for the same three seconds of progress.
   - A new phase starts fresh, since the backend measures it from scratch. Scan rates aren't covered: a scan has no speed
     cell in the readout.
-  - **Trade-off**: progress that comes in bursts more than five seconds apart (one big chunk at a time on a slow link)
-    shows no speed and no time left at all.
+  - **Trade-offs**: a link whose chunks land more than 15 seconds apart shows no speed, and one that freezes keeps its
+    speed for 15 seconds instead of five. A window opened within three seconds after a wait doesn't know about it and
+    shows the numbers sooner than the others; they're already the ones measured afresh.
 - `scan`: the counting readout, including the frontend-computed rates the backend does not emit during a scan. They go
   `null` on the same waits, and after a dropped server they're measured afresh, so its absence isn't in them.
 - `awaitingAnswer`: the narrower half of `awaitingHuman` — parked on a clash nobody has answered yet, which is a thing
