@@ -21,7 +21,7 @@ use cmdr_fs::volume::{ResolvedVolume, Volume, VolumeId};
 use cmdr_listing::host::{ListingVolumes, Unregistered};
 use cmdr_listing::{
     CompareDirectoriesError, CompareDirectoriesMode, DirectorySortMode, ListingId, ListingRequest, Listings, OnNoMatch,
-    PaneMarks, PaneSelection, RefreshOutcome, RowBeside, RowSpan, SortColumn, SortOrder,
+    PaneFilter, PaneMarks, PaneSelection, RefreshOutcome, RowBeside, RowSpan, SortColumn, SortOrder,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -63,6 +63,7 @@ pub const COMMANDS: &[&str] = &[
     "get_selection_entries",
     "get_delete_selection",
     "set_listing_name_filter",
+    "get_listing_tags",
     "refresh_listing",
     "get_listing_stats",
     "refresh_listing_index_sizes",
@@ -438,7 +439,7 @@ impl Demo {
                 let a: FilterArgs = parse(command, args)?;
                 answer(l.set_name_filter_guarded(
                     &ListingId::from_wire(a.listing_id),
-                    a.pattern.as_deref(),
+                    &a.filter,
                     a.include_hidden,
                     PaneMarks {
                         cursor_filename: a.cursor_filename.as_deref(),
@@ -451,6 +452,10 @@ impl Demo {
                     },
                     a.expected_sequence,
                 ))
+            }
+            "get_listing_tags" => {
+                let a: ListingTagsArgs = parse(command, args)?;
+                answer(l.tags(&ListingId::from_wire(a.listing_id), a.include_hidden).await)
             }
             "refresh_listing" => {
                 let a: RefreshArgs = parse(command, args)?;
@@ -749,12 +754,19 @@ struct DeleteSelectionArgs {
 #[serde(rename_all = "camelCase")]
 struct FilterArgs {
     listing_id: String,
-    pattern: Option<String>,
+    filter: PaneFilter,
     include_hidden: bool,
     cursor_filename: Option<String>,
     selected_indices: Vec<usize>,
     refuse_empty: bool,
     expected_sequence: Option<u64>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ListingTagsArgs {
+    listing_id: String,
+    include_hidden: bool,
 }
 
 #[derive(Deserialize)]

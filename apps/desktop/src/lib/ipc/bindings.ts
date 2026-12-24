@@ -102,14 +102,14 @@ export const commands = {
       }),
     ),
   /**
-   *  Sets the quick filter of the pane showing `listing_id` (an empty or `null`
-   *  pattern clears it), and returns the new row count plus where the cursor's
-   *  file and the selected files landed in the filtered rows. With
-   *  `refuse_empty`, a pattern that matches nothing is refused (`accepted: false`).
+   *  Sets the quick filter of the pane showing `listing_id` (an empty one clears
+   *  it), and returns the new row count plus where the cursor's file and the
+   *  selected files landed in the filtered rows. With `refuse_empty`, a filter
+   *  that matches nothing is refused (`accepted: false`).
    */
   setListingNameFilter: (
     listingId: string,
-    pattern: string | null,
+    filter: PaneFilter,
     includeHidden: boolean,
     cursorFilename: string | null,
     selectedIndices: number[],
@@ -119,7 +119,7 @@ export const commands = {
     typedError<NameFilterResult, ListingLookupError>(
       __TAURI_INVOKE('set_listing_name_filter', {
         listingId,
-        pattern,
+        filter,
         includeHidden,
         cursorFilename,
         selectedIndices,
@@ -1060,6 +1060,13 @@ export const commands = {
    */
   setListingWants: (listingId: string, wants: ListingWants) =>
     typedError<null, ListingLookupError>(__TAURI_INVOKE('set_listing_wants', { listingId, wants })),
+  /**
+   *  The Finder tags on the listing's rows and how many rows carry each, whatever the quick filter
+   *  hides. Waits until every row's tags are read (`listing-progress` with `readingTags` meanwhile),
+   *  so push the pane's wants first; ends as `superseded` once no pane wants the tags.
+   */
+  getListingTags: (listingId: string, includeHidden: boolean) =>
+    typedError<ListingTag[], ListingLookupError>(__TAURI_INVOKE('get_listing_tags', { listingId, includeHidden })),
   getPathLimits: () => __TAURI_INVOKE<PathLimits>('get_path_limits'),
   /**
    *  The user's home folder as an app path (`/Users/test_user_1`, `C:/Users/test_user_1`), no
@@ -18451,6 +18458,16 @@ export type ListingStatus =
   | { status: 'cancelled' }
   | { status: 'error'; message: string }
 
+// One tag on a listing's rows.
+export type ListingTag = {
+  // The name as most of the rows spell it.
+  name: string
+  // Finder's color index, as most of the rows have it (`TagRef::color`).
+  color: number
+  // How many rows carry it, in any spelling.
+  count: number
+}
+
 /**
  *  What a pane wants a listing to read for its rows beyond the bulk listing. A struct
  *  so a later deferred fact joins it without a new command.
@@ -20623,8 +20640,8 @@ export type NameFilter = {
  */
 export type NameFilterResult = {
   /**
-   *  Whether the listing took the new pattern. `false` only when the caller
-   *  asked to refuse a pattern nothing matches: the listing then keeps its
+   *  Whether the listing took the new filter. `false` only when the caller
+   *  asked to refuse a filter nothing matches: the listing then keeps its
    *  previous filter, and the rest of this answer describes that one.
    */
   accepted: boolean
@@ -20652,6 +20669,15 @@ export type NameFilterResult = {
    *  as its last applied sequence and skips them. `None` when nothing changed.
    */
   sequence: number | null
+  /**
+   *  The tags asked for that no row of the pane carries, as they were asked for. The
+   *  listing filters by the others.
+   */
+  unknownTags: string[]
+  /**
+   *  Whether `name` matched nothing, so the listing filters by `name_fallback`.
+   */
+  usedFallback: boolean
 }
 
 /**
@@ -22219,6 +22245,23 @@ export type PaneFileEntry = {
    *  as a target (`is_action`).
    */
   action?: string | null
+}
+/**
+ *  What a pane filters by, as its host parsed it: a row needs the name AND any of the tags.
+ */
+export type PaneFilter = {
+  // The name pattern (`name_filter.rs`). Empty matches every name.
+  name: string
+  /**
+   *  Tag names, in any case or Unicode form. A name no shown row carries is ignored and comes
+   *  back in `NameFilterResult::unknown_tags`, so a tag still being typed hides nothing.
+   */
+  tags: string[]
+  /**
+   *  The name to filter by when `name` matches nothing: `name` without a last word that is
+   *  the start of `tag:`, so typing `tag:` works where no file name holds those letters.
+   */
+  nameFallback: string | null
 }
 
 // Where a pane's listing stands, as the pane shows it.

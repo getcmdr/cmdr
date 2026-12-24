@@ -4,7 +4,7 @@
 //! seventh visible entry and not `entries[7]`. Three things can leave an entry out:
 //! it's hidden (`FileEntry::is_hidden`: a dotfile, macOS's `UF_HIDDEN` flag, or
 //! `/.hidden` membership at a volume root) and the user hasn't asked for hidden
-//! files, its name misses the pane's quick filter (`name_filter.rs`), or it's
+//! files, its name or tags miss the pane's quick filter (`row_filter.rs`), or it's
 //! scratch a running operation owns (`cmdr_fs::staging`).
 //! Answering "which entry is row 7" by walking the entries and counting is what a listing accessor used to
 //! do, and at the bottom of a 74,144-entry directory that walk, times the ~100
@@ -21,7 +21,7 @@
 //! could change it — a rename across the dot boundary, a `chflags` — goes
 //! through `entries_mut`, which invalidates this whole cache),
 //! `include_hidden` is part of the cache key, and a quick-filter change drops
-//! the cache (`CachedListing::set_name_filter`). The scratch half is NOT — a copy
+//! the cache (`CachedListing::set_row_filter`). The scratch half is NOT — a copy
 //! finishing un-hides its leftover with no change to the listing at all, and
 //! nothing calls us when that happens (the ownership signal is a `Weak` that just
 //! stops upgrading, `cmdr_fs::staging`).
@@ -41,7 +41,7 @@ use std::sync::{RwLock, RwLockReadGuard};
 use cmdr_fs::ignore_poison::RwLockIgnorePoison;
 
 use crate::host::ScratchVisibility;
-use crate::name_filter::NameFilter;
+use crate::row_filter::RowFilter;
 use cmdr_fs::entry::FileEntry;
 
 /// Whether `name` is scratch the pane leaves out under `visibility`, the
@@ -150,7 +150,7 @@ impl VisibleRowsCache {
         }
     }
 
-    /// The rows a pane with this `include_hidden` and `name_filter` is showing.
+    /// The rows a pane with this `include_hidden` and `row_filter` is showing.
     /// The filter is the listing's own, so it is not part of the slot key: a
     /// filter change drops both slots instead.
     ///
@@ -162,7 +162,7 @@ impl VisibleRowsCache {
         &'a self,
         entries: &'a [FileEntry],
         include_hidden: bool,
-        name_filter: Option<&NameFilter>,
+        row_filter: Option<&RowFilter>,
         projection: &ScratchProjection,
     ) -> VisibleRows<'a> {
         let slot = &self.slots[usize::from(include_hidden)];
@@ -175,7 +175,7 @@ impl VisibleRowsCache {
         {
             let mut map = slot.write_ignore_poison();
             if map.is_none() {
-                *map = Some(VisibleMap::build(entries, include_hidden, name_filter));
+                *map = Some(VisibleMap::build(entries, include_hidden, row_filter));
             }
         }
         VisibleRows::new(entries, slot.read_ignore_poison(), projection)
@@ -198,7 +198,7 @@ struct Candidate {
     rows_before: u32,
 }
 
-/// Row numbers for one `(listing, include_hidden, name_filter)` triple.
+/// Row numbers for one `(listing, include_hidden, row_filter)` triple.
 struct VisibleMap {
     /// Entry indices of the rows nothing can hide any more, in listing order.
     settled: Vec<u32>,
@@ -207,14 +207,14 @@ struct VisibleMap {
 }
 
 impl VisibleMap {
-    fn build(entries: &[FileEntry], include_hidden: bool, name_filter: Option<&NameFilter>) -> Self {
+    fn build(entries: &[FileEntry], include_hidden: bool, row_filter: Option<&RowFilter>) -> Self {
         let mut settled: Vec<u32> = Vec::with_capacity(entries.len());
         let mut candidates: Vec<Candidate> = Vec::new();
 
         for (index, entry) in entries.iter().enumerate() {
             #[cfg(test)]
             scan_probe::record();
-            if !shown_by_setting(entry, include_hidden, name_filter) {
+            if !shown_by_setting(entry, include_hidden, row_filter) {
                 continue;
             }
             if cmdr_fs::staging::could_be_hidden_from_listings(&entry.name.wire()) {
@@ -241,15 +241,15 @@ impl VisibleMap {
 pub(crate) fn shows(
     entry: &FileEntry,
     include_hidden: bool,
-    name_filter: Option<&NameFilter>,
+    row_filter: Option<&RowFilter>,
     visibility: ScratchVisibility,
 ) -> bool {
-    shown_by_setting(entry, include_hidden, name_filter) && !hidden_with(&entry.name.wire(), visibility)
+    shown_by_setting(entry, include_hidden, row_filter) && !hidden_with(&entry.name.wire(), visibility)
 }
 
-/// The hidden-file and name-filter predicates, independent of scratch ownership.
-fn shown_by_setting(entry: &FileEntry, include_hidden: bool, name_filter: Option<&NameFilter>) -> bool {
-    (include_hidden || !entry.is_hidden) && name_filter.is_none_or(|filter| filter.matches(&entry.listed_name()))
+/// The hidden-file and quick-filter predicates, independent of scratch ownership.
+fn shown_by_setting(entry: &FileEntry, include_hidden: bool, row_filter: Option<&RowFilter>) -> bool {
+    (include_hidden || !entry.is_hidden) && row_filter.is_none_or(|filter| filter.matches(entry))
 }
 
 /// One reader's view of a listing's rows: the settled map, plus the candidates

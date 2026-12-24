@@ -5,8 +5,9 @@ use cmdr_fs::app_path::AppPathBuf;
 use cmdr_fs::entry::FileEntry;
 use cmdr_listing::{
     CompareDirectoriesError, CompareDirectoriesMode, CompareDirectoriesResult, DeleteSelection, DirectorySortMode,
-    FuzzyJumpError, ListingId, ListingLookupError, ListingRequest, ListingStats, ListingWants, NameFilterResult,
-    OnNoMatch, PaneMarks, PaneSelection, ResortResult, RowBeside, RowSpan, SelectionSnapshot, SortColumn, SortOrder,
+    FuzzyJumpError, ListingId, ListingLookupError, ListingRequest, ListingStats, ListingTag, ListingWants,
+    NameFilterResult, OnNoMatch, PaneFilter, PaneMarks, PaneSelection, ResortResult, RowBeside, RowSpan,
+    SelectionSnapshot, SortColumn, SortOrder,
 };
 use serde::{Deserialize, Serialize};
 use tokio::time::Duration;
@@ -514,16 +515,16 @@ pub async fn get_delete_selection(
     )
 }
 
-/// Sets the quick filter of the pane showing `listing_id` (an empty or `null`
-/// pattern clears it), and returns the new row count plus where the cursor's
-/// file and the selected files landed in the filtered rows. With
-/// `refuse_empty`, a pattern that matches nothing is refused (`accepted: false`).
+/// Sets the quick filter of the pane showing `listing_id` (an empty one clears
+/// it), and returns the new row count plus where the cursor's file and the
+/// selected files landed in the filtered rows. With `refuse_empty`, a filter
+/// that matches nothing is refused (`accepted: false`).
 #[tauri::command]
 #[specta::specta]
 #[allow(clippy::too_many_arguments, reason = "Tauri commands require top-level arguments")]
 pub async fn set_listing_name_filter(
     listing_id: String,
-    pattern: Option<String>,
+    filter: PaneFilter,
     include_hidden: bool,
     cursor_filename: Option<String>,
     selected_indices: Vec<usize>,
@@ -533,7 +534,7 @@ pub async fn set_listing_name_filter(
     let selection = PaneSelection::rows(selected_indices);
     listings().set_name_filter_guarded(
         &ListingId::from_wire(listing_id),
-        pattern.as_deref(),
+        &filter,
         include_hidden,
         PaneMarks {
             cursor_filename: cursor_filename.as_deref(),
@@ -546,6 +547,15 @@ pub async fn set_listing_name_filter(
         },
         expected_sequence,
     )
+}
+
+/// The Finder tags on the listing's rows and how many rows carry each, whatever the quick filter
+/// hides. Waits until every row's tags are read (`listing-progress` with `readingTags` meanwhile),
+/// so push the pane's wants first; ends as `superseded` once no pane wants the tags.
+#[tauri::command]
+#[specta::specta]
+pub async fn get_listing_tags(listing_id: String, include_hidden: bool) -> Result<Vec<ListingTag>, ListingLookupError> {
+    listings().tags(&ListingId::from_wire(listing_id), include_hidden).await
 }
 
 /// The listing's path when a non-local volume's own watcher claims to see every

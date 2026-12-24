@@ -664,9 +664,10 @@ impl Inner {
     /// Replaces tags **unconditionally** (including to empty), so an external removal
     /// (a user clearing all tags in Finder) propagates and clears the dots — this is
     /// the deliberate counterpart to `carry_forward_deferred`, which only ever restores.
-    /// Under any sort but Tags a tag moves no row, so entries are mutated in place (a cheap
-    /// bulk write, no search per row). Under a sort by Tags each changed row is re-placed when
-    /// its tag names changed ([`Self::patch_rows_sorted`]). The sort is read, and every row read
+    /// Under any sort but Tags, with no tag in the quick filter, a tag moves no row, so entries are
+    /// mutated in place (a cheap bulk write, no search per row). Otherwise each changed row goes
+    /// through [`Self::patch_rows_sorted`]: re-placed under a Tags sort when its tag names changed,
+    /// added or removed under a tag filter. The sort is read, and every row read
     /// and written, under ONE write lock, so neither a re-sort nor a watcher's modify can slip
     /// between a row's read and its write-back. Paths
     /// not present in the listing are skipped (scrolled away, or already removed).
@@ -687,7 +688,7 @@ impl Inner {
             };
             listing.reconcile_scratch(listing_id, visibility, &publish);
             listing.touch();
-            if listing.effective().column() == cmdr_sort::SortColumn::Tags {
+            if listing.effective().column() == cmdr_sort::SortColumn::Tags || listing.filters_by_tag() {
                 let locked = Locked {
                     listing,
                     publish: &publish,
@@ -701,7 +702,7 @@ impl Inner {
                 return;
             }
             let changed = listing.set_tags_by_path(updates);
-            // A tag moves no row and hides none, so a row answers both sides.
+            // Here a tag moves no row and hides none, so a row answers both sides.
             let pane = listing.pane_rows();
             let changes = changed
                 .into_iter()

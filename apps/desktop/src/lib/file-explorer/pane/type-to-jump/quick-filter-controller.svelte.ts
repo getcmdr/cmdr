@@ -7,7 +7,7 @@
  *
  * The filtering itself is the backend's: the pattern lives on the listing and is
  * an input to its ONE row-visibility predicate
- * (`crates/cmdr-listing/src/name_filter.rs`), so counts, ranges,
+ * (`crates/cmdr-listing/src/row_filter.rs`), so counts, ranges,
  * selection indices, and `directory-diff` rows all speak the filtered row space.
  * This controller only holds the pattern, ships it, and applies the answer
  * (count, cursor, selection) to the pane.
@@ -43,6 +43,7 @@
 
 import { setListingNameFilter } from '#lib/tauri-commands/index.js'
 import { getAppLogger } from '#lib/logging/logger.js'
+import type { PaneFilter } from '#lib/ipc/bindings.js'
 import type { ListingUpdateQueue } from '../listing/listing-update-queue'
 import type { PaneRowState } from '../listing/pane-row-state'
 
@@ -92,6 +93,11 @@ export interface QuickFilterController {
   reset: () => void
 }
 
+/** The filter a typed name asks for. */
+function byName(name: string): PaneFilter {
+  return { name, tags: [], nameFallback: null }
+}
+
 /** Backend row indices from frontend ones: drops `..` and shifts the rest. */
 function toBackend(indices: number[], hasParent: boolean): number[] {
   if (!hasParent) return indices
@@ -121,7 +127,7 @@ export function createQuickFilterController(deps: QuickFilterControllerDeps): Qu
         request: async (token) => {
           const result = await setListingNameFilter(
             listingId,
-            sent === '' ? null : sent,
+            byName(sent),
             token.includeHidden,
             deps.getCursorFilename(),
             toBackend(deps.getSelectedIndices(), hasParent),
@@ -152,7 +158,7 @@ export function createQuickFilterController(deps: QuickFilterControllerDeps): Qu
       const hasParent = deps.getHasParent()
       const result = await setListingNameFilter(
         listingId,
-        sent === '' ? null : sent,
+        byName(sent),
         deps.getIncludeHidden(),
         deps.getCursorFilename(),
         toBackend(deps.getSelectedIndices(), hasParent),

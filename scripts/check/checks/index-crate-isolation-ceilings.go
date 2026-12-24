@@ -458,11 +458,16 @@ var surfaceGuardedCrates = []struct {
 		// before a watcher's tag re-read, so no tag I/O happens for a pane that wants none).
 		// Root: `ListingWants` (`set_wants`'s argument) and `TagReads` (`EffectiveSort::resolve`'s
 		// answer about the volume). Seam: `TagReader` and its no-op `NoTags`.
+		//
+		// One method and two root promises, 2026-12-24 (#2130, filtering a pane by tags; its plan
+		// names each): `tags` (which tags the rows carry, once all are read: ❌ not a fold into
+		// `stats`, which answers at once) with its row `ListingTag`, and `PaneFilter`
+		// (`set_name_filter_guarded`'s argument, in the pattern's place).
 		Name:       "cmdr-listing",
 		HandleType: "Listings",
 		Ceilings: surfaceCeilings{
-			RootPromises:   45,
-			HandleMethods:  53,
+			RootPromises:   47,
+			HandleMethods:  54,
 			PublicModules:  1,
 			SubsystemItems: 22,
 		},

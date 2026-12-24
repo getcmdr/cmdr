@@ -58,6 +58,9 @@ pub(crate) struct TagSweepState {
     sweep_id: u64,
     /// Re-sorts waiting for `Settled`. While any waits, the sweep reports progress.
     holds: u32,
+    /// Reads of the listing's tags (`tag_counts.rs`) waiting for `Settled`. They report
+    /// progress too, but want nothing themselves: the pane says that.
+    pub(crate) readers: u32,
     /// Bumped by every re-sort, so a waiting one that finds it moved is superseded.
     resort_epoch: u64,
     /// Rows to read again after the sweep (`tag_rows.rs`).
@@ -73,10 +76,16 @@ impl TagSweepState {
             state,
             sweep_id: 0,
             holds: 0,
+            readers: 0,
             resort_epoch: 0,
             rows: TagRowQueue::default(),
             signal: tokio::sync::watch::channel(0).0,
         }
+    }
+
+    /// Wakes on every change a waiter cares about.
+    pub(crate) fn subscribe(&self) -> tokio::sync::watch::Receiver<u64> {
+        self.signal.subscribe()
     }
 
     fn notify(&self) {
@@ -175,10 +184,13 @@ pub(crate) fn note_unread(listing_id: &ListingId, unread: usize) {
 }
 
 impl crate::cached_listing::CachedListing {
-    /// Whether this listing's tags are wanted: the pane asked, a re-sort waits on
-    /// them, or the listing is sorted by them (which needs them whatever the pane says).
+    /// Whether this listing's tags are wanted: the pane asked, a re-sort waits on them, or
+    /// the listing is sorted or filtered by them (which needs them whatever the pane says).
     fn wants_tags(&self) -> bool {
-        self.tag_sweep.wants.tags || self.tag_sweep.holds > 0 || self.effective().column() == SortColumn::Tags
+        self.tag_sweep.wants.tags
+            || self.tag_sweep.holds > 0
+            || self.effective().column() == SortColumn::Tags
+            || self.filters_by_tag()
     }
 
     /// Decides what the wants imply, under the cache lock. Starts a sweep (state
@@ -325,7 +337,7 @@ impl Inner {
             }
             listing.tag_sweep.state = TagsState::Sweeping { done, total };
             listing.tag_sweep.notify();
-            listing.tag_sweep.holds > 0
+            listing.tag_sweep.holds > 0 || listing.tag_sweep.readers > 0
         };
         // Outside the lock: the seam is the host's.
         if report {

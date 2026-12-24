@@ -66,6 +66,7 @@ mod read_generation;
 mod refresh;
 mod reread;
 mod route_question;
+mod row_filter;
 mod rt;
 mod search_rows;
 mod selection_remap;
@@ -75,6 +76,7 @@ mod stall;
 mod stalled_on;
 mod stats;
 mod streaming;
+mod tag_counts;
 mod tag_rows;
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;
@@ -93,7 +95,7 @@ pub use listing_id::ListingId;
 pub use lookup_error::ListingLookupError;
 pub use operations::{DeleteSelection, PaneMarks, ResortResult, RowBeside, RowSpan, SelectionSnapshot};
 pub use pane_selection::PaneSelection;
-pub use quick_filter::{NameFilterResult, OnNoMatch};
+pub use quick_filter::{NameFilterResult, OnNoMatch, PaneFilter};
 pub use reread::{ReadTicket, RefreshOutcome};
 // The sort vocabulary is `cmdr-sort`'s; re-exported so a host names a sort and
 // the comparator that applies it from one place.
@@ -103,6 +105,7 @@ pub use sorting::{EffectiveSort, SortableEntry, TagReads, entry_comparator, sort
 pub use stalled_on::StalledOn;
 pub use stats::ListingStats;
 pub use streaming::ListingRequest;
+pub use tag_counts::ListingTag;
 pub use visible_rows::VisibleRows;
 
 use crate::rt::Instant;
@@ -357,6 +360,8 @@ mod route_question_test;
 #[cfg(test)]
 mod row_beside_test;
 #[cfg(test)]
+mod row_filter_test;
+#[cfg(test)]
 mod selection_remap_test;
 #[cfg(test)]
 mod selection_test;
@@ -384,6 +389,8 @@ mod stats_test;
 mod streaming_events_test;
 #[cfg(test)]
 mod streaming_test;
+#[cfg(test)]
+mod tag_counts_test;
 #[cfg(test)]
 mod tag_rows_test;
 #[cfg(test)]
