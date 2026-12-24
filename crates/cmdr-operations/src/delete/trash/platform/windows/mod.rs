@@ -115,7 +115,7 @@ enum Stopped {
     PastLimit,
     /// `bin.rs`: the item couldn't be read, so it couldn't be weighed.
     Unread,
-    /// `bin.rs`: the bin's folders are damaged.
+    /// `bin.rs`: the bin's folders are damaged, seen before the Shell or by the sink.
     BinDamaged,
     /// The Shell's own answer, or the sink's veto.
     Shell(Refusal),
@@ -134,6 +134,20 @@ fn reason_for(stopped: Stopped, weigh_folder: impl FnOnce() -> FolderWeight) -> 
             FolderWeight::Unknown => TrashRefusalKind::Other,
         },
         kind => kind,
+    }
+}
+
+impl From<Refusal> for Stopped {
+    /// The sink's second look at the bin (`bin.rs`) finds the same damage the first one does, so
+    /// it's the same answer.
+    fn from(refusal: Refusal) -> Self {
+        match refusal {
+            Refusal::NoRecycleBin(Veto {
+                trigger: VetoTrigger::NoLongerFits(Bin::Damaged),
+                ..
+            }) => Self::BinDamaged,
+            refusal => Self::Shell(refusal),
+        }
     }
 }
 
@@ -182,7 +196,7 @@ fn weigh_and_recycle(plain: &Path) -> Result<Recycled, Stopped> {
     // Asked before the Shell: a file too big for the bin is one whose flags don't tell the
     // sink (`bin.rs`), and a drive with no bin at all gets a second wall in front of the veto.
     match bin::verdict(plain) {
-        Bin::Takes => shell::recycle(plain).map_err(Stopped::Shell),
+        Bin::Takes => shell::recycle(plain).map_err(Stopped::from),
         Bin::KeepsNone => Err(Stopped::KeepsNone),
         Bin::PastLimit => Err(Stopped::PastLimit),
         Bin::Unread => Err(Stopped::Unread),

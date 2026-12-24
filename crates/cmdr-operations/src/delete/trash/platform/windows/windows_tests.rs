@@ -141,6 +141,28 @@ fn a_bin_being_made_is_asked_again() {
     assert_eq!(waited, WAITS[..2]);
 }
 
+/// The bin's folders may not open for that same moment, whether `bin.rs` looks before the Shell is
+/// asked or as the Shell announces the recycle: both are asked again.
+#[test]
+fn a_bin_whose_folders_dont_open_yet_is_asked_again() {
+    let Stopped::Shell(seen_by_the_sink) = vetoed(VetoTrigger::NoLongerFits(Bin::Damaged)) else {
+        unreachable!("the sink's veto is the Shell's half");
+    };
+    for stopped in [Stopped::BinDamaged, Stopped::from(seen_by_the_sink)] {
+        let mut answers = vec![Ok("landed"), Err(stopped)];
+        let mut waited = Vec::new();
+
+        let result = ask_until_settled(|| answers.pop().unwrap(), |pause| waited.push(pause));
+
+        assert_eq!((result, waited.len()), (Ok("landed"), 1), "{stopped:?}");
+        // Seen on the disk either way, so no folder has to be added up first.
+        assert_eq!(
+            reason_for(stopped, || FolderWeight::Unknown),
+            TrashRefusalKind::BinRefused
+        );
+    }
+}
+
 /// A Shell that keeps saying so is believed: the refusal stands, and the item stays.
 #[test]
 fn a_shell_that_never_offers_the_bin_is_refused_in_the_end() {

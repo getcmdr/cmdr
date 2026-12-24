@@ -758,14 +758,15 @@ is one rename, so a folder costs one call.
     on a drive with no bin: the sink vetoes it, and the person read "no Recycle Bin" on a drive that has one (#2161). So
     that one answer, on a drive `bin.rs` read a bin for, is asked again after each of `WAITS`, and a `trash` warning
     logs each retry with the veto's trigger and flags. ❌ Never relax the veto instead: every try weighs the item and
-    passes all three walls afresh, and the last answer stands. Every other refusal is final at once. (Measured on CI's
-    Windows Server runner, NTFS, a scratch VHD whose bin was removed before each round, 2026-12-23, PR #2219: 64 of
-    1,080 first deletes from 8 threads were vetoed this way (flags `0x202`), and 61 of 1,992 from 24; none stayed vetoed
-    when asked again. Asked again by the engine, 872 of 872 landed. Once the bin exists, 0 of 2,240 parallel deletes
-    were vetoed. A `<SID>` folder that exists without the Shell's setup gets the same veto every time, one missing only
-    its `desktop.ini` doesn't: which points to a second delete finding the first one's folder half made. A bin left
-    broken that way stays refused. Not seen: the same race between processes, 0 of 54 first deletes from six at once,
-    too few to rule it out.)
+    passes all three walls afresh, and the last answer stands. A bin whose folders don't open (`BinDamaged`, before the
+    Shell or in the sink) is asked again the same way, since a folder half made may answer so too. Every other refusal
+    is final at once. (Measured on CI's Windows Server runner, NTFS, a scratch VHD whose bin was removed before each
+    round, 2026-12-23, PR #2219: 64 of 1,080 first deletes from 8 threads were vetoed this way (flags `0x202`), and 61
+    of 1,992 from 24; none stayed vetoed when asked again. Asked again by the engine, 872 of 872 landed. Once the bin
+    exists, 0 of 2,240 parallel deletes were vetoed. A `<SID>` folder that exists without the Shell's setup gets the
+    same veto every time, one missing only its `desktop.ini` doesn't: which points to a second delete finding the first
+    one's folder half made. A bin left broken that way stays refused. Not seen: the same race between processes, 0 of 54
+    first deletes from six at once, too few to rule it out.)
   - A success with no bin item answers `TrashLanding::MayBeDeleted` (§ above) and logs an error (`trash` target): it's
     how the Shell reports a delete for good it chose, so a case none of the walls knows reaches a report.
   - (verified on Windows 10 22H2, NTFS, `C:` with a 5,831 MB bin, sparse files, `windows_tests.rs` on the builder,
