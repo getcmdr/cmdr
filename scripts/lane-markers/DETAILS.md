@@ -10,12 +10,13 @@ passed, the rerun can't tell us anything new.
 ## The mechanism
 
 1. **Hash** (`hash.go`): a lane's input set is every tracked file at the commit that matches any of its filters (the
-   same matching dorny does, `match.go`), plus its definition: the workflow file it sits in, every local `uses:` target
-   it reaches (composite actions as whole directories, reusable workflows as files, followed recursively), the same for
-   every job it `needs` (but `changes`), and `alwaysInputs` (`.mise.toml`, `rust-toolchain.toml`, and `scripts/check/**`
-   minus agent docs). The hash is SHA-256 over `hashVersion`, the lane id, and each input's mode, object ID, and path.
-   Git object IDs are content hashes, so two commits hash a lane alike exactly when its input set and every input's
-   bytes and mode match. It reads only the commit's tree (`git ls-tree`, `git cat-file`), never the working tree.
+   same matching dorny does, `match.go`), plus its definition: its part of the workflow it sits in (§ A lane's part of
+   `ci.yml`), every local `uses:` target it reaches (composite actions as whole directories, reusable workflows as
+   files, followed recursively), the same for every job it `needs` (but `changes`), and `alwaysInputs` (the toolchain
+   pins, and the check runner's helper packages that lanes run or test by themselves, minus agent docs). The hash is
+   SHA-256 over `hashVersion`, the lane id, and each input's mode, object ID, and path. Git object IDs are content
+   hashes, so two commits hash a lane alike exactly when its input set and every input's bytes and mode match. It reads
+   only the commit's tree (`git ls-tree`, `git cat-file`), never the working tree.
 2. **Plan** (`changes` job, `lane-markers plan`): computes every lane's hash, lists every `lane-green-*` cache entry
    (one paginated call, any scope), decides which scopes holding one of this commit's keys are trusted (§ Trust
    argument), and writes `lanes=<json>`: per lane `{hash, key, verified, ref}`, preferring `main`'s scope, then its own.
@@ -32,6 +33,22 @@ passed, the rerun can't tell us anything new.
    other skip of a changed lane is red: a wiring slip, a skipped `needs` job, or a plan that lied. A `run_all` run with
    any skipped lane is red, except a lane `-full-run-skips` names: the release gate's Windows lanes while the release
    ships no Windows (`ci.yml`'s `windows-lanes`). A name there that isn't a lane is red too.
+
+## A lane's part of `ci.yml`
+
+The lanes share one workflow, so hashing it whole reran every lane on an edit to any job, or to a comment. A lane hashes
+only its part (`workflow-part.go`): its own job and every job it `needs`, `changes`, `CI OK` (it judges every lane), and
+every top-level key but `jobs`. It shows in `hash -files` as `.github/workflows/ci.yml#<the jobs>`.
+
+- **It hashes the parsed nodes**, each with its kind, tag, style, and value, each collection with its length, and an
+  alias as what it points at. So it's exact in the direction that matters: anything of the part that can reach the
+  runner moves the hash, and only what the parse drops (comments, layout) doesn't. A comment inside a block scalar is
+  text: one in the `filters:` block moves every lane.
+- **`changes` counts whole**, so an edit to one lane's filter reruns every lane.
+- **The light lane hashes the file whole**: its filter covers it with a glob (`**`), which says the lane reads it as a
+  file. The other lanes' filters name it outright, which only asks to run on its edits. A lane whose checks start
+  reading `ci.yml` needs a glob there, and `TestLaneMarkersHashEverythingTheirLanesRead` says so.
+- **A workflow with a second YAML document, or without `ci-ok`, is refused.**
 
 ## The docs-only claim
 
@@ -160,12 +177,17 @@ today's path filter already skips the lane when only that file changes. Markers 
 touches any covered input reruns the lane against everything current, so an uncovered input gets tested by accident;
 with markers, the lane reruns only when a covered input differs from a passed set. Guards:
 
-- **Full runs ignore markers**: the release gate's `run_all` (every release), and every `main` push that isn't a
-  verified land. A filter that misses an input still gets caught there, at worst one release later. A scheduled
-  `run_all` would tighten that window further.
-- **Over-inclusion by construction**: whole workflow files, whole action directories, the jobs a lane `needs`, the
-  toolchain pins, and the check runner are always in. A filter edit changes the hashes the way it changes dorny's
-  verdicts.
+- **Full runs ignore markers**: the nightly, the release gate's `run_all`, and every `main` push that isn't a verified
+  land. A filter that misses an input still gets caught there, within a day. `full-run_test.go` proves it on the real
+  `ci.yml`: it evaluates the workflow's own expressions for both full runs, with a matching marker for every lane, and
+  wants every lane to run and `CI OK` to red a skipped one. The one exception is no marker's doing: the release gate
+  leaves out the Windows lanes while no release ships Windows (`docs/guides/releasing.md` § The CI gate).
+- **Every lane's reads are worked out from the real tree** (`TestLaneMarkersHashEverythingTheirLanesRead` in
+  `scripts/check/checks/`): for each check a lane runs, its `Inputs`, the runner's core, and the runner files its `Run`
+  reaches, plus what the lane's own steps read, every file must be in what this tool hashes. `ci-coverage` rule 8 asks
+  the same of the filters on every change.
+- **Over-inclusion by construction**: whole lane files, whole action directories, the jobs a lane `needs`, and
+  `alwaysInputs` are always in. A filter edit changes the hashes the way it changes dorny's verdicts.
 - **The 7-day TTL** bounds how long one passed set can stand in for a rerun.
 - **`ci-coverage`** keeps every concrete filter path existing (rule 3), so a renamed input can't silently drop out.
 - **Unsupported glob syntax refuses to hash** (`compileGlob`), so a new pattern can't match differently from dorny.

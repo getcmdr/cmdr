@@ -1,7 +1,10 @@
 package main
 
 import (
+	"bytes"
+	"errors"
 	"fmt"
+	"io"
 	"path"
 	"regexp"
 	"sort"
@@ -27,15 +30,17 @@ type config struct {
 	quant      quantifier
 	filters    map[string]filter
 	lanes      []lane // sorted by id
+	doc        *yaml.Node
 }
 
-// lane is one opted-in job. Its inputs are the files its filters match plus its definition: the
-// workflow file it sits in and every local `uses:` target it reaches, both counting the jobs it
-// `needs` (they build what it tests), plus `alwaysInputs`.
+// lane is one opted-in job. Its inputs are the files its filters match plus its definition: its
+// part of the workflow it sits in (`workflow-part.go`) and every local `uses:` target it reaches,
+// both counting the jobs it `needs` (they build what it tests), plus `alwaysInputs`.
 type lane struct {
 	id       string
 	gate     []string // the filter outputs its `if:` reads: when one is true, a skip needs a marker
 	filters  []string // every filter output it or a job it needs reads: the hashed inputs
+	jobs     []string // itself and every job it `needs`, sorted (`changes` aside)
 	defFiles []string // exact files (workflows, action metadata)
 	defDirs  []string // local composite actions: every tracked file under them
 }
@@ -43,6 +48,9 @@ type lane struct {
 // changesJobID is the job every lane `needs` for its gate. Other workflows may run dorny too
 // (`codeql.yml` does, for its own push gate); only the step in a job by this id defines lanes.
 const changesJobID = "changes"
+
+// gateJobID is the `CI OK` job, which judges every lane.
+const gateJobID = "ci-ok"
 
 // loadConfig finds the one dorny/paths-filter step in a `changes` job across the workflows,
 // parses its filters, and reads the lanes from the jobs of that same workflow. It's robust to lanes moving into reusable
@@ -82,7 +90,11 @@ func loadConfig(t tree) (*config, error) {
 		return nil, fmt.Errorf("want exactly one dorny/paths-filter step in a `%s` job under %s, found %d", changesJobID, workflowsDir, len(found))
 	}
 	c := found[0]
-	lanes, err := parseLanes(t, c, docs[c.workflow])
+	c.doc = docs[c.workflow]
+	if mapGet(mapGet(c.doc, "jobs"), gateJobID) == nil {
+		return nil, fmt.Errorf("%s has no `%s` job, which every lane's hash covers", c.workflow, gateJobID)
+	}
+	lanes, err := parseLanes(t, c, c.doc)
 	if err != nil {
 		return nil, err
 	}
@@ -96,8 +108,12 @@ func parseYAMLFile(t tree, p string) (*yaml.Node, error) {
 		return nil, err
 	}
 	var doc yaml.Node
-	if err := yaml.Unmarshal(raw, &doc); err != nil {
+	dec := yaml.NewDecoder(bytes.NewReader(raw))
+	if err := dec.Decode(&doc); err != nil {
 		return nil, fmt.Errorf("parse %s: %w", p, err)
+	}
+	if err := dec.Decode(new(yaml.Node)); !errors.Is(err, io.EOF) {
+		return nil, fmt.Errorf("%s holds more than one YAML document, and only the first would be hashed", p)
 	}
 	if doc.Kind == yaml.DocumentNode && len(doc.Content) == 1 {
 		return doc.Content[0], nil
@@ -284,7 +300,7 @@ func parseLanes(t tree, c *config, doc *yaml.Node) ([]lane, error) {
 // it `needs` (but `changes`): a prerequisite like the E2E base image builds part of what the lane
 // tests, so its filters and actions are the lane's inputs too.
 func buildLane(t tree, c *config, jobs map[string]*jobFacts, laneID string) (lane, error) {
-	l := lane{id: laneID, defFiles: []string{c.workflow}}
+	l := lane{id: laneID}
 	filters := map[string]bool{}
 	seenJobs := map[string]bool{}
 	seenUses := map[string]bool{c.workflow: true}
@@ -323,6 +339,10 @@ func buildLane(t tree, c *config, jobs map[string]*jobFacts, laneID string) (lan
 	for name := range filters {
 		l.filters = append(l.filters, name)
 	}
+	for id := range seenJobs {
+		l.jobs = append(l.jobs, id)
+	}
+	sort.Strings(l.jobs)
 	sort.Strings(l.filters)
 	sort.Strings(l.defFiles)
 	sort.Strings(l.defDirs)
