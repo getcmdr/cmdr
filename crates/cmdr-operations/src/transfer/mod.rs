@@ -30,8 +30,8 @@ pub(crate) mod macos_copy;
 #[cfg(not(target_family = "wasm"))]
 pub(super) mod move_op;
 mod named_destination;
-/// The "Removing the originals…" stage every move that copies first ends on.
 pub(super) mod original_look;
+/// The "Removing the originals…" stage every move that copies first ends on.
 pub(super) mod originals_progress;
 pub(super) mod recovered_name;
 pub(super) mod retry;
