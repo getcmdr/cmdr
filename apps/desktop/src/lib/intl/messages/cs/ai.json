@@ -247,17 +247,17 @@
   "@ai.cloudConsent.changed.documents.title": {
     "sourceHash": "37d54b7"
   },
-  "ai.cloudConsent.changed.documents.body": "Seznam toho, co Cmdr odesílá, je z 99 % stejný jako verze, se kterou jste dřív souhlasili. Jediná novinka je, že agent teď může nahlížet do tabulek, dokumentů a prezentací, aby vám je pomohl líp uspořádat atd. Jestli je to pro vás v pořádku, cloudovou AI zase zapněte.",
+  "ai.cloudConsent.changed.documents.body": "Seznam toho, co Cmdr odesílá, je z 99 % stejný jako verze, se kterou jste dřív souhlasili. Novinky jsou jen dvě. Agent teď může nahlížet do tabulek, dokumentů a prezentací, aby vám je pomohl líp uspořádat atd. A seznam teď taky uvádí váš soubor CMDR.md, pokud ho máte: Cmdr ho už odesílal, když jste chatovali, a bude ho odesílat také tehdy, když sám zahájí konverzaci. Jestli je to pro vás v pořádku, cloudovou AI zase zapněte.",
   "@ai.cloudConsent.changed.documents.body": {
-    "sourceHash": "dcc43c5"
+    "sourceHash": "50b83c3"
   },
   "ai.cloudConsent.changed.fileFacts.title": "Cloudová AI je vypnutá, protože se změnilo, co Cmdr odesílá",
   "@ai.cloudConsent.changed.fileFacts.title": {
     "sourceHash": "36146a5"
   },
-  "ai.cloudConsent.changed.fileFacts.body": "Seznam toho, co Cmdr odesílá, je z 99 % stejný jako verze, se kterou jste dřív souhlasili. Jediná novinka je, že agent teď může zjišťovat informace o vašich souborech, třeba odkud jste je stáhli, kdo je podepsal, jaký mají stav v gitu a co je v dokumentech. Jestli je to pro vás v pořádku, cloudovou AI zase zapněte.",
+  "ai.cloudConsent.changed.fileFacts.body": "Seznam toho, co Cmdr odesílá, je z 99 % stejný jako verze, se kterou jste dřív souhlasili. Novinky jsou jen dvě. Agent a „Povězte mi o tom“ teď můžou zjišťovat informace o vašich souborech, třeba odkud jste je stáhli, kdo je podepsal, jaký mají stav v gitu a co je v dokumentech. A seznam teď taky uvádí váš soubor CMDR.md, pokud ho máte: Cmdr ho už odesílal, když jste chatovali, a bude ho odesílat také tehdy, když sám zahájí konverzaci. Jestli je to pro vás v pořádku, cloudovou AI zase zapněte.",
   "@ai.cloudConsent.changed.fileFacts.body": {
-    "sourceHash": "27147dd"
+    "sourceHash": "dbec97d"
   },
   "ai.cloudConsent.changed.several.body": "Od verze, se kterou jste dřív souhlasili, se změnilo docela dost věcí. Podívejte se na seznam níže, a jestli je to pro vás v pořádku, cloudovou AI zase zapněte.",
   "@ai.cloudConsent.changed.several.body": {

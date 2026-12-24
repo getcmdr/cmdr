@@ -247,17 +247,17 @@
   "@ai.cloudConsent.changed.documents.title": {
     "sourceHash": "37d54b7"
   },
-  "ai.cloudConsent.changed.documents.body": "A lista do que o Cmdr envia é 99% igual à versão que você aceitou antes. A única novidade é que agora o agente pode olhar dentro de planilhas, documentos e apresentações, para ajudar você a organizá-los melhor etc. Se estiver tudo bem para você, ative a IA na nuvem de novo.",
+  "ai.cloudConsent.changed.documents.body": "A lista do que o Cmdr envia é 99% igual à versão que você aceitou antes. Só há duas novidades. Agora o agente pode olhar dentro de planilhas, documentos e apresentações, para ajudar você a organizá-los melhor etc. E a lista agora também menciona o seu arquivo CMDR.md, se tiver um: o Cmdr já enviava esse arquivo quando você conversava, e também vai enviá-lo quando abrir uma conversa por conta própria. Se estiver tudo bem para você, ative a IA na nuvem de novo.",
   "@ai.cloudConsent.changed.documents.body": {
-    "sourceHash": "dcc43c5"
+    "sourceHash": "50b83c3"
   },
   "ai.cloudConsent.changed.fileFacts.title": "A IA na nuvem está desativada por causa de mudanças no que o Cmdr envia",
   "@ai.cloudConsent.changed.fileFacts.title": {
     "sourceHash": "36146a5"
   },
-  "ai.cloudConsent.changed.fileFacts.body": "A lista do que o Cmdr envia é 99% igual à versão que você aceitou antes. A única novidade é que agora o agente pode consultar informações sobre os seus arquivos, como de onde foram baixados, quem assinou cada um, o status do Git e o conteúdo dos documentos. Se estiver tudo bem para você, ative a IA na nuvem de novo.",
+  "ai.cloudConsent.changed.fileFacts.body": "A lista do que o Cmdr envia é 99% igual à versão que você aceitou antes. Só há duas novidades. Agora o agente e “Fale sobre isto” podem consultar informações sobre os seus arquivos, como de onde foram baixados, quem assinou cada um, o status do Git e o conteúdo dos documentos. E a lista agora também menciona o seu arquivo CMDR.md, se tiver um: o Cmdr já enviava esse arquivo quando você conversava, e também vai enviá-lo quando abrir uma conversa por conta própria. Se estiver tudo bem para você, ative a IA na nuvem de novo.",
   "@ai.cloudConsent.changed.fileFacts.body": {
-    "sourceHash": "27147dd"
+    "sourceHash": "dbec97d"
   },
   "ai.cloudConsent.changed.several.body": "Bastante coisa mudou desde a versão que você aceitou antes. Dê uma olhada na lista abaixo e, se estiver tudo bem para você, ative a IA na nuvem de novo.",
   "@ai.cloudConsent.changed.several.body": {

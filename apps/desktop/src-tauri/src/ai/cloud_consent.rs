@@ -36,7 +36,8 @@ const LOG_TARGET: &str = "ai::cloud_consent";
 ///
 /// 4: spreadsheets (sheet names and some rows) and office documents (some of the text of Word
 /// files, presentations, and the like), for Ask Cmdr and "Tell me about this". Which of these
-/// is built: `ai/DETAILS.md` § Cloud AI consent.
+/// is built: `ai/DETAILS.md` § Cloud AI consent. Also names `CMDR.md`, which rail turns carried
+/// all along.
 ///
 /// ❗ A bump also needs an answer in [`change_since`] for people coming from EACH earlier version.
 pub const CLOUD_AI_CONSENT_VERSION: u32 = 4;
@@ -48,10 +49,11 @@ pub const CLOUD_AI_CONSENT_VERSION: u32 = 4;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub enum CloudAiConsentChange {
-    /// Only that cloud AI may look into spreadsheets, docs, and presentations.
+    /// Only that cloud AI may look into spreadsheets, docs, and presentations, and that the list
+    /// names `CMDR.md`.
     Documents,
-    /// Only that it may look up facts about files (download site, signer, git status), and what's
-    /// inside docs.
+    /// Only that it and "Tell me about this" may look up facts about files (download site, signer,
+    /// git status), and what's inside docs, and that the list names `CMDR.md`.
     FileFactsAndDocuments,
     /// Too much for one sentence, so the notice points at the full list.
     Several,
@@ -62,7 +64,7 @@ pub enum CloudAiConsentChange {
 ///
 /// ❗ Each arm names BOTH ends, so a bump matches none of them and
 /// `every_earlier_version_is_told_what_changed` fails until each earlier version has been looked at
-/// again: a notice saying "the only update" can stop being true for the same person at the next
+/// again: a notice saying "only two things are new" can stop being true for the same person at the next
 /// bump. ❌ Don't write an arm with a wildcard.
 fn change_since(accepted: u32) -> Option<CloudAiConsentChange> {
     match (accepted, CLOUD_AI_CONSENT_VERSION) {
@@ -508,8 +510,8 @@ mod tests {
     }
 
     /// ❗ Red after a `CLOUD_AI_CONSENT_VERSION` bump on purpose. Decide in `change_since` what
-    /// people coming from EACH earlier version are told, and check "the only update" is still
-    /// true for them: `ai/DETAILS.md` § Cloud AI consent.
+    /// people coming from EACH earlier version are told, and check "only two things are new" is
+    /// still true for them: `ai/DETAILS.md` § Cloud AI consent.
     #[test]
     fn every_earlier_version_is_told_what_changed() {
         let undecided: Vec<u32> = (1..CLOUD_AI_CONSENT_VERSION)

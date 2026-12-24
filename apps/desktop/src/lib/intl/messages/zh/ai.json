@@ -247,17 +247,17 @@
   "@ai.cloudConsent.changed.documents.title": {
     "sourceHash": "37d54b7"
   },
-  "ai.cloudConsent.changed.documents.body": "Cmdr 会发送的内容和你之前同意的版本 99% 一样。唯一的变化是，代理现在可以查看电子表格、文稿和演示文稿里的内容，好帮你更好地整理它们，等等。你觉得没问题的话，就重新开启云端 AI 吧。",
+  "ai.cloudConsent.changed.documents.body": "Cmdr 会发送的内容和你之前同意的版本 99% 一样。新内容只有两点。代理现在可以查看电子表格、文稿和演示文稿里的内容，好帮你更好地整理它们，等等。另外，下面的列表里现在也列出了你的 CMDR.md 文件（如果有这个文件）：你聊天时 Cmdr 本来就会发送它，以后 Cmdr 主动开启对话时也会发送。你觉得没问题的话，就重新开启云端 AI 吧。",
   "@ai.cloudConsent.changed.documents.body": {
-    "sourceHash": "dcc43c5"
+    "sourceHash": "50b83c3"
   },
   "ai.cloudConsent.changed.fileFacts.title": "云端 AI 已关闭，因为 Cmdr 会发送的内容有变化",
   "@ai.cloudConsent.changed.fileFacts.title": {
     "sourceHash": "36146a5"
   },
-  "ai.cloudConsent.changed.fileFacts.body": "Cmdr 会发送的内容和你之前同意的版本 99% 一样。唯一的变化是，代理现在可以查询你文件的信息，比如是从哪里下载的、由谁签名、Git 状态，还有文稿里的内容。你觉得没问题的话，就重新开启云端 AI 吧。",
+  "ai.cloudConsent.changed.fileFacts.body": "Cmdr 会发送的内容和你之前同意的版本 99% 一样。新内容只有两点。代理和“介绍一下这个”现在可以查询你文件的信息，比如是从哪里下载的、由谁签名、Git 状态，还有文稿里的内容。另外，下面的列表里现在也列出了你的 CMDR.md 文件（如果有这个文件）：你聊天时 Cmdr 本来就会发送它，以后 Cmdr 主动开启对话时也会发送。你觉得没问题的话，就重新开启云端 AI 吧。",
   "@ai.cloudConsent.changed.fileFacts.body": {
-    "sourceHash": "27147dd"
+    "sourceHash": "dbec97d"
   },
   "ai.cloudConsent.changed.several.body": "和你之前同意的版本相比，有不少变化。看看下面的列表，觉得没问题的话，就重新开启云端 AI 吧。",
   "@ai.cloudConsent.changed.several.body": {

@@ -247,17 +247,17 @@
   "@ai.cloudConsent.changed.documents.title": {
     "sourceHash": "37d54b7"
   },
-  "ai.cloudConsent.changed.documents.body": "La lista de lo que envía Cmdr es un 99% igual a la versión que aceptaste antes. Lo único nuevo es que ahora el agente puede mirar dentro de hojas de cálculo, documentos y presentaciones, para ayudarte a organizarlos mejor, etc. Si te parece bien, vuelve a activar la IA en la nube.",
+  "ai.cloudConsent.changed.documents.body": "La lista de lo que envía Cmdr es un 99% igual a la versión que aceptaste antes. Solo hay dos cosas nuevas. Ahora el agente puede mirar dentro de hojas de cálculo, documentos y presentaciones, para ayudarte a organizarlos mejor, etc. Y la lista ahora también menciona tu archivo CMDR.md, si tienes uno: Cmdr ya lo enviaba cuando chateabas, y también lo enviará cuando abra una conversación por su cuenta. Si te parece bien, vuelve a activar la IA en la nube.",
   "@ai.cloudConsent.changed.documents.body": {
-    "sourceHash": "dcc43c5"
+    "sourceHash": "50b83c3"
   },
   "ai.cloudConsent.changed.fileFacts.title": "La IA en la nube está desactivada por cambios en lo que envía Cmdr",
   "@ai.cloudConsent.changed.fileFacts.title": {
     "sourceHash": "36146a5"
   },
-  "ai.cloudConsent.changed.fileFacts.body": "La lista de lo que envía Cmdr es un 99% igual a la versión que aceptaste antes. Lo único nuevo es que ahora el agente puede consultar información sobre tus archivos, como de dónde los descargaste, quién los firmó, su estado de Git y el contenido de los documentos. Si te parece bien, vuelve a activar la IA en la nube.",
+  "ai.cloudConsent.changed.fileFacts.body": "La lista de lo que envía Cmdr es un 99% igual a la versión que aceptaste antes. Solo hay dos cosas nuevas. Ahora el agente y “Háblame de esto” pueden consultar información sobre tus archivos, como de dónde los descargaste, quién los firmó, su estado de Git y el contenido de los documentos. Y la lista ahora también menciona tu archivo CMDR.md, si tienes uno: Cmdr ya lo enviaba cuando chateabas, y también lo enviará cuando abra una conversación por su cuenta. Si te parece bien, vuelve a activar la IA en la nube.",
   "@ai.cloudConsent.changed.fileFacts.body": {
-    "sourceHash": "27147dd"
+    "sourceHash": "dbec97d"
   },
   "ai.cloudConsent.changed.several.body": "Han cambiado bastantes cosas desde la versión que aceptaste antes. Echa un vistazo a la lista de abajo y, si te parece bien, vuelve a activar la IA en la nube.",
   "@ai.cloudConsent.changed.several.body": {

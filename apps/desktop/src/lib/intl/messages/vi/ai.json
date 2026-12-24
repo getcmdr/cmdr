@@ -247,17 +247,17 @@
   "@ai.cloudConsent.changed.documents.title": {
     "sourceHash": "37d54b7"
   },
-  "ai.cloudConsent.changed.documents.body": "Danh sách những gì Cmdr gửi đi vẫn giống đến 99% phiên bản bạn đã đồng ý trước đây. Điểm mới duy nhất là giờ tác nhân có thể xem bên trong bảng tính, tài liệu và bài thuyết trình, để giúp bạn sắp xếp chúng tốt hơn, v.v. Nếu bạn thấy ổn thì bật lại AI đám mây nhé.",
+  "ai.cloudConsent.changed.documents.body": "Danh sách những gì Cmdr gửi đi vẫn giống đến 99% phiên bản bạn đã đồng ý trước đây. Chỉ có hai điểm mới. Giờ tác nhân có thể xem bên trong bảng tính, tài liệu và bài thuyết trình, để giúp bạn sắp xếp chúng tốt hơn, v.v. Và danh sách giờ cũng nêu tệp CMDR.md của bạn, nếu có: Cmdr vốn đã gửi tệp này khi bạn trò chuyện, và sẽ gửi cả khi Cmdr tự bắt đầu một cuộc trò chuyện. Nếu bạn thấy ổn thì bật lại AI đám mây nhé.",
   "@ai.cloudConsent.changed.documents.body": {
-    "sourceHash": "dcc43c5"
+    "sourceHash": "50b83c3"
   },
   "ai.cloudConsent.changed.fileFacts.title": "AI đám mây đang tắt vì những gì Cmdr gửi đi đã thay đổi",
   "@ai.cloudConsent.changed.fileFacts.title": {
     "sourceHash": "36146a5"
   },
-  "ai.cloudConsent.changed.fileFacts.body": "Danh sách những gì Cmdr gửi đi vẫn giống đến 99% phiên bản bạn đã đồng ý trước đây. Điểm mới duy nhất là giờ tác nhân có thể tra cứu thông tin về các tệp của bạn, như tệp được tải về từ đâu, ai đã ký tệp, trạng thái Git và nội dung tài liệu. Nếu bạn thấy ổn thì bật lại AI đám mây nhé.",
+  "ai.cloudConsent.changed.fileFacts.body": "Danh sách những gì Cmdr gửi đi vẫn giống đến 99% phiên bản bạn đã đồng ý trước đây. Chỉ có hai điểm mới. Giờ tác nhân và “Cho tôi biết về mục này” có thể tra cứu thông tin về các tệp của bạn, như tệp được tải về từ đâu, ai đã ký tệp, trạng thái Git và nội dung tài liệu. Và danh sách giờ cũng nêu tệp CMDR.md của bạn, nếu có: Cmdr vốn đã gửi tệp này khi bạn trò chuyện, và sẽ gửi cả khi Cmdr tự bắt đầu một cuộc trò chuyện. Nếu bạn thấy ổn thì bật lại AI đám mây nhé.",
   "@ai.cloudConsent.changed.fileFacts.body": {
-    "sourceHash": "27147dd"
+    "sourceHash": "dbec97d"
   },
   "ai.cloudConsent.changed.several.body": "Khá nhiều thứ đã thay đổi kể từ phiên bản bạn đã đồng ý trước đây. Bạn xem qua danh sách bên dưới, nếu thấy ổn thì bật lại AI đám mây nhé.",
   "@ai.cloudConsent.changed.several.body": {

@@ -2691,6 +2691,7 @@
       "what name this",
       "host name",
       "names more than one item",
+      "the list also names",
       {
         "key": "aboutThis.download.linkedFrom",
         "why": "the verb: the record names (mentions) a page"
@@ -4585,7 +4586,7 @@
     "distinct": ["refresh"],
     "en": "update",
     "match": ["update", "updates", "updating", "updated", "check for updates", "software update"],
-    "notMatch": ["occasional updates", "question or update", "updated credentials", "only update is"],
+    "notMatch": ["occasional updates", "question or update", "updated credentials"],
     "sense": "A new Cmdr version, checking for and installing it; also keeping an index current."
   },
   "upgrade": {

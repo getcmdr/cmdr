@@ -179,14 +179,16 @@ Cmdr off, so it carries its own "contents stay home" line.
   toast, and folder suggestions and Cmdr's own conversations stop quietly.
 - **Every consent change ships with a short notice** saying exactly what changed since the version the person agreed to,
   because otherwise their switch is off for no visible reason. It says it's the only change only if that's true for that
-  person, so look at every earlier version again at each bump: people skip versions, and "the only update" for someone
-  one version back can be untrue for someone two back.
+  person, so look at every earlier version again at each bump: people skip versions, and "only two things are new" for
+  someone one version back can be untrue for someone two back. Look again too when a line joins the list without a bump.
   - `change_since` (`cloud_consent.rs`) is the one place that maps an accepted version to a `CloudAiConsentChange`.
     Its arms name both the accepted and the current version, so a bump matches none, and
     `every_earlier_version_is_told_what_changed` fails until each has an answer. The words are a `Record` over that
     enum (`apps/desktop/src/lib/ai/cloud-consent-changes.ts`).
   - What each version added: 2 (0.59.0) Cmdr's own state, settings, and logs, and what Ask Cmdr can do; 3 (0.62.0) facts
-    about files and "Tell me about this"; 4 spreadsheets and office documents. Version 1 shipped in 0.47.0 and stays on
+    about files and "Tell me about this"; 4 spreadsheets, office documents, and the person's own `CMDR.md`. That file isn't
+    new to the provider: turns the person starts carried it under versions 2 and 3 too, with no line in the list. Turns Cmdr
+    starts carry it only since version 4, so the notices say both. Version 1 shipped in 0.47.0 and stays on
     record for anyone who hasn't answered since, so it gets the `Several` notice, which claims no "only".
   - `CloudAiConsentStatus.changed` carries it, and only when the bump is why cloud AI is off: `None` with no record
     (never agreed, or turned off, which deletes it), under a held "no", under a policy that rules out every cloud host,
