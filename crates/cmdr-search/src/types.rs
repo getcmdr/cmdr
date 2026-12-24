@@ -166,8 +166,10 @@ pub enum TagCoverage {
     /// The index holds the drive's files and is still reading their tags, so a tagged file can be
     /// missing from the answer until that's done.
     StillReading,
-    /// Cmdr has no tags for this drive (a server, a phone, or indexing is off for it before its tags
-    /// were read), so what the index covers can't match.
+    /// The index holds the tags of part of the drive, and nothing is reading the rest (it's
+    /// unplugged, or indexing is off for it), so tagged files can be missing for good.
+    PartlyRead,
+    /// Cmdr has no tags for this drive (a server or a phone), so what the index covers can't match.
     NotKept,
 }
 

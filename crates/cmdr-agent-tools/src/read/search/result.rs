@@ -165,7 +165,8 @@ pub(crate) struct SearchCoverage {
     /// there. Nothing inside them was read: ❌ never "no matches" for these.
     pub failed_roots: Vec<String>,
     /// Present only when a search by tag couldn't be answered whole: `stillReading` while Cmdr
-    /// reads the drive's tags, `notKept` for a drive it has none for.
+    /// reads the drive's tags, `partlyRead` when it has some and isn't reading the rest, `notKept`
+    /// for a drive it has none for.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub tag_coverage: Option<TagCoverage>,
 }
@@ -353,6 +354,10 @@ fn coverage_notes(answer: &LiveAnswer, system_dirs_excluded: bool, offer_full_di
             TagCoverage::AllRead => {}
             TagCoverage::StillReading => notes.push(
                 "Note: Cmdr is still reading this drive's Finder tags, so tagged files can be missing from this list. Search again in a few minutes."
+                    .to_string(),
+            ),
+            TagCoverage::PartlyRead => notes.push(
+                "Note: Cmdr knows only part of this drive's Finder tags and isn't reading the rest, so tagged files can be missing from this list. Search by name for what you don't find."
                     .to_string(),
             ),
             TagCoverage::NotKept => notes.push(

@@ -688,7 +688,7 @@ fn an_ai_search_result_leads_with_what_the_translator_understood() {
 
 #[test]
 fn a_search_by_tag_says_when_the_drives_tags_cant_answer_it() {
-    for tag_coverage in [TagCoverage::StillReading, TagCoverage::NotKept] {
+    for tag_coverage in [TagCoverage::StillReading, TagCoverage::PartlyRead, TagCoverage::NotKept] {
         let coverage = SearchRunCoverage {
             tag_coverage,
             ..covered("root")

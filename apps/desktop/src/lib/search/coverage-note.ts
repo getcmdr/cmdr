@@ -100,10 +100,10 @@ export interface CoverageNote {
   live?: LiveCoverage
   /**
    * Set only when the search asked for a tag and the drive's tags couldn't answer in full:
-   * they're still being read, or Cmdr doesn't have that drive's tags at all. About the drive,
+   * they're still being read, only part of them ever was, or there are none to have. About the drive,
    * so it names no folders and offers nothing.
    */
-  tagCoverage?: 'stillReading' | 'notKept'
+  tagCoverage?: Exclude<SearchResult['tagCoverage'], 'allRead' | undefined>
 }
 
 /** The note's half of the wire's `tagCoverage`: nothing when every tag was there to ask. */

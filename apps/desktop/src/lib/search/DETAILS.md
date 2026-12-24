@@ -269,8 +269,9 @@ themselves (the FDA button, "Index this drive", "Press Enter") stay visible outs
 independently rather than as an either/or: they're mutually exclusive today by construction, and a reader that assumed
 so would go silent if that changed.
 
-**A search by tag adds one line about the drive** (`note.tagCoverage`): its tags are still being read, or Cmdr has none
-for it. It names the drive, holds no folders, and offers nothing, so a note with nothing else in it shows no "press
+**A search by tag adds one line about the drive** (`note.tagCoverage`): its tags are still being read, only part
+of them ever was (`partlyRead`: a few tagged files can sit right below, so it says the search can miss some), or Cmdr
+has none for it. It names the drive, holds no folders, and offers nothing, so a note with nothing else in it shows no "press
 Enter". The backend sends it only when the query had tags (`src-tauri/src/search/DETAILS.md` § Finder tags).
 
 The per-drive offer ("Index this drive") shows only for an **uncovered** gap (an unresolved path is on a drive that's
