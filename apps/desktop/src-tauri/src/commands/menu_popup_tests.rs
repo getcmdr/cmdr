@@ -1,7 +1,9 @@
 //! The popup commands never hold the IPC dispatch (`ipc_dispatch.rs`): each is `async` and shows its
-//! menu through `on_main_thread`, so the tracking loop runs after the dispatch has returned.
+//! menu through `on_main_thread`, so the tracking loop runs after the dispatch has returned. And what a
+//! pane's facts say about the listing the menu goes up over.
 
-use super::menu::on_main_thread;
+use super::menu::{PaneContextMenuFacts, on_main_thread};
+use cmdr_listing::testing::test_listing_id;
 
 /// ❗ A native popup runs a tracking loop until dismissed. A sync `show_*` command would run it
 /// inside the IPC dispatch (the main thread) and trip the slow-command warning, so every
@@ -38,4 +40,16 @@ async fn on_main_thread_returns_the_bodys_result() {
         on_main_thread(&window, || Err("closed early".to_string())).await,
         Err("closed early".to_string())
     );
+}
+
+/// The frontend sends `""` for a pane with no listing (a search result). It must not become a
+/// listing's id: the tag circles, "Open with", and "Send to" all read "no listing" off the `None`.
+#[test]
+fn a_menu_over_no_listing_names_none() {
+    let facts = |listing_id: &str| PaneContextMenuFacts {
+        listing_id: listing_id.to_string(),
+        ..Default::default()
+    };
+    assert_eq!(facts("").listing(), None);
+    assert_eq!(facts("pane-listing").listing(), Some(test_listing_id("pane-listing")));
 }
