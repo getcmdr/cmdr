@@ -222,7 +222,8 @@ download, and the user-initiated feedback and beta signup.
 
 `managed_policy` names none of its listeners. `init` takes them as one function, `policy_effects::for_app`
 (`../policy_effects.rs`), and `effects.rs` calls it for the policy found at launch (`PolicyApplied::Launch`, only when it
-restricts something) and for every change (`PolicyApplied::Change`). `effects.rs` logs both first. A change then runs, in
+restricts something) and for every change (`PolicyApplied::Change`). `effects.rs` logs both first, and holds no lock
+while an effect runs. A change then runs, in
 this order, and every stop is over when it returns:
 
 1. `security_log::on_policy_applied`: the entry, key names only, never values. The one effect a launch has.
@@ -234,8 +235,12 @@ this order, and every stop is over when it returns:
 6. `themes::on_policy_applied`: re-reads the theme, on another thread.
 7. `mcp::restore_after_policy`: brings the socket back once the policy lifts, on another thread.
 
-A change noticed before `init` waits in `effects.rs`, and `init` runs its effects before the launch entry, so none skips a
-stop. Nothing it could stop runs that early: the volumes, the socket, and AI all start later in `setup()`.
+A change noticed before `init` waits in `effects.rs`, and `init` runs it as `PolicyApplied::ChangeBeforeLaunch`, before
+the launch entry: 1 to 6, so none skips a stop. 7 is left out, since `setup()` starts the socket itself, by the policy in
+force then, once the panes and grants an agent's request reads are there. Waiting is safe because nothing a policy can
+forbid runs that early: reports, volumes, the heartbeat, updates, the socket, and AI all start later in `setup()`
+(`policy_effects.rs`'s test holds that order), and each asks `current()`, which answers the new policy from the moment
+it's read.
 
 `effects_test.rs` records the order where each effect lands (log lines, a security log subscriber, the event). The last
 two hand their work to another thread, so in test builds they log the hand-off (`testing::HANDED_OFF`).

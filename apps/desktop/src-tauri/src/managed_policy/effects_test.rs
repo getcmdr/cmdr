@@ -153,13 +153,40 @@ async fn a_change_before_the_launch_skips_no_stop() {
 
     let effects = effects_of(|| launch_for_test(app, Some((ManagedPolicy::default(), everything()))));
 
-    let stops = [
-        "log: change",
-        "security log: change",
-        "smb encryption",
-        "socket stopped",
-    ];
-    assert_eq!(effects[..stops.len()], stops);
-    assert!(effects.ends_with(&["log: launch".to_string(), "security log: launch".to_string()]));
+    assert_eq!(
+        effects,
+        [
+            "log: change",
+            "security log: change",
+            "smb encryption",
+            "socket stopped",
+            "windows told, socket down",
+            "ai stopped",
+            "themes",
+            "log: launch",
+            "security log: launch",
+        ]
+    );
     assert!(!is_agent_socket_listening());
+}
+
+/// A policy lifted before the launch brings nothing up early: the launch starts the socket itself,
+/// once what an agent's request needs is there.
+#[tokio::test]
+async fn a_policy_lifted_before_the_launch_starts_nothing() {
+    let fixture = fixture();
+    let _policy = override_for_test(ManagedPolicy::default());
+
+    let effects = effects_of(|| launch_for_test(fixture.app.handle(), Some((everything(), ManagedPolicy::default()))));
+
+    assert_eq!(
+        effects,
+        [
+            "log: change",
+            "security log: change",
+            "windows told, socket down",
+            "themes",
+            "log: launch",
+        ]
+    );
 }
