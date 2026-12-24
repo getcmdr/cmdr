@@ -1409,6 +1409,18 @@
   "@errors.write.foldersMayBeLinks.suggestion.goOn": {
     "sourceHash": "98a4d8f"
   },
+  "errors.write.linkOnMount.title": "Cmdr не стал трогать ссылку",
+  "@errors.write.linkOnMount.title": {
+    "sourceHash": "62226d1"
+  },
+  "errors.write.linkOnMount.message": "«{name}» — это ссылка в общей папке «{share}». Без прямого подключения любое изменение коснулось бы файла или папки, к которым она ведет, поэтому Cmdr не тронул ни ссылку, ни их.",
+  "@errors.write.linkOnMount.message": {
+    "sourceHash": "32907c8"
+  },
+  "errors.write.linkOnMount.suggestion": "Подключитесь к общей папке напрямую и попробуйте снова или измените ссылку на самом сервере.",
+  "@errors.write.linkOnMount.suggestion": {
+    "sourceHash": "42e5e53"
+  },
   "errors.write.linkLeadsBack.title": "Ссылка здесь ведет назад в свою же папку",
   "@errors.write.linkLeadsBack.title": {
     "sourceHash": "6ef8e7c"

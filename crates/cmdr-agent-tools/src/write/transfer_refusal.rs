@@ -147,6 +147,19 @@ fn hidden_links_message(error: &WriteOperationError) -> Option<String> {
     ))
 }
 
+/// A link the engine left alone because the share's mount acts on what it leads to.
+fn link_on_mount_message(link: &str, share: &str, why: LinkDoubt) -> String {
+    let way_out = if why.is_switched_off() {
+        "Ask the user to turn on the direct connection for this share, then try again."
+    } else {
+        "Ask the user to connect to this share directly in Cmdr, then try again."
+    };
+    format!(
+        "{link} is a link on the share '{share}'. Without a direct connection, any change would reach the file or \
+         folder it leads to, so nothing happened. {way_out}"
+    )
+}
+
 impl WireRefusal for TransferRefusal {
     fn message(&self) -> String {
         match self {
@@ -166,6 +179,9 @@ impl WireRefusal for TransferRefusal {
             Self::NoTrashHere { path } => format!("{path} is on a place with no Trash (a network share, a phone, a server, or inside an archive), and Cmdr never deletes for good, so nothing happened. Tell the user, who can delete it themselves."),
             Self::NeedsPerson { .. } => "This takes protected ground along or merges into it, so it needs the person's yes, and nobody was asked. Nothing happened. Ask the user to run it from Cmdr.".into(),
             Self::ChangedWhileAsking => "This changed since the question that should have come first (a volume came online), and nobody agreed to what it is now, so nothing happened. Try again.".into(),
+            Self::EngineRefused { error } if let WriteOperationError::LinkOnMount { path, share, why, .. } = &**error => {
+                link_on_mount_message(path, share, *why)
+            }
             Self::EngineRefused { error } => hidden_links_message(error)
                 .unwrap_or_else(|| "Cmdr's engine refused to start it, so nothing happened. `error` says why.".into()),
             Self::NameNotPlain { name, .. } => format!("'{name}' isn't one plain, visible name (`why` says which rule it breaks), so nothing happened. Send one name, not a path."),
@@ -173,6 +189,9 @@ impl WireRefusal for TransferRefusal {
             Self::AlreadyExists { name } => format!("Something named '{name}' already exists there, or two renames would land on it. Nothing happened; pick another name."),
             Self::DestinationExists { path } => format!("Something already exists at {path}. Nothing was written; pick another archive name."),
             Self::SourceChanged { path } => format!("{path} changed after this was planned, so nothing happened. Look again, and ask again if it still makes sense."),
+            Self::MutationRefused { error } if let MutationError::LinkOnMount { path, share, why } = &**error => {
+                link_on_mount_message(path, share, *why)
+            }
             Self::MutationRefused { .. } => "The volume refused the rename, so nothing happened. `error` says why.".into(),
             Self::NotUndoable { .. } => "Undo can't reverse all of this (`reversibility` says why), and it only runs with a person's yes. Nothing happened. Ask the user to run it from Cmdr.".into(),
         }

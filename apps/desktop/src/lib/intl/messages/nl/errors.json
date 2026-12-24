@@ -1409,6 +1409,18 @@
   "@errors.write.foldersMayBeLinks.suggestion.goOn": {
     "sourceHash": "98a4d8f"
   },
+  "errors.write.linkOnMount.title": "Cmdr heeft een koppeling met rust gelaten",
+  "@errors.write.linkOnMount.title": {
+    "sourceHash": "62226d1"
+  },
+  "errors.write.linkOnMount.message": "‘{name}’ is een koppeling op de gedeelde map ‘{share}’. Zonder directe verbinding zou elke wijziging terechtkomen bij het bestand of de map waar die naartoe leidt, dus Cmdr heeft beide met rust gelaten.",
+  "@errors.write.linkOnMount.message": {
+    "sourceHash": "32907c8"
+  },
+  "errors.write.linkOnMount.suggestion": "Verbind direct met de gedeelde map en probeer het opnieuw, of wijzig de koppeling op de server zelf.",
+  "@errors.write.linkOnMount.suggestion": {
+    "sourceHash": "42e5e53"
+  },
   "errors.write.linkLeadsBack.title": "Een koppeling hier leidt terug naar haar eigen map",
   "@errors.write.linkLeadsBack.title": {
     "sourceHash": "6ef8e7c"

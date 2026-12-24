@@ -33,3 +33,7 @@ pub(crate) fn may_hide_links(folder: &Path) -> bool {
     // A 32-bit magic, which a target with a signed 32-bit field hands over sign-extended.
     statfs(folder).is_none_or(|stat| !LOCAL_DISKS.contains(&(stat.f_type as u32)))
 }
+
+pub(crate) fn gives_away_a_link(_path: &Path) -> bool {
+    false
+}

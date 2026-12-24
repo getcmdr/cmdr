@@ -314,6 +314,17 @@ pub enum WriteOperationError {
         path: String,
         leads_to: String,
     },
+    /// The item is a link on a mounted share, and through the mount everything done to it lands on
+    /// what it leads to (`cmdr_fs::dir_read::hidden_loops::gives_away_a_link`): a delete takes that
+    /// file, and a replace writes over it. So the link and its target are both left alone. `path` is
+    /// the link, `share` the name its volume shows, and `why` says what keeps the direct connection,
+    /// which could act on the link itself, from being used.
+    LinkOnMount {
+        path: String,
+        volume_id: String,
+        share: String,
+        why: LinkDoubt,
+    },
     /// The destination's file system refused to hold a symlink the copy carries (no link
     /// operation: `ENOTSUP`, `ENOSYS`; on Windows FAT or exFAT). The link is staged under a
     /// temp name, so whatever held `path`, the name the link was meant to take, is untouched.
@@ -815,6 +826,7 @@ macro_rules! item_path_of {
             | WriteOperationError::NameOutOfReach { path }
             | WriteOperationError::FoldersMayBeLinks { path, .. }
             | WriteOperationError::LinkLeadsBack { path, .. }
+            | WriteOperationError::LinkOnMount { path, .. }
             | WriteOperationError::SymlinkLoop { path } => Some(path),
             _ => None,
         }

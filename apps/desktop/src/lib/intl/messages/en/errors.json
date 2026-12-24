@@ -2106,6 +2106,32 @@
     "screenshot": "error-message-example.png",
     "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
   },
+  "errors.write.linkOnMount.title": "Cmdr left a link alone",
+  "@errors.write.linkOnMount.title": {
+    "description": "Title of the dialog shown when an item on a network share turned out to be a link to another file or folder, and Cmdr didn't delete, move, rename, or replace it. \"Link\" is a symbolic link; use the word your language uses for it elsewhere in Cmdr. Plain text, no period.",
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "errors.write.linkOnMount.message": "“{name}” is a link on the share “{share}”. Without a direct connection, any change would reach the file or folder it leads to, so Cmdr left both alone.",
+  "@errors.write.linkOnMount.message": {
+    "description": "Body of the same dialog. \"Both\" is the link and the file or folder it leads to. Shown after a delete, move, copy, compress, or rename, so \"change\" covers all of them. Also shown as one line under the rename field. \"Direct connection\" is Cmdr's own feature that talks to a network share without the operating system in between; use the same words as fileExplorer.navigation.connectDirectly. Plain text.",
+    "placeholders": {
+      "name": {
+        "description": "The name of the link, for example report.pdf. Do not translate or reformat it."
+      },
+      "share": {
+        "description": "The name of the network share, for example Photos, as the volume switcher shows it. Do not translate or reformat it."
+      }
+    },
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "errors.write.linkOnMount.suggestion": "Connect to the share directly and try again, or change the link on the server itself.",
+  "@errors.write.linkOnMount.suggestion": {
+    "description": "Second line of the same dialog when Cmdr would need a password for the share, or its own connection didn't come about. A button below, \"Connect directly\", does the first. When the direct connection is switched off, errors.write.foldersMayBeLinks.suggestion.switchedOffForShare or its sibling shows here instead. Plain text.",
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
   "errors.write.linkLeadsBack.title": "A link here leads back to its own folder",
   "@errors.write.linkLeadsBack.title": {
     "description": "Title of the dialog shown when a folder on a network share can't be deleted because a link inside it leads back up to a folder it's in. \"Link\" is a symbolic link; use the word your language uses for it elsewhere in Cmdr. Plain text, no period.",

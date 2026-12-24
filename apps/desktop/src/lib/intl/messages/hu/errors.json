@@ -1409,6 +1409,18 @@
   "@errors.write.foldersMayBeLinks.suggestion.goOn": {
     "sourceHash": "98a4d8f"
   },
+  "errors.write.linkOnMount.title": "A Cmdr békén hagyott egy linket",
+  "@errors.write.linkOnMount.title": {
+    "sourceHash": "62226d1"
+  },
+  "errors.write.linkOnMount.message": "„{name}” egy link ezen a megosztáson: „{share}”. Közvetlen kapcsolat nélkül minden módosítás azt a fájlt vagy mappát érné, amelyhez a link vezet, ezért a Cmdr egyikhez sem nyúlt.",
+  "@errors.write.linkOnMount.message": {
+    "sourceHash": "32907c8"
+  },
+  "errors.write.linkOnMount.suggestion": "Csatlakozz közvetlenül a megosztáshoz, és próbáld újra, vagy módosítsd a linket magán a szerveren.",
+  "@errors.write.linkOnMount.suggestion": {
+    "sourceHash": "42e5e53"
+  },
   "errors.write.linkLeadsBack.title": "Egy itteni link a saját mappájába vezet vissza",
   "@errors.write.linkLeadsBack.title": {
     "sourceHash": "6ef8e7c"

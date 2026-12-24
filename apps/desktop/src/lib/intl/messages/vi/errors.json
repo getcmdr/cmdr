@@ -1409,6 +1409,18 @@
   "@errors.write.foldersMayBeLinks.suggestion.goOn": {
     "sourceHash": "98a4d8f"
   },
+  "errors.write.linkOnMount.title": "Cmdr đã giữ nguyên một liên kết",
+  "@errors.write.linkOnMount.title": {
+    "sourceHash": "62226d1"
+  },
+  "errors.write.linkOnMount.message": "“{name}” là một liên kết trên mục chia sẻ “{share}”. Khi không có kết nối trực tiếp, mọi thay đổi sẽ tác động đến tệp hoặc thư mục mà liên kết dẫn đến, nên Cmdr đã giữ nguyên cả hai.",
+  "@errors.write.linkOnMount.message": {
+    "sourceHash": "32907c8"
+  },
+  "errors.write.linkOnMount.suggestion": "Hãy kết nối trực tiếp với mục chia sẻ rồi thử lại, hoặc thay đổi liên kết ngay trên máy chủ.",
+  "@errors.write.linkOnMount.suggestion": {
+    "sourceHash": "42e5e53"
+  },
   "errors.write.linkLeadsBack.title": "Một liên kết ở đây dẫn trở lại chính thư mục chứa nó",
   "@errors.write.linkLeadsBack.title": {
     "sourceHash": "6ef8e7c"

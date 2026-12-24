@@ -50,6 +50,16 @@ pub enum MutationError {
         /// Whether it IS the home folder or holds it.
         relation: HomeFolderRelation,
     },
+    /// The item is a link on a mounted share, and a rename there takes away what it leads to
+    /// (`WriteOperationError::LinkOnMount`). Refused before anything changes.
+    LinkOnMount {
+        /// The link.
+        path: String,
+        /// The share, as its volume shows it.
+        share: String,
+        /// What keeps the direct connection from being used.
+        why: crate::types::LinkDoubt,
+    },
     /// The containing folder refuses writes, so the rename can't land.
     ParentNotWritable {
         /// The folder, so the message can name it.
@@ -170,6 +180,10 @@ impl ErrorLogText for MutationError {
             Self::CantRenameVolumeRoot => out.write_str("a volume root can't be renamed"),
             Self::HomeFolder { path, relation } => {
                 write!(out, "the home folder stays ({relation:?}): ")?;
+                out.value(LogPrivate::path(path))
+            }
+            Self::LinkOnMount { path, why, .. } => {
+                write!(out, "a link its mount acts through ({why:?}): ")?;
                 out.value(LogPrivate::path(path))
             }
             Self::ParentNotWritable { path } => {

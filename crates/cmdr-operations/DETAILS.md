@@ -1521,17 +1521,27 @@ Where each operation asks (files under `src/`):
   servers name a link"). So where `way_into` has nothing to ask about, a start still puts the share on its direct
   connection if that's allowed and comes up soon (`OperationVolumes::connect_share_soon`): a delete, a move, a rename
   (one or a batch), a synchronize, and a compress before it packs; an undo, before it puts anything back. ❗ Nobody is
-  asked anything, and where there's no connection the item goes through the mount as ever: a question for every file on
-  such a share would be worse. ❌ Never before the delete of a compress's originals, which takes only what was read over
-  the same connection. Through a link on this computer (`~/nas/file.txt`) only a delete goes over the connection, by the
-  share's own name; a move or a rename there goes as ever, since its other end would need the new name too.
+  asked anything, and where there's no connection the item goes through the mount as ever, unless the mount gives the
+  link away (next point): a question for every file on such a share would be worse. ❌ Never before the delete of a
+  compress's originals, which takes only what was read over the same connection. Through a link on this computer
+  (`~/nas/file.txt`) only a delete goes over the connection, by the share's own name; a move or a rename there goes as
+  ever, since its other end would need the new name too.
 - ❗ **A file that gets replaced can be a link as well**, so a copy, a move, a synchronize, and a compress that LAND on
   a share connect the same way, before either end's volume is taken (both can be that share). Over the connection, Samba
   4.22 and later still swap a file in where the link LEADS, so its target's bytes went there too: a landing asks what
   sits at the name first (`hidden_links::replaces_in_one_step`) and sets a link aside. ❗ Not for a zip edit, which
   saves into the archive the link leads to, as the local one does. Through the mount, setting the link aside moved its
   target, the new file landed where the target was, and macOS then wrote over it: a move there lost both files and
-  reported done (`crates/cmdr-smb/DETAILS.md` § "Which servers name a link"). Without a connection that's still so.
+  reported done (`crates/cmdr-smb/DETAILS.md` § "Which servers name a link"). Without a connection, the next point is
+  what stands in the way of that.
+- **A link the mount gives away is left alone, target and all** (`LinkOnMount`, `refuse_links_given_away`). macOS does
+  that on some Samba shares (same section), and on every one of them a delete, a rename, or a replace lands on the
+  target, so there's no safe way to act on the link and the person's "go on" doesn't count. Asked only where the
+  operation goes through the mount, about each picked item right before the first of them goes (delete, move, rename),
+  and about each file or folder an Overwrite replaces, before a byte is written (`apply_resolution` and its volume
+  twin). One small read per item, one after the other. A synchronize leaves the item and carries on. ❗ No answer is ❌
+  never "no link": a share without named streams keeps it to itself, and there an item still goes as ever.
+
 - **Change attributes and renaming a tag** still go through a hidden link on a share without a direct connection
   (`src/attributes/DETAILS.md`): nothing is removed, and History takes it back.
 - **A link that leads back up its own path** has a refusal of its own, `LinkLeadsBack`, with the folder it leads to:
@@ -1544,6 +1554,7 @@ Where each operation asks (files under `src/`):
 Cells: `share_links_tests.rs` (every row, over a played share with and without its connection) and
 `share_links_go_on_tests.rs` (after the person's answer, and the other ways onto a share), `share_links_mirror_tests.rs`
 (a replaced folder), `share_links_put_back_tests.rs` (the sweep), `share_links_picked_tests.rs` (a picked file or link),
+`share_links_given_away_tests.rs` (one the mount gives away), `share_links_mount_tests.rs` (real mounts, by hand),
 `src/transfer/move_op/move_hidden_link_tests.rs` (the copy-then-remove move, which needs two disks to be reached from a
 start).
 

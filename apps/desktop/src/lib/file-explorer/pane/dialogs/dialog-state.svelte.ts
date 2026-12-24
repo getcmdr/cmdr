@@ -785,7 +785,7 @@ export function createDialogState(deps: DialogStateDeps) {
 
   /** Connects to the share directly, which turns its switch on: the press is the consent. The
    *  flow says itself why no connection came of it, and then nothing more happens. */
-  function connectAndAskAgain(error: HiddenLinksDoubt, askAgain: () => void): void {
+  function connectAndAskAgain(error: Pick<HiddenLinksDoubt, 'volumeId' | 'share'>, askAgain: () => void): void {
     void connectDirectly({ volumeId: error.volumeId, shareName: error.share, onConnected: askAgain })
   }
 
@@ -1284,7 +1284,7 @@ export function createDialogState(deps: DialogStateDeps) {
     handleTransferErrorConnectDirectly() {
       const error = transferErrorProps?.error
       const retry = transferErrorProps?.retry ?? null
-      if (error?.type !== 'folders_may_be_links') return
+      if (error?.type !== 'folders_may_be_links' && error?.type !== 'link_on_mount') return
       settleTransferError()
       deps.onRefocus()
       connectAndAskAgain(error, () => {

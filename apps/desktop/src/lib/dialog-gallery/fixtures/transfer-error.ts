@@ -474,6 +474,17 @@ const perVariant: Record<WriteOperationError['type'], TransferErrorFixture> = {
       why: 'switchedOffForShare',
     },
   },
+  // An Overwrite onto a link, on a share whose direct connection the person switched off.
+  link_on_mount: {
+    operationType: 'move',
+    error: {
+      type: 'link_on_mount',
+      path: '/Volumes/Photos/album/cover.jpg',
+      volumeId: 'smb://testnas.local/photos',
+      share: 'Photos',
+      why: 'switchedOffForShare',
+    },
+  },
   // A delete that met a link back up its own path, on a share nobody can ask.
   link_leads_back: {
     operationType: 'delete',
@@ -714,6 +725,17 @@ const extraStates: Record<string, TransferErrorFixture> = {
     error: {
       type: 'folders_may_be_links',
       path: '/Volumes/Photos/album',
+      volumeId: 'smb://testnas.local/photos',
+      share: 'Photos',
+      why: 'signInNeeded',
+    },
+  },
+  // A delete of a link on a share Cmdr has no password for.
+  'link_on_mount-sign-in': {
+    operationType: 'delete',
+    error: {
+      type: 'link_on_mount',
+      path: '/Volumes/Photos/album/cover.jpg',
       volumeId: 'smb://testnas.local/photos',
       share: 'Photos',
       why: 'signInNeeded',

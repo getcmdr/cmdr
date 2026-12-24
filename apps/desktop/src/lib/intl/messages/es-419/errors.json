@@ -407,6 +407,14 @@
   "@errors.write.foldersMayBeLinks.message.notReachable": {
     "sourceHash": "3dbb5a5"
   },
+  "errors.write.linkOnMount.title": "Cmdr no tocó un enlace",
+  "@errors.write.linkOnMount.title": {
+    "sourceHash": "130c2a9"
+  },
+  "errors.write.linkOnMount.message": "“{name}” es un enlace del recurso compartido “{share}”. Sin una conexión directa, cualquier cambio afectaría al archivo o la carpeta a los que lleva, así que Cmdr no tocó ninguno de los dos.",
+  "@errors.write.linkOnMount.message": {
+    "sourceHash": "6c2af16"
+  },
   "errors.write.linkLeadsBack.message": "No se eliminó nada. “{name}”, en “{folder}”, es un enlace que vuelve a “{target}”, y solo el servidor puede eliminarlo.",
   "@errors.write.linkLeadsBack.message": {
     "sourceHash": "1589b23"

@@ -8,3 +8,7 @@ pub(crate) fn may_hide_links(folder: &Path) -> bool {
     // Lossy on purpose: only the drive letter or the `\\` in front decides.
     is_on_a_share(&folder.to_string_lossy())
 }
+
+pub(crate) fn gives_away_a_link(_path: &Path) -> bool {
+    false
+}

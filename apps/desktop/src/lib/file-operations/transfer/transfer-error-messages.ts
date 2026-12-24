@@ -266,6 +266,7 @@ const errorDisplayMetaMap: Record<WriteOperationError['type'], ErrorDisplayMeta>
   // Retry: the suggestion asks the person to remove the link on the server, and then the same
   // delete goes through.
   link_leads_back: { category: 'needs_action', retryHint: true },
+  link_on_mount: { category: 'needs_action', retryHint: true },
   // No Retry: the same drive refuses the same link. The way out is another
   // destination, or leaving the link out.
   links_not_supported: { category: 'needs_action', retryHint: false },
@@ -438,6 +439,20 @@ export function hiddenLinksMessage(
 export function isSwitchedOff(why: LinkDoubt): why is 'switchedOffForShare' | 'switchedOffForAll' {
   return why === 'switchedOffForShare' || why === 'switchedOffForAll'
 }
+
+/** A link Cmdr left alone, since its mount would have acted on what it leads to. */
+export function linkOnMountMessage(error: Pick<LinkOnMount, 'path' | 'share' | 'why'>): FriendlyErrorMessage {
+  return {
+    title: w('linkOnMount.title'),
+    message: w('linkOnMount.message', {
+      name: escapeHtml(withoutEscapes(lastName(error.path))),
+      share: escapeHtml(error.share),
+    }),
+    suggestion: isSwitchedOff(error.why) ? w(`foldersMayBeLinks.suggestion.${error.why}`) : w('linkOnMount.suggestion'),
+  }
+}
+
+type LinkOnMount = Extract<WriteOperationError, { type: 'link_on_mount' }>
 
 function linkLeadsBackMessage(error: Extract<WriteOperationError, { type: 'link_leads_back' }>): FriendlyErrorMessage {
   const named = (path: string) => escapeHtml(withoutEscapes(lastName(path)))
@@ -945,6 +960,8 @@ function operationWordedMessage(
       return mountedVolumeMessage(error.mountPoint, error.action)
     case 'folders_may_be_links':
       return hiddenLinksMessage(error)
+    case 'link_on_mount':
+      return linkOnMountMessage(error)
     case 'link_leads_back':
       return linkLeadsBackMessage(error)
     // The person's own home folder, or a folder holding it. The same words the

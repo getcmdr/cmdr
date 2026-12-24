@@ -11,6 +11,9 @@
 //!   behind their back.
 //! - Nobody can say: refused until the person agreed to go on (`accept_hidden_links`).
 //!
+//! A picked or replaced item that is a link itself is asked about on its own
+//! ([`refuse_links_given_away`]), where the mount gives one away.
+//!
 //! ❗ "Couldn't ask" is never "it's a folder". `DETAILS.md` § "Links a share hides".
 
 use std::path::Path;
@@ -174,16 +177,20 @@ pub(crate) async fn share_of(host: &EngineHost, volume_id: &str, folder: &AppPat
 ///
 /// # Errors
 ///
-/// As [`way_into`], and for a folder that needs the direct connection the operation didn't start
-/// on: starting again gets it.
+/// As [`way_into`] and [`refuse_links_given_away`], and for a folder that needs the direct
+/// connection the operation didn't start on: starting again gets it.
 pub(crate) async fn still_as_asked(
-    host: &EngineHost,
+    state: &Arc<WriteOperationState>,
     volume_id: &str,
     paths: &[AppPathBuf],
     accepted: bool,
 ) -> Result<(), WriteOperationError> {
+    let host = state.scope().host();
     match way_into(host, volume_id, paths, accepted).await? {
-        WayIn::AsAsked => Ok(()),
+        WayIn::AsAsked => match host.volumes().get(volume_id) {
+            Some(volume) => refuse_picked_links(state, volume_id, &*volume, paths).await,
+            None => Ok(()),
+        },
         WayIn::Direct { volume_id, volume } => Err(WriteOperationError::FoldersMayBeLinks {
             path: paths.first().map(|path| failed_path_text(path)).unwrap_or_default(),
             share: volume.name().to_string(),
@@ -207,7 +214,7 @@ pub(crate) fn still_as_asked_on_disk(
         return Ok(());
     }
     host.runtime()
-        .block_on(still_as_asked(host, local, &sources, state.accepts_hidden_links()))
+        .block_on(still_as_asked(state, local, &sources, state.accepts_hidden_links()))
 }
 
 /// Whether any of `paths`, local ones, could sit on a network share: a mount Cmdr knows, or any
@@ -243,6 +250,89 @@ async fn tells(
             _ => LinkDoubt::SwitchedOffForShare,
         }),
         Err(_) => Err(LinkDoubt::NotReachable),
+    }
+}
+
+/// Refuses `paths` while one of them is a link its mount gives away: whatever is done to it there
+/// lands on what it leads to. Asked right before an operation acts on them through `volume`, one
+/// small read per item and one item after the other. Free where `volume` is no local folder, and one
+/// `statfs` per item off a share. A cancel ends the asking, and the operation stops at its own check.
+///
+/// ❗ A link the mount keeps to itself goes as ever: most servers never give one away.
+///
+/// # Errors
+///
+/// [`WriteOperationError::LinkOnMount`], naming the first one. Nothing was done to any of them.
+pub(crate) async fn refuse_links_given_away(
+    host: &EngineHost,
+    volume_id: &str,
+    volume: &dyn Volume,
+    paths: &[AppPathBuf],
+    cancelled: impl Fn() -> bool + Send + 'static,
+) -> Result<(), WriteOperationError> {
+    let Some(root) = volume.local_path() else {
+        return Ok(());
+    };
+    let on_disk: Vec<_> = paths.iter().map(|path| os_key_under(&root, path)).collect();
+    let link = host.runtime().spawn_blocking(move || {
+        let mut asked = on_disk.iter().take_while(|_| !cancelled());
+        asked.position(|at| {
+            at.as_deref()
+                .is_some_and(cmdr_fs::dir_read::hidden_loops::gives_away_a_link)
+        })
+    });
+    match link.await.ok().flatten() {
+        Some(index) => Err(link_on_mount(host, volume_id, volume, &paths[index]).await),
+        None => Ok(()),
+    }
+}
+
+/// [`refuse_links_given_away`] for what a running operation is about to act on.
+pub(crate) async fn refuse_picked_links(
+    state: &Arc<WriteOperationState>,
+    volume_id: &str,
+    volume: &dyn Volume,
+    paths: &[AppPathBuf],
+) -> Result<(), WriteOperationError> {
+    let asking_for = Arc::clone(state);
+    let cancelled = move || asking_for.intent().is_cancelled();
+    refuse_links_given_away(state.scope().host(), volume_id, volume, paths, cancelled).await
+}
+
+/// [`refuse_links_given_away`] for a local operation's own paths, on the blocking thread it runs on.
+#[cfg(not(target_family = "wasm"))]
+pub(crate) fn refuse_links_given_away_on_disk<'p>(
+    state: &Arc<WriteOperationState>,
+    paths: impl IntoIterator<Item = &'p Path>,
+) -> Result<(), WriteOperationError> {
+    let link = paths
+        .into_iter()
+        .take_while(|_| !state.intent().is_cancelled())
+        .find(|path| cmdr_fs::dir_read::hidden_loops::gives_away_a_link(path));
+    let Some(app) = link.and_then(|link| engine_app(link).ok()) else {
+        return Ok(());
+    };
+    let host = state.scope().host();
+    let local = cmdr_fs::volume::DEFAULT_VOLUME_ID;
+    let Some(volume) = host.volumes().get(local) else {
+        return Ok(());
+    };
+    Err(host.runtime().block_on(link_on_mount(host, local, &*volume, &app)))
+}
+
+/// The refusal for `link`, with what keeps its share off the direct connection. Connecting is tried
+/// where the switches allow it, so another try may find it up.
+async fn link_on_mount(host: &EngineHost, volume_id: &str, volume: &dyn Volume, link: &AppPath) -> WriteOperationError {
+    let volumes = host.volumes();
+    let on = one_share(host, volume_id, &[link.to_owned()]).await.ok().flatten();
+    let (share, label) = on.map_or_else(|| (volume_id.to_string(), None), |on| (on.share, on.label));
+    let label = label.or_else(|| volumes.get(&share).map(|volume| volume.name().to_string()));
+    let why = volumes.connect_share(&share).await.err();
+    WriteOperationError::LinkOnMount {
+        path: failed_path_text(link),
+        share: label.unwrap_or_else(|| volume.name().to_string()),
+        volume_id: share,
+        why: why.unwrap_or(LinkDoubt::NotReachable),
     }
 }
 

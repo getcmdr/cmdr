@@ -591,7 +591,7 @@ impl crate::Operations {
                     // A move deletes what it packs, so it asks once more now that it has its lanes.
                     if is_move && source_volume.local_path().is_some() {
                         crate::share_links::still_as_asked(
-                            state.scope().host(),
+                            &state,
                             cmdr_fs::volume::DEFAULT_VOLUME_ID,
                             &source_paths,
                             accept_hidden_links,
