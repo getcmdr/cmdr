@@ -319,8 +319,9 @@ async fn real_app_entry(volume: &dyn Volume, path: &AppPath) -> Result<(AppPathB
         return Err(VolumeError::NotSupported);
     };
     let real = volume.resolved_path(folder).await;
-    let entry = real.as_deref().unwrap_or(folder).join(name);
-    Ok((entry.map_err(|_| VolumeError::NotSupported)?, real.is_some()))
+    let folder: &AppPath = real.as_deref().unwrap_or(folder);
+    let entry = folder.join(name).map_err(|_| VolumeError::NotSupported)?;
+    Ok((entry, real.is_some()))
 }
 
 /// Whether one of the two is the other, or a folder around it.
