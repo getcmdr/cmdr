@@ -7,7 +7,7 @@ engine at the top of `setup()`; `listings()` hands it out.
 
 - **Every directory change enters through the composer, `directory_changed`**: index, then cloud badges, then panes.
   ❌ Never call `Listings::directory_changed` directly from app code: the index and the badges would miss the change.
-- **An adapter resolves its subsystem per call, ❌ never at construction.** `install` runs before `index_host::install`,
+- **An adapter resolves its subsystem per call, ❌ never at construction.** `install` runs before `host_wiring::index::install`,
   so capturing `index()` there would win its `OnceLock` with an unconfigured index.
 - **A read before `install` is loud** (`log_error!`, a separate detached engine), so the slot stays free. Only the test
   binary builds its engine on first read (`test_listings`).

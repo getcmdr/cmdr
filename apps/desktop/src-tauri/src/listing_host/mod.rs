@@ -57,7 +57,7 @@ static LISTINGS: OnceLock<Listings> = OnceLock::new();
 ///
 /// Call first thing in `setup()`, before anything can open a listing. An
 /// adapter resolves the subsystem it answers from per call, never here: this
-/// runs before `index_host::install`, and capturing `index()` now would win
+/// runs before `host_wiring::index::install`, and capturing `index()` now would win
 /// its slot with an unconfigured index.
 pub fn install(app: &AppHandle) {
     let listings = observers()

@@ -704,8 +704,8 @@ Each handle event also feeds the persisted index, so dir sizes stay correct whil
 open — alongside the live-pane refresh above, not instead of it. Both go out through `IndexNotifier`
 (`device_object_changed` / `device_object_removed`), which carries the bare PTP handle keyed by DEVICE, because one
 session spans every storage and resolving the handle first would be a round trip per event on a walk that may be about
-to read the object anyway. The app's `index_host::VolumeIndexNotifier` forwards to the index handle, where the work
-happens: for each indexed storage on the device (`indexing::registered_mtp_volume_ids_for_device`), it calls
+to read the object anyway. The app's `host_wiring::index::VolumeIndexNotifier` forwards to the index handle, where the
+work happens: for each indexed storage on the device (`indexing::registered_mtp_volume_ids_for_device`), it calls
 `resolve_object_for_index` (the handle→path walk plus one `GetObjectInfo` for size / is-dir / modified) and forwards an
 `indexing::MtpUpsert` carrying the handle; the first storage where the handle resolves wins (the object lives in exactly
 one). A removal costs no round trip at all: the object is gone, so each indexed storage matches on the handle it stored.

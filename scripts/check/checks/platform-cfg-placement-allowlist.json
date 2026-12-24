@@ -171,7 +171,7 @@
     "apps/desktop/src-tauri/src/icons/mod.rs": {
       "outsideSeam": 2
     },
-    "apps/desktop/src-tauri/src/index_host.rs": {
+    "apps/desktop/src-tauri/src/host_wiring/index.rs": {
       "negated": 1,
       "outsideSeam": 2
     },

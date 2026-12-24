@@ -378,7 +378,7 @@ pub fn run() {
             // drive index an older build left in the data dir, which is only safe while no other
             // process can have those files open. Mirror of `indexing/host/`, which declares the
             // other side of each seam.
-            index_host::install(app.handle());
+            host_wiring::index::install(app.handle());
 
             // Snapshot the diagnostics id into a cheap static before anything that might crash,
             // so the panic hook can read it without allocating or locking. Mints both install

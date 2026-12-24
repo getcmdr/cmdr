@@ -449,7 +449,7 @@ answer is a small adapter next to the subsystem that can actually give it.
 - `CredentialStore` ⇒ `network::credential_store::KeychainCredentials`
 - `HostKeys` ⇒ `network::sftp_host_keys::AppHostKeys`
 - `TrustedCertificates` ⇒ `network::webdav_certificates::AppTrustedCertificates`
-- `IndexNotifier` ⇒ `index_host::VolumeIndexNotifier`
+- `IndexNotifier` ⇒ `host_wiring::index::VolumeIndexNotifier`
 - `UserActivity` ⇒ `priority::host_policy::AppUserActivity`
 - `AnalyticsSink` ⇒ `analytics::volume_sink::SpooledVolumeAnalytics`
 - `BackendSettings` ⇒ `file_system::backend_settings::AppBackendSettings`
