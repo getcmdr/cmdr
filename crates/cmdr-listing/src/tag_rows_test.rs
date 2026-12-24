@@ -169,7 +169,7 @@ async fn a_re_read_reads_no_tag_when_no_pane_wants_them() {
 
     engine.refresh(listing.id()).await;
 
-    let queued = listing.with_listing(|l| l.tag_sweep.rows.is_idle());
+    let queued = listing.with_listing(|l| l.tag_sweep.rows.is_empty() && !l.tag_sweep.rows.is_draining);
     assert!(queued, "nothing is queued, so nothing will be read");
     assert_eq!(tags.chunk_sizes().len(), before);
 }
