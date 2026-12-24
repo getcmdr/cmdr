@@ -12,7 +12,7 @@ use cmdr_fs::testing::app_path_of_wire;
 use super::super::ViewerError;
 use super::super::pending_open::PendingOpen;
 use super::super::source_stamp::SourceStamp;
-use super::{CopyCache, CopyKey, SharedCopies, TTL, budget_for};
+use super::{CopyCache, CopyKey, SharedCopies, TTL};
 use crate::file_system::volume::InMemoryVolume;
 use crate::file_viewer::host::pulls::{PreviewTemp, TempRemoval};
 
@@ -245,14 +245,6 @@ fn quitting_lets_go_of_every_copy() {
     drop(cache.clear());
     assert!(probe.is_removed());
     assert_eq!(cache.total_bytes(), 0);
-}
-
-#[test]
-fn the_budget_is_the_smaller_of_one_percent_of_the_drive_and_ten_percent_of_its_free_space() {
-    // A 1 TB drive with 500 GB free: 10 GB (1% of the drive).
-    assert_eq!(budget_for(1_000_000_000_000, 500_000_000_000), 10_000_000_000);
-    // The same drive with 20 GB free: 2 GB (10% of free).
-    assert_eq!(budget_for(1_000_000_000_000, 20_000_000_000), 2_000_000_000);
 }
 
 // The entry point, over a volume the OS can't open.

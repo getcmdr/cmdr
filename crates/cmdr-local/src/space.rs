@@ -8,7 +8,10 @@ use std::path::Path;
 use cmdr_fs::app_path::AppPathBuf;
 use cmdr_fs::volume::{SpaceInfo, VolumeError};
 
+mod budget;
 mod platform;
+
+pub use budget::budget_at;
 
 /// Gets space information for a path.
 ///

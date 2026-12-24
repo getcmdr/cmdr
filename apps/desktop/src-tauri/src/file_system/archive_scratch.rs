@@ -6,7 +6,7 @@
 //!   dev, prod, and worktree instances never reap each other's live copies. Before
 //!   [`init_archive_scratch_dir`] (a test binary) it falls back to the OS temp dir.
 //! - **One budget for every live copy**, the viewer's kept-copies rule
-//!   (`file_viewer::copy_cache::budget_at`: the smaller of 1% of the drive and 10%
+//!   (`cmdr_local::space::budget_at`: the smaller of 1% of the drive and 10%
 //!   of its free space), measured at each reservation. A stack of nested archives
 //!   and a zip bomb one level down share it, so neither can fill the disk.
 //! - **Each copy's folder goes when its archive volume drops** (the archive LRU),
@@ -71,7 +71,7 @@ pub(crate) struct AppArchiveScratch {
 
 impl AppArchiveScratch {
     pub(crate) fn new() -> Self {
-        Self::with_budget(crate::file_viewer::copy_cache::budget_at)
+        Self::with_budget(cmdr_local::space::budget_at)
     }
 
     fn with_budget(budget_at: fn(&std::path::Path) -> u64) -> Self {
