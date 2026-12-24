@@ -28,6 +28,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Condvar, LazyLock, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
+use cmdr_fs::volume::VolumeId;
 use cmdr_index::{IndexVolumeKind, ROOT_VOLUME_ID};
 
 use crate::ignore_poison::IgnorePoison;
@@ -102,7 +103,7 @@ pub(crate) trait IndexDoor: Send + Sync + 'static {
     fn volume_kind(&self, volume_id: &str) -> Option<IndexVolumeKind>;
     /// Every volume whose persisted intent says it should be indexing and isn't
     /// (`Index::drives_to_resume`). It opens read connections, so ❌ never on an ask.
-    fn drives_to_resume(&self) -> Vec<String>;
+    fn drives_to_resume(&self) -> Vec<VolumeId>;
     /// Start a resumed volume's index, holding `ticket` until the start call returns.
     fn start_resumed(&self, volume_id: String, ticket: Ticket);
     /// Whether Cmdr's own eject of the volume is in flight.
@@ -511,15 +512,16 @@ struct AppIndexDoor;
 
 impl IndexDoor for AppIndexDoor {
     fn volume_kind(&self, volume_id: &str) -> Option<IndexVolumeKind> {
-        crate::index_host::index().volume_kind(volume_id)
+        crate::index_host::index().volume_kind(&VolumeId::from_wire(volume_id))
     }
 
-    fn drives_to_resume(&self) -> Vec<String> {
+    fn drives_to_resume(&self) -> Vec<VolumeId> {
         crate::index_host::index().drives_to_resume()
     }
 
     fn start_resumed(&self, volume_id: String, ticket: Ticket) {
         tauri::async_runtime::spawn(async move {
+            let volume_id = VolumeId::from_wire(volume_id);
             match crate::index_host::index().start_volume(&volume_id).await {
                 Ok(outcome) => log::info!(target: "drive_release", "Resumed the index for {volume_id}: {outcome:?}"),
                 Err(e) => {

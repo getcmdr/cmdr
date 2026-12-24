@@ -11,6 +11,8 @@ use crate::indexing::hold::VolumeWork;
 use crate::indexing::host::volumes::{FakeVolumeProvider, MountIdentity, VolumeProvider, install_for_test};
 use crate::indexing::metadata::MetadataSnapshot;
 use crate::indexing::paths::app_text::native_text;
+use cmdr_fs::testing::test_volume_id;
+use cmdr_fs::volume::VolumeId;
 use std::sync::Arc;
 
 /// The filesystem the drive in these tests is.
@@ -34,7 +36,7 @@ struct Drive {
 /// (`scanner::boot_tree_mounts`).
 const DRIVE_MOUNT_POINT: &str = "/Volumes/cmdr-gate-test-drive";
 
-fn mount_a_drive(volume_id: &str) -> Drive {
+fn mount_a_drive(volume_id: &VolumeId) -> Drive {
     let provider = FakeVolumeProvider::shared();
     provider.mount(DRIVE_MOUNT_POINT, DRIVE);
     let installed = install_for_test(Arc::clone(&provider) as Arc<dyn VolumeProvider>);
@@ -61,7 +63,7 @@ fn indexed_children(conn: &Connection, dir: &str) -> Vec<String> {
 
 /// Index `root`'s two files, then delete one on disk and reconcile again, reporting
 /// what the index holds afterwards. `pull_the_drive` runs between the two passes.
-fn reconcile_after_a_removal(volume_id: &str, pull_the_drive: bool) -> Vec<String> {
+fn reconcile_after_a_removal(volume_id: &VolumeId, pull_the_drive: bool) -> Vec<String> {
     let _serialized = crate::indexing::handle::test_lock();
     let dir = non_excluded_tempdir();
     let root = dir.path();
@@ -102,7 +104,7 @@ fn reconcile_after_a_removal(volume_id: &str, pull_the_drive: bool) -> Vec<Strin
 #[test]
 fn a_reconcile_on_a_listed_drive_still_reaps_a_removed_row() {
     assert_eq!(
-        reconcile_after_a_removal("gate-test-listed", false),
+        reconcile_after_a_removal(&test_volume_id("gate-test-listed"), false),
         vec!["keep.txt".to_string()],
         "a real removal on a healthy drive is still a delete"
     );
@@ -112,7 +114,7 @@ fn a_reconcile_on_a_listed_drive_still_reaps_a_removed_row() {
 /// second listing is not evidence of anything and no row may be reaped from it.
 #[test]
 fn a_reconcile_whose_drive_left_reaps_nothing() {
-    let mut names = reconcile_after_a_removal("gate-test-left", true);
+    let mut names = reconcile_after_a_removal(&test_volume_id("gate-test-left"), true);
     names.sort();
     assert_eq!(
         names,
@@ -178,7 +180,7 @@ fn an_incomplete_listing_reaps_nothing_and_still_upserts() {
 /// Index one file under `root`, then send a removal event for it after deleting it
 /// on disk. `pull_the_drive` runs between the two, before the event is processed.
 /// Reports the names the index still holds.
-fn live_removal_after_a_deletion(volume_id: &str, pull_the_drive: bool) -> Vec<String> {
+fn live_removal_after_a_deletion(volume_id: &VolumeId, pull_the_drive: bool) -> Vec<String> {
     let _serialized = crate::indexing::handle::test_lock();
     let dir = non_excluded_tempdir();
     let root = dir.path();
@@ -202,7 +204,7 @@ fn live_removal_after_a_deletion(volume_id: &str, pull_the_drive: bool) -> Vec<S
 
     let drive = mount_a_drive(volume_id);
     let mut reconciler = EventReconciler::new_for(
-        volume_id.to_string(),
+        volume_id.clone(),
         IndexPathSpace::root(),
         drive.work.child(crate::indexing::hold::HoldKind::LiveLoop),
     );
@@ -232,7 +234,7 @@ fn live_removal_after_a_deletion(volume_id: &str, pull_the_drive: bool) -> Vec<S
 #[test]
 fn a_removal_event_on_a_listed_drive_still_deletes() {
     assert!(
-        live_removal_after_a_deletion("gate-test-live-listed", false).is_empty(),
+        live_removal_after_a_deletion(&test_volume_id("gate-test-live-listed"), false).is_empty(),
         "a real removal on a healthy drive is still a delete"
     );
 }
@@ -243,7 +245,7 @@ fn a_removal_event_on_a_listed_drive_still_deletes() {
 #[test]
 fn a_removal_event_whose_drive_left_deletes_nothing() {
     assert_eq!(
-        live_removal_after_a_deletion("gate-test-live-left", true),
+        live_removal_after_a_deletion(&test_volume_id("gate-test-live-left"), true),
         vec!["doomed.txt".to_string()],
         "a drive that stopped being listed authorizes no deletes, so the row survives"
     );
@@ -256,7 +258,12 @@ fn a_removal_event_whose_drive_left_deletes_nothing() {
 ///
 /// `events` names what the watch reports afterwards, relative to the OLD root (`""` is
 /// the root itself). Reports the names the index still holds under the root.
-fn live_events_after(volume_id: &str, rename_the_root: bool, remove: Option<&str>, events: &[&str]) -> Vec<String> {
+fn live_events_after(
+    volume_id: &VolumeId,
+    rename_the_root: bool,
+    remove: Option<&str>,
+    events: &[&str],
+) -> Vec<String> {
     let parent = non_excluded_tempdir();
     let old_root = parent.path().join("Old");
     std::fs::create_dir(&old_root).expect("create the volume root");
@@ -282,7 +289,7 @@ fn live_events_after(volume_id: &str, rename_the_root: bool, remove: Option<&str
     }
 
     let mut reconciler = EventReconciler::new_for(
-        volume_id.to_string(),
+        volume_id.clone(),
         space,
         work.child(crate::indexing::hold::HoldKind::LiveLoop),
     );
@@ -328,12 +335,12 @@ fn live_events_after(volume_id: &str, rename_the_root: bool, remove: Option<&str
 fn a_volume_renamed_away_from_its_root_keeps_every_row() {
     let both = vec!["one.txt".to_string(), "two.txt".to_string()];
     assert_eq!(
-        live_events_after("gate-test-renamed-root", true, None, &[""]),
+        live_events_after(&test_volume_id("gate-test-renamed-root"), true, None, &[""]),
         both,
         "the root's own event deletes nothing"
     );
     assert_eq!(
-        live_events_after("gate-test-renamed-file", true, None, &["one.txt"]),
+        live_events_after(&test_volume_id("gate-test-renamed-file"), true, None, &["one.txt"]),
         both,
         "and neither does an event for a file inside"
     );
@@ -343,7 +350,12 @@ fn a_volume_renamed_away_from_its_root_keeps_every_row() {
 #[test]
 fn a_removal_on_a_volume_still_at_its_root_deletes_its_row() {
     assert_eq!(
-        live_events_after("gate-test-still-rooted", false, Some("one.txt"), &["one.txt"]),
+        live_events_after(
+            &test_volume_id("gate-test-still-rooted"),
+            false,
+            Some("one.txt"),
+            &["one.txt"]
+        ),
         vec!["two.txt".to_string()],
         "a real removal is still a delete"
     );

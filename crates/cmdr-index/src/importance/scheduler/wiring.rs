@@ -10,6 +10,7 @@
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use cmdr_fs::volume::VolumeId;
 use tokio_util::sync::CancellationToken;
 
 use super::{BeginOutcome, FinishOutcome, ImportanceScheduler, Scoring, ScoringPolicy};
@@ -135,7 +136,7 @@ pub(super) fn hold_the_importance_store(scheduler: &Arc<ImportanceScheduler>) {
 /// [`spawn_recompute`], so a concurrent `ScanCompleted` coalesces correctly.
 pub(super) fn enqueue_full_pass_if_needed(
     scheduler: Arc<ImportanceScheduler>,
-    volume_id: String,
+    volume_id: VolumeId,
     kind: IndexVolumeKind,
 ) {
     let scoring = match ScoringPolicy::for_kind(kind) {
@@ -176,7 +177,7 @@ pub(super) fn enqueue_full_pass_if_needed(
 pub(super) fn should_enqueue_full_pass(
     kind: IndexVolumeKind,
     data_dir: &std::path::Path,
-    volume_id: &str,
+    volume_id: &VolumeId,
 ) -> Result<bool, crate::importance::store::ImportanceStoreError> {
     if matches!(ScoringPolicy::for_kind(kind), ScoringPolicy::Excluded) {
         return Ok(false); // MTP: on-demand only, never background-scored.
@@ -188,7 +189,7 @@ pub(super) fn should_enqueue_full_pass(
 /// pool. `None` when there's no pool or the read fails: the probe then asks only
 /// the generation and policy questions, and the next `ScanCompleted` or hourly tick
 /// still scores the volume.
-fn index_scan_now(volume_id: &str) -> Option<String> {
+fn index_scan_now(volume_id: &VolumeId) -> Option<String> {
     let pool = crate::indexing::get_read_pool_for(volume_id)?;
     match pool.with_conn(super::index_scan_stamp) {
         Ok(Ok(scan)) => scan,
@@ -227,7 +228,7 @@ fn index_scan_now(volume_id: &str) -> Option<String> {
 /// and its registration); the coalescing coordinator collapses the duplicate pass.
 pub(super) fn wire_volume(
     scheduler: Arc<ImportanceScheduler>,
-    volume_id: String,
+    volume_id: VolumeId,
     kind: IndexVolumeKind,
     stop: CancellationToken,
 ) {
@@ -329,7 +330,7 @@ const FULL_REFRESH_INTERVAL: Duration = Duration::from_secs(60 * 60);
 /// landing inside a running pass is absorbed rather than queued.
 fn start_periodic_full_refresh(
     scheduler: Arc<ImportanceScheduler>,
-    volume_id: String,
+    volume_id: VolumeId,
     scoring: Scoring,
     stop: &CancellationToken,
 ) {
@@ -348,7 +349,7 @@ fn start_periodic_full_refresh(
 /// to one pass plus at most one re-run, never a pass per event.
 fn start_incremental(
     scheduler: Arc<ImportanceScheduler>,
-    volume_id: String,
+    volume_id: VolumeId,
     scoring: Scoring,
     stop: &CancellationToken,
 ) {
@@ -373,7 +374,7 @@ fn start_incremental(
 /// The batch as the rescore resolves it: index paths. The bus names folders as the
 /// machine does (`/Volumes/backup/photos`, `C:/Users/…`), and an index starts at its
 /// volume's root. A folder off the volume, or on one that went away, drops out.
-fn origins_in_index(volume_id: &str, origins: &[String]) -> Vec<String> {
+fn origins_in_index(volume_id: &VolumeId, origins: &[String]) -> Vec<String> {
     origins
         .iter()
         .filter_map(|origin| index_read_path(volume_id, origin))
@@ -383,7 +384,7 @@ fn origins_in_index(volume_id: &str, origins: &[String]) -> Vec<String> {
 /// Coalescing key for incremental passes: distinct from the full-pass key so an
 /// incremental rescore and a full recompute for the same volume don't block each
 /// other in the coordinator (they serialize at the writer thread anyway).
-fn incremental_key(volume_id: &str) -> String {
+fn incremental_key(volume_id: &VolumeId) -> String {
     format!("{volume_id}#incremental")
 }
 
@@ -426,7 +427,7 @@ pub(super) fn incremental_debounce_wait(last_started: Option<Instant>, now: Inst
 /// Request a coalesced incremental rescore, accumulating `paths` into the pending
 /// set. If this request starts the pass, drive it (plus any coalesced re-run,
 /// draining whatever accumulated meanwhile) on a blocking background task.
-fn spawn_incremental(scheduler: Arc<ImportanceScheduler>, volume_id: String, scoring: Scoring, paths: Vec<String>) {
+fn spawn_incremental(scheduler: Arc<ImportanceScheduler>, volume_id: VolumeId, scoring: Scoring, paths: Vec<String>) {
     let key = incremental_key(&volume_id);
     scheduler.pending_incremental_paths(&volume_id, paths);
     if scheduler.coordinator.request(&key) == BeginOutcome::Coalesced {
@@ -471,7 +472,7 @@ fn spawn_incremental(scheduler: Arc<ImportanceScheduler>, volume_id: String, sco
                     // minute per volume; `considered > 0` always logs, so the too-wide
                     // batch signal this line exists for is untouched.
                     Ok(Ok(report)) if report.considered == 0 => {
-                        if let Some(batch) = EMPTY_RESCORES.record(&volume_id) {
+                        if let Some(batch) = EMPTY_RESCORES.record(volume_id.as_str()) {
                             let rolled_up = if batch.is_rolled_up() {
                                 format!(" ×{} in {}s", batch.count, batch.elapsed.as_secs())
                             } else {
@@ -509,8 +510,8 @@ fn spawn_incremental(scheduler: Arc<ImportanceScheduler>, volume_id: String, sco
 
 /// Request a coalesced recompute for a volume and, if this request starts the
 /// pass, drive it (plus any coalesced re-run) on a blocking background task.
-fn spawn_recompute(scheduler: Arc<ImportanceScheduler>, volume_id: String, scoring: Scoring) {
-    if scheduler.coordinator.request(&volume_id) == BeginOutcome::Coalesced {
+fn spawn_recompute(scheduler: Arc<ImportanceScheduler>, volume_id: VolumeId, scoring: Scoring) {
+    if scheduler.coordinator.request(volume_id.as_str()) == BeginOutcome::Coalesced {
         // A pass is already running for this volume; it will re-run once when it
         // finishes (the coordinator set the flag). Nothing to spawn.
         return;
@@ -546,7 +547,7 @@ fn spawn_recompute(scheduler: Arc<ImportanceScheduler>, volume_id: String, scori
                 }
                 Err(e) => log::warn!(target: "importance", "recompute task for '{volume_id}' panicked: {e}"),
             }
-            if scheduler.coordinator.finish(&volume_id) == FinishOutcome::Done {
+            if scheduler.coordinator.finish(volume_id.as_str()) == FinishOutcome::Done {
                 break;
             }
             // RunAgain: a request arrived mid-pass; loop once more.

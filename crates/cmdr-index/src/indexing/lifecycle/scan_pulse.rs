@@ -15,6 +15,7 @@ use std::time::{Duration, Instant};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::pluralize::{pluralize, pluralize_with};
+use cmdr_fs::volume::VolumeId;
 
 use crate::indexing::scanner::ScanProgress;
 
@@ -69,7 +70,7 @@ pub(super) struct PulseLine {
 
 impl PulseLine {
     /// Log the line at INFO.
-    pub(super) fn log(&self, volume_id: &str) {
+    pub(super) fn log(&self, volume_id: &VolumeId) {
         let name = match self.walk {
             PulseWalk::FreshScan => "local scan",
             PulseWalk::Reconcile => "local reconcile",

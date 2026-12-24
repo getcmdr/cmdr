@@ -5,14 +5,15 @@
 //! a real SMB share through the enrichment path's own fetcher, to prove the two
 //! agree; `#[cfg(test)]` can't reach across a crate boundary to let it.
 
+pub use crate::media_index::network::fetch::{ByteFetcher, FetchError, VolumeByteFetcher};
 /// Pulling image bytes for enrichment: the trait, the volume-backed
 /// implementation the network pass uses, and what it fails with.
-pub use crate::media_index::network::fetch::{ByteFetcher, FetchError, VolumeByteFetcher};
+use cmdr_fs::volume::VolumeId;
 
 /// Stores `path` as an enriched image with `ocr_text` in `volume_id`'s `media.db` under
 /// `data_dir`, for the app's content tools to be tested against real stored text. Panics on a
 /// store it can't write: it's a fixture.
-pub fn seed_ocr_row(data_dir: &std::path::Path, volume_id: &str, path: &str, ocr_text: &str) {
+pub fn seed_ocr_row(data_dir: &std::path::Path, volume_id: &VolumeId, path: &str, ocr_text: &str) {
     use crate::media_index::predicate::MediaKind;
     use crate::media_index::store::{EnrichmentState, MediaStatusRow, MediaStore, media_db_path};
     use crate::media_index::writer::{MediaWriter, UpsertAnalysis};

@@ -11,6 +11,7 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
 use cmdr_fs::ignore_poison::IgnorePoison;
+use cmdr_fs::volume::VolumeId;
 
 use super::{INDEX_REGISTRY, IndexInstance, IndexPhase};
 use crate::indexing::hold::HoldKind;
@@ -23,7 +24,7 @@ use crate::indexing::reconcile::verifier;
 /// Flip a Running volume's "a bulk producer owns this ground" flag, so a test can pin
 /// what a walk does against one without racing a real scan into place.
 #[cfg(test)]
-pub(crate) fn set_ground_in_flux_for_test(volume_id: &str, in_flux: bool) {
+pub(crate) fn set_ground_in_flux_for_test(volume_id: &VolumeId, in_flux: bool) {
     let reg = INDEX_REGISTRY.lock_ignore_poison();
     match reg.get(volume_id).map(|i| &i.phase) {
         Some(IndexPhase::Running(mgr)) => mgr.ground_in_flux.store(in_flux, Ordering::Relaxed),
@@ -44,7 +45,7 @@ pub(crate) fn set_ground_in_flux_for_test(volume_id: &str, in_flux: bool) {
 /// afterwards. What this pins is the refusal, not what a machine would then go and
 /// do with a share.
 #[cfg(test)]
-pub(crate) fn rescan_with_phases_owed_for_test(volume_id: &str) -> Result<(), ScanStartError> {
+pub(crate) fn rescan_with_phases_owed_for_test(volume_id: &VolumeId) -> Result<(), ScanStartError> {
     use crate::indexing::lifecycle::manager::PendingPhases;
 
     let mut held = DetachedManager::take(volume_id).expect("a registered volume to rescan");
@@ -64,7 +65,7 @@ pub(crate) fn rescan_with_phases_owed_for_test(volume_id: &str) -> Result<(), Sc
 /// the same guard production does, so a teardown that claims the volume in here
 /// is carried out on the way back, exactly as it would be in the app.
 #[cfg(test)]
-pub(crate) fn while_detached_for_test(volume_id: &str, f: impl FnOnce()) {
+pub(crate) fn while_detached_for_test(volume_id: &VolumeId, f: impl FnOnce()) {
     let held = DetachedManager::take(volume_id).expect("a registered volume to detach");
     f();
     let _ = held.hand_back();
@@ -74,8 +75,8 @@ pub(crate) fn while_detached_for_test(volume_id: &str, f: impl FnOnce()) {
 /// Called after enrichment on each navigation. No-op if the volume's index is
 /// not running. Fully fire-and-forget: the registry lock is acquired on a
 /// spawned task, so it never blocks the caller (navigation thread).
-pub fn trigger_verification(volume_id: &str, dir_path: &str) {
-    let volume_id = volume_id.to_string();
+pub fn trigger_verification(volume_id: &VolumeId, dir_path: &str) {
+    let volume_id = volume_id.clone();
     let dir_path = dir_path.to_string();
     crate::indexing::host::runtime::spawn(async move {
         let reg = INDEX_REGISTRY.lock_ignore_poison();
@@ -142,7 +143,7 @@ pub fn trigger_verification(volume_id: &str, dir_path: &str) {
 /// the self-deadlock from the freshness firing (now fixed via the manager's own
 /// freshness `Arc`). `start_scan`'s spawned tasks capture their own clones and
 /// never re-resolve the manager in the registry, so it's safe to run detached.
-pub fn force_scan(volume_id: &str) -> Result<RescanOutcome, String> {
+pub fn force_scan(volume_id: &VolumeId) -> Result<RescanOutcome, String> {
     // The request is recorded BEFORE the attempt, and cleared by an attempt that
     // got somewhere. Recording it after a `GroundBeingWalked` refusal reads more
     // naturally and has a hole in it: the walk can end in the window between the
@@ -173,7 +174,7 @@ pub fn force_scan(volume_id: &str) -> Result<RescanOutcome, String> {
 
 /// Try the scan, leaving it remembered when a holder is in the way. The request is recorded
 /// first and dropped by an attempt that got somewhere ([`force_scan`] says why).
-fn scan_or_remember(volume_id: &str, mgr: &mut IndexManager, trigger: &str) -> Result<RescanOutcome, String> {
+fn scan_or_remember(volume_id: &VolumeId, mgr: &mut IndexManager, trigger: &str) -> Result<RescanOutcome, String> {
     cover::remember_rescan(volume_id);
     match mgr.force_rescan(trigger) {
         Ok(()) | Err(ScanStartError::AlreadyScanning) => {
@@ -202,7 +203,7 @@ fn scan_or_remember(volume_id: &str, mgr: &mut IndexManager, trigger: &str) -> R
 /// volume whose manager was out for a moment (a "Rescan now", a completion retry) or still
 /// standing up lost it, and with it the walk a start is waiting for. Left alone, it's asked
 /// about again by whoever ends that window: the handback, and the start itself.
-pub(in crate::indexing::lifecycle) fn run_the_owed_scan(volume_id: &str) -> Result<Option<RescanOutcome>, String> {
+pub(in crate::indexing::lifecycle) fn run_the_owed_scan(volume_id: &VolumeId) -> Result<Option<RescanOutcome>, String> {
     let ran = off_the_registry(volume_id, "a remembered scan", |mgr| {
         if !cover::take_rescan(volume_id) {
             return Ok(None);
@@ -234,7 +235,7 @@ pub(in crate::indexing::lifecycle) fn run_the_owed_scan(volume_id: &str) -> Resu
 /// Drop a remembered scan on a volume that isn't indexing any more, and keep it on one
 /// that is. Asked under the registry lock, which is what a start remembers its walk under
 /// too, so neither can miss the other.
-fn forget_a_rescan_nobody_will_run(volume_id: &str) {
+fn forget_a_rescan_nobody_will_run(volume_id: &VolumeId) {
     let reg = INDEX_REGISTRY.lock_ignore_poison();
     let alive = matches!(
         reg.get(volume_id).map(|i| &i.phase),
@@ -256,7 +257,7 @@ fn forget_a_rescan_nobody_will_run(volume_id: &str) {
 /// Everything else is the same discipline: the manager comes out from under the
 /// registry lock for the blocking start, and the machine is stood up on the far
 /// side of the restore.
-pub(in crate::indexing::lifecycle) fn resume_the_phases(volume_id: &str) -> PhaseResume {
+pub(in crate::indexing::lifecycle) fn resume_the_phases(volume_id: &VolumeId) -> PhaseResume {
     match off_the_registry(
         volume_id,
         "a completion retry (resume_the_phases)",
@@ -297,7 +298,7 @@ pub(in crate::indexing::lifecycle) enum Handover<T> {
 /// [`hand_back`](Self::hand_back) is the deliberate ending; `Drop` is the same
 /// path minus the phase-machine start, for the unwind that never asked.
 struct DetachedManager<'a> {
-    volume_id: &'a str,
+    volume_id: &'a VolumeId,
     /// `Some` until the window is resolved, so `Drop` can tell an unwind from a
     /// caller that already handed the manager back.
     mgr: Option<Box<IndexManager>>,
@@ -311,7 +312,7 @@ impl<'a> DetachedManager<'a> {
     /// replaces looks non-blocking and isn't: stopping a watcher joins its FSEvents
     /// run-loop thread. Everything goes in `work`, off the lock, where nobody else
     /// can reach the manager anyway.
-    fn take(volume_id: &'a str) -> Result<Self, String> {
+    fn take(volume_id: &'a VolumeId) -> Result<Self, String> {
         let mut reg = INDEX_REGISTRY.lock_ignore_poison();
         let instance = reg.get_mut(volume_id).ok_or("Indexing not initialized")?;
         match std::mem::replace(
@@ -383,7 +384,7 @@ enum StartPhases {
 
 /// Put a detached manager back where it belongs: the registry, or the teardown
 /// that asked for this volume while it was out.
-fn hand_the_manager_back(volume_id: &str, mgr: Box<IndexManager>, start_phases: StartPhases) -> Handover<()> {
+fn hand_the_manager_back(volume_id: &VolumeId, mgr: Box<IndexManager>, start_phases: StartPhases) -> Handover<()> {
     /// What the registry says should happen to the manager we are holding.
     enum Next {
         Restored,
@@ -499,7 +500,7 @@ fn hand_the_manager_back(volume_id: &str, mgr: Box<IndexManager>, start_phases: 
 /// what makes a `work` that never returns readable from an INFO log: an "out"
 /// with no "back" names who is stuck, and for what.
 pub(in crate::indexing::lifecycle) fn off_the_registry<T>(
-    volume_id: &str,
+    volume_id: &VolumeId,
     why: &str,
     work: impl FnOnce(&mut IndexManager) -> T,
 ) -> Result<Handover<T>, String> {
@@ -526,7 +527,7 @@ pub(in crate::indexing::lifecycle) fn off_the_registry<T>(
 /// Under the lock only what doesn't block. Stopping the watcher joins its FSEvents
 /// run-loop thread and the branch watch it hands back is a stream start, both
 /// `fseventsd` round trips, so both run after the guard drops.
-pub fn stop_scan(volume_id: &str) -> Result<(), String> {
+pub fn stop_scan(volume_id: &VolumeId) -> Result<(), String> {
     let retired = {
         let mut reg = INDEX_REGISTRY.lock().map_err(|e| format!("Lock poisoned: {e}"))?;
         match reg.get_mut(volume_id).map(|i| &mut i.phase) {

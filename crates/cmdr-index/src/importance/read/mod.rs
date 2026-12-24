@@ -40,6 +40,7 @@ use std::path::PathBuf;
 use std::sync::LazyLock;
 use std::sync::Mutex;
 
+use cmdr_fs::volume::VolumeId;
 use tokio::sync::broadcast;
 
 use super::classify::{Disk, PathSpace, boot_home};
@@ -172,7 +173,7 @@ impl ImportanceIndex {
     /// until the first read (the connection is lazy), so this is cheap and never
     /// fails on a missing file — a `weight_for` on an unscored volume returns
     /// `None`.
-    pub fn open(data_dir: &std::path::Path, volume_id: &str, available: SignalSet) -> Self {
+    pub fn open(data_dir: &std::path::Path, volume_id: &VolumeId, available: SignalSet) -> Self {
         Self::open_at(importance_db_path(data_dir, volume_id), available)
     }
 
@@ -567,20 +568,20 @@ fn row_to_scored_weight(row: &rusqlite::Row<'_>) -> rusqlite::Result<ScoredWeigh
 /// volumes have importance data" without a live scheduler, index registry, or mount
 /// — the roster the `cmdr://importance` resource iterates. MTP is never
 /// background-scored, so no `importance-mtp-*.db` exists to list.
-pub fn scored_volume_ids(data_dir: &std::path::Path) -> Vec<String> {
+pub fn scored_volume_ids(data_dir: &std::path::Path) -> Vec<VolumeId> {
     use crate::volume_files::{StoreDirs, VolumeStore};
     let dirs = StoreDirs::for_data_dir(data_dir);
-    let mut ids: Vec<String> = match cmdr_fs::dir_read::read_dir(dirs.of(VolumeStore::Importance)) {
+    let mut ids: Vec<VolumeId> = match cmdr_fs::dir_read::read_dir(dirs.of(VolumeStore::Importance)) {
         Ok(entries) => entries
             .filter_map(|e| e.ok())
             .filter_map(|e| e.file_name().into_string().ok())
             // `importance-{volume_id}.db`; a `-wal` / `-shm` sidecar names nothing.
-            .filter_map(|name| VolumeStore::Importance.volume_id_of(&name).map(str::to_string))
+            .filter_map(|name| VolumeStore::Importance.volume_id_of(&name))
             .collect(),
         Err(_) => Vec::new(),
     };
     ids.sort();
-    ids.sort_by_key(|id| id != crate::ROOT_VOLUME_ID);
+    ids.sort_by_key(|id| id.as_str() != crate::ROOT_VOLUME_ID);
     ids
 }
 
@@ -645,13 +646,13 @@ const NOTICE_BUFFER: usize = 16;
 /// fine for an idempotent generation counter but silently drops a delta, and a dropped
 /// delta leaves a consumer's map wrong with nothing to notice it. `broadcast` buffers
 /// and reports the overflow.
-static RECOMPUTE_BUS: LazyLock<Mutex<HashMap<String, broadcast::Sender<WeightsChanged>>>> =
+static RECOMPUTE_BUS: LazyLock<Mutex<HashMap<VolumeId, broadcast::Sender<WeightsChanged>>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
 
-fn with_recompute_sender<T>(volume_id: &str, f: impl FnOnce(&broadcast::Sender<WeightsChanged>) -> T) -> T {
+fn with_recompute_sender<T>(volume_id: &VolumeId, f: impl FnOnce(&broadcast::Sender<WeightsChanged>) -> T) -> T {
     let mut bus = RECOMPUTE_BUS.lock_ignore_poison();
     let sender = bus
-        .entry(volume_id.to_string())
+        .entry(volume_id.clone())
         .or_insert_with(|| broadcast::channel(NOTICE_BUFFER).0);
     f(sender)
 }
@@ -659,7 +660,7 @@ fn with_recompute_sender<T>(volume_id: &str, f: impl FnOnce(&broadcast::Sender<W
 /// Announce what a volume's finished recompute changed. Called by the scheduler
 /// after a full or incremental pass commits. A send with no subscribers is a no-op,
 /// not an error — nothing caches weights for that volume yet.
-pub(super) fn notify_recompute_completed(volume_id: &str, change: WeightsChanged) {
+pub(super) fn notify_recompute_completed(volume_id: &VolumeId, change: WeightsChanged) {
     with_recompute_sender(volume_id, |sender| {
         let _ = sender.send(change);
     });
@@ -669,7 +670,7 @@ pub(super) fn notify_recompute_completed(volume_id: &str, change: WeightsChanged
 /// subscribe→apply wiring (the search importance weight subscriber) can be tested
 /// without widening the production notifier past the scheduler.
 #[cfg(any(test, feature = "testing"))]
-pub fn notify_recompute_completed_for_test(volume_id: &str, change: WeightsChanged) {
+pub fn notify_recompute_completed_for_test(volume_id: &VolumeId, change: WeightsChanged) {
     notify_recompute_completed(volume_id, change);
 }
 
@@ -678,14 +679,14 @@ pub fn notify_recompute_completed_for_test(volume_id: &str, change: WeightsChang
 /// retained value to catch up on), and a consumer that falls behind gets
 /// `RecvError::Lagged` rather than a hole. A consumer awaits `recv()` instead of
 /// polling (subscribe-don't-poll).
-pub fn subscribe(volume_id: &str) -> broadcast::Receiver<WeightsChanged> {
+pub fn subscribe(volume_id: &VolumeId) -> broadcast::Receiver<WeightsChanged> {
     with_recompute_sender(volume_id, |sender| sender.subscribe())
 }
 
 /// How many receivers a volume's recompute-completed channel holds: for a test
 /// that pins how long a subscriber keeps listening.
 #[cfg(test)]
-pub(crate) fn subscriber_count_for_test(volume_id: &str) -> usize {
+pub(crate) fn subscriber_count_for_test(volume_id: &VolumeId) -> usize {
     with_recompute_sender(volume_id, |sender| sender.receiver_count())
 }
 

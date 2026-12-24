@@ -6,12 +6,14 @@
 //! so far listed but not yet covered, so a descent mid-walk reads all of it, on
 //! every status read (`cmdr://state` blocked for over 90 s on one, #870).
 
+use cmdr_fs::testing::test_volume_id;
+
 use super::test_support::{Share, drain};
 
 #[test]
 fn a_status_read_mid_walk_answers_from_the_last_settled_count() {
     let (share, volume) = Share::instrumented(
-        "cover-status-mid-walk-test",
+        test_volume_id("cover-status-mid-walk-test"),
         |t| {
             vec![
                 t.dir("first"),

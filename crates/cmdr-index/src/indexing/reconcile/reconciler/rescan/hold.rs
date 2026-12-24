@@ -45,6 +45,7 @@ use crate::indexing::paths::app_text::native_text;
 use crate::indexing::paths::path_prefix::collect_ancestor_paths;
 use crate::indexing::read::pending_sizes;
 use cmdr_fs::ignore_poison::IgnorePoison;
+use cmdr_fs::volume::VolumeId;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -60,7 +61,7 @@ use std::time::Duration;
 
 /// Hold a rescan root's hourglass on `volume_id`'s tracker. No-op if the volume
 /// has no tracker (indexing stopped).
-pub(super) fn hold_rescan(volume_id: &str, root: &Path) {
+pub(super) fn hold_rescan(volume_id: &VolumeId, root: &Path) {
     if let Some(tracker) = pending_sizes::get_pending_sizes_for(volume_id) {
         tracker.hold(&native_text(root));
     }
@@ -69,7 +70,7 @@ pub(super) fn hold_rescan(volume_id: &str, root: &Path) {
 /// Hold `root` only if it may walk NOW. A throttled anchor is queued but resting,
 /// with no writes in flight and none imminent, so it stays quiet until the sweep
 /// tick sees its window elapse.
-pub(super) fn hold_if_eligible(volume_id: &str, root: &Path, throttle: &Mutex<RescanThrottle>, now: Instant) {
+pub(super) fn hold_if_eligible(volume_id: &VolumeId, root: &Path, throttle: &Mutex<RescanThrottle>, now: Instant) {
     if throttle.lock_ignore_poison().is_eligible(root, now) {
         hold_rescan(volume_id, root);
     }
@@ -80,7 +81,7 @@ pub(super) fn hold_if_eligible(volume_id: &str, root: &Path, throttle: &Mutex<Re
 /// descendants ancestor-collapse dropped. Releasing a dropped descendant is exact,
 /// not a guess: it's out of `pending_rescans` and its pendingness now rides the
 /// picked ancestor's hold.
-pub(super) fn adopt_picked_holds(volume_id: &str, picked: &Path, dropped: &[PathBuf]) {
+pub(super) fn adopt_picked_holds(volume_id: &VolumeId, picked: &Path, dropped: &[PathBuf]) {
     let Some(tracker) = pending_sizes::get_pending_sizes_for(volume_id) else {
         return;
     };
@@ -97,7 +98,7 @@ pub(super) fn adopt_picked_holds(volume_id: &str, picked: &Path, dropped: &[Path
 /// `active` (the in-flight walk, popped out of `pending`) is skipped: a storm can
 /// re-queue it mid-walk, and the walk's own hold must survive that.
 pub(super) fn reconcile_with_eligibility(
-    volume_id: &str,
+    volume_id: &VolumeId,
     pending: &HashSet<PathBuf>,
     active: Option<&PathBuf>,
     throttle: &RescanThrottle,
@@ -127,7 +128,7 @@ pub(super) fn reconcile_with_eligibility(
 /// pick-time hold covers the rest — a re-queue landing after this check gets its
 /// own hold when it's picked.
 pub(super) fn release_rescan_hold(
-    volume_id: &str,
+    volume_id: &VolumeId,
     root: &Path,
     pending_rescans: &Mutex<HashSet<PathBuf>>,
     throttle: &Mutex<RescanThrottle>,
@@ -151,7 +152,7 @@ pub(super) fn release_rescan_hold(
 /// the moment the walk is done, instead of holding every ancestor up to `/` for
 /// the whole back-off.
 pub(super) fn release_and_emit_completion(
-    volume_id: &str,
+    volume_id: &VolumeId,
     root: &Path,
     pending_rescans: &Mutex<HashSet<PathBuf>>,
     throttle: &Mutex<RescanThrottle>,
@@ -171,6 +172,7 @@ mod tests {
     use crate::indexing::hold::VolumeWork;
     use crate::indexing::stress_test_helpers::TestInstanceGuard;
     use crate::indexing::volume::IndexVolumeKind;
+    use cmdr_fs::testing::test_volume_id;
 
     /// Spawn a real NON-root writer over a throwaway DB and register a PRIVATE
     /// per-volume instance for `volume_id`, so the hold/release routes to a private
@@ -179,13 +181,13 @@ mod tests {
     /// flake; its panic used to poison `PENDING_SIZES_TEST_MUTEX` and cascade). The
     /// completion emit rides this writer's channel, and `None` app handle makes the
     /// emit an observable-only no-op captured by the writer's test probe.
-    fn spawn_probe_writer_for(volume_id: &str) -> (IndexWriter, tempfile::TempDir, TestInstanceGuard) {
+    fn spawn_probe_writer_for(volume_id: &VolumeId) -> (IndexWriter, tempfile::TempDir, TestInstanceGuard) {
         let dir = tempfile::tempdir().expect("temp dir");
         let db_path = dir.path().join("rescan-emit.db");
         let _store = IndexStore::open(&db_path).expect("open store");
-        let writer = IndexWriter::spawn_for(&db_path, crate::NoopEventSink::shared(), false, volume_id.to_string())
+        let writer = IndexWriter::spawn_for(&db_path, crate::NoopEventSink::shared(), false, volume_id.clone())
             .expect("spawn writer");
-        let instance = TestInstanceGuard::register(volume_id, &db_path, IndexVolumeKind::Smb);
+        let instance = TestInstanceGuard::register(volume_id.clone(), &db_path, IndexVolumeKind::Smb);
         (writer, dir, instance)
     }
 
@@ -194,15 +196,15 @@ mod tests {
     /// (which reads `is_pending`) lands after the release and after the writes.
     #[test]
     fn completion_releases_then_emits_root_and_ancestors() {
-        let volume_id = "smb://rescan-test-release-emit";
-        let (writer, _dir, instance) = spawn_probe_writer_for(volume_id);
+        let volume_id = test_volume_id("smb://rescan-test-release-emit");
+        let (writer, _dir, instance) = spawn_probe_writer_for(&volume_id);
         instance.tracker.hold("/aaa/bbb/ccc");
         assert!(instance.tracker.is_pending("/aaa/bbb/ccc"), "held before completion");
 
         let pending: Mutex<HashSet<PathBuf>> = Mutex::new(HashSet::new());
         let throttle = Mutex::new(RescanThrottle::new());
         release_and_emit_completion(
-            volume_id,
+            &volume_id,
             Path::new("/aaa/bbb/ccc"),
             &pending,
             &throttle,
@@ -241,12 +243,12 @@ mod tests {
     /// updating" hourglass for the whole window, which is what a user sees.
     #[test]
     fn a_throttled_anchor_does_not_hold_its_ancestors_hourglass() {
-        let volume_id = "smb://rescan-test-throttled-quiet";
-        let (writer, _dir, instance) = spawn_probe_writer_for(volume_id);
+        let volume_id = test_volume_id("smb://rescan-test-throttled-quiet");
+        let (writer, _dir, instance) = spawn_probe_writer_for(&volume_id);
         let mut reconciler = EventReconciler::new_for(
-            volume_id.to_string(),
+            test_volume_id(volume_id.as_str()),
             IndexPathSpace::root(),
-            VolumeWork::for_test("rescan-hold-test"),
+            VolumeWork::for_test(&test_volume_id("rescan-hold-test")),
         );
         // Keep the anchor queued (no spawn), so we observe the pending state itself.
         reconciler.set_rescan_active_for_test(true);
@@ -278,12 +280,12 @@ mod tests {
     /// hourglass, which is the half a user sees.
     #[test]
     fn a_settling_anchor_does_not_hold_its_ancestors_hourglass() {
-        let volume_id = "smb://rescan-test-settling-quiet";
-        let (writer, _dir, instance) = spawn_probe_writer_for(volume_id);
+        let volume_id = test_volume_id("smb://rescan-test-settling-quiet");
+        let (writer, _dir, instance) = spawn_probe_writer_for(&volume_id);
         let mut reconciler = EventReconciler::new_for(
-            volume_id.to_string(),
+            test_volume_id(volume_id.as_str()),
             IndexPathSpace::root(),
-            VolumeWork::for_test("rescan-hold-test"),
+            VolumeWork::for_test(&test_volume_id("rescan-hold-test")),
         );
         // Keep the anchor queued (no spawn), so we observe the pending state itself.
         reconciler.set_rescan_active_for_test(true);
@@ -315,12 +317,12 @@ mod tests {
     /// queued. (A zero delay is the same question as an old birthtime.)
     #[test]
     fn an_established_anchor_holds_from_the_moment_it_is_queued() {
-        let volume_id = "smb://rescan-test-established-holds";
-        let (writer, _dir, instance) = spawn_probe_writer_for(volume_id);
+        let volume_id = test_volume_id("smb://rescan-test-established-holds");
+        let (writer, _dir, instance) = spawn_probe_writer_for(&volume_id);
         let mut reconciler = EventReconciler::new_for(
-            volume_id.to_string(),
+            test_volume_id(volume_id.as_str()),
             IndexPathSpace::root(),
-            VolumeWork::for_test("rescan-hold-test"),
+            VolumeWork::for_test(&test_volume_id("rescan-hold-test")),
         );
         reconciler.set_rescan_active_for_test(true);
         reconciler.set_settle_delay_for_test(Duration::ZERO);
@@ -346,12 +348,12 @@ mod tests {
     /// walks exactly as it does today.
     #[test]
     fn an_anchor_with_no_readable_birthtime_is_not_delayed() {
-        let volume_id = "smb://rescan-test-no-birthtime";
-        let (writer, _dir, instance) = spawn_probe_writer_for(volume_id);
+        let volume_id = test_volume_id("smb://rescan-test-no-birthtime");
+        let (writer, _dir, instance) = spawn_probe_writer_for(&volume_id);
         let mut reconciler = EventReconciler::new_for(
-            volume_id.to_string(),
+            test_volume_id(volume_id.as_str()),
             IndexPathSpace::root(),
-            VolumeWork::for_test("rescan-hold-test"),
+            VolumeWork::for_test(&test_volume_id("rescan-hold-test")),
         );
         reconciler.set_rescan_active_for_test(true);
         let staging = tempfile::tempdir().expect("temp dir");
@@ -372,8 +374,8 @@ mod tests {
     /// the re-kick walks it).
     #[test]
     fn the_sweep_rearms_the_hold_when_the_subtree_settles() {
-        let volume_id = "smb://rescan-test-sweep-settle";
-        let (_writer, _dir, instance) = spawn_probe_writer_for(volume_id);
+        let volume_id = test_volume_id("smb://rescan-test-sweep-settle");
+        let (_writer, _dir, instance) = spawn_probe_writer_for(&volume_id);
         let root = PathBuf::from("/aaa/Caches/update.a1b2c3");
         instance.tracker.hold("/aaa/Caches/update.a1b2c3");
         let now = Instant::now();
@@ -381,13 +383,13 @@ mod tests {
         throttle.note_settle_deadline(&root, now + Duration::from_secs(30));
         let pending: HashSet<PathBuf> = [root].into_iter().collect();
 
-        reconcile_with_eligibility(volume_id, &pending, None, &throttle, now);
+        reconcile_with_eligibility(&volume_id, &pending, None, &throttle, now);
         assert!(
             !instance.tracker.is_pending("/aaa"),
             "a settling anchor stops holding its ancestors"
         );
 
-        reconcile_with_eligibility(volume_id, &pending, None, &throttle, now + Duration::from_secs(30));
+        reconcile_with_eligibility(&volume_id, &pending, None, &throttle, now + Duration::from_secs(30));
         assert!(
             instance.tracker.is_pending("/aaa/Caches/update.a1b2c3"),
             "once it has settled the walk is imminent, so it holds again"
@@ -398,12 +400,12 @@ mod tests {
     /// behind the single-flight active walk still holds. Its walk is imminent.
     #[test]
     fn an_eligible_queued_anchor_still_holds() {
-        let volume_id = "smb://rescan-test-eligible-holds";
-        let (writer, _dir, instance) = spawn_probe_writer_for(volume_id);
+        let volume_id = test_volume_id("smb://rescan-test-eligible-holds");
+        let (writer, _dir, instance) = spawn_probe_writer_for(&volume_id);
         let mut reconciler = EventReconciler::new_for(
-            volume_id.to_string(),
+            test_volume_id(volume_id.as_str()),
             IndexPathSpace::root(),
-            VolumeWork::for_test("rescan-hold-test"),
+            VolumeWork::for_test(&test_volume_id("rescan-hold-test")),
         );
         reconciler.set_rescan_active_for_test(true);
         let anchor = PathBuf::from("/aaa/bbb/ccc/ddd/target");
@@ -425,12 +427,12 @@ mod tests {
     /// eligible goes quiet once it has walked and is resting.
     #[test]
     fn the_sweep_tick_drops_the_hold_of_a_now_throttled_anchor() {
-        let volume_id = "smb://rescan-test-sweep-drops";
-        let (writer, _dir, instance) = spawn_probe_writer_for(volume_id);
+        let volume_id = test_volume_id("smb://rescan-test-sweep-drops");
+        let (writer, _dir, instance) = spawn_probe_writer_for(&volume_id);
         let mut reconciler = EventReconciler::new_for(
-            volume_id.to_string(),
+            test_volume_id(volume_id.as_str()),
             IndexPathSpace::root(),
-            VolumeWork::for_test("rescan-hold-test"),
+            VolumeWork::for_test(&test_volume_id("rescan-hold-test")),
         );
         reconciler.set_rescan_active_for_test(true);
         let anchor = PathBuf::from("/aaa/bbb/ccc/ddd/churny");
@@ -462,18 +464,18 @@ mod tests {
     /// previous walk and a storm has re-queued it.
     #[test]
     fn the_sweep_tick_never_strips_the_active_walks_hold() {
-        let volume_id = "smb://rescan-test-sweep-active";
-        let (writer, _dir, instance) = spawn_probe_writer_for(volume_id);
+        let volume_id = test_volume_id("smb://rescan-test-sweep-active");
+        let (writer, _dir, instance) = spawn_probe_writer_for(&volume_id);
         let mut reconciler = EventReconciler::new_for(
-            volume_id.to_string(),
+            test_volume_id(volume_id.as_str()),
             IndexPathSpace::root(),
-            VolumeWork::for_test("rescan-hold-test"),
+            VolumeWork::for_test(&test_volume_id("rescan-hold-test")),
         );
         reconciler.set_rescan_active_for_test(true);
         let anchor = PathBuf::from("/aaa/bbb/ccc/ddd/walking");
         // The walk is in flight and holding; its record is from the PREVIOUS walk.
         reconciler.set_active_rescan_path_for_test(Some(anchor.clone()));
-        hold_rescan(volume_id, &anchor);
+        hold_rescan(&volume_id, &anchor);
         reconciler.record_rescan_completion_for_test(&anchor, Duration::from_secs(10));
         // A storm re-queues the path that is walking.
         reconciler.insert_pending_rescan_for_test(anchor.clone());
@@ -493,8 +495,8 @@ mod tests {
     /// flicker it off and straight back on. The exit still emits the refresh.
     #[test]
     fn exit_keeps_the_hold_when_the_requeued_root_may_walk_now() {
-        let volume_id = "smb://rescan-test-skip-release";
-        let (writer, _dir, instance) = spawn_probe_writer_for(volume_id);
+        let volume_id = test_volume_id("smb://rescan-test-skip-release");
+        let (writer, _dir, instance) = spawn_probe_writer_for(&volume_id);
         instance.tracker.hold("/aaa/bbb/ccc");
 
         let mut set = HashSet::new();
@@ -502,7 +504,7 @@ mod tests {
         let pending = Mutex::new(set);
         let throttle = Mutex::new(RescanThrottle::new());
         release_and_emit_completion(
-            volume_id,
+            &volume_id,
             Path::new("/aaa/bbb/ccc"),
             &pending,
             &throttle,
@@ -528,8 +530,8 @@ mod tests {
     /// ancestor up to `/`, which is where a user actually sees it.
     #[test]
     fn completion_releases_a_requeued_but_throttled_root() {
-        let volume_id = "smb://rescan-test-requeued-throttled";
-        let (writer, _dir, instance) = spawn_probe_writer_for(volume_id);
+        let volume_id = test_volume_id("smb://rescan-test-requeued-throttled");
+        let (writer, _dir, instance) = spawn_probe_writer_for(&volume_id);
         let root = "/aaa/Library/Caches/WebKit/Resource";
         instance.tracker.hold(root);
 
@@ -544,7 +546,7 @@ mod tests {
         let throttle = Mutex::new(recorded);
 
         release_and_emit_completion(
-            volume_id,
+            &volume_id,
             cmdr_fs::native_text::os_path(root),
             &pending,
             &throttle,
@@ -568,13 +570,13 @@ mod tests {
     /// its walk hand their holds over to it.
     #[test]
     fn picking_holds_the_anchor_and_frees_the_collapsed_descendants() {
-        let volume_id = "smb://rescan-test-adopt-picked";
-        let (_writer, _dir, instance) = spawn_probe_writer_for(volume_id);
+        let volume_id = test_volume_id("smb://rescan-test-adopt-picked");
+        let (_writer, _dir, instance) = spawn_probe_writer_for(&volume_id);
         instance.tracker.hold("/aaa/bbb/ccc");
         instance.tracker.hold("/aaa/bbb/ccc/ddd");
 
         adopt_picked_holds(
-            volume_id,
+            &volume_id,
             Path::new("/aaa/bbb"),
             &[PathBuf::from("/aaa/bbb/ccc"), PathBuf::from("/aaa/bbb/ccc/ddd")],
         );
@@ -590,8 +592,8 @@ mod tests {
     /// holds nothing; the same anchor holds again once that window has elapsed.
     #[test]
     fn the_sweep_rearms_the_hold_when_the_window_elapses() {
-        let volume_id = "smb://rescan-test-sweep-rearm";
-        let (_writer, _dir, instance) = spawn_probe_writer_for(volume_id);
+        let volume_id = test_volume_id("smb://rescan-test-sweep-rearm");
+        let (_writer, _dir, instance) = spawn_probe_writer_for(&volume_id);
         let root = PathBuf::from("/aaa/churny");
         instance.tracker.hold("/aaa/churny");
         let now = Instant::now();
@@ -599,13 +601,13 @@ mod tests {
         throttle.record_completion(&root, now, Duration::from_secs(10)); // a five-minute window
         let pending: HashSet<PathBuf> = [root].into_iter().collect();
 
-        reconcile_with_eligibility(volume_id, &pending, None, &throttle, now);
+        reconcile_with_eligibility(&volume_id, &pending, None, &throttle, now);
         assert!(
             !instance.tracker.is_pending("/aaa"),
             "a resting anchor stops holding its ancestors"
         );
 
-        reconcile_with_eligibility(volume_id, &pending, None, &throttle, now + Duration::from_secs(300));
+        reconcile_with_eligibility(&volume_id, &pending, None, &throttle, now + Duration::from_secs(300));
         assert!(
             instance.tracker.is_pending("/aaa/churny"),
             "once its window elapses the walk is imminent again, so it holds again"
@@ -617,8 +619,8 @@ mod tests {
     /// outcome must not touch another's.
     #[test]
     fn the_sweep_leaves_unrelated_anchors_alone() {
-        let volume_id = "smb://rescan-test-sweep-unrelated";
-        let (_writer, _dir, instance) = spawn_probe_writer_for(volume_id);
+        let volume_id = test_volume_id("smb://rescan-test-sweep-unrelated");
+        let (_writer, _dir, instance) = spawn_probe_writer_for(&volume_id);
         let resting = PathBuf::from("/aaa/resting");
         let fresh = PathBuf::from("/zzz/fresh");
         instance.tracker.hold("/aaa/resting");
@@ -628,7 +630,7 @@ mod tests {
         throttle.record_completion(&resting, now, Duration::from_secs(10));
         let pending: HashSet<PathBuf> = [resting, fresh].into_iter().collect();
 
-        reconcile_with_eligibility(volume_id, &pending, None, &throttle, now);
+        reconcile_with_eligibility(&volume_id, &pending, None, &throttle, now);
 
         assert!(!instance.tracker.is_pending("/aaa/resting"), "the resting one released");
         assert!(

@@ -15,6 +15,9 @@
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+use cmdr_fs::testing::test_volume_id;
+use cmdr_fs::volume::{VolumeId, root_volume_id};
+
 use super::test_support::*;
 use super::wiring::stop_hook_for;
 use super::*;
@@ -33,7 +36,7 @@ fn already_stopped() -> CancellationToken {
 /// Every weight row in the store, as `(path, score, signals, generation)`, in path
 /// order: the whole of what a consumer can read, so two snapshots being equal means
 /// the pass in between changed nothing.
-fn stored_rows(dir: &std::path::Path, volume_id: &str) -> Vec<(String, f64, String, i64)> {
+fn stored_rows(dir: &std::path::Path, volume_id: &VolumeId) -> Vec<(String, f64, String, i64)> {
     let store = ImportanceStore::open(&importance_db_path(dir, volume_id)).expect("open store");
     let mut statement = store
         .read_conn()
@@ -48,7 +51,7 @@ fn stored_rows(dir: &std::path::Path, volume_id: &str) -> Vec<(String, f64, Stri
 
 /// The two stamps a FINISHED full pass leaves: the generation, and whether the
 /// scoring policy is this build's.
-fn stamps(dir: &std::path::Path, volume_id: &str) -> (u64, bool) {
+fn stamps(dir: &std::path::Path, volume_id: &VolumeId) -> (u64, bool) {
     let store = ImportanceStore::open(&importance_db_path(dir, volume_id)).expect("open store");
     let policy = read_meta_value(store.read_conn(), SCORING_POLICY_KEY).expect("meta");
     (
@@ -210,7 +213,7 @@ fn scoring_stops_at_its_next_look_and_returns_no_rows() {
 fn a_stopped_full_pass_leaves_the_last_finished_pass_in_place() {
     let dir = tempfile::tempdir().expect("temp");
     let home = "/Users/test";
-    let writer = ImportanceWriter::spawn(&importance_db_path(dir.path(), ROOT_VOLUME_ID), None).expect("writer");
+    let writer = ImportanceWriter::spawn(&importance_db_path(dir.path(), &root_volume_id()), None).expect("writer");
 
     // A finished pass over one set of folders.
     let before_paths = user_folders(home, "Documents", 40);
@@ -223,9 +226,9 @@ fn a_stopped_full_pass_leaves_the_last_finished_pass_in_place() {
     )
     .expect("the first pass finishes");
     assert_eq!((finished.count, finished.generation), (40, 1));
-    let rows_before = stored_rows(dir.path(), ROOT_VOLUME_ID);
+    let rows_before = stored_rows(dir.path(), &root_volume_id());
     assert_eq!(rows_before.len(), 40);
-    assert_eq!(stamps(dir.path(), ROOT_VOLUME_ID), (1, true));
+    assert_eq!(stamps(dir.path(), &root_volume_id()), (1, true));
 
     // The volume changed completely, and the pass over it is stopped.
     let after_paths = user_folders(home, "Pictures", 25);
@@ -238,12 +241,12 @@ fn a_stopped_full_pass_leaves_the_last_finished_pass_in_place() {
     );
     assert_eq!(stopped.err(), Some(PassError::Cancelled));
     assert_eq!(
-        stored_rows(dir.path(), ROOT_VOLUME_ID),
+        stored_rows(dir.path(), &root_volume_id()),
         rows_before,
         "a stopped pass wrote nothing: every row of the last finished pass is still there, unchanged"
     );
     assert_eq!(
-        stamps(dir.path(), ROOT_VOLUME_ID),
+        stamps(dir.path(), &root_volume_id()),
         (1, true),
         "and it stamped nothing: the generation and the policy are the finished pass's"
     );
@@ -261,7 +264,7 @@ fn a_stopped_full_pass_leaves_the_last_finished_pass_in_place() {
         (25, 2),
         "the next pass takes the very next generation: the stopped one consumed none"
     );
-    let rows_after = stored_rows(dir.path(), ROOT_VOLUME_ID);
+    let rows_after = stored_rows(dir.path(), &root_volume_id());
     assert_eq!(rows_after.len(), 25, "and it replaced the table whole");
     assert!(rows_after.iter().all(|row| row.0.contains("/Pictures/") && row.3 == 2));
 
@@ -277,7 +280,7 @@ fn a_stopped_full_pass_leaves_the_last_finished_pass_in_place() {
 fn a_stopped_first_pass_is_still_owed() {
     let dir = tempfile::tempdir().expect("temp");
     let home = "/Users/test";
-    let writer = ImportanceWriter::spawn(&importance_db_path(dir.path(), ROOT_VOLUME_ID), None).expect("writer");
+    let writer = ImportanceWriter::spawn(&importance_db_path(dir.path(), &root_volume_id()), None).expect("writer");
     let paths = user_folders(home, "Documents", 10);
     let path_refs: Vec<&str> = paths.iter().map(String::as_str).collect();
 
@@ -288,9 +291,9 @@ fn a_stopped_first_pass_is_still_owed() {
         &already_stopped(),
     );
     assert_eq!(stopped.err(), Some(PassError::Cancelled));
-    assert!(stored_rows(dir.path(), ROOT_VOLUME_ID).is_empty());
+    assert!(stored_rows(dir.path(), &root_volume_id()).is_empty());
     assert!(
-        needs_full_pass(dir.path(), ROOT_VOLUME_ID, None).expect("probe"),
+        needs_full_pass(dir.path(), &root_volume_id(), None).expect("probe"),
         "a stopped first pass leaves the store reading as never scored, so the next wiring redoes it"
     );
 
@@ -302,7 +305,7 @@ fn a_stopped_first_pass_is_still_owed() {
     )
     .expect("the redone pass finishes");
     assert!(
-        !needs_full_pass(dir.path(), ROOT_VOLUME_ID, None).expect("probe"),
+        !needs_full_pass(dir.path(), &root_volume_id(), None).expect("probe"),
         "a finished pass is what settles it"
     );
 
@@ -316,33 +319,34 @@ fn a_stopped_first_pass_is_still_owed() {
 #[test]
 fn a_stopped_pass_announces_nothing_and_the_next_one_does() {
     const VOLUME: &str = "stop-tests-full-pass";
+    let volume_id = test_volume_id(VOLUME);
     let dir = tempfile::tempdir().expect("temp");
-    install_index_for(dir.path(), VOLUME);
+    install_index_for(dir.path(), &volume_id);
     let scheduler = ImportanceScheduler::new(dir.path().to_path_buf());
-    let mut notices = crate::importance::read::subscribe(VOLUME);
+    let mut notices = crate::importance::read::subscribe(&volume_id);
 
     // The volume is wired, then stops (its root token fires, and the child with it).
     let volume_root = CancellationToken::new();
-    scheduler.adopt_stop(VOLUME, volume_root.child_token());
+    scheduler.adopt_stop(&volume_id, volume_root.child_token());
     volume_root.cancel();
 
     let stopped = scheduler.run_pass_under_current_stop(
-        VOLUME,
+        &volume_id,
         Scoring::new(SignalSet::listing_only(), Disk::Boot),
         1_000_000_000,
     );
     assert_eq!(stopped, Err(PassError::Cancelled));
     assert!(notices.try_recv().is_err(), "a stopped pass announces nothing");
     assert!(
-        needs_full_pass(dir.path(), VOLUME, None).expect("probe"),
+        needs_full_pass(dir.path(), &volume_id, None).expect("probe"),
         "and the store still reads as unscored"
     );
 
     // The volume starts again: it is wired again, with a child of its NEW root.
-    scheduler.adopt_stop(VOLUME, CancellationToken::new().child_token());
+    scheduler.adopt_stop(&volume_id, CancellationToken::new().child_token());
     let scored = scheduler
         .run_pass_under_current_stop(
-            VOLUME,
+            &volume_id,
             Scoring::new(SignalSet::listing_only(), Disk::Boot),
             1_000_000_000,
         )
@@ -352,9 +356,9 @@ fn a_stopped_pass_announces_nothing_and_the_next_one_does() {
         matches!(notices.try_recv(), Ok(WeightsChanged::ReloadAll { generation: 1 })),
         "the finished pass announces the generation it stamped"
     );
-    assert_eq!(stamps(dir.path(), VOLUME), (1, true));
+    assert_eq!(stamps(dir.path(), &volume_id), (1, true));
 
-    crate::indexing::read::enrichment::uninstall_read_pool(VOLUME);
+    crate::indexing::read::enrichment::uninstall_read_pool(&volume_id);
 }
 
 /// A stopped incremental rescore writes nothing, announces nothing, and KEEPS its
@@ -363,17 +367,18 @@ fn a_stopped_pass_announces_nothing_and_the_next_one_does() {
 #[test]
 fn a_stopped_rescore_keeps_its_batch_for_the_next_one() {
     const VOLUME: &str = "stop-tests-rescore";
+    let volume_id = test_volume_id(VOLUME);
     let dir = tempfile::tempdir().expect("temp");
-    install_index_for(dir.path(), VOLUME);
+    install_index_for(dir.path(), &volume_id);
     let scheduler = ImportanceScheduler::new(dir.path().to_path_buf());
     let home = boot_home();
     // Unfloored wherever `$HOME` points, so the batch gate lets it through.
     let batch = vec![format!("{home}/importance-stop-tests/changed")];
-    let mut notices = crate::importance::read::subscribe(VOLUME);
+    let mut notices = crate::importance::read::subscribe(&volume_id);
 
-    scheduler.adopt_stop(VOLUME, already_stopped());
+    scheduler.adopt_stop(&volume_id, already_stopped());
     let stopped = scheduler.run_incremental_under_current_stop(
-        VOLUME,
+        &volume_id,
         Scoring::new(SignalSet::listing_only(), Disk::Boot),
         batch.clone(),
         1_000_000_000,
@@ -382,12 +387,12 @@ fn a_stopped_rescore_keeps_its_batch_for_the_next_one() {
     assert_eq!(stopped, Err(PassError::Cancelled));
     assert!(notices.try_recv().is_err(), "a stopped rescore announces nothing");
     assert_eq!(
-        scheduler.take_incremental_paths(VOLUME),
+        scheduler.take_incremental_paths(&volume_id),
         batch,
         "the batch is still pending, so the next rescore folds it in"
     );
 
-    crate::indexing::read::enrichment::uninstall_read_pool(VOLUME);
+    crate::indexing::read::enrichment::uninstall_read_pool(&volume_id);
 }
 
 // ── Whose signal a pass hears ─────────────────────────────────────────────
@@ -399,19 +404,22 @@ fn a_stopped_rescore_keeps_its_batch_for_the_next_one() {
 fn the_stop_hook_stops_every_wired_volume_until_it_is_wired_again() {
     let dir = tempfile::tempdir().expect("temp");
     let scheduler = Arc::new(ImportanceScheduler::new(dir.path().to_path_buf()));
-    scheduler.adopt_stop("hook-a", CancellationToken::new());
-    scheduler.adopt_stop("hook-b", CancellationToken::new());
-    assert!(!scheduler.stop_for("hook-a").is_cancelled());
+    scheduler.adopt_stop(&test_volume_id("hook-a"), CancellationToken::new());
+    scheduler.adopt_stop(&test_volume_id("hook-b"), CancellationToken::new());
+    assert!(!scheduler.stop_for(&test_volume_id("hook-a")).is_cancelled());
 
     let hook = stop_hook_for(&scheduler);
     hook();
-    assert!(scheduler.stop_for("hook-a").is_cancelled());
-    assert!(scheduler.stop_for("hook-b").is_cancelled());
+    assert!(scheduler.stop_for(&test_volume_id("hook-a")).is_cancelled());
+    assert!(scheduler.stop_for(&test_volume_id("hook-b")).is_cancelled());
 
     // A token is one-shot: the volume comes back by being wired again.
-    scheduler.adopt_stop("hook-a", CancellationToken::new());
-    assert!(!scheduler.stop_for("hook-a").is_cancelled());
-    assert!(scheduler.stop_for("hook-b").is_cancelled(), "and only that volume");
+    scheduler.adopt_stop(&test_volume_id("hook-a"), CancellationToken::new());
+    assert!(!scheduler.stop_for(&test_volume_id("hook-a")).is_cancelled());
+    assert!(
+        scheduler.stop_for(&test_volume_id("hook-b")).is_cancelled(),
+        "and only that volume"
+    );
 
     // The hook outlives the scheduler in the process-wide registry, harmlessly.
     drop(scheduler);
@@ -424,10 +432,10 @@ fn the_stop_hook_stops_every_wired_volume_until_it_is_wired_again() {
 fn a_volume_nothing_wired_reads_as_stopped() {
     let dir = tempfile::tempdir().expect("temp");
     let scheduler = ImportanceScheduler::new(dir.path().to_path_buf());
-    assert!(scheduler.stop_for("never-wired").is_cancelled());
+    assert!(scheduler.stop_for(&test_volume_id("never-wired")).is_cancelled());
     assert_eq!(
         scheduler.run_pass_under_current_stop(
-            "never-wired",
+            &test_volume_id("never-wired"),
             Scoring::new(SignalSet::listing_only(), Disk::Boot),
             1_000_000_000
         ),
@@ -437,7 +445,7 @@ fn a_volume_nothing_wired_reads_as_stopped() {
 
 /// Stamp the volume's index as having completed a scan at `at`, the way the scan
 /// completion does.
-fn complete_a_scan(data_dir: &std::path::Path, volume_id: &str, at: &str) {
+fn complete_a_scan(data_dir: &std::path::Path, volume_id: &VolumeId, at: &str) {
     let conn = IndexStore::open_write_connection(&data_dir.join(format!("index-{volume_id}.db"))).expect("index conn");
     IndexStore::update_meta(&conn, "scan_completed_at", at).expect("stamp the scan");
 }
@@ -450,40 +458,41 @@ fn complete_a_scan(data_dir: &std::path::Path, volume_id: &str, at: &str) {
 #[test]
 fn a_scan_whose_pass_was_stopped_is_still_owed_after_a_relaunch() {
     const VOLUME: &str = "stop-tests-scan-stamp";
+    let volume_id = test_volume_id(VOLUME);
     let dir = tempfile::tempdir().expect("temp");
-    install_index_for(dir.path(), VOLUME);
+    install_index_for(dir.path(), &volume_id);
 
     // One life: a scan completes and its pass finishes.
-    complete_a_scan(dir.path(), VOLUME, "1000");
+    complete_a_scan(dir.path(), &volume_id, "1000");
     let scheduler = ImportanceScheduler::new(dir.path().to_path_buf());
-    scheduler.adopt_stop(VOLUME, CancellationToken::new());
+    scheduler.adopt_stop(&volume_id, CancellationToken::new());
     scheduler
         .run_pass_under_current_stop(
-            VOLUME,
+            &volume_id,
             Scoring::new(SignalSet::listing_only(), Disk::Boot),
             1_000_000_000,
         )
         .expect("the first pass finishes");
     assert!(
-        !wiring::should_enqueue_full_pass(IndexVolumeKind::Local, dir.path(), VOLUME).expect("probe"),
+        !wiring::should_enqueue_full_pass(IndexVolumeKind::Local, dir.path(), &volume_id).expect("probe"),
         "scores that match the index's scan owe nothing"
     );
 
     // A newer scan completes, and the pass it drives is stopped before it lands.
-    complete_a_scan(dir.path(), VOLUME, "2000");
+    complete_a_scan(dir.path(), &volume_id, "2000");
     let volume_root = CancellationToken::new();
-    scheduler.adopt_stop(VOLUME, volume_root.child_token());
+    scheduler.adopt_stop(&volume_id, volume_root.child_token());
     volume_root.cancel();
     assert_eq!(
         scheduler.run_pass_under_current_stop(
-            VOLUME,
+            &volume_id,
             Scoring::new(SignalSet::listing_only(), Disk::Boot),
             1_000_000_000
         ),
         Err(PassError::Cancelled)
     );
     assert_eq!(
-        stamps(dir.path(), VOLUME),
+        stamps(dir.path(), &volume_id),
         (1, true),
         "the store still holds the first pass"
     );
@@ -494,16 +503,16 @@ fn a_scan_whose_pass_was_stopped_is_still_owed_after_a_relaunch() {
     let life = CancellationToken::new();
     wiring::wire_volume(
         Arc::clone(&relaunched),
-        VOLUME.to_string(),
+        test_volume_id(VOLUME),
         IndexVolumeKind::Local,
         life.child_token(),
     );
     cmdr_fs::testing::wait_until(
         std::time::Duration::from_secs(15),
         "the relaunch to owe the volume a full pass over its newer scan",
-        || stamps(dir.path(), VOLUME).0 == 2,
+        || stamps(dir.path(), &volume_id).0 == 2,
     );
 
     life.cancel();
-    crate::indexing::read::enrichment::uninstall_read_pool(VOLUME);
+    crate::indexing::read::enrichment::uninstall_read_pool(&volume_id);
 }

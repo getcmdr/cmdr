@@ -81,6 +81,7 @@ mod tests {
     use super::*;
     use crate::indexing::paths::app_text::native_text;
     use crate::indexing::reconcile::reconciler::tests::{ensure_path_in_db, non_excluded_tempdir, setup_test_writer};
+    use cmdr_fs::testing::test_volume_id;
 
     /// The case that pays for this module: a directory created a moment ago waits
     /// out (nearly) the whole delay before anything walks it.
@@ -158,7 +159,7 @@ mod tests {
         // ...and the updater deletes it while the anchor is still settling.
         cmdr_fs::dir_read::remove_dir_all(&anchor).expect("the updater cleans up");
 
-        let work = crate::indexing::hold::VolumeWork::for_test("settle-test");
+        let work = crate::indexing::hold::VolumeWork::for_test(&test_volume_id("settle-test"));
         let summary = reconcile_subtree(&anchor, &IndexPathSpace::root(), &conn, &writer, &work, None).expect("walks");
 
         assert_eq!(

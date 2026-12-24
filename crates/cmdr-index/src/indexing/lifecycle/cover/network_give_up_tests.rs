@@ -15,6 +15,7 @@
 use super::test_support::{Gone, RefusesToList, Share, StopsAnswering, Tree, app_path, drain};
 use super::{CoverOutcome, CoverWalk, CoveredEntry};
 use crate::indexing::paths::app_text::native_text;
+use cmdr_fs::testing::test_volume_id;
 use tokio_util::sync::CancellationToken;
 
 /// The tree every give-up test walks: one directory that won't list, a sibling
@@ -78,7 +79,11 @@ const GIVE_UP_LANDS_WITHIN: std::time::Duration = std::time::Duration::from_secs
 /// twin measured 1,497 such directories at 101 s of a 147 s walk.
 #[test]
 fn a_directory_that_will_not_list_on_an_answering_share_is_given_up_on() {
-    let (share, backend) = Share::refusing_for_now("cover-share-one-refusal-test", one_closed_door, &["scope/closed"]);
+    let (share, backend) = Share::refusing_for_now(
+        test_volume_id("cover-share-one-refusal-test"),
+        one_closed_door,
+        &["scope/closed"],
+    );
     let scope = share.path("scope");
     let closed = share.path("scope/closed");
 
@@ -117,7 +122,11 @@ fn a_directory_that_will_not_list_on_an_answering_share_is_given_up_on() {
 /// for the retry backoff.
 #[test]
 fn ground_the_walk_gave_up_on_heals_on_a_successful_listing() {
-    let (share, backend) = Share::refusing_for_now("cover-share-heal-test", one_closed_door, &["scope/closed"]);
+    let (share, backend) = Share::refusing_for_now(
+        test_volume_id("cover-share-heal-test"),
+        one_closed_door,
+        &["scope/closed"],
+    );
     let scope = share.path("scope");
     let closed = share.path("scope/closed");
 
@@ -157,7 +166,7 @@ fn ground_the_walk_gave_up_on_heals_on_a_successful_listing() {
 #[test]
 fn a_frontier_root_that_will_not_list_covers_nothing() {
     let share = Share::refusing(
-        "cover-share-root-refusal-test",
+        test_volume_id("cover-share-root-refusal-test"),
         |t| vec![t.dir("scope"), t.file("scope/a.txt", 1)],
         &["scope"],
     );
@@ -196,7 +205,7 @@ fn a_frontier_root_that_will_not_list_covers_nothing() {
 /// a log line: the search said "no matches" over a folder nothing read.
 #[test]
 fn a_frontier_root_the_share_does_not_have_is_named_as_failed() {
-    let share = Share::new("cover-share-missing-root-test", |t| {
+    let share = Share::new(test_volume_id("cover-share-missing-root-test"), |t| {
         vec![t.dir("Testföretag AB"), t.file("Testföretag AB/a.pdf", 1)]
     });
     let spelled_otherwise = share.path("Testfo\u{308}retag AB");
@@ -225,7 +234,7 @@ fn a_run_of_failures_stops_the_walk_rather_than_churning() {
     let refusals: Vec<String> = (0..40).map(|i| format!("scope/d{i}")).collect();
     let refused: Vec<&str> = refusals.iter().map(String::as_str).collect();
     let share = Share::refusing(
-        "cover-share-backstop-test",
+        test_volume_id("cover-share-backstop-test"),
         |t| {
             let mut entries = vec![t.dir("scope")];
             for i in 0..40 {
@@ -267,7 +276,7 @@ fn a_run_of_failures_stops_the_walk_rather_than_churning() {
 #[test]
 fn a_share_that_goes_away_mid_walk_gives_up_on_nothing() {
     let share = Share::going_away_after(
-        "cover-share-goes-away-test",
+        test_volume_id("cover-share-goes-away-test"),
         |t| {
             let mut entries = vec![t.dir("scope")];
             for i in 0..40 {
@@ -314,7 +323,7 @@ fn a_share_that_goes_away_mid_walk_gives_up_on_nothing() {
 #[test]
 fn a_share_that_goes_away_with_little_left_to_walk_gives_up_on_nothing() {
     let share = Share::going_away_after(
-        "cover-share-goes-away-quietly-test",
+        test_volume_id("cover-share-goes-away-quietly-test"),
         |t| {
             let mut entries = vec![t.dir("scope")];
             // Fewer than `CONSECUTIVE_FAILURE_ABORT`, so the queue drains before the
@@ -361,7 +370,7 @@ fn a_share_that_goes_away_with_little_left_to_walk_gives_up_on_nothing() {
 #[test]
 fn a_cancelled_walk_keeps_the_give_ups_it_proved() {
     let (share, backend) = Share::refusing_for_now(
-        "cover-share-cancel-keeps-give-ups-test",
+        test_volume_id("cover-share-cancel-keeps-give-ups-test"),
         |t| {
             vec![
                 t.dir("scope"),
@@ -411,7 +420,11 @@ fn a_cancelled_walk_keeps_the_give_ups_it_proved() {
 /// — a worse bug than the one the mark fixes, and an invisible one.
 #[test]
 fn a_shares_give_ups_arm_the_retry_backoff() {
-    let (share, backend) = Share::refusing_for_now("cover-share-retry-armed-test", one_closed_door, &["scope/closed"]);
+    let (share, backend) = Share::refusing_for_now(
+        test_volume_id("cover-share-retry-armed-test"),
+        one_closed_door,
+        &["scope/closed"],
+    );
     let scope = share.path("scope");
 
     walk_proving_the_give_up(&share, &backend);
@@ -459,7 +472,7 @@ fn three_uncovered_roots(share: &Share, backend: &StopsAnswering) -> [String; 3]
 /// elapsed silence.
 #[test]
 fn a_share_that_is_gone_stops_the_whole_frontier_rather_than_every_root() {
-    let (share, backend) = Share::that_stops_answering("cover-share-gone-frontier-test", |t| {
+    let (share, backend) = Share::that_stops_answering(test_volume_id("cover-share-gone-frontier-test"), |t| {
         vec![t.dir("scope"), t.dir("scope/a"), t.dir("scope/b"), t.dir("scope/c")]
     });
     let roots = three_uncovered_roots(&share, &backend);
@@ -491,7 +504,7 @@ fn a_share_that_is_gone_stops_the_whole_frontier_rather_than_every_root() {
 /// still on the frontier for the search after the NAS wakes up.
 #[test]
 fn the_failure_backstop_tripping_in_one_root_spares_the_roots_behind_it() {
-    let (share, backend) = Share::that_stops_answering("cover-share-backstop-frontier-test", |t| {
+    let (share, backend) = Share::that_stops_answering(test_volume_id("cover-share-backstop-frontier-test"), |t| {
         let mut entries = vec![t.dir("scope"), t.dir("scope/a"), t.dir("scope/b"), t.dir("scope/c")];
         // Comfortably past `CONSECUTIVE_FAILURE_ABORT`, so the run of failures
         // inside `a` reaches the backstop rather than draining the queue.
@@ -550,7 +563,7 @@ fn the_failure_backstop_tripping_in_one_root_spares_the_roots_behind_it() {
 /// disconnect that still isn't one, which is exactly the line under test.
 #[test]
 fn a_root_that_times_out_leaves_the_rest_of_the_frontier_walked() {
-    let (share, backend) = Share::that_stops_answering("cover-share-wedged-root-test", |t| {
+    let (share, backend) = Share::that_stops_answering(test_volume_id("cover-share-wedged-root-test"), |t| {
         vec![
             t.dir("scope"),
             t.dir("scope/a"),

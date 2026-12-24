@@ -13,6 +13,8 @@
 
 use std::time::{Duration, Instant};
 
+use cmdr_fs::volume::VolumeId;
+
 use super::{IndexWriter, WriteMessage};
 use crate::indexing::store::IndexStoreError;
 
@@ -122,11 +124,11 @@ impl LongTransactionWatch {
     /// Note the writer's state after a message (or an idle wakeup). `explicit_open`
     /// is whether an explicit transaction is open on the connection right now;
     /// `handled_one` whether this call follows a message.
-    pub(super) fn observe(&mut self, volume_id: &str, explicit_open: bool, handled_one: bool) {
+    pub(super) fn observe(&mut self, volume_id: &VolumeId, explicit_open: bool, handled_one: bool) {
         self.observe_at(volume_id, explicit_open, handled_one, Instant::now());
     }
 
-    fn observe_at(&mut self, volume_id: &str, explicit_open: bool, handled_one: bool, now: Instant) -> bool {
+    fn observe_at(&mut self, volume_id: &VolumeId, explicit_open: bool, handled_one: bool, now: Instant) -> bool {
         if !explicit_open {
             self.open = None;
             return false;
@@ -160,25 +162,28 @@ impl LongTransactionWatch {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use cmdr_fs::testing::test_volume_id;
 
     #[test]
     fn a_short_transaction_never_warns() {
+        let volume_id = test_volume_id("root");
         let mut watch = LongTransactionWatch::new();
         let start = Instant::now();
-        assert!(!watch.observe_at("root", true, true, start));
-        assert!(!watch.observe_at("root", true, true, start + Duration::from_secs(60)));
-        assert!(!watch.observe_at("root", false, true, start + Duration::from_secs(61)));
+        assert!(!watch.observe_at(&volume_id, true, true, start));
+        assert!(!watch.observe_at(&volume_id, true, true, start + Duration::from_secs(60)));
+        assert!(!watch.observe_at(&volume_id, false, true, start + Duration::from_secs(61)));
     }
 
     #[test]
     fn a_transaction_left_open_warns_once_then_at_the_repeat_interval() {
+        let volume_id = test_volume_id("root");
         let mut watch = LongTransactionWatch::new();
         let start = Instant::now();
-        watch.observe_at("root", true, true, start);
-        assert!(watch.observe_at("root", true, true, start + LONG_TRANSACTION_WARN_AFTER));
+        watch.observe_at(&volume_id, true, true, start);
+        assert!(watch.observe_at(&volume_id, true, true, start + LONG_TRANSACTION_WARN_AFTER));
         assert!(
             !watch.observe_at(
-                "root",
+                &volume_id,
                 true,
                 true,
                 start + LONG_TRANSACTION_WARN_AFTER + Duration::from_secs(60)
@@ -186,7 +191,7 @@ mod tests {
             "a warning per message would flood the log"
         );
         assert!(watch.observe_at(
-            "root",
+            &volume_id,
             true,
             true,
             start + LONG_TRANSACTION_WARN_AFTER + LONG_TRANSACTION_WARN_EVERY
@@ -195,12 +200,13 @@ mod tests {
 
     #[test]
     fn a_commit_starts_the_clock_over() {
+        let volume_id = test_volume_id("root");
         let mut watch = LongTransactionWatch::new();
         let start = Instant::now();
-        watch.observe_at("root", true, true, start);
-        watch.observe_at("root", false, false, start + Duration::from_secs(240));
+        watch.observe_at(&volume_id, true, true, start);
+        watch.observe_at(&volume_id, false, false, start + Duration::from_secs(240));
         assert!(
-            !watch.observe_at("root", true, true, start + LONG_TRANSACTION_WARN_AFTER),
+            !watch.observe_at(&volume_id, true, true, start + LONG_TRANSACTION_WARN_AFTER),
             "a fresh transaction is only seconds old"
         );
     }

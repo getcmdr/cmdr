@@ -4,6 +4,7 @@
 
 use std::path::Path;
 
+use cmdr_fs::testing::test_volume_id;
 use cmdr_fs::volume::ConnectionState;
 use cmdr_index::importance::PathClass;
 use serde_json::{Value, json};
@@ -265,7 +266,7 @@ fn folder_importance_reads_only_the_resolved_volumes_store() {
 fn important_folders_rounds_scores_and_keeps_empty_fields_off_the_wire() {
     let folders = vec![
         RankedFolder {
-            volume_id: "root".to_string(),
+            volume_id: test_volume_id("root"),
             path: "/Users/x/Projects".to_string(),
             score: 0.912_345,
             why: "projectRoot, changed today".to_string(),
@@ -273,7 +274,7 @@ fn important_folders_rounds_scores_and_keeps_empty_fields_off_the_wire() {
             signals: cmdr_index::importance::FolderSignals::neutral(),
         },
         RankedFolder {
-            volume_id: "root".to_string(),
+            volume_id: test_volume_id("root"),
             path: "/Users/x/Documents".to_string(),
             score: 0.7,
             why: String::new(),
@@ -282,7 +283,7 @@ fn important_folders_rounds_scores_and_keeps_empty_fields_off_the_wire() {
         },
     ];
     let overview = vec![VolumeOverview {
-        volume_id: "root".to_string(),
+        volume_id: test_volume_id("root"),
         kind: Some("local"),
         generation: 5,
         folder_count: 1_200,
@@ -437,7 +438,8 @@ fn shares_on_a_name_derived_guid_keep_their_own_rows() {
 /// and is still scoring.
 fn write_empty_db(dir: &Path, volume_id: &str) {
     use cmdr_index::importance::testing::{ImportanceWriter, importance_db_path};
-    let writer = ImportanceWriter::spawn(&importance_db_path(dir, volume_id), None).expect("spawn writer");
+    let writer =
+        ImportanceWriter::spawn(&importance_db_path(dir, &test_volume_id(volume_id)), None).expect("spawn writer");
     writer.flush_blocking().expect("flush");
     writer.shutdown();
 }

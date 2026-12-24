@@ -25,6 +25,7 @@
 //! enabled-volume rule, and the [`OVERLAY_QUERIES`] blocking budget.
 
 use cmdr_fs::deadline::BlockingBudget;
+use cmdr_fs::volume::VolumeId;
 
 /// The shared blocking-pool budget for the queries the FRONTEND re-issues on its own
 /// schedule: the per-file badge, the per-folder coverage badge, the per-volume state
@@ -90,6 +91,11 @@ fn resolve_limit(limit: Option<u32>) -> usize {
     limit.unwrap_or(DEFAULT_LIMIT).min(MAX_LIMIT) as usize
 }
 
+/// The volume ids a command got from the frontend.
+fn adopt_ids(volume_ids: Vec<String>) -> Vec<VolumeId> {
+    volume_ids.into_iter().map(VolumeId::from_wire).collect()
+}
+
 /// Resolve the ENABLED media-index volumes from `volume_ids`, each with the OS mount root
 /// the stored (index) paths map into: a local volume (mount `/`), or an opted-in SMB volume
 /// (its mount root). MTP and non-opted-in SMB are dropped. The `pending` flag is set when a
@@ -99,15 +105,15 @@ fn resolve_limit(limit: Option<u32>) -> usize {
 /// The ONE enabled-volume rule, shared by the covered-count preview, the reclaim preview,
 /// the prune, and the per-volume state — so none of them can disagree about which volumes
 /// count, or map a stored path into OS space differently.
-fn resolve_enabled_volumes(volume_ids: &[String]) -> (Vec<(String, String)>, bool) {
+fn resolve_enabled_volumes(volume_ids: &[VolumeId]) -> (Vec<(VolumeId, String)>, bool) {
     use cmdr_index::IndexVolumeKind;
     use cmdr_index::media_index::network::config as network_config;
-    let kinds: std::collections::HashMap<String, IndexVolumeKind> =
+    let kinds: std::collections::HashMap<VolumeId, IndexVolumeKind> =
         crate::index_host::index().ready_volumes().into_iter().collect();
-    let mounts: std::collections::HashMap<String, String> = crate::file_system::volume::manager::get_volume_manager()
+    let mounts: std::collections::HashMap<VolumeId, String> = crate::file_system::volume::manager::get_volume_manager()
         .list_volumes_with_handles()
         .into_iter()
-        .filter_map(|(id, vol)| Some((id.into_unswept(), crate::volumes::mount_text_of(vol.root())?)))
+        .filter_map(|(id, vol)| Some((id, crate::volumes::mount_text_of(vol.root())?)))
         .collect();
     let mut enabled = Vec::new();
     let mut pending = false;

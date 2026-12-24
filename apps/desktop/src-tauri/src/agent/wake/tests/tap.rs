@@ -5,6 +5,7 @@
 //! `process_live_batch` is `pub(in crate::indexing)` and `cmdr-index` may never name the
 //! agent. It is `crates/cmdr-index/src/indexing/watch/event_loop/tests/activity.rs`.
 
+use cmdr_fs::testing::test_volume_id;
 use cmdr_index::{FolderChangeRollup, IndexEvent};
 
 use super::super::channel::{self, WakeMessage};
@@ -56,7 +57,7 @@ fn drain_rollups() -> Vec<channel::FolderActivity> {
 fn a_folder_activity_event_reaches_the_inbox_through_the_channel() {
     // 1_780_000_020 is a window boundary, so a batch instant of +27 floors back onto it.
     let event = IndexEvent::FolderActivity {
-        volume_id: "root".to_string(),
+        volume_id: test_volume_id("root"),
         observed_at: 1_780_000_027,
         folders: vec![
             rollup("/Users/cmdrtap/Downloads", 3, 1, 1_780_000_027),
@@ -74,7 +75,11 @@ fn a_folder_activity_event_reaches_the_inbox_through_the_channel() {
     activities.sort_by(|a, b| a.folder.cmp(&b.folder));
     assert_eq!(activities.len(), 2, "one message per folder, never per file");
     assert_eq!(activities[0].folder, "/Users/cmdrtap/Documents");
-    assert_eq!(activities[1].volume_id, "root", "the volume rides along for the lookup");
+    assert_eq!(
+        activities[1].volume_id,
+        test_volume_id("root"),
+        "the volume rides along for the lookup"
+    );
     assert_eq!(activities[1].counters.created, 3);
     assert_eq!(activities[1].counters.renamed, 1);
     assert_eq!(activities[1].observed_at, 1_780_000_027, "the batch's own instant");

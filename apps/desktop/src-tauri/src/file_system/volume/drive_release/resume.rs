@@ -12,6 +12,8 @@ use std::collections::HashSet;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use cmdr_fs::volume::VolumeId;
+
 use super::{DriveRelease, Ticket, TicketFor};
 use crate::ignore_poison::IgnorePoison;
 
@@ -186,7 +188,7 @@ impl DriveRelease {
                 gates = self.shared.park(gates, settle_ends);
             }
         }
-        let intent: HashSet<String> = self.shared.door.drives_to_resume().into_iter().collect();
+        let intent: HashSet<VolumeId> = self.shared.door.drives_to_resume().into_iter().collect();
 
         batch
             .into_iter()
@@ -228,7 +230,7 @@ impl DriveRelease {
         candidate: &ResumeCandidate,
         serial: u64,
         owner: &dyn ResumeOwner,
-        intent: &HashSet<String>,
+        intent: &HashSet<VolumeId>,
     ) -> Result<Ticket, ResumeRefusal> {
         let volume_id = candidate.volume_id.as_str();
         {

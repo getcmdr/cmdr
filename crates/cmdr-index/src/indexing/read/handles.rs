@@ -28,13 +28,14 @@ use std::collections::HashMap;
 use std::sync::{Arc, RwLock};
 
 use cmdr_fs::ignore_poison::RwLockIgnorePoison;
+use cmdr_fs::volume::VolumeId;
 
 /// A volume-id-keyed table of one kind of read handle.
 ///
 /// Declare one as a `LazyLock` static, then `install` / `uninstall` from the
 /// lifecycle side and `get` from the read side.
 pub(super) struct VolumeHandles<T> {
-    by_volume: RwLock<HashMap<String, Arc<T>>>,
+    by_volume: RwLock<HashMap<VolumeId, Arc<T>>>,
 }
 
 impl<T> VolumeHandles<T> {
@@ -47,26 +48,23 @@ impl<T> VolumeHandles<T> {
 
     /// Clone a volume's handle. `None` means "no index registered for this
     /// volume", which is the read path's skip signal.
-    pub(super) fn get(&self, volume_id: &str) -> Option<Arc<T>> {
+    pub(super) fn get(&self, volume_id: &VolumeId) -> Option<Arc<T>> {
         self.by_volume.read_ignore_poison().get(volume_id).cloned()
     }
 
     /// Publish a volume's handle, replacing any previous one for that id.
-    pub(super) fn install(&self, volume_id: &str, handle: Arc<T>) {
+    pub(super) fn install(&self, volume_id: &VolumeId, handle: Arc<T>) {
         // Bind whatever `insert` displaces so it drops HERE, after the guard is gone
         // at the end of this statement. Running a replaced handle's destructor under
         // the write lock would break the leaf property this module rests on.
-        let replaced = self
-            .by_volume
-            .write_ignore_poison()
-            .insert(volume_id.to_string(), handle);
+        let replaced = self.by_volume.write_ignore_poison().insert(volume_id.clone(), handle);
         drop(replaced);
     }
 
     /// Withdraw a volume's handle and return it, so the caller can invalidate
     /// what it owns. Once this returns, the read path routes `None` for that
     /// volume: it is the point where reads start skipping.
-    pub(super) fn uninstall(&self, volume_id: &str) -> Option<Arc<T>> {
+    pub(super) fn uninstall(&self, volume_id: &VolumeId) -> Option<Arc<T>> {
         self.by_volume.write_ignore_poison().remove(volume_id)
     }
 }

@@ -118,8 +118,16 @@ fn index_config_from(
             // installed anyway). Gates both the CLIP write path and `search_semantic`.
             semantic_search_enabled: settings.media_index_semantic_search_enabled.unwrap_or(true),
             network: NetworkEnrichConfig {
-                opted_in_volumes: settings.media_index_network_volumes.iter().cloned().collect(),
-                always_index_volumes: settings.media_index_always_index_volumes.iter().cloned().collect(),
+                opted_in_volumes: settings
+                    .media_index_network_volumes
+                    .iter()
+                    .map(VolumeId::from_wire)
+                    .collect(),
+                always_index_volumes: settings
+                    .media_index_always_index_volumes
+                    .iter()
+                    .map(VolumeId::from_wire)
+                    .collect(),
                 always_index_folders: settings.media_index_always_index_folders.iter().cloned().collect(),
                 excluded_folders: settings.media_index_excluded_folders.iter().cloned().collect(),
             },
@@ -223,7 +231,7 @@ fn index_gap(gap: cmdr_fs::volume::host::indexing::WatchGap) -> cmdr_index::Watc
 
 impl cmdr_fs::volume::host::indexing::IndexNotifier for VolumeIndexNotifier {
     fn watch_gap(&self, volume_id: &VolumeId, gap: cmdr_fs::volume::host::indexing::WatchGap) {
-        index().on_watch_gap(cmdr_index::WatchScope::Volume(volume_id.as_str()), index_gap(gap));
+        index().on_watch_gap(cmdr_index::WatchScope::Volume(volume_id), index_gap(gap));
     }
 
     fn device_watch_gap(&self, device_id: &str, gap: cmdr_fs::volume::host::indexing::WatchGap) {
@@ -231,7 +239,7 @@ impl cmdr_fs::volume::host::indexing::IndexNotifier for VolumeIndexNotifier {
     }
 
     fn resume_after_reconnect(&self, volume_id: &VolumeId) {
-        index().resume_after_reconnect(volume_id.to_string());
+        index().resume_after_reconnect(volume_id.clone());
     }
 
     fn device_object_changed(&self, device_id: &str, handle: u32) {

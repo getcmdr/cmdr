@@ -2,6 +2,8 @@
 //! walks a drive with either of them off. Both keep their teeth: nothing
 //! schedules a scan and nothing starts a watcher.
 
+use cmdr_fs::testing::test_volume_id;
+
 use super::*;
 
 /// ⚠️ A search walks a drive with drive indexing turned OFF, and that is
@@ -18,7 +20,7 @@ use super::*;
 /// watcher, and the walk covers only the folder it was pointed at.
 #[test]
 fn a_search_walks_a_drive_with_the_master_switch_off() {
-    let drive = ColdDrive::with_indexing_disabled("cover-master-switch-off-test");
+    let drive = ColdDrive::with_indexing_disabled(test_volume_id("cover-master-switch-off-test"));
     std::fs::create_dir_all(drive.tree.path().join("scope/inner")).expect("dirs");
     std::fs::write(drive.tree.path().join("scope/inner/found.txt"), "x").expect("file");
     std::fs::create_dir_all(drive.tree.path().join("elsewhere")).expect("dirs");
@@ -53,7 +55,7 @@ fn a_search_walks_a_drive_with_the_master_switch_off() {
 /// that drive into a wrong answer was never the point.
 #[test]
 fn a_search_walks_a_drive_the_user_turned_indexing_off_for() {
-    let drive = ColdDrive::new("cover-user-disabled-test");
+    let drive = ColdDrive::new(test_volume_id("cover-user-disabled-test"));
     std::fs::create_dir_all(drive.tree.path().join("scope")).expect("dirs");
     std::fs::write(drive.tree.path().join("scope/found.txt"), "x").expect("file");
     drop(IndexStore::open(&drive.db_path()).expect("open store"));

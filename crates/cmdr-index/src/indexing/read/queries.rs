@@ -12,6 +12,7 @@ use std::sync::atomic::Ordering;
 use std::sync::{LazyLock, Mutex};
 
 use cmdr_fs::ignore_poison::IgnorePoison;
+use cmdr_fs::volume::VolumeId;
 
 use super::coverage::{self, CoverageDimension};
 use super::enrichment::get_read_pool_for;
@@ -40,7 +41,7 @@ use cmdr_fs::firmlinks;
 /// Freshness is read from the registry; the scan facts come from the persisted
 /// `meta` surfaced by `get_status`. The two can briefly disagree during a
 /// transition, which is fine for a status badge.
-pub fn get_volume_index_status(volume_id: &str) -> VolumeIndexStatus {
+pub fn get_volume_index_status(volume_id: &VolumeId) -> VolumeIndexStatus {
     let freshness = get_freshness(volume_id);
     let enabled = is_active(volume_id);
 
@@ -86,7 +87,7 @@ pub fn get_volume_index_status(volume_id: &str) -> VolumeIndexStatus {
         .map(|at| at + reconciler::SHALLOW_RESCAN_MIN_INTERVAL.as_secs());
 
     VolumeIndexStatus {
-        volume_id: volume_id.to_string(),
+        volume_id: volume_id.clone(),
         enabled,
         freshness,
         failure: index_failure(volume_id),
@@ -99,7 +100,7 @@ pub fn get_volume_index_status(volume_id: &str) -> VolumeIndexStatus {
         unreadable_retried: unreadable.retried,
         unreadable_settled,
         live_watch: volume_kind(volume_id).is_none_or(IndexVolumeKind::has_live_watch),
-        holds_index_storage: volume_id == ROOT_VOLUME_ID,
+        holds_index_storage: volume_id.as_str() == ROOT_VOLUME_ID,
     }
 }
 
@@ -118,7 +119,7 @@ struct UnreadableGround {
 /// The last [`unreadable_ground`] answer each completed volume settled on, with
 /// the `scan_completed_at` it was read under, so a new index on the same volume
 /// id never inherits an old one's count. A leaf lock: nothing is called under it.
-static SETTLED_UNREADABLE: LazyLock<Mutex<HashMap<String, (u64, UnreadableGround)>>> =
+static SETTLED_UNREADABLE: LazyLock<Mutex<HashMap<VolumeId, (u64, UnreadableGround)>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
 
 /// [`unreadable_ground`] for a completed volume, and whether the answer is
@@ -131,11 +132,11 @@ static SETTLED_UNREADABLE: LazyLock<Mutex<HashMap<String, (u64, UnreadableGround
 /// over 90 s on one during a walk of a share (#870). ❌ Don't descend while a walk
 /// holds ground.
 fn settled_unreadable_ground(
-    volume_id: &str,
+    volume_id: &VolumeId,
     volume_path: Option<&str>,
     completed_at: u64,
 ) -> (UnreadableGround, bool) {
-    let root = if volume_id == ROOT_VOLUME_ID {
+    let root = if volume_id.as_str() == ROOT_VOLUME_ID {
         "/"
     } else {
         match volume_path {
@@ -164,7 +165,7 @@ fn settled_unreadable_ground(
     }
     SETTLED_UNREADABLE
         .lock_ignore_poison()
-        .insert(volume_id.to_string(), (completed_at, ground));
+        .insert(volume_id.clone(), (completed_at, ground));
     (ground, true)
 }
 
@@ -178,7 +179,7 @@ fn settled_unreadable_ground(
 /// the drive, and this would be a full descent on a call the badge makes on every
 /// scan and freshness event. ❌ Don't lift the gate, and ❌ don't call this while
 /// a walk holds ground ([`settled_unreadable_ground`] says why).
-fn unreadable_ground(volume_id: &str, root: &str) -> UnreadableGround {
+fn unreadable_ground(volume_id: &VolumeId, root: &str) -> UnreadableGround {
     let Ok(map) = coverage::coverage_on_volume(volume_id, root, CoverageDimension::Listing) else {
         return UnreadableGround::default();
     };
@@ -230,7 +231,7 @@ fn disabled_status_response() -> IndexStatusResponse {
 }
 
 /// Get the current indexing status for a volume. A paused one's last-scan facts are read off its file, off the lock.
-pub fn get_status(volume_id: &str) -> Result<IndexStatusResponse, String> {
+pub fn get_status(volume_id: &VolumeId) -> Result<IndexStatusResponse, String> {
     let reg = INDEX_REGISTRY.lock().map_err(|e| format!("Lock poisoned: {e}"))?;
     match reg.get(volume_id).map(|i| &i.phase) {
         Some(IndexPhase::Paused { db_path, .. }) => {
@@ -284,7 +285,7 @@ pub fn get_status(volume_id: &str) -> Result<IndexStatusResponse, String> {
 }
 
 /// Get extended debug status for the debug window.
-pub fn get_debug_status(volume_id: &str) -> Result<IndexDebugStatusResponse, String> {
+pub fn get_debug_status(volume_id: &VolumeId) -> Result<IndexDebugStatusResponse, String> {
     let reg = INDEX_REGISTRY.lock().map_err(|e| format!("Lock poisoned: {e}"))?;
     match reg.get(volume_id).map(|i| &i.phase) {
         None
@@ -411,11 +412,11 @@ pub(super) enum IndexReader {
 impl IndexReader {
     /// `None` when the volume has nothing to read: no instance, and either it's
     /// mounted or no readable database is on disk.
-    pub(super) fn for_volume(volume_id: &str) -> Option<Self> {
+    pub(super) fn for_volume(volume_id: &VolumeId) -> Option<Self> {
         if let Some(pool) = get_read_pool_for(volume_id) {
             return Some(Self::Live(pool));
         }
-        if volume_id == ROOT_VOLUME_ID || host::volumes::current().get(volume_id).is_some() {
+        if volume_id.as_str() == ROOT_VOLUME_ID || host::volumes::current().get(volume_id).is_some() {
             return None;
         }
         let index = StoredIndex::open_for_volume(volume_id).ok()?;
@@ -432,7 +433,7 @@ impl IndexReader {
 
     /// `normalized` in this volume's index path space, `None` when it isn't on
     /// the volume.
-    pub(super) fn index_path(&self, volume_id: &str, normalized: &str) -> Option<String> {
+    pub(super) fn index_path(&self, volume_id: &VolumeId, normalized: &str) -> Option<String> {
         match self {
             Self::Live(_) => index_read_path(volume_id, normalized),
             Self::Stored { root, .. } => index_read_path_pure(volume_id, normalized, root.as_deref()),
@@ -449,7 +450,7 @@ impl IndexReader {
 
 /// Look up recursive stats for a single directory in a volume's index (its
 /// stored one when it isn't mounted, [`IndexReader`]).
-pub fn get_dir_stats_on_volume(volume_id: &str, path: &str) -> Result<Option<DirStats>, String> {
+pub fn get_dir_stats_on_volume(volume_id: &VolumeId, path: &str) -> Result<Option<DirStats>, String> {
     let Some(reader) = IndexReader::for_volume(volume_id) else {
         return Ok(None);
     };
@@ -481,7 +482,7 @@ pub fn get_dir_stats_on_volume(volume_id: &str, path: &str) -> Result<Option<Dir
 
 /// Batch lookup of dir_stats for multiple paths on a volume (its stored index
 /// when it isn't mounted, [`IndexReader`]).
-pub fn get_dir_stats_batch_on_volume(volume_id: &str, paths: &[String]) -> Result<Vec<Option<DirStats>>, String> {
+pub fn get_dir_stats_batch_on_volume(volume_id: &VolumeId, paths: &[String]) -> Result<Vec<Option<DirStats>>, String> {
     let Some(reader) = IndexReader::for_volume(volume_id) else {
         return Ok(paths.iter().map(|_| None).collect());
     };
@@ -561,7 +562,7 @@ fn dir_stats_from(path: String, s: &store::DirStatsById, current_epoch: u64, pen
 /// never touches the disk (so it's safe on a dead mount). Mirrors
 /// [`get_dir_stats_on_volume`]'s reader/resolve wiring, firmlink normalization
 /// included.
-pub fn list_dir_children_on_volume(volume_id: &str, path: &str) -> Result<Option<Vec<store::EntryRow>>, String> {
+pub fn list_dir_children_on_volume(volume_id: &VolumeId, path: &str) -> Result<Option<Vec<store::EntryRow>>, String> {
     let Some(reader) = IndexReader::for_volume(volume_id) else {
         return Ok(None);
     };
@@ -611,7 +612,8 @@ mod tests {
     use crate::indexing::host::volumes::{self, FakeVolumeProvider};
     use crate::indexing::read::test_support::index_with_sub_and_file;
     use crate::indexing::store::ROOT_ID;
-    use cmdr_fs::volume::InMemoryVolume;
+    use cmdr_fs::testing::test_volume_id;
+    use cmdr_fs::volume::{InMemoryVolume, root_volume_id};
 
     /// A directory with rows under it but no listing answers "not indexed", not a
     /// partial listing.
@@ -672,13 +674,20 @@ mod tests {
 
         let ext_id = "volumes-status-test-ext";
         let provider = FakeVolumeProvider::shared();
-        provider.register(ext_id, Arc::new(InMemoryVolume::new("Ext").with_root(ext_root)));
+        provider.register(
+            &test_volume_id(ext_id),
+            Arc::new(InMemoryVolume::new("Ext").with_root(ext_root)),
+        );
 
         let _serialized = crate::indexing::handle::test_lock();
         let _installed = volumes::install_for_test(provider);
 
         let status = get_volume_index_status_for_path(&format!("{ext_root}/photos"));
-        assert_eq!(status.volume_id, ext_id, "status resolves to the drive's own index id");
+        assert_eq!(
+            status.volume_id,
+            test_volume_id(ext_id),
+            "status resolves to the drive's own index id"
+        );
         // No index is registered for the drive, so it's off — not `root`'s freshness.
         assert!(
             !status.enabled,
@@ -774,7 +783,7 @@ mod tests {
         let cloud_root = &format!("{}Users/statustest/Dropbox", cmdr_fs::mount_layout::boot_volume_root());
         let provider = FakeVolumeProvider::shared();
         provider.register(
-            "cloud-dropbox",
+            &test_volume_id("cloud-dropbox"),
             Arc::new(InMemoryVolume::new("Dropbox").with_root(cloud_root)),
         );
 
@@ -782,6 +791,6 @@ mod tests {
         let _installed = volumes::install_for_test(provider);
 
         let status = get_volume_index_status_for_path(&format!("{cloud_root}/photos"));
-        assert_eq!(status.volume_id, ROOT_VOLUME_ID);
+        assert_eq!(status.volume_id, root_volume_id());
     }
 }

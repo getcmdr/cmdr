@@ -21,6 +21,7 @@
 
 use crate::indexing::lifecycle::freshness;
 use crate::indexing::lifecycle::state;
+use cmdr_fs::volume::VolumeId;
 
 /// Turn on indexing for an MTP volume (the per-drive "Turn on indexing" action,
 /// routed here by `commands/indexing.rs` for `mtp-*` volume ids).
@@ -30,7 +31,7 @@ use crate::indexing::lifecycle::state;
 /// index is already active. Errors (as a plain string for the IPC surface) only
 /// on an internal start failure or an unregistered volume — there's no typed
 /// gate reason because MTP has no connection-upgrade step to refuse.
-pub(crate) fn start_indexing_for_mtp(volume_id: String) -> Result<(), String> {
+pub(crate) fn start_indexing_for_mtp(volume_id: VolumeId) -> Result<(), String> {
     // ❌ Not `is_active`: a volume with a teardown claimed on it is active right up
     // to the moment it stops, and this is the enable that has to bring it back.
     if state::is_active_and_staying(&volume_id) {
@@ -95,7 +96,7 @@ mod tests {
     use crate::indexing::stress_test_helpers;
     use crate::indexing::volume::IndexVolumeKind;
 
-    fn with_reserved_volume(vid: &str, initial: Freshness, body: impl FnOnce()) {
+    fn with_reserved_volume(vid: &VolumeId, initial: Freshness, body: impl FnOnce()) {
         stress_test_helpers::with_reserved_volume(vid, IndexVolumeKind::Mtp, initial, body);
     }
 
@@ -104,7 +105,7 @@ mod tests {
         // The headline D4 transition: when the device's event loop dies, every
         // MTP volume on it goes Fresh ⇒ Stale.
         let device_id = "mtp-DISC-TEST";
-        let volume_id = cmdr_fs::volume::mtp_ids::mtp_volume_id(device_id, 65537).into_unswept();
+        let volume_id = cmdr_fs::volume::mtp_ids::mtp_volume_id(device_id, 65537);
         with_reserved_volume(&volume_id, Freshness::Fresh, || {
             on_mtp_watch_continuity_lost(device_id);
             assert_eq!(
@@ -119,7 +120,7 @@ mod tests {
     fn device_disconnect_is_a_noop_for_an_unindexed_volume() {
         // No registered instance ⇒ nothing to transition; must not panic.
         on_mtp_watch_continuity_lost("mtp-never-registered");
-        let volume_id = cmdr_fs::volume::mtp_ids::mtp_volume_id("mtp-never-registered", 65537).into_unswept();
+        let volume_id = cmdr_fs::volume::mtp_ids::mtp_volume_id("mtp-never-registered", 65537);
         assert_eq!(get_freshness(&volume_id), None);
     }
 
@@ -129,8 +130,8 @@ mod tests {
         // other (the device-id prefix match must not over-match).
         let dev_a = "mtp-AAA";
         let dev_b = "mtp-BBB";
-        let vol_a = cmdr_fs::volume::mtp_ids::mtp_volume_id(dev_a, 65537).into_unswept();
-        let vol_b = cmdr_fs::volume::mtp_ids::mtp_volume_id(dev_b, 65537).into_unswept();
+        let vol_a = cmdr_fs::volume::mtp_ids::mtp_volume_id(dev_a, 65537);
+        let vol_b = cmdr_fs::volume::mtp_ids::mtp_volume_id(dev_b, 65537);
         with_reserved_volume(&vol_a, Freshness::Fresh, || {
             with_reserved_volume(&vol_b, Freshness::Fresh, || {
                 on_mtp_watch_continuity_lost(dev_a);

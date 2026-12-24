@@ -6,6 +6,7 @@ use std::path::PathBuf;
 
 use cmdr_about::fact::{Fact, UnknownWhy};
 use cmdr_about::payload::{Importance, ImportanceBand, RecursiveSize, SizeCoverage};
+use cmdr_fs::volume::VolumeId;
 use cmdr_index::IndexStatusResponse;
 use cmdr_index::importance::{
     Explanation, FloorReason, FolderSignals, ImportanceIndex, PathClass, SignalKind, SignalSet,
@@ -20,12 +21,12 @@ use crate::tools::resources::importance::{PathImportance, snapshot_path_on};
 pub(crate) struct IndexPlace {
     /// The index that holds its rows. ❗ Not always its volume's own id: the boot
     /// disk's index walks a cloud drive (`location::resolve::IndexSources`).
-    pub(crate) index_id: String,
+    pub(crate) index_id: VolumeId,
     /// The item's app path, as the index is asked.
     pub(crate) path: String,
     /// The importance store's volume, and the path in that store's own space.
     /// `None`: the store has no path for it, so the card has no importance row.
-    pub(crate) importance: Option<(String, String)>,
+    pub(crate) importance: Option<(VolumeId, String)>,
     /// The app's data dir, where the importance stores live. `None` likewise.
     pub(crate) data_dir: Option<PathBuf>,
 }

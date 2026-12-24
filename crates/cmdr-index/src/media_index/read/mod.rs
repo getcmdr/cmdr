@@ -26,6 +26,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 
 use cmdr_fs::log_private::LogPrivate;
+use cmdr_fs::volume::VolumeId;
 
 use super::ann;
 pub use super::scheduler::enrich::ImageEntry;
@@ -94,17 +95,17 @@ pub struct MediaIndex {
     /// The volume this `media.db` belongs to, when known: how a read finds the live mount
     /// root it places rows against folder exclusions with. `None` from
     /// [`open_at`](Self::open_at), which relies on the root the volume's last pass recorded.
-    volume_id: Option<String>,
+    volume_id: Option<VolumeId>,
 }
 
 impl MediaIndex {
     /// Open the read API for `volume_id` under `data_dir`. Never touches the DB
     /// until a read, so it's cheap and never fails on a missing file — a search of
     /// an un-enriched (or offline, purged) volume returns empty.
-    pub fn open(data_dir: &std::path::Path, volume_id: &str) -> Self {
+    pub fn open(data_dir: &std::path::Path, volume_id: &VolumeId) -> Self {
         Self {
             db_path: media_db_path(data_dir, volume_id),
-            volume_id: Some(volume_id.to_string()),
+            volume_id: Some(volume_id.clone()),
         }
     }
 
@@ -118,7 +119,7 @@ impl MediaIndex {
 
     /// The folder exclusion as this volume's reads see it right now.
     fn exclusion(&self) -> ReadExclusion {
-        ReadExclusion::resolve(&self.db_path, self.volume_id.as_deref())
+        ReadExclusion::resolve(&self.db_path, self.volume_id.as_ref())
     }
 
     /// Search the OCR text. Returns up to `limit` hits, each with a highlighted
@@ -537,7 +538,7 @@ mod tests;
 /// index, which is the honest answer rather than a guess — qualification is
 /// sibling-aware (a RAW beside its JPEG changes the verdict), so it can't be
 /// decided from one path on its own.
-pub fn qualifying_images_for_paths(volume_id: &str, paths: &[String]) -> HashMap<String, ImageEntry> {
+pub fn qualifying_images_for_paths(volume_id: &VolumeId, paths: &[String]) -> HashMap<String, ImageEntry> {
     use crate::media_index::paths::parent_dir;
     use crate::media_index::scheduler::enrich::walk_image_entries_in_dirs;
 

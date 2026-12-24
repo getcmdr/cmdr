@@ -17,6 +17,7 @@ use crate::indexing::watch::watcher::{FsChangeEvent, FsEventFlags};
 use crate::indexing::writer::{AggSource, WriteMessage};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::pluralize::pluralize;
+use cmdr_fs::volume::root_volume_id;
 
 use super::stress_test_helpers::{build_synthetic_tree, check_db_consistency, make_file_entry, setup_writer};
 use crate::indexing::watch::activity_monitor;
@@ -404,7 +405,7 @@ fn concurrent_scan_with_enrichment_reads() {
 
                     // Also exercise the individual-paths fallback
                     let fallback_result = pool.with_conn(|conn| {
-                        enrichment::enrich_via_individual_paths_on(crate::ROOT_VOLUME_ID, &mut entries, conn, 1);
+                        enrichment::enrich_via_individual_paths_on(&root_volume_id(), &mut entries, conn, 1);
                     });
                     if let Err(e) = fallback_result {
                         panic!(
@@ -594,7 +595,7 @@ fn live_event_storm_with_concurrent_reads() {
                     }
 
                     let result = pool.with_conn(|conn| {
-                        enrichment::enrich_via_individual_paths_on(crate::ROOT_VOLUME_ID, &mut entries, conn, 1);
+                        enrichment::enrich_via_individual_paths_on(&root_volume_id(), &mut entries, conn, 1);
                     });
                     if let Err(e) = result {
                         panic!(

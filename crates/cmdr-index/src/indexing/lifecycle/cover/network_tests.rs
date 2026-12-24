@@ -15,6 +15,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
+use cmdr_fs::testing::test_volume_id;
 use cmdr_fs::volume::{InMemoryVolume, Volume};
 
 use super::test_support::{SameNameSiblings, Share, Tree, app_path, drain};
@@ -31,7 +32,7 @@ use crate::indexing::lifecycle::rescan_request::{RescanOutcome, ScanStartError};
 /// 10 TB NAS would have walked the NAS.
 #[test]
 fn a_walk_over_a_share_covers_the_folder_it_was_pointed_at() {
-    let share = Share::new("cover-share-scoped-test", |t| {
+    let share = Share::new(test_volume_id("cover-share-scoped-test"), |t| {
         vec![
             t.dir("scope"),
             t.dir("elsewhere"),
@@ -87,7 +88,7 @@ fn a_walk_over_a_share_covers_the_folder_it_was_pointed_at() {
 /// `/sys` symlink loop to chase.
 #[test]
 fn a_walk_over_a_share_never_descends_a_symlinked_directory() {
-    let share = Share::new("cover-share-symlink-test", |t| {
+    let share = Share::new(test_volume_id("cover-share-symlink-test"), |t| {
         vec![
             t.dir("scope"),
             t.dir("scope/real"),
@@ -123,7 +124,7 @@ fn a_walk_over_a_share_never_descends_a_symlinked_directory() {
 fn a_walk_over_a_share_descends_where_the_volume_says() {
     use cmdr_fs::volume::IndexWalk;
 
-    let share = Share::with_volume("cover-share-scope-test", |root| {
+    let share = Share::with_volume(test_volume_id("cover-share-scope-test"), |root| {
         let t = Tree(root.to_string());
         Arc::new(
             InMemoryVolume::with_entries(
@@ -171,7 +172,7 @@ fn a_walk_over_a_share_lists_a_folder_named_with_an_escape_range_code_point() {
     use crate::indexing::network_scanner::bytes_named_volume::{BytesNamedVolume, spelled};
 
     let listed = spelled("x\u{10FEFF}");
-    let share = Share::with_volume("cover-share-escape-name-test", |root| {
+    let share = Share::with_volume(test_volume_id("cover-share-escape-name-test"), |root| {
         let t = Tree(root.to_string());
         Arc::new(BytesNamedVolume::new(
             InMemoryVolume::with_entries(
@@ -214,7 +215,7 @@ fn a_walk_over_a_share_lists_a_folder_named_with_an_escape_range_code_point() {
 #[test]
 fn a_cancelled_walk_over_a_share_keeps_the_ground_it_covered() {
     let (share, volume) = Share::instrumented(
-        "cover-share-cancel-test",
+        test_volume_id("cover-share-cancel-test"),
         |t| {
             vec![
                 t.dir("scope"),
@@ -263,7 +264,7 @@ fn a_cancelled_walk_over_a_share_keeps_the_ground_it_covered() {
 #[test]
 fn the_scan_session_is_paired_on_the_completed_and_the_cancelled_walk() {
     let (share, volume) = Share::instrumented(
-        "cover-share-session-test",
+        test_volume_id("cover-share-session-test"),
         |t| {
             vec![
                 t.dir("first"),
@@ -313,7 +314,7 @@ fn the_scan_session_is_paired_on_the_completed_and_the_cancelled_walk() {
 #[test]
 fn a_walk_that_gets_no_ground_opens_no_session_and_answers_on_the_spot() {
     let (share, volume) = Share::instrumented(
-        "cover-share-no-ground-test",
+        test_volume_id("cover-share-no-ground-test"),
         |t| vec![t.dir("scope"), t.file("scope/one.txt", 4)],
         None,
     );
@@ -324,7 +325,7 @@ fn a_walk_that_gets_no_ground_opens_no_session_and_answers_on_the_spot() {
     // reason: a real first walk over a fixture this small can finish before the
     // second one starts.
     let held = Claim::take(
-        "cover-share-no-ground-test",
+        &test_volume_id("cover-share-no-ground-test"),
         vec![scope.clone()],
         Holder::a_background_walk(),
     );
@@ -363,7 +364,7 @@ fn the_walk_overlaps_its_listings_within_the_pacer_budget() {
     // fixture can actually falsify.
     let subdirs = crate::indexing::network_scanner::scan_pace::FULL_LISTING_BUDGET as u64 + 6;
     let (share, volume) = Share::instrumented(
-        "cover-share-pacing-test",
+        test_volume_id("cover-share-pacing-test"),
         |t| {
             let mut entries = vec![t.dir("scope")];
             for i in 0..subdirs {
@@ -406,7 +407,7 @@ fn the_walk_overlaps_its_listings_within_the_pacer_budget() {
 /// against the index costs nothing next to the round trip that listed them.
 #[test]
 fn a_walk_over_ground_an_earlier_walk_touched_keeps_its_rows() {
-    let share = Share::new("cover-share-existing-rows-test", |t| {
+    let share = Share::new(test_volume_id("cover-share-existing-rows-test"), |t| {
         vec![
             t.dir("F"),
             t.dir("F/G"),
@@ -453,15 +454,17 @@ fn a_walk_over_ground_an_earlier_walk_touched_keeps_its_rows() {
 /// the same question.
 #[test]
 fn a_truncating_rescan_of_a_share_refuses_while_a_cover_walk_is_live() {
-    let volume_id = "cover-share-truncate-guard-test";
-    let share = Share::new(volume_id, |t| vec![t.dir("scope"), t.file("scope/found.txt", 2)]);
+    let volume_id = test_volume_id("cover-share-truncate-guard-test");
+    let share = Share::new(test_volume_id(volume_id.as_str()), |t| {
+        vec![t.dir("scope"), t.file("scope/found.txt", 2)]
+    });
     share.cover(&share.path("scope"));
     let rows = share.child_ids(&share.path("scope"));
     assert_eq!(rows.len(), 1, "precondition: the walk's rows are in");
 
-    let walking = Claim::take(volume_id, vec![share.path("scope")], Holder::a_background_walk());
+    let walking = Claim::take(&volume_id, vec![share.path("scope")], Holder::a_background_walk());
     assert_eq!(
-        crate::indexing::lifecycle::state::force_scan(volume_id),
+        crate::indexing::lifecycle::state::force_scan(&volume_id),
         Ok(RescanOutcome::DeferredUntilSearchEnds),
         "a rescan waits for the walk holding ground on the share, and says so in a variant"
     );
@@ -473,7 +476,7 @@ fn a_truncating_rescan_of_a_share_refuses_while_a_cover_walk_is_live() {
 
     drop(walking);
     assert_eq!(
-        crate::indexing::lifecycle::state::force_scan(volume_id),
+        crate::indexing::lifecycle::state::force_scan(&volume_id),
         Ok(RescanOutcome::Started),
         "and once the walk ends the rescan runs"
     );
@@ -487,28 +490,28 @@ fn a_share_turned_off_and_on_during_its_first_scan_gets_a_new_scan() {
     use crate::indexing::lifecycle::freshness::Freshness;
     use crate::indexing::lifecycle::state;
 
-    let volume_id = "cover-share-off-on-test";
+    let volume_id = test_volume_id("cover-share-off-on-test");
     let (share, volume) = Share::instrumented(
-        volume_id,
+        test_volume_id(volume_id.as_str()),
         |t| vec![t.dir("scope"), t.file("scope/found.txt", 2)],
         Some("scope"),
     );
     let turn_on = || {
-        state::start_indexing_for_smb_inner(volume_id, app_path(&share.path("")))
+        state::start_indexing_for_smb_inner(&volume_id, app_path(&share.path("")))
             .expect("turning indexing on is not an error");
     };
-    let gate = finish_gate::arm(volume_id);
+    let gate = finish_gate::arm(&volume_id);
     turn_on();
     // Stopped halfway through a listing, so the scan ends cancelled, which is the ending
     // that throws a partial index away.
     volume.wait_for_the_gate();
-    state::stop_indexing(volume_id).expect("the share stops");
+    state::stop_indexing(&volume_id).expect("the share stops");
     volume.release_the_gate();
     gate.wait_until_parked();
 
     turn_on();
-    assert!(state::is_active(volume_id), "an index is registered while it waits");
-    assert_ne!(state::get_freshness(volume_id), Some(Freshness::Fresh));
+    assert!(state::is_active(&volume_id), "an index is registered while it waits");
+    assert_ne!(state::get_freshness(&volume_id), Some(Freshness::Fresh));
 
     gate.release();
     cmdr_fs::testing::wait_until(
@@ -517,7 +520,7 @@ fn a_share_turned_off_and_on_during_its_first_scan_gets_a_new_scan() {
         || {
             // The new scan stops at the same listing.
             volume.release_the_gate();
-            state::get_freshness(volume_id) == Some(Freshness::Fresh)
+            state::get_freshness(&volume_id) == Some(Freshness::Fresh)
         },
     );
     assert_eq!(share.child_ids(&share.path("scope")).len(), 1, "with its rows");
@@ -534,8 +537,10 @@ fn a_share_turned_off_and_on_during_its_first_scan_gets_a_new_scan() {
 /// silently breaks, so the test puts the machine there itself.
 #[test]
 fn a_rescan_of_a_share_refuses_while_the_phase_machine_still_owes_it_work() {
-    let volume_id = "cover-share-phases-guard-test";
-    let share = Share::new(volume_id, |t| vec![t.dir("scope"), t.file("scope/found.txt", 2)]);
+    let volume_id = test_volume_id("cover-share-phases-guard-test");
+    let share = Share::new(test_volume_id(volume_id.as_str()), |t| {
+        vec![t.dir("scope"), t.file("scope/found.txt", 2)]
+    });
     share.cover(&share.path("scope"));
     assert_eq!(
         share.child_ids(&share.path("scope")).len(),
@@ -543,7 +548,7 @@ fn a_rescan_of_a_share_refuses_while_the_phase_machine_still_owes_it_work() {
         "precondition: the walk's rows are in"
     );
 
-    let refused = crate::indexing::lifecycle::state::rescan_with_phases_owed_for_test(volume_id);
+    let refused = crate::indexing::lifecycle::state::rescan_with_phases_owed_for_test(&volume_id);
 
     assert!(
         matches!(refused, Err(ScanStartError::AlreadyScanning)),
@@ -564,7 +569,7 @@ fn a_rescan_of_a_share_refuses_while_the_phase_machine_still_owes_it_work() {
 /// invisible to search and counted in nobody's size.
 #[test]
 fn a_same_name_sibling_keeps_the_first_row_rather_than_orphaning_a_subtree() {
-    let share = Share::with_volume("cover-share-mtp-siblings-test", |root| {
+    let share = Share::with_volume(test_volume_id("cover-share-mtp-siblings-test"), |root| {
         let tree = Tree(root.to_string());
         let inner = InMemoryVolume::with_entries(
             "Phone",
@@ -624,7 +629,7 @@ fn a_same_name_sibling_keeps_the_first_row_rather_than_orphaning_a_subtree() {
 /// hands the walk the one tree nobody may walk.
 #[test]
 fn a_nas_system_dir_is_indexed_but_never_walked_into() {
-    let share = Share::new("cover-share-nas-dirs-test", |t| {
+    let share = Share::new(test_volume_id("cover-share-nas-dirs-test"), |t| {
         vec![
             t.dir("scope"),
             t.file("scope/real.txt", 1),
@@ -674,7 +679,7 @@ fn a_nas_system_dir_is_indexed_but_never_walked_into() {
 /// just above one leaves behind.
 #[test]
 fn a_frontier_rooted_at_a_nas_system_dir_is_refused_rather_than_walked() {
-    let share = Share::new("cover-share-nas-root-test", |t| {
+    let share = Share::new(test_volume_id("cover-share-nas-root-test"), |t| {
         vec![
             t.dir("@eaDir"),
             t.dir("@eaDir/inner"),
@@ -715,7 +720,7 @@ fn a_frontier_rooted_at_a_nas_system_dir_is_refused_rather_than_walked() {
 #[test]
 fn a_big_directory_arrives_in_bounded_batches() {
     let count = 2_500;
-    let share = Share::new("cover-share-batching-test", |t| {
+    let share = Share::new(test_volume_id("cover-share-batching-test"), |t| {
         let mut entries = vec![t.dir("scope")];
         for i in 0..count {
             entries.push(t.file(&format!("scope/f{i:05}.txt"), 1));
@@ -760,7 +765,7 @@ fn a_big_directory_arrives_in_bounded_batches() {
 /// nothing could ever resolve.
 #[test]
 fn a_walk_over_a_phone_covers_the_folder_it_was_pointed_at() {
-    let volume_id = "mtp-COVERTEST:1";
+    let volume_id = test_volume_id("mtp-COVERTEST:1");
     let root = "mtp://mtp-COVERTEST/1";
     let serialized = crate::indexing::handle::test_lock();
     let data = tempfile::tempdir().expect("index data dir");
@@ -768,7 +773,7 @@ fn a_walk_over_a_phone_covers_the_folder_it_was_pointed_at() {
     let tree = Tree(root.to_string());
     let volumes = crate::indexing::host::volumes::FakeVolumeProvider::shared();
     volumes.register(
-        volume_id,
+        &test_volume_id(volume_id.as_str()),
         Arc::new(
             InMemoryVolume::with_entries(
                 "Phone",
@@ -792,7 +797,7 @@ fn a_walk_over_a_phone_covers_the_folder_it_was_pointed_at() {
     let scope = tree.path("DCIM");
     let coverage = |path: &str| {
         index
-            .coverage(volume_id, path, CoverageDimension::Listing)
+            .coverage(&volume_id, path, CoverageDimension::Listing)
             .expect("the phone answers for its own coverage")
     };
     assert_eq!(
@@ -804,7 +809,7 @@ fn a_walk_over_a_phone_covers_the_folder_it_was_pointed_at() {
     let (entries, outcome) = drain(
         index
             .cover(
-                volume_id,
+                &volume_id,
                 vec![scope.clone()],
                 CoverageDimension::Listing,
                 CancellationToken::new(),
@@ -836,7 +841,7 @@ fn a_walk_over_a_phone_covers_the_folder_it_was_pointed_at() {
         "and the rest of the phone is untouched"
     );
 
-    let _ = index.forget_volume(volume_id);
+    let _ = index.forget_volume(&volume_id);
     drop(serialized);
 }
 
@@ -853,9 +858,9 @@ fn a_walk_over_a_phone_covers_the_folder_it_was_pointed_at() {
 /// waiting walk's hands rather than back in the pool.
 #[test]
 fn a_walk_somebody_waits_on_takes_ground_off_a_background_walk() {
-    let volume_id = "cover-share-preempt-test";
+    let volume_id = test_volume_id("cover-share-preempt-test");
     let (share, backend) = Share::instrumented(
-        volume_id,
+        test_volume_id(volume_id.as_str()),
         |t| {
             vec![
                 t.dir("scope"),
@@ -876,14 +881,14 @@ fn a_walk_somebody_waits_on_takes_ground_off_a_background_walk() {
     // A background walk, holding `scope` and parked inside it. It only ever runs on
     // a volume that is already indexing (it never stands an index up itself), so a
     // first context somebody asked for stands this one up the way a search would.
-    drop(context_for_walk(volume_id, &CancellationToken::new(), WalkFor::TheUser).expect("the share is walkable"));
+    drop(context_for_walk(&volume_id, &CancellationToken::new(), WalkFor::TheUser).expect("the share is walkable"));
     let context =
-        context_for_walk(volume_id, &CancellationToken::new(), WalkFor::TheIndex).expect("the share is walkable");
+        context_for_walk(&volume_id, &CancellationToken::new(), WalkFor::TheIndex).expect("the share is walkable");
     let background = start(context, vec![scope.clone()], CoverageDimension::Listing);
     let background = std::thread::spawn(move || drain(background));
     backend.wait_for_the_gate();
     assert_eq!(
-        ground_being_walked(volume_id, std::slice::from_ref(&scope)),
+        ground_being_walked(&volume_id, std::slice::from_ref(&scope)),
         std::slice::from_ref(&scope),
         "precondition: the background walk holds this ground and is reading it"
     );
@@ -896,7 +901,7 @@ fn a_walk_somebody_waits_on_takes_ground_off_a_background_walk() {
         cmdr_fs::testing::wait_until(
             std::time::Duration::from_secs(5),
             "somebody to ask for the ground",
-            || somebody_is_asking_for_ground(volume_id),
+            || somebody_is_asking_for_ground(&volume_id),
         );
         unblock.release_the_gate();
     });

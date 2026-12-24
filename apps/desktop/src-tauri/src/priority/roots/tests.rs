@@ -1,6 +1,8 @@
 //! Tests for the walk order in `../roots.rs`, over a synthetic home so the ranking
 //! never depends on what happens to be on the machine running them.
 
+use cmdr_fs::testing::test_volume_id;
+
 use super::*;
 use crate::test_support::TestDir;
 
@@ -371,7 +373,7 @@ fn a_folder_at_a_mount_point_is_never_a_root() {
 /// gets no order from here rather than inheriting somebody's home folder.
 #[test]
 fn only_the_boot_volume_gets_an_order() {
-    assert!(priority_roots("smb-testshare").is_empty());
+    assert!(priority_roots(&test_volume_id("smb-testshare")).is_empty());
 }
 
 /// While the Full Disk Access decision is pending, a stat on a protected folder

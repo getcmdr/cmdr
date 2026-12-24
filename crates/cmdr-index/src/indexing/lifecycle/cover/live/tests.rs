@@ -2,6 +2,8 @@
 //! the two modes, partial grant, and the one rescan a volume waits for. Pure and
 //! synchronous, so exhaustive coverage costs milliseconds.
 
+use cmdr_fs::testing::test_volume_id;
+
 use super::*;
 use crate::indexing::paths::path_prefix::is_strict_descendant;
 
@@ -62,7 +64,7 @@ fn the_range_queries_agree_with_a_table_full_of_roots() {
 #[test]
 fn a_root_another_walk_is_covering_is_left_to_it() {
     let first = Claim::take(
-        "overlap-vol",
+        &test_volume_id("overlap-vol"),
         vec!["/a".to_string(), "/b".to_string()],
         Holder::a_background_walk(),
     );
@@ -70,7 +72,7 @@ fn a_root_another_walk_is_covering_is_left_to_it() {
     assert!(first.deferred().is_empty());
 
     let second = Claim::take(
-        "overlap-vol",
+        &test_volume_id("overlap-vol"),
         vec![
             "/a".to_string(),      // the same root
             "/b/deep".to_string(), // inside a claimed root
@@ -89,21 +91,22 @@ fn a_root_another_walk_is_covering_is_left_to_it() {
 /// nothing BEFORE it commits to a walk.
 #[test]
 fn ground_a_walk_holds_can_be_asked_about_without_taking_it() {
+    let volume_id = test_volume_id("ask-vol");
     assert!(
-        ground_being_walked("ask-vol", &["/a".to_string()]).is_empty(),
+        ground_being_walked(&volume_id, &["/a".to_string()]).is_empty(),
         "nobody is walking a volume with no walk on it"
     );
 
-    let held = Claim::take("ask-vol", vec!["/a".to_string()], Holder::a_background_walk());
+    let held = Claim::take(&volume_id, vec!["/a".to_string()], Holder::a_background_walk());
     assert_eq!(
-        ground_being_walked("ask-vol", &["/a/inner".to_string(), "/b".to_string()]),
+        ground_being_walked(&volume_id, &["/a/inner".to_string(), "/b".to_string()]),
         ["/a/inner"],
         "a descendant of a claimed root is being walked; a sibling isn't"
     );
 
     drop(held);
     assert!(
-        ground_being_walked("ask-vol", &["/a".to_string()]).is_empty(),
+        ground_being_walked(&volume_id, &["/a".to_string()]).is_empty(),
         "and the answer follows the walk out"
     );
 }
@@ -112,8 +115,16 @@ fn ground_a_walk_holds_can_be_asked_about_without_taking_it() {
 /// places.
 #[test]
 fn two_volumes_claim_independently() {
-    let _first = Claim::take("volume-one", vec!["/shared".to_string()], Holder::a_background_walk());
-    let second = Claim::take("volume-two", vec!["/shared".to_string()], Holder::a_background_walk());
+    let _first = Claim::take(
+        &test_volume_id("volume-one"),
+        vec!["/shared".to_string()],
+        Holder::a_background_walk(),
+    );
+    let second = Claim::take(
+        &test_volume_id("volume-two"),
+        vec!["/shared".to_string()],
+        Holder::a_background_walk(),
+    );
 
     assert_eq!(second.mine(), ["/shared"], "a different drive, a different folder");
 }
@@ -123,7 +134,7 @@ fn two_volumes_claim_independently() {
 #[test]
 fn a_frontier_that_overlaps_itself_is_deduplicated() {
     let claim = Claim::take(
-        "self-overlap-vol",
+        &test_volume_id("self-overlap-vol"),
         vec!["/a".to_string(), "/a/inner".to_string()],
         Holder::a_background_walk(),
     );
@@ -137,12 +148,16 @@ fn a_frontier_that_overlaps_itself_is_deduplicated() {
 #[test]
 fn ground_is_released_when_its_walk_ends() {
     drop(Claim::take(
-        "release-vol",
+        &test_volume_id("release-vol"),
         vec!["/a".to_string()],
         Holder::a_background_walk(),
     ));
 
-    let next = Claim::take("release-vol", vec!["/a".to_string()], Holder::a_background_walk());
+    let next = Claim::take(
+        &test_volume_id("release-vol"),
+        vec!["/a".to_string()],
+        Holder::a_background_walk(),
+    );
     assert_eq!(next.mine(), ["/a"]);
     drop(next);
 
@@ -156,15 +171,16 @@ fn ground_is_released_when_its_walk_ends() {
 /// were taken in the same order.
 #[test]
 fn releasing_one_walk_leaves_the_others_claims_standing() {
-    let keeper = Claim::take("mixed-vol", vec!["/keep".to_string()], Holder::a_background_walk());
+    let volume_id = test_volume_id("mixed-vol");
+    let keeper = Claim::take(&volume_id, vec!["/keep".to_string()], Holder::a_background_walk());
     drop(Claim::take(
-        "mixed-vol",
+        &volume_id,
         vec!["/go".to_string()],
         Holder::a_background_walk(),
     ));
 
     let next = Claim::take(
-        "mixed-vol",
+        &volume_id,
         vec!["/keep".to_string(), "/go".to_string()],
         Holder::a_background_walk(),
     );
@@ -180,10 +196,14 @@ fn releasing_one_walk_leaves_the_others_claims_standing() {
 /// "somewhere else on the same drive" is no protection from that.
 #[test]
 fn an_exclusive_holder_refuses_ground_it_does_not_overlap() {
-    let _scan = Claim::take("exclusive-vol", vec!["/scan".to_string()], Holder::Rewriting);
+    let _scan = Claim::take(
+        &test_volume_id("exclusive-vol"),
+        vec!["/scan".to_string()],
+        Holder::Rewriting,
+    );
 
     let walk = Claim::take(
-        "exclusive-vol",
+        &test_volume_id("exclusive-vol"),
         vec!["/somewhere/else".to_string()],
         Holder::a_background_walk(),
     );
@@ -197,12 +217,16 @@ fn an_exclusive_holder_refuses_ground_it_does_not_overlap() {
 #[test]
 fn a_walk_anywhere_refuses_an_exclusive_claim() {
     let _walk = Claim::take(
-        "exclusive-refused-vol",
+        &test_volume_id("exclusive-refused-vol"),
         vec!["/corner".to_string()],
         Holder::a_background_walk(),
     );
 
-    let scan = Claim::take("exclusive-refused-vol", vec!["/".to_string()], Holder::Rewriting);
+    let scan = Claim::take(
+        &test_volume_id("exclusive-refused-vol"),
+        vec!["/".to_string()],
+        Holder::Rewriting,
+    );
     assert!(scan.mine().is_empty(), "one walk anywhere is enough to refuse it");
     assert_eq!(scan.deferred(), ["/"]);
 }
@@ -211,9 +235,17 @@ fn a_walk_anywhere_refuses_an_exclusive_claim() {
 /// one is the whole volume's.
 #[test]
 fn two_exclusive_claims_exclude_each_other() {
-    let _first = Claim::take("two-exclusive-vol", vec!["/one".to_string()], Holder::Rewriting);
+    let _first = Claim::take(
+        &test_volume_id("two-exclusive-vol"),
+        vec!["/one".to_string()],
+        Holder::Rewriting,
+    );
 
-    let second = Claim::take("two-exclusive-vol", vec!["/two".to_string()], Holder::Rewriting);
+    let second = Claim::take(
+        &test_volume_id("two-exclusive-vol"),
+        vec!["/two".to_string()],
+        Holder::Rewriting,
+    );
     assert!(second.mine().is_empty());
     assert_eq!(second.deferred(), ["/two"]);
 }
@@ -223,9 +255,17 @@ fn two_exclusive_claims_exclude_each_other() {
 /// an `Exclusive`-everywhere design would have broken.
 #[test]
 fn two_additive_walks_on_disjoint_ground_both_run() {
-    let _first = Claim::take("additive-vol", vec!["/one".to_string()], Holder::a_background_walk());
+    let _first = Claim::take(
+        &test_volume_id("additive-vol"),
+        vec!["/one".to_string()],
+        Holder::a_background_walk(),
+    );
 
-    let second = Claim::take("additive-vol", vec!["/two".to_string()], Holder::a_background_walk());
+    let second = Claim::take(
+        &test_volume_id("additive-vol"),
+        vec!["/two".to_string()],
+        Holder::a_background_walk(),
+    );
     assert_eq!(second.mine(), ["/two"], "different ground, both walk");
     assert!(second.deferred().is_empty());
 }
@@ -236,7 +276,7 @@ fn two_additive_walks_on_disjoint_ground_both_run() {
 #[test]
 fn an_exclusive_claim_does_not_refuse_its_own_roots() {
     let scan = Claim::take(
-        "exclusive-self-vol",
+        &test_volume_id("exclusive-self-vol"),
         vec!["/one".to_string(), "/two".to_string()],
         Holder::Rewriting,
     );
@@ -250,7 +290,7 @@ fn an_exclusive_claim_does_not_refuse_its_own_roots() {
 #[test]
 fn an_exclusive_claim_still_deduplicates_its_own_frontier() {
     let scan = Claim::take(
-        "exclusive-dedup-vol",
+        &test_volume_id("exclusive-dedup-vol"),
         vec!["/a".to_string(), "/a/inner".to_string()],
         Holder::Rewriting,
     );
@@ -264,11 +304,15 @@ fn an_exclusive_claim_still_deduplicates_its_own_frontier() {
 /// would wedge its volume for the rest of the session.
 #[test]
 fn a_volume_reopens_when_its_exclusive_holder_leaves() {
-    let scan = Claim::take("exclusive-release-vol", vec!["/".to_string()], Holder::Rewriting);
+    let scan = Claim::take(
+        &test_volume_id("exclusive-release-vol"),
+        vec!["/".to_string()],
+        Holder::Rewriting,
+    );
     drop(scan);
 
     let walk = Claim::take(
-        "exclusive-release-vol",
+        &test_volume_id("exclusive-release-vol"),
         vec!["/anywhere".to_string()],
         Holder::a_background_walk(),
     );
@@ -280,9 +324,17 @@ fn a_volume_reopens_when_its_exclusive_holder_leaves() {
 /// run, so the walk the caller asked for is already happening.
 #[test]
 fn a_claim_refused_by_a_whole_volume_holder_says_so() {
-    let _scan = Claim::take("refused-by-scan-vol", vec!["/".to_string()], Holder::Rewriting);
+    let _scan = Claim::take(
+        &test_volume_id("refused-by-scan-vol"),
+        vec!["/".to_string()],
+        Holder::Rewriting,
+    );
 
-    let second = Claim::take("refused-by-scan-vol", vec!["/".to_string()], Holder::Rewriting);
+    let second = Claim::take(
+        &test_volume_id("refused-by-scan-vol"),
+        vec!["/".to_string()],
+        Holder::Rewriting,
+    );
     assert!(second.mine().is_empty());
     assert_eq!(second.refused_by(), Some(Mode::Exclusive));
 }
@@ -292,12 +344,16 @@ fn a_claim_refused_by_a_whole_volume_holder_says_so() {
 #[test]
 fn a_claim_refused_by_a_walk_says_so() {
     let _walk = Claim::take(
-        "refused-by-walk-vol",
+        &test_volume_id("refused-by-walk-vol"),
         vec!["/corner".to_string()],
         Holder::a_background_walk(),
     );
 
-    let scan = Claim::take("refused-by-walk-vol", vec!["/".to_string()], Holder::Rewriting);
+    let scan = Claim::take(
+        &test_volume_id("refused-by-walk-vol"),
+        vec!["/".to_string()],
+        Holder::Rewriting,
+    );
     assert!(scan.mine().is_empty());
     assert_eq!(scan.refused_by(), Some(Mode::Additive));
 }
@@ -306,10 +362,14 @@ fn a_claim_refused_by_a_walk_says_so() {
 /// the other side: what's in the way owns the drive, not a patch of it.
 #[test]
 fn a_walk_refused_by_a_whole_volume_holder_says_so() {
-    let _scan = Claim::take("refused-rank-vol", vec!["/one".to_string()], Holder::Rewriting);
+    let _scan = Claim::take(
+        &test_volume_id("refused-rank-vol"),
+        vec!["/one".to_string()],
+        Holder::Rewriting,
+    );
 
     let refused = Claim::take(
-        "refused-rank-vol",
+        &test_volume_id("refused-rank-vol"),
         vec!["/two".to_string()],
         Holder::a_background_walk(),
     );
@@ -322,13 +382,13 @@ fn a_walk_refused_by_a_whole_volume_holder_says_so() {
 #[test]
 fn a_claim_that_got_ground_reports_no_refusal() {
     let _held = Claim::take(
-        "refused-partial-vol",
+        &test_volume_id("refused-partial-vol"),
         vec!["/taken".to_string()],
         Holder::a_background_walk(),
     );
 
     let mixed = Claim::take(
-        "refused-partial-vol",
+        &test_volume_id("refused-partial-vol"),
         vec!["/taken".to_string(), "/free".to_string()],
         Holder::a_background_walk(),
     );
@@ -341,7 +401,7 @@ fn a_claim_that_got_ground_reports_no_refusal() {
 #[test]
 fn deferring_to_ones_own_root_is_not_a_refusal() {
     let claim = Claim::take(
-        "refused-self-vol",
+        &test_volume_id("refused-self-vol"),
         vec!["/a".to_string(), "/a/inner".to_string()],
         Holder::a_background_walk(),
     );
@@ -356,10 +416,14 @@ fn deferring_to_ones_own_root_is_not_a_refusal() {
 /// off to wait for a walk that is never coming.
 #[test]
 fn a_whole_volume_holder_is_not_walking_the_ground_it_speaks_for() {
-    let _scan = Claim::take("walked-filter-vol", vec!["/".to_string()], Holder::Rewriting);
+    let _scan = Claim::take(
+        &test_volume_id("walked-filter-vol"),
+        vec!["/".to_string()],
+        Holder::Rewriting,
+    );
 
     assert!(
-        ground_being_walked("walked-filter-vol", &["/deep/inside".to_string()]).is_empty(),
+        ground_being_walked(&test_volume_id("walked-filter-vol"), &["/deep/inside".to_string()]).is_empty(),
         "a scan owns the volume, but it is not the walk covering this ground"
     );
 }
@@ -370,23 +434,24 @@ fn a_whole_volume_holder_is_not_walking_the_ground_it_speaks_for() {
 /// waiting on a dead share would go on waiting.
 #[test]
 fn the_pulse_of_a_walk_counts_it_once_and_follows_its_reads() {
+    let volume_id = test_volume_id("pulse-vol");
     let dirs_scanned = Arc::new(AtomicU64::new(0));
     let _walk = Claim::take(
-        "pulse-vol",
+        &volume_id,
         vec!["/a".to_string(), "/b".to_string()],
         Holder::walking(CancellationToken::new(), WalkFor::TheIndex, Arc::clone(&dirs_scanned)),
     );
 
     let frontier = ["/a".to_string(), "/b".to_string(), "/a/inner".to_string()];
     assert_eq!(
-        walk_pulse("pulse-vol", &frontier),
+        walk_pulse(&volume_id, &frontier),
         0,
         "a walk that has started nothing yet"
     );
 
     dirs_scanned.fetch_add(3, Ordering::Relaxed);
     assert_eq!(
-        walk_pulse("pulse-vol", &frontier),
+        walk_pulse(&volume_id, &frontier),
         3,
         "three reads started, counted once each — not once per root the walk holds"
     );
@@ -397,9 +462,13 @@ fn the_pulse_of_a_walk_counts_it_once_and_follows_its_reads() {
 /// waiting on.
 #[test]
 fn a_whole_volume_holder_has_no_pulse_to_read() {
-    let _scan = Claim::take("pulse-scan-vol", vec!["/".to_string()], Holder::Rewriting);
+    let _scan = Claim::take(
+        &test_volume_id("pulse-scan-vol"),
+        vec!["/".to_string()],
+        Holder::Rewriting,
+    );
 
-    assert_eq!(walk_pulse("pulse-scan-vol", &["/deep".to_string()]), 0);
+    assert_eq!(walk_pulse(&test_volume_id("pulse-scan-vol"), &["/deep".to_string()]), 0);
 }
 
 /// A partial grant survives every mode: the walk takes the roots it can and
@@ -408,13 +477,13 @@ fn a_whole_volume_holder_has_no_pulse_to_read() {
 #[test]
 fn a_partial_grant_takes_what_it_can_and_reports_the_rest() {
     let _held = Claim::take(
-        "partial-vol",
+        &test_volume_id("partial-vol"),
         vec!["/taken".to_string(), "/also-taken".to_string()],
         Holder::a_background_walk(),
     );
 
     let mixed = Claim::take(
-        "partial-vol",
+        &test_volume_id("partial-vol"),
         vec![
             "/taken".to_string(),
             "/free".to_string(),
@@ -431,10 +500,14 @@ fn a_partial_grant_takes_what_it_can_and_reports_the_rest() {
 /// a scan entry ask about the whole volume by naming just the root.
 #[test]
 fn a_claim_at_the_volume_root_covers_every_subtree() {
-    let _whole = Claim::take("whole-vol", vec!["/".to_string()], Holder::a_background_walk());
+    let _whole = Claim::take(
+        &test_volume_id("whole-vol"),
+        vec!["/".to_string()],
+        Holder::a_background_walk(),
+    );
 
     assert_eq!(
-        ground_being_walked("whole-vol", &["/deep/inside/here".to_string()]),
+        ground_being_walked(&test_volume_id("whole-vol"), &["/deep/inside/here".to_string()]),
         ["/deep/inside/here"],
         "the root holds every subtree under it"
     );
@@ -445,13 +518,13 @@ fn a_claim_at_the_volume_root_covers_every_subtree() {
 #[test]
 fn a_subtree_claim_answers_a_whole_volume_question() {
     let _subtree = Claim::take(
-        "subtree-vol",
+        &test_volume_id("subtree-vol"),
         vec!["/deep/inside".to_string()],
         Holder::a_background_walk(),
     );
 
     assert_eq!(
-        ground_being_walked("subtree-vol", &["/".to_string()]),
+        ground_being_walked(&test_volume_id("subtree-vol"), &["/".to_string()]),
         ["/"],
         "asking about the root finds a walk anywhere under it"
     );
@@ -462,11 +535,12 @@ fn a_subtree_claim_answers_a_whole_volume_question() {
 /// One request per volume, and taking it is what spends it.
 #[test]
 fn a_volume_waits_for_at_most_one_scan() {
-    remember_rescan("owed-one-vol");
-    remember_rescan("owed-one-vol");
-    assert!(take_rescan("owed-one-vol"), "the request is there");
+    let volume_id = test_volume_id("owed-one-vol");
+    remember_rescan(&volume_id);
+    remember_rescan(&volume_id);
+    assert!(take_rescan(&volume_id), "the request is there");
     assert!(
-        !take_rescan("owed-one-vol"),
+        !take_rescan(&volume_id),
         "and a second click didn't queue a second scan"
     );
 }
@@ -474,42 +548,40 @@ fn a_volume_waits_for_at_most_one_scan() {
 /// A volume that stopped indexing is waiting for nothing.
 #[test]
 fn a_torn_down_volume_keeps_no_request() {
-    remember_rescan("owed-teardown-vol");
-    forget_rescan("owed-teardown-vol");
-    assert!(!take_rescan("owed-teardown-vol"));
+    let volume_id = test_volume_id("owed-teardown-vol");
+    remember_rescan(&volume_id);
+    forget_rescan(&volume_id);
+    assert!(!take_rescan(&volume_id));
 }
 
 /// Requests are per volume: one drive's click doesn't rescan another.
 #[test]
 fn two_volumes_wait_independently() {
-    remember_rescan("owed-vol-one");
-    assert!(!take_rescan("owed-vol-two"));
-    assert!(take_rescan("owed-vol-one"));
+    remember_rescan(&test_volume_id("owed-vol-one"));
+    assert!(!take_rescan(&test_volume_id("owed-vol-two")));
+    assert!(take_rescan(&test_volume_id("owed-vol-one")));
 }
 
 /// The whole point of keeping the waiter beside the claims: a rescan can start
 /// only once the ground is free, and that is ONE look at the table.
 #[test]
 fn a_waiting_rescan_can_start_only_when_the_ground_is_free() {
+    let volume_id = test_volume_id("owed-ready-vol");
     assert!(
-        !a_rescan_can_start("owed-ready-vol"),
+        !a_rescan_can_start(&volume_id),
         "a volume nobody asked about is waiting for nothing"
     );
 
-    let walking = Claim::take(
-        "owed-ready-vol",
-        vec!["/scope".to_string()],
-        Holder::a_background_walk(),
-    );
-    remember_rescan("owed-ready-vol");
+    let walking = Claim::take(&volume_id, vec!["/scope".to_string()], Holder::a_background_walk());
+    remember_rescan(&volume_id);
     assert!(
-        !a_rescan_can_start("owed-ready-vol"),
+        !a_rescan_can_start(&volume_id),
         "a walk still holds ground, so a scan that started now would truncate under it"
     );
 
     drop(walking);
-    assert!(a_rescan_can_start("owed-ready-vol"), "and the last holder out frees it");
-    assert!(take_rescan("owed-ready-vol"));
+    assert!(a_rescan_can_start(&volume_id), "and the last holder out frees it");
+    assert!(take_rescan(&volume_id));
 }
 
 /// A volume holding nothing but a waiting request keeps its entry, and loses it
@@ -517,13 +589,13 @@ fn a_waiting_rescan_can_start_only_when_the_ground_is_free() {
 /// start means this shape is the normal one, not an edge case.
 #[test]
 fn a_waiting_request_outlives_an_empty_claim_table() {
-    remember_rescan("owed-empty-vol");
+    remember_rescan(&test_volume_id("owed-empty-vol"));
     assert!(
         in_flight().lock_ignore_poison().contains_key("owed-empty-vol"),
         "the request survives having no ground held beside it"
     );
 
-    assert!(take_rescan("owed-empty-vol"));
+    assert!(take_rescan(&test_volume_id("owed-empty-vol")));
     assert!(
         !in_flight().lock_ignore_poison().contains_key("owed-empty-vol"),
         "and the entry goes with it, rather than growing a map forever"
@@ -548,14 +620,14 @@ fn a_walk_someone_waits_on() -> Holder {
 fn a_background_walk_holding_ground_somebody_wants_is_asked_to_stop() {
     let stop = CancellationToken::new();
     let _background = Claim::take(
-        "asked-vol",
+        &test_volume_id("asked-vol"),
         vec!["/a".to_string()],
         Holder::a_walk(stop.clone(), WalkFor::TheIndex),
     );
     assert!(!stop.is_cancelled(), "nobody has asked it for anything yet");
 
     let waiting = Claim::preempt(
-        "asked-vol",
+        &test_volume_id("asked-vol"),
         vec!["/a".to_string()],
         a_walk_someone_waits_on(),
         A_SHORT_WAIT,
@@ -577,16 +649,18 @@ fn a_background_walk_holding_ground_somebody_wants_is_asked_to_stop() {
 /// exactly why preemption was ruled out before.
 #[test]
 fn ground_a_yielding_walk_lets_go_of_is_already_the_waiters() {
+    let volume_id = test_volume_id("handover-vol");
     let stop = CancellationToken::new();
     let background = Claim::take(
-        "handover-vol",
+        &volume_id,
         vec!["/a".to_string()],
         Holder::a_walk(stop.clone(), WalkFor::TheIndex),
     );
 
-    let waiter = std::thread::spawn(|| {
+    let waited_on = volume_id.clone();
+    let waiter = std::thread::spawn(move || {
         Claim::preempt(
-            "handover-vol",
+            &waited_on,
             vec!["/a".to_string()],
             a_walk_someone_waits_on(),
             Duration::from_secs(10),
@@ -599,7 +673,7 @@ fn ground_a_yielding_walk_lets_go_of_is_already_the_waiters() {
 
     drop(background);
 
-    let racer = Claim::take("handover-vol", vec!["/a".to_string()], Holder::a_background_walk());
+    let racer = Claim::take(&volume_id, vec!["/a".to_string()], Holder::a_background_walk());
     assert!(
         racer.mine().is_empty(),
         "the ground never passed through nobody's hands, so a racing claim finds it taken"
@@ -617,13 +691,13 @@ fn ground_a_yielding_walk_lets_go_of_is_already_the_waiters() {
 fn a_walk_somebody_is_waiting_on_is_never_asked_to_yield() {
     let stop = CancellationToken::new();
     let _first = Claim::take(
-        "no-ping-pong-vol",
+        &test_volume_id("no-ping-pong-vol"),
         vec!["/a".to_string()],
         Holder::a_walk(stop.clone(), WalkFor::TheUser),
     );
 
     let second = Claim::preempt(
-        "no-ping-pong-vol",
+        &test_volume_id("no-ping-pong-vol"),
         vec!["/a".to_string()],
         a_walk_someone_waits_on(),
         A_SHORT_WAIT,
@@ -640,11 +714,15 @@ fn a_walk_somebody_is_waiting_on_is_never_asked_to_yield() {
 /// rewrite is not a thing to hand over, and a scan runs for minutes.
 #[test]
 fn a_rewriting_holder_is_neither_asked_nor_waited_for() {
-    let _scan = Claim::take("no-ask-scan-vol", vec!["/".to_string()], Holder::Rewriting);
+    let _scan = Claim::take(
+        &test_volume_id("no-ask-scan-vol"),
+        vec!["/".to_string()],
+        Holder::Rewriting,
+    );
 
     let started = Instant::now();
     let waiting = Claim::preempt(
-        "no-ask-scan-vol",
+        &test_volume_id("no-ask-scan-vol"),
         vec!["/somewhere".to_string()],
         a_walk_someone_waits_on(),
         Duration::from_secs(30),
@@ -663,13 +741,13 @@ fn a_rewriting_holder_is_neither_asked_nor_waited_for() {
 #[test]
 fn asking_for_ground_keeps_the_partial_grant() {
     let _background = Claim::take(
-        "ask-partial-vol",
+        &test_volume_id("ask-partial-vol"),
         vec!["/held".to_string()],
         Holder::a_background_walk(),
     );
 
     let waiting = Claim::preempt(
-        "ask-partial-vol",
+        &test_volume_id("ask-partial-vol"),
         vec!["/free".to_string(), "/held".to_string(), "/free-too".to_string()],
         a_walk_someone_waits_on(),
         A_SHORT_WAIT,
@@ -685,7 +763,7 @@ fn asking_for_ground_keeps_the_partial_grant() {
 #[test]
 fn asking_for_a_self_overlapping_frontier_deduplicates_it_first() {
     let waiting = Claim::preempt(
-        "ask-self-overlap-vol",
+        &test_volume_id("ask-self-overlap-vol"),
         vec!["/a".to_string(), "/a/inner".to_string()],
         a_walk_someone_waits_on(),
         A_SHORT_WAIT,
@@ -701,9 +779,13 @@ fn asking_for_a_self_overlapping_frontier_deduplicates_it_first() {
 /// life of the process.
 #[test]
 fn a_waiter_that_got_nothing_leaves_no_trace() {
-    let background = Claim::take("ask-trace-vol", vec!["/a".to_string()], Holder::a_background_walk());
+    let background = Claim::take(
+        &test_volume_id("ask-trace-vol"),
+        vec!["/a".to_string()],
+        Holder::a_background_walk(),
+    );
     drop(Claim::preempt(
-        "ask-trace-vol",
+        &test_volume_id("ask-trace-vol"),
         vec!["/a".to_string()],
         a_walk_someone_waits_on(),
         A_SHORT_WAIT,

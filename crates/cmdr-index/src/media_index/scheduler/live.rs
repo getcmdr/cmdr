@@ -58,6 +58,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use cmdr_fs::ignore_poison::IgnorePoison;
+use cmdr_fs::volume::VolumeId;
 
 use super::enrich::{self, EnrichGates, GcScope, PassHooks, enrich_serially, walk_image_entries_in_dirs};
 use super::{
@@ -90,7 +91,7 @@ static IDLE_TICKS: cmdr_fs::log_rollup::LogRollup = cmdr_fs::log_rollup::LogRoll
 /// a scoped tick and a full recompute for the same volume don't share a coordinator slot
 /// — a `ScanCompleted` full pass must NEVER coalesce into a tick's slot and silently
 /// downgrade to a scoped tick (they serialize at the writer thread anyway).
-fn live_key(volume_id: &str) -> String {
+fn live_key(volume_id: &VolumeId) -> String {
     format!("{volume_id}#live")
 }
 
@@ -122,8 +123,8 @@ fn live_debounce_wait(last_started: Option<Instant>, now: Instant, window: Durat
 /// a minute per volume instead. The zero case still reaches the bundle (that ticks fire
 /// and enrich nothing is exactly the "why aren't my photos indexed?" evidence), just once
 /// per window rather than once per tick.
-fn log_idle_tick(volume_id: &str, touched: usize) {
-    if let Some(batch) = IDLE_TICKS.record(volume_id) {
+fn log_idle_tick(volume_id: &VolumeId, touched: usize) {
+    if let Some(batch) = IDLE_TICKS.record(volume_id.as_str()) {
         let rolled_up = if batch.is_rolled_up() {
             format!(" ×{} in {}s", batch.count, batch.elapsed.as_secs())
         } else {
@@ -138,13 +139,13 @@ fn log_idle_tick(volume_id: &str, touched: usize) {
 
 impl MediaScheduler {
     /// Accumulate `dirs` (touched directory paths) into the volume's pending live set.
-    fn accumulate_touched_dirs(&self, volume_id: &str, dirs: Vec<String>) {
+    fn accumulate_touched_dirs(&self, volume_id: &VolumeId, dirs: Vec<String>) {
         let mut pending = self.pending_touched_dirs.lock_ignore_poison();
-        pending.entry(volume_id.to_string()).or_default().extend(dirs);
+        pending.entry(volume_id.clone()).or_default().extend(dirs);
     }
 
     /// Drain and return the volume's pending touched dirs (empties the set).
-    fn take_touched_dirs(&self, volume_id: &str) -> HashSet<String> {
+    fn take_touched_dirs(&self, volume_id: &VolumeId) -> HashSet<String> {
         let mut pending = self.pending_touched_dirs.lock_ignore_poison();
         match pending.get_mut(volume_id) {
             Some(set) => std::mem::take(set),
@@ -163,7 +164,7 @@ impl MediaScheduler {
     /// full re-walk on the next importance bump.
     pub(crate) fn run_live_tick_blocking(
         &self,
-        volume_id: &str,
+        volume_id: &VolumeId,
         touched_dirs: &HashSet<String>,
     ) -> Result<usize, String> {
         // Settle any purge this volume still owes before anything else (`purge.rs`). A
@@ -249,11 +250,8 @@ impl MediaScheduler {
         let loud = tick_is_loud(subset_total, self.is_enriching(volume_id));
         let (progress, mut terminal): (Box<dyn EnrichProgressSink>, EnrichTerminalGuard) = if loud {
             (
-                Box::new(EnrichProgressEmitter::new(
-                    Arc::clone(&self.events),
-                    volume_id.to_string(),
-                )),
-                EnrichTerminalGuard::for_sink(Arc::clone(&self.events), volume_id.to_string()),
+                Box::new(EnrichProgressEmitter::new(Arc::clone(&self.events), volume_id.clone())),
+                EnrichTerminalGuard::for_sink(Arc::clone(&self.events), volume_id.clone()),
             )
         } else {
             (Box::new(NoopProgressSink), EnrichTerminalGuard::disabled())
@@ -318,7 +316,7 @@ impl MediaScheduler {
 /// (`lifecycle::wire_volume`).
 pub(crate) fn start_live_follow(
     scheduler: Arc<MediaScheduler>,
-    volume_id: String,
+    volume_id: VolumeId,
     stop: &tokio_util::sync::CancellationToken,
 ) {
     let mut rx = lifecycle_bus::subscribe_dirs_changed(&volume_id);
@@ -341,7 +339,7 @@ pub(crate) fn start_live_follow(
 /// Request a coalesced live tick, accumulating `dirs` into the pending set. If this
 /// request starts the tick, drive it (plus any coalesced re-run, draining whatever
 /// accumulated meanwhile) on a blocking background task.
-fn spawn_live_tick(scheduler: Arc<MediaScheduler>, volume_id: String, dirs: Vec<String>) {
+fn spawn_live_tick(scheduler: Arc<MediaScheduler>, volume_id: VolumeId, dirs: Vec<String>) {
     let key = live_key(&volume_id);
     scheduler.accumulate_touched_dirs(&volume_id, dirs);
     if scheduler.coordinator.request(&key) == BeginOutcome::Coalesced {
@@ -390,13 +388,14 @@ fn spawn_live_tick(scheduler: Arc<MediaScheduler>, volume_id: String, dirs: Vec<
 #[cfg(test)]
 mod tests {
     use super::*;
+    use cmdr_fs::testing::test_volume_id;
 
     #[test]
     fn live_key_is_distinct_from_the_full_pass_key() {
         // The full pass coalesces on the bare volume id; the tick must NOT share that slot,
         // or a ScanCompleted full pass would silently downgrade to a scoped tick.
-        assert_ne!(live_key("root"), "root");
-        assert_eq!(live_key("root"), "root#live");
+        assert_ne!(live_key(&test_volume_id("root")), "root");
+        assert_eq!(live_key(&test_volume_id("root")), "root#live");
     }
 
     #[test]

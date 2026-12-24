@@ -14,6 +14,7 @@ use crate::indexing::events::{EventSink, IndexEvent};
 use crate::indexing::store::{DirStatsById, EntryRow, IndexStore, IndexStoreError};
 use cmdr_fs::log_private::{LogKind, LogPrivate};
 use cmdr_fs::pluralize::pluralize_with;
+use cmdr_fs::volume::VolumeId;
 
 use super::delta::{propagate_delta_by_id, propagate_min_subtree_epoch, propagate_recursive_has_symlinks};
 use super::repair::DeferredRepairs;
@@ -31,7 +32,7 @@ pub(super) fn handle_insert_entries_v2(
     // the maps (`WriteMessage::InsertSubtreeEntries`).
     mut accumulator: Option<&mut AccumulatorMaps>,
     events: &dyn EventSink,
-    volume_id: &str,
+    volume_id: &VolumeId,
     expected_total_entries: &AtomicU64,
     mutation_tracker: &MutationTracker,
     signal: &IndexFailureSignal,
@@ -107,7 +108,7 @@ pub(super) fn handle_insert_entries_v2(
         && expected > 0
     {
         events.emit(IndexEvent::AggregationProgress {
-            volume_id: volume_id.to_string(),
+            volume_id: volume_id.clone(),
             phase: AggregationPhase::SavingEntries,
             current: accumulator.entries_inserted,
             total: expected,

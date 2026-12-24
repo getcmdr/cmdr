@@ -5,6 +5,8 @@
 use super::*;
 use crate::indexing::hold::{self, HoldKind};
 use crate::indexing::paths::app_text::native_text;
+use cmdr_fs::testing::test_volume_id;
+use cmdr_fs::volume::{VolumeId, root_volume_id};
 
 #[tokio::test]
 async fn must_scan_sub_dirs_queued() {
@@ -76,12 +78,12 @@ async fn root_scale_must_scan_routes_to_scanner_without_a_stuck_hold() {
     // A private per-volume instance (see `setup_private_writer`): the hold routes
     // to a PRIVATE tracker, so a fresh volume id also gives the shallow anchor a
     // clean sweep window without touching the process-global `SHALLOW_SWEEPS`.
-    let volume_id = "smb://reconciler-test-root-scale";
-    let (writer, _dir, conn, instance) = setup_private_writer(volume_id);
+    let volume_id = test_volume_id("smb://reconciler-test-root-scale");
+    let (writer, _dir, conn, instance) = setup_private_writer(&volume_id);
     let mut reconciler = EventReconciler::new_for(
-        volume_id.to_string(),
+        test_volume_id(volume_id.as_str()),
         IndexPathSpace::root(),
-        VolumeWork::for_test("reconciler-test"),
+        VolumeWork::for_test(&test_volume_id("reconciler-test")),
     );
     reconciler.switch_to_live();
     let sink = Arc::new(Mutex::new(Vec::<String>::new()));
@@ -129,12 +131,12 @@ async fn root_scale_must_scan_routes_to_scanner_without_a_stuck_hold() {
 async fn a_second_root_scale_must_scan_does_not_reach_the_scanner() {
     // Private per-volume instance; a fresh volume id starts with a clean sweep
     // window, so the first `/` sweeps and the second coalesces.
-    let volume_id = "smb://reconciler-test-second-root-scale";
-    let (writer, _dir, conn, _instance) = setup_private_writer(volume_id);
+    let volume_id = test_volume_id("smb://reconciler-test-second-root-scale");
+    let (writer, _dir, conn, _instance) = setup_private_writer(&volume_id);
     let mut reconciler = EventReconciler::new_for(
-        volume_id.to_string(),
+        test_volume_id(volume_id.as_str()),
         IndexPathSpace::root(),
-        VolumeWork::for_test("reconciler-test"),
+        VolumeWork::for_test(&test_volume_id("reconciler-test")),
     );
     reconciler.switch_to_live();
     let sink = Arc::new(Mutex::new(Vec::<String>::new()));
@@ -169,12 +171,12 @@ async fn deep_must_scan_keeps_the_reconcile_drain() {
     // foreign root writer clearing the shared root tracker mid-assertion (this was
     // the root-cause flake — its panic poisoned `PENDING_SIZES_TEST_MUTEX` and
     // cascaded into every other holder).
-    let volume_id = "smb://reconciler-test-deep";
-    let (writer, _dir, conn, instance) = setup_private_writer(volume_id);
+    let volume_id = test_volume_id("smb://reconciler-test-deep");
+    let (writer, _dir, conn, instance) = setup_private_writer(&volume_id);
     let mut reconciler = EventReconciler::new_for(
-        volume_id.to_string(),
+        test_volume_id(volume_id.as_str()),
         IndexPathSpace::root(),
-        VolumeWork::for_test("reconciler-test"),
+        VolumeWork::for_test(&test_volume_id("reconciler-test")),
     );
     reconciler.switch_to_live();
     // Keep the queued anchor visible (no spawn), so we assert on the queue directly.
@@ -267,7 +269,7 @@ fn reconcile_subtree_missing_chain_escalates() {
     let base_abs = space.absolute(&native_text(base.path()));
     ensure_path_in_db(&db_path, &base_abs, &writer);
 
-    let work = VolumeWork::for_test(ROOT_VOLUME_ID);
+    let work = VolumeWork::for_test(&root_volume_id());
     let leaf_abs = space.absolute(&native_text(&deep));
     let summary = reconcile_subtree(Path::new(&leaf_abs), &space, &conn, &writer, &work, None).expect("reconcile ok");
     assert_eq!(
@@ -354,7 +356,7 @@ async fn queued_rescans_start_after_active_completes() {
 /// loop that queued it is still there.
 #[tokio::test]
 async fn a_subtree_rescan_holds_its_volume_until_its_walk_is_done() {
-    let volume_id = "reconciler-test-rescan-holds";
+    let volume_id = test_volume_id("reconciler-test-rescan-holds");
     let (writer, dir, _conn) = setup_test_writer();
     // A real, tiny tree the index already holds, so the walk has something to read and
     // no reason to escalate to an ancestor.
@@ -366,9 +368,9 @@ async fn a_subtree_rescan_holds_its_volume_until_its_walk_is_done() {
     std::fs::create_dir_all(anchor.join("inner")).expect("dirs");
     ensure_path_in_db(&dir.path().join("test-reconciler.db"), &native_text(&anchor), &writer);
     let gate = rescan::gate::GateHandle::arm(&anchor);
-    let volume = VolumeWork::for_test(volume_id);
+    let volume = VolumeWork::for_test(&volume_id);
     let mut reconciler = EventReconciler::new_for(
-        volume_id.to_string(),
+        test_volume_id(volume_id.as_str()),
         IndexPathSpace::root(),
         volume.child(HoldKind::LiveLoop),
     );
@@ -383,14 +385,14 @@ async fn a_subtree_rescan_holds_its_volume_until_its_walk_is_done() {
     drop(reconciler);
     drop(volume);
     assert_eq!(
-        hold::wait_until_released(volume_id, Duration::ZERO),
+        hold::wait_until_released(&volume_id, Duration::ZERO),
         hold::Release::StillHeld(vec![(HoldKind::SubtreeRescan, 1)]),
         "the rescan thread still holds the volume, and the loop that queued it doesn't"
     );
 
     gate.open();
     assert_eq!(
-        hold::wait_until_released(volume_id, Duration::from_secs(10)),
+        hold::wait_until_released(&volume_id, Duration::from_secs(10)),
         hold::Release::Released,
         "and it lets go once its walk is done"
     );
@@ -406,12 +408,12 @@ async fn a_subtree_rescan_holds_its_volume_until_its_walk_is_done() {
 /// exist to stop. The throttled drain walks the anchor and nothing above it.
 #[tokio::test]
 async fn a_branch_watched_volume_never_routes_an_anchor_to_the_whole_volume_scanner() {
-    let volume_id = "smb://reconciler-test-branch-confined";
-    let (writer, _dir, conn, _instance) = setup_private_writer(volume_id);
+    let volume_id = test_volume_id("smb://reconciler-test-branch-confined");
+    let (writer, _dir, conn, _instance) = setup_private_writer(&volume_id);
     let mut reconciler = EventReconciler::new_for(
-        volume_id.to_string(),
+        test_volume_id(volume_id.as_str()),
         IndexPathSpace::root(),
-        VolumeWork::for_test("reconciler-test"),
+        VolumeWork::for_test(&test_volume_id("reconciler-test")),
     );
     reconciler.switch_to_live();
     // Keep the queued anchor visible (no spawn): a spawned rescan of `/covered`, which
@@ -421,7 +423,7 @@ async fn a_branch_watched_volume_never_routes_an_anchor_to_the_whole_volume_scan
     let sink = Arc::new(Mutex::new(Vec::<String>::new()));
     reconciler.set_recording_scan_trigger(Arc::clone(&sink));
 
-    let watch = crate::indexing::watch::branches::live_for(volume_id);
+    let watch = crate::indexing::watch::branches::live_for(&volume_id);
     let covered = vec!["/covered".to_string()];
     watch.begin_covering(&covered);
     watch.finish_covering(&covered, crate::indexing::watch::branches::AfterWalk::Watch);
@@ -455,7 +457,7 @@ async fn a_branch_watched_volume_never_routes_an_anchor_to_the_whole_volume_scan
         "the watcher never indexes ground nobody asked it to walk"
     );
 
-    crate::indexing::watch::branches::forget(volume_id);
+    crate::indexing::watch::branches::forget(&volume_id);
     writer.shutdown();
 }
 
@@ -497,12 +499,12 @@ fn storm_of_distinct_deep_anchors(
 /// and every anchor after it counted rather than walked.
 #[tokio::test]
 async fn a_storm_of_distinct_deep_anchors_routes_to_the_visible_sweep() {
-    let volume_id = "smb://reconciler-test-anchor-cardinality";
-    let (writer, _dir, conn, _instance) = setup_private_writer(volume_id);
+    let volume_id = test_volume_id("smb://reconciler-test-anchor-cardinality");
+    let (writer, _dir, conn, _instance) = setup_private_writer(&volume_id);
     let mut reconciler = EventReconciler::new_for(
-        volume_id.to_string(),
+        test_volume_id(volume_id.as_str()),
         IndexPathSpace::root(),
-        VolumeWork::for_test("reconciler-test"),
+        VolumeWork::for_test(&test_volume_id("reconciler-test")),
     );
     reconciler.switch_to_live();
     // Keep the queue visible (no spawn), so the drain's share is assertable.
@@ -525,7 +527,7 @@ async fn a_storm_of_distinct_deep_anchors_routes_to_the_visible_sweep() {
         "everything up to the threshold still walked on the drain; nothing after it did"
     );
     assert_eq!(
-        sweep_record(volume_id).coalesced_since_sweep,
+        sweep_record(&volume_id).coalesced_since_sweep,
         over as u32,
         "and every anchor past the sweep is COUNTED, so the tooltip can say how many \
          change signals macOS lost since the last full check"
@@ -540,12 +542,12 @@ async fn a_storm_of_distinct_deep_anchors_routes_to_the_visible_sweep() {
 /// whole-volume staleness, so it must never trip on normal use.
 #[tokio::test]
 async fn an_ordinary_machines_deep_anchors_keep_the_reconcile_drain() {
-    let volume_id = "smb://reconciler-test-ordinary-cardinality";
-    let (writer, _dir, conn, _instance) = setup_private_writer(volume_id);
+    let volume_id = test_volume_id("smb://reconciler-test-ordinary-cardinality");
+    let (writer, _dir, conn, _instance) = setup_private_writer(&volume_id);
     let mut reconciler = EventReconciler::new_for(
-        volume_id.to_string(),
+        test_volume_id(volume_id.as_str()),
         IndexPathSpace::root(),
-        VolumeWork::for_test("reconciler-test"),
+        VolumeWork::for_test(&test_volume_id("reconciler-test")),
     );
     reconciler.switch_to_live();
     reconciler.rescan_active.store(true, Ordering::Relaxed);
@@ -565,7 +567,7 @@ async fn an_ordinary_machines_deep_anchors_keep_the_reconcile_drain() {
         "every anchor is still walked in place by the throttled drain"
     );
     assert_eq!(
-        sweep_record(volume_id).coalesced_since_sweep,
+        sweep_record(&volume_id).coalesced_since_sweep,
         0,
         "and nothing was skipped, so the tooltip stays silent"
     );
@@ -582,12 +584,12 @@ async fn an_ordinary_machines_deep_anchors_keep_the_reconcile_drain() {
 /// cover between sweeps of any volume kind.
 #[tokio::test]
 async fn an_external_volume_keeps_the_drain_however_many_anchors_arrive() {
-    let volume_id = "smb://reconciler-test-external-cardinality";
-    let (writer, _dir, conn, _instance) = setup_private_writer(volume_id);
+    let volume_id = test_volume_id("smb://reconciler-test-external-cardinality");
+    let (writer, _dir, conn, _instance) = setup_private_writer(&volume_id);
     let mut reconciler = EventReconciler::new_for(
-        volume_id.to_string(),
+        test_volume_id(volume_id.as_str()),
         IndexPathSpace::mount_rooted("/Volumes/reconciler-test-external"),
-        VolumeWork::for_test("reconciler-test"),
+        VolumeWork::for_test(&test_volume_id("reconciler-test")),
     );
     reconciler.switch_to_live();
     reconciler.rescan_active.store(true, Ordering::Relaxed);
@@ -623,12 +625,12 @@ async fn an_external_volume_keeps_the_drain_however_many_anchors_arrive() {
 async fn a_watcher_queue_overflow_schedules_one_rescan_and_the_repeats_are_counted() {
     use crate::indexing::watch::watcher::overflow_events_for_test;
 
-    let volume_id = "smb://reconciler-test-queue-overflow";
-    let (writer, _dir, conn, _instance) = setup_private_writer(volume_id);
+    let volume_id = test_volume_id("smb://reconciler-test-queue-overflow");
+    let (writer, _dir, conn, _instance) = setup_private_writer(&volume_id);
     let mut reconciler = EventReconciler::new_for(
-        volume_id.to_string(),
+        test_volume_id(volume_id.as_str()),
         IndexPathSpace::root(),
-        VolumeWork::for_test("reconciler-test"),
+        VolumeWork::for_test(&test_volume_id("reconciler-test")),
     );
     reconciler.switch_to_live();
     let sink = Arc::new(Mutex::new(Vec::<String>::new()));
@@ -648,7 +650,7 @@ async fn a_watcher_queue_overflow_schedules_one_rescan_and_the_repeats_are_count
         "the first overflow schedules the rescan, and the next two don't schedule more"
     );
     assert_eq!(
-        sweep_record(volume_id).coalesced_since_sweep,
+        sweep_record(&volume_id).coalesced_since_sweep,
         2,
         "the repeats are counted, so the drive's status says changes were lost"
     );
@@ -667,12 +669,12 @@ async fn a_watcher_queue_overflow_schedules_one_rescan_and_the_repeats_are_count
 async fn a_watcher_queue_overflow_on_a_branch_watched_volume_rescans_its_branches_only() {
     use crate::indexing::watch::watcher::overflow_events_for_test;
 
-    let volume_id = "smb://reconciler-test-queue-overflow-branches";
-    let (writer, _dir, conn, _instance) = setup_private_writer(volume_id);
+    let volume_id = test_volume_id("smb://reconciler-test-queue-overflow-branches");
+    let (writer, _dir, conn, _instance) = setup_private_writer(&volume_id);
     let mut reconciler = EventReconciler::new_for(
-        volume_id.to_string(),
+        test_volume_id(volume_id.as_str()),
         IndexPathSpace::root(),
-        VolumeWork::for_test("reconciler-test"),
+        VolumeWork::for_test(&test_volume_id("reconciler-test")),
     );
     reconciler.switch_to_live();
     // Keep the queued anchors visible (no spawn).
@@ -680,7 +682,7 @@ async fn a_watcher_queue_overflow_on_a_branch_watched_volume_rescans_its_branche
     let sink = Arc::new(Mutex::new(Vec::<String>::new()));
     reconciler.set_recording_scan_trigger(Arc::clone(&sink));
 
-    let watch = crate::indexing::watch::branches::live_for(volume_id);
+    let watch = crate::indexing::watch::branches::live_for(&volume_id);
     let covered = vec!["/covered".to_string(), "/also-covered".to_string()];
     watch.begin_covering(&covered);
     watch.finish_covering(&covered, crate::indexing::watch::branches::AfterWalk::Watch);
@@ -706,7 +708,7 @@ async fn a_watcher_queue_overflow_on_a_branch_watched_volume_rescans_its_branche
         "each watched branch is queued once, on the throttled single-flight drain"
     );
 
-    crate::indexing::watch::branches::forget(volume_id);
+    crate::indexing::watch::branches::forget(&volume_id);
     writer.shutdown();
 }
 
@@ -725,12 +727,12 @@ async fn a_watcher_queue_overflow_on_a_branch_watched_volume_rescans_its_branche
 /// anchor are one rescan.
 #[tokio::test]
 async fn a_must_scan_buffered_during_a_scan_reaches_the_scanner_once_the_loop_is_live() {
-    let volume_id = "smb://reconciler-test-buffered-root-scale";
-    let (writer, _dir, conn, _instance) = setup_private_writer(volume_id);
+    let volume_id = test_volume_id("smb://reconciler-test-buffered-root-scale");
+    let (writer, _dir, conn, _instance) = setup_private_writer(&volume_id);
     let mut reconciler = EventReconciler::new_for(
-        volume_id.to_string(),
+        test_volume_id(volume_id.as_str()),
         IndexPathSpace::root(),
-        VolumeWork::for_test("reconciler-test"),
+        VolumeWork::for_test(&test_volume_id("reconciler-test")),
     );
     let sink = Arc::new(Mutex::new(Vec::<String>::new()));
     reconciler.set_recording_scan_trigger(Arc::clone(&sink));
@@ -769,19 +771,19 @@ async fn a_must_scan_buffered_during_a_scan_reaches_the_scanner_once_the_loop_is
 /// busy.
 #[tokio::test]
 async fn a_must_scan_buffered_during_a_completed_scan_is_counted_and_starts_no_second_scan() {
-    let volume_id = "smb://reconciler-test-buffered-coalesced";
-    let (writer, _dir, conn, _instance) = setup_private_writer(volume_id);
+    let volume_id = test_volume_id("smb://reconciler-test-buffered-coalesced");
+    let (writer, _dir, conn, _instance) = setup_private_writer(&volume_id);
     let mut reconciler = EventReconciler::new_for(
-        volume_id.to_string(),
+        test_volume_id(volume_id.as_str()),
         IndexPathSpace::root(),
-        VolumeWork::for_test("reconciler-test"),
+        VolumeWork::for_test(&test_volume_id("reconciler-test")),
     );
     let sink = Arc::new(Mutex::new(Vec::<String>::new()));
     reconciler.set_recording_scan_trigger(Arc::clone(&sink));
 
     reconciler.buffer_event(make_event("/", 5, must_scan_dir_flags()));
     // What a completed walk does before its replay.
-    record_sweep_completed(volume_id, now_unix());
+    record_sweep_completed(&volume_id, now_unix());
     reconciler.replay(0, &conn, &writer, &mut |_| {}).unwrap();
     reconciler.switch_to_live();
     reconciler.kick_pending_rescans(&writer);
@@ -791,7 +793,7 @@ async fn a_must_scan_buffered_during_a_completed_scan_is_counted_and_starts_no_s
         "the walk that just finished is the sweep; the signal doesn't start another"
     );
     assert_eq!(
-        sweep_record(volume_id).coalesced_since_sweep,
+        sweep_record(&volume_id).coalesced_since_sweep,
         1,
         "and it's counted, so the drive's status can say changes were lost"
     );
@@ -803,12 +805,12 @@ async fn a_must_scan_buffered_during_a_completed_scan_is_counted_and_starts_no_s
 /// live one: only its own subtree, single-flight.
 #[tokio::test]
 async fn a_deep_must_scan_buffered_during_a_scan_walks_on_the_drain() {
-    let volume_id = "smb://reconciler-test-buffered-deep";
-    let (writer, dir, conn, _instance) = setup_private_writer(volume_id);
+    let volume_id = test_volume_id("smb://reconciler-test-buffered-deep");
+    let (writer, dir, conn, _instance) = setup_private_writer(&volume_id);
     let mut reconciler = EventReconciler::new_for(
-        volume_id.to_string(),
+        test_volume_id(volume_id.as_str()),
         IndexPathSpace::root(),
-        VolumeWork::for_test("reconciler-test"),
+        VolumeWork::for_test(&test_volume_id("reconciler-test")),
     );
     // Keep the queued anchor visible (no spawn), as the branch-confined test does.
     reconciler.rescan_active.store(true, Ordering::Relaxed);
@@ -838,11 +840,11 @@ async fn a_deep_must_scan_buffered_during_a_scan_walks_on_the_drain() {
 // ── What a reader outside the loop hears is still owed (`rescan/due.rs`) ─
 
 /// A reconciler behind a live loop, so `rescans_due` answers from its queue.
-fn live_reconciler(volume_id: &str) -> EventReconciler {
+fn live_reconciler(volume_id: &VolumeId) -> EventReconciler {
     let mut reconciler = EventReconciler::new_for(
-        volume_id.to_string(),
+        volume_id.clone(),
         IndexPathSpace::root(),
-        VolumeWork::for_test("reconciler-test"),
+        VolumeWork::for_test(&test_volume_id("reconciler-test")),
     );
     reconciler.within(crate::indexing::watch::branches::WatchScope::WholeVolume(
         crate::indexing::watch::branches::live_for(volume_id),
@@ -855,8 +857,8 @@ fn live_reconciler(volume_id: &str) -> EventReconciler {
 /// stays owed until they're in the database: a read before that still sees the old rows.
 #[tokio::test]
 async fn a_finished_walk_is_owed_until_its_writes_have_landed() {
-    let volume_id = "smb://reconciler-test-owed-until-landed";
-    let (writer, dir, conn, _instance) = setup_private_writer(volume_id);
+    let volume_id = test_volume_id("smb://reconciler-test-owed-until-landed");
+    let (writer, dir, conn, _instance) = setup_private_writer(&volume_id);
     let anchor = dir.path().join("anchor");
     std::fs::create_dir(&anchor).expect("the folder");
     let anchor_text = IndexPathSpace::root().absolute(&native_text(&anchor));
@@ -869,7 +871,7 @@ async fn a_finished_walk_is_owed_until_its_writes_have_landed() {
             .expect("a read")
             .is_some()
     };
-    let mut reconciler = live_reconciler(volume_id);
+    let mut reconciler = live_reconciler(&volume_id);
     reconciler.disable_rescan_throttle_for_test();
 
     // Another connection holds the write lock, so the writer can commit nothing.
@@ -882,7 +884,7 @@ async fn a_finished_walk_is_owed_until_its_writes_have_landed() {
     .await;
     assert!(still_listed(), "the delete hasn't landed");
     assert_eq!(
-        rescans_due(volume_id),
+        rescans_due(&volume_id),
         std::slice::from_ref(&anchor_text),
         "so the folder is still owed"
     );
@@ -890,17 +892,17 @@ async fn a_finished_walk_is_owed_until_its_writes_have_landed() {
     conn.execute_batch("ROLLBACK").expect("the write lock goes back");
     writer.flush().await.expect("the walk's writes land");
     assert!(!still_listed(), "the rescan caught up");
-    assert!(rescans_due(volume_id).is_empty(), "and nothing is owed");
+    assert!(rescans_due(&volume_id).is_empty(), "and nothing is owed");
     writer.shutdown();
 }
 
 /// A walk that couldn't read the index re-read nothing, so its ground is as doubtful as before.
 #[tokio::test]
 async fn a_walk_that_failed_leaves_its_ground_owed() {
-    let volume_id = "smb://reconciler-test-owed-after-failure";
-    let (writer, dir, conn, _instance) = setup_private_writer(volume_id);
+    let volume_id = test_volume_id("smb://reconciler-test-owed-after-failure");
+    let (writer, dir, conn, _instance) = setup_private_writer(&volume_id);
     let anchor = IndexPathSpace::root().absolute(&native_text(&dir.path().join("anchor")));
-    let mut reconciler = live_reconciler(volume_id);
+    let mut reconciler = live_reconciler(&volume_id);
     reconciler.disable_rescan_throttle_for_test();
     conn.execute_batch("ALTER TABLE entries RENAME TO entries_away")
         .expect("no entries to read");
@@ -911,7 +913,7 @@ async fn a_walk_that_failed_leaves_its_ground_owed() {
     })
     .await;
     writer.flush().await.expect("whatever it sent lands");
-    assert_eq!(rescans_due(volume_id), [anchor]);
+    assert_eq!(rescans_due(&volume_id), [anchor]);
     writer.shutdown();
 }
 
@@ -919,21 +921,21 @@ async fn a_walk_that_failed_leaves_its_ground_owed() {
 /// never does), so the signal's own ground is owed until the scan hands over to its new loop.
 #[tokio::test]
 async fn the_signal_that_starts_a_sweep_is_owed_until_the_scan_hands_over() {
-    let volume_id = "smb://reconciler-test-owed-sweep";
-    let (writer, _dir, _conn, _instance) = setup_private_writer(volume_id);
-    let mut reconciler = live_reconciler(volume_id);
+    let volume_id = test_volume_id("smb://reconciler-test-owed-sweep");
+    let (writer, _dir, _conn, _instance) = setup_private_writer(&volume_id);
+    let mut reconciler = live_reconciler(&volume_id);
     let sink = Arc::new(Mutex::new(Vec::<String>::new()));
     reconciler.set_recording_scan_trigger(Arc::clone(&sink));
 
     reconciler.route_must_scan_sub_dirs(PathBuf::from("/"), &writer);
     assert_eq!(sink.lock().unwrap().len(), 1, "the sweep is asked for");
-    assert_eq!(sweep_record(volume_id).coalesced_since_sweep, 0, "and not counted");
-    assert_eq!(rescans_due(volume_id), ["/"]);
+    assert_eq!(sweep_record(&volume_id).coalesced_since_sweep, 0, "and not counted");
+    assert_eq!(rescans_due(&volume_id), ["/"]);
 
     // The scan retires the loop, and starts a new one when it's done.
     drop(reconciler);
-    assert_eq!(rescans_due(volume_id), ["/"], "the scan hasn't read anything yet");
-    let _next = live_reconciler(volume_id);
-    assert!(rescans_due(volume_id).is_empty(), "the scan re-read it all");
+    assert_eq!(rescans_due(&volume_id), ["/"], "the scan hasn't read anything yet");
+    let _next = live_reconciler(&volume_id);
+    assert!(rescans_due(&volume_id).is_empty(), "the scan re-read it all");
     writer.shutdown();
 }

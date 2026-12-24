@@ -10,9 +10,10 @@ use std::sync::{Arc, Condvar, Mutex};
 use std::time::Duration;
 
 use cmdr_fs::ignore_poison::IgnorePoison;
+use cmdr_fs::volume::VolumeId;
 
 /// Gates waiting for their volume's next walk. One-shot: the first arrival takes it.
-static ARMED: Mutex<Vec<(String, Arc<WalkGate>)>> = Mutex::new(Vec::new());
+static ARMED: Mutex<Vec<(VolumeId, Arc<WalkGate>)>> = Mutex::new(Vec::new());
 
 /// Long enough for any machine on any load; it only ever fires on a broken test.
 const DEADLOCK_GUARD: Duration = Duration::from_secs(60);
@@ -71,14 +72,12 @@ impl WalkGate {
 }
 
 /// Park `volume_id`'s next walk in front of its context.
-pub(crate) fn arm(volume_id: &str) -> Arc<WalkGate> {
+pub(crate) fn arm(volume_id: &VolumeId) -> Arc<WalkGate> {
     let gate = Arc::new(WalkGate {
         stage: Mutex::new(Stage::Armed),
         moved: Condvar::new(),
     });
-    ARMED
-        .lock_ignore_poison()
-        .push((volume_id.to_string(), Arc::clone(&gate)));
+    ARMED.lock_ignore_poison().push((volume_id.clone(), Arc::clone(&gate)));
     gate
 }
 
@@ -93,7 +92,7 @@ impl Drop for Arrival {
 
 /// Called by the driver just before it resolves a walk's context: parks there if
 /// a gate is armed for the volume, until the test releases it.
-pub(super) fn arrive(volume_id: &str) -> Option<Arrival> {
+pub(super) fn arrive(volume_id: &VolumeId) -> Option<Arrival> {
     let gate = {
         let mut armed = ARMED.lock_ignore_poison();
         let index = armed.iter().position(|(id, _)| id == volume_id)?;

@@ -5,15 +5,17 @@
 use super::*;
 use crate::indexing::host::runtime;
 use crate::indexing::lifecycle::state;
+use cmdr_fs::testing::test_volume_id;
+use cmdr_fs::volume::VolumeId;
 
 /// Start this drive's indexing the way the per-drive switch does.
 pub(super) fn turn_on(drive: &ColdDrive) {
-    runtime::block_on(drive.index.start_volume(drive.volume_id)).expect("turning drive indexing on is not an error");
+    runtime::block_on(drive.index.start_volume(&drive.volume_id)).expect("turning drive indexing on is not an error");
 }
 
 /// Turn it off the way the per-drive switch does, sticky veto and all.
 pub(super) fn turn_off(drive: &ColdDrive) {
-    drive.index.disable_volume(drive.volume_id).expect("the drive stops");
+    drive.index.disable_volume(&drive.volume_id).expect("the drive stops");
 }
 
 /// The one file every test here looks for, so "did this drive actually index"
@@ -33,7 +35,7 @@ const PROOF: &str = "scope/found.txt";
 ///   landing before the completion marker left the gap file unfindable, and the
 ///   move tests raced their own first index (#732). A test that wants the
 ///   in-phases restart arranges it on purpose (`finish_gate`).
-pub(super) fn an_indexed_drive(volume_id: &'static str) -> ColdDrive {
+pub(super) fn an_indexed_drive(volume_id: VolumeId) -> ColdDrive {
     indexed(ColdDrive::new(volume_id))
 }
 
@@ -43,7 +45,7 @@ pub(super) fn indexed(drive: ColdDrive) -> ColdDrive {
     cmdr_fs::testing::wait_until(
         std::time::Duration::from_secs(20),
         "the first index to complete",
-        || drive.has_completed() && !drive.index.status(drive.volume_id).is_ok_and(|status| status.scanning),
+        || drive.has_completed() && !drive.index.status(&drive.volume_id).is_ok_and(|status| status.scanning),
     );
     drive
 }
@@ -80,18 +82,18 @@ fn wait_until_indexed(drive: &ColdDrive, what: &str) {
 /// wedged every later index-dependent spec.
 #[test]
 fn turning_indexing_off_then_on_inside_the_drain_window_leaves_the_drive_indexing() {
-    let drive = an_indexed_drive("cover-toggle-inside-the-drain-test");
+    let drive = an_indexed_drive(test_volume_id("cover-toggle-inside-the-drain-test"));
     assert!(
-        state::is_active(drive.volume_id),
+        state::is_active(&drive.volume_id),
         "precondition: the drive is indexing before we toggle it"
     );
 
     // The stop opens the real window; the start lands inside it, exactly as a
     // second click does.
-    state::while_stopping_for_test(drive.volume_id, || turn_on(&drive));
+    state::while_stopping_for_test(&drive.volume_id, || turn_on(&drive));
 
     assert!(
-        state::is_active(drive.volume_id),
+        state::is_active(&drive.volume_id),
         "the last thing the user asked for was ON, so the drive has to be indexing"
     );
     // ❗ Not merely "the call returned Ok": the volume has to be doing the work.
@@ -115,15 +117,15 @@ fn turning_indexing_off_then_on_inside_the_drain_window_leaves_the_drive_indexin
 /// over the veto the stop had just written.
 #[test]
 fn turning_indexing_on_then_off_inside_the_drain_window_leaves_the_drive_off() {
-    let drive = an_indexed_drive("cover-toggle-on-off-inside-the-drain-test");
+    let drive = an_indexed_drive(test_volume_id("cover-toggle-on-off-inside-the-drain-test"));
 
-    state::while_stopping_for_test(drive.volume_id, || {
+    state::while_stopping_for_test(&drive.volume_id, || {
         turn_on(&drive);
         turn_off(&drive);
     });
 
     assert!(
-        !state::is_active(drive.volume_id),
+        !state::is_active(&drive.volume_id),
         "the last thing the user asked for was OFF, so nothing may start the drive again"
     );
     assert!(
@@ -140,11 +142,11 @@ fn turning_indexing_on_then_off_inside_the_drain_window_leaves_the_drive_off() {
 /// stop clears it, and the far side of the drain acts on whatever is left.
 #[test]
 fn rapid_alternating_toggles_settle_on_the_last_one() {
-    let drive = an_indexed_drive("cover-toggle-alternating-test");
+    let drive = an_indexed_drive(test_volume_id("cover-toggle-alternating-test"));
     let scans_before = drive.scans_started();
 
     // on / off / on / off / on, all inside the one window the first off opened.
-    state::while_stopping_for_test(drive.volume_id, || {
+    state::while_stopping_for_test(&drive.volume_id, || {
         turn_on(&drive);
         turn_off(&drive);
         turn_on(&drive);
@@ -152,7 +154,7 @@ fn rapid_alternating_toggles_settle_on_the_last_one() {
         turn_on(&drive);
     });
 
-    assert!(state::is_active(drive.volume_id), "the last request was ON");
+    assert!(state::is_active(&drive.volume_id), "the last request was ON");
     assert!(
         !IndexStore::user_disabled(&drive.db_path()),
         "and the drive's own database agrees, so it comes back at the next launch"
@@ -173,19 +175,19 @@ fn rapid_alternating_toggles_settle_on_the_last_one() {
 /// that came after them rebuilds it rather than being dropped on the floor.
 #[test]
 fn two_teardowns_and_a_start_in_one_window_end_with_a_rebuilt_index() {
-    let drive = an_indexed_drive("cover-toggle-two-teardowns-test");
+    let drive = an_indexed_drive(test_volume_id("cover-toggle-two-teardowns-test"));
 
-    state::while_detached_for_test(drive.volume_id, || {
+    state::while_detached_for_test(&drive.volume_id, || {
         turn_off(&drive);
         drive
             .index
-            .forget_volume(drive.volume_id)
+            .forget_volume(&drive.volume_id)
             .expect("the drive is forgotten");
         turn_on(&drive);
     });
 
     assert!(
-        state::is_active(drive.volume_id),
+        state::is_active(&drive.volume_id),
         "the start that came last is the one that decides where the volume ends up"
     );
     wait_until_indexed(&drive, "the rebuilt index to cover the drive again");
@@ -199,19 +201,21 @@ fn two_teardowns_and_a_start_in_one_window_end_with_a_rebuilt_index() {
 /// by nature: the race only shows across rounds, about 1 in 100 without the wait.
 #[test]
 fn two_teardowns_and_a_start_during_the_first_index_end_with_a_rebuilt_index() {
-    let drive = with_its_proof_row(ColdDrive::new("cover-toggle-two-teardowns-in-phases-test"));
+    let drive = with_its_proof_row(ColdDrive::new(test_volume_id(
+        "cover-toggle-two-teardowns-in-phases-test",
+    )));
 
-    state::while_detached_for_test(drive.volume_id, || {
+    state::while_detached_for_test(&drive.volume_id, || {
         turn_off(&drive);
         drive
             .index
-            .forget_volume(drive.volume_id)
+            .forget_volume(&drive.volume_id)
             .expect("the drive is forgotten");
         turn_on(&drive);
     });
 
     assert!(
-        state::is_active(drive.volume_id),
+        state::is_active(&drive.volume_id),
         "the start that came last is the one that decides where the volume ends up"
     );
     wait_until_indexed(&drive, "the rebuilt index to cover the drive again");
@@ -229,24 +233,24 @@ fn two_teardowns_and_a_start_during_the_first_index_end_with_a_rebuilt_index() {
 /// `Index::start_volume`.
 #[test]
 fn a_start_that_meets_a_dead_index_rebuilds_it() {
-    let drive = an_indexed_drive("cover-toggle-dead-index-test");
+    let drive = an_indexed_drive(test_volume_id("cover-toggle-dead-index-test"));
 
     // SQLITE_IOERR / SQLITE_IOERR_WRITE: the shape a dying disk reports.
     state::fail_index_for_test(
         &crate::NoopEventSink,
-        drive.volume_id,
+        &drive.volume_id,
         crate::indexing::store::IndexFailure {
             code: 10,
             extended_code: 778,
         },
     );
     assert!(
-        state::is_failed(drive.volume_id),
+        state::is_failed(&drive.volume_id),
         "precondition: the volume is registered as failed, holding its key"
     );
 
     state::start_indexing_for(
-        drive.volume_id,
+        &drive.volume_id,
         cmdr_fs::app_path::AppPathBuf::from_native(drive.tree.path()).expect("a Unicode tempdir"),
         IndexVolumeKind::LocalExternal,
         true,
@@ -255,10 +259,10 @@ fn a_start_that_meets_a_dead_index_rebuilds_it() {
     .expect("the start rebuilds rather than refusing");
 
     assert!(
-        !state::is_failed(drive.volume_id),
+        !state::is_failed(&drive.volume_id),
         "the dead index was cleared out of the start's way"
     );
-    assert!(state::is_active(drive.volume_id), "and the volume is indexing again");
+    assert!(state::is_active(&drive.volume_id), "and the volume is indexing again");
 }
 
 /// A clear deletes the database only once nothing holds the volume any more
@@ -270,23 +274,23 @@ fn a_start_that_meets_a_dead_index_rebuilds_it() {
 /// straggler here is a hold, which is what every drive-reading worker carries.
 #[test]
 fn a_clear_waits_for_the_volume_to_be_let_go_before_deleting_its_database() {
-    let drive = an_indexed_drive("cover-toggle-clear-waits-test");
-    let db_path = state::resolved_index_db_path(drive.volume_id).expect("a database path");
+    let drive = an_indexed_drive(test_volume_id("cover-toggle-clear-waits-test"));
+    let db_path = state::resolved_index_db_path(&drive.volume_id).expect("a database path");
     state::fail_index_for_test(
         &crate::NoopEventSink,
-        drive.volume_id,
+        &drive.volume_id,
         crate::indexing::store::IndexFailure {
             code: 10,
             extended_code: 778,
         },
     );
-    let straggler = VolumeWork::for_test(drive.volume_id);
+    let straggler = VolumeWork::for_test(&drive.volume_id);
 
     let (done_tx, done_rx) = std::sync::mpsc::channel();
-    let volume_id = drive.volume_id;
+    let volume_id = drive.volume_id.clone();
     std::thread::spawn(move || {
         let _ = done_tx.send(state::clear_index(
-            volume_id,
+            &volume_id,
             crate::volume_files::Removal::IndexRebuild,
         ));
     });
@@ -312,15 +316,15 @@ fn a_clear_waits_for_the_volume_to_be_let_go_before_deleting_its_database() {
 /// index stayed on disk.
 #[test]
 fn a_forget_during_a_stop_deletes_the_index_once_the_stop_is_done() {
-    let drive = an_indexed_drive("cover-toggle-forget-during-stop-test");
-    let db_path = state::resolved_index_db_path(drive.volume_id).expect("a database path");
-    let straggler = VolumeWork::for_test(drive.volume_id);
+    let drive = an_indexed_drive(test_volume_id("cover-toggle-forget-during-stop-test"));
+    let db_path = state::resolved_index_db_path(&drive.volume_id).expect("a database path");
+    let straggler = VolumeWork::for_test(&drive.volume_id);
 
     let (done_tx, done_rx) = std::sync::mpsc::channel();
-    let volume_id = drive.volume_id;
+    let volume_id = drive.volume_id.clone();
     std::thread::spawn(move || {
-        state::while_stopping_for_test(volume_id, || {
-            state::clear_index(volume_id, crate::volume_files::Removal::Forgotten).expect("the forget is recorded");
+        state::while_stopping_for_test(&volume_id, || {
+            state::clear_index(&volume_id, crate::volume_files::Removal::Forgotten).expect("the forget is recorded");
         });
         let _ = done_tx.send(());
     });
@@ -336,26 +340,26 @@ fn a_forget_during_a_stop_deletes_the_index_once_the_stop_is_done() {
         .recv_timeout(std::time::Duration::from_secs(10))
         .expect("the stop finishes once the volume is let go");
     assert!(!db_path.exists(), "the forgotten drive's index is gone");
-    assert!(!state::is_active(drive.volume_id), "and the drive stays off");
+    assert!(!state::is_active(&drive.volume_id), "and the drive stays off");
 }
 
 /// A second stop landing in the same drain doesn't undo the forget before it: the
 /// stop's fresh marker drops a recorded START, never a recorded clear.
 #[test]
 fn a_stop_after_a_forget_in_one_drain_still_deletes_the_index() {
-    let drive = an_indexed_drive("cover-toggle-stop-after-forget-test");
-    let db_path = state::resolved_index_db_path(drive.volume_id).expect("a database path");
+    let drive = an_indexed_drive(test_volume_id("cover-toggle-stop-after-forget-test"));
+    let db_path = state::resolved_index_db_path(&drive.volume_id).expect("a database path");
 
-    state::while_stopping_for_test(drive.volume_id, || {
+    state::while_stopping_for_test(&drive.volume_id, || {
         drive
             .index
-            .forget_volume(drive.volume_id)
+            .forget_volume(&drive.volume_id)
             .expect("the drive is forgotten");
         turn_off(&drive);
     });
 
     assert!(!db_path.exists(), "the forget still happened");
-    assert!(!state::is_active(drive.volume_id), "and the drive stays off");
+    assert!(!state::is_active(&drive.volume_id), "and the drive stays off");
 }
 
 /// The same wait on the CLAIMED path (#620): a clear that lands while a scan start
@@ -366,15 +370,15 @@ fn a_stop_after_a_forget_in_one_drain_still_deletes_the_index() {
 /// `two_teardowns_and_a_start_during_the_first_index_end_with_a_rebuilt_index`.
 #[test]
 fn a_clear_claimed_on_a_detached_drive_waits_for_the_volume_to_be_let_go() {
-    let drive = an_indexed_drive("cover-toggle-claimed-clear-waits-test");
-    let db_path = state::resolved_index_db_path(drive.volume_id).expect("a database path");
-    let straggler = VolumeWork::for_test(drive.volume_id);
+    let drive = an_indexed_drive(test_volume_id("cover-toggle-claimed-clear-waits-test"));
+    let db_path = state::resolved_index_db_path(&drive.volume_id).expect("a database path");
+    let straggler = VolumeWork::for_test(&drive.volume_id);
 
     let (done_tx, done_rx) = std::sync::mpsc::channel();
-    let volume_id = drive.volume_id;
+    let volume_id = drive.volume_id.clone();
     std::thread::spawn(move || {
-        state::while_detached_for_test(volume_id, || {
-            state::clear_index(volume_id, crate::volume_files::Removal::Forgotten).expect("the clear is claimed");
+        state::while_detached_for_test(&volume_id, || {
+            state::clear_index(&volume_id, crate::volume_files::Removal::Forgotten).expect("the clear is claimed");
         });
         let _ = done_tx.send(());
     });
@@ -401,12 +405,12 @@ fn a_clear_claimed_on_a_detached_drive_waits_for_the_volume_to_be_let_go() {
 /// start wanted. ❌ Recording a restart here would rebuild a live drive.
 #[test]
 fn a_start_on_a_detached_drive_lets_its_manager_come_back() {
-    let drive = an_indexed_drive("cover-toggle-detached-live-test");
+    let drive = an_indexed_drive(test_volume_id("cover-toggle-detached-live-test"));
     let scans_before = drive.scans_started();
 
-    state::while_detached_for_test(drive.volume_id, || turn_on(&drive));
+    state::while_detached_for_test(&drive.volume_id, || turn_on(&drive));
 
-    assert!(state::is_active(drive.volume_id), "the volume never stopped");
+    assert!(state::is_active(&drive.volume_id), "the volume never stopped");
     assert_eq!(
         drive.scans_started(),
         scans_before,

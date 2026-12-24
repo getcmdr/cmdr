@@ -16,6 +16,7 @@ use std::sync::atomic::Ordering;
 
 use super::{IndexManager, ScanCalibration};
 use cmdr_fs::log_error::LogError;
+use cmdr_fs::volume::VolumeId;
 
 use crate::indexing::events::{
     ActivityPhase, DEBUG_STATS, IndexEvent, ScanRunKind, announce_whole_volume_walk, set_phase_for,
@@ -49,7 +50,7 @@ pub(super) enum NetworkScanMode {
 /// events). Returns whether the volume stays Fresh (false ⇒ overflow forced
 /// Stale). `Local` never reaches here (the guarded-walker path), so it's a trivially-Fresh
 /// no-op.
-fn replay_buffered_changes_for_kind(kind: IndexVolumeKind, volume_id: &str) -> bool {
+fn replay_buffered_changes_for_kind(kind: IndexVolumeKind, volume_id: &VolumeId) -> bool {
     match kind {
         // ADB has no watcher, but Cmdr's own writes to a phone arrive through the
         // same directory-change translation SMB's watcher feeds, so a write that
@@ -65,7 +66,7 @@ fn replay_buffered_changes_for_kind(kind: IndexVolumeKind, volume_id: &str) -> b
 
 /// Discard the live-watcher buffer for an interrupted scan (D-interrupted),
 /// dispatching by backend. Mirrors `replay_buffered_changes_for_kind`.
-fn discard_buffered_changes_for_kind(kind: IndexVolumeKind, volume_id: &str) {
+fn discard_buffered_changes_for_kind(kind: IndexVolumeKind, volume_id: &VolumeId) {
     match kind {
         IndexVolumeKind::Smb | IndexVolumeKind::Adb => {
             crate::indexing::transports::smb::watch::discard_buffered_changes(volume_id);
@@ -574,7 +575,7 @@ impl IndexManager {
 
                     // Tell the FE sizes are ready for this share's listings.
                     events.emit(IndexEvent::DirsUpdated {
-                        paths: vec![volume_id.clone()],
+                        paths: vec![volume_id.to_string()],
                     });
                 }
                 // A mid-walk DISCONNECT: keep the honest partial. The scanner

@@ -49,6 +49,7 @@ use std::collections::HashMap;
 use std::path::Path;
 use std::sync::{Arc, LazyLock, Mutex};
 
+use cmdr_fs::volume::VolumeId;
 use tokio::sync::broadcast::Receiver;
 use tokio::sync::broadcast::error::TryRecvError;
 
@@ -158,14 +159,14 @@ struct CachedScores {
 #[derive(Clone, PartialEq, Eq, Hash)]
 struct StoreKey {
     data_dir: std::path::PathBuf,
-    volume_id: String,
+    volume_id: VolumeId,
 }
 
 impl StoreKey {
-    fn new(data_dir: &Path, volume_id: &str) -> StoreKey {
+    fn new(data_dir: &Path, volume_id: &VolumeId) -> StoreKey {
         StoreKey {
             data_dir: data_dir.to_path_buf(),
-            volume_id: volume_id.to_string(),
+            volume_id: volume_id.clone(),
         }
     }
 }
@@ -252,7 +253,7 @@ fn patch(entry: &mut CachedScores, upserted: &[(String, f64)], removed: &[String
 /// cache. `None` when importance has NEVER scored the volume (fresh, offline, or
 /// importance disabled) — the load-bearing signal that sends the coverage gates to
 /// override-only rather than to "cover everything".
-fn read_all(data_dir: &Path, volume_id: &str) -> Option<ScoreTable> {
+fn read_all(data_dir: &Path, volume_id: &VolumeId) -> Option<ScoreTable> {
     use crate::importance::{ImportanceIndex, SignalSet};
     let index = ImportanceIndex::open(data_dir, volume_id, SignalSet::all());
     if !index.is_scored() {
@@ -277,7 +278,7 @@ fn table_from<S: AsRef<str>>(scores: impl Iterator<Item = (S, f64)>) -> ScoreTab
 /// because a host reaches this through [`importance_scores`], whose `at_least`
 /// argument also covers the gate's threshold-filtered view: two public functions would
 /// spend one of the crate's capped public items on a view this one can serve.
-fn all_scores(data_dir: &Path, volume_id: &str) -> Option<Arc<ScoreTable>> {
+fn all_scores(data_dir: &Path, volume_id: &VolumeId) -> Option<Arc<ScoreTable>> {
     let key = StoreKey::new(data_dir, volume_id);
     let mut cache = CACHE.lock_ignore_poison();
     // Taking the entry OUT hands us its receiver to carry into the rebuild below. ❌
@@ -330,7 +331,7 @@ fn all_scores(data_dir: &Path, volume_id: &str) -> Option<Arc<ScoreTable>> {
 /// after the first call per volume: a fresh read happens only when the store says its
 /// weights moved. See this module's header for why that freshness signal is the
 /// recompute subscription and not the generation stamp.
-pub fn importance_scores(data_dir: &Path, volume_id: &str, at_least: Option<f64>) -> Option<FolderScores> {
+pub fn importance_scores(data_dir: &Path, volume_id: &VolumeId, at_least: Option<f64>) -> Option<FolderScores> {
     Some(FolderScores {
         table: all_scores(data_dir, volume_id)?,
         at_least,
@@ -357,8 +358,10 @@ pub(crate) fn release_scores(data_dir: &Path) {
 /// process-wide cache, and clearing all of it dropped a sibling test's entry between
 /// its patch and its read.
 #[cfg(test)]
-fn clear_cache_for_test(volume_id: &str) {
-    CACHE.lock_ignore_poison().retain(|key, _| key.volume_id != volume_id);
+fn clear_cache_for_test(volume_id: &VolumeId) {
+    CACHE
+        .lock_ignore_poison()
+        .retain(|key, _| key.volume_id != volume_id.clone());
 }
 
 #[cfg(test)]

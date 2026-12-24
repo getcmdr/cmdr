@@ -12,6 +12,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+use cmdr_fs::testing::test_volume_id;
 use cmdr_index::importance::testing::{ImportanceWriter, WeightRow, importance_db_path};
 use cmdr_index::importance::{FolderSignals, PathClass, Score, SignalSet, Weights};
 use serde_json::{Map, Value, json};
@@ -109,7 +110,7 @@ impl Fixture {
         };
         let data_dir: &Path = self.data_dir.as_ref();
         let writer = ImportanceWriter::spawn(
-            &importance_db_path(data_dir, "root"),
+            &importance_db_path(data_dir, &test_volume_id("root")),
             Some(&data_dir.join("visits-root.db")),
         )
         .expect("spawn the writer");

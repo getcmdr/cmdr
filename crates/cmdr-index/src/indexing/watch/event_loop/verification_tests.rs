@@ -19,6 +19,7 @@ use crate::indexing::read::enrichment::{
 };
 use crate::indexing::store::{DirStatsById, EntryRow, ROOT_ID};
 use cmdr_fs::ignore_poison::IgnorePoison;
+use cmdr_fs::volume::root_volume_id;
 use std::fs;
 use std::path::Path;
 use std::sync::Arc;
@@ -44,11 +45,11 @@ fn setup_writer() -> (IndexWriter, std::path::PathBuf, tempfile::TempDir) {
 
 fn install_read_pool(db_path: &Path) {
     let pool = Arc::new(ReadPool::new(db_path.to_path_buf()).unwrap());
-    install_pool_for(ROOT_VOLUME_ID, pool);
+    install_pool_for(&root_volume_id(), pool);
 }
 
 fn remove_read_pool() {
-    uninstall_read_pool(ROOT_VOLUME_ID);
+    uninstall_read_pool(&root_volume_id());
 }
 
 /// A directory this pass couldn't LIST tells us nothing about its children, so

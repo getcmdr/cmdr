@@ -1,6 +1,8 @@
 //! Weight-map tests: what each recompute notice means, that a delta patches the map
 //! in place, and that a patched map equals the map a full reload would have built.
 
+use cmdr_fs::testing::test_volume_id;
+
 use super::*;
 use crate::search::volumes::tests::make_importance_db;
 
@@ -20,10 +22,10 @@ fn a_full_pass_notice_makes_the_next_reload_see_new_weights() {
     store_weights(vid, load_weights(dir.path(), vid));
     assert_eq!(weights_for(vid).weight_for("/proj"), 0.4);
 
-    let mut rx = cmdr_index::importance::read::subscribe(vid);
+    let mut rx = cmdr_index::importance::read::subscribe(&test_volume_id(vid));
     make_importance_db(dir.path(), vid, &[("/proj", 0.95)]);
     cmdr_index::importance::testing::notify_recompute_completed_for_test(
-        vid,
+        &test_volume_id(vid),
         WeightsChanged::ReloadAll { generation: 2 },
     );
 

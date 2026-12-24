@@ -57,6 +57,7 @@ use std::sync::Arc;
 use std::sync::Mutex;
 use std::time::Instant;
 
+use cmdr_fs::volume::VolumeId;
 use tokio_util::sync::CancellationToken;
 
 use super::classify::{Disk, PathSpace, boot_home};
@@ -219,6 +220,8 @@ pub(crate) enum FinishOutcome {
 /// unit-testable without an app or a runtime.
 #[derive(Default)]
 pub(crate) struct PassCoordinator {
+    /// Keyed by text, not by `VolumeId`: a full pass's slot is its volume's id, and an incremental rescore's is
+    /// that id plus `#incremental`.
     slots: Mutex<HashMap<String, PassSlot>>,
 }
 
@@ -227,12 +230,12 @@ impl PassCoordinator {
         Self::default()
     }
 
-    /// Request a pass for `volume_id`. Returns [`BeginOutcome::Start`] exactly
+    /// Request a pass for `slot_key`. Returns [`BeginOutcome::Start`] exactly
     /// when the caller should begin a pass; a request that arrives while a pass
     /// runs returns [`BeginOutcome::Coalesced`] and sets the re-run flag.
-    pub(crate) fn request(&self, volume_id: &str) -> BeginOutcome {
+    pub(crate) fn request(&self, slot_key: &str) -> BeginOutcome {
         let mut slots = self.slots.lock_ignore_poison();
-        let slot = slots.entry(volume_id.to_string()).or_default();
+        let slot = slots.entry(slot_key.to_owned()).or_default();
         if slot.running {
             slot.rerun_requested = true;
             BeginOutcome::Coalesced
@@ -243,13 +246,13 @@ impl PassCoordinator {
         }
     }
 
-    /// Finish the running pass for `volume_id`. If a re-run was requested while it
+    /// Finish the running pass for `slot_key`. If a re-run was requested while it
     /// ran, clears the flag and keeps the slot running (returns
     /// [`FinishOutcome::RunAgain`]); otherwise clears running (returns
     /// [`FinishOutcome::Done`]).
-    pub(crate) fn finish(&self, volume_id: &str) -> FinishOutcome {
+    pub(crate) fn finish(&self, slot_key: &str) -> FinishOutcome {
         let mut slots = self.slots.lock_ignore_poison();
-        let slot = slots.entry(volume_id.to_string()).or_default();
+        let slot = slots.entry(slot_key.to_owned()).or_default();
         if slot.rerun_requested {
             slot.rerun_requested = false;
             // Stays running: the caller loops into another pass.
@@ -276,18 +279,18 @@ pub struct ImportanceScheduler {
     /// Per-volume accumulator of changed paths awaiting an incremental rescore. A
     /// burst of dir-changed batches coalesces here so overlapping passes drain one
     /// combined set, not one pass per batch.
-    pending_incremental: Mutex<HashMap<String, std::collections::HashSet<String>>>,
+    pending_incremental: Mutex<HashMap<VolumeId, std::collections::HashSet<String>>>,
     /// Each wired volume's stop signal: a child of the volume's root token, handed
     /// over by whoever wired it (the registration bus or the startup sweep). A
     /// volume that starts again is wired again, which replaces the entry with a
     /// child of its NEW root; the old one stays fired, as a token must.
-    stops: Mutex<HashMap<String, CancellationToken>>,
+    stops: Mutex<HashMap<VolumeId, CancellationToken>>,
 }
 
 impl ImportanceScheduler {
     /// The shared writer for a volume (long-lived, one thread per DB). Both the
     /// recompute pass and `record_visit` route writes through this.
-    pub fn writer_for(&self, volume_id: &str) -> Result<ImportanceWriter, super::store::ImportanceStoreError> {
+    pub fn writer_for(&self, volume_id: &VolumeId) -> Result<ImportanceWriter, super::store::ImportanceStoreError> {
         self.writers.writer_for(&self.data_dir, volume_id)
     }
 
@@ -351,8 +354,8 @@ impl ImportanceScheduler {
     }
 
     /// Take `stop` as the signal every pass over `volume_id` runs under from now on.
-    fn adopt_stop(&self, volume_id: &str, stop: CancellationToken) {
-        self.stops.lock_ignore_poison().insert(volume_id.to_string(), stop);
+    fn adopt_stop(&self, volume_id: &VolumeId, stop: CancellationToken) {
+        self.stops.lock_ignore_poison().insert(volume_id.clone(), stop);
     }
 
     /// The stop signal a pass over `volume_id` should run under right now.
@@ -360,7 +363,7 @@ impl ImportanceScheduler {
     /// A volume nothing wired reads as already stopped. Work that can't be stopped
     /// doesn't start, which is the safe side of the trap `indexing/host/DETAILS.md`
     /// § Cancellation names (resolve nothing, default to a token that never fires).
-    fn stop_for(&self, volume_id: &str) -> CancellationToken {
+    fn stop_for(&self, volume_id: &VolumeId) -> CancellationToken {
         self.stops
             .lock_ignore_poison()
             .get(volume_id)
@@ -399,7 +402,7 @@ impl ImportanceScheduler {
     /// volume is drained first, an evicted one has no pass to run), which is why
     /// nothing re-creates the writer behind it: a pass looks at its signal right
     /// before it asks for one.
-    fn let_go_of(&self, data_dir: &std::path::Path, volume_id: &str) {
+    fn let_go_of(&self, data_dir: &std::path::Path, volume_id: &VolumeId) {
         if data_dir != self.data_dir {
             return;
         }
@@ -408,14 +411,14 @@ impl ImportanceScheduler {
     }
 
     /// Accumulate `paths` into the volume's pending incremental set (union).
-    fn pending_incremental_paths(&self, volume_id: &str, paths: Vec<String>) {
+    fn pending_incremental_paths(&self, volume_id: &VolumeId, paths: Vec<String>) {
         let mut pending = self.pending_incremental.lock_ignore_poison();
-        let set = pending.entry(volume_id.to_string()).or_default();
+        let set = pending.entry(volume_id.clone()).or_default();
         set.extend(paths);
     }
 
     /// Drain and return the volume's pending incremental paths (empties the set).
-    fn take_incremental_paths(&self, volume_id: &str) -> Vec<String> {
+    fn take_incremental_paths(&self, volume_id: &VolumeId) -> Vec<String> {
         let mut pending = self.pending_incremental.lock_ignore_poison();
         match pending.get_mut(volume_id) {
             Some(set) => set.drain().collect(),
@@ -431,7 +434,7 @@ impl ImportanceScheduler {
     /// that re-run has to hear the new signal (the old one has already fired).
     pub(crate) fn run_pass_under_current_stop(
         &self,
-        volume_id: &str,
+        volume_id: &VolumeId,
         scoring: Scoring,
         now_secs: u64,
     ) -> Result<usize, PassError> {
@@ -447,7 +450,7 @@ impl ImportanceScheduler {
     /// instead would record the change as handled when it never was.
     pub(crate) fn run_incremental_under_current_stop(
         &self,
-        volume_id: &str,
+        volume_id: &VolumeId,
         scoring: Scoring,
         batch: Vec<String>,
         now_secs: u64,
@@ -476,7 +479,7 @@ impl ImportanceScheduler {
     /// `Ok` does any of those, so a stopped pass can't be taken for a finished one.
     pub(crate) fn run_pass_blocking(
         &self,
-        volume_id: &str,
+        volume_id: &VolumeId,
         scoring: Scoring,
         now_secs: u64,
         stop: &CancellationToken,
@@ -588,7 +591,7 @@ impl ImportanceScheduler {
     /// announced; the caller puts the batch back so it isn't lost.
     pub(crate) fn run_incremental_blocking(
         &self,
-        volume_id: &str,
+        volume_id: &VolumeId,
         scoring: Scoring,
         changed_paths: &[String],
         now_secs: u64,

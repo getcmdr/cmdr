@@ -4,6 +4,8 @@
 //! target's OCR text under an included path (#532). Both walks drop symlink rows
 //! before qualification, and a completed pass's GC collects any row stored earlier.
 
+use cmdr_fs::testing::test_volume_id;
+
 use super::enrich::{enrich_and_gc, load_statuses, walk_image_entries, walk_image_entries_in_dirs};
 use super::enrich_tests::{build_index, media_writer, no_op_hooks, seed_media, touched};
 use crate::indexing::store::{IndexStore, resolve_path};
@@ -73,17 +75,18 @@ fn the_scoped_walk_skips_a_symlink_row() {
 
 #[test]
 fn a_pass_writes_no_row_for_a_symlink_and_gcs_one_stored_earlier() {
+    let volume_id = test_volume_id("root");
     // A row stored before the fix (the link's path, the excluded target's text) must not
     // survive the next completed pass: the walk no longer yields it, so the whole-store GC
     // sees it as absent and deletes it.
     let dir = tempfile::tempdir().expect("temp");
     let store = index_with_symlink(dir.path());
-    let writer = media_writer(dir.path(), "root");
+    let writer = media_writer(dir.path(), &volume_id);
     seed_media(&writer, "/photos/a.jpg");
     writer.flush_blocking().expect("flush");
 
     let images = walk_image_entries(store.read_conn()).expect("walk");
-    let statuses = load_statuses(dir.path(), "root");
+    let statuses = load_statuses(dir.path(), &volume_id);
     let backend = FakeVisionBackend::new();
     let summary = enrich_and_gc(
         &images,
@@ -98,7 +101,7 @@ fn a_pass_writes_no_row_for_a_symlink_and_gcs_one_stored_earlier() {
     assert_eq!(summary.enriched, 1, "only the real file reaches the backend");
     assert_eq!(summary.gc_count, 1, "the stored symlink row is collected");
 
-    let media = MediaStore::open(&media_db_path(dir.path(), "root")).expect("reopen");
+    let media = MediaStore::open(&media_db_path(dir.path(), &volume_id)).expect("reopen");
     assert!(media.status_for("/photos/real.jpg").expect("read").is_some());
     assert!(media.status_for("/photos/a.jpg").expect("read").is_none());
     writer.shutdown();

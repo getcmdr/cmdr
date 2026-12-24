@@ -53,6 +53,7 @@ pub(crate) mod visits;
 
 use std::path::{Path, PathBuf};
 
+use cmdr_fs::volume::VolumeId;
 use rusqlite::Connection;
 
 use crate::indexing::store::normalize_for_comparison;
@@ -161,7 +162,7 @@ const CREATE_TABLES_SQL: &str = "
 /// avoids.
 pub(crate) fn needs_full_pass(
     data_dir: &Path,
-    volume_id: &str,
+    volume_id: &VolumeId,
     index_scan: Option<&str>,
 ) -> Result<bool, ImportanceStoreError> {
     // In a one-folder host the weights path may still be the older combined store.
@@ -178,14 +179,14 @@ pub(crate) fn needs_full_pass(
 /// `data_dir`: `importance-{volume_id}.db` beside the drive index's
 /// `index-{volume_id}.db`, in the folder `StoreDirs` keeps the rebuildable caches
 /// in (the data dir itself for a host that keeps everything together).
-pub fn importance_db_path(data_dir: &Path, volume_id: &str) -> PathBuf {
+pub fn importance_db_path(data_dir: &Path, volume_id: &VolumeId) -> PathBuf {
     use crate::volume_files::{StoreDirs, VolumeStore};
     StoreDirs::for_data_dir(data_dir).db_path(VolumeStore::Importance, volume_id)
 }
 
 /// Resolve a volume's visits database for the host whose data dir is
 /// `data_dir`: `visits-{volume_id}.db`, in the data dir.
-pub(crate) fn visits_db_path(data_dir: &Path, volume_id: &str) -> PathBuf {
+pub(crate) fn visits_db_path(data_dir: &Path, volume_id: &VolumeId) -> PathBuf {
     use crate::volume_files::{StoreDirs, VolumeStore};
     StoreDirs::for_data_dir(data_dir).db_path(VolumeStore::Visits, volume_id)
 }

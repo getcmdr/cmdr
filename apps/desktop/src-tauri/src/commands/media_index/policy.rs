@@ -11,6 +11,7 @@
 use std::sync::Arc;
 
 use cmdr_fs::log_private::LogPrivate;
+use cmdr_fs::volume::VolumeId;
 use tauri::{AppHandle, Manager};
 
 use super::kick_all_ready_passes_for;
@@ -26,6 +27,7 @@ use cmdr_index::media_index::scheduler::MediaScheduler;
 #[tauri::command]
 #[specta::specta]
 pub fn media_index_set_network_volume_enabled(app: AppHandle, volume_id: String, enabled: bool) {
+    let volume_id = VolumeId::from_wire(volume_id);
     network_config::set_opted_in(&volume_id, enabled);
     if enabled
         && gate::is_enabled()
@@ -42,6 +44,7 @@ pub fn media_index_set_network_volume_enabled(app: AppHandle, volume_id: String,
 #[tauri::command]
 #[specta::specta]
 pub fn media_index_set_always_index_volume(app: AppHandle, volume_id: String, always: bool) {
+    let volume_id = VolumeId::from_wire(volume_id);
     network_config::set_always_index_volume(&volume_id, always);
     if always
         && gate::is_enabled()
@@ -150,10 +153,10 @@ pub async fn media_index_set_excluded_folder(app: AppHandle, folder: String, exc
     let scheduler = Arc::clone(scheduler.inner());
     // The reachable volumes + their mount roots. An unmounted volume isn't listed, so
     // its retro-delete re-fires on reconnect (`wire_volume`).
-    let mounts: Vec<(String, String)> = crate::file_system::volume::manager::get_volume_manager()
+    let mounts: Vec<(VolumeId, String)> = crate::file_system::volume::manager::get_volume_manager()
         .list_volumes_with_handles()
         .into_iter()
-        .filter_map(|(id, vol)| Some((id.into_unswept(), crate::volumes::mount_text_of(vol.root())?)))
+        .filter_map(|(id, vol)| Some((id, crate::volumes::mount_text_of(vol.root())?)))
         .collect();
     // The prune blocks on the writer thread, so run it off the IPC thread.
     let logged_folder = folder.clone();

@@ -25,11 +25,10 @@
 use std::path::PathBuf;
 
 use cmdr_fs::entry::FileEntry;
+use cmdr_fs::volume::root_volume_id;
 use cmdr_index::store::{EntryRow, IndexStore, ROOT_ID, resolve_scan_root};
 use cmdr_index::testing::scan::compute_all_aggregates_reported;
-use cmdr_index::{
-    Index, ROOT_VOLUME_ID, test_install_root_read_pool, test_read_pool_lock, test_uninstall_root_read_pool,
-};
+use cmdr_index::{Index, test_install_root_read_pool, test_read_pool_lock, test_uninstall_root_read_pool};
 use criterion::{BatchSize, BenchmarkId, Criterion, Throughput, criterion_group, criterion_main};
 use rusqlite::Connection;
 
@@ -234,7 +233,7 @@ const LISTING_SIZES: [usize; 3] = [50, 500, 2000];
 /// on a silent skip.
 fn assert_fixture_is_read(fixture: &Fixture) {
     let mut entries: Vec<FileEntry> = fixture.child_dirs.iter().map(|p| listing_entry(p)).collect();
-    index().enrich(ROOT_VOLUME_ID, &mut entries);
+    index().enrich(&root_volume_id(), &mut entries);
     let enriched = entries.iter().filter(|e| e.recursive_size.is_some()).count();
     assert_eq!(
         enriched,
@@ -245,7 +244,7 @@ fn assert_fixture_is_read(fixture: &Fixture) {
     );
 
     let stats = index()
-        .dir_stats_batch(ROOT_VOLUME_ID, &fixture.child_dirs)
+        .dir_stats_batch(&root_volume_id(), &fixture.child_dirs)
         .expect("dir-stats batch over the fixture");
     let found = stats.iter().filter(|s| s.is_some()).count();
     assert_eq!(
@@ -277,7 +276,7 @@ fn bench_enrich_entries_with_index(c: &mut Criterion) {
             // `iter_batched` keeps the clone out of the measurement.
             b.iter_batched_ref(
                 || listing.clone(),
-                |entries| index().enrich(ROOT_VOLUME_ID, entries),
+                |entries| index().enrich(&root_volume_id(), entries),
                 BatchSize::SmallInput,
             );
         });
@@ -301,7 +300,7 @@ fn bench_get_dir_stats_batch(c: &mut Criterion) {
 
         group.throughput(Throughput::Elements(dirs as u64));
         group.bench_with_input(BenchmarkId::from_parameter(dirs), &fixture.child_dirs, |b, paths| {
-            b.iter(|| index().dir_stats_batch(ROOT_VOLUME_ID, paths))
+            b.iter(|| index().dir_stats_batch(&root_volume_id(), paths))
         });
 
         test_uninstall_root_read_pool();

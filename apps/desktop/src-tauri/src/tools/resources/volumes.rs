@@ -262,7 +262,7 @@ async fn index_statuses(rows: &[&crate::volume_listing::LocationInfo]) -> Vec<Op
             if by_path {
                 index().volume_status_for_path(&path)
             } else {
-                index().volume_status(id.as_str())
+                index().volume_status(&id)
             }
         }
     });

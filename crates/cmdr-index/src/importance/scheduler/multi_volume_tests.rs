@@ -2,6 +2,9 @@
 //! the derive-on-read parity invariant, the typed volume-kind scoring policy, SMB
 //! Spotlight degradation, offline-unmounted reads, and per-volume store isolation.
 
+use cmdr_fs::testing::test_volume_id;
+use cmdr_fs::volume::root_volume_id;
+
 use super::test_support::*;
 use super::wiring::should_enqueue_full_pass;
 use super::*;
@@ -17,7 +20,7 @@ use crate::IndexVolumeKind;
 fn incremental_deletes_rows_that_become_floored() {
     let home = "/Users/test";
     let dir = tempfile::tempdir().expect("temp dir");
-    let db_path = importance_db_path(dir.path(), ROOT_VOLUME_ID);
+    let db_path = importance_db_path(dir.path(), &root_volume_id());
 
     // BEFORE: `/Users/test/proj/pkg` and `/Users/test/proj/pkg/sub` are ordinary
     // (unfloored) folders with rows.
@@ -49,7 +52,7 @@ fn incremental_deletes_rows_that_become_floored() {
     let changed = vec!["/Users/test/proj".to_string()];
     let outcome = incremental_rescore(
         &IncrementalInputs {
-            volume_id: ROOT_VOLUME_ID,
+            volume_id: &root_volume_id(),
             writer: &writer,
             weights: &Weights::default(),
             space: home.into(),
@@ -121,7 +124,7 @@ fn incremental_deletes_rows_that_become_floored() {
 fn incremental_scores_rows_that_stop_being_floored() {
     let home = "/Users/test";
     let dir = tempfile::tempdir().expect("temp dir");
-    let db_path = importance_db_path(dir.path(), ROOT_VOLUME_ID);
+    let db_path = importance_db_path(dir.path(), &root_volume_id());
 
     // BEFORE: `node_modules` and its child floor, so they have NO rows after a full
     // pass (only the unfloored `proj` root does).
@@ -149,7 +152,7 @@ fn incremental_scores_rows_that_stop_being_floored() {
     let changed = vec!["/Users/test/proj".to_string()];
     incremental_rescore(
         &IncrementalInputs {
-            volume_id: ROOT_VOLUME_ID,
+            volume_id: &root_volume_id(),
             writer: &writer,
             weights: &Weights::default(),
             space: home.into(),
@@ -284,21 +287,21 @@ fn should_enqueue_full_pass_gates_on_kind_and_store_state() {
     // An unscored (fresh) store on a Local volume ⇒ enqueue a full pass.
     let unscored = tempfile::tempdir().expect("temp dir");
     assert!(
-        should_enqueue_full_pass(IndexVolumeKind::Local, unscored.path(), ROOT_VOLUME_ID).expect("probe"),
+        should_enqueue_full_pass(IndexVolumeKind::Local, unscored.path(), &root_volume_id()).expect("probe"),
         "a background-scored volume with no generation needs an initial full pass"
     );
 
     // MTP is never background-scored, so it never enqueues — even over the same
     // unscored store (the kind veto short-circuits before the store probe).
     assert!(
-        !should_enqueue_full_pass(IndexVolumeKind::Mtp, unscored.path(), ROOT_VOLUME_ID).expect("probe"),
+        !should_enqueue_full_pass(IndexVolumeKind::Mtp, unscored.path(), &root_volume_id()).expect("probe"),
         "MTP is on-demand only and never enqueues a background pass"
     );
 
     // A store already carrying a generation (a completed full pass) ⇒ no re-enqueue,
     // so the sweep never rescores an already-scored volume on every launch.
     let scored = tempfile::tempdir().expect("temp dir");
-    let writer = ImportanceWriter::spawn(&importance_db_path(scored.path(), ROOT_VOLUME_ID), None).expect("writer");
+    let writer = ImportanceWriter::spawn(&importance_db_path(scored.path(), &root_volume_id()), None).expect("writer");
     writer
         .write_weights(
             1,
@@ -312,7 +315,7 @@ fn should_enqueue_full_pass_gates_on_kind_and_store_state() {
     writer.flush_blocking().expect("flush");
     writer.shutdown();
     assert!(
-        !should_enqueue_full_pass(IndexVolumeKind::Local, scored.path(), ROOT_VOLUME_ID).expect("probe"),
+        !should_enqueue_full_pass(IndexVolumeKind::Local, scored.path(), &root_volume_id()).expect("probe"),
         "an already-scored store does not re-enqueue a full pass"
     );
 }
@@ -446,7 +449,7 @@ fn offline_unmounted_read_returns_stored_weights_after_index_gone() {
     let now = 1_000_000_000;
     let home = SyntheticHome::canonical(now);
     let data_dir = tempfile::tempdir().expect("temp dir");
-    let volume_id = "smb-nas";
+    let volume_id = test_volume_id("smb-nas");
 
     // Score the volume WHILE its index is "mounted": build an index, walk it, write
     // importance.db. We do this directly (no registry) — the registration is what
@@ -459,7 +462,7 @@ fn offline_unmounted_read_returns_stored_weights_after_index_gone() {
         .with_conn(|conn| walk_index_folders(conn, &home.home, &NEVER_STOPPED))
         .expect("pool")
         .expect("walk");
-    let writer = ImportanceWriter::spawn(&importance_db_path(data_dir.path(), volume_id), None).expect("writer");
+    let writer = ImportanceWriter::spawn(&importance_db_path(data_dir.path(), &volume_id), None).expect("writer");
     let weights = Weights::default();
     let smb_available = SignalSet {
         visit_available: true,
@@ -495,7 +498,7 @@ fn offline_unmounted_read_returns_stored_weights_after_index_gone() {
     // The read API, opened for the UNMOUNTED volume, still answers from the on-disk
     // store — with the same availability mask the write used (so `explain`
     // redistributes the same way).
-    let index = ImportanceIndex::open(data_dir.path(), volume_id, smb_available);
+    let index = ImportanceIndex::open(data_dir.path(), &volume_id, smb_available);
     let webapp = index
         .weight_for(&format!("{}/projects/webapp", home.home))
         .expect("read")
@@ -552,7 +555,8 @@ fn multi_volume_recompute_scores_each_volume_into_its_own_store() {
             .with_conn(|conn| walk_index_folders(conn, &home.home, &NEVER_STOPPED))
             .expect("pool")
             .expect("walk");
-        let writer = ImportanceWriter::spawn(&importance_db_path(data_dir.path(), volume_id), None).expect("writer");
+        let writer = ImportanceWriter::spawn(&importance_db_path(data_dir.path(), &test_volume_id(volume_id)), None)
+            .expect("writer");
         let outcome = recompute_folders(
             &RecomputeInputs {
                 writer: &writer,
@@ -574,8 +578,10 @@ fn multi_volume_recompute_scores_each_volume_into_its_own_store() {
     }
 
     // Each volume's store is independent and separately readable.
-    let root_store = ImportanceStore::open(&importance_db_path(data_dir.path(), "root")).expect("root store");
-    let smb_store = ImportanceStore::open(&importance_db_path(data_dir.path(), "smb-nas")).expect("smb store");
+    let root_store =
+        ImportanceStore::open(&importance_db_path(data_dir.path(), &test_volume_id("root"))).expect("root store");
+    let smb_store =
+        ImportanceStore::open(&importance_db_path(data_dir.path(), &test_volume_id("smb-nas"))).expect("smb store");
     let webapp = format!("{}/projects/webapp", home.home);
     assert!(
         root_store.weight_for(&webapp).expect("read").is_some(),

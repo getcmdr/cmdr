@@ -20,6 +20,8 @@
 
 use std::path::Path;
 
+use cmdr_fs::volume::VolumeId;
+
 use crate::media_index::network::config::{self, NetworkEnrichConfig};
 use crate::media_index::network::fetch::os_join;
 use crate::media_index::store;
@@ -46,7 +48,7 @@ impl ReadExclusion {
     /// Resolve the exclusion for the volume behind `db_path`: the roots its passes recorded,
     /// plus the LIVE mount root when `volume_id` names a mounted volume. Costs nothing past
     /// the config snapshot while no folder is excluded.
-    pub(super) fn resolve(db_path: &Path, volume_id: Option<&str>) -> Self {
+    pub(super) fn resolve(db_path: &Path, volume_id: Option<&VolumeId>) -> Self {
         let config = config::snapshot();
         let placement = if config.excluded_folders.is_empty() {
             Placement::NothingExcluded

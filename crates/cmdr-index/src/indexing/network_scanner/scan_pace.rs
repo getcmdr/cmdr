@@ -35,6 +35,8 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
+use cmdr_fs::volume::VolumeId;
+
 use crate::indexing::host::policy as host_policy;
 use crate::indexing::host::policy::{HostPolicy, WorkClearance};
 
@@ -88,7 +90,7 @@ pub struct ScanPacer {
     /// The volume whose foreground activity throttles this walk. `None` disables
     /// pacing entirely (tests that aren't about pacing, so they can't be perturbed
     /// by unrelated activity).
-    volume_id: Option<String>,
+    volume_id: Option<VolumeId>,
     idle_threshold: Duration,
     /// The host asked at each top-up. Captured once at construction rather than
     /// resolved per question, so a walk paces against one policy for its lifetime.
@@ -109,7 +111,7 @@ impl ScanPacer {
     ///
     /// Takes the volume rather than the number, so no walk can be built without
     /// asking it.
-    pub(crate) fn for_volume(volume_id: impl Into<String>, volume: &dyn cmdr_fs::volume::Volume) -> Self {
+    pub(crate) fn for_volume(volume_id: VolumeId, volume: &dyn cmdr_fs::volume::Volume) -> Self {
         Self::with_policy(volume_id, SCAN_FOREGROUND_IDLE_THRESHOLD, host_policy::current())
             .capped_at(volume.max_concurrent_scan_listings())
     }
@@ -132,13 +134,9 @@ impl ScanPacer {
     /// Production goes through [`for_volume`](Self::for_volume); a test uses this to
     /// drive the real decision path against a policy it controls, instead of nudging
     /// process-global signals it can't reset.
-    pub(crate) fn with_policy(
-        volume_id: impl Into<String>,
-        idle_threshold: Duration,
-        policy: Arc<dyn HostPolicy>,
-    ) -> Self {
+    pub(crate) fn with_policy(volume_id: VolumeId, idle_threshold: Duration, policy: Arc<dyn HostPolicy>) -> Self {
         Self {
-            volume_id: Some(volume_id.into()),
+            volume_id: Some(volume_id),
             idle_threshold,
             policy,
             last_logged: AtomicUsize::new(FULL_LISTING_BUDGET),
@@ -165,7 +163,7 @@ impl ScanPacer {
     /// stay at that cadence: the walk visits millions of entries and asks this once
     /// per dispatched listing, which is what keeps the seam off the hot path.
     pub(crate) fn listing_budget(&self) -> usize {
-        let Some(volume_id) = self.volume_id.as_deref() else {
+        let Some(volume_id) = self.volume_id.as_ref() else {
             return self.quiet_budget();
         };
         // The ceiling is at least one and so is the yielding budget, so the walk
@@ -177,7 +175,7 @@ impl ScanPacer {
 
     /// One log line per budget CHANGE. A scan that yields and resumes repeatedly
     /// while the user browses would otherwise emit thousands of identical lines.
-    fn log_transition(&self, volume_id: &str, budget: usize) {
+    fn log_transition(&self, volume_id: &VolumeId, budget: usize) {
         if self.last_logged.swap(budget, Ordering::Relaxed) == budget {
             return;
         }
@@ -196,6 +194,7 @@ impl ScanPacer {
 mod tests {
     use super::*;
     use crate::indexing::host::policy::FakeHostPolicy;
+    use cmdr_fs::testing::test_volume_id;
 
     /// Build a clearance the way the host would report it.
     fn clearance(volume_idle: bool, transfer_active: bool) -> WorkClearance {
@@ -276,7 +275,7 @@ mod tests {
     #[test]
     fn a_never_browsed_volume_starts_at_full_speed() {
         let pacer = ScanPacer::with_policy(
-            "test://scan_pace/never_browsed",
+            test_volume_id("test://scan_pace/never_browsed"),
             Duration::from_secs(30),
             FakeHostPolicy::shared(),
         );
@@ -288,8 +287,12 @@ mod tests {
     #[test]
     fn a_backend_ceiling_caps_the_budget_but_never_below_one() {
         let host = FakeHostPolicy::shared();
-        let pacer =
-            ScanPacer::with_policy("test://scan_pace/capped", Duration::from_secs(30), host.clone()).capped_at(4);
+        let pacer = ScanPacer::with_policy(
+            test_volume_id("test://scan_pace/capped"),
+            Duration::from_secs(30),
+            host.clone(),
+        )
+        .capped_at(4);
         assert_eq!(pacer.listing_budget(), 4, "a quiet volume runs at its own ceiling");
 
         host.note_foreground_activity();
@@ -300,7 +303,7 @@ mod tests {
         );
 
         let zero = ScanPacer::with_policy(
-            "test://scan_pace/capped-at-zero",
+            test_volume_id("test://scan_pace/capped-at-zero"),
             Duration::from_secs(30),
             FakeHostPolicy::shared(),
         )
@@ -320,7 +323,11 @@ mod tests {
     #[test]
     fn the_pacer_tracks_the_host_as_it_changes() {
         let host = FakeHostPolicy::shared();
-        let pacer = ScanPacer::with_policy("test://scan_pace/tracked", Duration::from_secs(30), host.clone());
+        let pacer = ScanPacer::with_policy(
+            test_volume_id("test://scan_pace/tracked"),
+            Duration::from_secs(30),
+            host.clone(),
+        );
 
         assert_eq!(pacer.listing_budget(), FULL_LISTING_BUDGET, "nothing competing yet");
 

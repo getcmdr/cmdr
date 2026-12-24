@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
 
 use cmdr_fs::pluralize::{pluralize, pluralize_with};
+use cmdr_fs::testing::test_volume_id;
 
 use super::*;
 use crate::indexing::scanner::cover_subtree;
@@ -107,7 +108,7 @@ fn measure_one(root: &Path, primitive: Primitive) -> (std::time::Duration, u64, 
     }
 
     let space = IndexPathSpace::root();
-    let work = VolumeWork::for_test("cover-bench");
+    let work = VolumeWork::for_test(&test_volume_id("cover-bench"));
     let start = std::time::Instant::now();
     match primitive {
         Primitive::Parallel => {

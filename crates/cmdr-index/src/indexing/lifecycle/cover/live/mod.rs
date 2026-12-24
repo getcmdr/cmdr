@@ -67,6 +67,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
+use cmdr_fs::volume::VolumeId;
 use tokio_util::sync::CancellationToken;
 
 use crate::indexing::paths::path_prefix::{descendant_range_prefix, self_and_ancestors};
@@ -78,13 +79,13 @@ use cmdr_fs::ignore_poison::IgnorePoison;
 /// The condvar is what a waiting [`Claim::preempt`] sleeps on rather than
 /// polling: a holder that hands ground over wakes it inside the same critical
 /// section that did the handing.
-static IN_FLIGHT: OnceLock<(Mutex<HashMap<String, VolumeClaims>>, Condvar)> = OnceLock::new();
+static IN_FLIGHT: OnceLock<(Mutex<HashMap<VolumeId, VolumeClaims>>, Condvar)> = OnceLock::new();
 
-fn table() -> &'static (Mutex<HashMap<String, VolumeClaims>>, Condvar) {
+fn table() -> &'static (Mutex<HashMap<VolumeId, VolumeClaims>>, Condvar) {
     IN_FLIGHT.get_or_init(|| (Mutex::new(HashMap::new()), Condvar::new()))
 }
 
-fn in_flight() -> &'static Mutex<HashMap<String, VolumeClaims>> {
+fn in_flight() -> &'static Mutex<HashMap<VolumeId, VolumeClaims>> {
     &table().0
 }
 
@@ -372,7 +373,7 @@ impl Handover {
 /// `false` the moment its volume's entry, its own row, or the last yielding
 /// holder over its pending roots is gone — each of which means waiting longer
 /// buys nothing, so it is the whole of what [`Claim::preempt`]'s wait sleeps on.
-fn a_waiter_is_still_hoping(live: &HashMap<String, VolumeClaims>, volume_id: &str, ticket: u64) -> bool {
+fn a_waiter_is_still_hoping(live: &HashMap<VolumeId, VolumeClaims>, volume_id: &VolumeId, ticket: u64) -> bool {
     live.get(volume_id).is_some_and(|claimed| {
         claimed
             .handovers
@@ -412,7 +413,7 @@ fn hand_over_freed_ground(claimed: &mut VolumeClaims) {
 /// on its own thread; a scan's and a replay's travel into the task that ends
 /// them, since both outlive the call that started them.
 pub(in crate::indexing) struct Claim {
-    volume_id: String,
+    volume_id: VolumeId,
     /// The roots this holder took.
     mine: Vec<String>,
     /// The roots it didn't, because another holder on this volume has them.
@@ -434,9 +435,9 @@ impl Claim {
     /// ❌ Never waits. A background walk that queued behind a user's would stop
     /// making progress the moment somebody kept searching; [`preempt`](Self::preempt)
     /// is the door for the walk that may.
-    pub(in crate::indexing) fn take(volume_id: &str, frontier: Vec<String>, holder: Holder) -> Self {
+    pub(in crate::indexing) fn take(volume_id: &VolumeId, frontier: Vec<String>, holder: Holder) -> Self {
         let mut live = in_flight().lock_ignore_poison();
-        let claimed = live.entry(volume_id.to_string()).or_default();
+        let claimed = live.entry(volume_id.clone()).or_default();
 
         // ⚠️ Read BEFORE this claim takes anything, so the volume-wide rule is
         // about OTHER holders. Asked per root instead, an `Exclusive` claim over
@@ -479,7 +480,7 @@ impl Claim {
     /// ⚠️ It blocks the calling thread, which is why the caller is `cover::start`
     /// on a search's own thread and ❌ never the phase machine's driver.
     pub(in crate::indexing) fn preempt(
-        volume_id: &str,
+        volume_id: &VolumeId,
         frontier: Vec<String>,
         holder: Holder,
         wait_for: Duration,
@@ -487,7 +488,7 @@ impl Claim {
         let (live, freed) = table();
         let mut guard = live.lock_ignore_poison();
         let ticket = NEXT_TICKET.fetch_add(1, Ordering::Relaxed);
-        let claimed = guard.entry(volume_id.to_string()).or_default();
+        let claimed = guard.entry(volume_id.clone()).or_default();
 
         // A frontier that overlaps ITSELF is settled before anyone is asked for
         // anything: those roots are this claim's own, and no holder can hand over
@@ -558,7 +559,7 @@ impl Claim {
     /// FIRST root of a frontier can't be refused by roots this same call took,
     /// since it took none yet. That's what makes the answer exact rather than
     /// "somebody else is on the volume".
-    fn report(volume_id: &str, mine: Vec<String>, deferred: Vec<String>, in_the_way: Option<Mode>) -> Self {
+    fn report(volume_id: &VolumeId, mine: Vec<String>, deferred: Vec<String>, in_the_way: Option<Mode>) -> Self {
         if !deferred.is_empty() {
             log::debug!(
                 "Cover: leaving {} frontier root(s) on '{volume_id}' to the holder already covering them",
@@ -571,7 +572,7 @@ impl Claim {
             None
         };
         Self {
-            volume_id: volume_id.to_string(),
+            volume_id: volume_id.clone(),
             mine,
             deferred,
             refused_by,
@@ -666,17 +667,17 @@ fn ask_the_background_walks_to_yield(claimed: &VolumeClaims, ticket: u64) {
 
 /// Remember that this volume wants a full walk it couldn't have yet. Idempotent:
 /// a second click describes the same work.
-pub(in crate::indexing) fn remember_rescan(volume_id: &str) {
+pub(in crate::indexing) fn remember_rescan(volume_id: &VolumeId) {
     in_flight()
         .lock_ignore_poison()
-        .entry(volume_id.to_string())
+        .entry(volume_id.clone())
         .or_default()
         .owes_a_rescan = true;
 }
 
 /// Take the request, if there is one. Taking is what SPENDING it looks like, so a
 /// caller that takes and then can't start has to [`remember_rescan`] again.
-pub(in crate::indexing) fn take_rescan(volume_id: &str) -> bool {
+pub(in crate::indexing) fn take_rescan(volume_id: &VolumeId) -> bool {
     let mut live = in_flight().lock_ignore_poison();
     let Some(claimed) = live.get_mut(volume_id) else {
         return false;
@@ -689,7 +690,7 @@ pub(in crate::indexing) fn take_rescan(volume_id: &str) -> bool {
 }
 
 /// Drop what a volume was waiting for: its scan started, or it stopped indexing.
-pub(in crate::indexing) fn forget_rescan(volume_id: &str) {
+pub(in crate::indexing) fn forget_rescan(volume_id: &VolumeId) {
     let _ = take_rescan(volume_id);
 }
 
@@ -702,7 +703,7 @@ pub(in crate::indexing) fn forget_rescan(volume_id: &str) {
 /// the scan that spawns on the strength of it gets refused and re-queued for
 /// nothing. ❌ Not a reservation: the answer can go stale the moment it's read, so
 /// `force_scan` re-asks for real when it starts.
-pub(in crate::indexing) fn a_rescan_can_start(volume_id: &str) -> bool {
+pub(in crate::indexing) fn a_rescan_can_start(volume_id: &VolumeId) -> bool {
     let live = in_flight().lock_ignore_poison();
     live.get(volume_id)
         .is_some_and(|claimed| claimed.owes_a_rescan && claimed.roots.is_empty())
@@ -713,7 +714,7 @@ pub(in crate::indexing) fn a_rescan_can_start(volume_id: &str) -> bool {
 /// Test-only: the one moment a preemption test can line itself up against, since the
 /// handover happens inside the release's own critical section.
 #[cfg(test)]
-pub(in crate::indexing) fn somebody_is_asking_for_ground(volume_id: &str) -> bool {
+pub(in crate::indexing) fn somebody_is_asking_for_ground(volume_id: &VolumeId) -> bool {
     in_flight()
         .lock_ignore_poison()
         .get(volume_id)
@@ -732,7 +733,7 @@ pub(in crate::indexing) fn somebody_is_asking_for_ground(volume_id: &str) -> boo
 /// [`Holder::Rewriting`], so an unfiltered answer would name every root of every
 /// frontier for as long as one runs — telling a search to wait for a walk that
 /// will never cover its ground.
-pub(in crate::indexing) fn ground_being_walked(volume_id: &str, frontier: &[String]) -> Vec<String> {
+pub(in crate::indexing) fn ground_being_walked(volume_id: &VolumeId, frontier: &[String]) -> Vec<String> {
     let live = in_flight().lock_ignore_poison();
     let Some(claimed) = live.get(volume_id) else {
         return Vec::new();
@@ -746,7 +747,7 @@ pub(in crate::indexing) fn ground_being_walked(volume_id: &str, frontier: &[Stri
 
 /// Whether ANYBODY holds ground one of `frontier`'s roots needs, a whole-volume run included:
 /// what a first index waits on (`completion_retry`). ❌ A search asks [`ground_being_walked`].
-pub(in crate::indexing::lifecycle) fn ground_is_held(volume_id: &str, frontier: &[String]) -> bool {
+pub(in crate::indexing::lifecycle) fn ground_is_held(volume_id: &VolumeId, frontier: &[String]) -> bool {
     in_flight()
         .lock_ignore_poison()
         .get(volume_id)
@@ -766,7 +767,7 @@ pub(in crate::indexing::lifecycle) fn ground_is_held(volume_id: &str, frontier: 
 /// 0 when nothing is walking that ground, which is also what a walk that has
 /// started no read yet reports — harmless, because the caller only compares
 /// readings, and [`ground_being_walked`] is what says whether anyone is there.
-pub(in crate::indexing) fn walk_pulse(volume_id: &str, frontier: &[String]) -> u64 {
+pub(in crate::indexing) fn walk_pulse(volume_id: &VolumeId, frontier: &[String]) -> u64 {
     let live = in_flight().lock_ignore_poison();
     let Some(claimed) = live.get(volume_id) else {
         return 0;

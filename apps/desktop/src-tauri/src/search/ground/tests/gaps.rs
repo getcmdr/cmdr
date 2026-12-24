@@ -3,6 +3,7 @@
 use super::*;
 use crate::search::execute::testing::run_live_into;
 use crate::search::live::events::CollectorSearchEventSink;
+use cmdr_fs::testing::test_volume_id;
 use cmdr_search::run::SearchRunCoverage;
 
 /// Enter, and everything the note above the results is made of.
@@ -137,7 +138,9 @@ fn a_folder_nobody_may_read_is_missing_even_beside_one_being_read() {
         is_server: true,
         ..Arc::into_inner(Drive::holding(&drive_of(&[]))).expect("nobody else has it")
     };
-    bench.volumes.register(VOLUME_ID, Arc::new(server) as Arc<dyn Volume>);
+    bench
+        .volumes
+        .register(&test_volume_id(VOLUME_ID), Arc::new(server) as Arc<dyn Volume>);
     let both = std::thread::spawn(|| enter_and_hear(&["s", "t"], "txt"));
     cmdr_fs::testing::wait_until(PATIENCE, "both to be on the read", || {
         grounds_of(VOLUME_ID)

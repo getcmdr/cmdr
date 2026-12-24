@@ -15,6 +15,7 @@ use std::sync::LazyLock;
 use std::sync::RwLock;
 
 use cmdr_fs::ignore_poison::RwLockIgnorePoison;
+use cmdr_fs::volume::VolumeId;
 
 /// The user-set network-enrichment policy: which volumes are opted into background
 /// SMB enrichment, and which volumes/folders are "always index" overrides.
@@ -22,11 +23,11 @@ use cmdr_fs::ignore_poison::RwLockIgnorePoison;
 pub struct NetworkEnrichConfig {
     /// Volume ids the user opted into background network enrichment (off by default;
     /// turning on the master toggle does NOT auto-enrich network volumes).
-    pub opted_in_volumes: HashSet<String>,
+    pub opted_in_volumes: HashSet<VolumeId>,
     /// Volume ids marked "always index": enrich regardless of the importance
     /// threshold (a NAS archive scores low on navigation-based importance, so without
     /// this its photos defer forever — media_index Decision 6).
-    pub always_index_volumes: HashSet<String>,
+    pub always_index_volumes: HashSet<VolumeId>,
     /// Absolute folder paths (OS-mount form, e.g. `/Volumes/testshare/Photos`) marked
     /// "always index": every image at or under one enriches regardless of importance.
     pub always_index_folders: HashSet<String>,
@@ -39,13 +40,13 @@ pub struct NetworkEnrichConfig {
 
 impl NetworkEnrichConfig {
     /// Whether `volume_id` is opted into background network enrichment.
-    pub fn is_opted_in(&self, volume_id: &str) -> bool {
+    pub fn is_opted_in(&self, volume_id: &VolumeId) -> bool {
         self.opted_in_volumes.contains(volume_id)
     }
 
     /// Whether an image at OS path `os_path` on `volume_id` is covered by an
     /// "always index" override (the whole volume, or an ancestor folder).
-    pub fn covers(&self, volume_id: &str, os_path: &str) -> bool {
+    pub fn covers(&self, volume_id: &VolumeId, os_path: &str) -> bool {
         self.always_index_volumes.contains(volume_id)
             || self.always_index_folders.iter().any(|f| path_is_within(os_path, f))
     }
@@ -62,7 +63,7 @@ impl NetworkEnrichConfig {
     /// and an entry at or under `dir` is exactly that case. A filter built on this can
     /// therefore never drop a file the per-file gate would have taken, whatever an
     /// override entry turns out to name.
-    pub(crate) fn may_cover_within(&self, volume_id: &str, dir: &str) -> bool {
+    pub(crate) fn may_cover_within(&self, volume_id: &VolumeId, dir: &str) -> bool {
         self.covers(volume_id, dir) || self.always_index_folders.iter().any(|f| path_is_within(f, dir))
     }
 
@@ -128,7 +129,7 @@ static CONFIG: LazyLock<RwLock<NetworkEnrichConfig>> = LazyLock::new(|| RwLock::
 /// Volume ids whose enrichment paused on a disconnect (unmount). Purely runtime: a
 /// paused volume keeps every completed row and resumes on reconnect (never GC'd, never
 /// marked failed — that's the disconnect data-safety line).
-static PAUSED: LazyLock<RwLock<HashSet<String>>> = LazyLock::new(|| RwLock::new(HashSet::new()));
+static PAUSED: LazyLock<RwLock<HashSet<VolumeId>>> = LazyLock::new(|| RwLock::new(HashSet::new()));
 
 /// Replace the whole config (startup seed + live-apply of a bulk change).
 pub fn set_config(config: NetworkEnrichConfig) {
@@ -141,25 +142,25 @@ pub fn snapshot() -> NetworkEnrichConfig {
 }
 
 /// Set or clear a volume's background-enrichment opt-in (live-applied).
-pub fn set_opted_in(volume_id: &str, opted_in: bool) {
+pub fn set_opted_in(volume_id: &VolumeId, opted_in: bool) {
     let mut cfg = CONFIG.write_ignore_poison();
     if opted_in {
-        cfg.opted_in_volumes.insert(volume_id.to_string());
+        cfg.opted_in_volumes.insert(volume_id.clone());
     } else {
         cfg.opted_in_volumes.remove(volume_id);
     }
 }
 
 /// Whether `volume_id` is opted into background network enrichment.
-pub fn is_opted_in(volume_id: &str) -> bool {
+pub fn is_opted_in(volume_id: &VolumeId) -> bool {
     CONFIG.read_ignore_poison().is_opted_in(volume_id)
 }
 
 /// Set or clear a whole-volume "always index" override (live-applied).
-pub fn set_always_index_volume(volume_id: &str, always: bool) {
+pub fn set_always_index_volume(volume_id: &VolumeId, always: bool) {
     let mut cfg = CONFIG.write_ignore_poison();
     if always {
-        cfg.always_index_volumes.insert(volume_id.to_string());
+        cfg.always_index_volumes.insert(volume_id.clone());
     } else {
         cfg.always_index_volumes.remove(volume_id);
     }
@@ -205,17 +206,17 @@ pub fn is_covered_by_parent_folder(os_path: &str) -> bool {
 }
 
 /// Mark a volume paused (its enrichment stopped on a disconnect; resumes on reconnect).
-pub(crate) fn mark_paused(volume_id: &str) {
-    PAUSED.write_ignore_poison().insert(volume_id.to_string());
+pub(crate) fn mark_paused(volume_id: &VolumeId) {
+    PAUSED.write_ignore_poison().insert(volume_id.clone());
 }
 
 /// Clear a volume's paused marker (it reconnected / completed a pass).
-pub(crate) fn clear_paused(volume_id: &str) {
+pub(crate) fn clear_paused(volume_id: &VolumeId) {
     PAUSED.write_ignore_poison().remove(volume_id);
 }
 
 /// Whether a volume is currently paused (disconnected mid-enrichment).
-pub fn is_paused(volume_id: &str) -> bool {
+pub fn is_paused(volume_id: &VolumeId) -> bool {
     PAUSED.read_ignore_poison().contains(volume_id)
 }
 
@@ -240,6 +241,7 @@ pub(crate) fn is_excluded_at_known_roots(os_path: &str, mount_root: &str, record
 #[cfg(test)]
 mod tests {
     use super::*;
+    use cmdr_fs::testing::test_volume_id;
 
     /// Resets the process-global config on drop, so a failing test can't leave a folder
     /// excluded for the next one.
@@ -347,19 +349,20 @@ mod tests {
     fn covers_matches_whole_volume_or_ancestor_folder() {
         let cfg = NetworkEnrichConfig {
             opted_in_volumes: HashSet::new(),
-            always_index_volumes: ["smb-vol".to_string()].into_iter().collect(),
+            always_index_volumes: [test_volume_id("smb-vol")].into_iter().collect(),
             always_index_folders: ["/Volumes/testshare/Photos".to_string()].into_iter().collect(),
             excluded_folders: HashSet::new(),
         };
         // Whole-volume override.
-        assert!(cfg.covers("smb-vol", "/anything/x.jpg"));
+        assert!(cfg.covers(&test_volume_id("smb-vol"), "/anything/x.jpg"));
         // Folder override on a different volume.
-        assert!(cfg.covers("other", "/Volumes/testshare/Photos/2026/x.jpg"));
-        assert!(!cfg.covers("other", "/Volumes/testshare/Docs/x.jpg"));
+        assert!(cfg.covers(&test_volume_id("other"), "/Volumes/testshare/Photos/2026/x.jpg"));
+        assert!(!cfg.covers(&test_volume_id("other"), "/Volumes/testshare/Docs/x.jpg"));
     }
 
     #[test]
     fn may_cover_within_keeps_the_dir_holding_an_override_entry() {
+        let volume_id = test_volume_id("vol");
         // The boundary the directory filter rests on. An override entry names a folder
         // in practice, but `covers` is a plain prefix test, so it would ALSO cover a
         // file whose path is that entry exactly. A dir filter built on `covers` alone
@@ -369,22 +372,25 @@ mod tests {
             ..NetworkEnrichConfig::default()
         };
         assert!(
-            cfg.may_cover_within("vol", "/Users/test_user_10/Photos"),
+            cfg.may_cover_within(&volume_id, "/Users/test_user_10/Photos"),
             "the entry itself"
         );
         assert!(
-            cfg.may_cover_within("vol", "/Users/test_user_10/Photos/2026"),
+            cfg.may_cover_within(&volume_id, "/Users/test_user_10/Photos/2026"),
             "a dir under it"
         );
         assert!(
-            cfg.may_cover_within("vol", "/Users/test_user_10"),
+            cfg.may_cover_within(&volume_id, "/Users/test_user_10"),
             "and its PARENT, because the entry could name a file directly inside it"
         );
-        assert!(cfg.may_cover_within("vol", "/"), "up to the root, for the same reason");
-        // A dir on neither side of the entry's chain is dropped: that's the whole point.
-        assert!(!cfg.may_cover_within("vol", "/Users/test_user_10/Docs"));
         assert!(
-            !cfg.may_cover_within("vol", "/Users/test_user_10/Photos2"),
+            cfg.may_cover_within(&volume_id, "/"),
+            "up to the root, for the same reason"
+        );
+        // A dir on neither side of the entry's chain is dropped: that's the whole point.
+        assert!(!cfg.may_cover_within(&volume_id, "/Users/test_user_10/Docs"));
+        assert!(
+            !cfg.may_cover_within(&volume_id, "/Users/test_user_10/Photos2"),
             "a name-prefix sibling"
         );
     }

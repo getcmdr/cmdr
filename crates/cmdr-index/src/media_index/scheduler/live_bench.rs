@@ -25,6 +25,9 @@ use std::collections::HashSet;
 use std::io::Write;
 use std::time::{Duration, Instant};
 
+use cmdr_fs::testing::test_volume_id;
+use cmdr_fs::volume::VolumeId;
+
 use super::enrich::walk_image_entries_in_dirs;
 use crate::importance::store::{ImportanceStore, importance_db_path};
 use crate::importance::writer::{ImportanceWriter, WeightRow};
@@ -125,7 +128,7 @@ fn filter_cost(width: usize) -> Duration {
     let start = Instant::now();
     let kept = dirs
         .iter()
-        .filter(|dir| super::lifecycle::local_dir_may_be_covered(dir, Some(&scores), &config, "root"))
+        .filter(|dir| super::lifecycle::local_dir_may_be_covered(dir, Some(&scores), &config, &test_volume_id("root")))
         .count();
     let elapsed = start.elapsed();
     assert_eq!(kept, 0, "build output is neither chosen nor scored");
@@ -137,18 +140,19 @@ fn filter_cost(width: usize) -> Duration {
 fn gate_cost(width: usize) -> (Duration, Duration, Duration) {
     let temp = tempfile::tempdir().expect("temp");
     let volume = format!("bench-{width}");
-    seed_importance(temp.path(), &volume, width);
+    seed_importance(temp.path(), &test_volume_id(&volume), width);
 
     // Warm the page cache for the uncached arm too, so the two are compared on equal
     // footing rather than the first one paying for the file's first read.
-    let _ = read_scores_uncached(temp.path(), &volume);
+    let _ = read_scores_uncached(temp.path(), &test_volume_id(&volume));
     let start = Instant::now();
-    let scores = read_scores_uncached(temp.path(), &volume);
+    let scores = read_scores_uncached(temp.path(), &test_volume_id(&volume));
     let uncached = start.elapsed();
     assert_eq!(scores.len(), width, "every seeded folder is above 0.0");
 
     let start = Instant::now();
-    let cached = crate::media_index::coverage::importance_scores(temp.path(), &volume, Some(0.0)).expect("scored");
+    let cached = crate::media_index::coverage::importance_scores(temp.path(), &test_volume_id(&volume), Some(0.0))
+        .expect("scored");
     let cold = start.elapsed();
     assert_eq!(
         cached.count_at_least(0.0),
@@ -157,7 +161,8 @@ fn gate_cost(width: usize) -> (Duration, Duration, Duration) {
     );
 
     let start = Instant::now();
-    let _ = crate::media_index::coverage::importance_scores(temp.path(), &volume, Some(0.0)).expect("scored");
+    let _ = crate::media_index::coverage::importance_scores(temp.path(), &test_volume_id(&volume), Some(0.0))
+        .expect("scored");
     let warm = start.elapsed();
 
     (uncached, cold, warm)
@@ -167,7 +172,7 @@ fn gate_cost(width: usize) -> (Duration, Duration, Duration) {
 /// `MediaScheduler::folder_scores` did before it moved to the cache. Kept here (rather
 /// than reached through the scheduler) so the "before" column stays the before column
 /// however the scheduler's own read is wired.
-fn read_scores_uncached(data_dir: &std::path::Path, volume_id: &str) -> std::collections::HashMap<String, f64> {
+fn read_scores_uncached(data_dir: &std::path::Path, volume_id: &VolumeId) -> std::collections::HashMap<String, f64> {
     use crate::importance::{ImportanceIndex, SignalSet};
     let index = ImportanceIndex::open(data_dir, volume_id, SignalSet::all());
     index
@@ -239,7 +244,7 @@ fn build_dirs(conn: &rusqlite::Connection, dirs: &[String]) {
 }
 
 /// Seed an importance store for `volume_id` with `count` scored folders.
-fn seed_importance(data_dir: &std::path::Path, volume_id: &str, count: usize) {
+fn seed_importance(data_dir: &std::path::Path, volume_id: &VolumeId, count: usize) {
     let path = importance_db_path(data_dir, volume_id);
     ImportanceStore::open(&path).expect("open importance store");
     let writer = ImportanceWriter::spawn(&path, None).expect("importance writer");

@@ -11,7 +11,8 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use cmdr_fs::testing::wait_until;
+use cmdr_fs::testing::{test_volume_id, wait_until};
+use cmdr_fs::volume::{VolumeId, root_volume_id};
 
 use super::test_support::*;
 use super::wiring::wire_volume;
@@ -44,7 +45,7 @@ const SCORED_VOLUME_ID: &str = "wiring-already-scored";
 /// One meta value from the volume's store, or `None` when the file or the key is
 /// absent. Read-only, so polling it never contends with the writer thread that's
 /// mid-pass.
-fn meta_value(data_dir: &std::path::Path, volume_id: &str, key: &str) -> Option<String> {
+fn meta_value(data_dir: &std::path::Path, volume_id: &VolumeId, key: &str) -> Option<String> {
     let db = importance_db_path(data_dir, volume_id);
     if !db.exists() {
         return None;
@@ -57,7 +58,7 @@ fn meta_value(data_dir: &std::path::Path, volume_id: &str, key: &str) -> Option<
 /// Whether the volume's store carries this build's scoring-policy stamp — the
 /// on-disk proof that a FULL pass ran, since `apply_full_pass` is the only writer of
 /// that key.
-fn store_is_stamped(data_dir: &std::path::Path, volume_id: &str) -> bool {
+fn store_is_stamped(data_dir: &std::path::Path, volume_id: &VolumeId) -> bool {
     meta_value(data_dir, volume_id, SCORING_POLICY_KEY).as_deref()
         == Some(crate::importance::classify::scoring_policy_fingerprint().as_str())
 }
@@ -78,12 +79,13 @@ fn store_is_stamped(data_dir: &std::path::Path, volume_id: &str) -> bool {
 /// `wire_volume`.
 #[test]
 fn wire_volume_probes_for_a_full_pass_for_a_volume_that_registers_after_start() {
+    let volume_id = test_volume_id(LATE_VOLUME_ID);
     let dir = tempfile::tempdir().expect("temp dir");
-    install_index_for(dir.path(), LATE_VOLUME_ID);
+    install_index_for(dir.path(), &volume_id);
 
     let scheduler = Arc::new(ImportanceScheduler::new(dir.path().to_path_buf()));
     assert!(
-        !store_is_stamped(dir.path(), LATE_VOLUME_ID),
+        !store_is_stamped(dir.path(), &volume_id),
         "the store starts unscored (no full pass has run)"
     );
 
@@ -91,7 +93,7 @@ fn wire_volume_probes_for_a_full_pass_for_a_volume_that_registers_after_start() 
     // after the sweep already ran.
     wire_volume(
         Arc::clone(&scheduler),
-        LATE_VOLUME_ID.to_string(),
+        test_volume_id(LATE_VOLUME_ID),
         IndexVolumeKind::Local,
         CancellationToken::new(),
     );
@@ -99,10 +101,10 @@ fn wire_volume_probes_for_a_full_pass_for_a_volume_that_registers_after_start() 
     wait_until(
         PASS_LANDS_WITHIN,
         "the registration path to run the full-pass probe and stamp the scoring policy",
-        || store_is_stamped(dir.path(), LATE_VOLUME_ID),
+        || store_is_stamped(dir.path(), &volume_id),
     );
 
-    crate::indexing::read::enrichment::uninstall_read_pool(LATE_VOLUME_ID);
+    crate::indexing::read::enrichment::uninstall_read_pool(&volume_id);
 }
 
 /// And it stays a PROBE, never an unconditional kick: wiring a volume whose store is
@@ -116,11 +118,12 @@ fn wire_volume_probes_for_a_full_pass_for_a_volume_that_registers_after_start() 
 /// only the sweep), that cost sits behind this one check.
 #[test]
 fn wire_volume_does_not_kick_a_pass_for_an_already_scored_volume() {
+    let volume_id = test_volume_id(SCORED_VOLUME_ID);
     let dir = tempfile::tempdir().expect("temp dir");
-    install_index_for(dir.path(), SCORED_VOLUME_ID);
+    install_index_for(dir.path(), &volume_id);
 
     // Seed a completed full pass: generation 1, stamped with this build's policy.
-    let writer = ImportanceWriter::spawn(&importance_db_path(dir.path(), SCORED_VOLUME_ID), None).expect("writer");
+    let writer = ImportanceWriter::spawn(&importance_db_path(dir.path(), &volume_id), None).expect("writer");
     writer
         .write_weights(
             1,
@@ -134,7 +137,7 @@ fn wire_volume_does_not_kick_a_pass_for_an_already_scored_volume() {
     writer.flush_blocking().expect("flush");
     writer.shutdown();
     assert_eq!(
-        meta_value(dir.path(), SCORED_VOLUME_ID, RECOMPUTE_GENERATION_KEY).as_deref(),
+        meta_value(dir.path(), &volume_id, RECOMPUTE_GENERATION_KEY).as_deref(),
         Some("1"),
         "the seeded store is already scored at generation 1"
     );
@@ -142,7 +145,7 @@ fn wire_volume_does_not_kick_a_pass_for_an_already_scored_volume() {
     let scheduler = Arc::new(ImportanceScheduler::new(dir.path().to_path_buf()));
     wire_volume(
         Arc::clone(&scheduler),
-        SCORED_VOLUME_ID.to_string(),
+        test_volume_id(SCORED_VOLUME_ID),
         IndexVolumeKind::Local,
         CancellationToken::new(),
     );
@@ -150,18 +153,18 @@ fn wire_volume_does_not_kick_a_pass_for_an_already_scored_volume() {
     // allowed-test-sleep: the settle IS the subject — the assertion is that NOTHING happens in it.
     std::thread::sleep(NO_PASS_SETTLE);
     assert_eq!(
-        meta_value(dir.path(), SCORED_VOLUME_ID, RECOMPUTE_GENERATION_KEY).as_deref(),
+        meta_value(dir.path(), &volume_id, RECOMPUTE_GENERATION_KEY).as_deref(),
         Some("1"),
         "an already-scored volume is left alone: no pass bumped the generation"
     );
 
-    crate::indexing::read::enrichment::uninstall_read_pool(SCORED_VOLUME_ID);
+    crate::indexing::read::enrichment::uninstall_read_pool(&volume_id);
 }
 
 /// Wire an already-scored `volume_id` whose drive is mounted at `mounted_at`, change a
 /// folder on it, and wait for the folder's score. The bus names the folder as the machine
 /// does, and the index starts at the volume's root.
-fn a_live_change_rescores_its_folder(volume_id: &str, kind: IndexVolumeKind, mounted_at: &str) {
+fn a_live_change_rescores_its_folder(volume_id: &VolumeId, kind: IndexVolumeKind, mounted_at: &str) {
     let dir = tempfile::tempdir().expect("temp dir");
     install_index_for(dir.path(), volume_id);
     // Already scored under this build's policy, so no full pass answers for the rescore.
@@ -174,7 +177,7 @@ fn a_live_change_rescores_its_folder(volume_id: &str, kind: IndexVolumeKind, mou
     let stop = CancellationToken::new();
     wire_volume(
         Arc::new(ImportanceScheduler::new(dir.path().to_path_buf())),
-        volume_id.to_string(),
+        volume_id.clone(),
         kind,
         stop.child_token(),
     );
@@ -204,7 +207,7 @@ fn a_live_change_rescores_its_folder(volume_id: &str, kind: IndexVolumeKind, mou
 #[test]
 fn a_live_change_on_the_boot_disk_rescores_its_folder() {
     a_live_change_rescores_its_folder(
-        ROOT_VOLUME_ID,
+        &root_volume_id(),
         IndexVolumeKind::Local,
         &cmdr_fs::mount_layout::boot_volume_root(),
     );
@@ -220,11 +223,11 @@ fn a_live_change_on_an_external_drive_rescores_its_folder() {
     let drives = [("wiring-live-backup", "/Volumes/backup"), ("wiring-live-e", "E:/")];
     for (volume_id, root) in drives {
         let volume = cmdr_fs::volume::InMemoryVolume::new("Backup").with_root(root);
-        volumes.register(volume_id, Arc::new(volume));
+        volumes.register(&test_volume_id(volume_id), Arc::new(volume));
     }
     let _host = install_for_test(volumes);
     for (volume_id, root) in drives {
-        a_live_change_rescores_its_folder(volume_id, IndexVolumeKind::LocalExternal, root);
+        a_live_change_rescores_its_folder(&test_volume_id(volume_id), IndexVolumeKind::LocalExternal, root);
     }
 }
 
@@ -238,21 +241,22 @@ fn a_live_change_on_an_external_drive_rescores_its_folder() {
 /// new database on disk never receives a row.
 #[test]
 fn a_forgotten_volumes_writer_lets_go_of_its_database() {
+    let volume_id = test_volume_id(VOLUME_ID);
     use crate::volume_files::{self, Removal, StoreDirs};
     const VOLUME_ID: &str = "smb-wiring-forgotten";
 
     let dir = tempfile::tempdir().expect("temp dir");
     let scheduler = Arc::new(ImportanceScheduler::new(dir.path().to_path_buf()));
     wiring::hold_the_importance_store(&scheduler);
-    let importance_db = importance_db_path(dir.path(), VOLUME_ID);
-    let visits_db = crate::importance::store::visits_db_path(dir.path(), VOLUME_ID);
+    let importance_db = importance_db_path(dir.path(), &volume_id);
+    let visits_db = crate::importance::store::visits_db_path(dir.path(), &volume_id);
     let visits = |db: &std::path::Path| -> i64 {
         open_read_connection(db)
             .and_then(|conn| Ok(conn.query_row("SELECT COUNT(*) FROM visits", [], |row| row.get(0))?))
             .unwrap_or(-1)
     };
 
-    let first = scheduler.writer_for(VOLUME_ID).expect("writer");
+    let first = scheduler.writer_for(&volume_id).expect("writer");
     first.record_visit("/share/photos", 1).expect("visit");
     first.flush_blocking().expect("flush");
     let files: Vec<_> = [&importance_db, &visits_db]
@@ -264,7 +268,7 @@ fn a_forgotten_volumes_writer_lets_go_of_its_database() {
         "test setup: a live writer keeps both databases, their WALs, and their SHMs on disk"
     );
 
-    volume_files::remove(&StoreDirs::single(dir.path()), VOLUME_ID, Removal::Forgotten).expect("forget");
+    volume_files::remove(&StoreDirs::single(dir.path()), &volume_id, Removal::Forgotten).expect("forget");
 
     for file in &files {
         assert!(!file.exists(), "{} must be gone", file.display());
@@ -275,7 +279,7 @@ fn a_forgotten_volumes_writer_lets_go_of_its_database() {
     );
 
     // The share is indexed again: a new writer, on a new database.
-    let second = scheduler.writer_for(VOLUME_ID).expect("a fresh writer");
+    let second = scheduler.writer_for(&volume_id).expect("a fresh writer");
     second.record_visit("/share/music", 3).expect("visit");
     second.flush_blocking().expect("flush");
     assert_eq!(
@@ -290,16 +294,17 @@ fn a_forgotten_volumes_writer_lets_go_of_its_database() {
 /// the next one finds the old visits where they were.
 #[test]
 fn a_rebuild_drops_the_weights_and_keeps_the_visits() {
+    let volume_id = test_volume_id(VOLUME_ID);
     use crate::volume_files::{self, Removal, StoreDirs};
     const VOLUME_ID: &str = "smb-wiring-rebuilt";
 
     let dir = tempfile::tempdir().expect("temp dir");
     let scheduler = Arc::new(ImportanceScheduler::new(dir.path().to_path_buf()));
     wiring::hold_the_importance_store(&scheduler);
-    let importance_db = importance_db_path(dir.path(), VOLUME_ID);
-    let visits_db = crate::importance::store::visits_db_path(dir.path(), VOLUME_ID);
+    let importance_db = importance_db_path(dir.path(), &volume_id);
+    let visits_db = crate::importance::store::visits_db_path(dir.path(), &volume_id);
 
-    let first = scheduler.writer_for(VOLUME_ID).expect("writer");
+    let first = scheduler.writer_for(&volume_id).expect("writer");
     first.record_visit("/share/photos", 1).expect("visit");
     first
         .write_weights(
@@ -313,14 +318,14 @@ fn a_rebuild_drops_the_weights_and_keeps_the_visits() {
         .expect("weights");
     first.flush_blocking().expect("flush");
 
-    volume_files::remove(&StoreDirs::single(dir.path()), VOLUME_ID, Removal::IndexRebuild).expect("rebuild");
+    volume_files::remove(&StoreDirs::single(dir.path()), &volume_id, Removal::IndexRebuild).expect("rebuild");
 
     assert!(!importance_db.exists(), "the weights go with the index");
     assert!(
         first.record_visit("/share/photos", 2).is_err(),
         "the old writer let go of both files"
     );
-    let second = scheduler.writer_for(VOLUME_ID).expect("a fresh writer");
+    let second = scheduler.writer_for(&volume_id).expect("a fresh writer");
     second.record_visit("/share/photos", 3).expect("visit");
     second.flush_blocking().expect("flush");
     assert_eq!(
@@ -351,6 +356,7 @@ fn a_volumes_listeners_end_when_the_volume_stops() {
     const VOLUME_ID: &str = "wiring-listeners-end";
     /// The scan-completion, home-coverage, and dir-changed subscriptions.
     const LISTENING: usize = 3;
+    let volume_id = test_volume_id(VOLUME_ID);
 
     let dir = tempfile::tempdir().expect("temp dir");
     let scheduler = Arc::new(ImportanceScheduler::new(dir.path().to_path_buf()));
@@ -358,12 +364,12 @@ fn a_volumes_listeners_end_when_the_volume_stops() {
 
     wire_volume(
         Arc::clone(&scheduler),
-        VOLUME_ID.to_string(),
+        test_volume_id(VOLUME_ID),
         IndexVolumeKind::Local,
         volume_root.child_token(),
     );
     assert_eq!(
-        lifecycle_bus::subscriber_count_for_test(VOLUME_ID),
+        lifecycle_bus::subscriber_count_for_test(&volume_id),
         LISTENING,
         "a wired volume is listened to"
     );
@@ -373,18 +379,18 @@ fn a_volumes_listeners_end_when_the_volume_stops() {
     wait_until(
         Duration::from_secs(5),
         "the stopped volume's listeners to let go of its buses",
-        || lifecycle_bus::subscriber_count_for_test(VOLUME_ID) == 0,
+        || lifecycle_bus::subscriber_count_for_test(&volume_id) == 0,
     );
 
     // It starts again, which wires it again: one set of listeners, not two.
     let second_life = CancellationToken::new();
     wire_volume(
         Arc::clone(&scheduler),
-        VOLUME_ID.to_string(),
+        test_volume_id(VOLUME_ID),
         IndexVolumeKind::Local,
         second_life.child_token(),
     );
-    assert_eq!(lifecycle_bus::subscriber_count_for_test(VOLUME_ID), LISTENING);
+    assert_eq!(lifecycle_bus::subscriber_count_for_test(&volume_id), LISTENING);
 
     // Each wiring also spawned a full-pass probe, which creates the store's folder. Every
     // spawned task holds the scheduler, so once this handle is the last one, none is left to

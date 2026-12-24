@@ -12,6 +12,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
+use cmdr_fs::volume::VolumeId;
 use rusqlite::Connection;
 
 use super::super::activity_monitor::{BatchObservers, ChangeKind};
@@ -75,7 +76,7 @@ pub(super) struct ChangedDirs {
 ///
 /// Marks on the VOLUME's tracker (`get_pending_sizes_for`), so an external drive's
 /// hourglass shows on its own rows, not root's.
-pub(super) fn mark_pending_and_drain(volume_id: &str, pending_origins: &mut HashSet<String>) -> ChangedDirs {
+pub(super) fn mark_pending_and_drain(volume_id: &VolumeId, pending_origins: &mut HashSet<String>) -> ChangedDirs {
     let origins: Vec<String> = pending_origins.drain().collect();
     let with_ancestors = path_prefix::with_ancestor_closure(&origins);
     if let Some(tracker) = pending_sizes::get_pending_sizes_for(volume_id) {
@@ -149,7 +150,7 @@ pub(in crate::indexing) fn drain_promoted(
 /// them would resolve paths in one volume's space against another's index.
 pub(in crate::indexing) struct LiveConfig {
     /// The volume this loop serves.
-    pub(in crate::indexing) volume_id: String,
+    pub(in crate::indexing) volume_id: VolumeId,
     /// Its path space: pass-through for the boot disk, mount-relative strip for
     /// a mount-rooted drive.
     pub(in crate::indexing) space: IndexPathSpace,

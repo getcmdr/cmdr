@@ -20,6 +20,8 @@ use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Mutex, OnceLock};
 
+use cmdr_fs::volume::VolumeId;
+
 use super::{ChangeCounters, EventBundle, WAKE_WINDOW};
 use crate::ignore_poison::IgnorePoison;
 
@@ -37,7 +39,7 @@ pub const MAX_QUEUED_ROLLUPS: usize = 4_096;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FolderActivity {
     /// Which volume the folder lives on, so the importance lookup opens the right index.
-    pub volume_id: String,
+    pub volume_id: VolumeId,
     /// The folder the changes happened IN, absolute. A directory's own event counts in its
     /// PARENT: a bundle describes the folder a change happened in.
     pub folder: String,
@@ -266,10 +268,11 @@ pub fn take_dropped_rollups() -> u64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use cmdr_fs::testing::test_volume_id;
 
     fn activity(folder: &str, observed_at: u64) -> FolderActivity {
         FolderActivity {
-            volume_id: "root".to_string(),
+            volume_id: test_volume_id("root"),
             folder: folder.to_string(),
             counters: ChangeCounters {
                 created: 1,
