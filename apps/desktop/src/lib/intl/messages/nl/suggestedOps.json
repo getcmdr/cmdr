@@ -152,9 +152,25 @@
   "@suggestedOps.rejectWithReason.placeholder": {
     "sourceHash": "2f41b7a"
   },
+  "suggestedOps.rejectWithReason.serverPlaceholder": "Bijvoorbeeld: servers voeg ik zelf toe",
+  "@suggestedOps.rejectWithReason.serverPlaceholder": {
+    "sourceHash": "d7ba0e2"
+  },
+  "suggestedOps.rejectWithReason.note": "Cmdr voegt je reden toe aan de notities over je en stuurt die met elk bericht naar je AI-service. Laat wachtwoorden weg.",
+  "@suggestedOps.rejectWithReason.note": {
+    "sourceHash": "1ec9c2f"
+  },
   "suggestedOps.rejectWithReason.cancel": "Annuleer",
   "@suggestedOps.rejectWithReason.cancel": {
     "sourceHash": "19766ed"
+  },
+  "suggestedOps.reasonPartLeftOut": "Cmdr heeft een deel van je reden weggelaten, omdat het op een adres of wachtwoord leek. De rest onthoudt Cmdr.",
+  "@suggestedOps.reasonPartLeftOut": {
+    "sourceHash": "b5411c8"
+  },
+  "suggestedOps.reasonLeftOut": "Cmdr heeft je reden niet bewaard, omdat die op een adres of wachtwoord leek. De suggestie is wel geweigerd.",
+  "@suggestedOps.reasonLeftOut": {
+    "sourceHash": "9e9d939"
   },
   "suggestedOps.facts.from": "Van",
   "@suggestedOps.facts.from": {

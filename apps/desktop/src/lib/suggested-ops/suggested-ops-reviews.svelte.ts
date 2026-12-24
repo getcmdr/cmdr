@@ -16,7 +16,7 @@ import type {
   SuggestedOpView,
   SuggestedSweepView,
 } from '#lib/tauri-commands/index.js'
-import type { DecisionNotice, GroupRefusal } from './suggested-ops-refusal'
+import type { DecisionNotice, GroupRefusal, ReasonNotice } from './suggested-ops-refusal'
 import { type OpSelection, storedSelection } from './suggested-ops-selection.svelte'
 
 /** Rows each group's list shows before the user asks for more. */
@@ -86,9 +86,9 @@ interface SuggestedOpsState {
   /** The group whose decision is in flight, so its buttons can disable without freezing the
    *  rest of the dialog. */
   busyGroupId: number | null
-  /** Why the last decision didn't happen, or `null`. Set AFTER the re-read, so it speaks about
+  /** Why the last decision didn't happen, or what a "no" left out of its reason, or `null`. Set AFTER the re-read, so it speaks about
    *  the list the user is now looking at, and cleared when the next decision starts. */
-  decisionNotice: DecisionNotice | null
+  decisionNotice: DecisionNotice | ReasonNotice | null
   /** Groups whose last approval refused to start, keyed by group id. Each one is pending again
    *  and keeps its reason under it until the user answers it again or closes the dialog. */
   refusals: SvelteMap<number, GroupRefusal>

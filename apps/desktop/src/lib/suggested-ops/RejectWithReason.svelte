@@ -20,7 +20,7 @@
 
     interface Props {
         groupId: number
-        /** On a server card. The sample reason is about files, so the field shows none there. */
+        /** On a server card, which shows a sample reason of its own: the other one is about files. */
         server: boolean
         disabled: boolean
     }
@@ -31,6 +31,7 @@
     let open = $state(false)
     let reason = $state('')
     const fieldId = $derived(`reject-reason-${String(groupId)}`)
+    const noteId = $derived(`${fieldId}-note`)
 
     function close(): void {
         open = false
@@ -75,13 +76,19 @@
                 id={fieldId}
                 bind:value={reason}
                 ariaLabel={tString('suggestedOps.rejectWithReason.fieldLabel')}
-                placeholder={server ? undefined : tString('suggestedOps.rejectWithReason.placeholder')}
+                aria-describedby={noteId}
+                placeholder={server
+                    ? tString('suggestedOps.rejectWithReason.serverPlaceholder')
+                    : tString('suggestedOps.rejectWithReason.placeholder')}
                 maxlength={REJECT_REASON_MAX_CHARS}
                 rows={3}
                 resizable={false}
                 containerStyle="width: 320px"
                 onkeydown={handleKeydown}
             />
+            <!-- Always in view, ❌ never behind the (i): a plain word used as a password is one the
+                 backend can't spot, so the person has to know where this goes before they type. -->
+            <p id={noteId} class="reason-note type-caption">{tString('suggestedOps.rejectWithReason.note')}</p>
             <div class="reason-actions">
                 <Button size="mini" onclick={close}>{tString('suggestedOps.rejectWithReason.cancel')}</Button>
                 <Button size="mini" {disabled} onclick={submit}>{tString('suggestedOps.reject')}</Button>
@@ -101,6 +108,13 @@
         display: flex;
         flex-direction: column;
         gap: var(--spacing-sm);
+    }
+
+    /* As wide as the field: the text wraps under it rather than stretching the popover. */
+    .reason-note {
+        max-width: 320px;
+        margin: 0;
+        color: var(--color-text-secondary);
     }
 
     .reason-actions {

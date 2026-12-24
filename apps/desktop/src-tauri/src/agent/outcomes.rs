@@ -30,7 +30,7 @@ use rusqlite::Connection;
 
 use super::chat::stream::{AskCmdrStreamEvent, emit_turn_event};
 use super::memory::{LessonWeight, MemoryStore};
-use super::private_text::without_addresses_or_secrets;
+use super::private_text::{about_a_server, about_files};
 use super::store::AgentStoreError;
 use super::store::proposals::{
     ProposalGroup, ServerDraft, ThreadLine, count_ops, decision_of, get_group, get_sweep, open_running_line,
@@ -94,27 +94,88 @@ impl RejectReason {
         &self.0
     }
 
-    /// The reason for turning a SERVER card down, with every address and password taken out
-    /// (`private_text.rs`). `draft` is the card's own, for an address no shape gives away.
+    /// The reason with its private parts taken out (`private_text.rs`), and how much went. `None`
+    /// when nothing worth keeping is left, so it's a plain rejection, ❌ never a lesson that only
+    /// says something was left out.
     ///
     /// Taken out before anything stores it, so the row, the thread line, the follow-up turn, and
-    /// the lesson all read the same cleaned words.
-    pub fn without_private_parts(&self, draft: Option<&ServerDraft>) -> Option<Self> {
-        let known = draft.map(known_addresses).unwrap_or_default();
-        Self::new(&without_addresses_or_secrets(&self.0, &known))
+    /// the lesson all read the same cleaned words. A marker is longer than what it stands for, so
+    /// the result can pass [`REJECT_REASON_MAX_CHARS`]: cutting again would cost the person's last
+    /// words, or leave half a marker.
+    pub fn without_private_parts(&self, about: RejectedCard<'_>) -> (Option<Self>, Option<ReasonLeftOut>) {
+        let cleaned = match about {
+            RejectedCard::Files => about_files(&self.0),
+            RejectedCard::Server(draft) => {
+                about_a_server(&self.0, &draft.map(names_of_the_address).unwrap_or_default())
+            }
+        };
+        if cleaned.text.is_empty() {
+            return (None, Some(ReasonLeftOut::All));
+        }
+        (
+            Some(Self(cleaned.text)),
+            cleaned.left_out.then_some(ReasonLeftOut::Part),
+        )
     }
 }
 
-/// What a server card holds as its address, in every spelling a person might repeat.
+/// What kind of card a reason is about: a dotted name is a file on one and an address on the other.
+#[derive(Debug, Clone, Copy)]
+pub enum RejectedCard<'a> {
+    Files,
+    /// The card's own draft, for an address no shape gives away; `None` when it won't read.
+    Server(Option<&'a ServerDraft>),
+}
+
+/// How much of a typed reason was kept back as private, for the review to say so.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub enum ReasonLeftOut {
+    /// An address or a password, and the rest of the reason is remembered.
+    Part,
+    /// Nothing worth remembering was left, so the rejection has no reason.
+    All,
+}
+
+/// What a server card holds as its address.
 fn known_addresses(draft: &ServerDraft) -> Vec<String> {
-    let url_host = draft.url.as_deref().and_then(|url| {
-        let after_scheme = url.split_once("://").map_or(url, |(_, rest)| rest);
-        after_scheme.split(['/', ':']).next().map(str::to_string)
-    });
-    [draft.host.clone(), draft.url.clone(), url_host, draft.bucket.clone()]
+    [
+        draft.host.clone(),
+        draft.url.clone(),
+        url_host(draft),
+        draft.bucket.clone(),
+    ]
+    .into_iter()
+    .flatten()
+    .collect()
+}
+
+/// Every way a person might write a card's address: [`known_addresses`], and the short name of a
+/// dotted host ("nas2" for "nas2.lan"). That one only where a digit or a hyphen says it's a name,
+/// or "my photos" would lose a word to `photos.example.com`.
+fn names_of_the_address(draft: &ServerDraft) -> Vec<String> {
+    let mut names = known_addresses(draft);
+    let short = [draft.host.clone(), url_host(draft)]
         .into_iter()
         .flatten()
-        .collect()
+        .filter(|host| host.parse::<std::net::IpAddr>().is_err())
+        .filter_map(|host| host.split_once('.').map(|(first, _)| first.to_string()))
+        .filter(|first| first.contains(|c: char| c.is_ascii_digit() || matches!(c, '-' | '_')));
+    names.extend(short);
+    names
+}
+
+/// The host a card's URL names, without the user or the port around it.
+fn url_host(draft: &ServerDraft) -> Option<String> {
+    let url = draft.url.as_deref()?;
+    let after_scheme = url.split_once("://").map_or(url, |(_, rest)| rest);
+    let authority = after_scheme.split(['/', '?', '#']).next()?;
+    let host = authority.rsplit('@').next()?;
+    let bare = match host.strip_prefix('[') {
+        Some(ipv6) => ipv6.split(']').next()?,
+        None => host.split(':').next()?,
+    };
+    Some(bare.to_string())
 }
 
 /// Record a rejection on both channels and ask for the follow-up turn.
@@ -308,9 +369,7 @@ fn lesson_of(conn: &Connection, group: &ProposalGroup, decision: &ProposalDecisi
         let named = read_server_proposal(conn, group.id)
             .ok()
             .flatten()
-            .is_some_and(|proposal| {
-                without_addresses_or_secrets(&lesson.what, &known_addresses(&proposal.draft)) == lesson.what
-            });
+            .is_some_and(|proposal| !about_a_server(&lesson.what, &known_addresses(&proposal.draft)).left_out);
         if !named {
             lesson.what = String::new();
         }

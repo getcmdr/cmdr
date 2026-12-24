@@ -152,9 +152,25 @@
   "@suggestedOps.rejectWithReason.placeholder": {
     "sourceHash": "2f41b7a"
   },
+  "suggestedOps.rejectWithReason.serverPlaceholder": "Por exemplo: prefiro adicionar servidores por conta própria",
+  "@suggestedOps.rejectWithReason.serverPlaceholder": {
+    "sourceHash": "d7ba0e2"
+  },
+  "suggestedOps.rejectWithReason.note": "O Cmdr adiciona o seu motivo às anotações dele sobre você e as envia ao seu serviço de IA com cada mensagem. Não inclua senhas.",
+  "@suggestedOps.rejectWithReason.note": {
+    "sourceHash": "1ec9c2f"
+  },
   "suggestedOps.rejectWithReason.cancel": "Cancelar",
   "@suggestedOps.rejectWithReason.cancel": {
     "sourceHash": "19766ed"
+  },
+  "suggestedOps.reasonPartLeftOut": "O Cmdr deixou de fora uma parte do seu motivo, porque parecia um endereço ou uma senha. Do resto, ele se lembra.",
+  "@suggestedOps.reasonPartLeftOut": {
+    "sourceHash": "b5411c8"
+  },
+  "suggestedOps.reasonLeftOut": "O Cmdr não salvou o seu motivo, porque parecia um endereço ou uma senha. A sugestão foi recusada mesmo assim.",
+  "@suggestedOps.reasonLeftOut": {
+    "sourceHash": "9e9d939"
   },
   "suggestedOps.facts.from": "De",
   "@suggestedOps.facts.from": {

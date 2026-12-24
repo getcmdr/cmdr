@@ -26,7 +26,10 @@ Reject, and the action button on the right.
 The button opens a `Popover` holding a `TextArea` that takes focus; ⌘⏎ (Ctrl+Enter off the Mac, exactly that combo,
 `holdsOnlyPrimaryModifier`) or the popover's Reject sends the reason through `rejectGroup(groupId, reason)`, and Escape
 or a click outside closes it without saying no. Its keydown stops propagation, since the dialog reads ⌘⏎ as its own key.
-An `InfoTip` beside the button says why a reason helps. The field's `maxlength` is `REJECT_REASON_MAX_CHARS`
+An `InfoTip` beside the button says why a reason helps. Under the field, a note says the reason is remembered and goes
+to the AI service with every message, so passwords stay out (`aria-describedby`): the backend takes out what it can
+recognize, and a plain word isn't that. When it took something out, `rejectGroup` puts a `ReasonNotice` above the list
+(`reasonNoticeFor`), calm where a lost decision's is an alert. The field's `maxlength` is `REJECT_REASON_MAX_CHARS`
 (`suggested-ops-copy.ts`), mirroring the backend cap that actually gates it. Where the reason goes and how it's kept
 from reading as instructions: `apps/desktop/src-tauri/src/agent/suggested_ops/DETAILS.md` § What the user's answer
 teaches the agent.
@@ -334,8 +337,8 @@ file list. The backend: `apps/desktop/src-tauri/src/agent/suggested_ops/DETAILS.
   a password field can't appear, and none of the draft's fields could hold one (`agent/store/proposals/DETAILS.md`).
   `RejectWithReason` takes the group's id and which kind of card it's on, never a text from the card: the AI or a
   stranger's server wrote those, and a prefilled or suggested reason would reach the agent's memory as the person's own
-  words. The field shows no sample there, since the sample reason is about files. The backend takes addresses and
-  passwords out of what was typed: `apps/desktop/src-tauri/src/agent/suggested_ops/DETAILS.md` § A server's lesson.
+  words. The sample in the field is Cmdr's own, one for each kind of card. The backend takes addresses and passwords out
+  of what was typed: `apps/desktop/src-tauri/src/agent/suggested_ops/DETAILS.md` § A server's lesson.
 - **Nothing pages.** The review exists for `seenRevision` and the change notice only; `ensureOpWindow` returns at once
   for a server card, so no window, no live facts, no selection. `canApprove` is true while it hasn't changed under the
   review, so Approve stays enabled (there's nothing to load).

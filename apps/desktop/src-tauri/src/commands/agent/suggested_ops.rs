@@ -343,7 +343,7 @@ pub async fn suggested_ops_reject(
         let conn = crate::agent::store::open_write_connection(&db_path)
             .map_err(|e| SuggestedOpsError::Store { detail: e.to_string() })?;
         // A real "no" from the review, which is the one rejection the agent learns from.
-        let outcome = crate::agent::suggested_ops::reject(
+        let rejection = crate::agent::suggested_ops::reject(
             &conn,
             group_id,
             now,
@@ -351,8 +351,10 @@ pub async fn suggested_ops_reject(
             memory.as_ref(),
         )
         .map_err(|e| SuggestedOpsError::Store { detail: e.to_string() })?;
-        Ok(match outcome {
-            crate::agent::store::proposals::RejectOutcome::Rejected => RejectResultView::Rejected,
+        Ok(match rejection.outcome {
+            crate::agent::store::proposals::RejectOutcome::Rejected => RejectResultView::Rejected {
+                reason_left_out: rejection.reason_left_out,
+            },
             crate::agent::store::proposals::RejectOutcome::NotPending { found } => {
                 RejectResultView::AlreadyAnswered { found }
             }
@@ -365,13 +367,15 @@ pub async fn suggested_ops_reject(
 
 /// What a rejection did, or why it didn't.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, specta::Type)]
-#[serde(rename_all = "camelCase", tag = "kind")]
+#[serde(rename_all = "camelCase", rename_all_fields = "camelCase", tag = "kind")]
 pub enum RejectResultView {
-    Rejected,
-    /// Somebody already answered this group. The dialog re-reads rather than insisting.
-    AlreadyAnswered {
-        found: ProposalStatus,
+    Rejected {
+        /// How much of the typed reason Cmdr kept back as private, for the dialog to say so.
+        /// `null` when all of it was kept, or there was none.
+        reason_left_out: Option<crate::agent::outcomes::ReasonLeftOut>,
     },
+    /// Somebody already answered this group. The dialog re-reads rather than insisting.
+    AlreadyAnswered { found: ProposalStatus },
     /// No group with that id, which usually means the list on screen is stale.
     Unknown,
 }
