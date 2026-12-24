@@ -3242,8 +3242,8 @@ item was skipped journals nothing, and an undo reports its id as unknown. The ru
 
 **One progress stream.** A part's driver counts from zero; `part_sink.rs::PartSink` carries each frame onto the run's
 counters (`Rebase`: what finished parts counted, plus one item and its size hint per step not yet reached) and emits it
-through the RUN's state, so the run's ETA, `last_progress`, and stall watchdog read the run's numbers. It withholds a
-part's terminal events (the run emits one `write-complete`, `write-cancelled`, or `write-error`, then `write-settled`)
+through the RUN's state, so the run's ETA, `last_progress`, and stall watchdog read the run's numbers. A part that was
+stopped or failed counts what it did, and its rest stays to do (`Rebase::stop`). It withholds a part's terminal events (the run emits one `write-complete`, `write-cancelled`, or `write-error`, then `write-settled`)
 and its per-source verdicts (the run reports each STEP, with the reason only it knows). Accepted gaps: the status cache
 row between frames shows the part's own counts until the run's next tick, and the live transfer tree is the part's, so
 the run's row shows none.

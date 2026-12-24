@@ -309,12 +309,13 @@ impl Runner {
         self.state.emit_progress_via_sink(&*self.events, frame);
     }
 
-    /// The running part ended, with `error` if it failed or was stopped.
-    fn end_part(&self, error: Option<&WriteOperationError>) {
+    /// The running part ended. `settled` says each of its items has its verdict now, whatever that
+    /// is; a cancel or a failure leaves the rest of them to do.
+    fn end_part(&self, settled: bool) {
         let mut rebase = self.rebase.lock_ignore_poison();
-        match error {
-            Some(WriteOperationError::Cancelled { .. }) => rebase.stop(),
-            _ => rebase.end(),
+        match settled {
+            true => rebase.end(),
+            false => rebase.stop(),
         }
     }
 
@@ -448,7 +449,7 @@ impl Runner {
             },
             DeleteVia::Aside { into } => self.set_aside(&volume, &part, &sink, &item.path, into).await,
         };
-        self.end_part(result.as_ref().err());
+        self.end_part(matches!(result, Ok(()) | Err(WriteOperationError::TrashRefused { .. })));
         self.tally.take_ending(&sink);
         let reports = sink.take_reports();
         let said = verdict_of(&reports, &item.path);
@@ -696,11 +697,13 @@ impl Runner {
             &config,
         )
         .await;
-        self.end_part(result.as_ref().err().map(|failure| &failure.error));
         self.tally.take_ending(&sink);
-        if let Err(failure) = &result
-            && let Some(folder) = refused_folder(&*dest_volume, &batch.dest_parent, &failure.error).await
-        {
+        let refused = match &result {
+            Err(failure) => refused_folder(&*dest_volume, &batch.dest_parent, &failure.error).await,
+            Ok(()) => None,
+        };
+        self.end_part(result.is_ok() || refused.is_some());
+        if let Some(folder) = refused {
             return self.ask_about_refused_folder(&part, &sink, batch, &kept, folder).await;
         }
         let reports = sink.take_reports();

@@ -4,7 +4,7 @@
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_operation_log::types::OperationId;
 
-use super::replacement_test_support::{Shape, Swap, WORLDS, World};
+use super::replacement_test_support::{Shape, Swap, WORLDS, World, full};
 use super::test_support::settled;
 use crate::event_sinks::CollectorEventSink;
 use crate::types::{WriteOperationPhase, WriteProgressEvent};
@@ -82,6 +82,30 @@ async fn setting_an_old_folder_aside_names_its_files() {
     assert_eq!(frames(&events, WriteOperationPhase::RollingBack).len(), 0);
 }
 
+/// A replacement that ends on a failure doesn't either, while the old entry goes back.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_replacement_that_fails_counts_only_what_landed() {
+    let mut swap = Swap::new(World::Server, Shape::FolderForAFile).await;
+    swap.stage(swap.to, |staged, swap| staged.failing_write(swap.last_write(), full()));
+
+    let (events, _) = swap.rig.run(swap.steps.clone()).await;
+
+    swap.assert_put_back("a server").await;
+    assert_eq!(events.errors.lock_ignore_poison().len(), 1);
+    assert_only_part_is_counted(&events);
+}
+
+/// The last frame of a run that ended one file short of a folder of two.
+fn assert_only_part_is_counted(events: &CollectorEventSink) {
+    let copying = frames(events, WriteOperationPhase::Copying);
+    let last = copying.last().expect("the run showed its progress");
+    let counted: Vec<(usize, u64)> = copying.iter().map(|f| (f.files_done, f.bytes_done)).collect();
+    assert!(
+        last.files_done <= 1 && last.bytes_done < last.bytes_total,
+        "one of the two files had landed at most: {counted:?}"
+    );
+}
+
 /// Stopping a replacement never makes the bars jump: what was still to copy stays to copy, where
 /// the whole folder once counted as done.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -97,11 +121,5 @@ async fn a_cancelled_replacement_counts_only_what_landed() {
     settled(&events).await;
 
     swap.assert_put_back("a server").await;
-    let copying = frames(&events, WriteOperationPhase::Copying);
-    let last = copying.last().expect("the run showed its progress");
-    let counted: Vec<(usize, u64)> = copying.iter().map(|f| (f.files_done, f.bytes_done)).collect();
-    assert!(
-        last.files_done <= 1 && last.bytes_done < last.bytes_total,
-        "one of the two files had landed at most: {counted:?}"
-    );
+    assert_only_part_is_counted(&events);
 }
