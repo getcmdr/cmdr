@@ -603,17 +603,18 @@ mod tests {
     /// directories don't mask each other.
     #[test]
     fn listings_are_tracked_per_volume_and_parent() {
+        let root_id = test_volume_id("root");
         let mut memo = EnrichResultMemo::new(8);
-        assert!(memo.changed(&test_volume_id("root"), "/a", 1, 1));
+        assert!(memo.changed(&root_id, "/a", 1, 1));
         assert!(
-            memo.changed(&test_volume_id("root"), "/b", 1, 1),
+            memo.changed(&root_id, "/b", 1, 1),
             "a different parent is its own listing"
         );
         assert!(
             memo.changed(&test_volume_id("smb-1"), "/a", 1, 1),
             "so is a different volume"
         );
-        assert!(!memo.changed(&test_volume_id("root"), "/a", 1, 1));
+        assert!(!memo.changed(&root_id, "/a", 1, 1));
     }
 
     /// Browsing many directories must not grow the memo without bound; going over

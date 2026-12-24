@@ -241,9 +241,10 @@ fn a_live_change_on_an_external_drive_rescores_its_folder() {
 /// new database on disk never receives a row.
 #[test]
 fn a_forgotten_volumes_writer_lets_go_of_its_database() {
-    let volume_id = test_volume_id(VOLUME_ID);
     use crate::volume_files::{self, Removal, StoreDirs};
+
     const VOLUME_ID: &str = "smb-wiring-forgotten";
+    let volume_id = test_volume_id(VOLUME_ID);
 
     let dir = tempfile::tempdir().expect("temp dir");
     let scheduler = Arc::new(ImportanceScheduler::new(dir.path().to_path_buf()));
@@ -294,9 +295,10 @@ fn a_forgotten_volumes_writer_lets_go_of_its_database() {
 /// the next one finds the old visits where they were.
 #[test]
 fn a_rebuild_drops_the_weights_and_keeps_the_visits() {
-    let volume_id = test_volume_id(VOLUME_ID);
     use crate::volume_files::{self, Removal, StoreDirs};
+
     const VOLUME_ID: &str = "smb-wiring-rebuilt";
+    let volume_id = test_volume_id(VOLUME_ID);
 
     let dir = tempfile::tempdir().expect("temp dir");
     let scheduler = Arc::new(ImportanceScheduler::new(dir.path().to_path_buf()));

@@ -105,6 +105,7 @@ mod tests {
 
     #[test]
     fn keeps_matching_volume_absolute_paths_normalized_and_deduped() {
+        let vol_main = test_volume_id("vol-main");
         // An absolute path on this host: a bare `/x` is relative on Windows.
         let abs = |p: &str| {
             if cmdr_fs::app_path::PathFlavor::HOST == cmdr_fs::app_path::PathFlavor::Windows {
@@ -115,7 +116,7 @@ mod tests {
         };
         let listings = vec![
             // On the scanned volume, absolute: kept.
-            summary(&test_volume_id("vol-main"), &abs("/Users/test_user_3")),
+            summary(&vol_main, &abs("/Users/test_user_3")),
             // Same path on another local volume: dropped (would resolve against
             // the wrong per-volume DB).
             summary(&test_volume_id("vol-other"), "/Users/test_user_3"),
@@ -125,14 +126,14 @@ mod tests {
             summary(&test_volume_id("network"), "/share/docs"),
             // Relative / SMB-share-shaped path on the scanned volume: dropped by
             // the absolute-path filter.
-            summary(&test_volume_id("vol-main"), "relative/dir"),
+            summary(&vol_main, "relative/dir"),
             // Needs firmlink normalization.
-            summary(&test_volume_id("vol-main"), &abs("/tmp/scratch")),
+            summary(&vol_main, &abs("/tmp/scratch")),
             // Duplicate of the first (two panes on the same dir): deduped.
-            summary(&test_volume_id("vol-main"), &abs("/Users/test_user_3")),
+            summary(&vol_main, &abs("/Users/test_user_3")),
         ];
 
-        let hot = collect_hot_paths(&listings, &test_volume_id("vol-main"));
+        let hot = collect_hot_paths(&listings, &vol_main);
 
         // First-seen order preserved; the /tmp entry normalized; duplicate gone;
         // every other-volume / virtual / relative entry filtered out.

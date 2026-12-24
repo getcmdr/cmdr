@@ -402,24 +402,23 @@ fn a_stopped_rescore_keeps_its_batch_for_the_next_one() {
 /// stays stopped until it is wired again with a fresh signal.
 #[test]
 fn the_stop_hook_stops_every_wired_volume_until_it_is_wired_again() {
+    let hook_a = test_volume_id("hook-a");
+    let hook_b = test_volume_id("hook-b");
     let dir = tempfile::tempdir().expect("temp");
     let scheduler = Arc::new(ImportanceScheduler::new(dir.path().to_path_buf()));
-    scheduler.adopt_stop(&test_volume_id("hook-a"), CancellationToken::new());
-    scheduler.adopt_stop(&test_volume_id("hook-b"), CancellationToken::new());
-    assert!(!scheduler.stop_for(&test_volume_id("hook-a")).is_cancelled());
+    scheduler.adopt_stop(&hook_a, CancellationToken::new());
+    scheduler.adopt_stop(&hook_b, CancellationToken::new());
+    assert!(!scheduler.stop_for(&hook_a).is_cancelled());
 
     let hook = stop_hook_for(&scheduler);
     hook();
-    assert!(scheduler.stop_for(&test_volume_id("hook-a")).is_cancelled());
-    assert!(scheduler.stop_for(&test_volume_id("hook-b")).is_cancelled());
+    assert!(scheduler.stop_for(&hook_a).is_cancelled());
+    assert!(scheduler.stop_for(&hook_b).is_cancelled());
 
     // A token is one-shot: the volume comes back by being wired again.
-    scheduler.adopt_stop(&test_volume_id("hook-a"), CancellationToken::new());
-    assert!(!scheduler.stop_for(&test_volume_id("hook-a")).is_cancelled());
-    assert!(
-        scheduler.stop_for(&test_volume_id("hook-b")).is_cancelled(),
-        "and only that volume"
-    );
+    scheduler.adopt_stop(&hook_a, CancellationToken::new());
+    assert!(!scheduler.stop_for(&hook_a).is_cancelled());
+    assert!(scheduler.stop_for(&hook_b).is_cancelled(), "and only that volume");
 
     // The hook outlives the scheduler in the process-wide registry, harmlessly.
     drop(scheduler);

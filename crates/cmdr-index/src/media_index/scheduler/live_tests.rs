@@ -54,18 +54,19 @@ proptest::proptest! {
         volume_override in proptest::bool::ANY,
         unscored in proptest::bool::ANY,
     ) {
+        let volume_id = test_volume_id(ROOT);
         let config = NetworkEnrichConfig {
             opted_in_volumes: Default::default(),
-            always_index_volumes: if volume_override { [test_volume_id(ROOT)].into_iter().collect() } else { Default::default() },
+            always_index_volumes: if volume_override { [volume_id.clone()].into_iter().collect() } else { Default::default() },
             always_index_folders: always.iter().map(|s| s.to_string()).collect(),
             excluded_folders: Default::default(),
         };
         let scores: FolderScores = scored.iter().map(|s| (*s, 0.9)).collect();
         let scores = if unscored { None } else { Some(&scores) };
         let path = if dir == "/" { format!("/{name}") } else { format!("{dir}/{name}") };
-        if local_should_enrich(&path, scores, &config, &test_volume_id(ROOT)) {
+        if local_should_enrich(&path, scores, &config, &volume_id) {
             proptest::prop_assert!(
-                lifecycle::local_dir_may_be_covered(dir, scores, &config, &test_volume_id(ROOT)),
+                lifecycle::local_dir_may_be_covered(dir, scores, &config, &volume_id),
                 "the gate enriches {path} but the filter drops {dir}"
             );
         }
