@@ -9,6 +9,7 @@ use super::super::transfer::volume::failed_path_text;
 use super::super::types::WriteOperationError;
 use cmdr_archive::mutator::MutationError;
 use cmdr_fs::app_path::AppPath;
+use cmdr_operation_log::types::ExecutionStatus;
 use std::path::Path;
 
 /// An archive-edit failure that separates a user cancel (archive untouched,
@@ -24,6 +25,15 @@ pub enum EditError {
     /// A real fault: an unreadable source, an unparseable archive, Stop under a
     /// pre-resolved policy, or a remote stage (pull, upload, or swap) failing.
     Op(WriteOperationError),
+}
+
+/// Journal the result the driver reports, after any decision to keep originals.
+pub(super) fn terminal_status<T>(outcome: &Result<T, EditError>) -> ExecutionStatus {
+    match outcome {
+        Ok(_) => ExecutionStatus::Done,
+        Err(EditError::Cancelled) => ExecutionStatus::Canceled,
+        Err(EditError::Op(_)) => ExecutionStatus::Failed,
+    }
 }
 
 /// The zip at `archive_path` isn't provably the one the edit read any more, so the edit

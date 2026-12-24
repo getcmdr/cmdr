@@ -472,6 +472,7 @@ mod an_open_listing_inside_the_zip {
             skipped_count: 0,
             preview_id: None,
             packed_by: None,
+            initiator: Initiator::User,
         };
 
         cmdr_operations::testing::archive_edit_start(

@@ -91,9 +91,8 @@ impl super::Operations {
 
     /// [`Self::rename_managed`] as the operation `operation_id`: the command layer
     /// names it up front, so a `StillRunning` reply can say which queue operation
-    /// the rename is (`mutation_reply.rs`). A rename routed elsewhere (into an
-    /// archive, or a move on an object store) runs as its own managed op under
-    /// an id of its own.
+    /// the rename is (`mutation_reply.rs`). An archive edit keeps this id.
+    /// A move on an object store starts under its own id.
     pub async fn rename_managed_as(
         &self,
         operation_id: OperationId,
@@ -230,7 +229,7 @@ async fn rename_managed_inner(
         || manager.path_is_inside_archive(&volume_id, &typed.to).await
     {
         return (
-            route_archive_rename(engine, &typed.from, &typed.to, &volume_id).await,
+            route_archive_rename(engine, operation_id, &typed.from, &typed.to, &volume_id, initiator).await,
             InstantTarget::Archive,
         );
     }
@@ -586,9 +585,11 @@ async fn rename_target(
 /// completes inline. The op id rides on the `operations-changed` queue snapshot.
 async fn route_archive_rename(
     engine: &super::Operations,
+    operation_id: OperationId,
     from: &AppPath,
     to: &AppPath,
     volume_id: &str,
+    initiator: Initiator,
 ) -> Result<(), MutationError> {
     // Confirmation happened at the routing site (parent-aware `path_is_inside_archive`),
     // so a pure string split suffices — and it works for a REMOTE zip, where the
@@ -619,8 +620,7 @@ async fn route_archive_rename(
     // Reject renaming onto an existing inner name up front with the same friendly
     // message the real-FS rename uses, so the FE shows the standard "already
     // exists" copy instead of the raw `zip` "Duplicate filename" the mutator would
-    // hit at write time — and no temp is built. (A no-op rename to the same name
-    // is left to proceed; the mutator handles it harmlessly.)
+    // hit at write time — and no temp is built.
     if to_inner != from_inner
         && archive_edit::archive_inner_exists(engine.host(), volume_id, &from_archive, &to_inner).await
     {
@@ -640,7 +640,11 @@ async fn route_archive_rename(
         archive_path: from_archive,
         parent_volume_id: volume_id.to_string(),
         changeset: Changeset {
-            renames: vec![(from_inner, to_inner)],
+            renames: if from_inner == to_inner {
+                Vec::new()
+            } else {
+                vec![(from_inner, to_inner)]
+            },
             ..Default::default()
         },
         summary,
@@ -648,10 +652,10 @@ async fn route_archive_rename(
         // No scan preview: nothing walked a tree to plan this edit.
         preview_id: None,
         packed_by: None,
+        initiator,
     };
     engine
-        .archive_edit_start(events, request, 200)
-        .await
+        .archive_edit_start_as(operation_id, events, request, 200)
         .map_err(|e| MutationError::ArchiveEditCouldntStart {
             detail: cmdr_fs::error_detail::ErrorDetail::of(e),
         })?;

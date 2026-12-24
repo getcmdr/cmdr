@@ -326,6 +326,11 @@ The readers are a setting (`SidecarReaders`), so tests run on any system.
   `write-error`; other mutator faults map to typed `WriteOperationError`. **The terminal `files_processed` is
   `MutationProgress::entries_changed`** (entries the edit adds / deletes / renames), NOT `entries_total` (the
   retained-rewrite count) — deleting one file from a 3-entry zip reports 1, not 2.
+- **In-zip delete, rename, and create** journal an `Edit` on the parent volume. Rename keeps the id the caller already
+  credited. Empty plans, including same-name renames, skip the journal and rewrite. Ordinary deletes open before the
+  preview wait. A delete after compression waits for `may_go` to confirm at least one original can go, then opens before
+  applying the edit. Keeping every original completes without a row. A failure or cancellation before that decision
+  opens and finalizes the attempt at termination. Pinned by `driver_tests.rs`.
 - **Every `write-progress` is mirrored into the status cache.** `MutatorHooks::emit` is the one emit site (scan ticks,
   mutator ticks, the remote upload axis), and it pairs the event with `update_operation_status`, as the transfer
   driver's `emit_progress_and_status` does. The cache is all a query API reads (the MCP `cmdr://state` resource): an op
@@ -667,8 +672,7 @@ The readers are a setting (`SidecarReaders`), so tests run on any system.
 - **Both managed routes end through `engine.rs::emit_archive_terminal`**, which owns the one three-arm match from
   outcome to `write-complete` / `write-cancelled` / `write-error`, with what the edit left behind (`EditLeftovers`: a
   move's newcomers on `write-complete`, the landings a Cancel kept on `write-cancelled`, named on the parent's drive).
-  Each route keeps only what it must do BEFORE that emit (a move's source delete and the journal row, both in
-  `copy_into.rs`); the match itself was a 26-line clone across the two, free to drift. An archive edit reports
+  The journal reads the same outcome through `edit_error.rs::terminal_status`. An archive edit reports
   `top_level_skipped: None`: its `skipped_count` is unrepresentable entries and in-zip clashes, not items a user picked
   in a pane, so the FE words the summary from `files_skipped` alone.
 - **A move into a zip keeps an original the zip doesn't hold all of** (#2311): tags, a comment, an icon, a resource

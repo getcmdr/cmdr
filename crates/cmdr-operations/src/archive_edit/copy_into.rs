@@ -30,7 +30,7 @@ use super::super::types::{
     ConflictResolution, TransferLeaves, WriteOperationError, WriteOperationStartResult, WriteOperationType,
 };
 use super::copy_into_plan::{CopyInto, Walked, build_copy_into_changeset, build_copy_into_changeset_interactive};
-use super::edit_error::EditError;
+use super::edit_error::{EditError, terminal_status};
 use super::engine::{EditLeftovers, MutatorHooks, emit_archive_terminal, run_managed_edit};
 use super::fresh_listing::PlanProgress;
 use super::opened_zip::{apply_edit, open_for_edit, still_the_same};
@@ -719,13 +719,7 @@ impl crate::Operations {
                     Ok((skipped, OriginalsAfter::Removed(left))) => (Ok((skipped, left)), None),
                     Err(e) => (Err(e), None),
                 };
-                // Capture the terminal status before the consuming `match outcome`
-                // below (which moves the error out of `outcome`).
-                let execution_status = match &outcome {
-                    Ok(_) => ExecutionStatus::Done,
-                    Err(EditError::Cancelled) => ExecutionStatus::Canceled,
-                    Err(EditError::Op(_)) => ExecutionStatus::Failed,
-                };
+                let execution_status = terminal_status(&outcome);
                 let (skipped_count, appeared_during_move) = outcome
                     .as_ref()
                     .map(|(skipped, left)| (*skipped, left.appeared_during_move()))

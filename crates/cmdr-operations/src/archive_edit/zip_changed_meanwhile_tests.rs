@@ -304,6 +304,7 @@ async fn a_delete_in_a_zip_saved_meanwhile_takes_nothing() {
                 0,
                 None,
                 None,
+                cmdr_operation_log::types::Initiator::User,
             )
             .await
             .expect("the delete starts");
@@ -402,6 +403,7 @@ async fn a_refused_edit_has_the_panes_read_the_zip_again() {
                 0,
                 None,
                 None,
+                cmdr_operation_log::types::Initiator::User,
             )
             .await
             .expect("the delete starts");

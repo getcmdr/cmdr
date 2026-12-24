@@ -369,8 +369,8 @@ impl OperationVolumes for FakeVolumes {
     fn path_is_inside_archive<'a>(&'a self, _volume_id: &'a str, path: &'a AppPath) -> VolumeAnswer<'a, bool> {
         Box::pin(async move { matches!(self.route_for(path, false), Some((RoutedKind::Archive, _))) })
     }
-    fn path_crosses_archive_boundary<'a>(&'a self, _volume_id: &'a str, _path: &'a AppPath) -> VolumeAnswer<'a, bool> {
-        Box::pin(async { false })
+    fn path_crosses_archive_boundary<'a>(&'a self, _volume_id: &'a str, path: &'a AppPath) -> VolumeAnswer<'a, bool> {
+        Box::pin(async move { matches!(self.route_for(path, true), Some((RoutedKind::Archive, _))) })
     }
     fn find_by_root(&self, root: &AppPath) -> Option<(String, Arc<dyn Volume>)> {
         self.volumes

@@ -29,7 +29,7 @@ use super::super::types::{
     WriteOperationStartResult, WriteOperationType,
 };
 use super::super::unopenable_archive::may_ask;
-use super::edit_error::EditError;
+use super::edit_error::{EditError, terminal_status};
 use super::engine::{EditLeftovers, MutatorHooks, emit_archive_terminal};
 use super::fresh_listing::PlanProgress;
 use super::fresh_openable::{Asker, settle};
@@ -232,11 +232,7 @@ pub(super) async fn start(
                 &asker,
             )
             .await;
-            let execution_status = match &outcome {
-                Ok(_) => ExecutionStatus::Done,
-                Err(EditError::Cancelled) => ExecutionStatus::Canceled,
-                Err(EditError::Op(_)) => ExecutionStatus::Failed,
-            };
+            let execution_status = terminal_status(&outcome);
             // A person who was asked may have settled for a zip under another name.
             let (left_out, packed, asked, (archive_path, net_new), outcome) = match outcome {
                 Ok(ran) => (ran.left_out, ran.packed, ran.asked, ran.made, Ok(())),

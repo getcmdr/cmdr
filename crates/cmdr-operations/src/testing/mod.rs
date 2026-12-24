@@ -261,6 +261,7 @@ pub async fn route_archive_delete(
             progress_interval_ms,
             preview_id,
             None,
+            Initiator::User,
         )
         .await
 }

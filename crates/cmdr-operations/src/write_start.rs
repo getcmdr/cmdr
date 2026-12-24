@@ -76,6 +76,7 @@ impl Operations {
                     config.progress_interval_ms,
                     config.preview_id.clone(),
                     config.packed_by.clone(),
+                    initiator,
                 )
                 .await;
         }

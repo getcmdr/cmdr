@@ -35,7 +35,7 @@ fn unique(label: &str) -> String {
 
 /// Registers a preview on `engine` that is still walking, the state a
 /// `TransferDialog` leaves behind when the user confirms early.
-fn register_in_flight(engine: &TestOperations, preview_id: &str) {
+pub(super) fn register_in_flight(engine: &TestOperations, preview_id: &str) {
     engine.stores().previews().register_preview(
         preview_id.to_string(),
         Arc::new(ScanPreviewState {

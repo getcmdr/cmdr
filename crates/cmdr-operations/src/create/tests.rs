@@ -765,6 +765,7 @@ async fn route_archive_create_on_an_existing_inner_name_errors_without_building_
         "existing.txt",
         ArchiveEntryKind::File,
         None,
+        cmdr_operation_log::types::Initiator::User,
     )
     .await
     .expect_err("mkfile onto an existing inner name must be refused");
@@ -781,6 +782,7 @@ async fn route_archive_create_on_an_existing_inner_name_errors_without_building_
         "existing.txt",
         ArchiveEntryKind::Dir,
         None,
+        cmdr_operation_log::types::Initiator::User,
     )
     .await
     .expect_err("mkdir onto an existing inner name must be refused");

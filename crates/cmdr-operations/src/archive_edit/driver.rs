@@ -21,13 +21,14 @@ use super::super::state::{WriteOperationState, WriteSettledGuard};
 use super::super::transfer::left_in_source::LeftInSource;
 use super::super::types::{AppearedDuringMove, ReadOnlySide};
 use super::super::types::{WriteOperationError, WriteOperationStartResult, WriteOperationType};
-use super::edit_error::EditError;
+use super::edit_error::{EditError, terminal_status};
 use super::engine::{EditLeftovers, MutatorHooks, emit_archive_terminal, run_managed_edit};
 use super::opened_zip::{apply_edit, open_for_edit};
 use super::routing::{archive_and_inner, ensure_archive_writable, normalize_inner_path, read_only_error};
 use crate::transfer::volume::{failed_path_text, leftover_folder_name};
 use cmdr_archive::mutator::Changeset;
 use cmdr_fs::volume::{LaneKey, RoutedKind};
+use cmdr_operation_log::types::{ArchiveSubkind, ExecutionStatus, Initiator, OperationId};
 
 /// Everything the driver needs to run one archive edit.
 pub struct ArchiveEditRequest {
@@ -55,6 +56,8 @@ pub struct ArchiveEditRequest {
     /// The compress whose originals this delete removes (`WriteOperationConfig::packed_by`):
     /// the edit runs only while the archive is still the one that compress read.
     pub packed_by: Option<String>,
+    /// Who initiated the edit, for the journal row.
+    pub initiator: Initiator,
 }
 
 /// The originals a compress read from inside an archive, whose delete is an edit
@@ -212,6 +215,10 @@ impl crate::Operations {
     /// managed edit driver as a single `{ delete }` changeset. All sources must
     /// resolve to one archive (a multi-select can't span archives in one pane).
     /// `parent_volume_id` is the display drive id (`"root"` for a local zip).
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "the delete route forwards the selection, parent drive, relevant delete settings, and initiator without coupling archive edits to the full delete config"
+    )]
     pub(crate) async fn route_archive_delete(
         &self,
         events: Arc<dyn OperationEventSink>,
@@ -220,6 +227,7 @@ impl crate::Operations {
         progress_interval_ms: u64,
         preview_id: Option<String>,
         packed_by: Option<String>,
+        initiator: Initiator,
     ) -> Result<WriteOperationStartResult, WriteOperationError> {
         let first = sources.first().ok_or_else(|| WriteOperationError::IoError {
             path: String::new(),
@@ -263,6 +271,7 @@ impl crate::Operations {
             skipped_count: 0,
             preview_id,
             packed_by,
+            initiator,
         };
         self.archive_edit_start(events, request, progress_interval_ms).await
     }
@@ -275,7 +284,22 @@ impl crate::Operations {
         request: ArchiveEditRequest,
         progress_interval_ms: u64,
     ) -> Result<WriteOperationStartResult, WriteOperationError> {
-        let operation_id = cmdr_operation_log::new_operation_id();
+        self.archive_edit_start_as(
+            cmdr_operation_log::new_operation_id(),
+            events,
+            request,
+            progress_interval_ms,
+        )
+    }
+
+    /// A rename already has an id credited to the caller before routing.
+    pub(crate) fn archive_edit_start_as(
+        &self,
+        operation_id: OperationId,
+        events: Arc<dyn OperationEventSink>,
+        request: ArchiveEditRequest,
+        progress_interval_ms: u64,
+    ) -> Result<WriteOperationStartResult, WriteOperationError> {
         let state = Arc::new(self.new_operation_state(Duration::from_millis(progress_interval_ms)));
 
         // Share the parent drive's lane so the op serializes against other work on
@@ -313,6 +337,7 @@ impl crate::Operations {
             changeset,
             skipped_count,
             packed_by,
+            initiator,
             ..
         } = request;
 
@@ -333,9 +358,28 @@ impl crate::Operations {
                     settle_volume,
                 );
 
+                // A packed delete can lose every entry at the last check. Open
+                // just before applying it, or on an earlier failure or cancel.
+                let open = {
+                    let scope = state.shared_scope();
+                    let id = op_id.clone();
+                    let parent = parent_volume_id.clone();
+                    move || crate::journal::open_archive_op(&scope, &id, ArchiveSubkind::Edit, initiator, &parent)
+                };
+                let has_changes = !changeset.is_empty();
+                if has_changes && packed_by.is_none() {
+                    open();
+                }
+                let finalize = |status| {
+                    if status != ExecutionStatus::Done && state.scope().journal().is_none() {
+                        open();
+                    }
+                    crate::journal::finalize_archive_op(state.scope(), ArchiveSubkind::Edit, false, status, None);
+                };
+
                 // Wait out the confirming dialog's scan; see
                 // `cmdr_operations::start_write_operation`.
-                if crate::scan_bridge::await_claimed_preview(
+                if let crate::scan_bridge::ScanWait::Stopped(status) = crate::scan_bridge::await_claimed_preview(
                     &ops,
                     &*events,
                     &op_id,
@@ -343,8 +387,8 @@ impl crate::Operations {
                     &state,
                 )
                 .await
-                .stopped()
                 {
+                    finalize(status);
                     task_guard.disarm();
                     ops.manager().on_settled(&op_id);
                     return;
@@ -362,26 +406,33 @@ impl crate::Operations {
                 let originals = OriginalsInArchive::of(&state, &parent_volume_id, &archive_path, packed_by);
                 let originals_for_blocking = originals.clone();
                 let entries_to_delete = changeset.deletes.len();
-                let result = run_managed_edit(
-                    &parent_volume_id,
-                    archive_path.clone(),
-                    Arc::clone(&state),
-                    hooks.remote_commit(),
-                    move |working: &Path| {
-                        let mut changeset = changeset;
-                        let zip = open_for_edit(working)?;
-                        // Here, ❌ not before the edit starts: a remote archive's pull can
-                        // take minutes, and this is the last moment before the entries go.
-                        if let Some(originals) = &originals_for_blocking {
-                            changeset.deletes = originals.may_go(&changeset.deletes);
-                            if changeset.deletes.is_empty() {
-                                return Err(EditError::Cancelled);
+                let result = if !has_changes {
+                    // Even an empty apply would replace the zip.
+                    Ok(())
+                } else {
+                    let open_for_apply = open.clone();
+                    run_managed_edit(
+                        &parent_volume_id,
+                        archive_path.clone(),
+                        Arc::clone(&state),
+                        hooks.remote_commit(),
+                        move |working: &Path| {
+                            let mut changeset = changeset;
+                            let zip = open_for_edit(working)?;
+                            // Here, ❌ not before the edit starts: a remote archive's pull can
+                            // take minutes, and this is the last moment before the entries go.
+                            if let Some(originals) = &originals_for_blocking {
+                                changeset.deletes = originals.may_go(&changeset.deletes);
+                                if changeset.deletes.is_empty() {
+                                    return Err(EditError::Cancelled);
+                                }
+                                open_for_apply();
                             }
-                        }
-                        apply_edit(working, zip, &changeset, &hooks_for_blocking)
-                    },
-                )
-                .await;
+                            apply_edit(working, zip, &changeset, &hooks_for_blocking)
+                        },
+                    )
+                    .await
+                };
 
                 let final_progress = hooks.latest_progress();
                 let (result, left) = match originals {
@@ -402,6 +453,7 @@ impl crate::Operations {
                     },
                     None => (result, None),
                 };
+                let execution_status = terminal_status(&result);
                 emit_archive_terminal(
                     events.as_ref(),
                     op_id.as_str(),
@@ -412,6 +464,7 @@ impl crate::Operations {
                     &final_progress,
                 );
 
+                finalize(execution_status);
                 task_guard.disarm();
                 ops.manager().on_settled(&op_id);
             })

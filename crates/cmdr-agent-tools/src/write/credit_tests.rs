@@ -141,6 +141,24 @@ async fn every_write_tool_credits_the_agent_behind_the_call() {
     assert_credited(&row_of(&log, &answer.expect("an extract")).await, "extract_archive");
 }
 
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_zip_rename_credits_the_agent_under_the_returned_id() {
+    let (rig, log) = rig_with_journal("credit-zip-rename");
+    let (rig, _seam) = crediting(rig, Some(&log));
+    rig.zip("a.zip", &build_zip(&[stored("old.txt", "old")]));
+    let params = json!({ "renames": [{ "path": rig.path("a.zip/old.txt"), "newName": "new.txt" }] });
+    let mut call = by_agent();
+    let intent = plan_rename(&rig.host, &params, &call.cancel)
+        .await
+        .expect("plan rename")
+        .expect("zip entry");
+    call.consent = Consent::Agreed(Box::new(intent));
+    let answer = rename_items(&rig.host, &call, &params).await.expect("a zip rename");
+    let row = row_of(&log, &answer).await;
+    assert_eq!(row.execution_status, ExecutionStatus::Done);
+    assert_credited(&row, "rename_items inside a zip");
+}
+
 /// Agents that work at once keep their own operations, whichever wait their turn and whatever finishes
 /// first, and a person's operation between them stays the person's.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]

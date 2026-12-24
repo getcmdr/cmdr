@@ -43,6 +43,7 @@ async fn delete(engine: &TestOperations, zip: &Path, items: &[&str]) -> Arc<Coll
             0,
             None,
             None,
+            cmdr_operation_log::types::Initiator::User,
         )
         .await
         .expect("start the delete");
@@ -87,6 +88,7 @@ async fn renaming_in_a_backslash_zip_renames_what_was_picked() {
         skipped_count: 0,
         preview_id: None,
         packed_by: None,
+        initiator: cmdr_operation_log::types::Initiator::User,
     };
 
     engine

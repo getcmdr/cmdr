@@ -2732,8 +2732,8 @@ A confirmed transfer is registered with the manager immediately, before its `Tra
 walking. That is what gives it an `operationId`, a queue row, its lanes, a busy-volume entry, and a place in the quit
 gate from the moment the user confirms — the whole point, because before this a user could not background a scanning
 transfer at all and the scan died with its dialog. The wait itself moved into the operation's own task
-(`scan_bridge::await_claimed_preview`), which every deferred start calls first, BEFORE its journal open: an operation
-that never got past its scan wrote nothing, so journaling one would record work that didn't happen.
+(`scan_bridge::await_claimed_preview`). Transfers wait before opening the journal so a stopped preview records no work.
+For the in-zip delete exception, see `src/archive_edit/DETAILS.md` § "The driver, op by op".
 
 **Claims, and why exactly one.** An operation claims its `preview_id` inside `spawn_managed`, before the record is even
 inserted. The claim is what lets the progress bridge forward the walk's counts under the operation's id, what exempts a
