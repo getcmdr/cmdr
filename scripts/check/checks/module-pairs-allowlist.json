@@ -8,8 +8,6 @@
     "agent <-> tools",
     "app_lifecycle <-> background",
     "background <-> licensing",
-    "background <-> reveal",
-    "background <-> tools",
     "cli <-> menu",
     "clipboard <-> operations_host",
     "commands <-> menu",

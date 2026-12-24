@@ -308,7 +308,11 @@ fn go_windowless(app: &AppHandle<Wry>) {
 /// (each with an FSEvents watcher that would keep re-reading a folder nobody shows, and a
 /// rebuilt window opens fresh ones). Searches and "Tell me about this" cards lived in the
 /// window, so their work stops too.
-pub(crate) fn on_main_destroyed<R: Runtime>(app: &AppHandle<R>) -> bool {
+///
+/// `forget_window` is the caller's part of that, for the modules above this one: the open
+/// questions, the reveals, and the searches. ❗ It runs here, on this thread, between the prompts
+/// and the cards: the order is fixed (`../app_lifecycle_test.rs`).
+pub(crate) fn on_main_destroyed<R: Runtime>(app: &AppHandle<R>, forget_window: impl FnOnce(&AppHandle<R>)) -> bool {
     if !is_windowless() {
         return false;
     }
@@ -319,9 +323,7 @@ pub(crate) fn on_main_destroyed<R: Runtime>(app: &AppHandle<R>) -> bool {
     if let Some(store) = app.try_state::<crate::ui_state::ArchivePasswordPromptStore>() {
         store.clear();
     }
-    crate::tools::ask::window_reloaded(app);
-    platform::forget_parked_reveals();
-    crate::search::cancel_all_live_runs();
+    forget_window(app);
     crate::about::cancel_all();
     crate::main_window_visibility::set_visible(false);
     platform::leave_dock(app);

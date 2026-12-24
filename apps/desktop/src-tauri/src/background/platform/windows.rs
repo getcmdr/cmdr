@@ -25,7 +25,3 @@ pub(crate) fn tray_style() -> TrayStyle {
         left_click_opens_window: true,
     }
 }
-
-pub(crate) fn forget_parked_reveals() {
-    crate::reveal::delivery::forget_frontend();
-}
