@@ -461,9 +461,10 @@ fn a_missing_archive_part_maps_to_its_typed_copy_error() {
 }
 
 /// A drive pulled while a commit's file was read off it: the repo's reader answers before the
-/// mount table notices, so the copy hears it from the answer's own kind, and the operation's
-/// boundary then names the drive (`transfer_sides::name_the_vanished_drive`). As a plain I/O error
-/// the dialog said "Couldn't copy the file. Try again". Every other git refusal stays one.
+/// mount table notices, so the copy hears it from the answer's own kind. Nothing names the drive
+/// afterwards: a snapshot's volume has no mount of its own (`cmdr-git`'s `DETAILS.md` § "A disk that
+/// goes away mid-read"). As a plain I/O error the dialog said "Couldn't copy the file. Try again".
+/// Every other git refusal stays one.
 #[test]
 fn a_drive_that_left_under_a_repo_maps_to_a_disconnect() {
     use cmdr_fs::volume::git_error::{FriendlyGitError, FriendlyGitErrorKind};
