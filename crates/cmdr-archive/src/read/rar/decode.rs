@@ -41,8 +41,15 @@ const V1_DICTIONARY_V0_ALGORITHM: u64 = 0x10_0000;
 /// decoders always progress or fail, so this is a backstop against a loop.
 const MAX_IDLE_CALLS: u32 = 64;
 /// How many packed bytes one call hands compcol's `rar3`, so a call stays short and
-/// a closed reader stops soon, whatever the blocks in them cost to decode.
+/// a closed reader stops soon, whatever the blocks in them cost to decode. The worst
+/// they can hold is 32 PPMd blocks that each start a new model.
 const RAR3_PIECE: usize = 256;
+/// How many zeros follow a RAR 3 member's packed bytes, in pieces like them. compcol
+/// decodes a member's last 16 KiB (`PPMD_SYMBOL_MARGIN`) only once it has as much
+/// behind them, else all in ONE `finish` call: two thousand new PPMd models, over a
+/// minute nobody could stop. A sound member never reads them, and one that ends too
+/// early fails its checksum on them, which every RAR 4 file has.
+const RAR3_TRAILER: usize = 17 * 1024;
 /// A RAR 3 block header's first byte: a PPMd block (the top bit) that starts a new
 /// model, whose size in MiB (minus one) is the next byte.
 const PPMD_NEW_MODEL: u8 = 0xa0;
@@ -60,7 +67,8 @@ pub(super) enum Codec {
 }
 
 /// The codec for a RUN of members one decoder unpacks in turn: a solid group's
-/// members from its start, unpacking to `total` bytes together. A lone entry is a run of one; `None` for its stored data.
+/// members from its start, unpacking to `total` bytes together. A lone entry is a run
+/// of one; `None` for its stored data.
 /// Every refusal is typed and happens here, before a read.
 ///
 /// A RAR 5 window serves the whole run, so it's sized for the LARGEST dictionary
@@ -189,8 +197,8 @@ pub(super) struct Unpacker<'a> {
     /// The member the next [`Self::next_member`] call unpacks.
     next: usize,
     read: PackedReader<'a>,
-    /// Whether the consumer left, asked before every decoder call: a stream can take packed
-    /// bytes without end and unpack to nothing, so no failed `emit` would tell.
+    /// Whether the consumer left, asked before every decoder call: a stream can take
+    /// packed bytes without end and unpack to nothing, so no failed `emit` would tell.
     gone: &'a dyn Fn() -> bool,
     /// The member whose packed bytes the feed comes from.
     packed_member: usize,
@@ -203,6 +211,8 @@ pub(super) struct Unpacker<'a> {
     end: usize,
     /// The first bytes of the current RAR 3 member's packed data, up to two.
     opening: Vec<u8>,
+    /// How much of the current RAR 3 member's [`RAR3_TRAILER`] is still to come.
+    trailer: usize,
     /// Which members' packed data is padded past their compressed stream (AES
     /// works in whole blocks), and where the current one's stream ends.
     padded: Vec<bool>,
@@ -330,6 +340,7 @@ impl<'a> Unpacker<'a> {
             start: 0,
             end: 0,
             opening: Vec::new(),
+            trailer: RAR3_TRAILER,
             padded: padded.to_vec(),
             frame: BlockFrame::default(),
             ceiling: None,
@@ -463,12 +474,14 @@ impl<'a> Unpacker<'a> {
         self.packed_ended = false;
         (self.start, self.end) = (0, 0);
         self.opening.clear();
+        self.trailer = RAR3_TRAILER;
         Ok(())
     }
 
     /// The next feed of packed bytes, crossing into the next member's data where
     /// the run is one stream (RAR 5), and leaving out a padded member's padding
-    /// there. `0` once the input ran out.
+    /// there; a RAR 3 member's are followed by its [`RAR3_TRAILER`]. `0` once the
+    /// input ran out.
     fn refill(&mut self, feed: &mut [u8]) -> Result<usize, ArchiveError> {
         let one_stream = matches!(self.inner, Inner::Rar5(_));
         loop {
@@ -482,6 +495,12 @@ impl<'a> Unpacker<'a> {
                     0 => continue,
                     kept => return Ok(kept),
                 }
+            }
+            if matches!(self.inner, Inner::Rar3(_)) {
+                let zeros = self.trailer.min(feed.len());
+                feed[..zeros].fill(0);
+                self.trailer -= zeros;
+                return Ok(zeros);
             }
             if !one_stream || self.packed_member + 1 >= self.sizes.len() {
                 return Ok(0);

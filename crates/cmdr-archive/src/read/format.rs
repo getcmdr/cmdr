@@ -56,11 +56,11 @@ pub(super) const RAR5_WINDOW_LIMIT: u64 = 1 << 30;
 
 /// The largest PPMd model a RAR 2.9–4.x member may ask for: 128 MiB, the most
 /// `rar`'s own switch takes (`-mc<order>:<MiB>t+`, "1-128", per the RAR manual, read
-/// 2026-12-24), so every archive a RAR writer made reads. One byte of the compressed data sizes the
-/// model, up to 256 MiB, and the decoder allocates and zeroes it whole, so without a cap two bytes
-/// cost that much memory. compcol checks it at every block, before allocating; the
-/// answer is `TooLarge` (`rar/decode.rs`). It's per decoder: N concurrent reads can
-/// hold N models.
+/// 2026-12-24), so every archive a RAR writer made reads. One byte of the compressed
+/// data sizes the model, up to 256 MiB, and the decoder allocates and zeroes it whole,
+/// so without a cap two bytes cost that much memory. compcol checks it at every block,
+/// before allocating; the answer is `TooLarge` (`rar/decode.rs`). It's per decoder: N
+/// concurrent reads can hold N models.
 pub(super) const RAR3_PPMD_MEMORY_LIMIT: usize = 128 << 20;
 
 /// The most bytes a RAR entry of UNKNOWN size (RAR 5 file flag 0x8, what `rar -si`
