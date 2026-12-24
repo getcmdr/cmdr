@@ -39,6 +39,8 @@ use super::super::super::types::{
 };
 use super::super::staged_write::Replaces;
 use super::super::volume_outage::through_outages;
+use crate::share_links::refuse_picked_links;
+
 use super::displaced_destination::{DisplacedDestination, displace_destination};
 use super::item_identity::is_the_same_item;
 use super::naming::find_unique_volume_name;
@@ -791,6 +793,15 @@ async fn apply_volume_conflict_resolution(
                 DestinationType::JustAsked { is_directory } => is_directory,
                 DestinationType::AskAgain => resolve_dest_is_directory(state, dest_volume, dest_app).await?,
             };
+
+            // Through the mount of a share, replacing a link writes over what it leads to. Asked
+            // before a byte is written. A folder that meets a folder replaces nothing.
+            if !(dest_is_dir && source_is_directory) {
+                let volume_id = state.dest_volume_id().unwrap_or(cmdr_fs::volume::DEFAULT_VOLUME_ID);
+                refuse_picked_links(state, volume_id, &**dest_volume, &[dest_app.to_owned()])
+                    .await
+                    .map_err(|refusal| PathedVolumeError::refused(dest_app, refusal))?;
+            }
 
             if !dest_is_dir && !source_is_directory {
                 // file→file: in place where the destination publishes whole,

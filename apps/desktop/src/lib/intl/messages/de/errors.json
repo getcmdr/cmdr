@@ -1409,6 +1409,18 @@
   "@errors.write.foldersMayBeLinks.suggestion.goOn": {
     "sourceHash": "98a4d8f"
   },
+  "errors.write.linkOnMount.title": "Cmdr hat einen Link in Ruhe gelassen",
+  "@errors.write.linkOnMount.title": {
+    "sourceHash": "62226d1"
+  },
+  "errors.write.linkOnMount.message": "„{name}“ ist ein Link in der Freigabe „{share}“. Ohne direkte Verbindung würde jede Änderung die Datei oder den Ordner treffen, zu dem er führt. Deshalb hat Cmdr beides nicht angerührt.",
+  "@errors.write.linkOnMount.message": {
+    "sourceHash": "32907c8"
+  },
+  "errors.write.linkOnMount.suggestion": "Verbinde dich direkt mit der Freigabe und versuche es noch einmal, oder ändere den Link direkt auf dem Server.",
+  "@errors.write.linkOnMount.suggestion": {
+    "sourceHash": "42e5e53"
+  },
   "errors.write.linkLeadsBack.title": "Ein Link hier führt zurück in seinen eigenen Ordner",
   "@errors.write.linkLeadsBack.title": {
     "sourceHash": "6ef8e7c"

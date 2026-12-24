@@ -118,7 +118,8 @@ the next section.
   `timeout_detached_*` / `race_detached` helpers, `TimedOut`, `DeadlineError`), shared by the app's IPC commands and the
   subsystems under them. Must-knows in `src/deadline/CLAUDE.md`.
 - `dir_read/hidden_loops/`: which folder of an OS-mounted share is a link back up the walk's own path (`LoopGuard`,
-  `leads_back_to`). § "Hidden loops on an OS mount".
+  `leads_back_to`), and whether a path is a link its mount gives away (`gives_away_a_link`; the measurements:
+  `crates/cmdr-smb/DETAILS.md` § "Which servers name a link"). § "Hidden loops on an OS mount".
 - `dir_read/`: THE folder reader, walker, and remover (`read_dir`, `walk`, `walk_sizes`, `remove_dir_all`), shaped like
   `std`'s and `walkdir`'s but with `closedir`'s refusal a logged, typed non-event. `platform/` holds the libc stream
   (macOS, Linux), `std`'s (Windows, the browser), and Windows' bulk listing. § "Reading a folder whose drive can leave",

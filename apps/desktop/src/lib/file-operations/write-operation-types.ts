@@ -317,6 +317,9 @@ export type WriteOperationError =
   | { type: 'folders_may_be_links'; path: string; volumeId: string; share: string; why: LinkDoubt }
   // A link on a mounted share leads back up its own path, and the mount can't remove it.
   | { type: 'link_leads_back'; path: string; leadsTo: string }
+  // A picked or replaced link on a mounted share: through the mount, whatever is done to it lands on
+  // what it leads to, so both stay. `why` says what keeps the direct connection from being used.
+  | { type: 'link_on_mount'; path: string; volumeId: string; share: string; why: LinkDoubt }
   // The destination's file system can't hold a symlink the copy carries. The link
   // is made under a temp name first, so whatever held `path` is untouched.
   | { type: 'links_not_supported'; path: string }

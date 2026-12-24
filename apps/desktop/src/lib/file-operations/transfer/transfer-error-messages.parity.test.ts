@@ -1240,6 +1240,44 @@ const cases: Case[] = [
   },
 
   {
+    // A link its mount acts through: names it and its share, escaped, and offers the switch.
+    name: 'link_on_mount (switchedOffForShare)',
+    error: {
+      type: 'link_on_mount',
+      path: '/Volumes/r/album/a&b.txt',
+      volumeId: 'smb-1',
+      share: 'R&D',
+      why: 'switchedOffForShare',
+    },
+    op: 'move',
+    expected: {
+      title: 'Cmdr left a link alone',
+      message:
+        '“a&amp;b.txt” is a link on the share “R&amp;D”. Without a direct connection, any change would reach the file or folder it leads to, so Cmdr left both alone.',
+      suggestion: 'Turn on the direct connection for this share, and Cmdr takes you back to the same question.',
+    },
+  },
+
+  {
+    // The same where the connection is allowed and didn't come about.
+    name: 'link_on_mount (notReachable)',
+    error: {
+      type: 'link_on_mount',
+      path: '/Volumes/r/album/cover.jpg',
+      volumeId: 'smb-1',
+      share: 'R&D',
+      why: 'notReachable',
+    },
+    op: 'delete',
+    expected: {
+      title: 'Cmdr left a link alone',
+      message:
+        '“cover.jpg” is a link on the share “R&amp;D”. Without a direct connection, any change would reach the file or folder it leads to, so Cmdr left both alone.',
+      suggestion: 'Connect to the share directly and try again, or change the link on the server itself.',
+    },
+  },
+
+  {
     // A link back up a mounted share: names the link and both folders, and says nothing was deleted.
     name: 'link_leads_back',
     error: { type: 'link_leads_back', path: '/Volumes/r/album/2024/loop', leadsTo: '/Volumes/r/album' },

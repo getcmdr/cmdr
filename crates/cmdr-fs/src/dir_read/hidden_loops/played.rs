@@ -29,6 +29,7 @@ struct Mount {
     root: PathBuf,
     ids: FolderIds,
     hides_links: bool,
+    gives_links_away: bool,
 }
 
 static PLAYED: Mutex<Vec<Mount>> = Mutex::new(Vec::new());
@@ -45,6 +46,7 @@ pub fn hide_links_under(root: &Path, ids: FolderIds) -> HiddenLinks {
         root: root.to_path_buf(),
         ids,
         hides_links: true,
+        gives_links_away: false,
     })
 }
 
@@ -55,6 +57,7 @@ pub fn mount_showing_links_under(root: &Path) -> HiddenLinks {
         root: root.to_path_buf(),
         ids: FolderIds::Kept,
         hides_links: false,
+        gives_links_away: false,
     })
 }
 
@@ -64,6 +67,17 @@ fn play(mount: Mount) -> HiddenLinks {
     played.push(mount);
     COUNT.store(played.len(), Ordering::Relaxed);
     HiddenLinks(root)
+}
+
+impl HiddenLinks {
+    /// From now on the share gives a link away to who asks for an attribute nobody set
+    /// ([`super::gives_away_a_link`]), as macOS' `smbfs` does on some Samba shares.
+    pub fn give_links_away(&self) {
+        let mut played = PLAYED.lock_ignore_poison();
+        if let Some(mount) = played.iter_mut().find(|mount| mount.root == self.0) {
+            mount.gives_links_away = true;
+        }
+    }
 }
 
 impl Drop for HiddenLinks {
@@ -104,6 +118,20 @@ pub(crate) fn plays(path: &Path) -> bool {
 /// them (NFS, `sshfs`) is walked and removed like a local disk.
 pub(crate) fn hides_links(path: &Path) -> bool {
     mount_of(path).is_some_and(|mount| mount.hides_links)
+}
+
+/// Whether a played share gives the link at `path` away. Links on the way are followed, as a
+/// mount resolves them.
+pub(crate) fn gives_away_a_link(path: &Path) -> bool {
+    let gives = |path: &Path| mount_of(path).is_some_and(|mount| mount.gives_links_away);
+    let resolved = || {
+        let folder = std::fs::canonicalize(path.parent()?).ok()?;
+        // allowed-std-join: a test's own native path
+        Some(folder.join(path.file_name()?))
+    };
+    COUNT.load(Ordering::Relaxed) > 0
+        && (gives(path) || resolved().is_some_and(|path| gives(&path)))
+        && std::fs::symlink_metadata(path).is_ok_and(|m| m.file_type().is_symlink())
 }
 
 /// Whether a listing or an `lstat` of the link at `path` shows what it points at instead, on a

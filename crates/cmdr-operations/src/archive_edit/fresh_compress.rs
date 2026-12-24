@@ -341,6 +341,14 @@ async fn run(
     .await?;
     let plan = Arc::new(plan);
     let openable = settle(&plan, &mut settings, &mut target, asker).await?;
+    // Through the mount of a share, replacing a link writes over the archive it leads to.
+    if target.replace_existing {
+        let volume_id = state.dest_volume_id().unwrap_or(cmdr_fs::volume::DEFAULT_VOLUME_ID);
+        let replaced = std::slice::from_ref(&target.archive_path);
+        crate::share_links::refuse_picked_links(&state, volume_id, &*target.volume, replaced)
+            .await
+            .map_err(EditError::Op)?;
+    }
     // Before the packing, so a big list drains to the journal while the bytes stream. A
     // compress that replaces an archive is never undone, so its originals serve nobody.
     if !target.replace_existing

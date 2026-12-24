@@ -1740,12 +1740,20 @@ Measured with links to a folder elsewhere, a folder beside, a folder above, and 
   delete of the link act on the link (4.23.8, 2026-12-24, Cmdr over a mounted share). 4.18.9 replaces the link, and 4.21
   is refused by `refuse_acting_through`. The write engine asks first (`crates/cmdr-operations/DETAILS.md` § "Links a
   share hides").
-- **macOS's own mount does the same, and worse for a file landing on a link** (macOS 27.2, 4.21.4 and 4.23.8,
-  2026-12-23): a rename onto the link's name lands on its target, and the OS's `com.apple.provenance` attribute, written
-  to `file.txt:com.apple.provenance`, replaces the file's CONTENT, since Samba drops a stream's name behind a link. The
-  same slip gives a link away with no connection: reading an attribute nobody set answers with the target's content for
-  a link to a file, `EINVAL` for one to a folder, and `ENOATTR` for anything that's no link. Not on 4.18.9, nor with
-  `wide links`, where the mount acts on the link itself. Nothing uses it yet.
+- **macOS's own mount acts through a link, and worse for a file landing on one** (macOS 27.2, 4.20.6, 4.21.4, and
+  4.23.8, no `wide links`, 2026-12-24): a delete takes the target file, a rename takes the target away, and a rename
+  onto the link's name lands on the target. On a share that keeps attributes as named streams
+  (`vfs objects = fruit streams_xattr`), the OS's `com.apple.provenance` attribute, written to
+  `file.txt:com.apple.provenance`, then replaces the file's CONTENT, since Samba drops a stream's name behind a link.
+  4.18.9, 4.19.9, and every version with `wide links` act on the link itself.
+- **The same slip gives a link away, with no connection of ours**: reading an attribute nobody set answers with the
+  target's content for a link to a file (`ERANGE` where it doesn't fit the buffer), `EINVAL` for one to a folder, and
+  `ENOATTR` for anything that's no link, an item below a linked folder included. `gives_away_a_link`
+  (`crates/cmdr-fs/src/dir_read/hidden_loops/`) asks that way, and the write engine leaves such a link alone
+  (`crates/cmdr-operations/DETAILS.md` § "Links a share hides"). ❗ Only with a buffer: asking for the length alone says
+  `ENOATTR` for a link too. One small read, 1 to 10 ms over loopback, whatever the file's size.
+  - **It says nothing** on a share without named streams, where macOS keeps attributes in `._` files (Samba's own
+    default), though the mount acts through links there on 4.20 and later all the same.
 - **No version is on the wire**, so the server's age is read off what it does. The requests are
   `FSCTL_SET_REPARSE_POINT` and `FSCTL_DELETE_REPARSE_POINT` with no data, on a handle to the share's own folder that
   may only read attributes: newer Samba checks the handle's access first, older ones the request. Neither can change

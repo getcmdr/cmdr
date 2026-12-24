@@ -1409,6 +1409,18 @@
   "@errors.write.foldersMayBeLinks.suggestion.goOn": {
     "sourceHash": "98a4d8f"
   },
+  "errors.write.linkOnMount.title": "Cmdr nechal odkaz na pokoji",
+  "@errors.write.linkOnMount.title": {
+    "sourceHash": "62226d1"
+  },
+  "errors.write.linkOnMount.message": "„{name}“ je odkaz ve sdílené složce „{share}“. Bez přímého připojení by každá změna zasáhla soubor nebo složku, ke kterým vede, takže Cmdr nechal obojí na pokoji.",
+  "@errors.write.linkOnMount.message": {
+    "sourceHash": "32907c8"
+  },
+  "errors.write.linkOnMount.suggestion": "Připojte se ke sdílené složce přímo a zkuste to znovu, nebo odkaz změňte přímo na serveru.",
+  "@errors.write.linkOnMount.suggestion": {
+    "sourceHash": "42e5e53"
+  },
   "errors.write.linkLeadsBack.title": "Odkaz tady vede zpět do své vlastní složky",
   "@errors.write.linkLeadsBack.title": {
     "sourceHash": "6ef8e7c"

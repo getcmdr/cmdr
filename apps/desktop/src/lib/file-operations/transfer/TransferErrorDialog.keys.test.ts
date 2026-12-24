@@ -146,6 +146,25 @@ describe('TransferErrorDialog keys', () => {
     expect(onConnectDirectly).toHaveBeenCalledTimes(1)
   })
 
+  it.each(['switchedOffForShare', 'signInNeeded'] as const)(
+    'connects, and never goes on, for a known link (%s)',
+    (why) => {
+      const link: WriteOperationError = {
+        type: 'link_on_mount',
+        path: '/Volumes/share/cover.jpg',
+        volumeId: 'smb-1',
+        share: 'share',
+        why,
+      }
+      const target = render(link, { hiddenLinks: true })
+      arm()
+      press(target, letter(ERROR_KEYS.goOnAnyway))
+      expect(onGoOnAnyway).not.toHaveBeenCalled()
+      press(target, letter(ERROR_KEYS.connectDirectly))
+      expect(onConnectDirectly).toHaveBeenCalledTimes(1)
+    },
+  )
+
   it('offers no connection to a server too old to say, which is connected already', () => {
     const target = render(mayBeLinks('serverTooOld'), { hiddenLinks: true })
     arm()

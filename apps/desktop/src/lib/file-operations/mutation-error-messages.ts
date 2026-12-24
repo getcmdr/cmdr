@@ -30,6 +30,9 @@ import { joinSentences } from '#lib/intl/sentence-join.js'
 import { getGitErrorMessage } from '#lib/error-messages/git-error-messages.js'
 import { renderShareListError } from '#lib/file-explorer/network/share-list-error-messages.js'
 import { validationMessage } from '#lib/utils/filename-validation.js'
+import { withoutEscapes } from '#lib/path/escape.js'
+import { lastName } from '#lib/path/grammar.js'
+import { isSwitchedOff } from './transfer/transfer-error-messages'
 
 /** What is being named, so the reused validation copy agrees grammatically. */
 export type NamedKind = 'file' | 'folder'
@@ -143,6 +146,16 @@ const MUTATION_MESSAGE: {
   // The home folder's refusal normally shows as its own dialog before the editor
   // opens (`rename-flow.svelte.ts`); a line is all a toast has room for.
   homeFolder: () => raw('errors.write.homeFolderRename.title'),
+  // The dialog's words on one line, its way out included. Plain text here, so nothing is escaped.
+  linkOnMount: (e) =>
+    joinSentences([
+      raw('errors.write.linkOnMount.message', { name: withoutEscapes(lastName(e.path)), share: e.share }),
+      raw(
+        isSwitchedOff(e.why)
+          ? `errors.write.foldersMayBeLinks.suggestion.${e.why}`
+          : 'errors.write.linkOnMount.suggestion',
+      ),
+    ]),
   parentNotWritable: (e) => raw('errors.mutation.parentNotWritable', { path: e.path }),
   fileLocked: () => raw('errors.mutation.fileLocked'),
   sipProtected: () => raw('errors.mutation.sipProtected'),

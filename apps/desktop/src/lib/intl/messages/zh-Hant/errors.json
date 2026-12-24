@@ -1409,6 +1409,18 @@
   "@errors.write.foldersMayBeLinks.suggestion.goOn": {
     "sourceHash": "98a4d8f"
   },
+  "errors.write.linkOnMount.title": "Cmdr 沒有更動一個連結",
+  "@errors.write.linkOnMount.title": {
+    "sourceHash": "62226d1"
+  },
+  "errors.write.linkOnMount.message": "「{name}」是共享資料夾「{share}」中的一個連結。沒有直接連線時，任何更改都會作用到它指向的檔案或資料夾，所以 Cmdr 兩者都沒有更動。",
+  "@errors.write.linkOnMount.message": {
+    "sourceHash": "32907c8"
+  },
+  "errors.write.linkOnMount.suggestion": "請直接連線到這個共享資料夾，然後再試一次，或在伺服器上更改這個連結。",
+  "@errors.write.linkOnMount.suggestion": {
+    "sourceHash": "42e5e53"
+  },
   "errors.write.linkLeadsBack.title": "這裡有個連結指回它自己所在的資料夾",
   "@errors.write.linkLeadsBack.title": {
     "sourceHash": "6ef8e7c"

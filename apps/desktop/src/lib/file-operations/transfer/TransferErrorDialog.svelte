@@ -68,9 +68,17 @@
         onCopyAnyway !== undefined && operationType === 'copy' && error.type === 'insufficient_space',
     )
 
-    /** Why nobody can tell this share's links from its folders, when that's the problem. */
-    const linkDoubt = $derived(error.type === 'folders_may_be_links' ? error.why : null)
-    const showGoOnAnyway = $derived(onGoOnAnyway !== undefined && linkDoubt !== null && !isSwitchedOff(linkDoubt))
+    /** What keeps the share off its direct connection, when a link there is the problem. */
+    const linkDoubt = $derived(
+        error.type === 'folders_may_be_links' || error.type === 'link_on_mount' ? error.why : null,
+    )
+    /** Only where nobody can tell: a link that's known never goes on. */
+    const showGoOnAnyway = $derived(
+        onGoOnAnyway !== undefined &&
+            error.type === 'folders_may_be_links' &&
+            linkDoubt !== null &&
+            !isSwitchedOff(linkDoubt),
+    )
     /** A server too old to say stays too old, however it's reached. */
     const showConnectDirectly = $derived(
         onConnectDirectly !== undefined && linkDoubt !== null && linkDoubt !== 'serverTooOld',

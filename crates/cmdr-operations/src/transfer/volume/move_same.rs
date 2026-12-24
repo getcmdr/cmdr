@@ -199,16 +199,28 @@ impl crate::Operations {
                 let result: Result<(), WriteOperationError> = match bound {
                     Err(ended) => ended.outcome(),
                     Ok(source_paths) => {
-                        move_within_same_volume_with_progress(
-                            Arc::clone(&events),
-                            op_id.as_str(),
+                        // A picked link its mount gives away: a rename there takes what it leads to.
+                        let links = crate::share_links::refuse_picked_links(
                             &state,
-                            volume,
+                            &journal_volume_id,
+                            &*volume,
                             &source_paths,
-                            &dest_path,
-                            &config,
-                        )
-                        .await
+                        );
+                        match links.await {
+                            Err(refusal) => Err(refusal),
+                            Ok(()) => {
+                                move_within_same_volume_with_progress(
+                                    Arc::clone(&events),
+                                    op_id.as_str(),
+                                    &state,
+                                    volume,
+                                    &source_paths,
+                                    &dest_path,
+                                    &config,
+                                )
+                                .await
+                            }
+                        }
                     }
                 };
 

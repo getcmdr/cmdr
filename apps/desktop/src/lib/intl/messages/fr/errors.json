@@ -1409,6 +1409,18 @@
   "@errors.write.foldersMayBeLinks.suggestion.goOn": {
     "sourceHash": "98a4d8f"
   },
+  "errors.write.linkOnMount.title": "Cmdr n’a pas touché à un lien",
+  "@errors.write.linkOnMount.title": {
+    "sourceHash": "62226d1"
+  },
+  "errors.write.linkOnMount.message": "« {name} » est un lien sur le partage « {share} ». Sans connexion directe, toute modification toucherait le fichier ou le dossier auquel il mène. Cmdr n’a donc touché ni à l’un ni à l’autre.",
+  "@errors.write.linkOnMount.message": {
+    "sourceHash": "32907c8"
+  },
+  "errors.write.linkOnMount.suggestion": "Connectez-vous directement au partage et réessayez, ou modifiez le lien sur le serveur lui-même.",
+  "@errors.write.linkOnMount.suggestion": {
+    "sourceHash": "42e5e53"
+  },
   "errors.write.linkLeadsBack.title": "Un lien ici ramène à son propre dossier",
   "@errors.write.linkLeadsBack.title": {
     "sourceHash": "6ef8e7c"

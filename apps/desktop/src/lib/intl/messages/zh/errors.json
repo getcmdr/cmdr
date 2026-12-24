@@ -1408,6 +1408,18 @@
   "@errors.write.foldersMayBeLinks.suggestion.goOn": {
     "sourceHash": "98a4d8f"
   },
+  "errors.write.linkOnMount.title": "Cmdr 没有改动一个链接",
+  "@errors.write.linkOnMount.title": {
+    "sourceHash": "62226d1"
+  },
+  "errors.write.linkOnMount.message": "“{name}”是共享“{share}”中的一个链接。没有直接连接时，任何更改都会作用到它指向的文件或文件夹，所以 Cmdr 两者都没有改动。",
+  "@errors.write.linkOnMount.message": {
+    "sourceHash": "32907c8"
+  },
+  "errors.write.linkOnMount.suggestion": "请直接连接到这个共享，然后再试一次，或者在服务器上更改这个链接。",
+  "@errors.write.linkOnMount.suggestion": {
+    "sourceHash": "42e5e53"
+  },
   "errors.write.linkLeadsBack.title": "这里有一个链接指回了它自己所在的文件夹",
   "@errors.write.linkLeadsBack.title": {
     "sourceHash": "6ef8e7c"

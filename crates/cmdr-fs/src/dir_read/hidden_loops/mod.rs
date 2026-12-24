@@ -187,6 +187,21 @@ pub fn may_hide_links(folder: &Path) -> bool {
     platform::may_hide_links(folder)
 }
 
+/// Whether `path` is a link its mount shows as the file or folder it leads to, and gives away all
+/// the same. ❗ `false` is ❌ never "no link": most mounts keep it to themselves.
+///
+/// Only macOS' `smbfs` gives one away, on a Samba share that keeps attributes as named streams
+/// (`crates/cmdr-smb/DETAILS.md` § "Which servers name a link"). There a delete, a rename, or a
+/// replace of `path` lands on what the link leads to, so nothing can act on the link itself. Costs
+/// one small read on such a mount, whatever the file's size, and one `statfs` anywhere else.
+pub fn gives_away_a_link(path: &Path) -> bool {
+    #[cfg(any(test, feature = "testing"))]
+    if played::gives_away_a_link(path) {
+        return true;
+    }
+    platform::gives_away_a_link(path)
+}
+
 fn log_left_out(folder: &Path) {
     log::info!(
         target: "cmdr_fs::dir_read::hidden_loops",

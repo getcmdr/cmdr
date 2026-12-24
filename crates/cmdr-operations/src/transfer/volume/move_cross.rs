@@ -25,7 +25,7 @@ use super::super::super::conflict::ApplyToAll;
 use super::super::super::event_sinks::OperationEventSink;
 use super::super::super::locked_sources::plan_locked_on_volume;
 use super::super::super::refused_destination::hold_to_the_name_rules;
-use super::super::super::share_links::{WayIn, way_into};
+use super::super::super::share_links::{WayIn, refuse_picked_links, way_into};
 use super::super::super::state::WriteOperationState;
 use super::super::super::transfer_tree::TreeLanding;
 use super::super::super::types::{
@@ -106,7 +106,12 @@ pub async fn move_volumes_with_progress(
                 .map_err(WriteFailure::synthetic)?
             {
                 WayIn::Direct { volume, .. } => volume,
-                WayIn::AsAsked => source_volume,
+                WayIn::AsAsked => {
+                    refuse_picked_links(state, volume_id, &*source_volume, source_paths)
+                        .await
+                        .map_err(WriteFailure::synthetic)?;
+                    source_volume
+                }
             }
         }
         _ => source_volume,

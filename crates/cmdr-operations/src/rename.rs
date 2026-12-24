@@ -188,6 +188,18 @@ struct RenameEnds {
     to: AppPathBuf,
 }
 
+/// The refusal of a link its mount acts through, as an instant rename says it.
+fn link_refusal(refusal: super::types::WriteOperationError) -> MutationError {
+    match refusal {
+        super::types::WriteOperationError::LinkOnMount { path, share, why, .. } => {
+            MutationError::LinkOnMount { path, share, why }
+        }
+        other => MutationError::Unexpected {
+            detail: cmdr_fs::error_detail::ErrorDetail::of(other),
+        },
+    }
+}
+
 /// The rename itself. Returns where it landed alongside its result so the wrapper
 /// above can label the event without re-deriving the route.
 async fn rename_managed_inner(
@@ -229,6 +241,14 @@ async fn rename_managed_inner(
 
     // A picked link on a mounted share would send its target to the new name (`share_links.rs`).
     manager.connect_share_soon(&volume_id).await;
+    if let Some(volume) = manager.get(&volume_id) {
+        let picked = [super::wire_paths::start_key(&typed.from)];
+        if let Err(refusal) =
+            crate::share_links::refuse_links_given_away(host, &volume_id, &*volume, &picked, || false).await
+        {
+            return (Err(link_refusal(refusal)), InstantTarget::Volume);
+        }
+    }
 
     // A name the destination doesn't take is refused here too, not only by the
     // editor's validity check: an agent's rename never asked that check. A `.` or

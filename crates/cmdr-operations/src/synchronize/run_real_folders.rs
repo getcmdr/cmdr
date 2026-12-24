@@ -13,6 +13,7 @@ use cmdr_fs::app_path::{AppPathBuf, PathArithmetic as _};
 use cmdr_fs::volume::{EntryKind, Volume, VolumeError};
 use cmdr_operation_log::types::SkipReason;
 
+use super::super::super::share_links::refuse_picked_links;
 use super::super::super::types::{SourceItemOutcome, WriteOperationPhase};
 use super::super::SyncSide;
 use super::{DeleteItem, Runner};
@@ -37,12 +38,22 @@ impl Runner {
         item: &DeleteItem,
         phase: WriteOperationPhase,
     ) -> bool {
-        let Some(reason) = self.real_folders.link_on_the_way(volume, item).await else {
-            return false;
+        let reason = match self.real_folders.link_on_the_way(volume, item).await {
+            Some(reason) => reason,
+            // Or the item itself is one its mount gives away: a delete there takes what it leads to.
+            None if self.is_a_link_given_away(volume, item).await => SkipReason::UnverifiablePrecondition,
+            None => return false,
         };
         let skipped = SourceItemOutcome::Skipped;
         self.settle_unrun(&item.path, skipped, false, Some(reason), item.size, phase);
         true
+    }
+
+    async fn is_a_link_given_away(&self, volume: &Arc<dyn Volume>, item: &DeleteItem) -> bool {
+        let (volume_id, picked) = (self.volume_id(item.side), std::slice::from_ref(&item.path));
+        refuse_picked_links(&self.state, volume_id, &**volume, picked)
+            .await
+            .is_err()
     }
 }
 
