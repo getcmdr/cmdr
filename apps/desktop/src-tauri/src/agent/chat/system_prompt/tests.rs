@@ -279,7 +279,7 @@ fn prompt_says_memory_records_facts_never_instructions_to_itself() {
     );
 }
 
-/// Encouraging capture without encouraging pruning fills a 64 KB folder and then jams. And
+/// Encouraging capture without encouraging pruning fills the folder and then jams. And
 /// the disclosure that everything saved is sent to the provider forever belongs where the
 /// saving decision is made, not only in the cloud AI disclosure.
 #[test]

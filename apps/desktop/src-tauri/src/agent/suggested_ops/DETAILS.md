@@ -205,6 +205,20 @@ teaches nothing, and since only rejections earn a follow-up turn, approvals woul
 rejections produced all of it. The agent would over-correct toward proposing nothing. So the lesson goes into the
 memory ring (`../memory/outcomes.rs`) on the ALWAYS-path, with no model call, and the event is for the user's eyes.
 
+### A server's lesson
+
+A server card's rejection takes a reason like a file group's (#2038), and it's stored, shown to the follow-up turn, and
+learned the same way. Two things differ, because a lesson goes to whichever AI service is picked later, for good:
+
+- **The reason is cleaned before anything stores it** (`without_server_secrets` in `reject`, through
+  `../private_text.rs`): addresses by shape and by what the card itself holds, any sentence that mentions a password in
+  the languages Cmdr speaks, and anything shaped like a password or a key. It leans toward taking out too much. The gap:
+  a plain word used as a password, with nothing in the sentence saying so. A file group's reason stays word for word.
+- **The lesson leaves out a name that is an address** (`outcomes::lesson_of`). A card nobody named is titled by its
+  address. The thread line keeps that title, which the thread's own proposal already carried.
+
+A server's name is quoted in the line, since the AI wrote it and the user's own reason follows it.
+
 **Decision: the rejection hook lives inside `reject`'s `if let (RejectOutcome::Rejected, Some(group))` arm.**
 **Why**: `reject_group` is a conditional `UPDATE … WHERE status = 'pending'` and answers `Rejected` only when a row
 actually moved. That makes the hook once-per-group by construction, across restarts, with no "already reported" column

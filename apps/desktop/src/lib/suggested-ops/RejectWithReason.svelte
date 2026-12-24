@@ -4,6 +4,11 @@
     // Reject sends the reason, Escape or a click outside drops it. The (i) beside the button says
     // why a reason is worth typing. The reason lands in the agent's memory, so the backend caps it
     // and quotes it as data; nothing here renders it back.
+    //
+    // ❌ The field only ever holds what the person typed. Everything on a server card is the AI's or
+    // a stranger's server's, so nothing from a card may fill it, suggest text for it, or be sent
+    // with it: that would reach the agent's memory as the person's own words. So this takes no
+    // card text at all, only which kind of card it's on.
     import Button from '#lib/ui/Button.svelte'
     import InfoTip from '#lib/ui/InfoTip.svelte'
     import Popover from '#lib/ui/Popover.svelte'
@@ -15,10 +20,12 @@
 
     interface Props {
         groupId: number
+        /** On a server card. The sample reason is about files, so the field shows none there. */
+        server: boolean
         disabled: boolean
     }
 
-    const { groupId, disabled }: Props = $props()
+    const { groupId, server, disabled }: Props = $props()
 
     let anchor = $state<HTMLElement>()
     let open = $state(false)
@@ -68,7 +75,7 @@
                 id={fieldId}
                 bind:value={reason}
                 ariaLabel={tString('suggestedOps.rejectWithReason.fieldLabel')}
-                placeholder={tString('suggestedOps.rejectWithReason.placeholder')}
+                placeholder={server ? undefined : tString('suggestedOps.rejectWithReason.placeholder')}
                 maxlength={REJECT_REASON_MAX_CHARS}
                 rows={3}
                 resizable={false}

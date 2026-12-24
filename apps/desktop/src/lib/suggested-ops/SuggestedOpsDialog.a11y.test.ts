@@ -9,14 +9,14 @@
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { flushSync, mount } from 'svelte'
+import { flushSync, mount, tick } from 'svelte'
 import { expectNoA11yViolations } from '#lib/test-a11y.js'
 
 const { actions, store } = vi.hoisted(() => ({
   actions: {
     close: vi.fn(),
     approve: vi.fn<(id: number) => Promise<void>>(),
-    reject: vi.fn<(id: number) => Promise<void>>(),
+    reject: vi.fn<(id: number, reason?: string) => Promise<void>>(),
     reload: vi.fn<(id: number) => Promise<void>>(),
     ensure: vi.fn<(payload: { groupId: number; startIndex: number }) => Promise<void>>(),
     range: vi.fn<(payload: { groupId: number; start: number; end: number }) => Promise<void>>(),
@@ -533,7 +533,8 @@ describe('honest absence', () => {
 
 /**
  * A server card: what the click saves, laid out like every other suggestion, with no files, no
- * selection, and nothing to type into. The fields are Cmdr's facts; only the reason is the AI's.
+ * selection, and nothing to type into but a reason for saying no. The fields are Cmdr's facts;
+ * only the rationale is the AI's.
  */
 describe('a server card', () => {
   const addCard = {
@@ -604,7 +605,7 @@ describe('a server card', () => {
     await expectNoA11yViolations(host)
   })
 
-  it('takes no input of any kind, and lists no files', () => {
+  it('opens with nothing to type into, and lists no files', () => {
     seed(addCard)
     const host = mountDialog()
 
@@ -612,6 +613,30 @@ describe('a server card', () => {
     expect(group?.querySelectorAll('input, textarea, select, [contenteditable]')).toHaveLength(0)
     expect(group?.querySelector('.op-row')).toBeNull()
     expect(group?.textContent).not.toContain('Password')
+  })
+
+  it('takes a reason for a no, and sends only what the person typed', async () => {
+    seed(addCard)
+    const host = mountDialog()
+
+    const open = host.querySelector<HTMLButtonElement>('.group .reject-with-reason button[aria-expanded]')
+    if (!open) throw new Error('no Reject with reason button on the server card')
+    open.click()
+    flushSync()
+    await tick()
+    const field = document.querySelector<HTMLTextAreaElement>('.ui-popover textarea')
+    if (!field) throw new Error('the reason field did not open')
+    // The AI or a stranger's server wrote everything on the card, so none of it is in the field.
+    expect(field.value).toBe('')
+    expect(field.placeholder).toBe('')
+    expect(document.querySelector('.ui-popover')?.textContent).not.toMatch(/Build box|build\.local|SSH/)
+    expect(field.type).toBe('textarea')
+
+    field.value = 'I add servers myself'
+    field.dispatchEvent(new Event('input', { bubbles: true }))
+    field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true }))
+    flushSync()
+    expect(actions.reject).toHaveBeenCalledWith(7, 'I add servers myself')
   })
 
   it('labels the AI’s reason as the AI’s, and nothing else', () => {
