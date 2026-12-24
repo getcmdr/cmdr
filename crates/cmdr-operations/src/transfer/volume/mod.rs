@@ -305,6 +305,9 @@ mod broken_link_tests;
 /// The local disk behind a stat that follows links, for the broken-link suites.
 #[cfg(all(test, unix))]
 pub(crate) mod follows_links_test_support;
+/// "Keep both" leaves a number alone when another incoming file has that name (#2397).
+#[cfg(test)]
+mod keep_both_incoming_tests;
 /// A stopped transfer names the new files its stop kept at the destination.
 #[cfg(test)]
 mod kept_new_data_tests;

@@ -49,6 +49,7 @@ use super::merge_leaves::{
     LeafPool, LeafRow, RefusedChild, RefusedFolder, copy_leaf, copy_link_leaf, leave_out_link, refuse_child,
     skip_if_folder_refused,
 };
+use super::naming::{expect_incoming, seen_or_handed_out};
 use super::preflight::SourceFileFacts;
 use super::rename_merge::merges_as_a_directory;
 use super::strategy::Replaces;
@@ -552,6 +553,9 @@ impl<'a> Walk<'a, '_> {
         // finds in the source afterwards arrived later and stays.
         created.record_walked_source_dir(source_path);
         let names: Vec<std::borrow::Cow<'_, str>> = entries.iter().map(|entry| entry.name.wire()).collect();
+        // "Keep both" in this folder steps past the numbers its other items have already.
+        let incoming = names.iter().filter_map(|name| ListedName::new(name).ok());
+        expect_incoming(&state.claimed_names, dest_volume, &join_dir, incoming);
         let tree = progress.tree().level(
             at.folder,
             entries
@@ -761,7 +765,6 @@ impl<'a> Walk<'a, '_> {
                     Err(_) => PathedVolumeError::new(PathRole::Destination, dest_path_app, e),
                 })?
                 .into_parts();
-            let dest_hit = dest_hit.as_ref();
             // The scan's kind, which counts a link as one entry even where this
             // walk descends through it (a backend whose listing follows links).
             let child_row = tree_level.child(
@@ -837,6 +840,8 @@ impl<'a> Walk<'a, '_> {
                 continue;
             }
             let descends = entry.is_directory && link_target.is_none();
+            let (child_dest, dest_hit) = seen_or_handed_out(&state.claimed_names, child_dest, dest_hit, descends);
+            let dest_hit = dest_hit.as_ref();
 
             // A folder this walk is already inside makes the tree endless
             // (ERR-BGEKC): every folder it would descend is checked by node, a

@@ -618,6 +618,26 @@ async fn concurrent_a_rename_picks_name_taken_at_landing_is_never_deleted() {
     assert_theirs_survives(&dest, &error, "photo (1).jpg").await;
 }
 
+/// ❗ And with the source's own ` (1)` beside it (#2397): the pick goes past that one, and
+/// a file someone puts at the number it did take still stops the copy.
+#[tokio::test]
+async fn a_rename_pick_past_an_incoming_number_taken_at_landing_is_never_deleted() {
+    let engine = TestOperations::new();
+    let (dest, error) = rename_pick_whose_name_is_taken_at_landing(
+        &engine,
+        &[
+            ("/photo.jpg", b"SRC-photo.jpg"),
+            ("/photo (1).jpg", b"SRC-photo (1).jpg"),
+            ("/z.jpg", b"SRC-z"),
+        ],
+        &["/photo.jpg", "/photo (1).jpg", "/z.jpg"],
+        &["/dest/photo.jpg"],
+        "photo (2).jpg",
+    )
+    .await;
+    assert_theirs_survives(&dest, &error, "photo (2).jpg").await;
+}
+
 /// The same for a deep merge child the pick renamed.
 #[tokio::test]
 async fn a_merge_childs_rename_pick_taken_at_landing_is_never_deleted() {

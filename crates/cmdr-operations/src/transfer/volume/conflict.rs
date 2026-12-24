@@ -267,7 +267,9 @@ async fn decide_volume_conflict(
     let resolution = resolution_for_clash(latched, config.conflict_resolution, kind, LogPrivate::path(dest_app));
     // An entry this operation placed itself is never replaced by a later item of
     // it, and nobody is asked (`resolution_onto_own_landing`, #1691).
-    let resolution = if state.placed.holds_app(dest_app) {
+    // One it handed out counts before it lands (#2397).
+    let ours = state.placed.holds_app(dest_app) || state.claimed_names.handed_out_on_volume(dest_app);
+    let resolution = if ours {
         resolution_onto_own_landing(resolution, LogPrivate::path(dest_app))
     } else {
         resolution

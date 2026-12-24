@@ -369,8 +369,11 @@ pub(super) async fn copy_leaf<'a>(
     // it reserved goes back now, rather than waiting for the post-loop sweep of
     // unfilled reservations (`naming.rs::take_back_unfilled_reservations`), which
     // is there for the leaf whose future is dropped before it gets here.
-    if streamed.is_err() && reserved_placeholder {
-        take_back_reservation(dest_volume, &write_dest, &state.claimed_names).await;
+    if streamed.is_err() {
+        if reserved_placeholder {
+            take_back_reservation(dest_volume, &write_dest, &state.claimed_names).await;
+        }
+        state.claimed_names.give_back_on_volume(&write_dest);
     }
     let piped = match streamed {
         Ok(piped) => piped,
@@ -483,10 +486,11 @@ pub(super) async fn copy_link_leaf<'a>(
         staging,
     )
     .await;
-    if landed.is_err() && reserved_placeholder {
-        take_back_reservation(dest_volume, &write_dest, &state.claimed_names).await;
-    }
     if let Err(error) = landed {
+        if reserved_placeholder {
+            take_back_reservation(dest_volume, &write_dest, &state.claimed_names).await;
+        }
+        state.claimed_names.give_back_on_volume(&write_dest);
         return leaf_stopped_short(error, child_source, write_dest, listed_size, created, progress, node);
     }
     if replaces.overwrites() {
