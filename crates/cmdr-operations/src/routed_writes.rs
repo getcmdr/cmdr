@@ -20,7 +20,7 @@ use std::sync::Arc;
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use cmdr_fs::error_detail::ErrorDetail;
-use cmdr_fs::volume::{RoutedKind, Volume, VolumeError};
+use cmdr_fs::volume::{ResolvedVolume, RoutedKind, Volume, VolumeError};
 
 use super::host::EngineHost;
 use super::mutation_error::MutationError;
@@ -38,6 +38,18 @@ pub(crate) struct RoutedAway {
 }
 
 impl RoutedAway {
+    /// What `resolved` says of a write at `path`: `None` when the drive itself serves it.
+    pub(crate) fn of(resolved: ResolvedVolume, path: &AppPath) -> Option<Self> {
+        if resolved.routed.is_none() && resolved.unconfirmed.is_none() {
+            return None;
+        }
+        Some(Self {
+            volume: resolved.volume?,
+            path: path.to_owned(),
+            archive_unanswered: resolved.unconfirmed.is_some_and(RoutedKind::is_archive),
+        })
+    }
+
     /// The transfer-shaped refusal: the routed volume, named for the side that
     /// touched it, as the copy and move routes word a `.git` refusal.
     pub(crate) fn transfer_refusal(&self, side: ReadOnlySide) -> WriteOperationError {
@@ -83,15 +95,7 @@ pub(crate) async fn route_serving(host: &EngineHost, volume_id: &str, path: &App
     if !volumes.routes_over_its_parent(path) {
         return None;
     }
-    let resolved = volumes.resolve(volume_id, path).await;
-    if resolved.routed.is_none() && resolved.unconfirmed.is_none() {
-        return None;
-    }
-    Some(RoutedAway {
-        volume: resolved.volume?,
-        path: path.to_owned(),
-        archive_unanswered: resolved.unconfirmed.is_some_and(RoutedKind::is_archive),
-    })
+    RoutedAway::of(volumes.resolve(volume_id, path).await, path)
 }
 
 /// The first of `paths` a route serves, as [`route_serving`] answers it.

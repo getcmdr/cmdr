@@ -11,8 +11,9 @@
 //! this module adds is the order, the per-item re-check, and one queue row,
 //! progress stream, pause, and cancel over all of it.
 //!
-//! - `start.rs`: the start's refusals (a routed root, an unwritable side, a
-//!   step outside its root, the home folder) and the managed spawn.
+//! - `start.rs`: the start's refusals (writes into a routed root, an unwritable side,
+//!   a step outside its root, the home folder), the volume that serves each side, and
+//!   the managed spawn.
 //! - `plan.rs`: the steps resolved under their roots and put in run order.
 //! - `run.rs`: the admitted run: file deletes, then empty folders deepest
 //!   first, then copies batched per destination folder, then the type
@@ -207,6 +208,8 @@ fn volume_id_of(run: &SyncRun, side: SyncSide) -> &str {
     }
 }
 
+#[cfg(all(test, unix))] // Real symlinks through the local disk.
+mod archive_source_tests;
 #[cfg(all(test, unix))] // Real symlinks through the local disk.
 mod broken_link_tests;
 #[cfg(test)]

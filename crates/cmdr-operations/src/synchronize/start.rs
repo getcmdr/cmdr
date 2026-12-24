@@ -2,9 +2,8 @@
 //!
 //! The refusals are the engine's last line of defence, not the plan's checks
 //! (the app's `cmdr-sync` guards run first and say more): two roots where one
-//! is or holds the other on the same storage, a root a route serves
-//! (inside a zip, a repo's `.git`, a restic snapshot), a side that takes writes
-//! and can't, a step whose path leaves its root, a trash on a side with none,
+//! is or holds the other on the same storage, a side that takes writes in a root
+//! a route serves (a zip, a repo's `.git`, a restic snapshot) or can't take any, a step whose path leaves its root, a trash on a side with none,
 //! and the person's home folder. Each refuses the WHOLE run with the typed error
 //! the single-verb starts already use, so nothing half-starts.
 
@@ -19,7 +18,7 @@ use cmdr_operation_log::types::Initiator;
 
 use super::super::event_sinks::OperationEventSink;
 use super::super::manager::{OperationDescriptor, OperationSummaryText};
-use super::super::routed_writes::first_routed;
+use super::super::routed_writes::RoutedAway;
 use super::super::share_links::{WayIn, way_into};
 use super::super::target_binding::ExpectedTargets;
 use super::super::transfer::volume::{PathRole, failed_path_text, share_one_namespace, unregistered_volume_error};
@@ -48,8 +47,8 @@ impl crate::Operations {
     ///
     /// Refuses the whole run before anything is queued: an unregistered volume,
     /// roots where one is or holds the other on the same storage
-    /// ([`WriteOperationError::DestinationInsideSource`]), a root a route serves ([`WriteOperationError::ReadOnlyDevice`]), a side that
-    /// takes writes and can't ([`WriteOperationError::DestinationNotWritable`]), a
+    /// ([`WriteOperationError::DestinationInsideSource`]), a side that takes writes in a root a
+    /// route serves ([`WriteOperationError::ReadOnlyDevice`]), one that takes writes and can't ([`WriteOperationError::DestinationNotWritable`]), a
     /// step path that isn't plain names under its root
     /// ([`WriteOperationError::InvalidName`]), a trash on a side with none
     /// ([`WriteOperationError::TrashNotSupported`]), and a delete of the home
@@ -78,9 +77,13 @@ impl crate::Operations {
         for side in [SyncSide::Left, SyncSide::Right] {
             self.settle_hidden_links(&mut run, side).await?;
         }
-        let left = self.sync_volume(&run, SyncSide::Left).await?;
-        let right = self.sync_volume(&run, SyncSide::Right).await?;
+        // ❗ Asked of the drives, before a route takes a side's place: an archive can't say where
+        // it really is, and a mirror onto the folder it's in would delete it.
+        let left = self.sync_drive(&run, SyncSide::Left).await?;
+        let right = self.sync_drive(&run, SyncSide::Right).await?;
         refuse_overlapping_roots(&run, &left, &right).await?;
+        let left = self.serving_volume(&run, SyncSide::Left).await?;
+        let right = self.serving_volume(&run, SyncSide::Right).await?;
         let mut plan = plan_of(&run, |side| match side {
             SyncSide::Left => left.namer(),
             SyncSide::Right => right.namer(),
@@ -152,9 +155,30 @@ impl crate::Operations {
         })
     }
 
-    /// The volume `side` runs on, or the refusal for an unregistered one. Plain
-    /// `get`: a root a route serves is refused by [`Self::refuse_unsafe_sides`].
-    async fn sync_volume(&self, run: &SyncRun, side: SyncSide) -> Result<Arc<dyn Volume>, WriteOperationError> {
+    /// The volume that serves `side`'s folder, as the comparison read it: an archive's insides, a
+    /// repo's `.git` trees, or a restic snapshot are the route's, and the drive underneath finds
+    /// none of their entries. A side the run writes to is refused there, and so is any root whose
+    /// route couldn't be asked.
+    async fn serving_volume(&self, run: &SyncRun, side: SyncSide) -> Result<Arc<dyn Volume>, WriteOperationError> {
+        let root = root_of(run, side);
+        // For a folder, so the archive's own path is its top folder, ❌ never the file.
+        let volumes = self.host().volumes();
+        let resolved = volumes.resolve_folder(volume_id_of(run, side), root).await;
+        let (undecided, volume) = (resolved.unconfirmed.is_some(), resolved.volume.clone());
+        if (undecided || writes_on(run, side))
+            && let Some(routed) = RoutedAway::of(resolved, root)
+        {
+            return Err(routed.transfer_refusal(ReadOnlySide::Destination));
+        }
+        match volume {
+            Some(volume) => Ok(volume),
+            None => self.sync_drive(run, side).await,
+        }
+    }
+
+    /// The volume that holds `side`'s folder, or the refusal for an unregistered one. Plain
+    /// `get`: what a route serves is [`Self::serving_volume`]'s.
+    async fn sync_drive(&self, run: &SyncRun, side: SyncSide) -> Result<Arc<dyn Volume>, WriteOperationError> {
         let volume_id = volume_id_of(run, side);
         match self.host().volumes().get(volume_id) {
             Some(volume) => Ok(volume),
@@ -213,8 +237,7 @@ impl crate::Operations {
         Ok(())
     }
 
-    /// The side-level refusals: a routed root, a side that takes writes and
-    /// can't, a trash where there is none, and the home folder.
+    /// The side-level refusals: a side that takes writes and can't, a trash where there is none, and the home folder.
     async fn refuse_unsafe_sides(
         &self,
         run: &SyncRun,
@@ -224,11 +247,6 @@ impl crate::Operations {
         for (side, volume) in [SyncSide::Left, SyncSide::Right].into_iter().zip(volumes) {
             let volume_id = volume_id_of(run, side);
             let root = root_of(run, side);
-            // A zip, a repo's `.git` trees, or a restic snapshot serve their paths
-            // read-only, and the drive underneath would take the writes instead.
-            if let Some(routed) = first_routed(self.host(), volume_id, std::slice::from_ref(root)).await {
-                return Err(routed.transfer_refusal(ReadOnlySide::Destination));
-            }
             if !plan.writes_on(side) {
                 continue;
             }
@@ -366,19 +384,36 @@ async fn refuse_overlapping_roots(
     if run.left_volume_id != run.right_volume_id && !share_one_namespace(left, right) {
         return Ok(());
     }
-    let real_left = left.resolved_path(&run.left_root).await;
-    let real_right = right.resolved_path(&run.right_root).await;
-    let (real_left, real_right) = (
-        real_left.as_deref().unwrap_or(&run.left_root),
-        real_right.as_deref().unwrap_or(&run.right_root),
-    );
-    if roots_overlap(&run.left_root, &run.right_root) || roots_overlap(real_left, real_right) {
+    let real_left = where_it_really_is(&**left, &run.left_root).await;
+    let real_right = where_it_really_is(&**right, &run.right_root).await;
+    if roots_overlap(&run.left_root, &run.right_root) || roots_overlap(&real_left, &real_right) {
         return Err(WriteOperationError::DestinationInsideSource {
             source: failed_path_text(&run.left_root),
             destination: failed_path_text(&run.right_root),
         });
     }
     Ok(())
+}
+
+/// `root` with its links resolved, as far up as the drive can say: a folder inside an archive is
+/// nothing to the drive, while the archive's own path is.
+async fn where_it_really_is(drive: &dyn Volume, root: &AppPath) -> AppPathBuf {
+    let mut above = Some(root);
+    while let Some(at) = above {
+        if let Some(real) = drive.resolved_path(at).await {
+            return root.rebase(at, &real).unwrap_or_else(|| root.to_owned());
+        }
+        above = at.parent();
+    }
+    root.to_owned()
+}
+
+/// Whether the run copies or deletes anything on `side`.
+fn writes_on(run: &SyncRun, side: SyncSide) -> bool {
+    run.steps.iter().any(|step| match step {
+        SyncStep::Copy { from, .. } => *from != side,
+        SyncStep::Delete { side: at, .. } => *at == side,
+    })
 }
 
 /// Whether one path is the other or under it, by root and folded names.
