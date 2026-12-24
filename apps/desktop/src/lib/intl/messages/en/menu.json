@@ -366,6 +366,10 @@
   "@menu.view.sortBy": {
     "description": "VERB phrase, title of the submenu holding the sort columns (Name, Extension, Date modified, Size, Date created) and the direction. It reads as the opening of a sentence its children finish: \"Sort by\" → \"Name\". Use your language's standard phrasing for a \"Sort by\" submenu, the one the OS's own file managers show, so the same grammatical trick works in this language."
   },
+  "menu.view.filterByTag": "Filter by tag…",
+  "@menu.view.filterByTag": {
+    "description": "VERB phrase (imperative), macOS only: a row in the View menu, right after Sort by. Opens a small popover in the active pane where the user checks Finder tags (Finder's own labels, like Red or To do), and the pane then shows only the files that have one of them. Use the word Finder uses for “tag” in your language, and the same words as commands.paneFilterByTag.label. Keep the ellipsis (U+2026): it opens more UI."
+  },
   "menu.view.zoom": "Zoom",
   "@menu.view.zoom": {
     "description": "NOUN, title of the View submenu holding the text-size presets and the zoom in/out steps. It scales Cmdr's own interface text, NOT an image and not the window. If your language would confuse it with picture zoom, prefer the wording browsers use for page zoom."

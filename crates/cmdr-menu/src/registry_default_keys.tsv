@@ -9,6 +9,7 @@ macos	view.zoom.in	⌘+
 macos	view.zoom.out	⌘-
 macos	view.toggleFullScreen	
 macos	view.toggleAutoColumnWidths	
+macos	pane.filterByTag	
 macos	view.toggleColumnTags	
 macos	view.toggleColumnSize	
 macos	view.toggleColumnDate	

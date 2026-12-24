@@ -25,6 +25,7 @@ export const menuCommands = [
   'view.toggleMenuBar',
   // View > Automatic column widths (a check item; registered so a custom binding syncs its accelerator)
   'view.toggleAutoColumnWidths',
+  'pane.filterByTag',
   // View > Columns' four checks (registered so a custom binding syncs its accelerator)
   'view.toggleColumnTags',
   'view.toggleColumnSize',

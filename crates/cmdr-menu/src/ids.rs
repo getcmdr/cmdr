@@ -54,6 +54,9 @@ pub const SHOW_HIDDEN_FILES_ID: &str = "show_hidden_files";
 /// columns. Its pick runs `view.toggleAutoColumnWidths`; the frontend's push moves the check
 /// (`update_auto_column_widths_menu`), and the focused-pane gate greys it outside Full view.
 pub const AUTO_COLUMN_WIDTHS_ID: &str = "auto_column_widths";
+/// View > Filter by tag…, macOS only: opens the focused pane's tag popover (`pane.filterByTag`). The
+/// focused-pane gate greys it where the volume can't store tags.
+pub const FILTER_BY_TAG_ID: &str = "filter_by_tag";
 /// View > Columns' four checks (`crate::columns::FullColumn`), checked while the focused pane's tab
 /// shows that Full-view column. Each pick runs its `view.toggleColumn…` command; the frontend's push
 /// moves the checks (`update_visible_columns_menu`), and the focused-pane gate greys them outside
@@ -463,6 +466,7 @@ pub fn menu_id_to_command(menu_id: &str) -> Option<(&'static str, CommandScope)>
         // Pane commands (file-scoped)
         SWITCH_PANE_ID => Some(("pane.switch", CommandScope::FileScoped)),
         SWAP_PANES_ID => Some(("pane.swap", CommandScope::FileScoped)),
+        FILTER_BY_TAG_ID => Some(("pane.filterByTag", CommandScope::FileScoped)),
         AUTO_COLUMN_WIDTHS_ID => Some(("view.toggleAutoColumnWidths", CommandScope::FileScoped)),
         COLUMN_TAGS_ID => Some(("view.toggleColumnTags", CommandScope::FileScoped)),
         COLUMN_SIZE_ID => Some(("view.toggleColumnSize", CommandScope::FileScoped)),
@@ -613,6 +617,7 @@ pub fn command_id_to_menu_id(command_id: &str) -> Option<&'static str> {
         "view.toggleMenuBar" => Some(SHOW_MENU_BAR_ID),
         "pane.switch" => Some(SWITCH_PANE_ID),
         "pane.swap" => Some(SWAP_PANES_ID),
+        "pane.filterByTag" => Some(FILTER_BY_TAG_ID),
         "view.toggleAutoColumnWidths" => Some(AUTO_COLUMN_WIDTHS_ID),
         "view.toggleColumnTags" => Some(COLUMN_TAGS_ID),
         "view.toggleColumnSize" => Some(COLUMN_SIZE_ID),
