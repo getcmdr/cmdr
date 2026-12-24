@@ -9,9 +9,9 @@ Frontend: `apps/desktop/src/lib/servers/CLAUDE.md` and `apps/desktop/src/lib/fil
 SMB (discovery, share listing with CLI fallbacks, mounting through `mod.rs::mount_share`, the OS-mount → direct
 upgrade), SFTP, WebDAV, S3, and NFS (host keys, a saved-server store each, ❗ one entry per
 PLACE for S3 and NFS, a `*_volume_wiring.rs` that dials and registers), and their shared seams (`connect_wiring.rs`,
-`server_list_file.rs`, `saved_server_fields.rs`, `one_shot_credentials.rs`, `credential_store.rs`). Every typed event:
+`server_list_file.rs`, `saved_server_fields.rs`, `one_shot_credentials.rs`, `credential_store.rs`). Typed events:
 `events.rs`. Share lists: `share_list_volume.rs` (❗ only a pane's open dials, #324); Servers rows:
-`servers_listing.rs`, live via `servers_relist.rs`.
+`servers_listing.rs` over `saved_listing/`, live via `servers_relist.rs`.
 
 ## Must-knows
 
@@ -33,7 +33,7 @@ PLACE for S3 and NFS, a `*_volume_wiring.rs` that dials and registers), and thei
   `on_superseded`; ❌ never a bare overwrite or `on_unmount`, which cuts in-flight transfers. An EDIT to a connected
   SFTP/WebDAV place shares its session instead: `live_server_edit.rs` (`DETAILS.md` § "Editing a connected place").
 - **Drop a place's session through `server_places::disconnect_place_inner`, ❌ never a wiring's own `disconnect`**:
-  it emits the `VolumeUnmounted` that sends a pane standing on the place home. Eject routes here too.
+  it emits the `VolumeUnmounted` that sends a pane standing on the place home. Eject too.
 - **What a person switched off closes at once and stays off** (`smb_direct_off.rs`): both direct-connection switches,
   read under `lock_volume_upgrade` before a dial and after, a click's included (`AskedBy`). ❗ Every session lands
   through `register_session_unless_switched_off`. Auto upgrades dial through `register_smb_volume`, agents and the

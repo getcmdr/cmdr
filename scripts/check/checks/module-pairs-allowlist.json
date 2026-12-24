@@ -30,7 +30,6 @@
     "listing_host <-> network",
     "listing_host <-> priority",
     "location <-> tools",
-    "network <-> saved_servers",
     "network <-> server_move",
     "network <-> server_volumes",
     "network <-> volume_host",

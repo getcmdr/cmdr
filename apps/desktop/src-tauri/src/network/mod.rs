@@ -27,7 +27,11 @@ pub mod nfs_volume_wiring;
 pub mod one_shot_credentials;
 pub mod s3_known_places;
 pub mod s3_volume_wiring;
+// Every saved server as the Servers list reads it, and the servers commands' wire types.
+pub(crate) mod saved_listing;
 pub mod saved_server_fields;
+// How a connect ended, in the one vocabulary every caller branches on.
+pub(crate) mod server_connect_outcome;
 pub mod server_guid;
 // The one way a place's session is dropped, whatever its protocol.
 pub(crate) mod server_places;

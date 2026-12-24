@@ -1,5 +1,5 @@
-//! Saved entries the servers suites share (`listing_test.rs` here, and
-//! `commands/servers_test.rs` over the commands).
+//! Saved entries the servers suites share (`network/saved_listing/listing_test.rs`,
+//! and `commands/servers_test.rs` over the commands).
 
 use super::SavedServer;
 use crate::network::known_shares;

@@ -238,12 +238,13 @@ All under `apps/desktop/src-tauri/src/`.
   `apps/desktop/src-tauri/src/about/CLAUDE.md`
 - `file_viewer/`: the app's host for the file viewer (its seams, `cmdr-media://`, "Open with", the pull-to-temp); the
   core (three backends, search, Markdown, media tokens, the two-file compare) is `crates/cmdr-viewer`
-- `network/`: SMB's app-side half: the Servers list's rows (`servers_listing.rs`, live through `servers_relist.rs`),
-  mDNS discovery, share listing (smb2 + smbutil/smbclient fallback), mounting, Keychain, the auto-upgrade passes, and
-  the frontend's connection events. The backend under it is `crates/cmdr-smb/`
-- `saved_servers/`: the servers and shares the user saved: the saved half of the Servers list, an add without a dial, an
-  edit (in place or a move, `server_move.rs`), and dialing one (one flight per place), plus the wire vocabulary. Below
-  `commands/servers.rs` and Ask Cmdr, which both go through it. See `apps/desktop/src-tauri/src/saved_servers/CLAUDE.md`
+- `network/`: SMB's app-side half: the Servers list's rows (`servers_listing.rs`, live through `servers_relist.rs`; the
+  saved half is `saved_listing/`), mDNS discovery, share listing (smb2 + smbutil/smbclient fallback), mounting,
+  Keychain, the auto-upgrade passes, and the frontend's connection events. The backend under it is `crates/cmdr-smb/`
+- `saved_servers/`: the servers and shares the user saved: an add without a dial, an edit (in place or a move,
+  `server_move.rs`), and dialing one (one flight per place). It re-exports the listing and the wire vocabulary, which
+  live in `network/`. Below `commands/servers.rs` and Ask Cmdr, which both go through it. See
+  `apps/desktop/src-tauri/src/saved_servers/CLAUDE.md`
 - `clipboard/`: File clipboard (Cmd+C/X/V) with NSPasteboard (macOS) and `CF_HDROP` (Windows) interop; tracks cut state
   and validates at paste
 - `drop_in/`: drops from other apps with no file URLs (a browser image, a Mail attachment): what a drag carries, file

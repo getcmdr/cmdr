@@ -1,11 +1,9 @@
 //! An S3 account's places as the saved listing groups them: under one account row,
 //! each with its own id and pin, and the account's id the one its root names.
 
-use super::super::{ServerConnectOutcome, outcome_from_s3};
 use super::super::{ServerNameSource, ServerProtocol};
-use super::{s3_accounts, s3_place};
+use super::s3_accounts;
 use crate::network::s3_known_places::{self, KnownS3Place, S3ProviderChoice};
-use crate::network::s3_volume_wiring::S3Connection;
 use crate::network::saved_server_fields::SavedServerOutcome;
 
 fn place(key: &str, bucket: Option<&str>, pinned: bool) -> KnownS3Place {
@@ -115,52 +113,4 @@ async fn renaming_the_account_relabels_its_row_and_an_empty_name_unnames_it() {
         SavedServerOutcome::Unreachable,
         "an account nothing saved has nothing to name"
     );
-}
-
-#[test]
-fn a_target_and_its_saved_entry_derive_one_id() {
-    // The add form sends what the person typed; the store keys what a dial
-    // trims. ❗ Both must land on one id, or "Add" saves a row "Add and open"
-    // can't find.
-    let typed = s3_place(
-        S3ProviderChoice::Aws {
-            region: "eu-west-1".to_string(),
-        },
-        " AKIATRIM ".to_string(),
-        Some(" photos ".to_string()),
-        true,
-    );
-    let clean = place("AKIATRIM", Some("photos"), false);
-    let clean = KnownS3Place {
-        provider: S3ProviderChoice::Aws {
-            region: "eu-west-1".to_string(),
-        },
-        ..clean
-    };
-    assert_eq!(typed.volume_id(), clean.volume_id());
-}
-
-#[test]
-fn every_s3_outcome_keeps_its_own_superset_twin() {
-    let cases = [
-        (S3Connection::KeysRejected, "authentication_rejected"),
-        (S3Connection::AccessDenied, "access_denied"),
-        (S3Connection::BucketListRefused, "bucket_list_refused"),
-        (S3Connection::BucketNotFound, "bucket_not_found"),
-        (S3Connection::ClockSkewed, "clock_skewed"),
-        (S3Connection::NotAnS3Endpoint, "not_an_s3_endpoint"),
-        (S3Connection::InvalidProvider, "invalid_url"),
-        (S3Connection::NeedsCredentials, "needs_credentials"),
-        (S3Connection::CertificateUntrusted, "certificate_untrusted"),
-        (S3Connection::CertificateRejected, "certificate_rejected"),
-    ];
-    for (connection, wire) in cases {
-        let outcome = outcome_from_s3(connection);
-        let json = serde_json::to_value(&outcome).expect("serializes");
-        assert_eq!(json["outcome"], wire, "{outcome:?}");
-    }
-    let region = outcome_from_s3(S3Connection::RegionMismatch {
-        region: Some("us-west-2".to_string()),
-    });
-    assert!(matches!(region, ServerConnectOutcome::RegionMismatch { region: Some(ref r) } if r == "us-west-2"));
 }

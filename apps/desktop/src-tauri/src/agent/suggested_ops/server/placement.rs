@@ -46,7 +46,7 @@ impl SavedServers {
     /// a typed address: the stores normalize (a WebDAV URL gains its trailing slash).
     pub(crate) fn place_add(&self, draft: &ServerDraft) -> Result<PlacedAdd, AddClash> {
         if draft.protocol == DraftProtocol::Smb {
-            // An SMB host is its address AND port (`saved_servers/DETAILS.md` § SMB hosts).
+            // An SMB host is its address AND port (`network/DETAILS.md` § SMB hosts in the listing).
             let (host, port) = (
                 draft.host.as_deref().unwrap_or_default(),
                 draft.port.unwrap_or(SMB_PORT),

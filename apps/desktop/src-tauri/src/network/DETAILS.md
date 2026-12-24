@@ -1476,6 +1476,31 @@ is mounted, ❌ never entered here). Every door in the frontend opens one by pat
   and the listing engine never checks a listed path against the volume's root (verified by
   `the_engine_lists_a_share_list_as_folder_rows`, 2026-11-26).
 
+## The saved-server listing
+
+`saved_listing/` lists every saved server, one row per account or host; `saved_servers` re-exports it with the wire
+types (`wire.rs`), whose doc comments ship in `bindings.ts`.
+
+- `listing(manual, known, hosts)` (`mod.rs`) is a pure fold over the stores: the manual SMB list, the share store, and
+  the discovery list come in as arguments (the manual store reads a FILE through an `AppHandle`), so a cell drives it
+  without racing another over the process-global copies. SFTP, WebDAV, S3, and NFS are read from their stores inside.
+- One `SavedServer` per account: SFTP and WebDAV are one place each (the account IS the place); an S3 account's places
+  are its buckets plus its root (`s3_accounts.rs`); an NFS server's are its exports (`nfs_servers.rs`); an SMB host's are
+  its saved shares (`smb_hosts.rs`).
+- A place's `app_root` comes from `server_volumes::server_places()`, the one place that mints the spelling, ❌ never
+  re-derived here.
+
+### SMB hosts in the listing
+
+- ❗ **A host's identity is where it dials, address AND port** (`smb_hosts.rs`), ❌ never the name a person gave it and
+  never the address alone: one machine can run several servers (the Docker fixtures are ten on `localhost`). Its
+  sign-in history and shares are filed under its discovery name (`localhost:11482`), so the listing matches store rows
+  by that name, or by the address and port a mount dialed. Matching by the typed name once split a named host in two,
+  and the made-up second row then took edits meant for the first. Its `address` carries the port off 445. Its saved
+  shares are its places (§ "Saved SMB shares").
+- **Manual entries go first**, because only a manual entry can carry a name a person typed; a share-history row for the
+  same host then only lends it the time it was last used.
+
 ## The Servers list's rows
 
 `servers_listing.rs::server_rows` decides the Servers list (`smb://` on the `network` volume): one flat row per saved
@@ -1770,8 +1795,8 @@ id, never by comparing fields. The provider preset rides as `S3ProviderChoice` (
 `s3+<scheme>://<host>:<port>`, scope the key id), so every bucket under one key reads one Keychain entry, and forgetting
 one place's secret forgets it for its siblings. `s3_volume_wiring.rs` is WebDAV's three steps (dial, register retiring the
 incumbent, remember). A place's edit changes only its switch, since provider, key id, and bucket ARE the place; the
-switch reaches a live volume at once. `saved_servers/` groups the places back under one Servers row per account
-(`saved_servers/s3_accounts.rs`), and `server_volumes::server_volume_for_path` picks the MOST specific saved root, because the
+switch reaches a live volume at once. `saved_listing/s3_accounts.rs` groups the places back under one Servers row per
+account, and `server_volumes::server_volume_for_path` picks the MOST specific saved root, because the
 account root and a bucket place spell one object the same way.
 
 ❗ **The name is the ACCOUNT's, ❌ never a place's**, the SMB host-and-shares shape: the account row shows the name a
@@ -1806,7 +1831,7 @@ leaves no volume, no saved server, and no secret.
 `nfs_known_places.rs` is the S3 store's shape (`nfs_known_places.json`): one entry per EXPORT, each its own volume with
 its own id (`cmdr_fs::volume::nfs_volume_id`, from host, the canonical port, and the export), pin, start folder, and
 switch, found by that id. The name is the SERVER's (one `KnownNfsServer` record per named host plus port, written by
-`adopt_typed_name`, the S3 account rule), and an export reads as its own path. `saved_servers/nfs_places.rs` groups
+`adopt_typed_name`, the S3 account rule), and an export reads as its own path. `saved_listing/nfs_servers.rs` groups
 the exports back under one Servers row per server, whose id is its root export's place id.
 
 - **Decision (revisit in review): the uid and groups live in the entry, in plain JSON, ❌ not the Keychain.** `AUTH_SYS`
@@ -2056,7 +2081,7 @@ credential's shape (`user_empty`, `user_domain=none|backslash|at`, `password_emp
 - **Account name is keyed by server identity, not the raw string**: `make_account_name` runs the server through `server_identity::credential_key` (lowercase + strip the mDNS service suffix / `.local` down to the bare instance name), so `Testnas`, `testnas.local`, and `Testnas._smb._tcp.local` all key the same entry. Without this the frontend saved under the mDNS instance name while the OS-mount upgrade path looked up by the `statfs` service name, so a just-saved password was never found on the next connect (the picker kept showing the `os_mount` dot and re-prompted). IP literals have no bare form and pass through unchanged.
 - **A port off 445 is part of the key** (`smb://localhost:11482`): `credential_key` keeps it in whichever form it arrives (the sheet's discovery name `testnas.local:11482`, or `server_identity::smb_server(host, port)` from the upgrade), and drops 445, so a standard NAS keys exactly as before. `smb_server_address::get_keychain_password` takes the mount's port and tries the port-keyed names first, then (off 445) the port-less ones a password saved earlier sits under. Without the port on the upgrade side, a password the sheet saved for `localhost:11482` was never found and the direct session went out as a guest while the macOS mount was signed in. ❗ The system-keychain (Finder) read in `smb_connect_directly` is still matched by server name only.
 - **A trailing dot goes from the host half, before the port** (#915): the Add server sheet keeps a typed `testnas.local.:11481` as the discovery name, and `credential_key` used to trim the dot only off the whole string, so the sheet's sign-in filed `smb://testnas.local.:11481` while the upgrade and "Connect directly" filed `smb://nas:11481`. Now both key `nas:11481`. A forget also deletes the old spelling (`keychain::legacy_account_name`), so a password saved before the fix can't outlive its server.
-- **Every SMB secret Forget reads one scope** (`saved_servers::smb_hosts::smb_secret_scope`, #915): a host's listing id or a share's place id, resolved to every name the host's password can sit under (`SmbHostGroup::credential_names`: the dialed address, the discovery name, each row's server name and mount address, a discovered twin) plus the shares whose own entries go. `forget_server_secret`, `has_server_secret`, and `forget_saved_smb_host_password` all use it. Keyed by the share row's server name alone, the share's Forget missed the entries a mount or "Connect directly" filed under the dialed IP or the resolved hostname, and an SMB host's listing id answered a silent `false`.
+- **Every SMB secret Forget reads one scope** (`saved_listing::smb_hosts::smb_secret_scope`, #915): a host's listing id or a share's place id, resolved to every name the host's password can sit under (`SmbHostGroup::credential_names`: the dialed address, the discovery name, each row's server name and mount address, a discovered twin) plus the shares whose own entries go. `forget_server_secret`, `has_server_secret`, and `forget_saved_smb_host_password` all use it. Keyed by the share row's server name alone, the share's Forget missed the entries a mount or "Connect directly" filed under the dialed IP or the resolved hostname, and an SMB host's listing id answered a silent `false`.
 - **Linux `gio mount` requires GVFS**: The `gvfs-smb` package must be installed. Standard on Ubuntu/Fedora GNOME desktops. KDE desktops may need it explicitly.
 - **macOS smbutil and NetFSMountURLSync fail with loopback IP + non-standard port**: `//127.0.0.1:10480` gives "Broken pipe", but `//localhost:10480` works. `build_smbutil_url` and `share-mount.svelte.ts` both fall back to hostname when IP is `127.0.0.1` or `::1`. This matters for E2E testing against Docker containers on localhost.
 - **Mount URL must include port when non-standard**: `mount_share_sync` builds `smb://server:port/share` for non-445 ports. The port is passed as a separate parameter through `mount_share` → `mount_share_sync`, not embedded in the server string (embedding it would cause `cmdr_smb::smb_addr` to double the port: `localhost:10480:10480`). `SmbMountInfo.port` extracts the port from `statfs` mount source for upgrade paths.

@@ -128,7 +128,8 @@ Per-file function inventory and decision rationale. `CLAUDE.md` holds the must-k
     the flights first; the backends only ever see the flight's own attempt id. `ServerConnectOutcome` and
     `SavedPlaceRefusal` live there too, re-exported here. Rules: the "Dialing a saved place" entry of
     `network/DETAILS.md`.
-  - ❗ **An SMB host's identity is where it dials, address AND port**: `apps/desktop/src-tauri/src/saved_servers/DETAILS.md` § "SMB hosts".
+  - ❗ **An SMB host's identity is where it dials, address AND port**: `apps/desktop/src-tauri/src/network/DETAILS.md` § "SMB hosts in the
+    listing".
   - `eject_and_update_saved_smb_host` is `update_saved_smb_host` for the sheet's "Eject and save": the same id and
     fields plus the sheet's attempt id, which `cancel_server_connect` calls off. Both share `saved_servers::smb_hosts::plan_edit`, so
     they can't read one edit two ways (`docs/notes/server-address-move.md` § "SMB: a pending move").
@@ -173,7 +174,7 @@ Per-file function inventory and decision rationale. `CLAUDE.md` holds the must-k
     whatever outcomes the protocol adds to the superset. The frontend then branches once, in a `switch` it already has.
     S3 plugged in that way: its account is an endpoint plus an access key, its places are buckets (plus the account root),
     and its sign-in is `SignInShape::AccessKeys`. The listing groups an account's places under ONE `SavedServer` whose
-    id is the account root's place id, the SMB host → shares shape (`saved_servers/s3_accounts.rs`); every per-place command
+    id is the account root's place id, the SMB host → shares shape (`network/saved_listing/s3_accounts.rs`); every per-place command
     takes the place's own volume id. Its outcomes add `access_denied`, `bucket_list_refused`, `bucket_not_found`,
     `region_mismatch`, `clock_skewed`, and `not_an_s3_endpoint`, with a wrong secret reusing `authentication_rejected`.
 - **`volume_sign_in.rs`**: the backend-neutral sign-in commands, one per `Volume` trait method: in-place reconnect
