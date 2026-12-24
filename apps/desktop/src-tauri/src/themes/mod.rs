@@ -115,6 +115,9 @@ pub fn follow_selection<R: Runtime>(app: &AppHandle<R>) {
 /// The organization's policy changed: its pins (and maybe `theme.active` itself) moved. The
 /// re-read takes both from the policy as it is now.
 pub fn on_policy_applied<R: Runtime>(app: &AppHandle<R>) {
+    // The hand-off itself, for the order test: what it starts runs on another thread.
+    #[cfg(test)]
+    log::info!(target: crate::managed_policy::testing::HANDED_OFF, "themes");
     let app = app.clone();
     tauri::async_runtime::spawn_blocking(move || {
         // allowed-discarded-outcome: the read publishes the theme to every window itself

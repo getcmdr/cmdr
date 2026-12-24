@@ -80,6 +80,9 @@ pub fn restore_after_policy<R: Runtime + 'static>(
     if transition(old, new) != PolicyTransition::Restore {
         return;
     }
+    // The hand-off itself, for the order test: what it starts runs on another thread.
+    #[cfg(test)]
+    log::info!(target: crate::managed_policy::testing::HANDED_OFF, "restore the socket");
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
         let (reachable, stored_on) = crate::background::agents_from_settings(&app);
