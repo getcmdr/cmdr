@@ -9,7 +9,7 @@ use cmdr_fs::file_identity::{FileId, Follow, Sameness};
 use super::is_real_directory;
 use crate::types::{TransferLeaves, WriteOperationError};
 
-/// Whether `source` would land on ITSELF at `destination` (one node, links followed),
+/// Whether `source` would land on ITSELF at `destination` (one node, by [`proven_id`]),
 /// the self-collision a copy answers by duplicating and a move by leaving it in place.
 ///
 /// Only a PROVEN `Same` counts. ❗ `Unknown` is not a self-collision: it's a name clash
@@ -17,7 +17,8 @@ use crate::types::{TransferLeaves, WriteOperationError};
 /// (`CantTellIfSameFile`) because the two might be one file. A path that isn't there
 /// is no file at all, so nothing lands on it. `cmdr_fs::file_identity` module docs.
 pub(crate) fn lands_on_itself(source: &Path, destination: &Path) -> bool {
-    file_sameness(source, destination) == Some(Sameness::Same)
+    // The destination first: on a fresh one, nothing there settles it.
+    proven_id(destination).is_some_and(|there| proven_id(source) == Some(there))
 }
 
 /// Whether `path` is a link itself, whatever it leads to.
@@ -37,12 +38,21 @@ pub(crate) fn is_already_in_place(source: &Path, destination: &Path) -> bool {
         }
 }
 
-/// The proven id `path` (links followed) has, or `None` when it isn't there or the OS can't
+/// The proven id of the item at `path`, or `None` when nothing is there or the OS can't
 /// give one. [`lands_on_itself`] for a batch: `lands_on_itself(s, d)` exactly when both ids
 /// are `Some` and equal, so a caller hashes ids instead of pairing every source with every
 /// destination.
+///
+/// A link is what it leads to, so another route to the item still finds it. One that leads
+/// nowhere has only itself to be, and is that: called "not there", a broken link met a stranger
+/// where it met itself, and an Overwrite took it. The two never mix, since what following
+/// ends at is no link.
 pub(crate) fn proven_id(path: &Path) -> Option<FileId> {
-    present_id(path).flatten()
+    match present_id(path) {
+        Some(id) => id,
+        None if is_a_link(path) => FileId::at(path, Follow::NotLinks),
+        None => None,
+    }
 }
 
 /// Whether `source` and `destination` (links followed) are one file, `None` when either

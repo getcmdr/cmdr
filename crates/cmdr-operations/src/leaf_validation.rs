@@ -16,7 +16,7 @@ use cmdr_fs::validation::PlainLeafRefusal;
 use super::transfer::volume::{failed_path_text, native_roots};
 use super::types::{NamedLeavesRefusal, TransferLeaves, WriteOperationError};
 use super::unique_name::sibling_in;
-use super::validation::{first_shared_name, validate_path_length, validate_path_length_text};
+use super::validation::{first_shared_name, proven_id, validate_path_length, validate_path_length_text};
 use super::wire_paths::{named_child, start_key};
 use cmdr_fs::file_identity::FileId;
 use cmdr_fs::volume::Volume;
@@ -293,7 +293,7 @@ pub(crate) trait LeafPath: ToOwned + Ord + Hash {
     /// As `validate_path_length`.
     fn landing_length_ok(&self, leaf: &str) -> Result<(), WriteOperationError>;
 
-    /// This path's file id, following symlinks; `None` where it can't stat (always, for an
+    /// This path's file id ([`file_id`]); `None` where it can't stat (always, for an
     /// app path, which [`LeafIdentity::Names`] never stats).
     fn file_id(&self) -> Option<FileId>;
 }
@@ -553,10 +553,10 @@ fn folder_of(path: &Path, identity: LeafIdentity) -> Option<&Path> {
     }
 }
 
-/// `path`'s file id, following symlinks the way [`crate::validation::lands_on_itself`] does;
-/// `None` when it doesn't exist or the OS gives no id, which leaves the name rules alone.
+/// `path`'s file id, the one [`crate::validation::lands_on_itself`] goes by; `None` when it
+/// doesn't exist or the OS gives no id, which leaves the name rules alone.
 fn file_id(path: &Path) -> Option<FileId> {
-    FileId::at(path, cmdr_fs::file_identity::Follow::Links)
+    proven_id(path)
 }
 
 /// Refuses per-source names on a route that can't honour them: an archive

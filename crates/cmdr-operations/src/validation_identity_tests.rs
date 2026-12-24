@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 
 use cmdr_fs::testing::TestDir;
 
-use super::validate_destination_not_inside_source;
+use super::{is_already_in_place, lands_on_itself, proven_id, validate_destination_not_inside_source};
 use crate::types::WriteOperationError;
 
 /// The source the guard refuses `destination` for, if any.
@@ -182,4 +182,77 @@ mod windows {
 
         assert!(result.is_ok(), "{result:?}");
     }
+}
+
+/// A batch hashes ids where a single question pairs them, so the two agree on every pair: files,
+/// folders, live links, a second name, and links that lead nowhere or round in circles.
+#[test]
+fn landing_on_itself_and_the_proven_ids_agree_on_every_pair() {
+    use cmdr_fs::testing::{skip_without_symlinks, symlink};
+    if skip_without_symlinks() {
+        return;
+    }
+    let dir = TestDir::new("identity_pairs");
+    fs::write(dir.join("file"), b"file").unwrap();
+    fs::write(dir.join("other"), b"other").unwrap();
+    fs::hard_link(dir.join("file"), dir.join("second-name")).unwrap();
+    fs::create_dir(dir.join("folder")).unwrap();
+    for (link, target) in [
+        ("live-link", "file"),
+        ("folder-link", "folder"),
+        ("broken", "nowhere"),
+        ("broken-too", "nowhere"),
+        ("to-broken", "broken"),
+        ("loop", "loop"),
+    ] {
+        symlink(target, dir.join(link)).unwrap();
+    }
+    let paths: Vec<PathBuf> = [
+        "file",
+        "other",
+        "second-name",
+        "folder",
+        "live-link",
+        "folder-link",
+        "broken",
+        "broken-too",
+        "to-broken",
+        "loop",
+        "absent",
+    ]
+    .iter()
+    .map(|name| dir.join(name))
+    // The same entries by another spelling.
+    .chain([dir.join("folder").join("..").join("broken")])
+    .collect();
+
+    for source in &paths {
+        for destination in &paths {
+            let by_ids = proven_id(source).is_some_and(|id| proven_id(destination) == Some(id));
+            assert_eq!(
+                lands_on_itself(source, destination),
+                by_ids,
+                "{source:?} on {destination:?}"
+            );
+        }
+    }
+    let one = |a: &str, b: &str| lands_on_itself(&dir.join(a), &dir.join(b));
+    for link in ["live-link", "broken", "to-broken", "loop"] {
+        assert!(one(link, link), "{link} is itself");
+    }
+    assert!(one("folder/../broken", "broken"), "by any spelling");
+    assert!(
+        one("live-link", "file"),
+        "a link that leads somewhere is what it leads to"
+    );
+    for (a, b) in [
+        ("broken", "broken-too"),
+        ("to-broken", "broken"),
+        ("broken", "file"),
+        ("absent", "absent"),
+    ] {
+        assert!(!one(a, b) && !one(b, a), "{a} and {b}");
+    }
+    assert!(is_already_in_place(&dir.join("broken"), &dir.join("broken")));
+    assert!(!is_already_in_place(&dir.join("broken"), &dir.join("broken-too")));
 }
