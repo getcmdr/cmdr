@@ -58,7 +58,7 @@
     import { translateAi } from './ai-translate'
     import { createSearchLifecycle } from './search-lifecycle.svelte'
     import { createSearchRunners } from './search-runners'
-    import { readSearchText } from './search-tags'
+    import { readSearchText, tagExamples } from './search-tags'
     import { createCoverageCta } from './coverage-cta.svelte'
     import { createIndexLoadHint } from './index-load-hint.svelte'
     import { persistRecentSearch, promoteResultsToPane, takeAutoPromote } from './snapshot-promotion'
@@ -381,6 +381,7 @@
             // Examples + indexHint shapes are reserved for Selection consumers; Search
             // reads its examples + index count off QueryDialog's defaults today.
             examples: [],
+            moreExamples: tagExamples(),
             indexEntryCount: lifecycle.indexEntryCount,
         },
 

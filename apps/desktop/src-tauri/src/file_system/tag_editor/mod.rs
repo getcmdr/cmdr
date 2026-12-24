@@ -17,6 +17,17 @@ pub(crate) use platform::{
     SpotlightRefusal, edit_for_command, merge_color, suggestions_for_command, summarize_for_command, system_color_names,
 };
 
+/// What macOS calls the seven system color tags.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct SystemTagColorNames {
+    /// Per color index 1-7 (slot 0 is gray), its name in every language macOS ships.
+    pub by_color: Vec<Vec<String>>,
+    /// The name Finder gives a red tag on this Mac today, in the system's language ("Rot" on a
+    /// German Mac, whatever Cmdr speaks). `None` where it isn't known.
+    pub current_red: Option<String>,
+}
+
 /// What a selection carries, for the tag editor's rows.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]

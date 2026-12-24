@@ -9,6 +9,8 @@
  * from Finder's string table (`get_system_tag_color_names`, evidence in
  * `src-tauri/src/file_system/tag_editor/platform/macos_color_names.rs`). Names match by `tagKey`
  * (case and Unicode form folded), ends trimmed.
+ *
+ * The same read brings red's name on this Mac today ({@link currentRedTagName}).
  */
 
 import type { TagRef } from '#lib/ipc/bindings.js'
@@ -44,18 +46,33 @@ const LOCALIZED_COLOR_KEYS = {
 
 /** Every name macOS gives each color, slot 0 for gray; empty until read (and off macOS). Reactive, so the cells redraw once it lands. */
 let macosNames = $state<string[][]>([])
+/** The name Finder gives a red tag on this Mac today; `null` until read, off macOS, and where macOS doesn't say. */
+let currentRed = $state<string | null>(null)
 let loading: Promise<void> | null = null
 
 /** Reads macOS's names once per window. Safe to call again; later calls share the first read. */
 export function loadSystemTagColorNames(): Promise<void> {
   loading ??= getSystemTagColorNames()
     .then((names) => {
-      macosNames = names.map((forColor) => forColor.map((name) => tagKey(name)))
+      take(names.byColor, names.currentRed)
     })
     .catch((error: unknown) => {
       log.warn('Reading the system tag color names threw, so only English and Cmdr’s names match: {error}', { error })
     })
   return loading
+}
+
+function take(byColor: string[][], red: string | null): void {
+  macosNames = byColor.map((forColor) => forColor.map((name) => tagKey(name)))
+  currentRed = red
+}
+
+/**
+ * The name Finder writes for a red tag today, in the SYSTEM's language ("Rot" on a German Mac,
+ * whatever Cmdr speaks), or `null` while it isn't known. Reactive, and never a call to the backend.
+ */
+export function currentRedTagName(): string | null {
+  return currentRed
 }
 
 const keyOf = (name: string): string => tagKey(name.trim())
@@ -70,6 +87,6 @@ export function isSystemColorTag(tag: TagRef): boolean {
 }
 
 /** Test seam: what `get_system_tag_color_names` would have answered. */
-export function setSystemTagColorNamesForTest(names: string[][]): void {
-  macosNames = names.map((forColor) => forColor.map((name) => tagKey(name)))
+export function setSystemTagColorNamesForTest(byColor: string[][], red: string | null = null): void {
+  take(byColor, red)
 }

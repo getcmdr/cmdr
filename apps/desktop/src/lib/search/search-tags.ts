@@ -5,7 +5,9 @@
  */
 
 import { hasCapability } from '#lib/platform/index.js'
-import { namedTags, parseFilter } from '#lib/file-explorer/pane/type-to-jump/tag-filter-grammar.js'
+import { namedTags, parseFilter, writeTags } from '#lib/file-explorer/pane/type-to-jump/tag-filter-grammar.js'
+import { currentRedTagName } from '#lib/file-explorer/selection/system-color-tags.svelte.js'
+import type { QueryDialogEmptyExample } from '#lib/query-ui/query-dialog-config.js'
 
 export interface SearchText {
   /** The tags it names; a match carries any of them. */
@@ -24,4 +26,16 @@ export function readSearchText(text: string): SearchText {
   // `tag:` alone, still being typed. Its empty name would ask for every file there is.
   if (tags.length === 0 && parsed.name === '') return { tags, name: text, hasTagWord: parsed.hasTagWord }
   return { tags, name: parsed.name, hasTagWord: parsed.hasTagWord }
+}
+
+/**
+ * The empty dialog's example of a search by tag: red, under the name macOS writes on the files
+ * here (`tag:rot` on a German Mac), since a tag matches by its stored name. None where files have
+ * no tags or that name isn't known: an example that finds nothing teaches the wrong thing.
+ */
+export function tagExamples(): QueryDialogEmptyExample[] {
+  const red = currentRedTagName()
+  if (red === null || !hasCapability('colorTags')) return []
+  const query = writeTags([{ name: red, isColor: true }])
+  return [{ label: query, mode: 'filename', query }]
 }

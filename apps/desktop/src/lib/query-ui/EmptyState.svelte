@@ -2,7 +2,7 @@
     /**
      * EmptyState: shown in the results area before the user has searched.
      *
-     * Three "Try…" chips with real, working queries appropriate for the active provider
+     * "Try…" chips (three defaults, plus what the consumer adds) with real, working queries appropriate for the active provider
      * (AI prompts when AI is on, filename patterns when AI is off). Clicking any chip loads
      * the query into the bar and runs it. AI chips count the click as the user's explicit
      * "yes, please run this" — same as `Enter` in the bar — so the search fires immediately.
@@ -46,11 +46,20 @@
          * Search's "PDFs from the last 7 days".
          */
         examples?: ExampleChip[]
+        /** Chips that go after `examples` or the defaults (Search's `tag:` one). */
+        moreExamples?: ExampleChip[]
         /** Fired when the user activates a chip. The parent loads + runs the query. */
         onPick: (chip: ExampleChip) => void
     }
 
-    const { aiEnabled, aiBlocked = false, indexEntryCount, examples: providedExamples, onPick }: Props = $props()
+    const {
+        aiEnabled,
+        aiBlocked = false,
+        indexEntryCount,
+        examples: providedExamples,
+        moreExamples = [],
+        onPick,
+    }: Props = $props()
 
     /**
      * Search-flavoured fallback examples. Locked in `docs/notes/ai-search-eval-history.md`
@@ -76,7 +85,8 @@
               ? AI_EXAMPLES
               : FILENAME_EXAMPLES,
     )
-    const examples = $derived(aiBlocked ? baseExamples.filter((chip) => chip.mode !== 'ai') : baseExamples)
+    const allExamples = $derived([...baseExamples, ...moreExamples])
+    const examples = $derived(aiBlocked ? allExamples.filter((chip) => chip.mode !== 'ai') : allExamples)
     const formattedCount = $derived(formatNumber(indexEntryCount))
     // Typographic glyph marking a keyword (non-AI) example: the same in every language.
     const KEYWORD_BADGE = 'Aa'

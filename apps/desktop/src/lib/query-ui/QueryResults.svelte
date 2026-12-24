@@ -127,6 +127,8 @@
          * Selection passes its own set ("all image files", etc.) here.
          */
         emptyExamples?: Array<{ label: string; mode: SearchMode; query: string }>
+        /** Example chips that go after those, defaults included. */
+        moreEmptyExamples?: Array<{ label: string; mode: SearchMode; query: string }>
         /** Path-pill click: the parent navigates to `ancestorPath` and closes the dialog. */
         onPickPath: (ancestorPath: string) => void
         /** Right-click on a row. Parent routes to the native context-menu factory. */
@@ -166,6 +168,7 @@
         onHover,
         onPickExample,
         emptyExamples,
+        moreEmptyExamples,
         onPickPath,
         onRowMenu,
         onReachEnd,
@@ -570,7 +573,14 @@
                 {/if}
             </div>
         {:else if !hasSearched && !query.trim() && isIndexReady && sizeFilter === 'any' && dateFilter === 'any'}
-            <EmptyState {aiEnabled} {aiBlocked} {indexEntryCount} examples={emptyExamples} onPick={onPickExample} />
+            <EmptyState
+                {aiEnabled}
+                {aiBlocked}
+                {indexEntryCount}
+                examples={emptyExamples}
+                moreExamples={moreEmptyExamples}
+                onPick={onPickExample}
+            />
         {:else if showingRows}
             <ColumnList
                 bind:this={columnList}
