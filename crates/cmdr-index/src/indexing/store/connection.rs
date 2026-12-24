@@ -4,7 +4,7 @@
 use super::{
     INDEX_NEEDS_REBUILD_KEY, IndexStatus, IndexStore, IndexStoreError, SCHEMA_VERSION, ScanCalibration,
     ScanCalibrationKind, ScanCalibrationSet, StepDurations, USER_DISABLED_KEY, USER_ENABLED_KEY, WalkHistory,
-    apply_pragmas, create_tables, register_platform_case_collation,
+    apply_pragmas, create_tables, lacks_tags_column, register_platform_case_collation,
 };
 use cmdr_fs::log_private::LogPrivate;
 use rusqlite::{Connection, params};
@@ -171,6 +171,19 @@ impl IndexStore {
             "INSERT OR REPLACE INTO meta (key, value) VALUES (?1, ?2)",
             params!["schema_version", SCHEMA_VERSION],
         )?;
+        Ok(conn)
+    }
+
+    /// Open the index of a volume with no live instance for reading, giving one from before v17 its
+    /// `tags` column first.
+    ///
+    /// A drive that hasn't been connected since the update has had no live start to add it, and every
+    /// tag query names it. ❗ That's all this writes: any other version stays as it is.
+    pub(crate) fn open_stored(db_path: &Path) -> Result<Connection, IndexStoreError> {
+        let conn = Self::open_read_connection(db_path)?;
+        if lacks_tags_column(&conn).unwrap_or(false) {
+            create_tables(&Self::open_write_connection(db_path)?)?;
+        }
         Ok(conn)
     }
 

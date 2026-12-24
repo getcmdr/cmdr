@@ -62,7 +62,7 @@ impl ReadPool {
     /// For a host that has a database path and wants to read it directly, which
     /// `search/` does for volumes the lifecycle layer isn't holding open.
     pub fn new(db_path: PathBuf) -> Result<Self, IndexStoreError> {
-        let _ = IndexStore::open_read_connection(&db_path)?; // Validate openable
+        let _ = IndexStore::open_stored(&db_path)?; // Validate openable
         Ok(Self {
             db_path,
             generation: AtomicU64::new(NEXT_POOL_GENERATION.fetch_add(1, Ordering::Relaxed)),
