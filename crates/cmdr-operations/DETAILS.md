@@ -632,6 +632,20 @@ minutes of work deep in a folder of 1 kB files, with 1.5 GB of bigger files ahea
 of being pulled back toward historical numbers. Time-weighted means the response is the same whether progress events
 arrive every 50 ms or every 500 ms.
 
+**A sample that moved nothing measures nothing.** The watchdog re-sends a still transfer's last event every second.
+Those samples leave the window open, so the next movement is measured over the whole time since the last one. Sampled on
+their own, they read a link landing 8 MB every 8 s as 2.4 MB/s, 0.2 MB/s, 2.4 MB/s, and the ETA as five minutes, then an
+hour. So the rates hold during a wait; `activity.still_for_seconds` says it's one, and the frontend takes them away
+(`operation-session/DETAILS.md` § "Read surface").
+
+**The rates start over after a standstill** (`STANDSTILL`, 5 s without movement). Blended in, the wait was most of what
+the average remembered, and a copy with 110 s to go still read 164 s three seconds after it moved again. The movement
+that ends one sets each rate to its average since the standstill before (a bursty link's true pace), and after a second
+of progress (`START_OVER_SPAN`) to what was measured since. ❌ Not on the very next sample: a chunk can arrive as two
+samples 200 ms apart, and the second alone reads forty times too fast. After a wait longer than a pace can be
+(`PACE_LIMIT`, 15 s) there's no ETA for that second. The cost model skips the wait. Pinned in `eta_tests.rs`
+(`a_link_that_lands_a_chunk_*`, `a_chunk_that_arrives_in_two_halves_*`, `the_rates_start_over_*`).
+
 **Files are counted between completions, not per emit.** Bytes flow continuously, so bytes over one emit interval is a
 fair sample. Files land whole, so the files rate is the completions since the last measurement over the WORKING time
 since it, measured only on a sample that carries a completion, with α weighted by that same span. Per emit, every
@@ -660,7 +674,8 @@ first sample after the answer divides one file's bytes by five minutes: a QA pas
   clock from inside its own transitions, so no path can arm one and forget), and a volume the transfer waits on to come
   back or to answer again (`OutageSlot`, from the first waiter in to the last one out: nothing moves and nothing CAN,
   and the UI names the wait). A slow SMB read, a busy device, one file's wait while others move are all the TRANSFER
-  being slow, and the ETA has to say so — `eta_tests.rs`'s `a_device_wait_still_moves_the_eta` is the guard.
+  being slow, and the ETA has to say so — `eta_tests.rs`'s `a_device_wait_still_counts_as_the_transfers_time` is the
+  guard.
 - **The sources are a UNION, not a sum.** The main window pauses an operation before prompting about its clash, so the
   intervals overlap; adding them would subtract the same seconds twice and leave real working time excluded afterwards.
 - **The frontend hides the SPEED during those waits and keeps the ETA** (`operation-session/DETAILS.md` § "Read
