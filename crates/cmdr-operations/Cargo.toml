@@ -182,6 +182,8 @@ env_logger = "0.11.12"
 jiff = "1.0.3"
 # The hot-path bench (`benches/transfer_benchmarks.rs`).
 criterion = { version = "0.8.1", features = ["html_reports"] }
+# Random source lists, for the lookups held to the search they replaced (`source_list_test_support.rs`).
+proptest = "1.12.0"
 # Reading a journal's rows back.
 rusqlite = { version = "0.44", features = ["bundled", "collation", "fallible_uint"] }
 # Tarball fixtures for the read-only archive cells.

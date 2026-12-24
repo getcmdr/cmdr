@@ -9,6 +9,8 @@
 
 use super::*;
 use crate::testing::TestOperations;
+use cmdr_fs::os_junk_files::OsJunkFiles;
+use proptest::prelude::{Just, Strategy};
 
 /// A per-source result shaped like a top-level file, so the entries these tests
 /// build are coherent by the canary's rule.
@@ -77,8 +79,6 @@ fn cache_hit_when_the_operation_asks_for_exactly_the_previewed_sources() {
 /// second costs a rescan, never totals that lie.
 #[test]
 fn a_preview_that_left_out_something_else_is_no_hit() {
-    use cmdr_fs::os_junk_files::OsJunkFiles;
-
     let engine = TestOperations::new();
     let previews = engine.stores().previews();
     for (walked, wanted, hit) in [
@@ -90,7 +90,7 @@ fn a_preview_that_left_out_something_else_is_no_hit() {
         previews.insert_scan_result(preview_id.clone(), cached_for(&["/a"]).leaving_out(walked));
         assert_eq!(
             previews
-                .take_cached_transfer_scan(&preview_id, &paths(&["/a"]), wanted)
+                .take_cached_transfer_scan(&preview_id, &paths(&["/a"]), wanted, &|| false)
                 .is_some(),
             hit,
             "walked {walked:?}, wanted {wanted:?}"
@@ -474,4 +474,85 @@ fn cost_facts_of_a_local_walk_list_every_files_size_undated() {
 fn cost_facts_of_an_unknown_preview_are_none() {
     let engine = TestOperations::new();
     assert!(engine.cached_cost_facts("no-such-preview").is_none());
+}
+
+/// How a native door filed the results before #2462: a search through the sources per result.
+fn searched(
+    per_path: &[(PathBuf, CopyScanResult)],
+    keys: &[AppPathBuf],
+    sources: &[PathBuf],
+) -> Vec<(std::ffi::OsString, u64)> {
+    per_path
+        .iter()
+        .filter_map(|(path, scan)| {
+            let key = previews::stored_key(path)?;
+            let at = keys.iter().position(|asked| *asked == key)?;
+            Some((sources[at].clone().into_os_string(), scan.total_bytes))
+        })
+        .collect()
+}
+
+proptest::proptest! {
+    /// Each result comes back under the very source that asked for it, byte for byte: the
+    /// first of one listed twice, and never one that only looks alike.
+    #[test]
+    fn a_preview_answers_each_source_as_a_search_did(
+        (sources, asked) in crate::source_list_test_support::any_sources()
+            .prop_flat_map(|sources| (Just(sources.clone()), Just(sources).prop_shuffle())),
+        others in crate::source_list_test_support::any_sources(),
+    ) {
+        let engine = TestOperations::new();
+        // A result per source, repeats included, and some for paths nobody asks for.
+        let per_path: Vec<_> = (0u64..)
+            .zip(sources.iter().chain(&others))
+            .map(|(bytes, path)| (path.clone(), one_file(bytes)))
+            .collect();
+        let walked =
+            CachedScanResult::from_local_walk(ScanPreviewPurpose::Transfer, sources, vec![], vec![], 0, 0, per_path.clone());
+        engine.stores().previews().insert_scan_result("preview".into(), walked);
+
+        let hit = engine.stores().previews().take_cached_scan_result("preview", &asked).expect("the same selection");
+
+        let filed: Vec<_> = hit
+            .per_path
+            .into_iter()
+            .map(|(path, scan)| (path.into_os_string(), scan.total_bytes))
+            .collect();
+        let keys = previews::stored_keys(&asked).expect("each has a key");
+        proptest::prop_assert_eq!(filed, searched(&per_path, &keys, &asked));
+    }
+}
+
+/// 10,000 files picked in one folder waited 13 s here before the first one copied (#2462).
+#[test]
+fn taking_a_big_selections_preview_searches_for_no_source() {
+    crate::source_list_test_support::assert_grows_with_the_list("take_native", |sources| {
+        let engine = TestOperations::new();
+        let per_path = sources.iter().map(|path| (path.clone(), one_file(1))).collect();
+        let walked = CachedScanResult::from_local_walk(
+            ScanPreviewPurpose::Transfer,
+            sources.to_vec(),
+            vec![],
+            vec![],
+            0,
+            0,
+            per_path,
+        );
+        engine.stores().previews().insert_scan_result("preview".into(), walked);
+        let start = std::time::Instant::now();
+        let hit = engine.stores().previews().take_cached_scan_result("preview", sources);
+        let took = start.elapsed();
+        assert_eq!(hit.expect("a hit").per_path.len(), sources.len());
+        took
+    });
+}
+
+/// A copy cancelled while it reads its preview back stops there, ❌ never after the whole of it.
+#[test]
+fn a_stop_ends_the_take() {
+    let engine = TestOperations::new();
+    let previews = engine.stores().previews();
+    previews.insert_scan_result("preview".into(), cached_for(&["/a"]));
+    let hit = previews.take_cached_transfer_scan("preview", &paths(&["/a"]), OsJunkFiles::Include, &|| true);
+    assert!(hit.is_none());
 }

@@ -569,6 +569,7 @@ Frontend
               → throttled write-progress events (200ms default)
           → success (copy/move): flush_created_destinations() → emit write-progress (phase: flushing) → sync dests + dirs, closing device barrier → CopyTransaction::commit(), emit write-complete
           → success (delete/trash): emit write-complete (no sync)
+          → cancel before a local copy's first file: emit write-cancelled, nothing left (`src/transfer/DETAILS.md` § "A stop before the first file")
           → cancel (Stopped): CopyTransaction::commit(), emit write-cancelled (rollback: notRolledBack)
           → cancel (RollingBack): rollback_with_progress() → emit write-progress (phase: rolling_back) → emit write-cancelled (rollback: what the reversal managed)
           → error: reverse_copy_transaction() (rechecks each entry, leaves a drifted one standing), emit write-error

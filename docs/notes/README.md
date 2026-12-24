@@ -42,7 +42,8 @@ Some notes here are load-bearing rather than historical. Those are grouped below
   without a swap, less than 0.1 ms per swap.
 - `move-start-200k-2026-12-13.md`: a same-disk move of 200,000 files, engine start to first rename and a Cancel's
   landing, before and after the start's passes collapsed into one (#1952), then the per-item costs (rename loop and pass
-  profiles, batched events, bulk ACL reads, #1968), with the per-stage split and the harness to rerun it.
+  profiles, batched events, bulk ACL reads, #1968), with the per-stage split and the harness to rerun it. Then copy's
+  lookups that grew with the square of the selected items, before and after (#2462).
 - `smb-vs-macos-bench-2026-12-03.md`: Cmdr's SMB client against the macOS `smbfs` mount on a QNAP NAS (listing, walking,
   big and small copies both ways, copies within a share, a tree delete), cold, with the harness to rerun it. The one
   source for every public SMB speed claim.

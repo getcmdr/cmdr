@@ -14,6 +14,7 @@ use std::time::Duration;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::os_junk_files::OsJunkFiles;
 use cmdr_fs::volume::LaneKey;
+use cmdr_operation_log::rollback::ItemResult;
 use cmdr_operation_log::types::Initiator;
 
 use super::delete::already_gone::{self, AlreadyGoneSink};
@@ -23,6 +24,7 @@ use super::host::{OperationVolumes, SinkDecorator};
 use super::manager::{self, OperationDescriptor, OperationSummaryText};
 use super::preflight::{Preflight, read_sources, refuse_missing};
 use super::refused_destination::refuse_unholdable_destination;
+use super::reversal::{OnDisk, remove_local_dir_if_empty};
 use super::source_binding::{ExpectedSources, retain_bound_sources, retain_bound_sources_with_sizes};
 use super::state::{WriteOperationState, WriteSettledGuard};
 use super::transfer::copy::copy_files_with_progress_inner;
@@ -32,8 +34,8 @@ use super::types::{
     WriteOperationError, WriteOperationStartResult, WriteOperationType,
 };
 use super::validation::{
-    ensure_destination_dir, validate_destination_not_inside_sources, validate_destination_writable,
-    validate_landings_are_distinct,
+    ensure_destination_dir, path_exists_or_is_symlink, validate_destination_not_inside_sources,
+    validate_destination_writable, validate_landings_are_distinct,
 };
 use super::{
     OperationEventSink, Operations, StartClock, journal, path_summary, rename_probe, scan_bridge, transfer_sides,
@@ -352,9 +354,15 @@ impl Operations {
                 refuse_unholdable_destination(&state.destination_names, &destination)?;
                 // Create the destination folder (and any missing ancestors) when it
                 // doesn't exist, so a copy into a brand-new folder just works.
+                let missing = missing_levels(&destination);
                 ensure_destination_dir(&destination)?;
                 validate_destination_writable(&destination)?;
-                copy_files_with_progress_inner(&*events, &op_id, &state, &sources, &destination, &config)
+                let ended = copy_files_with_progress_inner(&*events, &op_id, &state, &sources, &destination, &config);
+                // A cancelled copy that landed nothing leaves no folder it made for it either.
+                if matches!(ended, Err(WriteOperationError::Cancelled { .. })) {
+                    take_back_empty(&missing);
+                }
+                ended
             },
         )
         .await
@@ -635,6 +643,25 @@ impl Operations {
             },
         )
         .await
+    }
+}
+
+/// The levels of `destination` that don't exist yet, deepest first: the folders
+/// [`ensure_destination_dir`] is about to make.
+fn missing_levels(destination: &Path) -> Vec<PathBuf> {
+    destination
+        .ancestors()
+        .take_while(|level| !level.as_os_str().is_empty() && !path_exists_or_is_symlink(level))
+        .map(Path::to_path_buf)
+        .collect()
+}
+
+/// Removes `levels` (deepest first) up to the first one that holds something.
+fn take_back_empty(levels: &[PathBuf]) {
+    for level in levels {
+        if !matches!(remove_local_dir_if_empty(level, &OnDisk), ItemResult::Reversed) {
+            return;
+        }
     }
 }
 

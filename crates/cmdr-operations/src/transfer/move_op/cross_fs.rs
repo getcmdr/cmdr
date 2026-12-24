@@ -86,7 +86,7 @@ pub(in crate::transfer) fn move_with_staging(
         // cache hit the same as a miss and fall through to a fresh local scan.
         let previews = state.scope().stores().previews();
         if let Some(cached) = previews
-            .take_cached_transfer_scan(preview_id, sources, state.os_junk)
+            .take_cached_transfer_scan(preview_id, sources, state.os_junk, &|| false)
             .filter(|c| !c.files.is_empty())
         {
             log::debug!(
@@ -427,6 +427,7 @@ pub(in crate::transfer) fn move_with_staging(
 
     // Phase 3: Atomic rename from staging to final destination
     let mut taken_up = 0;
+    let loops: HashSet<&PathBuf> = scan_result.loops_left_out.iter().collect();
     let rename_result: Result<(), WriteOperationError> = (|| {
         for source in sources {
             taken_up += 1;
@@ -449,7 +450,7 @@ pub(in crate::transfer) fn move_with_staging(
 
             // Kept out of the copy, on a Locked skip or as a link back up its own path that a
             // mounted share calls a folder: nothing was staged to land.
-            if locked.skips(source) || scan_result.loops_left_out.contains(source) {
+            if locked.skips(source) || loops.contains(source) {
                 skipped_source_paths.insert(source.clone());
                 continue;
             }
@@ -612,9 +613,13 @@ pub(in crate::transfer) fn move_with_staging(
     // conflict resolution or merge renamed decides (a `name (N)` included), one a
     // Skip discarded drops the path (nothing of it landed), and otherwise the
     // name carried over from `staging_dir` to `destination`.
+    let apart: HashSet<&Path> = apart_folders.iter().map(PathBuf::as_path).collect();
     let remap = |p: &Path| -> PathBuf {
         // An apart folder (`Landings::apart`) stands in for the destination too.
-        let under = apart_folders.iter().find(|f| p.starts_with(f)).unwrap_or(&staging_dir);
+        let under = p
+            .ancestors()
+            .find(|above| apart.contains(above))
+            .unwrap_or(&staging_dir);
         match p.strip_prefix(under) {
             Ok(rel) => destination.join(rel), // allowed-std-join: the local move's native paths
             // Shouldn't happen (every staging dest is under staging_dir), but
@@ -772,9 +777,10 @@ pub(in crate::transfer) fn move_with_staging(
         landed_files
             .into_iter()
             .filter(|original| {
-                !skipped_source_paths
-                    .iter()
-                    .any(|skipped| original.path.starts_with(skipped))
+                !original
+                    .path
+                    .ancestors()
+                    .any(|above| skipped_source_paths.contains(above))
             })
             .collect(),
         &scan_result,
