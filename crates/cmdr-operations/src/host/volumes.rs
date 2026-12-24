@@ -12,7 +12,7 @@ use std::sync::Arc;
 
 use cmdr_fs::app_path::AppPath;
 use cmdr_fs::volume::app_paths::RootMove;
-use cmdr_fs::volume::{ResolvedVolume, Volume};
+use cmdr_fs::volume::{FolderRoutes, ResolvedVolume, Volume};
 use cmdr_operation_log::rollback::VolumeLookup;
 
 use crate::types::LinkDoubt;
@@ -46,6 +46,14 @@ pub trait OperationVolumes: VolumeLookup {
     /// holds it. Pure string work, the cheap gate in front of an awaited
     /// [`resolve`](Self::resolve): ❌ never the answer itself.
     fn routes_over_its_parent(&self, path: &AppPath) -> bool;
+
+    /// [`routes_over_its_parent`](Self::routes_over_its_parent) for every canonical path right in
+    /// `folder` (canonical too), so a long selection is asked about once per folder. ❗ It
+    /// promises the SAME answer, name by name: [`FolderRoutes::AskEach`], the default, wherever
+    /// the folder can't. Pure string work as well.
+    fn routes_in_folder(&self, _folder: &AppPath) -> FolderRoutes {
+        FolderRoutes::AskEach
+    }
 
     /// Whether `path` lies INSIDE a confirmed archive on `volume_id` (the `.zip`
     /// file itself doesn't), confirmed through the parent's own I/O.

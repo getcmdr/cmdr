@@ -28,7 +28,7 @@ use cmdr_fs::volume::SupportedDates;
 use cmdr_fs::volume::app_paths::RootMove;
 use cmdr_fs::volume::host::VolumeHost;
 use cmdr_fs::volume::host::listings::ListingHost;
-use cmdr_fs::volume::{DirectoryChange, ResolvedVolume, RoutedKind, Volume, VolumeId};
+use cmdr_fs::volume::{DirectoryChange, FolderRoutes, ResolvedVolume, RoutedKind, Volume, VolumeId};
 use cmdr_listing::testing::TestEngine;
 use cmdr_listing::{DirectorySortMode, EffectiveSort, SortColumn, SortOrder, TagReads, sort_entries};
 use cmdr_operation_log::rollback::VolumeLookup;
@@ -365,6 +365,15 @@ impl OperationVolumes for FakeVolumes {
     fn routes_over_its_parent(&self, path: &AppPath) -> bool {
         let undecided = |(under, _): &(AppPathBuf, RoutedKind)| *path != **under && path.starts_with(under);
         self.route_for(path, false).is_some() || self.undecided.lock_ignore_poison().iter().any(undecided)
+    }
+    /// Only what's strictly under a route's place routes, so the folder decides for every name.
+    fn routes_in_folder(&self, folder: &AppPath) -> FolderRoutes {
+        let undecided = |(under, _): &(AppPathBuf, RoutedKind)| folder.starts_with(under);
+        if self.route_for(folder, true).is_some() || self.undecided.lock_ignore_poison().iter().any(undecided) {
+            FolderRoutes::EveryName
+        } else {
+            FolderRoutes::Named(&[])
+        }
     }
     fn path_is_inside_archive<'a>(&'a self, _volume_id: &'a str, path: &'a AppPath) -> VolumeAnswer<'a, bool> {
         Box::pin(async move { matches!(self.route_for(path, false), Some((RoutedKind::Archive, _))) })

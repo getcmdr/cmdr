@@ -49,6 +49,7 @@ pub use root_move::RootMove;
 pub use root_replace::RootReplacement;
 use roots::Registration;
 pub use roots::{RootRemoval, StaleRootOutcome, is_stale_mount};
+pub(crate) use routing::app_path_routes_in_folder;
 pub use routing::app_path_routes_over_its_parent;
 pub(crate) use sfx_routing::SfxProbeVerdict;
 

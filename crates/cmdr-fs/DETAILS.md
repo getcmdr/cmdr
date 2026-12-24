@@ -35,9 +35,9 @@ the next section.
   no?", an exhaustive match plus `OsErrorClass::is_transport`, which the write engine's retry, outage wait, and local
   error mapping all ask; `crates/cmdr-operations/src/transfer/DETAILS.md` § "Retrying one FILE"); `server_side.rs`
   (`RenameWork`, `SubtreeTally`, `ServerCopyProgress`: work a server does on its own, § "Server-side work"); `routed.rs`
-  (`ResolvedVolume`, `RoutedKind`: what the app's `VolumeManager::resolve` answers, here so the listing engine reads it
-  without the app); `password_locked.rs` (`PasswordLocked`, `UnlockOutcome`: the one unlock seam for every locked
-  container, reached through `Volume::as_password_locked`, cancel-safe by contract); `locked_container.rs`
+  (`ResolvedVolume`, `RoutedKind`, `FolderRoutes`: what the app's `VolumeManager::resolve` answers, here so the listing
+  engine reads it without the app); `password_locked.rs` (`PasswordLocked`, `UnlockOutcome`: the one unlock seam for
+  every locked container, reached through `Volume::as_password_locked`, cancel-safe by contract); `locked_container.rs`
   (`LockedContainer`: which kind asked, a leaf both `error.rs` and `password_locked.rs` read, so neither depends on the
   other and `module-cycles` stays at zero); `retirement.rs` (how background work learns it stopped being the live
   volume); `connection_cell.rs` (a backend's connection state packed with its session generation, § "Three questions a
@@ -435,16 +435,17 @@ the decisions it rests on, and how it's kept that way (§ "Keeping it that way")
   UTF-8 resolves by its escapes, which key its row, never lossily).
 - **A listed name joins its folder through `app_path::ListedFolder`**, the one rule the scan walk, the listing patcher,
   and `unpicked_app` share: the folder's canonical twin is looked up ONCE (a walk level, not per entry), a folder with
-  one joins by the app path's own join, and a row-spelled folder with none (a relative `src/album` a volume anchors
-  under its own root, read at a row door) joins by text with a `/`, as POSIX's `Path::join` did, ❌ never a refusal that
-  drops a walk's children or a pane's patch. A name that isn't one plain name fails the walk as `InvalidName`, naming
-  the name AND the folder that listed it. Joining such a name is what the walk must never do: `Path::join` of `""`, `.`,
-  or `..` re-lists the folder or its parent forever, and `a/b` walks a different subtree. Failing beats skipping: a skip
-  would let a delete or copy count a folder as whole that isn't. No real server lists such a name (S3, NFS, and ADB drop
-  them at the listing; SFTP, WebDAV, git, and restic only from a hostile or broken source). Cost: about 100 ns per entry
-  against `Path::join`'s 50 (release, 200,000 names, 2026-11-19); the per-entry canonical check it replaced cost 530 ns,
-  2.4 µs under a top with a trailing `/`. The boundary's `ScanRecorder` and `ScanOutages` take the walk's app paths as
-  they are. Lives in `src/app_path/listed_folder.rs`; pinned in `lenient_test.rs` (`a_listed_folder_*`).
+  one joins by the app path's own join (`child_name` is that join backwards, for reading many paths of one folder), and
+  a row-spelled folder with none (a relative `src/album` a volume anchors under its own root, read at a row door) joins
+  by text with a `/`, as POSIX's `Path::join` did, ❌ never a refusal that drops a walk's children or a pane's patch. A
+  name that isn't one plain name fails the walk as `InvalidName`, naming the name AND the folder that listed it. Joining
+  such a name is what the walk must never do: `Path::join` of `""`, `.`, or `..` re-lists the folder or its parent
+  forever, and `a/b` walks a different subtree. Failing beats skipping: a skip would let a delete or copy count a folder
+  as whole that isn't. No real server lists such a name (S3, NFS, and ADB drop them at the listing; SFTP, WebDAV, git,
+  and restic only from a hostile or broken source). Cost: about 100 ns per entry against `Path::join`'s 50 (release,
+  200,000 names, 2026-11-19); the per-entry canonical check it replaced cost 530 ns, 2.4 µs under a top with a trailing
+  `/`. The boundary's `ScanRecorder` and `ScanOutages` take the walk's app paths as they are. Lives in
+  `src/app_path/listed_folder.rs`; pinned in `lenient_test.rs` (`a_listed_folder_*`).
 - **`InMemoryVolume` keys its store by `AppPathBuf`** (`src/volume/in_memory/keys.rs`): `normalize` takes `&AppPath`
   (empty or `.` is `/`, a rooted or scheme path stays, a relative one goes under `/`; a drive path is rooted only on a
   Windows host, so on macOS and Linux `C:/x` keys as `/C:/x`, as `Path` read it), and parent, name, subtree, and rename

@@ -345,6 +345,33 @@ pub fn start_bulk_rename(
     engine.start_bulk_rename(events, volume_id, rows, initiator)
 }
 
+// Whether one volume serves a whole batch, and the plain reading that has to agree, over the
+// app's real routes (`operations_host/source_routes_tests.rs`).
+
+/// The first of `paths` that another volume serves than the first path, as a routed start asks it.
+pub async fn source_on_another_volume(
+    engine: &Operations,
+    volume_id: &str,
+    paths: &[cmdr_fs::app_path::AppPathBuf],
+) -> Option<cmdr_fs::app_path::AppPathBuf> {
+    engine.source_on_another_volume(volume_id, paths).await
+}
+
+/// [`source_on_another_volume`] with every path asked by itself.
+pub async fn source_on_another_volume_by_name(
+    engine: &Operations,
+    volume_id: &str,
+    paths: &[cmdr_fs::app_path::AppPathBuf],
+) -> Option<cmdr_fs::app_path::AppPathBuf> {
+    super::routing::source_routes_reference::source_on_another_volume_by_name(engine.host().volumes(), volume_id, paths)
+        .await
+}
+
+/// Which of `paths` the batch check takes for possibly routed, before it resolves any.
+pub fn possibly_routed(engine: &Operations, paths: &[cmdr_fs::app_path::AppPathBuf]) -> Vec<bool> {
+    super::routing::source_routes_reference::gate_answers(engine.host().volumes(), paths)
+}
+
 /// Sets the live pause gate of `operation_id` on `engine`, without the queue's
 /// record flip: `true` when the operation was live.
 pub fn pause_write_operation(engine: &Operations, operation_id: &OperationId) -> bool {

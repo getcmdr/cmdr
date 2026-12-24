@@ -15,8 +15,8 @@
 use super::super::{ResolvedVolume, RoutedKind};
 use super::VolumeManager;
 use super::restic_routing::ResticAnswer;
-use cmdr_fs::app_path::{AppPath, AppPathBuf};
-use cmdr_fs::volume::VolumeId;
+use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic as _};
+use cmdr_fs::volume::{FolderRoutes, VolumeId};
 use std::collections::VecDeque;
 
 /// Whether `path` could be served by a ROUTE rather than by the volume that
@@ -52,6 +52,31 @@ pub fn app_path_routes_over_its_parent(path: &AppPath) -> bool {
         || path
             .names()
             .any(|name| name == cmdr_fs::restic_view::VIRTUAL_ENTRY_NAME)
+}
+
+/// [`app_path_routes_over_its_parent`] for every canonical path right in the canonical `folder`,
+/// each of its three halves read off the folder:
+///
+/// - **An archive** counts only with names inside it, so a path's LAST name never makes one: the
+///   folder's own split says it all, the folder being an archive itself included.
+/// - **The git portal** needs a category right after the first `.git`: decided inside the folder,
+///   or by the name when the folder ends in `.git`, where each path is asked.
+/// - **`Browse snapshots`** counts at any place, so the last name is read for it.
+///
+/// ❗ A new half of the path predicate needs its answer here too
+/// (`operations_host/source_routes_tests.rs` holds the two equal).
+pub(crate) fn app_path_routes_in_folder(folder: &AppPath) -> FolderRoutes {
+    let inside_an_archive = cmdr_fs::archive_format::sfx_boundary_candidate_at(folder).is_some();
+    if inside_an_archive
+        || crate::file_system::git::wiring::portal_serves(folder)
+        || cmdr_fs::restic_view::runs_through_view(folder)
+    {
+        FolderRoutes::EveryName
+    } else if folder.file_name().is_some_and(|name| name == ".git") {
+        FolderRoutes::AskEach
+    } else {
+        FolderRoutes::Named(&[cmdr_fs::restic_view::VIRTUAL_ENTRY_NAME])
+    }
 }
 
 /// What a path naming an archive inside a restic snapshot ITSELF (no inner
