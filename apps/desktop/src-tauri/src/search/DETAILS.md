@@ -25,8 +25,8 @@ Depth for the search backend. `CLAUDE.md` holds the must-knows; this file holds 
   logic-free prevents circular dependencies and makes the data model easy to find.
 - **The AI pipeline is `cmdr_search::translate`, not `commands/`**: the parser, prompt, and query builder are search
   domain logic with no I/O, so they live in the crate (`crates/cmdr-search/src/translate/CLAUDE.md`), and the
-  translation DTOs (`TranslatedQuery`, `TranslateDisplay`) with them, `pub use`d from `commands/search.rs` so the IPC
-  path is unchanged (specta names a type by its struct identity, so `bindings.ts` doesn't move either). `ai.rs` is
+  translation DTOs (`TranslatedQuery`, `TranslateDisplay`) with them (specta names a type by its struct
+  identity, so `bindings.ts` doesn't care where one lives). `ai.rs` is
   the host's half: `SystemZone` (this machine's calendar, through jiff's `TimeZone::system()`) and the home folder, passed in as
   values. jiff caches the system zone and re-reads it after five minutes, so a zone change reaches dates within that
   (verified in jiff 0.2.43's system-zone source, 2026-11-17). `midnight_in`/`offset_in` take the zone, so tests pin DST with POSIX
@@ -711,8 +711,8 @@ file (persistence to `{app_data_dir}/search-history.json`, quarantine, locking) 
 
 ## AI backend resolution
 
-`ai/` builds the prompt and parses the reply, but it never picks a provider. The `translate_search_query` command
-(`commands/search.rs`) resolves one through `crate::ai::manager::resolve_translate_backend`, then runs
+`ai/` builds the prompt and parses the reply, but it never picks a provider. `crate::ai::search_translation`, which
+the `translate_search_query` command and the `ai_search` tool both run, resolves one through `crate::ai::manager::resolve_translate_backend`, then runs
 `crate::ai::translate::translate_once`. Backend choice, keys, and settings therefore stay in `crate::ai`, and `search/`
 takes no dependency on them.
 

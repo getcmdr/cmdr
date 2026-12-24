@@ -28,6 +28,7 @@ pub(crate) mod manager;
 // reaches its mount table through `volumes::platform`.
 pub(crate) mod mount_registration;
 pub mod reconnect_error;
+pub mod unlock;
 
 /// Observe a failed volume operation and, when its errno PROVES the active mount
 /// root is gone, hand the volume's ID to a live sibling mount.

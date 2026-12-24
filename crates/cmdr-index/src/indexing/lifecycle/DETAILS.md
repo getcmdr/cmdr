@@ -1382,8 +1382,9 @@ policy.
 ## The IPC surface (resolved here, commands elsewhere)
 
 The per-drive freshness UX drives any drive through three thin `commands/indexing.rs` commands: `enable_drive_index`,
-`disable_drive_index`, `rescan_drive_index`. For root they map to `start_indexing`/`stop_indexing`/`force_scan`;
-SMB/MTP/ local-external routing lives in `../transports/CLAUDE.md`. `enable`/`rescan` return `EnableIndexingOutcome`
+`disable_drive_index`, `rescan_drive_index`. Their bodies are `apps/desktop/src-tauri/src/drive_indexing.rs`, which the
+agent tools' `indexing` calls too. For root they map to `start_indexing`/`stop_indexing`/`force_scan`; SMB/MTP/
+local-external routing lives in `../transports/CLAUDE.md`. `enable`/`rescan` return `EnableIndexingOutcome`
 (`{ status: "started" }` or, for SMB, `{ status: "refused", reason: DriveIndexRefusal }`). The per-volume status IPC
 (`get_volume_index_status_by_id`, for the dropdown rows) builds
 `VolumeIndexStatus { volume_id, enabled, freshness, scan_completed_at, scan_duration_ms, coalesced_signals_since_sweep, rescans_due, next_sweep_due_at, live_watch }`:

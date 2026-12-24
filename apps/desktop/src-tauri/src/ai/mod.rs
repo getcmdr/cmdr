@@ -56,6 +56,7 @@ pub mod manager;
 pub mod model_capabilities;
 pub mod on_demand;
 mod process;
+pub mod search_translation;
 pub mod server;
 /// Endpoints + model ids for every `client_real_*_test`. One line to edit when a provider
 /// decommissions a model.

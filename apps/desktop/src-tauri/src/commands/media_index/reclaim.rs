@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use tauri::{AppHandle, Manager};
 
-use super::resolve_enabled_volumes;
+use crate::media_index_state::resolve_enabled_volumes;
 use cmdr_index::media_index::gate;
 use cmdr_index::media_index::scheduler::MediaScheduler;
 

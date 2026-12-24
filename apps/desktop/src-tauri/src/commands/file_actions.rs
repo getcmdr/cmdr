@@ -38,11 +38,6 @@ const OPEN_TERMINAL_TIMEOUT: Duration = Duration::from_secs(5);
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 const TEXT_EDITORS_TIMEOUT: Duration = Duration::from_secs(2);
 
-/// The default-app name is a LaunchServices lookup plus a name read, no file I/O. The
-/// toast is worth a short wait at most, so it words the nameless variant past this.
-#[cfg(target_os = "macos")]
-const DEFAULT_APP_NAME_TIMEOUT: Duration = Duration::from_millis(500);
-
 /// Reveals a file in the OS's file manager: Finder on macOS, File Explorer with the item selected
 /// on Windows, the default file manager (its parent folder) on Linux. Answers a typed
 /// [`RevealError`] the frontend words when nothing showed. Async, so the Windows arm's wait for
@@ -260,27 +255,7 @@ pub fn terminal_app_display_name(app_choice: String) -> Option<String> {
 #[specta::specta]
 #[cfg(target_os = "macos")]
 pub async fn default_app_name(path: String, ignore_rules: bool) -> Option<String> {
-    use crate::file_system::open_rules::{RuleOpen, host::rule_open_for};
-
-    blocking_with_timeout_flag(DEFAULT_APP_NAME_TIMEOUT, None, move || {
-        let rule = if ignore_rules {
-            RuleOpen::NoRule
-        } else {
-            rule_open_for(&path)
-        };
-        let app_path = match rule {
-            RuleOpen::App(app_path) => app_path,
-            RuleOpen::Missing { .. } => return None,
-            RuleOpen::NoRule => {
-                let native = crate::commands::wire_path::native(&path).ok()?;
-                let ext = native.extension()?.to_str()?.to_owned();
-                crate::macos_icons::default_app_path_for_extension(&ext)?
-            }
-        };
-        Some(crate::file_system::open_with::read_app_display_name(&app_path))
-    })
-    .await
-    .data
+    crate::file_system::open_with::default_app_name(path, ignore_rules).await
 }
 
 /// Copy text to clipboard

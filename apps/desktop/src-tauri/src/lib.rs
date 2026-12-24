@@ -74,6 +74,7 @@ mod downloads;
 mod drag_image_detection;
 #[cfg(target_os = "macos")]
 mod drag_image_swap;
+mod drive_indexing;
 mod drop_in;
 mod error_reporter;
 pub mod events;
@@ -113,6 +114,7 @@ mod main_window_visibility;
 // What an organization's MDM profile restricts (telemetry, updates, AI).
 mod managed_policy;
 mod mcp;
+mod media_index_state;
 mod menu;
 #[cfg(target_os = "macos")]
 mod mouse_nav;

@@ -254,6 +254,38 @@ pub fn default_app_for_file(path: &Path) -> Option<PathBuf> {
     })
 }
 
+/// The default-app name is a LaunchServices lookup plus a name read, no file I/O. The
+/// toast is worth a short wait at most, so it words the nameless variant past this.
+const DEFAULT_APP_NAME_TIMEOUT: Duration = Duration::from_millis(500);
+
+/// The name of the app a file opens in by default, by its open rule or the OS's default for its
+/// extension. `commands::file_actions::default_app_name` says what the caller sees.
+pub async fn default_app_name(path: String, ignore_rules: bool) -> Option<String> {
+    use cmdr_fs::deadline::blocking_with_timeout_flag;
+
+    use crate::file_system::open_rules::{RuleOpen, host::rule_open_for};
+
+    blocking_with_timeout_flag(DEFAULT_APP_NAME_TIMEOUT, None, move || {
+        let rule = if ignore_rules {
+            RuleOpen::NoRule
+        } else {
+            rule_open_for(&path)
+        };
+        let app_path = match rule {
+            RuleOpen::App(app_path) => app_path,
+            RuleOpen::Missing { .. } => return None,
+            RuleOpen::NoRule => {
+                let native = crate::wire_path::native(&path).ok()?;
+                let ext = native.extension()?.to_str()?.to_owned();
+                crate::macos_icons::default_app_path_for_extension(&ext)?
+            }
+        };
+        Some(read_app_display_name(&app_path))
+    })
+    .await
+    .data
+}
+
 /// Where the Finder alias at `path` leads, or `None` for anything that's no alias (or a symbolic
 /// link), and for one that leads nowhere right now. Never mounts a drive and never asks anything.
 pub fn alias_target(path: &Path) -> Option<PathBuf> {

@@ -1,13 +1,14 @@
 //! IPC commands for user-editable favorites.
 //!
-//! Pass-throughs over the `favorites::store` module. Each mutation persists `favorites.json`
+//! Pass-throughs over `crate::favorite_gate` and the `favorites::store` module. Each mutation persists `favorites.json`
 //! (a filesystem write, so it runs on the blocking pool with a timeout) and then re-emits
 //! `volumes-changed` so every surface listing favorites refreshes live (subscribe-don't-poll).
 //! Listing rides the existing `list_volumes` / `volumes-changed` path, so there's no
 //! `list_favorites` command.
 //!
 //! Adding goes through THE add gate (`crate::favorite_gate`), which decides whether a path is
-//! somewhere a favorite can point.
+//! somewhere a favorite can point. The agent tools' `favorites` calls the same four functions there
+//! for adding, removing, renaming, and reordering.
 
 use serde::{Deserialize, Serialize};
 
@@ -36,13 +37,7 @@ pub async fn add_favorite(path: String, name: Option<String>) -> Result<(), AddF
 #[tauri::command]
 #[specta::specta]
 pub async fn remove_favorite(id: String) -> Result<(), DeadlineError> {
-    persist(move || {
-        store::remove(&id);
-        Ok(())
-    })
-    .await?;
-    crate::volume_broadcast::emit_volumes_changed();
-    Ok(())
+    favorite_gate::remove_favorite(id).await
 }
 
 /// Renames a favorite by id. No-op when the id isn't present.
@@ -52,13 +47,7 @@ pub async fn remove_favorite(id: String) -> Result<(), DeadlineError> {
 #[tauri::command]
 #[specta::specta]
 pub async fn rename_favorite(id: String, name: String) -> Result<(), DeadlineError> {
-    persist(move || {
-        store::rename(&id, &name);
-        Ok(())
-    })
-    .await?;
-    crate::volume_broadcast::emit_volumes_changed();
-    Ok(())
+    favorite_gate::rename_favorite(id, name).await
 }
 
 /// Assigns or clears a favorite's picker letter. Reusing a letter transfers it from whichever row
@@ -137,13 +126,7 @@ impl From<DeadlineError> for SetShortcutError {
 #[tauri::command]
 #[specta::specta]
 pub async fn reorder_favorites(ordered_ids: Vec<String>) -> Result<(), DeadlineError> {
-    persist(move || {
-        store::reorder(&ordered_ids);
-        Ok(())
-    })
-    .await?;
-    crate::volume_broadcast::emit_volumes_changed();
-    Ok(())
+    favorite_gate::reorder_favorites(ordered_ids).await
 }
 
 #[cfg(test)]

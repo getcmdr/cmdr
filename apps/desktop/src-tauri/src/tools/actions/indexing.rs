@@ -1,7 +1,7 @@
 //! The `indexing` tool: per-drive index control (enable / disable / rescan /
 //! forget).
 //!
-//! Thin adapter over the typed `commands::indexing` functions (smart backend /
+//! Thin adapter over the typed `crate::drive_indexing` functions (smart backend /
 //! thin frontend). It dispatches no FE action and invents no ack — it returns
 //! the backend result directly (the `connect_to_server` / `remove_manual_server`
 //! precedent, so there is no FE action to ack). The one deliberate wait is the ordering contract:
@@ -15,8 +15,9 @@ use cmdr_fs::volume::VolumeId;
 use serde_json::{Value, json};
 
 use super::{ToolError, ToolResult};
-use crate::commands::indexing::EnableIndexingOutcome;
-use crate::commands::indexing::{disable_drive_index, enable_drive_index, forget_drive_index, rescan_drive_index};
+use crate::drive_indexing::{
+    EnableIndexingOutcome, disable_drive_index, enable_drive_index, forget_drive_index, rescan_drive_index,
+};
 use crate::tools::resources::indexing::freshness_token;
 use cmdr_index::Freshness;
 

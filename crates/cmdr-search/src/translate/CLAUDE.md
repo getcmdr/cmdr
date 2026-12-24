@@ -12,7 +12,8 @@ calendar (`LocalDays`) and home folder in. Parent: `../../CLAUDE.md`.
 - **`parser.rs`**: `ParsedLlmResponse`, `parse_llm_response` (first-colon split, enum validation), `fallback_keywords`.
 - **`query_builder.rs`**: assembles the `SearchQuery` from `mappings/`, plus caveat, display, label, and
   `iso_date_to_timestamp`.
-- **`types.rs`**: the DTOs `TranslatedQuery` and `TranslateDisplay`, re-exported by the desktop's `commands/search.rs`.
+- **`types.rs`**: the DTOs `TranslatedQuery` and `TranslateDisplay`, sent by the desktop's
+  `apps/desktop/src-tauri/src/ai/search_translation.rs`.
 - **`mappings/`** (hub `mappings.rs`, with `KIB/MIB/GIB` and `KNOWN_EXTENSIONS`): type, time, size and scope, keyword.
   `LocalDays` (the host's calendar, `FixedZone` for tests) lives at the crate root, `../local_days.rs`.
 

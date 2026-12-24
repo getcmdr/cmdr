@@ -50,7 +50,7 @@ Depth for the handlers shared with outside clients. `CLAUDE.md` holds the must-k
 - **`unlock.rs`**: `unlock` — answers the password prompt of a locked archive or restic repo. Same shape as
   `conflicts.rs`: the answer must NAME what it answers (`path`, off the `archive-password` entry in
   `cmdr://state` `dialogs:`), and `no_password_prompt` / `different_container` are refusals carrying a typed
-  `data.refusal` rather than prose. It hands the password over through `commands::file_system::unlock_within` (the
+  `data.refusal` rather than prose. It hands the password over through `file_system::volume::unlock::unlock_within` (the
   same seam the dialog uses), reports the container's typed answer (a repo's `wrong_password` keeps nothing and stops
   there), and otherwise emits a payload-free `mcp-confirm-dialog` so the frontend does the mode's
   follow-up; the secret never crosses into the webview. ❌ **It must never dispatch an operation.** `browse` answers
@@ -63,7 +63,7 @@ Depth for the handlers shared with outside clients. `CLAUDE.md` holds the must-k
 - **Operation log**: `operations_list`, `operations_get`, and `operations_rollback` live in `cmdr-agent-tools` (`crates/cmdr-agent-tools/src/jobs/`; rollback is designed in `crates/cmdr-agent-tools/DETAILS.md`). The reads go through `fit_to_result_budget` and carry `returned` / `total` / `truncated`, and name an operation `operationId`, though the journal row says `opId`.
 - **`photos.rs`**: `search_photos` (`ReadContents`). Shapes the `media_index` read API
   (`search_semantic` / `search_ocr` / `images_with_tag`) into a TEXT-ONLY DTO (no image bytes), resolves the mode like
-  the search UI (Auto composes semantic + OCR, degrades to OCR with no CLIP model), reuses `media_index::commands::volume_state`
+  the search UI (Auto composes semantic + OCR, degrades to OCR with no CLIP model), reuses `crate::media_index_state::volume_state`
   for coverage honesty, and returns a typed status (`imageIndexingOff` / `semanticModelNotInstalled` / `ok`). Pure mode
   resolution, hit merging, coverage derivation, and the no-bytes property are unit-tested in-file.
 - **`image_facts.rs`**: `image_facts` (`ReadContents`), the LOOKUP direction of the same index that
@@ -77,11 +77,11 @@ Depth for the handlers shared with outside clients. `CLAUDE.md` holds the must-k
   first-volume-wins merge, and the no-bytes property are unit-tested in-file.
 - **`memory.rs`**: `memory_diagnostics`, the one tool that answers a question about Cmdr itself rather than the user's
   files. Adapter shape like `conflicts.rs`: it dispatches no FE action, invents no ack, and passes
-  `commands::memory_diagnostics::get_memory_diagnostics` straight through. It exists so the reading can be taken from
+  `system_memory::platform::diagnostics::get_memory_diagnostics` straight through. It exists so the reading can be taken from
   OUTSIDE the app — the command ships in release builds precisely because the interesting numbers only appear in one
   under a real workload, and until this tool nothing could call it there. `sizesPerTag` defaults to 8 (the command
   clamps at 24). macOS only: the tool isn't offered elsewhere (`needs: MemoryDiagnostics`), since a payload of zeros would read as a
-  measurement. How to read the payload: `../../commands/memory_diagnostics.rs` module docs and
+  measurement. How to read the payload: `../../system_memory/platform/diagnostics.rs` module docs and
   `docs/tooling/memory-debugging.md`.
 - **`multi_rename.rs`**: `multi_rename`, the Multi-Rename Tool (⌃M) for an external agent, `Access::Propose`. Every
   sheet knob is an optional param under `MultiRenameSpec`'s own camelCase name (a test pins the schema declares each).
@@ -288,7 +288,7 @@ The semantic tools, grouped by category:
   `Fixed` lock refuses every write, a `DisallowedValues` lock only its values, so `ai.provider: "local"` still goes
   through under `DisableCloudAI`). Every other setting, hidden ones included, stays settable.
 - Indexing (1): `indexing` (`action` = `enable` | `disable` | `rescan` | `forget`, `volumeId`). A thin
-  adapter over `commands::indexing` (`enable_drive_index` / `disable_drive_index` / `rescan_drive_index` /
+  adapter over `crate::drive_indexing` (`enable_drive_index` / `disable_drive_index` / `rescan_drive_index` /
   `forget_drive_index`) — no FE dispatch, no invented ack (the `connect_to_server` precedent). `enable`/`rescan` map the
   typed `EnableIndexingOutcome` to honest text and carry the ordering contract (below); `disable`/`forget` map
   `Result<(), String>` directly. Either deferral (`DeferredUntilSearchEnds`, `DeferredUntilScanEnds`) returns straight
@@ -324,7 +324,7 @@ The semantic tools, grouped by category:
 - Locked containers (1): `unlock` (`path` + `password`). Answers the password prompt of an encrypted archive or a
   locked restic repo, the other modal state a hand used to be the only way to drive. See § "Answering the password
   prompt" below for the discovery block, the two modes, and why it may hand over a password but never start the write.
-- Favorites (1): `favorites` (`action` = `add` | `rename` | `remove` | `reorder`; `path` (+ optional `name`) for add, `id` for rename/remove, `name` for rename, `orderedIds` (the COMPLETE new ordering) for reorder). A thin adapter over `commands::favorites` (`add_favorite` / `rename_favorite` / `remove_favorite` / `reorder_favorites`), which persist `favorites.json` and re-emit `volumes-changed` themselves, so the switcher refreshes live — no FE dispatch, no invented ack (the `indexing` precedent). `add` maps the gate's two refusals to `invalid_params` with words naming the rule: `NotAPlace` (favorites point at folders on disks, shares, servers, and phones) and `PlaceNotConnected` (connect first; the gate only favorites a folder it has seen live). `reorder` is a pass-through of the full ordering (a `(id, position)` shape would force the MCP layer to re-implement splicing). Discover ids in `cmdr://state` `favorites:`.
+- Favorites (1): `favorites` (`action` = `add` | `rename` | `remove` | `reorder`; `path` (+ optional `name`) for add, `id` for rename/remove, `name` for rename, `orderedIds` (the COMPLETE new ordering) for reorder). A thin adapter over `crate::favorite_gate` (`add_favorite` / `rename_favorite` / `remove_favorite` / `reorder_favorites`), which persist `favorites.json` and re-emit `volumes-changed` themselves, so the switcher refreshes live — no FE dispatch, no invented ack (the `indexing` precedent). `add` maps the gate's two refusals to `invalid_params` with words naming the rule: `NotAPlace` (favorites point at folders on disks, shares, servers, and phones) and `PlaceNotConnected` (connect first; the gate only favorites a folder it has seen live). `reorder` is a pass-through of the full ordering (a `(id, position)` shape would force the MCP layer to re-implement splicing). Discover ids in `cmdr://state` `favorites:`.
 - Eject (1): `eject` (`volumeId`, optional `scope` = `volume` (default) | `disk`: `volume` takes one volume of a disk that keeps others, answering `volumeEjectedDiskStays`, and the disk with the last one; `disk` is the menu's Eject all, refusing `heldBeforeEject` with nothing unmounted when it can tell someone's holding a volume). A thin adapter over `file_system::volume::eject::eject` — parity with the one-click Eject button, and it detaches every kind that button does: a disk or disk image ejects, an SMB share unmounts, a phone disconnects, and an SFTP or WebDAV connection closes while the server stays SAVED (forgetting it is `remove_manual_server`, a different act). Named `eject` although the frontend says "detach" internally: it's a shipped tool name, and renaming it would break scripts. The backend refuses honestly (surfaced as errors, not false OKs) while a write op reads from or writes to the volume (`EjectError::Busy`) and for a volume that can't be detached at all. A call for a volume whose eject is still running (from the UI or another call) joins it and answers with that eject's result, never a second teardown.
   - **Both answers are typed.** Success returns `{ "outcome": <EjectOutcome>, "volumeId", "message" }`, so an agent learns WHICH teardown ran (`deviceDisconnected`, `remoteDisconnected`, `unmounted`, `diskEjected`, `volumeEjectedDiskStays`, `alreadyGone`) rather than parsing a sentence. Every refusal sets `data.refusal` to that `EjectError` variant's own serde tag, plus `holders` on `unmountRefused` and `heldBeforeEject`, `provider` on `deviceDisconnectRefused`, and `step` on `notResponding`. The tool's tags and the wire type are pinned to each other by `eject_test.rs`, not by discipline.
   - ❌ Never branch on the message. ❌ Never read `holders` with an empty `named` as "nobody is holding it": only the `complete` arm means that, while `incomplete` means the scan couldn't cover every mount (`file_system/volume/DETAILS.md` § "A refusal names who held the drive"). ❌ Never read an ABSENT key in `data` as an empty answer either: a key the tool couldn't fill is left out rather than nulled.
@@ -365,7 +365,7 @@ for an archive: storing a password proves nothing about it, so the observable th
 whole feedback signal.
 
 **The container's own answer decides the reply.** The tool goes through the same unlock seam as the dialog
-(`commands::file_system::unlock_within` → `Volume::as_password_locked`), whose typed `UnlockOutcome` it reports: an
+(`file_system::volume::unlock::unlock_within` → `Volume::as_password_locked`), whose typed `UnlockOutcome` it reports: an
 archive answers `stored` (unchecked, `verified: false`), a repo checks first and answers `unlocked` (`verified: true`)
 or `wrongPassword`, which the tool returns as `outcome: "wrong_password"` with nothing kept and the prompt left up (no
 event, no ack). A container it couldn't ask is a typed refusal (`not_locked`, `timed_out`, `unreachable`). An agent's
@@ -388,7 +388,7 @@ it. Sending the caller back through `copy` also sidesteps the re-dispatch's know
 (it re-scans against birth context captured before the prompt, so a pane that moved meanwhile aims it at the wrong
 place — `file-explorer/pane/DETAILS.md` § "Birth context"); a fresh `copy` reads current pane state.
 
-**The secret's whole path is JSON param → `commands::file_system::unlock_within` → the container's
+**The secret's whole path is JSON param → `file_system::volume::unlock::unlock_within` → the container's
 `PasswordLocked::unlock`.** It never enters the prompt mirror, never renders in a resource, never appears in a log line, and is
 never echoed in the reply (pinned by a test). The frontend is then told to do its follow-up by the ordinary
 `mcp-confirm-dialog` event with no payload beyond the type, so the password never crosses into the webview at all —

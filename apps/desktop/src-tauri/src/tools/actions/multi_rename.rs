@@ -29,7 +29,6 @@ use tauri::{AppHandle, Manager, Runtime};
 use super::{ToolError, ToolResult, fit_to_result_budget, flush_pane_state, pane_target_paths, target_pane_state};
 use crate::agent::AgentDb;
 use crate::agent::store::proposals::{GroupIntent, NewGroup, NewRename, NewSweep, OpSnapshot};
-use crate::commands::wire_path::read_on_volume;
 use crate::ignore_poison::IgnorePoison;
 use crate::multi_rename::app_host::{app_multi_rename, volume_loader};
 use crate::multi_rename::media::{FileJob, Loader, MediaRead, SessionMedia};
@@ -39,6 +38,7 @@ use crate::tools::policy::{CallFacts, Caller, Refusal, ToolCtx, Verdict, admit, 
 use crate::tools::refusal_tokens;
 use crate::tools::registry::Access;
 use crate::tools::sensitive::{GateStop, Protected, classify, note_refusal, path_gate_within, refuse_private_key_text};
+use crate::wire_path::read_on_volume;
 use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, PathArithmetic};
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::validation::NameRules;

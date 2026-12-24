@@ -1,8 +1,9 @@
 //! THE add gate: the single place that decides whether a path is somewhere a favorite can point,
-//! and which volume it lives on.
+//! and which volume it lives on. The edits that need no gate but re-emit `volumes-changed`
+//! (remove, rename, reorder) are here too, for the commands and the MCP `favorites` tool alike.
 //!
-//! Every add surface goes through [`add_favorite`]: the palette / Go menu command and the MCP
-//! `favorites` tool by `commands/favorites.rs`, the folder-row and `..` context menus by
+//! Every add surface goes through [`add_favorite`]: the palette / Go menu command by
+//! `commands/favorites.rs`, the MCP `favorites` tool, the folder-row and `..` context menus by
 //! `menu/menu_handlers.rs`. It sits above `crate::favorites` rather than in it: the store stays sync
 //! and `AppHandle`-free because discovery reads it from a sync, handle-less path, and it
 //! deliberately resolves no volumes. Why the rule exists at all, and which pane kinds it refuses:
@@ -255,6 +256,42 @@ fn backend_holds_favorites(kind: BackendKind) -> bool {
 /// share or server (it carries a session state) or a listed device. The Servers list is neither.
 fn is_a_place_to_connect(volume: &LocationInfo) -> bool {
     volume.connection_state.is_some() || volume.category == LocationCategory::MobileDevice
+}
+
+/// Removes a favorite by id, then re-emits `volumes-changed`. `commands::favorites::remove_favorite`
+/// says what the caller sees.
+pub async fn remove_favorite(id: String) -> Result<(), DeadlineError> {
+    persist(move || {
+        store::remove(&id);
+        Ok(())
+    })
+    .await?;
+    crate::volume_broadcast::emit_volumes_changed();
+    Ok(())
+}
+
+/// Renames a favorite by id, then re-emits `volumes-changed`. No gate: it takes no path
+/// (`commands::favorites::rename_favorite`).
+pub async fn rename_favorite(id: String, name: String) -> Result<(), DeadlineError> {
+    persist(move || {
+        store::rename(&id, &name);
+        Ok(())
+    })
+    .await?;
+    crate::volume_broadcast::emit_volumes_changed();
+    Ok(())
+}
+
+/// Reorders the favorites, then re-emits `volumes-changed`. `commands::favorites::reorder_favorites`
+/// says what happens to an id that's unknown or missing.
+pub async fn reorder_favorites(ordered_ids: Vec<String>) -> Result<(), DeadlineError> {
+    persist(move || {
+        store::reorder(&ordered_ids);
+        Ok(())
+    })
+    .await?;
+    crate::volume_broadcast::emit_volumes_changed();
+    Ok(())
 }
 
 /// Runs one favorites write under the shared deadline, in the typed vocabulary

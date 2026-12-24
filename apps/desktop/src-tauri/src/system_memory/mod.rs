@@ -4,7 +4,7 @@
 //! macOS from the Mach VM statistics and Windows from its memory counters, for accurate
 //! non-overlapping categories; Linux from `sysinfo`, best effort.
 
-mod platform;
+pub(crate) mod platform;
 
 /// System memory breakdown returned to frontend for the RAM gauge.
 /// Categories are non-overlapping and sum to `total_bytes`.

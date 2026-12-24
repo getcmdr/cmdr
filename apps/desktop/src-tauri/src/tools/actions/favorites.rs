@@ -1,7 +1,7 @@
 //! The `favorites` tool: manage the user's favorites (add / rename / remove /
 //! reorder).
 //!
-//! Thin adapter over the typed `commands::favorites` pass-throughs (smart backend
+//! Thin adapter over the typed edits of `crate::favorite_gate` (smart backend
 //! / thin frontend). Each mutation persists `favorites.json` and re-emits
 //! `volumes-changed` itself, so every surface listing favorites refreshes live. The handler
 //! invents no ack and returns the backend result directly (the `indexing` /
@@ -28,7 +28,7 @@ pub async fn execute_favorites(params: &Value) -> ToolResult {
                 .map(expand_user_path)
                 .ok_or_else(|| ToolError::invalid_params("add requires a 'path' parameter"))?;
             let name = params.get("name").and_then(|v| v.as_str()).map(str::to_string);
-            crate::commands::favorites::add_favorite(path.clone(), name)
+            crate::favorite_gate::add_favorite(path.clone(), name)
                 .await
                 .map_err(|e| match e {
                     // Refusals, ❌ not faults: say so where the caller can act on them rather than
@@ -51,14 +51,14 @@ pub async fn execute_favorites(params: &Value) -> ToolResult {
                 .get("name")
                 .and_then(|v| v.as_str())
                 .ok_or_else(|| ToolError::invalid_params("rename requires a 'name' parameter"))?;
-            crate::commands::favorites::rename_favorite(id.clone(), name.to_string())
+            crate::favorite_gate::rename_favorite(id.clone(), name.to_string())
                 .await
                 .map_err(|e| ToolError::internal(format!("Couldn't rename favorite: {}", e)))?;
             Ok(json!(format!("OK: Renamed favorite {id} to {name}.")))
         }
         "remove" => {
             let id = require_id(params)?;
-            crate::commands::favorites::remove_favorite(id.clone())
+            crate::favorite_gate::remove_favorite(id.clone())
                 .await
                 .map_err(|e| ToolError::internal(format!("Couldn't remove favorite: {}", e)))?;
             Ok(json!(format!("OK: Removed favorite {id}.")))
@@ -71,7 +71,7 @@ pub async fn execute_favorites(params: &Value) -> ToolResult {
                         "reorder requires a non-empty 'orderedIds' array (the complete new ordering)",
                     )
                 })?;
-            crate::commands::favorites::reorder_favorites(ordered_ids)
+            crate::favorite_gate::reorder_favorites(ordered_ids)
                 .await
                 .map_err(|e| ToolError::internal(format!("Couldn't reorder favorites: {}", e)))?;
             Ok(json!("OK: Reordered favorites."))

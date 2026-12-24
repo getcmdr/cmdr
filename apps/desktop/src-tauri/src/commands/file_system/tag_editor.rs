@@ -8,14 +8,13 @@ use std::sync::{Arc, LazyLock, Mutex};
 
 use cmdr_fs::deadline::TimedOut;
 use cmdr_fs::entry::TagRef;
-use cmdr_fs::error_detail::ErrorDetail;
 use cmdr_operation_log::types::Initiator;
-use cmdr_operations::{OperationEventSink, TagRenameConfig, WriteOperationError, WriteOperationStartResult};
+use cmdr_operations::{OperationEventSink, WriteOperationError, WriteOperationStartResult};
 use tokio_util::sync::CancellationToken;
 
 use crate::file_system::tag_editor::{
     TagEditRefusal, TagEditReply, TagEditRequest, TagRenameCountRefusal, TagRenameCountReply, TagRenameRequest,
-    TagsOnSelection, engine_reach, engine_rename,
+    TagsOnSelection, engine_rename, rename_config,
 };
 use crate::ignore_poison::IgnorePoison;
 use crate::operations_host::{event_sink, operations, refuse_not_installed};
@@ -84,30 +83,6 @@ pub async fn start_tag_rename(
     let config = rename_config(volume_id.clone(), request, progress_interval_ms).await?;
     let events: Arc<dyn OperationEventSink> = event_sink().map_err(refuse_not_installed)?;
     engine.start_tag_rename(events, volume_id, config, initiator).await
-}
-
-/// The engine's config for `request`, or the typed refusal a start makes.
-pub(crate) async fn rename_config(
-    volume_id: String,
-    request: TagRenameRequest,
-    progress_interval_ms: u64,
-) -> Result<TagRenameConfig, WriteOperationError> {
-    let rename = engine_rename(&request).map_err(|_| WriteOperationError::InvalidName {
-        path: request.to.clone(),
-        message: ErrorDetail::path(request.to.clone()),
-    })?;
-    // No cancel here: the dialog's count already searched, and the deadline bounds this one.
-    let reach = engine_reach(&volume_id, &request, &CancellationToken::new())
-        .await
-        .map_err(|_| WriteOperationError::AttributesUnavailable {
-            path: request.folder.clone(),
-            reason: cmdr_fs::metadata::AttributesUnavailable::NotSupportedHere,
-        })?;
-    Ok(TagRenameConfig {
-        rename,
-        reach,
-        progress_interval_ms,
-    })
 }
 
 /// What `paths` (rows of `listing_id`) carry: each tag once, with how many items carry it,

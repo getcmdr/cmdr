@@ -104,7 +104,7 @@ pub async fn media_index_file_status(
     let scheduler = app.try_state::<Arc<MediaScheduler>>().map(|s| Arc::clone(s.inner()));
     let vid = VolumeId::from_wire(volume_id);
 
-    super::OVERLAY_QUERIES
+    crate::media_index_state::OVERLAY_QUERIES
         .run(move || {
             let stamp = scheduler.as_ref().map(|s| s.current_analysis_stamp());
             // A pass running for this volume ⇒ an un-rowed covered image is being worked on
@@ -327,7 +327,7 @@ pub async fn media_index_folder_coverage(
     let data_dir = crate::config::resolved_app_data_dir(&app)?;
     let vid = VolumeId::from_wire(volume_id);
 
-    super::OVERLAY_QUERIES
+    crate::media_index_state::OVERLAY_QUERIES
         .run(move || {
             let counts = coverage::folder_coverage(&data_dir, &vid, &folder_paths);
             folder_paths

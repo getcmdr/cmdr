@@ -23,7 +23,6 @@ use super::rows::{
 use super::store::{RenameDraft, RenameDraftRow, RenameProposalSnapshot};
 use crate::agent::AgentDb;
 use crate::agent::llm::types::AgentToolResult;
-use crate::commands::wire_path::read_on_volume;
 use crate::file_system::volume::Volume;
 use crate::location::Location;
 use crate::location::miss::{LocationMissResult, volume_not_connected};
@@ -32,6 +31,7 @@ use crate::tools::params::{ParamViolation, check_object, list_names};
 use crate::tools::policy::ToolCtx;
 use crate::tools::propose::evidence::{EvidenceRejection, EvidenceScope, ImageFactsLedger};
 use crate::tools::{ToolError, ToolResult};
+use crate::wire_path::read_on_volume;
 use cmdr_fs::app_path::PathArithmetic;
 use cmdr_fs::validation::{NameRules, validate_filename};
 use cmdr_operation_log::types::Initiator;
