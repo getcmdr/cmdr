@@ -41,7 +41,7 @@ use super::super::staged_write::Replaces;
 use super::super::volume_outage::through_outages;
 use super::displaced_destination::{DisplacedDestination, displace_destination};
 use super::item_identity::is_the_same_item;
-use super::naming::find_unique_volume_name;
+use super::naming::{ClaimedName, pick_a_name};
 use super::transfer_error::{AtPath, PathRole, PathedVolumeError, failed_path_text};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::log_private::{LogKind, LogPrivate};
@@ -73,6 +73,18 @@ pub(super) struct ResolvedConflict {
     /// replaces it has landed, put back when it doesn't
     /// (`displaced_destination.rs`). ❌ Never let it fall on the floor.
     pub displaced: Option<DisplacedDestination>,
+}
+
+impl ResolvedConflict {
+    /// The write that lands at the free name a `Rename` picked.
+    pub(super) fn at_a_pick(pick: ClaimedName) -> Self {
+        Self {
+            write_path: pick.path,
+            reserved_placeholder: pick.reserved_on_disk,
+            replaces: Replaces::Nothing,
+            displaced: None,
+        }
+    }
 }
 
 /// Resolves a file conflict for volume-to-volume copy.
@@ -191,7 +203,7 @@ async fn decide_volume_conflict(
     // (`item_identity::is_already_at`), so it's an ordinary clash.
     let renamed_apart = source_app != dest_app && state.target_names.chosen_for(source_app).is_some();
     if !renamed_apart && is_the_same_item(source_volume, source_app, dest_volume, dest_app) {
-        let unique = find_unique_volume_name(dest_volume, dest_app, source_is_directory, &state.claimed_names).await;
+        let unique = pick_a_name(state, dest_volume, dest_app, source_is_directory).await?;
         let kind = if source_is_directory {
             LogKind::DirPath
         } else {
@@ -202,12 +214,7 @@ async fn decide_volume_conflict(
             LogPrivate::new(kind, source_app),
             LogPrivate::new(kind, &*unique.path.wire())
         );
-        return Ok(Some(ResolvedConflict {
-            write_path: unique.path,
-            reserved_placeholder: unique.reserved_on_disk,
-            replaces: Replaces::Nothing,
-            displaced: None,
-        }));
+        return Ok(Some(ResolvedConflict::at_a_pick(unique)));
     }
 
     let destination_is_directory = resolve_dest_is_directory(state, dest_volume, dest_app).await?;
@@ -257,7 +264,8 @@ async fn decide_volume_conflict(
     // An entry this operation placed itself is never replaced by a later item of
     // it, and nobody is asked (`resolution_onto_own_landing`, #1691).
     // One it handed out counts before it lands (#2397).
-    let ours = state.placed.holds_app(dest_app) || state.claimed_names.handed_out_on_volume(dest_app);
+    let handed_out = state.claimed_names.picked_on_volume(dest_app).await;
+    let ours = state.placed.holds_app(dest_app) || handed_out.is_some_and(|pick| *pick.path == *dest_app);
     let resolution = if ours {
         resolution_onto_own_landing(resolution, LogPrivate::path(dest_app))
     } else {
@@ -830,14 +838,8 @@ async fn apply_volume_conflict_resolution(
         }
         ConflictResolution::Rename => {
             // Find a unique name - we need to check what exists on the volume
-            let unique =
-                find_unique_volume_name(dest_volume, dest_app, source_is_directory, &state.claimed_names).await;
-            Ok(Some(ResolvedConflict {
-                write_path: unique.path,
-                reserved_placeholder: unique.reserved_on_disk,
-                replaces: Replaces::Nothing,
-                displaced: None,
-            }))
+            let unique = pick_a_name(state, dest_volume, dest_app, source_is_directory).await?;
+            Ok(Some(ResolvedConflict::at_a_pick(unique)))
         }
         ConflictResolution::OverwriteSmaller | ConflictResolution::OverwriteOlder => {
             // Reduced to Overwrite / Skip by `reduce_volume_conditional_resolution`

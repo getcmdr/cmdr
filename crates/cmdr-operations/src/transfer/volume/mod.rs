@@ -52,6 +52,7 @@ mod move_file;
 mod move_hints;
 mod move_same;
 mod naming;
+mod own_pick;
 mod piped_file;
 mod preflight;
 mod refused_item;

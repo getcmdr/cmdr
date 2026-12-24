@@ -23,7 +23,7 @@ use super::super::transfer_driver::{FileProgress, SourceProgress};
 use super::super::transfer_probe::{CURRENT_TASK_PROBE, TaskProbeHandle, TaskRole};
 use super::folder_metadata::FolderMetadata;
 use super::merge_ctx::{CreatedPaths, FileWindow, MergeCtx, MergeProbe};
-use super::naming::take_back_reservation;
+use super::naming::give_back_pick;
 use super::preflight::SourceFileFacts;
 use super::refused_item::{RefusalSubject, no_content_reason, refused_here, skip_if_refused};
 use super::rename_merge::merges_as_a_directory;
@@ -370,10 +370,7 @@ pub(super) async fn copy_leaf<'a>(
     // unfilled reservations (`naming.rs::take_back_unfilled_reservations`), which
     // is there for the leaf whose future is dropped before it gets here.
     if streamed.is_err() {
-        if reserved_placeholder {
-            take_back_reservation(dest_volume, &write_dest, &state.claimed_names).await;
-        }
-        state.claimed_names.give_back_on_volume(&write_dest);
+        give_back_pick(dest_volume, &write_dest, reserved_placeholder, &state.claimed_names).await;
     }
     let piped = match streamed {
         Ok(piped) => piped,
@@ -487,10 +484,7 @@ pub(super) async fn copy_link_leaf<'a>(
     )
     .await;
     if let Err(error) = landed {
-        if reserved_placeholder {
-            take_back_reservation(dest_volume, &write_dest, &state.claimed_names).await;
-        }
-        state.claimed_names.give_back_on_volume(&write_dest);
+        give_back_pick(dest_volume, &write_dest, reserved_placeholder, &state.claimed_names).await;
         return leaf_stopped_short(error, child_source, write_dest, listed_size, created, progress, node);
     }
     if replaces.overwrites() {

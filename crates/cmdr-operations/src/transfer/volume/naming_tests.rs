@@ -5,8 +5,20 @@
 
 use super::*;
 use cmdr_fs::app_path;
+use cmdr_fs::rt::Runtime;
 use cmdr_fs::volume::InMemoryVolume;
 use std::path::Path;
+
+/// The pick a search that finds one answers with.
+async fn find_unique_volume_name(
+    dest: &Arc<dyn Volume>,
+    path: &AppPath,
+    is_directory: bool,
+    claimed: &ClaimedNames,
+) -> ClaimedName {
+    let pick = super::find_unique_volume_name(dest, path, is_directory, claimed, &Runtime::current()).await;
+    pick.expect("a free name")
+}
 
 // ======================================================================
 // find_unique_volume_name — TOCTOU reservation on local-FS dest volumes
@@ -284,44 +296,135 @@ async fn a_name_found_taken_is_not_one_the_operation_handed_out() {
         let pick = find_unique_volume_name(&dest, app_path!("/notes.txt"), false, &claimed).await;
 
         assert_eq!(pick.path, *app_path!("/notes (2).txt"));
-        assert!(claimed.handed_out_on_volume(&pick.path));
-        assert!(!claimed.handed_out_on_volume(app_path!("/notes (1).txt")));
+        assert!(claimed.picked_on_volume(&pick.path).await.is_some());
+        assert!(claimed.picked_on_volume(app_path!("/notes (1).txt")).await.is_none());
         assert!(
-            !claimed.handed_out_on_volume(app_path!("/Notes (2).txt")),
+            claimed.picked_on_volume(app_path!("/Notes (2).txt")).await.is_none(),
             "another name"
         );
     }
 }
 
-/// An item bound for a number that's been handed out meets the pick, in the pick's own
-/// spelling, whether or not its bytes are there yet. Two folders merge instead, and names
-/// that differ in capitals, or sit in such folders, are the destination's to tell apart.
-#[test]
-fn a_handed_out_name_is_met_like_an_entry_of_the_destination() {
-    let claimed = ClaimedNames::default();
-    assert!(claimed.claim_on_volume(app_path!("/album/a (1)"), true, || true));
-    assert!(claimed.claim_on_volume(app_path!("/album/\u{e9} (1).txt"), false, || true));
-    let meet = |path: &AppPath, lands_as_a_folder| {
-        let (path, entry) = seen_or_handed_out(&claimed, path.to_owned(), None, lands_as_a_folder);
-        (path.wire().into_owned(), entry.map(|entry| entry.is_directory))
-    };
+/// A disk that takes its time over one placeholder holds up nobody but whoever would land on
+/// that very name, who hears how it ended.
+#[tokio::test]
+async fn a_name_being_reserved_holds_up_only_itself() {
+    let (slow, other) = (app_path!("/a (1).txt"), app_path!("/b (1).txt"));
+    for ours in [Some(true), Some(false), None] {
+        let claimed = ClaimedNames::default();
+        let reserving = claimed.start_reserving(slow).expect("a free name");
 
-    let file = ("/album/\u{e9} (1).txt".to_owned(), Some(false));
-    assert_eq!(meet(app_path!("/album/\u{e9} (1).txt"), false), file);
-    assert_eq!(meet(app_path!("/album/e\u{301} (1).txt"), false), file);
-    assert_eq!(meet(app_path!("/album/\u{e9} (1).txt"), true), file);
-    let folder = ("/album/a (1)".to_owned(), Some(true));
-    assert_eq!(meet(app_path!("/album/a (1)"), false), folder);
-    assert_eq!(meet(app_path!("/album/a (1)"), true), ("/album/a (1)".into(), None));
-    for free in ["/album/b (1)", "/album/A (1)", "/Album/a (1)"] {
-        let free = AppPath::from_normalized(free).unwrap();
-        assert_eq!(meet(free, false), (free.wire().into_owned(), None));
+        assert!(claimed.is_spoken_for_on_volume(slow));
+        assert!(claimed.start_reserving(slow).is_none(), "no second pick gets it");
+        claimed.expect_on_volume([app_path!("/c (1).txt").to_owned()].into_iter());
+        assert!(claimed.claim_on_volume(other, false));
+        let mut meeting_other = Box::pin(claimed.picked_on_volume(other));
+        assert!(matches!(
+            futures_util::poll!(meeting_other.as_mut()),
+            std::task::Poll::Ready(Some(_))
+        ));
+        let mut meeting_slow = Box::pin(claimed.picked_on_volume(slow));
+        assert!(futures_util::poll!(meeting_slow.as_mut()).is_pending());
+
+        match ours {
+            Some(true) => reserving.hand_out(slow, false),
+            Some(false) => reserving.found_taken(),
+            None => drop(reserving),
+        }
+        assert_eq!(meeting_slow.await.is_some(), ours == Some(true), "{ours:?}");
+        assert_eq!(claimed.is_spoken_for_on_volume(slow), ours.is_some(), "{ours:?}");
     }
+}
 
-    claimed.give_back_on_volume(app_path!("/album/A (1)"));
-    assert_eq!(meet(app_path!("/album/a (1)"), false), folder, "another name's");
-    claimed.give_back_on_volume(app_path!("/album/a (1)"));
-    assert_eq!(meet(app_path!("/album/a (1)"), false), ("/album/a (1)".into(), None));
+/// A pick abandoned while its disk was still creating the placeholder leaves nothing behind, and
+/// takes nothing somebody else wrote into it.
+#[test]
+fn a_placeholder_nobody_holds_goes_again_while_its_empty() {
+    let temp = tempfile::TempDir::new().unwrap();
+    let at = temp.path().join("a (1).txt");
+    let made = FreshPlaceholder::create(at.clone()).unwrap().unwrap();
+    assert!(at.exists());
+    drop(made);
+    assert!(!at.exists());
+
+    let made = FreshPlaceholder::create(at.clone()).unwrap().unwrap();
+    std::fs::write(&at, "THEIRS").unwrap();
+    drop(made);
+    assert_eq!(std::fs::read_to_string(&at).unwrap(), "THEIRS");
+
+    std::fs::remove_file(&at).unwrap();
+    FreshPlaceholder::create(at.clone()).unwrap().unwrap().keep();
+    assert!(at.exists(), "the op's ledger has it");
+}
+
+/// A volume that counts how often it's asked whether a name exists, and may say yes to all.
+struct Asked {
+    inner: Arc<InMemoryVolume>,
+    times: std::sync::atomic::AtomicUsize,
+    always_taken: bool,
+}
+
+crate::forward_volume_methods!(impl Volume for Asked, inner => every_other_method {
+    fn as_any(&self) -> &dyn std::any::Any {
+        self
+    }
+    fn exists<'a>(
+        &'a self,
+        path: &'a AppPath,
+    ) -> std::pin::Pin<Box<dyn Future<Output = bool> + Send + 'a>> {
+        self.times.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        Box::pin(async move { self.always_taken || self.inner.exists(path).await })
+    }
+});
+
+fn asked(always_taken: bool) -> (Arc<Asked>, Arc<dyn Volume>) {
+    let asked = Arc::new(Asked {
+        inner: Arc::new(InMemoryVolume::new("dst")),
+        times: std::sync::atomic::AtomicUsize::new(0),
+        always_taken,
+    });
+    (Arc::clone(&asked), asked)
+}
+
+/// Each round trip counts on a phone or a slow share, so a name one pick found taken isn't asked
+/// about by the next.
+#[tokio::test]
+async fn a_name_found_taken_is_asked_about_once() {
+    let (volume, dest) = asked(false);
+    for n in 1..=40 {
+        let path = format!("/trip ({n}).jpg");
+        dest.create_file(AppPath::from_normalized(&path).unwrap(), b"old")
+            .await
+            .unwrap();
+    }
+    let claimed = ClaimedNames::default();
+    for n in 41..=50 {
+        let pick = find_unique_volume_name(&dest, app_path!("/trip (1).jpg"), false, &claimed).await;
+        assert_eq!(pick.path.file_name().unwrap(), &*format!("trip ({n}).jpg"));
+    }
+    // `trip (2).jpg` to `trip (40).jpg`, and each pick's own name.
+    assert_eq!(volume.times.load(std::sync::atomic::Ordering::Relaxed), 39 + 10);
+}
+
+/// Every search ends, and one that ends with no name found hands out none.
+#[tokio::test]
+async fn a_search_with_no_name_to_give_ends_without_one() {
+    let (volume, dest) = asked(true);
+    let runtime = Runtime::current();
+    let claimed = ClaimedNames::default();
+    let search = |path, dest| super::find_unique_volume_name(dest, path, false, &claimed, &runtime);
+    assert!(search(app_path!("/a.txt"), &dest).await.is_none());
+    assert_eq!(
+        volume.times.load(std::sync::atomic::Ordering::Relaxed),
+        MOST_NAMES_ASKED
+    );
+
+    // The last number there is goes to the first of two.
+    let (_, dest) = asked(false);
+    let last = app_path!("/a (4294967294).txt");
+    let pick = search(last, &dest).await.expect("one number left");
+    assert_eq!(pick.path, *app_path!("/a (4294967295).txt"));
+    assert!(search(last, &dest).await.is_none());
 }
 
 #[test]

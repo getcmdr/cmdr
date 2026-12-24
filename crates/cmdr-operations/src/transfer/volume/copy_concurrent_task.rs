@@ -29,6 +29,7 @@ use super::super::transfer_probe::{CURRENT_TASK_PROBE, TaskProbeHandle};
 use super::displaced_destination::DisplacedLedger;
 use super::link_carry::LinkCarry;
 use super::merge_ctx::{CreatedPaths, FileWindow, MergeCtx, MergeProbe};
+use super::naming::give_back_pick;
 use super::preflight::{SourceFileFacts, SourceHint};
 use super::refused_item::{RefusalSubject, name_refused_at, no_content_reason, skip_if_refused};
 use super::strategy::{LandingName, Replaces, copy_single_path, staging_for};
@@ -314,6 +315,7 @@ pub(super) async fn run_copy_task(task: CopyTask) -> Result<CopyTaskEnd, Box<Cop
     let result = match result {
         Err(e) if created_files.is_empty() => {
             if !source_is_dir && let Some(reason) = no_content_reason(&e) {
+                give_back_pick(&dest_volume, &dest_path, dest_name_claimed, &state.claimed_names).await;
                 return Ok(CopyTaskEnd::Skipped {
                     source_path,
                     created_dirs,
@@ -328,6 +330,7 @@ pub(super) async fn run_copy_task(task: CopyTask) -> Result<CopyTaskEnd, Box<Cop
             };
             match skip_if_refused(&merge_ctx, &subject, e).await {
                 Ok(()) => {
+                    give_back_pick(&dest_volume, &dest_path, dest_name_claimed, &state.claimed_names).await;
                     return Ok(CopyTaskEnd::Skipped {
                         source_path,
                         created_dirs,

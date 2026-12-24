@@ -48,7 +48,8 @@ use super::merge_leaves::{
     LeafPool, LeafRow, RefusedChild, RefusedFolder, copy_leaf, copy_link_leaf, leave_out_link, refuse_child,
     skip_if_folder_refused,
 };
-use super::naming::{expect_incoming, seen_or_handed_out};
+use super::naming::expect_incoming;
+use super::own_pick::{Met, met_at, resolve_own_pick};
 use super::preflight::SourceFileFacts;
 use super::rename_merge::merges_as_a_directory;
 use super::strategy::Replaces;
@@ -839,8 +840,13 @@ impl<'a> Walk<'a, '_> {
                 continue;
             }
             let descends = entry.is_directory && link_target.is_none();
-            let (child_dest, dest_hit) = seen_or_handed_out(&state.claimed_names, child_dest, dest_hit, descends);
-            let dest_hit = dest_hit.as_ref();
+            let met = pool
+                .drive(met_at(&state.claimed_names, &child_dest, dest_hit, descends))
+                .await;
+            let (child_dest, clashes) = match &met {
+                Met::Theirs(seen) => (child_dest, seen.is_some()),
+                Met::OwnPick(pick) => (pick.path.clone(), true),
+            };
 
             // A folder this walk is already inside makes the tree endless
             // (ERR-BGEKC): every folder it would descend is checked by node, a
@@ -882,12 +888,13 @@ impl<'a> Walk<'a, '_> {
                 // the user never picked, and an Overwrite replaces files there. The
                 // entry in hand answers it, so a real folder costs a server no probe
                 // (a local path is asked, for a mounted share: `as_met_at_a_clash`).
-                let dir_clashes_with_leaf = match dest_hit {
-                    Some(hit) => {
+                let dir_clashes_with_leaf = match &met {
+                    Met::Theirs(Some(hit)) => {
                         let met = crate::hidden_links::as_met_at_a_clash(dest_volume.as_ref(), &child_dest, hit);
                         !merges_as_a_directory(pool.drive(met).await.at_destination(&*child_dest)?.as_ref())
                     }
-                    None => false,
+                    Met::Theirs(None) => false,
+                    Met::OwnPick(_) => true,
                 };
                 if !dir_clashes_with_leaf {
                     return Ok(Advance::Descend(
@@ -895,7 +902,7 @@ impl<'a> Walk<'a, '_> {
                             source: child_source,
                             dest: child_dest,
                             folder: child_row,
-                            found_as_a_folder: dest_hit.is_some(),
+                            found_as_a_folder: clashes,
                             path: path.clone(),
                         },
                         OnEnd {
@@ -921,9 +928,7 @@ impl<'a> Walk<'a, '_> {
             // Nothing has reserved anything for this child either, until a `Rename`
             // resolution below says otherwise.
             let mut reserved_placeholder = false;
-            if let Some(hit) = dest_hit
-                && let Some(ctx) = merge
-            {
+            if clashes && let Some(ctx) = merge {
                 // What a resolution can fail on is the clashing destination entry
                 // (probing it, setting it aside), and the resolver names it: the
                 // source's type and size come from the listing in hand.
@@ -936,7 +941,7 @@ impl<'a> Walk<'a, '_> {
                         descends,
                         dest_volume,
                         &child_dest,
-                        hit,
+                        &met,
                     ))
                     .await?
                 {
@@ -976,7 +981,7 @@ impl<'a> Walk<'a, '_> {
                 // Only a resolver decision sends a folder on from here. With no
                 // merge context nobody freed the name, and descending would merge
                 // into the leaf that holds it (THROUGH it, for a link): refuse.
-                if dest_hit.is_some() && merge.is_none() {
+                if clashes && merge.is_none() {
                     return Err(VolumeError::AlreadyExists(failed_path_text(&child_dest))).at_destination(&*child_dest);
                 }
                 // Type-mismatch Overwrite/Rename that resolved to Proceed: the
@@ -1214,7 +1219,7 @@ async fn resolve_merge_child(
     source_is_directory: bool,
     dest_volume: &Arc<dyn Volume>,
     child_dest: &AppPath,
-    dest_hit: &FileEntry,
+    met: &Met,
 ) -> Result<MergeChildDecision, PathedVolumeError> {
     // Deep children aren't top-level sources, so no preflight hint exists for
     // them; the resolver falls back to trait calls. We DO know both sides' type
@@ -1228,24 +1233,29 @@ async fn resolve_merge_child(
     // fabricating a `0`, which made every destination look smaller.
     let source_is_directory_hint = Some(source_is_directory);
     let source_size_hint = if source_is_directory { None } else { entry.size };
-    let dest_size_hint = if dest_hit.is_directory { None } else { dest_hit.size };
     let _ = ctx.source_hints; // hints are keyed by top-level source path; deep children never match
 
-    let resolved = resolve_volume_conflict(
-        source_volume,
-        child_source,
-        dest_volume,
-        child_dest,
-        ctx.config,
-        ctx.events,
-        ctx.operation_id,
-        ctx.state,
-        ctx.apply_to_all,
-        source_size_hint,
-        dest_size_hint,
-        source_is_directory_hint,
-    )
-    .await;
+    let resolved = match met {
+        Met::OwnPick(pick) => resolve_own_pick(ctx, child_source, source_is_directory, dest_volume, pick).await,
+        Met::Theirs(seen) => {
+            let dest_size_hint = seen.as_ref().filter(|hit| !hit.is_directory).and_then(|hit| hit.size);
+            resolve_volume_conflict(
+                source_volume,
+                child_source,
+                dest_volume,
+                child_dest,
+                ctx.config,
+                ctx.events,
+                ctx.operation_id,
+                ctx.state,
+                ctx.apply_to_all,
+                source_size_hint,
+                dest_size_hint,
+                source_is_directory_hint,
+            )
+            .await
+        }
+    };
 
     // A failure goes out whole, as the resolver pathed it: a cancel stays
     // `VolumeError::Cancelled` for the post-loop, and a give-up keeps what its

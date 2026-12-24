@@ -457,7 +457,7 @@ decisions"; the estimator in § "ETA + throughput"; `WriteSettledGuard` in § "S
   difference is exactly why there's no shared search loop to layer them on as "search, then reserve". `attempts()` (not
   the counter's absolute value) is what a search bounds its own effort by, since a name ending in a high ` (N)` starts
   the sequence there. The volume namer counts the names it asked the destination about instead, so a long series the
-  ledger below already settles costs it nothing.
+  ledger below already settles costs it nothing, and stops at the last number there is (`is_at_the_last`).
 - **Reach for the non-reserving `next_available_name` when a file placeholder would be in the way**: a directory claims
   its name with `create_dir` instead, and an ordinary non-overwrite write would otherwise find `find_unique_name`'s own
   placeholder sitting at the destination and raise a conflict against it.
@@ -470,10 +470,12 @@ decisions"; the estimator in § "ETA + throughput"; `WriteSettledGuard` in § "S
   engine's concurrent driver resolves several top-level sources at once. Two key spaces: the local engine claims native
   paths (`claim`), the volume engine app paths by their text (`claim_on_volume`), ❌ never a volume pick keyed by its
   `std::path` spelling, whose `Hash`/`Eq` read Windows separators (a POSIX server's `a\b (1).txt` and `a/b (1).txt` were
-  one key there, so one claim or placeholder release shadowed the other). It also holds which of those picks left a
-  zero-byte `O_EXCL` placeholder on disk and no write has filled yet, for the volume engine's post-loop to take back
-  (`src/transfer/DETAILS.md`, the volume-side Rename reservation). And, for the volume engine, the numbered names its
-  incoming items have themselves, so no pick takes one (`expect_on_volume`, `src/transfer/volume/DETAILS.md`).
+  one key there, so one claim or placeholder release shadowed the other). No lock is held while a pick asks the
+  destination or creates its placeholder: a name in the making is marked (`Reserving`), and who meets it waits. It also
+  holds which of those picks left a zero-byte `O_EXCL` placeholder on disk and no write has filled yet, for the volume
+  engine's post-loop to take back (`src/transfer/DETAILS.md`, the volume-side Rename reservation). And, for the volume
+  engine, the numbered names its incoming items have themselves, so no pick takes one (`expect_on_volume`,
+  `src/transfer/volume/DETAILS.md`), and the names a pick found taken, so the next one doesn't ask again.
 - **`create.rs` co-locates the instant listing update** (`should_emit_synthetic_diff` / `patch_listings_after_create`,
   both `pub(super)`) that lands a brand-new entry in the pane on local-FS-backed volumes, through the local backend's
   mutation patch (`MutationEvent::Created`, so the composer's index apply and badge invalidation run too).

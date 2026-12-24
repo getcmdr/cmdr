@@ -591,10 +591,13 @@ is the volume sibling of `conflict::find_unique_name`. The candidates it walks c
 `photo (1).jpg` continues to `photo (2).jpg`; this function owns only the reservation. When the destination volume is
 local-FS-backed (`dest_volume.local_path().is_some()`), it reserves the chosen `name (N)` with an `O_CREAT|O_EXCL`
 placeholder at the resolved local path (via `resolve_local_path`, which mirrors `LocalPosixVolume::resolve`) and
-escalates on `AlreadyExists`. The streaming writer (`LocalPosixVolume::write_from_stream` → `std::fs::File::create`)
-truncates the placeholder, so the new bytes land on it cleanly — there's no `COPYFILE_EXCL` in the volume copy path to
-refuse the overwrite. For backends without exclusive-create semantics (MTP / SMB / InMemory, `local_path()` is `None`)
-it falls back to the non-atomic `exists()` probe, with a documented narrow residual window. Pinned by
+escalates on `AlreadyExists`. The create runs on a blocking thread with no lock held (`ClaimedNames::start_reserving`):
+a slow or hung disk holds up that pick, and whoever would land on the same name, ❌ never the operation's other names or
+the async runtime. A pick abandoned meanwhile takes its placeholder away again (`FreshPlaceholder`). The streaming
+writer (`LocalPosixVolume::write_from_stream` → `std::fs::File::create`) truncates the placeholder, so the new bytes
+land on it cleanly — there's no `COPYFILE_EXCL` in the volume copy path to refuse the overwrite. For backends without
+exclusive-create semantics (MTP / SMB / InMemory, `local_path()` is `None`) it falls back to the non-atomic `exists()`
+probe, with a documented narrow residual window. Pinned by
 `volume/naming_tests.rs::{local_fs_rename_reserves_the_chosen_name_on_disk, local_fs_rename_keeps_extension_in_the_right_place, non_local_dest_does_not_reserve_a_placeholder}`.
 **The reservation is the CALLER's to take back.** `find_unique_volume_name` answers a `ClaimedName` that says whether it
 put a file on disk, because on disk that zero-byte placeholder is indistinguishable from an empty file the copy
@@ -1153,7 +1156,7 @@ on the effective resolution (policy plus latch) in both resolvers, the local `..
 `volume/conflict.rs::resolve_volume_conflict`, after self-collision and the dir-vs-dir merge (merging into our own
 folder is fine: its children then clash one by one) and before the Stop arm. What counts as ours is
 `WriteOperationState::placed` (`../placed_entries.rs`), plus, on a volume, a ` (N)` name this operation handed out whose
-bytes haven't landed yet (`ClaimedNames::handed_out_on_volume`).
+bytes haven't landed yet (`ClaimedNames::picked_on_volume`).
 
 **Why.** An Overwrite consents to replacing what was at the destination BEFORE the operation, ❌ never an item the same
 batch just put there. Two items of one batch meet at one name when their names differ only in Unicode form (a byte-exact

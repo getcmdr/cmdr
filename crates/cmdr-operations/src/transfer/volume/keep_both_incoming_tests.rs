@@ -17,6 +17,7 @@
 use super::super::conflict_responder_test_support::{ConflictResponderSink, file_conflict_count};
 use super::rename_merge_test_support::make_state;
 use super::{copy_volumes_with_progress, move_volumes_with_progress};
+use crate::state::WriteOperationState;
 use crate::testing::{TestOperations, app_path_bufs};
 use crate::types::{ConflictResolution, VolumeCopyConfig};
 use cmdr_fs::app_path::{AppPath, PathArithmetic};
@@ -176,7 +177,16 @@ async fn files_under(volume: &dyn Volume, dir: &str) -> BTreeMap<String, String>
 
 /// Runs `batch` and answers what `/inbox` holds afterwards, plus how often the person
 /// was asked. The first question is answered "Keep both", for that one file.
-async fn run((kind, onto): (Kind, Onto), batch: &Batch<'_>) -> (BTreeMap<String, String>, usize) {
+async fn run(run_as: (Kind, Onto), batch: &Batch<'_>) -> (BTreeMap<String, String>, usize) {
+    let (landed, asked, _) = run_and_look_back(run_as, batch).await;
+    (landed, asked)
+}
+
+/// [`run`], with the operation's state as it ended.
+async fn run_and_look_back(
+    (kind, onto): (Kind, Onto),
+    batch: &Batch<'_>,
+) -> (BTreeMap<String, String>, usize, Arc<WriteOperationState>) {
     let engine = TestOperations::new();
     let state = make_state(&engine);
     let inner = Arc::new(InMemoryVolume::new("Source").with_space_info(10_000_000, 10_000_000));
@@ -224,11 +234,11 @@ async fn run((kind, onto): (Kind, Onto), batch: &Batch<'_>) -> (BTreeMap<String,
     if let Some(failure) = failure {
         panic!("{kind:?} onto {onto:?} ended early: {:?}\n{landed:#?}", failure.error);
     }
-    if kind == Kind::MoveAcross && batch.policy == ConflictResolution::Rename {
+    if kind == Kind::MoveAcross && batch.policy == ConflictResolution::Rename && batch.without_content.is_none() {
         let left = files_under(&*inner, "/").await;
         assert!(left.is_empty(), "{onto:?}: a move leaves nothing behind, got {left:?}");
     }
-    (landed, file_conflict_count(&events.inner))
+    (landed, file_conflict_count(&events.inner), state)
 }
 
 /// `batch` ends with exactly `expected` in `/inbox`, however it runs.
@@ -563,4 +573,43 @@ async fn a_number_handed_out_in_a_folder_of_other_capitals_is_not_met() {
         ],
     )
     .await;
+}
+
+/// A picked item with nothing to read gives its number back as a merge's does, whichever driver
+/// had it: a file somebody puts at the name later isn't this operation's.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_picked_file_that_never_landed_gives_its_number_back() {
+    // One picked item takes the copy's serial driver, three its concurrent one.
+    for picked in [&["/a.txt"][..], &["/a.txt", "/y.txt", "/z.txt"][..]] {
+        for run_as in RUNS {
+            let batch = Batch {
+                files: picked,
+                picked,
+                without_content: Some("/a.txt"),
+                there: &["a.txt"],
+                ..KEEP_BOTH
+            };
+            let (landed, _, state) = run_and_look_back(run_as, &batch).await;
+            assert_eq!(landed.get("a (1).txt"), None, "{run_as:?}");
+            assert_eq!(landed.len(), picked.len(), "{run_as:?}: {landed:?}");
+            let pick = state.claimed_names.picked_on_volume(app("/inbox/a (1).txt")).await;
+            assert!(pick.is_none(), "{run_as:?}, {} picked: {pick:?}", picked.len());
+        }
+    }
+}
+
+/// The second folder's file was skipped over a number whose own file then had nothing to read:
+/// both count as skipped, and nothing is at the name. Onto the volume that runs both folders at
+/// once on every OS.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_file_skipped_over_a_number_that_was_given_back_is_counted() {
+    let batch = Batch {
+        without_content: Some("/x/album/a.txt"),
+        policy: ConflictResolution::Stop,
+        ..TWO_FOLDERS
+    };
+    let (landed, asked, state) = run_and_look_back((Kind::Copy, Onto::NoLocalPath), &batch).await;
+    let names: Vec<&str> = landed.keys().map(String::as_str).collect();
+    assert_eq!(names, ["album/a.txt", "album/b.txt", "z.txt"]);
+    assert_eq!((asked, state.skipped_totals().0), (1, 2));
 }

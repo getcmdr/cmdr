@@ -149,7 +149,8 @@ Where a symbol lives and who calls it: `codegraph_search` / `codegraph_explore`.
   #1470) and owns only HOW a pick is held on a volume; `conflict.rs` decides POLICY and asks it for a name. The resolver
   takes and answers app paths (`ResolvedConflict::write_path`), and the op's `ClaimedNames` ledger keys the pick and its
   placeholder by that app path (`claim_on_volume`, `hold_placeholder`, `release_placeholder`). Its tests are
-  `naming_tests.rs`.
+  `naming_tests.rs`. `own_pick.rs` sits above both: a merge child bound for a name the operation itself handed out (§
+  "Volume copy + move", the pick's bullet).
 - **Duplicating in place is pinned once, for both engines**, in `self_collision_tests.rs` (declared from `mod.rs`, so
   `super::` is `volume`): it drives the real `copy_volumes_with_progress` and `move_within_same_volume_with_progress`
   over one `InMemoryVolume` used as BOTH sides, and pins the folding cases at the `resolve_volume_conflict` seam,
@@ -728,10 +729,18 @@ specific to volumes:
   (`naming.rs::expect_picked_items`, from both cross-volume pipelines). They compare folded, as `DestNameIndex` compares
   names, since stepping past one name too many only costs a higher number.
   - Two picked folders can merge into one, and the second may be listed after the first handed out a number. So a walk
-    also meets a handed-out name as an entry of the destination (`naming.rs::seen_or_handed_out`), and the resolver
-    settles it as the batch's own (`../DETAILS.md` § "An item the batch itself placed"). That takes the same name in the
-    same folder, or its other Unicode form: ❌ never a match in capitals alone, which on a case-sensitive destination
-    would send the file to another folder, or skip one that had room. A leaf that doesn't land gives its number back.
+    also meets a handed-out name (`own_pick.rs::met_at`), and `resolve_own_pick` there settles it as the batch's own
+    (`../DETAILS.md` § "An item the batch itself placed"): Rename numbers on, anything else skips. ❗ It never goes
+    through the resolver as an entry of the destination, because there may be none, or somebody else's by now, and an
+    answer about that could replace it. The match is the same name in the same folder, or its other Unicode form: ❌
+    never one in capitals alone, which on a case-sensitive destination would send the file to another folder, or skip
+    one that had room.
+  - **An item that doesn't land while the operation goes on gives its number back** (`naming.rs::give_back_pick`): a
+    leaf, a picked item, and an archive's link, with nothing to read or a refused name. An item skipped over that number
+    meanwhile stays skipped: counted, on the skip list, and with its source kept.
+  - **Every search ends.** The ledger's names are passed over with no question, what one pick found taken isn't asked
+    about by the next, and with `MOST_NAMES_ASKED` taken, or no number left, there's no name: the item fails as the
+    clash it is. ❌ Never an unasked name instead, which a folder would merge into.
   - ❌ Never clear the way at a taken name instead, and never loosen `ExpectedFree`: a refusal there is what protects a
     file somebody else just put at it. A same-volume move needs none of this, since it meets a taken name as a new
     clash.

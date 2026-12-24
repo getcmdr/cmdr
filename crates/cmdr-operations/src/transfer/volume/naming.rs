@@ -18,11 +18,16 @@ use super::super::super::types::TransferLeaves;
 use super::super::super::unique_name::AppNameCandidates;
 use super::super::super::unique_name::ClaimedNames;
 use super::listed_name::{ListedName, TopLevel, top_level};
-use cmdr_fs::entry::FileEntry;
+use super::transfer_error::{AtPath, PathedVolumeError, failed_path_text};
 use cmdr_fs::log_error::LogError;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::numbered_names::{split_extension, split_sequence};
-use cmdr_fs::volume::Volume;
+use cmdr_fs::rt::Runtime;
+use cmdr_fs::volume::{Volume, VolumeError};
+
+/// How many names one pick asks the destination about before it gives up. Extremely unlikely to
+/// be reached, and it ends the search on a destination that calls every name taken.
+const MOST_NAMES_ASKED: usize = 1000;
 
 /// A name this operation has taken, and whether taking it PUT SOMETHING ON DISK.
 ///
@@ -91,30 +96,33 @@ pub(super) fn expect_picked_items<'a>(
     }
 }
 
-/// What stands at `path` for an item about to land there: `seen`, what the destination showed, or
-/// the pick of this operation that holds the name. Two picked folders can merge into one, and the
-/// second is listed after the first handed out a number, which may not be on the destination yet.
-/// A folder meeting a folder's pick is no clash: they merge, as folders do.
-pub(super) fn seen_or_handed_out(
+/// The write to a pick is over and nothing of ours is at the name, while the operation goes on:
+/// the placeholder it left goes back, then the name. For a path no pick had, nothing happens.
+pub(super) async fn give_back_pick(
+    dest_volume: &Arc<dyn Volume>,
+    path: &AppPath,
+    reserved_placeholder: bool,
     claimed: &ClaimedNames,
-    path: AppPathBuf,
-    seen: Option<FileEntry>,
-    lands_as_a_folder: bool,
-) -> (AppPathBuf, Option<FileEntry>) {
-    if seen.is_some() {
-        return (path, seen);
+) {
+    if reserved_placeholder {
+        take_back_reservation(dest_volume, path, claimed).await;
     }
-    let pick = claimed
-        .picked_on_volume(&path)
-        .filter(|pick| !(pick.is_directory && lands_as_a_folder));
-    let Some(pick) = pick else {
-        return (path, None);
-    };
-    let Some(name) = pick.path.file_name().map(AppName::to_owned) else {
-        return (path, None);
-    };
-    let entry = FileEntry::new(name, pick.path.clone(), pick.is_directory, false);
-    (pick.path, Some(entry))
+    claimed.give_back_on_volume(path);
+}
+
+/// A free ` (N)` name beside `clash`, held for this operation. With none to give, the clash stands
+/// and fails the item.
+pub(super) async fn pick_a_name(
+    state: &WriteOperationState,
+    dest_volume: &Arc<dyn Volume>,
+    clash: &AppPath,
+    is_directory: bool,
+) -> Result<ClaimedName, PathedVolumeError> {
+    let runtime = state.scope().host().runtime();
+    find_unique_volume_name(dest_volume, clash, is_directory, &state.claimed_names, &runtime)
+        .await
+        .ok_or_else(|| VolumeError::AlreadyExists(failed_path_text(clash)))
+        .at_destination(clash)
 }
 
 /// Finds a unique filename on a volume by appending " (1)", " (2)", etc.
@@ -161,12 +169,17 @@ pub(super) fn seen_or_handed_out(
 /// `a\b (1).txt` beside it on every host (#1470). The op's ledger keys the pick by
 /// its app path (`ClaimedNames::claim_on_volume`), so `a\b (1).txt` and
 /// `a/b (1).txt` stay two picks on Windows too.
-pub(super) async fn find_unique_volume_name(
+///
+/// `None` when there's no name to give: the folder can't hold one, the numbers ran out, or
+/// [`MOST_NAMES_ASKED`] were taken. ❌ Never a name nobody looked at instead: a folder handed
+/// one merges into whatever has it.
+async fn find_unique_volume_name(
     dest_volume: &Arc<dyn Volume>,
     path: &AppPath,
     is_directory: bool,
     claimed: &ClaimedNames,
-) -> ClaimedName {
+    runtime: &Runtime,
+) -> Option<ClaimedName> {
     let local_root = dest_volume.local_path().filter(|_| !is_directory);
     let mut candidates = if is_directory {
         AppNameCandidates::for_directory(path)
@@ -179,74 +192,121 @@ pub(super) async fn find_unique_volume_name(
 
     loop {
         // A folder that can't hold the name (a drive folder and a `\`) has no
-        // pick: the clash's own path goes back, and the write that follows refuses
-        // to land on the occupied name. The walk and the drivers refuse such a name
-        // before it ever reaches a resolver, so this is the fail-closed answer.
-        // Why it can't clobber: `probed` reserves nothing (`reserved_placeholder` false), so
-        // the landing expects the name free (`ExpectedFree`): a `CreateNew` write, which
-        // refuses the occupied name and leaves its file alone.
-        let Some(candidate) = candidates.current() else {
-            return ClaimedName::probed(path.to_owned());
-        };
+        // pick. The walk and the drivers refuse such a name before it ever reaches a
+        // resolver, so this is the fail-closed answer.
+        let candidate = candidates.current()?;
         // A pick is a NEW name, so it takes the destination's spelling
         // (`Volume::spell_new_name`), whatever the clashing name it counts up
         // from was spelled in.
         let new_path = spelled_for(dest_volume, candidate);
 
-        if claimed.is_spoken_for_on_volume(&new_path) {
-            // Handed out by this same operation, or the name another of its items has.
-            candidates.advance();
-            continue;
-        }
-
-        if let Some(root) = &local_root {
-            // Local-FS dest: reserve the name with an O_CREAT|O_EXCL placeholder
-            // so no concurrent writer can sneak a file in before our write lands.
-            // A pick with no native place has nothing to reserve: it leaks to the write
-            // attempt, as a reservation that failed does.
-            let mut reserved = false;
-            let reserve = || {
-                let Some(local_path) = resolve_local_path(root, &new_path) else {
-                    return true;
-                };
-                match cmdr_fs::disk::open_with(std::fs::OpenOptions::new().write(true).create_new(true), &local_path) {
-                    Ok(_) => {
-                        reserved = true;
-                        true
-                    }
-                    // Anything but a taken name (parent unwritable, ENOSPC, …) leaks back
-                    // to the caller's write attempt, which has its own error path.
-                    Err(e) => e.kind() != std::io::ErrorKind::AlreadyExists,
-                }
-            };
-            if claimed.claim_on_volume(&new_path, is_directory, reserve) {
-                if reserved {
-                    // On the op's ledger until a write lands on it, so a write
-                    // that never does can't leave it behind.
-                    claimed.hold_placeholder(&new_path);
-                }
-                return ClaimedName {
-                    path: new_path,
-                    reserved_on_disk: reserved,
-                };
+        // Passed over with no question: handed out by this same operation, the name another of
+        // its items has, or one a pick before found taken.
+        if !claimed.is_spoken_for_on_volume(&new_path) {
+            if asked == MOST_NAMES_ASKED {
+                return None;
             }
-        } else if !dest_volume.exists(&new_path).await
-            && !holds_a_look_alike(dest_volume, &new_path).await
-            && claimed.claim_on_volume(&new_path, is_directory, || true)
-        {
-            // Non-local backend: best-effort `exists()` probe, right before
-            // returning to keep the residual window as narrow as we can.
-            // A byte-exact backend also holds names in other spellings, which
-            // the probe can't see and which are just as taken.
-            return ClaimedName::probed(new_path);
+            asked += 1;
+            let pick = match &local_root {
+                Some(root) => reserve(root, &new_path, claimed, runtime).await,
+                None => probe(dest_volume, &new_path, is_directory, claimed).await,
+            };
+            if pick.is_some() {
+                return pick;
+            }
+        }
+        if candidates.is_at_the_last() {
+            return None;
         }
         candidates.advance();
+    }
+}
 
-        // Safety limit to prevent an infinite loop.
-        asked += 1;
-        if asked > 1000 {
-            // Extremely unlikely to happen.
-            return ClaimedName::probed(candidates.current().unwrap_or_else(|| path.to_owned()));
+/// Takes `path`, if it's free, on a destination that can't reserve it: a best-effort `exists()`
+/// probe right before the claim, so the window that's left is as narrow as we can keep it.
+async fn probe(
+    dest_volume: &Arc<dyn Volume>,
+    path: &AppPath,
+    is_directory: bool,
+    claimed: &ClaimedNames,
+) -> Option<ClaimedName> {
+    // A byte-exact backend also holds names in other spellings, which the probe can't see and
+    // which are just as taken.
+    if dest_volume.exists(path).await || holds_a_look_alike(dest_volume, path).await {
+        claimed.note_taken_on_volume(path);
+        return None;
+    }
+    claimed
+        .claim_on_volume(path, is_directory)
+        .then(|| ClaimedName::probed(path.to_owned()))
+}
+
+/// Takes `path`, if it's free, by creating its placeholder under the local `root`
+/// (`O_CREAT|O_EXCL`), so no concurrent writer can sneak a file in before our write lands. On a
+/// blocking thread and with no lock held: a disk that takes its time holds up this pick, and
+/// whoever would land on the same name, ❌ never the others or the runtime.
+async fn reserve(root: &AppPath, path: &AppPath, claimed: &ClaimedNames, runtime: &Runtime) -> Option<ClaimedName> {
+    let name = claimed.start_reserving(path)?;
+    // A pick with no native place has nothing to reserve: it leaks to the write attempt, as a
+    // reservation that failed does.
+    let made = match resolve_local_path(root, path) {
+        Some(local_path) => {
+            runtime
+                .spawn_blocking(move || FreshPlaceholder::create(local_path))
+                .await
+        }
+        None => Ok(Ok(None)),
+    };
+    match made {
+        Ok(Ok(placeholder)) => {
+            let reserved_on_disk = placeholder.is_some();
+            if let Some(placeholder) = placeholder {
+                // On the op's ledger until a write lands on it, so a write
+                // that never does can't leave it behind.
+                claimed.hold_placeholder(path);
+                placeholder.keep();
+            }
+            name.hand_out(path, false);
+            Some(ClaimedName {
+                path: path.to_owned(),
+                reserved_on_disk,
+            })
+        }
+        Ok(Err(e)) if e.kind() == std::io::ErrorKind::AlreadyExists => {
+            name.found_taken();
+            None
+        }
+        // Anything else (parent unwritable, ENOSPC, …) leaks back to the caller's write attempt,
+        // which has its own error path.
+        Ok(Err(_)) | Err(_) => {
+            name.hand_out(path, false);
+            Some(ClaimedName::probed(path.to_owned()))
+        }
+    }
+}
+
+/// A placeholder nobody holds yet. Dropped before anybody does, because the pick was abandoned
+/// while the disk was still creating it, it goes again.
+struct FreshPlaceholder(Option<PathBuf>);
+
+impl FreshPlaceholder {
+    fn create(at: PathBuf) -> std::io::Result<Option<Self>> {
+        cmdr_fs::disk::open_with(std::fs::OpenOptions::new().write(true).create_new(true), &at)?;
+        Ok(Some(Self(Some(at))))
+    }
+
+    /// The op's ledger has it now.
+    fn keep(mut self) {
+        self.0 = None;
+    }
+}
+
+impl Drop for FreshPlaceholder {
+    fn drop(&mut self) {
+        let Some(at) = self.0.take() else { return };
+        // ❗ Only while it's still empty, as in [`take_back_reservation`].
+        if cmdr_fs::disk::symlink_metadata(&at).is_ok_and(|meta| meta.is_file() && meta.len() == 0) {
+            let _ = cmdr_fs::disk::remove_file(&at);
         }
     }
 }

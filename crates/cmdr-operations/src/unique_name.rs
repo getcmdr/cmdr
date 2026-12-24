@@ -29,6 +29,8 @@ use cmdr_fs::numbered_names::{
     numbered_name, numbered_native_name, split_extension, split_native_sequence, split_sequence,
 };
 
+use tokio::sync::Notify;
+
 use super::host::EngineHost;
 use super::validation::path_exists_or_is_symlink;
 
@@ -63,6 +65,8 @@ use super::validation::path_exists_or_is_symlink;
 pub(crate) struct ClaimedNames {
     native: Mutex<HashSet<PathBuf>>,
     on_volume: Mutex<VolumeNames>,
+    /// Woken whenever a [`Reserving`] settles.
+    reserving_ended: Notify,
     /// The volume picks whose claim PUT SOMETHING ON DISK: the volume namer's
     /// zero-byte `O_EXCL` placeholders, held until a write lands on them. What's
     /// still here when the operation ends is a reservation nothing filled, which
@@ -81,6 +85,52 @@ pub(crate) struct ClaimedNames {
 struct VolumeNames {
     picked: HashMap<String, VolumePick>,
     incoming: HashSet<String>,
+    /// Being created on disk right now ([`Reserving`]).
+    reserving: HashSet<String>,
+    /// Found at the destination, so no later pick asks about them again. Somebody else's:
+    /// ❌ never read as handed out.
+    taken: HashSet<String>,
+}
+
+impl VolumeNames {
+    /// Whether no pick may have the name any more.
+    fn is_spoken_for(&self, key: &str) -> bool {
+        self.incoming.contains(key)
+            || self.picked.contains_key(key)
+            || self.reserving.contains(key)
+            || self.taken.contains(key)
+    }
+}
+
+/// A name on a volume while its placeholder is being created, which a slow disk can draw out:
+/// no other pick takes it, and whoever would meet it waits for the answer
+/// ([`ClaimedNames::picked_on_volume`]). ❗ No lock is held meanwhile, so every other name goes on.
+/// Dropped with no answer (the pick was abandoned), the name is free again.
+#[derive(Debug)]
+pub(crate) struct Reserving<'a> {
+    names: &'a ClaimedNames,
+    key: String,
+}
+
+impl Reserving<'_> {
+    /// The name is this operation's, handed out as `path`.
+    pub(crate) fn hand_out(self, path: &AppPath, is_directory: bool) {
+        let path = path.to_owned();
+        let mut names = self.names.on_volume.lock_ignore_poison();
+        names.picked.insert(self.key.clone(), VolumePick { path, is_directory });
+    }
+
+    /// Somebody else has the name.
+    pub(crate) fn found_taken(self) {
+        self.names.on_volume.lock_ignore_poison().taken.insert(self.key.clone());
+    }
+}
+
+impl Drop for Reserving<'_> {
+    fn drop(&mut self) {
+        self.names.on_volume.lock_ignore_poison().reserving.remove(&self.key);
+        self.names.reserving_ended.notify_waiters();
+    }
 }
 
 /// A name on a volume this operation handed out.
@@ -94,7 +144,7 @@ pub(crate) struct VolumePick {
 /// The key for `path` on a volume: NFC and lowercase, as `DestNameIndex` compares names. Coarse on
 /// purpose, because all a match costs a pick is a higher number. ❌ Never enough to call two paths
 /// one entry, which on a case-sensitive destination they may not be ([`ClaimedNames::picked_on_volume`]).
-fn volume_key(path: &AppPath) -> String {
+pub(crate) fn volume_key(path: &AppPath) -> String {
     fold_name(&path.wire()).into_owned()
 }
 
@@ -106,27 +156,34 @@ impl ClaimedNames {
         self.native.lock_ignore_poison().insert(path.to_path_buf())
     }
 
-    /// [`Self::claim`] for a name on a volume, refusing an incoming item's own name too.
-    /// `is_ours` has the last word, for a caller that creates something at `path` to hold
-    /// it. It runs under the lock (one local create), so a name it finds somebody else's
-    /// never reads as handed out, not even for a moment.
-    pub(crate) fn claim_on_volume(&self, path: &AppPath, is_directory: bool, is_ours: impl FnOnce() -> bool) -> bool {
-        let key = volume_key(path);
-        let mut names = self.on_volume.lock_ignore_poison();
-        if names.incoming.contains(&key) || names.picked.contains_key(&key) || !is_ours() {
-            return false;
-        }
-        let path = path.to_owned();
-        names.picked.insert(key, VolumePick { path, is_directory });
-        true
+    /// [`Self::claim`] for a name on a volume the caller just found free, refusing an incoming
+    /// item's own name too.
+    pub(crate) fn claim_on_volume(&self, path: &AppPath, is_directory: bool) -> bool {
+        self.start_reserving(path)
+            .map(|name| name.hand_out(path, is_directory))
+            .is_some()
     }
 
-    /// Whether [`Self::claim_on_volume`] would refuse `path`, for asking before the
-    /// destination is.
-    pub(crate) fn is_spoken_for_on_volume(&self, path: &AppPath) -> bool {
+    /// Keeps `path` for a pick that still has to create something there to hold it; `None` when
+    /// it's spoken for.
+    pub(crate) fn start_reserving(&self, path: &AppPath) -> Option<Reserving<'_>> {
         let key = volume_key(path);
-        let names = self.on_volume.lock_ignore_poison();
-        names.incoming.contains(&key) || names.picked.contains_key(&key)
+        let mut names = self.on_volume.lock_ignore_poison();
+        if names.is_spoken_for(&key) {
+            return None;
+        }
+        names.reserving.insert(key.clone());
+        Some(Reserving { names: self, key })
+    }
+
+    /// Whether no pick may have `path`, for asking before the destination is.
+    pub(crate) fn is_spoken_for_on_volume(&self, path: &AppPath) -> bool {
+        self.on_volume.lock_ignore_poison().is_spoken_for(&volume_key(path))
+    }
+
+    /// Records that the destination holds `path`, so no later pick asks about it again.
+    pub(crate) fn note_taken_on_volume(&self, path: &AppPath) {
+        self.on_volume.lock_ignore_poison().taken.insert(volume_key(path));
     }
 
     /// The item that was handed `path` didn't land and the operation goes on, so nothing
@@ -150,21 +207,35 @@ impl ClaimedNames {
     /// The pick an item landing at `path` would meet: the same name in the same folder, or
     /// that name in another Unicode form. ❌ Not one that differs in capitals, there or in a
     /// folder above: whether those are one entry is the destination's call, and its answer
-    /// is the landing's.
-    pub(crate) fn picked_on_volume(&self, path: &AppPath) -> Option<VolumePick> {
-        let names = self.on_volume.lock_ignore_poison();
-        if names.picked.is_empty() {
-            return None;
-        }
-        let pick = names.picked.get(&volume_key(path))?;
+    /// is the landing's. Waits for a placeholder being created at the name.
+    pub(crate) async fn picked_on_volume(&self, path: &AppPath) -> Option<VolumePick> {
+        let pick = self.pick_folding_onto(path).await?;
         let (asked, picked) = (path.file_name()?.wire(), pick.path.file_name()?.wire());
         let one_name = asked == picked || differ_only_in_form(&asked, &picked);
-        (one_name && pick.path.parent() == path.parent()).then(|| pick.clone())
+        (one_name && pick.path.parent() == path.parent()).then_some(pick)
     }
 
-    /// Whether exactly `path` was handed out: what's there is this operation's own, landed or not.
-    pub(crate) fn handed_out_on_volume(&self, path: &AppPath) -> bool {
-        self.picked_on_volume(path).is_some_and(|pick| *pick.path == *path)
+    /// The pick whose name and `path` are one on a destination that ignores capitals and Unicode
+    /// form. ❗ On any other they may be two entries, so a caller proves it there. Waits as
+    /// [`Self::picked_on_volume`] does.
+    pub(crate) async fn pick_folding_onto(&self, path: &AppPath) -> Option<VolumePick> {
+        loop {
+            let mut ended = std::pin::pin!(self.reserving_ended.notified());
+            // Listening before the look, so an end in between isn't missed.
+            ended.as_mut().enable();
+            {
+                let names = self.on_volume.lock_ignore_poison();
+                // Most operations never pick a name, so most names cost no key.
+                if names.picked.is_empty() && names.reserving.is_empty() {
+                    return None;
+                }
+                let key = volume_key(path);
+                if !names.reserving.contains(&key) {
+                    return names.picked.get(&key).cloned();
+                }
+            }
+            ended.await;
+        }
     }
 
     /// Records that claiming `path` left a zero-byte placeholder on disk.
@@ -304,6 +375,11 @@ impl<'a> AppNameCandidates<'a> {
     /// Moves past a candidate the caller found taken.
     pub(super) fn advance(&mut self) {
         self.counter = self.counter.saturating_add(1);
+    }
+
+    /// Whether [`Self::current`] is the last there is: past it, [`Self::advance`] stays put.
+    pub(super) fn is_at_the_last(&self) -> bool {
+        self.counter == u32::MAX
     }
 
     /// How many candidates this search has already rejected.

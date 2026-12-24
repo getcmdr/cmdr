@@ -37,7 +37,7 @@ use super::landing::{DestFolder, NewName, destination_refuses, landing_at};
 use super::link_carry::{LinkCarry, ListedLink, not_held};
 use super::listed_name::{TopLevel, top_level};
 use super::merge_ctx::{CreatedPaths, FileWindow, MergeCtx, WaitingLink};
-use super::naming::take_back_reservation;
+use super::naming::give_back_pick;
 use super::preflight::SourceHint;
 use super::refused_item::{RefusalSubject, name_refused_at, no_content_reason, skip_if_refused};
 use super::strategy::{LandingName, Replaces, staging_for};
@@ -311,9 +311,13 @@ impl LinkPass<'_> {
             if let Some(folder) = write_path.parent()
                 && !self.is_a_real_folder(folder).await?
             {
-                if reserved_placeholder {
-                    take_back_reservation(self.dest_volume, &write_path, &self.state.claimed_names).await;
-                }
+                give_back_pick(
+                    self.dest_volume,
+                    &write_path,
+                    reserved_placeholder,
+                    &self.state.claimed_names,
+                )
+                .await;
                 return Ok(self.name_taken(link, DestinationEntry::Link));
             }
             (write_dest, replaces, reserved) = (write_path, with, reserved_placeholder);
@@ -332,8 +336,8 @@ impl LinkPass<'_> {
             staging_for(&replaces, landing),
         )
         .await;
-        if landed.is_err() && reserved {
-            take_back_reservation(self.dest_volume, &write_dest, &self.state.claimed_names).await;
+        if landed.is_err() {
+            give_back_pick(self.dest_volume, &write_dest, reserved, &self.state.claimed_names).await;
         }
         match landed {
             Ok(()) => {

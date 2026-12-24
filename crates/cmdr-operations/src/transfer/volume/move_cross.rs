@@ -42,6 +42,7 @@ use super::displaced_destination::DisplacedLedger;
 use super::held_sweeps::HeldSweeps;
 use super::link_carry::LinkCarry;
 use super::move_hints::move_sources_in_order;
+use super::naming::{expect_picked_items, give_back_pick};
 use super::preflight::SourceFileFacts;
 use super::preflight::{SourceHint, entry_kind_through_outages, scan_volume_sources};
 use super::refused_item::{RefusalSubject, name_refused_at, no_content_reason, skip_if_refused};
@@ -221,7 +222,7 @@ pub async fn move_volumes_with_progress(
     // So does a folder that stays because a folder has its name.
     pre_skip_paths.extend(staying);
     let landing = source_paths.iter().filter(|source| !pre_skip_paths.contains(*source));
-    super::naming::expect_picked_items(state, &dest_volume, dest_path, landing, &config.leaves);
+    expect_picked_items(state, &dest_volume, dest_path, landing, &config.leaves);
     let bulk_skipped = SourceHint::leaves_of_all(&pre_skip_paths, &source_hints);
 
     // Operation-wide leaf-file counter for the File progress bar, and what the
@@ -461,7 +462,8 @@ pub async fn move_volumes_with_progress(
                 // destination name (a `Rename`, an Overwrite that cleared it),
                 // which is what the landing needs to tell its own placeholder
                 // from a file nobody answered for.
-                let landing = if ctx.dest_name_claimed {
+                let dest_name_claimed = ctx.dest_name_claimed;
+                let landing = if dest_name_claimed {
                     super::strategy::LandingName::ClaimedByTheCaller
                 } else {
                     super::strategy::LandingName::ExpectedFree
@@ -622,6 +624,8 @@ pub async fn move_volumes_with_progress(
                         // A file with no bytes and no way to land as itself: one
                         // counted skip, before the sweep, so its only copy stays.
                         Err(e) if !source_is_dir && no_content_reason(&e).is_some() => {
+                            give_back_pick(&dest_volume, &dest_item_path, dest_name_claimed, &state.claimed_names)
+                                .await;
                             return Ok(TransferOutcome::Skipped {
                                 leaves: SourceHint::leaves_of(hint),
                                 reason: no_content_reason(&e),
@@ -640,6 +644,8 @@ pub async fn move_volumes_with_progress(
                             };
                             match skip_if_refused(&merge_ctx, &subject, e).await {
                                 Ok(()) => {
+                                    let claimed = &state.claimed_names;
+                                    give_back_pick(&dest_volume, &dest_item_path, dest_name_claimed, claimed).await;
                                     return Ok(TransferOutcome::Skipped {
                                         leaves: SourceHint::leaves_of(hint),
                                         reason: Some(SkipReason::NameRefused),

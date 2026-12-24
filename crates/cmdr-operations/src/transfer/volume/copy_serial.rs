@@ -34,6 +34,7 @@ use super::super::transfer_driver::{
 use super::super::transfer_probe::{DriverPhase, OperationProbe, TaskRole, TaskRow};
 use super::copy::CopyCells;
 use super::links_last::{HeldSource, LinkPass, set_selected_links_aside};
+use super::naming::give_back_pick;
 use super::preflight::SourceFileFacts;
 use super::preflight::SourceHint;
 use super::refused_item::{RefusalSubject, name_refused_at, no_content_reason, skip_if_refused};
@@ -294,7 +295,8 @@ pub(super) async fn drive_transfer_serial(ctx: SerialCopy<'_>) -> SerialOutcome 
                 // Whether this destination name holds the placeholder the
                 // driver's `Rename` pick reserved, which is all the landing may
                 // clear there.
-                let landing = if ctx.dest_name_claimed {
+                let dest_name_claimed = ctx.dest_name_claimed;
+                let landing = if dest_name_claimed {
                     super::strategy::LandingName::ClaimedByTheCaller
                 } else {
                     super::strategy::LandingName::ExpectedFree
@@ -569,6 +571,8 @@ pub(super) async fn drive_transfer_serial(ctx: SerialCopy<'_>) -> SerialOutcome 
                                 && created.files.lock_ignore_poison().is_empty()
                                 && let Some(reason) = no_content_reason(&e)
                             {
+                                give_back_pick(&dest_volume, &dest_item_path, dest_name_claimed, &state.claimed_names)
+                                    .await;
                                 return Ok(TransferOutcome::Skipped {
                                     leaves: SourceHint::leaves_of(hint),
                                     reason: Some(reason),
@@ -583,6 +587,8 @@ pub(super) async fn drive_transfer_serial(ctx: SerialCopy<'_>) -> SerialOutcome 
                                 };
                                 match skip_if_refused(&merge_ctx, &subject, e).await {
                                     Ok(()) => {
+                                        let claimed = &state.claimed_names;
+                                        give_back_pick(&dest_volume, &dest_item_path, dest_name_claimed, claimed).await;
                                         let dirs = std::mem::take(&mut *created.dirs.lock_ignore_poison());
                                         created_dirs.lock_ignore_poison().extend(dirs);
                                         return Ok(TransferOutcome::Skipped {
