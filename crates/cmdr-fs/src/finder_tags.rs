@@ -67,7 +67,11 @@ pub fn try_read_tags(path: &Path) -> std::io::Result<Vec<TagRef>> {
 }
 
 /// Whether files carry Finder tags on this OS at all.
-pub const HOST_HAS_FINDER_TAGS: bool = cfg!(target_os = "macos");
+#[cfg(not(target_family = "wasm"))]
+pub const HOST_HAS_FINDER_TAGS: bool = platform::HAS_FINDER_TAGS;
+/// Whether files carry Finder tags on this OS at all.
+#[cfg(target_family = "wasm")]
+pub const HOST_HAS_FINDER_TAGS: bool = false;
 
 /// [`decode`], but every element must decode: what a read-modify-write needs, since
 /// writing back a value it only half understood would drop the rest (#541).

@@ -376,7 +376,7 @@ async fn the_task_wakes_when_rows_are_owed_and_ends_with_the_volume() {
     let folder = tempfile::tempdir().expect("temp dir");
     let mount = folder.path().canonicalize().expect("canonical");
     std::fs::write(mount.join("tagged"), "x").expect("write");
-    cmdr_fs::testing::set_finder_tags(&mount.join("tagged"), &[tag("Red")]);
+    cmdr_fs::testing::metadata_fixture::set_finder_tags(&mount.join("tagged"), &[tag("Red")]);
 
     let mut drive = Drive::with_files(&[]);
     let volume_id = test_volume_id("tag-pass-task-test");

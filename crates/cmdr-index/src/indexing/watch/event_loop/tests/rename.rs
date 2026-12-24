@@ -830,7 +830,7 @@ fn a_file_renamed_and_tagged_at_once_keeps_its_row_and_gets_its_tags() {
         name: "Red".to_string(),
         color: 6,
     }];
-    cmdr_fs::testing::set_finder_tags(&renamed, &red);
+    cmdr_fs::testing::metadata_fixture::set_finder_tags(&renamed, &red);
     let inode = std::os::unix::fs::MetadataExt::ino(&std::fs::symlink_metadata(&renamed).expect("stat"));
 
     let (writer, db_path, _db_dir) = rename_test_setup();

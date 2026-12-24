@@ -7,6 +7,8 @@ use std::path::Path;
 
 use crate::finder_tags::{FINDER_TAGS_XATTR, TagRef, decode};
 
+pub(crate) const HAS_FINDER_TAGS: bool = true;
+
 /// Room for the attribute names of nearly every file. One with more is asked for its tags
 /// outright.
 const NAMES_LEN: usize = 1024;
