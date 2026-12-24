@@ -29,6 +29,8 @@ pub mod s3_known_places;
 pub mod s3_volume_wiring;
 pub mod saved_server_fields;
 pub mod server_guid;
+// The one way a place's session is dropped, whatever its protocol.
+pub(crate) mod server_places;
 // The Servers list's rows, merged from memory, the stores, and the mount table: never a dial.
 pub(crate) mod servers_listing;
 // Keeps the Servers list current: one re-list per quiet burst of input changes, never a poll.

@@ -557,7 +557,7 @@ pinned to each other by a test rather than by discipline: the tool's tag for a v
 serde name.
 
 **A remote place detaches by dropping its session, and stays saved.** SFTP and WebDAV go through
-`commands::servers::disconnect_place_inner`, the ONE way a place's session is dropped: calling either wiring's
+`network::server_places::disconnect_place_inner`, the ONE way a place's session is dropped: calling either wiring's
 `disconnect` directly skips the `VolumeUnmounted` event that sends a pane standing on the place home. Dropping the
 session IS the clean shutdown and can't refuse (there is no `Sftp::close()`; it hangs forever over a `russh` channel),
 so the one unhappy answer is `RemoteNotConnected`: nothing was registered under that id, and the id names a place the
