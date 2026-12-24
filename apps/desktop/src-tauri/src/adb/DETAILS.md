@@ -16,7 +16,7 @@ whose module doc is canonical for the trait.
   over), `provider_for_volume_id` (what `volume/eject/` asks before answering `EjectAction::DeviceDisconnect`),
   `device_volume_for_path` (what path resolution asks), and `notify_devices_changed`, the one push channel (it emits
   `volumes-changed`).
-- **`commands/volumes.rs::resolve_path_to_volume`** answers an `adb://` path with the cached row
+- **`location/path_volume.rs::resolve_path_to_volume`** answers an `adb://` path with the cached row
   (`device_volume_for_path`) and ❗ never dials: resolution runs for a restored tab, Go to path, a drag, and every lap
   of a frontend retry, so a dial there turns a loop on a failing listing into hundreds of failed dials a second. The
   one dialer is the pane standing on the phone (`src/lib/file-explorer/pane/connect/device-connect.svelte.ts` →

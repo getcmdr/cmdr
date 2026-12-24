@@ -12,7 +12,7 @@
 use serde_json::{Value, json};
 
 use super::{ToolError, ToolResult, expand_user_path};
-use crate::commands::favorites::AddFavoriteError;
+use crate::favorite_gate::AddFavoriteError;
 
 pub async fn execute_favorites(params: &Value) -> ToolResult {
     let action = params

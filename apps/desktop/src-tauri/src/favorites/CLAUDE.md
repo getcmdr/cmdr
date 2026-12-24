@@ -15,7 +15,7 @@ each favorite row tells the frontend about where it points. Full depth in `DETAI
   is "User folder", ❌ never "Home").
 - `target.rs`: what a favorite row publishes (`FavoriteTarget`, `FavoriteReach`) and discovery's
   side of it (`on_disk`). `reach.rs`: the listing's reach pass, rebase, and legacy claims.
-- IPC lives in `commands/favorites.rs`: the pass-throughs plus THE add gate. No `list_favorites`;
+- IPC lives in `commands/favorites.rs`, thin pass-throughs; THE add gate is `../favorite_gate.rs`. No `list_favorites`;
   listing rides `list_volumes` / `volumes-changed`.
 
 ## Must-knows
@@ -26,7 +26,7 @@ each favorite row tells the frontend about where it points. Full depth in `DETAI
   absent-vs-empty distinction is the whole contract.
 - **No schema bump for additive fields**: a mismatch QUARANTINES, so a downgrader would lose the
   whole list. `volume` is serde-defaulted, like `shortcut`.
-- **Every add goes through `commands::favorites::add_favorite`, ❌ never `store::add`.** Only the
+- **Every add goes through `favorite_gate::add_favorite`, ❌ never `store::add`.** Only the
   gate names the volume a favorite lives on (registered, containing the path, an exhaustively
   admitted backend) and saves an unsaved SMB share, unpinned. A folder on a connected share answers
   from the cached mount table + registry, ❌ never a `statfs` that waits on a slow server.

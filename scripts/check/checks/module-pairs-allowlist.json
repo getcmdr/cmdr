@@ -7,7 +7,6 @@
     "agent <-> operations_host",
     "agent <-> tools",
     "clipboard <-> operations_host",
-    "commands <-> menu",
     "commands <-> tools",
     "crash_reporter <-> error_reporter",
     "error_reporter <-> state_recovery",

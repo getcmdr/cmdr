@@ -6134,7 +6134,7 @@ export const commands = {
    *  defaults to the path's filename. A re-add of the same folder on the same volume moves the
    *  existing favorite rather than adding a second.
    *
-   *  Refuses a path a favorite can't point at ([`favorite_volume_for`]). The frontend greys its add
+   *  Refuses a path a favorite can't point at (`favorite_gate.rs`). The frontend greys its add
    *  affordance out on the pane's kind, but that's an affordance and this is the enforcement: the MCP
    *  `favorites` tool and the native folder-row menus never touch that frontend predicate.
    *

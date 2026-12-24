@@ -403,8 +403,9 @@ All under `apps/desktop/src-tauri/src/`.
   `get_os_locales`. See its `CLAUDE.md`
 - `favorites/`: User-editable favorites. Ordered `favorites.json` store (`{ id, path, name }`) backing the favorites
   menu. Seed-once-on-absence, dedup-by-path, pure testable core. Read by `get_favorites()` in each `volumes/` arm;
-  mutated via `commands/favorites.rs`, which re-emits `volumes-changed` and owns the add gate (`favorites/DETAILS.md` §
-  The add gate)
+  mutated via `commands/favorites.rs`, which re-emits `volumes-changed`
+- `favorite_gate.rs`: whether a path is somewhere a favorite can point, and on which volume. The command, the agent
+  tool, and the context menus all add through it (`favorites/DETAILS.md` § The add gate)
 - `volumes/`: location/volume discovery and the mount/unmount watcher, one model behind a platform seam. The macOS arm
   adds `unmount_approver/`, the DiskArbitration approval session that holds every DA-mediated unmount while the drive's
   index lets go; the Linux arm reads `/proc/mounts` and GVFS. Distinct from `file_system/volume/`. `get_favorites()`
@@ -413,10 +414,10 @@ All under `apps/desktop/src-tauri/src/`.
   every device provider's storages (`device_volumes.rs`), and enriches from the registry; `commands/volumes.rs` and
   `volume_broadcast.rs` both publish what it returns. See `apps/desktop/src-tauri/src/volumes/CLAUDE.md`
 - `location/`: the app side of the tools' location resolver: the in-memory volume facts and earlier-roots record it
-  reads (`facts.rs`), each volume's saved last root, and the app-path ↔ importance-store-path seam (`store_path.rs`).
-  The `Location` pair, the pure resolver (a `path` + optional `volumeId` placed on one volume, or a typed miss with
-  `nearby` candidates), the one volume-root function, and the same-share proof live in `cmdr-agent-tools`' `place/`,
-  re-exported here. Contract: `tools/DETAILS.md` § The location contract
+  reads (`facts.rs`), each volume's saved last root, the volume a sent path is on (`path_volume.rs`), and the app-path ↔
+  importance-store-path seam (`store_path.rs`). The `Location` pair, the pure resolver (a `path` + optional `volumeId`
+  placed on one volume, or a typed miss with `nearby` candidates), the one volume-root function, and the same-share
+  proof live in `cmdr-agent-tools`' `place/`, re-exported here. Contract: `tools/DETAILS.md` § The location contract
 - `space_poller/`: Live disk-space polling (per-volume-type intervals, emitting only what the readout would draw
   differently, paused while the main window is hidden) plus the low-disk-space hysteresis warning
 - `main_window_visibility.rs`: whether the main window can be seen, as its webview reports it; the idle redraw work

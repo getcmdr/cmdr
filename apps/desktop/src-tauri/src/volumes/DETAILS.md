@@ -289,7 +289,7 @@ isn't a use (`docs/guides/platform-seams.md` § The shape), and
 - **CloudDrive**: iCloud at `~/Library/Mobile Documents/…`, providers at `~/Library/CloudStorage/`, and a mount a cloud
   provider's own filesystem serves (`is_cloud_mount`).
 - **Network**: SFTP and WebDAV places, from the servers arm below. (The synthetic `Servers` row carries it too, but
-  that row is minted in `commands/volumes.rs`, not by this module.)
+  that row is minted in `location/path_volume.rs`, not by this module.)
 - **MobileDevice**: MTP and ADB storages, appended by `device_volumes.rs`.
 
 Provider identity lives in `cmdr_fs::cloud_provider`, not here: `CloudProvider::from_cloud_storage_dir` maps
