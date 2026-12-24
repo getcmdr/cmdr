@@ -482,6 +482,14 @@ so the index takes over the moment it has listed a folder.
   leaves: nothing is written down, so nobody is left to read for.
 - **A stopped read isn't lost.** What it listed answers, and the next search reads only the folders it didn't get to
   (`Piece::inside`). A search that comes right behind the stop waits for it, one second at most.
+- **A folder a read got no listing for is asked for again** by the next search, whether the read was stopped, the share
+  refused that one folder, or it gave up near the end (`State::is_whole`). ❌ Never go by `GroundOutcome::finished`: a
+  read finishes having failed to open folders, and only its own run is told which. A folder with a reason on file (a
+  refusal, a timeout) isn't asked again while the read is kept, and every answer from it says so.
+- **Typing says when memory has only part of a folder**: it stays in `uncovered_scopes` or `unresolved_scopes` until all
+  of it is here (`Plan::holds`), so the note offers Enter beside the rows there are.
+- **A stopped read can leave tens of thousands of folders** to the next one, each a root of it. So nothing goes through
+  all of them per folder or per entry (`ground/folders.rs`, `GroundRows::root_row`).
 - **A search of the parent of a folder that was read** shows that folder's rows at once and passes over them when its own
   read comes by (`Plan::passed_over`).
 - **How big**: `MAX_KEPT_ROWS` over all volumes, about what one arena of a big boot disk takes (~60 bytes a row). The

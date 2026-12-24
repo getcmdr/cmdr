@@ -9,6 +9,7 @@
 //! - `rows.rs`: one read's entries as an arena, which folders it has listed, and what each holds.
 //! - `plan.rs`: which of a search's uncovered folders are here, which a read is on, and which nobody has.
 //! - `answer.rs`: the index and the ground as one answer.
+//! - `folders.rs`: which folders are inside which.
 //!
 //! ## What it promises
 //!
@@ -38,10 +39,14 @@ use super::index::SearchIndex;
 use super::live::UnreadableGround;
 
 mod answer;
+mod folders;
 mod plan;
 mod rows;
 
 pub(super) use answer::answer;
+pub(super) use folders::Folders;
+#[cfg(test)]
+use folders::{is_under, outermost};
 pub(super) use plan::{Plan, add_unread, from_memory, with_reads};
 
 pub(super) use rows::has_row;
@@ -71,7 +76,7 @@ pub(super) struct Ground {
     /// Where the arena's paths hang off ([`super::volumes::mount_root_of`]).
     mount_root: Option<String>,
     /// The folders it was asked to read.
-    roots: Vec<String>,
+    roots: Folders,
     /// Stops the read. ❌ Not a run's own token: several runs can be on one read.
     cancel: CancellationToken,
     state: Mutex<State>,
@@ -91,6 +96,9 @@ struct State {
     followers: Vec<Follower>,
     next_follower: u64,
     outcome: Option<GroundOutcome>,
+    /// It's over, and every folder it found was listed or has its reason in `unread`. ❌ Not the same as
+    /// an outcome that says it finished: a folder it gave up on has neither.
+    is_whole: bool,
 }
 
 #[derive(Clone)]
@@ -115,8 +123,9 @@ impl Drop for Following {
 /// What a search finds when it looks at a read.
 struct Look {
     arena: Arc<SearchIndex>,
-    /// How it ended, or `None` while it runs.
-    outcome: Option<GroundOutcome>,
+    is_over: bool,
+    /// See [`State::is_whole`].
+    is_whole: bool,
 }
 
 /// Every read worth asking, oldest first.
@@ -177,11 +186,13 @@ fn start(
 ) -> Result<Following, IndexError> {
     let cancel = CancellationToken::new();
     let paths: Vec<String> = roots.iter().map(|root| root.path.clone()).collect();
+    // Asked first: a drive swapped for another while the read starts is then taken for the one that left.
+    let volume = registered(volume_id).as_ref().map(Arc::downgrade);
     let read = index().read_ground(volume_id, roots, &cancel)?;
     let first = Follower { id: 0, tag, news };
     let ground = Arc::new(Ground {
         volume_id: volume_id.to_string(),
-        volume: registered(volume_id).as_ref().map(Arc::downgrade),
+        volume,
         state: Mutex::new(State {
             rows: Some(GroundRows::under(&paths, mount_root.as_deref())),
             followers: vec![first],
@@ -189,7 +200,7 @@ fn start(
             ..State::default()
         }),
         mount_root,
-        roots: paths,
+        roots: Folders::of(&paths),
         cancel,
         ended: Condvar::new(),
         kept: AtomicUsize::new(0),
@@ -261,7 +272,8 @@ impl Ground {
             let mut state = self.state.lock_ignore_poison();
             if let Some(rows) = &mut state.rows {
                 // The fold into one arena costs a copy of it, so it's done here, once, and no search waits.
-                rows.arena();
+                let arena = rows.arena();
+                state.is_whole = rows.is_whole(&arena);
             }
             state.outcome = Some(outcome.clone());
             std::mem::take(&mut state.followers)
@@ -280,7 +292,8 @@ impl Ground {
         let arena = state.rows.as_mut()?.arena();
         Some(Look {
             arena,
-            outcome: state.outcome.clone(),
+            is_over: state.outcome.is_some(),
+            is_whole: state.is_whole,
         })
     }
 
@@ -334,10 +347,10 @@ impl Ground {
     }
 
     /// Folders under any of `roots` it got nothing from, by cause.
-    pub(super) fn unread_under(&self, roots: &[String]) -> UnreadableGround {
+    pub(super) fn unread_under(&self, roots: &Folders) -> UnreadableGround {
         let mut ground = UnreadableGround::default();
         for (path, cause) in &self.state.lock_ignore_poison().unread {
-            if !roots.iter().any(|root| is_under(path, root)) {
+            if !roots.hold(path) {
                 continue;
             }
             let list = match cause {
@@ -364,21 +377,27 @@ impl Ground {
     /// The rows of `arena` a search for everything in `roots` has to leave out, or `None` when that isn't
     /// all this read holds. The folders above the roots come first, so they're quick to find.
     fn all_but(&self, arena: &SearchIndex, roots: &[usize]) -> Option<Vec<usize>> {
-        let row_of = |root| rows::row_at(arena, &rows::index_path(root, self.mount_root.as_deref())?);
-        // One the read hasn't got to has nothing here either.
-        if !self
-            .roots
-            .iter()
-            .filter_map(|root| row_of(root))
-            .all(|row| roots.contains(&row))
-        {
-            return None;
-        }
         let state = self.state.lock_ignore_poison();
         let held = state.rows.as_ref()?;
+        let asked: HashSet<usize> = roots.iter().copied().collect();
+        // One the read hasn't got to has nothing here either.
+        if !held.root_rows(arena).all(|row| asked.contains(&row)) {
+            return None;
+        }
         let above =
             |row: &usize| arena.id(*row) == cmdr_search::ARENA_ROOT_ID || held.is_above_the_roots(arena.id(*row));
         Some((0..arena.len()).take_while(above).collect())
+    }
+
+    /// The row of the folder at `path` in `arena`, which this read was asked for or found.
+    fn row_of(&self, arena: &SearchIndex, path: &str) -> Option<usize> {
+        // A read that carries on from a stopped one has all its folders for roots, and looking them up by
+        // name goes through every neighbor each time.
+        let known = match &self.state.lock_ignore_poison().rows {
+            Some(rows) => rows.root_row(arena, path),
+            None => None,
+        };
+        known.or_else(|| rows::row_at(arena, &rows::index_path(path, self.mount_root.as_deref())?))
     }
 
     /// What each folder of `arena` holds, by row.
@@ -454,41 +473,6 @@ fn max_kept_rows() -> usize {
 
 #[cfg(test)]
 static BOUND_FOR_TEST: AtomicUsize = AtomicUsize::new(0);
-
-/// Whether `path` is `root` or in it.
-pub(super) fn is_under(path: &str, root: &str) -> bool {
-    path.strip_prefix(root)
-        .is_some_and(|rest| rest.is_empty() || root.ends_with('/') || rest.starts_with('/'))
-}
-
-/// `roots` without the ones inside another: reading the outer one reads them.
-fn outermost(roots: &[String]) -> Vec<String> {
-    let mut sorted: Vec<&String> = roots.iter().collect();
-    // Shortest first, so an outer folder is always met before what's in it.
-    sorted.sort_unstable_by_key(|root| root.len());
-    let mut kept: HashSet<&str> = HashSet::new();
-    let mut outer = Vec::new();
-    for root in sorted {
-        let above = std::iter::successors(Some(root.as_str()), |path| {
-            let (parent, _) = path.trim_end_matches('/').rsplit_once('/')?;
-            // A volume's own root can end in a `/`, and `/` is the whole of its name.
-            Some(if parent.is_empty() { "/" } else { parent }).filter(|parent| parent.len() < path.len())
-        });
-        let mut with_slash = String::new();
-        let covered = above.into_iter().any(|path| {
-            with_slash.clear();
-            with_slash.push_str(path);
-            with_slash.push('/');
-            kept.contains(path) || kept.contains(with_slash.as_str())
-        });
-        if !covered {
-            kept.insert(root);
-            outer.push(root.clone());
-        }
-    }
-    outer.sort_unstable();
-    outer
-}
 
 #[cfg(test)]
 mod tests;

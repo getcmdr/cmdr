@@ -57,6 +57,8 @@ pub(super) struct GroundRows {
     volume_root: Option<i64>,
     /// The row each root goes in, by its folder's index path.
     folders_above: HashMap<String, i64>,
+    /// The row of each root the read has got to, by its path as it was asked for.
+    roots: HashMap<String, i64>,
     /// Folders whose listing has arrived, or never will.
     settled: RowSet,
     /// Rows that are another name for a file already counted.
@@ -95,6 +97,7 @@ impl GroundRows {
             shift: last,
             volume_root: None,
             folders_above: above,
+            roots: HashMap::new(),
             settled: RowSet::default(),
             repeats: Vec::new(),
             sizes: None,
@@ -143,10 +146,12 @@ impl GroundRows {
         };
         if path == "/" {
             self.volume_root = Some(root.id);
+            self.roots.insert(root.path.clone(), ARENA_ROOT_ID);
             return;
         }
         let (folder, name) = split(&path);
         let parent = self.folders_above.get(folder).copied().unwrap_or(ARENA_ROOT_ID);
+        self.roots.insert(root.path.clone(), root.id + self.shift);
         let modified_at = root.entry.as_ref().and_then(|entry| entry.modified_at);
         self.fresh
             .push(root.id + self.shift, parent, name, true, None, modified_at);
@@ -185,6 +190,28 @@ impl GroundRows {
             .map(|row| arena.id(row))
             .filter(|&id| !self.settled.contains(id as usize))
             .collect()
+    }
+
+    /// Whether every folder that was found has settled.
+    pub(super) fn is_whole(&self, arena: &SearchIndex) -> bool {
+        let is_found = |id: i64| match id {
+            ARENA_ROOT_ID => self.volume_root.is_some(),
+            id => !self.is_above_the_roots(id),
+        };
+        (0..arena.len())
+            .filter(|&row| arena.is_directory(row))
+            .map(|row| arena.id(row))
+            .all(|id| !is_found(id) || self.settled.contains(id as usize))
+    }
+
+    /// The row in `arena` of the root asked for as `path`, once the read has got to it.
+    pub(super) fn root_row(&self, arena: &SearchIndex, path: &str) -> Option<usize> {
+        arena.index_of_id(*self.roots.get(path)?)
+    }
+
+    /// The rows in `arena` of every root the read has got to.
+    pub(super) fn root_rows(&self, arena: &SearchIndex) -> impl Iterator<Item = usize> {
+        self.roots.values().filter_map(|&id| arena.index_of_id(id))
     }
 
     /// Whether the row `id` is only here to spell a path: a folder above the roots.
