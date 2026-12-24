@@ -183,6 +183,8 @@ pub(super) fn run_live_blocking(query: SearchQuery, target: Target, run: &LiveRu
     let mut unreadable = question.unreadable;
     ground::add_unread(&mut unreadable, plan.unread());
     let kind = coverage_kind(&plan.unanswered, &scopes);
+    let has_tags = disk_tags::has_tags_on_disk(&target.volume_id);
+    let tag_coverage = disk_tags::in_scope(tag_coverage, kind, has_tags);
     let facts = |walk: WalkEnding| CoverageFacts {
         unresolved_scopes: unresolved_scopes.clone(),
         tag_coverage,
@@ -223,7 +225,6 @@ pub(super) fn run_live_blocking(query: SearchQuery, target: Target, run: &LiveRu
     let home_dir = crate::search::host_home_dir();
     let passed_over = Folders::of(&plan.passed_over);
     let asked_tags = AskedTags::of(&query);
-    let has_tags = disk_tags::has_tags_on_disk(&target.volume_id);
     let read_tags = |path: &str| {
         if has_tags { disk_tags::read(path) } else { Vec::new() }
     };
