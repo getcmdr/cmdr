@@ -177,6 +177,7 @@ export const COMMAND_IDS = [
   'pane.clone',
   'pane.focusControls',
   'pane.quickFilter',
+  'pane.filterByTag',
   // Focus into the toast stack (`#lib/ui/toast/toast-focus.ts`).
   'app.focusNotifications',
   'pane.leftVolumeChooser',

@@ -308,7 +308,8 @@ export interface Command {
    * A condition the palette shows this command under, for one that only means
    * something somewhere or sometimes (`'focusedPaneSharesLinks'`: the focused pane
    * is on a volume that can mint share links; `'focusedPaneChangesAttributes'`: the
-   * focused pane is somewhere attributes can change; `'trashUndoAvailable'`: a trash this
+   * focused pane is somewhere attributes can change; `'focusedPaneHoldsTags'`: its
+   * volume can store Finder tags; `'trashUndoAvailable'`: a trash this
    * session waits to be undone). The palette asks the condition when it opens
    * (`getPaletteCommands(holds)`); every other surface lists the command
    * regardless. Omitted: always shown.
@@ -329,6 +330,7 @@ export type PaletteCondition =
   | 'focusedPaneSharesLinks'
   | 'focusedPaneOnSmbShare'
   | 'focusedPaneChangesAttributes'
+  | 'focusedPaneHoldsTags'
   | 'trashUndoAvailable'
 
 /**

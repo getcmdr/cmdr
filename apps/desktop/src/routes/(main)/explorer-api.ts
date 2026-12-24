@@ -181,6 +181,8 @@ export interface ExplorerAPI {
   toggleTagOnFocusedSelection: (color: number) => Promise<void>
   /** Opens the tag editor (⌃T) on the focused pane's selection, else its cursor row. */
   openTagEditorPopover: () => Promise<void>
+  /** `pane.filterByTag`: the focused pane's tag filter popover. */
+  openTagFilterPopover: () => void
   sendKeyToFocusedPane: (key: string) => void
   /**
    * Routes a key event received from the native Quick Look panel back into the

@@ -108,6 +108,7 @@ nav.firstInFull	←
 nav.lastInFull	→
 file.rename	F2, ⇧F6
 pane.quickFilter	⌃S
+pane.filterByTag	
 file.multiRename	⌃M
 file.changeAttributes	⌃A
 file.synchronizeFolders	⌥⇧F5

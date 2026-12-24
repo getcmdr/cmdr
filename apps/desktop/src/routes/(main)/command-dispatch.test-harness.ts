@@ -232,6 +232,7 @@ export function makeExplorerSpy(): Record<string, ReturnType<typeof vi.fn>> {
     'getCursorRowForTerminal',
     'toggleTagOnFocusedSelection',
     'openTagEditorPopover',
+    'openTagFilterPopover',
     'openCopyDialog',
     'duplicateInPlace',
     'openMoveDialog',
@@ -454,6 +455,7 @@ export const DELEGATE_ROWS: DelegateRow[] = [
       expect(e.copyPathBetweenPanes).toHaveBeenCalledExactlyOnceWith({ source: 'right', target: 'left' })
     },
   },
+  { id: 'pane.filterByTag', expect: (e) => void expect(e.openTagFilterPopover).toHaveBeenCalledOnce() },
   {
     id: 'pane.quickFilter',
     expect: (e) => {

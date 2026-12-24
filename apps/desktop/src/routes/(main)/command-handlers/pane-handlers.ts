@@ -20,6 +20,9 @@ export const paneHandlers = {
   'pane.quickFilter': ({ explorerRef }) => {
     explorerRef?.cycleQuickFilter()
   },
+  'pane.filterByTag': ({ explorerRef }) => {
+    explorerRef?.openTagFilterPopover()
+  },
 
   'pane.focusControls': ({ explorerRef }) => {
     explorerRef?.focusPaneControls()
