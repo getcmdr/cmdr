@@ -36,11 +36,12 @@ use cmdr_index::ROOT_VOLUME_ID;
 
 use super::NameRules;
 use super::context::SearchContext;
+use super::disk_tags;
 use super::ground::{self, Plan};
 use super::index_source::{IndexSource, scope_pairs};
 use super::ranking::ImportanceWeights;
 use super::seam::{CoveredHalf, SearchError, search_covered};
-use super::types::{SearchQuery, SearchResult};
+use super::types::{SearchQuery, SearchResult, TagCoverage};
 use super::volumes::{self, LoadedVolume, VolumeLoad};
 
 mod coverage;
@@ -215,13 +216,19 @@ pub(crate) fn run_blocking(query: SearchQuery) -> Result<SearchResult, String> {
         }
     };
 
+    // A server is a gap whole, which says it all.
+    let tag_coverage = if target.can_be_indexed {
+        disk_tags::coverage(&query, &target.volume_id, loaded.as_deref())
+    } else {
+        TagCoverage::AllRead
+    };
     let weights = volumes::weights_for(&target.volume_id);
     let home_dir = super::host_home_dir();
     let scope = scope_pairs(&target.include_paths, home_dir.as_deref(), target.namespace);
     let ctx = host_context(&weights, home_dir.as_deref());
     let answer = ground::answer(&query, &scope, loaded.as_deref(), &plan, &ctx).map_err(|e| e.to_string())?;
     let Some(half) = answer.half else {
-        return Ok(uncovered_result(target));
+        return Ok(uncovered_result(target, tag_coverage));
     };
     if plan.has_pieces() {
         volumes::mark_shown_beyond(&target.volume_id, &frontier);
@@ -240,6 +247,7 @@ pub(crate) fn run_blocking(query: SearchQuery) -> Result<SearchResult, String> {
         },
         unresolved_scopes: half.unresolved_scopes,
         target_volume_id: target.volume_id,
+        tag_coverage,
         hidden_by_excludes: half.hidden.by_excludes,
         hidden_in_system_dirs: half.hidden.in_system_dirs,
     })
@@ -289,6 +297,7 @@ fn run_on_loaded(query: &SearchQuery, volume_id: &str, loaded: &LoadedVolume) ->
         uncovered_scopes: Vec::new(),
         unresolved_scopes: half.unresolved_scopes,
         target_volume_id: target.volume_id,
+        tag_coverage: disk_tags::coverage(query, volume_id, Some(loaded)),
         hidden_by_excludes: half.hidden.by_excludes,
         hidden_in_system_dirs: half.hidden.in_system_dirs,
     })
@@ -322,7 +331,7 @@ fn host_context<'a>(weights: &'a ImportanceWeights, home_dir: Option<&'a str>) -
 /// An empty result for a volume with no searchable index. The scope paths ride back as
 /// an honest coverage gap when the user named them; an unscoped search reports nothing,
 /// because nobody asked for the boot volume by name.
-fn uncovered_result(target: Target) -> SearchResult {
+fn uncovered_result(target: Target, tag_coverage: TagCoverage) -> SearchResult {
     SearchResult {
         entries: Vec::new(),
         total_count: 0,
@@ -333,6 +342,7 @@ fn uncovered_result(target: Target) -> SearchResult {
         },
         unresolved_scopes: Vec::new(),
         target_volume_id: target.volume_id,
+        tag_coverage,
         hidden_by_excludes: 0,
         hidden_in_system_dirs: 0,
     }

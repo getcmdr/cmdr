@@ -145,6 +145,11 @@ impl<'a> ResultStream<'a> {
         self.emitted >= self.limit
     }
 
+    /// Whether a row handed over now would be shown, so filling one in is worth it.
+    pub fn takes_rows(&self) -> bool {
+        !self.count_only && !self.capped()
+    }
+
     /// Matches so far, the walk's past the cap included.
     #[cfg(any(test, feature = "testing"))]
     pub fn match_count(&self) -> u32 {

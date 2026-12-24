@@ -35,6 +35,11 @@ pub fn summarize_query(query: &SearchQuery, days: &impl LocalDays) -> String {
         parts.push(format!("\"{pattern}\"{suffix}"));
     }
 
+    // Finder tags
+    if !query.tags.is_empty() {
+        parts.push(format!("tagged {}", query.tags.join(" or ")));
+    }
+
     // Size filters
     match (query.min_size, query.max_size) {
         (Some(min), Some(max)) => parts.push(format!("size {}–{}", format_size(min), format_size(max))),
@@ -132,6 +137,10 @@ pub fn summarize_query_for_diagnostics(query: &SearchQuery) -> String {
         Some(false) => "insensitive",
         None => "platform-default",
     };
+    let tags = match query.tags.len() {
+        0 => String::new(),
+        n => format!(", tags={n}"),
+    };
     let scope = match query.include_paths.as_deref() {
         None | Some([]) => "whole-volume".to_string(),
         Some(paths) => format!("roots({}) {}", paths.len(), keyed_list("path", paths)),
@@ -149,7 +158,7 @@ pub fn summarize_query_for_diagnostics(query: &SearchQuery) -> String {
     };
 
     format!(
-        "pattern={pattern}, size={size}, modified={modified}, type={entry_type}, case={case}, count-only={}, scope={scope}, exclusions={exclusions}, system-exclusions={system_exclusions}",
+        "pattern={pattern}, size={size}, modified={modified}, type={entry_type}, case={case}, count-only={}, scope={scope}, exclusions={exclusions}, system-exclusions={system_exclusions}{tags}",
         query.count_only
     )
 }

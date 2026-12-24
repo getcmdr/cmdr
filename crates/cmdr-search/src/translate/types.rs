@@ -21,6 +21,8 @@ pub struct TranslatedQuery {
     pub exclude_dir_names: Option<Vec<String>>,
     pub case_sensitive: Option<bool>,
     pub exclude_system_dirs: Option<bool>,
+    /// Finder tags, by name: a match carries any of them.
+    pub tags: Vec<String>,
 }
 
 /// Human-readable values so the frontend can populate filter UI.

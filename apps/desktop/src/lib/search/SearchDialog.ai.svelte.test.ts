@@ -56,7 +56,7 @@ describe('SearchDialog AI transparency strip', () => {
   it('appears after an AI run and shows the prompt + caveat', async () => {
     translateSearchQueryMock.mockResolvedValueOnce({
       display: { namePattern: '*.png', patternType: 'glob' },
-      query: {},
+      query: { tags: [] },
       caveat: "I treated 'big' as larger than 10 MB.",
     } as unknown as TranslateResult)
     const { overlay, cleanup } = await mountDialog()
@@ -87,7 +87,7 @@ describe('SearchDialog AI transparency strip', () => {
         minSize: 10 * 1024 * 1024,
         maxSize: null,
       },
-      query: { caseSensitive: null, excludeSystemDirs: null },
+      query: { caseSensitive: null, excludeSystemDirs: null, tags: [] },
       caveat: null,
       label: 'Big screenshots',
     } as unknown as TranslateResult)
@@ -120,13 +120,13 @@ describe('SearchDialog AI transparency strip', () => {
         maxSize: null,
         isDirectory: true,
       },
-      query: {},
+      query: { tags: [] },
       caveat: null,
     } as unknown as TranslateResult)
     // Second run: a different pattern, NO size, NO type (the AI stayed silent on both).
     translateSearchQueryMock.mockResolvedValueOnce({
       display: { namePattern: '*.txt', patternType: 'glob', minSize: null, maxSize: null, isDirectory: null },
-      query: {},
+      query: { tags: [] },
       caveat: null,
     } as unknown as TranslateResult)
 
@@ -156,7 +156,7 @@ describe('SearchDialog AI transparency strip', () => {
   it('hides on ⌘N (clear search state)', async () => {
     translateSearchQueryMock.mockResolvedValueOnce({
       display: { namePattern: '*.pdf', patternType: 'glob' },
-      query: {},
+      query: { tags: [] },
       caveat: null,
     } as unknown as TranslateResult)
     const { overlay, cleanup } = await mountDialog()
@@ -202,7 +202,7 @@ describe('SearchDialog AI transparency strip', () => {
 
     answer({
       display: { namePattern: '*tax*', patternType: 'glob' },
-      query: {},
+      query: { tags: [] },
       caveat: null,
     } as unknown as TranslateResult)
     await flushAi()
@@ -232,13 +232,13 @@ describe('SearchDialog AI transparency strip', () => {
 
     answers[1]({
       display: { namePattern: '*tax*', patternType: 'glob' },
-      query: {},
+      query: { tags: [] },
       caveat: null,
     } as unknown as TranslateResult)
     await flushAi()
     answers[0]({
       display: { namePattern: '*.mov', patternType: 'glob', minSize: 1024 * 1024 * 1024, maxSize: null },
-      query: {},
+      query: { tags: [] },
       caveat: 'old caveat',
     } as unknown as TranslateResult)
     await flushAi()
@@ -254,7 +254,7 @@ describe('SearchDialog AI transparency strip', () => {
   it('hides when a non-AI search runs successfully', async () => {
     translateSearchQueryMock.mockResolvedValueOnce({
       display: { namePattern: '*.pdf', patternType: 'glob' },
-      query: {},
+      query: { tags: [] },
       caveat: null,
     } as unknown as TranslateResult)
     const { overlay, cleanup } = await mountDialog()

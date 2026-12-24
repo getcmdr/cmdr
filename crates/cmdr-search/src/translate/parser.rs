@@ -17,6 +17,8 @@ pub struct ParsedLlmResponse {
     pub scope: Option<String>,
     pub exclude: Option<String>,
     pub folders: Option<String>,
+    /// Finder tag names, separated by commas.
+    pub tags: Option<String>,
     pub note: Option<String>,
     /// Short, breadcrumb-friendly label describing the search (max ~40 chars
     /// after truncation). Produced by the LLM so the user sees a meaningful
@@ -36,6 +38,7 @@ impl ParsedLlmResponse {
             && self.scope.is_none()
             && self.exclude.is_none()
             && self.folders.is_none()
+            && self.tags.is_none()
             && self.note.is_none()
             && self.label.is_none()
     }
@@ -65,6 +68,7 @@ pub fn parse_llm_response(response: &str) -> ParsedLlmResponse {
                 "scope" => parsed.scope = Some(value),
                 "exclude" => parsed.exclude = Some(value),
                 "folders" => parsed.folders = validate_folders(&value),
+                "tags" => parsed.tags = Some(value),
                 "note" => parsed.note = Some(value),
                 "label" => parsed.label = Some(value),
                 _ => {} // unknown field, skip

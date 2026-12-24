@@ -559,10 +559,10 @@ pure, so every rule below is unit-tested against fabricated answers with no harn
 
 ```
 { targetVolumeId, matchCount, matchCountHuman, returned, truncated,
-  entries: [{ name, path, parentPath, isDirectory, sizeBytes, sizeHuman, modified, modifiedHuman }],
+  entries: [{ name, path, parentPath, isDirectory, sizeBytes, sizeHuman, modified, modifiedHuman, tags? }],
   coverage: { complete, missedChanges?, groundCovered?, stillWalking, foldersFound, capped, hiddenByExcludes,
               permissionDenied[], offLimits[], declined[], stillCovering[], unresolvedScopes[],
-              abandonedGround, abandonedLocations, failedRoots[] },
+              abandonedGround, abandonedLocations, failedRoots[], tagCoverage? },
   notes: [ "…" ] }
 ```
 
@@ -583,8 +583,9 @@ with when its index was last walked.
   with it.
 - **`coverage.complete` is the one field to read before saying "that's all of them"**: settled, walk finished (or
   nothing to walk), and `permissionDenied` / `offLimits` / `declined` / `stillCovering` / `unresolvedScopes` /
-  `abandonedGround` all clear, and no `missedChanges`. It exists because a conjunction that long is one a model gets
-  wrong once in ten. The fields stay beside it, because each one is a different sentence to the user.
+  `abandonedGround` all clear, no `missedChanges`, and no `tagCoverage` (a search by `tags` the drive's index couldn't
+  answer in full). It exists because a conjunction that long is one a model gets wrong once in ten. The fields stay
+  beside it, because each one is a different sentence to the user.
 - **`capped` and `hiddenByExcludes` deliberately don't clear `complete`.** Neither is ground Cmdr failed to cover: the
   first stopped the rows and not the count, the second is the caller's own filter. Both still make the number a floor,
   which is why `matchCountHuman` wears `≥` for the first and the second always gets a note.

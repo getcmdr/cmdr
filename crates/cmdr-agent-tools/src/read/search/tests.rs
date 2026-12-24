@@ -6,6 +6,7 @@
 use std::path::Path;
 use std::sync::Mutex;
 
+use cmdr_search::TagCoverage;
 use cmdr_search::run::{CoverageKind, SearchRunCoverage, WalkEnding};
 use cmdr_search::translate::{FixedZone, LocalDays};
 use serde_json::json;
@@ -65,6 +66,7 @@ fn coverage() -> SearchRunCoverage {
         abandoned_ground: false,
         abandoned_locations: 0,
         failed_roots: Vec::new(),
+        tag_coverage: TagCoverage::AllRead,
         capped: false,
         target_volume_id: "root".to_string(),
         hidden_by_excludes: 0,

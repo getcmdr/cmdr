@@ -87,6 +87,7 @@ fn query(sort_by: Option<SearchSort>, exclude_system_dirs: bool, limit: u32) -> 
         include_paths: None,
         exclude_dir_names: None,
         include_path_ids: None,
+        tags: Vec::new(),
         count_only: false,
         limit,
         case_sensitive: Some(true),

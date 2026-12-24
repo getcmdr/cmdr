@@ -349,6 +349,7 @@ fn size_query(size: u64, area: &Area) -> SearchQuery {
         case_sensitive: None,
         sort_by: None,
         exclude_system_dirs: Some(true),
+        tags: Vec::new(),
         count_only: false,
     }
 }

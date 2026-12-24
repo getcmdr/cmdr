@@ -18,10 +18,10 @@
 use std::sync::Arc;
 
 use cmdr_fs::pluralize::{grouped, pluralize, pluralize_grouped};
-use cmdr_search::SearchResultEntry;
 use cmdr_search::query::format_size;
 use cmdr_search::run::{AnswerEnding, LiveAnswer, SearchRunCoverage, WalkEnding};
 use cmdr_search::translate::LocalDays;
+use cmdr_search::{SearchResultEntry, TagCoverage};
 use serde::Serialize;
 
 use crate::budget::fit_to_result_budget;
@@ -95,6 +95,9 @@ pub(crate) struct SearchHit {
     pub modified: Option<u64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub modified_human: Option<String>,
+    /// Its Finder tags, by name. Absent when it has none.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub tags: Vec<String>,
 }
 
 /// What the run could and couldn't speak for. Every field is TYPED, ❌ never a
@@ -161,6 +164,10 @@ pub(crate) struct SearchCoverage {
     /// Folders the walk set out to read and couldn't open, with the drive still
     /// there. Nothing inside them was read: ❌ never "no matches" for these.
     pub failed_roots: Vec<String>,
+    /// Present only when a search by tag couldn't be answered whole: `stillReading` while Cmdr
+    /// reads the drive's tags, `notKept` for a drive it has none for.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tag_coverage: Option<TagCoverage>,
 }
 
 /// A search answer, whole.
@@ -277,6 +284,7 @@ fn to_hit(entry: SearchResultEntry, calendar: &Calendar) -> SearchHit {
         size_human: entry.size.map(format_size),
         modified: entry.modified_at,
         modified_human: entry.modified_at.map(|at| calendar.format_date(at)),
+        tags: entry.tags.into_iter().map(|tag| tag.name).collect(),
     }
 }
 
@@ -298,7 +306,11 @@ fn shape_coverage(answer: &LiveAnswer, missed: Option<MissedChanges>) -> SearchC
     let uncovered_scopes = settled.map(|c| c.uncovered_scopes.clone()).unwrap_or_default();
     let abandoned_ground = settled.is_some_and(|c| c.abandoned_ground);
     let failed_roots = settled.map(|c| c.failed_roots.clone()).unwrap_or_default();
+    let tag_coverage = settled
+        .map(|c| c.tag_coverage)
+        .filter(|&tags| tags != TagCoverage::AllRead);
     let ground_covered = walk_finished
+        && tag_coverage.is_none()
         && permission_denied.is_empty()
         && off_limits.is_empty()
         && declined.is_empty()
@@ -324,6 +336,7 @@ fn shape_coverage(answer: &LiveAnswer, missed: Option<MissedChanges>) -> SearchC
         abandoned_ground,
         abandoned_locations: settled.map_or(0, |c| c.abandoned_locations),
         failed_roots,
+        tag_coverage,
     }
 }
 
@@ -336,6 +349,17 @@ fn coverage_notes(answer: &LiveAnswer, system_dirs_excluded: bool, offer_full_di
     let mut notes = Vec::new();
 
     if let AnswerEnding::Settled(coverage) = &answer.ending {
+        match coverage.tag_coverage {
+            TagCoverage::AllRead => {}
+            TagCoverage::StillReading => notes.push(
+                "Note: Cmdr is still reading this drive's Finder tags, so tagged files can be missing from this list. Search again in a few minutes."
+                    .to_string(),
+            ),
+            TagCoverage::NotKept => notes.push(
+                "Note: Cmdr has no Finder tags for this drive, so a search by tag finds nothing on it. Search by name instead."
+                    .to_string(),
+            ),
+        }
         if !coverage.uncovered_scopes.is_empty() {
             // Said plainly and with the way out: an empty list here is NOT "no
             // matches", and searching again changes nothing.

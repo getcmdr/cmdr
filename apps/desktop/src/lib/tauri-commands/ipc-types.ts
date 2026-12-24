@@ -1,5 +1,5 @@
 import type { UnlistenFn } from '@tauri-apps/api/event'
-import type { ShownSizes } from '#lib/ipc/bindings.js'
+import type { ShownSizes, TagCoverage, TagRef } from '#lib/ipc/bindings.js'
 
 // Shared IPC types and wrapper helpers for backend communication.
 //
@@ -139,6 +139,8 @@ export interface SearchResult {
   unresolvedScopes?: string[]
   /** The one volume this search covered, as the backend's routing resolved it. Lets a caller act on a coverage gap against the right drive instead of re-deriving it from the path. */
   targetVolumeId?: string
+  /** Whether the drive's Finder tags could answer a query with tags in it. */
+  tagCoverage?: TagCoverage
 }
 
 export interface SearchResultEntry {
@@ -151,6 +153,8 @@ export interface SearchResultEntry {
   iconId: string
   /** What the hit's Size cell shows under each "Size display" setting, decided by the backend. */
   shownSize: ShownSizes
+  /** Its Finder tags, in the order they were added. Absent when it has none. */
+  tags?: TagRef[]
 }
 
 export interface PrepareResult {

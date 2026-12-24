@@ -7,8 +7,8 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use cmdr_index::store::{DirStats, EntryRow};
-use cmdr_search::SearchQuery;
 use cmdr_search::run::{AnswerEnding, CoverageKind, LiveAnswer, SearchRunCoverage, WalkEnding};
+use cmdr_search::{SearchQuery, TagCoverage};
 use serde_json::{Value, json};
 
 use super::*;
@@ -107,6 +107,7 @@ impl LiveSearch for OneMatch {
                 abandoned_ground: false,
                 abandoned_locations: 0,
                 failed_roots: Vec::new(),
+                tag_coverage: TagCoverage::AllRead,
                 capped: false,
                 target_volume_id: "root".to_string(),
                 hidden_by_excludes: 0,

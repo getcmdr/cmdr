@@ -14,6 +14,8 @@ Depth and rationale for the NL → `SearchQuery` pipeline. `CLAUDE.md` holds the
   `&'static str`.
 - **Caveat priority**: an LLM-provided `note` (sanitized: strip `<>`, truncate 200 chars) wins over any Rust-inferred
   caveat. The "no filename filter" fallback fires only when both `name_pattern` is `None` and the LLM omitted `note`.
+- **`tags`** become `SearchQuery::tags`, by name, only where files have Finder tags: elsewhere the line is dropped, so
+  the broad-query caveat still shows.
 - **The label** truncates by Unicode scalar (emoji-safe), reserving one char for the `…`. A blank or missing label is
   `None`, and the frontend falls back to the original prompt.
 - **A named scope joins the home folder as `Path::join` would** (`scope_to_paths`, in `&str` work so a browser host

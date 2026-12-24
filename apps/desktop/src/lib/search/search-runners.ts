@@ -20,6 +20,7 @@ import { coverageNoteFrom, coverageNoteFromRun } from './coverage-note'
 import { createLiveSearchSource } from './live-search-source'
 import { fullRowQuery } from './snapshot-fill'
 import { rankLiveResults } from './live-ranking'
+import { readSearchText } from './search-tags'
 import { createSearchRunTracker } from './search-run-tracking'
 import {
   buildSearchQuery,
@@ -53,6 +54,9 @@ export async function buildRunQuery(defaultScopePath: string): Promise<SearchQue
     query.namePattern = aiPattern && aiPattern.trim() ? aiPattern : null
     query.patternType = aiKind === 'regex' ? 'regex' : 'glob'
   }
+  const text = readSearchText(query.namePattern ?? '')
+  query.namePattern = text.name || null
+  if (text.tags.length > 0) query.tags = text.tags
   const scopeStr = getScope().trim()
   if (scopeStr) {
     const parsed = await parseSearchScope(scopeStr)
@@ -149,7 +153,7 @@ export function createSearchRunners(deps: SearchRunnersDeps): SearchRunners {
     },
     rank: (entries) =>
       rankLiveResults(entries, {
-        query: getMode() === 'ai' ? (getLastAiPattern() ?? getQuery()) : getQuery(),
+        query: readSearchText(getMode() === 'ai' ? (getLastAiPattern() ?? getQuery()) : getQuery()).name,
         mode: getMode(),
         caseSensitive: getCaseSensitive(),
       }),

@@ -423,6 +423,7 @@ mod tests {
                 exclude_dir_names: None,
                 case_sensitive: None,
                 exclude_system_dirs: None,
+                tags: Vec::new(),
             },
             display: TranslateDisplay {
                 name_pattern: Some("*.pdf".to_string()),

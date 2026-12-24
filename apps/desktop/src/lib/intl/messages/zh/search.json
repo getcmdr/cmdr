@@ -203,6 +203,14 @@
   "@search.coverage.walk.abandonedCount": {
     "sourceHash": "2a79bc5"
   },
+  "search.coverage.tags.stillReading": "Cmdr 还在读取 {drive} 上的标签，所以有些带标签的文件可能还没显示在这里。",
+  "@search.coverage.tags.stillReading": {
+    "sourceHash": "b95a378"
+  },
+  "search.coverage.tags.notKept": "Cmdr 不知道 {drive} 上有哪些标签，所以这次搜索找不到那里带标签的文件。",
+  "@search.coverage.tags.notKept": {
+    "sourceHash": "32feeba"
+  },
   "search.coverage.deniedFullDiskAccess": "开启完全磁盘访问权限后，Cmdr 就能搜索这类文件夹。",
   "@search.coverage.deniedFullDiskAccess": {
     "sourceHash": "8de9168"

@@ -14,8 +14,10 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::time::Duration;
 
+use cmdr_fs::entry::TagRef;
 use cmdr_fs::path_hash::hash_path;
 use cmdr_search::arena::reconstruct_path_from_index;
+use cmdr_search::matcher::{AskedTags, Candidate, CompiledQuery, Evaluator};
 use cmdr_search::{ARENA_ROOT_ID, RowSet};
 
 use super::Ground;
@@ -24,6 +26,7 @@ use super::plan::{Piece, Plan};
 use super::rows::{FolderSizes, index_path, row_at, with_ancestors};
 use crate::search::NameRules;
 use crate::search::context::SearchContext;
+use crate::search::disk_tags;
 use crate::search::index::SearchIndex;
 use crate::search::index_source::IndexSource;
 use crate::search::seam::{CoveredHalf, DirSizeSource, SearchError, SearchRows, SourceError, search_covered};
@@ -217,6 +220,16 @@ fn held_by(piece: &Piece) -> u64 {
 }
 
 impl Part {
+    /// The absolute path of one of its entries.
+    fn path_of(&self, id: i64) -> String {
+        let prefix = self.ground.mount_root.as_deref().unwrap_or("");
+        let below = reconstruct_path_from_index(&self.arena, id);
+        match below.as_str() {
+            "/" if !prefix.is_empty() => prefix.to_string(),
+            _ => format!("{}{below}", prefix.strip_suffix('/').unwrap_or(prefix)),
+        }
+    }
+
     fn answer(&self, query: &SearchQuery, ctx: &SearchContext<'_>) -> Result<CoveredHalf, SearchError> {
         let root = self.ground.mount_root.clone();
         let prefix = root.as_deref().unwrap_or("");
@@ -231,11 +244,7 @@ impl Part {
         let folders: Vec<(String, String)> = roots
             .iter()
             .map(|&row| {
-                let below = reconstruct_path_from_index(&self.arena, self.arena.id(row));
-                let path = match below.as_str() {
-                    "/" if !prefix.is_empty() => prefix.to_string(),
-                    _ => format!("{}{below}", prefix.strip_suffix('/').unwrap_or(prefix)),
-                };
+                let path = self.path_of(self.arena.id(row));
                 (path.clone(), path)
             })
             .collect();
@@ -301,6 +310,42 @@ impl SearchRows for GroundSource<'_> {
 
     fn left_out(&self) -> Option<&RowSet> {
         Some(&self.left_out)
+    }
+
+    /// Read off the disk now, for the entries whose name, type, and dates already match: a read
+    /// doesn't note tags.
+    fn tagged(&self, query: &SearchQuery) -> Result<HashSet<i64>, SourceError> {
+        let arena = &self.part.arena;
+        let Some(asked) = AskedTags::of(query) else {
+            return Ok(HashSet::new());
+        };
+        // A query that won't compile says why in the search itself, which compiles it again.
+        let Ok(compiled) = CompiledQuery::compile(query, Evaluator::LiveWalk, &NameRules::host()) else {
+            return Ok(HashSet::new());
+        };
+        let matching: Vec<i64> = (0..arena.len())
+            .filter(|&row| !self.left_out.contains(row))
+            .filter(|&row| {
+                compiled.matches(&Candidate {
+                    name: arena.name(row),
+                    is_directory: arena.is_directory(row),
+                    size: arena.size(row),
+                    modified_at: arena.modified_at(row),
+                })
+            })
+            .map(|row| arena.id(row))
+            .collect();
+        let tags = self.tags_of(&matching)?;
+        let tagged = matching.into_iter().zip(tags).filter(|(_, tags)| asked.pass(tags));
+        Ok(tagged.map(|(id, _)| id).collect())
+    }
+
+    fn tags_of(&self, ids: &[i64]) -> Result<Vec<Vec<TagRef>>, SourceError> {
+        if !disk_tags::has_tags_on_disk(&self.part.ground.volume_id) {
+            return Ok(vec![Vec::new(); ids.len()]);
+        }
+        let paths: Vec<String> = ids.iter().map(|&id| self.part.path_of(id)).collect();
+        Ok(disk_tags::read_all(&paths))
     }
 }
 
@@ -426,6 +471,14 @@ impl SearchRows for BesideGround<'_> {
 
     fn left_out(&self) -> Option<&RowSet> {
         (!self.resized.is_empty()).then_some(&self.left_out)
+    }
+
+    fn tagged(&self, query: &SearchQuery) -> Result<HashSet<i64>, SourceError> {
+        self.index.tagged(query)
+    }
+
+    fn tags_of(&self, ids: &[i64]) -> Result<Vec<Vec<TagRef>>, SourceError> {
+        self.index.tags_of(ids)
     }
 }
 

@@ -100,6 +100,8 @@ pub(crate) struct SearchRequest {
     /// Filter by type. Omit for both.
     #[serde(rename = "type")]
     pub(crate) kind: Option<TypeToken>,
+    /// Finder tags by name (for example "Red"): a match carries any of them. Mac drives only.
+    pub(crate) tags: Option<Vec<String>>,
     /// Scope string: comma-separated paths, ! for excludes (for example, "~/projects, !node_modules"). A search covers ONE volume, so every include path must be on the same drive; omit to search the boot volume.
     pub(crate) scope: Option<String>,
     /// From list_volumes: search its whole root, or the scope's paths on it. Works when not connected, from its index.
@@ -262,6 +264,7 @@ impl Tool for SearchTool {
             include_paths: placement.include_paths,
             exclude_dir_names,
             include_path_ids: None,
+            tags: request.tags.unwrap_or_default(),
             count_only: request.count_only.unwrap_or(false),
             limit: row_limit(request.limit),
             case_sensitive: request.case_sensitive,

@@ -8,7 +8,7 @@ use cmdr_fs::ignore_poison::IgnorePoison;
 
 use super::*;
 use crate::excludes::{HiddenBy, HiddenMatches};
-use crate::types::{PatternType, SearchQuery, SearchResultEntry};
+use crate::types::{PatternType, SearchQuery, SearchResultEntry, TagCoverage};
 
 // ── Fixtures ─────────────────────────────────────────────────────────
 
@@ -47,6 +47,7 @@ fn query(stem: &str) -> SearchQuery {
         include_paths: None,
         exclude_dir_names: None,
         include_path_ids: None,
+        tags: Vec::new(),
         count_only: false,
         limit: 30,
         case_sensitive: Some(false),
@@ -64,6 +65,7 @@ fn row(path: &str) -> SearchResultEntry {
         size: Some(10),
         modified_at: Some(1),
         icon_id: "file".to_string(),
+        tags: Vec::new(),
         entry_id: 7,
         shown_size: Default::default(),
     }
@@ -101,6 +103,7 @@ fn a_fully_covered_run_is_the_same_report_with_nothing_walked() {
             abandoned_ground: false,
             abandoned_locations: 0,
             failed_roots: Vec::new(),
+            tag_coverage: TagCoverage::AllRead,
             capped: false,
             target_volume_id: "root".to_string(),
             hidden_by_excludes: 3,

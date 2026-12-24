@@ -40,6 +40,7 @@ fn query(stem: &str) -> SearchQuery {
         include_paths: None,
         exclude_dir_names: None,
         include_path_ids: None,
+        tags: Vec::new(),
         count_only: false,
         limit: 30,
         case_sensitive: Some(false),
@@ -69,6 +70,7 @@ fn indexed_row(path: &str) -> SearchResultEntry {
         size: Some(10),
         modified_at: Some(1),
         icon_id: "file".to_string(),
+        tags: Vec::new(),
         entry_id: 7,
         shown_size: Default::default(),
     }
@@ -135,6 +137,7 @@ struct Judged {
     excludes: ExcludeRules,
     answered: HashSet<u64>,
     passed_over: Folders,
+    asked_tags: Option<AskedTags>,
 }
 
 impl Judged {
@@ -156,6 +159,7 @@ impl Judged {
             excludes,
             answered: HashSet::new(),
             passed_over: Folders::default(),
+            asked_tags: AskedTags::of(query),
         }
     }
 
@@ -167,6 +171,8 @@ impl Judged {
             home_dir: None,
             answered: &self.answered,
             passed_over: &self.passed_over,
+            asked_tags: self.asked_tags.as_ref(),
+            read_tags: &crate::search::disk_tags::read,
         }
     }
 }
@@ -841,4 +847,46 @@ fn the_event_family_keeps_its_wire_names() {
     assert_eq!(events::SearchCompleteEvent::NAME, "search-complete");
     assert_eq!(events::SearchCancelledEvent::NAME, "search-cancelled");
     assert_eq!(events::SearchErrorEvent::NAME, "search-error");
+}
+
+// ── Finder tags ──────────────────────────────────────────────────────
+
+#[test]
+fn a_walked_entry_is_judged_by_its_tags_and_shown_with_them() {
+    use crate::search::disk_tags::testing::tag;
+    tag("/walked-tags/red.pdf", "Red");
+    tag("/walked-tags/blue.pdf", "Blue");
+    tag("/walked-tags/skipped/red.pdf", "Red");
+    let feed = |tx: &SyncSender<GroundNews>| {
+        let files = [
+            "red.pdf",
+            "blue.pdf",
+            "plain.pdf",
+            "skipped/red.pdf",
+            "skipped/plain.pdf",
+        ];
+        let files = files.map(|file| covered_file(&format!("/walked-tags/{file}")));
+        tx.send(found(files.into())).expect("send");
+        tx.send(ended(to_the_end())).expect("send");
+    };
+    let shown = |driven: &Driven| -> Vec<(String, Vec<String>)> {
+        let rows = driven.sink.rows().into_iter();
+        rows.map(|row| (row.name, row.tags.into_iter().map(|tag| tag.name).collect()))
+            .collect()
+    };
+
+    let asking = SearchQuery {
+        name_pattern: None,
+        tags: vec!["red".to_string()],
+        exclude_dir_names: Some(vec!["skipped".to_string()]),
+        ..query("")
+    };
+    let driven = drive(&run_for_test("tags"), &asking, Vec::new(), 0, feed);
+    assert_eq!(shown(&driven), [("red.pdf".to_string(), vec!["Red".to_string()])]);
+    let hidden = driven.sink.complete.lock_ignore_poison()[0].coverage.hidden_by_excludes;
+    assert_eq!(hidden, 1, "the tagged one alone: the other isn't a match");
+
+    // Asked without tags, a row still shows its own.
+    let driven = drive(&run_for_test("dots"), &query("blue"), Vec::new(), 0, feed);
+    assert_eq!(shown(&driven), [("blue.pdf".to_string(), vec!["Blue".to_string()])]);
 }

@@ -203,6 +203,14 @@
   "@search.coverage.walk.abandonedCount": {
     "sourceHash": "2a79bc5"
   },
+  "search.coverage.tags.stillReading": "Cmdr еще читает теги на диске {drive}, поэтому некоторых файлов с тегами здесь пока может не быть.",
+  "@search.coverage.tags.stillReading": {
+    "sourceHash": "b95a378"
+  },
+  "search.coverage.tags.notKept": "Cmdr не знает, какие теги есть на диске {drive}, поэтому поиск не найдет там файлы с тегами.",
+  "@search.coverage.tags.notKept": {
+    "sourceHash": "32feeba"
+  },
   "search.coverage.deniedFullDiskAccess": "С полным доступом к диску Cmdr может искать и в таких папках.",
   "@search.coverage.deniedFullDiskAccess": {
     "sourceHash": "8de9168"

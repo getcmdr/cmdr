@@ -205,7 +205,7 @@ describe('SearchDialog auto-apply', () => {
     testSettings.autoApply = true
     translateSearchQueryMock.mockResolvedValueOnce({
       display: {},
-      query: {},
+      query: { tags: [] as string[] },
     } as TranslateResult)
     const { cleanup } = await mountDialog()
     translateSearchQueryMock.mockClear()

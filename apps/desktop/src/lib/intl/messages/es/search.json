@@ -203,6 +203,14 @@
   "@search.coverage.walk.abandonedCount": {
     "sourceHash": "2a79bc5"
   },
+  "search.coverage.tags.stillReading": "Cmdr sigue leyendo las etiquetas de {drive}, así que aquí pueden faltar todavía algunos archivos con etiquetas.",
+  "@search.coverage.tags.stillReading": {
+    "sourceHash": "b95a378"
+  },
+  "search.coverage.tags.notKept": "Cmdr no conoce las etiquetas de {drive}, así que esta búsqueda no puede encontrar ahí archivos con etiquetas.",
+  "@search.coverage.tags.notKept": {
+    "sourceHash": "32feeba"
+  },
   "search.coverage.deniedFullDiskAccess": "Con acceso a todo el disco, Cmdr puede buscar en carpetas como estas.",
   "@search.coverage.deniedFullDiskAccess": {
     "sourceHash": "8de9168"
