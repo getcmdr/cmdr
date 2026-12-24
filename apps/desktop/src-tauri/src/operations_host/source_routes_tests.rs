@@ -344,7 +344,7 @@ async fn bench() {
                 runs[runs.len() / 2]
             };
             eprintln!(
-                "{count} paths in {folders} folders: {:.2} ms by name, {:.2} ms now",
+                "folders: {folders}, paths: {count}: {:.2} ms by name, {:.2} ms now",
                 median(plain),
                 median(batch)
             );
