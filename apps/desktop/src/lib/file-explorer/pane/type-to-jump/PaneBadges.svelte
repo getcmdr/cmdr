@@ -39,6 +39,7 @@
         visible={jump.indicatorVisible}
         stale={jump.indicatorStale}
         caret={session.kind === 'jump'}
+        hidesQuickFind={tagFilter.wantsTags}
         onClear={session.kind === 'jump' ? session.clear : undefined}
     />
     <TypeToJumpIndicator

@@ -19767,9 +19767,7 @@ export type NameFilterResult = {
    *  listing filters by the others.
    */
   unknownTags: string[]
-  /**
-   *  Whether `name` matched nothing, so the listing filters by `name_fallback`.
-   */
+  // Whether `name` matched nothing, so the listing filters by `name_fallback`.
   usedFallback: boolean
 }
 
@@ -21318,9 +21316,8 @@ export type PaneFileEntry = {
    */
   action?: string | null
 }
-/**
- *  What a pane filters by, as its host parsed it: a row needs the name AND any of the tags.
- */
+
+// What a pane filters by, as its host parsed it: a row needs the name AND any of the tags.
 export type PaneFilter = {
   // The name pattern (`name_filter.rs`). Empty matches every name.
   name: string

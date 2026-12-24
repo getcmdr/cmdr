@@ -5,7 +5,8 @@
 //! engine's tag rename (`cmdr-operations`) share one codec and one rule. The value is a
 //! **binary** plist array of `"Name\nN"` strings, `N` the color index (`0` none, `1` gray,
 //! `2` green, `3` purple, `4` blue, `5` yellow, `6` red, `7` orange); a colorless tag may
-//! omit the `\nN` suffix.
+//! omit the `\nN` suffix. The browser build has no `plist`, so it gets the names and edits
+//! without the codec.
 //!
 //! **Same tag, by Finder's rule** ([`tag_key`]): case-insensitive and blind to Unicode form
 //! (NFC or NFD), every other character exact, spaces included. Evidence and the one gap:
@@ -24,6 +25,7 @@ pub struct Undecodable;
 
 /// Decodes a raw tags value for display: a bad plist or a non-array root reads as no
 /// tags, and a non-string element is dropped. Never panics on malformed input.
+#[cfg(not(target_family = "wasm"))]
 pub fn decode(bytes: &[u8]) -> Vec<TagRef> {
     let Ok(value) = plist::Value::from_reader(std::io::Cursor::new(bytes)) else {
         return Vec::new();
@@ -44,6 +46,7 @@ pub fn decode(bytes: &[u8]) -> Vec<TagRef> {
 /// # Errors
 ///
 /// [`Undecodable`] for a bad plist, a non-array root, or any non-string element.
+#[cfg(not(target_family = "wasm"))]
 pub fn decode_strict(bytes: &[u8]) -> Result<Vec<TagRef>, Undecodable> {
     let value = plist::Value::from_reader(std::io::Cursor::new(bytes)).map_err(|_| Undecodable)?;
     let array = value.as_array().ok_or(Undecodable)?;
@@ -60,6 +63,7 @@ pub fn decode_strict(bytes: &[u8]) -> Result<Vec<TagRef>, Undecodable> {
 /// # Errors
 ///
 /// Only what the plist writer reports, which an in-memory buffer never does in practice.
+#[cfg(not(target_family = "wasm"))]
 pub fn encode(tags: &[TagRef]) -> std::io::Result<Vec<u8>> {
     let array: Vec<plist::Value> = tags
         .iter()
@@ -74,6 +78,7 @@ pub fn encode(tags: &[TagRef]) -> std::io::Result<Vec<u8>> {
 
 /// Splits one `"Name\nN"` string on its FINAL newline, so a name may hold newlines; a
 /// trailing token that isn't a `0..=7` color makes the whole string a colorless name.
+#[cfg(not(target_family = "wasm"))]
 fn parse_tag_string(s: &str) -> TagRef {
     if let Some((name, color)) = s.rsplit_once('\n')
         && let Ok(color) = color.parse::<u8>()

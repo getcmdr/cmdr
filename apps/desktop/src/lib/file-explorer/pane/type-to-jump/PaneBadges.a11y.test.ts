@@ -33,7 +33,13 @@ function show({ pattern = '', jump = '', canFilterByTag = true, isPopoverOpen = 
     hasCaret: false,
     isPopoverOpen,
   })
-  const tagFilter = { badge, isPopoverOpen, hasNoTagsHere, canFilterByTag: () => canFilterByTag }
+  const tagFilter = {
+    wantsTags: canFilterByTag && pattern.startsWith('tag:'),
+    badge,
+    isPopoverOpen,
+    hasNoTagsHere,
+    canFilterByTag: () => canFilterByTag,
+  } as unknown as PaneTagFilter
   mounted.push(
     mount(PaneBadges, {
       target,
@@ -41,7 +47,7 @@ function show({ pattern = '', jump = '', canFilterByTag = true, isPopoverOpen = 
         jump: { buffer: jump, indicatorVisible: jump !== '', indicatorStale: false },
         filter: { pattern, isActive: () => pattern !== '' },
         session,
-        tagFilter: tagFilter as unknown as PaneTagFilter,
+        tagFilter,
         onTogglePopover,
       },
     }),
@@ -59,6 +65,12 @@ describe('PaneBadges', () => {
     const { target } = show({ pattern: 'tag:red ', jump: 'pe' })
     expect(texts(target)).toEqual(['Jump: pe', 'Filter: tag:red'])
     await expectNoA11yViolations(target)
+  })
+
+  it('drops the quick find hint from the Jump badge while a tag filters, which a search cannot take along', () => {
+    const hintOf = (target: HTMLElement) => target.querySelector('.hint')
+    expect(hintOf(show({ pattern: 'tag:red ', jump: 'pe' }).target)).toBeNull()
+    expect(hintOf(show({ jump: 'pe' }).target)?.textContent).toContain('to search subfolders')
   })
 
   it('opens the popover from the badge without taking focus, and clears from the × beside it', () => {
