@@ -3,7 +3,6 @@
 //! reaches, waited on until it settles, and judged by the step oracle against
 //! what the disk held before and after it. Why each choice: `DETAILS.md`.
 
-use std::path::Path;
 use std::sync::{Arc, Mutex, Weak};
 use std::time::Duration;
 
@@ -18,6 +17,7 @@ use super::super::picks::pick_from;
 use super::super::run::{alone_with_ordered_names, canonical};
 use super::super::sink::{EventLog, StepSink};
 use super::fence::{Fence, assert_links_stay_inside};
+use super::fenced_volume::FencedVolume;
 use super::program::{Cancel, Program, Step, StepKind};
 use super::world::{CLEANED_BY, DISK, Disk};
 use crate::Operations;
@@ -211,13 +211,6 @@ struct Rig {
     moments: Arc<Moments>,
 }
 
-/// The engine's one volume. ❗ Rooted at the scratch folder, ❌ never
-/// `register_local_root`'s `/`: an undo acts through it, and it takes a path from
-/// anywhere else for one under its root.
-pub(super) fn scratch_volume(root: &Path, host: VolumeHost) -> cmdr_local::LocalVolume {
-    cmdr_local::LocalVolume::local_folder(DISK, root, host)
-}
-
 async fn run(program: &Program, patience: Duration) -> Ran {
     let disk = Disk::build(&program.world);
     let moments = Arc::new(Moments::default());
@@ -228,7 +221,10 @@ async fn run(program: &Program, patience: Duration) -> Ran {
         .listings(Arc::new(PaneOrderListings::new()))
         .build();
     let volumes = Arc::new(FakeVolumes::default());
-    volumes.register(DEFAULT_VOLUME_ID, Arc::new(scratch_volume(disk.root(), host.clone())));
+    volumes.register(
+        DEFAULT_VOLUME_ID,
+        FencedVolume::around(Arc::clone(&fence), host.clone()),
+    );
     let engine = Operations::builder(volumes, Arc::new(RecordingEngineEvents::default()))
         .own_writes(Arc::clone(&fence) as Arc<dyn crate::host::OwnWrites>)
         .volume_host(host)

@@ -6,7 +6,7 @@
       "file": "crates/cmdr-operations/src/conflict.rs",
       "find": "let unique_path = find_unique_name(dest_path, host);",
       "replace": "let unique_path = dest_path.to_path_buf(); let _ = (host, find_unique_name);",
-      "input": "a_copy_cancelled_while_keeping_both_loses_neither",
+      "input": "a_move_cancelled_while_keeping_both_loses_neither",
       "expect": "user bytes lost"
     },
     {

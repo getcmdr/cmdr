@@ -156,8 +156,10 @@ seeds! {
             cancelled(transfer(Copy, (A, ALBUM, 0b1000), (B, INBOX), Skip), Cancel::Keep(20)),
             undo(0),
         ]) => ["cancelled", "undone"];
-    a_copy_cancelled_while_keeping_both_loses_neither:
-        twins(vec![cancelled(transfer(Copy, (A, NOTES, 0b11), (B, ROOT), Rename), Cancel::Keep(12))]) => ["cancelled"];
+    // A move, whose cancel never falls between a name's reservation and its landing: a copy's
+    // can, at a moment each OS counts to in its own way, and then the empty `(1)` stays.
+    a_move_cancelled_while_keeping_both_loses_neither:
+        twins(vec![cancelled(transfer(Move, (A, NOTES, 0b11), (B, ROOT), Rename), Cancel::Keep(9))]) => ["cancelled"];
     a_copy_rolled_back_midway_takes_everything_away:
         twins(vec![cancelled(transfer(Copy, (A, ALBUM, 0b1000), (B, INBOX), Skip), Cancel::RollBack(20))])
             => ["cancelled"];

@@ -44,15 +44,16 @@ What stands between a wrong program and a real file, each pinned in `fence_tests
    way.
 3. **No announced write is outside.** The engine announces a path before it writes there; the fence panics there and
    then on one outside, so the write never runs, and the step fails.
-4. **The volume can't reach out.** The engine's one volume (`root`) is rooted at the scratch folder, and takes a path
-   from anywhere else for one under its root, so an undo stays in.
+4. **No call on the volume is outside.** The engine's one volume (`root`) is a `FencedVolume`: each path an async call
+   names is checked before the call runs, a delete's and a rename's too, so an undo stays in. ❗ Its root alone wouldn't
+   do: on Windows a drive path names its own place whatever the root (`cmdr-local`'s `anchor.rs`).
 5. **The neighbors are checked** after every step, before the judge can end the program: everything beside the scratch
    folder, files under the pool's own names, with nothing gone, changed, or new.
 
 A removal isn't announced (a move's source sweep, a replaced original), so it rests on 1, 2, and 4: the engine only
 removes at or under what a step named or it made itself. Seen from the outside too: over 482 runs of random programs,
 `strace` showed no call that makes, writes, renames, or removes anything outside the harness's own temp folders, and the
-neighbors touched only by the harness (Linux, 2026-12-24). macOS and Windows rest on the guards.
+neighbors touched only by the harness (Linux, 2026-12-24). macOS and Windows rest on the guards, whose tests run there.
 
 ## The input
 

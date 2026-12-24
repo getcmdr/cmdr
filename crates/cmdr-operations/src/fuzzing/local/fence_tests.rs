@@ -8,8 +8,9 @@ use cmdr_fs::testing::{TestDir, skip_without_symlinks, symlink};
 use cmdr_fs::volume::Volume;
 use cmdr_fs::volume::host::VolumeHost;
 
+use super::super::fenced_volume::FencedVolume;
 use super::super::program::{MAX_INPUT_LEN, Program};
-use super::super::run::{run_program, scratch_volume};
+use super::super::run::run_program;
 use super::super::world::Disk;
 use super::*;
 use crate::fuzzing::world::SplitMix;
@@ -118,28 +119,32 @@ fn an_operand_outside_stops_the_step() {
     assert_out_of_bounds(panic_of(|| fence.assert_holds(&neighbor)));
 }
 
-/// What an undo acts through takes a path outside for one under its own root, so
-/// neither a delete nor a rename through it reaches the neighbor.
-#[tokio::test]
-async fn the_volume_cannot_reach_outside() {
+/// What an undo acts through: a call with a path outside panics before it runs,
+/// a removal too. On Windows the volume itself would have gone there.
+#[test]
+fn a_call_on_the_volume_with_a_path_outside_is_stopped_before_it_runs() {
     let (_outer, scratch, neighbor) = scratch_beside_a_neighbor();
     let (theirs, ours) = (neighbor.join("theirs.txt"), scratch.join("ours.txt"));
     std::fs::write(&theirs, "theirs").unwrap();
     std::fs::write(&ours, "ours").unwrap();
-    let volume = scratch_volume(&scratch, VolumeHost::builder().build());
     let at = |path: &Path| crate::testing::app_path_of(path);
-    let aim = at(&neighbor.join("ours.txt"));
-    assert!(volume.delete(&at(&theirs)).await.is_err());
-    assert!(
-        volume
-            .rename(&at(&theirs), &at(&scratch.join("taken.txt")), true)
-            .await
-            .is_err()
-    );
-    // Refused or landed under the root, it isn't at the neighbor's.
-    drop(volume.rename(&at(&ours), &aim, true).await);
+    let (theirs_at, ours_at, taken_at) = (at(&theirs), at(&ours), at(&scratch.join("taken.txt")));
+    let calls: [&dyn Fn(&FencedVolume); 5] = [
+        &|volume| drop(volume.delete(&theirs_at)),
+        &|volume| drop(volume.delete_files(std::slice::from_ref(&theirs_at))),
+        &|volume| drop(volume.rename(&theirs_at, &taken_at, true)),
+        &|volume| drop(volume.rename(&ours_at, &theirs_at, true)),
+        &|volume| drop(volume.delete(&at(&scratch))),
+    ];
+    for call in calls {
+        let fence = Arc::new(fence(&scratch));
+        let volume = FencedVolume::around(Arc::clone(&fence), VolumeHost::builder().build());
+        drop(volume.exists(&ours_at));
+        fence.assert_unbroken();
+        assert_out_of_bounds(panic_of(|| call(&volume)));
+        assert_out_of_bounds(panic_of(|| fence.assert_unbroken()));
+    }
     assert_eq!(fs::read_to_string(&theirs).unwrap(), "theirs");
-    assert_eq!(cmdr_fs::dir_read::read_dir(&neighbor).unwrap().count(), 1);
 }
 
 /// Each way a neighbor can be touched, the unannounced removal included.

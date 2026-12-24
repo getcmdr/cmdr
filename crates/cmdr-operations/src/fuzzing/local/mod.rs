@@ -7,6 +7,7 @@
 //! inside the scratch folder is `fence.rs`. How it fits together: `DETAILS.md`.
 
 mod fence;
+mod fenced_volume;
 mod program;
 mod run;
 mod world;

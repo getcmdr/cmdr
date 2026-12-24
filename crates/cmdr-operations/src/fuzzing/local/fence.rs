@@ -12,9 +12,9 @@
 //!   announces a path BEFORE it writes there, and one outside the folder panics
 //!   there and then, so the write never runs. The step then fails on
 //!   [`Fence::assert_unbroken`].
-//! - **The volume can't reach out**: the engine's one volume is rooted at the
-//!   scratch folder (`run.rs::scratch_volume`), so an undo, which acts through it,
-//!   can't either.
+//! - **No call on the volume is outside** (`fenced_volume.rs`): every path the
+//!   engine's one volume is called with is checked before the call runs, so an
+//!   undo, which acts through it, stays in, its removals included.
 //! - **The neighbors are still there** (`world.rs::Disk::assert_neighbors_untouched`,
 //!   after every step, before it's judged).
 
@@ -51,6 +51,11 @@ impl Fence {
         }
     }
 
+    /// The scratch folder.
+    pub(super) fn root(&self) -> &Path {
+        &self.root
+    }
+
     /// Whether `path` is inside, by its text and through every link on the way
     /// to it. The last name itself may be a link: an act on it is an act on the link.
     pub(super) fn holds(&self, path: &Path) -> bool {
@@ -75,12 +80,31 @@ impl Fence {
         );
     }
 
-    /// Panics when the engine announced a write outside.
+    /// Panics unless `path`, which the volume's `method` is called with, is inside.
+    /// The scratch folder itself may be looked at, never removed or renamed.
+    pub(super) fn hold_call(&self, method: &str, path: &Path) {
+        let takes_it_away = method.starts_with("delete") || method == "rename";
+        if !(self.holds(path) || (path == self.root && !takes_it_away)) {
+            self.stop(path, method);
+        }
+    }
+
+    /// Panics before the call that would act on `path`, on the thread about to
+    /// make it: it never runs. The step then fails on [`Self::assert_unbroken`],
+    /// also where the engine catches the panic.
+    fn stop(&self, path: &Path, act: &str) -> ! {
+        self.broken
+            .lock_ignore_poison()
+            .get_or_insert_with(|| path.to_path_buf());
+        panic!("{OUT_OF_BOUNDS}: the engine was about to {act} {}", path.display());
+    }
+
+    /// Panics when the engine announced a write outside, or called the volume with a path there.
     pub(super) fn assert_unbroken(&self) {
         let broken = self.broken.lock_ignore_poison();
         assert!(
             broken.is_none(),
-            "{OUT_OF_BOUNDS}: the engine was about to write {broken:?}"
+            "{OUT_OF_BOUNDS}: the engine was about to act on {broken:?}"
         );
     }
 }
@@ -88,11 +112,7 @@ impl Fence {
 impl OwnWrites for Fence {
     fn announce(&self, path: &Path) {
         if !self.holds(path) {
-            self.broken
-                .lock_ignore_poison()
-                .get_or_insert_with(|| path.to_path_buf());
-            // Before the syscall, on the thread about to make it: it never runs.
-            panic!("{OUT_OF_BOUNDS}: the engine was about to write {}", path.display());
+            self.stop(path, "write");
         }
         let shown = path.strip_prefix(&self.root).unwrap_or(path);
         self.moments.pass(&format!("write {}", shown.display()));
