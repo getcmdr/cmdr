@@ -24,7 +24,6 @@ static PROVIDER: OnceLock<Provider> = OnceLock::new();
 /// Connects who answers for the app's state. Until then, a report goes out without it. A second
 /// call keeps the first.
 pub(crate) fn set_state_provider(provider: impl Fn() -> StateNow + Send + Sync + 'static) {
-    // allowed-discarded-outcome: `setup()` connects it once
     let _ = PROVIDER.set(Box::new(provider));
 }
 

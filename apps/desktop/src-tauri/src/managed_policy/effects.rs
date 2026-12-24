@@ -44,35 +44,35 @@ impl Listener {
     }
 
     /// Runs the effects of every waiting change, oldest first, then sends each later one straight
-    /// to `effects`. The lock is never held while an effect runs.
-    fn connect(&self, effects: Effects) {
+    /// to `run_effects`. The lock is never held while an effect runs.
+    fn connect(&self, run_effects: Effects) {
         loop {
             let waiting = {
                 let mut connection = self.0.lock_ignore_poison();
                 match &mut *connection {
                     Connection::Waiting(waiting) if !waiting.is_empty() => std::mem::take(waiting),
                     _ => {
-                        *connection = Connection::Connected(effects);
+                        *connection = Connection::Connected(run_effects);
                         return;
                     }
                 }
             };
             for applied in waiting {
-                effects(applied);
+                run_effects(applied);
             }
         }
     }
 
     /// Runs the effects of `applied` on this thread: they're over when this returns.
     fn tell(&self, applied: PolicyApplied) {
-        let effects = match &mut *self.0.lock_ignore_poison() {
+        let run_effects = match &mut *self.0.lock_ignore_poison() {
             Connection::Waiting(waiting) => {
                 waiting.push(applied);
                 return;
             }
             Connection::Connected(effects) => Arc::clone(effects),
         };
-        effects(applied);
+        run_effects(applied);
     }
 }
 

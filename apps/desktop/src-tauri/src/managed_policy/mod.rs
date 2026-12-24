@@ -14,7 +14,7 @@ mod ceiling;
 #[cfg(test)]
 mod definition;
 mod effects;
-#[cfg(all(test, unix))]
+#[cfg(all(test, unix))] // the fixture's scratch folder is short for a Unix socket address; the order has no OS arm
 mod effects_test;
 mod egress;
 mod hosts;
