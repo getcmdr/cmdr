@@ -50,7 +50,6 @@ impl TestInstanceGuard {
     /// explicit `kind`. Use for tests that read the tracker DIRECTLY (the writer
     /// and reconciler cases); a `smb://…` id is conventional there.
     pub fn register(volume_id: VolumeId, db_path: &Path, kind: IndexVolumeKind) -> Self {
-        let volume_id = volume_id.into();
         let tracker = Arc::new(PendingSizes::new());
         // Mirror production: the handles go into the read-side tables keyed by this
         // volume id, so per-volume reads (`get_read_pool_for` / `enrich_*_on_volume`
