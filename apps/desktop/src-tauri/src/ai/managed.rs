@@ -104,6 +104,7 @@ mod tests {
     /// `stop_in_flight_calls` a consent revoke runs.
     #[test]
     fn a_narrowing_stops_the_cards_verdict() {
+        crate::ai::cloud_consent::on_withdrawn(crate::about::stop_verdicts);
         let verdict = tokio_util::sync::CancellationToken::new();
         let _claim = crate::about::verdict::limits::LIMITS.claim(
             "managed-narrowing-test",
