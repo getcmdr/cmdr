@@ -4363,7 +4363,10 @@ its way to.
   undo (`RollbackRunner::about_to_hide`, answered by `ReversalRunner`) all go through it.
 - **Whoever parked it says how it ended**: `landed` (it's off the name, or never went) or `leave` (it may still be
   there). A first hop that was refused leaves it unless the item still answers at its old name, since the reply can be
-  lost after the rename was made.
+  lost after the rename was made. An undo tells by the refusal (`src/rollback/hidden_item.rs`): one that says for
+  certain that nothing moved (in use, a taken name, no permission) leaves nothing to the sweep. ❗ A record with nothing
+  behind it does harm there: the sweep runs beside the next undo, which hides the same item under the same name, and it
+  would give that one a name in the middle of its undo.
 - **`release` hands the left ones to the sweep once the operation's journal is finalized**, and the sweep tries at once
   where the drive serves: whatever refused the put-back may be over. ❌ Not earlier: the sweep writes into the finished
   operation's rows.

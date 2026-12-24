@@ -115,13 +115,17 @@ async fn an_undo_stopped_inside_a_cycle_leaves_every_item_findable() {
         *stop.lock_ignore_poison() = Some((**ran.engine).clone());
         drive.hold_for_good(refused);
 
-        ran.undo_what_goes().await;
+        let stopped = ran.undo_what_goes().await;
 
         assert_each_is_findable(batch, &holds(&volume).await, &format!("stopped at {refused}"));
         *stop.lock_ignore_poison() = None;
         drive.let_go(refused);
-        ran.undo_what_goes().await;
-        assert_eq!(holds(&volume).await, before, "stopped at {refused}, undone again");
+        let again = ran.undo_what_goes().await;
+        assert_eq!(
+            holds(&volume).await,
+            before,
+            "stopped at {refused} ({stopped:?}), undone again: {again:?}"
+        );
     }
 }
 
