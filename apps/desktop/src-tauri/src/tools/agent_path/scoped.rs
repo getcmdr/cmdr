@@ -286,7 +286,7 @@ impl<'a> ScopedDoor<'a> {
             // A volume-relative path (a share's, a phone's) with no volume to hold it.
             return Ok(Found::Outside { leads_to: None });
         }
-        let dotted = crate::commands::wire_path::has_dot_dot_name(text);
+        let dotted = crate::wire_path::has_dot_dot_name(text);
         let expanded = cmdr_fs::tilde::expand_tilde(text);
         let spelled = if dotted {
             if is_scheme_url(&expanded) {

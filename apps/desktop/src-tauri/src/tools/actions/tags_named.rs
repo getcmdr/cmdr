@@ -127,7 +127,7 @@ pub(super) async fn execute_rename<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx
         .host()
         .operation_sink()
         .ok_or_else(|| ToolError::internal("The write engine has no event sink"))?;
-    let config = crate::commands::file_system::rename_config(volume_id.clone(), request, 200)
+    let config = crate::file_system::tag_editor::rename_config(volume_id.clone(), request, 200)
         .await
         .map_err(|e| ToolError::internal(format!("Couldn't start the rename: {e:?}")))?;
     let started = engine

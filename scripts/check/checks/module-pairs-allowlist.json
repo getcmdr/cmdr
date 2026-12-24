@@ -4,7 +4,6 @@
     "about <-> tools",
     "agent <-> ai",
     "agent <-> tools",
-    "commands <-> tools",
     "file_system <-> mtp",
     "file_system <-> network",
     "file_system <-> volumes",

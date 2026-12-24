@@ -3,64 +3,12 @@
 //! Thin wrappers around `indexing` module functions, exposed to the frontend via Tauri commands.
 
 use cmdr_fs::volume::{VolumeId, root_volume_id};
-use serde::{Deserialize, Serialize};
 use tauri::AppHandle;
 
-use crate::file_system::volume::drive_release::{self, Gated, SkipReason, StartKind};
+use crate::drive_indexing::{self, EnableIndexingOutcome, start_drive_index_as};
+use crate::file_system::volume::drive_release::StartKind;
 use crate::index_host::index;
-use cmdr_index::{
-    DriveIndexRefusal, IndexDebugStatusResponse, IndexError, IndexStatusResponse, StartOutcome, VolumeIndexStatus,
-    store::DirStats,
-};
-
-/// The outcome of a per-drive "Turn on indexing" request.
-///
-/// The typed REFUSAL (an SMB volume that needs a direct-smb2 upgrade which can't
-/// complete) rides the `Ok` channel as a variant the FE classifies by tag, never
-/// by message substring — mirroring
-/// `upgrade_to_smb_volume`'s `UpgradeResult`. A genuine internal failure (DB
-/// open, manager spawn) is the command's `Err(String)` instead.
-#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
-#[serde(rename_all = "snake_case", tag = "status")]
-pub enum EnableIndexingOutcome {
-    /// Indexing started (a scan is now running or resuming) for the volume.
-    Started,
-    /// A search is walking this drive right now, so the full walk can't run yet.
-    /// The index remembers the request and runs it when the walk ends, so the FE
-    /// says "soon", ❌ never "nothing happened" — this is the variant that stops
-    /// "Rescan now" from looking like a dead button.
-    DeferredUntilSearchEnds,
-    /// The same promise with the drive held by a full walk of its own (a scan, or
-    /// the journal replay a launch does). The queued walk runs when that one ends,
-    /// so the FE says the drive is already being indexed and this one is next.
-    DeferredUntilScanEnds,
-    /// The master drive-indexing switch is off, so no drive may index. Transport-
-    /// neutral (the master switch outranks every per-transport gate), so the FE
-    /// gets ONE shape to recognize whichever drive was asked for.
-    IndexingDisabled,
-    /// An SMB volume couldn't be indexed yet; `reason` says why (upgrade failed,
-    /// credentials needed, disconnected). The FE shows an honest status and, for
-    /// `credentials_needed`, can route into the reconnect/login flow.
-    Refused { reason: DriveIndexRefusal },
-    /// An unmount of the drive was under way, so no start ran: it hadn't settled
-    /// when the wait for it ran out (`drive_release::UNMOUNT_PENDING_WAIT`), or it
-    /// landed and the drive left the mount table. ❌ Never worded as a start.
-    DriveLeaving,
-}
-
-impl From<StartOutcome> for EnableIndexingOutcome {
-    /// The index's typed outcome becomes the frontend's, which is the only place
-    /// the two shapes meet.
-    fn from(outcome: StartOutcome) -> Self {
-        match outcome {
-            StartOutcome::Started => Self::Started,
-            StartOutcome::DeferredUntilSearchEnds => Self::DeferredUntilSearchEnds,
-            StartOutcome::DeferredUntilScanEnds => Self::DeferredUntilScanEnds,
-            StartOutcome::IndexingDisabled => Self::IndexingDisabled,
-            StartOutcome::Refused(reason) => Self::Refused { reason },
-        }
-    }
-}
+use cmdr_index::{IndexDebugStatusResponse, IndexStatusResponse, VolumeIndexStatus, store::DirStats};
 
 // These path-based IPC commands act on the local-disk `root` index: the
 // index-status, scan, and clear commands resolve the volume internally (here,
@@ -236,8 +184,8 @@ pub async fn start_indexing_after_fda_decision(app: AppHandle) -> Result<(), Str
 //
 // These are the typed, per-volume controls the freshness UX drives: "Turn on
 // indexing for this drive", "Turn off indexing for this drive", and "Rescan
-// now". Thin pass-throughs to the `indexing` module (smart backend / thin
-// frontend). SMB enable is FDA-independent by design (network paths aren't
+// now". Thin pass-throughs to `crate::drive_indexing`, which the `indexing` tool
+// calls too (smart backend / thin frontend). SMB enable is FDA-independent by design (network paths aren't
 // TCC-protected) and triggers the direct-smb2 upgrade when needed, surfacing a
 // TYPED `DriveIndexRefusal` on refusal.
 
@@ -258,30 +206,7 @@ pub async fn start_indexing_after_fda_decision(app: AppHandle) -> Result<(), Str
 #[tauri::command]
 #[specta::specta]
 pub async fn enable_drive_index(volume_id: String) -> Result<EnableIndexingOutcome, String> {
-    start_drive_index_as(VolumeId::from_wire(volume_id), StartKind::UserEnable).await
-}
-
-/// Start a drive's index as `kind`, holding the drive-release ticket for the whole
-/// start call.
-async fn start_drive_index_as(volume_id: VolumeId, kind: StartKind) -> Result<EnableIndexingOutcome, String> {
-    let gated = drive_release::gate()
-        .start(volume_id.as_str(), kind, || index().start_volume(&volume_id))
-        .await;
-    gated_outcome(&volume_id, gated)
-}
-
-/// What the frontend hears about a start that went through the drive-release gate.
-fn gated_outcome(
-    volume_id: &VolumeId,
-    gated: Gated<Result<StartOutcome, IndexError>>,
-) -> Result<EnableIndexingOutcome, String> {
-    match gated {
-        Gated::Ran(outcome) => outcome.map(EnableIndexingOutcome::from).map_err(|e| e.to_string()),
-        Gated::Skipped(SkipReason::DriveLeaving) => Ok(EnableIndexingOutcome::DriveLeaving),
-        Gated::Skipped(SkipReason::AnotherStartStillRunning) => {
-            Err(format!("another start of the index for {volume_id} is still running"))
-        }
-    }
+    drive_indexing::enable_drive_index(volume_id).await
 }
 
 /// Turn off indexing for a specific drive.
@@ -299,11 +224,7 @@ fn gated_outcome(
 #[tauri::command]
 #[specta::specta]
 pub async fn disable_drive_index(volume_id: String) -> Result<(), String> {
-    let id = VolumeId::from_wire(volume_id.as_str());
-    drive_release::gate()
-        .disable(&volume_id, move || index().disable_volume(&id))
-        .await
-        .map_err(|e| e.to_string())
+    drive_indexing::disable_drive_index(volume_id).await
 }
 
 /// Forget a drive's index entirely: stop it, DELETE its index DB and the
@@ -320,11 +241,7 @@ pub async fn disable_drive_index(volume_id: String) -> Result<(), String> {
 #[tauri::command]
 #[specta::specta]
 pub async fn forget_drive_index(volume_id: String) -> Result<(), String> {
-    index()
-        .forget_volume(&VolumeId::from_wire(volume_id.as_str()))
-        .map_err(|e| e.to_string())?;
-    crate::search::forget_volume(&volume_id);
-    Ok(())
+    drive_indexing::forget_drive_index(volume_id).await
 }
 
 /// Force a fresh full rescan of a drive (the menu's "Rescan now").
@@ -337,11 +254,5 @@ pub async fn forget_drive_index(volume_id: String) -> Result<(), String> {
 #[tauri::command]
 #[specta::specta]
 pub async fn rescan_drive_index(volume_id: String) -> Result<EnableIndexingOutcome, String> {
-    let volume_id = VolumeId::from_wire(volume_id);
-    let gated = drive_release::gate()
-        .start(volume_id.as_str(), StartKind::UserRescan, || {
-            index().rescan_volume(&volume_id)
-        })
-        .await;
-    gated_outcome(&volume_id, gated)
+    drive_indexing::rescan_drive_index(volume_id).await
 }

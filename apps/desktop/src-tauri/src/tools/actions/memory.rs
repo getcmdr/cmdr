@@ -1,7 +1,7 @@
 //! The `memory_diagnostics` tool: what this process is holding right now.
 //!
-//! Thin adapter over the `get_memory_diagnostics` IPC command (smart backend / thin
-//! frontend). It dispatches no FE action and invents no ack, so it returns the backend
+//! Thin adapter over the reading the `get_memory_diagnostics` IPC command also gives (smart
+//! backend / thin frontend). It dispatches no FE action and invents no ack, so it returns the backend
 //! payload directly — the `indexing` / `queue` adapter shape.
 //!
 //! It exists so the reading can be taken from OUTSIDE the app. The command ships in
@@ -10,7 +10,7 @@
 //! about its panes and its index, never about its own memory.
 //!
 //! How to read the payload, and which VM tags hold the Rust heap under each allocator:
-//! `crate::commands::memory_diagnostics` module docs and `docs/tooling/memory-debugging.md`.
+//! `crate::system_memory::platform::diagnostics` module docs and `docs/tooling/memory-debugging.md`.
 
 use serde_json::Value;
 
@@ -32,7 +32,7 @@ pub async fn execute_memory_diagnostics(params: &Value) -> ToolResult {
             .ok_or_else(|| ToolError::invalid_params("'sizesPerTag' must be a whole number of 0 or more"))?,
     };
 
-    let snapshot = crate::commands::memory_diagnostics::get_memory_diagnostics(sizes_per_tag).await;
+    let snapshot = crate::system_memory::platform::diagnostics::get_memory_diagnostics(sizes_per_tag).await;
     serde_json::to_value(snapshot).map_err(|e| ToolError::internal(format!("Couldn't serialize the snapshot: {e}")))
 }
 

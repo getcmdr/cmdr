@@ -381,7 +381,7 @@ or a handler reads it. Handlers keep reading strings; the strings are the resolv
 - **A resource query passes it too**: `cmdr://importance`'s `path` and `under` go through `read_path` (the
   `Use::Read` door) in `resources/importance.rs::typed_query`, so a refusal is the same typed tool error, `field`
   naming the query key.
-- **Inside a handler, path arithmetic is the app path's** (`commands::wire_path::read_on_volume`, then `parent`,
+- **Inside a handler, path arithmetic is the app path's** (`crate::wire_path::read_on_volume`, then `parent`,
   `file_name`, `join`): a rename proposal's sources (`multi_rename`, `propose/rename`'s plan, preflight, and the spine's
   `shared_parent`) join and split by `/` on every OS. A `Path` join gave `C:/x\a.jpg` on Windows, a source the approval
   couldn't find and a swap preflight couldn't see. A name the folder can't hold as one name (a `\` under a drive folder)

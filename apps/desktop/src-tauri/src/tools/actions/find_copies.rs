@@ -435,7 +435,7 @@ async fn place_original(facts: &VolumeFacts, input: &LocationInput) -> Result<Or
             ..FileAnswer::with_status(input, "miss")
         })
     };
-    let Ok(path) = crate::commands::wire_path::read_on_volume(&resolved.location.path) else {
+    let Ok(path) = crate::wire_path::read_on_volume(&resolved.location.path) else {
         return Err(missed(MissToken::NotFound, "That isn't a file path Cmdr can read."));
     };
     let Some(volume) = reader_of(&resolved.location.volume_id, &path).await else {
@@ -581,7 +581,7 @@ impl Run<'_> {
         let Ok(resolved) = resolve(self.facts, &input) else {
             return Placed::Unreadable;
         };
-        let Ok(app_path) = crate::commands::wire_path::read_on_volume(&resolved.location.path) else {
+        let Ok(app_path) = crate::wire_path::read_on_volume(&resolved.location.path) else {
             return Placed::Unreadable;
         };
         match reader_of(&resolved.location.volume_id, &app_path).await {

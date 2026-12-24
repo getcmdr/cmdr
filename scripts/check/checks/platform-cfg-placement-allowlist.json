@@ -32,7 +32,7 @@
       "outsideSeam": 7
     },
     "apps/desktop/src-tauri/src/commands/file_actions.rs": {
-      "outsideSeam": 12
+      "outsideSeam": 11
     },
     "apps/desktop/src-tauri/src/commands/file_viewer.rs": {
       "negated": 3,
@@ -168,11 +168,17 @@
     "apps/desktop/src-tauri/src/file_viewer/open_with_extract.rs": {
       "outsideSeam": 24
     },
-    "apps/desktop/src-tauri/src/icons/mod.rs": {
-      "outsideSeam": 2
-    },
     "apps/desktop/src-tauri/src/host_wiring/index.rs": {
       "negated": 1,
+      "outsideSeam": 2
+    },
+    "apps/desktop/src-tauri/src/host_wiring/listing/mod.rs": {
+      "outsideSeam": 2
+    },
+    "apps/desktop/src-tauri/src/host_wiring/operations/terminal_effects.rs": {
+      "outsideSeam": 1
+    },
+    "apps/desktop/src-tauri/src/icons/mod.rs": {
       "outsideSeam": 2
     },
     "apps/desktop/src-tauri/src/intl/format_locale.rs": {
@@ -186,9 +192,6 @@
       "outsideSeam": 15
     },
     "apps/desktop/src-tauri/src/licensing/device_id.rs": {
-      "outsideSeam": 2
-    },
-    "apps/desktop/src-tauri/src/host_wiring/listing/mod.rs": {
       "outsideSeam": 2
     },
     "apps/desktop/src-tauri/src/location/facts.rs": {
@@ -248,9 +251,6 @@
     },
     "apps/desktop/src-tauri/src/operations_host/backend_suites/mod.rs": {
       "outsideSeam": 25
-    },
-    "apps/desktop/src-tauri/src/host_wiring/operations/terminal_effects.rs": {
-      "outsideSeam": 1
     },
     "apps/desktop/src-tauri/src/priority/roots.rs": {
       "negated": 1,

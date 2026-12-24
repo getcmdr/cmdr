@@ -291,7 +291,7 @@ fn already_editing(refusal: ToolError) -> ToolError {
 /// hold as one name.
 fn renamed_path(from: &str, new_name: &str) -> Option<String> {
     use cmdr_fs::app_path::{AppName, PathArithmetic};
-    let from = crate::commands::wire_path::read_on_volume(from).ok()?;
+    let from = crate::wire_path::read_on_volume(from).ok()?;
     let name = AppName::from_app_spelling(new_name).ok()?;
     Some(from.parent()?.join(name).ok()?.wire().into_owned())
 }
@@ -302,8 +302,8 @@ fn renamed_path(from: &str, new_name: &str) -> Option<String> {
 /// git's real `worktrees/` and `branches/` folders at the same path. The engine
 /// refuses these too; this answers first, in the agent's terms.
 pub(super) fn refuse_portal_rename(from: &str, to: &str) -> Result<(), ToolError> {
-    use crate::commands::wire_path::read_on_volume;
     use crate::file_system::git::wiring::portal_serves;
+    use crate::wire_path::read_on_volume;
 
     // Text that names no place has no portal row to stand in for.
     let served = |text: &str| read_on_volume(text).is_ok_and(|path| portal_serves(&path));

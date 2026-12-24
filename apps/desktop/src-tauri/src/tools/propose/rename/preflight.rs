@@ -29,7 +29,7 @@ use super::store::{
 };
 use crate::agent::AgentDb;
 use crate::agent::store::proposals::AcceptanceOutcome;
-use crate::commands::wire_path::read_on_volume;
+use crate::wire_path::read_on_volume;
 use cmdr_operations::same_local_file;
 
 /// A row's user-action-time validation result. It deliberately contains no

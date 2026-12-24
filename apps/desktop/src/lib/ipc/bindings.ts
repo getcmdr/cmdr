@@ -8529,11 +8529,11 @@ export const commands = {
    *  region-size histogram.
    *
    *  `sizesPerTag` caps the histogram (0 asks for tag totals only); it's clamped to
-   *  [`MAX_SIZES_PER_TAG`]. Runs off the IPC thread because the walk costs one syscall per
+   *  24. Runs off the IPC thread because the walk costs one syscall per
    *  map entry — single-digit milliseconds for a few thousand regions, but not free.
    *
-   *  Reading the result: module docs. macOS only; the Mach queries behind it don't exist
-   *  elsewhere.
+   *  Reading the result: `system_memory/platform/diagnostics.rs`. macOS only; the Mach queries
+   *  behind it don't exist elsewhere.
    */
   getMemoryDiagnostics: (sizesPerTag: number) =>
     __TAURI_INVOKE<MemoryDiagnostics>('get_memory_diagnostics', { sizesPerTag }),
@@ -27377,7 +27377,7 @@ export type SettingValueName =
  *  files") flipped a setting from the native menu. The menu click is the
  *  authoritative state change (see `menu/CLAUDE.md`), so the FE writes the new
  *  value into `listing.showHiddenFiles` rather than re-toggling. Also emitted
- *  from `commands/menu.rs` when the `toggle_hidden_files` IPC (the MCP
+ *  from `menu/hidden_files.rs` when the `toggle_hidden_files` IPC (the MCP
  *  `toggle_hidden` tool) flips the same item.
  */
 export type SettingsChanged = {
