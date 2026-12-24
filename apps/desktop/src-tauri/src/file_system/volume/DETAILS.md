@@ -201,6 +201,10 @@ and each is capped by an LRU of its own; `ResolvedVolume.routed` says which one 
   only decides whether to ask. Its askers are the transfer source resolver, the scan-preview source, the local
   write fast path's guard, the viewer's materialization and open budget, the agent's `inspect_file` and its proposal
   boundary, and the MCP path-existence probe.
+- **`app_path_routes_in_folder(folder)` is the same gate for every path right in one folder**, for a selection of
+  200,000 that shares one: the archive and portal halves are the folder's, `Browse snapshots` is also read off each
+  name, and a folder ending in `.git` says to ask each path. A new half of the path predicate goes in both;
+  `apps/desktop/src-tauri/src/operations_host/source_routes_tests.rs` holds them equal over generated lists.
 - **❌ The path predicate and `Volume::routes_over_a_parent` are two questions, and merging them would cost one of
   them.** The trait method asks whether a volume that ALREADY EXISTS is one a route minted, which is what keeps it out
   of the mount lookup; answering it needs the volume. The path predicate is asked before any volume has been resolved,

@@ -33,6 +33,8 @@ mod restic_guard_tests;
 mod scan_preview_routing_tests;
 mod scan_preview_sink;
 #[cfg(test)]
+mod source_routes_tests;
+#[cfg(test)]
 mod trash_routing_tests;
 pub(crate) mod wire;
 

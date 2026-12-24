@@ -3007,11 +3007,19 @@ only by duplicating it.
 
 - **`resolve_source_volume(volume_id, first_path)`** routes a batch that a ROUTE serves to that read-only volume, and
   returns which route it was as an `Option<RoutedKind>`. Two routes qualify: an archive-inner batch goes to its
-  `ArchiveVolume`, and a path inside a repo's virtual `.git` trees goes to the repo's `GitPortalVolume`. One
-  `source_volume_id` per batch means no straddle risk, so the first path decides. A cheap string pre-filter
-  (`volume::manager::path_routes_over_its_parent`) keeps a plain path off the parent-aware resolve entirely, and it is
-  deliberately narrow at the edges: the `.zip` FILE itself is a plain file copied through its parent volume, and a
-  `.git` path counts only while the portal is switched on.
+  `ArchiveVolume`, and a path inside a repo's virtual `.git` trees goes to the repo's `GitPortalVolume`. The first path
+  decides, because `one_source_volume` refuses a batch that straddles a route first (next bullet). A cheap string
+  pre-filter (`volume::manager::path_routes_over_its_parent`) keeps a plain path off the parent-aware resolve entirely,
+  and it is deliberately narrow at the edges: the `.zip` FILE itself is a plain file copied through its parent volume,
+  and a `.git` path counts only while the portal is switched on.
+- **`source_on_another_volume` looks at every source, but asks each folder once** (`src/routing/source_routes.rs`). A
+  repo's `Browse snapshots` row and its real files share one folder, so no folder answers for its items: a move of the
+  mix would end half-done. What a folder can say is `OperationVolumes::routes_in_folder`: every name in it routes
+  (inside an archive), exactly these names do (`Browse snapshots`), or ask each path (a `.git`). `SourceGate` keeps that
+  for a run of paths in one folder, reads each name, and asks a path spelled in a way of its own by itself, so the
+  answers are `routes_over_its_parent`'s own. It lives for one pass, ❌ never across operations. **It tells routes
+  apart, not disks**: a plain path is the named volume's, whatever is mounted or linked there. A share reached that way
+  is `share_links.rs`'s question.
 - **A routed source is the whole point of the routed shape.** Neither namespace has an inode, so a source left on its
   parent volume takes `copy_between_volumes`'s both-local fast path against a path `std::fs` can't stat: the scan finds
   nothing, the preview caches zero files, and the transfer dialog sits on "Verifying before copy" until it ends in

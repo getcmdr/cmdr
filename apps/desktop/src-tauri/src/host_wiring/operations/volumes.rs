@@ -8,10 +8,12 @@
 use std::sync::Arc;
 
 use cmdr_fs::app_path::{AppPath, PathArithmetic as _};
-use cmdr_fs::volume::{ResolvedVolume, Volume};
+use cmdr_fs::volume::{FolderRoutes, ResolvedVolume, Volume};
 use cmdr_operation_log::rollback::VolumeLookup;
 
-use crate::file_system::volume::manager::{app_path_routes_over_its_parent, get_volume_manager};
+use crate::file_system::volume::manager::{
+    app_path_routes_in_folder, app_path_routes_over_its_parent, get_volume_manager,
+};
 use crate::unregistered_volumes::{Unregistered, why_unregistered};
 use cmdr_operations::LinkDoubt;
 use cmdr_operations::host::{OperationVolumes, UnregisteredVolume, VolumeAnswer};
@@ -48,6 +50,10 @@ impl OperationVolumes for AppOperationVolumes {
 
     fn routes_over_its_parent(&self, path: &AppPath) -> bool {
         app_path_routes_over_its_parent(path)
+    }
+
+    fn routes_in_folder(&self, folder: &AppPath) -> FolderRoutes {
+        app_path_routes_in_folder(folder)
     }
 
     fn path_is_inside_archive<'a>(&'a self, volume_id: &'a str, path: &'a AppPath) -> VolumeAnswer<'a, bool> {

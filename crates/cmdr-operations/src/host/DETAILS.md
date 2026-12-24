@@ -96,11 +96,12 @@ slot of its own, and nothing inside it names the app's accessor.
   the host its claim hands it; the probe watchdog and the preview watchdog hold their stores weakly, so a dropped engine
   stops them.
 - **Which volume serves an id or a path goes through `OperationVolumes`** (`host/volumes.rs`): the registry's `get`,
-  `resolve`, the archive-boundary questions, `find_by_root`, `forget_archive_index`, `on_volume_arrival`,
-  `on_folder_listed` (a pane started listing a folder; the ledger's listener settles an original set aside, or an edit's
-  landing, waiting there, `../in_flight_listeners.rs`), `unregistered` (why an id has no volume, as an
-  `UnregisteredVolume`), and `is_ejecting` + `on_eject_ended` (an op touching a volume being ejected waits Queued, and
-  the engine readmits when an eject lands: `manager.rs` header). Its supertrait is the rollback planner's
+  `resolve`, the lexical gate before it (`routes_over_its_parent`, and `routes_in_folder` for a whole folder's names,
+  which promises the same answers), the archive-boundary questions, `find_by_root`, `forget_archive_index`,
+  `on_volume_arrival`, `on_folder_listed` (a pane started listing a folder; the ledger's listener settles an original
+  set aside, or an edit's landing, waiting there, `../in_flight_listeners.rs`), `unregistered` (why an id has no volume,
+  as an `UnregisteredVolume`), and `is_ejecting` + `on_eject_ended` (an op touching a volume being ejected waits Queued,
+  and the engine readmits when an eject lands: `manager.rs` header). Its supertrait is the rollback planner's
   `VolumeLookup`, so one answer serves both. The app answers it with `host_wiring/operations/volumes.rs`, which asks
   `get_volume_manager()` per call. ❗ A site passing a path calls `resolve`; each that stays on `get` says why in one
   line (the `.zip` file itself is a plain file on its parent; a lane key or a capability flag is a question about the

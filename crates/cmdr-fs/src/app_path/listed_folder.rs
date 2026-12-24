@@ -3,7 +3,7 @@
 
 use std::borrow::Cow;
 
-use super::{AppName, AppPath, AppPathBuf, NotAnAppPath, platform};
+use super::{AppName, AppPath, AppPathBuf, NotAnAppPath, parse, platform, shape};
 
 /// A folder its listed names join under, its join decided ONCE for every name it takes:
 ///
@@ -44,6 +44,28 @@ impl<'a> ListedFolder<'a> {
             Joins::Spelled(dir) => Ok(AppPathBuf(spelled_join_text(dir.spelling(), name.spelling()))),
         }
     }
+
+    /// The name of `path` when it's canonical and sits right in this folder: [`Self::join`]
+    /// backwards, reading only the name, so walking many paths of one folder checks the folder
+    /// once. `None` is "not told", ❌ never "elsewhere": a path under another folder, one in a
+    /// spelling of its own (`/a//x`, `C:\a\x`), and any path of a folder with no canonical twin.
+    pub fn child_name<'p>(&self, path: &'p AppPath) -> Option<&'p AppName> {
+        let Joins::Typed(dir) = &self.0 else {
+            return None;
+        };
+        let dir = dir.spelling();
+        let rest = path.spelling().strip_prefix(dir)?;
+        let name = if dir.ends_with('/') {
+            rest
+        } else {
+            rest.strip_prefix('/')?
+        };
+        if matches!(name, "" | "." | "..") || name.contains('/') {
+            return None;
+        }
+        let checked = parse::checked_name(name, shape::root_of(dir).0).ok()?;
+        (checked == name).then(|| AppName::new_unchecked(name))
+    }
 }
 
 /// `name` under the row-spelled folder `dir`, as POSIX's `Path::join` spells it: no separator
@@ -61,3 +83,7 @@ fn spelled_join_text(dir: &str, name: &str) -> String {
         format!("{dir}/{name}")
     }
 }
+
+#[cfg(test)]
+#[path = "listed_folder_test.rs"]
+mod tests;
