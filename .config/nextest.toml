@@ -287,11 +287,12 @@ slow-timeout = { period = "30s", terminate-after = 1 }
 
 [[profile.default.overrides]]
 # The same recovery on Windows (`mapped_file_faults::platform::windows`'s `on_a_pulled_drive`,
-# `cmdr-git`'s `fault_guard_pulled_drive`, and the crash reporter's page-error cell): `diskpart`
-# makes, formats, and detaches a virtual disk
+# `cmdr-git`'s `fault_guard_pulled_drive`, and the crash reporter's page-error cell), and the
+# damaged Recycle Bin on a drive of its own (`cmdr-operations`' `trash`): `diskpart` makes,
+# formats, and detaches a virtual disk
 # (`cmdr_fs::testing::detachable_disk`), and only one `diskpart` runs at a time.
 # allowed-unmatched-nextest-filter: windows-only, diskpart has no Linux counterpart
-filter = 'test(on_a_pulled_drive::) | test(fault_guard_pulled_drive::) | test(a_page_error_in_a_view_the_recovery_didnt_make)'
+filter = 'test(on_a_pulled_drive::) | test(fault_guard_pulled_drive::) | test(a_page_error_in_a_view_the_recovery_didnt_make) | test(a_damaged_bin_is_refused_before_the_shell_can_ask_about_it)'
 test-group = 'disk-image'
 slow-timeout = { period = "60s", terminate-after = 1 }
 
