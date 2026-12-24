@@ -335,7 +335,13 @@ func TestRustScopeInputsAreInTheRustFilter(t *testing.T) {
 		if rule.Effect == scopeNothing {
 			continue
 		}
-		inFilter := matchesAny(ruleProbe(rule.Glob), filter)
+		probe := ruleProbe(rule.Glob)
+		if rule.Glob == "scripts/check/**" {
+			// The scope takes any runner file as "all", and a lane starts only on those it reads:
+			// the core for certain, the rest by `ci-coverage` rule 8.
+			probe = "scripts/check/main.go"
+		}
+		inFilter := matchesAny(probe, filter)
 		_, known := rustFilterGaps[rule.Glob]
 		switch {
 		case !inFilter && !known:

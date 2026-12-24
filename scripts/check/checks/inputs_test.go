@@ -437,6 +437,8 @@ var realTreeReadingTests = map[string][]string{
 	"TestRunnerCoreCoversWhatTheExecutorReaches":               {"scripts/check", "scripts/check/checks"},
 	"TestRustTestScopeLanesDeclareIt":                          {"scripts/check/checks"},
 	"TestRunnerSourcesForSymbols":                              {"scripts/check/checks"},
+	"TestLaneRunnerReads":                                      {".github/workflows", ".github/actions", "scripts/windows-test-baseline/shard-cargo-args.sh", "scripts/check/checks"},
+	"TestLaneMarkersHashEverythingTheirLanesRead":              {".github/workflows", ".github/actions", "scripts/lane-markers", "scripts/check"},
 	"TestBranchSubjectsAreInTheirChecksInputs":                 {"scripts/check/checks"},
 	"TestRunnerSourcesReachSharedHelpers":                      {"scripts/check/checks/common.go"},
 	"TestRunnerSourcesStayInTheirLane":                         {"scripts/check/checks/lock-poison.go"},
