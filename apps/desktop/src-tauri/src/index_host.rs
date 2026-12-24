@@ -63,7 +63,7 @@ pub fn install(app: &AppHandle) {
     // lock BEFORE calling this.
     match crate::config::resolved_app_data_dir(app) {
         Ok(data_dir) => {
-            let drive_index_dir = drive_index_dir(&data_dir);
+            let drive_index_dir = crate::config::drive_index_dir(&data_dir);
             builder = builder.config(index_config_from(data_dir, drive_index_dir, &settings));
         }
         Err(e) => log::warn!(target: "indexing", "index not configured (no data dir): {e}"),
@@ -125,17 +125,6 @@ fn index_config_from(
             },
         },
     }
-}
-
-/// Where the drive index lives, given the data dir: the cache dir's `drive-index/`
-/// (`crate::config::drive_index_dir`), or the data dir itself on a system with no
-/// cache dir. The index and search's direct reads both take it from here, so they
-/// can't disagree.
-pub fn drive_index_dir(data_dir: &std::path::Path) -> std::path::PathBuf {
-    crate::config::drive_index_dir().unwrap_or_else(|| {
-        log::warn!(target: "indexing", "no cache dir on this system; the drive index stays in the data dir");
-        data_dir.to_path_buf()
-    })
 }
 
 /// The user default that turns the phased first index off, read once per launch.

@@ -52,7 +52,7 @@ pub(crate) mod bundle_builder;
 pub(crate) mod bundle_capper;
 mod log_error;
 pub mod preview_file;
-mod state_history;
+pub(crate) mod state_history;
 mod tail_walker;
 mod triage_settings;
 
@@ -65,6 +65,7 @@ pub use bundle_builder::{BundleRequest, build_bundle, resolve_bundle_id};
 pub use bundle_capper::cap_bundle_to_mb;
 pub use log_error::{LogSite, report_error};
 pub use state_history::DiagnosticStateSnapshot;
+pub(crate) use state_history::set_state_provider;
 
 /// Short ID prefix for error reports. The alphabet, length, and generation routine
 /// live in [`crate::short_id`] so the crash reporter can reuse them.

@@ -147,10 +147,16 @@ const DRIVE_INDEX_DIR_NAME: &str = "drive-index";
 ///    inside it and never reaches the real cache
 /// 3. the OS cache dir for [`app_identifier`], the same folder Tauri's `app_cache_dir()` names
 ///
-/// `None` only when the OS has no cache dir. Doesn't create it. Why the index's folders are
-/// split this way: `crates/cmdr-index/DETAILS.md` § "Where the stores live".
-pub fn drive_index_dir() -> Option<PathBuf> {
-    app_cache_dir().map(|dir| dir.join(DRIVE_INDEX_DIR_NAME))
+/// `data_dir` itself on a system with no cache dir. Doesn't create it. The index, search's direct
+/// reads, and the reports' size count all take it from here, so they can't disagree. Why the
+/// index's folders are split this way: `crates/cmdr-index/DETAILS.md` § "Where the stores live".
+pub fn drive_index_dir(data_dir: &Path) -> PathBuf {
+    app_cache_dir()
+        .map(|dir| dir.join(DRIVE_INDEX_DIR_NAME))
+        .unwrap_or_else(|| {
+            log::warn!(target: "indexing", "no cache dir on this system; the drive index stays in the data dir");
+            data_dir.to_path_buf()
+        })
 }
 
 /// The app's cache dir, by the priority [`drive_index_dir`] lists. Doesn't create it.

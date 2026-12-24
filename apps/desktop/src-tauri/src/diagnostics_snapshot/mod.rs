@@ -103,7 +103,7 @@ impl SystemSnapshot {
     /// Stable-fields-only snapshot (`live: None`). For crash reports, assembled at next launch.
     pub(crate) fn collect_stable(data_dir: &Path) -> Self {
         // The drive index lives in the cache dir, beside the data dir rather than in it.
-        let sizes = index_db_sizes(&crate::index_host::drive_index_dir(data_dir));
+        let sizes = index_db_sizes(&crate::config::drive_index_dir(data_dir));
         let (free, total) = volume_space(data_dir);
         Self {
             os_build: os_build(),
