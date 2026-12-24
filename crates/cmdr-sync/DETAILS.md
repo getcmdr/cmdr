@@ -224,9 +224,9 @@ and rows and answers a window of `SyncRow`s at a time.
 - **A row answers what its arrow can do and why it's undecided**: `choices` (§ "Picking across modes") and
   `undecided_reason`, set where the action is `Undecided` or the verdict `Unknown` (a mirror's skipped unknown row shows
   a reason too). An unknown row answers for the topmost unknown row above it (a folder one side couldn't read, a type
-  conflict hiding entries, a missing date or size, a file the content pass couldn't read); a row under a type conflict
-  that passed its `Undecided` down says so. The rows the app reserves (`.cmdr-sync`) get their own action as their one
-  choice from the session.
+  conflict hiding entries, or over a folder nobody could read, a missing date or size, a file the content pass couldn't
+  read); a row under a type conflict that passed its `Undecided` down says so. The rows the app reserves (`.cmdr-sync`)
+  get their own action as their one choice from the session.
 - Every folder starts open, as TC's flat list does; the grid closes what the person closes.
 - **Known limit**: siblings come in the walk's listing order (classify's), not sorted, so a disk that lists in `readdir`
   order shows that order; a sort would belong in the walk, before `add_children`.

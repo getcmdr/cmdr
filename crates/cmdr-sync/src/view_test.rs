@@ -433,6 +433,24 @@ fn an_undecided_row_says_why() {
     assert_eq!(reason_of(&mirror, "conflict"), None, "a mirror replaces it");
 }
 
+/// A file against a folder that holds one nobody could read: the row says that, since a mirror
+/// replaces any other folder there. One that only holds left-out items keeps the plain reason.
+#[test]
+fn a_conflict_over_an_unread_folder_says_so() {
+    let left = tree(vec![f("deep", 1, 1), f("hides", 1, 1)]);
+    let right = tree(vec![
+        d("deep", vec![d("sub", vec![locked("shut")]), f("a", 1, 1)]),
+        hiding("hides", vec![f("b", 1, 1)]),
+    ]);
+    let mirror = reasons(left, right, SyncMode::MirrorRight, CompareBy::DateAndSize);
+    for at in ["deep", "deep/sub", "deep/sub/shut", "deep/a"] {
+        assert_eq!(reason_of(&mirror, at), Some(UndecidedReason::FolderNotRead), "{at}");
+    }
+    for at in ["hides", "hides/b"] {
+        assert_eq!(reason_of(&mirror, at), Some(UndecidedReason::KindsDiffer), "{at}");
+    }
+}
+
 /// A file no lookup finds, and the other side's file of that name, are left alone for the name's
 /// sake. Both once said "a folder here couldn't be read", though every folder was.
 #[test]

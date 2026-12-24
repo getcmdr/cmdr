@@ -31023,7 +31023,7 @@ export type UndecidedReason =
    *  land here until that's settled.
    */
   | 'insideKindsDiffer'
-  // A folder here or above couldn't be read on one side.
+  // A folder here, above, or inside a folder that meets a file couldn't be read on one side.
   | 'folderNotRead'
   // Comparing by content, and one of the files couldn't be read.
   | 'contentUnreadable'
