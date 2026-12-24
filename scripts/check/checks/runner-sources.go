@@ -37,6 +37,13 @@ import (
 // refuses any other init, because an init that registers itself into somebody
 // else's table would be invisible here.
 //
+// The registry is DATA to a check that reads it (`ci-coverage`,
+// `workspace-member-coverage`): `AllChecks` reaches what its literal mentions, minus
+// each entry's `Run`, which only the executor calls. Without that, one registry
+// reader in a lane made the lane read every check there is. It holds only while
+// nothing here calls or passes on a `Run` (`handlesACheckRun`); otherwise the
+// registry reaches them all again.
+//
 // ❗ Fail closed. Anything the analysis can't answer (a parse error, a registry it
 // can't read, a check whose `Run` it can't resolve, an init it can't attribute)
 // makes the WHOLE index fall back to `scripts/check/**` for every check, which is
@@ -56,6 +63,7 @@ var runnerTreeFallback = []string{"scripts/check/**"}
 // reach. Build it with `LoadRunnerSources`; ask it with `For`.
 type RunnerSourceIndex struct {
 	byCheck map[string][]string
+	decls   *runnerDecls
 	// Err is why the analysis gave up, if it did. Non-nil means every lookup
 	// answers with the whole runner tree.
 	Err error
@@ -75,12 +83,27 @@ func (idx *RunnerSourceIndex) For(id string) []string {
 	return runnerTreeFallback
 }
 
+// ForSymbols returns the runner files the named package-level symbols reach, for a
+// lane step that calls the runner without a check (`--print-rust-test-scope`). A
+// name the package doesn't declare gets the whole runner tree.
+func (idx *RunnerSourceIndex) ForSymbols(names ...string) []string {
+	if idx == nil || idx.Err != nil {
+		return runnerTreeFallback
+	}
+	for _, name := range names {
+		if idx.decls.files[name] == nil {
+			return runnerTreeFallback
+		}
+	}
+	return idx.decls.closure(names)
+}
+
 // LoadRunnerSources analyzes the runner's own sources at rootDir. It never
 // returns nil and never fails the caller: a failed analysis is recorded on the
 // index and answers every lookup with the whole runner tree.
 func LoadRunnerSources(rootDir string) *RunnerSourceIndex {
-	byCheck, err := analyzeRunnerSources(filepath.Join(rootDir, filepath.Join(runnerChecksDirParts...)))
-	return &RunnerSourceIndex{byCheck: byCheck, Err: err}
+	byCheck, decls, err := analyzeRunnerSources(filepath.Join(rootDir, filepath.Join(runnerChecksDirParts...)))
+	return &RunnerSourceIndex{byCheck: byCheck, decls: decls, Err: err}
 }
 
 // runnerDecls is the file-level reference graph of the checks package.
@@ -97,35 +120,43 @@ type runnerDecls struct {
 	imports map[string]bool
 	// refs memoizes the names a declaration node mentions.
 	refs map[ast.Node]map[string]bool
+	// registryRuns holds the registry entries' `Run: …` fields, which the registry
+	// doesn't reach as data. Empty when some code handles a check's `Run` itself.
+	registryRuns map[ast.Node]bool
 }
 
 // analyzeRunnerSources returns check ID → the repo-relative runner files that
-// check reaches, or an error if anything about the tree defeats the analysis.
-func analyzeRunnerSources(checksDir string) (map[string][]string, error) {
+// check reaches (plus the graph it read them from), or an error if anything about
+// the tree defeats the analysis.
+func analyzeRunnerSources(checksDir string) (map[string][]string, *runnerDecls, error) {
 	parsed, err := parseRunnerFiles(checksDir)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	decls, err := collectRunnerDecls(parsed)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
-	roots, err := collectCheckRunRoots(parsed)
+	roots, runFields, err := collectCheckRunRoots(parsed)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
+	}
+
+	if !handlesACheckRun(parsed) {
+		decls.registryRuns = runFields
 	}
 
 	out := make(map[string][]string, len(roots))
 	for id, names := range roots {
 		files := decls.closure(names)
 		if len(files) == 0 {
-			return nil, fmt.Errorf("check %q reaches no runner file at all; the analysis is broken, not the tree", id)
+			return nil, nil, fmt.Errorf("check %q reaches no runner file at all; the analysis is broken, not the tree", id)
 		}
 		out[id] = files
 	}
-	return out, nil
+	return out, decls, nil
 }
 
 // parseRunnerFiles parses every non-test source of the checks package, keyed by
@@ -314,6 +345,9 @@ func (d *runnerDecls) referencedNames(node ast.Node) map[string]bool {
 				walk(n.X)
 				return false
 			case *ast.KeyValueExpr:
+				if d.registryRuns[n] {
+					return false // the registry as data: the executor calls this, no check does
+				}
 				if ident, ok := n.Key.(*ast.Ident); ok && d.files[ident.Name] == nil {
 					// A field name that names nothing at package level: skip it.
 					// A key that DOES name something (an enum constant used as a map
@@ -367,9 +401,9 @@ func (d *runnerDecls) closure(roots []string) []string {
 }
 
 // collectCheckRunRoots reads the `AllChecks` literal and returns, per check ID,
-// the identifiers its `Run` field names. It's the AST's view of the registry;
+// the identifiers its `Run` field names, plus those fields themselves. It's the AST's view of the registry;
 // `TestRunnerSourcesAgreeWithTheLinkedBinary` proves it matches the real one.
-func collectCheckRunRoots(parsed map[string]*ast.File) (map[string][]string, error) {
+func collectCheckRunRoots(parsed map[string]*ast.File) (map[string][]string, map[ast.Node]bool, error) {
 	var literal *ast.CompositeLit
 	for _, file := range parsed {
 		ast.Inspect(file, func(n ast.Node) bool {
@@ -384,27 +418,27 @@ func collectCheckRunRoots(parsed map[string]*ast.File) (map[string][]string, err
 		})
 	}
 	if literal == nil {
-		return nil, fmt.Errorf("couldn't find the `AllChecks` literal")
+		return nil, nil, fmt.Errorf("couldn't find the `AllChecks` literal")
 	}
 
-	roots := map[string][]string{}
+	roots, runFields := map[string][]string{}, map[ast.Node]bool{}
 	for _, element := range literal.Elts {
 		entry, ok := element.(*ast.CompositeLit)
 		if !ok {
-			return nil, fmt.Errorf("an `AllChecks` element isn't a check literal")
+			return nil, nil, fmt.Errorf("an `AllChecks` element isn't a check literal")
 		}
-		id, names, err := checkEntryRunRoots(entry)
+		id, names, err := checkEntryRunRoots(entry, runFields)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		roots[id] = names
 	}
-	return roots, nil
+	return roots, runFields, nil
 }
 
 // checkEntryRunRoots reads one check literal's ID and the identifiers its `Run`
-// field names.
-func checkEntryRunRoots(entry *ast.CompositeLit) (string, []string, error) {
+// field names, and adds that field to runFields.
+func checkEntryRunRoots(entry *ast.CompositeLit, runFields map[ast.Node]bool) (string, []string, error) {
 	var id string
 	var names []string
 	for _, field := range entry.Elts {
@@ -424,6 +458,7 @@ func checkEntryRunRoots(entry *ast.CompositeLit) (string, []string, error) {
 			}
 			id = strings.Trim(lit.Value, `"`)
 		case "Run":
+			runFields[kv] = true
 			ast.Inspect(kv.Value, func(n ast.Node) bool {
 				if ident, ok := n.(*ast.Ident); ok {
 					names = append(names, ident.Name)
@@ -439,4 +474,29 @@ func checkEntryRunRoots(entry *ast.CompositeLit) (string, []string, error) {
 		return "", nil, fmt.Errorf("check %q names no Run function the analysis can follow", id)
 	}
 	return id, names, nil
+}
+
+// handlesACheckRun reports whether any check source could call a registered check's
+// `Run`: it mentions a `.Run` that isn't a call with no
+// arguments (`exec.Cmd.Run()`; a check's takes a context). No type information, so
+// anything else of that name counts too.
+func handlesACheckRun(parsed map[string]*ast.File) bool {
+	found := false
+	for _, file := range parsed {
+		plain := map[ast.Node]bool{}
+		ast.Inspect(file, func(n ast.Node) bool {
+			switch n := n.(type) {
+			case *ast.CallExpr:
+				if len(n.Args) == 0 {
+					plain[n.Fun] = true
+				}
+			case *ast.SelectorExpr:
+				if n.Sel.Name == "Run" && !plain[n] {
+					found = true
+				}
+			}
+			return !found
+		})
+	}
+	return found
 }
