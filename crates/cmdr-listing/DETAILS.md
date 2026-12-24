@@ -315,8 +315,9 @@ lock. Split so the matchers depend on nothing in the cache, which is what keeps 
 - **`name_fallback` filters when `name` matches nothing** (`used_fallback`): the name without the `t`, `ta`, or `tag`
   that may be the start of `tag:`, or typing it would be refused where no file name holds those letters. Refusal is
   decided last, after both rules.
-- **A tag change moves rows under a tag filter**, so `apply_tags_to_listing` patches row by row then, and the listing
-  wants its tags whatever its pane says (`filters_by_tag`): § "Finder tags".
+- **A tag change adds and removes rows under a tag filter**, a whole batch with ONE rebuild of the row map
+  (`set_filtering_tags_by_path`), and the listing wants its tags whatever its pane says (`filters_by_tag`): § "Finder
+  tags".
 - **Decision: the filter is the listing's, not a per-call argument like `include_hidden`.** Why: every pane-index IPC
   already carries `include_hidden`; threading a pattern through all of them would touch every caller for no gain, since
   only the pane showing the listing ever filters it. The cost: the filter is not a slot key of `VisibleRowsCache`, so a
@@ -466,8 +467,11 @@ the map wins on the batch alone before any reuse. A context-menu tag toggle on o
 **A tag write deliberately bypasses `entries_mut`** (`CachedListing::set_tags_by_path`), wherever a tag neither orders
 the rows nor decides which ones show: neither map can go stale from one then, and routing it through `entries_mut` would
 drop the row map on every enrichment chunk and make the next pane read rebuild all of it, which is a second quadratic
-riding on the first. ❗ Under a Tags sort or a tag filter it does both, so there the write goes row by row through
-`patch_rows_sorted`. `path_index_test::a_tag_update_leaves_the_row_map_standing` pins it.
+riding on the first. `path_index_test::a_tag_update_leaves_the_row_map_standing` pins it. Under a tag filter a tag
+decides what shows but not the order, so `set_filtering_tags_by_path` drops the row map alone, once per batch
+(`row_filter_test`'s two `a_chunk_…` tests pin the cost). ❗ Under a Tags sort it decides the order too, so there each
+CHANGED row goes through `patch_rows_sorted`, which finds the changed ones as one batch first: a re-read of a huge
+folder sends every row through here, nearly all unchanged.
 
 **The write lock was left alone, deliberately.** The hold is now the batch plus one build per listing (~0.05 ms per
 500-path chunk at 75,000 entries, after a ~4.9 ms build), so moving the resolve to a read lock would save one build and
@@ -1121,12 +1125,12 @@ the sweep and a Tags sort cost on a local 200k folder, and that first paint didn
 
 **Flow.** The app's `enrich_tags` command reads tags for the batch and calls `Listings::apply_row_facts` with
 `RowFacts::Tags` (`mutate.rs`'s `apply_tags_to_listing`), which mutates entries in place under any sort but Tags (a
-recolor or a tag edit moves no row there; under a Tags sort or a tag filter each changed row goes through
-`patch_rows_sorted`, which re-places it when its tag NAMES changed and adds or removes it as the filter says), replaces
-**unconditionally** (clearing to empty so an external removal propagates), and emits one coalesced `modify` diff for the
-rows that actually changed (so re-enriching an unchanged visible range is silent). It's timeout-guarded, and a path
-whose read failed stays out of the update, so its dots stay until a read answers. The whole batch resolves against the
-listing's path map in one pass, and the write it does leaves both maps standing: § "Entries by path".
+recolor or a tag edit moves no row there, and under a tag filter it adds or removes rows; under a Tags sort each changed
+row goes through `patch_rows_sorted`, which re-places it when its tag NAMES changed), replaces **unconditionally**
+(clearing to empty so an external removal propagates), and emits one coalesced `modify` diff for the rows that actually
+changed (so re-enriching an unchanged visible range is silent). It's timeout-guarded, and a path whose read failed stays
+out of the update, so its dots stay until a read answers. The whole batch resolves against the listing's path map in one
+pass, and the write it does leaves both maps standing: § "Entries by path".
 
 **Packages macOS reports** ride the same deferred shape: the app asks macOS about the visible dotted folders the package
 list doesn't know (`enrich_packages`) and hands the answers over as `RowFacts::Packages` (`apply_packages_to_listing`).
@@ -1184,8 +1188,9 @@ clearing flows solely through the enrich paths.
   its rows by path, BEFORE the sort. While tags are wanted it also queues every row, the new ones first, and each added
   or modified row queues itself; one task per listing drains the queue a chunk at a time through `read_tags_in_chunks`.
   The listing stays `Settled`, so no cover shows. Why not leave it to the visible-range read: a row off screen, or one a
-  filter hides, never gets that read. A newer re-read replaces the older one's queue. Under a running sweep only the new
-  rows are queued, since the sweep reads the rest.
+  filter hides, never gets that read. A newer re-read replaces the older one's queue. A running sweep queues every row
+  too, since one it already read may be another file under the same name by now, and the queue waits for the sweep to
+  settle, so an answer to an older read never lands on a newer one.
 - **Reading the tags for a filter** (`Listings::tags`, `tag_counts.rs`): which tags the rows carry and on how many,
   whatever the filter hides. It waits for `Settled` with the sweep's progress, like the re-sort hold, but wants nothing
   itself and leaves `resort_epoch` alone, so it and a re-sort never call each other off. The pane pushes its wants

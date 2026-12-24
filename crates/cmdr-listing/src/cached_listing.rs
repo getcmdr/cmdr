@@ -14,6 +14,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, RwLockReadGuard};
 
 use crate::Inner;
+use crate::diff::DiffChange;
 use crate::diff_emitter::{CacheWrite, Publish};
 use crate::fact_sweep::{ListingWants, TagSweepState, TagsState};
 use crate::host::{ListingVolumes, ScratchVisibility};
@@ -444,8 +445,8 @@ impl CachedListing {
     /// **Deliberately not routed through [`Self::entries_mut`]**: dropping both maps
     /// would make a whole-listing rebuild the price of every enrichment chunk, and
     /// the frontend sends one per 500 rows. ❗ So only for a pane where a tag neither
-    /// orders rows nor decides which ones show: under a Tags sort or a tag filter
-    /// ([`Self::filters_by_tag`]) the write goes row by row (`apply_tags_to_listing`).
+    /// orders rows (a Tags sort writes row by row, `apply_tags_to_listing`) nor decides which
+    /// ones show ([`Self::set_filtering_tags_by_path`]).
     pub(crate) fn set_tags_by_path(&mut self, updates: Vec<(String, Vec<TagRef>)>) -> Vec<usize> {
         let found = self.indices_of_paths(updates.iter().map(|(path, _)| path.as_str()));
 
@@ -460,6 +461,47 @@ impl CachedListing {
             }
         }
         changed
+    }
+
+    /// [`Self::set_tags_by_path`] for a pane filtered by a tag ([`Self::filters_by_tag`]), whose rows
+    /// come and go with their tags: the changes to its rows, removals in the old rows' numbers and
+    /// the rest in the new ones', in row order.
+    ///
+    /// Order and paths stay, so only the row map is rebuilt, ONCE for the whole batch: once per
+    /// changed row held the write lock for seconds when many files in a huge folder got a tag.
+    pub(crate) fn set_filtering_tags_by_path(&mut self, updates: Vec<(String, Vec<TagRef>)>) -> Vec<DiffChange> {
+        let mut found = self.indices_of_paths(updates.iter().map(|(path, _)| path.as_str()));
+        found.sort_unstable();
+        found.dedup();
+        let before: HashMap<usize, Option<usize>> = {
+            let pane = self.pane_rows();
+            found
+                .into_iter()
+                .flatten()
+                .map(|index| (index, pane.row_of_entry(index)))
+                .collect()
+        };
+        let mut changed = self.set_tags_by_path(updates);
+        if changed.is_empty() {
+            return Vec::new();
+        }
+        changed.sort_unstable();
+        changed.dedup();
+        self.visible_rows.invalidate();
+        let pane = self.pane_rows();
+        let mut changes = Vec::with_capacity(changed.len());
+        let mut removed = Vec::new();
+        for index in changed {
+            let entry = &self.entries[index];
+            match (before.get(&index).copied().flatten(), pane.row_of_entry(index)) {
+                (None, None) => {}
+                (Some(row), None) => removed.push(DiffChange::removed(entry.clone(), row)),
+                (None, Some(row)) => changes.push(DiffChange::added(entry.clone(), row)),
+                (Some(_), Some(row)) => changes.push(DiffChange::modified(entry.clone(), row)),
+            }
+        }
+        changes.append(&mut removed);
+        changes
     }
 
     /// Rewrites the index-derived folder sizes of the entries at `paths`, in place: `update` gets
@@ -603,7 +645,7 @@ impl CachedListing {
         &mut self,
         entries: Vec<FileEntry>,
         visibility: ScratchVisibility,
-    ) -> Vec<super::diff::DiffChange> {
+    ) -> Vec<DiffChange> {
         let next = ScratchProjection::for_entries(&entries, &self.scratch_projection, visibility);
         let changes = {
             let old: Vec<_> = self.pane_rows().iter().collect();
@@ -632,12 +674,7 @@ impl CachedListing {
     }
 
     /// Publication is part of the mutation, under the same cache write lock.
-    pub(crate) fn publish_changes(
-        &mut self,
-        publish: &Publish<'_>,
-        listing_id: &ListingId,
-        changes: Vec<super::diff::DiffChange>,
-    ) {
+    pub(crate) fn publish_changes(&mut self, publish: &Publish<'_>, listing_id: &ListingId, changes: Vec<DiffChange>) {
         self.publish_changes_and_sort(publish, listing_id, changes, None);
     }
 
@@ -649,7 +686,7 @@ impl CachedListing {
         &mut self,
         publish: &Publish<'_>,
         listing_id: &ListingId,
-        changes: Vec<super::diff::DiffChange>,
+        changes: Vec<DiffChange>,
         effective_sort_by: Option<SortColumn>,
     ) {
         let unlisted_moved = self.unlisted_files != self.reported_unlisted_files;
@@ -700,7 +737,7 @@ impl CachedListing {
         &mut self,
         publish: &Publish<'_>,
         listing_id: &ListingId,
-        changes: Vec<super::diff::DiffChange>,
+        changes: Vec<DiffChange>,
         effective_sort_by: Option<SortColumn>,
     ) {
         let from_sequence = self.sequence.load(Ordering::Relaxed);

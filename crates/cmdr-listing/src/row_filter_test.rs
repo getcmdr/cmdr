@@ -11,10 +11,12 @@ use cmdr_fs::volume::InMemoryVolume;
 
 use super::diff::DiffChangeType;
 use super::fact_sweep::{ListingWants, TagsState};
+use super::path_index::lookup_probe;
 use super::quick_filter::NameFilterResult;
 use super::testing::{
     FakeTags, TestEngine, TestListing, TestListingGuard, hold_diffs, pending_changes, request, unique_listing_id,
 };
+use super::visible_rows::scan_probe;
 use super::{ListingTag, OnNoMatch, PaneFilter, PaneMarks, PaneSelection, RefreshOutcome};
 
 fn tagged(name: &str, tags: &[(&str, u8)]) -> FileEntry {
@@ -366,4 +368,92 @@ async fn the_listing_counts_its_tags_whatever_the_filter_hides() {
         count,
     };
     assert_eq!(tags, [tag("Blue", 4, 2), tag("Red", 6, 3), tag("To do", 3, 1)]);
+}
+
+/// A pane of `rows` files filtered by Red, which only the first one has.
+fn big_red_pane(rows: usize) -> TestListingGuard {
+    let entries = (0..rows)
+        .map(|i| tagged(&format!("{i:05}"), if i == 0 { &[("Red", 6)] } else { &[] }))
+        .collect();
+    let listing = TestListing::new()
+        .entries(entries)
+        .insert(&TestEngine::new(), "row-filter-big");
+    set(&listing, &filter("", &["red"]), OnNoMatch::Refuse);
+    assert_eq!(shown(&listing), ["00000"]);
+    listing
+}
+
+/// ⌘R reads every row's tags again while a filter is on, a chunk at a time under the write lock
+/// every pane waits for.
+#[test]
+fn a_chunk_that_changes_nothing_walks_a_big_filtered_listing_once() {
+    const ROWS: usize = 5_000;
+    let listing = big_red_pane(ROWS);
+    let updates = (1..=500).map(|i| (format!("/test/{i:05}"), Vec::new())).collect();
+    let before = lookup_probe::examined();
+
+    listing.engine().inner.apply_tags_to_listing(listing.id(), updates);
+
+    let examined = lookup_probe::examined() - before;
+    assert!(
+        examined <= (ROWS + 2 * 500) as u64,
+        "one map and a look per path, not a walk each: {examined}"
+    );
+}
+
+#[test]
+fn a_chunk_of_tag_changes_rebuilds_a_big_filtered_listings_rows_once() {
+    const ROWS: usize = 5_000;
+    let listing = big_red_pane(ROWS);
+    hold_diffs(listing.engine(), listing.id());
+    let mut updates: Vec<_> = (1..=500)
+        .map(|i| (format!("/test/{i:05}"), refs(&[("Red", 6)])))
+        .collect();
+    updates.push(("/test/00000".into(), Vec::new()));
+    let (scans, looks) = (scan_probe::examined(), lookup_probe::examined());
+
+    listing.engine().inner.apply_tags_to_listing(listing.id(), updates);
+
+    let scanned = scan_probe::examined() - scans;
+    assert!(scanned <= 2 * ROWS as u64, "the rows before and after: {scanned}");
+    let looked = lookup_probe::examined() - looks;
+    assert!(looked <= (ROWS + 2 * 501) as u64, "one map: {looked}");
+    let rows = shown(&listing);
+    assert_eq!((rows.len(), rows[0].as_str()), (500, "00001"));
+    // The changes, applied the way a pane does, give the rows it now shows.
+    let changes = pending_changes(listing.engine(), listing.id());
+    assert_eq!(changes.len(), 501);
+    assert!(changes.iter().all(|c| match c.change_type {
+        DiffChangeType::Add => rows[c.index] == c.entry.listed_name(),
+        DiffChangeType::Remove => c.index == 0 && c.entry.listed_name() == "00000",
+        DiffChangeType::Modify | DiffChangeType::Move => false,
+    }));
+}
+
+#[test]
+fn a_row_that_stays_under_a_tag_filter_is_modified_where_it_now_is() {
+    let listing = pane();
+    set(&listing, &filter("", &["red"]), OnNoMatch::Refuse);
+    hold_diffs(listing.engine(), listing.id());
+
+    // `both` goes, so `red-report` moves up a row, and it gains a tag at the same time.
+    listing.engine().inner.apply_tags_to_listing(
+        listing.id(),
+        vec![
+            ("/test/red-report".into(), refs(&[("Red", 6), ("Blue", 4)])),
+            ("/test/both".into(), Vec::new()),
+        ],
+    );
+
+    let changes: Vec<_> = pending_changes(listing.engine(), listing.id())
+        .into_iter()
+        .map(|c| (c.change_type, c.entry.listed_name().into_owned(), c.index))
+        .collect();
+    assert_eq!(
+        changes,
+        [
+            (DiffChangeType::Modify, "red-report".to_string(), 1),
+            (DiffChangeType::Remove, "both".to_string(), 0),
+        ]
+    );
 }

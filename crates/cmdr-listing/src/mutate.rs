@@ -640,20 +640,26 @@ impl Inner {
             collator,
             visibility,
         } = locked;
-        for (path, fact) in updates {
+        // Which rows change, found as one batch: a chunk that changes none costs a look per path,
+        // ❌ never a walk of the listing each. A changed row moves others, so it's found again.
+        let found = listing.indices_of_paths(updates.iter().map(|(path, _)| path.as_str()));
+        let changed: Vec<(String, FileEntry)> = found
+            .into_iter()
+            .zip(updates)
+            .filter_map(|(index, (path, fact))| Some((path, patch(&listing.entries()[index?], fact)?)))
+            .collect();
+        for (path, entry) in changed {
             let Some(index) = listing.index_of_path(&path) else {
                 continue;
             };
-            if let Some(entry) = patch(&listing.entries()[index], fact) {
-                let row = Locked {
-                    listing: &mut *listing,
-                    publish,
-                    listing_id,
-                    collator,
-                    visibility,
-                };
-                let _ = self.update_locked(row, index, entry);
-            }
+            let row = Locked {
+                listing: &mut *listing,
+                publish,
+                listing_id,
+                collator,
+                visibility,
+            };
+            let _ = self.update_locked(row, index, entry);
         }
     }
 
@@ -664,10 +670,10 @@ impl Inner {
     /// Replaces tags **unconditionally** (including to empty), so an external removal
     /// (a user clearing all tags in Finder) propagates and clears the dots — this is
     /// the deliberate counterpart to `carry_forward_deferred`, which only ever restores.
-    /// Under any sort but Tags, with no tag in the quick filter, a tag moves no row, so entries are
-    /// mutated in place (a cheap bulk write, no search per row). Otherwise each changed row goes
-    /// through [`Self::patch_rows_sorted`]: re-placed under a Tags sort when its tag names changed,
-    /// added or removed under a tag filter. The sort is read, and every row read
+    /// Under any sort but Tags a tag moves no row, so entries are mutated in place (a cheap bulk
+    /// write, no search per row); with a tag in the quick filter, rows also come and go
+    /// (`CachedListing::set_filtering_tags_by_path`). Under a Tags sort each changed row goes through
+    /// [`Self::patch_rows_sorted`], re-placed when its tag names changed. The sort is read, and every row read
     /// and written, under ONE write lock, so neither a re-sort nor a watcher's modify can slip
     /// between a row's read and its write-back. Paths
     /// not present in the listing are skipped (scrolled away, or already removed).
@@ -688,7 +694,7 @@ impl Inner {
             };
             listing.reconcile_scratch(listing_id, visibility, &publish);
             listing.touch();
-            if listing.effective().column() == cmdr_sort::SortColumn::Tags || listing.filters_by_tag() {
+            if listing.effective().column() == cmdr_sort::SortColumn::Tags {
                 let locked = Locked {
                     listing,
                     publish: &publish,
@@ -699,6 +705,11 @@ impl Inner {
                 self.patch_rows_sorted(locked, updates, |row, tags| {
                     (row.tags != tags).then(|| FileEntry { tags, ..row.clone() })
                 });
+                return;
+            }
+            if listing.filters_by_tag() {
+                let changes = listing.set_filtering_tags_by_path(updates);
+                listing.publish_changes(&publish, listing_id, changes);
                 return;
             }
             let changed = listing.set_tags_by_path(updates);
