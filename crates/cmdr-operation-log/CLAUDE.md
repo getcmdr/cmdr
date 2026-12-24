@@ -25,7 +25,7 @@ In full: DETAILS § "Must-knows, in full".
   op.
 - **Every op records under one lock**: ❌ never block with it held (flush timer, `intend`).
 - **Only the undo reads a `pending` row** (a metadata write in doubt): others filter by `IS_HISTORY_SQL`.
-- **Classification is typed end to end**, each token mapped ONLY in `types.rs`. Renaming a token is a schema change.
+- **Classification is typed**, each token mapped ONLY in `types.rs`. Renaming a token is a schema change.
 - **The writer stores terminal state; eligibility is `capture.rs`'s**, and a driver's note beats the per-kind rule.
 - **Capture is the op's `OpJournal`, fixed at `journal_open`** and carried in the op's scope (❌ never extend
   `OperationEventSink`). Recording is decided ONCE per op, at open (❌ never mid-op).
@@ -40,7 +40,7 @@ In full: DETAILS § "Must-knows, in full".
   (`rotation.rs`). A half-done move back finishes only on its `came_home` record and equal bytes.
 - **Which agent did it**: a side table the HOST fills. ❌ The engine never hears of one; a self-declared name is only
   `client_name`.
-- **Op ids are UUIDv7 (`new_operation_id`)**, ❌ never v4: only v7 sorts by time.
+- **Op ids are UUIDv7 (`new_operation_id`)**: only v7 sorts by time.
 - **The journal records what SURVIVES**, whatever the terminal state, never the mid-write partial.
 - **Search spans every `row_role`; retention prunes whole ops only**, ❌ never a `rolling_back` op or its target.
 - **The tree summary moves in its rows' own transaction** (a retraction's too: `retract_sources`), written only by the
@@ -49,4 +49,4 @@ In full: DETAILS § "Must-knows, in full".
 - **❌ No interactive tree read scans an op**: O(expansion + window + toggles), gated by VM-step counts in
   `src/tree/scale_tests.rs`. One selection resolver (`src/tree/selection.rs`) for the view AND the engine.
 
-Before non-trivial work: `DETAILS.md`.
+Depth: `DETAILS.md`.
