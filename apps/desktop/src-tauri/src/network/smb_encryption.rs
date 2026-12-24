@@ -31,7 +31,7 @@ pub fn set_user_choice(required: bool) {
     apply(&crate::managed_policy::current());
 }
 
-/// The organization's policy changed (`managed_policy::apply_change`).
+/// The organization's policy changed (`crate::policy_effects`).
 pub fn on_policy_applied(new: &ManagedPolicy) {
     apply(new);
 }

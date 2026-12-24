@@ -36,8 +36,8 @@ fn stops_for(old: &ManagedPolicy, new: &ManagedPolicy) -> Stops {
 }
 
 /// Applies a policy change to AI: stops what [`stops_for`] says, then refreshes the wake loop's
-/// cached readiness, whose answer the policy just moved. Called from `managed_policy`'s one change
-/// handler.
+/// cached readiness, whose answer the policy just moved. Called from `crate::policy_effects`,
+/// the one list of what a policy change does.
 pub fn apply_policy_change<R: Runtime>(app: &AppHandle<R>, old: &ManagedPolicy, new: &ManagedPolicy) {
     stop(&stops_for(old, new));
     crate::agent::wake::refresh_readiness(app);
