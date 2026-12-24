@@ -1820,7 +1820,7 @@ the optional seams), what each seam's contract is, and where Cmdr answers it: `s
 crate exposes, measured with no headroom, so an addition has to be argued for. Everything counted exists for a named
 caller.
 
-Root promises (132), by who needs them:
+Root promises (133), by who needs them:
 
 - **The handle** (3): `Operations`, `OperationsBuilder` (from `Operations::builder`), and `AlreadyClaimed` (a second
   `claim_ledger`'s refusal).
@@ -1863,23 +1863,23 @@ Root promises (132), by who needs them:
   by the agent's proposal so a bad name refuses while the model can still fix the call. The alternative was a second
   copy of the rules app-side, which is how a proposal and the start would come to disagree; the function itself is an
   associated fn on the already-public `TransferLeaves`, so it costs no promise.
-- **The wire vocabulary** (50): the payloads, configs, and typed outcomes from `types` that cross IPC unchanged
+- **The wire vocabulary** (51): the payloads, configs, and typed outcomes from `types` that cross IPC unchanged
   (`WriteOperationConfig`, `VolumeCopyConfig`, `WriteOperationError`, the `Write*Event` and `ScanPreview*Event`
   payloads, `ConflictResolution`, `LifecycleStatus`, `OperationStatus`, …). The Locked-items question added three (its
   event, `LockedSourcesAnswer`, and `LockedSourcesAnswerOutcome`), the same shape as the sources-gone question's, and
   the unopenable-archive one four (those three and `AskedAboutArchive`, what its completion says). `MayBeDeletedItems`
-  is what the app's `move_to_trash` command returns. `KnownSize` (exact, or only a floor) is `WriteConflictEvent`'s two
-  sizes and `OperationIndex::recursive_size`'s answer, so the app's index adapter and the MCP state resource name it; a
-  bare `u64` plus a flag would let a reader take a partly counted folder's floor for its size, which is how a 40 GB
-  folder read as 12 KB on the replace prompt (#528). `TransferLeaves` is the type of both transfer configs' `leaves`
-  field: on the wire it's the single `destinationName`, and the per-source map only Rust builds (the agent's approval
-  bridge, and the app's SMB and MTP filing cells) needs its constructor named. `HomeFolderAction` is
-  `check_home_folder_guard`'s argument (the home-folder guard below). `LinkDoubt` is what
-  `OperationVolumes::connect_share` refuses with. `CompressEncryption` is `compress_files`' own argument, beside its
-  config rather than in it: the config is `Debug` and rides retry recipes, and this carries a password (its
-  `ArchivePassword` has a redacting `Debug` and no `Serialize`, and is reachable only through the field, so it costs no
-  promise). `ipc.rs` registers them; `bindings.ts` is generated from them, so none can go private without the frontend
-  losing a type.
+  is what the app's `move_to_trash` command returns, and `RenamedItemBack` what the host tells the person when the sweep
+  gave a batch rename's item its name back. `KnownSize` (exact, or only a floor) is `WriteConflictEvent`'s two sizes and
+  `OperationIndex::recursive_size`'s answer, so the app's index adapter and the MCP state resource name it; a bare `u64`
+  plus a flag would let a reader take a partly counted folder's floor for its size, which is how a 40 GB folder read as
+  12 KB on the replace prompt (#528). `TransferLeaves` is the type of both transfer configs' `leaves` field: on the wire
+  it's the single `destinationName`, and the per-source map only Rust builds (the agent's approval bridge, and the app's
+  SMB and MTP filing cells) needs its constructor named. `HomeFolderAction` is `check_home_folder_guard`'s argument (the
+  home-folder guard below). `LinkDoubt` is what `OperationVolumes::connect_share` refuses with. `CompressEncryption` is
+  `compress_files`' own argument, beside its config rather than in it: the config is `Debug` and rides retry recipes,
+  and this carries a password (its `ArchivePassword` has a redacting `Debug` and no `Serialize`, and is reachable only
+  through the field, so it costs no promise). `ipc.rs` registers them; `bindings.ts` is generated from them, so none can
+  go private without the frontend losing a type.
 - **An agent's write, answered at start** (14): `plan_reversibility`'s vocabulary (`ReversibilityQuery`, `PlannedWrite`,
   `Reversibility`, `ReversibilityUnknown`), the start config that never parks on a person (`StartAnswers`,
   `ClashAnswer`, whose two answers make `Stop` and the Overwrite family unrepresentable, and `AgreedGround`, exactly
