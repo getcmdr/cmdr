@@ -2375,7 +2375,7 @@ at `FAILURE_CAPACITY = 20`, oldest evicted first — and `snapshot()` appends th
   `a_failure_with_no_live_record_broadcasts_itself`.
 - **Not every `write-error` is a failure.** `WriteOperationError::Cancelled` (some volume paths emit it) and
   `ArchiveNeedsPassword` (a recoverable prompt the frontend answers and retries) are excluded by TYPED variant match,
-  never by message text.
+  never by message text. A synchronize run's password stop is retained: the prompt starts a transfer again, never a run.
 - **First error per id wins.** A local op's safety net stays quiet once its handler emitted (`local_start.rs`), but a
   volume path may still send two, and the first one is what actually stopped it.
 - **A retained row reports `rollback_support: Settled`** and reuses the live record's source/destination summary, so it
@@ -3243,10 +3243,11 @@ item was skipped journals nothing, and an undo reports its id as unknown. The ru
 **One progress stream.** A part's driver counts from zero; `part_sink.rs::PartSink` carries each frame onto the run's
 counters (`Rebase`: what finished parts counted, plus one item and its size hint per step not yet reached) and emits it
 through the RUN's state, so the run's ETA, `last_progress`, and stall watchdog read the run's numbers. A part that was
-stopped or failed counts what it did, and its rest stays to do (`Rebase::stop`). It withholds a part's terminal events (the run emits one `write-complete`, `write-cancelled`, or `write-error`, then `write-settled`)
-and its per-source verdicts (the run reports each STEP, with the reason only it knows). Accepted gaps: the status cache
-row between frames shows the part's own counts until the run's next tick, and the live transfer tree is the part's, so
-the run's row shows none.
+stopped or failed counts what it did, and its rest stays to do (`Rebase::stop`). It withholds a part's terminal events
+(the run emits one `write-complete`, `write-cancelled`, or `write-error`, then `write-settled`) and its per-source
+verdicts (the run reports each STEP, with the reason only it knows). Accepted gaps: the status cache row between frames
+shows the part's own counts until the run's next tick, and the live transfer tree is the part's, so the run's row shows
+none.
 
 **Stopping and failing.** The run parks and stops before every item, and a part's driver inside itself. A cancel keeps
 what was done (`RollbackSupport::Synchronize`: deletes and overwrites can't be put back mid-run; History undoes the

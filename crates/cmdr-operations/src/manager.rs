@@ -890,7 +890,8 @@ impl OperationManager {
     ///
     /// - **Retain a non-failure**: `write-error` also carries `Cancelled` and
     ///   `ArchiveNeedsPassword` (a recoverable prompt). Excluded by typed
-    ///   variant, never by message text.
+    ///   variant, never by message text. A synchronize run's password stop IS one:
+    ///   the prompt starts a transfer again, and it has no way to start a run.
     /// - **Overwrite an existing entry**: `write-error` can fire twice for one
     ///   op, and the FIRST error is the one that stopped it.
     /// - **Emit while the record is LIVE**: the snapshot would carry the same
@@ -903,10 +904,12 @@ impl OperationManager {
         operation_type: WriteOperationType,
         error: &WriteOperationError,
     ) {
-        if matches!(
-            error,
-            WriteOperationError::Cancelled { .. } | WriteOperationError::ArchiveNeedsPassword { .. }
-        ) {
+        let is_told_elsewhere = match error {
+            WriteOperationError::Cancelled { .. } => true,
+            WriteOperationError::ArchiveNeedsPassword { .. } => operation_type != WriteOperationType::Sync,
+            _ => false,
+        };
+        if is_told_elsewhere {
             return;
         }
 
