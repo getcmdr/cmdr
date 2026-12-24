@@ -482,6 +482,14 @@ pub trait Volume: Send + Sync {
         Box::pin(async move { Ok(dot_dot::lexical_parent(path)) })
     }
 
+    /// Whether this volume's listings may lack items it can't know of: an archive that was cut off
+    /// lists what came before the cut, and nothing says what followed. ❗ An item it doesn't list
+    /// isn't known to be missing then, so a synchronize run never removes one for that
+    /// (`cmdr-sync`'s walk). Asked after a listing, which it costs no more than.
+    fn listings_end_early<'a>(&'a self) -> Pin<Box<dyn Future<Output = bool> + Send + 'a>> {
+        Box::pin(async { false })
+    }
+
     /// Whether this backend knows how to make a symlink at all. A cheap gate, so a
     /// copy onto a share with no links pays no round trip to find out; the
     /// filesystem under `path` still has the last word (a local exFAT drive refuses),

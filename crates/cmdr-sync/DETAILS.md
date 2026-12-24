@@ -90,9 +90,13 @@ oracle pins them.
 - **Unread is `Unknown`, all the way down.** A folder whose listing either side failed (or never read: a loop `Descent`
   refused) is `Unknown`, and so is every row under it, from whichever side was read. ❌ Never `LeftOnly` / `RightOnly`:
   those plan a mirror's deletes against files nobody saw.
-- **A type conflict whose folder side holds anything unseen** (an unread folder, an entry the filter or `include_hidden`
-  left out, or a folder the walk marked `left_out`) **is `Unknown`, with its subtree.** Replacing it would need the
-  whole folder gone, which a run only does when it's empty.
+- **What a cut-off side doesn't list is `Unknown` on the other** (`SyncTree::ends_early`, off
+  `Volume::listings_end_early`). A RAR, an LZH, or a tar that stopped downloading halfway still lists what came before
+  the cut. **Why**: what came after it isn't known to be missing, and the other side may hold the one copy left. What is
+  listed compares and copies as ever. The row's reason is `folderNotRead`, ❌ not a warning of its own.
+- **A type conflict whose folder side holds anything unseen** (an unread folder, any folder of a cut-off side, an entry
+  the filter or `include_hidden` left out, or a folder the walk marked `left_out`) **is `Unknown`, with its subtree.**
+  Replacing it would need the whole folder gone, which a run only does when it's empty.
 - **Hidden** is a leading dot (`cmdr_fs::entry::is_hidden_by_name`), and a hidden folder leaves with its subtree. The
   walk already drops hidden entries (§ "The walk", which also sees macOS's flag); classify repeats the dot rule so its
   answer never depends on how the tree was walked.

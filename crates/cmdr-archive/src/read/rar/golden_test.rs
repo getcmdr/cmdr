@@ -158,6 +158,8 @@ fn check_listing(golden: &Golden) -> bool {
             );
         }
         let index = parsed.unwrap_or_else(|e| panic!("{fixture}: {e}"));
+        // libarchive's hostile `rar_invalid1` has no end.
+        assert_eq!(index.ends_early(), fixture == "rar_invalid1.rar", "{fixture} is whole");
         let (expected, quarantined) = expected_tree(golden);
 
         for path in index_paths(&index) {

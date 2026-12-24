@@ -144,6 +144,8 @@ impl ExactSizeIterator for NodeRange {}
 pub struct SyncTree {
     nodes: Vec<SyncNode>,
     links: Vec<Links>,
+    /// The side may hold more than its listings say ([`SyncTree::ends_early`]).
+    ends_early: bool,
 }
 
 impl SyncTree {
@@ -189,6 +191,12 @@ impl SyncTree {
     /// under a name its own lookup doesn't find. Its row is `Unknown` and pairs with nothing.
     pub(crate) fn unreached(&self, id: NodeId) -> bool {
         self.links[id.index()].unreached
+    }
+
+    /// Whether the side lists what it can and may hold more: an archive that was cut off
+    /// (`Volume::listings_end_early`). What it doesn't list isn't known to be missing.
+    pub(crate) fn ends_early(&self) -> bool {
+        self.ends_early
     }
 
     /// How many entries the tree holds, the root included.
@@ -245,6 +253,7 @@ impl SyncTreeBuilder {
             tree: SyncTree {
                 nodes: vec![root],
                 links: vec![links],
+                ends_early: false,
             },
         }
     }
@@ -300,6 +309,13 @@ impl SyncTreeBuilder {
     #[cfg(any(cmdr_host, test))]
     pub(crate) fn mark_left_out(&mut self, dir: NodeId) {
         self.tree.links[dir.index()].left_out = true;
+    }
+
+    /// Notes that the side may hold more than it lists ([`SyncTree::ends_early`]). Only the host's
+    /// walk (and the tests' trees) mark one.
+    #[cfg(any(cmdr_host, test))]
+    pub(crate) fn mark_ends_early(&mut self) {
+        self.tree.ends_early = true;
     }
 
     /// Notes that no path reaches `id` ([`SyncTree::unreached`]). Only the host's walk (and the

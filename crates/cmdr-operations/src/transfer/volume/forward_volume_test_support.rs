@@ -106,7 +106,7 @@ macro_rules! forward_volume_methods {
             list_directory, list_directory_with_cancel, list_directory_for_pane, list_directory_for_refresh,
             list_directory_as_source, list_directory_for_scan, max_concurrent_scan_listings, find_stored_spelling,
             index_walk, begin_scan_session, end_scan_session, get_metadata, stat_lists_the_parent, exists, presence,
-            is_directory, entry_kind, tells_links_apart, undecided_folder, read_link_target, parent_for_dot_dot,
+            is_directory, entry_kind, tells_links_apart, undecided_folder, listings_end_early, read_link_target, parent_for_dot_dot,
             can_hold_links, links_land_last, links_among, create_symlink,
             node_identity, reached_node, resolved_path, create_file, create_directory, create_directory_all, apply_metadata,
             folder_metadata, clear_blockers, delete, delete_with_cancel, delete_directory, rename, rename_work,
@@ -288,6 +288,9 @@ macro_rules! forward_volume_methods {
     (@one $i:ident $w:tt, parent_for_dot_dot) => {
         $crate::forward_volume_methods!(@async $i $w, 'a, parent_for_dot_dot(path: &'a ::cmdr_fs::app_path::AppPath)
             -> Result<::cmdr_fs::app_path::AppPathBuf, ::cmdr_fs::volume::VolumeError>);
+    };
+    (@one $i:ident $w:tt, listings_end_early) => {
+        $crate::forward_volume_methods!(@async $i $w, 'a, listings_end_early() -> bool);
     };
     (@one $i:ident $w:tt, can_hold_links) => { $crate::forward_volume_methods!(@sync $i $w, can_hold_links() -> bool); };
     (@one $i:ident $w:tt, links_land_last) => { $crate::forward_volume_methods!(@sync $i $w, links_land_last() -> bool); };

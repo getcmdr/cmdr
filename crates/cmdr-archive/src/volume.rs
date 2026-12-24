@@ -880,6 +880,11 @@ impl Volume for ArchiveVolume {
         true
     }
 
+    /// Off the parsed index. One that can't be read says nothing was left out: its listings fail.
+    fn listings_end_early<'a>(&'a self) -> Pin<Box<dyn Future<Output = bool> + Send + 'a>> {
+        Box::pin(async move { self.index().await.is_ok_and(|index| index.ends_early()) })
+    }
+
     fn as_password_locked(&self) -> Option<&dyn PasswordLocked> {
         Some(self)
     }

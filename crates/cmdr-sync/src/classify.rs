@@ -17,6 +17,8 @@
 //! - **A folder one side couldn't read ([`ChildState`] other than `Read`) is
 //!   `Unknown`, and so is every pair under it**, ❌ never `LeftOnly` / `RightOnly`:
 //!   that would plan a mirror's deletes against files nobody saw.
+//! - **What a cut-off side doesn't list (`SyncTree::ends_early`) is `Unknown` on the other**: it may
+//!   have come after the cut, and a mirror would delete the one copy left.
 //! - **An item no path reaches (`SyncTree::unreached`) is `Unknown` and pairs with nothing**: any
 //!   act on its row would meet the other file of its name.
 //! - Two folders pair as `Equal` (folder dates aren't compared); a file against a
@@ -415,14 +417,19 @@ impl Classifier<'_> {
             unreached_keys(self.left, &left_unreached),
             unreached_keys(self.right, &right_unreached),
         );
+        // Asked of a folder the side does list: below one it doesn't, everything is unknown already.
+        let cut_off = |tree: &SyncTree, node: Option<NodeId>| {
+            tree.ends_early() && node.is_some_and(|id| tree.node(id).kind == NodeKind::Dir)
+        };
+        let (left_cut, right_cut) = (cut_off(self.left, l), cut_off(self.right, r));
         let pairs = pair_names(&left_names, &right_names)
             .into_iter()
             .map(|(li, ri)| FramePair {
                 left: li.map(|i| left_ids[i]),
                 right: ri.map(|i| right_ids[i]),
                 unsure: match (li, ri) {
-                    (Some(li), None) => holds_name(&right_keys, left_names[li]),
-                    (None, Some(ri)) => holds_name(&left_keys, right_names[ri]),
+                    (Some(li), None) => right_cut || holds_name(&right_keys, left_names[li]),
+                    (None, Some(ri)) => left_cut || holds_name(&left_keys, right_names[ri]),
                     _ => false,
                 },
             })
@@ -447,7 +454,7 @@ impl Classifier<'_> {
             pairs,
             next: 0,
             unknown,
-            incomplete: left_out(self.left, l) || left_out(self.right, r),
+            incomplete: left_out(self.left, l) || left_out(self.right, r) || left_cut || right_cut,
         }
     }
 

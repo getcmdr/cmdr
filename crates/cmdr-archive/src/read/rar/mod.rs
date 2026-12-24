@@ -94,6 +94,7 @@ pub(super) struct ParsedEntries {
     entries: Arc<Vec<Entry>>,
     volumes: Arc<Vec<String>>,
     later_parts: Vec<PartStamp>,
+    ends_early: bool,
 }
 
 /// A parse: the format-neutral entry list, each entry paired with its index,
@@ -143,6 +144,13 @@ fn parse_capped(
         max_volumes: volumes::MAX_VOLUMES,
     };
     parse_bounded(source, &bounds, zone, password)
+}
+
+impl ParsedEntries {
+    /// Whether a part stops before its end, so files may have followed the last one.
+    pub(super) fn ends_early(&self) -> bool {
+        self.ends_early
+    }
 }
 
 #[cfg(test)]
@@ -195,6 +203,7 @@ fn parse_bounded(
             entries: Arc::new(walked.entries),
             volumes: Arc::new(walked.volumes),
             later_parts: walked.later_parts,
+            ends_early: walked.ends_early,
         },
     ))
 }

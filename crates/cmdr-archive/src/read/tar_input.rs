@@ -51,6 +51,8 @@ struct Said {
     /// No member at all, but the archive's end, after a hard link whose data was
     /// nothing but zeros: they were the end too.
     is_end_after_zeros: bool,
+    /// No member at all, but the end of the stream, with no zeros in front of it.
+    is_end_unmarked: bool,
 }
 
 /// It, from the input to the parser's side.
@@ -123,6 +125,8 @@ impl TarInput {
         self.look(1)?;
         if std::mem::take(&mut self.may_be_end) && self.ahead.iter().all(|byte| *byte == 0) {
             self.handover.lock_ignore_poison().is_end_after_zeros = true;
+        } else if self.ahead.is_empty() {
+            self.handover.lock_ignore_poison().is_end_unmarked = true;
         }
         let header = self.header_at(0);
         let len = self.ahead.len().min(BLOCK);
@@ -225,6 +229,7 @@ impl TarInput {
             records,
             sparse,
             is_end_after_zeros: false,
+            is_end_unmarked: false,
         };
         Ok(())
     }
@@ -400,6 +405,11 @@ impl InputState {
     /// archive's end. Known once there's no next member.
     pub(super) fn ends_in_links_zeros(&self) -> bool {
         self.handover.lock_ignore_poison().is_end_after_zeros
+    }
+
+    /// Whether the stream stopped with no end marked. Known once there's no next member.
+    pub(super) fn ends_unmarked(&self) -> bool {
+        self.handover.lock_ignore_poison().is_end_unmarked
     }
 }
 

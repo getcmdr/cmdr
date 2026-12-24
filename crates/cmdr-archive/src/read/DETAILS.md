@@ -313,6 +313,13 @@ which `From<io::Error>` types `Corrupt`; after an input failure the error passes
 `Io`. Typed by origin and downcast, never by message. Tests: `a_truncated_tar_in_every_codec_is_corrupt`,
 `a_source_fault_mid_tar_stays_io_in_every_codec`, and the single-file pair in `format_test.rs`.
 
+**A cut-off archive that opens says so** (`ArchiveIndex::ends_early`, `Volume::listings_end_early`). A tar, a RAR, and
+an LZH keep their entries one after another, so one that was cut off lists what came before the cut, and a synchronize
+run must not take the rest for deleted. What tells: a tar with no zeros at its end, a RAR 5 part with no end header, an
+LZH with no closing zero byte, and a RAR 4 part whose last data runs past the file (RAR wrote no end block before 3.0,
+so a cut right between two of its files stays unseen). Every other format says up front, or at its end, what it holds,
+and doesn't open. Tests: `ends_early_test.rs` cuts each format at every byte.
+
 **A source answers below its size, or fails** (`ArchiveByteSource::read_at`'s contract). A `0` means end of file, so
 `LocalFileSource` turns a `0` below the size it opened at into a `SourceCameUpShort` error: the file shrank under the
 reader, or a cloud provider didn't deliver its bytes (getcmdr/cmdr#1934). Passed up as a `0`, every decoder would have

@@ -315,6 +315,7 @@ impl<H> BuiltIndex<H> {
             lazy_sidecars: self.lazy_sidecars,
             link_targets: self.link_targets,
             targets_in_data: TargetsInData::new(),
+            ends_early: false,
             store: wrap(self.files),
         }
     }
@@ -345,6 +346,8 @@ pub struct ArchiveIndex {
     link_targets: HashMap<Arc<str>, LinkTarget>,
     /// The targets a 7z keeps as data, once they've been read.
     targets_in_data: TargetsInData,
+    /// Whether more entries may have followed the last one ([`Self::ends_early`]).
+    ends_early: bool,
     /// The per-format read handles for readable (non-directory) entries, and
     /// for each lazy sidecar.
     store: EntryStore,
@@ -406,9 +409,10 @@ impl ArchiveIndex {
             // go into a document, and Compress never creates one).
             ArchiveFormat::Zip | ArchiveFormat::Ooxml => Self::from_zip(super::zip::parse(source.as_ref())?),
             ArchiveFormat::Tar(codec) => {
-                let entries = super::tar::parse(source, codec)?;
+                let (entries, ends_early) = super::tar::parse(source, codec)?;
                 Ok(build_index(entries, SidecarLayout::Siblings)?
-                    .into_index(|members| EntryStore::Tar(super::tar::TarStore::new(codec, members))))
+                    .into_index(|members| EntryStore::Tar(super::tar::TarStore::new(codec, members)))
+                    .ending_early(ends_early))
             }
             ArchiveFormat::SevenZ => {
                 let (entries, meta) = super::sevenz::parse(source, password)?;
@@ -416,9 +420,10 @@ impl ArchiveIndex {
                     .into_index(|members| EntryStore::SevenZ(super::sevenz::SevenZStore::new(meta, members))))
             }
             ArchiveFormat::Lha => {
-                let entries = super::lha::parse(source.as_ref())?;
+                let (entries, ends_early) = super::lha::parse(source.as_ref())?;
                 Ok(build_index(entries, SidecarLayout::None)?
-                    .into_index(|members| EntryStore::Lha(super::lha::LhaStore::new(members))))
+                    .into_index(|members| EntryStore::Lha(super::lha::LhaStore::new(members)))
+                    .ending_early(ends_early))
             }
             ArchiveFormat::Cab => {
                 let (entries, layout) = super::cab::parse(source.as_ref())?;
@@ -445,8 +450,22 @@ impl ArchiveIndex {
     /// The tree over a RAR parse (no AppleDouble convention, like 7z), apart so a
     /// test can parse in a fixed zone (`rar::parse_in`: RAR 4 times are wall clocks).
     pub(super) fn from_rar((entries, parsed): super::rar::Parsed) -> Result<Self, ArchiveError> {
+        let ends_early = parsed.ends_early();
         Ok(build_index(entries, SidecarLayout::None)?
-            .into_index(|files| EntryStore::Rar(super::rar::RarStore::new(parsed, files))))
+            .into_index(|files| EntryStore::Rar(super::rar::RarStore::new(parsed, files)))
+            .ending_early(ends_early))
+    }
+
+    fn ending_early(self, ends_early: bool) -> Self {
+        Self { ends_early, ..self }
+    }
+
+    /// Whether the archive stops before its end, so entries may have followed the last one: a
+    /// download that was cut off. Only the formats whose entries come one after another list
+    /// anything then (tar, RAR, LZH). A zip, a 7z, and a cab say up front, or at the end, what they
+    /// hold, and don't open.
+    pub fn ends_early(&self) -> bool {
+        self.ends_early
     }
 
     /// Lists the children of the directory at `inner_path`. Returns `None` if

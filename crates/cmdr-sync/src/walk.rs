@@ -28,6 +28,8 @@
 //!   a run never removes it and a type conflict against it is `Unknown`.
 //! - An item no path reaches (a mounted share lists two files under one name) is marked
 //!   (`SyncTree::unreached`) and never entered: its row is `Unknown`, so no run acts on it.
+//! - A side that may hold more than it lists (an archive that was cut off) is marked
+//!   (`SyncTree::ends_early`), so nothing it doesn't list reads as missing.
 //! - Reads only entries' names, kinds, sizes, and modification times: a
 //!   `SyncNode`, ❌ never a `FileEntry` per node.
 //!
@@ -216,6 +218,9 @@ impl<'a> SideWalk<'a> {
             ask_kind: false,
         };
         self.land(root, entries)?;
+        if self.ends_early(reads).await? {
+            self.builder.mark_ends_early();
+        }
 
         let slots = listing_slots(self.volume.as_ref());
         let mut in_flight = FuturesUnordered::new();
@@ -257,6 +262,21 @@ impl<'a> SideWalk<'a> {
         }
         self.report(true);
         Ok(self.builder.build())
+    }
+
+    /// Whether the side may hold more than its listings say, in a task of its own like them. One
+    /// that goes silent hasn't said its listings are whole.
+    async fn ends_early(&self, reads: &Reads<'_>) -> Result<bool, WalkError> {
+        let volume = Arc::clone(&self.volume);
+        let asked = reads.runtime.spawn(async move { volume.listings_end_early().await });
+        let no_ticks = AtomicU64::new(0);
+        tokio::select! {
+            biased;
+            () = reads.cancel.cancelled() => Err(WalkError::Cancelled),
+            said = finish_unless_stalled(asked, &no_ticks, reads.stall_limit) => {
+                Ok(!matches!(said, Some(Ok(false))))
+            }
+        }
     }
 
     /// Lands `folder`'s listing as its children in one call, and queues the

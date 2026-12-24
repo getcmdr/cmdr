@@ -71,6 +71,15 @@ pub(crate) fn tree(children: Vec<Spec>) -> SyncTree {
     builder.build()
 }
 
+/// A side that lists `children` and was cut off after them.
+pub(crate) fn cut_off(children: Vec<Spec>) -> SyncTree {
+    let mut builder = SyncTreeBuilder::new();
+    let root = builder.tree().root();
+    add(&mut builder, root, children);
+    builder.mark_ends_early();
+    builder.build()
+}
+
 /// A tree whose root couldn't be read.
 pub(crate) fn unreadable_root() -> SyncTree {
     let mut builder = SyncTreeBuilder::new();

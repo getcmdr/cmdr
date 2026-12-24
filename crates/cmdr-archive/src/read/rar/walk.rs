@@ -39,6 +39,8 @@ pub(super) struct Walked {
     /// Each LATER part as the walk opened it, for the index cache to check
     /// before it trusts this parse again.
     pub later_parts: Vec<PartStamp>,
+    /// Whether a part stops before its end, so files may have followed the last one.
+    pub ends_early: bool,
 }
 
 /// What the walk calls the archive's parts and limits it to.
@@ -88,6 +90,7 @@ pub(super) fn walk(
     let mut volumes = vec![bounds.name.to_string()];
     let mut later_parts = Vec::new();
     let mut end = first;
+    let mut ends_early = first.early;
     while end.more {
         let at = volumes.len();
         if at >= bounds.max_volumes {
@@ -110,11 +113,13 @@ pub(super) fn walk(
             ring.begin_volume();
         }
         end = walk_volume(part.as_ref(), at, Some(first.version), &mut found, zone, ring.as_mut())?;
+        ends_early |= end.early;
     }
     Ok(Walked {
         entries: found.done(),
         volumes,
         later_parts,
+        ends_early,
     })
 }
 
@@ -131,6 +136,8 @@ enum Version {
 struct VolumeEnd {
     version: Version,
     more: bool,
+    /// It stops before its end, so files may have followed the last one.
+    early: bool,
     naming: Naming,
 }
 
@@ -297,6 +304,8 @@ fn walk_v5(
     Ok(VolumeEnd {
         version: Version::Rar5,
         more: volume && more.unwrap_or_else(|| found.split_pending()),
+        // Every RAR 5 part ends in its end header.
+        early: more.is_none(),
         naming: Naming::Numbered,
     })
 }
@@ -424,6 +433,8 @@ fn walk_v4(
     Ok(VolumeEnd {
         version: Version::Rar4,
         more: main.volume && more.unwrap_or_else(|| found.split_pending()),
+        // RAR wrote no end block before 3.0, so only cut-off data tells.
+        early: more.is_none() && pos > size,
         naming: if main.numbered_parts {
             Naming::Numbered
         } else {

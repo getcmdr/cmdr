@@ -76,6 +76,8 @@ mod apple_double_index_test;
 #[cfg(test)]
 mod archive_test;
 #[cfg(test)]
+mod ends_early_test;
+#[cfg(test)]
 mod gated_source;
 #[cfg(test)]
 mod multiformat_test;

@@ -16,7 +16,7 @@ use crate::ignore_poison::IgnorePoison;
 use crate::settings::{NoTrashTarget, SyncSettings};
 use crate::test_support::wait_until_async;
 
-async fn run(
+pub(super) async fn run(
     sessions: &SyncSessions,
     id: &str,
     settings: SyncSettings,
@@ -60,7 +60,7 @@ async fn mirror_pair(tag: &str) -> (Disk, Disk) {
 }
 
 /// Lets the mirror past the 50 % limit: four of eight right entries go.
-fn roomy() -> SyncSettings {
+pub(super) fn roomy() -> SyncSettings {
     SyncSettings {
         max_removal_percent: 100,
         ..SyncSettings::default()

@@ -169,11 +169,12 @@ impl TarStore {
 /// Parses a tar (decompressing the outer codec on the fly) into the
 /// format-neutral entry list. ONE forward scan: read each header, record the
 /// member, skip its data. Bounded memory — data is never buffered, only headers
-/// and metadata records, each through a limit ([`super::tar_input`]).
+/// and metadata records, each through a limit ([`super::tar_input`]). Also says whether the
+/// blocks of zeros every tar ends in are missing, so more members may have followed.
 pub(super) fn parse(
     source: Arc<dyn ArchiveByteSource>,
     codec: TarCodec,
-) -> Result<Vec<(RawEntry, TarMember)>, ArchiveError> {
+) -> Result<(Vec<(RawEntry, TarMember)>, bool), ArchiveError> {
     let (mut archive, input) = open_archive(source, codec)?;
     let mut out: Vec<(RawEntry, TarMember)> = Vec::new();
     let mut paths = PathBudget::new(MAX_PATH_BYTES);
@@ -327,7 +328,7 @@ pub(super) fn parse(
     xattr_budget.log_dropped();
     // A name that is UTF-8 stays as it is, whatever else the archive holds.
     decode_names(&mut out, &undecoded)?;
-    Ok(out)
+    Ok((out, input.ends_unmarked()))
 }
 
 /// `name` up to its first NUL, where `tar -x` ends it: no file can have one in its

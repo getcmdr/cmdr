@@ -126,7 +126,7 @@ pub enum UndecidedReason {
     /// Inside a folder whose other side is a file (or another kind): nothing can
     /// land here until that's settled.
     InsideKindsDiffer,
-    /// A folder here, above, or inside a folder that meets a file couldn't be read on one side.
+    /// A folder here, above, or inside a folder that meets a file couldn't be read whole on one side.
     FolderNotRead,
     /// Comparing by content, and one of the files couldn't be read.
     ContentUnreadable,
@@ -494,15 +494,21 @@ fn unknown_reason(row: &SyncItem, left: &SyncTree, right: &SyncTree) -> Undecide
     if unread(left, row.left) || unread(right, row.right) {
         return UndecidedReason::FolderNotRead;
     }
+    // What a cut-off side doesn't list may have come after the cut.
+    if (row.left.is_none() && left.ends_early()) || (row.right.is_none() && right.ends_early()) {
+        return UndecidedReason::FolderNotRead;
+    }
     // On one side alone, with every folder around it read: it's an item no path reaches, or the
     // other side's item of that name (`classify.rs` leaves both unpaired).
     let (Some(l), Some(r)) = (row.left.map(|n| left.node(n)), row.right.map(|n| right.node(n))) else {
         return UndecidedReason::NameOutOfReach;
     };
     if l.kind != r.kind {
-        // A conflict is only unknown for what its folder holds: one nobody could read, or items
-        // the list leaves out.
-        let shut = |tree: &SyncTree, node: Option<NodeId>| node.is_some_and(|n| holds_unread(tree, n));
+        // A conflict is only unknown for what its folder holds: one nobody could read (or not to
+        // the end), or items the list leaves out.
+        let shut = |tree: &SyncTree, node: Option<NodeId>| {
+            node.is_some_and(|n| (tree.ends_early() && tree.node(n).kind == NodeKind::Dir) || holds_unread(tree, n))
+        };
         match shut(left, row.left) || shut(right, row.right) {
             true => UndecidedReason::FolderNotRead,
             false => UndecidedReason::KindsDiffer,

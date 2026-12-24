@@ -90,8 +90,9 @@ impl LhaStore {
 
 /// Parses an LZH into the format-neutral entry list: one hop per header, no
 /// decoding. DOS times read as the machine's local wall clock, as the writer
-/// wrote them.
-pub(super) fn parse(source: &dyn ArchiveByteSource) -> Result<Vec<(RawEntry, LhaMember)>, ArchiveError> {
+/// wrote them. Also says whether the file stops before the zero byte an LZH ends in, so more
+/// members may have followed.
+pub(super) fn parse(source: &dyn ArchiveByteSource) -> Result<(Vec<(RawEntry, LhaMember)>, bool), ArchiveError> {
     parse_in(source, &TimeZone::system())
 }
 
@@ -100,11 +101,12 @@ pub(super) fn parse(source: &dyn ArchiveByteSource) -> Result<Vec<(RawEntry, Lha
 pub(super) fn parse_in(
     source: &dyn ArchiveByteSource,
     zone: &TimeZone,
-) -> Result<Vec<(RawEntry, LhaMember)>, ArchiveError> {
+) -> Result<(Vec<(RawEntry, LhaMember)>, bool), ArchiveError> {
     let size = source.size();
     let mut window = ReadWindow::new(source, HEADER_WINDOW);
     let mut headers: Vec<(Header, u64)> = Vec::new();
     let mut offset = 0u64;
+    let mut ends_early = false;
     while let Some(header) = next_header(&mut window, offset, headers.is_empty())? {
         let data_offset = offset
             .checked_add(header.len)
@@ -120,16 +122,18 @@ pub(super) fn parse_in(
         // it lists, and its read fails as truncated, so a cut-off download still
         // shows what it holds.
         if next >= size {
+            ends_early = true;
             break;
         }
         offset = next;
     }
 
     let names = NameDecoder::for_archive(headers.iter().map(|(header, _)| header));
-    Ok(headers
+    let entries = headers
         .into_iter()
         .map(|(header, data_offset)| entry(header, data_offset, &names, zone))
-        .collect())
+        .collect();
+    Ok((entries, ends_early))
 }
 
 /// The header at `offset`, or `None` at the archive's end. `first` says whether
