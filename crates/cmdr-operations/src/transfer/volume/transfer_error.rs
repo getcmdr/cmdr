@@ -443,7 +443,10 @@ fn not_connected(path: &str, role: PathRole) -> WriteOperationError {
 /// `role` decides what a `NotFound` means: the error itself doesn't say which
 /// volume answered, and only the caller knows. ❌ Never guess it here.
 pub(crate) fn map_volume_error(context_path: &str, role: PathRole, e: VolumeError) -> WriteOperationError {
+    let path = || context_path.to_string();
     match e {
+        // ❌ Never a missing permission: no right would change it.
+        VolumeError::LinkActsOnTarget(_) => WriteOperationError::LinkActsOnTarget { path: path() },
         // The same errno, two different stories for the user. Reporting a
         // destination that couldn't be addressed as a missing SOURCE is what sent
         // a NAS user hunting for a file that had never moved.
@@ -712,12 +715,8 @@ pub(crate) fn map_volume_error(context_path: &str, role: PathRole, e: VolumeErro
         // A folder that lists empty but keeps keys no path can address (S3's
         // `p//x`): named, so the dialog explains the empty pane instead of
         // calling it "not empty".
-        VolumeError::HoldsUnlistedItems(_) => WriteOperationError::FolderHoldsUnlistedItems {
-            path: context_path.to_string(),
-        },
-        VolumeError::NoOverwriteGuard(_) => WriteOperationError::NoOverwriteGuard {
-            path: context_path.to_string(),
-        },
+        VolumeError::HoldsUnlistedItems(_) => WriteOperationError::FolderHoldsUnlistedItems { path: path() },
+        VolumeError::NoOverwriteGuard(_) => WriteOperationError::NoOverwriteGuard { path: path() },
         VolumeError::NoContent(path) => WriteOperationError::IoError {
             path,
             message: "Has no bytes to copy (a link or a special file)".into(),

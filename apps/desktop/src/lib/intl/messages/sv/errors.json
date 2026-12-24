@@ -1433,6 +1433,14 @@
   "@errors.write.linkOnMount.suggestion": {
     "sourceHash": "42e5e53"
   },
+  "errors.write.linkActsOnTarget.message": "”{name}” är en länk som bara själva servern kan ändra. Allt Cmdr gör med den skulle hamna på filen eller mappen som den leder till, så Cmdr lät båda vara.",
+  "@errors.write.linkActsOnTarget.message": {
+    "sourceHash": "325cc91"
+  },
+  "errors.write.linkActsOnTarget.suggestion": "Ändra eller ta bort länken på själva servern och försök sedan igen.",
+  "@errors.write.linkActsOnTarget.suggestion": {
+    "sourceHash": "3f6ec97"
+  },
   "errors.write.linkLeadsBack.title": "En länk här leder tillbaka till sin egen mapp",
   "@errors.write.linkLeadsBack.title": {
     "sourceHash": "6ef8e7c"
@@ -2868,6 +2876,10 @@
   "errors.volume.linkTargetUnreachable": "Den här sökvägen leder via en länk till en annan server, och Cmdr kan inte nå den servern just nu.",
   "@errors.volume.linkTargetUnreachable": {
     "sourceHash": "27e854a"
+  },
+  "errors.volume.linkActsOnTarget": "Det här är en länk som bara själva servern kan ändra, så Cmdr lät både den och objektet som den leder till vara.",
+  "@errors.volume.linkActsOnTarget": {
+    "sourceHash": "9bafe4e"
   },
   "errors.volume.deviceSessionReset": "Enheten startade om sin anslutning. Vänta några sekunder och försök igen.",
   "@errors.volume.deviceSessionReset": {

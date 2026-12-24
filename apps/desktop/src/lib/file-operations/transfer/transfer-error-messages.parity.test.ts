@@ -1298,6 +1298,19 @@ const cases: Case[] = [
   },
 
   {
+    // A link the server acts through whoever asks: ❌ never "you don't have permission".
+    name: 'link_acts_on_target',
+    error: { type: 'link_acts_on_target', path: '/Volumes/r/album/a&b.txt' },
+    op: 'delete',
+    expected: {
+      title: 'Cmdr left a link alone',
+      message:
+        '“a&amp;b.txt” is a link that only the server itself can change. Anything Cmdr does to it would reach the file or folder it leads to, so Cmdr left both alone.',
+      suggestion: 'Change or remove the link on the server itself, then try again.',
+    },
+  },
+
+  {
     // A link back up a mounted share: names the link and both folders, and says nothing was deleted.
     name: 'link_leads_back',
     error: { type: 'link_leads_back', path: '/Volumes/r/album/2024/loop', leadsTo: '/Volumes/r/album' },

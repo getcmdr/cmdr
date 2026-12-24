@@ -1433,6 +1433,14 @@
   "@errors.write.linkOnMount.suggestion": {
     "sourceHash": "42e5e53"
   },
+  "errors.write.linkActsOnTarget.message": "“{name}” es un enlace que solo el propio servidor puede cambiar. Cualquier cosa que Cmdr hiciera con él afectaría al archivo o la carpeta a los que lleva, así que Cmdr no ha tocado ninguno de los dos.",
+  "@errors.write.linkActsOnTarget.message": {
+    "sourceHash": "325cc91"
+  },
+  "errors.write.linkActsOnTarget.suggestion": "Cambia o elimina el enlace en el propio servidor y vuelve a intentarlo.",
+  "@errors.write.linkActsOnTarget.suggestion": {
+    "sourceHash": "3f6ec97"
+  },
   "errors.write.linkLeadsBack.title": "Un enlace de aquí vuelve a su propia carpeta",
   "@errors.write.linkLeadsBack.title": {
     "sourceHash": "6ef8e7c"
@@ -2868,6 +2876,10 @@
   "errors.volume.linkTargetUnreachable": "Esta ruta pasa por un enlace a otro servidor, y Cmdr no puede acceder a ese servidor ahora mismo.",
   "@errors.volume.linkTargetUnreachable": {
     "sourceHash": "27e854a"
+  },
+  "errors.volume.linkActsOnTarget": "Esto es un enlace que solo el propio servidor puede cambiar, así que Cmdr no ha tocado ni el enlace ni el elemento al que lleva.",
+  "@errors.volume.linkActsOnTarget": {
+    "sourceHash": "9bafe4e"
   },
   "errors.volume.deviceSessionReset": "El dispositivo ha reiniciado su conexión. Espera unos segundos y vuelve a intentarlo.",
   "@errors.volume.deviceSessionReset": {

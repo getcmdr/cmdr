@@ -371,6 +371,13 @@ fn test_map_volume_error_cold_storage() {
 }
 
 #[test]
+fn a_link_its_server_acts_through_is_never_a_missing_permission() {
+    let refused = VolumeError::LinkActsOnTarget("album/cover.jpg".to_string());
+    let err = map_volume_error("/ctx", PathRole::Source, refused);
+    assert!(matches!(err, WriteOperationError::LinkActsOnTarget { path } if path == "/ctx"));
+}
+
+#[test]
 fn a_destination_that_cant_guard_a_taken_name_stays_typed_to_the_dialog() {
     // As a generic `IoError` the dialog would offer a Retry, which the same server
     // answers the same way.

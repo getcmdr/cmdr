@@ -1433,6 +1433,14 @@
   "@errors.write.linkOnMount.suggestion": {
     "sourceHash": "42e5e53"
   },
+  "errors.write.linkActsOnTarget.message": "„{name}“ je odkaz, který může změnit jen samotný server. Cokoli by s ním Cmdr udělal, by zasáhlo soubor nebo složku, ke kterým vede, takže Cmdr nechal obojí na pokoji.",
+  "@errors.write.linkActsOnTarget.message": {
+    "sourceHash": "325cc91"
+  },
+  "errors.write.linkActsOnTarget.suggestion": "Změňte nebo odstraňte odkaz přímo na serveru a zkuste to znovu.",
+  "@errors.write.linkActsOnTarget.suggestion": {
+    "sourceHash": "3f6ec97"
+  },
   "errors.write.linkLeadsBack.title": "Odkaz tady vede zpět do své vlastní složky",
   "@errors.write.linkLeadsBack.title": {
     "sourceHash": "6ef8e7c"
@@ -2868,6 +2876,10 @@
   "errors.volume.linkTargetUnreachable": "Tato cesta vede přes odkaz na jiný server a ten server je teď pro Cmdr nedostupný.",
   "@errors.volume.linkTargetUnreachable": {
     "sourceHash": "27e854a"
+  },
+  "errors.volume.linkActsOnTarget": "Tohle je odkaz, který může změnit jen samotný server, takže Cmdr nechal na pokoji odkaz i položku, ke které vede.",
+  "@errors.volume.linkActsOnTarget": {
+    "sourceHash": "9bafe4e"
   },
   "errors.volume.deviceSessionReset": "Zařízení restartovalo připojení. Dejte mu pár sekund a zkuste to znovu.",
   "@errors.volume.deviceSessionReset": {

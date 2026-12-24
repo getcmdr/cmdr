@@ -1762,6 +1762,13 @@ export const commands = {
        */
       | { type: 'link_on_mount'; path: string; volumeId: string; share: string; why: LinkDoubt }
       /**
+       *  The item is a link, and its server passes every change on to what the link leads to (Samba
+       *  4.20 and 4.21, over Cmdr's own connection too), so the link and its target were both left
+       *  alone (`VolumeError::LinkActsOnTarget`). Only the server itself can change such a link.
+       *  Met at the item, so a delete of the folder holding it may have removed others by then.
+       */
+      | { type: 'link_acts_on_target'; path: string }
+      /**
        *  The destination's file system refused to hold a symlink the copy carries (no link
        *  operation: `ENOTSUP`, `ENOSYS`; on Windows FAT or exFAT). The link is staged under a
        *  temp name, so whatever held `path`, the name the link was meant to take, is untouched.
@@ -2514,6 +2521,13 @@ export const commands = {
        *  which could act on the link itself, from being used.
        */
       | { type: 'link_on_mount'; path: string; volumeId: string; share: string; why: LinkDoubt }
+      /**
+       *  The item is a link, and its server passes every change on to what the link leads to (Samba
+       *  4.20 and 4.21, over Cmdr's own connection too), so the link and its target were both left
+       *  alone (`VolumeError::LinkActsOnTarget`). Only the server itself can change such a link.
+       *  Met at the item, so a delete of the folder holding it may have removed others by then.
+       */
+      | { type: 'link_acts_on_target'; path: string }
       /**
        *  The destination's file system refused to hold a symlink the copy carries (no link
        *  operation: `ENOTSUP`, `ENOSYS`; on Windows FAT or exFAT). The link is staged under a
@@ -32787,6 +32801,16 @@ export type VolumeError =
    */
   | { type: 'holdsUnlistedItems'; data: string }
   /**
+   *  The item is a link, and this server (Samba 4.20 and 4.21) or the OS's mount of it would act on
+   *  what it leads to, so nothing was done to either. Carries the link's path.
+   *
+   *  ❌ Never [`PermissionDenied`](Self::PermissionDenied), which sends the person after rights
+   *  that wouldn't change it: only the server itself can change such a link. Raised by a delete, a
+   *  rename, and an xattr write on SMB (`cmdr-smb` `link_sense.rs`) and on a local path of a
+   *  mounted share (`dir_read::hidden_loops::refuse_acting_through`).
+   */
+  | { type: 'linkActsOnTarget'; data: string }
+  /**
    *  The destination can't promise that something new leaves what already holds
    *  its name alone, so nothing was put there. Carries the path that was asked for.
    *
@@ -34135,6 +34159,13 @@ export type WriteOperationError =
    *  which could act on the link itself, from being used.
    */
   | { type: 'link_on_mount'; path: string; volumeId: string; share: string; why: LinkDoubt }
+  /**
+   *  The item is a link, and its server passes every change on to what the link leads to (Samba
+   *  4.20 and 4.21, over Cmdr's own connection too), so the link and its target were both left
+   *  alone (`VolumeError::LinkActsOnTarget`). Only the server itself can change such a link.
+   *  Met at the item, so a delete of the folder holding it may have removed others by then.
+   */
+  | { type: 'link_acts_on_target'; path: string }
   /**
    *  The destination's file system refused to hold a symlink the copy carries (no link
    *  operation: `ENOTSUP`, `ENOSYS`; on Windows FAT or exFAT). The link is staged under a

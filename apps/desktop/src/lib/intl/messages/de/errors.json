@@ -1433,6 +1433,14 @@
   "@errors.write.linkOnMount.suggestion": {
     "sourceHash": "42e5e53"
   },
+  "errors.write.linkActsOnTarget.message": "„{name}“ ist ein Link, den nur der Server selbst ändern kann. Alles, was Cmdr damit macht, würde die Datei oder den Ordner treffen, zu dem er führt. Deshalb hat Cmdr beides nicht angerührt.",
+  "@errors.write.linkActsOnTarget.message": {
+    "sourceHash": "325cc91"
+  },
+  "errors.write.linkActsOnTarget.suggestion": "Ändere oder entferne den Link direkt auf dem Server und versuche es dann noch einmal.",
+  "@errors.write.linkActsOnTarget.suggestion": {
+    "sourceHash": "3f6ec97"
+  },
   "errors.write.linkLeadsBack.title": "Ein Link hier führt zurück in seinen eigenen Ordner",
   "@errors.write.linkLeadsBack.title": {
     "sourceHash": "6ef8e7c"
@@ -2868,6 +2876,10 @@
   "errors.volume.linkTargetUnreachable": "Dieser Pfad führt über einen Link zu einem anderen Server, und Cmdr kann diesen Server gerade nicht erreichen.",
   "@errors.volume.linkTargetUnreachable": {
     "sourceHash": "27e854a"
+  },
+  "errors.volume.linkActsOnTarget": "Das ist ein Link, den nur der Server selbst ändern kann. Deshalb hat Cmdr weder ihn noch das Objekt angerührt, zu dem er führt.",
+  "@errors.volume.linkActsOnTarget": {
+    "sourceHash": "9bafe4e"
   },
   "errors.volume.deviceSessionReset": "Das Gerät hat seine Verbindung neu gestartet. Warte ein paar Sekunden und versuche es dann erneut.",
   "@errors.volume.deviceSessionReset": {

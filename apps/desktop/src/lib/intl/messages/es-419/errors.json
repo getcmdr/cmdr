@@ -415,6 +415,10 @@
   "@errors.write.linkOnMount.message": {
     "sourceHash": "6c2af16"
   },
+  "errors.write.linkActsOnTarget.message": "“{name}” es un enlace que solo el propio servidor puede cambiar. Cualquier cosa que Cmdr hiciera con él afectaría al archivo o la carpeta a los que lleva, así que Cmdr no tocó ninguno de los dos.",
+  "@errors.write.linkActsOnTarget.message": {
+    "sourceHash": "b76a0f8"
+  },
   "errors.write.linkLeadsBack.message": "No se eliminó nada. “{name}”, en “{folder}”, es un enlace que vuelve a “{target}”, y solo el servidor puede eliminarlo.",
   "@errors.write.linkLeadsBack.message": {
     "sourceHash": "1589b23"
@@ -1014,6 +1018,10 @@
   "errors.volume.deviceDisconnected": "Se desconectó el dispositivo antes de que el cambio se aplicara.",
   "@errors.volume.deviceDisconnected": {
     "sourceHash": "3b6e330"
+  },
+  "errors.volume.linkActsOnTarget": "Esto es un enlace que solo el propio servidor puede cambiar, así que Cmdr no tocó ni el enlace ni el elemento al que lleva.",
+  "@errors.volume.linkActsOnTarget": {
+    "sourceHash": "2cc5fee"
   },
   "errors.volume.deviceSessionReset": "El dispositivo reinició su conexión. Espera unos segundos y vuelve a intentarlo.",
   "@errors.volume.deviceSessionReset": {

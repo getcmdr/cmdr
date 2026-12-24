@@ -284,6 +284,13 @@
     {
       "level": "warn",
       "error": {
+        "type": "link_acts_on_target",
+        "path": "/Volumes/share/album/cover.jpg"
+      }
+    },
+    {
+      "level": "warn",
+      "error": {
         "type": "link_leads_back",
         "path": "/Volumes/share/album/2024/loop",
         "leadsTo": "/Volumes/share/album"

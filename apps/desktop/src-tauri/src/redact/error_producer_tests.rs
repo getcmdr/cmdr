@@ -35,6 +35,7 @@ fn pathed_errors(path: &str) -> Vec<VolumeError> {
         VolumeError::SourceChanged(p()),
         VolumeError::HoldsUnlistedItems(p()),
         VolumeError::NoOverwriteGuard(p()),
+        VolumeError::LinkActsOnTarget(p()),
         VolumeError::FriendlyGit(FriendlyGitError::new(FriendlyGitErrorKind::IndexLocked, p())),
     ]
 }

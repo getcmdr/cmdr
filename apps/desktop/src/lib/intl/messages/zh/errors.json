@@ -1432,6 +1432,14 @@
   "@errors.write.linkOnMount.suggestion": {
     "sourceHash": "42e5e53"
   },
+  "errors.write.linkActsOnTarget.message": "“{name}”是一个只有服务器自己才能更改的链接。Cmdr 对它做的任何操作都会作用到它指向的文件或文件夹，所以 Cmdr 两者都没有改动。",
+  "@errors.write.linkActsOnTarget.message": {
+    "sourceHash": "325cc91"
+  },
+  "errors.write.linkActsOnTarget.suggestion": "请在服务器上更改或移除这个链接，然后再试一次。",
+  "@errors.write.linkActsOnTarget.suggestion": {
+    "sourceHash": "3f6ec97"
+  },
   "errors.write.linkLeadsBack.title": "这里有一个链接指回了它自己所在的文件夹",
   "@errors.write.linkLeadsBack.title": {
     "sourceHash": "6ef8e7c"
@@ -2867,6 +2875,10 @@
   "errors.volume.linkTargetUnreachable": "访问这个路径要通过一个指向另一台服务器的链接，而 Cmdr 现在连不上那台服务器。",
   "@errors.volume.linkTargetUnreachable": {
     "sourceHash": "27e854a"
+  },
+  "errors.volume.linkActsOnTarget": "这是一个只有服务器自己才能更改的链接，所以 Cmdr 没有改动它，也没有改动它指向的项目。",
+  "@errors.volume.linkActsOnTarget": {
+    "sourceHash": "9bafe4e"
   },
   "errors.volume.deviceSessionReset": "设备的连接已重启。请等待几秒钟，然后重试。",
   "@errors.volume.deviceSessionReset": {

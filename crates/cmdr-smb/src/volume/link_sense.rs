@@ -365,10 +365,7 @@ impl SmbVolume {
             Err(VolumeError::NotFound(_)) => Ok(()),
             Err(error) => Err(error),
             Ok(EntryKind::Symlink) if self.inner.link_sense.was_told_apart(smb_path) => {
-                Err(VolumeError::PermissionDenied {
-                    path: smb_path.to_string(),
-                    raw_os_error: None,
-                })
+                Err(VolumeError::LinkActsOnTarget(smb_path.to_string()))
             }
             Ok(_) => Ok(()),
         }

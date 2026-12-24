@@ -1343,6 +1343,9 @@ gets the same words back as its answer (`transfer-dispatch.ts`'s `whyForAgent`).
 stay. It names the link and offers the same button, ❌ never "Go on anyway". A rename says it under its field
 (`mutation-error-messages.ts`).
 
+`link_acts_on_target` is the same link where no connection does better (Samba 4.20 and 4.21): only the server itself can
+change it, so there's no button but Retry, for after the person did.
+
 `link_leads_back` names a link that leads back up its own path, its folder, and where it leads. Only the server can
 remove it, so Retry is for once somebody did.
 

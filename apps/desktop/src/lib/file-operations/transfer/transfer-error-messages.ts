@@ -267,6 +267,8 @@ const errorDisplayMetaMap: Record<WriteOperationError['type'], ErrorDisplayMeta>
   // delete goes through.
   link_leads_back: { category: 'needs_action', retryHint: true },
   link_on_mount: { category: 'needs_action', retryHint: true },
+  // Retry, for the same reason as `link_leads_back`.
+  link_acts_on_target: { category: 'needs_action', retryHint: true },
   // No Retry: the same drive refuses the same link. The way out is another
   // destination, or leaving the link out.
   links_not_supported: { category: 'needs_action', retryHint: false },
@@ -464,6 +466,17 @@ export function linkOnMountMessage(error: Pick<LinkOnMount, 'path' | 'share' | '
       share: escapeHtml(error.share),
     }),
     suggestion: isSwitchedOff(error.why) ? w(`foldersMayBeLinks.suggestion.${error.why}`) : w('linkOnMount.suggestion'),
+  }
+}
+
+/** A link its server acts through, over Cmdr's own connection too: no button does better. */
+function linkActsOnTargetMessage(
+  error: Extract<WriteOperationError, { type: 'link_acts_on_target' }>,
+): FriendlyErrorMessage {
+  return {
+    title: w('linkOnMount.title'),
+    message: w('linkActsOnTarget.message', { name: escapeHtml(withoutEscapes(lastName(error.path))) }),
+    suggestion: w('linkActsOnTarget.suggestion'),
   }
 }
 
@@ -965,6 +978,8 @@ function shareLinkMessage(error: WriteOperationError): FriendlyErrorMessage | nu
       return hiddenLinksMessage(error)
     case 'link_on_mount':
       return linkOnMountMessage(error)
+    case 'link_acts_on_target':
+      return linkActsOnTargetMessage(error)
     case 'link_leads_back':
       return linkLeadsBackMessage(error)
     default:

@@ -15,6 +15,7 @@ fn errors(path: &str) -> Vec<VolumeError> {
         VolumeError::AlreadyExists(p()),
         VolumeError::NotConnected(p()),
         VolumeError::LinkTargetUnreachable(p()),
+        VolumeError::LinkActsOnTarget(p()),
         VolumeError::LinkNeedsConsent(Box::new(crate::volume::LinkSignIn {
             path: p(),
             server: "nas".into(),

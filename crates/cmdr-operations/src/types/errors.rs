@@ -328,6 +328,13 @@ pub enum WriteOperationError {
         share: String,
         why: LinkDoubt,
     },
+    /// The item is a link, and its server passes every change on to what the link leads to (Samba
+    /// 4.20 and 4.21, over Cmdr's own connection too), so the link and its target were both left
+    /// alone (`VolumeError::LinkActsOnTarget`). Only the server itself can change such a link.
+    /// Met at the item, so a delete of the folder holding it may have removed others by then.
+    LinkActsOnTarget {
+        path: String,
+    },
     /// The destination's file system refused to hold a symlink the copy carries (no link
     /// operation: `ENOTSUP`, `ENOSYS`; on Windows FAT or exFAT). The link is staged under a
     /// temp name, so whatever held `path`, the name the link was meant to take, is untouched.
@@ -830,6 +837,7 @@ macro_rules! item_path_of {
             | WriteOperationError::FoldersMayBeLinks { path, .. }
             | WriteOperationError::LinkLeadsBack { path, .. }
             | WriteOperationError::LinkOnMount { path, .. }
+            | WriteOperationError::LinkActsOnTarget { path }
             | WriteOperationError::SymlinkLoop { path } => Some(path),
             _ => None,
         }

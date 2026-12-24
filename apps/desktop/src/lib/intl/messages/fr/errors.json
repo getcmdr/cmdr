@@ -1433,6 +1433,14 @@
   "@errors.write.linkOnMount.suggestion": {
     "sourceHash": "42e5e53"
   },
+  "errors.write.linkActsOnTarget.message": "« {name} » est un lien que seul le serveur lui-même peut modifier. Tout ce que Cmdr lui ferait toucherait le fichier ou le dossier auquel il mène. Cmdr n’a donc touché ni à l’un ni à l’autre.",
+  "@errors.write.linkActsOnTarget.message": {
+    "sourceHash": "325cc91"
+  },
+  "errors.write.linkActsOnTarget.suggestion": "Modifiez ou supprimez le lien sur le serveur lui-même, puis réessayez.",
+  "@errors.write.linkActsOnTarget.suggestion": {
+    "sourceHash": "3f6ec97"
+  },
   "errors.write.linkLeadsBack.title": "Un lien ici ramène à son propre dossier",
   "@errors.write.linkLeadsBack.title": {
     "sourceHash": "6ef8e7c"
@@ -2868,6 +2876,10 @@
   "errors.volume.linkTargetUnreachable": "Ce chemin passe par un lien vers un autre serveur, et Cmdr ne peut pas joindre ce serveur pour le moment.",
   "@errors.volume.linkTargetUnreachable": {
     "sourceHash": "27e854a"
+  },
+  "errors.volume.linkActsOnTarget": "C’est un lien que seul le serveur lui-même peut modifier. Cmdr n’a donc touché ni au lien ni à l’élément auquel il mène.",
+  "@errors.volume.linkActsOnTarget": {
+    "sourceHash": "9bafe4e"
   },
   "errors.volume.deviceSessionReset": "L’appareil a redémarré sa connexion. Patientez quelques secondes, puis réessayez.",
   "@errors.volume.deviceSessionReset": {

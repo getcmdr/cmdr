@@ -1433,6 +1433,14 @@
   "@errors.write.linkOnMount.suggestion": {
     "sourceHash": "42e5e53"
   },
+  "errors.write.linkActsOnTarget.message": "„{name}” egy link, amelyet csak maga a szerver tud módosítani. Bármit tenne vele a Cmdr, az azt a fájlt vagy mappát érné, amelyhez a link vezet, ezért a Cmdr egyikhez sem nyúlt.",
+  "@errors.write.linkActsOnTarget.message": {
+    "sourceHash": "325cc91"
+  },
+  "errors.write.linkActsOnTarget.suggestion": "Módosítsd vagy távolítsd el a linket magán a szerveren, aztán próbáld újra.",
+  "@errors.write.linkActsOnTarget.suggestion": {
+    "sourceHash": "3f6ec97"
+  },
   "errors.write.linkLeadsBack.title": "Egy itteni link a saját mappájába vezet vissza",
   "@errors.write.linkLeadsBack.title": {
     "sourceHash": "6ef8e7c"
@@ -2868,6 +2876,10 @@
   "errors.volume.linkTargetUnreachable": "Ez az útvonal egy másik szerverre mutató linken át vezet, és a Cmdr most nem éri el azt a szervert.",
   "@errors.volume.linkTargetUnreachable": {
     "sourceHash": "27e854a"
+  },
+  "errors.volume.linkActsOnTarget": "Ez egy link, amelyet csak maga a szerver tud módosítani, ezért a Cmdr sem hozzá, sem ahhoz az elemhez nem nyúlt, amelyhez vezet.",
+  "@errors.volume.linkActsOnTarget": {
+    "sourceHash": "9bafe4e"
   },
   "errors.volume.deviceSessionReset": "Az eszköz újraindította a kapcsolatot. Várj néhány másodpercet, majd próbáld újra.",
   "@errors.volume.deviceSessionReset": {
