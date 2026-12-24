@@ -15,7 +15,9 @@ use cmdr_operation_log::types::{ExecutionStatus, Initiator, OpKind, OperationId,
 
 use super::conflict_responder_test_support::ConflictResponderSink;
 use super::copy::copy_files_with_progress_inner;
+use super::move_op::move_files_with_progress_inner;
 use super::move_op::test_support::run_local_move_engine;
+use crate::event_sinks::CollectorEventSink;
 use crate::journal;
 use crate::named_leaf_undo_tests::UndoRig;
 use crate::state::WriteOperationState;
@@ -441,4 +443,135 @@ fn keep_both_still_lands_the_link_beside_its_file() {
             "{engine:?}"
         );
     }
+}
+
+/// The way back: the file goes home, onto the link that was left there. The link leads to the very
+/// file that arrives, so the two read as one, and replacing the link loses nothing.
+#[test]
+fn a_file_moved_back_over_the_link_left_in_its_place_replaces_it() {
+    if skip_without_symlinks() {
+        return;
+    }
+    for engine in [Engine::Move, Engine::StagedMove] {
+        for in_a_folder in [true, false] {
+            let what = format!("{engine:?}, in a folder: {in_a_folder}");
+            let albums = Albums::new();
+            let (home, away) = (albums.backup("photo.jpg"), albums.laptop("photo.jpg"));
+            fs::write(&away, THE_ONLY_COPY).unwrap();
+            symlink(&away, &home).unwrap();
+            let complete = if in_a_folder {
+                albums.send(engine, OVERWRITE).0
+            } else {
+                let operations = TestOperations::new();
+                let state = Arc::new(operations.new_operation_state(Duration::ZERO));
+                let into = albums.dir.join("backup").join("Album");
+                run_under(engine, &state, std::slice::from_ref(&away), &into, OVERWRITE)
+            };
+            assert!(!is_link(&home), "{what}: the file is home");
+            assert_eq!(fs::read(&home).unwrap(), THE_ONLY_COPY, "{what}");
+            assert!(!away.exists(), "{what}");
+            assert_eq!((complete.files_skipped, complete.skip_reasons), (0, vec![]), "{what}");
+        }
+    }
+}
+
+/// A copy of the file onto a link to it: the link goes, and there are two files.
+#[test]
+fn a_file_copied_over_a_link_to_it_replaces_the_link() {
+    if skip_without_symlinks() {
+        return;
+    }
+    let albums = Albums::new();
+    let (file, link) = (albums.laptop("photo.jpg"), albums.backup("photo.jpg"));
+    fs::write(&file, THE_ONLY_COPY).unwrap();
+    symlink(&file, &link).unwrap();
+    let (complete, _) = albums.send(Engine::Copy, OVERWRITE);
+    assert!(!is_link(&link));
+    for photo in [&file, &link] {
+        assert_eq!(fs::read(photo).unwrap(), THE_ONLY_COPY);
+    }
+    assert_eq!((complete.files_skipped, complete.skip_reasons), (0, vec![]));
+}
+
+/// The whole local move of one picked item, every question answered Overwrite.
+fn move_picked(source: &Path, into: &Path) -> (WriteCompleteEvent, Arc<WriteOperationState>) {
+    let operations = TestOperations::new();
+    let state = Arc::new(operations.new_operation_state(Duration::ZERO));
+    let events = ConflictResponderSink::new(&state, ConflictResolution::Overwrite, false);
+    let config = WriteOperationConfig::default();
+    move_files_with_progress_inner(&events, "op-link", &state, &[source.to_path_buf()], into, &config).unwrap();
+    let complete = events.inner.complete.lock_ignore_poison();
+    (complete.first().expect("it completed").clone(), state)
+}
+
+/// A link and the file it leads to are two entries, so a link picked for a move onto its file isn't
+/// "already there": it stays, and the person hears that, where they heard it had moved.
+#[test]
+fn a_link_picked_for_a_move_onto_its_file_is_never_called_moved() {
+    if skip_without_symlinks() {
+        return;
+    }
+    let albums = Albums::new();
+    let (link, file) = (albums.laptop("photo.jpg"), albums.backup("photo.jpg"));
+    fs::write(&file, THE_ONLY_COPY).unwrap();
+    symlink(&file, &link).unwrap();
+    let into = file.parent().unwrap();
+
+    // The dry run finds the clash the move will ask about.
+    let operations = TestOperations::new();
+    let state = Arc::new(operations.new_operation_state(Duration::ZERO));
+    let events = CollectorEventSink::new();
+    let config = WriteOperationConfig {
+        dry_run: true,
+        ..WriteOperationConfig::default()
+    };
+    move_files_with_progress_inner(&events, "op-link", &state, std::slice::from_ref(&link), into, &config).unwrap();
+    let found = events.dry_run.lock_ignore_poison();
+    assert_eq!(found.first().expect("a dry run answers").conflicts_total, 1);
+
+    let (complete, state) = move_picked(&link, into);
+    assert!(is_link(&link) && !is_link(&file));
+    assert_eq!(fs::read(&file).unwrap(), THE_ONLY_COPY);
+    assert_said(&complete, &state, SkipReason::LinkToDestination, "the link");
+}
+
+/// The other way around: a picked file or folder goes home over the link left in its place, and a
+/// link replaces another link to the same file.
+#[test]
+fn what_is_picked_for_a_move_over_a_link_to_it_replaces_the_link() {
+    if skip_without_symlinks() {
+        return;
+    }
+    let albums = Albums::new();
+    let (link, file) = (albums.laptop("photo.jpg"), albums.backup("photo.jpg"));
+    fs::write(&file, THE_ONLY_COPY).unwrap();
+    symlink(&file, &link).unwrap();
+    let (complete, _) = move_picked(&file, link.parent().unwrap());
+    assert!(!is_link(&link) && !file.exists(), "the file is home");
+    assert_eq!(fs::read(&link).unwrap(), THE_ONLY_COPY);
+    assert_eq!((complete.files_processed, complete.files_skipped), (1, 0));
+
+    let albums = Albums::new();
+    fs::write(albums.backup("photo.jpg"), THE_ONLY_COPY).unwrap();
+    let (away, home) = (
+        albums.dir.join("backup").join("Album"),
+        albums.dir.join("laptop").join("Album"),
+    );
+    fs::remove_dir(&home).unwrap();
+    symlink(&away, &home).unwrap();
+    let (complete, _) = move_picked(&away, home.parent().unwrap());
+    assert!(!is_link(&home) && !away.exists(), "the folder is home");
+    assert_eq!(fs::read(home.join("photo.jpg")).unwrap(), THE_ONLY_COPY);
+    assert_eq!((complete.files_processed, complete.files_skipped), (1, 0));
+
+    let albums = Albums::new();
+    let real = albums.dir.join("real.jpg");
+    fs::write(&real, THE_ONLY_COPY).unwrap();
+    for link in [albums.laptop("photo.jpg"), albums.backup("photo.jpg")] {
+        symlink(&real, link).unwrap();
+    }
+    let (complete, _) = move_picked(&albums.laptop("photo.jpg"), &albums.dir.join("backup").join("Album"));
+    assert!(!is_link(&albums.laptop("photo.jpg")) && is_link(&albums.backup("photo.jpg")));
+    assert_eq!((complete.files_processed, complete.files_skipped), (1, 0));
+    assert_eq!(fs::read(&real).unwrap(), THE_ONLY_COPY);
 }

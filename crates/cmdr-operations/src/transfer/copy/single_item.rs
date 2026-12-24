@@ -41,7 +41,7 @@ use crate::transfer_tree::TreeLeaf;
 use crate::types::{
     WriteOperationConfig, WriteOperationError, WriteOperationPhase, WriteOperationType, WriteProgressEvent,
 };
-use crate::validation::{file_sameness, path_exists_or_is_symlink, validate_path_length};
+use crate::validation::{file_sameness, is_a_link, path_exists_or_is_symlink, validate_path_length};
 use cmdr_fs::file_identity::Sameness;
 
 /// Refuses `dest_path` when a segment of it below `dest_root` is a name the
@@ -602,8 +602,9 @@ pub(in crate::transfer) fn copy_single_item(
         // module docs hold the rule. A Keep-both landing is the free name this
         // copy just reserved (its placeholder), never the source, so only the
         // name that was taken is asked: on a filesystem with no ids, asking the
-        // placeholder answered `Unknown` and refused every Keep both.
-        let sameness = (actual_dest == dest_path)
+        // placeholder answered `Unknown` and refused every Keep both. Nor is a
+        // link there the source, wherever it leads: the link goes, its target stays.
+        let sameness = (actual_dest == dest_path && !is_a_link(&actual_dest))
             .then(|| file_sameness(source, &actual_dest))
             .flatten();
         if sameness == Some(Sameness::Unknown) {

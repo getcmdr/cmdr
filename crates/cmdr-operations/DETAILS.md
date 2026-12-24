@@ -293,48 +293,48 @@ The full top-level inventory is here:
   instant op's wait for a share that drops under its call, § "Managed instant ops"), `name_rules.rs` (which names a
   folder's filesystem takes, and the create and rename check by it, § "Names the destination takes"),
   `mutation_reply.rs` (its reply within the deadline, and the late settle, § "A slow instant mutation says it is still
-  running"), `validation.rs` (+ `validation_path_length.rs`, the path and name length limits), `leaf_validation.rs` (the
-  one check of a transfer's `TransferLeaves`, `src/transfer/DETAILS.md` § "Named destinations"), `free_space.rs` (the
-  copy's free-space pre-flight, § "The free-space pre-flight"), `eta.rs` (+ `eta_cost_model.rs`), `raised_totals.rs` (§
-  "A total never sits below what's done"). Journaling: `journal.rs` (with a volume transfer's rows in
-  `journal_volume_transfer.rs`, and which original each came from in `journal_landed_from.rs`; every row's ends stored
-  as app text through `journal_split.rs`: `journal_split` for a `std::path` end, `journal_split_app` for an end the
-  volume engine joined typed, where a `\` is a name character even on Windows; why in
-  `crates/cmdr-operation-log/DETAILS.md`'s escape-mark notes; a test's `root` that undoes is
-  `host::testing::scratch_disk_root`, the drive on Windows, ❌ never a bare `/`; a both-local transfer between two
-  volumes journals each row under a volume that reaches it, `OpScope::local_ids_for`, since Windows' `root` is the
-  system drive alone, #1351; a local delete or trash outside `root`'s own root journals under the registered volume
-  holding it, `local_start::one_local_side`, #1433; a finished local op's `items_done` is the larger of the status
-  cache's and its terminal event's count, `local_start::CompletionTally`, since delete and trash move the cache only on
-  a throttled frame), `journal_search.rs`, `journal_archive.rs` (an archive edit's own open and finalize),
-  `journal_landed.rs` (which node each landed item is, and a volume transfer's landed dates, read for its rows;
-  `crates/cmdr-operation-log/DETAILS.md` § "A landed item must still be the node that landed"). The scratch dir archive
-  edits stage local bytes in: `scratch_dir.rs` (the remote edit itself is `archive_edit/remote.rs`). Entry points:
-  `create/` + `create.rs`, `rename/` + `rename.rs`, `create_numbered.rs` (paste-as-file's numbered create), `routing.rs`
-  (the one routing every cross-volume transfer takes: `start_volume_{copy,move,compress}`, plus `start_rename_by_move`
-  (`src/routing/renames.rs`); `routing/retry.rs` is the Retry recipe a copy or move leaves with the manager),
-  `routed_writes.rs` (the refusal every drive-only entry point asks first for an in-zip or `.git/<category>/` path,
-  `host/DETAILS.md`), `twin_names.rs` (the refusal for a name two files share) and `out_of_reach.rs` (what an operation
-  leaves behind because no path reaches it; both § "Two files under one listed name"). `preflight.rs` is the start's one
-  read of each top-level source (§ "One read of each source"), and `start_clock.rs` its stage-by-stage `debug` timing.
-  `source_binding.rs` is the optional set of sources an op may touch (keyed, as `TransferLeaves::per_source` is, by the
-  source's app path through `source_keys.rs`), `target_binding.rs` its twin for the landings (§ "Binding the targets"),
-  and `synchronize.rs` + `synchronize/` the synchronize run (§ "Synchronize"; `src/state/child.rs` is the per-part state
-  it runs each driver on). `queued_sources.rs` is the check an op that waited in the queue runs on its sources when
-  admitted, parking on `sources_gone_slot.rs` (a leaf the state owns, like `outage_slot.rs`). Layering, so the three
-  stay out of a cycle: `source_binding` → `queued_sources` → `state` → `sources_gone_slot`, how a check ended the op is
-  the leaf `check_ended.rs`, and the empty batch's terminal shape is `WriteCompleteEvent::all_skipped` in `types`.
-  `locked_sources.rs` is a move's question about Locked items and the plan its answer makes, parking on
-  `locked_sources_slot.rs` the same way (§ "Moving Locked items"), and `unopenable_archive.rs` +
-  `unopenable_archive_slot.rs` a compress's about an archive Cmdr couldn't open (`src/archive_edit/DETAILS.md` § "An
-  archive Cmdr couldn't open"). `refused_name.rs` is a transfer's question about a name the destination refuses, asked
-  through the conflict slot (§ "A name the destination refuses"); its "Skip all" latch is `refused_names_latch.rs`, a
-  leaf the state owns, and `refused_destination.rs` refuses a new destination folder for its name before it's made.
-  Fixtures: `testing/` (an engine a test owns, and what test cells outside the engine reach beyond its public list),
-  `test_support.rs` (the placeholder conflict, the park-window wait, and the queued-operation fixture), and
-  `fat_on_linux_test_support.rs` (a volume that drops trailing periods as Linux's FAT drivers do). Every server
-  backend's cells through this pipeline are a test target of their own, `tests/backend_suites/` (§ "The backend
-  suites"); the few that need the app around the engine are the app's
+  running"), `validation.rs` (+ `validation_path_length.rs`, the path and name length limits, and
+  `validation_identity.rs`, whether two paths are one item), `leaf_validation.rs` (the one check of a transfer's
+  `TransferLeaves`, `src/transfer/DETAILS.md` § "Named destinations"), `free_space.rs` (the copy's free-space
+  pre-flight, § "The free-space pre-flight"), `eta.rs` (+ `eta_cost_model.rs`), `raised_totals.rs` (§ "A total never
+  sits below what's done"). Journaling: `journal.rs` (with a volume transfer's rows in `journal_volume_transfer.rs`, and
+  which original each came from in `journal_landed_from.rs`; every row's ends stored as app text through
+  `journal_split.rs`: `journal_split` for a `std::path` end, `journal_split_app` for an end the volume engine joined
+  typed, where a `\` is a name character even on Windows; why in `crates/cmdr-operation-log/DETAILS.md`'s escape-mark
+  notes; a test's `root` that undoes is `host::testing::scratch_disk_root`, the drive on Windows, ❌ never a bare `/`; a
+  both-local transfer between two volumes journals each row under a volume that reaches it, `OpScope::local_ids_for`,
+  since Windows' `root` is the system drive alone, #1351; a local delete or trash outside `root`'s own root journals
+  under the registered volume holding it, `local_start::one_local_side`, #1433; a finished local op's `items_done` is
+  the larger of the status cache's and its terminal event's count, `local_start::CompletionTally`, since delete and
+  trash move the cache only on a throttled frame), `journal_search.rs`, `journal_archive.rs` (an archive edit's own open
+  and finalize), `journal_landed.rs` (which node each landed item is, and a volume transfer's landed dates, read for its
+  rows; `crates/cmdr-operation-log/DETAILS.md` § "A landed item must still be the node that landed"). The scratch dir
+  archive edits stage local bytes in: `scratch_dir.rs` (the remote edit itself is `archive_edit/remote.rs`). Entry
+  points: `create/` + `create.rs`, `rename/` + `rename.rs`, `create_numbered.rs` (paste-as-file's numbered create),
+  `routing.rs` (the one routing every cross-volume transfer takes: `start_volume_{copy,move,compress}`, plus
+  `start_rename_by_move` (`src/routing/renames.rs`); `routing/retry.rs` is the Retry recipe a copy or move leaves with
+  the manager), `routed_writes.rs` (the refusal every drive-only entry point asks first for an in-zip or
+  `.git/<category>/` path, `host/DETAILS.md`), `twin_names.rs` (the refusal for a name two files share) and
+  `out_of_reach.rs` (what an operation leaves behind because no path reaches it; both § "Two files under one listed
+  name"). `preflight.rs` is the start's one read of each top-level source (§ "One read of each source"), and
+  `start_clock.rs` its stage-by-stage `debug` timing. `source_binding.rs` is the optional set of sources an op may touch
+  (keyed, as `TransferLeaves::per_source` is, by the source's app path through `source_keys.rs`), `target_binding.rs`
+  its twin for the landings (§ "Binding the targets"), and `synchronize.rs` + `synchronize/` the synchronize run (§
+  "Synchronize"; `src/state/child.rs` is the per-part state it runs each driver on). `queued_sources.rs` is the check an
+  op that waited in the queue runs on its sources when admitted, parking on `sources_gone_slot.rs` (a leaf the state
+  owns, like `outage_slot.rs`). Layering, so the three stay out of a cycle: `source_binding` → `queued_sources` →
+  `state` → `sources_gone_slot`, how a check ended the op is the leaf `check_ended.rs`, and the empty batch's terminal
+  shape is `WriteCompleteEvent::all_skipped` in `types`. `locked_sources.rs` is a move's question about Locked items and
+  the plan its answer makes, parking on `locked_sources_slot.rs` the same way (§ "Moving Locked items"), and
+  `unopenable_archive.rs` + `unopenable_archive_slot.rs` a compress's about an archive Cmdr couldn't open
+  (`src/archive_edit/DETAILS.md` § "An archive Cmdr couldn't open"). `refused_name.rs` is a transfer's question about a
+  name the destination refuses, asked through the conflict slot (§ "A name the destination refuses"); its "Skip all"
+  latch is `refused_names_latch.rs`, a leaf the state owns, and `refused_destination.rs` refuses a new destination
+  folder for its name before it's made. Fixtures: `testing/` (an engine a test owns, and what test cells outside the
+  engine reach beyond its public list), `test_support.rs` (the placeholder conflict, the park-window wait, and the
+  queued-operation fixture), and `fat_on_linux_test_support.rs` (a volume that drops trailing periods as Linux's FAT
+  drivers do). Every server backend's cells through this pipeline are a test target of their own,
+  `tests/backend_suites/` (§ "The backend suites"); the few that need the app around the engine are the app's
   (`apps/desktop/src-tauri/src/operations_host/DETAILS.md` § "Backend suites"). `testing/bench.rs` is the Criterion
   bench's door in: thin wrappers over six entry points, each with a no-op sink and an unregistered state on an engine
   the bench owns (`crates/cmdr-operations/benches/transfer_benchmarks.rs`; `docs/tooling/testing.md` § `criterion`). The

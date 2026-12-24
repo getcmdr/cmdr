@@ -871,23 +871,29 @@ conflict policy, and neither prompts. Why the suffix is ` (N)` rather than Finde
 selection") and a 10 GB video duplicates instantly, at no extra space. Worth not losing: anything that routes a
 duplicate through a rewrite rather than the ordinary copy path pays full bytes for what the filesystem gives away.
 
-**Why identity rather than paths.** `validation.rs::lands_on_itself` compares file ids (`dev+ino` on Unix, volume serial
-plus file id on Windows, read by path through `cmdr_fs::file_identity::FileId::read_at`), which settles a symlinked
-parent, a case-differing path on APFS, and NFC/NFD normalization in one comparison. It FOLLOWS symlinks — that is what
-makes the symlinked-parent case work, so ❌ don't "fix" it to `Follow::NotLinks`.
+**Why identity rather than paths.** `validation_identity.rs::lands_on_itself` compares file ids (`dev+ino` on Unix,
+volume serial plus file id on Windows, read by path through `cmdr_fs::file_identity::FileId::read_at`), which settles a
+symlinked parent, a case-differing path on APFS, and NFC/NFD normalization in one comparison. It FOLLOWS symlinks — that
+is what makes the symlinked-parent case work, so ❌ don't "fix" it to `Follow::NotLinks`.
+
+**A move counts one case less** (`validation_identity.rs::is_already_in_place`, its dry run included): a link meeting
+what it leads to, or the file or folder meeting a link to it, is two entries, so it's a clash like any other. A link
+then stays and is counted (§ "A link never replaces what it leads to"), and a file goes home over the link left in its
+place; "already there" said both had moved and did nothing. A copy still duplicates there. The dialog's pre-flight can't
+know which it is, so it lists no clash and the move asks when it gets there.
 
 **Only a PROVEN `Same` is a self-collision; `Unknown` is a name clash that asks** (a filesystem whose ids read as zero,
 some SMB servers; never macOS, Linux, or a Windows local disk). Every top-level site asks `lands_on_itself` (copy's
-duplicate, move's already-in-place, the dry run, free space, `routing::landings_on_a_source`), so the preview and the
-engine agree. Then a replace the person picks refuses with `CantTellIfSameFile` before anything is written: copy's
-per-file guard (`copy/single_item.rs`, asked only of the name that was TAKEN, since a Keep-both landing is this copy's
-own placeholder), move's same-type overwrite (`move_op::refuse_if_cant_tell`, plus the cross-FS landing, which asks of
-the ORIGINAL source because the staged copy is a new node), and a move of a folder onto a folder of its name, refused up
-front since folders merge without a question and a self-merge walks a tree into itself. A folder and a file are never
-one node, so `file_sameness` answers that pair `Different` with no ids. ❌ Never a skip, which reported the person's
-Overwrite as done (#1291). Pinned by `copy/overwrite_identity_tests.rs` and `unknown_identity_tests.rs`, which run on
-every OS. (`rename/` answers a narrower question with `symlink_metadata` because it must treat a symlink as its own
-entry; the two are deliberately different.)
+duplicate, move's already-in-place through `is_already_in_place`, the dry run, free space,
+`routing::landings_on_a_source`), so the preview and the engine agree but for that one case. Then a replace the person
+picks refuses with `CantTellIfSameFile` before anything is written: copy's per-file guard (`copy/single_item.rs`, asked
+only of the name that was TAKEN, since a Keep-both landing is this copy's own placeholder), move's same-type overwrite
+(`move_op::refuse_if_cant_tell`, plus the cross-FS landing, which asks of the ORIGINAL source because the staged copy is
+a new node), and a move of a folder onto a folder of its name, refused up front since folders merge without a question
+and a self-merge walks a tree into itself. A folder and a file are never one node, so `file_sameness` answers that pair
+`Different` with no ids. ❌ Never a skip, which reported the person's Overwrite as done (#1291). Pinned by
+`copy/overwrite_identity_tests.rs` and `unknown_identity_tests.rs`, which run on every OS. (`rename/` answers a narrower
+question with `symlink_metadata` because it must treat a symlink as its own entry; the two are deliberately different.)
 
 **The guard and the identity rule are one change, and a self-collision never reaches the conflict machinery.** An
 operation-level lexical verdict (`source.parent() == destination`) answers the wrong question at the wrong altitude: it

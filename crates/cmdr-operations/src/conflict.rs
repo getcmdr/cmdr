@@ -24,7 +24,7 @@ use super::types::{
     WriteConflictResolvedEvent, WriteOperationConfig, WriteOperationError,
 };
 use super::unique_name::find_unique_name;
-use super::validation::{is_real_directory, lands_on_itself, path_exists_or_is_symlink};
+use super::validation::{is_a_link, is_real_directory, lands_on_itself, path_exists_or_is_symlink};
 
 /// Result of applying a conflict resolution.
 #[derive(Debug)]
@@ -458,11 +458,13 @@ pub(super) fn resolve_conflict(
 
 /// Why an Overwrite of `dest_path` leaves both sides, or `None` when it goes ahead: `source` is a
 /// link that leads to what it would replace (`removal/replace.rs`), or the two are one file, so
-/// there's nothing to replace it with (a hard link, or a link a mounted share calls a file).
+/// there's nothing to replace it with (a hard link, or a link a mounted share calls a file). ❌ Not
+/// where a link stands at `dest_path`: that goes, and what it leads to stays, `source` included (a
+/// file moved back over the link left in its place).
 fn overwrite_keeps_both(source: &Path, dest_path: &Path, state: &WriteOperationState) -> Option<SkipCause> {
-    let is_link = fs::symlink_metadata(source).is_ok_and(|entry| entry.file_type().is_symlink());
-    if !is_link {
-        return lands_on_itself(source, dest_path).then(|| local_destination_entry(state.scope().host(), dest_path));
+    if !is_a_link(source) {
+        let one_file = !is_a_link(dest_path) && lands_on_itself(source, dest_path);
+        return one_file.then(|| local_destination_entry(state.scope().host(), dest_path));
     }
     let (cause, reason) = replacing_locally(source, dest_path).kept_both()?;
     log::info!(
