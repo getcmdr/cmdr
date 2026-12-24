@@ -250,10 +250,20 @@ pub async fn accept_cloud_ai_consent(app: AppHandle) -> Result<(), CloudAiConsen
 #[tauri::command]
 #[specta::specta]
 pub async fn revoke_cloud_ai_consent(app: AppHandle) -> Result<(), CloudAiConsentWriteError> {
-    let cleared = write(&app, revoke_on).await;
+    withdraw(&app).await
+}
+
+async fn withdraw<R: Runtime>(app: &AppHandle<R>) -> Result<(), CloudAiConsentWriteError> {
+    let cleared = write(app, revoke_on).await;
     stop_in_flight_calls("cloud AI turned off");
-    announce_change(&app);
+    announce_change(app);
     cleared
+}
+
+/// The withdrawal as the app runs it, over a mock app.
+#[cfg(test)]
+pub(super) async fn withdraw_for_test<R: Runtime>(app: &AppHandle<R>) -> Result<(), CloudAiConsentWriteError> {
+    withdraw(app).await
 }
 
 /// Records the consent, and notes it in the security log when it changes the answer: a repeat
@@ -311,7 +321,7 @@ pub(super) fn stop_in_flight_calls(reason: &str) {
 
 /// The wake loop's readiness is a cached answer, and every window shows the switch: both hear
 /// about a change here.
-fn announce_change(app: &AppHandle) {
+fn announce_change<R: Runtime>(app: &AppHandle<R>) {
     crate::agent::wake::refresh_readiness(app);
     if let Err(e) = CloudAiConsentChanged.emit(app) {
         log::warn!(target: LOG_TARGET, "the cloud AI consent change didn't reach the windows: {e}");
@@ -319,7 +329,7 @@ fn announce_change(app: &AppHandle) {
 }
 
 /// Run one consent write on a short-lived `main.db` connection off the IPC thread.
-async fn write<F>(app: &AppHandle, op: F) -> Result<(), CloudAiConsentWriteError>
+async fn write<R: Runtime, F>(app: &AppHandle<R>, op: F) -> Result<(), CloudAiConsentWriteError>
 where
     F: FnOnce(&Connection) -> Result<(), AgentStoreError> + Send + 'static,
 {
