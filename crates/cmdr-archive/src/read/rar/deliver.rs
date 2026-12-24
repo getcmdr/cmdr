@@ -2,7 +2,7 @@
 //! extract that wants several. `read.rs` drives a run into a [`RunOut`], which also
 //! says when nobody wants the rest.
 
-use std::collections::HashMap;
+use std::collections::BTreeMap;
 
 use super::super::extract::{Delivery, SubtreeMember, SubtreeTx};
 
@@ -62,7 +62,7 @@ impl<S: FnMut(Vec<u8>) -> bool, C: Fn() -> bool> RunOut for Deliver<S, C> {
 /// park mid-drain.
 pub(super) struct ToSubtree<'t> {
     pub(super) tx: &'t SubtreeTx,
-    pub(super) wanted: HashMap<usize, SubtreeMember>,
+    pub(super) wanted: BTreeMap<usize, SubtreeMember>,
 }
 
 impl RunOut for ToSubtree<'_> {

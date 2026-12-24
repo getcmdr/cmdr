@@ -314,3 +314,24 @@ async fn a_unix_symlinks_data_is_its_target_and_no_file() {
         .await;
     assert_eq!(target, Ok(Some(LinkPointsAt::Target("notes.txt".into()))));
 }
+
+/// Files of one solid group are planned together, ❌ never each from the group's start:
+/// for these that's two billion steps before the first byte, past the test runner's time
+/// limit, and nothing in them would see a cancel.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_solid_group_of_many_files_starts_right_away() {
+    let mut builder = Builder4::new();
+    for at in 0..60_000 {
+        let name = format!("f{at}");
+        let mut file = File4::stored(&name, b"");
+        file.method = 0x33;
+        file.flags = if at > 0 { 0x10 } else { 0 };
+        builder.file(&file);
+    }
+    let bytes = builder.end().build();
+    let index = parse(bytes.clone()).expect("parse");
+    let source: Arc<dyn ArchiveByteSource> = Arc::new(BytesSource::new(bytes));
+    let mut extract = index.open_subtree_extract("", source, None, &Runtime::current());
+    let first = extract.next_member().await.expect("no error").expect("a member");
+    assert_eq!(first.inner_path, "f0");
+}
