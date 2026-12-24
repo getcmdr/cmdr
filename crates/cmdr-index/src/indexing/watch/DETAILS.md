@@ -298,15 +298,31 @@ it ask for opens and closes (`EventKindMask::CORE`): they change no row, and eac
 
 A folder inotify can't read costs only itself: `notify` 9 reports it as an error on the channel, logged at `debug`, and
 watches the rest, where 8 refused the whole root over one (most Linux system drives hold one). Running out of
-`max_user_watches` still refuses the root. ⚠️ So a whole-volume watch on `/` now really walks and watches it all,
-`/proc` and `/sys` included, where it used to stop at the first refusal; what that costs hasn't been measured, and what
-to do past the limit is #151.
+`max_user_watches` still refuses the root; what to do past the limit is #151.
+
+**The boot disk's watch leaves out what its scan does** (`notify_backend/ground.rs`): `EXCLUDED_PREFIXES` (`/proc`,
+`/sys`, `/dev`, `/run`, `/mnt`, …) and the shares and FUSE mounts inside its tree (`boot_tree_mounts`). **Why**:
+`notify` 9 walks past an unreadable folder, so `/` means all of `/`. `/proc` alone took 35,700 watches, 1.1 s, and 20 MB
+of memory with 390 processes and 2,580 threads running, and grows with both. In 20 s procfs and sysfs sent no event at
+all, so those watches buy nothing, out of a budget that refuses the WHOLE root when it runs out. The same machine idle:
+4,300 of the 40,500 watches on `/` (Linux 6.18, `notify` 9.0.1, not root, 2026-12-24). And the walk would hang in a dead
+NFS mount.
+
+`notify` can't skip a folder, so one with left-out ground below it is SPLIT: watched alone, plus each folder in it,
+whole or split in turn. On most machines that's `/` and `/var`, and a home folder with a share mounted in it. ❗ No
+recursive watch covers what arrives in a split folder later, so the forward thread watches it
+(`Ground::watch_arrivals`), BEFORE it passes the event on: the loop answers a new folder by walking it, and between the
+walk and the watch nothing is missed. That thread holds the watcher weakly, since only the watcher's end ends it. An
+overflow still names the root once, however many folders it's split into. A share unmounted from its folder leaves that
+folder unwatched until the next launch.
 
 **❌ An unmount is not a removal.** `notify` 9 answers a drive unmounted under the watch with a `Remove` for every
 folder it watched there (8 said nothing), and the reconciler, finding none of them on disk, would delete the rows of a
 drive that was only unplugged. `translate_notify_event` drops `RemoveKind::Other`, which inotify uses for nothing else.
-Pinned by `an_unmounted_drive_is_not_a_removal`, and on a real tmpfs by `unmounting_a_watched_drive_removes_nothing`
-(needs root, so it's `#[ignore]`d; both red without the rule, `notify` 9.0.1, 2026-12-23).
+A folder really deleted arrives as `RemoveKind::Folder`, from its parent's watch or, for a root, its own, so the two
+can't be mixed up (seen on tmpfs and ext4, a lazy `umount -l` included, 2026-12-24). Pinned by
+`an_unmounted_drive_is_not_a_removal`, and on a real tmpfs by `unmounting_a_watched_drive_removes_nothing` (needs root,
+so it's `#[ignore]`d; both red without the rule, `notify` 9.0.1, 2026-12-23).
 
 A branch inotify refuses (a path that's gone) is skipped with a warning, and `start_branches` fails only when it watched
 nothing at all. It used to fail on the first refusal, so one stale branch left every live one unwatched: a drive renamed

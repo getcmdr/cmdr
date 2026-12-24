@@ -2,14 +2,15 @@
 //! for the watch: changes to forward, noise to log, or the watch's end (#1363).
 
 use std::path::PathBuf;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, Weak};
 
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::log_private::LogPrivate;
 use tokio::sync::mpsc;
 
 use super::super::super::FsChangeEvent;
+use super::ground::Ground;
 use super::{OS_API, WatchedRoots, translate_notify_event};
 
 /// Whether a watch the OS reports lost is GONE, so the watcher has to say so and stop.
@@ -41,7 +42,7 @@ enum Delivery {
 fn deliver(
     result: notify::Result<notify::Event>,
     counter: &AtomicU64,
-    watched_roots: &std::sync::Mutex<Vec<PathBuf>>,
+    watched_roots: &Mutex<Vec<PathBuf>>,
     end_on_root_loss: bool,
 ) -> Delivery {
     match result {
@@ -109,6 +110,8 @@ pub(super) struct Forward {
     pub(super) running: Arc<AtomicBool>,
     pub(super) counter: Arc<AtomicU64>,
     pub(super) watched_roots: WatchedRoots,
+    pub(super) ground: Arc<Ground>,
+    pub(super) watcher: Weak<Mutex<notify::RecommendedWatcher>>,
     /// Raised before the channel closes when the OS ended the watch.
     pub(super) ended: Arc<AtomicBool>,
     pub(super) end_on_root_loss: bool,
@@ -126,6 +129,9 @@ impl Forward {
         while let Ok(result) = notify_rx.recv() {
             if !self.running.load(Ordering::Relaxed) {
                 return;
+            }
+            if let Ok(event) = &result {
+                self.ground.watch_arrivals(&self.watcher, event);
             }
             let events = match deliver(result, &self.counter, &self.watched_roots, self.end_on_root_loss) {
                 Delivery::Changes(events) => events,
@@ -170,6 +176,8 @@ mod tests {
             running: Arc::clone(&running),
             counter: Arc::new(AtomicU64::new(1)),
             watched_roots,
+            ground: Arc::new(Ground::of(&root)),
+            watcher: Weak::new(),
             ended: Arc::clone(&ended),
             end_on_root_loss,
         };

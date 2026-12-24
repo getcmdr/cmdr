@@ -47,7 +47,7 @@ event loop that turns its stream into index writes.
   vetoed watcher still leaves ground covered. Collapse only via `collapse_to` — ❌ `branches::clear` + begin/finish
   mints a set the loop isn't reading, and fails silently.
 - **inotify watches the BRANCHES (on ONE draining task), FSEvents and Windows the volume root.** ❌ Don't unify them.
-  `DETAILS.md` § "Platform split".
+  `/` skips what scans skip (`ground.rs`). `DETAILS.md` § "Platform split".
 - **Background verification is post-replay and boot-disk only.** Cost-bounding (`verify_guard.rs`) is canonical in
   `../reconcile/DETAILS.md`.
 
