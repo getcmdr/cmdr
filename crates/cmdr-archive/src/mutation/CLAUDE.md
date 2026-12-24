@@ -20,17 +20,16 @@ the lean append; `local_sidecar.rs` reads a source's xattrs.
   past the old end (`ditto` silently drops what's behind it). A delete, rename, overwrite, or a layout `ZipEnd::read`
   doesn't trust takes the full rewrite. `on_landed` reports which one landed. DETAILS § "Adding without rewriting".
 - **An edit picks by what the LIST shows: `pick.rs` looks each item up in the reader's tree and ties it to its entry by
-  its place in the directory**, ❌ never by comparing stored names: `dir\a.txt` lists as `dir/a.txt`, and one zip can
-  hold both. A pick the tree lacks refuses the WHOLE edit (`EntryNotFound`), ❌ never a quiet success. DETAILS § "Which
-  entry an edit picks".
-- **An unrenamed entry goes through `raw_copy_file`, which keeps its name bytes and UTF-8 flag.** ❌ Never write one
-  under `name()`: that garbles every Shift-JIS or GBK name.
+  its place in the directory**, ❌ never by comparing stored names: `dir\a.txt` lists as `dir/a.txt`. A pick the tree
+  lacks refuses the WHOLE edit (`EntryNotFound`), ❌ never a quiet success. DETAILS § "Which entry an edit picks".
+- **An unrenamed entry goes through `raw_copy_file`, which keeps its name bytes and UTF-8 flag.** ❌ Never under
+  `name()`: that garbles Shift-JIS and GBK.
 - **A rewrite keeps the comment, any bytes before the zip data (an SFX stub), and a symlink's target as the file it
-  replaces** (`apply` resolves a linked archive first). An archive with a duplicate entry name is refused: the `zip`
-  crate folds the twins into one. DETAILS § "The rewrite keeps the archive's own shape". So is an edit that would write
-  an entry under a FILE entry, which every reader hides (`EntryUnderFile`). A deleted or replaced FILE takes that entry
-  alone, ❌ never what it hid beneath it or at its own path. ❌ No edit touches a file the pane counts as not listed
-  (`ArchiveIndex::leaves_out`), a folder's delete or rename included.
+  replaces** (`apply` resolves a linked archive first). A duplicate entry name refuses the edit: the `zip` crate folds
+  twins into one. DETAILS § "The rewrite keeps the archive's own shape". So is an edit that would write an entry under a
+  FILE entry, which every reader hides (`EntryUnderFile`). A deleted or replaced FILE takes that entry alone, ❌ never
+  what it hid beneath it or at its own path. ❌ No edit touches a file the pane counts as not listed
+  (`ArchiveIndex::leaves_out`).
 - **A kept ZipCrypto or WinZip AES entry raw-copies byte-identical and still decrypts**: `zip` 9.5.1+ keeps its
   encrypted and data-descriptor flags (bit 3 picks ZipCrypto's check byte). A scheme it can't carry (Strong Encryption,
   masked headers, bit 3 with an unparseable DOS time) refuses the edit (`carries_its_encryption`). DETAILS § "Encrypted

@@ -32,7 +32,7 @@ entries. Every format shares ONE tree + query surface.
   (`Unreadable`) fails its read, ❌ never an empty file.
 - **A link has no bytes** (`IsALink`); its target is an attacker's text, ❌ never joined or opened. DETAILS § Links.
 - **Zip Slip: `sanitize_entry_name` is the single choke point every entry passes before entering the tree; don't bypass
-  it.** Don't swap in rc-zip's coarser `Entry::sanitized_name`.
+  it.** Not rc-zip's coarser `Entry::sanitized_name`.
 - **We drive rc-zip's sans-IO fsm, NOT `rc-zip-tokio`.**
 - **Decompression runs on the passed `Runtime`'s blocking pool**, ❌ never an ambient `spawn_blocking`, in chunks.
 - **Compressed tar, 7z, cab, RAR, and a single compressed file are SEQUENTIAL** (`ArchiveFormat::is_sequential`); plain

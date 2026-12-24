@@ -159,11 +159,9 @@ pub(super) fn to_write_error(archive_path: &Path, err: MutationError) -> WriteOp
     }
 }
 
-/// What an archive edit left behind for its terminal event to name, besides
-/// its outcome.
+/// What an archive edit left behind, which its terminal event names beside its outcome.
 pub(super) struct EditLeftovers {
-    /// What a move INTO an archive left in its source (`copy_into.rs`); `None`
-    /// for every other edit.
+    /// What a move INTO an archive left in its source (`copy_into.rs`), `None` otherwise.
     appeared_during_move: Option<AppearedDuringMove>,
     /// How many originals a move INTO an archive hadn't removed when it was
     /// cancelled, the archive written by then. `write-cancelled` counts them, which
