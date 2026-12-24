@@ -187,13 +187,13 @@
   "@search.coverage.list.copy": {
     "sourceHash": "cf110de"
   },
-  "search.coverage.walk.cancelled": "Поиск остановлен по вашему запросу. Показано все, что Cmdr успел найти. Прочитанные данные сохранены, поэтому повторный поиск продолжится с этого места.",
+  "search.coverage.walk.cancelled": "Поиск остановлен по вашему запросу. Показано все, что Cmdr успел найти. Чтобы найти остальное, повторите поиск.",
   "@search.coverage.walk.cancelled": {
-    "sourceHash": "ea9caa1"
+    "sourceHash": "ed789aa"
   },
-  "search.coverage.walk.interrupted": "Поиск завершился раньше времени. На диске {drive} могут быть и другие результаты. Повторный поиск продолжится с места остановки.",
+  "search.coverage.walk.interrupted": "Поиск остановился раньше времени. На диске {drive} могут быть и другие результаты. Чтобы найти остальное, повторите поиск.",
   "@search.coverage.walk.interrupted": {
-    "sourceHash": "4c6a0a4"
+    "sourceHash": "63b8db8"
   },
   "search.coverage.walk.abandoned": "Некоторые папки перестали отвечать. Cmdr пропустил их, поэтому список может быть неполным. Повторный поиск проверит эти папки снова.",
   "@search.coverage.walk.abandoned": {

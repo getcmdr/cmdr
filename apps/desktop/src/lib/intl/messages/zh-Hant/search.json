@@ -187,13 +187,13 @@
   "@search.coverage.list.copy": {
     "sourceHash": "cf110de"
   },
-  "search.coverage.walk.cancelled": "你停止了這次搜尋，所以這裡是 Cmdr 當時已經找到的結果。過程中讀過的東西都留著，下次再搜尋就會從那裡接著跑。",
+  "search.coverage.walk.cancelled": "你停止了這次搜尋，所以這裡是 Cmdr 當時已經找到的結果。再搜尋一次就能找到其餘的結果。",
   "@search.coverage.walk.cancelled": {
-    "sourceHash": "ea9caa1"
+    "sourceHash": "ed789aa"
   },
-  "search.coverage.walk.interrupted": "這次搜尋提早停下來了，所以 {drive} 上可能還有更多。再搜尋一次就會從停下的地方接著跑。",
+  "search.coverage.walk.interrupted": "這次搜尋提早停下來了，所以 {drive} 上可能還有更多。再搜尋一次就能找到其餘的結果。",
   "@search.coverage.walk.interrupted": {
-    "sourceHash": "4c6a0a4"
+    "sourceHash": "63b8db8"
   },
   "search.coverage.walk.abandoned": "有些資料夾沒有回應，所以 Cmdr 先略過它們繼續跑，這份列表可能不完整。再搜尋一次就會再試一遍。",
   "@search.coverage.walk.abandoned": {

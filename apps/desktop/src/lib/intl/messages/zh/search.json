@@ -187,13 +187,13 @@
   "@search.coverage.list.copy": {
     "sourceHash": "cf110de"
   },
-  "search.coverage.walk.cancelled": "你停止了这次搜索，所以这里是 Cmdr 到那时为止找到的内容。一路上读过的内容都已保存，再搜一次会从那里接着来。",
+  "search.coverage.walk.cancelled": "你停止了这次搜索，所以这里是 Cmdr 到那时为止找到的内容。再搜一次可找到其余内容。",
   "@search.coverage.walk.cancelled": {
-    "sourceHash": "ea9caa1"
+    "sourceHash": "ed789aa"
   },
-  "search.coverage.walk.interrupted": "这次搜索提前结束了，所以 {drive} 上可能还有更多。再搜一次会从上次停下的地方继续。",
+  "search.coverage.walk.interrupted": "这次搜索提前停止了，所以 {drive} 上可能还有更多。再搜一次可找到其余内容。",
   "@search.coverage.walk.interrupted": {
-    "sourceHash": "4c6a0a4"
+    "sourceHash": "63b8db8"
   },
   "search.coverage.walk.abandoned": "有些文件夹没再响应，Cmdr 就跳过它们继续了，所以这个列表可能不全。再搜一次会重新试试它们。",
   "@search.coverage.walk.abandoned": {

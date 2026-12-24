@@ -188,13 +188,13 @@
   "@search.coverage.list.copy": {
     "sourceHash": "cf110de"
   },
-  "search.coverage.walk.cancelled": "Je hebt deze zoekopdracht gestopt, dus je ziet wat Cmdr tot dan toe had gevonden. Alles wat het onderweg heeft gelezen is bewaard, dus opnieuw zoeken pakt daar de draad op.",
+  "search.coverage.walk.cancelled": "Je hebt deze zoekopdracht gestopt, dus je ziet wat Cmdr tot dan toe had gevonden. Zoek opnieuw om de rest te vinden.",
   "@search.coverage.walk.cancelled": {
-    "sourceHash": "ea9caa1"
+    "sourceHash": "ed789aa"
   },
-  "search.coverage.walk.interrupted": "Deze zoekopdracht stopte voortijdig, dus er kan meer op {drive} staan. Opnieuw zoeken gaat verder waar het gebleven was.",
+  "search.coverage.walk.interrupted": "Deze zoekopdracht stopte voortijdig, dus er kan meer op {drive} staan. Zoek opnieuw om de rest te vinden.",
   "@search.coverage.walk.interrupted": {
-    "sourceHash": "4c6a0a4"
+    "sourceHash": "63b8db8"
   },
   "search.coverage.walk.abandoned": "Sommige mappen gaven geen antwoord meer, dus ging Cmdr zonder ze verder en is deze lijst mogelijk niet compleet. Opnieuw zoeken geeft ze nog een kans.",
   "@search.coverage.walk.abandoned": {

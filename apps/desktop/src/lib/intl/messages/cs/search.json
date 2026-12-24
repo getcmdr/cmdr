@@ -187,13 +187,13 @@
   "@search.coverage.list.copy": {
     "sourceHash": "cf110de"
   },
-  "search.coverage.walk.cancelled": "Toto hledání jste zastavili, takže ukazuje, co Cmdr do té doby našel. Vše, co cestou přečetl, zůstává uložené, takže další hledání naváže tam, kde přestal.",
+  "search.coverage.walk.cancelled": "Toto hledání jste zastavili, takže ukazuje, co Cmdr do té doby našel. Zbytek najdete, když budete hledat znovu.",
   "@search.coverage.walk.cancelled": {
-    "sourceHash": "ea9caa1"
+    "sourceHash": "ed789aa"
   },
-  "search.coverage.walk.interrupted": "Toto hledání se předčasně zastavilo, takže {drive} může obsahovat ještě další výsledky. Další hledání naváže tam, kde přestalo.",
+  "search.coverage.walk.interrupted": "Toto hledání se předčasně zastavilo, takže {drive} může obsahovat ještě další výsledky. Zbytek najdete, když budete hledat znovu.",
   "@search.coverage.walk.interrupted": {
-    "sourceHash": "4c6a0a4"
+    "sourceHash": "63b8db8"
   },
   "search.coverage.walk.abandoned": "Některé složky přestaly odpovídat, takže je Cmdr vynechal a tento seznam nemusí být úplný. Další hledání je zkusí znovu.",
   "@search.coverage.walk.abandoned": {

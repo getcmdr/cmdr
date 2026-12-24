@@ -187,13 +187,13 @@
   "@search.coverage.list.copy": {
     "sourceHash": "cf110de"
   },
-  "search.coverage.walk.cancelled": "Bạn đã dừng lần tìm kiếm này, nên đây là những gì Cmdr tìm được đến lúc đó. Mọi thứ đã đọc dọc đường đều được lưu lại, nên tìm kiếm lại sẽ đi tiếp từ đó.",
+  "search.coverage.walk.cancelled": "Bạn đã dừng lần tìm kiếm này, nên đây là những gì Cmdr tìm được đến lúc đó. Hãy tìm lại để thấy phần còn lại.",
   "@search.coverage.walk.cancelled": {
-    "sourceHash": "ea9caa1"
+    "sourceHash": "ed789aa"
   },
-  "search.coverage.walk.interrupted": "Lần tìm kiếm này dừng giữa chừng, nên có thể còn nữa trên {drive}. Tìm lại sẽ tiếp tục từ chỗ đã dừng.",
+  "search.coverage.walk.interrupted": "Lần tìm kiếm này dừng giữa chừng, nên có thể còn nữa trên {drive}. Hãy tìm lại để thấy phần còn lại.",
   "@search.coverage.walk.interrupted": {
-    "sourceHash": "4c6a0a4"
+    "sourceHash": "63b8db8"
   },
   "search.coverage.walk.abandoned": "Vài thư mục ngừng phản hồi nên Cmdr bỏ qua chúng, và danh sách này có thể còn thiếu. Tìm kiếm lại sẽ thử lại những thư mục đó.",
   "@search.coverage.walk.abandoned": {
