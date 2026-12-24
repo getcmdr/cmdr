@@ -8,9 +8,11 @@ use crate::indexing::read::enrichment::{
 };
 use crate::indexing::store::{EntryRow, IndexStore, ROOT_ID};
 use crate::indexing::stress_test_helpers::check_db_consistency;
+use crate::indexing::volume::IndexVolumeKind;
 use crate::indexing::writer::AggSource;
 use crate::indexing::writer::IndexWriter;
 use crate::indexing::writer::tests::settle_the_writer;
+use cmdr_fs::app_path::AppPath;
 use cmdr_fs::testing::test_volume_id;
 use cmdr_fs::volume::root_volume_id;
 use std::fs;
@@ -748,7 +750,7 @@ fn a_listing_of_ground_a_walk_is_covering_writes_nothing() {
             volume_id: root_volume_id(),
             writer: writer.clone(),
             space: IndexPathSpace::root(),
-            kind: crate::indexing::volume::IndexVolumeKind::Local,
+            kind: IndexVolumeKind::Local,
             flush: crate::indexing::lifecycle::cover::FlushOnFinish::default(),
             for_whom: crate::indexing::lifecycle::cover::WalkFor::TheIndex,
             work: VolumeWork::for_test(&root_volume_id()),
@@ -890,4 +892,52 @@ fn verify_detects_a_tag_change_on_a_file_and_on_a_folder() {
     }
     remove_read_pool();
     writer.shutdown();
+}
+
+/// A share's index keeps no tags, though macOS serves them through the mount. Reading them here put a
+/// tag on the few files somebody happened to open the folder of, so a search by tag found those and
+/// said Cmdr knows no tags there, and every folder opened cost the server a request per file.
+#[cfg(target_os = "macos")]
+#[test]
+fn opening_a_folder_on_a_share_reads_no_tags() {
+    const VOLUME: &str = "test-share-without-tags";
+    let volume_id = test_volume_id(VOLUME);
+    let _pool_guard = READ_POOL_TEST_MUTEX.lock().unwrap();
+    let mount = test_tempdir();
+    let sub = mount.path().join("sub");
+    fs::create_dir(&sub).unwrap();
+    fs::write(sub.join("known.txt"), "hello").unwrap();
+
+    let (writer, db_path, _db_dir) = setup_writer();
+    let parent_id = ensure_path_in_db(&db_path, Path::new("/sub"), &writer);
+    insert_children_from_disk(&writer, parent_id, &sub);
+    install_pool_for(&volume_id, Arc::new(ReadPool::new(db_path.clone()).unwrap()));
+
+    fs::write(sub.join("new.txt"), "new").unwrap();
+    let red = [TagRef {
+        name: "Red".to_string(),
+        color: 6,
+    }];
+    for name in ["known.txt", "new.txt"] {
+        cmdr_fs::testing::metadata_fixture::set_finder_tags(&sub.join(name), &red);
+    }
+    let mount_text = native_text(mount.path()).into_owned();
+    let root = AppPath::from_normalized(&mount_text).expect("canonical");
+    let rt = tokio::runtime::Runtime::new().unwrap();
+    rt.block_on(verify_and_correct(
+        &volume_id,
+        &native_text(&sub),
+        &IndexPathSpace::for_volume(IndexVolumeKind::Smb, root, true),
+        &writer,
+        &VolumeWork::for_test(&root_volume_id()),
+    ));
+    writer.flush_blocking().unwrap();
+    let rows = list_db_children_on(&db_path, parent_id);
+    uninstall_read_pool(&volume_id);
+    writer.shutdown();
+
+    assert_eq!(rows.len(), 2, "the new file still lands in the index");
+    for row in rows {
+        assert_eq!(row.tags, [], "{}", row.name);
+    }
 }

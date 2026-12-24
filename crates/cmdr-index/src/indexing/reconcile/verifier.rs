@@ -9,7 +9,6 @@ use std::sync::{LazyLock, Mutex};
 use std::time::Instant;
 
 use cmdr_fs::entry::TagRef;
-use cmdr_fs::finder_tags;
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::log_error::LogError;
 use cmdr_fs::log_private::LogPrivate;
@@ -207,7 +206,7 @@ struct DiskEntry {
     modified_at: Option<u64>,
     inode: Option<u64>,
     nlink: Option<u64>,
-    /// `None` when they couldn't be read, so the row keeps its own.
+    /// `None` when they couldn't be read or the volume's index keeps none, so the row keeps its own.
     tags: Option<Vec<TagRef>>,
 }
 
@@ -281,7 +280,7 @@ async fn verify_and_correct(
         // Snapshots cross into the DB through here, so this is where a FAT/exFAT
         // volume's derived inode is dropped: an unstable inode reaching the index
         // would drive the live rename pre-pass into a false `MoveEntryV2`.
-        let inode_space = space.clone();
+        let read_space = space.clone();
         // The read carries its own share: on the blocking pool it outlives this task
         // if the task is dropped, and the drive is held until it returns.
         let read_share = work.clone();
@@ -330,9 +329,9 @@ async fn verify_and_correct(
                         logical_size: snap.logical_size,
                         physical_size: snap.physical_size,
                         modified_at: snap.modified_at,
-                        inode: inode_space.trust_inode(snap.inode),
+                        inode: read_space.trust_inode(snap.inode),
                         nlink: snap.nlink,
-                        tags: finder_tags::try_read_tags(&dir_entry.path()).ok(),
+                        tags: read_space.read_tags(&dir_entry.path()),
                     },
                 );
             }

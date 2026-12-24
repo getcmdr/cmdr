@@ -1507,8 +1507,10 @@ walks: a share, a phone, and a server keep none.
   the store, until row and disk agree (`Reader::settle`).
 - **What keeps tags right after that** is whoever sees the change: a watched event, the rename pre-pass (one event can
   be both a rename and a tag change), a subtree walk, and the check on opening a folder each read the file's tags
-  themselves. `UpsertEntryV2.tags: None` means "didn't read them", and the row keeps its own. A finished full rescan
-  sends the pass over everything again, since tags can change while nothing watches.
+  themselves. The last one also runs on a share, whose tags macOS serves through the mount: `IndexPathSpace::read_tags`
+  answers `None` there, since the tags of only the folders somebody opened would make a search by tag half right.
+  `UpsertEntryV2.tags: None` means "didn't read them", and the row keeps its own. A finished full rescan sends the pass
+  over everything again, since tags can change while nothing watches.
 
 Known gaps: a tag set within a minute of the file's last write can take that minute to arrive (the live throttle), and a
 tag belongs to the file, so its other hard links show it only once they're read again.
