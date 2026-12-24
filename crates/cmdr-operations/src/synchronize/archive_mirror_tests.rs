@@ -6,11 +6,11 @@ use std::path::Path;
 use std::sync::Arc;
 
 use cmdr_archive::test_fixtures::{
-    LinkItem, LinksFormat, build_encrypted_7z, build_stored_rar, build_tar_gz, build_zipcrypto_zip, damage_rar_member,
+    LinkItem, LinksFormat, build_encrypted_7z, build_stored_rar, build_zipcrypto_zip, damage_rar_member,
     encrypted_entry, links_archive,
 };
 use cmdr_fs::ignore_poison::IgnorePoison;
-use cmdr_operation_log::types::{Initiator, SkipReason};
+use cmdr_operation_log::types::{Initiator, OperationId, SkipReason};
 
 use super::archive_source_tests::Scene;
 use super::test_support::reasons;
@@ -133,9 +133,6 @@ async fn a_file_the_archive_wont_give_costs_nothing() {
     let mut flipped = links_archive(LinksFormat::Zip, &[LinkItem::File("a.txt", text)]);
     let at = flipped.windows(5).position(|w| w == b"a new").expect("stored as it is");
     flipped[at] ^= 0xff;
-    let mut cut = build_tar_gz(&[("a.txt", text)]);
-    let crc = cut.len() - 8;
-    cut[crc] ^= 0xff;
     let archives: [(&str, Vec<u8>); 4] = [
         ("damaged.zip", flipped),
         (
@@ -149,7 +146,7 @@ async fn a_file_the_archive_wont_give_costs_nothing() {
         ("locked.7z", build_encrypted_7z(&[("a.txt", text)], "x", false)),
     ];
     for (name, bytes) in archives {
-        // Over a file, in a folder's place, and in the place of a folder copied whole.
+        // Over a file, and in a folder's place.
         for shape in ["over", "folder"] {
             let scene = Scene::holding(name, |_| bytes.clone());
             let old = if shape == "over" { "a.txt" } else { "a.txt/old" };
@@ -191,7 +188,6 @@ async fn an_archive_that_changed_since_the_review_replaces_nothing() {
             links_archive(format, &[LinkItem::File("a.txt", b"reviewed")])
         });
         write(&scene, "a.txt", "the old text");
-        write(&scene, "b/old", "the old folder");
         let run = onto(&scene, scene.run("", &["a.txt"]).await, "a.txt", None).await;
         let other = links_archive(format, &[LinkItem::File("a.txt", b"another text")]);
         std::fs::write(scene.dir.join(format.file_name()), other).expect("write");
@@ -231,6 +227,46 @@ async fn a_file_that_changed_since_the_review_is_never_written_over() {
         assert_eq!(scene.read("a.txt"), "changed meanwhile", "{format:?}");
         assert_eq!(scene.read("b.txt"), "new b", "{format:?}");
         assert_eq!(reasons(&events), [(SkipReason::TargetChanged, 1)], "{format:?}");
+    }
+}
+
+/// History takes back what a run copied out of an archive, and leaves the archive alone.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn undoing_a_run_from_an_archive_removes_what_it_copied() {
+    for format in LinksFormat::ALL {
+        let bytes = links_archive(
+            format,
+            &[LinkItem::File("a.txt", b"a"), LinkItem::File("sub/b.txt", b"b")],
+        );
+        let scene = Scene::holding(format.file_name(), |_| bytes.clone());
+        write(&scene, "kept.txt", "beside them");
+        let events = Arc::new(CollectorEventSink::new());
+        let run = scene.run("", &["a.txt", "sub"]).await;
+        let started = scene
+            .engine
+            .start_sync(Arc::clone(&events) as _, run, Initiator::User)
+            .await
+            .expect("the run starts");
+        super::test_support::settled(&events).await;
+        assert_eq!(scene.read("sub/b.txt"), "b", "{format:?}");
+        scene.log.writer().flush_blocking().expect("the journal flushes");
+
+        let parts: Vec<_> = (started.part_operation_ids.iter())
+            .map(|id| OperationId::from_wire(id.as_str()))
+            .collect();
+        let undo = scene
+            .engine
+            .undo_operations(&parts, Initiator::User, Arc::new(CollectorEventSink::new()))
+            .await;
+
+        assert_eq!(undo.skipped, 0, "{format:?}: {undo:?}");
+        let left: Vec<_> = std::fs::read_dir(scene.dir.join("out"))
+            .expect("list")
+            .map(|entry| entry.expect("an entry").file_name())
+            .collect();
+        assert_eq!(left, ["kept.txt"], "{format:?}");
+        let archive = std::fs::read(scene.dir.join(format.file_name())).expect("the archive");
+        assert!(archive == bytes, "{format:?}");
     }
 }
 

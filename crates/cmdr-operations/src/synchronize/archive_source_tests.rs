@@ -18,13 +18,14 @@ use super::{SyncRun, SyncSide, SyncStep};
 use crate::event_sinks::CollectorEventSink;
 use crate::source_binding::SourceFingerprint;
 use crate::target_binding::TargetExpectation;
-use crate::testing::{TestOperations, app_path_of};
+use crate::testing::{TestOperationLog, TestOperations, app_path_of};
 use crate::types::{SpaceShortfall, WriteOperationError};
 
 /// An archive beside an empty `out/`, both on the disk volume `root`.
 pub(super) struct Scene {
     pub(super) dir: TestDir,
     pub(super) engine: TestOperations,
+    pub(super) log: TestOperationLog,
     pub(super) archive: Arc<dyn Volume>,
     pub(super) archive_path: AppPathBuf,
 }
@@ -48,7 +49,8 @@ impl Scene {
         std::fs::write(&native, make(&dir.join("out"))).expect("write the archive");
         let archive_path = app_path_of(&native);
 
-        let engine = TestOperations::new();
+        let log = TestOperationLog::opened("sync-from-archive");
+        let engine = TestOperations::journaling_into(&log);
         let disk = crate::host::testing::scratch_disk_root();
         engine.volumes().register("root", Arc::clone(&disk));
         let archive: Arc<dyn Volume> = Arc::new(ArchiveVolume::new_at(
@@ -63,6 +65,7 @@ impl Scene {
         Self {
             dir,
             engine,
+            log,
             archive,
             archive_path,
         }
