@@ -69,8 +69,8 @@ export function createPaneTagFilter(deps: PaneTagFilterDeps): PaneTagFilter {
     getIncludeHidden: deps.getIncludeHidden,
     hold,
   })
-  let isPopoverOpen = $state(false)
-  let isDisposed = $state(false)
+  let isPopoverOpen = $state<boolean>(false)
+  let isDisposed = $state<boolean>(false)
   /** Every tag seen on this listing, for a picked one whose last file lost it. */
   let seen = $state.raw<ListingTag[]>([])
 

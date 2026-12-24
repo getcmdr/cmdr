@@ -691,6 +691,8 @@ allows:
   (`normalize_for_comparison`), `private_file/platform/` (the owner-only DACL), and `mapped_file_faults/platform/`.
   Which Windows arms are still honest stubs, and the task that owns each: `docs/specs/windows-port-plan.md` § "Windows
   build state".
+- **`finder_tags` keeps its names there and loses its codec**: the name rule (`tag_key`) is what a listing filters by,
+  so it builds everywhere; `decode`, `decode_strict`, and `encode` need `plist`, a host-only dep.
 - **SQLite builds for the browser too**: `rusqlite` is an ordinary dependency, and on `wasm32-unknown-unknown` it links
   `sqlite-wasm-rs`, which compiles `sqlite3.c` with the pinned conda LLVM clang the wasm build script installs
   (`scripts/build-demo-wasm/toolchain.go`); Apple's clang can't target wasm32. `sqlite_util` is the same code there. A

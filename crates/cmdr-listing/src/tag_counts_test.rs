@@ -17,7 +17,7 @@ const WANT_TAGS: ListingWants = ListingWants { tags: true };
 fn pane(tags: &Arc<FakeTags>, rows: usize) -> (TestEngine, TestListingGuard) {
     let engine = TestEngine::builder().tags(Arc::clone(tags) as _).build();
     let rows = (0..rows)
-        .map(|i| FileEntry::test_row(&format!("{i:05}"), format!("/test/{i:05}"), false, false))
+        .map(|i| FileEntry::test_row(format!("{i:05}"), format!("/test/{i:05}"), false, false))
         .collect();
     let listing = TestListing::new().entries(rows).insert(&engine, "tag-counts");
     (engine, listing)

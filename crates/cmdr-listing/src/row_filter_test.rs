@@ -312,7 +312,7 @@ async fn a_new_tagged_file_shows_up_under_a_tag_filter() {
         listing.id(),
         vec![(
             std::path::PathBuf::from("/new.txt"),
-            Some(FileEntry::test_row("new.txt", "/new.txt".to_string(), false, false)),
+            Some(FileEntry::test_row("new.txt", "/new.txt", false, false)),
         )],
     );
 

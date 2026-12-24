@@ -30,14 +30,14 @@ export function createTagFilterSlot(deps: { onRefocus: () => void }) {
     get opening() {
       return opening
     },
-    show(next: TagFilterOpening) {
+    show: (next: TagFilterOpening): void => {
       close()
       next.filter.setPopoverOpen(true)
       opening = next
     },
     close,
     /** Esc, a click outside, Return on an empty field, or the badge: back to the file list, picks kept. */
-    closeAndRefocus() {
+    closeAndRefocus: (): void => {
       if (close()) deps.onRefocus()
     },
   }
