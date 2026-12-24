@@ -55,7 +55,7 @@ fn a_cold_arena_is_built_once_even_though_the_index_moved_while_it_loaded() {
     // Then a walk writes rows and moves the token, exactly as a first index does
     // while the arena underneath it is still loading.
     cover_to_completion(&index, &format!("{root}/b"));
-    volumes::mark_shown_beyond(VOLUME_ID);
+    volumes::mark_shown_beyond(VOLUME_ID, &[format!("{root}/b")]);
 
     let before = volumes::arenas_built_for_test();
     let load = arena_for_coverage(VOLUME_ID, &question);
@@ -109,8 +109,8 @@ fn a_warm_arena_a_walk_wrote_behind_catches_up_in_place_before_it_answers() {
 
     // A walk writes behind that arena, and only THEN is the answer taken.
     cover_to_completion(&index, &format!("{root}/b"));
-    volumes::mark_shown_beyond(VOLUME_ID);
-    let question = coverage_of(VOLUME_ID, std::slice::from_ref(&root));
+    volumes::mark_shown_beyond(VOLUME_ID, &[format!("{root}/b")]);
+    let question = coverage_of(VOLUME_ID, &[format!("{root}/b")]);
 
     let before = volumes::arenas_built_for_test();
     let load = arena_for_coverage(VOLUME_ID, &question);

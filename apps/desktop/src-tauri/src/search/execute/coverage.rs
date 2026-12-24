@@ -27,6 +27,8 @@ fn fold_unreadable(ground: &mut UnreadableGround, map: &cmdr_index::CoverageMap)
 
 /// A coverage answer over a query's scopes, merged.
 pub(super) struct CoverageQuestion {
+    /// The scope paths it was asked about.
+    pub(super) scopes: Vec<String>,
     /// Every frontier root, across every scope path.
     pub(super) frontier: Vec<String>,
     /// Every directory nothing will walk, across every scope path.
@@ -44,6 +46,7 @@ pub(super) struct CoverageQuestion {
 /// Ask the index what it can't answer for, over every scope path in turn.
 pub(super) fn coverage_of(volume_id: &str, scopes: &[String]) -> CoverageQuestion {
     let mut question = CoverageQuestion {
+        scopes: scopes.to_vec(),
         frontier: Vec::new(),
         unreadable: UnreadableGround::default(),
         tokens: Vec::new(),
@@ -117,10 +120,11 @@ pub(super) fn coverage_kind(frontier: &[String], scopes: &[String]) -> CoverageK
 /// So: catch the arena up ([`volumes::catch_up_volume`]: append the rows created
 /// since it was read) when it can't honor the answer
 /// ([`LoadedVolume::honors`](crate::search::volumes::LoadedVolume::honors))
-/// AND a search has shown uncovered ground on the volume. Both halves earn their
-/// keep. Without the freshness test, every query after any such search would pay a
-/// catch-up. Without the mark, a boot disk — whose background indexer moves the
-/// token several times a second — would catch up in front of nearly every search.
+/// AND a search has shown a folder in this scope that the index has listed since
+/// ([`volumes::was_taken_over`]). Both halves earn their keep. Without the freshness
+/// test, every query over such a folder would pay a catch-up. Without the other, a
+/// boot disk — whose background indexer moves the token several times a second —
+/// would catch up in front of nearly every search.
 /// What's left uncovered is ordinary index lag, which search has always had.
 pub(super) fn arena_for_coverage(volume_id: &str, question: &CoverageQuestion) -> VolumeLoad {
     let load = volumes::ensure_volume(volume_id);
@@ -129,11 +133,11 @@ pub(super) fn arena_for_coverage(volume_id: &str, question: &CoverageQuestion) -
     };
     if loaded.honors(question.answered_at, &question.tokens) {
         // Either the rows the answer was computed against, or a superset of them
-        // read after it. The mark is spent on THIS arena either way.
-        volumes::take_shown_beyond(volume_id);
+        // read after it.
+        volumes::note_in_step(volume_id, &question.scopes, &question.frontier);
         return load;
     }
-    if !volumes::take_shown_beyond(volume_id) {
+    if !volumes::was_taken_over(volume_id, &question.scopes, &question.frontier) {
         return load;
     }
     // Caught up strictly after the coverage answer was taken, so it holds every
@@ -142,5 +146,9 @@ pub(super) fn arena_for_coverage(volume_id: &str, question: &CoverageQuestion) -
     // rather than extend it.
     log::debug!("Live search: catching up '{volume_id}'s arena, the index has listed folders since");
     drop(load);
-    volumes::catch_up_volume(volume_id)
+    let load = volumes::catch_up_volume(volume_id);
+    if matches!(load, VolumeLoad::Loaded(_)) {
+        volumes::note_in_step(volume_id, &question.scopes, &question.frontier);
+    }
+    load
 }

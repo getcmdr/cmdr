@@ -30,7 +30,7 @@ use cmdr_index::{CoverageToken, ROOT_VOLUME_ID, ReadPool};
 use super::index::{SearchIndex, catch_up_search_index, load_search_index};
 
 mod shown_beyond;
-pub(crate) use shown_beyond::{mark_shown_beyond, take_shown_beyond};
+pub(crate) use shown_beyond::{mark_shown_beyond, note_in_step, was_taken_over};
 
 mod weights;
 use weights::{load_weights, store_weights};
@@ -128,9 +128,8 @@ pub(crate) fn forget_volume(volume_id: &str) {
     let gate = load_gate(volume_id);
     let _gate_held = gate.lock_ignore_poison();
     SEARCH_INDICES.lock_ignore_poison().remove(volume_id);
-    // allowed-discarded-outcome: forgetting is unconditional; whether a mark existed changes no cleanup.
-    take_shown_beyond(volume_id);
     super::ground::forget_volume(volume_id);
+    shown_beyond::unmark(volume_id);
     log::debug!("Search index dropped for '{volume_id}'");
 }
 
@@ -661,6 +660,7 @@ pub(crate) fn drop_all_indices() {
     cancel_active_loads();
     SEARCH_INDICES.lock_ignore_poison().clear();
     super::ground::forget_the_finished();
+    shown_beyond::unmark_all_but(super::ground::has_any);
     let mut timers = TIMERS.lock_ignore_poison();
     if let Some(h) = timers.idle.take() {
         h.abort();
