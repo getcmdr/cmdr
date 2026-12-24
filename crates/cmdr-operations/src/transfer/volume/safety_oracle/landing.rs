@@ -5,7 +5,7 @@
 use super::super::snapshot::{ARCHIVE_MARK, NameClass, Node, Snapshot, archive_of, is_at_or_under, name_class};
 use super::messages::{DELIVERY_MISSING, LANDED_UNASKED, ROLLBACK_NOT_HOME};
 use super::plan::rename_pick::is_numbered_of;
-use super::plan::{Clash, Plan, effective_policy, leaf, parent};
+use super::plan::{Clash, Plan, effective_policy, join, leaf, parent};
 use super::{Accounts, Ctx, Outcome, Transfer, describe, scene};
 use crate::types::{CancelRollbackOutcome, ConflictResolution};
 use cmdr_fs::name_fold::differ_only_in_form;
@@ -28,6 +28,35 @@ pub(super) fn may_land(transfer: &Transfer, root: &str, source: &str, is_dir: bo
     matches_place(transfer, (root, source), is_dir, at, |level| {
         keeps_both || (beside_itself && level == 0)
     })
+}
+
+/// [`may_land`], or where a picked item it landed in went on to ([`may_go_on_to`]).
+fn may_end_up(transfer: &Transfer, root: &str, source: &str, is_dir: bool, at: &str) -> bool {
+    let headed_for = || format!("{}{}", join(&transfer.dest_folder, leaf(root)), &source[root.len()..]);
+    may_land(transfer, root, source, is_dir, at) || may_go_on_to(transfer, &headed_for(), is_dir, at)
+}
+
+/// Whether what landed at `place` may have gone on to `at`: a move inside one
+/// volume can bring an item into a folder that's picked too and still leaves.
+fn may_go_on_to(transfer: &Transfer, place: &str, is_dir: bool, at: &str) -> bool {
+    transfer.is_move
+        && transfer.source_volume == transfer.dest_volume
+        && transfer
+            .sources
+            .iter()
+            .any(|other| is_at_or_under(place, other) && may_land(transfer, other, place, is_dir, at))
+}
+
+/// Whether `node`, which was to land at `place`, went on from there and is new where it went.
+pub(super) fn went_on(before: &Snapshot, after: &Snapshot, transfer: &Transfer, place: &str, node: &Node) -> bool {
+    let volume = &transfer.dest_volume;
+    let is_dir = matches!(node, Node::Dir);
+    after.get(volume, place).is_none()
+        && after.under(volume, &transfer.dest_folder).any(|(at, now)| {
+            same(Some(now), Some(node))
+                && !same(before.get(volume, at), Some(node))
+                && may_go_on_to(transfer, place, is_dir, at)
+        })
 }
 
 /// Whether `at` is `source`'s place under the destination folder, name by name
@@ -77,7 +106,7 @@ pub(super) fn landed(
     let is_dir = matches!(node, Node::Dir);
     after.under(volume, &transfer.dest_folder).any(|(at, now)| {
         same(Some(node), Some(now))
-            && may_land(transfer, root, source, is_dir, at)
+            && may_end_up(transfer, root, source, is_dir, at)
             && (is_dir
                 || !same(before.get(volume, at), Some(node))
                 || matches_place(transfer, (root, source), is_dir, at, |_| false))
@@ -122,7 +151,7 @@ pub(super) fn assert_only_landings_are_new(
             let the_destination = is_dir && is_at_or_under(&transfer.dest_folder, path);
             let a_landing = || {
                 picked.iter().any(|(root, source, held)| {
-                    same(Some(held), Some(node)) && may_land(transfer, root, source, is_dir, path)
+                    same(Some(held), Some(node)) && may_end_up(transfer, root, source, is_dir, path)
                 })
             };
             assert!(
@@ -193,7 +222,7 @@ pub(super) fn assert_whole_items_landed(
     for (source, mapped) in &plan.folders {
         let now = after.find(dest, mapped).map(|(_, node)| node);
         assert!(
-            matches!(now, Some(Node::Dir)),
+            matches!(now, Some(Node::Dir)) || went_on(before, after, transfer, mapped, &Node::Dir),
             "{DELIVERY_MISSING}: the folder {source} should be at {dest}:{mapped}, which holds {}\n  after:{}",
             describe(now),
             scene(after, ctx)

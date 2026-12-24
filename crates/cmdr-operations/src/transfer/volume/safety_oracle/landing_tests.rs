@@ -424,3 +424,33 @@ fn clause_4_a_kept_item_moves_on_only_where_it_was_headed() {
     );
     case.trips(MOVE_REMOVED_UNLANDED, End::Done(1), &ended(&[("/a/x", "inner")]));
 }
+
+/// A move inside one volume can bring an item into a folder that's picked too,
+/// which takes it along; or to the name another picked item left just before.
+#[test]
+fn a_picked_item_can_carry_another_one_on_or_leave_it_its_name() {
+    let into_a_picked_folder = Case {
+        sources: &["/a/a", "/a/sub"],
+        to: "/",
+        policy: Stop,
+        before: &[
+            ("/a/", ""),
+            ("/a/a/", ""),
+            ("/a/a/sub/", ""),
+            ("/a/a/sub/x", "x"),
+            ("/a/sub/", ""),
+        ],
+        ..COPIED_BEFORE
+    };
+    into_a_picked_folder.passes(End::Done(0), &[("/a/", ""), ("/sub/", ""), ("/sub/x", "x")]);
+    into_a_picked_folder.trips(MOVE_REMOVED_UNLANDED, End::Done(0), &[("/a/", ""), ("/sub/", "")]);
+
+    let onto_a_name_just_left = Case {
+        sources: &["/a/x", "/a/a"],
+        before: &[("/a/", ""), ("/a/x", "twin"), ("/a/a/", ""), ("/a/a/x", "twin")],
+        ..into_a_picked_folder
+    };
+    onto_a_name_just_left.passes(End::Done(0), &[("/a/", ""), ("/a/x", "twin"), ("/x", "twin")]);
+    // Only one of the two is there.
+    onto_a_name_just_left.trips(DELIVERY_MISSING, End::Done(0), &[("/a/", ""), ("/a/x", "twin")]);
+}

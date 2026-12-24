@@ -544,7 +544,12 @@ fn assert_deliveries(
         let kept =
             at == dest_before || landing::kept_item_moved_on(before, after, transfer, &planned.mapped, planned.bytes);
         let delivered = match planned.fate {
-            Fate::Deliver | Fate::Overwrite => at == Some(planned.bytes),
+            Fate::Deliver | Fate::Overwrite => {
+                at == Some(planned.bytes)
+                    || before
+                        .get(&transfer.source_volume, planned.source)
+                        .is_some_and(|node| landing::went_on(before, after, transfer, &planned.mapped, node))
+            }
             Fate::Skip => kept,
             Fate::Rename => {
                 kept && after.entries(volume).any(|(path, node)| {
@@ -565,7 +570,18 @@ fn assert_deliveries(
             describe(found.as_ref().map(|(_, node)| *node)),
             scene(after, ctx)
         );
-        let stays = after.get(&transfer.source_volume, planned.source).and_then(Node::bytes) == Some(planned.bytes);
+        // Its own old place can hold another copy of it, brought there by this very move.
+        let taken_again = || {
+            transfer.is_move
+                && transfer.source_volume == *volume
+                && plan.files.iter().any(|other| {
+                    other.mapped == planned.source
+                        && other.bytes == planned.bytes
+                        && after.get(volume, other.source).is_none()
+                })
+        };
+        let stays = after.get(&transfer.source_volume, planned.source).and_then(Node::bytes) == Some(planned.bytes)
+            && !taken_again();
         // Skipped, and the person has to hear of it: the destination's own bytes stand there.
         if tells_every_skip && planned.fate == Fate::Skip && stays && at != Some(planned.bytes) {
             skipped.push(planned.source);
