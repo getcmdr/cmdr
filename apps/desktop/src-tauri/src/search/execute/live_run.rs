@@ -18,7 +18,7 @@ use super::coverage::{CoverageQuestion, arena_for_coverage, coverage_kind, cover
 use super::{ScopeError, Target, host_context, resolve_target, target_on};
 use crate::search::NameRules;
 use crate::search::excludes::ExcludeRules;
-use crate::search::ground::{self, Plan};
+use crate::search::ground::{self, Folders, Plan};
 use crate::search::index_source::scope_pairs;
 use crate::search::live::{
     self, CollectingSink, CoverageFacts, CoverageKind, LiveAnswer, LiveRun, Reading, ResultStream, RunOrigin, RunSink,
@@ -218,13 +218,14 @@ pub(super) fn run_live_blocking(query: SearchQuery, target: Target, run: &LiveRu
         }
     };
     let home_dir = crate::search::host_home_dir();
+    let passed_over = Folders::of(&plan.passed_over);
     let judge = WalkJudge {
         compiled: &compiled,
         excludes: &excludes,
         volume_root: mount_root.as_deref(),
         home_dir: home_dir.as_deref(),
         answered: &answered,
-        passed_over: &plan.passed_over,
+        passed_over: &passed_over,
     };
     let reads: Vec<Reading> = plan
         .followed
@@ -232,7 +233,7 @@ pub(super) fn run_live_blocking(query: SearchQuery, target: Target, run: &LiveRu
         .map(|followed| {
             let (dirs_scanned, current_dir) = followed.ground.pulse();
             Reading {
-                roots: followed.roots.clone(),
+                roots: Folders::of(&followed.roots),
                 dirs_scanned,
                 current_dir,
             }
@@ -243,15 +244,20 @@ pub(super) fn run_live_blocking(query: SearchQuery, target: Target, run: &LiveRu
     // What the reads were refused is known only now: a folder says no once somebody
     // has tried, so an answer from before would be silent on exactly the case the
     // user can act on (no Full Disk Access).
-    for followed in &plan.followed {
-        ground::add_unread(&mut unreadable, followed.ground.unread_under(&followed.roots));
+    for (followed, reading) in plan.followed.iter().zip(&reads) {
+        ground::add_unread(&mut unreadable, followed.ground.unread_under(&reading.roots));
     }
     unreadable.settle();
+    // One read can be under way while another wasn't allowed to start, and nothing speaks for its folders.
+    let ending = match read.ending {
+        WalkEnding::Completed if plan.refused => WalkEnding::Interrupted,
+        ending => ending,
+    };
     stream.finish(CoverageFacts {
         unreadable,
         walk_abandoned_ground: read.abandoned_ground,
         failed_roots: read.failed_roots,
-        ..facts(read.ending)
+        ..facts(ending)
     });
 }
 
@@ -268,6 +274,7 @@ fn unresolved_with_walk(
     scopes: &[String],
     frontier: &[String],
 ) -> Vec<UnresolvedScope> {
+    let read = Folders::of(frontier);
     let canonical_of = |path: &str| {
         target
             .include_paths
@@ -281,7 +288,7 @@ fn unresolved_with_walk(
         .map(|path| {
             let canonical = canonical_of(&path);
             UnresolvedScope {
-                walked: scopes.contains(&canonical) && frontier.contains(&canonical),
+                walked: scopes.contains(&canonical) && read.hold(&canonical),
                 path,
             }
         })

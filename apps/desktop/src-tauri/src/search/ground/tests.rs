@@ -9,7 +9,7 @@ use std::sync::atomic::AtomicBool;
 
 use cmdr_fs::app_path::AppPath;
 use cmdr_fs::entry::FileEntry;
-use cmdr_fs::volume::{InMemoryVolume, ListingProgress, VolumeError};
+use cmdr_fs::volume::{BackendKind, InMemoryVolume, ListingProgress, VolumeError};
 use cmdr_index::testing::host::{FakeVolumeProvider, test_lock};
 use cmdr_index::{CoverageDimension, Index, NoopEventSink};
 
@@ -41,6 +41,10 @@ struct Drive {
     held: Mutex<Option<String>>,
     waiting: AtomicBool,
     let_go: tokio::sync::Notify,
+    /// The folders that won't be listed.
+    refused: Mutex<Vec<String>>,
+    /// A server, as far as the index can tell, which it won't read.
+    is_server: bool,
 }
 
 impl Drive {
@@ -70,7 +74,14 @@ impl Drive {
             held: Mutex::default(),
             waiting: AtomicBool::new(false),
             let_go: tokio::sync::Notify::new(),
+            refused: Mutex::default(),
+            is_server: false,
         })
+    }
+
+    /// Say no to these folders from now on, and to no other.
+    fn refuse(&self, folders: &[&str]) {
+        *self.refused.lock_ignore_poison() = folders.iter().map(|folder| at(folder)).collect();
     }
 
     fn hold(&self, folder: &str) {
@@ -113,6 +124,13 @@ impl Volume for Drive {
     fn as_any(&self) -> &dyn std::any::Any {
         self
     }
+    fn backend_kind(&self) -> BackendKind {
+        if self.is_server {
+            BackendKind::Sftp
+        } else {
+            self.inner.backend_kind()
+        }
+    }
     fn list_directory<'a>(
         &'a self,
         path: &'a AppPath,
@@ -124,6 +142,9 @@ impl Volume for Drive {
             if self.held.lock_ignore_poison().as_ref() == Some(&wire) {
                 self.waiting.store(true, Ordering::SeqCst);
                 self.let_go.notified().await;
+            }
+            if self.refused.lock_ignore_poison().contains(&wire) {
+                return Err(VolumeError::NotFound(wire));
             }
             self.inner.list_directory(path, on_progress).await
         })
@@ -697,7 +718,7 @@ fn it_goes_with_the_arenas_once_nobody_is_reading() {
     let kept = || {
         grounds_of(VOLUME_ID)
             .iter()
-            .map(|ground| ground.roots.clone())
+            .map(|ground| ground.roots.all().to_vec())
             .collect::<Vec<_>>()
     };
     assert_eq!(
@@ -776,7 +797,24 @@ fn a_folder_inside_another_is_read_with_it() {
     assert_eq!(outer(&["/a", "/a"]), ["/a"]);
     assert!(is_under("/a", "/a") && is_under("/a/b", "/a") && is_under("/a", "/") && is_under("C:/a", "C:/"));
     assert!(!is_under("/ab", "/a") && !is_under("/", "/a"));
+
+    // Many asked at once say the same.
+    let all = ["/", "/a", "/a!", "/a/b", "/a/b/c", "/ab", "/c", "C:/", "C:/a", "C:/a/b"];
+    for folder in all {
+        let one = Folders::of(&[folder.to_string()]);
+        for path in all {
+            assert_eq!(one.hold(path), is_under(path, folder), "{path} in {folder}");
+        }
+        let inside: Vec<&str> = all
+            .into_iter()
+            .filter(|path| *path != folder && is_under(path, folder))
+            .collect();
+        let every = Folders::of(&all.map(str::to_string));
+        assert_eq!(every.inside(folder).collect::<Vec<_>>(), inside, "in {folder}");
+    }
 }
+
+mod gaps;
 
 // ── Any order of searches and indexing ───────────────────────────────
 
@@ -792,6 +830,8 @@ mod proptests {
         Count(String),
         /// Enter, stopped while a folder's listing is out.
         Stopped { scope: String, at: String },
+        /// Enter, with a folder that won't be listed.
+        Refused { scope: String, at: String },
         /// The index lists a folder.
         Index(String),
         /// Everything read is let go of.
@@ -807,6 +847,10 @@ mod proptests {
             3 => folder().prop_map(Step::Enter),
             1 => folder().prop_map(Step::Count),
             2 => (folder(), folder()).prop_map(|(scope, below)| Step::Stopped {
+                at: [scope.as_str(), below.as_str()].join("/").trim_matches('/').to_string(),
+                scope,
+            }),
+            1 => (folder(), folder()).prop_map(|(scope, below)| Step::Refused {
                 at: [scope.as_str(), below.as_str()].join("/").trim_matches('/').to_string(),
                 scope,
             }),
@@ -828,11 +872,16 @@ mod proptests {
             .collect()
     }
 
+    fn says_its_short(coverage: &cmdr_search::run::SearchRunCoverage) -> bool {
+        coverage.abandoned_ground || !coverage.failed_roots.is_empty()
+    }
+
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(24))]
 
-        /// Whatever was searched, stopped, and indexed before, a search finds each entry there is once,
-        /// typing finds the same, and a folder holds what it holds.
+        /// Whatever was searched, stopped, refused, and indexed before, a search finds each entry there is
+        /// once, typing finds the same, and a folder holds what it holds. While a folder that wouldn't be
+        /// listed is still remembered as such, a search that's short says so.
         #[test]
         fn a_search_answers_as_a_fresh_look_would(
             names in prop::collection::btree_set("[ab](/[ab]){0,3}/f[ab]", 1..12),
@@ -841,8 +890,24 @@ mod proptests {
             let files: BTreeMap<String, u64> = names.into_iter().zip(1..).collect();
             let has = |folder: &str| folder.is_empty() || files.keys().any(|file| file.starts_with(&format!("{folder}/")));
             let bench = Bench::with(&files);
+            let mut was_refused = false;
             for step in &steps {
                 match step {
+                    Step::Refused { scope, at: refused } if has(scope) && has(refused) => {
+                        bench.drive.refuse(&[refused.as_str()]);
+                        was_refused = true;
+                        let (paths, coverage) = gaps::enter_and_hear(&[scope.as_str()], "a");
+                        bench.drive.refuse(&[]);
+                        let expected = expected(&files, scope);
+                        prop_assert!(paths.iter().all(|path| expected.contains(path)), "{:?} of {:?}", step, steps);
+                        prop_assert!(paths == expected || says_its_short(&coverage), "{:?} of {:?}", step, steps);
+                    }
+                    Step::Enter(scope) if has(scope) && was_refused => {
+                        let (paths, coverage) = gaps::enter_and_hear(&[scope.as_str()], "a");
+                        let expected = expected(&files, scope);
+                        prop_assert!(paths.iter().all(|path| expected.contains(path)), "{:?} of {:?}", step, steps);
+                        prop_assert!(paths == expected || says_its_short(&coverage), "{:?} of {:?}", step, steps);
+                    }
                     Step::Enter(scope) if has(scope) => {
                         let ran = enter(scope, "a");
                         let expected = expected(&files, scope);
@@ -858,7 +923,7 @@ mod proptests {
                             prop_assert_eq!(entry.size, Some(holds), "{} after {:?} of {:?}", entry.path, step, steps);
                         }
                     }
-                    Step::Count(scope) if has(scope) => {
+                    Step::Count(scope) if has(scope) && !was_refused => {
                         let mut counting = query(scope, "a");
                         counting.count_only = true;
                         let counted = run_live(counting, VOLUME_ID).match_count as usize;
@@ -881,7 +946,10 @@ mod proptests {
                         let _ = futures_util::FutureExt::now_or_never(bench.drive.let_go.notified());
                     }
                     Step::Index(folder) if has(folder) => bench.index_folder(folder),
-                    Step::Forget => volumes::drop_all_indices(),
+                    Step::Forget => {
+                        volumes::drop_all_indices();
+                        was_refused = false;
+                    }
                     _ => {}
                 }
             }

@@ -7,8 +7,8 @@ use std::sync::{Arc, LazyLock, Mutex};
 use cmdr_index::GroundRoot;
 use cmdr_search::arena::reconstruct_path_from_index;
 
-use super::rows::{index_path, row_at};
-use super::{Following, Ground, GroundNews, grounds_of, is_under, outermost, start};
+use super::folders::{Folders, is_under, outermost};
+use super::{Following, Ground, GroundNews, grounds_of, start};
 use crate::file_system::volume::drive_release::{self, Gated, StartKind};
 use crate::ignore_poison::IgnorePoison;
 use crate::search::index::SearchIndex;
@@ -28,8 +28,8 @@ pub(super) struct Piece {
     pub(super) path: String,
     /// Whether everything in it is here, in this piece and the ones inside it.
     pub(super) complete: bool,
-    /// What an earlier read was stopped short of and a later one has.
-    pub(super) inside: Vec<Piece>,
+    /// What an earlier read was stopped short of and a later one has, by the row it has here.
+    pub(super) inside: Vec<(usize, Piece)>,
 }
 
 impl Piece {
@@ -38,7 +38,7 @@ impl Piece {
         let mut all = vec![self];
         let mut at = 0;
         while at < all.len() {
-            all.extend(&all[at].inside);
+            all.extend(all[at].inside.iter().map(|(_, piece)| piece));
             at += 1;
         }
         all
@@ -77,9 +77,11 @@ impl Plan {
         self.news.take()
     }
 
-    /// Whether memory has something of the folder at `path`: all of it, some of it, or a folder in it.
+    /// Whether memory has all of the folder at `path`. ❌ Some of it isn't enough to call it searched.
     pub(in crate::search) fn holds(&self, path: &str) -> bool {
-        self.pieces.iter().any(|piece| is_under(&piece.path, path))
+        self.pieces
+            .iter()
+            .any(|piece| piece.complete && is_under(path, &piece.path))
     }
 
     /// Whether memory answers for anything.
@@ -90,11 +92,19 @@ impl Plan {
     /// The folders in what memory answers for that nobody could or would read.
     pub(in crate::search) fn unread(&self) -> UnreadableGround {
         let mut unread = UnreadableGround::default();
+        // By read, since a stopped one and the one after it can have thousands of pieces between them.
+        let mut by_read: Vec<(&Arc<Ground>, Vec<String>)> = Vec::new();
         for piece in self.pieces.iter().flat_map(Piece::all) {
-            add_unread(
-                &mut unread,
-                piece.ground.unread_under(std::slice::from_ref(&piece.path)),
-            );
+            match by_read
+                .iter_mut()
+                .find(|(ground, _)| Arc::ptr_eq(ground, &piece.ground))
+            {
+                Some((_, folders)) => folders.push(piece.path.clone()),
+                None => by_read.push((&piece.ground, vec![piece.path.clone()])),
+            }
+        }
+        for (ground, folders) in by_read {
+            add_unread(&mut unread, ground.unread_under(&Folders::of(&folders)));
         }
         unread
     }
@@ -252,19 +262,16 @@ impl Placing {
     fn place(&mut self, path: &str) -> Placed {
         for at in (0..self.grounds.len()).rev() {
             let ground = Arc::clone(&self.grounds[at]);
-            if !ground.roots.iter().any(|root| is_under(path, root)) {
+            if !ground.roots.hold(path) {
                 continue;
             }
-            let Some(index_path) = index_path(path, ground.mount_root.as_deref()) else {
-                continue;
-            };
             if self.joining.is_some() {
                 ground.wait_until_stopped();
-                if ground.roots.iter().any(|root| root == path)
+                if ground.roots.contain(path)
                     && let Some((arena, at)) = self.join(&ground)
                 {
                     self.followed[at].roots.push(path.to_string());
-                    return match row_at(&arena, &index_path) {
+                    return match ground.row_of(&arena, path) {
                         Some(row) => Placed::Here(Piece {
                             ground,
                             arena,
@@ -277,7 +284,7 @@ impl Placing {
                     };
                 }
             }
-            if let Some(piece) = self.take(ground, path, &index_path) {
+            if let Some(piece) = self.take(ground, path) {
                 return Placed::Here(piece);
             }
         }
@@ -287,8 +294,7 @@ impl Placing {
     /// The folders inside `path` that some read has, for a folder none has.
     fn within(&mut self, path: &str) -> Vec<Piece> {
         let inside: Vec<String> = (self.grounds.iter())
-            .flat_map(|ground| &ground.roots)
-            .filter(|root| root.as_str() != path && is_under(root, path))
+            .flat_map(|ground| ground.roots.inside(path))
             .cloned()
             .collect();
         // Looking, not asking: nothing is joined for these, and nothing is left to read for them.
@@ -326,9 +332,9 @@ impl Placing {
     }
 
     /// What a read has of a folder without following it, or `None` when it has nothing to go by.
-    fn take(&mut self, ground: Arc<Ground>, path: &str, index_path: &str) -> Option<Piece> {
+    fn take(&mut self, ground: Arc<Ground>, path: &str) -> Option<Piece> {
         let look = ground.look()?;
-        let row = row_at(&look.arena, index_path)?;
+        let row = ground.row_of(&look.arena, path)?;
         if !look.arena.is_directory(row) {
             return None;
         }
@@ -340,7 +346,7 @@ impl Placing {
             complete: true,
             inside: Vec::new(),
         };
-        if look.outcome.as_ref().is_some_and(|outcome| outcome.finished) {
+        if look.is_whole {
             return Some(piece);
         }
         let missing = piece.ground.missing_under(&piece.arena, piece.arena.id(row));
@@ -352,14 +358,14 @@ impl Placing {
             return None;
         }
         piece.complete = false;
-        if look.outcome.is_none() {
+        if !look.is_over {
             // A bigger read, on its way through this folder. A search that waits is better off reading the
             // folder by itself, which is over sooner; one that doesn't takes what there is.
             return self.joining.is_none().then_some(piece);
         }
 
-        // Stopped short. What it didn't get to can be in another read, and is otherwise all there is left
-        // to read.
+        // Stopped short, or it gave up on some. What it didn't get to can be in another read, and is
+        // otherwise all there is left to read.
         let others: Vec<_> = (self.grounds.iter())
             .filter(|other| !Arc::ptr_eq(other, &piece.ground))
             .cloned()
@@ -367,12 +373,14 @@ impl Placing {
         let all = std::mem::replace(&mut self.grounds, others);
         piece.complete = true;
         for id in missing {
-            let below = piece.arena.index_of_id(id).map(|row| path_of(&piece, row));
-            let Some(below) = below else { continue };
+            let Some(row) = piece.arena.index_of_id(id) else {
+                continue;
+            };
+            let below = path_of(&piece, row);
             match self.place(&below) {
                 Placed::Here(inside) => {
                     piece.complete &= inside.complete;
-                    piece.inside.push(inside);
+                    piece.inside.push((row, inside));
                 }
                 Placed::Coming => piece.complete = false,
                 Placed::Nowhere => {
