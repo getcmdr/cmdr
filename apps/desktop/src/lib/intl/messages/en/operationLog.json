@@ -405,6 +405,12 @@
     "screenshot": "operation-log-more-pages.png",
     "screenshotNote": "The operation log dialog, pictured here with entries in it. Your string is the line under the item tree that explains why a rollback skipped the row under the cursor, so this screenshot may not show it."
   },
+  "operationLog.skipReason.alsoPicked": "Cmdr left this out because it would have replaced another item you picked.",
+  "@operationLog.skipReason.alsoPicked": {
+    "description": "Why a copy or a move left one item out: it would have landed on another item the user had selected for the same copy or move, and replaced it. Nothing went wrong with either, and both are still where they were. Same meaning as transfer.skipReason.alsoPicked. Shown under the item tree for the row under the cursor, and read by screen readers. 'Cmdr' is the app name and stays as it is.",
+    "screenshot": "operation-log-more-pages.png",
+    "screenshotNote": "The operation log dialog, pictured here with entries in it. Your string is the line under the item tree that explains why a rollback skipped the row under the cursor, so this screenshot may not show it."
+  },
   "operationLog.skipReason.linkToDestination": "Cmdr left this out because it’s a symbolic link to what it would have replaced.",
   "@operationLog.skipReason.linkToDestination": {
     "description": "Why a copy or a move left one item out: it is a symbolic link that leads to the very file or folder it would have replaced (or to something in it, or around it), so overwriting would have destroyed the only copy. Nothing went wrong with the item, which is still where it was. Same meaning as transfer.skipReason.linkToDestination. Shown under the item tree for the row under the cursor, and read by screen readers. 'Cmdr' is the app name and stays as it is. The apostrophe is a curly typographic apostrophe (U+2019).",

@@ -112,6 +112,9 @@ pub async fn move_volumes_with_progress(
         _ => source_volume,
     };
 
+    // Two volumes, so none of them can stand where another lands (`picked_items.rs`).
+    state.picked.start_on_volume(&[]);
+
     // Phase 0: Ensure the destination directory exists, creating it and any
     // missing ancestors on the dest volume (local, SMB, MTP, in-memory), so a
     // cross-volume move into a not-yet-existing folder just works on every

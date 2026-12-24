@@ -1259,6 +1259,29 @@ from two folders, twin folders merging, twins onto a share that composes new nam
 still overwritten), `move_op/batch_landing_tests.rs` (both local move engines and the local copy), and the harness's
 minimal program (`../fuzzing/judge_tests.rs::a_move_of_two_form_twins_under_overwrite_loses_neither`).
 
+**An item the person picked is held the same way** (`WriteOperationState::picked`, `../picked_items.rs`): no other item
+of the run replaces it, whether it had its turn already or not. Pick the folder `sel` inside another `sel` and the file
+`x.txt` beside it, and copy both up a level: the inner `sel` merges onto the folder the file waits in, so an Overwrite
+took the picked file, and its new contents were then copied up under its name. Same function, same answers: Rename keeps
+both, everything else skips without asking, and the skip carries `SkipReason::AlsoPicked` to the notice.
+
+- **Held**: an entry that IS a picked item, one inside a picked folder, and a folder with a picked item somewhere in it.
+  Merging a folder into a picked one goes on, so what meets nothing still arrives.
+- **Not held**: a folder in which the only picked item is the incoming one itself. `foo/foo` taken up a level by itself
+  replaces nothing else that was picked, so the person is asked as ever.
+- **Set as each run starts**, replacing what was there (a synchronize run copies call after call on one state): the
+  local copy, `move_gathered` (what's already in place included), and the volume copy and moves. Asked only when the
+  answer may replace something, so a run without such a clash builds no index.
+- **Which item it is, locally**: the real path of its folder plus its own name, each folder resolved once. A name that
+  differs only in case or Unicode form counts when both spellings have one id, each link read as itself. ❌ Not through
+  `file_sameness`: it follows links, so it can't see a broken one and calls two links to one file the same item. A disk
+  without ids can't say, so there it counts.
+- **On a volume**: only when it's both sides (`volume/item_identity.rs::takes_a_picked_item`). Names compare folded, and
+  where the two spellings differ the folder is listed: two rows are two items, so an exact store replaces what nobody
+  picked.
+
+Pinned by `picked_items_tests.rs`, `volume/picked_items_tests.rs`, and `volume/merge_case_fold_tests.rs`.
+
 The local cross-FS move stages each top-level source at `staging/<leaf>`, and a later source whose leaf an earlier one
 already takes (case- and form-folded) at `staging/.cmdr-apart-<n>/<leaf>` (`named_destination.rs::Landings::apart`), so
 Phase 3 finds every staged copy where its source's landing says and sends the repeat through the final destination's

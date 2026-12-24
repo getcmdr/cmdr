@@ -348,6 +348,10 @@ token_enum! {
         /// would have destroyed what the link leads to. Only a transfer's `source_item_done` and
         /// its counts carry it; no rollback stores it.
         LinkToDestination => "link_to_destination",
+        /// It would have replaced another item the person picked for the same copy or move, so
+        /// both stay. Only a transfer's `source_item_done` and its counts carry it; no rollback
+        /// stores it.
+        AlsoPicked => "also_picked",
     }
 }
 

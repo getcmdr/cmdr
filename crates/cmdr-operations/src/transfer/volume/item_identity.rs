@@ -9,6 +9,7 @@
 
 use std::sync::Arc;
 
+use super::super::super::picked_items::Pair;
 use super::super::super::state::WriteOperationState;
 use super::super::super::types::WriteOperationError;
 use super::super::dest_name_index::fold;
@@ -125,6 +126,77 @@ pub(super) async fn is_already_at(
     })
     .await
     .map_err(|failure| WriteFailure::from(failure).error)
+}
+
+/// Whether replacing the entry at `place` with `incoming`, both on `volume`, would take an item the
+/// person picked for this run (`../../picked_items.rs`).
+pub(super) async fn takes_a_picked_item(
+    state: &Arc<WriteOperationState>,
+    volume: &Arc<dyn Volume>,
+    incoming: &AppPath,
+    place: &AppPath,
+) -> Result<bool, PathedVolumeError> {
+    for pair in state.picked.matches_on_volume(place, incoming) {
+        if are_one_entry(state, volume, &pair).await? {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+/// Whether the two spellings of `pair` are one entry on `volume`. A drive that ignores case, or a
+/// Unicode form, has one entry for both; one that tells them apart lists both, side by side, or
+/// finds nothing under the picked item's own name once that moved on. So each folder on the way
+/// where they part is listed. ❌ Never decided by [`is_the_same_volume_path`]'s fold alone: that
+/// would skip a file the person did say to replace, on an exact store.
+async fn are_one_entry(
+    state: &Arc<WriteOperationState>,
+    volume: &Arc<dyn Volume>,
+    pair: &Pair<AppPathBuf>,
+) -> Result<bool, PathedVolumeError> {
+    let mut parted = Vec::new();
+    let (mut picked, mut met) = (&*pair.picked, &*pair.met);
+    while picked != met {
+        let (Some(folder), Some(met_folder)) = (picked.parent(), met.parent()) else {
+            return Ok(false);
+        };
+        if picked.file_name() != met.file_name() {
+            parted.push((folder, picked, met.file_name()));
+        }
+        (picked, met) = (folder, met_folder);
+    }
+    // Outermost first: a folder below is asked by the picked item's spelling, the same folder by then.
+    for (folder, picked, met_name) in parted.into_iter().rev() {
+        let asked = through_outages(state, &[volume], || async {
+            let one = one_entry_in(volume, folder, picked, met_name).await;
+            one.map_err(|e| PathedVolumeError::new(PathRole::Destination, picked, e))
+        })
+        .await;
+        match asked {
+            Ok(true) => {}
+            Ok(false) => return Ok(false),
+            Err(e) if matches!(e.error, VolumeError::NotFound(_)) => return Ok(false),
+            Err(e) => return Err(e),
+        }
+    }
+    Ok(true)
+}
+
+/// [`are_one_entry`] for one folder: whether `met_name` there is the entry at `picked`, whose name is
+/// spelled another way. `NotFound` when nothing answers to `picked`.
+async fn one_entry_in(
+    volume: &Arc<dyn Volume>,
+    folder: &AppPath,
+    picked: &AppPath,
+    met_name: Option<&AppName>,
+) -> Result<bool, VolumeError> {
+    let listed = volume.list_directory(folder, None).await?;
+    let lists = |name: Option<&AppName>| listed.iter().any(|entry| Some(&*entry.name) == name);
+    if lists(picked.file_name()) {
+        return Ok(!lists(met_name));
+    }
+    // It moved on, or it was picked under a spelling the volume takes and doesn't list.
+    volume.entry_kind(picked).await.map(|_| true)
 }
 
 /// One volume, two paths, one item?

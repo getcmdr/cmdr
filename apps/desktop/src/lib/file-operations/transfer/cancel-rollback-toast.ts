@@ -130,6 +130,8 @@ const REASON_KEYS: Record<SkipReason, { named: MessageKey; counted: MessageKey }
   linkNotHeld: null,
   // A reversal never replaces what it finds, so no link of its can lead there.
   linkToDestination: null,
+  // Nor can one item of it take another's place.
+  alsoPicked: null,
   // Only the journal's undo of a FINISHED move copies a file home from another place.
   movedCopyInUse: null,
   movedCopyStays: null,

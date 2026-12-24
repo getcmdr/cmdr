@@ -27771,6 +27771,12 @@ export type SkipReason =
    *  its counts carry it; no rollback stores it.
    */
   | 'linkToDestination'
+  /**
+   *  It would have replaced another item the person picked for the same copy or move, so
+   *  both stay. Only a transfer's `source_item_done` and its counts carry it; no rollback
+   *  stores it.
+   */
+  | 'alsoPicked'
 
 /**
  *  How many items one completed operation left out for one typed reason. Typed,

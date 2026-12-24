@@ -236,3 +236,19 @@ async fn a_link_to_a_live_file_is_still_duplicated_beside_itself_and_stays_on_a_
         assert_eq!(rig.events.complete.lock_ignore_poison()[0].files_skipped, 0);
     }
 }
+
+#[tokio::test]
+async fn copying_a_folder_and_the_file_beside_it_up_a_level_keeps_the_file() {
+    let rig = Rig::new();
+    rig.write("to/sel/sel/x.txt", "inner");
+    rig.write("to/sel/x.txt", "outer");
+    // `to/sel/sel` merges into `to/sel`, where the other picked item is waiting.
+    rig.run(
+        false,
+        &["../to/sel/sel", "../to/sel/x.txt"],
+        ConflictResolution::Overwrite,
+    )
+    .await;
+    let now = std::fs::read_to_string(rig.at("to/sel/x.txt")).unwrap();
+    assert_eq!(now, "outer", "a copy replaced a file it was asked to copy");
+}

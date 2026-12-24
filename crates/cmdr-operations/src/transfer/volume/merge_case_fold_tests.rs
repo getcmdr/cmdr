@@ -678,3 +678,67 @@ async fn an_ordinary_merge_costs_no_probes() {
         "and it still copies what it should"
     );
 }
+
+/// A folder and a file picked beside each other, copied up a level under Overwrite, on one volume
+/// that ignores case: the inner folder merges onto the one the file waits in, under other capitals
+/// all the way down. The file is itself in any capitals, so it stays, and the plain one beside it
+/// is replaced (#2454).
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_picked_file_is_kept_from_a_name_in_other_capitals_that_reaches_it() {
+    let engine = TestOperations::new();
+    let inner = Arc::new(InMemoryVolume::new("Share").with_space_info(10_000_000, 10_000_000));
+    for folder in ["/up", "/up/sel", "/up/sel/SEL"] {
+        let folder = AppPath::from_normalized(folder).expect("a canonical path");
+        inner.create_directory(folder).await.unwrap();
+    }
+    for (file, text) in [
+        ("/up/sel/x.txt", "outer"),
+        ("/up/sel/plain.txt", "outer plain"),
+        ("/up/sel/SEL/X.TXT", "inner"),
+        ("/up/sel/SEL/PLAIN.TXT", "inner plain"),
+    ] {
+        let file = AppPath::from_normalized(file).expect("a canonical path");
+        inner.create_file(file, text.as_bytes()).await.unwrap();
+    }
+    let share: Arc<dyn Volume> = Arc::new(CaseFoldingDest::new(&inner));
+    let state = make_state(&engine);
+    let events = Arc::new(ConflictResponderSink::new(&state, ConflictResolution::Skip, false));
+    let config = VolumeCopyConfig {
+        conflict_resolution: ConflictResolution::Overwrite,
+        progress_interval_ms: 0,
+        ..VolumeCopyConfig::default()
+    };
+
+    let result = copy_volumes_with_progress(
+        events.clone(),
+        "op-fold-picked",
+        &state,
+        Arc::clone(&share),
+        &crate::testing::app_paths_of(&[PathBuf::from("/up/sel/SEL"), PathBuf::from("/up/sel/x.txt")]),
+        share,
+        &crate::testing::app_path_of(Path::new("/up")),
+        &config,
+    )
+    .await;
+
+    assert!(result.is_ok(), "got {result:?}");
+    for (path, text) in [
+        ("/up/x.txt", "outer"),
+        ("/up/sel/x.txt", "outer"),
+        // Replaced, under the incoming file's capitals.
+        ("/up/sel/PLAIN.TXT", "inner plain"),
+        ("/up/sel/SEL/X.TXT", "inner"),
+    ] {
+        let stored = stored_bytes(&inner, path)
+            .await
+            .map(|bytes| String::from_utf8(bytes).unwrap());
+        assert_eq!(stored.as_deref(), Some(text), "{path}");
+    }
+    let complete = events.inner.complete.lock_ignore_poison();
+    let reason = cmdr_operation_log::types::SkipReason::AlsoPicked;
+    assert_eq!(complete[0].files_skipped, 1);
+    assert_eq!(
+        complete[0].skip_reasons,
+        [crate::types::SkipReasonCount { reason, count: 1 }]
+    );
+}

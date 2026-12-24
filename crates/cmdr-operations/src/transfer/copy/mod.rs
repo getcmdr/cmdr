@@ -107,6 +107,8 @@ pub(crate) fn copy_files_with_progress_inner(
         sources.len()
     );
 
+    state.picked.start_local(sources); // None of them replaces another (`picked_items.rs`).
+
     // Where each source lands, keyed on the source, so two sharing a name but
     // named apart never meet (`named_destination.rs`). `dir_remap` then only
     // carries the redirects decided along the way (a duplicate's ` (N)`, a

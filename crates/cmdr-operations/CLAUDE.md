@@ -31,7 +31,7 @@ In full: DETAILS § "Must-knows, in full".
   read.
 - **Crossing types takes a person's consent, per SHAPE** (`conflict::resolution_for_clash`); ❌ never reduce a
   conditional before it.
-- **A clash with an entry THIS op placed is skipped, never replaced** (`placed_entries.rs`; Rename keeps both). Every
+- **An entry THIS op placed or was asked to carry is never replaced** (`placed_entries.rs`, `picked_items.rs`). Every
   landing route notes `state.placed` once it lands, ❌ or an Overwrite there loses a moved item (#1691).
 - **A public mutating start takes `AppPathBuf`s; a local one crosses them once, through `wire_paths::start_native`**
   (its canonical twin, or a typed refusal; read back through `engine_app`): `x/link/` resolves THROUGH the link, so

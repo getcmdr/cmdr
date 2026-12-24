@@ -157,6 +157,7 @@ mod outage_slot;
 mod overwrite;
 mod packed_attributes;
 mod packed_originals;
+mod picked_items;
 mod placed_entries;
 mod preflight;
 #[cfg(test)]

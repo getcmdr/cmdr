@@ -342,6 +342,16 @@
     "screenshot": "toast-transfer-complete.png",
     "screenshotNote": "The toast Cmdr shows when an operation finishes, pictured here. Your string is another line of the same toast, on a line of its own under the outcome."
   },
+  "transfer.skipReason.alsoPicked": "{count, plural, one {Skipped {countText} item because it would have replaced another item you picked.} other {Skipped {countText} items because they would have replaced other items you picked.}}",
+  "@transfer.skipReason.alsoPicked": {
+    "description": "A line of its own under the outcome in the notice (toast) after a copy or move, and in the progress window's finished state: the user picked several items at once, and some of what was in them would have landed on another item from the same selection. For example, they picked a folder and a file beside it, and the folder holds a file of the same name that would have replaced that one. Cmdr never lets one picked item replace another, whatever the user answered about overwriting, so both are still where they were. Calm: this is a safety measure, not a problem. 'Picked' means selected for this copy or move.",
+    "placeholders": {
+      "count": "how many items were left out, used only to pick the plural form",
+      "countText": "the same number, already formatted for display"
+    },
+    "screenshot": "toast-transfer-complete.png",
+    "screenshotNote": "The toast Cmdr shows when an operation finishes, pictured here. Your string is another line of the same toast, on a line of its own under the outcome."
+  },
   "transfer.skipReason.linkToDestination": "{count, plural, one {Skipped {countText} item because of a symbolic link to what it would have replaced.} other {Skipped {countText} items because of symbolic links to what they would have replaced.}}",
   "@transfer.skipReason.linkToDestination": {
     "description": "A line of its own under the outcome in the notice (toast) after a copy or move, and in the progress window's finished state: the user chose to overwrite, but some of the incoming items are symbolic links that lead to the very file or folder they would have replaced (or to something in it, or around it). Overwriting would have destroyed the only copy and left a link to itself, so Cmdr kept both sides. The links are still where they were. Calm: this is a safety measure, not a problem. Call the link what transfer.skipReason.brokenLink calls it, without 'broken'.",
