@@ -8,15 +8,14 @@
 //!
 //! What a license is worth offline is decided in `offline_policy.rs`.
 
-use crate::ignore_poison::RwLockIgnorePoison;
 use crate::licensing::key_storage::{self, save_license_file};
 use crate::licensing::license_key::{self, LicenseInfo, get_license_info};
 use crate::licensing::offline_policy::{self, CachedLicenseStatus, KeyTerms, LicenseState};
+use crate::licensing::status_listeners::tell_status_listeners;
 use crate::licensing::verification::{LicenseActivationError, SignedValidationAnswer};
 use crate::licensing::{LicenseType, string_to_license_type};
 use serde::{Deserialize, Serialize};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, RwLock};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tauri::Manager;
 
@@ -497,25 +496,6 @@ pub fn get_window_title(status: &AppStatus) -> String {
     }
 }
 
-/// What runs when the license status may have changed.
-type StatusListener = Arc<dyn Fn() + Send + Sync>;
-
-static STATUS_LISTENERS: RwLock<Vec<StatusListener>> = RwLock::new(Vec::new());
-
-/// Adds a listener that runs on every [`refresh_window_title`], so on every license change, on the
-/// thread that made it. Keep it quick.
-pub fn on_status_changed(listener: impl Fn() + Send + Sync + 'static) {
-    STATUS_LISTENERS.write_ignore_poison().push(Arc::new(listener));
-}
-
-fn tell_status_listeners() {
-    // Taken out of the lock first, so a listener may ask for the status.
-    let listeners = STATUS_LISTENERS.read_ignore_poison().clone();
-    for listener in listeners {
-        listener();
-    }
-}
-
 /// Re-reads the licence status and re-applies the main window's OS-level title.
 ///
 /// The in-app title bar is reactive and follows the status by itself; the OS-level one is a
@@ -524,7 +504,7 @@ fn tell_status_listeners() {
 /// kept "Cmdr – Personal use only" in the Dock's window list, Mission Control, and the Window
 /// menu until the next launch.
 ///
-/// Whoever else shows the status hears it first ([`on_status_changed`]): the menu bar item's first
+/// Whoever else shows the status hears it first (`status_listeners.rs`): the menu bar item's first
 /// row and tooltip say the same.
 ///
 /// A no-op before the main window exists, so `setup` can call it on the way past.
