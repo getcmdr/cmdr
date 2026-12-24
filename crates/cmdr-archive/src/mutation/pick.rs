@@ -262,11 +262,6 @@ impl Picks {
         }
     }
 
-    /// Whether the edit picks a file by the path `path`.
-    pub(super) fn picks_file_at(&self, path: &str) -> bool {
-        self.picked_files.values().any(|picked| picked == path)
-    }
-
     /// The picked path of the FILE that's the `at`-th in the central directory.
     pub(super) fn picked_file(&self, at: usize) -> Option<&str> {
         self.picked_files.get(&at).map(String::as_str)
@@ -412,7 +407,7 @@ pub(super) fn unreadable(err: ArchiveError) -> MutationError {
 }
 
 /// `path` and every folder above it, deepest first.
-pub(super) fn with_parents(path: &str) -> impl Iterator<Item = &str> {
+fn with_parents(path: &str) -> impl Iterator<Item = &str> {
     std::iter::successors(Some(path), |path| path.rsplit_once('/').map(|(parent, _)| parent))
 }
 

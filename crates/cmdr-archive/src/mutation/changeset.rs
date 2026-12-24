@@ -9,6 +9,8 @@ use std::collections::HashMap;
 use std::io;
 use std::path::PathBuf;
 
+use crate::read::QuarantineReason;
+
 /// Where an added entry's bytes come from.
 pub enum AddSource {
     /// Stream from a local file (a copy/move INTO the archive). Never whole-buffered.
@@ -147,6 +149,16 @@ pub enum MutationError {
         /// The file entry it would sit under.
         file: String,
     },
+    /// The edit would write an entry under a name the reader refuses (a macOS
+    /// `..\notes.txt` reads as `../notes.txt`, or it's more than 256 folders deep),
+    /// so it would be in the zip and nowhere to be seen. Refused before any temp
+    /// exists, the original untouched.
+    EntryNameRefused {
+        /// The name the entry would take.
+        name: String,
+        /// Why the reader refuses it.
+        reason: QuarantineReason,
+    },
     /// The archive doesn't list an item the edit was asked to delete, rename, or
     /// replace: it changed since it was listed, or the path never was in it.
     /// Refused before any temp exists, the original untouched, even when the
@@ -203,6 +215,11 @@ impl ErrorLogText for MutationError {
                 out.write_str("' would sit under the file '")?;
                 out.value(LogPrivate::path(file))?;
                 out.write_str("'")
+            }
+            MutationError::EntryNameRefused { name, reason } => {
+                out.write_str("the archive can't be edited because no reader would show an entry named '")?;
+                out.value(LogPrivate::path(name))?;
+                write!(out, "' ({reason:?})")
             }
             MutationError::EntryNotFound { name } => {
                 out.write_str("the archive can't be edited because it doesn't list '")?;

@@ -187,14 +187,26 @@ sink, pause gate, cancel intent via the `MutationHooks` seam, and the remote pul
   crate's reader AND writer to stop keying by name, a structural patch (upstream `zip-rs/zip2` #841 asks for the reader
   half), so refusal is the answer until upstream moves. The host maps it to
   `WriteOperationError::ArchiveDuplicateEntryName`.
-- **Decision: refuse an edit that would write an entry under a FILE entry (`EntryUnderFile`).** Every reader (Cmdr's
-  index, `unzip`) drops an entry whose parent is a file, so `notes/a.txt` beside a file `notes` sits in the zip unseen
-  and unextractable. The host's copy-into planner asks about that clash first; `plan.rs`'s
-  `refuse_an_entry_under_a_file` is the backstop, run before any temp exists. It checks only what the edit WRITES (adds,
-  mkdirs, renamed kept entries), both ways round (a new entry under a file, a new file over kept entries), so a zip that
-  already holds such an entry stays editable. A kept entry is a folder by its trailing slash or its recorded mode (Unix
-  `S_IFDIR` or the DOS directory bit), as the reader decides, so a slashless folder entry never reads as a file. The
-  host maps it to `WriteOperationError::ArchiveEntryUnderFile`.
+- **Decision: refuse an edit after which something would be in the zip and nowhere to be seen**
+  (`plan.rs::refuse_what_wouldnt_show`, before any temp exists). It walks what the edit leaves, in the order it's
+  written, the way the reader's tree fills up: of a file and a folder at one path the first wins, the last of two files.
+  Then everything the edit writes has to show, everything that showed and stays has to show still, and a new file may
+  not land on one that's out of sight. What was out of sight may stay there, so a zip that holds such an entry stays
+  editable.
+  - `EntryUnderFile`: `notes/a.txt` beside a file `notes` is in no list. The host's copy-into planner asks about that
+    clash first, so this is the backstop. The host maps it to `WriteOperationError::ArchiveEntryUnderFile`.
+  - `DuplicateEntryName`: two files at one path, the later one new. A macOS file `a\b.txt` copied in beside `a/b.txt`
+    would take that one out of the list.
+  - ❗ The order decides, ❌ never the names alone. Of `a/x` and then a file `a`, the list shows the folder, so new
+    items in it are fine; a rule that asked only whether the zip has a file `a` refused each of them, and told the
+    person that `a` is a file.
+  - An entry is a folder by its trailing slash or its recorded mode (Unix `S_IFDIR` or the DOS directory bit), as the
+    reader decides, so a slashless folder entry never reads as a file.
+- **Decision: refuse to write a name the reader refuses** (`EntryNameRefused`,
+  `plan.rs::refuse_a_name_nobody_would_see`): one that climbs out once `\` counts as a separator (a macOS
+  `..\notes.txt`), or is over 256 folders deep. It would be in the zip and in no list, and a move would have removed its
+  original. The host maps it to `WriteOperationError::ArchiveEntryNameRefused`, a compress's refusal for the same names.
+  Pinned with the rule above by `mutator_out_of_sight_test.rs`.
 - **Leftover policy — no startup reaper.** A leftover `foo.zip.cmdr-tmp-*` is always an ABANDONED build (the original is
   intact), so it's harmless. `apply` reaps siblings of the target at the START of the next edit of that archive (before
   building its own fresh-uuid temp), which is sufficient; a cancel/error removes its own temp immediately via an RAII
@@ -232,7 +244,7 @@ sink, pause gate, cancel intent via the `MutationHooks` seam, and the remote pul
   file or a folder (an unreadable tree stops the edit, `OpenOriginal`). After an F8 or a move out, what the file hid
   shows as a folder of that name. A folder replacing the file shows those entries (they merge like any folder's
   contents; the planner plans against that view, `ArchiveIndex::zip_without_files`), and a file replacing it keeps them
-  exactly as hidden as they were: the `EntryUnderFile` backstop lets kept entries beneath a replaced name through, since
+  exactly as hidden as they were: `refuse_what_wouldnt_show` lets kept entries beneath a replaced name through, since
   the edit makes nothing newly unseen. The replaced file's own sidecar goes; the sidecars of what it hid stay with their
   entries. Pinned by `mutator_archive_shape_test.rs` (`a_folder_replacing_a_file_keeps_the_entries_hidden_under_it`,
   `deleting_a_file_keeps_the_entries_hidden_under_it`, and their siblings), end to end by `cmdr-operations`'
@@ -272,7 +284,7 @@ as if all went well and changed nothing, an Overwrite left the old file behind t
   archive-root `mimetype` and a folder whose own entry that file hid. The hidden file's sidecar does go in an Overwrite:
   the tree reads the last sidecar at a path, so it would dress the new file in the hidden one's xattrs.
 - **An edit that would let a hidden file hide a folder's items is refused** (`EntryUnderFile`,
-  `plan.rs::refuse_to_hide_what_shows`). Of `dir/a.txt`, a file `dir`, and `dir/b.txt`, the list shows the folder with
+  `plan.rs::refuse_what_wouldnt_show`). Of `dir/a.txt`, a file `dir`, and `dir/b.txt`, the list shows the folder with
   both. With `dir/a.txt` gone the file comes first, and `dir/b.txt`, which nobody picked, would vanish from every list.
 - **A rename clears the sidecars left behind at its new name**, as an add does: nothing is listed there, so they lost
   their item, and the renamed one would wear them, or fail the edit when it brings its own.
@@ -286,9 +298,10 @@ as if all went well and changed nothing, an Overwrite left the old file behind t
   before: those two never read the tree until they had to. An edit that only adds still reads no tree.
 
 Pinned by `mutator_backslash_test.rs` (every pair of spellings in both orders, each result read by `unzip -t` and
-Python's `zipfile`), by `mutator_random_zips_test.rs` (random edits of random zips against a small model of what a
-reader shows: what was picked goes, everything else still shows with its own sidecar), and end to end by
-`cmdr-operations`' `backslash_zip_tests.rs`.
+Python's `zipfile`), by `mutator_random_zips_test.rs` (random edits of random zips against a model of what a reader
+shows and of what the edit has to make of the zip, entry for entry; a refusal has to have a reason in the model too).
+`CMDR_RANDOM_ZIPS=20000 cargo test -p cmdr-archive --lib random_edit` tries that many zips per test instead of 100,
+worth a run after any change to `pick.rs` or `plan.rs`. End to end by `cmdr-operations`' `backslash_zip_tests.rs`.
 
 ## Documents
 

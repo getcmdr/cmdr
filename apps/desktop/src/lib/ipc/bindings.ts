@@ -1670,10 +1670,10 @@ export const commands = {
        */
       | { type: 'home_folder'; path: string; relation: HomeFolderRelation; action: HomeFolderAction }
       /**
-       *  A fresh ZIP would hold an entry the archive reader quarantines: a name
+       *  A new or edited ZIP would hold an entry the archive reader quarantines: a name
        *  that climbs out of the archive (a macOS `..\notes.txt` reads as
-       *  `../notes.txt`), nests too deep, or turns into nothing. Refused from the
-       *  plan, before a byte is compressed. `entry` is the name as it would be
+       *  `../notes.txt`), nests too deep, or turns into nothing. Refused before
+       *  anything is written. `entry` is the name as it would be
        *  written, so the message can say which file.
        */
       | { type: 'archive_entry_name_refused'; entry: string; reason: ArchiveNameRefusal }
@@ -2407,10 +2407,10 @@ export const commands = {
        */
       | { type: 'home_folder'; path: string; relation: HomeFolderRelation; action: HomeFolderAction }
       /**
-       *  A fresh ZIP would hold an entry the archive reader quarantines: a name
+       *  A new or edited ZIP would hold an entry the archive reader quarantines: a name
        *  that climbs out of the archive (a macOS `..\notes.txt` reads as
-       *  `../notes.txt`), nests too deep, or turns into nothing. Refused from the
-       *  plan, before a byte is compressed. `entry` is the name as it would be
+       *  `../notes.txt`), nests too deep, or turns into nothing. Refused before
+       *  anything is written. `entry` is the name as it would be
        *  written, so the message can say which file.
        */
       | { type: 'archive_entry_name_refused'; entry: string; reason: ArchiveNameRefusal }
@@ -34072,10 +34072,10 @@ export type WriteOperationError =
    */
   | { type: 'home_folder'; path: string; relation: HomeFolderRelation; action: HomeFolderAction }
   /**
-   *  A fresh ZIP would hold an entry the archive reader quarantines: a name
+   *  A new or edited ZIP would hold an entry the archive reader quarantines: a name
    *  that climbs out of the archive (a macOS `..\notes.txt` reads as
-   *  `../notes.txt`), nests too deep, or turns into nothing. Refused from the
-   *  plan, before a byte is compressed. `entry` is the name as it would be
+   *  `../notes.txt`), nests too deep, or turns into nothing. Refused before
+   *  anything is written. `entry` is the name as it would be
    *  written, so the message can say which file.
    */
   | { type: 'archive_entry_name_refused'; entry: string; reason: ArchiveNameRefusal }

@@ -29,7 +29,7 @@ use super::left_out::LeftOut;
 use super::remote::pull_apply_upload_swap;
 use super::remote_tail::{LandedNote, RemoteCommit, RemoteCommitProgress, RemoteProgressObserver};
 use cmdr_archive::mutator::{
-    AddSource, AttributesPrint, Changeset, MutationError, MutationHooks, MutationProgress, TailRewrite, sidecar_holds,
+    AddSource, AttributesPrint, Changeset, MutationHooks, MutationProgress, TailRewrite, sidecar_holds,
 };
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::volume::{ConnectionState, Volume, VolumeId};
@@ -129,34 +129,6 @@ where
 
     let parent = parent.expect("is_remote is only true when the parent is registered");
     pull_apply_upload_swap(parent, parent_volume_id, archive_path, state, commit, plan_and_apply).await
-}
-
-/// Maps a mutator failure onto the typed `WriteOperationError` the FE renders.
-/// `Cancelled` never reaches here (it's handled as a `write-cancelled`).
-pub(super) fn to_write_error(archive_path: &Path, err: MutationError) -> WriteOperationError {
-    let path = crate::wire_paths::engine_text(archive_path);
-    match err {
-        MutationError::Cancelled => WriteOperationError::Cancelled {
-            message: "the archive edit was cancelled".into(),
-        },
-        MutationError::OpenOriginal(io) | MutationError::Io(io) => {
-            super::super::error_classification::classify_io_error(&io, path)
-        }
-        MutationError::Zip(zip_err) => WriteOperationError::WriteError {
-            path,
-            message: zip_err.to_string().into(),
-        },
-        MutationError::EncryptedEntryRetained { name } => WriteOperationError::ArchiveEncryptedEntry { path, name },
-        MutationError::DuplicateEntryName { name } => WriteOperationError::ArchiveDuplicateEntryName { path, name },
-        MutationError::EntryUnderFile { entry, file } => {
-            WriteOperationError::ArchiveEntryUnderFile { path, entry, file }
-        }
-        MutationError::EntryNotFound { name } => WriteOperationError::ArchiveEntryNotFound { path, name },
-        MutationError::ReadSource { inner_path, source } => WriteOperationError::ReadError {
-            path: inner_path,
-            message: cmdr_fs::error_detail::ErrorDetail::from_io(&source),
-        },
-    }
 }
 
 /// What an archive edit left behind, which its terminal event names beside its outcome.

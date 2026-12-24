@@ -22,8 +22,8 @@ use super::super::types::{
     CancelRollback, VolumeCopyConfig, WriteCancelledEvent, WriteCompleteEvent, WriteErrorEvent, WriteOperationError,
     WriteOperationStartResult, WriteOperationType,
 };
-use super::edit_error::EditError;
-use super::engine::{EditLeftovers, MutatorHooks, run_managed_edit, to_write_error};
+use super::edit_error::{EditError, to_write_error};
+use super::engine::{EditLeftovers, MutatorHooks, run_managed_edit};
 use super::routing::{archive_and_inner, ensure_archive_writable, normalize_inner_path, read_only_error};
 use crate::transfer::volume::failed_path_text;
 use cmdr_archive::mutator::{self, Changeset, MutationError};

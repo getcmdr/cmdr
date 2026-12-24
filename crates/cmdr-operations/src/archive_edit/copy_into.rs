@@ -30,8 +30,8 @@ use super::super::types::{
     ConflictResolution, TransferLeaves, WriteOperationError, WriteOperationStartResult, WriteOperationType,
 };
 use super::copy_into_plan::{CopyInto, Walked, build_copy_into_changeset, build_copy_into_changeset_interactive};
-use super::edit_error::EditError;
-use super::engine::{EditLeftovers, MutatorHooks, emit_archive_terminal, run_managed_edit, to_write_error};
+use super::edit_error::{EditError, to_write_error};
+use super::engine::{EditLeftovers, MutatorHooks, emit_archive_terminal, run_managed_edit};
 use super::fresh_listing::PlanProgress;
 use super::routing::{archive_and_inner, ensure_archive_writable, normalize_inner_path, read_only_error};
 use cmdr_archive::mutator::{self, AttributesPrint, MutationError};

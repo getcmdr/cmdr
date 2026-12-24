@@ -6,14 +6,14 @@ use cmdr_fs::app_path::{AppPath, PathArithmetic};
 use std::collections::{BTreeSet, HashMap};
 use std::sync::Arc;
 
-use cmdr_archive::read::{QuarantineReason, SanitizedName, sanitize_entry_name};
+use cmdr_archive::read::{SanitizedName, sanitize_entry_name};
 use cmdr_archive::{ArchiveError, ArchiveFormat, ArchiveIndex, ArchiveVolume};
 use cmdr_fs::volume::host::VolumeHost;
 use tokio_util::sync::CancellationToken;
 
 use super::super::refused_destination::refuse_unholdable_destination_on;
 use super::super::state::WriteOperationState;
-use super::super::types::{ArchiveNameRefusal, ArchiveReadLimit, CompressFormat, ReadLimits, WriteOperationError};
+use super::super::types::{ArchiveReadLimit, CompressFormat, ReadLimits, WriteOperationError};
 use super::edit_error::EditError;
 use super::fresh_7z;
 use super::fresh_plan::FreshPlan;
@@ -219,15 +219,7 @@ pub(super) fn check_entry_names(plan: &FreshPlan, cancel: &CancellationToken) ->
         let path = match sanitize_entry_name(name) {
             SanitizedName::Accepted(path) => path,
             SanitizedName::Quarantined(reason) => {
-                return Err(WriteOperationError::ArchiveEntryNameRefused {
-                    entry: raw.to_string(),
-                    reason: match reason {
-                        QuarantineReason::ParentTraversal => ArchiveNameRefusal::ParentTraversal,
-                        QuarantineReason::TooDeep => ArchiveNameRefusal::TooDeep,
-                        QuarantineReason::TooLong => ArchiveNameRefusal::TooLong,
-                        QuarantineReason::Empty => ArchiveNameRefusal::Empty,
-                    },
-                });
+                return Err(WriteOperationError::refused_entry_name(raw.to_string(), reason));
             }
         };
         match claimed.get(&path) {

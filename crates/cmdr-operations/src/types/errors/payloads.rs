@@ -5,6 +5,7 @@
 //! `pub use payloads::*`, so every `types::` path holds and `bindings.ts` doesn't
 //! move.
 
+use cmdr_archive::read::QuarantineReason;
 use serde::{Deserialize, Serialize};
 
 /// Which half of a transfer refused the write, for [`super::WriteOperationError::ReadOnlyDevice`].
@@ -146,6 +147,19 @@ pub enum ArchiveNameRefusal {
     TooLong,
     /// Nothing left once separators and `.` components go.
     Empty,
+}
+
+impl super::WriteOperationError {
+    /// The refusal of `entry`, a name the archive reader quarantines for `reason`.
+    pub(crate) fn refused_entry_name(entry: String, reason: QuarantineReason) -> Self {
+        let reason = match reason {
+            QuarantineReason::ParentTraversal => ArchiveNameRefusal::ParentTraversal,
+            QuarantineReason::TooDeep => ArchiveNameRefusal::TooDeep,
+            QuarantineReason::TooLong => ArchiveNameRefusal::TooLong,
+            QuarantineReason::Empty => ArchiveNameRefusal::Empty,
+        };
+        Self::ArchiveEntryNameRefused { entry, reason }
+    }
 }
 
 /// Which limit of the archive reader a fresh archive would run into, for

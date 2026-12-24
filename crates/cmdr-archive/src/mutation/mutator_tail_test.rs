@@ -268,10 +268,10 @@ fn deletes_renames_and_overwrites_take_the_full_rewrite() {
     }
 }
 
-/// An add whose name the archive already holds isn't an append: the full
-/// rewrite answers it exactly as it always did.
+/// An add whose name the archive already holds isn't an append, and nobody asked
+/// to replace what's there, so nothing is written.
 #[test]
-fn an_add_over_an_existing_name_takes_the_full_rewrite() {
+fn an_add_over_an_existing_name_is_refused() {
     let tmp = tempfile::tempdir().expect("tempdir");
     let original = original_fixture();
     let path = write_zip(tmp.path(), &original);
@@ -279,7 +279,10 @@ fn an_add_over_an_existing_name_takes_the_full_rewrite() {
 
     let result = apply(&path, &adding(vec![add_bytes("keep.txt", b"twin")]), &hooks);
 
-    assert!(matches!(result, Err(MutationError::Zip(_))), "got {result:?}");
+    assert!(
+        matches!(&result, Err(MutationError::DuplicateEntryName { name: Some(name) }) if name == "keep.txt"),
+        "got {result:?}"
+    );
     assert_eq!(hooks.rewrite(), None);
     assert_eq!(
         std::fs::read(&path).expect("read"),
