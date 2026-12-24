@@ -18,17 +18,11 @@ use cmdr_operations::{VolumeScanError, WriteOperationError};
 
 use crate::file_system::volume::manager::get_volume_manager;
 use crate::go_to_path::AppHost;
+pub(crate) use crate::location::path_volume::routes_over_its_parent;
 pub(crate) use crate::wire_path::{
     WirePathRefused, app_path, has_dot_dot_name, local, native, on_volume, pre_check_path, pre_check_paths,
     read_on_volume, refused, start_path, start_paths,
 };
-
-/// Whether a ROUTE serves the wire path `text` (inside an archive, a repo's `.git` trees, a
-/// snapshot), asked of its app path. Text that's no app path, or holds a `..`, routes nowhere:
-/// no route serves a place no app path names.
-pub(crate) fn routes_over_its_parent(text: &str) -> bool {
-    matches!(app_path(text), Ok(Some(path)) if crate::file_system::volume::manager::app_path_routes_over_its_parent(&path))
-}
 
 /// A destination box's text (VOLUME-RELATIVE or absolute, typed by a person) anchored on the
 /// volume rooted at `root`, through the typed `anchor_at_root`: `/photos` on a share is

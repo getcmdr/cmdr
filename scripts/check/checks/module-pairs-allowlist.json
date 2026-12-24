@@ -8,7 +8,6 @@
     "agent <-> tools",
     "clipboard <-> operations_host",
     "commands <-> file_system",
-    "commands <-> menu",
     "commands <-> network",
     "commands <-> tools",
     "crash_reporter <-> error_reporter",

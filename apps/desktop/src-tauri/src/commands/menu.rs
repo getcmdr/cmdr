@@ -145,7 +145,7 @@ pub struct PaneContextMenuFacts {
     /// reading of the row as `can_share`, kept apart because it gates a different item.
     pub can_tag: bool,
     /// Whether the right-clicked folder is somewhere a favorite could point back to, so the
-    /// "Add to favorites" item is offered. The affordance half of [`crate::commands::favorites`]'s
+    /// "Add to favorites" item is offered. The affordance half of [`crate::favorite_gate`]'s
     /// own gate; ❗ enforcement stays there, since a context menu is not the only add surface.
     pub can_favorite: bool,
     /// Whether "Copy share link" appears: the row is a FILE on a volume that can mint

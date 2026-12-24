@@ -59,8 +59,8 @@ and read by `share-list-path.ts`, whose header says why the key is the Bonjour n
 IP. Its Rust reader is `apps/desktop/src-tauri/src/network/share_list_path.rs`; both read `share-list-path-cases.json`.
 Rust's grammar spells the root with a trailing `/` (`smb://testnas/`), which both readers fold.
 
-**Why a scheme and not a hint.** `commands/volumes.rs::resolve_path_to_volume` falls through to the mount table, which
-on both platforms walks up to `/` and answers the LOCAL root for any absolute path it doesn't recognize. So a
+**Why a scheme and not a hint.** `location/path_volume.rs::resolve_path_to_volume` falls through to the mount table,
+which on both platforms walks up to `/` and answers the LOCAL root for any absolute path it doesn't recognize. So a
 scheme-free `/srv/data/x` is wrong at every resolver site the app has (a restored tab, a favorite, a drag between panes,
 go-to-path, MCP, the trash), and the next site added would forget again. The scheme makes the path self-describing, and
 it is the convention `mtp://` and `adb://` already carry.

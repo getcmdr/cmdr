@@ -55,7 +55,7 @@ Per-file function inventory and decision rationale. `CLAUDE.md` holds the must-k
   `#lib/tauri-commands/ipc-types.ts`; every typed error enum's twin is generated into `#lib/ipc/bindings.ts`.
 - **`volumes.rs`** (macOS): `list_volumes`, `get_default_volume_id`, `get_volume_space`, `resolve_path_volume`
   (statfs-based, no volume enumeration), `resolve_location`. The latter two share one `resolve_path_to_volume` body
-  (protocol dispatch for `mtp://` / `smb://` plus the local `statfs` branch), so a virtual path resolves the same way
+  in `location/path_volume.rs` (protocol dispatch for `mtp://` / `smb://` plus the local `statfs` branch), so a virtual path resolves the same way
   for both; `resolve_path_volume` returns the `VolumeInfo`, `resolve_location` maps it to a `Location` (`volume_id` +
   the input path, a `~/…` one made absolute: a pane checks its path against its volume's root as text, and `~/…` is
   under no root). `resolve_location` is the canonical path→volume resolver for navigation edges: the `Location` type
@@ -234,11 +234,8 @@ Per-file function inventory and decision rationale. `CLAUDE.md` holds the must-k
   `crates/cmdr-operations/DETAILS.md` § "Busy-volumes set").
 - **`favorites.rs`**: `add_favorite`, `remove_favorite`, `rename_favorite`, `reorder_favorites`. Pass-throughs over
   `crate::favorites::store`; each persists `favorites.json` (5s write timeout) then re-emits `volumes-changed`. No
-  `list_favorites` (listing rides `list_volumes` / `volumes-changed`). Carries one piece of judgment, the add gate
-  (`favorite_volume_for`, answering the volume a favorite lives on, `AddFavoriteError::NotAPlace` /
-  `PlaceNotConnected`, or `TimedOut` when volume resolution has no answer): the store stays sync and
-  `AppHandle`-free, so the one reading that needs volume state lives at the command every add surface shares. See
-  `favorites/DETAILS.md` § The add gate.
+  `list_favorites` (listing rides `list_volumes` / `volumes-changed`). An add goes through the add gate
+  (`../favorite_gate.rs`), which can refuse: `favorites/DETAILS.md` § The add gate.
 - **`font_metrics.rs`**: `store_font_metrics`, `has_font_metrics`.
 - **`known_dialogs.rs`**: `register_known_dialogs`, the main window's startup registration, which also clears what a
   reload orphaned: open dialogs, the archive-password mirror, and a waiting tool question.

@@ -730,7 +730,7 @@ fn emit_command(app: &AppHandle<tauri::Wry>, command_id: &'static str, scope: Co
 
 /// "Add to favorites" on `path`.
 async fn add_to_favorites(path: String) {
-    if let Err(e) = crate::commands::favorites::add_favorite(path, None).await {
+    if let Err(e) = crate::favorite_gate::add_favorite(path, None).await {
         log::warn!(target: "favorites", "Add to favorites: {e}");
     }
 }
@@ -752,10 +752,10 @@ fn dispatch_context_click(app: &AppHandle<tauri::Wry>, click: ContextClick, sour
             }
         }
         // Favorites the right-clicked path (the folder for a folder row, the parent dir for `..`),
-        // never the focused pane's folder. ❗ Through the `add_favorite` COMMAND rather than
-        // `favorites::store::add`, so this surface meets the same add gate as the palette and the
+        // never the focused pane's folder. ❗ Through the add gate (`favorite_gate`) rather than
+        // `favorites::store::add`, so this surface meets the same checks as the palette and the
         // MCP tool; a `store::add` here would let a right-click inside an archive or on a phone
-        // store a favorite nothing can ever show. The command also owns the blocking pool, the
+        // store a favorite nothing can ever show. The gate also owns the blocking pool, the
         // timeout, and the `volumes-changed` re-emit.
         ContextClick::AddFavorite => {
             let path = context_path();

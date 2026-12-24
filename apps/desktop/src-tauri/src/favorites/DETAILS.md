@@ -312,7 +312,7 @@ never at load: load stays syscall-free and `AppHandle`-free.
 
 A favorite points at a folder on a VOLUME the app can name: a local drive, an SMB share, an SFTP /
 WebDAV / S3 place, or an MTP / ADB phone. `add_favorite` enforces that and records which volume,
-and `commands/favorites.rs::favorite_volume_for` is the one place the rule lives.
+and `favorite_gate.rs::favorite_volume_for` is the one place the rule lives.
 
 **Why it has to exist.** The read side resolves every favorite through its stored volume id, the
 same identity a tab carries, so a favorite with no volume behind it could never say where it
@@ -335,7 +335,7 @@ Servers list path would be written down with nothing able to reopen it.
    asked it, ❌ not a zero deadline: Linux's lexical resolver beats the timer. Local disks skip this (their
    `statfs` is cheap, and the resolver knows a cloud folder on the boot disk is its own row); a miss
    goes on to step 3, never a refusal.
-3. The canonical resolver (`resolve_path_volume_with_timeout`): protocol arms for `mtp://`,
+3. The canonical resolver (`location/path_volume.rs::resolve_path_volume_with_timeout`): protocol arms for `mtp://`,
    `adb://`, `sftp://`, `webdav://`, `s3://` (each from cached state, never dialing), `smb://` → the
    Servers list, the mount table otherwise.
 4. **The volume must CONTAIN the path**, by whole segments (`cmdr_fs::volume::app_paths`). A scheme
@@ -381,9 +381,9 @@ result pins the typed timeout outcome without depending on scheduler timing. The
 itself (`favorite_volume_from`) takes the registry lookup as a closure, so its cells run without
 touching the process-wide registry.
 
-**Every add surface meets it**, because they all route through the command: the `favorites.add`
-palette / Go-menu handler, the folder-row and `..` context menus (`menu/menu_handlers.rs` calls
-`commands::favorites::add_favorite`, ❌ never `store::add`), and the MCP `favorites` tool, which maps
+**Every add surface meets it**, because they all add through `favorite_gate::add_favorite`, ❌ never
+`store::add`: the `favorites.add` palette / Go-menu handler and the MCP `favorites` tool by the
+command, and the folder-row and `..` context menus from `menu/menu_handlers.rs`. The MCP tool maps
 both refusals to `invalid_params` with words naming the rule rather than an internal problem. `rename_favorite` takes no path and
 can't move one, so it needs no gate.
 

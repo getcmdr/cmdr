@@ -77,6 +77,7 @@ mod drag_image_swap;
 mod drop_in;
 mod error_reporter;
 pub mod events;
+mod favorite_gate;
 mod favorites;
 mod fda_gate;
 mod feedback;
