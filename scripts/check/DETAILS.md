@@ -730,7 +730,8 @@ The runner is an input to every check it runs, but not all of it is an input to 
 **The core (`GlobalInputs`, in `inputs.go`)** is what no analysis can attribute, so every check carries it:
 `scripts/check/*.go` (package `main`: the executor, the cache plan, the status line, the stats logs, the Docker
 orchestrator), `registry.go`, `inputs.go`, `fingerprint.go`, `cache.go`, `runner-sources.go`, `common.go`,
-`test-log.go`, `fixture-stacks.go`, `smb_ports.go`, `sftp_ports.go`, plus `go.mod`, `go.sum`, `scripts/check.sh`, and
+`test-log.go`, `fixture-stacks.go`, `smb_ports.go`, `sftp_ports.go`, the helper packages package `main` imports
+(`stacklease/`, `filelock/`, `cpubudget/`, `targetprune/`), plus `go.mod`, `go.sum`, `scripts/check.sh`, and
 `.mise.toml`. Package `main` imports `checks` and never the reverse, so nothing a check reaches can reveal that the
 EXECUTOR uses a symbol; `TestRunnerCoreCoversWhatTheExecutorReaches` walks package `main`'s `checks.X` references and
 fails when one resolves to a non-core file. A few names are exempt with a reason at the declaration site:

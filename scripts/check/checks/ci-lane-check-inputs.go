@@ -24,9 +24,13 @@ var laneExtraInputs = map[string][]string{
 	// `pnpm install --frozen-lockfile` before the checks.
 	"svelte-lane.yml": {"pnpm-lock.yaml", "pnpm-workspace.yaml", "package.json"},
 	// Plus the script that finds the released demo image the site builds and tests /demo/ with.
-	"website-lane.yml": {"pnpm-lock.yaml", "pnpm-workspace.yaml", "package.json", "scripts/released-demo.sh"},
-	// `e2e-linux.sh` builds the app in Docker from the lockfiles and the E2E harness.
-	"e2e-linux-lane.yml": {"pnpm-lock.yaml", "pnpm-workspace.yaml", "package.json", "apps/desktop/test/e2e-linux/**"},
+	"website-lane.yml": {"pnpm-lock.yaml", "pnpm-workspace.yaml", "package.json", "scripts/released-demo.sh",
+		// `build-website-demo`, a nested action, builds the listing engine with these.
+		"scripts/build-demo-wasm.sh", "scripts/build-demo-wasm/**"},
+	// `e2e-linux.sh` builds the app in Docker from the lockfiles and the E2E harness, and takes its
+	// fixture leases with `go run ./stack-lease` (`e2e-linux-fixtures.sh`).
+	"e2e-linux-lane.yml": {"pnpm-lock.yaml", "pnpm-workspace.yaml", "package.json", "apps/desktop/test/e2e-linux/**", ".cargo/config.toml",
+		"scripts/check/go.mod", "scripts/check/go.sum", "scripts/check/stack-lease/**", "scripts/check/stacklease/**", "scripts/check/filelock/**"},
 }
 
 // laneCheckNarrowedInputs names fingerprint patterns a lane's filters deliberately don't

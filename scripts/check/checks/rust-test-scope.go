@@ -232,6 +232,7 @@ var rustTestScopeRules = []rustScopeRule{
 	{Glob: "Cargo.lock", Effect: scopeAll, Why: "the resolved dependency versions every member builds against"},
 	{Glob: "rust-toolchain.toml", Effect: scopeAll, Why: "the compiler every member builds with"},
 	{Glob: ".mise.toml", Effect: scopeAll, Why: "tool versions (cargo-nextest, Go, Node) the lanes run with"},
+	{Glob: ".cargo/config.toml", Effect: scopeAll, Why: "cargo's own config, read on every call"},
 	{Glob: ".config/nextest.toml", Effect: scopeAll, Why: "nextest's per-test caps, retries, and groups"},
 	{Glob: "vendor/**", Effect: scopeAll, Why: "patched third-party crates, swapped in for the whole graph via `[patch.crates-io]`"},
 	{Glob: "apps/desktop/test/nfs-servers/**", Effect: scopeAll, Why: "a fixture server the integration lanes run against"},
