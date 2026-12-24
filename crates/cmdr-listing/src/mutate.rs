@@ -156,6 +156,7 @@ impl Inner {
         since: Option<ReadGeneration>,
     ) -> Option<PaneRows> {
         let patched = self.insert_entry(listing_id, entry, since);
+        self.read_queued_tags(listing_id);
         self.settled(listing_id, patched)
     }
 
@@ -188,6 +189,7 @@ impl Inner {
         };
         if let LookAlike::SameFile(index) = look_alike {
             let entry = as_spelled_by(&listing.entries()[index], entry);
+            listing.queue_row_tags(&entry.path.wire());
             let locked = Locked {
                 listing,
                 publish: &publish,
@@ -207,6 +209,7 @@ impl Inner {
             return Patched::Unsure;
         }
 
+        listing.queue_row_tags(&entry.path.wire());
         listing.admit_entry(&entry, visibility);
         let cmp = entry_comparator(Arc::clone(&collator), listing.effective());
         let pos = listing
@@ -442,6 +445,7 @@ impl Inner {
         since: Option<ReadGeneration>,
     ) -> Option<PaneRows> {
         let patched = self.update_entry(listing_id, new_entry, since);
+        self.read_queued_tags(listing_id);
         self.settled(listing_id, patched)
     }
 
@@ -483,6 +487,7 @@ impl Inner {
                 }
             },
         };
+        listing.queue_row_tags(&new_entry.path.wire());
         let locked = Locked {
             listing,
             publish: &publish,

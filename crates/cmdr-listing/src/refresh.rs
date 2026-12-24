@@ -157,7 +157,7 @@ impl Inner {
     /// the landing owes the patches that landed while it read
     /// ([`Self::settle_patches`]).
     pub(crate) fn publish_replacement(
-        &self,
+        self: &Arc<Self>,
         listing_id: &ListingId,
         prepared: Prepared,
         generation: ReadGeneration,

@@ -41,7 +41,8 @@ use super::patch_log::Recheck;
 use super::pipeline::{OverlayRows, Prepared, ReadBy};
 use super::read_generation::ReadGeneration;
 use super::settle::Settled;
-use super::sorting::sort_entries;
+use super::sorting::{TagReads, sort_entries};
+use super::tag_rows::carry_tags;
 use crate::rt::time;
 
 /// How long a re-read for a look-alike waits after each failure before the next try.
@@ -277,8 +278,11 @@ impl Inner {
     /// A volume re-read also refreshes the dates the listing's volume records,
     /// BEFORE the sort, so a backend swap that gains or loses a date re-sorts
     /// into the new effective column here, and the batch says so.
+    ///
+    /// The re-read's rows carry no Finder tags: they keep the ones the listing knew, BEFORE
+    /// the sort, and while tags are wanted they're read again (`tag_rows.rs`).
     pub(crate) fn update_listing_entries(
-        &self,
+        self: &Arc<Self>,
         listing_id: &ListingId,
         prepared: Prepared,
         generation: ReadGeneration,
@@ -305,6 +309,10 @@ impl Inner {
         listing.touch();
         let effective_moved = listing.set_listed_facts(facts);
         let mut entries = entries;
+        if listing.tag_reads() == TagReads::Readable {
+            carry_tags(listing.entries(), &mut entries);
+        }
+        listing.queue_reread_tags(&entries);
         sort_entries(&collator, &mut entries, listing.effective());
         let changes = listing.replace_entries(entries, visibility);
         if let OverlayRows::Recounted(count) = overlay_rows {
@@ -312,6 +320,7 @@ impl Inner {
         }
         listing.publish_changes_and_sort(&publish, listing_id, changes, effective_moved);
         drop(cache);
+        self.read_queued_tags(listing_id);
 
         // The pipeline enriched these rows before the read landed; an index event
         // that came in between asked about the rows this replaced, and its answer is

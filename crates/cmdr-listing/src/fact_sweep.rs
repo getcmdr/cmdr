@@ -18,6 +18,7 @@ use serde::{Deserialize, Serialize};
 use crate::host::TagReader;
 use crate::listing_id::ListingId;
 use crate::sorting::TagReads;
+use crate::tag_rows::TagRowQueue;
 use crate::{Inner, ListingLookupError};
 
 /// The cache under its read lock.
@@ -59,6 +60,8 @@ pub(crate) struct TagSweepState {
     holds: u32,
     /// Bumped by every re-sort, so a waiting one that finds it moved is superseded.
     resort_epoch: u64,
+    /// Rows to read again after the sweep (`tag_rows.rs`).
+    pub(crate) rows: TagRowQueue,
     /// Bumped on every change a waiter cares about.
     signal: tokio::sync::watch::Sender<u64>,
 }
@@ -71,6 +74,7 @@ impl TagSweepState {
             sweep_id: 0,
             holds: 0,
             resort_epoch: 0,
+            rows: TagRowQueue::default(),
             signal: tokio::sync::watch::channel(0).0,
         }
     }
@@ -186,6 +190,7 @@ impl crate::cached_listing::CachedListing {
             (true, TagsState::NotWanted) => {
                 let paths: Vec<String> = self.entries().iter().map(|e| e.path.wire().into_owned()).collect();
                 self.tag_sweep.sweep_id += 1;
+                self.tag_sweep.rows.clear();
                 self.tag_sweep.state = TagsState::Sweeping {
                     done: 0,
                     total: paths.len(),
@@ -199,6 +204,7 @@ impl crate::cached_listing::CachedListing {
             }
             (false, TagsState::Sweeping { .. } | TagsState::Settled) => {
                 self.tag_sweep.sweep_id += 1;
+                self.tag_sweep.rows.clear();
                 self.tag_sweep.state = TagsState::NotWanted;
                 self.tag_sweep.notify();
                 None

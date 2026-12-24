@@ -74,6 +74,7 @@ mod stall;
 mod stalled_on;
 mod stats;
 mod streaming;
+mod tag_rows;
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;
 mod visible_rows;
@@ -380,5 +381,7 @@ mod stats_test;
 mod streaming_events_test;
 #[cfg(test)]
 mod streaming_test;
+#[cfg(test)]
+mod tag_rows_test;
 #[cfg(test)]
 mod visible_rows_test;
