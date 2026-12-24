@@ -74,6 +74,7 @@ fn file_record(name: &[u8]) -> Record<'_> {
         link_count: Some(3),
         alloc_size: Some(12_288),
         data_length: Some(9_999),
+        ext_flags: None,
     }
 }
 
