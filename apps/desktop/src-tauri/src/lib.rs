@@ -329,6 +329,10 @@ pub fn run() {
             // The menu bar item's transfer rows are fed the same facts (`background/tray.rs`).
             background::tray::install(app.handle());
 
+            // The card lookup the agents' `about_item` reads. Before the engine, so before any
+            // tool's host is built (`tools/hosted/mod.rs`).
+            tools::hosted::set_about(std::sync::Arc::new(about::agent_tool::AppAbout));
+
             host_wiring::operations::install(
                 app.handle(),
                 operation_log.clone(),
