@@ -63,6 +63,19 @@ describe('resolveSearchTargetVolume', () => {
     })
   })
 
+  it('targets the startup disk from a cloud drive, whose photos and files its index holds', () => {
+    const DROPBOX = vol({
+      id: 'cloud-dropbox',
+      path: '/Users/test_user_1/Library/CloudStorage/Dropbox',
+      category: 'cloud_drive',
+    })
+    expect(resolveSearchTargetVolume([ROOT, DROPBOX], 'cloud-dropbox')).toEqual({
+      volumeId: 'root',
+      mountRoot: '/',
+      isNetwork: false,
+    })
+  })
+
   it('falls back to the local root when the focused volume is not in the list', () => {
     // A `search-results://` snapshot pane (or a since-unmounted volume) has no
     // `media.db`, so the local root is the sensible default.
