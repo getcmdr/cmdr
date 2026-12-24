@@ -497,7 +497,7 @@ impl Index {
     /// A share came back after a disconnect; resume its index if its own settings
     /// say it should be indexing. A no-op otherwise.
     pub fn resume_after_reconnect(&self, volume_id: VolumeId) {
-        crate::indexing::transports::smb::index::resume_smb_index_if_enabled(volume_id.into());
+        crate::indexing::transports::smb::index::resume_smb_index_if_enabled(volume_id);
     }
 
     // ── What the index knows about a volume ──────────────────────────
