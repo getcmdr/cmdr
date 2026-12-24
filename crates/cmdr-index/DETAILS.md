@@ -55,8 +55,8 @@ Two texts look like an id and aren't typed as one:
 
 ## What the host has to answer
 
-`indexing/host/` declares five seams and nothing else may cross the boundary. In Cmdr, `src/index_host.rs` answers all
-five in one function, early in `setup()`, right after the instance lock.
+`indexing/host/` declares five seams and nothing else may cross the boundary. In Cmdr, `src/host_wiring/index.rs`
+answers all five in one function, early in `setup()`, right after the instance lock.
 
 - **`EventSink`** — where the index reports. The host maps `IndexEvent` to its own wire format; error reporting rides
   the same channel, because a crate can't invoke the app's `log_error!` macro across the boundary and dropping it
@@ -207,9 +207,9 @@ then ONE `rename` of the database file. A crash at any point leaves either nothi
 - **Downgrade**: an older build finds no index in the data dir and rescans into it. Upgrading again finds both copies,
   keeps the cache dir's (what this build maintained), and deletes the data dir's. No old copy outlives one launch.
 - **Why in `build` and why the lock first**: renaming and deleting database files is only safe while no other process
-  has them open, so `lib.rs` claims the data dir's instance lock BEFORE `index_host::install` builds the index. It's in
-  `build` rather than `install` so a test handle never runs it, and it's a no-op when both folders are the same (the
-  lazy no-host fallback and every test).
+  has them open, so `lib.rs` claims the data dir's instance lock BEFORE `host_wiring::index::install` builds the index.
+  It's in `build` rather than `install` so a test handle never runs it, and it's a no-op when both folders are the same
+  (the lazy no-host fallback and every test).
 - **A stray `-wal` in the destination is deleted before the move**: SQLite would replay a log that belongs to no
   database onto the one that arrives, which is corruption
   (`a_stray_log_in_the_new_folder_is_never_replayed_onto_the_moved_database`).

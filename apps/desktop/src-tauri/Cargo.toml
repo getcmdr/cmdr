@@ -125,7 +125,7 @@ cmdr-git = { path = "../../../crates/cmdr-git" }
 cmdr-restic = { path = "../../../crates/cmdr-restic" }
 # The index: the file index, the media index, and folder importance, behind one
 # `Index` handle. Tauri-free by design and enforced — the app is its host, which
-# is why every seam it needs is answered in `src/index_host.rs` and nowhere else.
+# is why every seam it needs is answered in `src/host_wiring/index.rs` and nowhere else.
 cmdr-index = { path = "../../../crates/cmdr-index" }
 # The local disk: `LocalPosixVolume`, the `std::fs` reader, the no-replace
 # rename, local volume space, and the mount probes. No `tauri` in its tree, so

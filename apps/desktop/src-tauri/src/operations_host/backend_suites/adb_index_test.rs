@@ -40,7 +40,7 @@ const PATCH_BUDGET: Duration = Duration::from_secs(5);
 
 // ── Fixtures ─────────────────────────────────────────────────────────
 
-/// The index, wired to the app's own volume registry the way `index_host::install`
+/// The index, wired to the app's own volume registry the way `host_wiring::index::install`
 /// wires it, over a data directory of the cell's own.
 fn install_index(data: &Path) -> (Index, impl Sized) {
     Index::builder()

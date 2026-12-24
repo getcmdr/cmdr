@@ -12,7 +12,7 @@
 //! - credentials — `network::credential_store::KeychainCredentials`
 //! - host keys — `network::sftp_host_keys::AppHostKeys`
 //! - pinned certificates — `network::webdav_certificates::AppTrustedCertificates`
-//! - indexing — `index_host::VolumeIndexNotifier`
+//! - indexing — `index::VolumeIndexNotifier`
 //! - activity — `priority::host_policy::AppUserActivity`
 //! - analytics — `analytics::volume_sink::SpooledVolumeAnalytics`
 //! - settings — `file_system::backend_settings::AppBackendSettings`
@@ -51,7 +51,7 @@ fn wire(events: Option<Arc<dyn VolumeEventSink>>, state_root: Option<&std::path:
         .certificates(Arc::new(crate::network::webdav_certificates::AppTrustedCertificates))
         // Mapped rather than passed through: a backend crate must not depend on
         // the index, or `cargo check` on it would compile a quarter of the app.
-        .indexing(Arc::new(crate::index_host::VolumeIndexNotifier))
+        .indexing(Arc::new(super::index::VolumeIndexNotifier))
         .activity(Arc::new(crate::priority::host_policy::AppUserActivity))
         .analytics(Arc::new(crate::analytics::volume_sink::SpooledVolumeAnalytics))
         .settings(Arc::new(crate::file_system::backend_settings::AppBackendSettings))
