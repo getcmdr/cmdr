@@ -1,6 +1,9 @@
 //! Ring, throttle, and report-transform tests for the state history.
 use super::*;
 use crate::redact::RedactionContext;
+use crate::report_state::capture_listing_failure;
+use crate::ui_state::listing_errors::RecentListingError;
+use cmdr_fs::volume::friendly_error::ErrorCategory;
 use cmdr_operations::{LifecycleStatus, WriteOperationPhase, WriteOperationType};
 use jiff::Timestamp;
 use std::time::{Duration, Instant};
@@ -10,9 +13,8 @@ const RAW_PATH: &str = "/Users/private/Projects/PRIVATE-NAME-ASYMMETRIC/report.p
 const OPERATION_ID: &str = "0199a2e7-47d8-7c31-a897-c58f415f4f91";
 const VOLUME_ID: &str = "smb-PRIVATE-NAME-ASYMMETRIC-0123456789abcdef";
 
-fn raw(sequence: u64) -> RawStateSnapshot {
-    RawStateSnapshot {
-        sequence,
+fn raw(sequence: u64) -> ReportState {
+    ReportState {
         captured_at: Timestamp::from_second(1_800_000_000 + sequence as i64).unwrap(),
         generation: 40 + sequence,
         focused: Some(PaneSide::Right),
@@ -93,9 +95,7 @@ fn a_report_capture_bypasses_the_throttle_and_keeps_order() {
     let report_sequence = history
         .reserve_for_report("ERR-AB23X")
         .expect("the first build of a report captures");
-    let mut snapshot = raw(50);
-    snapshot.sequence = report_sequence;
-    history.store(snapshot);
+    history.store(report_sequence, raw(50));
 
     assert!(
         !history.record(start + Duration::from_secs(29), raw(1)),
@@ -138,8 +138,8 @@ fn history_throttles_at_thirty_seconds_caps_at_eight_and_stays_oldest_first() {
     let snapshots = history.snapshot();
     assert_eq!(snapshots.len(), 8);
     assert_eq!(
-        snapshots.iter().map(|s| s.sequence).collect::<Vec<_>>(),
-        (2..10).collect::<Vec<_>>()
+        snapshots.iter().map(|s| s.generation).collect::<Vec<_>>(),
+        (42..50).collect::<Vec<_>>()
     );
 }
 
@@ -228,27 +228,6 @@ fn report_transform_tokenizes_volumes_and_listing_failures_and_keeps_typed_facts
     );
 }
 
-#[test]
-fn a_captured_listing_failure_keeps_the_variant_and_drops_the_message_and_path_fields() {
-    let failure = RecentListingError {
-        at_unix_ms: 1_800_000_000_000,
-        listing_id: "listing-1".to_string(),
-        volume_id: "not-a-registered-volume".to_string(),
-        path: RAW_PATH.to_string(),
-        message: "PRIVATE-OS-PROSE".to_string(),
-        reason: Some(ListingErrorReason::NotFound {
-            path: "/Users/private/PRIVATE-REASON-PATH".to_string(),
-        }),
-        category: Some(ErrorCategory::NeedsAction),
-    };
-    let raw = capture_listing_failure(&failure);
-    assert_eq!(raw.reason.as_deref(), Some("notFound"));
-    assert_eq!(raw.category, Some(ErrorCategory::NeedsAction));
-    assert_eq!(raw.backend, None, "an unregistered volume has no backend to report");
-    assert!(!format!("{raw:?}").contains("PRIVATE-OS-PROSE"));
-    assert!(!format!("{raw:?}").contains("PRIVATE-REASON-PATH"));
-}
-
 /// Report times keep their bytes: UTC written `+00:00`, with fraction digits only when the
 /// instant has them. A failure time past what fits is absent, not wrong.
 #[test]
@@ -329,4 +308,13 @@ fn volume_wire_words_read_back_to_report_enums_and_unknown_ones_are_absent() {
     }
     assert_eq!(ReportConnectionState::from_token("PRIVATE STATE"), None);
     assert_eq!(ReportDeviceReadiness::from_token("PRIVATE READINESS"), None);
+}
+
+/// An operation id that isn't a random one never reaches the report, whatever the app handed over.
+#[test]
+fn the_transform_drops_an_operation_id_that_could_spell_a_name() {
+    let mut state = raw(1);
+    state.operations[0].operation_id = Some("copy-PRIVATE-NAME-ASYMMETRIC".to_string());
+    let report = redact_snapshots(&[state], &RedactionContext::for_test([0x11; 32], "ERR-IDS"));
+    assert_eq!(report[0].operations[0].operation_id, None);
 }

@@ -481,6 +481,9 @@ All under `apps/desktop/src-tauri/src/`.
   a vetted staged bundle (or, off macOS, the release's signed copy) by `updater/` for the restart toast's security
   variant and from this build's embedded copy by the What's new popup. See
   `apps/desktop/src-tauri/src/security_advisories/CLAUDE.md`
+- `report_state.rs`: The state an error report describes (panes, volumes, listing failures, running operations), handed
+  to `error_reporter` as a provider that `lib.rs` connects. See `apps/desktop/src-tauri/src/error_reporter/DETAILS.md` §
+  State snapshot at error time
 - `managed_policy/`: What an organization's MDM profile or Group Policy restricts (telemetry, updates, AI), read from
   the forced layer of the app's preferences domain (macOS) or `SOFTWARE\Policies\Rymd\Cmdr` (Windows), cached, refreshed
   at egress, and shown as one `ManagedPolicyView`. Holds the canonical key catalog. See

@@ -44,7 +44,7 @@ pub(crate) use weights::{start_importance_weight_subscriber, weights_for};
 static DATA_DIR: LazyLock<Mutex<Option<PathBuf>>> = LazyLock::new(|| Mutex::new(None));
 
 /// Where every `index-{volume_id}.db` lives: the drive-index dir the index was
-/// configured with (`crate::index_host::drive_index_dir`). Set and swapped beside
+/// configured with (`crate::config::drive_index_dir`). Set and swapped beside
 /// [`DATA_DIR`].
 static DRIVE_INDEX_DIR: LazyLock<Mutex<Option<PathBuf>>> = LazyLock::new(|| Mutex::new(None));
 

@@ -149,14 +149,6 @@ pub fn set_app_handle(handle: AppHandle<Wry>) {
     }
 }
 
-/// Ask the report-local history to capture typed state. It owns the 30-second throttle and
-/// bounded ring; no snapshot enters the log file or any other persisted store.
-fn capture_state_snapshot() {
-    if let Some(app) = APP_HANDLE.get().cloned() {
-        super::state_history::capture_if_due(app);
-    }
-}
-
 /// Records an error against the auto-dispatcher. If the opt-in flag is off, returns
 /// immediately. Otherwise locks the state, registers the error, and (if this call
 /// started a fresh debounce window) spawns a tokio task that fires [`flush`] when the
@@ -167,8 +159,8 @@ fn capture_state_snapshot() {
 /// macro user controls the size), but everything past the `is_enabled()` check is gated.
 pub fn on_error_logged(category: &str, message: &str) {
     // State capture fires regardless of the Flow B opt-in: a user who later runs the manual
-    // flow needs the history too. The collector is process-local and throttled internally.
-    capture_state_snapshot();
+    // flow needs the history too. It's process-local, throttled internally, and never in a log.
+    super::state_history::capture_if_due();
     if !ENABLED.load(Ordering::Relaxed) {
         return;
     }
