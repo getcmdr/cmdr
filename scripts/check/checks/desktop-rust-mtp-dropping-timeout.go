@@ -202,11 +202,7 @@ func classifyDroppingTimeoutLine(
 	state *lockPoisonScanState,
 	tracker *directiveTracker,
 ) *droppingTimeoutSite {
-	if state.inTestMod {
-		state.testModDepth += strings.Count(line, "{") - strings.Count(line, "}")
-		if state.testModDepth <= 0 {
-			state.inTestMod = false
-		}
+	if state.skipInTestMod(line) {
 		return nil
 	}
 
@@ -217,13 +213,7 @@ func classifyDroppingTimeoutLine(
 		return nil
 	}
 
-	if strings.Contains(line, "#[cfg(test)]") {
-		state.pendingCfgTest = true
-	}
-	if state.pendingCfgTest && strings.Contains(line, "mod ") && strings.Contains(line, "{") {
-		state.pendingCfgTest = false
-		state.testModDepth = strings.Count(line, "{") - strings.Count(line, "}")
-		state.inTestMod = state.testModDepth > 0
+	if state.armTestMod(line) {
 		return nil
 	}
 

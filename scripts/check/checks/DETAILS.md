@@ -2822,8 +2822,9 @@ Four of those scanners share one region tracker, `rustTestModState` / `advanceTe
 (`desktop-rust-test-sleep.go`), in opposite polarities: test-sleep and fixed-temp-dir scan ONLY inside an inline test
 module, derive-default and probe-unwrap scan only OUTSIDE one. It arms on both test-gating `cfg` forms (`#[cfg(test)]`
 and the `#[cfg(any(test, feature = "testing"))]` the `cmdr-fs` host stubs need), which `isTestGatedCfg` decides and
-`TestTestModRegion_ArmsOnBothTestGatedCfgForms` pins. A tracker that only knew the literal form would read six test
-doubles as production code.
+`TestTestModRegion_ArmsOnBothTestGatedCfgForms` pins. A gate covers only the next item (`rust-pending-test-gate.go`,
+which lock-poison and mtp-dropping-timeout share), so `#[cfg(test)] mod foo_test;` doesn't hide the production `mod x {`
+below it. A tracker that only knew the literal form would read six test doubles as production code.
 
 - **Crates / Rust**: workspace-member-coverage (every workspace member is reachable by the cargo lanes and the source
   scanners, and every Rust check has declared which of the two it is), index-crate-isolation (no guarded crate, each one
