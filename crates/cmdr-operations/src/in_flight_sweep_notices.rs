@@ -40,15 +40,11 @@ pub(super) fn announce_landing_kept<S: Surface>(
     destination: &S::Path,
     kept: &S::Path,
 ) {
-    let Some(volume_name) = drive_name else {
-        return;
-    };
-    let (Some(file_name), Some(kept_name)) = (S::name_of(destination), S::name_of(kept)) else {
-        return;
-    };
-    host.events().leftovers_kept(LeftoversKeptEvent {
-        volume_name: volume_name.to_string(),
-        kept: KeptLeftover::UnfinishedLanding { file_name, kept_name },
+    announce_under_another_name::<S>(host, drive_name, destination, kept, |names| {
+        KeptLeftover::UnfinishedLanding {
+            file_name: names.wanted,
+            kept_name: names.kept,
+        }
     });
 }
 
@@ -60,15 +56,11 @@ pub(super) fn announce_original_kept<S: Surface>(
     destination: &S::Path,
     kept: &S::Path,
 ) {
-    let Some(volume_name) = drive_name else {
-        return;
-    };
-    let (Some(name), Some(kept_name)) = (S::name_of(destination), S::name_of(kept)) else {
-        return;
-    };
-    host.events().leftovers_kept(LeftoversKeptEvent {
-        volume_name: volume_name.to_string(),
-        kept: KeptLeftover::OriginalKept { name, kept_name },
+    announce_under_another_name::<S>(host, drive_name, destination, kept, |names| {
+        KeptLeftover::OriginalKept {
+            name: names.wanted,
+            kept_name: names.kept,
+        }
     });
 }
 
@@ -80,14 +72,33 @@ pub(super) fn announce_replacement_undone<S: Surface>(
     destination: &S::Path,
     kept: &S::Path,
 ) {
-    let Some(volume_name) = drive_name else {
-        return;
-    };
-    let (Some(name), Some(kept_name)) = (S::name_of(destination), S::name_of(kept)) else {
+    announce_under_another_name::<S>(host, drive_name, destination, kept, |names| {
+        KeptLeftover::ReplacementUndone {
+            name: names.wanted,
+            kept_name: names.kept,
+        }
+    });
+}
+
+/// The name an item was meant to have, and the one it's kept under.
+struct BothNames {
+    wanted: String,
+    kept: String,
+}
+
+/// One notice about an item kept under another name than its own, silent without a drive to name.
+fn announce_under_another_name<S: Surface>(
+    host: &EngineHost,
+    drive_name: Option<&str>,
+    destination: &S::Path,
+    kept: &S::Path,
+    notice: impl FnOnce(BothNames) -> KeptLeftover,
+) {
+    let (Some(volume_name), Some(wanted), Some(kept)) = (drive_name, S::name_of(destination), S::name_of(kept)) else {
         return;
     };
     host.events().leftovers_kept(LeftoversKeptEvent {
         volume_name: volume_name.to_string(),
-        kept: KeptLeftover::ReplacementUndone { name, kept_name },
+        kept: notice(BothNames { wanted, kept }),
     });
 }
