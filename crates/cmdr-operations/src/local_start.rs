@@ -34,8 +34,8 @@ use super::types::{
     WriteOperationError, WriteOperationStartResult, WriteOperationType,
 };
 use super::validation::{
-    ensure_destination_dir, path_exists_or_is_symlink, validate_destination_not_inside_sources,
-    validate_destination_writable, validate_landings_are_distinct,
+    ensure_destination_dir, validate_destination_not_inside_sources, validate_destination_writable,
+    validate_landings_are_distinct,
 };
 use super::{
     OperationEventSink, Operations, StartClock, journal, path_summary, rename_probe, scan_bridge, transfer_sides,
@@ -354,13 +354,12 @@ impl Operations {
                 refuse_unholdable_destination(&state.destination_names, &destination)?;
                 // Create the destination folder (and any missing ancestors) when it
                 // doesn't exist, so a copy into a brand-new folder just works.
-                let missing = missing_levels(&destination);
-                ensure_destination_dir(&destination)?;
+                let made = ensure_destination_dir(&destination)?;
                 validate_destination_writable(&destination)?;
                 let ended = copy_files_with_progress_inner(&*events, &op_id, &state, &sources, &destination, &config);
                 // A cancelled copy that landed nothing leaves no folder it made for it either.
                 if matches!(ended, Err(WriteOperationError::Cancelled { .. })) {
-                    take_back_empty(&missing);
+                    take_back_empty(&made);
                 }
                 ended
             },
@@ -644,16 +643,6 @@ impl Operations {
         )
         .await
     }
-}
-
-/// The levels of `destination` that don't exist yet, deepest first: the folders
-/// [`ensure_destination_dir`] is about to make.
-fn missing_levels(destination: &Path) -> Vec<PathBuf> {
-    destination
-        .ancestors()
-        .take_while(|level| !level.as_os_str().is_empty() && !path_exists_or_is_symlink(level))
-        .map(Path::to_path_buf)
-        .collect()
 }
 
 /// Removes `levels` (deepest first) up to the first one that holds something.

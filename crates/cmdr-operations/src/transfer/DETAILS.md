@@ -884,8 +884,8 @@ space, and settles duplicates before the first file. `copy/before_first_file.rs`
   the cancel itself, `stop` once the transaction is open). ❌ Never a bare `?` on one: the wrapper takes a `Cancelled`
   as already announced, so the dialog would wait for an event nobody sends.
 - **What it takes back**: the folders claimed for duplicates (a Cancel too: nothing was copied into them), and, in
-  `local_start.rs`, the destination folder this start made, with the levels above it. Empty ones only, so anything
-  another program put there stays.
+  `local_start.rs`, each level of the destination this start made (`ensure_destination_dir` answers them, so one another
+  program made a moment earlier is never among them). Empty ones only, so anything another program put there stays.
 - **Pinned by** `copy_cancel_before_first_file_tests.rs`: each place, with and without a preview, Cancel and Rollback,
   into a folder that's there, a new one, and the sources' own.
 
@@ -1301,10 +1301,11 @@ both, everything else skips without asking, and the skip carries `SkipReason::Al
 - **Set as each run starts**, replacing what was there (a synchronize run copies call after call on one state): the
   local copy, `move_gathered` (what's already in place included), and the volume copy and moves. Asked only when the
   answer may replace something, so a run without such a clash builds no index.
-- **Which item it is, locally**: the real path of its folder plus its own name, each folder resolved once. A name that
-  differs only in case or Unicode form counts when both spellings have one id, each link read as itself. ❌ Not through
-  `file_sameness`: it follows links, so it can't see a broken one and calls two links to one file the same item. A disk
-  without ids can't say, so there it counts.
+- **Which item it is, locally**: the real path of its folder plus its own name, each folder resolved once (a stop ends
+  that: a search result's items can sit in thousands of folders). A name that differs only in case or Unicode form
+  counts when both spellings have one id, each link read as itself. ❌ Not through `file_sameness`: it follows links, so
+  it can't see a broken one and calls two links to one file the same item. A disk without ids can't say, so there it
+  counts.
 - **On a volume**: only when it's both sides (`volume/item_identity.rs::takes_a_picked_item`). Names compare folded, and
   where the two spellings differ the folder is listed: two rows are two items, so an exact store replaces what nobody
   picked.

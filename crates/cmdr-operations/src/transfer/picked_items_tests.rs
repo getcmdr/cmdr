@@ -415,3 +415,39 @@ fn an_item_that_moved_on_holds_nothing_in_other_capitals() {
     tree.holds(&[("up/A/in.txt", "in"), ("up/sel/a", "new")], "both arrived");
     ran.skipped_for_a_picked_item(0, "both arrived");
 }
+
+/// Across kinds too, where an Overwrite takes a whole folder or puts one in a file's place: a folder
+/// that meets a picked file, and a file that meets the folder a picked item waits in.
+#[test]
+fn a_picked_item_is_kept_from_one_of_another_kind_too() {
+    let cells: [(&str, [(&str, &str); 2]); 2] = [
+        ("up/sel/x", [("up/sel/sel/x/in.txt", "inner"), ("up/sel/x", "outer")]),
+        (
+            "up/sel/deep/x",
+            [("up/sel/sel/deep", "inner"), ("up/sel/deep/x", "outer")],
+        ),
+    ];
+    for engine in ENGINES {
+        for (picked, files) in &cells {
+            for order in [["up/sel/sel", *picked], [*picked, "up/sel/sel"]] {
+                let what = format!("{engine:?} of {order:?}");
+                let tree = Tree::of(files);
+
+                tree.run(engine, &order, "up", ConflictResolution::Stop, NOBODY_ASKED);
+
+                let after = tree.files();
+                assert!(
+                    after.contains(&("up/x".to_owned(), "outer".to_owned())),
+                    "{what}: {after:?}"
+                );
+                assert!(after.iter().any(|(_, text)| text == "inner"), "{what}: {after:?}");
+                if engine == Engine::Copy {
+                    assert!(
+                        after.contains(&((*picked).to_owned(), "outer".to_owned())),
+                        "{what}: {after:?}"
+                    );
+                }
+            }
+        }
+    }
+}

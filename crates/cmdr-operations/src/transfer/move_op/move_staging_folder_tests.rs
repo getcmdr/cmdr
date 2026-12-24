@@ -3,10 +3,13 @@
 
 use std::fs;
 
-use super::test_support::run_cross_fs_move;
+use super::test_support::{move_with_staging, run_cross_fs_move};
 use super::*;
+use crate::event_sinks::CollectorEventSink;
+use crate::host::SinkDecorator;
+use crate::state::OperationIntent;
 use crate::testing::TestOperations;
-use crate::types::ConflictResolution;
+use crate::types::{ConflictResolution, WriteOperationPhase, WriteProgressEvent};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::testing::TestDir;
 
@@ -121,4 +124,92 @@ fn a_staged_move_whose_flush_failed_leaves_no_staging_folder() {
     assert_eq!(names_in(&to), ["album", "new.txt"], "a hidden staging folder stays");
     assert_eq!(names_in(&from), ["album", "new.txt"], "the originals stay");
     assert_eq!(text(&from.join("album").join("one.txt")), "mine");
+}
+
+/// Cancels, keeping what landed, at the first sign that the originals are being removed.
+struct CancelsWhileRemoving {
+    inner: Arc<CollectorEventSink>,
+    state: Arc<WriteOperationState>,
+}
+
+impl SinkDecorator for CancelsWhileRemoving {
+    fn inner(&self) -> &dyn OperationEventSink {
+        &*self.inner
+    }
+    fn emit_progress(&self, event: WriteProgressEvent) {
+        if event.phase == WriteOperationPhase::Deleting {
+            self.state.intent().set_for_test(OperationIntent::Stopped);
+        }
+        self.inner.emit_progress(event);
+    }
+}
+
+/// Everything landed but what it skipped, and the cancel comes while the originals go: the ones
+/// that didn't land stay, and the staging folder goes.
+#[test]
+fn a_staged_move_stopped_while_it_removes_its_originals_leaves_no_staging_folder() {
+    let engine = TestOperations::new();
+    let (_dir, from, to) = two_albums("staged-stop-deleting");
+    fs::write(from.join("album").join("two.txt"), "two").unwrap();
+    let state = Arc::new(engine.new_operation_state(std::time::Duration::ZERO));
+    let inner = Arc::new(CollectorEventSink::new());
+    let events = CancelsWhileRemoving {
+        inner: Arc::clone(&inner),
+        state: Arc::clone(&state),
+    };
+    let config = WriteOperationConfig {
+        conflict_resolution: ConflictResolution::Skip,
+        ..WriteOperationConfig::default()
+    };
+
+    let result = move_with_staging(
+        &events,
+        "op-staged-stop",
+        &state,
+        &[from.join("album")],
+        &to,
+        &config,
+        0,
+    );
+
+    assert!(
+        matches!(result, Err(WriteOperationError::Cancelled { .. })),
+        "{result:?}"
+    );
+    assert_eq!(inner.cancelled.lock_ignore_poison().len(), 1, "one `write-cancelled`");
+    assert_eq!(names_in(&to), ["album"], "a hidden staging folder stays");
+    assert_eq!(text(&to.join("album").join("two.txt")), "two");
+    assert_eq!(text(&from.join("album").join("one.txt")), "mine");
+}
+
+/// Two folders of one name from two places, so the second one is staged apart: its folder in there
+/// empties and goes like the rest, and every original that met something stays.
+#[test]
+fn a_skip_inside_the_second_folder_of_one_name_leaves_no_staging_folder() {
+    let engine = TestOperations::new();
+    let (dir, from, to) = two_albums("staged-skip-apart");
+    let other = dir.join("other").join("album");
+    fs::create_dir_all(&other).unwrap();
+    fs::write(other.join("one.txt"), "other").unwrap();
+    fs::write(other.join("new.txt"), "new").unwrap();
+
+    run_cross_fs_move(
+        &engine,
+        &[from.join("album"), other.clone()],
+        &to,
+        ConflictResolution::Skip,
+        "op-staged-apart",
+    )
+    .unwrap();
+
+    assert_eq!(names_in(&to), ["album"], "a hidden staging folder stays");
+    assert_eq!(
+        names_in(&other),
+        ["one.txt"],
+        "what landed left, what met something stays"
+    );
+    assert_eq!(text(&other.join("one.txt")), "other");
+    assert_eq!(text(&from.join("album").join("one.txt")), "mine");
+    assert_eq!(text(&to.join("album").join("one.txt")), "theirs");
+    assert_eq!(text(&to.join("album").join("new.txt")), "new");
 }

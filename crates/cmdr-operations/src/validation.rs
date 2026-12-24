@@ -93,7 +93,10 @@ pub(crate) fn first_shared_name<'a>(
 /// answer the volume engines give. The OS says only `ENOTDIR` (or `EEXIST`) for
 /// the path it was asked about, so the file is looked for after the refusal and
 /// the path that works pays nothing for it.
-pub(crate) fn ensure_destination_dir(destination: &Path) -> Result<(), WriteOperationError> {
+///
+/// Answers the folders THIS call made, deepest first, so a copy that lands nothing can take them
+/// back. One another program made a moment earlier isn't among them.
+pub(crate) fn ensure_destination_dir(destination: &Path) -> Result<Vec<PathBuf>, WriteOperationError> {
     // What a refusal becomes once it's known whether a file is in the way.
     let refused = |fallback: WriteOperationError| match file_in_the_way(destination) {
         Some(in_the_way) => WriteOperationError::DestinationNotAFolder {
@@ -102,12 +105,12 @@ pub(crate) fn ensure_destination_dir(destination: &Path) -> Result<(), WriteOper
         None => fallback,
     };
     match fs::metadata(destination) {
-        Ok(meta) if meta.is_dir() => Ok(()),
+        Ok(meta) if meta.is_dir() => Ok(Vec::new()),
         Ok(_) => Err(WriteOperationError::DestinationNotAFolder {
             path: crate::wire_paths::engine_text(destination),
         }),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-            fs::create_dir_all(destination).map_err(|e| match e.kind() {
+            create_missing_levels(destination).map_err(|e| match e.kind() {
                 // The folder that refused is an ANCESTOR (the deepest one that exists),
                 // never the one we failed to create, so the probe walks up to find it.
                 std::io::ErrorKind::PermissionDenied => WriteOperationError::permission_denied(
@@ -130,6 +133,25 @@ pub(crate) fn ensure_destination_dir(destination: &Path) -> Result<(), WriteOper
             message: format!("Couldn't access the destination folder: {e}").into(),
         })),
     }
+}
+
+/// `create_dir_all`, answering the levels it made, deepest first.
+fn create_missing_levels(destination: &Path) -> std::io::Result<Vec<PathBuf>> {
+    let missing: Vec<&Path> = destination
+        .ancestors()
+        .take_while(|level| !level.as_os_str().is_empty() && !fs::exists(level))
+        .collect();
+    let mut made = Vec::with_capacity(missing.len());
+    for level in missing.into_iter().rev() {
+        match fs::create_dir(level) {
+            Ok(()) => made.push(level.to_path_buf()),
+            // Another program was quicker, so the folder is theirs.
+            Err(_) if fs::is_dir(level) => {}
+            Err(e) => return Err(e),
+        }
+    }
+    made.reverse();
+    Ok(made)
 }
 
 /// The nearest thing at or above `destination` that exists, when it doesn't

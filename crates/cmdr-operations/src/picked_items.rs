@@ -36,10 +36,11 @@ pub(crate) struct PickedItems {
 impl PickedItems {
     /// A local run over `sources` starts. Whatever an earlier run of this state picked is over (a
     /// synchronize run copies call after call on one state). Each folder is resolved once,
-    /// however many items share it.
-    pub(crate) fn start_local<'a>(&self, sources: impl IntoIterator<Item = &'a PathBuf>) {
+    /// however many items share it: items out of thousands of folders (a search result) are as many
+    /// trips to a network drive, so it ends early once `stopped`, and that run replaces nothing.
+    pub(crate) fn start_local<'a>(&self, sources: impl IntoIterator<Item = &'a PathBuf>, stopped: impl Fn() -> bool) {
         let mut folders: HashMap<&Path, PathBuf> = HashMap::new();
-        let real = sources.into_iter().filter_map(|source| {
+        let real = sources.into_iter().take_while(|_| !stopped()).filter_map(|source| {
             let (folder, name) = (source.parent()?, source.file_name()?);
             let real = folders.entry(folder).or_insert_with(|| real_folder(folder));
             Some(real.join(name)) // allowed-std-join: a local engine's native paths
@@ -282,13 +283,29 @@ mod tests {
         std::fs::write(dir.join("b"), "b").unwrap();
         let elsewhere = dir.join("c");
         let picked = PickedItems::default();
-        picked.start_local(&[dir.join("a")]);
+        picked.start_local(&[dir.join("a")], || false);
         assert!(picked.holds(&dir.join("a"), &elsewhere));
-        picked.start_local(&[dir.join("b")]);
+        picked.start_local(&[dir.join("b")], || false);
         assert!(!picked.holds(&dir.join("a"), &elsewhere));
         assert!(picked.holds(&dir.join("b"), &elsewhere));
         picked.start_on_volume(&[]);
         assert!(!picked.holds(&dir.join("b"), &elsewhere));
+    }
+
+    /// A stop lands before the next folder is looked at, ❌ never after all of them.
+    #[test]
+    fn a_stopped_run_looks_at_no_further_folder() {
+        let dir = TestDir::new("picked-items-stopped");
+        let sources: Vec<PathBuf> = ["a", "b", "c"].map(|folder| dir.join(folder).join("x")).into();
+        let asked = std::cell::Cell::new(0);
+        let picked = PickedItems::default();
+        picked.start_local(&sources, || {
+            asked.set(asked.get() + 1);
+            asked.get() > 1
+        });
+        assert_eq!(asked.get(), 2, "the second ask says stop, and nobody asks again");
+        assert!(picked.holds(&sources[0], &dir.join("other")));
+        assert!(!picked.holds(&sources[1], &dir.join("other")));
     }
 
     /// An item is itself by any route, and a link is the link, whatever it leads to.
@@ -305,7 +322,7 @@ mod tests {
         let elsewhere = dir.join("other");
         let picked = PickedItems::default();
 
-        picked.start_local(&[dir.join("route").join("x.txt")]);
+        picked.start_local(&[dir.join("route").join("x.txt")], || false);
         assert!(picked.holds(&dir.join("real").join("x.txt"), &elsewhere));
         assert!(
             !picked.holds(&dir.join("real").join("link"), &elsewhere),
@@ -313,7 +330,7 @@ mod tests {
         );
         assert!(!picked.holds(&dir.join("route"), &elsewhere), "a link to its folder");
 
-        picked.start_local(&[dir.join("real").join("link")]);
+        picked.start_local(&[dir.join("real").join("link")], || false);
         assert!(picked.holds(&dir.join("route").join("link"), &elsewhere));
         assert!(
             !picked.holds(&dir.join("real").join("x.txt"), &elsewhere),
@@ -331,7 +348,7 @@ mod tests {
             std::fs::write(dir.join("PHOTO.JPG"), "another").unwrap();
         }
         let picked = PickedItems::default();
-        picked.start_local(&[dir.join("photo.jpg")]);
+        picked.start_local(&[dir.join("photo.jpg")], || false);
         assert_eq!(picked.holds(&dir.join("PHOTO.JPG"), &dir.join("other")), folds);
     }
 }

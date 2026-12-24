@@ -73,7 +73,9 @@ pub(crate) fn move_gathered(
     // (`picked_items.rs`).
     state
         .picked
-        .start_local(gathered.iter().map(|source| &source.entry.path));
+        .start_local(gathered.iter().map(|source| &source.entry.path), || {
+            state.intent().is_cancelled()
+        });
 
     // An item asked to move into the folder it already lives in is already
     // where it was asked to go: nothing to write, and it reports itself done.

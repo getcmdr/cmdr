@@ -30,25 +30,32 @@ fn not_unicode() -> OsString {
         .expect("one of the two is this host's")
 }
 
-/// A native path up to four names deep, one in three with a trailing slash.
+/// A native path up to four names deep, one in three with a trailing separator. A Windows one is
+/// spelled either way: both separators, and the drive's letter in both cases.
 pub(crate) fn any_source() -> impl Strategy<Value = PathBuf> {
-    (prop::collection::vec(name(), 1..=4), 0..3u8).prop_map(|(names, ending)| {
-        let drive = if PathFlavor::HOST == PathFlavor::Windows {
-            "C:"
-        } else {
-            ""
-        };
-        let mut path = OsString::from(drive);
-        for name in names {
-            path.push("/");
-            path.push(name);
-        }
-        if ending == 0 {
-            path.push("/");
-        }
-        // allowed-native-text: spelled for this host just above
-        PathBuf::from(path)
-    })
+    (
+        prop::collection::vec((name(), any::<bool>()), 1..=4),
+        0..3u8,
+        any::<bool>(),
+    )
+        .prop_map(|(names, ending, other_drive)| {
+            let windows = PathFlavor::HOST == PathFlavor::Windows;
+            let separator = |other: bool| if windows && other { "\\" } else { "/" };
+            let mut path = OsString::from(match (windows, other_drive) {
+                (false, _) => "",
+                (true, false) => "C:",
+                (true, true) => "c:",
+            });
+            for (name, other) in names {
+                path.push(separator(other));
+                path.push(name);
+            }
+            if ending == 0 {
+                path.push(separator(other_drive));
+            }
+            // allowed-native-text: spelled for this host just above
+            PathBuf::from(path)
+        })
 }
 
 /// Up to a dozen of them, in any order.
