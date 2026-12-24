@@ -1,7 +1,6 @@
 {
   "$comment": "Two top-level modules of the app crate that use each other, as they stood when `desktop-rust-module-pairs` landed (2026-12-23, #2051). It only shrinks: a local run drops a pair once one direction is gone, and adding one needs David's OK (scripts/check/checks/DETAILS.md § Allowlist consent). A new pair's fix is to cut one direction; the check names the references. After renaming a module, rename it here too.",
   "pairs": [
-    "about <-> ai",
     "about <-> tools",
     "agent <-> ai",
     "agent <-> operations_host",

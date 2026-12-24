@@ -521,8 +521,8 @@ the verdict's text, and why there's no runtime phrase filter (it would miss a pa
 
 - `about_cancel` (the card closed) trips the card's token, and the verdict's token is its child.
 - `about_stop_verdict(requestId)` stops the verdict alone; the card stays and the text so far stands (`stopped`).
-- `ai::cloud_consent::stop_in_flight_calls` (a revoke, a held "no", a narrowing managed policy) calls
-  `about::stop_verdicts`, which stops the one in flight. A stop that lands while a gate resolves or before its verdict
+- `ai::cloud_consent::stop_in_flight_calls` (a revoke, a held "no", a narrowing managed policy) runs
+  `about::stop_verdicts`, connected in `lib.rs`, which stops the one in flight. A stop that lands while a gate resolves or before its verdict
   claims the slot finds nothing to stop, so every `stop_all` is counted (`Limits::stops_seen`, read before the gate
   starts) and a claim made after one is stopped at once, under the same lock. The LLM client's own per-request policy
   check is the backstop.
