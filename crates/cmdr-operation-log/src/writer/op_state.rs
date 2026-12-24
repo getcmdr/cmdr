@@ -6,8 +6,8 @@ use rusqlite::Connection;
 use super::{FinalizeOperation, FinalizeOutcome, OpenOperation};
 use crate::store::OperationLogStoreError;
 use crate::types::{
-    ExecutionStatus, NotRollbackableReason, OperationId, RollbackState, RowRole, SearchCoverage, SearchCoverageReason,
-    TreeSummaryState,
+    ExecutionStatus, ItemOutcome, NotRollbackableReason, OpKind, OperationId, RollbackState, RowRole, SearchCoverage,
+    SearchCoverageReason, TreeSummaryState,
 };
 
 /// Insert the operation header. `rollback_state` opens as `not_rollbackable`
@@ -126,8 +126,10 @@ pub(super) fn apply_claim_rollback(
 
 /// End an interrupted op in one statement: `failed`, `ended_at = started_at`, search
 /// coverage `top_level_only(interrupted)` (rows it never wrote are missing), and the
-/// rollback state `eligibility` names (`None` keeps what it stored). Only while it's
-/// still `queued` or `running`, so a finalize that landed first wins.
+/// rollback state `eligibility` names (`None` keeps what it stored). A tag or attributes edit
+/// also gets its `items_done` from its rows, one per item it surely changed; an undo's count is
+/// left alone (`store/brought_back.rs` reads it). Only while it's still `queued` or `running`, so
+/// a finalize that landed first wins.
 pub(super) fn apply_end_interrupted(
     conn: &Connection,
     op_id: &str,
@@ -141,7 +143,12 @@ pub(super) fn apply_end_interrupted(
             rollback_state = COALESCE(?3, rollback_state),
             not_rollbackable_reason = CASE WHEN ?3 IS NULL THEN not_rollbackable_reason ELSE ?4 END,
             search_coverage = ?7,
-            search_coverage_reason = ?8
+            search_coverage_reason = ?8,
+            items_done = CASE
+                WHEN kind IN (?9, ?10) AND rolls_back_op_id IS NULL THEN
+                    (SELECT COUNT(*) FROM operation_items
+                     WHERE op_id = ?1 AND row_role = ?11 AND outcome = ?12)
+                ELSE items_done END
          WHERE op_id = ?1 AND execution_status IN (?5, ?6)",
         rusqlite::params![
             op_id,
@@ -152,6 +159,10 @@ pub(super) fn apply_end_interrupted(
             ExecutionStatus::Running.as_token(),
             SearchCoverage::TopLevelOnly.as_token(),
             SearchCoverageReason::Interrupted.as_token(),
+            OpKind::Tag.as_token(),
+            OpKind::Attributes.as_token(),
+            RowRole::RollbackUnit.as_token(),
+            ItemOutcome::Done.as_token(),
         ],
     )?;
     Ok(())

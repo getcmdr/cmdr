@@ -141,6 +141,33 @@ fn every_kind_ends_failed_at_its_start_with_only_the_rollback_its_rows_allow() {
     assert_eq!(queued.rollback_state, RollbackState::Rollbackable);
 }
 
+/// A tag or attributes row is one item, so the history can say how many surely changed, where it
+/// said "0 items" about an edit that had changed thousands. One in doubt isn't counted, and an
+/// undo's own count stays with the reconcile.
+#[test]
+fn a_metadata_edit_a_crash_cut_off_counts_the_items_it_surely_changed() {
+    let crashed = Crashed::new();
+    for (op_id, kind, undo_of) in [
+        ("tag", OpKind::Tag, None),
+        ("attributes", OpKind::Attributes, None),
+        ("undo", OpKind::Tag, Some("tag")),
+    ] {
+        crashed.left(op_id, kind, ExecutionStatus::Running, undo_of, false);
+        let mut in_doubt = row(false);
+        in_doubt.outcome = ItemOutcome::Pending;
+        crashed
+            .writer
+            .record_items(&OperationId::from_wire(op_id), vec![row(false), in_doubt])
+            .expect("record");
+    }
+
+    let (_log, path, _dir) = crashed.relaunch();
+
+    assert_eq!(read(&path, "tag").items_done, 2);
+    assert_eq!(read(&path, "attributes").items_done, 2);
+    assert_eq!(read(&path, "undo").items_done, 0);
+}
+
 /// The history words an archive edit by its subkind, so a compress the crash cut off
 /// must still read as one (#2263).
 #[test]

@@ -1735,6 +1735,9 @@ op ended):
   note finalize never got, and guessing could carry untouched files away; every other kind (a copy without overwrites,
   trash, rename, create, tag) ⇒ `rollbackable`, since every inverse rechecks before it acts and the rows the crash lost
   simply aren't reversed.
+- A tag or attributes edit gets its `items_done` from its rows, since one row is one item there: the history said
+  "Changed the tags on 0 items" about an edit that had changed thousands. An item in doubt isn't counted. Any other kind
+  keeps 0, and so does an undo: `store/brought_back.rs` reads an interrupted one's as "never written".
 - An interrupted INVERSE ends the same way but keeps its stored state: it's never rolled back, and its original's state
   is the reconcile's call.
 - Search coverage becomes `top_level_only(interrupted)`: rows the op never got to write are missing, and a coverage note
