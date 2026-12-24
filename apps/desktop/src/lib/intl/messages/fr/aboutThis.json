@@ -1382,13 +1382,9 @@
   "@aboutThis.action.continueInAskCmdr": {
     "sourceHash": "e9f482a"
   },
-  "aboutThis.action.continueInAskCmdrTooltip": "Ouvre une nouvelle conversation Ask Cmdr sur cet élément. Rien n’est envoyé tant que vous ne l’envoyez pas.",
+  "aboutThis.action.continueInAskCmdrTooltip": "Ouvre une nouvelle conversation Ask Cmdr qui part de cette fiche. Rien n’est envoyé tant que vous ne posez pas de question.",
   "@aboutThis.action.continueInAskCmdrTooltip": {
-    "sourceHash": "223ad10"
-  },
-  "aboutThis.continueInAskCmdr.draft": "Dites-m’en plus à ce sujet.",
-  "@aboutThis.continueInAskCmdr.draft": {
-    "sourceHash": "93b9cd7"
+    "sourceHash": "6acd468"
   },
   "aboutThis.label.name": "Nom",
   "@aboutThis.label.name": {

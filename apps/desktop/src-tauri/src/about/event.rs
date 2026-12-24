@@ -6,6 +6,8 @@ use cmdr_about::headline::Headline;
 use cmdr_about::removal::Removal;
 use serde::{Deserialize, Serialize};
 
+pub use crate::agent::llm::types::about_card::{ModelTrust, VerdictContents};
+
 /// What the card asks about.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -139,44 +141,6 @@ pub enum VerdictUnavailable {
     },
     /// Too many verdicts started in the last minute: try again in a moment.
     TooManyRequests,
-}
-
-/// How far the card can trust the model that writes its AI take, decided once from the
-/// provider and model id (`verdict::gate::model_trust`). Every model writes; the card
-/// warns on the two tiers below `Trusted`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub enum ModelTrust {
-    /// A model David picked as trusted for this (the eval measured Sonnet 5.5 and Opus
-    /// 5.5; the rest of the list is his call). No warning.
-    Trusted,
-    /// This model, or one like it, was tested for this and its takes were often wrong
-    /// (the Haiku family, the bundled local model). A red warning.
-    OftenWrong,
-    /// Nobody tested this model for this. A yellow warning.
-    Untested,
-}
-
-/// What of the item's contents rides with the facts to the model.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub enum VerdictContents {
-    /// The facts only: a folder (its digest is the look inside), an item on a
-    /// volume Cmdr doesn't read bytes from, or a file whose contents gave nothing.
-    None,
-    /// The first lines of a text file.
-    FirstLines,
-    /// A PDF's title and first page.
-    FirstPage,
-    /// The names of an archive's first entries.
-    EntryNames,
-    /// A spreadsheet's sheet names and the first rows of one sheet.
-    SheetRows,
-    /// A photo's camera details, ❌ never its location.
-    CameraDetails,
-    /// The item is somewhere Cmdr keeps contents home (credentials, a browser
-    /// profile, mail): name-level facts only, and nothing from inside.
-    Protected,
 }
 
 /// How a verdict ended.

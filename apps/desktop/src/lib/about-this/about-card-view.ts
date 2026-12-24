@@ -48,8 +48,13 @@ function isQuietAbsence(fact: AboutFact | null): boolean {
   return state.state === 'unknown' && state.value.prominence === 'routine'
 }
 
+/** Facts as the wire lists them, by their row. */
+export function factsByKind(facts: AboutFact[]): AboutCardData['facts'] {
+  return Object.fromEntries(facts.map((fact) => [fact.kind, fact]))
+}
+
 /** The evidence sections in display order. The removal section is drawn on its own, from `derived`. */
-export function sectionsOf(card: AboutCardData): SectionView[] {
+export function sectionsOf(card: Pick<AboutCardData, 'plan' | 'facts' | 'settled'>): SectionView[] {
   if (!card.plan) return []
   const views: SectionView[] = []
   for (const planned of card.plan.sections) {

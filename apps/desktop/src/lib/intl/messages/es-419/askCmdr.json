@@ -307,6 +307,10 @@
   "@askCmdr.error.repeatedToolCall": {
     "sourceHash": "a781749"
   },
+  "askCmdr.error.aboutCardGone": "Cmdr ya no tiene esta tarjeta, así que tu mensaje no se envió. Está de nuevo en el cuadro de mensaje. Para preguntar con la tarjeta, abre otra vez “Háblame de esto” en el elemento y sigue desde ahí.",
+  "@askCmdr.error.aboutCardGone": {
+    "sourceHash": "4f259ee"
+  },
   "askCmdr.error.unfinishedReply": "La respuesta no terminó. ¿Lo intentas de nuevo?",
   "@askCmdr.error.unfinishedReply": {
     "sourceHash": "fe6b11a"
@@ -470,6 +474,10 @@
   "askCmdr.wake.providerRefusing": "{platform, select, windows {Ask Cmdr no pudo conectar con el proveedor {provider} en segundo plano, así que ahora busca cambios con menos frecuencia. Revisa la clave de API o el modelo en Configuración.} linuxGnome {Ask Cmdr no pudo conectar con el proveedor {provider} en segundo plano, así que ahora busca cambios con menos frecuencia. Revisa la clave de API o el modelo en Preferencias.} linuxKde {Ask Cmdr no pudo conectar con el proveedor {provider} en segundo plano, así que ahora busca cambios con menos frecuencia. Revisa la clave de API o el modelo en Configurar Cmdr.} other {Ask Cmdr no pudo conectar con el proveedor {provider} en segundo plano, así que ahora busca cambios con menos frecuencia. Revisa la clave de API o el modelo en Configuración.}}",
   "@askCmdr.wake.providerRefusing": {
     "sourceHash": "41c5476"
+  },
+  "askCmdr.aboutCard.facts": "Lo que encontró Cmdr",
+  "@askCmdr.aboutCard.facts": {
+    "sourceHash": "c7939df"
   },
   "askCmdr.wakeDigest.summary": "Qué cambió en {foldersText} {folders, plural, one {carpeta} many {carpetas} other {carpetas}}",
   "@askCmdr.wakeDigest.summary": {

@@ -9,9 +9,12 @@
 //! `UserPersisted` as a [`MessageView`], so a rail that reloaded before the row landed can show
 //! it, and a wake (which may not import upward) streams through the same transport.
 
+pub mod about_card;
 pub mod thread;
 
 use serde::Serialize;
+
+use about_card::AboutCardView;
 
 use crate::agent::line::{LineRef, ToolOutcome, ToolSubject, subject_of};
 use crate::agent::llm::types::{AgentPart, AgentRole};
@@ -94,6 +97,10 @@ pub enum MessageBlock {
     /// ⚠️ **Verbs, counts, and the group's own display text, never a sentence.** The English
     /// the model reads (`ProposalDecision::render`) is a prompt and stays one.
     ProposalDecisions { decisions: Vec<ProposalDecision> },
+    /// The "Tell me about this" card the person continued from, before the text of a thread's
+    /// first message. The same view `about_hand_off` answered. The facts as the model read them
+    /// stay backend-only.
+    AboutCard { card: Box<AboutCardView> },
 }
 
 /// One folder a wake's digest named outright, and what happened in it. Every count is a
@@ -238,6 +245,9 @@ fn project_row(message: StoredMessage, facts: RowFacts) -> MessageView {
                                 changes: rollup.changes,
                             })
                             .collect(),
+                    }),
+                    AgentPart::AboutCard(part) => Some(MessageBlock::AboutCard {
+                        card: Box::new(part.card.into()),
                     }),
                     AgentPart::ProposalOutcomes(outcomes) => Some(MessageBlock::ProposalDecisions {
                         decisions: outcomes.decisions,

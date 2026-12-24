@@ -4,7 +4,7 @@
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { AboutAction } from '#lib/ipc/bindings.js'
+import type { AboutAction, AboutHandOff } from '#lib/ipc/bindings.js'
 import type { AboutHooks } from '#lib/about-this/about-this-state.svelte.js'
 import type { AboutSubject } from '#lib/about-this/about-card.js'
 import type { ExplorerAPI } from '../explorer-api'
@@ -24,8 +24,11 @@ vi.mock('#lib/about-this/about-this-state.svelte.js', () => ({
   },
 }))
 vi.mock('#lib/tauri-commands/index.js', () => tauri)
-const { openNewChatWith } = vi.hoisted(() => ({ openNewChatWith: vi.fn() }))
-vi.mock('#lib/ask-cmdr/ask-cmdr-trigger.svelte.js', () => ({ openNewChatWith }))
+const { openNewChatWith, openNewChatFromCard } = vi.hoisted(() => ({
+  openNewChatWith: vi.fn(),
+  openNewChatFromCard: vi.fn(),
+}))
+vi.mock('#lib/ask-cmdr/ask-cmdr-trigger.svelte.js', () => ({ openNewChatWith, openNewChatFromCard }))
 vi.mock('#lib/file-explorer/pane/focused-pane-reads.js', () => ({ getFocusedPaneVolumeId: () => 'root' }))
 vi.mock('#lib/file-explorer/navigation/navigate-and-select.js', () => ({
   resolveLocationOrToast: (path: string) => Promise.resolve({ volumeId: 'root', path }),
@@ -46,20 +49,23 @@ function explorer(cursorPath: string = PATH) {
   }
 }
 
-async function press(action: AboutAction, pane: ReturnType<typeof explorer>): Promise<void> {
+type DoneByAct = Exclude<AboutAction, { type: 'continueInAskCmdr' }>
+
+/** Opens the card on the item and answers what the opener gave it. */
+function openCard(pane: ReturnType<typeof explorer>): { subject: AboutSubject; hooks: AboutHooks } {
   openAboutThisFor(
     pane as unknown as ExplorerAPI,
-    {
-      path: PATH,
-      filename: 'Tool.dmg',
-      iconId: 'ext:dmg',
-      isDirectory: false,
-    },
+    { path: PATH, filename: 'Tool.dmg', iconId: 'ext:dmg', isDirectory: false },
     'palette',
   )
   const last = opened.at(-1)
   if (!last?.hooks) throw new Error('no card opened')
-  last.hooks.act(action, last.subject)
+  return { subject: last.subject, hooks: last.hooks }
+}
+
+async function press(action: DoneByAct, pane: ReturnType<typeof explorer>): Promise<void> {
+  const { subject, hooks } = openCard(pane)
+  hooks.act(action, subject)
   await new Promise((resolve) => setTimeout(resolve, 0))
 }
 
@@ -75,13 +81,26 @@ describe('the card’s actions', () => {
     expect(pane.openDeleteDialog).toHaveBeenCalledWith({ permanent: false, initiator: 'user', cursorPath: PATH })
   })
 
-  it('Continue in Ask Cmdr opens a new chat with the item attached and the fixed draft, quoting nothing', async () => {
+  it('Continue in Ask Cmdr opens a new chat on the card the backend kept, touching nothing of the pane', async () => {
     const pane = explorer()
-    await press({ type: 'continueInAskCmdr' }, pane)
-    expect(openNewChatWith).toHaveBeenCalledWith([{ path: PATH, kind: 'file' }], 'Tell me more about this.')
-    // Nothing of the pane is touched: the rail takes focus.
+    const { subject, hooks } = openCard(pane)
+    const handOff = { handoffId: 'handoff-1', card: {} } as AboutHandOff
+    hooks.continueInAskCmdr({ subject, handOff })
+    await vi.waitFor(() => {
+      expect(openNewChatFromCard).toHaveBeenCalledExactlyOnceWith(handOff)
+    })
+    expect(openNewChatWith).not.toHaveBeenCalled()
     expect(pane.navigate).not.toHaveBeenCalled()
     expect(pane.openDeleteDialog).not.toHaveBeenCalled()
+  })
+
+  it('Continue in Ask Cmdr on a card with nothing to keep attaches the item', async () => {
+    const { subject, hooks } = openCard(explorer())
+    hooks.continueInAskCmdr({ subject, handOff: null })
+    await vi.waitFor(() => {
+      expect(openNewChatWith).toHaveBeenCalledExactlyOnceWith([{ path: PATH, kind: 'file' }])
+    })
+    expect(openNewChatFromCard).not.toHaveBeenCalled()
   })
 
   it('Delete on a volume with no trash goes through the same dialog, permanent', async () => {

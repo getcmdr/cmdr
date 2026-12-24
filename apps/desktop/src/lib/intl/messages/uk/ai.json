@@ -183,9 +183,9 @@
   "@ai.cloudConsent.askCmdr.item.attachments": {
     "sourceHash": "b9ad2af"
   },
-  "ai.cloudConsent.askCmdr.item.aboutThis": "Коли Cmdr зʼясовує, що таке файл чи папка: ті самі факти, що надсилає «Розкажіть про це», але без погляду всередину й без того, як часто ви відкриваєте папку в Cmdr",
+  "ai.cloudConsent.askCmdr.item.aboutThis": "Коли Cmdr зʼясовує, що таке файл чи папка: ті самі факти, що надсилає «Розкажіть про це», але без погляду всередину й без того, як часто ви відкриваєте папку в Cmdr. Якщо продовжити з картки в Ask Cmdr, надсилається й те, що ШІ написав на картці, а там може згадуватися і вміст файлу, і те, як часто ви відкриваєте папку",
   "@ai.cloudConsent.askCmdr.item.aboutThis": {
-    "sourceHash": "d49e844"
+    "sourceHash": "340dcaf"
   },
   "ai.cloudConsent.askCmdr.item.mediaFields": "Деталі фото й пісень, коли їх використовує перейменування: дата зйомки, камера, назва, виконавець, альбом тощо",
   "@ai.cloudConsent.askCmdr.item.mediaFields": {

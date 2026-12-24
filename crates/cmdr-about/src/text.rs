@@ -5,7 +5,7 @@
 //! way such a string gets into a fact, so a card row and the model's projection can't
 //! receive one that skipped [`model_text`].
 
-use serde::Serialize;
+use serde::{Deserialize, Deserializer, Serialize};
 
 /// The longest an item's own string gets on a card row or in the projection.
 /// Longer text keeps its start and its end (where an extension lives).
@@ -119,7 +119,7 @@ fn flag_tag_run(after: &[char]) -> Option<usize> {
 }
 
 /// What an item's name hid that Cmdr doesn't show, so the card says so once.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, specta::Type)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub enum HiddenInName {
     /// A character that changes the order text shows in. Elsewhere (Finder, a
@@ -193,6 +193,14 @@ impl ItemText {
     /// The sanitized text.
     pub fn as_str(&self) -> &str {
         &self.0
+    }
+}
+
+/// Sanitizes on the way in, so a stored card can't hand a row or a model text that
+/// skipped [`model_text`].
+impl<'de> Deserialize<'de> for ItemText {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        String::deserialize(deserializer).map(|raw| ItemText::new(&raw))
     }
 }
 
@@ -282,6 +290,16 @@ mod tests {
         assert_eq!(shown.chars().count(), MAX_ITEM_TEXT_CHARS + 1);
         assert!(shown.ends_with(".command"));
         assert!(shown.contains('…'));
+    }
+
+    #[test]
+    fn stored_item_text_is_sanitized_again_and_a_clean_one_reads_back_unchanged() {
+        let tampered: ItemText = serde_json::from_str("\"cod\\u202Efdp.command\"").expect("a string reads");
+        assert_eq!(tampered.as_str(), "codfdp.command");
+        let long = ItemText::new(&format!("{}.command", "a".repeat(10_000)));
+        let read: ItemText =
+            serde_json::from_str(&serde_json::to_string(&long).expect("it serializes")).expect("a string reads");
+        assert_eq!(read, long, "a text already cut isn't cut again");
     }
 
     #[test]

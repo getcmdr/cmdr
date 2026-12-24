@@ -214,6 +214,10 @@ pub enum AgentErrorKindView {
     /// (`budget::BudgetRefusal::LocalWindowBelowFloor`). View-only: the runtime never produces
     /// it, the command layer refuses ahead of the turn. The copy names the setting to change.
     LocalWindowTooSmall,
+    /// The "Tell me about this" card this message was to open with isn't held any more, so the
+    /// send was refused rather than sent without it. View-only: the command layer refuses ahead
+    /// of the turn.
+    AboutCardGone,
     Unavailable,
     Timeout,
     AuthFailed,
@@ -246,8 +250,8 @@ impl AgentErrorKindView {
     /// [`AgentErrorKind::as_token`] for every variant the two enums have in common (a test
     /// pins that). Both feed the SAME `failure` prop on `ask_cmdr_turn`, so a gate that
     /// tokenized differently either side of the turn boundary would be two numbers for one
-    /// thing. `AskCmdrOff`, `NoCloudConsent`, and `LocalWindowTooSmall` are view-only: the
-    /// runtime has no variant for them, because the send refuses ahead of the turn.
+    /// thing. `AskCmdrOff`, `NoCloudConsent`, `LocalWindowTooSmall`, and `AboutCardGone` are
+    /// view-only: the runtime has no variant for them, because the send refuses ahead of the turn.
     pub fn as_token(self) -> &'static str {
         match self {
             AgentErrorKindView::NoKey => "no_key",
@@ -256,6 +260,7 @@ impl AgentErrorKindView {
             AgentErrorKindView::NoCloudConsent => "no_cloud_consent",
             AgentErrorKindView::ManagedByOrganization => "managed_by_organization",
             AgentErrorKindView::LocalWindowTooSmall => "local_window_too_small",
+            AgentErrorKindView::AboutCardGone => "about_card_gone",
             AgentErrorKindView::Unavailable => "unavailable",
             AgentErrorKindView::Timeout => "timeout",
             AgentErrorKindView::AuthFailed => "auth_failed",

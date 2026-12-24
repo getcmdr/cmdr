@@ -183,9 +183,9 @@
   "@ai.cloudConsent.askCmdr.item.attachments": {
     "sourceHash": "b9ad2af"
   },
-  "ai.cloudConsent.askCmdr.item.aboutThis": "Когда Cmdr выясняет, что такое файл или папка: те же факты, что отправляет «Расскажите об этом», но Cmdr не заглядывает внутрь файла и не сообщает, как часто вы открываете папку в Cmdr",
+  "ai.cloudConsent.askCmdr.item.aboutThis": "Когда Cmdr выясняет, что такое файл или папка: те же факты, что отправляет «Расскажите об этом», но Cmdr не заглядывает внутрь файла и не сообщает, как часто вы открываете папку в Cmdr. Если продолжить с карточки в панели Ask Cmdr, отправится и то, что ИИ написал на карточке, а там может упоминаться и содержимое файла, и то, как часто вы открываете папку",
   "@ai.cloudConsent.askCmdr.item.aboutThis": {
-    "sourceHash": "d49e844"
+    "sourceHash": "340dcaf"
   },
   "ai.cloudConsent.askCmdr.item.mediaFields": "Сведения о фотографиях и песнях, если они нужны для переименования: дата съемки, камера, название, исполнитель, альбом и тому подобное",
   "@ai.cloudConsent.askCmdr.item.mediaFields": {

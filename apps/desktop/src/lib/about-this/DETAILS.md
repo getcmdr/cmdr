@@ -190,9 +190,11 @@ buttons, the rest in a house `Menu` under "More". Which actions, their order, an
   download page is `openExternalUrl` with the address Rust re-parsed; the owning app and the app's data folder are a
   `navigate()` (resolved to their volume first: an app is on the boot disk); Move to trash and Delete are
   `openDeleteDialog({ cursorPath })`, which reads the cursor row alone (❌ never the selection) and opens nothing when
-  that row isn't the item any more. Continue in Ask Cmdr is `openNewChatWith([{ path, kind }], draft)`: a new chat with
-  the item attached and the FIXED draft "Tell me more about this.", unsent (`../ask-cmdr/DETAILS.md` § Attachments by
-  reference). ❌ The draft never quotes a fact or the AI take; the agent reads the facts through `about_item`.
+  that row isn't the item any more.
+- **Continue in Ask Cmdr takes the card along** (`continueFromCard`, the opener's `continueInAskCmdr` hook): the card
+  leaves the screen at once, `about_hand_off` snapshots it, and only then does its `about_cancel` go out, ❗ since a
+  cancelled card can't be kept. The rail opens on the answer (`../ask-cmdr/DETAILS.md` § A chat continued from a card).
+  `null` (the card was still waiting for its plan) opens a new chat with the item attached. Nothing is sent either way.
 - **The Permissions line opens Change attributes** on the item (#2061): `rw-r--r-- 644` (`symbolicOfMode` /
   `octalOfMode` from `#lib/file-operations/attributes/attributes-form.ts`), a button only when the opener passed the
   `changeAttributes` hook, which it does where `rowCanChangeAttributes` says a change reaches the item. The press closes
@@ -262,5 +264,6 @@ is `ImageContents::of`'s rule in `cmdr-about`.
   `CMDR_E2E_ABOUT_VERDICT_PACE`, `docs/testing.md`): a streamed take in its own column with its given-line, the removal
   row measured in view inside the panel (also with the panel squeezed to 320 px, where the facts scroll), Stop keeping
   the partial text and the card, a reopen reusing a finished take, Escape closing mid-stream, AI off drawing one column
-  and the hint line whose × keeps it gone on the next card, and "Continue in Ask Cmdr" opening a new chat with the item
-  and the fixed draft, unsent.
+  and the hint line whose × keeps it gone on the next card, and "Continue in Ask Cmdr": the card in the rail with a take
+  cut mid-stream, an empty focused composer, the send, and the same card after a reload; no take, and New chat dropping
+  it.

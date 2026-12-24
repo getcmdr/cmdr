@@ -850,7 +850,7 @@
   },
   "continue": {
     "chosen": "continuar",
-    "accept": ["continu", "segu", "sigu"],
+    "accept": ["continu", "segu", "sigu", "continú"],
     "forms": "picks up where it left off → continuará donde lo dejó (❌ seguirá donde); Keep working → Seguir trabajando; this operation carries on → esta operación continuará",
     "confidence": "high",
     "sources": "catalog; macOS Continuar",

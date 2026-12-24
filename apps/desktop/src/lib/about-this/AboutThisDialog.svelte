@@ -23,7 +23,7 @@
     import AboutActions from './AboutActions.svelte'
     import AboutHeadline from './AboutHeadline.svelte'
     import AboutRemoval from './AboutRemoval.svelte'
-    import AboutRow from './AboutRow.svelte'
+    import AboutSections from './AboutSections.svelte'
     import AboutVerdict from './AboutVerdict.svelte'
     import AboutAiHint from './AboutAiHint.svelte'
     import { drawnVerdictPlace, hintWhy, verdictPlace, type VerdictPlace } from './about-verdict'
@@ -31,7 +31,7 @@
     import { eventMatchesCommand } from '#lib/shortcuts/index.js'
     import { claimKey } from '#lib/shortcuts/claim-key.js'
     import type { AboutCardData, AboutGoTarget } from './about-card'
-    import { collapsedLine, sectionsOf } from './about-card-view'
+    import { sectionsOf } from './about-card-view'
     import { SECTION_TITLE, UNAVAILABLE, VOLUME_NOTE } from './about-words'
 
     interface Props {
@@ -243,28 +243,15 @@
                         </p>
                     {/if}
 
-                    {#each sections as view (view.section)}
-                        <section class="section" aria-labelledby="about-section-{view.section}" data-section={view.section}>
-                            <h3 id="about-section-{view.section}" class="type-small-heading">{t(SECTION_TITLE[view.section])}</h3>
-                            {#if view.collapsed}
-                                <p class="quiet">{t(collapsedLine(view))}</p>
-                            {:else}
-                                {@const held = view.section === 'contents' && !card.settled ? contentsHeight : null}
-                                <dl class:held={held !== null} style:min-height={held} style:max-height={held}>
-                                    {#each view.rows as row (row.kind)}
-                                        <AboutRow
-                                            {row}
-                                            {target}
-                                            settled={card.settled}
-                                            subjectPath={card.subject.path}
-                                            {onGoTo}
-                                            {onChangeAttributes}
-                                        />
-                                    {/each}
-                                </dl>
-                            {/if}
-                        </section>
-                    {/each}
+                    <AboutSections
+                        {sections}
+                        {target}
+                        settled={card.settled}
+                        subjectPath={card.subject.path}
+                        {contentsHeight}
+                        {onGoTo}
+                        {onChangeAttributes}
+                    />
                 {/if}
             </div>
 
@@ -414,22 +401,5 @@
 
     h3 {
         margin: 0;
-    }
-
-    dl {
-        margin: 0;
-        display: flex;
-        flex-direction: column;
-        gap: var(--spacing-xxs);
-    }
-
-    /* Cut at the reservation until the settle; `hidden` so focus still scrolls a place row past the cut into view. */
-    dl.held {
-        overflow: hidden;
-    }
-
-    .quiet {
-        margin: 0;
-        color: var(--color-text-tertiary);
     }
 </style>

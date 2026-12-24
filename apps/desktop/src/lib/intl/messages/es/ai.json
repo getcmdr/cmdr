@@ -183,9 +183,9 @@
   "@ai.cloudConsent.askCmdr.item.attachments": {
     "sourceHash": "b9ad2af"
   },
-  "ai.cloudConsent.askCmdr.item.aboutThis": "Cuando Cmdr consulta qué es un archivo o una carpeta, los mismos datos que envía Háblame de esto, salvo el vistazo dentro del archivo y la frecuencia con la que abres una carpeta en Cmdr",
+  "ai.cloudConsent.askCmdr.item.aboutThis": "Cuando Cmdr consulta qué es un archivo o una carpeta, los mismos datos que envía Háblame de esto, salvo el vistazo dentro del archivo y la frecuencia con la que abres una carpeta en Cmdr. Si continúas en Ask Cmdr desde su tarjeta, también se envía el texto de la tarjeta escrito por la IA, que puede mencionar ambas cosas: lo que hay dentro del archivo y la frecuencia con la que abres la carpeta",
   "@ai.cloudConsent.askCmdr.item.aboutThis": {
-    "sourceHash": "d49e844"
+    "sourceHash": "340dcaf"
   },
   "ai.cloudConsent.askCmdr.item.mediaFields": "Datos de fotos y canciones cuando un cambio de nombre los usa: fecha de captura, cámara, título, artista, álbum y similares",
   "@ai.cloudConsent.askCmdr.item.mediaFields": {

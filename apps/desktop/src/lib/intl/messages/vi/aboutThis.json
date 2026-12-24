@@ -1373,13 +1373,9 @@
   "@aboutThis.action.continueInAskCmdr": {
     "sourceHash": "e9f482a"
   },
-  "aboutThis.action.continueInAskCmdrTooltip": "Mở một cuộc trò chuyện Ask Cmdr mới về mục này. Không có gì được gửi đi cho đến khi bạn gửi.",
+  "aboutThis.action.continueInAskCmdrTooltip": "Mở cuộc trò chuyện Ask Cmdr mới, bắt đầu từ bảng thông tin này. Không có gì được gửi đi cho đến khi bạn hỏi điều gì đó.",
   "@aboutThis.action.continueInAskCmdrTooltip": {
-    "sourceHash": "223ad10"
-  },
-  "aboutThis.continueInAskCmdr.draft": "Cho tôi biết thêm về mục này.",
-  "@aboutThis.continueInAskCmdr.draft": {
-    "sourceHash": "93b9cd7"
+    "sourceHash": "6acd468"
   },
   "aboutThis.label.name": "Tên",
   "@aboutThis.label.name": {

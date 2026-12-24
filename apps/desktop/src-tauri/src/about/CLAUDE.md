@@ -1,11 +1,11 @@
 # About this (host)
 
-Gathers the "Tell me about this" card (#1104) and streams it over a `Channel<AboutEvent>`. `crates/cmdr-about` owns
-every rule; this module reads raw inputs.
+Gathers the "Tell me about this" card (#1104) and streams it. `crates/cmdr-about` owns every rule; this module reads
+raw inputs.
 
 ## Module map
 
-- `commands.rs` (`about_start`, `about_cancel`, `about_stop_verdict`), `event.rs` (the wire), `registry.rs` (cancel,
+- `commands.rs` (`about_start`, `about_cancel`, `about_stop_verdict`, `about_hand_off`), `event.rs` (the wire), `registry.rs` (cancel,
   tombstones, quit).
 - `route.rs` (resolve, then the `Way` table by volume), `place.rs` (where a local path lives), `probe.rs` (the
   `lstat` before a local plan), `jobs.rs` (a local job per row), `through.rs` (rows asked of a volume, `Stuck`), `session.rs` (plan, grace, budgets, the volume's
@@ -13,6 +13,7 @@ every rule; this module reads raw inputs.
 - `platform/`: per-OS seam for xattrs, Spotlight, default app, code signature, `stat` extras.
 - `history.rs` (the operation log), `git.rs`, `index.rs` (size, importance), `digest.rs` (What's inside, an app's
   Library data), `image.rs` (What it shows), `owner.rs`, `model.rs` (a model's view, gated), `lookup.rs`.
+- `handoff.rs`: "Continue in Ask Cmdr".
 - `verdict/`: the AI take: `gate.rs` (`model_trust`, the one tier table), `limits.rs`, `peek.rs`, `prompt.rs`, `watched.rs`.
 
 ## Must-knows
@@ -27,24 +28,24 @@ every rule; this module reads raw inputs.
   outside the plan never goes out. Verdict events follow `planned` and interleave.
 - ❗ **Every `fact` carries `derived` (headline, removal, actions)**, recomputed on landing.
 - ❗ **Cancel is `about_cancel`, ❌ never a dropped channel**. The frontend mints the id; a cancel before its start
-  leaves a tombstone. It stops the verdict too (a child token).
+  leaves a tombstone. It stops the verdict too.
 - ❌ **No framework call on rayon or the executor**: the `about_facts` pool, whose ceiling bounds lost threads.
 - ❌ **Cmdr's history credits only the node the log recorded landing** (`landed_at`): a file saved over since is
   `NodeChangedSince`, ❌ never the operation.
 - ❌ **Log a fact's kind and outcome, never its value**: logs ride error reports.
-- ❌ **A card reaches a model via `model::for_model` alone**, behind a `model::gate` answer.
+- ❌ **A card reaches a model via `model::for_model` alone**, behind a `model::gate` answer; for Ask Cmdr, via
+  `for_agent` (no visits). ❌ No IPC argument carries facts or a take toward a prompt.
 - ❌ **No call follows a link into a share** (no `statfs`, `canonicalize`): local-ness is `place`'s walk.
 - ❌ **`Started::ByCmdr` asks no volume but a local disk** (`RefusedInBackground`); a path linking into a share counts
   as the share (`place::reaches_a_share`).
-- ❌ **Only `cmdr_git::PathStatus::Clean` reads as clean** (git can restore it); git holding part is `NotInStatus`.
+- ❌ **Only `cmdr_git::PathStatus::Clean` reads as clean** (git can restore it); part of it is `NotInStatus`.
 - ❌ **What's inside, an app's data, and What it shows read databases only** (the index, an ALREADY loaded search
-  arena, `media.db`). Not there is `NotIndexed`.
-- ❌ **Nothing looks inside an app's container** (`probe::sealed`), and no other volume's app counts as installed.
-- ❗ **A signer is named from code requirements, never a certificate name**; a missed check is `NotChecked`.
+  arena, `media.db`). Absent is `NotIndexed`.
+- ❌ **Nothing looks inside an app's container** (`probe::sealed`); no other volume's app counts as installed.
+- ❗ **A signer comes from code requirements, never a certificate name**; a missed check is `NotChecked`.
 - ❗ **The verdict's order is the consent guarantee**: gate (provider, setting, slot) → reuse and ceiling → facts →
-  sensitive gate and peek → prompt → call. A refusal reads nothing for a model. ❌ Its text is never stored, logged, or
-  cached on disk; only its cost lands, on `main.db`'s `about_this` row.
-- ❗ **Rerun the whole real-model eval** after changing a verdict prompt, `for_model`, the fence, or a default model: it's
-  the only evidence behind the trust tiers (`docs/notes/about-verdict-eval.md`).
+  sensitive gate and peek → prompt → call. A refusal reads nothing for a model. ❌ Its text is never logged or
+  stored, but by a handoff's send: `main.db`, and `llm-logs/` with `logLlmCalls` on.
+- ❗ **Rerun the eval** after changing a verdict prompt, `for_model`, the fence, or a default model (`docs/notes/about-verdict-eval.md`).
 
-Flows, the verdict, and the test map: `DETAILS.md`.
+Flows and tests: `DETAILS.md`.

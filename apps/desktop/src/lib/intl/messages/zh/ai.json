@@ -183,9 +183,9 @@
   "@ai.cloudConsent.askCmdr.item.attachments": {
     "sourceHash": "b9ad2af"
   },
-  "ai.cloudConsent.askCmdr.item.aboutThis": "Cmdr 查询某个文件或文件夹是什么时，会发送和“介绍一下这个”相同的信息，但不查看内部，也不包括你在 Cmdr 中打开文件夹的频率",
+  "ai.cloudConsent.askCmdr.item.aboutThis": "Cmdr 查询某个文件或文件夹是什么时，会发送和“介绍一下这个”相同的信息，但不查看内部，也不包括你在 Cmdr 中打开文件夹的频率。如果你从它的卡片在 Ask Cmdr 中继续，AI 在卡片上写的内容也会一并发送，其中可能同时提到文件里面的内容和你打开文件夹的频率",
   "@ai.cloudConsent.askCmdr.item.aboutThis": {
-    "sourceHash": "d49e844"
+    "sourceHash": "340dcaf"
   },
   "ai.cloudConsent.askCmdr.item.mediaFields": "重命名用到时，照片和歌曲的信息：拍摄日期、相机、标题、艺人、专辑等",
   "@ai.cloudConsent.askCmdr.item.mediaFields": {

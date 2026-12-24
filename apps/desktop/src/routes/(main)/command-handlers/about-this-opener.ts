@@ -7,7 +7,7 @@
  * would: Open is Enter's own activation chain, Move to trash is the delete dialog (with its confirmation, and the
  * operation log recording it), and a revealed place is a `navigate()`.
  */
-import type { AboutAction, Location } from '#lib/ipc/bindings.js'
+import type { AboutAction, AboutHandOff, Location } from '#lib/ipc/bindings.js'
 import { openAboutThis } from '#lib/about-this/about-this-state.svelte.js'
 import type { AboutGoTarget, AboutSubject } from '#lib/about-this/about-card.js'
 import type { AboutTrigger } from '#lib/about-this/about-analytics.js'
@@ -19,7 +19,6 @@ import { lastName, parentOrRoot } from '#lib/path/grammar.js'
 import { getAppLogger } from '#lib/logging/logger.js'
 import { openExternalUrl } from '#lib/tauri-commands/index.js'
 import { showInFileManagerOrExplain } from '#lib/file-explorer/file-manager-reveal.js'
-import { tString } from '#lib/intl/messages.svelte.js'
 import type { ExplorerAPI } from '../explorer-api'
 import { detached } from './detached'
 
@@ -51,6 +50,9 @@ export function openAboutThisFor(explorer: ExplorerAPI | undefined, entry: About
       },
       act: (action, about) => {
         detached(act(explorer, action, about))
+      },
+      continueInAskCmdr: ({ subject: about, handOff }) => {
+        detached(continueInAskCmdr(about, handOff))
       },
       // The Permissions line, where a change can reach the item: the pane's own dialog, for the cursor row alone and
       // only while it's this item, like Move to trash. ❌ The card never changes anything by itself.
@@ -106,7 +108,22 @@ async function cursorStillOn(explorer: ExplorerAPI, subject: AboutSubject): Prom
   return false
 }
 
-async function act(explorer: ExplorerAPI | undefined, action: AboutAction, subject: AboutSubject): Promise<void> {
+/**
+ * A new chat on the card the backend kept, or, when it had none to keep, with the item attached by path and kind. Either
+ * way the prompt box is empty and nothing is sent. Loaded on the press: the rail's trigger slice pulls in the whole
+ * explorer state, which the opener doesn't otherwise need.
+ */
+async function continueInAskCmdr(subject: AboutSubject, handOff: AboutHandOff | null): Promise<void> {
+  const { openNewChatFromCard, openNewChatWith } = await import('#lib/ask-cmdr/ask-cmdr-trigger.svelte.js')
+  if (handOff) openNewChatFromCard(handOff)
+  else openNewChatWith([{ path: subject.path, kind: subject.isDirectory ? 'folder' : 'file' }])
+}
+
+async function act(
+  explorer: ExplorerAPI | undefined,
+  action: Exclude<AboutAction, { type: 'continueInAskCmdr' }>,
+  subject: AboutSubject,
+): Promise<void> {
   switch (action.type) {
     case 'openWithDefaultApp':
       // Enter's own chain, so a just-downloaded app gets whatever the pane would ask or refuse.
@@ -125,17 +142,6 @@ async function act(explorer: ExplorerAPI | undefined, action: AboutAction, subje
     case 'goToAppFolder':
       goTo(explorer, subject.volumeId ?? '', { path: action.path, isFolder: true }, 'resolve')
       return
-    case 'continueInAskCmdr': {
-      // A new chat with the item attached by path and kind, and a FIXED draft, unsent. ❌ The draft never quotes the
-      // card's facts or its AI take: the agent reads the facts itself, as a tool result (`about_item`). Loaded on the
-      // press: the rail's trigger slice pulls in the whole explorer state, which the opener doesn't otherwise need.
-      const { openNewChatWith } = await import('#lib/ask-cmdr/ask-cmdr-trigger.svelte.js')
-      openNewChatWith(
-        [{ path: subject.path, kind: subject.isDirectory ? 'folder' : 'file' }],
-        tString('aboutThis.continueInAskCmdr.draft'),
-      )
-      return
-    }
     case 'moveToTrash':
     case 'delete':
       // The pane's own delete flow, for the cursor row alone and only while it's this item: it asks first, and the

@@ -8,11 +8,11 @@
 //! home folder only: a `.cargo` inside a project is that project's config, and
 //! what sits inside `~/.cargo` is a part of it the table doesn't describe.
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 /// A tool known by the folder it keeps directly in the home folder. A token: the
 /// card words its name and what it is.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, specta::Type)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub enum HomeTool {
     /// Cargo, Rust's package manager: `~/.cargo`.

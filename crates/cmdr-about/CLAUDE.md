@@ -39,13 +39,13 @@ inputs and hands them here. No fact depends on a model.
   `NotApplicable`. `AboutCard::apply` refuses a fact the plan has no row for.
 - ❗ **Prominence is decided here** and rides on the wire inside `Unknown`; ❌ the UI never decides what's worth a
   sentence.
-- ❗ **The wire is one-way**: types serialize (`camelCase`) through specta, pinned to the app's version; doc comments
-  land in `bindings.ts`.
+- ❗ **The wire is one-way**: doc comments land in `bindings.ts`. Facts deserialize only from `main.db` (a stored card),
+  ❌ never an IPC argument.
 - ❌ **No English.** The headline and the removal row are typed parts plus a template key; the frontend words them.
 - ❌ **No OS `cfg`, no filesystem call, no `tauri`**: every decoder takes bytes and runs the same everywhere. A deadline
   in `gather` bounds how long the collector waits, never how long a job works.
 - ❗ **Every fuzz assertion has a mutant on record** (`fuzz/fuzz_targets/about_provenance.mutants.json`); the seam's
   checks never call the predicate they guard.
-- The public surface is capped (`index-crate-isolation`).
+- The public surface is capped.
 
-Design, every rule, and evidence: `DETAILS.md`. Read it before any non-trivial work here.
+Design, rules, and evidence: `DETAILS.md`. Read it before non-trivial work here.

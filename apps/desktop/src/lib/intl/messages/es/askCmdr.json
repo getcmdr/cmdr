@@ -24,6 +24,10 @@
   "@askCmdr.composer.placeholder": {
     "sourceHash": "77e2636"
   },
+  "askCmdr.composer.placeholderAboutCard": "Pregunta algo más…",
+  "@askCmdr.composer.placeholderAboutCard": {
+    "sourceHash": "bb75bf1"
+  },
   "askCmdr.composer.send": "Enviar mensaje",
   "@askCmdr.composer.send": {
     "sourceHash": "93a26b1"
@@ -901,6 +905,10 @@
   "@askCmdr.error.repeatedToolCall": {
     "sourceHash": "ea46ed7"
   },
+  "askCmdr.error.aboutCardGone": "Cmdr ya no tiene esta tarjeta, así que tu mensaje no se ha enviado. Está de nuevo en el cuadro de mensaje. Para preguntar con la tarjeta, abre otra vez “Háblame de esto” en el elemento y sigue desde ahí.",
+  "@askCmdr.error.aboutCardGone": {
+    "sourceHash": "1e59553"
+  },
   "askCmdr.error.unfinishedReply": "La respuesta no ha terminado. ¿Lo intentas de nuevo?",
   "@askCmdr.error.unfinishedReply": {
     "sourceHash": "7cc85f5"
@@ -1525,6 +1533,30 @@
   "askCmdr.wake.providerRefusing": "{platform, select, windows {Ask Cmdr no ha podido conectar con el proveedor {provider} en segundo plano, así que ahora busca cambios con menos frecuencia. Revisa la clave de API o el modelo en Configuración.} linuxGnome {Ask Cmdr no ha podido conectar con el proveedor {provider} en segundo plano, así que ahora busca cambios con menos frecuencia. Revisa la clave de API o el modelo en Preferencias.} linuxKde {Ask Cmdr no ha podido conectar con el proveedor {provider} en segundo plano, así que ahora busca cambios con menos frecuencia. Revisa la clave de API o el modelo en Configurar Cmdr.} other {Ask Cmdr no ha podido conectar con el proveedor {provider} en segundo plano, así que ahora busca cambios con menos frecuencia. Revisa la clave de API o el modelo en Ajustes.}}",
   "@askCmdr.wake.providerRefusing": {
     "sourceHash": "4fc4f8e"
+  },
+  "askCmdr.aboutCard.question": "¿Qué es {name}?",
+  "@askCmdr.aboutCard.question": {
+    "sourceHash": "aa22c25"
+  },
+  "askCmdr.aboutCard.facts": "Lo que ha encontrado Cmdr",
+  "@askCmdr.aboutCard.facts": {
+    "sourceHash": "71e6c68"
+  },
+  "askCmdr.aboutCard.gathered": "Datos del <date></date>",
+  "@askCmdr.aboutCard.gathered": {
+    "sourceHash": "c8baab0"
+  },
+  "askCmdr.aboutCard.unfinished": "Sin terminar",
+  "@askCmdr.aboutCard.unfinished": {
+    "sourceHash": "e1acaab"
+  },
+  "askCmdr.aboutCard.copyTake": "Copiar el texto de la IA",
+  "@askCmdr.aboutCard.copyTake": {
+    "sourceHash": "32a3a4b"
+  },
+  "askCmdr.aboutCard.continueWithout": "Continuar sin la tarjeta",
+  "@askCmdr.aboutCard.continueWithout": {
+    "sourceHash": "b1bac0b"
   },
   "askCmdr.wakeDigest.summary": "Qué ha cambiado en {foldersText} {folders, plural, one {carpeta} many {carpetas} other {carpetas}}",
   "@askCmdr.wakeDigest.summary": {

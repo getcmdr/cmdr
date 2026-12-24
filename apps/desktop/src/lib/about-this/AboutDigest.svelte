@@ -25,9 +25,11 @@
         /** The folder the card is about, so a deep file says where under it it sits. */
         folderPath: string
         onGoTo: (target: AboutGoTarget) => void
+        /** `AboutRow`'s: the label goes above the answer. */
+        stacked: boolean
     }
 
-    const { digest, folderPath, onGoTo }: Props = $props()
+    const { digest, folderPath, onGoTo, stacked }: Props = $props()
 
     /** What the index listed directly inside, or `null` when it hasn't listed the folder. */
     const children = $derived(digest.children.state === 'known' ? digest.children.value : null)
@@ -58,7 +60,7 @@
     const percent = getNumberFormatter({ style: 'percent', maximumFractionDigits: 0 })
 </script>
 
-<div class="row" data-row-kind="folderDigest">
+<div class="row" class:stacked data-row-kind="folderDigest">
     <dt>{t('aboutThis.label.contents')}</dt>
     <dd>
         {#if children}
@@ -80,12 +82,12 @@
 
 <!-- An empty folder says so in its one line; one the index hasn't listed has nothing more to show either. -->
 {#if children && children.count > 0}
-    <div class="row">
+    <div class="row" class:stacked>
         <dt>{t('aboutThis.label.biggest')}</dt>
         <dd><AboutPlaceList items={items(children.biggest, false)} {onGoTo} /></dd>
     </div>
 
-    <div class="row" data-row-kind="largestFiles">
+    <div class="row" class:stacked data-row-kind="largestFiles">
         <dt>{t('aboutThis.label.largestFiles')}</dt>
         <dd>
             {#if digest.largestFiles.state === 'known'}
@@ -106,7 +108,7 @@
     {#if digest.unchangedForAYear.state === 'known' && digest.unchangedForAYear.value.of > 0}
         {@const share = digest.unchangedForAYear.value}
         {#snippet untouchedBytes(_content: Snippet)}<Size bytes={share.bytes} />{/snippet}
-        <div class="row">
+        <div class="row" class:stacked>
             <dt>{t('aboutThis.label.unchanged')}</dt>
             <dd>
                 <Trans
@@ -118,7 +120,7 @@
         </div>
     {:else if digest.unchangedForAYear.state === 'unknown' && digest.largestFiles.state === 'known'}
         <!-- The search answered and the share still can't be told (the folder's total is a lower bound). -->
-        <div class="row">
+        <div class="row" class:stacked>
             <dt>{t('aboutThis.label.unchanged')}</dt>
             <dd><AboutAbsence kind="folderDigest" unknown={digest.unchangedForAYear.value} /></dd>
         </div>
@@ -130,6 +132,11 @@
         display: grid;
         grid-template-columns: 8.5rem minmax(0, 1fr);
         column-gap: var(--spacing-md);
+    }
+
+    .row.stacked {
+        grid-template-columns: minmax(0, 1fr);
+        margin-bottom: var(--spacing-xxs);
     }
 
     dt {

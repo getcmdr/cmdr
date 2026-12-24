@@ -1,8 +1,8 @@
 # Tell me about this (card)
 
-The "Tell me about this" fact card (#1104): a resizable dialog that streams what Cmdr knows about the item under the
-cursor. The backend (`apps/desktop/src-tauri/src/about/CLAUDE.md`) gathers; `crates/cmdr-about` owns every rule; this
-directory only renders.
+The "Tell me about this" card (#1104): a dialog that streams what Cmdr knows about the item under the cursor. The
+backend (`apps/desktop/src-tauri/src/about/CLAUDE.md`) gathers; `crates/cmdr-about` owns every rule; this directory only
+renders.
 
 ## Module map
 
@@ -11,10 +11,10 @@ directory only renders.
 - `about-this-state.svelte.ts`: the open card (`openAboutThis` / `closeAboutThis`) and its first-frame grace.
   `about-analytics.ts`: the `tell_me_about_used` event, fired once at each card's close, tokens only.
   `AboutAiHint.svelte`: the dismissable AI hint line under the footer.
-- `AboutThisDialog.svelte` (the frame), `AboutHeadline`, `AboutRow` (one planned row), `AboutAbsence` (an unknown's
-  line), `AboutPath`, `AboutRemoval`. `AboutDigest` (What's inside), `AboutAppData` (an app's Library data), and
-  `AboutPlaceList` (their rows, each taking the pane there). `AboutActions` + `about-actions.ts`: the footer's actions
-  and their words. `about-card-view.ts`: sections, the collapse. `about-words.ts`: enum → key.
+- `AboutThisDialog.svelte` (the frame), `AboutHeadline`, `AboutSections` (headings and rows), `AboutRow` (one row),
+  `AboutAbsence` (an unknown's line), `AboutPath`, `AboutRemoval`. `AboutDigest` (What's inside), `AboutAppData` (an
+  app's Library data), and `AboutPlaceList` (their rows). `AboutActions` + `about-actions.ts`: the footer's actions and
+  words. `about-card-view.ts`: sections, the collapse. `about-words.ts`: enum → key.
 
 ## Must-knows
 
@@ -38,13 +38,14 @@ directory only renders.
   it means is pinned under the facts' scroller, ❌ never inside it. Narrow, the columns stack with the take last.
 - ❌ **The card never grants cloud consent**: the `noCloudConsent` hint opens Settings at the disclosure.
 - ❗ **A row or footer action goes through the opener's hooks**
-  (`openAboutThis(subject, { goTo, act, changeAttributes })`, built in
+  (`openAboutThis(subject, { goTo, act, continueInAskCmdr, changeAttributes })`, built in
   `apps/desktop/src/routes/(main)/command-handlers/about-this-opener.ts`): the card closes FIRST, then the pane
-  navigates, the delete or Change attributes dialog opens, or Finder shows it. ❌ The card never navigates, opens, or
-  deletes by itself.
+  navigates, a dialog opens, or Finder shows it. ❌ The card never navigates, opens, or deletes by itself.
 - ❌ **The footer is Rust's** (`derived.actions`): which actions, their order, and what's behind "More". Nothing in it
   takes focus on open, and Move to trash goes through the pane's delete dialog for the cursor row alone (`cursorPath`).
+- ❗ **Ask Cmdr draws a kept card with `AboutSections`, `AboutRemoval`, and `AboutTakeTrust`** (`../ask-cmdr/`): keep
+  them working at 280 px (`stacked`).
 - The gallery renders the shipping dialog from recorded event streams (`lib/dialog-gallery/fixtures/about-this.ts`).
 
 The stream, layout and AI-take decisions, the footer, and the test map: `DETAILS.md`. Read it before any non-trivial
-work here: editing, planning, reorganizing, or advising.
+work here.

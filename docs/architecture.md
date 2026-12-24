@@ -233,9 +233,9 @@ All under `apps/desktop/src-tauri/src/`.
   `open-with-rules.json` store, where a rule's app is now, and the Enter path that follows them. Rationale:
   `apps/desktop/src-tauri/src/file_system/DETAILS.md` § "Open rules"
 - `about/`: the host behind "Tell me about this": routes a card by volume, runs one budgeted job per planned row on its
-  own pool, streams the plan, each fact, and the AI take over one channel, and serves the agent's `about_item` through
-  the one model projection. `verdict/` is the AI take (gate, peek, fence, limits). See
-  `apps/desktop/src-tauri/src/about/CLAUDE.md`
+  own pool, streams the plan, each fact, and the AI take over one channel, serves the agent's `about_item` through the
+  one model projection, and hands an open card to Ask Cmdr (`handoff.rs`). `verdict/` is the AI take (gate, peek, fence,
+  limits). See `apps/desktop/src-tauri/src/about/CLAUDE.md`
 - `file_viewer/`: the app's host for the file viewer (its seams, `cmdr-media://`, "Open with", the pull-to-temp); the
   core (three backends, search, Markdown, media tokens, the two-file compare) is `crates/cmdr-viewer`
 - `network/`: SMB's app-side half: the Servers list's rows (`servers_listing.rs`, live through `servers_relist.rs`; the

@@ -183,9 +183,9 @@
   "@ai.cloudConsent.askCmdr.item.attachments": {
     "sourceHash": "b9ad2af"
   },
-  "ai.cloudConsent.askCmdr.item.aboutThis": "Als Cmdr opzoekt wat een bestand of map is, dezelfde feiten die ‘Vertel me hierover’ verstuurt, behalve de blik erin en hoe vaak je een map in Cmdr opent",
+  "ai.cloudConsent.askCmdr.item.aboutThis": "Als Cmdr opzoekt wat een bestand of map is, dezelfde feiten die ‘Vertel me hierover’ verstuurt, behalve de blik erin en hoe vaak je een map in Cmdr opent. Ga je vanaf de kaart verder in Ask Cmdr, dan wordt ook verstuurd wat de AI op de kaart heeft geschreven, en daarin kan allebei staan: wat er in het bestand zit en hoe vaak je de map opent",
   "@ai.cloudConsent.askCmdr.item.aboutThis": {
-    "sourceHash": "d49e844"
+    "sourceHash": "340dcaf"
   },
   "ai.cloudConsent.askCmdr.item.mediaFields": "Gegevens van foto''s en nummers als een naamwijziging ze gebruikt: opnamedatum, camera, titel, artiest, album en dergelijke",
   "@ai.cloudConsent.askCmdr.item.mediaFields": {

@@ -1372,13 +1372,9 @@
   "@aboutThis.action.continueInAskCmdr": {
     "sourceHash": "e9f482a"
   },
-  "aboutThis.action.continueInAskCmdrTooltip": "Abre un chat nuevo de Ask Cmdr sobre este elemento. No se envía nada hasta que lo envíes tú.",
+  "aboutThis.action.continueInAskCmdrTooltip": "Abre un chat nuevo de Ask Cmdr que parte de esta tarjeta. No se envía nada hasta que preguntes algo.",
   "@aboutThis.action.continueInAskCmdrTooltip": {
-    "sourceHash": "223ad10"
-  },
-  "aboutThis.continueInAskCmdr.draft": "Háblame más de esto.",
-  "@aboutThis.continueInAskCmdr.draft": {
-    "sourceHash": "93b9cd7"
+    "sourceHash": "6acd468"
   },
   "aboutThis.label.name": "Nombre",
   "@aboutThis.label.name": {

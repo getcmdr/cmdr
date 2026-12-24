@@ -1379,13 +1379,9 @@
   "@aboutThis.action.continueInAskCmdr": {
     "sourceHash": "e9f482a"
   },
-  "aboutThis.action.continueInAskCmdrTooltip": "Opent een nieuwe Ask Cmdr-chat over dit onderdeel. Er wordt niets verstuurd tot jij het verstuurt.",
+  "aboutThis.action.continueInAskCmdrTooltip": "Opent een nieuwe Ask Cmdr-chat die begint met deze kaart. Er wordt niets verstuurd tot je iets vraagt.",
   "@aboutThis.action.continueInAskCmdrTooltip": {
-    "sourceHash": "223ad10"
-  },
-  "aboutThis.continueInAskCmdr.draft": "Vertel me hier meer over.",
-  "@aboutThis.continueInAskCmdr.draft": {
-    "sourceHash": "93b9cd7"
+    "sourceHash": "6acd468"
   },
   "aboutThis.label.name": "Naam",
   "@aboutThis.label.name": {

@@ -29,6 +29,7 @@
         returnFocusToPane,
         sendMessage,
         stopStreaming,
+        unstoredCard,
     } from './ask-cmdr-trigger.svelte'
 
     interface Props {
@@ -56,14 +57,14 @@
         untrack(() => box?.focus())
     })
 
-    // A draft handed over for this composer (`openNewChatWith`): take it once, then clear it, so a
-    // remount never brings it back.
+    // A message handed back because it couldn't be sent as it was: take it once, above anything
+    // typed since, then clear it, so a remount never brings it back.
     $effect(() => {
-        const draft = askCmdrState.composerDraft
-        if (!draft) return
+        const returned = askCmdrState.returnedText
+        if (returned === null) return
         untrack(() => {
-            text = draft
-            askCmdrState.composerDraft = null
+            text = text.trim() === '' ? returned : `${returned}\n${text}`
+            askCmdrState.returnedText = null
         })
     })
 
@@ -85,7 +86,12 @@
     const providerBlocked = $derived(providerGap(slotStatusState.status) !== null)
 
     const streaming = $derived(askCmdrState.streaming)
-    const canSend = $derived(text.trim().length > 0 && !providerBlocked)
+    // `awaitingThread` outlasts a Stop by moments: the answer that names the chat's thread frees Send.
+    const canSend = $derived(text.trim().length > 0 && !providerBlocked && !askCmdrState.awaitingThread)
+    /** Under a card nobody asked about yet, the prompt box says what it's for. */
+    const placeholder = $derived(
+        unstoredCard() ? tString('askCmdr.composer.placeholderAboutCard') : tString('askCmdr.composer.placeholder'),
+    )
     const attachments = $derived(askCmdrState.attachments)
 
     // Send and Stop swap places as a turn starts and ends, so a focused one leaves the page under
@@ -175,8 +181,8 @@
             resizable={false}
             radius="md"
             containerStyle="flex: 1; min-width: 0; max-height: 8lh"
-            placeholder={tString('askCmdr.composer.placeholder')}
-            ariaLabel={tString('askCmdr.composer.placeholder')}
+            {placeholder}
+            ariaLabel={placeholder}
             onkeydown={onKeydown}
             onfocus={markRailFocused}
             oncompositionstart={() => (composing = true)}

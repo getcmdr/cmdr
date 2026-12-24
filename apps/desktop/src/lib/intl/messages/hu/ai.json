@@ -183,9 +183,9 @@
   "@ai.cloudConsent.askCmdr.item.attachments": {
     "sourceHash": "b9ad2af"
   },
-  "ai.cloudConsent.askCmdr.item.aboutThis": "Amikor a Cmdr utánanéz, mi egy fájl vagy mappa, ugyanazok a tények, amelyeket a Mesélj erről küld, kivéve a belenézést és azt, hogy milyen gyakran nyitsz meg egy mappát a Cmdrben",
+  "ai.cloudConsent.askCmdr.item.aboutThis": "Amikor a Cmdr utánanéz, mi egy fájl vagy mappa, ugyanazok a tények, amelyeket a Mesélj erről küld, kivéve a belenézést és azt, hogy milyen gyakran nyitsz meg egy mappát a Cmdrben. Ha a kártyájáról az Ask Cmdrben folytatod, az is elmegy, amit az AI a kártyára írt, és abban mindkettő szerepelhet: az is, hogy mi van a fájlban, és az is, hogy milyen gyakran nyitod meg a mappát",
   "@ai.cloudConsent.askCmdr.item.aboutThis": {
-    "sourceHash": "d49e844"
+    "sourceHash": "340dcaf"
   },
   "ai.cloudConsent.askCmdr.item.mediaFields": "Fotók és zeneszámok adatai, ha egy átnevezés használja őket: felvétel dátuma, kamera, cím, előadó, album és hasonlók",
   "@ai.cloudConsent.askCmdr.item.mediaFields": {

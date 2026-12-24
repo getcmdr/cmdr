@@ -1,15 +1,19 @@
 //! The card's channel as the verdict sees it: every fact update passes through to the
 //! card unchanged, and on its way the verdict learns what it needs (the card as it
-//! stands, and whether `planned` and `factsSettled` went out).
+//! stands, and whether `planned` and `factsSettled` went out). It also keeps what the card
+//! shows, facts and take, for "Continue in Ask Cmdr" (`../handoff.rs`), in memory for as long as
+//! the card is open.
 
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 
-use cmdr_about::card::AboutCard;
+use cmdr_about::card::{AboutCard, AboutFact, AboutPlan, VolumeLimit};
 use tokio::sync::watch;
 use tokio_util::sync::CancellationToken;
 
-use super::super::event::AboutUpdate;
+use super::super::event::{AboutUpdate, ModelTrust, VerdictEnding};
+use super::super::model::GateReach;
 use super::super::session::AboutSink;
+use crate::agent::llm::types::about_card::HandedTake;
 use crate::ignore_poison::IgnorePoison;
 
 /// How far the card's facts have got.
@@ -26,11 +30,34 @@ pub(crate) enum Phase {
     Gone,
 }
 
+/// Where a card's item is, and how far the sensitive gate may follow its path.
+#[derive(Debug, Clone)]
+pub(crate) struct CardPlace {
+    pub(crate) volume_id: String,
+    pub(crate) path: String,
+    pub(crate) gate_reach: GateReach,
+}
+
+/// What the card shows right now.
+#[derive(Debug, Clone)]
+pub(crate) struct Shown {
+    pub(crate) plan: AboutPlan,
+    /// The rows that answered, in landing order.
+    pub(crate) facts: Vec<AboutFact>,
+    /// When the plan went out, in unix seconds.
+    pub(crate) gathered_at: i64,
+    /// The AI take so far. `None` until its first word.
+    pub(crate) take: Option<HandedTake>,
+}
+
 /// A sink in front of the card's channel.
 pub(crate) struct Watched {
     inner: Arc<dyn AboutSink>,
     card: Mutex<Option<AboutCard>>,
     phase: watch::Sender<Phase>,
+    shown: Mutex<Option<Shown>>,
+    /// Which item it is. Empty until the card is placed.
+    place: OnceLock<CardPlace>,
 }
 
 impl Watched {
@@ -39,6 +66,75 @@ impl Watched {
             inner,
             card: Mutex::new(None),
             phase: watch::Sender::new(Phase::Waiting),
+            shown: Mutex::new(None),
+            place: OnceLock::new(),
+        }
+    }
+
+    /// Says which item the card is about, once it's placed.
+    pub(crate) fn set_place(&self, place: CardPlace) {
+        // A card is placed once; a second answer would be about the same item.
+        let _ = self.place.set(place);
+    }
+
+    pub(crate) fn place(&self) -> Option<&CardPlace> {
+        self.place.get()
+    }
+
+    /// What the card shows right now. `None` before `planned`, or when there's no card.
+    pub(crate) fn shown(&self) -> Option<Shown> {
+        let mut shown = self.shown.lock_ignore_poison().clone()?;
+        shown.take = shown.take.filter(|take| !take.text.trim().is_empty());
+        Some(shown)
+    }
+
+    /// Keeps `update` in what the card shows.
+    fn note(&self, update: &AboutUpdate) {
+        let mut slot = self.shown.lock_ignore_poison();
+        if let AboutUpdate::Planned { plan, .. } = update {
+            *slot = Some(Shown {
+                plan: plan.clone(),
+                facts: Vec::new(),
+                gathered_at: jiff::Timestamp::now().as_second(),
+                take: None,
+            });
+            return;
+        }
+        let Some(shown) = slot.as_mut() else { return };
+        match update {
+            AboutUpdate::Fact { fact, .. } => shown.facts.push(fact.clone()),
+            AboutUpdate::VolumeStoppedAnswering => {
+                if let Some(note) = shown.plan.volume_note.as_mut() {
+                    note.limit = VolumeLimit::Unreachable;
+                }
+            }
+            AboutUpdate::VerdictPlanned { trust } => shown.take = Some(no_words_yet(*trust)),
+            AboutUpdate::VerdictGiven { contents } => {
+                if let Some(take) = shown.take.as_mut() {
+                    take.contents = Some(*contents);
+                }
+            }
+            AboutUpdate::VerdictDelta { text } => {
+                if let Some(take) = shown.take.as_mut() {
+                    take.text.push_str(text);
+                }
+            }
+            AboutUpdate::VerdictFromEarlier { contents, text } => {
+                if let Some(take) = shown.take.as_mut() {
+                    take.contents = Some(*contents);
+                    take.text.clone_from(text);
+                    take.finished = true;
+                }
+            }
+            AboutUpdate::VerdictEnd { ending, .. } => {
+                if let Some(take) = shown.take.as_mut() {
+                    take.finished = *ending == VerdictEnding::Done;
+                }
+            }
+            AboutUpdate::Planned { .. }
+            | AboutUpdate::FactsSettled
+            | AboutUpdate::Unavailable { .. }
+            | AboutUpdate::VerdictUnavailable { .. } => {}
         }
     }
 
@@ -76,7 +172,7 @@ impl Watched {
     /// The card as it stands. Empty before `planned`.
     pub(crate) fn card(&self) -> AboutCard {
         self.card.lock_ignore_poison().clone().unwrap_or_else(|| {
-            AboutCard::new(&cmdr_about::card::AboutPlan {
+            AboutCard::new(&AboutPlan {
                 target: cmdr_about::fact::AboutTarget::File,
                 sections: Vec::new(),
                 volume_note: None,
@@ -89,14 +185,25 @@ impl Watched {
         if card.is_cancelled() {
             return;
         }
+        self.note(&update);
         if !self.inner.send(update) {
             card.cancel();
         }
     }
 }
 
+fn no_words_yet(trust: ModelTrust) -> HandedTake {
+    HandedTake {
+        text: String::new(),
+        finished: false,
+        trust,
+        contents: None,
+    }
+}
+
 impl AboutSink for Watched {
     fn send(&self, update: AboutUpdate) -> bool {
+        self.note(&update);
         let next = {
             let mut card = self.card.lock_ignore_poison();
             match &update {

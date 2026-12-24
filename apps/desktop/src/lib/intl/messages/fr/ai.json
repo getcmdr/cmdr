@@ -183,9 +183,9 @@
   "@ai.cloudConsent.askCmdr.item.attachments": {
     "sourceHash": "b9ad2af"
   },
-  "ai.cloudConsent.askCmdr.item.aboutThis": "Quand Cmdr cherche ce qu’est un fichier ou un dossier, les mêmes faits qu’envoie « Parlez-moi de ceci », sauf le regard à l’intérieur et la fréquence à laquelle vous ouvrez un dossier dans Cmdr",
+  "ai.cloudConsent.askCmdr.item.aboutThis": "Quand Cmdr cherche ce qu’est un fichier ou un dossier, les mêmes faits qu’envoie « Parlez-moi de ceci », sauf le regard à l’intérieur et la fréquence à laquelle vous ouvrez un dossier dans Cmdr. Si vous continuez dans Ask Cmdr depuis sa fiche, ce que l’IA a écrit sur la fiche est envoyé aussi, et ce texte peut mentionner les deux : ce que contient le fichier et la fréquence à laquelle vous ouvrez le dossier",
   "@ai.cloudConsent.askCmdr.item.aboutThis": {
-    "sourceHash": "d49e844"
+    "sourceHash": "340dcaf"
   },
   "ai.cloudConsent.askCmdr.item.mediaFields": "Les détails des photos et des morceaux quand un renommage les utilise : date de prise de vue, appareil photo, titre, artiste, album et ainsi de suite",
   "@ai.cloudConsent.askCmdr.item.mediaFields": {

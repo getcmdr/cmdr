@@ -8,7 +8,7 @@
 
 use std::cmp::Ordering;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::fact::{Fact, UnknownWhy};
 use crate::owner::{DiskLayout, HomeFolders, OwnerPlace, OwnerQuestion, belongs_to};
@@ -95,7 +95,7 @@ fn by_size(a: &Fact<RecursiveSize>, b: &Fact<RecursiveSize>) -> Ordering {
 }
 
 /// A folder's contents at a glance.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct FolderDigest {
     /// What kind of folder its name and neighbors make it. Known even when the
@@ -112,7 +112,7 @@ pub struct FolderDigest {
 }
 
 /// What sits directly in a folder.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct Children {
     /// How many entries. Zero is a real answer: the folder is empty.
@@ -124,7 +124,7 @@ pub struct Children {
 }
 
 /// One child with its size.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct SizedChild {
     /// Its name, for showing.
@@ -139,7 +139,7 @@ pub struct SizedChild {
 }
 
 /// How many direct children are of one kind.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct KindCount {
     /// The kind, by extension class.
@@ -191,7 +191,7 @@ impl ChildKind {
 }
 
 /// A direct child's kind, read from its extension alone.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, specta::Type)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub enum ChildKind {
     /// A folder.
@@ -215,7 +215,7 @@ pub enum ChildKind {
 }
 
 /// A share of a folder's bytes.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, specta::Type)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct ByteShare {
     /// The bytes in the share.
@@ -252,7 +252,7 @@ impl ByteShare {
 }
 
 /// What kind of folder its name and its neighbors make it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, specta::Type)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub enum FolderClass {
     /// Nothing special.
@@ -373,7 +373,7 @@ pub fn app_data_place(path: &str, home: &str, bundle_id: &str) -> Option<OwnerPl
 
 /// The Library folders named after an app's bundle id, which removing the app
 /// leaves behind.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct AppData {
     /// Each folder found, biggest first. Empty is a real answer for the places
@@ -421,7 +421,7 @@ impl AppData {
 }
 
 /// One of an app's folders in the Library.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct LibraryFolder {
     /// Its name, for showing.

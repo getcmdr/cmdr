@@ -183,9 +183,9 @@
   "@ai.cloudConsent.askCmdr.item.attachments": {
     "sourceHash": "b9ad2af"
   },
-  "ai.cloudConsent.askCmdr.item.aboutThis": "Khi Cmdr tra cứu xem một tệp hoặc thư mục là gì, những dữ kiện giống như “Cho tôi biết về mục này” gửi đi, trừ phần xem bên trong và tần suất bạn mở một thư mục trong Cmdr",
+  "ai.cloudConsent.askCmdr.item.aboutThis": "Khi Cmdr tra cứu xem một tệp hoặc thư mục là gì, những dữ kiện giống như “Cho tôi biết về mục này” gửi đi, trừ phần xem bên trong và tần suất bạn mở một thư mục trong Cmdr. Nếu bạn tiếp tục từ bảng thông tin của mục đó trong Ask Cmdr, nội dung AI đã viết trên bảng cũng được gửi đi, và nội dung đó có thể nhắc đến cả hai: những gì bên trong tệp và tần suất bạn mở thư mục",
   "@ai.cloudConsent.askCmdr.item.aboutThis": {
-    "sourceHash": "d49e844"
+    "sourceHash": "340dcaf"
   },
   "ai.cloudConsent.askCmdr.item.mediaFields": "Chi tiết của ảnh và bài hát khi một lần đổi tên dùng đến chúng: ngày chụp, máy ảnh, tiêu đề, nghệ sĩ, album và những thứ tương tự",
   "@ai.cloudConsent.askCmdr.item.mediaFields": {

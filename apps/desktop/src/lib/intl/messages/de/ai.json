@@ -183,9 +183,9 @@
   "@ai.cloudConsent.askCmdr.item.attachments": {
     "sourceHash": "b9ad2af"
   },
-  "ai.cloudConsent.askCmdr.item.aboutThis": "Wenn Cmdr nachschlägt, was eine Datei oder ein Ordner ist, dieselben Fakten, die „Erzähl mir etwas darüber“ sendet, außer dem Blick hinein und der Angabe, wie oft du einen Ordner in Cmdr öffnest",
+  "ai.cloudConsent.askCmdr.item.aboutThis": "Wenn Cmdr nachschlägt, was eine Datei oder ein Ordner ist, dieselben Fakten, die „Erzähl mir etwas darüber“ sendet, außer dem Blick hinein und der Angabe, wie oft du einen Ordner in Cmdr öffnest. Wenn du von der Karte aus in Ask Cmdr weitermachst, wird auch gesendet, was die KI auf die Karte geschrieben hat, und das kann beides erwähnen: was in der Datei steht und wie oft du den Ordner öffnest",
   "@ai.cloudConsent.askCmdr.item.aboutThis": {
-    "sourceHash": "d49e844"
+    "sourceHash": "340dcaf"
   },
   "ai.cloudConsent.askCmdr.item.mediaFields": "Angaben zu Fotos und Songs, wenn eine Umbenennung sie verwendet: Aufnahmedatum, Kamera, Titel, Interpret, Album und Ähnliches",
   "@ai.cloudConsent.askCmdr.item.mediaFields": {

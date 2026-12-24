@@ -118,14 +118,18 @@ export type AskCmdrSendOutcome =
  * `deniedNames` are destination names the user turned down in this thread's last rename review.
  * They ride the turn envelope so the next batch doesn't re-propose a style the user rejected.
  * Names only, never a reason: a model-authored "why" would come back as a rationalization.
+ *
+ * `aboutHandoffId` is `aboutHandOff`'s, for the message that starts a thread from a "Tell me about this" card: only with a
+ * `null` `conversationId`. A refusal leaves the card for the next try, an accepted send spends it.
  */
 export async function sendAskCmdrMessage(
   conversationId: number | null,
   text: string,
   attachments: AttachmentRef[],
   deniedNames: string[],
+  aboutHandoffId: string | null,
 ): Promise<AskCmdrSendOutcome> {
-  const res = await commands.askCmdrSendMessage(conversationId, text, attachments, deniedNames)
+  const res = await commands.askCmdrSendMessage(conversationId, text, attachments, deniedNames, aboutHandoffId)
   if (res.status === 'error') {
     return { accepted: false, kind: res.error.kind, detail: res.error.detail, managed: res.error.managed }
   }

@@ -14,7 +14,14 @@ import type {
   WakeDigestFolderView,
   WakeDigestRollupView,
 } from '#lib/tauri-commands/index.js'
-import type { LineRef, ManagedAiRefusal, ToolOutcome, ToolSubject, TurnStats } from '#lib/ipc/bindings.js'
+import type {
+  AboutCardView,
+  LineRef,
+  ManagedAiRefusal,
+  ToolOutcome,
+  ToolSubject,
+  TurnStats,
+} from '#lib/ipc/bindings.js'
 
 /** One tool call the assistant made, as its line shows it. The line's identity is its round's
  * `messageId` plus `callId`: call ids collide across rounds. */
@@ -75,6 +82,11 @@ export interface AssistantItem {
  * stored blocks). */
 export type RailMessage =
   | { kind: 'user'; id: number | null; text: string; attachments: AttachmentRef[] }
+  /** The "Tell me about this" card a chat continued from: its question and its answer, above the
+   * person's first message. ONE view for both of its sources, the handoff (`id` `null`: nothing is
+   * stored yet) and the stored message (`id` is that message's row, which the `user` item under it
+   * shares). ❌ Its strings are text nodes; the take is another model's untrusted words. */
+  | { kind: 'aboutCard'; id: number | null; card: AboutCardView }
   | AssistantItem
   | {
       kind: 'error'

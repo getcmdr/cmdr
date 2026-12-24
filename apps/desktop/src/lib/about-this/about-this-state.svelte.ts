@@ -14,7 +14,7 @@
  */
 
 import { tick } from 'svelte'
-import type { AboutAction } from '#lib/ipc/bindings.js'
+import type { AboutAction, AboutHandOff } from '#lib/ipc/bindings.js'
 import { startAbout, type AboutRequestHandle } from '#lib/tauri-commands/index.js'
 import { applyAboutEvent, emptyCard, type AboutCardData, type AboutGoTarget, type AboutSubject } from './about-card'
 import { trackAboutUsed, type AboutExit, type AboutUsageContext } from './about-analytics'
@@ -48,8 +48,13 @@ export const aboutThisState: AboutThisState = $state({ card: null, shown: false,
 export interface AboutHooks {
   /** Takes the pane to a place a row names (a folder's child, an app's Library folder). */
   goTo: (target: AboutGoTarget) => void
-  /** Does one of the footer's actions for the card's subject. */
-  act: (action: AboutAction, subject: AboutSubject) => void
+  /** Does one of the footer's actions for the card's subject, bar the one below. */
+  act: (action: Exclude<AboutAction, { type: 'continueInAskCmdr' }>, subject: AboutSubject) => void
+  /**
+   * "Continue in Ask Cmdr": opens a new chat on the card the backend kept (`handOff`), or on the item alone when it had
+   * nothing to keep (`null`: the card was still waiting for its plan).
+   */
+  continueInAskCmdr: (from: { subject: AboutSubject; handOff: AboutHandOff | null }) => void
   /**
    * Opens Change attributes on the card's item (its Permissions line). Absent where the item's
    * place can't change attributes, so the line is plain text there.
@@ -128,12 +133,31 @@ export function goToFromCard(target: AboutGoTarget): void {
  * open here").
  */
 export function actFromCard(action: AboutAction): void {
+  if (action.type === 'continueInAskCmdr') {
+    continueFromCard()
+    return
+  }
   const opener = hooks
   const subject = aboutThisState.card?.subject
   closeCard({ type: 'action', action: action.type })
   if (!subject || !opener) return
   void tick().then(() => {
     opener.act(action, subject)
+  })
+}
+
+/**
+ * "Continue in Ask Cmdr": the backend keeps the card and its AI take as they stand, and the opener starts a chat on
+ * them. The card leaves the screen at once; only its `about_cancel` waits, ❗ because a cancelled card can't be kept.
+ */
+function continueFromCard(): void {
+  const opener = hooks
+  const subject = aboutThisState.card?.subject
+  const kept = running?.handOff() ?? Promise.resolve(null)
+  closeCard({ type: 'action', action: 'continueInAskCmdr' }, kept)
+  if (!subject || !opener) return
+  void Promise.all([kept, tick()]).then(([handOff]) => {
+    opener.continueInAskCmdr({ subject, handOff })
   })
 }
 
@@ -187,11 +211,16 @@ export function closeAboutThis(): void {
   closeCard({ type: 'closed' })
 }
 
-/** Closes the card, reporting how the person left it (once per card: a second close finds no card). */
-function closeCard(exit: AboutExit): void {
+/**
+ * Closes the card, reporting how the person left it (once per card: a second close finds no card). With `cancelAfter`,
+ * the request is cancelled once that settles.
+ */
+function closeCard(exit: AboutExit, cancelAfter?: Promise<unknown>): void {
   const card = aboutThisState.card
   if (card && usage) trackAboutUsed(card, usage, exit)
-  if (running) void running.cancel()
+  const run = running
+  if (run && cancelAfter) void cancelAfter.then(() => run.cancel())
+  else if (run) void run.cancel()
   running = null
   hooks = null
   usage = null

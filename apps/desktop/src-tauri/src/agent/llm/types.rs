@@ -406,7 +406,7 @@ impl WakeDigestRollup {
 
 /// One ordered content part of a message. The variant keys serialize snake_case
 /// (`text`, `tool_call`, `tool_result`, `reasoning`, `wake_digest`,
-/// `proposal_outcomes`) for a plainly-inspectable DB `content_blocks` JSON.
+/// `proposal_outcomes`, `about_card`, …) for a plainly-inspectable DB `content_blocks` JSON.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum AgentPart {
@@ -432,10 +432,17 @@ pub enum AgentPart {
     /// fenced, announced block, `chat::context::memory_notes`); the rail never shows it and
     /// search never indexes it.
     MemoryNotes(MemoryNotes),
+    /// The "Tell me about this" card the person continued from, on a thread's first user turn,
+    /// before its envelope. The provider reads [`AboutCardPart::render`] (announced and fenced,
+    /// `chat::context::about_card`); the rail draws the card itself. Boxed: it's by far the
+    /// biggest payload here.
+    AboutCard(Box<AboutCardPart>),
 }
 
-// The agent's memory part: see the module's own header.
+// The handed-over card's part and the agent's memory part: see each module's own header.
+pub mod about_card;
 mod memory_notes;
+pub use about_card::AboutCardPart;
 pub use memory_notes::{MemoryNote, MemoryNotes};
 
 /// A full message: a role, its ordered typed parts, and its timestamp. Every

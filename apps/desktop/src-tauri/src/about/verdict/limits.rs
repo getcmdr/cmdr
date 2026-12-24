@@ -4,9 +4,9 @@
 //!
 //! Why: a held-down shortcut opens and closes the card every frame, and each start
 //! would bill a call's input even when the card is gone a frame later; a local model
-//! takes seconds per answer. The cache lives in memory only (❌ nothing on disk: a
-//! verdict is never stored), holds at most [`CACHE_ENTRIES`] answers, and keys on the
-//! node, so a file saved over since asks again.
+//! takes seconds per answer. The cache lives in memory only (❌ nothing on disk),
+//! holds at most [`CACHE_ENTRIES`] answers, and keys on the node, so a file saved
+//! over since asks again.
 
 use std::collections::VecDeque;
 use std::sync::{LazyLock, Mutex};

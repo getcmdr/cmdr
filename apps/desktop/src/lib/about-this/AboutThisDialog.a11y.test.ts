@@ -16,7 +16,10 @@ import AboutDigest from './AboutDigest.svelte'
 import AboutAppData from './AboutAppData.svelte'
 import AboutPlaceList from './AboutPlaceList.svelte'
 import AboutActions from './AboutActions.svelte'
+import AboutSections from './AboutSections.svelte'
+import AboutTakeTrust from './AboutTakeTrust.svelte'
 import AboutVerdict from './AboutVerdict.svelte'
+import { sectionsOf } from './about-card-view'
 import AboutAiHint from './AboutAiHint.svelte'
 import { aboutThisFixtures } from '#lib/dialog-gallery/fixtures/about-this.js'
 import { getBadgeStatus } from '#lib/feature-status.js'
@@ -191,6 +194,41 @@ describe('the card’s parts on their own', () => {
       if (!verdict) throw new Error(`no verdict on ${id}`)
       await expectNoA11yViolations(mountInto(AboutVerdict, { verdict, onStop: () => {} }))
     }
+  })
+
+  it('the fact sections, labels beside or above their answers, each named by its heading', async () => {
+    for (const id of ['verdict-done', 'verdict-long', 'verdict-ai-off']) {
+      const card = aboutThisFixtures[id]
+      if (!card?.plan) throw new Error(`no planned fixture ${id}`)
+      for (const stacked of [false, true]) {
+        const target = mountInto(AboutSections, {
+          sections: sectionsOf(card),
+          target: card.plan.target,
+          settled: true,
+          subjectPath: card.subject.path,
+          onGoTo: () => {},
+          stacked,
+        })
+        const sections = [...target.querySelectorAll('section')]
+        expect(sections.length).toBeGreaterThan(0)
+        for (const section of sections) {
+          const heading = section.querySelector('h3')
+          expect(heading?.id).toBe(section.getAttribute('aria-labelledby'))
+          expect(heading?.textContent).not.toBe('')
+        }
+        await expectNoA11yViolations(target)
+      }
+    }
+  })
+
+  it('a take’s warning says it in words, its icon hidden, and a trusted model draws none', async () => {
+    for (const trust of ['oftenWrong', 'untested'] as const) {
+      const target = mountInto(AboutTakeTrust, { trust })
+      expect(target.querySelector('[data-verdict-trust]')?.textContent.trim()).toMatch(/model/)
+      expect(target.querySelector('svg')?.closest('[aria-hidden="true"]')).not.toBeNull()
+      await expectNoA11yViolations(target)
+    }
+    expect(mountInto(AboutTakeTrust, { trust: 'trusted' }).textContent.trim()).toBe('')
   })
 
   it('the AI hint line, for each setting in the way, with its link and its ×', async () => {

@@ -112,9 +112,20 @@
     const tail = $derived(contentSignature(askCmdrState.messages))
     $effect(() => {
         dependOn(tail)
-        if (!wasNearBottom) return
+        const { onlyCard, justSent } = untrack(() => {
+            const last = askCmdrState.messages.at(-1)
+            return {
+                onlyCard: askCmdrState.messages.length === 1 && last?.kind === 'aboutCard',
+                justSent: last?.kind === 'user' && last.id === null,
+            }
+        })
+        // The person's own send is always worth following, wherever they had scrolled to under it.
+        if (justSent) wasNearBottom = true
+        if (!onlyCard && !wasNearBottom) return
         void tick().then(() => {
-            if (listElement) listElement.scrollTop = listElement.scrollHeight
+            if (!listElement) return
+            // A chat that opens on a card starts at its question, not at the end of its facts.
+            listElement.scrollTop = onlyCard ? 0 : listElement.scrollHeight
         })
     })
 
@@ -254,7 +265,10 @@
                     <p class="empty-hint type-caption">{tString('askCmdr.empty.hint')}</p>
                 </div>
             {:else}
-                {#each askCmdrState.messages as message, index (index)}
+                <!-- By the item itself: each thread load makes new ones, so nothing opened here leaks into the next
+                     thread, and a running turn's ids are written onto the item, so its row never remounts. ❌ Never
+                     by an id (it lands mid-turn) or by position. -->
+                {#each askCmdrState.messages as message (message)}
                     <AskCmdrMessage {message} {revealPath} />
                 {/each}
                 {#if askCmdrState.streaming && askCmdrState.spendQuestion !== null}

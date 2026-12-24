@@ -31,6 +31,10 @@
     "description": "Placeholder text in the Ask Cmdr message input box. Ends with an ellipsis character (…).",
     "screenshot": "ask-cmdr-empty.png"
   },
+  "askCmdr.composer.placeholderAboutCard": "Ask more about this…",
+  "@askCmdr.composer.placeholderAboutCard": {
+    "description": "Placeholder in the Ask Cmdr message box when a new chat opened from the \"Tell me about this\" card and the person hasn't asked anything yet. \"This\" is the file or folder the card right above the box is about. Ends with an ellipsis character (…). Keep it short: the box can be about 20 characters wide."
+  },
   "askCmdr.composer.send": "Send message",
   "@askCmdr.composer.send": {
     "description": "Accessible label for the button that sends the typed Ask Cmdr message. Sentence case.",
@@ -1517,6 +1521,12 @@
     "screenshot": "ask-cmdr-chat.png",
     "screenshotNote": "A line in the Ask Cmdr thread, under a message like the one pictured here, saying why the assistant couldn’t answer. This screenshot doesn’t show that line."
   },
+  "askCmdr.error.aboutCardGone": "Cmdr doesn’t have this card anymore, so your message wasn’t sent. It’s back in the message box. To ask with the card, open “Tell me about this” on the item again and continue from there.",
+  "@askCmdr.error.aboutCardGone": {
+    "description": "Line in the Ask Cmdr chat, under a \"Tell me about this\" card the chat was started from, when the person sends their first question but the app has let go of that card in the meantime (rare). Their text has been put back in the message box. A link follows on its own line: askCmdr.aboutCard.continueWithout. “Tell me about this” is the name of a menu command: use the same words as commands.fileTellMeAbout.label. Friendly; avoids the words error and failed. Apostrophes are U+2019.",
+    "screenshot": "ask-cmdr-chat.png",
+    "screenshotNote": "A line in the Ask Cmdr thread, under a message like the one pictured here, saying why the assistant couldn’t answer. This screenshot doesn’t show that line."
+  },
   "askCmdr.error.unfinishedReply": "The reply didn’t finish. Try again?",
   "@askCmdr.error.unfinishedReply": {
     "description": "Shown when the reply stream stopped before completing (a provider drop or a crash). Friendly; avoids the words error and failed. The apostrophe is U+2019.",
@@ -2543,6 +2553,33 @@
       "provider": "The AI provider's name, never translated: a brand (for example Anthropic or Google Gemini) or the provider option's own label (Local LLM). Its grammatical gender is unknown, so don't make words agree with it: name the type first (“the provider {provider}”) where your language needs that."
     },
     "visibility": "tooltip"
+  },
+  "askCmdr.aboutCard.question": "What is {name}?",
+  "@askCmdr.aboutCard.question": {
+    "description": "The question at the top of an Ask Cmdr chat that was started from the \"Tell me about this\" card, shown as a message bubble on the person's side. The card's content follows as the answer. Written as the person asking Cmdr.",
+    "placeholders": {
+      "name": "The file's or folder's name, like AVF_INFO or Tool.dmg. Never translate it."
+    }
+  },
+  "askCmdr.aboutCard.facts": "What Cmdr found",
+  "@askCmdr.aboutCard.facts": {
+    "description": "Label of the line that shows or hides the facts Cmdr itself gathered about a file or folder (where it came from, what it is, what removing it means), inside the card at the top of an Ask Cmdr chat started from \"Tell me about this\". It sits under a short text an AI wrote, headed \"AI wrote this\", so it says that this part is Cmdr's own. No full stop: it's a label on a disclosure control."
+  },
+  "askCmdr.aboutCard.gathered": "As of <date></date>",
+  "@askCmdr.aboutCard.gathered": {
+    "description": "Small muted line at the top of the facts in the card that opens an Ask Cmdr chat started from \"Tell me about this\": when Cmdr gathered them. The facts don't update, and the person may read them weeks later. <date> is a date and time in the person's own format, like 2026-12-24 14:05. No full stop."
+  },
+  "askCmdr.aboutCard.unfinished": "Unfinished",
+  "@askCmdr.aboutCard.unfinished": {
+    "description": "Muted word right after the text an AI wrote about a file or folder, in the card that opens an Ask Cmdr chat, when that text was stopped or still being written as the person moved on to the chat. It describes the text."
+  },
+  "askCmdr.aboutCard.copyTake": "Copy the AI text",
+  "@askCmdr.aboutCard.copyTake": {
+    "description": "Accessible name and hover hint of a small copy icon button beside the heading \"AI wrote this\", in the card that opens an Ask Cmdr chat started from \"Tell me about this\". It copies the short text the AI wrote about the file or folder."
+  },
+  "askCmdr.aboutCard.continueWithout": "Continue without the card",
+  "@askCmdr.aboutCard.continueWithout": {
+    "description": "Link under askCmdr.error.aboutCardGone in the Ask Cmdr chat. It takes the \"Tell me about this\" card out of the chat and attaches the file or folder itself instead, so the person can send the message waiting in the box. Nothing is sent by pressing it."
   },
   "askCmdr.wakeDigest.summary": "What changed in {foldersText} {folders, plural, one {folder} other {folders}}",
   "@askCmdr.wakeDigest.summary": {

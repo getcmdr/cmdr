@@ -18,6 +18,7 @@ function detail(messages: MessageView[]): ConversationDetailView {
     turnInFlightSinceSeq: null,
     turnInFlightRun: null,
     spendQuestion: null,
+    unsentCard: null,
   }
 }
 

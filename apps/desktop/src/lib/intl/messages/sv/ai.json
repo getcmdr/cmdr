@@ -183,9 +183,9 @@
   "@ai.cloudConsent.askCmdr.item.attachments": {
     "sourceHash": "b9ad2af"
   },
-  "ai.cloudConsent.askCmdr.item.aboutThis": "När Cmdr tar reda på vad en fil eller mapp är: samma fakta som ”Berätta om det här” skickar, utom titten in i filen och hur ofta du öppnar en mapp i Cmdr",
+  "ai.cloudConsent.askCmdr.item.aboutThis": "När Cmdr tar reda på vad en fil eller mapp är: samma fakta som ”Berätta om det här” skickar, utom titten in i filen och hur ofta du öppnar en mapp i Cmdr. Om du fortsätter från kortet i Ask Cmdr skickas även det som AI:n skrev på kortet, och den texten kan nämna båda delarna: vad som finns i filen och hur ofta du öppnar mappen",
   "@ai.cloudConsent.askCmdr.item.aboutThis": {
-    "sourceHash": "d49e844"
+    "sourceHash": "340dcaf"
   },
   "ai.cloudConsent.askCmdr.item.mediaFields": "Uppgifter om bilder och låtar när ett namnbyte använder dem: tagningsdatum, kamera, titel, artist, album och liknande",
   "@ai.cloudConsent.askCmdr.item.mediaFields": {

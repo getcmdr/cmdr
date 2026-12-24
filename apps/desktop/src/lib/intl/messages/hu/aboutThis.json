@@ -1372,13 +1372,9 @@
   "@aboutThis.action.continueInAskCmdr": {
     "sourceHash": "e9f482a"
   },
-  "aboutThis.action.continueInAskCmdrTooltip": "Új Ask Cmdr-csevegést nyit erről az elemről. Semmi sem megy el, amíg el nem küldöd.",
+  "aboutThis.action.continueInAskCmdrTooltip": "Új Ask Cmdr-csevegést nyit, amely ebből a kártyából indul ki. Semmit sem küld el, amíg nem kérdezel valamit.",
   "@aboutThis.action.continueInAskCmdrTooltip": {
-    "sourceHash": "223ad10"
-  },
-  "aboutThis.continueInAskCmdr.draft": "Mesélj többet erről.",
-  "@aboutThis.continueInAskCmdr.draft": {
-    "sourceHash": "93b9cd7"
+    "sourceHash": "6acd468"
   },
   "aboutThis.label.name": "Név",
   "@aboutThis.label.name": {

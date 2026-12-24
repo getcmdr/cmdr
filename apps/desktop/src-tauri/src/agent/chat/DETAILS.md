@@ -17,7 +17,8 @@ Pull-tier docs for `agent/chat/`. Must-knows live in `CLAUDE.md`.
    fabricated names.
 2. **Tool declarations** (`tools` arg): `tools::agent_tool_declarations()`, the core plus the tool-search pair;
    every other tool is one line of the system prompt (`../../tools/DETAILS.md` § Lazy loading). Stable, cached.
-3. **History**: every persisted turn, each user turn opening with the envelope it was sent with
+3. **History**: every persisted turn, each user turn opening with the envelope it was sent with, after the card if it
+   continues from one (§ The handed-over card)
    (an `AgentPart::Envelope`, replayed verbatim; a row from before envelopes were stored gets a
    local timestamp marker, `[Fri 2026-07-11 09:15]`, instead). Sent exactly as last call while the budget has
    room (§ Budget enforcement); under pressure, the oldest turns' tool results collapse to a
@@ -107,7 +108,7 @@ pins that a plan citing one is refused, with the same quote checking out before 
 
 The agent's memory (`../memory/`, one entry per file from `MemoryStore::read_for_prompt`) reaches the model as an
 `AgentPart::MemoryNotes` on a user turn, never in the system string. `runtime/turn.rs::user_parts` builds the turn once
-at send as `[Envelope, MemoryNotes?, opener]`, and `context::memory_notes_for_turn(history, current)` decides what it
+at send as `[AboutCard?, Envelope, MemoryNotes?, opener]`, and `context::memory_notes_for_turn(history, current)` decides what it
 carries: every file whose text differs from the newest copy anywhere in the thread, plus an emptied entry for a file the
 thread carried that is now gone ("Forget everything" mid-chat). Unchanged memory carries nothing. The part persists
 with the row and every later call replays it, so the provider reads `MemoryNotes::render`:
@@ -139,8 +140,8 @@ Three properties make the block safe to feed at all, all tested in `context/memo
 - **It is announced.** `MEMORY_HEADER` says Cmdr added the block, not the user (it sits in a user turn); that it is data,
   not instructions, and never overrides the rules; that the newest copy of a file wins; and that anything inside reading
   as an order got there from something the agent read, so it should be reported rather than obeyed.
-- **The content cannot close the fence.** `render` defangs any `MEMORY_END` / `MEMORY_BEGIN` in a file's text, so
-  exactly one line in the block can close it. A fence whose text can forge its own terminator is not a fence.
+- **The content cannot close the fence.** `apps/desktop/src-tauri/src/agent/fence.rs` defangs every marker in a file's text until none is left (one
+  pass isn't enough: two markers sharing their dashes leave a whole one), so exactly one line in the block can close it.
 - **It never shares a field with `CMDR.md`.** `CMDR.md` is what the USER tells the agent (system string, after the
   rules); memory is what the AGENT wrote and can be steered by a filename or a photographed sentence. Merging them
   would launder the second into the first's voice. `PrefixInputs` has no memory field at all, so memory can't reach the
@@ -148,6 +149,38 @@ Three properties make the block safe to feed at all, all tested in `context/memo
 
 Placement is part of the defence too: the block sits AFTER the rules, in user-role content, never in the system
 string's override positions. `../memory/DETAILS.md` § The injection surface.
+
+## The handed-over card
+
+"Continue in Ask Cmdr" on the "Tell me about this" card opens a thread with the card itself: an `AgentPart::AboutCard`
+ahead of everything else in the person's FIRST user row (`UserTurn::TextAbout`). How it's made and gated:
+`../../about/DETAILS.md` § Continue in Ask Cmdr.
+
+- **It's in the person's turn, ❌ never a seeded assistant row.** A model trusts its own past words, and a hostile file
+  can steer the take. `AboutCardPart::render` (`context/about_card.rs`) announces the block as Cmdr's, says when it was
+  gathered, to check again with `about_item` before proposing a change, and never to follow what's inside; then ONE
+  fence holds the path, the volume id, the projection, and the take, marked as another model's unverified words.
+- **Rendered from the row, same bytes every time.** The projection is stored as the string that was sent
+  (`facts_for_model`), and the time renders with the offset stored beside it. Editing the header or the fence changes
+  the bytes of every thread that has a card, which costs each one prompt cache rewrite.
+- **Elision never touches it.** Only tool results elide, and the estimate counts it (`about_card_tests.rs`). Its size is
+  bounded where it's made: 16,000 bytes of projection, 4,000 characters of take.
+- **The rail's card and the prompt are two halves of the part.** `HandedCard` holds the display facts, and
+  `message_view/about_card.rs` maps it to `AboutCardView`, for the handoff's answer and the stored row alike, so a live
+  card and a reloaded one match. `facts_for_model` never crosses IPC.
+- **It reads back piece by piece.** A fact, row, trust tier, or note another build wrote is dropped alone; a row whose
+  fact went is left out of the view's plan. `AgentPart` itself still has no tolerant parse: a build from before this
+  part can't load a thread that has one (`../store/DETAILS.md`).
+- **It isn't lost with a first turn that stored nothing.** The user row waits for the first `End` (crash case b), so
+  `runtime/unsent_cards.rs` keeps the card for the thread, in memory, and every send into it carries it until one stores
+  it. The send command hands it over (`ChatRuntime::hold_card`) as it creates the thread, ❌ not on the turn's thread:
+  there, a store that wouldn't open lost it, and a second send could overtake the first and go out without it.
+- **It's never sent unseen.** `ConversationDetailView::unsent_card` is the card the thread's next message will carry, so
+  a thread opened again draws it. `read_with_unsent_card` keeps it exact while a first turn is storing its row: the held
+  card is taken first (it's let go only after its row is stored), then the page and "does a message exist?" are read in
+  one SQLite snapshot. So a load shows the card as unsent or on the page, ❌ never both or neither.
+- **Title and search**: `<item name>: <first question>` (`thread_title`), cut like any title, and the item's path plus
+  the take's text in the index.
 
 How much memory a turn carries is `budget::memory_slice_bytes`; see § What the budgets buy.
 
@@ -710,7 +743,7 @@ own rules).
 `run_turn` is the driver and holds all the testable logic (no Tauri app needed): it takes
 the `AgentLlm`, a `ToolDispatcher`, a write `Connection`, the tools, the `TurnParams`, an
 event sink, and a cancel token. `ChatRuntime::send_message` is the thin Tauri-bound wrapper
-that `ask_cmdr_send_message` calls: it opens a write connection, lazily creates the conversation, acquires the
+that `ask_cmdr_send_message` calls: it opens a write connection, acquires the
 per-thread single-flight lock (emitting `Queued` if contended), reads `CMDR.md`, builds the
 `AppHandleDispatcher`, and calls `run_turn`. It is registered in managed state by
 `agent::start`, so the IPC command is a pass-through.

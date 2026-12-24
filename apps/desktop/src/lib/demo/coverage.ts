@@ -323,6 +323,8 @@ export const notInDemo = {
   answerToolAsk: AI,
   translateSearchQuery: AI,
   translateSelectionQuery: AI,
+  // "Continue in Ask Cmdr" on the "Tell me about this" card.
+  aboutHandOff: AI,
   askCmdrSendMessage: AI,
   askCmdrCancel: AI,
   askCmdrKeepGoing: AI,

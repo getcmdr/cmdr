@@ -23,7 +23,7 @@
 import { getAppLogger } from '#lib/logging/logger.js'
 import { getCloudProvider, getSetting } from '#lib/settings/index.js'
 import { refreshRailGate } from './ask-cmdr-gate.svelte'
-import { openerItem } from './ask-cmdr-history'
+import { openerItems } from './ask-cmdr-history'
 import type { AssistantItem, RailMessage, RailToolCall, Round } from './ask-cmdr-messages'
 import type {
   CancelOutcomeView,
@@ -47,6 +47,7 @@ import {
   rememberLongChatDismissal,
   settleAssistant,
   streamingAssistant,
+  unstoredCard,
 } from './ask-cmdr-state.svelte'
 import { holdTurnGroupsOpen, settleTurnGroups } from './ask-cmdr-tool-groups.svelte'
 import {
@@ -144,9 +145,22 @@ let sendsAwaitingId = 0
  */
 let unclaimedEvents: AskCmdrTurn[] = []
 
+/**
+ * Openers stored while a thread load was on its way back. The load may have read the thread before
+ * that row, and the event has no thread on screen to land in, so the question (and the id its card
+ * takes) would be missing until the next load. The load that lands puts them in.
+ */
+let heardOpeners: { conversationId: number; messageId: number; opener: MessageView }[] = []
+
+/** No load is on its way any more. */
+export function forgetHeardOpeners(): void {
+  heardOpeners = []
+}
+
 /** Forget every stopped turn and typed opener. Test isolation only; production clears per
  * thread. */
 export function resetTurnBookkeeping(): void {
+  askCmdrState.awaitingThread = false
   pendingStops = []
   typedOpener = null
   activeSend = null
@@ -164,6 +178,7 @@ export function resetTurnBookkeeping(): void {
  */
 export function leaveChat(): void {
   activeSend = null
+  askCmdrState.awaitingThread = false
   typedOpener = null
   liveRun = null
 }
@@ -187,6 +202,9 @@ export function resumeThread(
   pendingStops = pendingStops.filter((stop) => stop.conversationId !== conversationId)
   liveRun = runningRun
   askCmdrState.spendQuestion = null
+  for (const heard of heardOpeners) {
+    if (heard.conversationId === conversationId) applyUserPersisted(heard.messageId, heard.opener)
+  }
   if (runningRun === null) return
   adoptLiveTurn()
   // Until the user answers, a turn paused on spend emits at most `costMetered` (its cache refreshes),
@@ -244,11 +262,12 @@ export function followJoinedBubble(from: AssistantItem, to: AssistantItem): void
 
 // ── Sending + streaming ──────────────────────────────────────────────────────────
 
-/** Send the user's message and stream the answer. No-ops on empty text or while streaming
- * (single-flight per thread; the composer is disabled mid-turn). */
+/** Send the user's message and stream the answer. No-ops on empty text, while streaming
+ * (single-flight per thread; the composer is disabled mid-turn), or while a stopped first send still
+ * waits for this chat's thread (`awaitingThread`; the composer's Send waits too). */
 export function sendMessage(text: string): void {
   const trimmed = text.trim()
-  if (!trimmed || askCmdrState.streaming) return
+  if (!trimmed || askCmdrState.streaming || askCmdrState.awaitingThread) return
   const attachments = askCmdrState.attachments
   askCmdrState.messages.push({ kind: 'user', id: null, text: trimmed, attachments })
   // Through the state proxy, so `userPersisted` can find it in the list and patch it reactively.
@@ -264,16 +283,29 @@ export function sendMessage(text: string): void {
   const deniedNames = askCmdrState.deniedNames
   askCmdrState.deniedNames = []
   const fresh = askCmdrState.conversationId === null
-  if (fresh) sendsAwaitingId++
-  void sendAskCmdrMessage(askCmdrState.conversationId, trimmed, attachments, deniedNames).then(
+  if (fresh) {
+    sendsAwaitingId++
+    askCmdrState.awaitingThread = true
+  }
+  void sendAskCmdrMessage(
+    askCmdrState.conversationId,
+    trimmed,
+    attachments,
+    deniedNames,
+    fresh ? askCmdrState.aboutHandoffId : null,
+  ).then(
     (outcome) => {
-      if (fresh) sendsAwaitingId--
+      if (fresh) stopAwaitingThread(send)
       if (outcome.accepted) {
         claimThread(send, outcome, fresh)
       } else {
         withdrawStop(send)
         // Only the chat that sent it hears the refusal; one the user left shows nothing.
-        if (activeSend === send && askCmdrState.streaming) applyFailed(outcome.kind, outcome.detail, outcome.managed)
+        const gone = outcome.kind === 'aboutCardGone'
+        if (activeSend === send && gone) returnMessage()
+        // A lost card is news even to someone who pressed Stop: the next send would meet it too.
+        if (activeSend === send && (askCmdrState.streaming || gone))
+          applyFailed(outcome.kind, outcome.detail, outcome.managed)
         // A switch moved since the rail last looked (in Settings, or in another window).
         // Re-reading turns the rail back into its gate, which carries the way out.
         if (outcome.kind === 'askCmdrOff' || outcome.kind === 'noCloudConsent') void refreshRailGate()
@@ -285,12 +317,35 @@ export function sendMessage(text: string): void {
       // invoke itself broke (a missing command, an argument shape that drifted): a Cmdr bug, not
       // the provider. The turn ends as unfinished, with no raw IPC text in front of the person.
       log.error('The send command itself broke, before any provider was involved: {error}', { error: e })
-      if (fresh) sendsAwaitingId--
+      if (fresh) stopAwaitingThread(send)
       withdrawStop(send)
       if (activeSend === send && askCmdrState.streaming) applyFailed('unfinishedReply', null)
       if (sendsAwaitingId === 0) unclaimedEvents = []
     },
   )
+}
+
+/** A fresh chat's `send` was answered, whatever the answer. The chat on screen may send again only if
+ * it's the one that sent it: a new chat opened since waits for its own. */
+function stopAwaitingThread(send: symbol): void {
+  sendsAwaitingId--
+  if (activeSend === send) askCmdrState.awaitingThread = false
+}
+
+/**
+ * A send the person has to change before it can work: take its bubble back out of the thread and hand
+ * its text and chips back to the composer, where they outlive a new chat from the card.
+ */
+function returnMessage(): void {
+  const typed = typedOpener ?? askCmdrState.messages.findLast((item): item is TypedOpener => item.kind === 'user')
+  if (!typed) return
+  // An earlier line saying the same goes too: one is enough.
+  askCmdrState.messages = askCmdrState.messages.filter(
+    (item) => item !== typed && !(item.kind === 'error' && item.errorKind === 'aboutCardGone'),
+  )
+  askCmdrState.attachments = [...typed.attachments]
+  askCmdrState.returnedText = typed.text
+  typedOpener = null
 }
 
 /**
@@ -307,6 +362,8 @@ function claimThread(
   if (activeSend === send) {
     askCmdrState.conversationId = conversationId
     rememberLongChatDismissal()
+    // Spent: the backend holds the card for the thread from here, and no later send may name it.
+    askCmdrState.aboutHandoffId = null
     if (askCmdrState.streaming) liveRun = run
   }
   for (const pending of pendingStops) if (pending.send === send) pending.run = run
@@ -387,6 +444,9 @@ export function handleTurnEvent(turn: AskCmdrTurn): void {
     // chat's id, and a stopped thread still shows it.
     noteProposalDecided({ conversationId, messageId: event.messageId, decision: event.decision })
     return
+  }
+  if (event.type === 'userPersisted' && askCmdrState.loadingHistory) {
+    heardOpeners.push({ conversationId, messageId: event.messageId, opener: event.opener })
   }
   // Wherever the rail is now: a stop left behind on another thread still needs its terminal.
   if (settlePendingStop(conversationId, run, event)) return
@@ -701,15 +761,28 @@ function applyUserPersisted(messageId: number, opener: MessageView, targets?: Op
   const { typed, bubble } = targets ?? { typed: typedOpener, bubble: streamingAssistant() }
   if (!targets) typedOpener = null
   const messages = askCmdrState.messages
+  const items = storeCard(messageId, opener)
   if (typed && messages.includes(typed)) {
     typed.id = messageId
+    // A card this rail wasn't showing.
+    messages.splice(messages.indexOf(typed), 0, ...items.filter((item) => item.kind === 'aboutCard'))
   } else if (!messages.some((item) => openerId(item) === messageId)) {
     const at = bubble ? messages.indexOf(bubble) : -1
-    if (at !== -1) messages.splice(at, 0, openerItem(opener))
+    if (at !== -1) messages.splice(at, 0, ...items)
     // A stopped turn with no bubble on screen has no place to show it; a reload will.
-    else if (!targets) messages.push(openerItem(opener))
+    else if (!targets) messages.push(...items)
   }
   if (bubble) bubble.turnId = messageId
+}
+
+/** What the stored opener adds to the thread, minus a card already on screen: that one takes the row's
+ * id, since this message is the one that carried it. */
+function storeCard(messageId: number, opener: MessageView): RailMessage[] {
+  const items = openerItems(opener)
+  const shown = unstoredCard()
+  if (!shown || !items.some((item) => item.kind === 'aboutCard')) return items
+  shown.id = messageId
+  return items.filter((item) => item.kind !== 'aboutCard')
 }
 
 /** The row id of an item that can open a turn, `null` for every other kind. */
@@ -918,9 +991,10 @@ function clearProgressWatchdog(): void {
 
 /** A timeline line about something that changed between the previous turn and this one (the
  * model, the chat memory size), so it belongs BEFORE this turn's user bubble — which is
- * already rendered optimistically. */
+ * already rendered optimistically, and before the card that bubble's message carries. */
 function insertBeforeCurrentTurn(item: RailMessage): void {
-  const lastUserIndex = askCmdrState.messages.findLastIndex((m) => m.kind === 'user')
+  let lastUserIndex = askCmdrState.messages.findLastIndex((m) => m.kind === 'user')
+  if (lastUserIndex > 0 && askCmdrState.messages[lastUserIndex - 1].kind === 'aboutCard') lastUserIndex--
   if (lastUserIndex >= 0) askCmdrState.messages.splice(lastUserIndex, 0, item)
   else askCmdrState.messages.push(item)
 }

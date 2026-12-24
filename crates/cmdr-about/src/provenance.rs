@@ -11,7 +11,7 @@
 
 use std::io::Cursor;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use url::{Host, Url};
 
 use crate::fact::{Fact, UnknownWhy};
@@ -34,7 +34,7 @@ const MAX_HOST_CHARS: usize = 253;
 const AIRDROP_AGENT: &str = "sharingd";
 
 /// What the OS recorded about a download.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct Download {
     /// Where it was downloaded from. Unknown with `NoRecord` when the OS recorded
@@ -55,7 +55,7 @@ pub struct Download {
 ///
 /// Claimed only for the very node the operation landed: a file replaced since
 /// answers `NodeChangedSince`, never this.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct CmdrOperation {
     /// What the operation did.
@@ -78,7 +78,7 @@ pub struct CmdrOperation {
 }
 
 /// How a Cmdr operation landed an item.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, specta::Type)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub enum LandedBy {
     /// Copied here.
@@ -98,7 +98,7 @@ pub enum LandedBy {
 }
 
 /// Who started a Cmdr operation.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, specta::Type)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub enum StartedBy {
     /// The person, in Cmdr's own UI.
@@ -111,7 +111,7 @@ pub enum StartedBy {
 
 /// One recorded source. Raw and local-only: [`redact_for_egress`] is what a model
 /// gets.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum WhereFrom {
     /// An `http` or `https` address.
@@ -144,7 +144,7 @@ pub enum WhereFrom {
 }
 
 /// The site of a web source.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum WebSite {
     /// A host name: lowercased, an international name in its punycode form
@@ -161,7 +161,7 @@ pub enum WebSite {
 }
 
 /// What a non-web source is.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, specta::Type)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub enum OtherSource {
     /// A `data:` or `blob:` address: the address IS content.

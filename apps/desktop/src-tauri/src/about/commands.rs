@@ -1,5 +1,5 @@
 //! The card's commands. Pass-throughs: every decision is in `cmdr-about`, the
-//! session, and the verdict.
+//! session, the verdict, and the handoff.
 
 use std::sync::Arc;
 
@@ -7,10 +7,11 @@ use tauri::AppHandle;
 use tauri::ipc::Channel;
 
 use super::event::{AboutEvent, AboutRequest, AboutUpdate, VerdictUnavailable};
+use super::handoff::{self, AboutHandOff};
 use super::registry::REGISTRY;
 use super::route::{Started, gather_for};
 use super::session::{AboutSink, Submit, Timing, run};
-use super::verdict::{self, VerdictRun, Watched};
+use super::verdict::{self, CardPlace, VerdictRun, Watched};
 
 /// A card's channel, stamping each update with its request id.
 struct ChannelSink {
@@ -64,6 +65,11 @@ pub(super) fn start(
         channel: on_event,
     });
     let watched = Arc::new(Watched::new(channel));
+    handoff::OPEN.open(&request.request_id, Arc::clone(&watched));
+    if registered.token.is_cancelled() {
+        // Its close came between the two lines above, so nothing else would forget it.
+        handoff::OPEN.close(&request.request_id);
+    }
     tauri::async_runtime::spawn(async move {
         let token = registered.token.clone();
         // Read before the gate starts: a consent revoke from here on stops this
@@ -82,6 +88,11 @@ pub(super) fn start(
             () = token.cancelled() => {}
             placed = gather_for(&request, Started::ByPerson) => match placed {
                 Ok(mut placed) => {
+                    watched.set_place(CardPlace {
+                        volume_id: placed.location.volume_id.clone(),
+                        path: placed.location.path.clone(),
+                        gate_reach: placed.gate_reach,
+                    });
                     let decision = async { decision.await.unwrap_or(Err(VerdictUnavailable::NotReady)) };
                     // A plain read of `settings.json`, started beside the placing: the
                     // footer's actions go out with the plan.
@@ -126,6 +137,17 @@ pub(super) fn start(
 #[specta::specta]
 pub fn about_cancel(request_id: String) {
     REGISTRY.cancel(&request_id);
+    handoff::OPEN.close(&request_id);
+}
+
+/// Snapshots the open card and its AI take so far for "Continue in Ask Cmdr", and answers the id
+/// that `ask_cmdr_send_message` takes plus the card to draw. Call it BEFORE `about_cancel`. It
+/// works whether or not the facts settled or the take finished, starts no AI call, and stores
+/// nothing. `null`: that card isn't open, or it never got its plan.
+#[tauri::command]
+#[specta::specta]
+pub fn about_hand_off(request_id: String) -> Option<AboutHandOff> {
+    handoff::hand_off(&handoff::OPEN, &handoff::STASH, &request_id)
 }
 
 /// Stops the card's verdict alone and leaves the card open: its facts are done, and

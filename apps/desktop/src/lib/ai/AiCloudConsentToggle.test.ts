@@ -197,7 +197,7 @@ describe('what "Tell me about this" sends', () => {
   it('names the same facts under Ask Cmdr, without the look inside or a folder’s visits', async () => {
     const { target } = await mountToggle()
     expect(target.textContent).toContain(
-      'When Cmdr looks up what a file or folder is, the same facts Tell me about this sends, except the look inside and how often you open a folder in Cmdr',
+      'When Cmdr looks up what a file or folder is, the same facts Tell me about this sends, except the look inside and how often you open a folder in Cmdr. If you continue from its card in Ask Cmdr, what the AI wrote on the card goes along too, and that may mention both',
     )
     target.remove()
   })

@@ -697,7 +697,10 @@
     "confidence": "high",
     "decision": "Terugdraaien",
     "forms": "Copy complete → Kopiëren voltooid; wizard button Voltooi; Finish rolling back → Voltooi terugdraaien; an unfinished copy → onvolledig exemplaar",
-    "sources": "macOS (voltooid for completed operations; NE108 Finish Copying → Voltooi kopiëren)"
+    "sources": "macOS (voltooid for completed operations; NE108 Finish Copying → Voltooi kopiëren)",
+    "exceptions": {
+      "askCmdr.aboutCard.unfinished": "Describes a text an AI wrote, and AI answers take afgerond, as in askCmdr.error.unfinishedReply (Het antwoord is niet afgerond)."
+    }
   },
   "compress": {
     "accept": ["comprimeren", "gecomprimeerd", "compressie"],

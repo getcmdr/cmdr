@@ -16,6 +16,7 @@
 //! and in a user turn rather than in the system string, it sits inside a fence its content can't
 //! close, and `MEMORY_HEADER` says what it is before the model reads a word of it.
 
+use crate::agent::fence::Fence;
 use crate::agent::llm::types::{AgentMessage, AgentPart, MemoryNote, MemoryNotes};
 
 /// What the block is announced as, immediately above its fence. Pinned by
@@ -33,8 +34,14 @@ the user you found it.";
 
 /// The fence memory sits in. Marked so plainly because the model has to be able to tell where
 /// the untrusted half stops without counting lines.
-pub(super) const MEMORY_BEGIN: &str = "----- BEGIN SAVED NOTES (data) -----";
-pub(super) const MEMORY_END: &str = "----- END SAVED NOTES -----";
+const MEMORY_FENCE: Fence = Fence {
+    begin: "----- BEGIN SAVED NOTES (data) -----",
+    end: "----- END SAVED NOTES -----",
+};
+#[cfg(test)]
+pub(super) const MEMORY_BEGIN: &str = MEMORY_FENCE.begin;
+#[cfg(test)]
+pub(super) const MEMORY_END: &str = MEMORY_FENCE.end;
 
 /// What a file the thread carried and that is now gone or blank says in its place, so the model
 /// stops relying on the earlier copy.
@@ -43,10 +50,8 @@ const EMPTIED: &str = "(empty now)";
 impl MemoryNotes {
     /// The block as the MODEL reads it: announced, then fenced, one heading per file.
     ///
-    /// ⚠️ **The content cannot close the fence.** A fence whose closing marker the fenced text
-    /// can reproduce is not a fence: everything after the forged marker would read as ordinary
-    /// prompt. Any marker in a file's text is defanged before it goes in, so exactly one
-    /// [`MEMORY_END`] exists in the finished string.
+    /// ⚠️ **The content cannot close the fence**: [`Fence::wrap`] defangs every marker in it, so
+    /// exactly one end marker exists in the finished string.
     ///
     /// Deterministic: rendered on every call from the persisted part, so the same notes must
     /// give the same bytes, or a replayed turn would break the cache it exists to keep.
@@ -57,12 +62,11 @@ impl MemoryNotes {
             .map(|note| {
                 let text = note.text.trim_end();
                 let text = if text.trim().is_empty() { EMPTIED } else { text };
-                let safe = text.replace(MEMORY_END, "-----").replace(MEMORY_BEGIN, "-----");
-                format!("[file: {}]\n{safe}", note.file)
+                format!("[file: {}]\n{text}", note.file)
             })
             .collect::<Vec<_>>()
             .join("\n\n");
-        format!("{MEMORY_HEADER}\n\n{MEMORY_BEGIN}\n{body}\n{MEMORY_END}")
+        format!("{MEMORY_HEADER}\n\n{}", MEMORY_FENCE.wrap(&body))
     }
 }
 

@@ -993,7 +993,7 @@
   },
   "continue": {
     "chosen": "folytatás",
-    "accept": ["folytat"],
+    "accept": ["folytat", "folytasd"],
     "forms": "button Folytatás; Continue renaming → Átnevezés folytatása; Keep working (the quit dialog) → Munka folytatása (tentative)",
     "avoid": [
       {

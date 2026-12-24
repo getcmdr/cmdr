@@ -456,6 +456,7 @@ const ERROR_KEYS: Record<AskCmdrErrorKind, MessageKey> = {
   noCloudConsent: 'askCmdr.error.noCloudConsent',
   managedByOrganization: 'askCmdr.error.managedByOrganization',
   localWindowTooSmall: 'askCmdr.error.localWindowTooSmall',
+  aboutCardGone: 'askCmdr.error.aboutCardGone',
   unavailable: 'askCmdr.error.unavailable',
   timeout: 'askCmdr.error.timeout',
   authFailed: 'askCmdr.error.authFailed',

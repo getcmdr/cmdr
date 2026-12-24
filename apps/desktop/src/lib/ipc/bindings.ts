@@ -5171,6 +5171,19 @@ export const commands = {
    */
   aboutCancel: (requestId: string) => __TAURI_INVOKE<void>('about_cancel', { requestId }),
   /**
+   *  Snapshots the open card and its AI take so far for "Continue in Ask Cmdr", and answers the id
+   *  that `ask_cmdr_send_message` takes plus the card to draw. Call it BEFORE `about_cancel`. It
+   *  works whether or not the facts settled or the take finished, starts no AI call, and stores
+   *  nothing. `null`: that card isn't open, or it never got its plan.
+   */
+  aboutHandOff: (requestId: string) =>
+    __TAURI_INVOKE<{
+      // Goes back with the thread's first message (`ask_cmdr_send_message`). Opaque.
+      handoffId: string
+      // The card to draw until then, the same view the stored message answers after.
+      card: AboutCardView
+    } | null>('about_hand_off', { requestId }),
+  /**
    *  Stops the card's verdict alone and leaves the card open: its facts are done, and
    *  the text so far stands with a `stopped` ending.
    */
@@ -6462,6 +6475,12 @@ export const commands = {
    *  allowed, no slot, a local window too small, a store that wouldn't take a thread). Those can't be streamed:
    *  half of them happen before there IS a conversation to key an event on.
    *
+   *  `about_handoff_id` is `about_hand_off`'s, only on the message that starts a fresh thread: the
+   *  card it stands for opens the thread. The handoff is spent once the thread exists, so a refusal
+   *  leaves it for the next try. An id the backend no longer holds is `aboutCardGone`, ❌ never a
+   *  send without the card. Once spent, the card is the thread's: if its first turn stores nothing
+   *  (the provider refused, or a Stop), the next message sent into the thread carries it.
+   *
    *  The turn runs on a dedicated thread with its own current-thread runtime: the chat
    *  runtime holds a rusqlite `Connection` (not `Send`) across awaits, so its future can't
    *  live on the Tauri command future or a multi-thread tokio task. The command answers the
@@ -6472,9 +6491,10 @@ export const commands = {
     text: string,
     attachments: AttachmentRef[],
     deniedNames: string[],
+    aboutHandoffId: string | null,
   ) =>
     typedError<AskCmdrSendAccepted, AskCmdrSendRefusal>(
-      __TAURI_INVOKE('ask_cmdr_send_message', { conversationId, text, attachments, deniedNames }),
+      __TAURI_INVOKE('ask_cmdr_send_message', { conversationId, text, attachments, deniedNames, aboutHandoffId }),
     ),
   // One page of the activity view, newest first, strictly after `before` (`None` = from the newest).
   getActivityPage: (
@@ -6673,6 +6693,13 @@ export const commands = {
          *  rail puts it back on screen. `None` when no turn is paused.
          */
         spendQuestion: SpendQuestion | null
+        /**
+         *  The "Tell me about this" card this thread's next message will carry, because its first turn
+         *  hasn't stored one yet (it's still running, the provider refused it, or it was stopped): draw
+         *  it, or it goes out unseen. `None` for every thread with a stored message; once the card is
+         *  stored it's that message's `aboutCard` block instead, never both.
+         */
+        unsentCard: AboutCardView | null
       } | null,
       string
     >(__TAURI_INVOKE('ask_cmdr_get_conversation', { id, msgLimit, msgOffset })),
@@ -8963,6 +8990,55 @@ export type AboutAction =
    */
   | { type: 'delete' }
 
+// The item a handed-over card is about.
+export type AboutCardItemView = {
+  volumeId: string
+  // Exactly as the volume has it: for navigating there, ❌ never for showing.
+  path: string
+  // Its name, for showing: escaped plain text, ❌ never `{@html}`.
+  name: string
+  isFolder: boolean
+}
+
+// A handed-over card's AI take.
+export type AboutCardTakeView = {
+  /**
+   *  A model wrote this about an item that may have steered it. Plain text, ❌ never Markdown
+   *  or markup: render it as a text node.
+   */
+  text: string
+  // `false`: it was stopped, cut off, or still being written when the person continued.
+  finished: boolean
+  // Which warning it carries.
+  trust: ModelTrust
+  /**
+   *  What of the item's contents the take was given. `None`: a newer build stored a value this
+   *  one doesn't know, so say nothing about it.
+   */
+  contents: VerdictContents | null
+}
+
+/**
+ *  The card a person continued from, as it stood then: the question is the item's name, the
+ *  answer the AI take and Cmdr's facts. Nothing in it updates.
+ */
+export type AboutCardView = {
+  // When Cmdr gathered the facts, in unix seconds.
+  gatheredAt: number
+  item: AboutCardItemView
+  // The AI take. `None`: the card had none (AI off, refused, or nothing written yet).
+  take: AboutCardTakeView | null
+  // The rows to draw, in display order: each has its answer in `facts`.
+  plan: AboutPlan
+  /**
+   *  One answer per planned row, in no order. None is pending: a row still out when the person
+   *  continued reads `timedOut`.
+   */
+  facts: AboutFact[]
+  // What removing it would mean, worked out from `facts`.
+  removal: Removal
+}
+
 /**
  *  One kind of thing the projection carries, as the cloud AI disclosure names
  *  it. Each has its own line in the consent copy, keyed by this token.
@@ -9067,6 +9143,14 @@ export type AboutFact =
   | { kind: 'gitSnapshot'; fact: Fact<GitSnapshot> }
   // What the image index recognized in a picture.
   | { kind: 'imageContents'; fact: Fact<ImageContents> }
+
+// What `about_hand_off` answers.
+export type AboutHandOff = {
+  // Goes back with the thread's first message (`ask_cmdr_send_message`). Opaque.
+  handoffId: string
+  // The card to draw until then, the same view the stored message answers after.
+  card: AboutCardView
+}
 
 // Which rows the card has, decided before any job runs.
 export type AboutPlan = {
@@ -9646,6 +9730,12 @@ export type AgentErrorKindView =
    *  it, the command layer refuses ahead of the turn. The copy names the setting to change.
    */
   | 'localWindowTooSmall'
+  /**
+   *  The "Tell me about this" card this message was to open with isn't held any more, so the
+   *  send was refused rather than sent without it. View-only: the command layer refuses ahead
+   *  of the turn.
+   */
+  | 'aboutCardGone'
   | 'unavailable'
   | 'timeout'
   | 'authFailed'
@@ -12811,6 +12901,13 @@ export type ConversationDetailView = {
    *  rail puts it back on screen. `None` when no turn is paused.
    */
   spendQuestion: SpendQuestion | null
+  /**
+   *  The "Tell me about this" card this thread's next message will carry, because its first turn
+   *  hasn't stored one yet (it's still running, the provider refused it, or it was stopped): draw
+   *  it, or it goes out unseen. `None` for every thread with a stored message; once the card is
+   *  stored it's that message's `aboutCard` block instead, never both.
+   */
+  unsentCard: AboutCardView | null
 }
 
 /**
@@ -14628,8 +14725,9 @@ export type ExtensionClaim = {
 /**
  *  One answer, with its coverage.
  *
- *  The wire is one-way (Cmdr to the card and to a model), so nothing here
- *  deserializes.
+ *  The wire is one-way (Cmdr to the card and to a model). Facts deserialize for one
+ *  reader only: a card stored with an Ask Cmdr message, read back from Cmdr's own
+ *  database. ❌ Never an IPC argument, which would let the frontend author a fact.
  */
 export type Fact<T> =
   // Cmdr has the answer.
@@ -19562,6 +19660,12 @@ export type MessageBlock =
    *  the model reads (`ProposalDecision::render`) is a prompt and stays one.
    */
   | { type: 'proposalDecisions'; decisions: ProposalDecision[] }
+  /**
+   *  The "Tell me about this" card the person continued from, before the text of a thread's
+   *  first message. The same view `about_hand_off` answered. The facts as the model read them
+   *  stay backend-only.
+   */
+  | { type: 'aboutCard'; card: AboutCardView }
 
 // A message's role, on the wire.
 export type MessageRoleView =

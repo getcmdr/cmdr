@@ -357,7 +357,15 @@
       "ask finder",
       "asks finder",
       "ask the agent",
-      "ask the built-in agent"
+      "ask the built-in agent",
+      {
+        "key": "askCmdr.composer.placeholderAboutCard",
+        "why": "The person asks Cmdr a question in the chat, not the ask-me-every-time option."
+      },
+      {
+        "key": "askCmdr.error.aboutCardGone",
+        "why": "The person asks Cmdr a question in the chat, not the ask-me-every-time option."
+      }
     ],
     "sense": "A setting option meaning \"ask me every time\"."
   },
@@ -2223,8 +2231,8 @@
     "sense": "An info link or button that explains a setting further.",
     "notMatch": [
       {
-        "key": "aboutThis.continueInAskCmdr.draft",
-        "why": "the user's own question to the assistant (Tell me more about this), not an info link"
+        "key": "askCmdr.composer.placeholderAboutCard",
+        "why": "An invitation to type another question, not a link that explains a setting."
       }
     ]
   },

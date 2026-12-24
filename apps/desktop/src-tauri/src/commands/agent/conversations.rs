@@ -1,13 +1,18 @@
 //! Thread history: read one conversation, list them, search them, rename, archive.
 
-use tauri::AppHandle;
+use rusqlite::Connection;
+use tauri::{AppHandle, Manager};
 
 use super::{
     AskCmdrToolResultError, ConversationDetailView, ToolResultDetailView, with_read_connection, with_write_connection,
 };
 use crate::agent::chat::cancel::{spend_question, turn_in_flight};
+use crate::agent::chat::message_view::about_card::AboutCardView;
 use crate::agent::chat::message_view::thread::{PageContext, project_page, tool_result_detail};
-use crate::agent::store::{self, ConversationRow, ConversationSearchHit, TurnContext};
+use crate::agent::chat::runtime::ChatRuntime;
+use crate::agent::store::{
+    self, AgentStoreError, ConversationDetail, ConversationRow, ConversationSearchHit, TurnContext,
+};
 
 /// One conversation's header plus a page of its display messages (oldest first). `None`
 /// when the thread is absent or the store never opened.
@@ -25,17 +30,21 @@ pub async fn ask_cmdr_get_conversation(
     msg_offset: u32,
 ) -> Result<Option<ConversationDetailView>, String> {
     let memory_root = crate::agent::memory::store_for(&app).map(|memory| memory.root().to_path_buf());
+    let runtime_app = app.clone();
     with_read_connection(app, None, move |conn| {
         // Read before the rows, so a turn that ends in between reads as running for one load
         // rather than as settled with its last results missing.
         let in_flight = turn_in_flight(id);
         let turn_in_flight_since_seq = in_flight.map(|turn| turn.since_seq);
-        let Some(detail) = store::get_conversation(conn, id, msg_limit, msg_offset)? else {
-            return Ok(None);
+        let runtime = runtime_app.try_state::<ChatRuntime>();
+        let read = |conn: &Connection| read_page(conn, id, msg_limit, msg_offset);
+        // One snapshot for the page and the card no message stores yet, so the card shows once.
+        let (page, unsent_card) = match &runtime {
+            Some(runtime) => runtime.read_with_unsent_card(conn, id, read)?,
+            None => (read(conn)?, None),
         };
-        let context = match (detail.messages.first(), detail.messages.last()) {
-            (Some(first), Some(last)) => store::turn_context(conn, id, first.seq, last.seq)?,
-            _ => TurnContext::default(),
+        let Some((detail, context, context_usage)) = page else {
+            return Ok(None);
         };
         let messages = project_page(
             context,
@@ -47,11 +56,10 @@ pub async fn ask_cmdr_get_conversation(
         );
         // The gauge's figure survives a restart, so reopening a thread shows what its last turn
         // actually cost rather than an empty bar.
-        let last_context_usage =
-            store::conversation_context_usage(conn, id)?.map(|(tokens, budget)| super::ContextUsageView {
-                estimated_tokens: tokens as u32,
-                budget_tokens: budget as u32,
-            });
+        let last_context_usage = context_usage.map(|(tokens, budget)| super::ContextUsageView {
+            estimated_tokens: tokens as u32,
+            budget_tokens: budget as u32,
+        });
         Ok(Some(ConversationDetailView {
             conversation: detail.conversation,
             messages,
@@ -60,9 +68,26 @@ pub async fn ask_cmdr_get_conversation(
             turn_in_flight_since_seq,
             turn_in_flight_run: in_flight.map(|turn| turn.run),
             spend_question: spend_question(id),
+            unsent_card: unsent_card.map(AboutCardView::from),
         }))
     })
     .await
+}
+
+/// A page of one thread as its rows say it: the page, the rows completing its first and last
+/// turns, and the last measured context usage.
+type PageRows = (ConversationDetail, TurnContext, Option<(usize, usize)>);
+
+fn read_page(conn: &Connection, id: i64, limit: u32, offset: u32) -> Result<Option<PageRows>, AgentStoreError> {
+    let Some(detail) = store::get_conversation(conn, id, limit, offset)? else {
+        return Ok(None);
+    };
+    let context = match (detail.messages.first(), detail.messages.last()) {
+        (Some(first), Some(last)) => store::turn_context(conn, id, first.seq, last.seq)?,
+        _ => TurnContext::default(),
+    };
+    let usage = store::conversation_context_usage(conn, id)?;
+    Ok(Some((detail, context, usage)))
 }
 
 /// What one tool line's call returned, for its expanded view: the curated preview plus the raw

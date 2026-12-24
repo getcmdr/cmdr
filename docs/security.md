@@ -260,7 +260,9 @@ The folder-importance subsystem records a lightweight navigation-visit signal to
   named like a file (`old.git`), which can keep that ending.
 - **One feature sends a visit count, and says so.** The AI take on a folder's "Tell me about this" card sends how often
   the user opened that folder in Cmdr to the AI service they picked. Its line in the "Allow cloud AI" disclosure names
-  it.
+  it. The one way that count can go further: when the user continues from the card in Ask Cmdr and sends a message, the
+  take's own words ride along and stay in the chat, and they may mention it. Ask Cmdr's line in the disclosure says so.
+  The facts that ride with them don't.
 - **Counts and timestamps only, no content.** Each row is `(folder path, visit count, last-visit seconds)`. No file
   contents, no filenames beyond the folder path itself, no per-file data.
 - **Background-scored volumes only.** The local disk and SMB shares record visits (the volumes importance scores);
@@ -434,27 +436,37 @@ this" (its card's facts, below), and Ask Cmdr (detailed below). Local AI sends n
 - **A gateway's custom headers go only where the endpoint is.** They ride every request to the provider (chat, the model
   list), never to another host: a cross-origin redirect isn't followed while they're set, and plaintext `http://` to a
   non-loopback host is refused. How they're stored and kept out of logs: § AI API keys.
-- **"Tell me about this" sends one projection of its card, and nothing else.** The card's AI take and Ask Cmdr's lookup
-  of the same facts both go through `model::for_model` (`crates/cmdr-about/src/model.rs`), reached from the app only
-  through `about::model::for_model`, which answers the sensitive gate for the path. What it carries: the item's name,
-  path, sizes, dates, other names, and a link's target; what its first bytes say it is; an app's id, name, and version
-  and its signer and team id; where it was recorded as downloaded from as the site's MAIN ADDRESS only, one label above
-  the public suffix (a link's path and query hold document ids, share tokens, and signed keys, and a subdomain can hold
-  a per-link token or a person's name), when, and by which app, and for a Mail attachment, an AirDrop, a `data:` or
-  `file:` address only its kind; when it was last opened and how often, and the default app; the Cmdr copy or move that
-  put it there with its source path and drive or server name; its git repo, branch, and status; the owning app or
-  installer and how Cmdr knows; a folder's importance, visits, biggest children, largest files (names and sizes, never
-  their paths), and unchanged share (Ask Cmdr's lookup leaves out the visits and that it was opened lately); an app's
-  Library folders by name and size; for a picture, the tags Cmdr's image index gave it and the first three lines of text
-  it recognized in it (from `media.db`, never the picture: the same derived text `image_facts` already sends, and sent
-  only when a take may look inside); and the removal row derived from all that. Every string the item wrote passed
-  `model_text`. A path whose contents the gate protects leaves its name, path, size, dates, and owner, with every other
-  row `protected`. The card's AI take may also send a short look inside a file through `inspect_file`'s core and its
-  gate, minus a photo's location. Each kind has its own line in the disclosure, and a test maps every field the
-  projection can emit to one: canonical `crates/cmdr-about/DETAILS.md` § The model's projection. The take itself
-  resolves its slot before anything is read for it (a refusal reads no file and sends nothing), fences the projection
-  and the look as data, calls with no tools, and is never stored or logged (not in `main.db`, `cmdr.log`, or
-  `llm-logs/`); only its cost is metered. Canonical: `apps/desktop/src-tauri/src/about/DETAILS.md` § The verdict.
+- **"Tell me about this" sends one projection of its card, and nothing else.** The card's AI take, Ask Cmdr's lookup of
+  the same facts, and a card the user continues from in Ask Cmdr all go through `model::for_model`
+  (`crates/cmdr-about/src/model.rs`), reached from the app only through `about::model::for_model`, which answers the
+  sensitive gate for the path. What it carries: the item's name, path, sizes, dates, other names, and a link's target;
+  what its first bytes say it is; an app's id, name, and version and its signer and team id; where it was recorded as
+  downloaded from as the site's MAIN ADDRESS only, one label above the public suffix (a link's path and query hold
+  document ids, share tokens, and signed keys, and a subdomain can hold a per-link token or a person's name), when, and
+  by which app, and for a Mail attachment, an AirDrop, a `data:` or `file:` address only its kind; when it was last
+  opened and how often, and the default app; the Cmdr copy or move that put it there with its source path and drive or
+  server name; its git repo, branch, and status; the owning app or installer and how Cmdr knows; a folder's importance,
+  visits, biggest children, largest files (names and sizes, never their paths), and unchanged share (Ask Cmdr's two
+  leave out the visits and that it was opened lately); an app's Library folders by name and size; for a picture, the
+  tags Cmdr's image index gave it and the first three lines of text it recognized in it (from `media.db`, never the
+  picture: the same derived text `image_facts` already sends, and sent only when a take may look inside); and the
+  removal row derived from all that. Every string the item wrote passed `model_text`. A path whose contents the gate
+  protects leaves its name, path, size, dates, and owner, with every other row `protected`. The card's AI take may also
+  send a short look inside a file through `inspect_file`'s core and its gate, minus a photo's location. Each kind has
+  its own line in the disclosure, and a test maps every field the projection can emit to one: canonical
+  `crates/cmdr-about/DETAILS.md` § The model's projection. The take itself resolves its slot before anything is read for
+  it (a refusal reads no file and sends nothing), fences the projection and the look as data, calls with no tools, and
+  is never logged (not in `cmdr.log` or `llm-logs/`); on its own, only its cost is stored. Canonical:
+  `apps/desktop/src-tauri/src/about/DETAILS.md` § The verdict.
+- **"Continue in Ask Cmdr" sends and stores the card with the user's message.** Pressing it sends and stores nothing;
+  the message they send after it does both. The sensitive gate runs again at that moment, and when it holds the item
+  back, the take stays out of the prompt too, unless it was itself written from the name-level facts alone. The model
+  gets Ask Cmdr's projection and the take, in one fence, as data and as another model's unverified words. `main.db`
+  keeps the item's path, the take, that projection, and the card's facts as the card showed them, a download's full
+  address included, for as long as the chat; with the user's own `advanced.logLlmCalls` on, `llm-logs/` gets the block
+  too, take included, with the rest of the chat's prompt. Those display facts never go to a provider, and none of it
+  holds a visit count. The frontend names the card by an opaque id and can't put a fact into the prompt. Canonical:
+  `apps/desktop/src-tauri/src/about/DETAILS.md` § Continue in Ask Cmdr.
 
 Ask Cmdr is the widest of these, so the rest of this section is its detail. Ask Cmdr also has its own on/off switch
 (`askCmdr.enabled`); that's a feature switch, not consent.

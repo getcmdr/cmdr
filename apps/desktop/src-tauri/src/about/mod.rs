@@ -8,6 +8,7 @@ pub(crate) mod commands;
 mod digest;
 mod event;
 mod git;
+pub(crate) mod handoff;
 mod history;
 mod image;
 mod index;

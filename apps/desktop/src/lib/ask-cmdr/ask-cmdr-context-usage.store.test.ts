@@ -90,6 +90,7 @@ describe('the context gauge state', () => {
       turnInFlightSinceSeq: null,
       turnInFlightRun: null,
       spendQuestion: null,
+      unsentCard: null,
     })
 
     await switchToThread(7)
@@ -121,6 +122,7 @@ describe('the context gauge state', () => {
       turnInFlightSinceSeq: null,
       turnInFlightRun: null,
       spendQuestion: null,
+      unsentCard: null,
     })
 
     await switchToThread(8)
