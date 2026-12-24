@@ -10,6 +10,9 @@ use super::connect;
 use crate::licensing::{self, LicenseType};
 use crate::test_support::isolate_secrets;
 
+/// One way the license changes.
+type Change = fn(&AppHandle<MockRuntime>);
+
 fn wake_ups(woken: &Receiver<()>) -> usize {
     woken.try_iter().count()
 }
@@ -24,7 +27,7 @@ fn the_item_redraws_on_every_license_change() {
     let woken = connect(app.handle());
     assert_eq!(wake_ups(&woken), 0, "nothing changed yet");
 
-    let changes: [(&str, fn(&AppHandle<MockRuntime>)); 5] = [
+    let changes: [(&str, Change); 5] = [
         ("an activation", |app| {
             licensing::write_cached_status_without_validation(
                 app,
