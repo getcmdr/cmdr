@@ -19,8 +19,10 @@ use tokio::sync::mpsc;
 use super::super::{FsChangeEvent, FsEventFlags, WatcherBackend, WatcherError};
 
 mod forward;
+mod ground;
 mod pending;
 use forward::{Forward, ROOT_LOSS_ENDS_THE_WATCH};
+use ground::Ground;
 use pending::PendingWatches;
 
 /// No journal to replay: a restart rescans.
@@ -104,6 +106,9 @@ pub(crate) struct NotifyBackend {
     /// The roots the OS accepted a watch on, which is the ground an overflow puts
     /// in doubt. Shared with the forward task, and grown by `watch_branch`.
     watched_roots: WatchedRoots,
+    /// What each of those roots is watched as. Shared with the forward task, and grown by
+    /// `watch_branch`.
+    ground: Arc<Ground>,
     /// Branches `watch_branch` was asked for that aren't registered yet.
     pending: Arc<PendingWatches>,
     /// Raised when the OS ended the watch on its own ([`ROOT_LOSS_ENDS_THE_WATCH`]).
@@ -128,7 +133,18 @@ impl NotifyBackend {
         _since_when: u64,
         event_sender: mpsc::UnboundedSender<FsChangeEvent>,
     ) -> Result<Self, WatcherError> {
+        Self::start_on(Ground::of(volume_root), volume_root, branches, event_sender)
+    }
+
+    fn start_on(
+        ground: Ground,
+        volume_root: &Path,
+        branches: &[PathBuf],
+        event_sender: mpsc::UnboundedSender<FsChangeEvent>,
+    ) -> Result<Self, WatcherError> {
         use notify::Watcher;
+
+        let ground = Arc::new(ground);
 
         let roots = &roots_to_watch(volume_root, branches, WATCHES_VOLUME_ROOT);
         let running = Arc::new(AtomicBool::new(true));
@@ -158,7 +174,7 @@ impl NotifyBackend {
         let watched_roots = WatchedRoots::default();
         let mut first_refusal = None;
         for root in roots {
-            match watch_one(&watcher, root) {
+            match ground.watch(&watcher, root) {
                 Ok(()) => note_watched(&watched_roots, root),
                 Err(e) => {
                     log::warn!("Watcher: skipping a branch inotify refused: {e}");
@@ -194,6 +210,8 @@ impl NotifyBackend {
             running: Arc::clone(&running),
             counter: Arc::clone(&event_counter),
             watched_roots: Arc::clone(&watched_roots),
+            ground: Arc::clone(&ground),
+            watcher: Arc::downgrade(&watcher),
             ended: Arc::clone(&ended),
             end_on_root_loss: ROOT_LOSS_ENDS_THE_WATCH,
         };
@@ -210,6 +228,7 @@ impl NotifyBackend {
             event_counter,
             watcher,
             watched_roots,
+            ground,
             pending: Arc::default(),
             ended,
             forward_task: Some(forward_task),
@@ -237,13 +256,14 @@ impl WatcherBackend for NotifyBackend {
         }
         let watcher = Arc::clone(&self.watcher);
         let watched_roots = Arc::clone(&self.watched_roots);
+        let ground = Arc::clone(&self.ground);
         let pending = Arc::clone(&self.pending);
         let running = Arc::clone(&self.running);
         crate::indexing::host::runtime::spawn(async move {
             let _ = tokio::task::spawn_blocking(move || {
                 let mut drain = pending.drain();
                 while let Some(branch) = drain.next(&running) {
-                    match watch_one(&watcher, &branch) {
+                    match ground.watch(&watcher, &branch) {
                         Ok(()) => {
                             note_watched(&watched_roots, &branch);
                             log::info!("Watcher: now watching branch {}", LogPrivate::dir_path(&branch));
@@ -293,23 +313,6 @@ impl Drop for NotifyBackend {
             self.stop();
         }
     }
-}
-
-/// Register one recursive inotify watch, mapping the two failures a caller can
-/// do nothing about (a vanished path, an exhausted `max_user_watches`) onto one
-/// typed error.
-fn watch_one(watcher: &std::sync::Mutex<notify::RecommendedWatcher>, root: &Path) -> Result<(), WatcherError> {
-    use notify::{RecursiveMode, Watcher};
-
-    watcher
-        .lock_ignore_poison()
-        .watch(root, RecursiveMode::Recursive)
-        // The cause without its paths: `notify` appends the root it was given, which the
-        // variant already carries typed.
-        .map_err(|e| WatcherError::WatchRefused {
-            root: root.to_path_buf(),
-            cause: notify::Error::new(e.kind).to_string(),
-        })
 }
 
 /// The roots a running watcher holds a watch on.
