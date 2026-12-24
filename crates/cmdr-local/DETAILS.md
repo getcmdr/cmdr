@@ -428,6 +428,9 @@ nearly every method and hide which answers are real.
   Locked) refuses as `PermissionDenied` before any call, standing in for macOS's `EPERM`: `std::fs::remove_file` would
   delete it, so a move's sweep would take an original nobody agreed to (#1331). `clear_blockers` clears the attribute
   for a consented move or a reversal's retry (`crates/cmdr-operations/DETAILS.md` § "Moving Locked items").
+- **Its removals and renames ask `refuse_acting_through` first, as `LocalPosixVolume`'s do**, though no Windows mount
+  gives a link away today, so the question costs nothing: a played share (`cmdr_fs::testing::hide_links_under`) meets
+  one door on every OS.
 - **Links** (`src/platform/local_windows/links.rs`): `read_link_target` reads the entry's reparse tag
   (`FileAttributeTagInfo` on a handle that opens the reparse point itself) and tells links from the rest by Windows' own
   rule, the tag's name-surrogate bit (`src/platform/reparse.rs`, pure, pinned on every OS): a symlink and a junction

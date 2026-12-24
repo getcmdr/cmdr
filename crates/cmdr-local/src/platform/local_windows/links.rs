@@ -13,6 +13,7 @@
 use std::io;
 use std::path::{Component, Path, PathBuf};
 
+use cmdr_fs::dir_read::hidden_loops::refuse_acting_through;
 use cmdr_fs::volume::VolumeError;
 
 use super::super::reparse::ReparseKind;
@@ -304,6 +305,7 @@ fn set_reparse_data_at(os: &Path, data: &[u8]) -> io::Result<()> {
 pub(crate) fn remove_leaf_of(os: &Path, metadata: &std::fs::Metadata) -> io::Result<()> {
     use std::os::windows::fs::MetadataExt as _;
     use windows_sys::Win32::Storage::FileSystem::FILE_ATTRIBUTE_DIRECTORY;
+    refuse_acting_through(os)?;
     if metadata.file_attributes() & FILE_ATTRIBUTE_DIRECTORY != 0 {
         std::fs::remove_dir(os)
     } else {

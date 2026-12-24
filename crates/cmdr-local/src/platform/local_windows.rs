@@ -23,6 +23,7 @@ use std::pin::Pin;
 use std::sync::Arc;
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf, NotAnAppPath};
+use cmdr_fs::dir_read::hidden_loops::refuse_acting_through;
 use cmdr_fs::durable::DeviceBarriers;
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::file_identity::{FileId, Follow, NodeStat};
@@ -664,6 +665,9 @@ impl Volume for LocalWindowsVolume {
             if !force && from.app != to.app {
                 rename_native_exclusive(&from.os, &to.os)
             } else {
+                for end in [&from, &to] {
+                    refuse_acting_through(&end.os).map_err(|e| end.error(&e))?;
+                }
                 std::fs::rename(&from.os, &to.os)
             }
             .map_err(|e| match e.kind() {

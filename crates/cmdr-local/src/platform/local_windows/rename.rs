@@ -13,6 +13,7 @@ use std::os::windows::ffi::OsStrExt as _;
 use std::path::Path;
 
 use cmdr_fs::app_path::AppPath;
+use cmdr_fs::dir_read::hidden_loops::refuse_acting_through;
 use windows_sys::Win32::Storage::FileSystem::MoveFileExW;
 
 use super::paths::{app_of, native_of};
@@ -30,6 +31,7 @@ pub fn rename_local_exclusive_at(source: &AppPath, destination: &AppPath) -> io:
 
 /// `MoveFileExW` with no flags, over the paths the OS opens.
 pub(crate) fn rename_native_exclusive(source: &Path, destination: &Path) -> io::Result<()> {
+    refuse_acting_through(source)?;
     let source = wide(source);
     let destination = wide(destination);
     // SAFETY: both buffers are NUL-terminated UTF-16 that outlive the call, which only reads them.
