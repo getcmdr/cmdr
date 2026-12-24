@@ -241,7 +241,7 @@ async fn an_archive_of_only_rejected_names_extracts_nothing() {
     let (_, token, data) = refused(answer);
     assert_eq!(token, "emptyArchive");
     assert_eq!(data["archiveEntriesRejected"], 1, "it isn't called empty: {data}");
-    assert!(message.ends_with(super::REJECTED_NOTE), "nor in words: {message}");
+    assert!(message.ends_with(REJECTED_NOTE), "nor in words: {message}");
     assert!(!rig.started());
 }
 
@@ -255,14 +255,14 @@ async fn the_rejected_count_is_the_files_the_window_counts() {
         stored("a.txt", "a"),
         stored("a.txt/below.txt", "beneath a file"),
         stored("../up.txt", "up"),
-        cmdr_archive::test_fixtures::dir("../up/"),
+        dir("../up/"),
     ];
     let zip = rig.zip("odd.zip", &build_zip(&files));
     let mut params = rig.extract(&zip, "out");
     params["dryRun"] = json!(true);
     let answer = extract(&rig, &params).await.expect("a plan");
     assert_eq!(answer["archiveEntriesRejected"], 2, "{answer}");
-    assert_eq!(answer["archiveEntriesRejectedNote"], super::REJECTED_NOTE);
+    assert_eq!(answer["archiveEntriesRejectedNote"], REJECTED_NOTE);
 }
 
 // ============================================================================
