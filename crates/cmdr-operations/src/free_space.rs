@@ -172,11 +172,9 @@ pub(super) fn local_copy_need(
         if is_cancelled() {
             return None;
         }
+        let Some(name) = source.file_name() else { continue };
         // allowed-std-join: the local destination, stat'ed natively
-        if source
-            .file_name()
-            .is_some_and(|name| lands_on_itself(source, &destination.join(name)))
-        {
+        if lands_on_itself(source, &destination.join(name)) {
             duplicated.insert(source);
         }
     }

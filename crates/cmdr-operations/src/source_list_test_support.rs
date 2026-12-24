@@ -5,6 +5,7 @@ use std::ffi::OsString;
 use std::path::PathBuf;
 use std::time::Duration;
 
+use cmdr_fs::app_path::{AppName, PathFlavor};
 use proptest::prelude::*;
 
 /// Names a lookup may not confuse, and few of them, so lists repeat a source and nest one in
@@ -20,20 +21,24 @@ fn name() -> impl Strategy<Value = OsString> {
     ]
 }
 
-#[cfg(unix)]
+/// A native name no Unicode spells: a stray byte on POSIX, half a surrogate pair on Windows. Only
+/// this host's own escape crosses.
 fn not_unicode() -> OsString {
-    std::os::unix::ffi::OsStringExt::from_vec(b"a\xff".to_vec())
-}
-
-#[cfg(windows)]
-fn not_unicode() -> OsString {
-    std::os::windows::ffi::OsStringExt::from_wide(&[u16::from(b'a'), 0xd800])
+    ["a\u{10feff}", "a\u{10e800}"]
+        .into_iter()
+        .find_map(|name| AppName::from_app_spelling(name).ok()?.to_native().ok())
+        .expect("one of the two is this host's")
 }
 
 /// A native path up to four names deep, one in three with a trailing slash.
 pub(crate) fn any_source() -> impl Strategy<Value = PathBuf> {
     (prop::collection::vec(name(), 1..=4), 0..3u8).prop_map(|(names, ending)| {
-        let mut path = OsString::from(if cfg!(windows) { "C:" } else { "" });
+        let drive = if PathFlavor::HOST == PathFlavor::Windows {
+            "C:"
+        } else {
+            ""
+        };
+        let mut path = OsString::from(drive);
         for name in names {
             path.push("/");
             path.push(name);
@@ -41,6 +46,7 @@ pub(crate) fn any_source() -> impl Strategy<Value = PathBuf> {
         if ending == 0 {
             path.push("/");
         }
+        // allowed-native-text: spelled for this host just above
         PathBuf::from(path)
     })
 }
