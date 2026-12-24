@@ -22,7 +22,6 @@
     "file_system <-> mtp",
     "file_system <-> network",
     "file_system <-> operations_host",
-    "file_system <-> server_volumes",
     "file_system <-> volume_host",
     "file_system <-> volumes",
     "intl <-> menu",
@@ -30,7 +29,6 @@
     "listing_host <-> network",
     "listing_host <-> priority",
     "network <-> server_move",
-    "network <-> server_volumes",
     "network <-> volume_host",
     "network <-> volumes"
   ]

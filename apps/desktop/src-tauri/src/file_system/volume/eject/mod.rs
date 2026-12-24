@@ -283,7 +283,7 @@ fn is_busy(volume_id: &str) -> bool {
 /// common way to meet this (a pinned server sits in the switcher disconnected),
 /// and it deserves words about a server rather than about a drive.
 fn nothing_registered_under(volume_id: &str) -> EjectError {
-    if crate::server_volumes::place_root(volume_id).is_some() {
+    if crate::network::server_places::place_root(volume_id).is_some() {
         return EjectError::RemoteNotConnected {
             volume_id: volume_id.to_string(),
         };

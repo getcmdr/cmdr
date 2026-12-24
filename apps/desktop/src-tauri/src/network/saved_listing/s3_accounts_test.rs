@@ -21,7 +21,7 @@ fn place(key: &str, bucket: Option<&str>, pinned: bool) -> KnownS3Place {
 
 fn listed(key: &str) -> Vec<super::SavedServer> {
     let manager = crate::file_system::volume::manager::get_volume_manager();
-    let app_roots = crate::server_volumes::server_places()
+    let app_roots = crate::network::server_places::server_places()
         .into_iter()
         .map(|place| (place.id, place.app_root))
         .collect();

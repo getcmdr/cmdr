@@ -396,7 +396,7 @@ struct Move {
 /// `disconnect`, ❌ never `disconnect_place_inner`: its `VolumeUnmounted` sends a
 /// pane home, and this pane is following the place instead.
 async fn follow(moved: Move) {
-    let places = crate::server_volumes::server_places();
+    let places = crate::network::server_places::server_places();
     let mut announced = Vec::new();
     let mut favorites = Vec::new();
     for (old_id, new_id) in &moved.places {

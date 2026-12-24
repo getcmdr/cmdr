@@ -216,7 +216,7 @@ pub async fn suggested_ops_list(app: AppHandle) -> Result<Vec<SuggestedSweepView
                 &summary.group,
                 VolumeFacts {
                     registered: &|id| manager.get(id),
-                    saved_name: &crate::server_volumes::saved_place_name,
+                    saved_name: &crate::network::server_places::saved_place_name,
                 },
                 destination_state,
             );

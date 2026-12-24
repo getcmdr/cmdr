@@ -515,7 +515,7 @@ impl ServerShares for AppServerShares {
             &hosts,
         );
         // Each saved place's standing in the registry, the switcher's own read.
-        let volume_states = crate::server_volumes::server_places()
+        let volume_states = crate::network::server_places::server_places()
             .into_iter()
             .map(|place| (place.id.into_unswept(), place.state))
             .collect();

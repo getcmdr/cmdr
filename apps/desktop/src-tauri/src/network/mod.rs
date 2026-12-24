@@ -33,7 +33,7 @@ pub mod saved_server_fields;
 // How a connect ended, in the one vocabulary every caller branches on.
 pub(crate) mod server_connect_outcome;
 pub mod server_guid;
-// The one way a place's session is dropped, whatever its protocol.
+// Every server place the app knows, saved or live, and the one way its session is dropped.
 pub(crate) mod server_places;
 // The Servers list's rows, merged from memory, the stores, and the mount table: never a dial.
 pub(crate) mod servers_listing;

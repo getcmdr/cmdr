@@ -5,8 +5,8 @@ use cmdr_fs::testing::test_volume_id;
 use std::time::Duration;
 
 use super::*;
-use crate::network::sftp_known_servers::KnownSftpServer;
-use crate::network::webdav_known_servers::KnownWebdavServer;
+use crate::network::sftp_known_servers::{self, KnownSftpServer};
+use crate::network::webdav_known_servers::{self, KnownWebdavServer};
 use crate::operations_host::app_engine;
 use cmdr_fs::volume::BackendKind;
 

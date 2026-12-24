@@ -334,7 +334,7 @@ pub async fn forget_server(id: String) -> bool {
     let Some(saved) = saved_by_id(&id) else {
         return false;
     };
-    let root = crate::server_volumes::place_root(&id);
+    let root = server_places::place_root(&id);
     let forgotten = match saved {
         SavedEntry::Sftp(entry) => sftp_known_servers::forget(&entry.host, entry.port, &entry.username),
         SavedEntry::Webdav(entry) => webdav_known_servers::forget(&entry.url, &entry.username),

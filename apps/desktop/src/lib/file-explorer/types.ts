@@ -410,7 +410,7 @@ export interface VolumeInfo {
   pinned?: boolean | null
   /**
    * Where opening this place lands when that isn't `path`: a server place's saved start folder, as an app path.
-   * Absent or `null` lands at `path`. ❗ Minted in Rust (`server_volumes.rs`), ❌ never derived here, so the switcher
+   * Absent or `null` lands at `path`. ❗ Minted in Rust (`server_places.rs`), ❌ never derived here, so the switcher
    * and the pane read one spelling of it.
    */
   landingPath?: string | null

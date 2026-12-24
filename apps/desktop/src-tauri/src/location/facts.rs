@@ -155,7 +155,7 @@ pub(crate) async fn now() -> VolumeFacts {
         ));
     }
 
-    for place in crate::server_volumes::server_places() {
+    for place in crate::network::server_places::server_places() {
         if known(&volumes, place.id.as_str()) {
             continue;
         }

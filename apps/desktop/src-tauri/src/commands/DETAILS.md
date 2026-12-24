@@ -45,7 +45,7 @@ Per-file function inventory and decision rationale. `CLAUDE.md` holds the must-k
   drops returns an immediate `false`, so it re-checks `connection_state()` and reports `timedOut: true` unless the
   session is still live, and a transient blip can't evict the user from a network folder. An id nothing registered but
   something still names answers `timedOut: true` too, never a confident `false`: a phone its device provider lists but
-  nobody dialed, or a saved SFTP / WebDAV server nobody connected (`server_volumes::place_root`). On a volume `std::fs`
+  nobody dialed, or a saved SFTP / WebDAV server nobody connected (`network::server_places::place_root`). On a volume `std::fs`
   reaches (`local_path()`), both stat it themselves (`path_checks.rs::local_exists`): only `NotFound` / `NotADirectory` is a
   "no", and any other error (EIO, ETIMEDOUT, EACCES from a struggling FUSE daemon like pCloud's) is `timedOut: true`,
   ❌ never a `false` that walks a pane off the drive. Every other volume is asked `Volume::presence`: only `Absent`

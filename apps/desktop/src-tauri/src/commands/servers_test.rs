@@ -361,7 +361,7 @@ async fn disconnecting_a_connected_place_tells_the_panes_and_keeps_it_saved() {
     let (gone_id, _) = crate::volume_broadcast::last_volume_gone().expect("❗ the panes were told");
     assert_eq!(gone_id, volume_id.as_str());
     assert!(manager.get(&volume_id).is_none(), "the volume left the registry");
-    let place = crate::server_volumes::server_places()
+    let place = server_places::server_places()
         .into_iter()
         .find(|place| place.id == volume_id)
         .expect("❗ a disconnect never forgets the place");

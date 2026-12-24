@@ -10,8 +10,8 @@ SMB (discovery, share listing with CLI fallbacks, mounting through `mod.rs::moun
 upgrade), SFTP, WebDAV, S3, and NFS (host keys, a saved-server store each, ❗ one entry per
 PLACE for S3 and NFS, a `*_volume_wiring.rs` that dials and registers), and their shared seams (`connect_wiring.rs`,
 `server_list_file.rs`, `saved_server_fields.rs`, `one_shot_credentials.rs`, `credential_store.rs`). Typed events:
-`events.rs`. Share lists: `share_list_volume.rs` (❗ only a pane's open dials, #324); Servers rows:
-`servers_listing.rs` over `saved_listing/`, live via `servers_relist.rs`.
+`events.rs`. Places: `server_places.rs`. Share lists: `share_list_volume.rs` (❗ only a pane's open
+dials, #324); Servers rows: `servers_listing.rs` over `saved_listing/`, live via `servers_relist.rs`.
 
 ## Must-knows
 
@@ -58,5 +58,4 @@ PLACE for S3 and NFS, a `*_volume_wiring.rs` that dials and registers), and thei
   server + share with the id the mount reported, ❌ never by account. An upgrade or watcher writing one invents history
   (`DETAILS.md` § "Saved SMB shares").
 
-Architecture, flows, and decisions: `DETAILS.md`. Read it before any non-trivial work here: editing, planning,
-reorganizing, or advising.
+Architecture, flows, and decisions: `DETAILS.md`. Read it before any non-trivial work here.

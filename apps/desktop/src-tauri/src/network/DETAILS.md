@@ -53,6 +53,9 @@ of the app build.
   - `keychain.rs`: SMB credential management. Delegates storage to `crate::secrets::store()` (see `secrets/CLAUDE.md` for backend details)
   - `system_saved_password/`: the password macOS (Finder) saved for a server, for a share list's sign-in, read only on a person's action (§ "The password macOS saved")
 - **Dialing a saved place**: `dial_flights.rs`: one dial per place, however many callers ask (the core is `apps/desktop/src-tauri/src/saved_servers/mod.rs`, under both the `connect_saved_place` command and Ask Cmdr's `connect_volume`). A caller with no typed secret joins a dial already out; one carrying a secret waits it out, then dials its own; each caller's cancel lets only that caller go, and the dial is called off once nobody waits. Why: a saved place registers only when its dial lands, so "already registered?" can't guard the 30 s a dial is out, and two dials register two volumes. The flight dials under an attempt id of its own, so a call-off can arrive before an SFTP or S3 dial (which reads the Keychain first) has filed it: `connect_wiring::call_off_early` marks the id so the attempt registers already cancelled.
+- **Server places**: `server_places.rs`: every SFTP, WebDAV, S3, and NFS place, saved or live, from the stores and the
+  volume registry, ❌ never the wire (`server_places`), a place's name and root (`saved_place_name`, `place_root`), and
+  the one way its session goes (`disconnect_place_inner`). `server_volumes.rs` turns them into rows of the volume list.
 - **Events**: `events.rs`: every `tauri_specta::Event` payload the module emits (discovery, the host context menu, `volume-connection-changed`, `volume-reconnect-requested` (Ask Cmdr handing a dropped volume to the frontend's reconnect manager), the OS-mount fallback notice) plus the wire enums only they carry, re-exported from `mod.rs`. Always compiled, because `ipc.rs`'s `collect_events!` can't cfg-gate inline and names each one on every platform.
 - **State**: `known_shares.rs`: Connection history in `known-shares.json` (usernames, last auth mode, timestamps), the saved SMB share places (rows with a share name, § "Saved SMB shares"), plus the shares switched off Cmdr's direct connection (`direct_connection_opt_outs`). `smb_saved_shares.rs` is the wiring around the share rows. `server_guid.rs` + `smb_server_guid.rs` record which server each share row is on (§ "Which server a share is on").
 
@@ -1487,7 +1490,7 @@ types (`wire.rs`), whose doc comments ship in `bindings.ts`.
 - One `SavedServer` per account: SFTP and WebDAV are one place each (the account IS the place); an S3 account's places
   are its buckets plus its root (`s3_accounts.rs`); an NFS server's are its exports (`nfs_servers.rs`); an SMB host's are
   its saved shares (`smb_hosts.rs`).
-- A place's `app_root` comes from `server_volumes::server_places()`, the one place that mints the spelling, ❌ never
+- A place's `app_root` comes from `server_places::server_places()`, the one place that mints the spelling, ❌ never
   re-derived here.
 
 ### SMB hosts in the listing
@@ -1891,7 +1894,7 @@ what an edit stored, the same trap `remember`'s pin rule closes for `pinned`.
 An SFTP or WebDAV entry's `display_name` holds only a name a person typed; empty means unnamed. What the UI calls the
 server is `saved_server_fields::server_label`, reached through the stores' `label()`: the name when there is one, else
 `username@host` (no port, scheme, or path, and the host alone for an account with no username). Every read goes through
-it: `server_volumes::server_places` (the volume list and the switcher), `commands/servers.rs`'s listing (the Servers list, which
+it: `server_places::server_places` (the volume list and the switcher), `commands/servers.rs`'s listing (the Servers list, which
 publishes `name_source: fallback` for an unnamed account so the frontend never derives a label), and both wirings'
 `connect_and_register` (the name a live volume is built with).
 
@@ -1909,7 +1912,7 @@ entry's OWN address, and writes the file back only when one changed. Conservativ
 - The host folds ASCII case and sheds IPv6 brackets; the account compares exactly.
 
 `KnownWebdavServer::endpoint` is the one reader of a stored URL's `(host, port)`, shared by the label, the cleanup,
-`server_volumes`, and `webdav_volume_wiring::save_without_connecting`.
+`server_places`, and `webdav_volume_wiring::save_without_connecting`.
 
 ### Editing a connected place
 

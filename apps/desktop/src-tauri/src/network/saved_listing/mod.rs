@@ -32,7 +32,7 @@ pub(crate) fn listing(
     let manager = crate::file_system::volume::manager::get_volume_manager();
     // The app roots, from the module that mints them for the volume listing, so
     // the Servers list's rows and the switcher's rows spell one prefix.
-    let app_roots: std::collections::HashMap<VolumeId, String> = crate::server_volumes::server_places()
+    let app_roots: std::collections::HashMap<VolumeId, String> = crate::network::server_places::server_places()
         .into_iter()
         .map(|place| (place.id, place.app_root))
         .collect();
