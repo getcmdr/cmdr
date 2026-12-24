@@ -9,9 +9,11 @@
     interface Props {
         opening: TagFilterOpening | null
         onClose: () => void
+        /** The tag editor's key in a popover with no tags to list. */
+        onEditTags: () => void
     }
 
-    const { opening, onClose }: Props = $props()
+    const { opening, onClose, onEditTags }: Props = $props()
 
     $effect(() => {
         if (opening && !opening.filter.isOpenOn(opening.listingId)) onClose()
@@ -25,6 +27,7 @@
             filter={opening.filter}
             folderName={opening.folderName}
             {onClose}
+            {onEditTags}
         />
     {/key}
 {/if}

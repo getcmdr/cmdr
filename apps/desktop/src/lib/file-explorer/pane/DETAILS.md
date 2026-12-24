@@ -515,10 +515,11 @@ rewrites its tag part (`pick`), and typing, the badge, MCP's `quickFilter`, and 
   badges sit in, and the popover's anchor. The popover itself is in `../tags/`, its slot is
   `dialogs/tag-filter-slot.svelte.ts`.
 - **Only a whole tag name filters.** The backend ignores a tag no row carries and answers it in `unknownTags`, so
-  `tag:re` shows every row and the badge names what fits. The badge says why whenever the rows can't. `nameFallback`
-  lets `t`, `ta`, and `tag` through where no file name holds them.
+  `tag:re` shows every row and the badge names what fits. The badge says why whenever the rows can't. Once a file here
+  gets a tag typed earlier, the pattern goes out again, so the rows follow the badge. `nameFallback` lets `t`, `ta`, and
+  `tag` through where no file name holds them.
 - **Typing can't empty the pane, a pick can**: `pick` goes out unrefused and ahead of what's typed after it, and the
-  list then says "Nothing here matches this filter" (hidden items that do match win).
+  list then says "Nothing here matches this filter" (`isNarrowing`; hidden items that do match win).
 - **The tags are read first.** `tag:` or an open popover makes the pane want tags (`tags-wanted.ts`). A pattern that
   names one waits, OUTSIDE `changeView`, until `getListingTags` answers, under the "Reading tags…" cover (the pane's
   second `createSortHold`, `isFilterHeld()`): the row-state queue is serial, so waiting inside it would hold a sort

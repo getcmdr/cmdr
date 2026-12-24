@@ -2560,7 +2560,7 @@
                 {volumeId}
                 totalCount={listingPresentation.totalCount}
                 hiddenCount={listingPresentation.hiddenCount}
-                isFiltered={quickFilter.isActive()}
+                isFiltered={quickFilter.isNarrowing}
                 {listWords}
                 {trailingRow}
                 onActivateTrailingRow={trailing.run}
@@ -2625,7 +2625,7 @@
                 {volumeId}
                 totalCount={listingPresentation.totalCount}
                 hiddenCount={listingPresentation.hiddenCount}
-                isFiltered={quickFilter.isActive()}
+                isFiltered={quickFilter.isNarrowing}
                 {listWords}
                 {trailingRow}
                 onActivateTrailingRow={trailing.run}

@@ -10,7 +10,7 @@
 import { untrack } from 'svelte'
 import type { ListingProgressEvent, ListingTag } from '#lib/ipc/bindings.js'
 import { hasCapability } from '#lib/platform/index.js'
-import { clearPicks, tagFilterRows, togglePick, type TagFilterRow } from '../../tags/tag-filter-model'
+import { clearPicks, pickedKeys, tagFilterRows, togglePick, type TagFilterRow } from '../../tags/tag-filter-model'
 import { tagKey } from '../../tags/tag-key'
 import { createSortHold, type SortHold } from '../sorting/sort-hold.svelte'
 import { rowCanHoldTags } from '../volume/row-capabilities'
@@ -28,7 +28,10 @@ export interface PaneTagFilterDeps {
   /** Moves whenever the pane's rows do: a tag there may have come or gone. */
   getRowsVersion: () => unknown
   subscribeProgress: (listener: (event: ListingProgressEvent) => void) => Promise<() => void>
-  filter: Pick<QuickFilterController, 'pattern' | 'pick' | 'filteringTagKeys' | 'usedFallback' | 'canFilter'>
+  filter: Pick<
+    QuickFilterController,
+    'pattern' | 'pick' | 'filteringTagKeys' | 'isSettled' | 'usedFallback' | 'canFilter'
+  >
   getSessionKind: () => QuickFilterSession['kind']
 }
 
@@ -92,7 +95,9 @@ export function createPaneTagFilter(deps: PaneTagFilterDeps): PaneTagFilter {
       isPopoverOpen,
     }),
   )
-  const rows = $derived(tags.known && tagFilterRows(tags.known, seen, deps.filter.filteringTagKeys))
+  /** What filters now, or what the pattern asks for while that's on its way: a second pick mustn't wait for the first. */
+  const pickedTagKeys = $derived(deps.filter.isSettled ? deps.filter.filteringTagKeys : pickedKeys(deps.filter.pattern))
+  const rows = $derived(tags.known && tagFilterRows(tags.known, seen, pickedTagKeys))
 
   function forget(): void {
     tags.reset()
@@ -125,6 +130,19 @@ export function createPaneTagFilter(deps: PaneTagFilterDeps): PaneTagFilter {
     untrack(() => {
       const here = now.map((tag) => tagKey(tag.name))
       seen = [...now, ...seen.filter((tag) => !here.includes(tagKey(tag.name)))]
+    })
+  })
+
+  // A typed tag no file had filters nothing, and the badge says so. Once a file here gets it, the
+  // badge stops saying it, so the rows have to follow.
+  $effect(() => {
+    const now = tags.known
+    if (now === null) return
+    untrack(() => {
+      if (!deps.filter.isSettled) return
+      const here = now.map((tag) => tagKey(tag.name))
+      const isIdle = (key: string) => here.includes(key) && !deps.filter.filteringTagKeys.includes(key)
+      if (pickedKeys(deps.filter.pattern).some(isIdle)) deps.filter.pick(deps.filter.pattern)
     })
   })
 

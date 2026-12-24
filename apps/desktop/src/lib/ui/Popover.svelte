@@ -90,7 +90,7 @@
      * Repositions the popover relative to its anchor: on the side it prefers, the other when only that fits, else the
      * roomier side with a height cap it scrolls inside. Same rule as the menu (`placeOffAnchor`).
      */
-    function reposition(): void {
+    function reposition(side: 'below' | 'above' = prefer): void {
         // anchor is a required prop (HTMLElement), so no anchor-null check.
         if (!popoverEl) return
         const placed = placeOffAnchor({
@@ -101,7 +101,7 @@
             gap,
             margin: VIEWPORT_MARGIN,
             align,
-            prefer,
+            prefer: side,
         })
         position = { left: placed.left, top: placed.top, maxHeight: placed.maxHeight, flipped: placed.side === 'above' }
     }
@@ -159,13 +159,19 @@
     $effect(() => {
         if (!open) return
         // Re-run on every open: measure after the popover renders, then position.
-        void tick().then(reposition)
+        void tick().then(() => {
+            reposition()
+        })
     })
 
     // Content that grows or shrinks (a list being searched) would pull a popover above its anchor
-    // away from it, so it's placed again on every size change, the anchor's included.
+    // away from it, so it's placed again on every size change, the anchor's included. On the side it's
+    // on while that fits: a list getting shorter as someone types mustn't jump across its anchor.
     $effect(() => {
-        if (popoverEl) return observeResizeDeferred([popoverEl, anchor], reposition)
+        if (!popoverEl) return
+        return observeResizeDeferred([popoverEl, anchor], () => {
+            reposition(position.flipped ? 'above' : 'below')
+        })
     })
 
     $effect(() => {

@@ -3,7 +3,7 @@
  * tag here in quiet text, a long tag list shortened, and the ONE hint after it. The badge says why
  * when the rows can't: every row shows while a tag is still being typed, or when no file has it.
  *
- * `FilterBadge.svelte` draws it, and `filterHintText` is the same hint for the pane's live region.
+ * `TypeToJumpIndicator.svelte` draws it, and `filterHintText` is the same hint for the pane's live region.
  */
 
 import type { ListingTag } from '#lib/ipc/bindings.js'

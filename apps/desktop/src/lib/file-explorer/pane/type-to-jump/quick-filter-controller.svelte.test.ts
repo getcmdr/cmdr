@@ -410,6 +410,27 @@ describe('createQuickFilterController', () => {
       expect(ctl.filteringTagKeys).toEqual(['red'])
     })
 
+    it('says whether anything narrows the rows, which a tag nobody has and a name nothing matched do not', async () => {
+      const { ctl } = setup({ tags: { canFilterByTag: () => true, ready: () => Promise.resolve(true) } })
+      ipc.setListingNameFilter.mockResolvedValueOnce(answer({ usedFallback: true }))
+      ctl.append('t')
+      await settle()
+      expect(ctl.isNarrowing).toBe(false)
+      ipc.setListingNameFilter.mockResolvedValueOnce(answer({ unknownTags: ['teal'] }))
+      ctl.replace('tag:teal')
+      await settle()
+      expect(ctl.isNarrowing).toBe(false)
+      ctl.replace('tag:red')
+      await settle()
+      expect(ctl.isNarrowing).toBe(true)
+      ctl.replace('report')
+      expect(ctl.isSettled).toBe(false)
+      await settle()
+      expect([ctl.isSettled, ctl.isNarrowing]).toEqual([true, true])
+      ctl.reset()
+      expect(ctl.isNarrowing).toBe(false)
+    })
+
     it('takes `tag:` as a name where the drive holds no tags', async () => {
       const ready = vi.fn()
       const { ctl } = setup({ tags: { canFilterByTag: () => false, ready } })

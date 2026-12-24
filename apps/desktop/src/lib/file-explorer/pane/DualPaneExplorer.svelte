@@ -1864,7 +1864,14 @@
     }}
 />
 
-<TagFilterHost opening={dialogs.tagFilterProps} onClose={dialogs.handleTagFilterClose} />
+<TagFilterHost
+    opening={dialogs.tagFilterProps}
+    onClose={dialogs.handleTagFilterClose}
+    onEditTags={() => {
+        dialogs.handleTagFilterClose()
+        void openTagEditorPopover()
+    }}
+/>
 
 <style>
     .dual-pane-explorer {
