@@ -285,7 +285,7 @@ also never expose the password.
 `RequireSMBEncryption`: `smb_encryption.rs` ORs the two (`effective`) into `cmdr_smb::SmbEncryption`, which every SMB
 session Cmdr builds reads at that moment (`crates/cmdr-smb/DETAILS.md` § "Requiring encryption"). Inputs: the stored
 setting at launch (`init`, beside `load_smb_link_consents`, before any volume is built), the settings applier's push
-(`set_require_smb_encryption`), and each policy change (`managed_policy::apply_change`). ❗ A session that's up keeps
+(`set_require_smb_encryption`), and each policy change (`policy_effects.rs`). ❗ A session that's up keeps
 going until it's rebuilt; nothing is torn down on a flip (it would cut a running copy).
 
 What changes in this module while it's on:

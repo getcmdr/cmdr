@@ -130,6 +130,7 @@ mod operations_host;
 mod permissions;
 mod platform;
 mod platform_startup;
+mod policy_effects;
 pub mod priority;
 mod prod_instance;
 mod proxy;
@@ -395,7 +396,8 @@ pub fn run() {
             // The organization's managed policy, before anything that might send: the crash
             // reporter's next-launch path below is the first. The read is lazy anyway (no caller
             // can see an unloaded policy); this puts its one main-thread `cfprefsd` trip here.
-            managed_policy::init(app.handle());
+            // What a policy sets off is `policy_effects`' one ordered list.
+            managed_policy::init(policy_effects::for_app(app.handle()));
             // The agent grant store: picked from this code's own entitlements, read once, and said once if it
             // can't be trusted (a notice and a log line). Off the main thread.
             match config::resolved_app_data_dir(app.handle()) {
