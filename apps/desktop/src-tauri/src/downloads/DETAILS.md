@@ -154,7 +154,7 @@ ancestor, and 2,000 files; `NullWatcher` stands in for the OS, so it times the d
   it when no other download was seen this session.
 - **Downloads itself going** drops too.
 
-`watch_answers.rs` pins these against the real stream on Linux and Windows, and by hand on macOS.
+`watch_answers_test.rs` pins these against the real stream on Linux and Windows, and by hand on macOS.
 
 ## Browser-style rename scope
 

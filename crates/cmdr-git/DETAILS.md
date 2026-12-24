@@ -183,8 +183,8 @@ does.
 - `watcher_tests::a_deleted_repository_stops_reporting_and_still_gives_its_hold_back`: a scripted backend has no watches
   to LOSE, so only a real one can say what a repository's removal does to them.
 
-`watcher/watch_answers.rs` puts the real stream under every way git writes its state, on Linux and Windows; on macOS
-it's `#[ignore]`d and run by hand, so it isn't a third.
+`watcher/watch_answers_test.rs` puts the real stream under every way git writes its state, on Linux and Windows; on
+macOS it's `#[ignore]`d and run by hand, so it isn't a third.
 
 ❌ Don't add a third for a property either of those already arms a watcher for: a new burst behavior belongs as another
 act inside the first, which is where its second burst came from, and a new teardown behavior inside the second.

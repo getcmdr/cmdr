@@ -402,4 +402,4 @@ pub fn test_only_emit(path: &Path, event: WatcherEvent) -> usize {
 }
 
 #[cfg(test)]
-mod watch_answers;
+mod watch_answers_test;

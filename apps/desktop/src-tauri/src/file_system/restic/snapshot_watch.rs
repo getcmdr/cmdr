@@ -496,4 +496,4 @@ pub(crate) fn fire(volume_id: &str, repo_root: &AppPath) -> bool {
 }
 
 #[cfg(test)]
-mod watch_answers;
+mod watch_answers_test;
