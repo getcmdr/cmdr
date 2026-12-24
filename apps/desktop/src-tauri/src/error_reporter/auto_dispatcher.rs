@@ -43,7 +43,7 @@ use std::sync::Mutex;
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
-use tauri::{AppHandle, Wry};
+use tauri::{AppHandle, Runtime, Wry};
 use tauri_specta::Event as _;
 
 /// Debounce window: first error schedules a flush this far in the future, plus jitter.
@@ -144,7 +144,7 @@ pub fn set_app_handle(handle: AppHandle<Wry>) {
     if let Some(deadline) = scheduled_at {
         tauri::async_runtime::spawn(async move {
             sleep_until(deadline).await;
-            flush(handle).await;
+            flush(handle, &error_reporter::error_report_url()).await;
         });
     }
 }
@@ -183,7 +183,7 @@ pub fn on_error_logged(category: &str, message: &str) {
     }
     tauri::async_runtime::spawn(async move {
         sleep_until(scheduled_send_at).await;
-        flush(app).await;
+        flush(app, &error_reporter::error_report_url()).await;
     });
 }
 
@@ -231,9 +231,9 @@ fn record_error(category: &str, message: &str) -> Option<Instant> {
     Some(scheduled_send_at)
 }
 
-/// Drain the debounce state and ship a single bundle. No-op if the state is empty (can
-/// happen if the test harness cleared it between scheduling and firing).
-async fn flush(app: AppHandle<Wry>) {
+/// Drain the debounce state and ship a single bundle to `report_url`. No-op if the state is empty
+/// (can happen if the test harness cleared it between scheduling and firing).
+async fn flush<R: Runtime>(app: AppHandle<R>, report_url: &str) {
     let Some(state) = take_window_to_send().await else {
         return;
     };
@@ -271,7 +271,7 @@ async fn flush(app: AppHandle<Wry>) {
     // Bound to a `let` rather than awaited in the `match` scrutinee: the scrutinee's temporaries
     // (including the borrow of `bundle.manifest`) would outlive the arms, and the success arm
     // moves the manifest into the stash.
-    let uploaded = error_reporter::upload(capped, &bundle.manifest, &error_reporter::error_report_url()).await;
+    let uploaded = error_reporter::upload(capped, &bundle.manifest, report_url).await;
     match uploaded {
         Ok(result) => {
             log::info!(
@@ -388,6 +388,12 @@ pub fn record_error_for_test(category: &str, message: &str) -> Option<Instant> {
 #[cfg(test)]
 pub async fn take_window_to_send_for_test() -> Option<usize> {
     take_window_to_send().await.map(|state| state.error_count)
+}
+
+/// The flush the timer runs, wired as the app wires it, against a server the test started.
+#[cfg(test)]
+pub async fn flush_for_test<R: Runtime>(app: &AppHandle<R>, report_url: &str) {
+    flush(app.clone(), report_url).await;
 }
 
 #[cfg(test)]

@@ -386,7 +386,7 @@ fn a_session_with_no_data_dir_still_takes_a_panic_in_stride() {
     );
 }
 
-fn make_test_report() -> CrashReport {
+pub(super) fn make_test_report() -> CrashReport {
     CrashReport {
         version: CRASH_FILE_VERSION,
         timestamp: now_iso8601(),
