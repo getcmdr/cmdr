@@ -408,7 +408,7 @@ pub async fn connect_saved_share(
 async fn land_in_app_only(attempt: &AttemptGuard, volume_id: &VolumeId) -> Option<Landing> {
     let landing = attempt.land().await;
     if landing.is_none() {
-        crate::commands::servers::disconnect_place_inner(volume_id.as_str()).await;
+        crate::network::server_places::disconnect_place_inner(volume_id.as_str()).await;
     }
     landing
 }

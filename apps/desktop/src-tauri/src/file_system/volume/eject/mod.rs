@@ -8,7 +8,7 @@
 //!   has nothing to detach (`adb` has no per-client detach), so it retires the
 //!   volume and hides the device until it re-enumerates.
 //! - **Remote session** (`BackendKind::detaches_by_session_drop`: SFTP, WebDAV):
-//!   drops the session through `commands::servers::disconnect_place_inner`. The
+//!   drops the session through `network::server_places::disconnect_place_inner`. The
 //!   server stays SAVED; forgetting it is `forget_server`, a different act. ❗
 //!   Asked BEFORE the mount questions, since `is_ejectable` is a question about a
 //!   mount and a dialed server has no mount-table row to answer it.
@@ -300,7 +300,7 @@ fn nothing_registered_under(volume_id: &str) -> EjectError {
 /// `disconnect_place_inner`, which also emits the event that sends a pane
 /// standing on the place home.
 async fn disconnect_remote_session(volume_id: &str) -> Result<(), EjectError> {
-    if crate::commands::servers::disconnect_place_inner(volume_id).await {
+    if crate::network::server_places::disconnect_place_inner(volume_id).await {
         return Ok(());
     }
     Err(EjectError::RemoteNotConnected {
@@ -691,7 +691,7 @@ pub async fn disconnect_smb(volume_id: &str) -> Result<(), EjectError> {
     // through `disconnect_place_inner` (which also sends panes home) is the
     // whole disconnect, on every platform.
     if crate::network::smb_in_app_only::is_in_app_root(&volume.root().wire()) {
-        crate::commands::servers::disconnect_place_inner(volume_id).await;
+        crate::network::server_places::disconnect_place_inner(volume_id).await;
         return Ok(());
     }
 

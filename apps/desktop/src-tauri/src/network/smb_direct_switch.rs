@@ -283,7 +283,7 @@ fn os_mount_root_of(volume_id: &str, current: &dyn cmdr_fs::volume::Volume) -> O
 /// Takes a share only its direct session served out of the registry, and sends the panes on
 /// it home, as Disconnect does. Its saved row stays, so it's still in the Servers list.
 async fn disconnect(volume_id: &str, volume: &std::sync::Arc<dyn cmdr_fs::volume::Volume>) {
-    if crate::commands::servers::disconnect_place_inner(volume_id).await {
+    if crate::network::server_places::disconnect_place_inner(volume_id).await {
         return;
     }
     // Its mount went away under it, so it isn't one Disconnect knows as Cmdr's own.

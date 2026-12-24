@@ -32,7 +32,7 @@ PLACE for S3 and NFS, a `*_volume_wiring.rs` that dials and registers), and thei
 - **Re-register via `register_replacing_predecessor` (SMB) or `install_retiring_incumbent`**, which retire through
   `on_superseded`; ❌ never a bare overwrite or `on_unmount`, which cuts in-flight transfers. An EDIT to a connected
   SFTP/WebDAV place shares its session instead: `live_server_edit.rs` (`DETAILS.md` § "Editing a connected place").
-- **Drop a place's session through `commands::servers::disconnect_place_inner`, ❌ never a wiring's own `disconnect`**:
+- **Drop a place's session through `server_places::disconnect_place_inner`, ❌ never a wiring's own `disconnect`**:
   it emits the `VolumeUnmounted` that sends a pane standing on the place home. Eject routes here too.
 - **What a person switched off closes at once and stays off** (`smb_direct_off.rs`): both direct-connection switches,
   read under `lock_volume_upgrade` before a dial and after, a click's included (`AskedBy`). ❗ Every session lands
