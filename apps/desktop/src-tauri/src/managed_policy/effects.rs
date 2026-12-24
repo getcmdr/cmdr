@@ -23,6 +23,8 @@ pub enum PolicyApplied {
     /// The app launched with a policy that restricts something.
     Launch(Arc<ManagedPolicy>),
     Change(PolicyChange),
+    /// A change noticed before the app connected its effects, so before anything started.
+    ChangeBeforeLaunch(PolicyChange),
 }
 
 type Effects = Arc<dyn Fn(PolicyApplied) + Send + Sync>;
@@ -34,7 +36,7 @@ struct Listener(Mutex<Connection>);
 
 enum Connection {
     /// Nothing to tell yet. ❗ A change waits here rather than being dropped, so none skips a stop.
-    Waiting(Vec<PolicyApplied>),
+    Waiting(Vec<PolicyChange>),
     Connected(Effects),
 }
 
@@ -57,34 +59,34 @@ impl Listener {
                     }
                 }
             };
-            for applied in waiting {
-                run_effects(applied);
+            for change in waiting {
+                run_effects(PolicyApplied::ChangeBeforeLaunch(change));
             }
         }
     }
 
-    /// Runs the effects of `applied` on this thread: they're over when this returns.
-    fn tell(&self, applied: PolicyApplied) {
+    /// Runs the effects of `change` on this thread: they're over when this returns.
+    fn tell(&self, change: PolicyChange) {
         let run_effects = match &mut *self.0.lock_ignore_poison() {
             Connection::Waiting(waiting) => {
-                waiting.push(applied);
+                waiting.push(change);
                 return;
             }
             Connection::Connected(effects) => Arc::clone(effects),
         };
-        run_effects(applied);
+        run_effects(PolicyApplied::Change(change));
     }
 }
 
-pub(super) fn connect(effects: impl Fn(PolicyApplied) + Send + Sync + 'static) {
-    LISTENER.connect(Arc::new(effects));
-}
-
-/// Logs the policy the app launched with, and tells the effects when it restricts anything.
-pub(super) fn apply_launch(policy: Arc<ManagedPolicy>) {
+/// The launch's part of `init`: connects the effects, which runs those of every change that came
+/// first, then logs the policy in force by then, and tells the effects when it restricts anything.
+pub(super) fn launch(effects: impl Fn(PolicyApplied) + Send + Sync + 'static) {
+    let run_effects: Effects = Arc::new(effects);
+    LISTENER.connect(Arc::clone(&run_effects));
+    let policy = super::current();
     log::info!(target: "managed_policy", "Managed policy at launch: {}", summary(&policy));
     if policy.is_managed() {
-        LISTENER.tell(PolicyApplied::Launch(policy));
+        run_effects(PolicyApplied::Launch(policy));
     }
 }
 
@@ -96,7 +98,7 @@ pub(super) fn apply_change(change: PolicyChange) {
         summary(&change.new),
         summary(&change.old)
     );
-    LISTENER.tell(PolicyApplied::Change(change));
+    LISTENER.tell(change);
 }
 
 /// Sends every window the policy now in force. One of the effects of a change, so its place in the
@@ -118,6 +120,12 @@ fn summary(policy: &ManagedPolicy) -> String {
     }
 }
 
+/// Connects `effects` with no launch, for a test.
+#[cfg(test)]
+pub(super) fn connect_for_test(effects: impl Fn(PolicyApplied) + Send + Sync + 'static) {
+    LISTENER.connect(Arc::new(effects));
+}
+
 /// The app's own effects run by a test, over a mock app or none.
 #[cfg(all(test, unix))]
 pub mod for_test {
@@ -137,7 +145,7 @@ pub mod for_test {
     }
 
     pub fn apply_change_with_app_for_test<R: Runtime>(app: &AppHandle<R>, old: ManagedPolicy, new: ManagedPolicy) {
-        connect(crate::policy_effects::for_app(app));
+        connect_for_test(crate::policy_effects::for_app(app));
         apply_change(change(old, new));
     }
 
@@ -147,24 +155,20 @@ pub mod for_test {
         if let Some((old, new)) = changed_before {
             apply_change(change(old, new));
         }
-        connect(crate::policy_effects::for_app(app));
-        apply_launch(crate::managed_policy::current());
+        launch(crate::policy_effects::for_app(app));
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::managed_policy::testing::{DISABLE_AGENT_ACCESS, DISABLE_AI, DISABLE_UPDATES, forcing, restricting};
 
-    fn a_launch() -> PolicyApplied {
-        PolicyApplied::Launch(Arc::new(ManagedPolicy::default()))
-    }
-
-    fn a_change() -> PolicyApplied {
-        PolicyApplied::Change(PolicyChange {
+    fn change_to(key: &str) -> PolicyChange {
+        PolicyChange {
             old: Arc::new(ManagedPolicy::default()),
-            new: Arc::new(ManagedPolicy::default()),
-        })
+            new: Arc::new(forcing(&[key])),
+        }
     }
 
     /// A change that arrives while the waiting ones run their effects comes after them, not lost
@@ -172,22 +176,28 @@ mod tests {
     #[test]
     fn what_came_before_the_connection_runs_first_and_nothing_is_lost() {
         static LATE: Listener = Listener::new();
-        let heard: Arc<Mutex<Vec<&str>>> = Arc::default();
-        LATE.tell(a_change());
+        let heard: Arc<Mutex<Vec<String>>> = Arc::default();
+        LATE.tell(change_to(DISABLE_AI));
 
         let sink = Arc::clone(&heard);
         LATE.connect(Arc::new(move |applied| {
             let first = sink.lock_ignore_poison().is_empty();
             if first {
-                LATE.tell(a_launch());
+                LATE.tell(change_to(DISABLE_UPDATES));
             }
-            sink.lock_ignore_poison().push(match applied {
-                PolicyApplied::Launch(_) => "launch",
-                PolicyApplied::Change(_) => "change",
-            });
+            let (when, change) = match applied {
+                PolicyApplied::Change(change) => ("live", change),
+                PolicyApplied::ChangeBeforeLaunch(change) => ("before", change),
+                PolicyApplied::Launch(_) => unreachable!("nothing launched"),
+            };
+            let keys = restricting(&change.new).join(" ");
+            sink.lock_ignore_poison().push(format!("{when} {keys}"));
         }));
-        LATE.tell(a_change());
+        LATE.tell(change_to(DISABLE_AGENT_ACCESS));
 
-        assert_eq!(*heard.lock_ignore_poison(), ["change", "launch", "change"]);
+        assert_eq!(
+            *heard.lock_ignore_poison(),
+            ["before DisableAI", "before DisableUpdates", "live DisableAgentAccess"]
+        );
     }
 }
