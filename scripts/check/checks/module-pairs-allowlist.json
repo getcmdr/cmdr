@@ -7,7 +7,6 @@
     "agent <-> tools",
     "clipboard <-> operations_host",
     "commands <-> tools",
-    "favorites <-> volume_listing",
     "file_system <-> index_host",
     "file_system <-> listing_host",
     "file_system <-> mtp",

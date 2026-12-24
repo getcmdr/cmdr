@@ -2955,6 +2955,7 @@ pub mod descent;
 pub mod dot_dot;
 mod entry_kind;
 mod error;
+mod favorite_target;
 pub mod http_session;
 mod ids;
 mod in_memory;
@@ -2962,6 +2963,7 @@ pub mod link_walk;
 pub mod listing_progress;
 mod listing_tally;
 pub mod liveness;
+mod location;
 mod locked_container;
 pub mod mkdir_all;
 pub mod mtp_ids;
@@ -3028,6 +3030,9 @@ pub use connection_cell::{CellState, ConnectionCell};
 pub use connection_reporter::{ConnectionReporter, ReportedState};
 pub use entry_kind::EntryKind;
 pub use error::{ErrnoField, LinkSignIn, VolumeError};
+pub use favorite_target::{
+    DeviceBackend, Discovered, FavoriteReach, FavoriteTarget, FavoriteVolume, OnDisk, UnpluggedKind,
+};
 pub use ids::*;
 pub use presence::Presence;
 pub use server_side::{RenameWork, ServerCopyProgress, SubtreeTally};
@@ -3038,6 +3043,7 @@ pub use supported_dates::SupportedDates;
 // so callers keep `volume::sftp_app_root` and friends.
 pub use in_memory::{AttributeWriteLie, HeldAt, InMemoryContent, InMemoryVolume, RandomReaderLog, SubtreeTotals};
 pub use listing_tally::{ListingPhase, ListingProgress};
+pub use location::{LocationCategory, LocationInfo};
 pub use locked_container::LockedContainer;
 pub use mkdir_all::{LeadsTo, MadeDirectories, MakesDirectories};
 pub use node_identity::NodeIdentity;

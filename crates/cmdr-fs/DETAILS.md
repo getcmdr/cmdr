@@ -19,20 +19,22 @@ the next section.
   `DeviceReadiness`, `BackendKind`, `SignInShape`, and `DeviceUnavailableReason`); `off_switch.rs` (`OffSwitch`, the
   app's weak hold on a session, for closing it when a person switches the connection off); `ids` + `canonical_root` +
   `mtp_ids` (the ID funnel and double-mount collapse); `published_locations` (the switcher list's dedupe both platforms
-  share, where a favorite never claims a volume's path); `smb_mount_source` (the `user:password@host:port` split both
-  platforms' SMB mount-source parsers share, bracketed IPv6 included); `windows_volume_ids`, `windows_device_change`,
-  and `windows_eject` (Windows' drive ids, what a `WM_DEVICECHANGE` says plus the drive table's diff, and which drives
-  eject by which route, pure so every OS tests them); `capabilities.rs`; `share_link.rs` (`ShareLink`, a URL that's a
-  credential and so prints nothing in `Debug`, and `ShareLinkExpiry`); `entry_kind.rs` (`File` / `Directory` /
-  `Symlink`, the answer `Volume::entry_kind` gives, a link reported as the link, where `is_directory` may follow it);
-  `content_compare.rs` (`compare_files`: two files on any two volumes, byte for byte, § "Comparing two files'
-  contents"); `child_name.rs` (`ChildName`, a listed name proven to be one plain path component, the only way a source
-  listing's name may join a destination path; a refusal is `VolumeError::InvalidName`. Why and who calls it:
-  `crates/cmdr-operations/src/transfer/volume/DETAILS.md` § "Listed names are untrusted"); `transport_fault.rs`
-  (`VolumeError::transport_fault`: the ONE answer to "did the link fail, or did the other end say no?", an exhaustive
-  match plus `OsErrorClass::is_transport`, which the write engine's retry, outage wait, and local error mapping all ask;
-  `crates/cmdr-operations/src/transfer/DETAILS.md` § "Retrying one FILE"); `server_side.rs` (`RenameWork`,
-  `SubtreeTally`, `ServerCopyProgress`: work a server does on its own, § "Server-side work"); `routed.rs`
+  share, where a favorite never claims a volume's path); `location.rs` (`LocationInfo`, one row of that list, and
+  `LocationCategory`) and `favorite_target.rs` (`FavoriteTarget` and its parts, where a favorite row points: here
+  because the row carries it; ❗ both files' doc comments reach `bindings.ts`); `smb_mount_source` (the
+  `user:password@host:port` split both platforms' SMB mount-source parsers share, bracketed IPv6 included);
+  `windows_volume_ids`, `windows_device_change`, and `windows_eject` (Windows' drive ids, what a `WM_DEVICECHANGE` says
+  plus the drive table's diff, and which drives eject by which route, pure so every OS tests them); `capabilities.rs`;
+  `share_link.rs` (`ShareLink`, a URL that's a credential and so prints nothing in `Debug`, and `ShareLinkExpiry`);
+  `entry_kind.rs` (`File` / `Directory` / `Symlink`, the answer `Volume::entry_kind` gives, a link reported as the link,
+  where `is_directory` may follow it); `content_compare.rs` (`compare_files`: two files on any two volumes, byte for
+  byte, § "Comparing two files' contents"); `child_name.rs` (`ChildName`, a listed name proven to be one plain path
+  component, the only way a source listing's name may join a destination path; a refusal is `VolumeError::InvalidName`.
+  Why and who calls it: `crates/cmdr-operations/src/transfer/volume/DETAILS.md` § "Listed names are untrusted");
+  `transport_fault.rs` (`VolumeError::transport_fault`: the ONE answer to "did the link fail, or did the other end say
+  no?", an exhaustive match plus `OsErrorClass::is_transport`, which the write engine's retry, outage wait, and local
+  error mapping all ask; `crates/cmdr-operations/src/transfer/DETAILS.md` § "Retrying one FILE"); `server_side.rs`
+  (`RenameWork`, `SubtreeTally`, `ServerCopyProgress`: work a server does on its own, § "Server-side work"); `routed.rs`
   (`ResolvedVolume`, `RoutedKind`: what the app's `VolumeManager::resolve` answers, here so the listing engine reads it
   without the app); `password_locked.rs` (`PasswordLocked`, `UnlockOutcome`: the one unlock seam for every locked
   container, reached through `Volume::as_password_locked`, cancel-safe by contract); `locked_container.rs`

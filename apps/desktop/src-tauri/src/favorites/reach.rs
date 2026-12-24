@@ -16,11 +16,10 @@
 //! 3. Without one: the reach comes from the id's scheme alone ([`reach_without_row`]).
 
 use cmdr_fs::volume::app_paths::{path_is_under, rebase};
-use cmdr_fs::volume::{ConnectionState, DEFAULT_VOLUME_ID, DeviceReadiness, VolumeScheme, mtp_ids};
-
-use super::store::FavoriteVolume;
-use super::target::{DeviceBackend, FavoriteReach, OnDisk, UnpluggedKind};
-use crate::volume_listing::{LocationCategory, LocationInfo};
+use cmdr_fs::volume::{
+    ConnectionState, DEFAULT_VOLUME_ID, DeviceBackend, DeviceReadiness, FavoriteReach, FavoriteVolume,
+    LocationCategory, LocationInfo, OnDisk, UnpluggedKind, VolumeScheme, mtp_ids,
+};
 
 /// The two settings that decide whether an absent phone is unplugged or switched off. Both
 /// in-memory, read once per listing.

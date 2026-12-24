@@ -1,6 +1,5 @@
 use super::*;
-use crate::favorites::target::{DeviceBackend, FavoriteTarget, OnDisk, UnpluggedKind};
-use cmdr_fs::volume::{DeviceReadiness, DeviceUnavailableReason, VolumeCapabilities};
+use cmdr_fs::volume::{DeviceReadiness, DeviceUnavailableReason, FavoriteTarget, VolumeCapabilities};
 
 const ALL_ON: ReachFacts = ReachFacts {
     mtp_enabled: true,
