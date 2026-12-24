@@ -4,6 +4,7 @@
 //! inputs (an `lstat`, a file's first bytes, an xattr, Spotlight, the code
 //! signature) and streams the card over a channel. Docs: `CLAUDE.md`, `DETAILS.md`.
 
+pub(crate) mod agent_tool;
 pub(crate) mod commands;
 mod digest;
 mod event;
@@ -13,7 +14,7 @@ mod history;
 mod image;
 mod index;
 mod jobs;
-pub(crate) mod lookup;
+mod lookup;
 mod model;
 mod owner;
 mod place;
@@ -32,7 +33,7 @@ mod tests;
 mod through_tests;
 
 pub use event::AboutEvent;
-pub(crate) use route::Started;
+use route::Started;
 
 /// A card's projection for a test outside this module, through the one door.
 #[cfg(test)]

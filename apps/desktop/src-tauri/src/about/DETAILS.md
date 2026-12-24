@@ -393,7 +393,7 @@ numbers read as other tool results word them (`model.rs`); the walk's stop at a 
 ## The agent's lookup
 
 `lookup.rs::look_up(path, volume_id, started, cancel)` backs `about_item`, through the `About` seam the app answers in
-`tools/hosted/about.rs` (the tool itself lives in `crates/cmdr-agent-tools/src/read/about.rs`, and hands back the
+`agent_tool.rs`, which `lib.rs` hands to `tools::hosted` (the tool itself lives in `crates/cmdr-agent-tools/src/read/about.rs`, and hands back the
 crate's `AboutLookup`). ❌ No second gathering path: it calls
 `route::gather_for` and `session::run` with the card's `Timing::CARD` and pool, through a `Kept` sink that rebuilds the
 card from the stream instead of sending it, and runs `model::gate_within` beside it.
@@ -405,7 +405,7 @@ card from the stream instead of sending it, and runs `model::gate_within` beside
 - **The turn's Stop** ends it at once (`biased` select: a stop that's in wins over an answer that's ready) as the
   location contract's `cancelled` miss; any place that can't be described is that contract's miss too
   (`route::NoCard::miss`).
-- **`Started`** comes from the call's `started` fact (`CallCtx.started`, mapped in `tools/hosted/about.rs`): a wake or a
+- **`Started`** comes from the call's `started` fact (`CallCtx.started`, mapped in `agent_tool.rs`): a wake or a
   follow-up is `ByCmdr`, so `gather_for` asks no network or device volume and no backup view (a restic repository can
   sit on a server): those rows answer `RefusedInBackground`, the index rows still run. A local disk answers in full. The
   decision sits before the route's confirm, which reads the drive.

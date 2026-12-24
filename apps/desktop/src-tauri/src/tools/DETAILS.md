@@ -63,8 +63,10 @@ and the human gate don't change; it names the crate's schema and handler with th
 builds the crate's `Host` and `CallCtx` in `hosted/` (`hosted::host`, `call_ctx`) and maps its `ToolFailure` back onto
 `ToolError` with a plain function. `hosted/` sits inside `tools/` because the seams it answers reach `sensitive.rs`,
 `location/`, and `ui_state`, and a module outside would cycle with the dispatch. The `Host` is managed on the app on
-first use, and cached only once the write engine is installed. Each seam the app answers is its own file in `hosted/`
-(`volume_facts.rs`: the place facts; `about.rs`: the card lookup `about_item` reads, over `about::lookup`; `disk_access.rs`: the Full Disk Access facts, over `fda_gate`, `tcc_paths`, and the
+first use, and cached only once the write engine and the card lookup are there. The lookup `about_item` reads is
+`about`'s, and `about` reads through these tools, so `lib.rs` hands it over (`hosted::set_about`). Each other seam the
+app answers is its own file in `hosted/`
+(`volume_facts.rs`: the place facts; `disk_access.rs`: the Full Disk Access facts, over `fda_gate`, `tcc_paths`, and the
 quiet grant check; `log_reads.rs`: the journal; `settled_ops.rs`: the terminal ring and its signal; `tags.rs`, macOS only: the Finder tag write, over `actions::tags::apply_tag_action`, which the pane `tag` tool shares; `content_gate.rs`: the write rules, over `sensitive.rs`, § The sensitive-content gate). The crate's rules:
 `crates/cmdr-agent-tools/DETAILS.md`.
 
@@ -1016,7 +1018,7 @@ tool-result JSON the model reads.
 
 The agent's door to the card (`apps/desktop/src-tauri/src/about/DETAILS.md` § The agent's lookup holds the mechanism).
 The handler is the crate's (`crates/cmdr-agent-tools/src/read/about.rs`, a typed `Tool` run with `host_params`) and
-only shapes: the app answers the crate's `About` seam (`tools/hosted/about.rs`) with `crate::about::lookup::look_up`,
+only shapes: the app answers the crate's `About` seam (`about/agent_tool.rs`) with `crate::about::lookup::look_up`,
 which gathers with the card's own plan, jobs, pool, and budgets, and
 hands back the one projection (`about::model::for_model`), so the card and the tool can't disagree, and nothing here
 serializes a fact.
