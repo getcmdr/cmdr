@@ -5,6 +5,7 @@
 use std::sync::mpsc::channel;
 
 use cmdr_fs::testing::watch_answers::{Folders, Heard};
+use cmdr_listing::testing::test_listing_id;
 
 use super::*;
 
@@ -26,7 +27,7 @@ impl Pane {
                 let _ = tx.send(change);
             }
         };
-        let stream = arm(&shown, Duration::from_millis(200), deliver, label).expect("the watch arms");
+        let stream = arm(&shown, Duration::from_millis(200), deliver, &test_listing_id(label)).expect("the watch arms");
         Self {
             heard: Heard::on(&folders.watched, reports, path_of),
             folders,
