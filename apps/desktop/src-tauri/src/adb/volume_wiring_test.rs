@@ -323,7 +323,7 @@ async fn a_pane_on_an_adb_path_lists_the_phone_through_the_listing_pipeline() {
         .expect("the fake phone dials");
 
     let sink = Arc::new(RecordingEvents::new());
-    let engine = crate::listing_host::engine_reporting_to(Arc::clone(&sink) as Arc<dyn ListingEvents>);
+    let engine = crate::host_wiring::listing::engine_reporting_to(Arc::clone(&sink) as Arc<dyn ListingEvents>);
     let listing = TestListingGuard::adopt(&engine, unique_listing_id("adb-pane-listing"));
     let pane_path = format!("adb://{SERIAL}/sdcard");
     let outcome = read_to_end(&engine, &request(listing.id(), &volume_id, &pane_path)).await;

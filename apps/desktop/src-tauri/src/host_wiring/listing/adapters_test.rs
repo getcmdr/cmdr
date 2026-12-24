@@ -1,16 +1,16 @@
 //! Each app adapter against the real subsystem it answers from, so the seams
 //! are proven on both ends and not only through the engine's fakes. The events
 //! adapter's matrix is `streaming_reaction_test.rs`, the lease's is
-//! `streaming_test.rs`, the reading language's is `listing_host/locale.rs`, and
-//! the mount table's is `listing_host/mounts.rs`. What the FSEvents watch, as the
-//! first observer, hears relative to the cache is `lifecycle_order_test.rs`'s.
+//! `listing_host/tests/streaming_test.rs`, the reading language's is `locale.rs`,
+//! and the mount table's is `mounts.rs`. What the FSEvents watch, as the first
+//! observer, hears relative to the cache is `listing_host/tests/lifecycle_order_test.rs`'s.
 
 use cmdr_fs::testing::test_volume_id;
 use std::sync::Arc;
 
 use crate::file_system::volume::manager::get_volume_manager;
-use crate::listing_host::index::AppListingIndex;
-use crate::listing_host::volumes::AppVolumes;
+use crate::host_wiring::listing::index::AppListingIndex;
+use crate::host_wiring::listing::volumes::AppVolumes;
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::testing::unique_test_id;
 use cmdr_fs::volume::{InMemoryVolume, Volume};
@@ -78,7 +78,7 @@ fn the_app_index_leaves_a_volume_it_never_indexed_alone() {
 /// views' watches, then index sizes.
 #[test]
 fn the_app_installs_its_observers_watch_then_git_portal_then_restic_then_index_sizes() {
-    let ids: Vec<&str> = crate::listing_host::observers()
+    let ids: Vec<&str> = crate::host_wiring::listing::observers()
         .iter()
         .map(|observer| observer.id())
         .collect();

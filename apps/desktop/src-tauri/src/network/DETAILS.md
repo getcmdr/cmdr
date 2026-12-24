@@ -1589,7 +1589,7 @@ answers by volume id, reading the share mounted at the volume's root off the ker
 (`volumes::smb_mount_info_at`), so a share macOS mounted works like one Cmdr mounted.
 
 - **Every top-folder listing carries the answer** (`ListingCompleteEvent::share_parent`, filled by
-  `listing_host::events` only when the listed path is the volume root). Two reasons: the pane knows whether its top
+  `host_wiring::listing::events` only when the listed path is the volume root). Two reasons: the pane knows whether its top
   folder has a `..` row in the same frame as the rows (a late answer inserted the row and shifted every index by one),
   and an answer asked too early never sticks. ❗ Regression anchor: a saved share the pane landed on before its mount was
   up answered `None`, the frontend cached it per volume id, and the share's `..` stayed missing until the pane left it

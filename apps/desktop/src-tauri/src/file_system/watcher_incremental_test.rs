@@ -41,7 +41,10 @@ fn listing_of(dir: &Path, tag: &str) -> TestListingGuard {
     TestListing::new()
         .volume(&unique_test_id(&format!("{tag}-vol")))
         .path(&*crate::test_support::native_app_path(dir).wire())
-        .entries(list_directory_core(dir, &crate::listing_host::backends::AppListings).expect("the scratch dir lists"))
+        .entries(
+            list_directory_core(dir, &crate::host_wiring::listing::backends::AppListings)
+                .expect("the scratch dir lists"),
+        )
         .insert(crate::listing_host::listings(), tag)
 }
 
@@ -88,8 +91,8 @@ fn a_modify_keeps_the_finder_tags_the_cache_holds() {
     let scratch = TestDir::new("watch-modify-tags");
     let tagged = scratch.join("tagged.txt");
     std::fs::write(&tagged, b"t").expect("scratch dir is writable");
-    let mut entries =
-        list_directory_core(&scratch, &crate::listing_host::backends::AppListings).expect("the scratch dir lists");
+    let mut entries = list_directory_core(&scratch, &crate::host_wiring::listing::backends::AppListings)
+        .expect("the scratch dir lists");
     entries[0].tags = vec![TagRef {
         name: "Red".to_string(),
         color: 6,

@@ -63,7 +63,7 @@ use crate::file_system::git::wiring::GitStateChangedPayload;
 use crate::file_system::volume::eject::VolumesEjectingChanged;
 use crate::file_viewer::open_with_extract::{OpenWithCopyLaunched, OpenWithCopyRefused};
 use crate::file_viewer::{CompareOpenProgress, ViewerCloudDownload, ViewerMediaLoad, ViewerPullProgress};
-use crate::listing_host::events::{
+use crate::host_wiring::listing::events::{
     DirectoryDiff, ListingCancelledEvent, ListingCompleteEvent, ListingErrorEvent, ListingOpeningEvent,
     ListingProgressEvent, ListingReadCompleteEvent, ListingRespelledEvent, ListingStalledEvent,
 };

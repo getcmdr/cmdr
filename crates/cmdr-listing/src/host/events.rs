@@ -5,7 +5,7 @@
 //! category: it says "this listing finished, here's how", and the host decides
 //! that a refused read becomes a `listing-error` with a typed classification, a
 //! TCC bookkeeping call, and an entry in the MCP ring. Cmdr's answer is
-//! `TauriListingEvents`, in the app's `listing_host::events`.
+//! `TauriListingEvents`, in the app's `host_wiring::listing::events`.
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
 

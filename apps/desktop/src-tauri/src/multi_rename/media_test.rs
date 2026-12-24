@@ -39,7 +39,7 @@ fn folder(tag: &str, files: &[&str], folders: &[&str]) -> (TestDir, TestListingG
     let listing = TestListing::new()
         .volume("root")
         .path(&*crate::test_support::native_app_path(&dir).wire())
-        .entries(list_directory_core(&dir, &crate::listing_host::backends::AppListings).expect("the dir lists"))
+        .entries(list_directory_core(&dir, &crate::host_wiring::listing::backends::AppListings).expect("the dir lists"))
         .insert(crate::listing_host::listings(), tag);
     (dir, listing)
 }
@@ -47,7 +47,7 @@ fn folder(tag: &str, files: &[&str], folders: &[&str]) -> (TestDir, TestListingG
 /// Rewrites `name` with `bytes` and tells the listing, as a watcher would.
 fn change_file(listing: &TestListingGuard, dir: &Path, name: &str, bytes: &[u8]) {
     std::fs::write(dir.join(name), bytes).expect("scratch dir is writable");
-    let entry = list_directory_core(dir, &crate::listing_host::backends::AppListings)
+    let entry = list_directory_core(dir, &crate::host_wiring::listing::backends::AppListings)
         .expect("the dir lists")
         .into_iter()
         .find(|e| e.name == name)

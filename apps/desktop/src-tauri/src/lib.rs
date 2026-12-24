@@ -305,7 +305,7 @@ pub fn run() {
             // Everything the listing engine needs from this app, first: nothing may
             // open a listing before its events and runtime are wired. Mirror of
             // `cmdr_listing::host`, which declares the other side of each seam.
-            listing_host::install(app.handle());
+            host_wiring::listing::install(app.handle());
 
             // Everything a storage backend needs from this app, in one place.
             // Must run before any volume is constructed. Mirror of

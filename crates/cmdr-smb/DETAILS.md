@@ -716,7 +716,7 @@ Why this is the whole fix, cheaply:
 Tests, split along the seam: the ROUTING (which events reach `refresh_archive_listings`, with what path) is
 `crates/cmdr-smb/src/volume/watcher/archive_refresh_test.rs`, a `RecordingListings` assertion with no archive and no
 filesystem in it; what a refresh DOES to the cache is
-`apps/desktop/src-tauri/src/listing_host/backends.rs::the_archive_refresh_re_reads_the_listings_under_its_path`.
+`apps/desktop/src-tauri/src/host_wiring/listing/backends.rs::the_archive_refresh_re_reads_the_listings_under_its_path`.
 
 ## SMB names are opaque bytes
 

@@ -19,7 +19,9 @@ use std::time::Duration;
 
 use tokio_util::sync::CancellationToken;
 
-use crate::listing_host::events::{ListingEndEffects, TauriListingEvents, WireCollector, error_analytics_category};
+use crate::host_wiring::listing::events::{
+    ListingEndEffects, TauriListingEvents, WireCollector, error_analytics_category,
+};
 use crate::network::share_list_volume::ShareListAccount;
 use crate::network::smb_share_parent::ShareParent;
 use crate::network::top_folder_parent::{ParentRowSwitch, TopFolderParent};
@@ -1098,7 +1100,7 @@ fn a_progress_tick_carries_its_phase_to_the_wire() {
 #[cfg(target_os = "macos")] // Only macOS knows its cloud folders, so only it names a provider.
 #[test]
 fn a_stall_on_a_cloud_only_archive_names_the_download_for_the_pane() {
-    use crate::listing_host::events::stalled_event;
+    use crate::host_wiring::listing::events::stalled_event;
     use cmdr_fs::cloud_files::{CloudDownload, OnlineOnlyFile};
     use std::path::{Path, PathBuf};
 

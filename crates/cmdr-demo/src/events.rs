@@ -1,5 +1,5 @@
 //! The engine's events as the frontend hears them: the same event names and
-//! payloads `apps/desktop/src-tauri/src/listing_host/events.rs` emits.
+//! payloads `apps/desktop/src-tauri/src/host_wiring/listing/events.rs` emits.
 //!
 //! The wire structs mirror that file's (they live in the app crate, which can't
 //! build for the browser). Kept in sync by `events_test.rs`, which pins each

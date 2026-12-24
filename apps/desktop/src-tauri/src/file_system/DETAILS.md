@@ -791,7 +791,7 @@ What a tag is, why reading them is deferred, and how the listing carries them fo
 
 **Which volume.** `tag_store_for` asks `VolumeManager::resolve` about the row's PARENT with the listing's volume id: `photos.zip` is a file on the drive, and resolving the row itself would route to the archive inside it. A routed or undecided parent (an archive's insides, the `.git` portal, a restic view) stores nothing, and neither does a backend without xattrs. With no listing to ask (a search hit), the registered volume with the longest root over the path answers. A batch resolves each folder once.
 
-**Timeouts.** Every wait is on the reply, ❌ never the work (`timeout_detached_typed`): the read or write lands behind a reply that gave up, and it's the work that patches the listing. The wait is `io_budget(state, tier)`: the 2 s read and 5 s write tiers on a disk or an OS mount, at least 10 s on a live session, whose transport tells slow from dead. All reads share `TAG_READS`, a `BlockingBudget` of four (the listing engine's sweep reads through `read_chunk`, one permit per 500-path chunk, via the `TagReader` seam in `apps/desktop/src-tauri/src/listing_host/tags.rs`; there is no frontend sweep), so a sweep chunk that outran its reply keeps its place and a slow share slows the sweep down rather than piling up behind it.
+**Timeouts.** Every wait is on the reply, ❌ never the work (`timeout_detached_typed`): the read or write lands behind a reply that gave up, and it's the work that patches the listing. The wait is `io_budget(state, tier)`: the 2 s read and 5 s write tiers on a disk or an OS mount, at least 10 s on a live session, whose transport tells slow from dead. All reads share `TAG_READS`, a `BlockingBudget` of four (the listing engine's sweep reads through `read_chunk`, one permit per 500-path chunk, via the `TagReader` seam in `apps/desktop/src-tauri/src/host_wiring/listing/tags.rs`; there is no frontend sweep), so a sweep chunk that outran its reply keeps its place and a slow share slows the sweep down rather than piling up behind it.
 
 **Reading for display.** Paths a listing just named, so `XattrReadMode::AssumePathsExist`. Decision/Why: a steady cost whatever share of the folder is tagged: about 10% slower than `Verified` at 5% tagged, about twice as fast when every file is, with a tighter p99 under load, and a row gone since the listing is the same answer ("no tags"). Numbers: `docs/notes/smb-finder-tags-2026-10-31.md`; a whole-folder sweep on a direct share spreads over extra sessions (about 2× on a QNAP): `docs/notes/smb-finder-tags-2026-12-20.md`. ❌ A failed read leaves its path out of the update rather than reading as empty: the listing replaces unconditionally, so a dropped connection would otherwise blank every dot in the pane.
 
@@ -916,7 +916,7 @@ not just notify-rs.
 ## Arming a listing watch is detached
 
 The listing engine reaches the watcher as its first `ListingObserver` (`watcher::observer()`, installed by
-`listing_host::install`): an open arms through `start_watching_detached`, and a close runs `stop_watching` after the
+`host_wiring::listing::install`): an open arms through `start_watching_detached`, and a close runs `stop_watching` after the
 cache removal. `start_watching_detached` hands the arm to the blocking pool; the listing pipeline never waits for it. Arming is slow,
 and slow by an amount that has nothing to do with the directory being listed:
 

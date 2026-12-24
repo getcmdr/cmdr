@@ -1,7 +1,8 @@
 # The host seams: details
 
 Read this before any non-trivial work on the seams: editing, planning, reorganizing, or advising. `CLAUDE.md` holds the
-must-knows. Cmdr's answers, the composer, and the observer order: `apps/desktop/src-tauri/src/listing_host/DETAILS.md`.
+must-knows. Cmdr's answers and the observer order: `apps/desktop/src-tauri/src/host_wiring/DETAILS.md`; the composer:
+`apps/desktop/src-tauri/src/listing_host/DETAILS.md`.
 
 ## The shape
 

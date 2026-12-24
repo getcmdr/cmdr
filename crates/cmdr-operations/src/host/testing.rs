@@ -585,7 +585,7 @@ impl ListingHost for PaneOrderListings {
 }
 
 /// The panes a test shows, answered the way the app answers them
-/// (`listing_host::backends::AppListings`): by a real listing engine, here one
+/// (`host_wiring::listing::backends::AppListings`): by a real listing engine, here one
 /// of the test's own. The fresh-listing oracle is the engine's, so it answers
 /// only for a listing the test inserted ([`Self::panes`] with
 /// `TestListing::insert`) on a volume the test showed it ([`Self::show_volume`])

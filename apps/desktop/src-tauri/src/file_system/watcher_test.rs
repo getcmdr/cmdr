@@ -292,7 +292,8 @@ fn entries_that_went_with_a_replaced_watch_root_leave_the_listing() {
         .volume(&unique_test_id("watch-root-replaced-vol"))
         .path(&*crate::test_support::native_app_path(&watched).wire())
         .entries(
-            list_directory_core(&watched, &crate::listing_host::backends::AppListings).expect("the fresh dir lists"),
+            list_directory_core(&watched, &crate::host_wiring::listing::backends::AppListings)
+                .expect("the fresh dir lists"),
         )
         .insert(crate::listing_host::listings(), "watch-root-replaced");
     watch_for_real(listing.id());
@@ -435,7 +436,8 @@ fn a_detached_arm_rereads_a_change_that_landed_while_it_was_in_flight() {
         .volume(&unique_test_id("arm-in-flight-vol"))
         .path(&*crate::test_support::native_app_path(&watched).wire())
         .entries(
-            list_directory_core(&watched, &crate::listing_host::backends::AppListings).expect("the fresh dir lists"),
+            list_directory_core(&watched, &crate::host_wiring::listing::backends::AppListings)
+                .expect("the fresh dir lists"),
         )
         .insert(crate::listing_host::listings(), "arm-in-flight-change");
 
@@ -551,7 +553,8 @@ fn rewrite_a_dotfile_beside_a_visible_file(
         .path(&*crate::test_support::native_app_path(&scratch).wire())
         .include_hidden(hidden)
         .entries(
-            list_directory_core(&scratch, &crate::listing_host::backends::AppListings).expect("the fresh dir lists"),
+            list_directory_core(&scratch, &crate::host_wiring::listing::backends::AppListings)
+                .expect("the fresh dir lists"),
         )
         .insert(crate::listing_host::listings(), tag);
     hold_diffs(listing.engine(), listing.id());

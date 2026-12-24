@@ -188,7 +188,7 @@
     "apps/desktop/src-tauri/src/licensing/device_id.rs": {
       "outsideSeam": 2
     },
-    "apps/desktop/src-tauri/src/listing_host/mod.rs": {
+    "apps/desktop/src-tauri/src/host_wiring/listing/mod.rs": {
       "outsideSeam": 2
     },
     "apps/desktop/src-tauri/src/location/facts.rs": {

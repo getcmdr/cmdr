@@ -6,7 +6,7 @@
 //! actually give it; all this does is collect them, and hand the result to
 //! `volume_host`, which everyone else asks.
 //!
-//! - listings — `listing_host::backends::AppListings`
+//! - listings — `listing::backends::AppListings`
 //! - events — `events::volume_mapping::TauriVolumeEvents`, behind
 //!   `file_system::volume::manager::ArrivalOnReconnect`
 //! - credentials — `network::credential_store::KeychainCredentials`
@@ -45,7 +45,7 @@ impl VolumeEventSink for SilentVolumeEvents {
 /// the two answers that need a running app.
 fn wire(events: Option<Arc<dyn VolumeEventSink>>, state_root: Option<&std::path::Path>) -> VolumeHost {
     let builder = VolumeHost::builder()
-        .listings(Arc::new(crate::listing_host::backends::AppListings))
+        .listings(Arc::new(super::listing::backends::AppListings))
         .credentials(Arc::new(crate::network::credential_store::KeychainCredentials))
         .host_keys(Arc::new(crate::network::sftp_host_keys::AppHostKeys))
         .certificates(Arc::new(crate::network::webdav_certificates::AppTrustedCertificates))
