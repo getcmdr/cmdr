@@ -1620,6 +1620,7 @@ dependencies = [
  "notify-debouncer-full",
  "oem_cp",
  "positioned-io",
+ "ppmd-rust",
  "rc-zip",
  "ruzstd",
  "serde_json",

@@ -56,12 +56,13 @@ design came from `docs/specs/rar-read-plan.md`, since wiped).
   reaches, an entry of unknown size inside a longer run, a solid member behind one of those in its group, an encrypted
   stored entry of unknown size, a stored member or RAR 2 data in a solid group, RAR 7's large-dictionary algorithm, RAR
   1.5 data, an unknown algorithm version, RAR 2.0's cipher (and older), and an unknown RAR 5 cipher version are
-  `Unsupported`; a RAR 5 window, a RAR 4 member, or a KDF cost over its cap is `TooLarge`; an encrypted entry with no
-  password is `Encrypted`; a hard link with no earlier regular file to point at, a solid member with no group to
-  continue, encrypted data that isn't whole AES blocks, and a stored entry whose packed and unpacked sizes differ (past
-  an encrypted one's padding) are `Corrupt`. A decoder that refuses mid-stream is `Corrupt`, or `Unsupported` for a
-  feature compcol lacks (RAR 5's ARM filter, a custom RAR 3 VM program). To the user, `Unsupported` is the generic "not
-  supported" copy, and `TooLarge` an archive too large to read (`volume_errors.rs::to_volume_error`).
+  `Unsupported`; a RAR 5 window or a KDF cost over its cap is `TooLarge`; an encrypted entry with no password is
+  `Encrypted`; a hard link with no earlier regular file to point at, a solid member with no group to continue, encrypted
+  data that isn't whole AES blocks, and a stored entry whose packed and unpacked sizes differ (past an encrypted one's
+  padding) are `Corrupt`. A decoder that refuses mid-stream is `Corrupt`, `Unsupported` for a feature compcol lacks (RAR
+  5's ARM filter, a custom RAR 3 VM program), or `TooLarge` for a RAR 4 PPMd model over its cap (§ "Decoding"). To the
+  user, `Unsupported` is the generic "not supported" copy, and `TooLarge` an archive too large to read
+  (`volume_errors.rs::to_volume_error`).
 - **Unknown size (RAR 5 file flag 0x8, what `rar -si` writes) reads like a single `.gz`**: the tree lists no size
   (`RawEntry::size` `None`, ❌ never a made-up `0`), `ArchiveIndex::unknown_length_files` counts it for the copy's scan,
   and `open_read` declares no length and reports `stored_progress` over the entry's packed bytes (counted by
@@ -212,8 +213,9 @@ fixtures pin it.
 
 ## Decoding (`decode.rs`)
 
-The only file that imports `compcol` (0.8.0, MIT, `#![forbid(unsafe_code)]`, `no_std`; facts below verified by reading
-its source, 2026-11-28). It picks the decoder, sizes what it may allocate, drives it, and maps its errors.
+The only file that imports `compcol` (MIT, `#![forbid(unsafe_code)]`, `no_std`; facts below verified by reading its
+source: 0.8.0 on 2026-11-28, and `rar3` and `Error` again in 0.8.3 on 2026-12-24). It picks the decoder, sizes what it
+may allocate, drives it, and maps its errors.
 
 - **Which decoder**: RAR 5 compression version 0 → `rar5`; version 1 with bit 0x100000 (version-1 dictionary bits over
   the version-0 algorithm) → `rar5` too; version 1 without it → `Unsupported("RAR 7 large dictionary")`. RAR 4 `UNP_VER`
@@ -224,12 +226,24 @@ its source, 2026-11-28). It picks the decoder, sizes what it may allocate, drive
   `format::RAR5_WINDOW_LIMIT` (1 GiB). The 8 MiB floor: compcol refuses a filter whose block exceeds half the window,
   and filter blocks reach 4 MiB, so a smaller window turns a real executable `Corrupt` (`cmdr5_x86` pins it). compcol
   CLAMPS a larger request silently and allocates eagerly, so the cap is checked before it's constructed.
-- **RAR 3 input is buffered whole** by compcol before it decodes a byte, so `format::RAR3_MAX_BUFFERED_INPUT` (256 MiB)
-  refuses a bigger member `TooLarge` from its header. Its PPMd model is sized by a byte in the stream, up to 256 MiB
-  (about twice that while a reset replaces it), the one allocation we can't cap: the worst case per concurrent RAR 4
-  read is 256 MiB input + ~512 MiB PPMd + the 4 MiB dictionary. An upstream ask for incremental `rar3` input and a PPMd
-  memory knob: #1595. compcol's `Unsupported` also comes back when PPMd's `try_reserve` fails, so it isn't always a
-  format feature.
+- **RAR 3 streams**, whatever the packed size: compcol (since 0.8.1) decodes the input as it arrives and holds a few
+  hundred KiB of it, about 4.3 MiB of output (it releases output one dictionary behind), and the 4 MiB dictionary. So no
+  packed size is refused, and output comes in bursts of about 4 MiB. The end of a solid member's data (its end marker
+  sets up the next member) is read before the member's last output goes out, so the pump never leaves it unread
+  (`decode_test.rs::rar3_unpacks_the_same_from_feeds_of_any_size`).
+- **RAR 3's PPMd model** is sized by a byte in the stream, 1 to 256 MiB, at any block that starts a new one.
+  `format::RAR3_PPMD_MEMORY_LIMIT` (128 MiB, the most `rar`'s `-mc` switch takes) goes to compcol's
+  `with_max_ppmd_memory`, which refuses before allocating and frees the old model first, so one is the peak. compcol
+  answers `Unsupported` for this, a feature it lacks, and an allocation the system refused alike, so `Unpacker::refusal`
+  reads the member's first two bytes, where its first block's header is, and answers `TooLarge` when they ask for more.
+  A header further into the member can't be found from outside the decoder and stays `Unsupported`; only a crafted
+  archive has one. On an encrypted member `TooLarge` is `WrongPassword`: a wrong key's noise asks for too big a model
+  one time in eight.
+- **RAR 3 peak memory, measured** (heap of a whole read, x86-64 Linux, release, compcol 0.8.3, 2026-12-24, members made
+  by `rar3_streams.rs`; "solid" reads the second of two such members). It doesn't move with the packed size:
+  - LZ, alone and solid: 9.0 MiB at 50, 300, and 1,000 MiB packed.
+  - PPMd with a 128 MiB model, alone and solid: 137 MiB at 50, 300, and 1,000 MiB packed.
+  - Re-measure with `rar4_big_member_test.rs::rar4_peak_memory` (a few minutes; its comment has the command).
 - **Why 1 GiB for the RAR 5 window**: it's compcol's own maximum, so every archive up to `-md1g` opens (WinRAR users do
   pick 1 GB dictionaries for big backups), and the sizing rule keeps the common case small. RAR 7's `-md2g` / `-md4g`
   stay on the version-0 algorithm and refuse `TooLarge` only when the run's data is over the cap.
@@ -240,7 +254,11 @@ its source, 2026-11-28). It picks the decoder, sizes what it may allocate, drive
   `rar5`'s constructor size is its only bound, as its `set_output_limit` is a no-op; `rar3` gets `set_output_limit`,
   `rar2` `with_unpack_size`). Feeding discipline: `rar5` queues ALL input it's given and decodes a block (≤ 16 MiB) only
   once it's whole, so a new feed goes in only after a call that wrote nothing with the last feed taken; that bounds the
-  queue at one block plus one feed (`decode_test.rs::rar5_is_fed_a_block_at_a_time`). `rar3` decodes on `finish`.
+  queue at one block plus one feed (`decode_test.rs::rar5_is_fed_a_block_at_a_time`). `rar3` takes a feed in pieces of
+  `RAR3_PIECE`, so each call is short.
+- **Cancel**: the pump asks `gone` before every decoder call, ❌ not only through a failed send: data can unpack to
+  nothing for as long as it likes (block after block that only announces the next), and nothing sent means nothing fails
+  (`rar4_big_member_test.rs::closing_a_read_stops_a_member_that_unpacks_to_nothing`).
 - **Errors**: compcol's `Unsupported` → `Unsupported`; every other named variant and the `#[non_exhaustive]` `_` arm →
   `Corrupt`. A damaged byte fails `Corrupt` whether the decoder or the checksum catches it, and a late one (many chunks
   out) lands no partial file: the copy engine stages every write (`cmdr-operations`'
@@ -248,8 +266,8 @@ its source, 2026-11-28). It picks the decoder, sizes what it may allocate, drive
 - **Throughput** (measured 2026-11-28, M3 Max, release, one decoder thread): RAR 5 83 MB/s, RAR 5 solid 69 MB/s, RAR 4
   214 MB/s; faster than `unar`'s decoder except on RAR 5 solid (0.42x), and 5–8x behind RARLAB's multi-threaded `rar t`.
   Method, corpus, and the re-measure recipe (`throughput_test.rs`): `docs/notes/rar-decode-throughput-2026-11-28.md`.
-- **Peak memory per read**: the window (or the RAR 3 worst case above) plus one feed, one output chunk, and the bounded
-  channel. Each read owns its decoder, so N concurrent reads hold N windows.
+- **Peak memory per read**: the window (or, for RAR 3, the numbers above) plus one feed, one output chunk, and the
+  bounded channel. Each read owns its decoder, so N concurrent reads hold N windows or models.
 
 ## Solid groups
 
@@ -358,7 +376,7 @@ and the fixtures, verified 2026-11-29).
   `name::MAX_ENTRY_PATH_BYTES` its entry quarantines.
 - Header size: three-byte vint, so under 2 MiB, which also bounds the read-ahead's one oversized fetch.
 - Every header advances the walk by at least seven bytes, so no header can make it spin.
-- Decoders: the RAR 5 window and RAR 3's buffered input (§ "Decoding"), and an entry of unknown size's output
+- Decoders: the RAR 5 window and RAR 3's PPMd model (§ "Decoding"), and an entry of unknown size's output
   (`format::rar_unknown_size_limit`, § "What reads today").
 - Key derivation: `format::RAR_KDF_MAX_LG2_COUNT` (2^24 iterations) and `format::RAR_KDF_MAX_DERIVATIONS` (64 distinct
   keys per operation, plus one per later part of a header-encrypted set), each `TooLarge` before deriving. The
