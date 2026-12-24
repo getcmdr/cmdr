@@ -13,9 +13,10 @@
 //!   there and then, so the write never runs. The step then fails on
 //!   [`Fence::assert_unbroken`].
 //! - **The volume can't reach out**: the engine's one volume is rooted at the
-//!   scratch folder (`run.rs`), so an undo, which acts through it, can't either.
+//!   scratch folder (`run.rs::scratch_volume`), so an undo, which acts through it,
+//!   can't either.
 //! - **The neighbors are still there** (`world.rs::Disk::assert_neighbors_untouched`,
-//!   after every program).
+//!   after every step, before it's judged).
 
 use std::path::{Component, Path, PathBuf};
 use std::sync::{Arc, Mutex};

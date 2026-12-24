@@ -300,8 +300,9 @@ fn clause_4_a_completed_copy_missing_its_delivery_trips_it() {
 #[test]
 fn clause_4_follows_the_policy_on_a_file_clash() {
     let before = with(start(), &[(B, "/dest/one.txt", file(b"b004|dest"))]);
-    let event = complete(WriteOperationType::Copy);
-    // Skip keeps the dest's bytes: an untouched destination is the delivery.
+    let mut event = complete(WriteOperationType::Copy);
+    event.files_skipped = 1;
+    // Skip keeps the dest's bytes: an untouched destination is the delivery, once it's told.
     judge(
         &before,
         &before,

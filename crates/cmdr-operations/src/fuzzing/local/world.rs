@@ -4,6 +4,7 @@
 //! bytes and every link's target are unique, and every date a fixed instant.
 //! The pool and why: `DETAILS.md` § "The tree".
 
+use std::collections::BTreeMap;
 use std::fs::FileTimes;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -57,9 +58,9 @@ const INBOX: &str = "inbox";
 /// climbed one level too far would land on one.
 const NEIGHBORS: [&str; 4] = ["left/notes.txt", "left/album/one.bin", "right/x.txt", "notes.txt"];
 
-/// How long a stopped transfer's background cleanup may take. Only one that
-/// leaves something behind for good waits it out.
-const CLEANED_BY: Duration = Duration::from_secs(5);
+/// How long a stopped transfer's background cleanup may take, inside nextest's
+/// cap for one test. Only one that leaves something behind for good waits it out.
+pub(super) const CLEANED_BY: Duration = Duration::from_secs(5);
 
 /// A side's folder in the scratch folder.
 pub(super) fn side_folder(side: Side) -> &'static str {
@@ -72,6 +73,8 @@ pub(super) fn side_folder(side: Side) -> &'static str {
 /// The scratch folder, and the neighbors around it. Dropping it removes both.
 pub(super) struct Disk {
     outer: AppTestDir,
+    /// Everything beside the scratch folder, as [`Disk::build`] left it.
+    beside: BTreeMap<PathBuf, Option<Vec<u8>>>,
     root: PathBuf,
     root_app: AppPathBuf,
 }
@@ -86,7 +89,8 @@ impl Disk {
         let outer = AppTestDir::new("local_sequences");
         let root_app = AppPathBuf::from_wire(&format!("{}/scratch", outer.app_path().wire()))
             .expect("a scratch path is an app path");
-        let disk = Self {
+        let mut disk = Self {
+            beside: BTreeMap::new(),
             root: start_native_of(&root_app),
             root_app,
             outer,
@@ -94,6 +98,7 @@ impl Disk {
         for name in NEIGHBORS {
             write_file(&disk.beside(name), name.as_bytes(), EPOCH);
         }
+        disk.beside = disk.everything_beside();
         fs::create_dir(&disk.root).expect("the scratch folder is new");
         let left = picks(world, Side::A);
         let right = match world.layout {
@@ -180,7 +185,7 @@ impl Disk {
 
     /// Every entry now, as the oracle reads it: paths from the scratch folder's
     /// root, dates in nanoseconds (the local engine compares them that finely), a
-    /// link as a file holding its target's text.
+    /// link as a file holding its target's text ([`link_node_bytes`]).
     pub(super) fn snapshot(&self) -> Snapshot {
         let mut snapshot = Snapshot::new();
         snapshot.insert_volume(DISK);
@@ -245,7 +250,7 @@ impl Disk {
                 let is_link = meta.file_type().is_symlink();
                 let bytes = if is_link {
                     let target = fs::read_link(&path).expect("a scratch link reads");
-                    target.to_str().expect("a harness target is text").as_bytes().to_vec()
+                    link_node_bytes(target.to_str().expect("a harness target is text"))
                 } else {
                     fs::read(&path).expect("a scratch file reads")
                 };
@@ -258,15 +263,15 @@ impl Disk {
 
     /// Waits out the engine's background cleanups after a stopped transfer: they
     /// run on a thread nothing waits for (`cancellable.rs`), so a snapshot taken
-    /// at once would read half of one. What's still there after [`CLEANED_BY`] is
-    /// the judge's to see.
-    pub(super) fn wait_for_cleanups(&self, before: &Snapshot) {
+    /// at once would read half of one. What's still there after `patience` is the
+    /// judge's to see.
+    pub(super) fn wait_for_cleanups(&self, before: &Snapshot, patience: Duration) {
         let no_new_scratch = || {
             let mut new = false;
             self.walk_names(|path| new |= is_scratch(path) && before.get(DISK, path).is_none());
             !new
         };
-        cmdr_fs::testing::holds_within(CLEANED_BY, no_new_scratch);
+        cmdr_fs::testing::holds_within(patience, no_new_scratch);
     }
 
     /// Every entry's path, passing over what goes while it looks.
@@ -293,27 +298,35 @@ impl Disk {
         }
     }
 
-    /// Panics unless everything beside the scratch folder is as [`build`](Self::build) left it.
-    pub(super) fn assert_neighbors_untouched(&self) {
-        let outer = self.outer.native();
-        for name in NEIGHBORS {
-            let now = fs::read(self.beside(name)).ok();
-            assert_eq!(
-                now.as_deref(),
-                Some(name.as_bytes()),
-                "{}: {name} beside it changed",
-                super::fence::OUT_OF_BOUNDS
-            );
+    /// Every folder (`None`) and file (its bytes) beside the scratch folder.
+    fn everything_beside(&self) -> BTreeMap<PathBuf, Option<Vec<u8>>> {
+        let mut beside = BTreeMap::new();
+        let mut folders = vec![self.outer.native().to_path_buf()];
+        while let Some(folder) = folders.pop() {
+            for entry in cmdr_fs::dir_read::read_dir(&folder).expect("the outer folder lists") {
+                let path = entry.expect("an entry beside it reads").path();
+                if path == self.root {
+                    continue;
+                }
+                let is_folder = fs::symlink_metadata(&path).is_ok_and(|meta| meta.is_dir());
+                beside.insert(path.clone(), (!is_folder).then(|| fs::read(&path).unwrap_or_default()));
+                if is_folder {
+                    folders.push(path);
+                }
+            }
         }
-        let mut beside: Vec<String> = cmdr_fs::dir_read::read_dir(outer)
-            .expect("the outer folder lists")
-            .map(|entry| entry.expect("an entry").file_name().to_string_lossy().into_owned())
-            .collect();
-        beside.sort();
-        assert_eq!(
-            beside,
-            ["left", "notes.txt", "right", "scratch"],
-            "{}: something new sits beside it",
+        beside
+    }
+
+    /// Panics unless everything beside the scratch folder is as [`build`](Self::build)
+    /// left it: nothing gone, nothing changed, nothing new.
+    pub(super) fn assert_neighbors_untouched(&self) {
+        let now = self.everything_beside();
+        let differs = |path: &&PathBuf| self.beside.get(*path) != now.get(*path);
+        let changed: Vec<&PathBuf> = self.beside.keys().chain(now.keys()).filter(differs).collect();
+        assert!(
+            changed.is_empty() && fs::is_dir(&self.root),
+            "{}: beside it, {changed:?} went, came, or changed",
             super::fence::OUT_OF_BOUNDS
         );
     }
@@ -341,6 +354,17 @@ fn is_scratch(path: &str) -> bool {
 
 fn parent(path: &Path) -> &Path {
     path.parent().expect("a scratch path has a folder")
+}
+
+/// What the oracle holds for a link to `target`: its text at its own length, led
+/// by a mark no file here starts with, so a link that came back as a file
+/// holding its target's text is another content.
+fn link_node_bytes(target: &str) -> Vec<u8> {
+    let mut bytes = target.as_bytes().to_vec();
+    if let Some(lead) = bytes.first_mut().filter(|lead| **lead == b'.') {
+        *lead = b'@';
+    }
+    bytes
 }
 
 /// `len` bytes that start with `tag`.

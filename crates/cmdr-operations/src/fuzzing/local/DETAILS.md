@@ -22,9 +22,13 @@ this shares: `../DETAILS.md`.
 - **A cancel fires at a moment** (`run.rs::Moments`): the engine calls the harness right before each write it announces
   (`OwnWrites`), and at each progress tick, prompt, and finished item, on its own thread. The `k`th call sends the
   cancel before it returns, so it lands at the same point every run. A cancel at a prompt goes out instead of an answer.
-- **A link is a file that holds its target's text**, so the shared judge follows it like any file: a link that came back
-  as what it leads to, or leading elsewhere, reads as a missing delivery. Its size is its target's length, as on disk.
-- **Dates in nanoseconds**, as the local engine compares them. The oracle only compares two of them.
+- **A link is a file that holds its target's text**, led by a mark no file here starts with
+  (`world.rs::link_node_bytes`), so the shared judge follows it like any file: a link that came back as what it leads
+  to, as a file with its text, or leading elsewhere, reads as a missing delivery. Its size is its target's length, as on
+  disk.
+- **Dates in nanoseconds**, as the local engine compares them. The oracle only compares two of them. ❗ A folder's and a
+  link's are the clock's, so two runs' transcripts can name different dates at a prompt. Nothing else differed over
+  5,553 random programs run twice each (Linux, 2026-12-24).
 - **No fuzz target.** CI's `fuzz` job runs every target in `fuzz/`, and this hunt runs by hand for now. So the judge's
   mutant records are a kind of their own, `replay` (`scripts/check/checks/property-mutants-replay.go`).
 - **Seeds are Rust programs, with no byte files beside them**: no fuzzer reads them.
@@ -40,12 +44,15 @@ What stands between a wrong program and a real file, each pinned in `fence_tests
    way.
 3. **No announced write is outside.** The engine announces a path before it writes there; the fence panics there and
    then on one outside, so the write never runs, and the step fails.
-4. **The volume can't reach out.** The engine's one volume (`root`) is rooted at the scratch folder, and refuses a path
-   above it, so an undo stays in.
-5. **The neighbors are checked** after every program: files beside the scratch folder, under the pool's own names.
+4. **The volume can't reach out.** The engine's one volume (`root`) is rooted at the scratch folder, and takes a path
+   from anywhere else for one under its root, so an undo stays in.
+5. **The neighbors are checked** after every step, before the judge can end the program: everything beside the scratch
+   folder, files under the pool's own names, with nothing gone, changed, or new.
 
 A removal isn't announced (a move's source sweep, a replaced original), so it rests on 1, 2, and 4: the engine only
-removes at or under what a step named or it made itself.
+removes at or under what a step named or it made itself. Seen from the outside too: over 482 runs of random programs,
+`strace` showed no call that makes, writes, renames, or removes anything outside the harness's own temp folders, and the
+neighbors touched only by the harness (Linux, 2026-12-24). macOS and Windows rest on the guards.
 
 ## The input
 
@@ -72,27 +79,31 @@ holds besides with nothing authorized, so an undo that removes a copy whose orig
 (#518).
 
 - **U1, "an undo touched something the operation didn't put there"**: what goes is what the transfer placed, still as it
-  left it. What comes is what a move took, back where it was; with it, whatever was added to a moved folder since, and a
-  parent folder that had to be made again. A refused undo changes nothing.
+  left it, and on a move it's back at the place it came from (`UndoTransferAct::homes`), an empty folder too. What comes
+  is what a move took, back where it was; with it, whatever was added to a moved folder since, at the same place in it,
+  and a parent folder that had to be made again. A refused undo changes nothing.
 - **U2, "an undo right after its operation didn't put everything back"**: with no step in between, the disk is as it was
   before the transfer, whatever the undo says it skipped.
 - **U3, "an undo left something behind without saying so"**: otherwise, a file of the transfer's that's still as it left
-  it is gone, or the undo counts something skipped.
+  it is gone or counted: a copy's one by one, a move's by any skip (its log holds one row for a folder). With nothing
+  skipped, no empty folder it made stays either.
 
 ## Seeds
 
 `seeds_tests.rs` lists each as a program and how its steps end, so a seed that stops reaching its case fails too. They
 run in the normal suite, under a second in all but one process each (2026-12-24, dev profile, a 4-core cloud machine).
 
-**The judge's mutants** (`seeds.mutants.json`): one per message these programs can trip. The archive's, the attributes',
-and the skipped folder's messages (an agent's) are out of reach here; their records are `write_sequences`'.
+**The judge's mutants** (`seeds.mutants.json`): at least one per message these programs can trip. The archive's, the
+attributes', and the skipped folder's messages (an agent's) are out of reach here; their records are `write_sequences`'.
 
 ## Hunting
 
 By hand only, from `crates/cmdr-operations`, with `cargo test` (nextest caps a test at 8 s):
 
 - **Hunt**: `CMDR_LOCAL_SEQ_HUNT=<generator seed>:<seconds> cargo test --lib hunt_as_long_as -- --nocapture`. It prints
-  the shortest program of each kind of finding, then the counts. Run one per core, each with its own generator seed.
+  the shortest program of each kind of finding, then the counts. Run one per core, each with its own generator seed. A
+  finding whose replay runs clean is printed as "FOUND ONCE". A stopped transfer's background cleanup gets a minute
+  here, against five seconds in the suite, so what's reported left is left.
 - **Replay and shrink one**: `CMDR_LOCAL_SEQ_REPLAY=<hex> cargo test --lib replay_the_program -- --nocapture`.
 
 A finding goes on as `../DETAILS.md` § "A finding, start to end" says; its shrunk program becomes a seed with the fix.

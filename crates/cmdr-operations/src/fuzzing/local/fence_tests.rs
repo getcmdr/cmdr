@@ -5,9 +5,12 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::Path;
 
 use cmdr_fs::testing::{TestDir, skip_without_symlinks, symlink};
+use cmdr_fs::volume::Volume;
+use cmdr_fs::volume::host::VolumeHost;
 
 use super::super::program::{MAX_INPUT_LEN, Program};
-use super::super::run::run_program;
+use super::super::run::{run_program, scratch_volume};
+use super::super::world::Disk;
 use super::*;
 use crate::fuzzing::world::SplitMix;
 
@@ -93,6 +96,48 @@ fn an_operand_outside_stops_the_step() {
     fence.assert_holds(&scratch);
     fence.assert_holds(&scratch.join("left"));
     assert_out_of_bounds(panic_of(|| fence.assert_holds(&neighbor)));
+}
+
+/// What an undo acts through takes a path outside for one under its own root, so
+/// neither a delete nor a rename through it reaches the neighbor.
+#[tokio::test]
+async fn the_volume_cannot_reach_outside() {
+    let (_outer, scratch, neighbor) = scratch_beside_a_neighbor();
+    let (theirs, ours) = (neighbor.join("theirs.txt"), scratch.join("ours.txt"));
+    std::fs::write(&theirs, "theirs").unwrap();
+    std::fs::write(&ours, "ours").unwrap();
+    let volume = scratch_volume(&scratch, VolumeHost::builder().build());
+    let at = |path: &Path| crate::testing::app_path_of(path);
+    let aim = at(&neighbor.join("ours.txt"));
+    assert!(volume.delete(&at(&theirs)).await.is_err());
+    assert!(
+        volume
+            .rename(&at(&theirs), &at(&scratch.join("taken.txt")), true)
+            .await
+            .is_err()
+    );
+    // Refused or landed under the root, it isn't at the neighbor's.
+    drop(volume.rename(&at(&ours), &aim, true).await);
+    assert_eq!(fs::read_to_string(&theirs).unwrap(), "theirs");
+    assert_eq!(cmdr_fs::dir_read::read_dir(&neighbor).unwrap().count(), 1);
+}
+
+/// Each way a neighbor can be touched, the unannounced removal included.
+#[test]
+fn a_neighbor_that_went_changed_or_came_stops_the_program() {
+    let world = Program::decode(&[]).world;
+    let touches: [fn(&Path); 4] = [
+        |outer| fs::remove_file(outer.join("notes.txt")).unwrap(),
+        |outer| std::fs::write(outer.join("left").join("notes.txt"), "another").unwrap(),
+        |outer| fs::create_dir(outer.join("right").join("new")).unwrap(),
+        |outer| cmdr_fs::dir_read::remove_dir_all(outer.join("left").join("album")).unwrap(),
+    ];
+    for touch in touches {
+        let disk = Disk::build(&world);
+        disk.assert_neighbors_untouched();
+        touch(disk.root().parent().unwrap());
+        assert_out_of_bounds(panic_of(|| disk.assert_neighbors_untouched()));
+    }
 }
 
 /// Wherever a step carries it, a link that leads out stops the program before

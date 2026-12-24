@@ -52,6 +52,7 @@ fn led_nowhere(steps: Vec<Step>) -> Program {
 // Entries of `twins`, and of the left side of `cousins`.
 const A_FOLDER: u8 = 0;
 const ALBUM: u8 = 2;
+const EMPTY: u8 = 8;
 const NOTES: u8 = 9;
 const X: u8 = 11;
 // Folders of every tree above.
@@ -187,6 +188,49 @@ seeds! {
             undo(1),
             undo(0),
         ]) => ["completed", "completed", "undone in part", "undone", "undone"];
+    a_copy_takes_an_empty_folder_along:
+        twins(vec![transfer(Copy, (A, EMPTY, 0), (B, 1), Skip), undo(0)]) => ["completed", "undone"];
+    a_move_takes_an_empty_folder_inside_another_along:
+        twins(vec![
+            transfer(Copy, (A, EMPTY, 0), (A, 2), Skip),
+            transfer(Move, (A, ALBUM, 0), (B, ROOT), Skip),
+        ]) => ["completed", "completed"];
+    a_staged_move_takes_an_empty_folder_along:
+        led_nowhere(vec![transfer(Move, (B, 8, 0b1000), (A, 1), Skip)]) => ["completed"];
+    a_staged_move_cancelled_while_it_lands_keeps_every_original:
+        led_nowhere(vec![cancelled(transfer(Move, (B, 11, 0b11), (A, 1), Skip), Cancel::Keep(24))]) => ["cancelled"];
+    a_staged_move_stopped_while_it_removes_its_originals_keeps_the_rest:
+        led_nowhere(vec![cancelled(transfer(Move, (B, 11, 0b11), (A, 1), Skip), Cancel::Keep(29))]) => ["cancelled"];
+    a_staged_move_rolled_back_midway_leaves_nothing:
+        led_nowhere(vec![cancelled(transfer(Move, (B, 11, 0b11), (A, 1), Skip), Cancel::RollBack(14))]) => ["cancelled"];
+    a_copy_that_overwrote_rolls_the_new_file_back:
+        twins(vec![cancelled(transfer(Copy, (A, NOTES, 0b11), (B, ROOT), Overwrite), Cancel::RollBack(14))])
+            => ["cancelled"];
+    a_move_that_overwrote_rolls_the_new_file_back:
+        twins(vec![cancelled(transfer(Move, (A, NOTES, 0b11), (B, ROOT), Overwrite), Cancel::RollBack(6))])
+            => ["cancelled"];
+    a_merge_of_empty_folders_rolled_back_brings_the_folder_home:
+        twins(vec![cancelled(transfer(Move, (A, EMPTY, 0b1), (B, ROOT), Rename), Cancel::RollBack(3))])
+            => ["cancelled"];
+    a_file_never_replaces_a_folder_by_its_size:
+        cousins(vec![Step { answer: OverwriteSmaller, ..transfer(Copy, (B, 0, 0), (A, ROOT), Stop) }]) => ["completed"];
+    a_big_file_arrives_whole:
+        on(Layout::Mirrored, 18, false, vec![transfer(Copy, (A, 8, 0b1), (B, INBOX), Skip)]) => ["completed"];
+    a_copy_stopped_inside_a_big_file_leaves_no_part_of_it:
+        on(Layout::Mirrored, 18, false, vec![
+            cancelled(transfer(Copy, (A, 8, 0b1), (B, INBOX), Skip), Cancel::Keep(7)),
+        ]) => ["cancelled"];
+    an_undo_takes_what_was_added_to_a_moved_folder_home_with_it:
+        twins(vec![
+            transfer(Move, (A, ALBUM, 0), (B, INBOX), Skip),
+            transfer(Copy, (A, 0, 0), (B, INBOX + 1), Skip),
+            undo(0),
+        ]) => ["completed", "completed", "undone"];
+    a_picked_file_a_merge_kept_in_place_still_moves_on:
+        twins(vec![
+            transfer(Copy, (B, ALBUM, 0), (A, 2), Skip),
+            transfer(Move, (A, 3, 0b10), (A, ROOT), Skip),
+        ]) => ["completed", "completed"];
     an_overwrite_cannot_be_undone:
         twins(vec![transfer(Copy, (A, NOTES, 0), (B, ROOT), Overwrite), undo(0)]) => ["completed", "undo refused"];
 }

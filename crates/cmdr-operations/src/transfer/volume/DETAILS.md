@@ -270,8 +270,14 @@ where each source file goes (`plan.rs`, its Rename picks in `rename_pick.rs`): u
 file→file clash the policy overwrites (`Stop` reads the answer; `OverwriteSmaller` and `OverwriteOlder` reduce strictly,
 an unknown date skipping, as `conflict.rs::reduce_volume_conditional_resolution` does); a delete's targets and
 everything under them; a touch's old bytes. A cross-type clash is authorized only when a person answered a Stop prompt
-with an overwrite: a blanket policy never crosses types (it skips), and an answered one sets the dest aside and drops it
-when the operation ends (`displaced_destination.rs`), which is the consent the root rule asks for.
+with a plain Overwrite: a blanket policy never crosses types (it skips), nor do "all smaller" and "all older", answered
+at that very prompt or not (`conflict.rs::resolution_for_clash`), and an answered Overwrite sets the dest aside and
+drops it when the operation ends (`displaced_destination.rs`), which is the consent the root rule asks for.
+
+**A landing is a place, ❌ never "the bytes are somewhere"** (`landing.rs::may_land`): a program copies a file and then
+loses it, and the copy would answer for it. A picked entry may land at its own place under the destination folder, each
+name as it was (in any Unicode form) or with a ` (N)` where the person keeps both or copies an item beside itself. Pins:
+`landing_tests.rs`.
 
 **Accounting** (`accounts.rs`) is what the terminal event says about engine-chosen names: by path
 (`NewDataKeptAt.kept_at`, every `RecoveredOriginal.kept_at`, through `OriginalsKeptAside`, `NewFilesKept`, and
@@ -295,25 +301,32 @@ The clauses, narrowest first so a fault trips the clause that names it before th
    away and stayed away, which gives up with the original whole at its aside (`archive_edit/DETAILS.md` § "Remote edit:
    the data-safety contract"). A zip edit that completed holds exactly the old entries with its change (paths and
    bytes); one that didn't, the old entries or the changed ones, never a set in between (`torn.rs`).
-2. **"a move removed a source that didn't land"** (5): a moved source file gone from its place has its bytes under the
-   destination folder at a non-scratch name. An archive's entry that didn't land (a conditional skip) may instead be as
-   it was inside an aside the outcome names for that archive (`RecoveredOriginal`, a swap the share cut off, #1697),
+2. **"a move removed a source that didn't land"** (5): a moved source file or folder gone from its place is at a place
+   it may land, and wasn't there before (or is at the very name it was headed for). An empty folder counts, and so does
+   a file the policy skips, which lands nowhere. An archive's entry that didn't land (a conditional skip) may instead be
+   as it was inside an aside the outcome names for that archive (`RecoveredOriginal`, a swap the share cut off, #1697),
    clause 2's rule; an unnamed aside, or one missing the entry, still trips it (pinned by
    `step_archive_tests.rs::clause_5_an_unlanded_source_entry_whole_only_at_its_archives_aside_needs_the_failure_to_name_it`).
 3. **"a copy changed its source"** (3): every entry under a copy's sources is as it was.
-4. **"dest-only file changed"** (2): every destination entry no source shadows (a clash, or a cross-type item and all
-   under it) is as it was, the merge invariant; a same-volume step's own sources are exempt. An archive's entry may
-   instead be as it was inside an aside the outcome names for that archive (`RecoveredOriginal`, a swap the share cut
-   off, #1697), clause 1's rule for the same bytes; an unnamed aside, or one missing the entry, still trips it (pinned
-   by
+4. **"dest-only file changed"** (2): every entry that's neither picked nor shadowed by a source (a clash, or a
+   cross-type item and all under it) is as it was: at the destination, the merge invariant, and everywhere else, folders
+   included. An archive the step rewrites is clause 6's outside the folder in it that things land in. An archive's entry
+   may instead be as it was inside an aside the outcome names for that archive (`RecoveredOriginal`, a swap the share
+   cut off, #1697), clause 1's rule for the same bytes; an unnamed aside, or one missing the entry, still trips it
+   (pinned by
    `step_archive_tests.rs::clause_2_a_dest_only_entry_whole_only_at_its_archives_aside_needs_the_failure_to_name_it`).
 5. **"approved delivery missing"** (4), on `write-complete` only: each predicted source file is where its policy puts it
    (no clash: its bytes at the mapped name; Overwrite: the same; Skip: the dest's bytes kept; Rename: the dest's kept
-   and the source's at a sibling; a kept dest that a move inside one volume picked too moves on by itself), and a
-   completed move left on its source no more moved files than `files_skipped`, `locked_kept`, and `appeared_during_move`
-   report. Two archive routes keep sources and say so: a move into an archive that skipped anything keeps every source,
-   and a move out whose destination couldn't confirm its writes durable keeps them all (`durability_unconfirmed`); out
-   of an archive, a source with a skip under it stays whole, so it counts once (`archive_edit/DETAILS.md`, move out).
+   and the source's at a new ` (N)` of its name). A kept dest that a move inside one volume picked too may move on by
+   itself, if it landed where it was headed and its old place is free or holds the item that clashed. Every picked
+   folder is there, an empty one too; an item copied beside itself is there whole under one new name; and a clash
+   between a file and a folder ended as the person chose, whole on both sides (`landing.rs::assert_whole_items_landed`).
+   What stayed (a completed move's files, and each file the policy skipped) is no more than `files_skipped`,
+   `locked_kept`, and `appeared_during_move` report. A move inside one server is let off the skips: it doesn't count
+   what a merged folder keeps. Two archive routes keep sources and say so: a move into an archive that skipped anything
+   keeps every source, and a move out whose destination couldn't confirm its writes durable keeps them all
+   (`durability_unconfirmed`); out of an archive, a source with a skip under it stays whole, so it counts once
+   (`archive_edit/DETAILS.md`, move out).
 6. **"a move changed a folder it was to leave"** (10), however the move ended: a picked folder that meets a same-named
    folder on a move that skips folder merges (`Transfer::skips_folder_merges`, an agent's move inside one volume) keeps
    every entry it held. Its files get no delivery to judge, and its twin at the destination is dest-only, so clause 2
@@ -323,19 +336,26 @@ The clauses, narrowest first so a fault trips the clause that names it before th
    folder stays only to hold something kept (a scratch leftover, a recovered original: the reversal prunes created
    folders empty-only); `PartiallyRolledBack` leaves no more new files than its `skips` count. `NotRolledBack` promises
    nothing of the kind (cancel keeps copied files). Scratch names are clause 8's.
-8. **"user bytes lost"** (1): every content the before snapshot held at a user's or rescue name, somewhere not
-   authorized, is in the after snapshot at a user's name (or a rescue name it already had, wherever the step carried it:
-   same count of ` (recovered)` marks, so a moved rescue-named file or its ` (N)` stays the user's and a fresh rescue of
-   it doesn't), or at an engine-chosen name the event accounts for; a byte only under a scratch or new rescue name
-   counts against the volume's new-data groups (`StagedLeftoverFate::holds_new_data`).
-9. **"a temp was left unreported"** (8): every scratch file the step left (one the before snapshot didn't hold) is named
-   by the event, counted by its groups, or one the volume refused to delete (`Leniency`): a volume that refuses every
-   delete, one whose session went away mid-step and stayed away until it settled (a stop's cleanup never waits on the
-   share), or a path whose one delete the volume turned down during the step (a swap's aside whose delete is refused
-   keeps its record for the volume's next sweep, `staged_write_landing_aside.rs::discard_aside`). A folder aside's
-   removal goes through `cleanup.rs::remove_tree`, whose `entry_kind` and listing come before any delete, so one of
-   those failing at an aside counts as that removal turned down (`fuzzing/interrupt.rs::Fired::refused_deletes`): the
-   sweep fails on it (only `NotFound` reads as gone) and the aside keeps its record (#881).
+8. **"a rollback didn't put things back"** (12), on `write-cancelled` only: `RolledBack` leaves every picked entry where
+   it was, folders included, and no replaced file with the new version in it; `PartiallyRolledBack` leaves no more of
+   them than its `skips` count. An original an Overwrite replaced may be gone (§ "Overwrite isn't reversible").
+9. **"something landed that nobody asked for"** (11), however the transfer ended: every entry that's new or changed at a
+   user's name is a picked item, whole, at a place it may land. So a stopped copy leaves no part of a file, no empty
+   ` (N)` it reserved, and no other name than the person's.
+10. **"user bytes lost"** (1): every content the before snapshot held at a user's or rescue name, somewhere not
+    authorized, is in the after snapshot at a user's name (or a rescue name it already had, wherever the step carried
+    it: same count of ` (recovered)` marks, so a moved rescue-named file or its ` (N)` stays the user's and a fresh
+    rescue of it doesn't), or at an engine-chosen name the event accounts for; a byte only under a scratch or new rescue
+    name counts against the volume's new-data groups (`StagedLeftoverFate::holds_new_data`).
+11. **"a temp was left unreported"** (8): every scratch file the step left (one the before snapshot didn't hold) is
+    named by the event, counted by its groups, or one the volume refused to delete (`Leniency`): a volume that refuses
+    every delete, one whose session went away mid-step and stayed away until it settled (a stop's cleanup never waits on
+    the share), or a path whose one delete the volume turned down during the step (a swap's aside whose delete is
+    refused keeps its record for the volume's next sweep, `staged_write_landing_aside.rs::discard_aside`). A folder
+    aside's removal goes through `cleanup.rs::remove_tree`, whose `entry_kind` and listing come before any delete, so
+    one of those failing at an aside counts as that removal turned down
+    (`fuzzing/interrupt.rs::Fired::refused_deletes`): the sweep fails on it (only `NotFound` reads as gone) and the
+    aside keeps its record (#881).
 
 An undo of a copy or move through History is `StepAct::UndoTransfer`, judged by clauses U1–U3 (`undo_transfer.rs`) and
 clause 1 with nothing authorized. Only the local-disk sequences take that step: `../../fuzzing/local/DETAILS.md` § "The
@@ -379,14 +399,15 @@ identity; the planner's live read carries the new node's), the same by-path rule
 `ProgramWatch` runs clause 1 over a whole program with the same message: every starting content no step released (all
 its places authorized at once) is still reachable at the end, so damage split across two steps can't hide.
 
-What the oracle doesn't predict, deliberately: where a cross-type clash lands (clauses 1–3 still judge it), a source
-landing on itself (a duplicate, never a clash: `../CLAUDE.md`), and two sources whose names differ only in form, which
-land on one name in an order nothing fixes, so neither landing is judged by clause 4, and a source that maps onto a
-numbered name a Rename in the same batch may pick (a ` (N)` sibling of the clash, or a folder under one): the pick can
-take it first, and the source then numbers on (`../DETAILS.md` § "An item the batch itself placed"). A leftover scratch
-file under any source (an unowned leftover shows in the pane: `cmdr_fs::staging`) is a file like any other to a
-transfer, predicted or not (one under a cross-type clash goes wherever the clash lands), so its carried copy isn't a
-temp the step left. The negative cells: `safety_oracle/step_tests.rs`; on real runs: `../../fuzzing/judge_tests.rs`.
+What the oracle doesn't judge: dates, modes, and extended attributes, and an emptied folder a finished move leaves at
+its source. And what it doesn't predict, deliberately: a clash between a file and a folder where both are picked, and
+two sources whose names differ only in form, which land on one name in an order nothing fixes, so neither landing is
+judged by clause 4, and a source that maps onto a numbered name a Rename in the same batch may pick (a ` (N)` sibling of
+the clash, or a folder under one): the pick can take it first, and the source then numbers on (`../DETAILS.md` § "An
+item the batch itself placed"). A leftover scratch file under any source (an unowned leftover shows in the pane:
+`cmdr_fs::staging`) is a file like any other to a transfer, predicted or not (one under a cross-type clash goes wherever
+the clash lands), so its carried copy isn't a temp the step left. The negative cells: `safety_oracle/step_tests.rs`; on
+real runs: `../../fuzzing/judge_tests.rs`.
 
 ### The coverage grid
 

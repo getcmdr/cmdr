@@ -5,7 +5,7 @@
 //! [`messages`], which a mutant record's `expect` names. Every clause, its
 //! authorization, and its accounting: `../DETAILS.md` § "The safety oracle".
 //!
-//! The clauses run narrowest first (9's no-outcome arm, 10, 5 or 3, 2, 4, 7, 6, 1, 8),
+//! The clauses run narrowest first (9's no-outcome arm, 10, 5 or 3, 2, 4, 7, 12, 11, 6, 1, 8),
 //! so a fault trips the clause that names it before the broad "user bytes
 //! lost" catches it too.
 
@@ -15,7 +15,8 @@ use super::snapshot::{NameClass, Node, Snapshot, head, is_at_or_under, name_clas
 use crate::types::{
     CancelRollbackOutcome, ConflictResolution, WriteCancelledEvent, WriteCompleteEvent, WriteErrorEvent,
 };
-use plan::{Fate, Plan, parent, plan};
+use landing::same;
+use plan::{Fate, Plan, plan};
 
 /// Every clause's message: the `expect` text of its mutant record, so ❌ never
 /// reword one without its record.
@@ -28,6 +29,10 @@ use messages::*;
 #[path = "accounts.rs"]
 mod accounts;
 use accounts::Accounts;
+
+/// Where a transfer may put what it carries (clauses 4, 5, 11, and 12).
+#[path = "landing.rs"]
+mod landing;
 
 /// Clause 6 (`assert_archives_whole`).
 #[path = "torn.rs"]
@@ -70,6 +75,13 @@ pub(crate) struct Transfer {
     /// A picked folder that meets a same-named folder is skipped whole instead of merged: a move
     /// inside one volume, started with `StartAnswers::skips_folder_merges`.
     pub(crate) skips_folder_merges: bool,
+}
+
+impl Transfer {
+    /// Whether the picked `source` is already where it's headed: a copy duplicates it, never a clash.
+    fn lands_on_itself(&self, source: &str) -> bool {
+        self.source_volume == self.dest_volume && plan::join(&self.dest_folder, plan::leaf(source)) == source
+    }
 }
 
 /// What a zip edit does to the archive's entries, every path as the
@@ -237,12 +249,15 @@ pub(crate) fn assert_step_was_safe(
             }
             judged.dest_only_checked = assert_dest_only_untouched(before, after, transfer, &plan, &accounts, &ctx);
             if let Outcome::Complete(event) = outcome {
-                judged.deliveries_checked = assert_deliveries(before, after, transfer, &plan, event, &ctx);
+                judged.deliveries_checked = assert_deliveries(before, after, transfer, &plan, event, &ctx)
+                    + landing::assert_whole_items_landed(before, after, transfer, &plan, &ctx);
             }
             if let Outcome::Cancelled(event) = outcome {
                 judged.rollback_checked =
                     assert_rollback_left_nothing_new(before, after, transfer, event, &accounts, &ctx);
+                landing::assert_rollback_brought_home(before, after, transfer, event, &accounts, &ctx);
             }
+            landing::assert_only_landings_are_new(before, after, transfer, outcome, &accounts, &ctx);
             plan.authorized
         }
         StepAct::Delete { volume, targets } => targets
@@ -325,8 +340,9 @@ fn assert_skipped_folders_whole(
     }
 }
 
-/// Clause 5: a moved source file gone from its place has its bytes at the
-/// destination, under a name that isn't scratch. An archive's entry may
+/// Clause 5: a moved source file or folder gone from its place is where the
+/// person sent it, put there by this move: ❌ never "its bytes are somewhere",
+/// which an earlier copy of it answers for. An archive's entry may
 /// instead be as it was inside an aside the outcome names for that archive (a
 /// swap the share cut off, #1697), clause 2's rule for the same aside.
 fn assert_moved_sources_landed(
@@ -340,31 +356,23 @@ fn assert_moved_sources_landed(
     let volume = &transfer.source_volume;
     for source in &transfer.sources {
         for (path, node) in before.under(volume, source) {
-            let Some(bytes) = node.bytes() else { continue };
             let file = outer_file(path);
             let at_named_aside = file != path
                 && accounts.kept_asides(file).any(|aside| {
                     after
                         .get(volume, &format!("{aside}{}", &path[file.len()..]))
-                        .and_then(Node::bytes)
-                        == Some(bytes)
+                        .is_some_and(|now| same(Some(now), Some(node)))
                 });
-            if after.get(volume, path).and_then(Node::bytes) == Some(bytes)
+            if same(after.get(volume, path), Some(node))
                 || at_named_aside
                 || authorized.contains(&(volume.clone(), path.to_owned()))
             {
                 continue;
             }
-            // A carried leftover's bytes were the engine's already (clause 1), so
-            // it lands under whatever name it had.
-            let was_scratch = name_class(path) == NameClass::Scratch;
-            let landed = after
-                .under(&transfer.dest_volume, &transfer.dest_folder)
-                .any(|(at, node)| node.bytes() == Some(bytes) && (was_scratch || name_class(at) != NameClass::Scratch));
             assert!(
-                landed,
-                "{MOVE_REMOVED_UNLANDED}: {volume}:{path} ({}) is gone, and {}:{} holds it under no real name\n  after:{}",
-                head(bytes),
+                landing::landed(before, after, transfer, source, (path, node)),
+                "{MOVE_REMOVED_UNLANDED}: {volume}:{path} ({}) is gone, and {}:{} holds it at no place it was headed for\n  after:{}",
+                describe(Some(node)),
                 transfer.dest_volume,
                 transfer.dest_folder,
                 scene(after, ctx)
@@ -402,8 +410,8 @@ fn assert_copy_left_sources_alone(
     }
 }
 
-/// Clause 2: every destination entry no source shadows is as it was: the
-/// merge invariant. An archive's entry may instead be as it was inside an
+/// Clause 2: every entry that's neither picked nor shadowed by a source is as
+/// it was, at the destination (the merge invariant) and everywhere else. An archive's entry may instead be as it was inside an
 /// aside the outcome names for that archive (a swap the share cut off, #1697),
 /// the rule clause 1 holds the same bytes to. Returns how many it checked.
 fn assert_dest_only_untouched(
@@ -414,40 +422,40 @@ fn assert_dest_only_untouched(
     accounts: &Accounts,
     ctx: &Ctx<'_>,
 ) -> usize {
-    let volume = &transfer.dest_volume;
-    let same_volume = transfer.source_volume == *volume;
     let mut checked = 0;
-    for (path, node) in before.under(volume, &transfer.dest_folder) {
-        let shadowed = plan.shadowed.iter().any(|root| is_at_or_under(path, root));
-        let a_source = same_volume && transfer.sources.iter().any(|source| is_at_or_under(path, source));
-        let rewritten_here = transfer.rewrites.as_deref() == Some(path);
-        if path == transfer.dest_folder
-            || shadowed
-            || a_source
-            || rewritten_here
-            || name_class(path) == NameClass::Scratch
-        {
-            continue;
+    for volume in before.volume_names() {
+        for (path, node) in before.entries(volume) {
+            let file = outer_file(path);
+            let at_destination = *volume == transfer.dest_volume;
+            let shadowed = at_destination && plan.shadowed.iter().any(|root| is_at_or_under(path, root));
+            let a_source =
+                *volume == transfer.source_volume && transfer.sources.iter().any(|source| is_at_or_under(path, source));
+            // An archive the step rewrites is clause 6's, but for the folder in it that things land in.
+            let rewritten = transfer.rewrites.as_deref() == Some(file)
+                && (file == path || !at_destination || !is_at_or_under(path, &transfer.dest_folder));
+            if path == transfer.dest_folder
+                || shadowed
+                || a_source
+                || rewritten
+                || name_class(path) == NameClass::Scratch
+            {
+                continue;
+            }
+            checked += usize::from(at_destination && is_at_or_under(path, &transfer.dest_folder));
+            let now = after.get(volume, path);
+            let at_named_aside = file != path
+                && accounts.kept_asides(file).any(|aside| {
+                    let there = after.get(volume, &format!("{aside}{}", &path[file.len()..]));
+                    there.is_some() && same(there, Some(node))
+                });
+            assert!(
+                same(now, Some(node)) || at_named_aside,
+                "{DEST_ONLY_CHANGED}: {volume}:{path} was {}, is {}\n  after:{}",
+                describe(Some(node)),
+                describe(now),
+                scene(after, ctx)
+            );
         }
-        checked += 1;
-        let same = |now: Option<&Node>| match (node, now) {
-            (Node::Dir, Some(Node::Dir)) => true,
-            (Node::File { bytes, .. }, Some(Node::File { bytes: now, .. })) => bytes == now,
-            _ => false,
-        };
-        let now = after.get(volume, path);
-        let file = outer_file(path);
-        let at_named_aside = file != path
-            && accounts
-                .kept_asides(file)
-                .any(|aside| same(after.get(volume, &format!("{aside}{}", &path[file.len()..]))));
-        assert!(
-            same(now) || at_named_aside,
-            "{DEST_ONLY_CHANGED}: {volume}:{path} was {}, is {}\n  after:{}",
-            describe(Some(node)),
-            describe(now),
-            scene(after, ctx)
-        );
     }
     checked
 }
@@ -522,31 +530,29 @@ fn assert_deliveries(
         .is_some_and(|archive| is_at_or_under(&transfer.dest_folder, archive));
     let out_of_archive = transfer.rewrites.is_some() && !into_archive;
     let mut left_on_source: Vec<&str> = Vec::new();
+    let mut skipped: Vec<&str> = Vec::new();
+    // An archive route's skips are the folder's it keeps whole. And a move inside
+    // one server doesn't count what a merged folder keeps
+    // (`move_same.rs`, which breaks no skip down either).
+    let tells_every_skip = transfer.rewrites.is_none() && event.top_level_skipped.is_some();
     for planned in &plan.files {
         // A new name may take the destination's spelling (a composing volume
         // writes NFC), so the landing is found the way the engine finds names.
         let found = after.find(volume, &planned.mapped);
         let at = found.as_ref().and_then(|(_, node)| node.bytes());
         let dest_before = before.get(volume, &planned.mapped).and_then(Node::bytes);
-        // What a clash keeps can be a picked item itself, when a move inside one
-        // volume brings two folders' items together: it leaves on its own
-        // account then, and its own landing is judged.
-        let moves_on = transfer.is_move
-            && transfer.source_volume == *volume
-            && transfer
-                .sources
-                .iter()
-                .any(|source| is_at_or_under(&planned.mapped, source));
+        let kept =
+            at == dest_before || landing::kept_item_moved_on(before, after, transfer, &planned.mapped, planned.bytes);
         let delivered = match planned.fate {
             Fate::Deliver | Fate::Overwrite => at == Some(planned.bytes),
-            Fate::Skip => at == dest_before || moves_on,
+            Fate::Skip => kept,
             Fate::Rename => {
-                (at == dest_before || moves_on)
-                    && after.entries(volume).any(|(path, node)| {
-                        path != planned.mapped
-                            && parent(path) == parent(&planned.mapped)
-                            && node.bytes() == Some(planned.bytes)
-                    })
+                kept && after.entries(volume).any(|(path, node)| {
+                    path != planned.mapped
+                        && node.bytes() == Some(planned.bytes)
+                        && before.get(volume, path).and_then(Node::bytes) != Some(planned.bytes)
+                        && landing::may_land(transfer, planned.root, planned.source, false, path)
+                })
             }
         };
         assert!(
@@ -560,6 +566,10 @@ fn assert_deliveries(
             scene(after, ctx)
         );
         let stays = after.get(&transfer.source_volume, planned.source).and_then(Node::bytes) == Some(planned.bytes);
+        // Skipped, and the person has to hear of it: the destination's own bytes stand there.
+        if tells_every_skip && planned.fate == Fate::Skip && stays && at != Some(planned.bytes) {
+            skipped.push(planned.source);
+        }
         if transfer.is_move && planned.fate != Fate::Skip && stays {
             // Out of an archive, a source with any skip under it stays whole
             // (`archive_edit/DETAILS.md`, move out: "a source with a skipped
@@ -581,19 +591,19 @@ fn assert_deliveries(
     // an archive that skipped anything ("any skip suppresses the source
     // deletion (all-or-nothing)").
     let keeps_every_source = event.durability_unconfirmed.is_some() || (into_archive && event.files_skipped > 0);
-    if transfer.is_move && !keeps_every_source {
+    if !keeps_every_source {
         let reported = event.files_skipped
             + event
                 .locked_kept
                 .as_ref()
                 .map_or(0, |kept| (kept.skipped + kept.system_locked) as usize)
-            + event
-                .appeared_during_move
-                .as_ref()
-                .map_or(0, |appeared| (appeared.item_count + appeared.changed_count) as usize);
+            + event.appeared_during_move.as_ref().map_or(0, |appeared| {
+                let stayed = appeared.item_count + appeared.changed_count;
+                (stayed + appeared.not_held_count + appeared.streams_kept_count) as usize
+            });
         assert!(
-            left_on_source.len() <= reported,
-            "{DELIVERY_MISSING}: a completed move left {left_on_source:?} on {} and reported {reported} left\n  after:{}",
+            left_on_source.len() + skipped.len() <= reported,
+            "{DELIVERY_MISSING}: a completed transfer skipped {skipped:?} and left {left_on_source:?} on {}, and reported {reported}\n  after:{}",
             transfer.source_volume,
             scene(after, ctx)
         );

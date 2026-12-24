@@ -3,6 +3,7 @@
 //! reaches, waited on until it settles, and judged by the step oracle against
 //! what the disk held before and after it. Why each choice: `DETAILS.md`.
 
+use std::path::Path;
 use std::sync::{Arc, Mutex, Weak};
 use std::time::Duration;
 
@@ -18,7 +19,7 @@ use super::super::run::{alone_with_ordered_names, canonical};
 use super::super::sink::{EventLog, StepSink};
 use super::fence::{Fence, assert_links_stay_inside};
 use super::program::{Cancel, Program, Step, StepKind};
-use super::world::{DISK, Disk};
+use super::world::{CLEANED_BY, DISK, Disk};
 use crate::Operations;
 use crate::conflict_slot::ArmedConflict;
 use crate::host::testing::{FakeVolumes, PaneOrderListings, RecordingEngineEvents};
@@ -173,6 +174,11 @@ impl SinkDecorator for LocalSink {
 /// Runs `program` in a scratch folder of its own, judging every step. Panics
 /// on a finding, with the clause it breaks first.
 pub(super) fn run_program(program: &Program) -> Ran {
+    run_patiently(program, CLEANED_BY)
+}
+
+/// [`run_program`], giving a stopped transfer's background cleanup `patience`.
+pub(super) fn run_patiently(program: &Program, patience: Duration) -> Ran {
     // One program at a time in a process, minting its scratch names in order:
     // two temps of one name then list the same way every run.
     let _alone = alone_with_ordered_names();
@@ -180,7 +186,7 @@ pub(super) fn run_program(program: &Program) -> Ran {
         .enable_all()
         .build()
         .expect("a runtime");
-    runtime.block_on(run(program))
+    runtime.block_on(run(program, patience))
 }
 
 /// A transfer the program ran: what an undo step can pick.
@@ -203,7 +209,14 @@ struct Rig {
     moments: Arc<Moments>,
 }
 
-async fn run(program: &Program) -> Ran {
+/// The engine's one volume. ❗ Rooted at the scratch folder, ❌ never
+/// `register_local_root`'s `/`: an undo acts through it, and it takes a path from
+/// anywhere else for one under its root.
+pub(super) fn scratch_volume(root: &Path, host: VolumeHost) -> cmdr_local::LocalVolume {
+    cmdr_local::LocalVolume::local_folder(DISK, root, host)
+}
+
+async fn run(program: &Program, patience: Duration) -> Ran {
     let disk = Disk::build(&program.world);
     let moments = Arc::new(Moments::default());
     let fence = Arc::new(Fence::around(disk.root(), Arc::clone(&moments)));
@@ -213,12 +226,7 @@ async fn run(program: &Program) -> Ran {
         .listings(Arc::new(PaneOrderListings::new()))
         .build();
     let volumes = Arc::new(FakeVolumes::default());
-    // ❗ Rooted at the scratch folder, ❌ never `register_local_root`'s `/`: an
-    // undo acts through this volume, which refuses every path above its root.
-    volumes.register(
-        DEFAULT_VOLUME_ID,
-        Arc::new(cmdr_local::LocalVolume::local_folder(DISK, disk.root(), host.clone())),
-    );
+    volumes.register(DEFAULT_VOLUME_ID, Arc::new(scratch_volume(disk.root(), host.clone())));
     let engine = Operations::builder(volumes, Arc::new(RecordingEngineEvents::default()))
         .own_writes(Arc::clone(&fence) as Arc<dyn crate::host::OwnWrites>)
         .volume_host(host)
@@ -245,7 +253,7 @@ async fn run(program: &Program) -> Ran {
             StepKind::Copy | StepKind::Move => {
                 let done = rig.transfer(step, &fence).await;
                 if done.record.outcome != StepOutcome::Completed {
-                    rig.disk.wait_for_cleanups(&before);
+                    rig.disk.wait_for_cleanups(&before, patience);
                 }
                 done
             }
@@ -256,6 +264,8 @@ async fn run(program: &Program) -> Ran {
             }
         };
         fence.assert_unbroken();
+        // Before the judge, whose own finding would end the program first.
+        rig.disk.assert_neighbors_untouched();
         let after = rig.disk.snapshot();
         if let Some(act) = &done.act {
             last = at;
@@ -276,7 +286,6 @@ async fn run(program: &Program) -> Ran {
         steps.push(done.record);
     }
     watch.assert_nothing_lost(&before);
-    rig.disk.assert_neighbors_untouched();
     let transcript = rig.transcript(&before);
     Ran { steps, transcript }
 }

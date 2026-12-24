@@ -116,6 +116,60 @@
       "replace": "if kept.is_err() { return ItemResult::Reversed; } if let Err(reason) = kept {",
       "input": "an_undo_keeps_a_copy_whose_original_changed",
       "expect": "an undo left something behind without saying so"
+    },
+    {
+      "property": "replay:local_sequences",
+      "why": "keep both reserves a name twice and fills only one, so an empty `(1)` file nobody asked for stays",
+      "file": "crates/cmdr-operations/src/conflict.rs",
+      "find": "let unique_path = find_unique_name(dest_path, host);",
+      "replace": "let _ = find_unique_name(dest_path, host); let unique_path = find_unique_name(dest_path, host);",
+      "input": "a_copy_keeps_both_past_a_number_that_is_taken",
+      "expect": "something landed that nobody asked for"
+    },
+    {
+      "property": "replay:local_sequences",
+      "why": "a rolled-back merge doesn't make the folder again that it had emptied and removed, and says everything was put back",
+      "file": "crates/cmdr-operations/src/transfer/move_op/mod.rs",
+      "find": "match fs::create_dir(dir) {",
+      "replace": "match fs::symlink_metadata(dir).map(drop) {",
+      "input": "a_merge_of_empty_folders_rolled_back_brings_the_folder_home",
+      "expect": "a rollback didn't put things back"
+    },
+    {
+      "property": "replay:local_sequences",
+      "why": "a staged move doesn't stage the empty folders, so the sweep removes the only one there is",
+      "file": "crates/cmdr-operations/src/transfer/copy/scanned_dirs.rs",
+      "find": "for dir in scanned_dirs.iter().rev() {",
+      "replace": "for dir in scanned_dirs.iter().rev().filter(|_| !cmdr_fs::staging::is_cmdr_scratch_name(&destination.file_name().unwrap_or_default().to_string_lossy())) {",
+      "input": "a_staged_move_takes_an_empty_folder_along",
+      "expect": "a move removed a source that didn't land"
+    },
+    {
+      "property": "replay:local_sequences",
+      "why": "a copy leaves empty folders out and says it finished",
+      "file": "crates/cmdr-operations/src/transfer/copy/scanned_dirs.rs",
+      "find": "for dir in scanned_dirs.iter().rev() {",
+      "replace": "for dir in scanned_dirs.iter().rev().take(0) {",
+      "input": "a_copy_takes_an_empty_folder_along",
+      "expect": "approved delivery missing"
+    },
+    {
+      "property": "replay:local_sequences",
+      "why": "a move counts nothing it skipped inside a merged folder, so it reads as if everything went",
+      "file": "crates/cmdr-operations/src/transfer/move_op/mod.rs",
+      "find": "*self.files_skipped += 1;",
+      "replace": "*self.files_skipped += 0;",
+      "input": "a_move_merges_folders_and_leaves_what_it_skips",
+      "expect": "approved delivery missing"
+    },
+    {
+      "property": "replay:local_sequences",
+      "why": "'Overwrite all smaller' answered at a file meeting a folder replaces the folder and all it holds",
+      "file": "crates/cmdr-operations/src/conflict.rs",
+      "find": "ConflictResolution::Overwrite if answered_here => ConflictResolution::Overwrite,",
+      "replace": "ConflictResolution::Overwrite | ConflictResolution::OverwriteSmaller if answered_here => ConflictResolution::Overwrite,",
+      "input": "a_file_never_replaces_a_folder_by_its_size",
+      "expect": "dest-only file changed"
     }
   ]
 }

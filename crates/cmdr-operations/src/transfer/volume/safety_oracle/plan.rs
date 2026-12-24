@@ -27,10 +27,18 @@ pub(super) enum Fate {
 
 /// One source file and where its policy sends it.
 pub(super) struct Planned<'a> {
+    /// The picked item it's at or under.
+    pub(super) root: &'a str,
     pub(super) source: &'a str,
     pub(super) bytes: &'a [u8],
     pub(super) mapped: String,
     pub(super) fate: Fate,
+}
+
+/// A picked file or folder that meets the other kind, which takes its whole subtree along.
+pub(super) struct Clash<'a> {
+    pub(super) source: &'a str,
+    pub(super) mapped: String,
 }
 
 /// What a transfer's policy does to each source file, worked out once.
@@ -39,6 +47,10 @@ pub(super) struct Planned<'a> {
 pub(super) struct Plan<'a> {
     /// The source files whose landing the oracle can predict.
     pub(super) files: Vec<Planned<'a>>,
+    /// The source folders that land under their own name, each with where.
+    pub(super) folders: Vec<(&'a str, String)>,
+    /// Every clash between a file and a folder.
+    pub(super) clashes: Vec<Clash<'a>>,
     /// Dest paths a source shadows (a clash, or a cross-type item and all
     /// under it): never dest-only.
     pub(super) shadowed: Vec<String>,
@@ -50,12 +62,12 @@ pub(super) struct Plan<'a> {
 }
 
 /// `name`'s leaf.
-fn leaf(path: &str) -> &str {
+pub(super) fn leaf(path: &str) -> &str {
     path.rsplit('/').next().unwrap_or(path)
 }
 
 /// `name` inside `folder`.
-fn join(folder: &str, name: &str) -> String {
+pub(super) fn join(folder: &str, name: &str) -> String {
     if folder == "/" {
         format!("/{name}")
     } else {
@@ -85,15 +97,13 @@ fn decide(transfer: &Transfer, (src, src_t): (&[u8], Option<u64>), (dst, dst_t):
     if overwrites { Fate::Overwrite } else { Fate::Skip }
 }
 
-/// Whether the person answered a cross-type prompt with an overwrite: a
-/// blanket policy never crosses types (it reduces to Skip), and an answered
-/// one is the consent `CLAUDE.md`'s "per SHAPE" rule asks for.
-fn crosses_types_with_consent(transfer: &Transfer) -> bool {
-    transfer.policy == ConflictResolution::Stop
-        && matches!(
-            transfer.answer,
-            ConflictResolution::Overwrite | ConflictResolution::OverwriteSmaller | ConflictResolution::OverwriteOlder
-        )
+/// Whether the person answered a cross-type prompt with a plain Overwrite, the
+/// one answer that names the act (`CLAUDE.md`'s "per SHAPE" rule): a blanket
+/// policy never crosses types, and neither does "all smaller" or "all older",
+/// answered or not, since a folder has no size of its own to compare
+/// (`conflict.rs::resolution_for_clash`). Those skip, so what's there stays.
+pub(super) fn crosses_types_with_consent(transfer: &Transfer) -> bool {
+    transfer.policy == ConflictResolution::Stop && transfer.answer == ConflictResolution::Overwrite
 }
 
 /// Works out where every source file of `transfer` goes, from `before`.
@@ -105,7 +115,7 @@ pub(super) fn plan<'a>(before: &'a Snapshot, transfer: &'a Transfer) -> Plan<'a>
     for source in &transfer.sources {
         let mapped_root = join(&transfer.dest_folder, leaf(source));
         // A source landing on itself is a duplicate, never a clash (`transfer/CLAUDE.md`).
-        if transfer.source_volume == transfer.dest_volume && mapped_root == *source {
+        if transfer.lands_on_itself(source) {
             continue;
         }
         let is_dir = |node: Option<&Node>| matches!(node, Some(Node::Dir));
@@ -135,12 +145,13 @@ pub(super) fn plan<'a>(before: &'a Snapshot, transfer: &'a Transfer) -> Plan<'a>
             }
             match (node, dest) {
                 (Node::File { bytes, .. }, None) => plan.files.push(Planned {
+                    root: source,
                     source: path,
                     bytes,
                     mapped,
                     fate: Fate::Deliver,
                 }),
-                (Node::Dir, None | Some(Node::Dir)) => {}
+                (Node::Dir, None | Some(Node::Dir)) => plan.folders.push((path, mapped)),
                 (
                     Node::File { bytes, modified },
                     Some(Node::File {
@@ -157,6 +168,7 @@ pub(super) fn plan<'a>(before: &'a Snapshot, transfer: &'a Transfer) -> Plan<'a>
                     }
                     plan.shadowed.push(mapped.clone());
                     plan.files.push(Planned {
+                        root: source,
                         source: path,
                         bytes,
                         mapped,
@@ -177,6 +189,10 @@ pub(super) fn plan<'a>(before: &'a Snapshot, transfer: &'a Transfer) -> Plan<'a>
                         }
                     }
                     plan.shadowed.push(mapped.clone());
+                    plan.clashes.push(Clash {
+                        source: path,
+                        mapped: mapped.clone(),
+                    });
                     blocked.push(mapped);
                 }
             }
@@ -202,17 +218,30 @@ pub(super) fn plan<'a>(before: &'a Snapshot, transfer: &'a Transfer) -> Plan<'a>
     // and number on in turn, in an order the concurrent drivers don't fix
     // (`../../DETAILS.md` § "An item the batch itself placed"): its landing
     // isn't judged (clauses 1, 3, and 5 still are).
-    plan.files.retain(|planned| {
-        planned.fate != Fate::Deliver
-            || !renamed
+    let may_be_taken = |mapped: &str| {
+        renamed
+            .iter()
+            .any(|(root, is_dir)| may_be_a_rename_pick(mapped, root, *is_dir))
+    };
+    plan.files
+        .retain(|planned| planned.fate != Fate::Deliver || !may_be_taken(&planned.mapped));
+    plan.folders.retain(|(_, mapped)| !may_be_taken(mapped));
+    // What a clash meets can be a picked item itself, which this very transfer
+    // carries off or lands on: which comes first decides, so it isn't judged.
+    let picked_too = |mapped: &str| {
+        transfer.source_volume == transfer.dest_volume
+            && transfer
+                .sources
                 .iter()
-                .any(|(root, is_dir)| may_be_a_rename_pick(&planned.mapped, root, *is_dir))
-    });
+                .any(|source| is_at_or_under(mapped, source) || is_at_or_under(source, mapped))
+    };
+    plan.clashes
+        .retain(|clash| !picked_too(&clash.mapped) && !may_be_taken(&clash.mapped));
     plan
 }
 
 /// The policy a clash meets: a Stop reads the person's answer.
-fn effective_policy(transfer: &Transfer) -> ConflictResolution {
+pub(super) fn effective_policy(transfer: &Transfer) -> ConflictResolution {
     match transfer.policy {
         ConflictResolution::Stop => transfer.answer,
         policy => policy,

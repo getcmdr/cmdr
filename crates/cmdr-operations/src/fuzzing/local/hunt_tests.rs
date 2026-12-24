@@ -9,11 +9,21 @@ use std::time::{Duration, Instant};
 use super::super::shrink::{failure_key, shrink_through};
 use super::super::world::SplitMix;
 use super::program::{MAX_INPUT_LEN, Program, candidates};
-use super::run::{StepOutcome, run_program};
+use super::run::{StepOutcome, run_patiently, run_program};
+use super::world::CLEANED_BY;
+
+/// What the hunt gives a background cleanup, far past any slow moment of a busy
+/// machine: what's still there then is a leftover, not a late one.
+const PATIENCE: Duration = Duration::from_secs(60);
 
 /// `program`'s finding, or `None` when every step was safe.
 pub(super) fn finding(program: &Program) -> Option<String> {
-    let panic = catch_unwind(AssertUnwindSafe(|| run_program(program))).err()?;
+    finding_after(program, CLEANED_BY)
+}
+
+/// [`finding`], giving a stopped transfer's background cleanup `patience`.
+fn finding_after(program: &Program, patience: Duration) -> Option<String> {
+    let panic = catch_unwind(AssertUnwindSafe(|| run_patiently(program, patience))).err()?;
     Some(match (panic.downcast_ref::<String>(), panic.downcast_ref::<&str>()) {
         (Some(message), _) => message.clone(),
         (None, Some(message)) => (*message).to_owned(),
@@ -63,7 +73,7 @@ fn hunt_as_long_as_cmdr_local_seq_hunt_says() {
         let bytes: Vec<u8> = (0..MAX_INPUT_LEN).map(|_| rng.byte()).collect();
         let program = Program::decode(&bytes);
         programs += 1;
-        let Some(message) = finding(&program) else {
+        let Some(message) = finding_after(&program, PATIENCE) else {
             continue;
         };
         let times = found.entry(kind_of_finding(&message, &program)).or_default();
@@ -72,8 +82,9 @@ fn hunt_as_long_as_cmdr_local_seq_hunt_says() {
         if *times > 2 {
             continue;
         }
-        if let Some(shrunk) = shrink_through(&program, &candidates, &finding) {
-            println!("FOUND {:?}{}\n", shrunk.program, shrunk.message);
+        match shrink_through(&program, &candidates, &finding) {
+            Some(shrunk) => println!("FOUND {:?}{}\n", shrunk.program, shrunk.message),
+            None => println!("FOUND ONCE, and its replay ran clean: {program:?}{message}\n"),
         }
     }
     std::panic::set_hook(quiet);

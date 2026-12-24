@@ -5,6 +5,7 @@
 //! original must still be somewhere (#518).
 
 use super::super::snapshot::{NameClass, Node, Snapshot, name_class};
+use super::landing::{may_land, same};
 use super::messages::{UNDO_LEFT_UNSAID, UNDO_NOT_WHOLE, UNDO_TOUCHED_OTHERS};
 use super::{Ctx, Transfer, describe, scene};
 
@@ -65,19 +66,30 @@ impl UndoTransferAct {
         was_a_folder && is_one && after.under(&self.volume, path).any(|(under, _)| self.took(under))
     }
 
-    /// Whether `path` sits in a folder `of` answers for: what's been added to a
+    /// Whether `path` sits in a folder the move placed: what's been added to a
     /// moved folder since goes home with it.
-    fn in_a_folder(&self, path: &str, of: impl Fn(&Self, &str) -> bool) -> bool {
-        self.asked.is_move && path.match_indices('/').any(|(at, _)| at > 0 && of(self, &path[..at]))
+    fn in_a_moved_folder(&self, path: &str) -> bool {
+        self.asked.is_move
+            && path
+                .match_indices('/')
+                .any(|(at, _)| at > 0 && self.placed(&path[..at]))
     }
-}
 
-/// One entry, unchanged: a folder that's still one, or a file with the same bytes.
-fn same(one: Option<&Node>, other: Option<&Node>) -> bool {
-    match (one, other) {
-        (None, None) | (Some(Node::Dir), Some(Node::Dir)) => true,
-        (Some(one), Some(other)) => one.bytes().is_some() && one.bytes() == other.bytes(),
-        _ => false,
+    /// Every place the thing at `path` may have come from: where the picked item
+    /// that landed there was, or the same place in a folder that landed above it.
+    fn homes(&self, path: &str) -> Vec<String> {
+        let cuts = path.match_indices('/').map(|(at, _)| at).filter(|&at| at > 0);
+        let mut homes = Vec::new();
+        for (landed, inside) in cuts.chain([path.len()]).map(|at| path.split_at(at)) {
+            for root in &self.asked.sources {
+                for (source, node) in self.before.under(&self.asked.source_volume, root) {
+                    if may_land(&self.asked, root, source, matches!(node, Node::Dir), landed) {
+                        homes.push(format!("{source}{inside}"));
+                    }
+                }
+            }
+        }
+        homes
     }
 }
 
@@ -92,9 +104,17 @@ pub(super) fn assert_undone(before: &Snapshot, after: &Snapshot, undo: &UndoTran
             continue;
         }
         let its_own = undo.placed(path) && same(Some(node), undo.after.get(volume, path));
-        let carried = undo.in_a_folder(path, UndoTransferAct::placed);
+        // What a move carried is back where it came from: ❌ never "somewhere",
+        // which another copy of it answers for.
+        let home = || {
+            !undo.asked.is_move
+                || undo
+                    .homes(path)
+                    .iter()
+                    .any(|at| same(after.get(volume, at), Some(node)))
+        };
         assert!(
-            !undo.refused && now.is_none() && (its_own || carried),
+            !undo.refused && now.is_none() && (its_own || undo.in_a_moved_folder(path)) && home(),
             "{UNDO_TOUCHED_OTHERS}: {volume}:{path} was {}, is {}\n  after:{}",
             describe(Some(node)),
             describe(now),
@@ -107,7 +127,14 @@ pub(super) fn assert_undone(before: &Snapshot, after: &Snapshot, undo: &UndoTran
             continue;
         }
         let home = undo.took(path) && same(Some(node), undo.before.get(volume, path));
-        let on_the_way = home || undo.in_a_folder(path, UndoTransferAct::took) || undo.made_for_a_return(path, after);
+        let carried = || {
+            before.entries(volume).any(|(was, held)| {
+                same(Some(held), Some(node))
+                    && after.get(volume, was).is_none()
+                    && undo.homes(was).iter().any(|at| at == path)
+            })
+        };
+        let on_the_way = home || undo.made_for_a_return(path, after) || carried();
         assert!(
             !undo.refused && undo.asked.is_move && on_the_way,
             "{UNDO_TOUCHED_OTHERS}: {volume}:{path} is new, {}\n  after:{}",
@@ -133,17 +160,30 @@ pub(super) fn assert_undone(before: &Snapshot, after: &Snapshot, undo: &UndoTran
         }
     }
     // U3. Later, everything of the transfer's that's still as it left it goes,
-    // or is counted.
-    if undo.skipped == 0 {
-        for (path, node) in before.entries(volume) {
-            let its_own = undo.placed(path) && node.bytes().is_some() && same(Some(node), undo.after.get(volume, path));
-            assert!(
-                !its_own || after.get(volume, path).is_none(),
-                "{UNDO_LEFT_UNSAID}: {volume}:{path} ({}) is still there, and the undo counts nothing skipped\n  after:{}",
-                describe(Some(node)),
-                scene(after, ctx)
-            );
-        }
+    // or is counted: a copy's file by file, a move's by the folder it renamed.
+    let its_own = |path: &str, node: &Node| undo.placed(path) && same(Some(node), undo.after.get(volume, path));
+    let left: Vec<&str> = before
+        .entries(volume)
+        .filter(|(path, node)| node.bytes().is_some() && its_own(path, node) && after.get(volume, path).is_some())
+        .map(|(path, _)| path)
+        .collect();
+    let counted = undo.skipped >= left.len() as u64 || (undo.asked.is_move && undo.skipped > 0);
+    assert!(
+        counted,
+        "{UNDO_LEFT_UNSAID}: {left:?} on {volume} are still there, and the undo counts {} skipped\n  after:{}",
+        undo.skipped,
+        scene(after, ctx)
+    );
+    if undo.skipped > 0 {
+        return;
+    }
+    for (path, node) in before.entries(volume) {
+        let empty = after.under(volume, path).count() == 1;
+        assert!(
+            !(matches!(node, Node::Dir) && its_own(path, node) && empty),
+            "{UNDO_LEFT_UNSAID}: the empty folder {volume}:{path} is still there, and the undo counts nothing skipped\n  after:{}",
+            scene(after, ctx)
+        );
     }
 }
 
