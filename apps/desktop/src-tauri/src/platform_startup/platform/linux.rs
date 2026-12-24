@@ -16,3 +16,6 @@ pub(crate) fn install(app: &AppHandle) {
         let _ = window.set_title_bar_style(TitleBarStyle::Visible);
     }
 }
+
+/// Nothing to relabel: the `cmdr` command's menu item is macOS's.
+pub(crate) fn refresh_command_label(_app: &AppHandle) {}

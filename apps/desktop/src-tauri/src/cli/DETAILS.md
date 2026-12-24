@@ -84,7 +84,7 @@ App menu > "Install “cmdr” command" (macOS only). Its label follows the file
 - **`InstalledByHomebrew`**: "“cmdr” command installed by Homebrew". A click explains that Homebrew manages it.
 
 **Decision: the label is re-read, never stored.** `commands::refresh_menu_item` runs after every bar build
-(`menu::install::at_startup`, `menu::rebuild`) and on every main-window focus-gain (`activate_window_menu('main')`),
+(`menu::install::at_startup` is handed it at launch, and `menu::rebuild` runs it again) and on every main-window focus-gain (`activate_window_menu('main')`),
 since returning from a terminal is when it may have changed. The palette row (`app.toggleCliCommand`) reads the same
 fact through `#lib/cli-command/`.
 

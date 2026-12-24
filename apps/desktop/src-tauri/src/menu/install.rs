@@ -19,11 +19,18 @@ use crate::intl;
 use crate::licensing;
 use crate::settings::loader::Settings;
 
-use super::{MenuState, ViewMode};
+use super::{CommandLabelRefresh, MenuState, ViewMode};
 
 /// Build the menu bar in the user's language where it's native, run the macOS post-construction
 /// passes, and place the `MenuState` the frontend and IPC layer mutate.
-pub fn at_startup(app: &tauri::App, settings: &Settings) -> tauri::Result<()> {
+///
+/// `refresh_command_label` puts the live words on "Install “cmdr” command". It runs after this build
+/// and after every rebuild.
+pub fn at_startup(
+    app: &tauri::App,
+    settings: &Settings,
+    refresh_command_label: CommandLabelRefresh<tauri::Wry>,
+) -> tauri::Result<()> {
     // Check if there's an existing license (for menu text)
     let has_existing_license = licensing::get_license_info(app.handle()).is_some();
 
@@ -110,11 +117,12 @@ pub fn at_startup(app: &tauri::App, settings: &Settings) -> tauri::Result<()> {
         *menu_state.viewer_menu.lock_ignore_poison() = Some(viewer_menu_items.menu);
     }
 
+    // Kept, so a rebuild puts the same answer back. Nothing else sets it, so this can't be refused.
+    let _ = menu_state.command_label_refresh.set(refresh_command_label);
     app.manage(menu_state);
 
     // The bar is built saying "Install “cmdr” command"; this puts the filesystem's answer on it.
-    #[cfg(target_os = "macos")]
-    crate::cli::commands::refresh_menu_item(app.handle());
+    refresh_command_label(app.handle());
 
     Ok(())
 }

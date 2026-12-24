@@ -39,3 +39,8 @@ pub(crate) fn install(app: &AppHandle) {
     // the send types the app has registered.
     crate::services_menu::install(app);
 }
+
+/// Reads the filesystem off this thread, then relabels the item.
+pub(crate) fn refresh_command_label(app: &AppHandle) {
+    crate::cli::commands::refresh_menu_item(app);
+}

@@ -113,10 +113,10 @@ use self::menu_spec::{Platform, display_accelerator_label};
 use crate::ignore_poison::IgnorePoison as _;
 use cmdr_menu::columns::{FullColumn, FullColumnSet};
 use std::path::PathBuf;
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicU8};
+use std::sync::{Mutex, OnceLock};
 use tauri::{
-    Runtime,
+    AppHandle, Runtime,
     menu::{CheckMenuItem, Menu, MenuItem, Submenu},
 };
 
@@ -340,8 +340,14 @@ pub struct MenuItemEntry<R: Runtime> {
     pub label: String,
 }
 
+/// Puts the live words on the "Install “cmdr” command" item, which every bar build starts on its
+/// install wording. Returns at once; the filesystem is read elsewhere.
+pub(crate) type CommandLabelRefresh<R> = fn(&AppHandle<R>);
+
 /// Stores references to menu items and current context.
 pub struct MenuState<R: Runtime> {
+    /// Handed over by `install::at_startup` where a native bar is built.
+    pub(crate) command_label_refresh: OnceLock<CommandLabelRefresh<R>>,
     pub show_hidden_files: Mutex<Option<CheckMenuItem<R>>>,
     /// Per-pane view mode CheckMenuItems. Both pairs always exist; only the active
     /// pane's pair carries keyboard accelerators. See `rebuild_view_mode_items`.
@@ -525,6 +531,7 @@ pub struct ViewerHistoryAvailability {
 impl<R: Runtime> Default for MenuState<R> {
     fn default() -> Self {
         Self {
+            command_label_refresh: OnceLock::new(),
             show_hidden_files: Mutex::new(None),
             view_mode_full_left: Mutex::new(None),
             view_mode_brief_left: Mutex::new(None),
@@ -676,6 +683,13 @@ impl<R: Runtime> MenuState<R> {
     /// the pushes that write native items then stop after storing their fact.
     pub fn has_native_bar(&self) -> bool {
         self.show_hidden_files.lock_ignore_poison().is_some()
+    }
+
+    /// Runs the [`CommandLabelRefresh`] the startup build was handed.
+    fn refresh_command_label(&self, app: &AppHandle<R>) {
+        if let Some(refresh) = self.command_label_refresh.get() {
+            refresh(app);
+        }
     }
 }
 
