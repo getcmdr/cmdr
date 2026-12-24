@@ -106,7 +106,8 @@ only the index (fixes the cheapest store and leaves every store holding user int
 - **Two letters on one share or one folder of it** (`net use V: …` and `net use W: …` to the same place) are one id, so
   `windows_volume_ids::with_aliases` keeps the first letter by name as the row and makes the other an alias too, the
   UNC root listed once (#1495): one row per id, and `W:/x` still resolves to a row rooted at `W:/`. In the registry `W:/`
-  is a fallback root of `V:/`'s volume, like the UNC root. Its leave is gone at once (`sort_leaving` probes and keeps
+  is a fallback root of `V:/`'s volume, like the UNC root, in whichever order they registered
+  (`file_system/volume/DETAILS.md` § "A mapped letter serves its share"). Its leave is gone at once (`sort_leaving` probes and keeps
   only a UNC alias), and `V:/` leaving promotes `W:/`, which the next read lists as the row (same root and id, so no
   arrival).
 - **A drive mapped to a folder below a share** (`net use W: \\server\share\sub`) is a volume of its own, keyed on the

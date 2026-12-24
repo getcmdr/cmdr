@@ -196,8 +196,9 @@ pub(crate) use imp::{
 // the drive watcher's let-go and take-back around it (`file_system/volume/eject/platform/drive_flight.rs`).
 #[cfg(target_os = "windows")]
 pub(crate) use imp::{
+    check_share_letter,
     device_tree::UnitKey,
-    eject_target, storage,
+    eject_target, forget_drive_table, share_eject_root, storage,
     watcher::{let_go_for_eject, take_back_after_eject},
 };
 

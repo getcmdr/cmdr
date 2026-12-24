@@ -379,6 +379,7 @@ pub async fn show_file_context_menu<R: Runtime>(
 /// `eject_volume_id` + `eject_volume_name` are set when the breadcrumb represents an
 /// ejectable volume; both must be present (or both absent) — the command stashes the
 /// id in `MenuState.volume_row_context` so `on_menu_event` can dispatch the click.
+/// `eject_volume_root` is that volume's root as the pane shows it, handed back with the click.
 /// `offer_eject_all` is the row's own `shares_disk_with_others`, which adds "Eject all".
 #[tauri::command]
 #[specta::specta]
@@ -387,6 +388,7 @@ pub async fn show_breadcrumb_context_menu<R: Runtime>(
     shortcuts: ContextMenuShortcuts,
     eject_volume_id: Option<String>,
     eject_volume_name: Option<String>,
+    eject_volume_root: Option<String>,
     offer_eject_all: bool,
 ) -> Result<(), String> {
     let handle = window.clone();
@@ -394,7 +396,13 @@ pub async fn show_breadcrumb_context_menu<R: Runtime>(
         let app = window.app_handle();
         let state = app.state::<MenuState<R>>();
         crate::menu::page_context::note_native_popup(&state);
-        let rows = breadcrumb_rows(&state, eject_volume_id, eject_volume_name, offer_eject_all);
+        let rows = breadcrumb_rows(
+            &state,
+            eject_volume_id,
+            eject_volume_name,
+            eject_volume_root,
+            offer_eject_all,
+        );
         let menu = build_popup(app, &rows, &shortcuts).map_err(|e| e.to_string())?;
         focus_for_context_menu(&window);
         menu.popup(window).map_err(|e| e.to_string())?;
@@ -410,6 +418,7 @@ pub(super) fn breadcrumb_rows<R: Runtime>(
     state: &MenuState<R>,
     eject_volume_id: Option<String>,
     eject_volume_name: Option<String>,
+    eject_volume_root: Option<String>,
     offer_eject_all: bool,
 ) -> Vec<ContextRow> {
     // Disable the eject item while a write op touches this volume or its eject is
@@ -431,9 +440,11 @@ pub(super) fn breadcrumb_rows<R: Runtime>(
     if let (Some(id), Some(name)) = (eject_volume_id, eject_volume_name) {
         ctx.volume_id = id;
         ctx.volume_name = name;
+        ctx.volume_root = eject_volume_root;
     } else {
         ctx.volume_id.clear();
         ctx.volume_name.clear();
+        ctx.volume_root = None;
     }
     rows
 }

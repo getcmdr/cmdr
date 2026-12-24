@@ -21,6 +21,7 @@ fn _signatures() {
     let _: fn(&str) -> Option<bool> = is_mounted;
     let _: fn(&str) -> bool = only_root_may_unmount;
     let _: fn(Option<&str>) -> bool = disconnect_unmounts;
+    let _: fn(&str, &str) -> Option<ToolOutcome> = settled_before_the_tool;
 }
 
 /// The command `verb` runs, as a log line names it.
@@ -29,6 +30,22 @@ pub(super) use imp::tool_command;
 /// Runs the unmount tool against `mount_path` and reports how it ended. Blocking, and unbounded:
 /// `unmount_tool::run` puts it on the blocking pool under its timeout.
 pub(super) use imp::run_tool_blocking;
+
+#[cfg(windows)]
+pub(super) use imp::share_root_to_unmount;
+/// The mount an eject of the SMB share `volume_id` takes away, from its `active` root and the root
+/// the control pressed showed (`shown_root`). macOS and Linux: the active root. Windows: the
+/// drive letter the person saw, since one share can be on two.
+#[cfg(unix)]
+pub(super) use unix::share_root_to_unmount;
+
+#[cfg(windows)]
+pub(super) use imp::settled_before_the_tool;
+/// What to answer instead of running the tool, asked right before it, when the mount at
+/// `mount_path` isn't `volume_id`'s any more: Windows' letter can be mapped to another share
+/// between the click and the call. `None` everywhere else, so the tool runs. Blocking.
+#[cfg(unix)]
+pub(super) use unix::settled_before_the_tool;
 
 /// Whether something is still mounted at `mount_path`, read without touching the mount itself.
 /// `None` when that couldn't be read, ❌ never "gone".

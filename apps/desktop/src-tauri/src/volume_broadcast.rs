@@ -389,6 +389,8 @@ pub struct VolumeContextAction {
     pub volume_id: String,
     /// The target volume's display name (for confirmation copy).
     pub volume_name: String,
+    /// The volume's root as the menu showed it (`eject_volume`'s `shown_root`).
+    pub volume_root: Option<String>,
 }
 
 /// Tells the panes that `volume_id` is gone, so a pane standing on it goes home.

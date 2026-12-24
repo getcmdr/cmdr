@@ -803,6 +803,7 @@ fn dispatch_context_click(app: &AppHandle<tauri::Wry>, click: ContextClick, sour
                 action: volume_action_kind(action),
                 volume_id: ctx.volume_id.clone(),
                 volume_name: ctx.volume_name.clone(),
+                volume_root: ctx.volume_root.clone(),
             }
             .emit_to(app, "main");
         }

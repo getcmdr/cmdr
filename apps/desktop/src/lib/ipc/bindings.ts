@@ -7507,8 +7507,12 @@ export const commands = {
    *  (for disk volumes) or `mtp-device-disconnected` (for MTP) will fire shortly
    *  after and panes rooted at the volume redirect to root. It reads the outcome
    *  to say when a drive stays attached.
+   *
+   *  `shown_root` is the root of the volume as the control pressed shows it: a share on
+   *  Windows gives up that drive letter and no other.
    */
-  ejectVolume: (volumeId: string) => typedError<EjectOutcome, EjectError>(__TAURI_INVOKE('eject_volume', { volumeId })),
+  ejectVolume: (volumeId: string, shownRoot: string | null) =>
+    typedError<EjectOutcome, EjectError>(__TAURI_INVOKE('eject_volume', { volumeId, shownRoot })),
   // Ejects every volume on `volume_id`'s physical disk, and the disk: the volume menu's "Eject all".
   ejectAllOnDisk: (volumeId: string) =>
     typedError<EjectOutcome, EjectError>(__TAURI_INVOKE('eject_all_on_disk', { volumeId })),
@@ -16231,6 +16235,7 @@ export type InPageContextMenuRequest =
       shortcuts: ContextMenuShortcuts
       ejectVolumeId: string | null
       ejectVolumeName: string | null
+      ejectVolumeRoot: string | null
       offerEjectAll: boolean
     }
   // `show_parent_row_context_menu`'s.
@@ -32281,6 +32286,8 @@ export type VolumeContextAction = {
   volumeId: string
   // The target volume's display name (for confirmation copy).
   volumeName: string
+  // The volume's root as the menu showed it (`eject_volume`'s `shown_root`).
+  volumeRoot: string | null
 }
 
 /**

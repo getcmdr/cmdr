@@ -121,6 +121,11 @@ fn letter_of_root(point: &str) -> Option<char> {
     (chars.as_str() == r":\").then(|| letter.to_ascii_uppercase())
 }
 
+/// What's at the letter root `root` (`Z:/`) this moment, or `None` for a letter nothing is on.
+pub(super) fn letter_now(root: &str, system_root: &str) -> Option<WindowsDrive> {
+    letter_drive(root.chars().next()?.to_ascii_uppercase(), system_root)
+}
+
 /// One drive letter's row, or `None` for one with nothing usable behind it (an empty card
 /// reader or optical drive, a letter Windows can't type).
 fn letter_drive(letter: char, system_root: &str) -> Option<WindowsDrive> {

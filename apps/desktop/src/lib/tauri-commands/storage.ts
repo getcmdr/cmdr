@@ -163,6 +163,9 @@ export async function getVolumeSpace(path: string): Promise<TimedOut<SpaceInfo |
  * joins that eject and settles with its answer. A refusal throws an
  * `EjectFailure` carrying the typed `EjectError`; `asEjectError` gets it back,
  * and `renderEjectError` words it.
+ *
+ * `shownRoot` is the row's own `path`, as the control pressed shows it: a Windows share on two drive letters
+ * gives up that one.
  */
 export const ejectVolume = unwrapIpc(() => commands.ejectVolume, throwEjectError)
 

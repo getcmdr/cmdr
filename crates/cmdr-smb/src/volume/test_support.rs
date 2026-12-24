@@ -103,6 +103,7 @@ fn make_test_volume_from(
         mount_path: MountRoot::new(mount_path.clone()),
         share_root: share_root.clone(),
         mount_root_gone: AtomicBool::new(false),
+        beside_the_active_root: false,
         inner: Arc::new_cyclic(|me| SmbVolumeInner {
             share_root_by_mount: StdRwLock::new(std::collections::HashMap::from([(mount_path.clone(), share_root)])),
             share_name,

@@ -269,6 +269,9 @@ Optional methods default to `Err(VolumeError::NotSupported)` or `false`, so new 
   pure addressing: `LocalPosixVolume` does it in one line, and `SmbVolume` hands out another instance over its shared
   session (`crates/cmdr-smb/DETAILS.md` § "Re-rooting a share"). Declining is not a failure mode: a backend whose transport is
   anchored to the old root keeps its registration instead of being handed a root it can't serve.
+- `addressed_at(root)`: this volume for ONE path spelled at another of its known roots, or `None` (the default) for "ask
+  me at my own". Only `SmbVolume` answers it, since a local volume reads any absolute path as the place it names. Unlike
+  `rerooted` it commits nothing; see § "A mapped letter serves its share".
 - `space_poll_interval()`: recommended interval for the live disk-space poller (`space_poller/`). Default 2 s (local volumes). `SmbVolume` and `MtpVolume` override to 5 s. `InMemoryVolume` returns `None` (no polling). The poller uses this to tick each volume at its own cadence.
 - `get_live_space_info()`: the figure the space poller reads each tick. Defaults to `get_space_info`. `LocalPosixVolume` overrides it on macOS with `live_space::live_volume_space`, Finder's important-usage figure at mostly `statfs` cost (`crates/cmdr-local/DETAILS.md` § "Live volume space"). ❌ Don't call it from anything that acts on the figure once, like the transfer pre-flight: that keeps `get_space_info` / `get_space_info_at`, which always ask for the exact figure.
 - `write_access_at(path)`: whether a write into the folder at `path`, or the nearest existing one above it, would be taken, as a three-state `WriteAccess` (`Writable` / `Unwritable { reason }` / `Unknown`), asked WITHOUT writing. Default `Unknown`. `LocalPosixVolume` reads `statvfs` `ST_RDONLY` and `access(W_OK)`, so it tells `ReadOnlyFilesystem` from `NoPermission`; `MtpVolume` answers `ReadOnlyFilesystem` for a storage the device reports read-only and `Unknown` otherwise; `AdbVolume` runs `test -w`, whose exit 1 is `Unexplained` because the exit code can't say why. The transfer pre-flight asks it before the space check: `crates/cmdr-operations/src/transfer/volume/DETAILS.md` § "A destination folder that takes no writes".
@@ -912,6 +915,13 @@ tool", which is `WNetCancelConnection2W` on its drive letter (forced only for `F
 `UnmountRefused`; a share with no letter lets go of its UNC root (`volumes::let_go_of_share_root`). ❌ Never a tool that
 "couldn't start": that settled as `Unexpected` (real-Windows check, 2026-12-08).
 
+**Which letter a share's eject takes** (`cmdr_fs::volume::windows_eject`, pure; #1905): the one the pressed control showed
+(`eject_volume`'s `shown_root`, the row's own path), else, for a caller naming only the id (MCP), the letter the drive
+table lists as the share's row, else its UNC root. ❌ Never `volume.root()` alone: one id can be on two letters, and the
+active root can be another than the pane shows. Right before each call the letter is asked what it maps
+(`check_letter`): another share, or a drive, stays untouched and the eject counts as done, since the share left that
+letter; an answer Windows won't give refuses. macOS and Linux keep the active root (`eject/platform/unix.rs`).
+
 1. **Which drives, and how** (`cmdr_fs::volume::windows_eject`, pure; the bus read is
    `volumes/platform/windows/storage.rs`): a stick, card, or any `DRIVE_REMOVABLE` drive, and a fixed disk on USB,
    FireWire, SD, or MMC take the whole DEVICE (`CM_Request_Device_EjectW` on the disk's nearest `DN_REMOVABLE` ancestor,
@@ -1307,6 +1317,25 @@ renamed drive"). A share's index reads through its `Volume` and needs nothing.
 
 **Decision**: `register` replaces only at the SAME root; an identity conflict keeps the incumbent
 **Why**: replacing the volume at one root is routine (that's the SMB upgrade: an OS-mounted `LocalPosixVolume` becomes a direct `SmbVolume` at `/Volumes/testshare`, and a live transfer holding an `Arc` keeps working through it). Two DIFFERENT roots claiming one ID is not routine, and letting the last writer win made registration ORDER decide where the volume was rooted. A share mounted at both `/Volumes/testshare` and `/Volumes/testshare-1` derives one ID from both mounts, so the registry ended up rooted at `/Volumes/testshare-1` and a pane restoring a saved `/Volumes/testshare/…` path failed its listing. Keeping the incumbent makes the outcome deterministic without pretending the ambiguity is resolved: `report_identity_conflict` still logs it, because the honest answers (a cloned volume, a double mount) both deserve a human's attention. Discovery collapses double mounts before they reach here (`volumes/DETAILS.md` § "One volume ID publishes one mount root"); this is defense in depth, not the only guard. `is_identity_conflict` (root inequality) is what tells the two cases apart. Restoring a remembered registration in a test goes through `force_register`, which skips the guard, since putting back the previous value has to be unconditional.
+
+### A mapped letter serves its share
+
+**Decision** (`manager/mapped_letter.rs`, #1905): when a share's drive letter (`Z:/`) registers under an id whose active
+root is the share's UNC root (`//server/share/`), the letter takes the active seat, and of two letters the first by name
+does, the drive table's own pick for the switcher's row. Both doors do it: `register` hands the id to the newcomer,
+`register_if_absent` moves the incumbent along through `rerooted`, session and all. `note_mapped_letter` does it for the
+SMB upgrade that has nothing to dial (`network/smb_upgrade.rs`), so the pane lists before the drive watcher hears of the
+letter.
+
+**Why**: a share outlives its letter on its UNC root (#1492), so with "the first registered root stays" the next mapping
+came second for good. The pane on `Z:/` read "Path not found", and ⏏ let go of the UNC root while `Z:` stayed mapped.
+
+- **A path is served at the root it's spelled at** (`VolumeManager::get_at`, under every `resolve`): a pane on
+  `//server/share/x` or on the share's second letter gets the volume through `Volume::addressed_at`, which moves nothing.
+  It claims no watch coverage: the share's one watcher patches the active root's listings alone, so another client's
+  change shows there on the next re-read.
+- **Only a share's drive and UNC roots** (an `smb-` id): a disk's two letters may be two disks, and macOS and Linux have
+  no such roots, so every other pair keeps the root registered first (`mapped_letter_tests.rs`).
 
 ### Registration covers the whole mount table
 

@@ -679,7 +679,7 @@ describe('VolumeBreadcrumb eject in progress', () => {
 
     button.click()
     await tick()
-    expect(ejectVolume).toHaveBeenCalledWith(drive.id)
+    expect(ejectVolume).toHaveBeenCalledWith(drive.id, drive.path)
   })
 })
 
@@ -720,7 +720,7 @@ describe('VolumeBreadcrumb phone rows', () => {
 
     button.click()
     await tick()
-    expect(ejectVolume).toHaveBeenCalledWith('adb-pixel-7-a1b2c3d')
+    expect(ejectVolume).toHaveBeenCalledWith('adb-pixel-7-a1b2c3d', 'adb://R58M12345')
   })
 
   // A regression anchor: it passes with the readiness gate absent too, and that
@@ -1043,7 +1043,7 @@ describe('VolumeBreadcrumb share submenu', () => {
     await openShareSubmenu()
     expect(press('Enter')).toBe(true)
     await settle()
-    expect(ejectVolume).toHaveBeenCalledWith('volumes-share')
+    expect(ejectVolume).toHaveBeenCalledWith('volumes-share', '/Volumes/Share')
     expect(switcherSurface()).toBeTruthy()
     expect(document.querySelector('[data-menu-submenu]')).toBeNull()
   })
@@ -1232,7 +1232,7 @@ describe('VolumeBreadcrumb row controls do not activate their row', () => {
     await tick()
     flushSync()
 
-    expect(ejectVolume).toHaveBeenCalledWith('volumes-backup')
+    expect(ejectVolume).toHaveBeenCalledWith('volumes-backup', '/Volumes/Backup')
     expect(onVolumeChange).not.toHaveBeenCalled()
     // Still open, so several drives can be ejected in a row.
     expect(menuSurface()).toBeTruthy()
@@ -1256,7 +1256,7 @@ describe('VolumeBreadcrumb row controls do not activate their row', () => {
     await tick()
     flushSync()
 
-    expect(ejectVolume).toHaveBeenCalledWith('root')
+    expect(ejectVolume).toHaveBeenCalledWith('root', '/')
     expect(onVolumeChange).not.toHaveBeenCalled()
     expect(menuSurface()).toBeTruthy()
   })

@@ -30,19 +30,19 @@ beforeEach(() => {
 })
 
 describe('handleVolumeContextAction', () => {
-  it('eject: calls ejectVolume with the payload volume id', async () => {
+  it('eject: calls ejectVolume with the payload volume id and the root the menu showed', async () => {
     vi.mocked(ejectVolume).mockResolvedValueOnce('diskEjected')
     const { deps } = makeDeps()
-    handleVolumeContextAction({ action: 'eject', volumeId: 'ext', volumeName: 'Ext' }, deps)
+    handleVolumeContextAction({ action: 'eject', volumeId: 'ext', volumeName: 'Ext', volumeRoot: '/Volumes/Ext' }, deps)
     await Promise.resolve()
-    expect(ejectVolume).toHaveBeenCalledWith('ext')
+    expect(ejectVolume).toHaveBeenCalledWith('ext', '/Volumes/Ext')
     expect(addToast).not.toHaveBeenCalled()
   })
 
   it('eject: says the drive stays when other volumes keep it attached', async () => {
     vi.mocked(ejectVolume).mockResolvedValueOnce('volumeEjectedDiskStays')
     const { deps } = makeDeps()
-    handleVolumeContextAction({ action: 'eject', volumeId: 'ext', volumeName: 'Ext' }, deps)
+    handleVolumeContextAction({ action: 'eject', volumeId: 'ext', volumeName: 'Ext', volumeRoot: '/Volumes/Ext' }, deps)
     await vi.waitFor(() => {
       expect(addToast).toHaveBeenCalledWith('fileExplorer.pane.ejectedDriveStaysToast', { level: 'info' })
     })
@@ -51,7 +51,10 @@ describe('handleVolumeContextAction', () => {
   it('eject-all: asks for the whole disk, and a success says nothing', async () => {
     vi.mocked(ejectAllOnDisk).mockResolvedValueOnce('diskEjected')
     const { deps } = makeDeps()
-    handleVolumeContextAction({ action: 'eject-all', volumeId: 'ext', volumeName: 'Ext' }, deps)
+    handleVolumeContextAction(
+      { action: 'eject-all', volumeId: 'ext', volumeName: 'Ext', volumeRoot: '/Volumes/Ext' },
+      deps,
+    )
     await Promise.resolve()
     expect(ejectAllOnDisk).toHaveBeenCalledWith('ext')
     expect(ejectVolume).not.toHaveBeenCalled()
@@ -63,7 +66,10 @@ describe('handleVolumeContextAction', () => {
       new EjectFailure({ type: 'heldBeforeEject', holders: { type: 'incomplete', named: [] } }),
     )
     const { deps } = makeDeps()
-    handleVolumeContextAction({ action: 'eject-all', volumeId: 'ext', volumeName: 'Ext' }, deps)
+    handleVolumeContextAction(
+      { action: 'eject-all', volumeId: 'ext', volumeName: 'Ext', volumeRoot: '/Volumes/Ext' },
+      deps,
+    )
     await vi.waitFor(() => {
       expect(addToast).toHaveBeenCalledWith('fileExplorer.pane.ejectAllHeldToast', { level: 'error' })
     })
@@ -72,7 +78,10 @@ describe('handleVolumeContextAction', () => {
   it('eject-all: any other refusal says some may have gone', async () => {
     vi.mocked(ejectAllOnDisk).mockRejectedValueOnce(new EjectFailure({ type: 'timedOut' }))
     const { deps } = makeDeps()
-    handleVolumeContextAction({ action: 'eject-all', volumeId: 'ext', volumeName: 'Ext' }, deps)
+    handleVolumeContextAction(
+      { action: 'eject-all', volumeId: 'ext', volumeName: 'Ext', volumeRoot: '/Volumes/Ext' },
+      deps,
+    )
     await vi.waitFor(() => {
       expect(addToast).toHaveBeenCalledWith('fileExplorer.pane.ejectAllFailedToast', { level: 'error' })
     })
@@ -81,7 +90,7 @@ describe('handleVolumeContextAction', () => {
   it('eject: toasts a friendly error when the eject is refused', async () => {
     vi.mocked(ejectVolume).mockRejectedValueOnce(new Error('busy'))
     const { deps } = makeDeps()
-    handleVolumeContextAction({ action: 'eject', volumeId: 'ext', volumeName: 'Ext' }, deps)
+    handleVolumeContextAction({ action: 'eject', volumeId: 'ext', volumeName: 'Ext', volumeRoot: '/Volumes/Ext' }, deps)
     await Promise.resolve()
     await Promise.resolve()
     expect(addToast).toHaveBeenCalledWith(expect.any(String), { level: 'error' })
@@ -89,15 +98,18 @@ describe('handleVolumeContextAction', () => {
 
   it('non-eject: forwards the payload to runServerRowAction with an onOpen callback', () => {
     const { deps } = makeDeps()
-    handleVolumeContextAction({ action: 'disconnect', volumeId: 'ext', volumeName: 'Ext' }, deps)
+    handleVolumeContextAction(
+      { action: 'disconnect', volumeId: 'ext', volumeName: 'Ext', volumeRoot: '/Volumes/Ext' },
+      deps,
+    )
     expect(runServerRowAction).toHaveBeenCalledWith(
-      expect.objectContaining({ action: 'disconnect', volumeId: 'ext', volumeName: 'Ext' }),
+      expect.objectContaining({ action: 'disconnect', volumeId: 'ext', volumeName: 'Ext', volumeRoot: '/Volumes/Ext' }),
     )
   })
 
   it('onOpen navigates the focused pane to the volume, through the switch arm', () => {
     const { deps, navigate } = makeDeps()
-    handleVolumeContextAction({ action: 'open', volumeId: 'ext', volumeName: 'Ext' }, deps)
+    handleVolumeContextAction({ action: 'open', volumeId: 'ext', volumeName: 'Ext', volumeRoot: '/Volumes/Ext' }, deps)
     const onOpen = vi.mocked(runServerRowAction).mock.calls[0]?.[0].onOpen
     onOpen?.('ext')
     expect(navigate).toHaveBeenCalledWith({
@@ -109,7 +121,7 @@ describe('handleVolumeContextAction', () => {
 
   it('onOpen does nothing for a volume id nothing matches (row gone since the menu opened)', () => {
     const { deps, navigate } = makeDeps()
-    handleVolumeContextAction({ action: 'open', volumeId: 'ext', volumeName: 'Ext' }, deps)
+    handleVolumeContextAction({ action: 'open', volumeId: 'ext', volumeName: 'Ext', volumeRoot: '/Volumes/Ext' }, deps)
     const onOpen = vi.mocked(runServerRowAction).mock.calls[0]?.[0].onOpen
     onOpen?.('gone')
     expect(navigate).not.toHaveBeenCalled()

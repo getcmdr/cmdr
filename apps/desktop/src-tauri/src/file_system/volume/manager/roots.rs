@@ -41,7 +41,8 @@ pub(super) fn mount_root_from_os(native: &Path) -> Option<AppPathBuf> {
 pub(super) struct MountRoot {
     pub(super) path: AppPathBuf,
     /// Set once an operation on this root came back with an errno that PROVES
-    /// the mount is gone rather than the file. Never cleared: a root that has
+    /// the mount is gone rather than the file. Cleared only by [`Registration::mark_live`]
+    /// (a Windows share's letter mapped again): a root that has
     /// answered `ENOTCONN` is only trustworthy again after a fresh mount event,
     /// which re-records it from scratch.
     pub(super) proven_stale: bool,
@@ -103,6 +104,13 @@ impl Registration {
     pub(super) fn record_root(&mut self, root: &AppPath) {
         if !self.knows_root(root) {
             self.roots.push(MountRoot::new(root));
+        }
+    }
+
+    /// Take back a stale mark: `root` was mounted a moment ago, which is fresh evidence.
+    pub(super) fn mark_live(&mut self, root: &AppPath) {
+        for known in self.roots.iter_mut().filter(|r| same_root(&r.path, root)) {
+            known.proven_stale = false;
         }
     }
 
