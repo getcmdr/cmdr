@@ -108,6 +108,9 @@ impl<T: PartialEq + Clone + Send + Sync + 'static> LocaleWatcher<T> {
     }
 }
 
+/// Rebuilds the native menus in the language in force (`menu::rebuild_menu_bar`).
+pub type RebuildMenus<R> = fn(&AppHandle<R>) -> tauri::Result<()>;
+
 /// Starts following live language and region changes, emitting
 /// [`crate::system_events::OsLocalesChanged`] whenever either answer moves.
 ///
@@ -116,18 +119,19 @@ impl<T: PartialEq + Clone + Send + Sync + 'static> LocaleWatcher<T> {
 /// (`platform::observe_locale_signals`); on Linux nothing does, and the watcher
 /// goes with the dropped callback.
 ///
-/// This is also the seam for anything else that has to be rebuilt in the new
-/// language: [`announce`] is the one place that knows the answer moved.
-pub fn observe_os_locale_changes<R: Runtime>(app_handle: AppHandle<R>) {
+/// `rebuild_menus` is what has to be rebuilt in the new language, since a native
+/// label can't follow it by itself. [`announce`] is the one place that knows the
+/// answer moved, and runs it on the main thread before the windows hear.
+pub fn observe_os_locale_changes<R: Runtime>(app_handle: AppHandle<R>, rebuild_menus: RebuildMenus<R>) {
     let watcher = LocaleWatcher::new(SETTLE_WINDOW, super::resolved_os_locales, move |locales| {
-        announce(&app_handle, locales);
+        announce(&app_handle, locales, rebuild_menus);
     });
     super::platform::observe_locale_signals(Arc::new(move || watcher.notify()));
 }
 
 /// Tells the app the OS's answer moved: the OS's own caches and the native menu
 /// bar first, then every window.
-fn announce<R: Runtime>(app_handle: &AppHandle<R>, locales: super::OsLocales) {
+fn announce<R: Runtime>(app_handle: &AppHandle<R>, locales: super::OsLocales, rebuild_menus: RebuildMenus<R>) {
     use tauri_specta::Event as _;
 
     use crate::system_events::OsLocalesChanged;
@@ -146,7 +150,7 @@ fn announce<R: Runtime>(app_handle: &AppHandle<R>, locales: super::OsLocales) {
     if super::native_strings::refresh_active_locale() {
         let for_rebuild = app_handle.clone();
         if let Err(e) = app_handle.run_on_main_thread(move || {
-            if let Err(e) = crate::menu::rebuild_menu_bar(&for_rebuild) {
+            if let Err(e) = rebuild_menus(&for_rebuild) {
                 warn!("Couldn't rebuild the menu bar in the new language: {e}");
             }
         }) {
@@ -161,7 +165,7 @@ fn announce<R: Runtime>(app_handle: &AppHandle<R>, locales: super::OsLocales) {
 /// The OS's answer moved, over a mock app, wired as `setup` wires it.
 #[cfg(test)]
 fn announce_for_test<R: Runtime>(app_handle: &AppHandle<R>, locales: super::OsLocales) {
-    announce(app_handle, locales);
+    announce(app_handle, locales, crate::menu::rebuild_menu_bar);
 }
 
 #[cfg(test)]

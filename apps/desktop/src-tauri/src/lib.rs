@@ -682,7 +682,8 @@ pub fn run() {
             // language the user reads NOW and the conventions they format in NOW,
             // not the ones they had at launch. No-op off macOS (no equivalent signal
             // exists; see the module doc).
-            intl::observe_os_locale_changes(app.handle().clone());
+            // The native menus can't follow a language by themselves, so they're rebuilt.
+            intl::observe_os_locale_changes(app.handle().clone(), menu::rebuild_menu_bar);
 
             // Initialize font metrics. Loads the default 12px set plus any other
             // sizes the user has previously picked via the text-size slider.
