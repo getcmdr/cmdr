@@ -13,18 +13,16 @@ the lean append; `original.rs` holds the zip open; `local_sidecar.rs` reads a so
 - **Only zip is WRITABLE** (`.docx`/`.epub`/`.jar` too), gated by the host's `ensure_archive_writable`. **A document
   stays one**: a root `mimetype` stays entry 0, STORED, bare, and `Changeset::document` writes no sidecar. DETAILS §
   "Documents".
-- **Temp+rename is the ONLY strategy; never `ZipWriter::new_append`** (a cancel corrupts the archive). The original
-  stays intact until the final atomic rename.
-- **The swap replaces only the zip the edit opened** (`OriginalZip`); one saved meanwhile stays. ❌ Never reopen the
-  archive by path mid-edit, ❌ nothing between the look and the rename. DETAILS § "Another app saves the zip during an
-  edit".
+- **Temp+rename is the ONLY strategy; never `ZipWriter::new_append`** (a cancel corrupts the archive).
+- **The swap replaces only the zip the edit opened** (`OriginalZip`). ❌ Never reopen the archive by path mid-edit, ❌
+  nothing between the look and the rename. DETAILS § "Another app saves the zip during an edit".
 - **An edit that only ADDS takes the lean append (`tail.rs`)**: the temp starts as the original cut at its central
   directory (an APFS clone), then the new entries, the old records verbatim, and a fresh end record. ❌ Never append
   past the old end (`ditto` silently drops what's behind it). A delete, rename, overwrite, or a layout `ZipEnd::read`
   doesn't trust takes the full rewrite. DETAILS § "Adding without rewriting".
 - **An edit picks by what the LIST shows: `pick.rs` looks each item up in the reader's tree and ties it to its entry by
-  its place in the directory**, ❌ never by comparing stored names (`dir\a.txt` lists as `dir/a.txt`). A pick the tree
-  lacks refuses the WHOLE edit (`EntryNotFound`), ❌ never a quiet success. DETAILS § "Which entry an edit picks".
+  its place in the directory**, ❌ never by comparing stored names. A pick the tree lacks refuses the WHOLE edit
+  (`EntryNotFound`), ❌ never a quiet success. DETAILS § "Which entry an edit picks".
 - **An unrenamed entry goes through `raw_copy_file`, which keeps its name bytes and UTF-8 flag.** ❌ Never write one
   under `name()`: that garbles Shift-JIS and GBK.
 - **A rewrite keeps the comment, any bytes before the zip data (an SFX stub), and a symlink's target as the file it
@@ -39,8 +37,8 @@ the lean append; `original.rs` holds the zip open; `local_sidecar.rs` reads a so
 - **`Changeset::compression_level` applies to ADDED entries only, clamped 1..=9 in `add_entry_options`**: any other
   level fails the whole edit. ❌ No raw level on `FileOptions` elsewhere. `None` = 6.
 - **A new entry's options go through `with_entry_mtime`** (`entry_times.rs`: local DOS time + the exact UTC second in
-  the `UT` extra field), the host's fresh-ZIP producer included. ❌ Never bare `SimpleFileOptions::default()`: it dates
-  the entry 1980-01-01.
+  the `UT` extra field), the host's fresh-ZIP producer included. ❌ Never bare `SimpleFileOptions::default()` (dated
+  1980-01-01).
 - **An item's `__MACOSX` sidecar moves with it**: a delete or rename takes it, and an add replaces any at its name (two
   entries at one name fail the edit). Compress writes one only for xattrs worth keeping. DETAILS § "Entries' xattrs".
 

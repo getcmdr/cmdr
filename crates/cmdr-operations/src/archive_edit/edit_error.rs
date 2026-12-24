@@ -7,7 +7,9 @@
 
 use super::super::transfer::volume::failed_path_text;
 use super::super::types::WriteOperationError;
+use cmdr_archive::mutator::MutationError;
 use cmdr_fs::app_path::AppPath;
+use std::path::Path;
 
 /// An archive-edit failure that separates a user cancel (archive untouched,
 /// nothing to report as an error) from a genuine fault.
@@ -29,5 +31,32 @@ pub enum EditError {
 pub(super) fn changed_meanwhile(archive_path: &AppPath) -> EditError {
     EditError::Op(WriteOperationError::ArchiveChangedMeanwhile {
         path: failed_path_text(archive_path),
+    })
+}
+
+/// A mutator failure on the zip at `archive_path`, as the typed `WriteOperationError` the
+/// FE renders, or as the cancel it is.
+pub(super) fn of_mutation(archive_path: &Path, err: MutationError) -> EditError {
+    let path = crate::wire_paths::engine_text(archive_path);
+    EditError::Op(match err {
+        MutationError::Cancelled => return EditError::Cancelled,
+        MutationError::OpenOriginal(io) | MutationError::Io(io) => {
+            super::super::error_classification::classify_io_error(&io, path)
+        }
+        MutationError::ChangedMeanwhile => WriteOperationError::ArchiveChangedMeanwhile { path },
+        MutationError::Zip(zip_err) => WriteOperationError::WriteError {
+            path,
+            message: zip_err.to_string().into(),
+        },
+        MutationError::EncryptedEntryRetained { name } => WriteOperationError::ArchiveEncryptedEntry { path, name },
+        MutationError::DuplicateEntryName { name } => WriteOperationError::ArchiveDuplicateEntryName { path, name },
+        MutationError::EntryUnderFile { entry, file } => {
+            WriteOperationError::ArchiveEntryUnderFile { path, entry, file }
+        }
+        MutationError::EntryNotFound { name } => WriteOperationError::ArchiveEntryNotFound { path, name },
+        MutationError::ReadSource { inner_path, source } => WriteOperationError::ReadError {
+            path: inner_path,
+            message: cmdr_fs::error_detail::ErrorDetail::from_io(&source),
+        },
     })
 }

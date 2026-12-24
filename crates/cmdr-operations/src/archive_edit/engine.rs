@@ -24,13 +24,13 @@ use super::super::types::{
     RecoveredOriginal, StagedLeftoverFate, StagedLeftovers, TopLevelSkipped, WriteCancelledEvent, WriteCompleteEvent,
     WriteErrorEvent, WriteOperationError, WriteOperationPhase, WriteOperationType, WriteProgressEvent,
 };
-use super::edit_error::EditError;
+use super::edit_error::{EditError, of_mutation};
 use super::left_out::LeftOut;
 use super::remote::pull_apply_upload_swap;
 use super::remote_tail::{LandedNote, RemoteCommit, RemoteCommitProgress, RemoteProgressObserver};
 use cmdr_archive::mutator::{
-    self, AddSource, AttributesPrint, Changeset, MutationError, MutationHooks, MutationProgress, OriginalZip,
-    TailRewrite, sidecar_holds,
+    self, AddSource, AttributesPrint, Changeset, MutationHooks, MutationProgress, OriginalZip, TailRewrite,
+    sidecar_holds,
 };
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::volume::{ConnectionState, Volume, VolumeId};
@@ -140,7 +140,7 @@ where
 /// the plan and the rewrite then stand on one zip, and one saved in between is
 /// refused (`mutator::apply_to`), a wait for the person's answer included.
 pub(super) fn open_for_edit(working: &Path) -> Result<OriginalZip, EditError> {
-    OriginalZip::open(working).map_err(|e| edit_error(working, e))
+    OriginalZip::open(working).map_err(|e| of_mutation(working, e))
 }
 
 /// Applies `changeset` to `original`, opened at `working`.
@@ -150,49 +150,13 @@ pub(super) fn apply_edit(
     changeset: &Changeset,
     hooks: &MutatorHooks,
 ) -> Result<(), EditError> {
-    mutator::apply_to(original, changeset, hooks).map_err(|e| edit_error(working, e))
+    mutator::apply_to(original, changeset, hooks).map_err(|e| of_mutation(working, e))
 }
 
 /// Refuses unless the zip at `working` is still `original`, for an edit that needs no
 /// rewrite and whose operation still removes something because of what the zip holds.
 pub(super) fn still_the_same(working: &Path, original: &OriginalZip) -> Result<(), EditError> {
-    original.ensure_unchanged().map_err(|e| edit_error(working, e))
-}
-
-fn edit_error(archive_path: &Path, err: MutationError) -> EditError {
-    match err {
-        MutationError::Cancelled => EditError::Cancelled,
-        other => EditError::Op(to_write_error(archive_path, other)),
-    }
-}
-
-/// Maps a mutator failure onto the typed `WriteOperationError` the FE renders.
-/// `Cancelled` never reaches here (it's handled as a `write-cancelled`).
-fn to_write_error(archive_path: &Path, err: MutationError) -> WriteOperationError {
-    let path = crate::wire_paths::engine_text(archive_path);
-    match err {
-        MutationError::Cancelled => WriteOperationError::Cancelled {
-            message: "the archive edit was cancelled".into(),
-        },
-        MutationError::OpenOriginal(io) | MutationError::Io(io) => {
-            super::super::error_classification::classify_io_error(&io, path)
-        }
-        MutationError::ChangedMeanwhile => WriteOperationError::ArchiveChangedMeanwhile { path },
-        MutationError::Zip(zip_err) => WriteOperationError::WriteError {
-            path,
-            message: zip_err.to_string().into(),
-        },
-        MutationError::EncryptedEntryRetained { name } => WriteOperationError::ArchiveEncryptedEntry { path, name },
-        MutationError::DuplicateEntryName { name } => WriteOperationError::ArchiveDuplicateEntryName { path, name },
-        MutationError::EntryUnderFile { entry, file } => {
-            WriteOperationError::ArchiveEntryUnderFile { path, entry, file }
-        }
-        MutationError::EntryNotFound { name } => WriteOperationError::ArchiveEntryNotFound { path, name },
-        MutationError::ReadSource { inner_path, source } => WriteOperationError::ReadError {
-            path: inner_path,
-            message: cmdr_fs::error_detail::ErrorDetail::from_io(&source),
-        },
-    }
+    original.ensure_unchanged().map_err(|e| of_mutation(working, e))
 }
 
 /// What an archive edit left behind for its terminal event to name, besides
