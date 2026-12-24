@@ -40,6 +40,10 @@ export interface PaneStatusInput {
   selectedCount: number
   /** The quick filter's pattern while it narrows the list, else `null`. */
   filterPattern: string | null
+  /** A Finder tag filters the rows, alone or with a name. */
+  isFilteringByTag: boolean
+  /** What the badge says when the rows can't tell: a tag unfinished, unknown, or not read yet. */
+  filterHint: string | null
 }
 
 export interface PaneStatusAnnouncerDeps {
@@ -49,8 +53,12 @@ export interface PaneStatusAnnouncerDeps {
 
 /** The one message a settled change earns, or `null` when nothing worth saying changed. */
 function messageFor(from: PaneStatusInput, to: PaneStatusInput): string | null {
-  if (to.filterPattern !== null && (to.filterPattern !== from.filterPattern || to.entryCount !== from.entryCount)) {
-    return tString('fileExplorer.pane.filterMatches', {
+  if (
+    to.filterPattern !== null &&
+    (to.filterPattern !== from.filterPattern || to.entryCount !== from.entryCount || to.filterHint !== from.filterHint)
+  ) {
+    if (to.filterHint !== null) return to.filterHint
+    return tString(to.isFilteringByTag ? 'fileExplorer.pane.tagFilterMatches' : 'fileExplorer.pane.filterMatches', {
       count: to.entryCount,
       countText: formatInteger(to.entryCount),
       pattern: to.filterPattern,

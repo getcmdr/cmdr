@@ -14,18 +14,17 @@ wiring; each other concern has a feature folder (`listing/`, `navigate/`, …): 
   gate; compare and F5 need ready rows. Turn names into rows only through `settled-rows.ts`, or a busy folder hands you
   neighbors. `DETAILS.md` § Compare directories.
 - **DOM focus lives on the focused pane's list, ❌ never on a row**: refocus through `focusActivePane`, ❌ never a bare
-  container or list `.focus()`. `DETAILS.md` § Focus model. Screen-reader messages go through `FilePaneAPI.announce`
-  (the pane's one live region), ❌ never a second region. Pane chrome (`pane-chrome.ts`) keeps focus and its keys; ❌ no
-  roving `tabindex` there (WebKit makes the buttons mouse-focusable). `DETAILS.md` § Pane chrome.
+  `.focus()`. `DETAILS.md` § Focus model. Screen-reader messages go through `FilePaneAPI.announce` (the pane's one live
+  region), ❌ never a second region. Pane chrome (`pane-chrome.ts`) keeps focus and its keys; ❌ no roving `tabindex`
+  there (WebKit makes the buttons mouse-focusable). `DETAILS.md` § Pane chrome.
 - **Only `setFocusedPane` mutates the focused pane**, and startup must call `updateFocusedPane`, or Rust's left default
   misdirects Ask Cmdr and MCP.
 - **Guard on `capabilitiesForPane(volumeId, path)`, ❌ never a volume-id string or a backend-sourced KIND**: an
   un-upgraded SMB share is served by a local one, and the two ROUTED panes (archive, `.git` portal) keep the parent
   DRIVE's `volumeId`. Its archive predicates are ❌ not swappable: `pathCrossesArchiveBoundary` (at-or-inside) asks
   about a PANE path, `pathInsideArchive` (strictly inside) about a site acting ON one.
-- **The snapshot pane (`volumeId === 'search-results'`) couples eight points**; skip one and selection, the path,
-  delete, the MCP mirror, sort, or the footer's counts silently break. Its path must ❌ never reach disk, and only the
-  `{ snapshot }` arm may open one.
+- **The snapshot pane (`volumeId === 'search-results'`) couples eight points**; skip one and selection, delete, the MCP
+  mirror, or sort silently breaks. Its path must ❌ never reach disk, and only the `{ snapshot }` arm may open one.
 - **Every dialog renders inside ONE `DialogBoundary` in `DialogManager.svelte`, whose close dismisses them ALL**:
   `show*` flips first and suppresses pane keys, so a throw would wedge the keyboard behind a blank screen. Each pane
   sits in a `PaneBoundary` ABOVE its per-tab `{#key}` (`apps/desktop/src/DETAILS.md` § Error boundaries).
@@ -33,19 +32,19 @@ wiring; each other concern has a feature folder (`listing/`, `navigate/`, …): 
   react, ❌ never a scattered `saveAppStatus`.
 - **`network` at `smb://` is the Servers list and `smb://<server>` a share list, both real listings**, identified by id
   and kind, ❌ never the translated name. Doors queue an arrival, ❌ never a host; `..` lands BY PATH (DETAILS).
+- **The quick filter's `pattern` is the only filter state, tags included**: `DETAILS.md` § "Filtering by Finder tags".
 - **ONE typed state renders every remote wait** (`remote-connect-state.ts` + `RemoteConnectView`), gating in FRONT of
   the kind chain. ❌ No second renderer, no inert affordance. ❗ `device-connect` is a phone's ONE dialer and HOLDS the
   listing.
 - **Splitting `FilePane`/`DualPaneExplorer`**: state → `*.svelte.ts` factory, logic → `*.ts` helper, a visual part
   owning its DOM → child component. `DETAILS.md` § Gotchas.
 - **A sub-100 ms navigation keeps the last settled rows visible** (`listing-presentation.svelte.ts`), and the list
-  caches replace them only after the new visible range lands. ❌ Don't clear rows at navigation start. A longer load
-  lays `LoadingIcon` over the rows (`loadingOverlay`); ❌ never swap the list out for it, or the column header blinks.
-  Its face, like a connect view's, appears through the ONE shared reveal (`#lib/ui/wait-reveal.ts`).
+  caches replace them only after the new visible range lands. ❌ Don't clear rows early. A longer load lays
+  `LoadingIcon` over the rows (`loadingOverlay`); ❌ never swap the list out for it, or the column header blinks. Its
+  face, like a connect view's, appears through the ONE shared reveal (`#lib/ui/wait-reveal.ts`).
 - **Five behaviors each carry a guardrail that reads like a tidy-up, so read the `DETAILS.md` section before touching
   one**: birth context (a read-only `hasBirthContext()` for flow modules, ❌ never a writer), first-run pane layout,
   Escape during a load (return to what the pane last SHOWED, ❌ never a guess from history), select-same-kind (`⌥⇧=`,
   over the whole-listing snapshot), and the `⌃⏎` keyboard context menu (anchor only, ❌ never a scroll).
 
-Architecture, flows, and decisions: `DETAILS.md`. Read it before any non-trivial work here: editing, planning,
-reorganizing, or advising.
+Architecture, flows, decisions: `DETAILS.md`, before any non-trivial work here.

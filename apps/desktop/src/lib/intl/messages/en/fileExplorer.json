@@ -111,6 +111,16 @@
     "visibility": "screenReader",
     "screenshot": "quick-filter-mode.png"
   },
+  "fileExplorer.pane.tagFilterMatches": "{count, plural, =0 {Nothing here matches “{pattern}”} one {{countText} item matches “{pattern}”} other {{countText} items match “{pattern}”}}",
+  "@fileExplorer.pane.tagFilterMatches": {
+    "description": "For screen readers only (never shown): how many files and folders are left in the pane while it's filtered by Finder tags, said once the person pauses, for example: 3 items match “tag:red report”. Like fileExplorer.pane.filterMatches, which is for a filter by name only.",
+    "placeholders": {
+      "countText": "how many items match, already formatted for display",
+      "count": "the same number (drives the singular/plural form and the no-match wording)",
+      "pattern": "the filter as the person typed or picked it, for example: tag:red report"
+    },
+    "visibility": "screenReader"
+  },
   "fileExplorer.pane.filterCleared": "{count, plural, =0 {Filter cleared} one {Filter cleared, {countText} name} other {Filter cleared, {countText} names}}",
   "@fileExplorer.pane.filterCleared": {
     "description": "For screen readers only (never shown): said when the user clears the quick filter (Esc, or the × on its badge), so the pane shows every file and folder again, for example: Filter cleared, 40 names. Pairs with fileExplorer.pane.filterMatches, which is said while the filter narrows the list.",
@@ -2004,6 +2014,17 @@
   "@fileExplorer.list.empty": {
     "description": "Placeholder shown in the file list when the current folder has no files.",
     "screenshot": "main-window.png"
+  },
+  "fileExplorer.list.noFilterMatch": "Nothing here matches this filter",
+  "@fileExplorer.list.noFilterMatch": {
+    "description": "Shown in the middle of a file pane that has files, but none that match the filter the person set (typed letters, or checked Finder tags), so the list is empty. Shown in place of fileExplorer.list.empty, which would be wrong here."
+  },
+  "fileExplorer.list.noFilterMatchHowTo": "Press <key></key> to see every file again",
+  "@fileExplorer.list.noFilterMatchHowTo": {
+    "description": "Second line under fileExplorer.list.noFilterMatch: how to clear the filter. The empty <key></key> tag is where the app inserts a keyboard-key pill showing the Esc key (a styled chip); keep the tag, it has no text of its own.",
+    "placeholders": {
+      "key": "position of the inline key pill (a styled chip the app fills in); keep the empty wrapper tag"
+    }
   },
   "fileExplorer.list.hiddenItems": "{count, plural, one {There’s one hidden item in this folder.} other {There are {countText} hidden items in this folder.}}",
   "@fileExplorer.list.hiddenItems": {
@@ -4140,6 +4161,83 @@
     "placeholders": {
       "countText": "how many files were left unchanged, already formatted for display (e.g. 1,204)",
       "count": "the same number (drives the singular/plural form)"
+    }
+  },
+  "fileExplorer.tagFilter.title": "Filter by tag",
+  "@fileExplorer.tagFilter.title": {
+    "description": "Heading of a small popover in a file pane's bottom right corner, opened from the View menu, the command palette, or a click on the pane's Filter badge (macOS only). It lists the Finder tags on the files in the folder; checking some shows only the files that have one of them. Also the popover's name for screen readers. Same words as menu.view.filterByTag, without the ellipsis."
+  },
+  "fileExplorer.tagFilter.anyOf": "{count, plural, one {Any of {countText} tags} other {Any of {countText} tags}}",
+  "@fileExplorer.tagFilter.anyOf": {
+    "description": "Right side of the tag filter popover's heading when two or more tags are checked, for example “Any of 3 tags”: a file shows when it has at least one of them, it needn't have all. With fewer checked, the folder's name stands here instead, so the count is never one.",
+    "placeholders": {
+      "count": "how many tags are checked, two or more (drives the plural form)",
+      "countText": "the same number, already formatted for display"
+    }
+  },
+  "fileExplorer.tagFilter.find": "Find a tag",
+  "@fileExplorer.tagFilter.find": {
+    "description": "Placeholder and screen-reader name of the text field in the tag filter popover. Typing narrows the list of tags. Unlike the tag editor's field (fileExplorer.tagEditor.placeholder), it can't add a tag."
+  },
+  "fileExplorer.tagFilter.listLabel": "Tags",
+  "@fileExplorer.tagFilter.listLabel": {
+    "description": "Screen-reader name of the list of tags in the tag filter popover. Each row is a tag, checked when the pane is filtered by it.",
+    "visibility": "screenReader"
+  },
+  "fileExplorer.tagFilter.reading": "Reading tags…",
+  "@fileExplorer.tagFilter.reading": {
+    "description": "Shown in the tag filter popover, and as a hint in the pane's Filter badge after the person types “tag:”, while Cmdr still reads which files have which tags. The tags appear once all are read."
+  },
+  "fileExplorer.tagFilter.noMatch": "No tags match",
+  "@fileExplorer.tagFilter.noMatch": {
+    "description": "Shown in the tag filter popover in place of the list when no tag's name contains the typed text."
+  },
+  "fileExplorer.tagFilter.none": "No tags in this folder yet. Press <key></key> to tag the file under the cursor.",
+  "@fileExplorer.tagFilter.none": {
+    "description": "The whole content of the tag filter popover, under its heading, when no file in the folder has a tag. The key opens the tag editor. The empty <key></key> tag is where the app inserts a keyboard-key pill showing the shortcut (a styled chip, ⌃T by default); keep the tag, it has no text of its own.",
+    "placeholders": {
+      "key": "position of the inline keyboard-shortcut pill (a styled chip the app fills in); keep the empty wrapper tag"
+    }
+  },
+  "fileExplorer.tagFilter.noneNoKey": "No tags in this folder yet.",
+  "@fileExplorer.tagFilter.noneNoKey": {
+    "description": "Same as fileExplorer.tagFilter.none, for someone who removed the tag editor's shortcut, so there's no key to name."
+  },
+  "fileExplorer.tagFilter.hintPick": "Space picks, Esc closes",
+  "@fileExplorer.tagFilter.hintPick": {
+    "description": "Keyboard hint at the bottom of the tag filter popover while its text field is empty. Space checks or unchecks the highlighted tag, and the files in the pane change right away; Esc closes the popover and keeps the checked tags. Use the names keyboards in your language show for these keys."
+  },
+  "fileExplorer.tagFilter.hintFind": "Enter picks the match",
+  "@fileExplorer.tagFilter.hintFind": {
+    "description": "The same hint while the text field has text: Enter checks or unchecks the highlighted tag and empties the field."
+  },
+  "fileExplorer.tagFilter.clear": "Clear tags",
+  "@fileExplorer.tagFilter.clear": {
+    "description": "Small text button at the bottom right of the tag filter popover, shown once a tag is checked: unchecks them all. A name typed into the filter stays."
+  },
+  "fileExplorer.tagFilter.hint.noNames": "No names match. Type <tag>tag:</tag> to filter by tag",
+  "@fileExplorer.tagFilter.hint.noNames": {
+    "description": "Hint in the pane's Filter badge, right after the typed text, when that text is “t”, “ta”, or “tag” and no filename contains it, so every file still shows. It tells people they can go on and type “tag:” and a tag's name. Keep “tag:” in English inside its <tag> tags: it's what people type, in every language.",
+    "placeholders": {
+      "tag": "wraps the literal text the person types; shown in a monospace font"
+    }
+  },
+  "fileExplorer.tagFilter.hint.noTagsHere": "No tags in this folder",
+  "@fileExplorer.tagFilter.hint.noTagsHere": {
+    "description": "Hint in the pane's Filter badge after the person types “tag:” and no file in the folder has any Finder tag."
+  },
+  "fileExplorer.tagFilter.hint.typeTag": "Type a tag, like {example}",
+  "@fileExplorer.tagFilter.hint.typeTag": {
+    "description": "Hint in the pane's Filter badge right after the person types “tag:”: what to type next.",
+    "placeholders": {
+      "example": "a tag that a file in this folder has, for example: red. A color is in lowercase"
+    }
+  },
+  "fileExplorer.tagFilter.hint.unknownTag": "No “{name}” tag in this folder",
+  "@fileExplorer.tagFilter.hint.unknownTag": {
+    "description": "Hint in the pane's Filter badge when the person typed a tag that no file in the folder has, so every file still shows.",
+    "placeholders": {
+      "name": "the tag's name as typed, for example: teal"
     }
   },
   "fileExplorer.tagEditor.title": "Tags",

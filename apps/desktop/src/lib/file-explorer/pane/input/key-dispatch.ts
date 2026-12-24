@@ -11,7 +11,7 @@
  *   1. A key pressed on pane chrome (`pane-chrome.ts`) stays there: Escape goes back
  *      to the list, arrows/Home/End move between the controls, and nothing reaches
  *      the pane or type-to-jump. Enter and Space keep their default (activate the button).
- *   2. Escape while loading, or while a re-sort waits for tags → cancel it (and swallow the key).
+ *   2. Escape while loading, or while a re-sort or a tag filter waits for tags → cancel it (and swallow the key).
  *   3. A header menu (volume switcher or favorites) open on either pane → swallow
  *      (the panes behind it stay inert, Fix E). The menu itself already caught what
  *      it wanted.
@@ -70,9 +70,9 @@ export function createKeyDispatch(deps: KeyDispatchDeps): KeyDispatch {
 
   function handleEscapeDuringLoading(): boolean {
     const paneRef = deps.getPaneRef(deps.getFocusedPane())
-    // A re-sort held for tags ("Reading tags…") is cancelable like a load: the listing is settled,
-    // so `isLoading` doesn't see it, but Esc has to reach it.
-    if (paneRef?.isLoading() || paneRef?.getSortHold().active) {
+    // A re-sort or a tag filter held for tags ("Reading tags…") is cancelable like a load: the
+    // listing is settled, so `isLoading` doesn't see it, but Esc has to reach it.
+    if (paneRef?.isLoading() || paneRef?.getSortHold().active || paneRef?.isFilterHeld()) {
       paneRef.handleCancelLoading()
       return true
     }

@@ -21,6 +21,11 @@
  * matched. Going to Filter, it stays too when it matches. A jump only moves the cursor once the
  * pattern changes.
  *
+ * ## Tags go on filtering
+ *
+ * With a tag in the pattern (`tag:red report`), Jump takes only the name: the tags stay on the
+ * filter, so both badges show, and going back to Filter puts the two together again.
+ *
  * A view with nothing to filter (the network views) opens on Jump and stays there; one with
  * neither (a load in progress, search results) ignores the key.
  */
@@ -35,7 +40,7 @@ export type QuickFilterSessionKind = 'filter' | 'jump'
 export interface QuickFilterSessionDeps {
   filter: Pick<
     QuickFilterController,
-    'pattern' | 'canFilter' | 'isActive' | 'append' | 'backspace' | 'clear' | 'replace'
+    'pattern' | 'canFilter' | 'isActive' | 'append' | 'backspace' | 'clear' | 'replace' | 'split'
   >
   jump: Pick<
     TypeToJumpController,
@@ -57,8 +62,10 @@ export interface QuickFilterSession {
   append: (char: string) => void
   /** Drops the pattern's last character; on an empty badge, closes it. */
   backspace: () => void
-  /** Esc or the ×: clears the pattern and closes the session. */
+  /** Esc, or the × on a session's own badge: clears the pattern and closes the session. */
   clear: () => void
+  /** The × on the Filter badge: clears the filter, tags and name, and leaves a jump going. */
+  clearFilter: () => void
   /** Closes the session and drops a held pattern, ❌ no filter IPC: the pane is on new rows. */
   end: () => void
 }
@@ -78,7 +85,8 @@ export function createQuickFilterSession(deps: QuickFilterSessionDeps): QuickFil
     const typed = jump.buffer
     if (filter.canFilter()) {
       jump.clearJumpState()
-      if (typed !== '' && !filter.isActive()) filter.replace(typed)
+      const { tags, name } = filter.split()
+      if (typed !== '' && name === '') filter.replace(tags + typed)
       kind = 'filter'
     } else if (jump.canMatch()) {
       jump.hold(typed)
@@ -90,15 +98,17 @@ export function createQuickFilterSession(deps: QuickFilterSessionDeps): QuickFil
   }
 
   function toJump(): void {
-    jump.hold(filter.pattern)
-    filter.clear()
+    const { tags, name } = filter.split()
+    jump.hold(name)
+    if (tags === '') filter.clear()
+    else filter.replace(tags)
     kind = 'jump'
     say(kind)
   }
 
   function toFilter(): void {
     if (!filter.canFilter()) return
-    filter.replace(jump.buffer)
+    filter.replace(filter.split().tags + jump.buffer)
     jump.release()
     kind = 'filter'
     say(kind)
@@ -137,8 +147,13 @@ export function createQuickFilterSession(deps: QuickFilterSessionDeps): QuickFil
       else filter.backspace()
     },
     clear: () => {
-      filter.clear()
+      // On Jump, what still filters is the tags: they outlive the jump, and the next Esc clears them.
+      if (kind !== 'jump') filter.clear()
       end()
+    },
+    clearFilter: () => {
+      filter.clear()
+      if (kind === 'filter') end()
     },
     end,
   }

@@ -54,8 +54,9 @@ Pull-tier docs for `lib/ui/`: architecture, component APIs, and decision rationa
   Never named `menu.svelte.ts` (§ Menu says why)
 - **`menu-types.ts`**: `MenuItem` / `MenuSection` / `MenuRowContext` / `MenuIcon`, in a `.ts` so non-Svelte controllers
   resolve them as real types
-- **`anchored-placement.ts`**: the pure placement math `Menu` and `Popover` share: below / above / roomier side with a
-  height cap, viewport clamp, and the submenu's right-or-left flip. See § Menu
+- **`anchored-placement.ts`**: the pure placement math `Menu` and `Popover` share: below / above / roomier side
+  (`prefer` and `align` turn both around) with a height cap, viewport clamp, and the submenu's right-or-left flip. See §
+  Menu
 - **`deferred-active-descendant.svelte.ts`**: `aria-activedescendant` that lands one frame after its element takes focus
   (VoiceOver reads only the container otherwise), plus `afterNextFrame`, a frame with a timeout fallback, and
   `focusLaidOut`, the one way a list or menu surface takes focus (§ Menu, "Focus"). The menu uses it per surface, the
@@ -1293,10 +1294,11 @@ path) and the `Combobox` block of `overlays.a11y.test.ts`.
 
 Generic positioned floater anchored to a trigger element. Frosted-glass material (the tooltip's), small radius, hairline
 border, soft shadow. Places itself with the menu's rule (`placeOffAnchor`, § Menu: below, above, or the roomier side
-capped with its own scroll); re-runs on resize. Owns a focus trap (Tab cycles inside, focus returns to the anchor on
-close) and an Esc-scoped close that `stopPropagation`s so a host dialog's capture-phase Escape doesn't also fire.
-Click-outside closes (on `mousedown`, so a drag that starts inside and ends outside doesn't). Controlled: the parent
-owns `open`.
+capped with its own scroll); re-runs on a window resize and whenever its own or its anchor's size changes, so a list
+that shrinks while searched stays by an anchor below it. Owns a focus trap (Tab cycles inside, focus returns to the
+anchor on close) and an Esc-scoped close that `stopPropagation`s so a host dialog's capture-phase Escape doesn't also
+fire. Click-outside closes (on `mousedown`, so a drag that starts inside and ends outside doesn't). Controlled: the
+parent owns `open`.
 
 Props:
 
@@ -1308,6 +1310,9 @@ Props:
   field the user types in (the Multi-rename mask's token editor). Flipping to `false` focuses the first field unless
   focus is already inside. Default `false`.
 - `alsoInside?: HTMLElement`: a mousedown in it isn't "outside" (the field a passive popover follows).
+- `align?: 'start' | 'end'` and `prefer?: 'below' | 'above'`: which edges line up, and the side to take when both fit.
+  "Filter by tag…" hangs off a pane's bottom right corner, so it takes `end` and `above`. `gap?: number` overrides the 2
+  px.
 - `surface?: 'glass' | 'solid'`: `solid` swaps the frosted glass for opaque `--color-bg-secondary`, for fields and
   numbers that must read cleanly over anything. Default `glass`.
 - `children: Snippet`: the floating content.
@@ -1820,14 +1825,15 @@ Progressive status text driven by props (mutually exclusive, evaluated top-down)
    sends it after `listing-read-complete`, so finalizing would otherwise win. The label alone sits in a polite
    `role="status"` live region (said once per wait); the count and ETA tick often and live in the bar's value text, so a
    screen reader never chatters. A quiet line under the readout says why ("This happens because your files are sorted by
-   tags.", `ui.loadingIcon.readingTagsWhy`), above the Esc hint; static, in its own polite `role="status"`, so it's said
-   once. The bar is `ProgressBar` with `instant` (no width transition): tag chunks land in bursts (a local folder reads
-   one in milliseconds), and a 0.15 s transition retargeted every few ms crawled, so the readout said 17,000 of 50,005
-   while the bar sat near the start (verified live in Chromium, 2026-12-20). The bar and spinner already respect
-   `prefers-reduced-motion`. The ETA is `reading-tags-eta.ts`: `ScanThroughput` + `scanProgress` + `createEtaSmoother`
-   (the operations' own estimators), worded by `fileOperations.transferProgress.etaRemaining` and `formatDuration`; none
-   in the first 2 s or under 1% done. The pane also draws this over its settled rows during a held re-sort
-   (`file-explorer/pane/DETAILS.md` § "A re-sort held for tags").
+   tags.", `ui.loadingIcon.readingTagsWhy`; `reason="filter"` says it’s the tag filter), above the Esc hint; static, in
+   its own polite `role="status"`, so it's said once. The bar is `ProgressBar` with `instant` (no width transition): tag
+   chunks land in bursts (a local folder reads one in milliseconds), and a 0.15 s transition retargeted every few ms
+   crawled, so the readout said 17,000 of 50,005 while the bar sat near the start (verified live in Chromium,
+   2026-12-20). The bar and spinner already respect `prefers-reduced-motion`. The ETA is `reading-tags-eta.ts`:
+   `ScanThroughput` + `scanProgress` + `createEtaSmoother` (the operations' own estimators), worded by
+   `fileOperations.transferProgress.etaRemaining` and `formatDuration`; none in the first 2 s or under 1% done. The pane
+   also draws this over its settled rows during a held re-sort (`file-explorer/pane/DETAILS.md` § "A re-sort held for
+   tags").
 1. `finalizingCount` set → "All N file/files loaded. Sorting your files, preparing view..."
 2. `phase` set (the listing's typed `ListingPhase`, otherwise a restic backup's `loadingIndex`) → "Loading the backup
    index: 48 MB of 312 MB" plus a `ProgressBar` of the bytes. Above `loadedCount` because the progress events of a phase
