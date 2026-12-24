@@ -45,6 +45,7 @@ pub mod nfs;
 // Cmdr's own "open with this app" rules (`../file_system/open_rules/`).
 pub mod open_rules;
 pub mod operation_log;
+pub mod platform;
 pub mod quick_look;
 pub mod refused_proxy;
 pub mod rename;

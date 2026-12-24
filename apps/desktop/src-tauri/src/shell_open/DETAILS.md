@@ -20,7 +20,8 @@ does; the door crosses each to app text (`C:/Users/x`) only when it moves the pa
 
 With no Cmdr running, `send` finds no pipe, the process claims the instance lock, and `windows::start` opens the pipe,
 then dispatches its own request as a cold launch: paths park in the reveal buffer (`park_requests`), a task parks in
-`TASKS`, and both go out when the main window calls `drain_pending_reveals`. A link parks behind its own door
+`TASKS`, and both go out when the main window calls `drain_pending_reveals`
+(`../commands/platform/pending_reveals.rs`, which runs the task first). A link parks behind its own door
 (`settings_link/DETAILS.md` § "The flow"), on Linux too.
 
 ## A link on the command line

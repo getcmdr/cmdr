@@ -275,6 +275,8 @@ Per-file function inventory and decision rationale. `CLAUDE.md` holds the must-k
   the blocking pool, emitting each step as `operation-log-tree-backfill`; `cancel_operation_log_tree_backfill` asks it to
   stop (`crates/cmdr-operation-log/DETAILS.md` § "Tree summary"). `get_operation_log_tree` hands the read the log's
   own registry (`tree_backfills`), so an op its backfill is building answers `building`.
+- **`platform/pending_reveals.rs`** (macOS and Windows): `drain_pending_reveals`, the frontend's "I'm listening now". It runs a
+  parked jump-list task (`shell_open/`), then delivers the parked reveals (`reveal::delivery::drain`).
 - **`restricted_paths.rs`**: `get_restricted_paths`: read-only snapshot for the frontend store bootstrap. See
   `crate::restricted_paths` for the state machine and the `restricted-paths-changed` event payload.
 - **`file_viewer.rs`**: session lifecycle, regex/literal search with mode flags, word wrap, menu state (including
