@@ -60,6 +60,7 @@ fn writer_upsert_throughput() {
             physical_size: None,
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         }]))
         .expect("insert the parent");
     writer.flush_blocking().expect("flush the parent");
@@ -79,6 +80,7 @@ fn writer_upsert_throughput() {
                 modified_at: Some(1_700_000_000),
                 inode: None,
                 nlink: None,
+                tags: Vec::new(),
             })
             .expect("send upsert");
     }

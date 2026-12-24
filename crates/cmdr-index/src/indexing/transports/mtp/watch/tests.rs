@@ -23,6 +23,7 @@ fn seed_index() -> (rusqlite::Connection, tempfile::TempDir) {
             physical_size: None,
             modified_at: None,
             inode: Some(10),
+            tags: Vec::new(),
         },
         EntryRow {
             id: 3,
@@ -34,6 +35,7 @@ fn seed_index() -> (rusqlite::Connection, tempfile::TempDir) {
             physical_size: Some(100),
             modified_at: None,
             inode: Some(11),
+            tags: Vec::new(),
         },
         EntryRow {
             id: 4,
@@ -45,6 +47,7 @@ fn seed_index() -> (rusqlite::Connection, tempfile::TempDir) {
             physical_size: Some(5),
             modified_at: None,
             inode: Some(12),
+            tags: Vec::new(),
         },
     ];
     IndexStore::insert_entries_v2_batch(&conn, &rows).expect("seed rows");
@@ -239,6 +242,7 @@ fn an_escape_range_device_name_keys_its_row_as_the_walk_did() {
         physical_size: None,
         modified_at: None,
         inode: Some(13),
+        tags: Vec::new(),
     };
     IndexStore::insert_entries_v2_batch(&conn, &[folder]).expect("seed the walked folder");
     let app = |text: &str| AppPathBuf::from_native_text(text, Namer::Units, PathFlavor::Posix).expect("an app path");

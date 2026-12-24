@@ -88,6 +88,7 @@ async fn a_replay_that_falls_back_over_budget_leaves_the_writer_committing() {
             modified_at: None,
             inode: None,
             nlink: None,
+            tags: Vec::new(),
         })
         .expect("send upsert");
     writer.flush().await.expect("flush");

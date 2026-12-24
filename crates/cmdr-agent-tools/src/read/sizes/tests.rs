@@ -40,6 +40,7 @@ fn entry(name: &str, is_directory: bool, is_symlink: bool, size: Option<u64>) ->
         physical_size: size,
         modified_at: None,
         inode: None,
+        tags: Vec::new(),
     }
 }
 

@@ -74,6 +74,7 @@ fn row(name: &str, is_directory: bool) -> EntryRow {
         physical_size: None,
         modified_at: None,
         inode: None,
+        tags: Vec::new(),
     }
 }
 

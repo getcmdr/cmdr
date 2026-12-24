@@ -215,7 +215,17 @@ fn build_dirs(conn: &rusqlite::Connection, dirs: &[String]) {
                     let id = next_id;
                     next_id += 1;
                     IndexStore::insert_entry_v2_with_id(
-                        conn, id, parent_id, component, true, false, None, None, None, None,
+                        conn,
+                        id,
+                        parent_id,
+                        component,
+                        true,
+                        false,
+                        None,
+                        None,
+                        None,
+                        None,
+                        &[],
                     )
                     .expect("insert dir");
                     ids.insert(prefix.clone(), id);
@@ -237,6 +247,7 @@ fn build_dirs(conn: &rusqlite::Connection, dirs: &[String]) {
                 Some(1_024),
                 Some(1_700_000_000),
                 None,
+                &[],
             )
             .expect("insert file");
         }

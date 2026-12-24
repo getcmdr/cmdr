@@ -212,6 +212,7 @@ fn descendants_of_a_floored_folder_floor_too() {
                     None,
                     Some(1_000_000_000),
                     None,
+                    &[],
                 )
                 .expect("insert dir");
                 path_to_id.insert(path.to_string(), id);
@@ -245,6 +246,7 @@ fn descendants_of_a_floored_folder_floor_too() {
             Some(1),
             Some(1_000_000_000),
             None,
+            &[],
         )
         .expect("insert file");
         next_id += 1;
@@ -263,6 +265,7 @@ fn descendants_of_a_floored_folder_floor_too() {
                 Some(1),
                 Some(1_000_000_000),
                 None,
+                &[],
             )
             .expect("insert file");
             next_id += 1;

@@ -21,6 +21,7 @@ fn insert_entries_v2_via_writer() {
         physical_size: Some(1024),
         modified_at: Some(1700000000),
         inode: None,
+        tags: Vec::new(),
     }];
     writer.send(WriteMessage::InsertEntriesV2(entries)).unwrap();
     writer.flush_blocking().unwrap();
@@ -59,6 +60,7 @@ fn handle_insert_entries_v2_only_accumulates_rows_that_landed() {
         physical_size: Some(10),
         modified_at: None,
         inode: None,
+        tags: Vec::new(),
     }];
     IndexStore::insert_entries_v2_batch(&conn, &entries_first).unwrap();
 
@@ -75,6 +77,7 @@ fn handle_insert_entries_v2_only_accumulates_rows_that_landed() {
             physical_size: Some(999_999),
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
         EntryRow {
             id: 101,
@@ -86,6 +89,7 @@ fn handle_insert_entries_v2_only_accumulates_rows_that_landed() {
             physical_size: Some(20),
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
     ];
 
@@ -147,6 +151,7 @@ fn upsert_entry_v2_insert_and_update() {
             modified_at: Some(1700000000),
             inode: None,
             nlink: None,
+            tags: Vec::new(),
         })
         .unwrap();
     writer.flush_blocking().unwrap();
@@ -163,6 +168,7 @@ fn upsert_entry_v2_insert_and_update() {
             modified_at: Some(1700000001),
             inode: None,
             nlink: None,
+            tags: Vec::new(),
         })
         .unwrap();
     writer.flush_blocking().unwrap();
@@ -193,6 +199,7 @@ fn upsert_entry_v2_initializes_dir_stats_for_new_dirs() {
             modified_at: None,
             inode: None,
             nlink: None,
+            tags: Vec::new(),
         })
         .unwrap();
     writer.flush_blocking().unwrap();

@@ -49,6 +49,7 @@ fn maps_footprint_for_a_real_index() {
                 physical_size: row.get(5).expect("physical_size"),
                 modified_at: None,
                 inode: None,
+                tags: Vec::new(),
             });
             if batch.len() == BATCH {
                 maps.accumulate(&batch);

@@ -56,6 +56,7 @@ fn insert_entry_v2_with_id_throughput() {
             Some(4096),
             Some(1_700_000_000),
             None,
+            &[],
         )
         .unwrap();
     }
@@ -110,6 +111,7 @@ fn insert_entry_v2_with_id_throughput_in_one_transaction() {
             Some(4096),
             Some(1_700_000_000),
             None,
+            &[],
         )
         .unwrap();
     }

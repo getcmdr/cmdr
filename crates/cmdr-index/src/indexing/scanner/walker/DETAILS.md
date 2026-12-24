@@ -159,6 +159,10 @@ once. What the index does with a decoded record is its own policy, in `decode_ba
 - **Every record is accounted for.** A record with no name or no type, and a `BadRecord` (the record itself can't be
   trusted, so nothing after it in the batch can be located) together with every record after it, count in
   `BulkDirRead::unusable`. Entries plus unusable always equal the kernel's count.
+- **The reader reads the Finder tags too** (`bulk_read/tag_pass.rs`), so a drive that hangs on it is the watchdog's to
+  catch. It reads after a batch is published, and only entries `EF_NO_XATTRS` doesn't rule out. Where the volume keeps
+  attributes in `._name` sidecars (exFAT, FAT), only entries whose sidecar the listing holds are read. ⚠️ What it costs
+  a scan: `docs/notes/finder-tags-in-the-index-2026-12-24.md`.
 - **A short read is never used.** The walk's `bulk_read_dir` re-reads a directory with any unusable record through
   `std_read_dir` (`complete_or_reread`), so a scan never stamps a directory listed while leaving a child out; the serial
   reconcile does the same in `read_fs_children` (`../../reconcile/DETAILS.md`), since its diff DELETES rows a listing

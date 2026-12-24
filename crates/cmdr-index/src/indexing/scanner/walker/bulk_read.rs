@@ -34,12 +34,17 @@ use std::os::unix::ffi::OsStrExt;
 use std::path::Path;
 
 use cmdr_fs::attr_buf::{self, Attr, Record, Request};
+use cmdr_fs::entry::TagRef;
+use cmdr_fs::finder_tags;
 use cmdr_fs::log_private::LogPrivate;
 
 use super::{InlineStat, RawDirEntry, RawFileType, ReadProgress};
 
+mod tag_pass;
+use tag_pass::{MayHaveTags, TagPass};
+
 /// The attributes the index asks for: everything a [`RawDirEntry`] and its
-/// [`InlineStat`] carry.
+/// [`InlineStat`] carry, plus the flag that says which entries can't have tags.
 const REQUEST: Request = Request::new(&[
     Attr::Name,
     Attr::ObjType,
@@ -48,6 +53,7 @@ const REQUEST: Request = Request::new(&[
     Attr::FileLinkCount,
     Attr::FileAllocSize,
     Attr::FileDataLength,
+    Attr::ExtFlags,
 ]);
 
 /// Read buffer per `getattrlistbulk` call. 64 KiB fits many entries per syscall.
@@ -139,15 +145,25 @@ pub(in crate::indexing) fn bulk_read_dir_unwatched(path: &Path) -> std::io::Resu
 }
 
 fn bulk_read_dir_inner(path: &Path, progress: &ReadProgress) -> std::io::Result<BulkDirRead> {
-    bulk_read_dir_with(path, progress, &mut kernel_batch)
+    bulk_read_dir_with(path, progress, &mut kernel_batch, &finder_tags::read_tags)
+}
+
+/// The production reader with another way to read one file's tags, for `tag_read_bench.rs`.
+#[cfg(test)]
+pub(in crate::indexing::scanner) fn reader_reading_tags_by(read_tags: fn(&Path) -> Vec<TagRef>) -> super::ReadDirFn {
+    std::sync::Arc::new(move |path, progress| {
+        let read = bulk_read_dir_with(path, progress, &mut kernel_batch, &read_tags)?;
+        complete_or_reread(path, progress, read)
+    })
 }
 
 /// [`bulk_read_dir_inner`] with the batch source as a parameter, so a test can
-/// interrupt the stream partway through.
+/// interrupt the stream partway through, and the tag read too, so a bench can time others.
 fn bulk_read_dir_with(
     path: &Path,
     progress: &ReadProgress,
     batches: &mut dyn FnMut(libc::c_int, &mut [u8]) -> std::io::Result<usize>,
+    read_tags: &dyn Fn(&Path) -> Vec<TagRef>,
 ) -> std::io::Result<BulkDirRead> {
     let c_path = CString::new(path.as_os_str().as_bytes())
         .map_err(|_| std::io::Error::new(std::io::ErrorKind::InvalidInput, "path contains a NUL byte"))?;
@@ -165,6 +181,7 @@ fn bulk_read_dir_with(
     let mut buf = vec![0u8; ATTR_BUF_SIZE];
     let mut out = Vec::new();
     let mut unusable = 0usize;
+    let mut tags = TagPass::new(path, read_tags);
 
     loop {
         let count = match batches(dir.0, &mut buf) {
@@ -188,8 +205,13 @@ fn bulk_read_dir_with(
         // from one blocked forever in `getattrlistbulk` on a dead mount.
         progress.record_entries(count as u64);
 
-        unusable += decode_batch(&buf, count, path, &mut out);
+        let first = out.len();
+        let mut may_have_tags = Vec::with_capacity(count);
+        unusable += decode_batch(&buf, count, path, &mut out, &mut may_have_tags);
+        // Per batch, so a huge directory keeps publishing while its tags are read.
+        tags.batch(&mut out, first, &may_have_tags);
     }
+    tags.finish(&mut out);
 
     Ok(BulkDirRead {
         entries: out,
@@ -213,7 +235,7 @@ fn kernel_batch(dir: libc::c_int, buf: &mut [u8]) -> std::io::Result<usize> {
             (&raw mut attrlist).cast(),
             buf.as_mut_ptr().cast(),
             buf.len(),
-            u64::from(libc::FSOPT_NOFOLLOW | libc::FSOPT_PACK_INVAL_ATTRS),
+            u64::from(libc::FSOPT_NOFOLLOW | REQUEST.options()),
         )
     };
     usize::try_from(n).map_err(|_| std::io::Error::last_os_error())
@@ -222,15 +244,25 @@ fn kernel_batch(dir: libc::c_int, buf: &mut [u8]) -> std::io::Result<usize> {
 /// Decodes one `getattrlistbulk` batch of `count` records into `out`, and returns
 /// how many of them didn't become an entry. Every record is accounted for: an
 /// entry, or one `unusable`. A [`attr_buf::BadRecord`] means nothing past it can
-/// be located, so it and every record after it count as unusable.
-fn decode_batch(buf: &[u8], count: usize, dir: &Path, out: &mut Vec<RawDirEntry>) -> usize {
+/// be located, so it and every record after it count as unusable. `may_have_tags` gets one
+/// answer per entry added.
+fn decode_batch(
+    buf: &[u8],
+    count: usize,
+    dir: &Path,
+    out: &mut Vec<RawDirEntry>,
+    may_have_tags: &mut Vec<MayHaveTags>,
+) -> usize {
     let mut decoded = 0usize;
     let mut unusable = 0usize;
     for record in attr_buf::records(buf, count, &REQUEST) {
         let Ok(record) = record else { break };
         decoded += 1;
         match entry_from_record(&record, dir) {
-            Some(entry) => out.push(entry),
+            Some(entry) => {
+                out.push(entry);
+                may_have_tags.push(MayHaveTags::of(&record));
+            }
             None => unusable += 1,
         }
     }
@@ -278,6 +310,7 @@ fn entry_from_record(record: &Record<'_>, dir: &Path) -> Option<RawDirEntry> {
         path: dir.join(name),
         file_type,
         stat,
+        tags: Vec::new(), // `TagPass` fills them
     })
 }
 
@@ -382,6 +415,58 @@ mod tests {
         );
     }
 
+    /// The tags a scan stores are the file's own, whichever read delivers them: this one, and
+    /// the `read_dir` one a directory in doubt goes back to.
+    #[test]
+    fn both_readers_carry_the_finder_tags_on_disk() {
+        let dir = tempfile::tempdir().expect("temp dir");
+        let tags = vec![TagRef {
+            name: "To do".into(),
+            color: 6,
+        }];
+        let value = finder_tags::encode(&tags).expect("encodes");
+        for name in ["tagged.txt", "other-attribute.txt", "plain.txt"] {
+            std::fs::write(dir.path().join(name), b"x").unwrap();
+        }
+        set_xattr(
+            &dir.path().join("tagged.txt"),
+            cmdr_fs::entry::FINDER_TAGS_XATTR,
+            &value,
+        );
+        // More names than the first look has room for.
+        for i in 0..60 {
+            let name = format!("dev.cmdr.test.a-long-attribute-name-{i}");
+            set_xattr(&dir.path().join("tagged.txt"), &name, b"1");
+        }
+        set_xattr(&dir.path().join("other-attribute.txt"), "dev.cmdr.test.other", b"1");
+
+        for read in [bulk_read_dir, super::super::std_read_dir] {
+            let mut found: Vec<_> = read(dir.path(), &ReadProgress::default())
+                .expect("reads")
+                .into_iter()
+                .map(|e| (native_name(e.path.file_name().unwrap()).into_owned(), e.tags))
+                .collect();
+            found.sort_by(|a, b| a.0.cmp(&b.0));
+            assert_eq!(
+                found,
+                [
+                    ("other-attribute.txt".to_string(), Vec::new()),
+                    ("plain.txt".to_string(), Vec::new()),
+                    ("tagged.txt".to_string(), tags.clone()),
+                ]
+            );
+        }
+    }
+
+    fn set_xattr(path: &Path, name: &str, value: &[u8]) {
+        let path = CString::new(path.as_os_str().as_bytes()).unwrap();
+        let name = CString::new(name).unwrap();
+        // SAFETY: both strings are NUL-terminated and `value` is readable for the length passed;
+        // all three outlive the call.
+        let rc = unsafe { libc::setxattr(path.as_ptr(), name.as_ptr(), value.as_ptr().cast(), value.len(), 0, 0) };
+        assert_eq!(rc, 0, "setxattr: {}", std::io::Error::last_os_error());
+    }
+
     // ── synthetic records (the fallback branches a real filesystem never takes) ──
 
     /// Build one packed record in the exact layout [`REQUEST`] packs, so the
@@ -389,7 +474,7 @@ mod tests {
     /// withholds attributes. `returned_common` / `returned_file` are the
     /// `ATTR_CMN_RETURNED_ATTRS` bitmaps the kernel would report.
     fn build_record(name: &str, objtype: u32, returned_common: u32, returned_file: u32) -> Vec<u8> {
-        const NAME_DATA_OFF: usize = 80; // right after the file block
+        const NAME_DATA_OFF: usize = 88; // right after the extended flags, which stay unreturned
         let name_bytes = name.as_bytes();
         let mut rec = vec![0u8; NAME_DATA_OFF + name_bytes.len() + 1];
         let put_u32 = |rec: &mut Vec<u8>, off: usize, v: u32| rec[off..off + 4].copy_from_slice(&v.to_ne_bytes());
@@ -424,7 +509,7 @@ mod tests {
     /// the unusable count.
     fn decode(buf: &[u8], count: usize) -> (Vec<RawDirEntry>, usize) {
         let mut out = Vec::new();
-        let unusable = decode_batch(buf, count, Path::new("/dir"), &mut out);
+        let unusable = decode_batch(buf, count, Path::new("/dir"), &mut out, &mut Vec::new());
         (out, unusable)
     }
 
@@ -581,8 +666,13 @@ mod tests {
         let dir = tempfile::tempdir().expect("temp dir");
         std::fs::write(dir.path().join("a.txt"), b"a").unwrap();
         std::fs::write(dir.path().join("b.txt"), b"b").unwrap();
-        let read = bulk_read_dir_with(dir.path(), &ReadProgress::default(), &mut interrupt_after_first_batch())
-            .expect("an interrupt isn't an unreadable directory");
+        let read = bulk_read_dir_with(
+            dir.path(),
+            &ReadProgress::default(),
+            &mut interrupt_after_first_batch(),
+            &finder_tags::read_tags,
+        )
+        .expect("an interrupt isn't an unreadable directory");
         assert_eq!(read.doubt(), Some(ReadDoubt::Interrupted));
         assert!(read.entries.is_empty(), "a stream in doubt hands back no entries");
     }
@@ -594,7 +684,13 @@ mod tests {
         std::fs::write(dir.path().join("a.txt"), b"a").unwrap();
         std::fs::create_dir(dir.path().join("sub")).unwrap();
         let progress = ReadProgress::default();
-        let read = bulk_read_dir_with(dir.path(), &progress, &mut interrupt_after_first_batch()).expect("read");
+        let read = bulk_read_dir_with(
+            dir.path(),
+            &progress,
+            &mut interrupt_after_first_batch(),
+            &finder_tags::read_tags,
+        )
+        .expect("read");
         let mut entries = complete_or_reread(dir.path(), &progress, read).expect("re-read");
         entries.sort_by(|a, b| a.path.cmp(&b.path));
         let names: Vec<_> = entries.iter().map(|e| e.path.file_name().unwrap().to_owned()).collect();

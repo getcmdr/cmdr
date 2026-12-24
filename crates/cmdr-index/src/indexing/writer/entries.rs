@@ -12,6 +12,7 @@ use crate::indexing::IndexFailureSignal;
 use crate::indexing::aggregator::AggregationPhase;
 use crate::indexing::events::{EventSink, IndexEvent};
 use crate::indexing::store::{DirStatsById, EntryRow, IndexStore, IndexStoreError};
+use cmdr_fs::entry::TagRef;
 use cmdr_fs::log_private::{LogKind, LogPrivate};
 use cmdr_fs::pluralize::pluralize_with;
 use cmdr_fs::volume::VolumeId;
@@ -131,6 +132,7 @@ pub(super) fn handle_upsert_entry_v2(
     modified_at: Option<u64>,
     inode: Option<u64>,
     nlink: Option<u64>,
+    tags: Vec<TagRef>,
     next_id: &AtomicI64,
     mutation_tracker: &MutationTracker,
     propagate_deltas: bool,
@@ -177,6 +179,7 @@ pub(super) fn handle_upsert_entry_v2(
                     physical_size,
                     modified_at,
                     inode,
+                    tags,
                     should_dedup,
                     next_id,
                     propagate_deltas,
@@ -196,6 +199,7 @@ pub(super) fn handle_upsert_entry_v2(
                 physical_size,
                 modified_at,
                 inode,
+                tags,
                 should_dedup,
                 old_entry,
                 propagate_deltas,
@@ -214,6 +218,7 @@ pub(super) fn handle_upsert_entry_v2(
                 physical_size,
                 modified_at,
                 inode,
+                tags,
                 should_dedup,
                 next_id,
                 propagate_deltas,
@@ -243,6 +248,7 @@ fn upsert_update_existing(
     physical_size: Option<u64>,
     modified_at: Option<u64>,
     inode: Option<u64>,
+    tags: Vec<TagRef>,
     should_dedup: bool,
     old_entry: Option<EntryRow>,
     propagate_deltas: bool,
@@ -271,6 +277,7 @@ fn upsert_update_existing(
         physical_size,
         modified_at,
         inode,
+        &tags,
     ) {
         signal.note(&e, &format!("update_entry id={existing_id}"));
     } else if let Some(old) = old_entry
@@ -307,6 +314,7 @@ fn upsert_insert_new(
     physical_size: Option<u64>,
     modified_at: Option<u64>,
     inode: Option<u64>,
+    tags: Vec<TagRef>,
     should_dedup: bool,
     next_id: &AtomicI64,
     propagate_deltas: bool,
@@ -337,6 +345,7 @@ fn upsert_insert_new(
         physical_size,
         modified_at,
         inode,
+        &tags,
         next_id,
     ) {
         Ok(new_id) => {
@@ -430,6 +439,7 @@ fn insert_with_allocated_id(
     physical_size: Option<u64>,
     modified_at: Option<u64>,
     inode: Option<u64>,
+    tags: &[TagRef],
     next_id: &AtomicI64,
 ) -> Result<i64, IndexStoreError> {
     let insert = |id: i64| {
@@ -444,6 +454,7 @@ fn insert_with_allocated_id(
             physical_size,
             modified_at,
             inode,
+            tags,
         )
     };
 

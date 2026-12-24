@@ -392,6 +392,7 @@ fn move_entry_v2_file_cross_parent_propagates_deltas() {
             physical_size: Some(700),
             modified_at: Some(1700000000),
             inode: Some(99),
+            tags: Vec::new(),
         }]))
         .unwrap();
     writer.flush_blocking().unwrap();

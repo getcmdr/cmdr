@@ -8,6 +8,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::{LazyLock, Mutex};
 use std::time::Instant;
 
+use cmdr_fs::entry::TagRef;
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::log_error::LogError;
 use cmdr_fs::log_private::LogPrivate;
@@ -205,6 +206,25 @@ struct DiskEntry {
     modified_at: Option<u64>,
     inode: Option<u64>,
     nlink: Option<u64>,
+    tags: Vec<TagRef>,
+}
+
+impl DiskEntry {
+    /// The message that makes this entry's row under `parent_id` say what the disk says.
+    fn upsert(&self, parent_id: i64) -> WriteMessage {
+        WriteMessage::UpsertEntryV2 {
+            parent_id,
+            name: self.name.clone(),
+            is_directory: self.is_dir,
+            is_symlink: self.is_symlink,
+            logical_size: self.logical_size,
+            physical_size: self.physical_size,
+            modified_at: self.modified_at,
+            inode: self.inode,
+            nlink: self.nlink,
+            tags: self.tags.clone(),
+        }
+    }
 }
 
 /// Compare disk contents of `dir_path` against `volume_id`'s index DB, sending
@@ -296,7 +316,7 @@ async fn verify_and_correct(
 
                 let is_dir = stat.metadata().is_dir();
                 let is_symlink = stat.metadata().is_symlink();
-                let snap = extract_metadata(&stat, is_dir, is_symlink);
+                let snap = extract_metadata(&dir_entry.path(), &stat, is_dir, is_symlink);
 
                 let key = store::normalize_for_comparison(&name);
                 disk_map.insert(
@@ -310,6 +330,7 @@ async fn verify_and_correct(
                         modified_at: snap.modified_at,
                         inode: inode_space.trust_inode(snap.inode),
                         nlink: snap.nlink,
+                        tags: snap.tags,
                     },
                 );
             }
@@ -396,17 +417,7 @@ async fn verify_and_correct(
                 }
 
                 // New entry on disk
-                let _ = writer.send(WriteMessage::UpsertEntryV2 {
-                    parent_id,
-                    name: disk_entry.name.clone(),
-                    is_directory: disk_entry.is_dir,
-                    is_symlink: disk_entry.is_symlink,
-                    logical_size: disk_entry.logical_size,
-                    physical_size: disk_entry.physical_size,
-                    modified_at: disk_entry.modified_at,
-                    inode: disk_entry.inode,
-                    nlink: disk_entry.nlink,
-                });
+                let _ = writer.send(disk_entry.upsert(parent_id));
 
                 // UpsertEntryV2 auto-propagates deltas in the writer.
                 if disk_entry.is_dir {
@@ -430,17 +441,7 @@ async fn verify_and_correct(
                     } else {
                         let _ = writer.send(WriteMessage::DeleteEntryById(db_entry.id));
                     }
-                    let _ = writer.send(WriteMessage::UpsertEntryV2 {
-                        parent_id,
-                        name: disk_entry.name.clone(),
-                        is_directory: disk_entry.is_dir,
-                        is_symlink: disk_entry.is_symlink,
-                        logical_size: disk_entry.logical_size,
-                        physical_size: disk_entry.physical_size,
-                        modified_at: disk_entry.modified_at,
-                        inode: disk_entry.inode,
-                        nlink: disk_entry.nlink,
-                    });
+                    let _ = writer.send(disk_entry.upsert(parent_id));
                     // UpsertEntryV2 auto-propagates deltas in the writer.
                     if disk_entry.is_dir {
                         let new_dir = format!("{}/{}", parent_prefix, disk_entry.name);
@@ -464,18 +465,9 @@ async fn verify_and_correct(
                         db_entry.logical_size.is_none() && matches!(disk_entry.nlink, Some(n) if n > 1);
                     let size_changed = !is_deduped_hardlink && db_entry.logical_size != disk_entry.logical_size;
                     let mtime_changed = db_entry.modified_at != disk_entry.modified_at;
-                    if size_changed || mtime_changed {
-                        let _ = writer.send(WriteMessage::UpsertEntryV2 {
-                            parent_id,
-                            name: disk_entry.name.clone(),
-                            is_directory: false,
-                            is_symlink: disk_entry.is_symlink,
-                            logical_size: disk_entry.logical_size,
-                            physical_size: disk_entry.physical_size,
-                            modified_at: disk_entry.modified_at,
-                            inode: disk_entry.inode,
-                            nlink: disk_entry.nlink,
-                        });
+                    let tags_changed = db_entry.tags != disk_entry.tags;
+                    if size_changed || mtime_changed || tags_changed {
+                        let _ = writer.send(disk_entry.upsert(parent_id));
                         modified_count += 1;
                         if samples.len() < 5 {
                             samples.push(diff_sample('~', &disk_entry.name, disk_entry.is_dir));

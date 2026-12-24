@@ -16,6 +16,7 @@ pub(super) fn dir_entry(id: i64, parent_id: i64, name: &str) -> EntryRow {
         physical_size: None,
         modified_at: None,
         inode: None,
+        tags: Vec::new(),
     }
 }
 
@@ -31,6 +32,7 @@ pub(super) fn file_entry(id: i64, parent_id: i64, name: &str, size: u64) -> Entr
         physical_size: Some(size),
         modified_at: None,
         inode: None,
+        tags: Vec::new(),
     }
 }
 
@@ -46,5 +48,6 @@ pub(super) fn symlink_entry(id: i64, parent_id: i64, name: &str) -> EntryRow {
         physical_size: Some(0),
         modified_at: None,
         inode: None,
+        tags: Vec::new(),
     }
 }

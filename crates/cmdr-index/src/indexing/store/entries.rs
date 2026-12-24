@@ -6,6 +6,8 @@ use super::{
     EntryRow, IndexStore, IndexStoreError, MAX_TREE_DEPTH, normalize_for_comparison, reconstruct_path, subtree_cte,
     with_savepoint,
 };
+use cmdr_fs::entry::TagRef;
+use cmdr_fs::finder_tags;
 use rusqlite::{Connection, OptionalExtension, params};
 use std::ops::ControlFlow;
 
@@ -78,8 +80,22 @@ fn size_to_sql(value: Option<u64>) -> Option<i64> {
     value.map(|v| i64::try_from(v).unwrap_or(i64::MAX))
 }
 
+/// Finder tags as the `tags` column stores them: the attribute's own binary plist
+/// (`cmdr_fs::finder_tags`, the one codec), and NULL for none, which is what keeps the
+/// partial index over tagged rows small.
+fn tags_to_sql(tags: &[TagRef]) -> Option<Vec<u8>> {
+    if tags.is_empty() {
+        return None;
+    }
+    finder_tags::encode(tags).ok()
+}
+
+fn tags_from_sql(stored: Option<&[u8]>) -> Vec<TagRef> {
+    stored.map(finder_tags::decode).unwrap_or_default()
+}
+
 /// Map one row of the full-row `SELECT` (`id, parent_id, name, is_directory,
-/// is_symlink, logical_size, physical_size, modified_at, inode`, in that order)
+/// is_symlink, logical_size, physical_size, modified_at, inode, tags`, in that order)
 /// onto an [`EntryRow`]. Every full-row read here selects exactly that list.
 fn entry_row_from(row: &rusqlite::Row<'_>) -> rusqlite::Result<EntryRow> {
     Ok(EntryRow {
@@ -92,6 +108,7 @@ fn entry_row_from(row: &rusqlite::Row<'_>) -> rusqlite::Result<EntryRow> {
         physical_size: row.get(6)?,
         modified_at: row.get(7)?,
         inode: row.get::<_, Option<i64>>(8)?.map(inode_from_sql),
+        tags: tags_from_sql(row.get_ref(9)?.as_blob_or_null().map_err(rusqlite::Error::from)?),
     })
 }
 
@@ -127,7 +144,7 @@ impl IndexStore {
     /// List children of a directory by parent entry ID on a given connection.
     pub fn list_children_on(parent_id: i64, conn: &Connection) -> Result<Vec<EntryRow>, IndexStoreError> {
         let mut stmt = conn.prepare_cached(
-            "SELECT id, parent_id, name, is_directory, is_symlink, logical_size, physical_size, modified_at, inode
+            "SELECT id, parent_id, name, is_directory, is_symlink, logical_size, physical_size, modified_at, inode, tags
              FROM entries WHERE parent_id = ?1",
         )?;
         let rows = stmt.query_map(params![parent_id], entry_row_from)?;
@@ -160,7 +177,7 @@ impl IndexStore {
         limit: i64,
     ) -> Result<Vec<EntryRow>, IndexStoreError> {
         let mut stmt = conn.prepare_cached(
-            "SELECT id, parent_id, name, is_directory, is_symlink, logical_size, physical_size, modified_at, inode
+            "SELECT id, parent_id, name, is_directory, is_symlink, logical_size, physical_size, modified_at, inode, tags
              FROM entries WHERE parent_id = ?1 LIMIT ?2",
         )?;
         let rows = stmt.query_map(params![parent_id, limit], entry_row_from)?;
@@ -175,7 +192,7 @@ impl IndexStore {
     /// index it into their own maps.
     pub fn all_entries(conn: &Connection) -> Result<Vec<EntryRow>, IndexStoreError> {
         let mut stmt = conn.prepare_cached(
-            "SELECT id, parent_id, name, is_directory, is_symlink, logical_size, physical_size, modified_at, inode
+            "SELECT id, parent_id, name, is_directory, is_symlink, logical_size, physical_size, modified_at, inode, tags
              FROM entries ORDER BY id",
         )?;
         let rows = stmt.query_map([], entry_row_from)?;
@@ -192,7 +209,7 @@ impl IndexStore {
     /// for determinism.
     pub fn all_directories(conn: &Connection) -> Result<Vec<EntryRow>, IndexStoreError> {
         let mut stmt = conn.prepare_cached(
-            "SELECT id, parent_id, name, is_directory, is_symlink, logical_size, physical_size, modified_at, inode
+            "SELECT id, parent_id, name, is_directory, is_symlink, logical_size, physical_size, modified_at, inode, tags
              FROM entries WHERE is_directory = 1 ORDER BY id",
         )?;
         let rows = stmt.query_map([], entry_row_from)?;
@@ -337,7 +354,7 @@ impl IndexStore {
     /// Look up an entry by its integer ID.
     pub fn get_entry_by_id(conn: &Connection, id: i64) -> Result<Option<EntryRow>, IndexStoreError> {
         let mut stmt = conn.prepare_cached(
-            "SELECT id, parent_id, name, is_directory, is_symlink, logical_size, physical_size, modified_at, inode
+            "SELECT id, parent_id, name, is_directory, is_symlink, logical_size, physical_size, modified_at, inode, tags
              FROM entries WHERE id = ?1",
         )?;
         let result = stmt.query_row(params![id], entry_row_from).optional()?;
@@ -440,7 +457,7 @@ impl IndexStore {
 
     // ── Static write helpers (for the writer thread) ─────────────────
 
-    /// Insert a single entry by integer keys. Returns the new entry's ID.
+    /// Insert a single entry by integer keys, with no Finder tags. Returns the new entry's ID.
     #[allow(
         clippy::too_many_arguments,
         reason = "refactoring to take &EntryRow would cascade into many callers"
@@ -495,6 +512,7 @@ impl IndexStore {
         physical_size: Option<u64>,
         modified_at: Option<u64>,
         inode: Option<u64>,
+        tags: &[TagRef],
     ) -> Result<i64, IndexStoreError> {
         let name_folded = normalize_for_comparison(name);
         // `prepare_cached`, never `execute` with a literal: this is the LIVE reconcile
@@ -506,8 +524,8 @@ impl IndexStore {
         // The cache lives on the connection, which the writer opens once
         // (`writer/mod.rs`), so the compile happens once per process.
         let mut stmt = conn.prepare_cached(
-            "INSERT INTO entries (id, parent_id, name, name_folded, is_directory, is_symlink, logical_size, physical_size, modified_at, inode)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+            "INSERT INTO entries (id, parent_id, name, name_folded, is_directory, is_symlink, logical_size, physical_size, modified_at, inode, tags)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
         )?;
         stmt.execute(params![
             id,
@@ -520,6 +538,7 @@ impl IndexStore {
             size_to_sql(physical_size),
             size_to_sql(modified_at),
             inode.map(inode_to_sql),
+            tags_to_sql(tags),
         ])?;
         Ok(id)
     }
@@ -548,8 +567,8 @@ impl IndexStore {
             // `name_folded` can show up on case-sensitive volumes / sync
             // sources. Skip the duplicate, keep the rest.
             let mut stmt = conn.prepare_cached(
-                "INSERT OR IGNORE INTO entries (id, parent_id, name, name_folded, is_directory, is_symlink, logical_size, physical_size, modified_at, inode)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+                "INSERT OR IGNORE INTO entries (id, parent_id, name, name_folded, is_directory, is_symlink, logical_size, physical_size, modified_at, inode, tags)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
             )?;
             let mut inserted = Vec::with_capacity(entries.len());
             for e in entries {
@@ -565,6 +584,7 @@ impl IndexStore {
                     size_to_sql(e.physical_size),
                     size_to_sql(e.modified_at),
                     e.inode.map(inode_to_sql),
+                    tags_to_sql(&e.tags),
                 ])?;
                 inserted.push(rows == 1);
             }
@@ -583,10 +603,11 @@ impl IndexStore {
         physical_size: Option<u64>,
         modified_at: Option<u64>,
         inode: Option<u64>,
+        tags: &[TagRef],
     ) -> Result<(), IndexStoreError> {
         conn.execute(
             "UPDATE entries SET is_directory = ?1, is_symlink = ?2, logical_size = ?3, physical_size = ?4, \
-             modified_at = ?5, inode = ?6 WHERE id = ?7",
+             modified_at = ?5, inode = ?6, tags = ?7 WHERE id = ?8",
             params![
                 is_directory as i32,
                 is_symlink as i32,
@@ -594,6 +615,7 @@ impl IndexStore {
                 size_to_sql(physical_size),
                 size_to_sql(modified_at),
                 inode.map(inode_to_sql),
+                tags_to_sql(tags),
                 id
             ],
         )?;

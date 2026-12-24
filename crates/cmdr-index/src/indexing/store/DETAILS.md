@@ -126,6 +126,11 @@ children `SUM`, which must read every child.
 Two additions serve the search frontier (`../read/DETAILS.md` § "The coverage frontier"), and neither is optional for
 it: the descent rule reads one and refuses to answer without the other.
 
+**`entries.tags`** (schema v17) holds a file's Finder tags as the attribute's own binary plist (`cmdr_fs::finder_tags`),
+NULL for none, off macOS, and on a drive read over a protocol. A column rather than a table of its own, so a move keeps
+a row's tags and a delete takes them, with nothing to clean up. `idx_tagged` is partial, so it holds only tagged rows.
+Reading them costs a scan far more than storing them: `docs/notes/finder-tags-in-the-index-2026-12-24.md`.
+
 **`entries.unreadable_cause`** (schema v16) marks a directory nothing is going to read into right now, and says WHY.
 This is the CANONICAL description of the four causes; everywhere else points here.
 

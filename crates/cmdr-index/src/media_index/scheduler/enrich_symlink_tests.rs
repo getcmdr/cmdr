@@ -32,6 +32,7 @@ fn add_symlink_row(store: &IndexStore, dir: &str, name: &str) {
         Some(7),
         Some(7),
         None,
+        &[],
     )
     .expect("insert symlink");
 }
