@@ -6,7 +6,7 @@
 //! - `vint.rs` + `v5.rs`: RAR 5 headers, `v4.rs`: RAR 4 blocks, both from byte
 //!   slices; no I/O.
 //! - `walk.rs`: the header walk through an [`ArchiveByteSource`], with its
-//!   read-ahead, producing version-neutral `entry.rs` entries.
+//!   read-ahead, producing version-neutral `entry.rs` entries (`collector.rs` keeps them).
 //! - `read.rs`: what a read of an entry can serve, the stored-data reader, and
 //!   the one-pass subtree producer. `checksum.rs`: CRC32 and BLAKE2sp.
 
@@ -25,6 +25,7 @@ use super::reader::{ArchiveEntryReader, StoredTap};
 use super::source::ArchiveByteSource;
 
 mod checksum;
+mod collector;
 mod crypto;
 mod decode;
 mod entry;

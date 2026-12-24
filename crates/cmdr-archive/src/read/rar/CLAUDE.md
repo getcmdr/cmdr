@@ -6,7 +6,8 @@ Stored and compressed entries, solid groups, encryption, and multi-volume sets a
 ## Module map
 
 - `vint.rs` + `v5.rs` (RAR 5 headers), `v4.rs` (RAR 4 blocks): bytes in, no I/O. `walk.rs`: the header walk over every
-  part (`read_ahead.rs` its window), producing `entry.rs` entries. `volumes.rs`: part names and a read's parts.
+  part (`read_ahead.rs` its window, `collector.rs` what it keeps), producing `entry.rs` entries. `volumes.rs`: part
+  names and a read's parts.
 - `mod.rs`: `RarStore`. `read.rs`: what a read serves, the reader, the one-pass producer; `packed.rs`: packed bytes
   across parts, decrypted. `decode.rs`: the ONLY `compcol` importer. `crypto.rs`: KDFs, AES, tweaked checksums
   (`fuzz_kdf.rs`: the fuzz-only memo and lower cost cap). `checksum.rs`: CRC32, BLAKE2sp.
