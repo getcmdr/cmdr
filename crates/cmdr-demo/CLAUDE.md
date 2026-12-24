@@ -28,10 +28,11 @@ about, menus) over `cmdr-fs`'s `InMemoryVolume`, compiled to WASM (#302). Their 
 - **Same wire as the desktop, or the frontend breaks silently.** Command names, camelCase args, answers, rejections, and
   event payloads all mirror `commands/file_system/listing.rs`, `commands/font_metrics.rs`, `commands/menu_state.rs`,
   `commands/menu.rs`, `commands/file_viewer.rs`, `commands/search.rs`, `commands/multi_rename.rs`, `about/event.rs`, and
-  `host_wiring/listing/events.rs` (writes: the desktop's `operations_host/` and its write commands; search events:
-  `search/live/events.rs`). A change there needs one here; `events_test.rs`, `menu_test.rs`, `context_menu_test.rs`,
-  `search_test.rs`, `multi_rename_test.rs`, and `about_test.rs` pin event keys and names against `bindings.ts`; a
-  command added or dropped here also goes in the demo's `engine-command-names.ts` (`engine_command_names_test.rs`).
+  `host_wiring/listing/events.rs` (writes: the desktop's `operations_host/wire.rs` and its write commands; search
+  events: `search/live/events.rs`). A change there needs one here; `events_test.rs`, `menu_test.rs`,
+  `context_menu_test.rs`, `search_test.rs`, `multi_rename_test.rs`, and `about_test.rs` pin event keys and names against
+  `bindings.ts`; a command added or dropped here also goes in the demo's `engine-command-names.ts`
+  (`engine_command_names_test.rs`).
 - **One volume, one `Listings`, shared by every engine** (listing, writes, viewer, Multi-Rename), or a copy lands unseen
   by the panes.
 - **Everything but `bindings.rs` builds natively**, so the tests run with `cargo nextest` like any crate. Keep JS types

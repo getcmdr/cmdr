@@ -18,7 +18,7 @@ use crate::file_system::tag_editor::{
     TagsOnSelection, engine_reach, engine_rename,
 };
 use crate::ignore_poison::IgnorePoison;
-use crate::operations_host::{TauriEventSink, operations, refuse_not_installed};
+use crate::operations_host::{event_sink, operations, refuse_not_installed};
 
 /// Every name macOS gives the seven system color tags, in every language it ships: per color
 /// index 1-7 (slot 0 is gray), so a tag Finder wrote as "Piros" draws as the red dot whatever the
@@ -75,7 +75,6 @@ pub fn cancel_tag_rename_count(request_id: String) {
 #[tauri::command]
 #[specta::specta]
 pub async fn start_tag_rename(
-    app: tauri::AppHandle,
     volume_id: String,
     request: TagRenameRequest,
     progress_interval_ms: u64,
@@ -83,7 +82,7 @@ pub async fn start_tag_rename(
 ) -> Result<WriteOperationStartResult, WriteOperationError> {
     let engine = operations().map_err(refuse_not_installed)?;
     let config = rename_config(volume_id.clone(), request, progress_interval_ms).await?;
-    let events: Arc<dyn OperationEventSink> = Arc::new(TauriEventSink::new(app));
+    let events: Arc<dyn OperationEventSink> = event_sink().map_err(refuse_not_installed)?;
     engine.start_tag_rename(events, volume_id, config, initiator).await
 }
 

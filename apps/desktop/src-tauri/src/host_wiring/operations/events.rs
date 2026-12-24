@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 use tauri::AppHandle;
 use tauri_specta::Event as _;
 
-use super::wire;
+use crate::operations_host::{VolumesBusyChanged, renamed_items_back, wire};
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_operation_log::rollback::RollbackReport;
 use cmdr_operation_log::types::{Initiator, RollbackState};
@@ -22,25 +22,14 @@ use cmdr_operations::{
     WriteConflictComparedEvent, WriteProgressEvent,
 };
 
-/// Typed `volumes-busy-changed` Tauri event. Wraps the busy volume-ID list in a
-/// struct because `tauri_specta::Event` payloads must be named types (a bare
-/// `Vec<String>` can't derive `Event`). The struct name kebab-cases to
-/// `volumes-busy-changed`.
-#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, specta::Type, tauri_specta::Event)]
-#[serde(rename_all = "camelCase")]
-pub struct VolumesBusyChanged {
-    /// IDs of volumes with an in-flight copy / move / delete operation (sorted).
-    pub volume_ids: Vec<String>,
-}
-
 /// Emits through the app handle when there is one; a test binary has none and
 /// still feeds the gauge and the analytics client, which work without an app.
-pub(super) struct TauriEngineEvents {
+pub(crate) struct TauriEngineEvents {
     app: Option<AppHandle>,
 }
 
 impl TauriEngineEvents {
-    pub(super) fn new(app: Option<AppHandle>) -> Self {
+    pub(crate) fn new(app: Option<AppHandle>) -> Self {
         Self { app }
     }
 }
@@ -87,7 +76,7 @@ impl EngineEvents for TauriEngineEvents {
     }
 
     fn renamed_item_back(&self, notice: RenamedItemBack) {
-        super::renamed_items_back::queue(self.app.as_ref(), notice);
+        renamed_items_back::queue(self.app.as_ref(), notice);
     }
 
     fn instant_mutation_settled(&self, fact: InstantMutationFact) {

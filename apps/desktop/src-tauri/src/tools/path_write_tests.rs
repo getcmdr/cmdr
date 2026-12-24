@@ -981,11 +981,11 @@ async fn a_miss_at_the_ask_never_lets_the_start_run_unasked() {
 /// The engine's terminal events for the operation the rig's sink heard, replayed through the
 /// app's terminal effects (what `TauriEventSink` does), so `operation_status` reads the real ring.
 fn land_in_the_ring(rig: &Rig) {
-    let fx = crate::operations_host::terminal_effects::AppTerminalEffects { operations: None };
+    let fx = crate::host_wiring::operations::terminal_effects::AppTerminalEffects { operations: None };
     let complete = rig.sink.complete.lock().expect("no poison")[0].clone();
     let settled = rig.sink.settled.lock().expect("no poison")[0].clone();
-    crate::operations_host::terminal_effects::complete(&fx, complete, |_| {});
-    crate::operations_host::terminal_effects::settled(&fx, settled, |_| {});
+    crate::host_wiring::operations::terminal_effects::complete(&fx, complete, |_| {});
+    crate::host_wiring::operations::terminal_effects::settled(&fx, settled, |_| {});
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -1041,7 +1041,7 @@ async fn between_the_ending_and_the_skip_list_the_operation_is_not_at_rest_and_n
         .await
         .expect("it starts");
     rig.settled().await;
-    let fx = crate::operations_host::terminal_effects::AppTerminalEffects { operations: None };
+    let fx = crate::host_wiring::operations::terminal_effects::AppTerminalEffects { operations: None };
     let complete = rig.sink.complete.lock().expect("no poison")[0].clone();
     let id = complete.operation_id.clone();
     assert_eq!(started["operationId"], id.as_str());
@@ -1053,7 +1053,7 @@ async fn between_the_ending_and_the_skip_list_the_operation_is_not_at_rest_and_n
 
     // Only `write-complete` has arrived: no waiter woke, and a read answers "not at rest", never
     // "completed" with nothing said about what stayed behind.
-    crate::operations_host::terminal_effects::complete(&fx, complete, |_| {});
+    crate::host_wiring::operations::terminal_effects::complete(&fx, complete, |_| {});
     assert!(!changes.has_changed().expect("open"), "the ending alone wakes nobody");
     let answer = status().await.expect("an answer");
     assert_eq!(answer["state"], "running", "{answer}");
@@ -1061,7 +1061,7 @@ async fn between_the_ending_and_the_skip_list_the_operation_is_not_at_rest_and_n
 
     // `write-settled` brings the list, wakes waiters, and the operation is at rest with `leftOut`.
     let settled = rig.sink.settled.lock().expect("no poison")[0].clone();
-    crate::operations_host::terminal_effects::settled(&fx, settled, |_| {});
+    crate::host_wiring::operations::terminal_effects::settled(&fx, settled, |_| {});
     assert!(changes.has_changed().expect("open"));
     let answer = status().await.expect("an answer");
     assert_eq!(answer["state"], "settled", "{answer}");

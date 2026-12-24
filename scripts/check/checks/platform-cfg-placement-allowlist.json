@@ -249,7 +249,7 @@
     "apps/desktop/src-tauri/src/operations_host/backend_suites/mod.rs": {
       "outsideSeam": 25
     },
-    "apps/desktop/src-tauri/src/operations_host/terminal_effects.rs": {
+    "apps/desktop/src-tauri/src/host_wiring/operations/terminal_effects.rs": {
       "outsideSeam": 1
     },
     "apps/desktop/src-tauri/src/priority/roots.rs": {

@@ -9,7 +9,7 @@
 
 // The phone cells that undo a transfer (`operations_host::backend_suites`) hand the
 // planner the registry itself; the engine's own lookups go through
-// `operations_host::volumes`.
+// `host_wiring::operations::volumes`.
 #[cfg(test)]
 mod volumes;
 

@@ -204,7 +204,11 @@ pub async fn apply_multi_rename(
     session_id: String,
     preview_id: u64,
 ) -> Result<MultiRenameStarted, MultiRenameError> {
-    let events = Arc::new(crate::operations_host::TauriEventSink::new(app.clone()));
+    let events = crate::operations_host::event_sink().map_err(|not_installed| MultiRenameError::CouldntStart {
+        reason: cmdr_operations::RenameStartError::Engine {
+            error: crate::operations_host::refuse_not_installed(not_installed),
+        },
+    })?;
     // Read before apply: the spec of the preview it starts from, for the fields' history.
     let spec = app_multi_rename().spec_of(&session_id, preview_id).ok();
     let started = app_multi_rename().apply(events, session_id, preview_id).await?;

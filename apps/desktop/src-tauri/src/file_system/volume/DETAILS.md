@@ -180,7 +180,7 @@ and each is capped by an LRU of its own; `ResolvedVolume.routed` says which one 
   (`cmdr_git::portal_route`) reads the app path too (Decision: `crates/cmdr-git/DETAILS.md`), and the boundaries'
   left-to-right order counts the app path's names; a worktree root crosses to the OS (`to_native`) only where gix or a
   canonicalize opens it. Callers still holding a `std::path` value cross at one named helper each, beside the seam that
-  hands it over (the engines' host traits in `host_wiring/listing/volumes.rs` and `operations_host/volumes.rs`, the viewer's
+  hands it over (the engines' host traits in `host_wiring/listing/volumes.rs` and `host_wiring/operations/volumes.rs`, the viewer's
   `requested_on_volume`).
 - **Most readers ask `is_routed()`, not the kind.** Skipping drive-index enrich/verify follows from being routed at
   all: no kind's paths are real FS paths. A write path asks `RoutedKind::takes_writes` / `can_give_up_files`, which

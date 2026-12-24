@@ -7,7 +7,7 @@ work here: editing, planning, reorganizing, or advising.
 ## Startup
 
 1. `install()` runs in `setup()` right after the volume host, before the write engine is built
-   (`operations_host::install` takes the handle), and returns the handle, not yet open. Until `start` opens it, it
+   (`host_wiring::operations::install` takes the handle), and returns the handle, not yet open. Until `start` opens it, it
    journals nothing: an operation opened before then stays unjournaled for its whole life.
 2. `start(app, &log)` runs late (beside `agent::start`), once the data dir resolves: it seeds the recording switch from
    `settings.json`, calls `OperationLog::open` (store, writer, reconcile, then publish), and starts retention on the
@@ -28,7 +28,7 @@ work here: editing, planning, reorganizing, or advising.
 
 ## The write engine's journal
 
-`install` returns the handle, and `operations_host::install` hands that same handle to the write engine, which journals
+`install` returns the handle, and `host_wiring::operations::install` hands that same handle to the write engine, which journals
 into it (`Operations::operation_log`) and never reads `operation_log()`. The test binary's shared engine is built over
 the shared handle too, as the app's engine is over the installed one.
 
@@ -51,11 +51,11 @@ writes.
 - **Recording**: seeded here at `start`; live changes arrive through `commands/settings.rs::set_operation_log_enabled`,
   which calls `operation_log().set_recording`.
 - **Pacing**: not here. The rollback planner asks its runner (`RollbackRunner::pace_between_items`), and the engine's
-  runner answers from its host's `Pacing`, which `operations_host/pacing.rs` answers from `test_mode`.
+  runner answers from its host's `Pacing`, which `host_wiring/operations/pacing.rs` answers from `test_mode`.
 
 ## Tests
 
 Tests leave the shared handle's journal slot alone (one cell,
-`operations_host::tests::the_shared_test_engine_journals_into_operation_log`, probes its wiring): a write-pipeline test
+`host_wiring::operations::tests::the_shared_test_engine_journals_into_operation_log`, probes its wiring): a write-pipeline test
 builds a log of its own (`cmdr_operations::testing::TestOperationLog`) and an engine journaling into it, app-side
 through `operations_host::test_engine_journaling_into`, so plain `cargo test` needs no lock around the slot.

@@ -64,3 +64,132 @@ open and close (after the cache removal on close):
    open pane").
 4. **Index sizes** (`listing_index_sizes::observer()`): routes the index's folder-size updates to the listings they
    touch, keyed on `OpenedListing`'s volume id and stored spelling, checking `still_open()` before keeping a record.
+
+## The write engine (`operations/`)
+
+The handle, the startup order, the wire, and the test binary's engine: `../operations_host/DETAILS.md`. This doc is the
+one place the side effects of the app's answers are written down.
+
+### The per-op sink (`sinks.rs`)
+
+`TauriEventSink` (`OperationEventSink`) turns each event into its Tauri event. The engine's factory builds one per
+operation, and an IPC command that starts one takes it from `operations_host::event_sink()`. Engine and agent
+wrappers sit in front of it (archive move-out's `SuppressTerminalsSink` withholds the inner extract's terminals; the
+agent's `ProposalReportingSink` adds a write and forwards everything, the defaulted `emit_sources_gone` and `emit_locked_sources` included), so a
+side effect added here reaches the person only through what each wrapper forwards.
+
+**The per-item `source_item_done` events leave in batches** (`write-source-items-done`, § "Batched per-item events").
+
+The four terminal emits carry app side effects in a pinned order (`terminal_effects.rs`, pinned by
+`terminal_effects_tests.rs` with a recorder):
+
+- `write-complete`: completion analytics (`analytics.rs`), then the MCP terminal ring, then the emit.
+- `write-cancelled`: the ring, then the emit.
+- `write-error`: the ring, the failure `warn!` (target `write_operations`, the one place the technical reason is
+  written down; `crates/cmdr-operations/DETAILS.md` has the WARN-not-error decision), the engine's
+  `Operations::retain_failure`, then the emit.
+- `write-settled`: the skip list into the terminal ring entry and the waiters woken (`note_settled`), the free-space hint (`cmdr_local::live_space::expect_space_change`, macOS), then the emit.
+
+- **Decision: the terminal side effects live in this sink, not behind an engine-level "operation ended" observer.** Why:
+  the MCP ring, the completion analytics, the failure `warn!`, and the space hint are app concerns, and the sink is
+  already the app's per-op voice. An engine observer would double-fire under archive move-out's `SuppressTerminalsSink`
+  (which swallows the inner extract's terminals on purpose) and would make every collector-sink test retain failures.
+  So the engine keeps only the fact it owns, `retain_failure`, and test sinks stay side-effect-free.
+
+The ring and the retained failure land BEFORE the frontend hears: MCP's `await operation_complete` answers the instant
+the event arrives, and a backgrounded op that fails while the queue window is closed can still say why. Completion
+analytics are categorical only (op kind, a count bucket, a bool), and an instant op has no completion category: it never
+emits `write-complete` and reports an `InstantMutationFact` instead.
+
+### Batched per-item events
+
+`SourceItemBatch` (`source_item_batch.rs`) gathers one operation's `source_item_done` events into a
+`WriteSourceItemsDoneEvent` (one operation id, its items in finishing order; the engine's wire type,
+`crates/cmdr-operations/src/types/source_items.rs`), and `TauriEventSink` sends what it hands back. The browser demo
+sends a batch of one per item (`WriteSourceItemsDoneEvent::of_one`), which its few items need no window for.
+
+- **Decision: the engine stays per item, the app's sink batches.** Why: a same-disk move of 200,000 files finishes them in
+  ~25 s, and 200,000 events crossing to every webview cost more there than the move cost here (#1968). Batching in the
+  sink leaves `OperationEventSink` per item, so a decorator (the agent bridge's), a collector sink, and ~60 tests see
+  exactly what they did, and the one wire shape lives in the engine (`crates/cmdr-operations/src/types/source_items.rs`), so the demo sends it too.
+- **The sink's half, each part load-bearing**: arm a flush `WINDOW` (16 ms, a frame) after a batch opens
+  (`SourceItemAdded::arm_flush`), or an item finished right before the operation parks on a person (a pause, a
+  conflict prompt) waits for the next event to show; send a full batch at once (`MAX_ITEMS`, 512, so a burst crosses
+  in pieces a webview handles inside a frame); and take and send the open batch BEFORE every other event of the
+  operation, so no consumer sees an item after its terminal event or progress running ahead of the items behind it.
+- **An item of another operation closes the open batch** rather than joining it under the wrong id (a sink serves one
+  operation, but nothing in the type enforces it).
+- Pinned by `source_item_batch_tests.rs`; the consumers (gradual deselection, the search-snapshot purge) loop over
+  `items` (`gradual-deselection.svelte.test.ts`, `snapshot-purge.test.ts`).
+
+### What each fact becomes
+
+- `operations_changed` → the `operations-changed` event (a failed emit `warn!`s under `op_manager`). The
+  snapshot also reaches `shell_progress::note_operations` first, the OS progress bar's row set
+  (`apps/desktop/src-tauri/src/shell_progress/CLAUDE.md`). So do `scan_wait_progress` and the sink's `emit_progress`
+  (`note_progress`) and `emit_complete` (`note_completed`), each before its emit.
+- `volumes_busy_changed` → `volumes-busy-changed`, wrapped in `VolumesBusyChanged`, an event struct this module owns
+  outright since the engine only reports the ids (a failed emit is a `log_error!` under `eject`).
+- `transfer_started` / `transfer_finished` → `priority::transfers::note_transfer_started` / `_finished`.
+- `leftovers_kept` → `leftovers-kept` (a failed emit `warn!`s under `copy`).
+- `renamed_item_back` → a queue the main window drains (`operations_host/renamed_items_back.rs`: `take_renamed_items_back`, nudged by
+  `renamed-items-back-queued`). ❌ Not an event alone: the sweep finds most of these before a window exists.
+- `conflict_compare_progress` / `conflict_compared` → `write-conflict-compare-progress` / `write-conflict-compared`.
+- `instant_mutation_settled` → `rename_used` / `folder_created` / `file_created`, with the `initiator`, `target`, and
+  `outcome` tokens `analytics/DETAILS.md` § "Starter event set" catalogs.
+- `error_report` → `log_error!`, one arm per `OperationErrorReport` variant, each with the message and target the
+  engine's code always raised it with. A report that had no explicit target carries the engine module's path as a
+  literal (`cmdr_operations::overwrite`, …), the target the engine's own `log` lines under that module carry, so
+  `RUST_LOG` recipes and the report dispatch's per-chain filters match both.
+- `scan_wait_progress` → `write-progress` (a failed emit `warn!`s under `op_manager`).
+
+### The volumes (`volumes.rs`)
+
+`AppOperationVolumes` answers the engine's `OperationVolumes` (and so the rollback planner's `VolumeLookup`) from
+`get_volume_manager()`, reached per call: the registry is where volumes come and go, so a host that captured it at
+`install` would answer from a stale picture, and one built before `init_volume_manager` from nothing. `unregistered`
+maps `unregistered_volumes::why_unregistered`'s answer onto the engine's `UnregisteredVolume`, one variant each.
+`routes_over_its_parent` is `path_routes_over_its_parent`, which reads the git portal's switch, so it stays app-side
+even though it's pure string work. Pinned by `volumes::tests::the_adapter_answers_from_the_live_registry`.
+
+`share_at` reads the registry and the paths alone, no disk; `connect_share` is `../network/smb_link_doubt.rs`
+(`../network/DETAILS.md` § "A delete or a move asks for the direct connection").
+
+`on_folder_listed` keeps its listeners in a static (`operations_host/folder_listeners.rs`) the listing command fires
+through `announce_folder_listed` as a pane starts a listing (`commands/file_system/listing.rs`), before the listing itself
+starts: the engine's ledger installs one only once it holds a record, and settles an original set aside or an edit's landing waiting in a folder when
+that folder is opened (`crates/cmdr-operations/src/in_flight_listeners.rs`). Empty, it's one lock per listing.
+
+### Own writes (`own_writes.rs`)
+
+`AppOwnWrites` answers `OwnWrites::announce` with `downloads::note_pending_write_for_cmdr`, which no-ops while the
+watcher sleeps and for a path outside the Downloads root (`downloads/DETAILS.md` § "Cmdr-own-write hook contract"). It's
+called beside a syscall on every file landing, so it stays one prefix-checked insert. Under `cfg(test)` the hook feeds
+`downloads/own_write_recorder.rs`, which is how `own_writes::tests::an_announce_reaches_the_downloads_hook` pins that an
+announce reaches the hook. The engine's own announce order is pinned against its seam, in
+`crates/cmdr-operations/src/own_write_announce_tests.rs`.
+
+Each announce also goes to `watcher::release_watches_at_or_below`: a Windows listing watch on the announced folder or
+below it closes its handle first, since NTFS refuses to rename a folder above an open one (#1340). An announce with no
+such watch costs a read lock and a prefix compare per open listing; FSEvents and inotify watches never match.
+`file_system/DETAILS.md` § "Windows listing watches".
+
+### The drive index (`index.rs`)
+
+`AppOperationIndex` answers `OperationIndex` from `index_host::index()`, reached per call (the index is built in
+`setup()`, and an adapter that captured it could win its slot with an unconfigured one). `expected_totals` maps the
+index's count onto the engine's own `ExpectedTotals`; `recursive_size` reads `dir_stats` the way the listing does
+(`prompt_size`): `Exact` only for a complete, fresh, not-pending total, `AtLeast` for a partial count, `None` for a stale
+or in-flux one or nothing counted yet, because the conflict prompt shows it to a person deciding whether to replace that
+folder (a 40 GB tree counted to 12 KB must never read as 12 KB, #528); `search_leaves`
+is the honest-coverage read behind the operation log's search leaves (`crates/cmdr-operation-log/DETAILS.md` §
+"Search-leaf enumeration"): the Live gate, path resolution, the epoch gate (`enumerate_from_id`), and the cap, each miss
+a typed downgrade. Its cells (the coverage honesty, the cap's edges, an ignored latency bench) run against a hand-built
+index DB; `an_unindexed_volume_answers_uncovered` pins the adapter itself.
+
+### E2E pacing (`pacing.rs`)
+
+`AppPacing` answers `Pacing` from `test_mode`: the IPC overrides a spec sets, then the `CMDR_E2E_*` variables, then
+nothing. Each read is live, since a spec changes a throttle mid-run, and a zero throttle reads as no pause (the seam
+never hands back a zero-length sleep). The scan-preview delay is gated on E2E mode inside `test_mode`, so a stray
+variable can't slow a real build. Pinned by `pacing::tests::the_rollback_pace_follows_test_mode`.

@@ -35235,7 +35235,7 @@ export type WriteSettledEvent = {
 /**
  *  The [`WriteSourceItemDoneEvent`]s one operation emitted in a short window,
  *  in order: what reaches the frontend (`write-source-items-done`). The app's
- *  sink gathers them (`operations_host/source_item_batch.rs`), so a 200,000-item
+ *  sink gathers them (`host_wiring/operations/source_item_batch.rs`), so a 200,000-item
  *  move sends a few thousand events instead of 200,000 (#1968). A consumer handles
  *  every item of a batch, the way it handled one event per item.
  */

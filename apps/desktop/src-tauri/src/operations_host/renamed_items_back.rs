@@ -23,7 +23,7 @@ pub struct RenamedItemsBackQueued;
 static QUEUE: Mutex<Vec<RenamedItemBack>> = Mutex::new(Vec::new());
 
 /// Queues `item`, and nudges the windows when there's an app to have any.
-pub(super) fn queue(app: Option<&AppHandle>, item: RenamedItemBack) {
+pub(crate) fn queue(app: Option<&AppHandle>, item: RenamedItemBack) {
     QUEUE.lock_ignore_poison().push(item);
     if let Some(app) = app
         && let Err(e) = RenamedItemsBackQueued.emit(app)
@@ -42,7 +42,7 @@ mod tests {
     use cmdr_operations::host::EngineEvents as _;
 
     use super::*;
-    use crate::operations_host::events::TauriEngineEvents;
+    use crate::host_wiring::operations::events::TauriEngineEvents;
 
     /// What the sweep finds before any window exists waits, and is told once.
     #[test]

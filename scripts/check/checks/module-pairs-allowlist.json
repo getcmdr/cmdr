@@ -3,13 +3,10 @@
   "pairs": [
     "about <-> tools",
     "agent <-> ai",
-    "agent <-> operations_host",
     "agent <-> tools",
-    "clipboard <-> operations_host",
     "commands <-> tools",
     "file_system <-> mtp",
     "file_system <-> network",
-    "file_system <-> operations_host",
     "file_system <-> volumes",
     "network <-> volumes"
   ]

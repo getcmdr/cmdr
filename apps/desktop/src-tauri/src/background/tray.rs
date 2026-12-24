@@ -11,7 +11,7 @@
 //! 5. Quit Cmdr, through the quit gate. With work the gate asks about, it opens the window first,
 //!    so the question has somewhere to show.
 //!
-//! Fed like `shell_progress`: `operations_host` hands every snapshot and tick to `note_*`, which
+//! Fed like `shell_progress`: `host_wiring::operations` hands every snapshot and tick to `note_*`, which
 //! fold into `rows::Transfers`, and a worker thread redraws at most every [`MIN_UPDATE_GAP`],
 //! woken only when the rows changed. No polling. With no item up (the mode off and a window open), the
 //! fold is all a tick costs.
@@ -91,7 +91,7 @@ struct Drawn {
 
 static DRAWN: Mutex<Option<Drawn>> = Mutex::new(None);
 
-/// Manages the hub and starts its worker. Runs in `setup()` before `operations_host::install`,
+/// Manages the hub and starts its worker. Runs in `setup()` before `host_wiring::operations::install`,
 /// so no fact arrives before it, whether or not the mode is on.
 pub(crate) fn install(app: &AppHandle<Wry>) {
     let woken = connect(app);

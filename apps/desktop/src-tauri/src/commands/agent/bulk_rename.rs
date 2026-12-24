@@ -7,7 +7,6 @@
 //! It reports progress and stops on `cancel_bulk_rename_check` (`propose/rename/check.rs`).
 
 use std::collections::HashMap;
-use std::sync::Arc;
 
 use tauri::{AppHandle, Manager};
 
@@ -203,6 +202,13 @@ pub async fn apply_bulk_rename(
         });
     }
 
+    // Before the claim, so a refusal leaves the group reviewable.
+    let events = crate::operations_host::event_sink().map_err(|not_installed| BulkRenameError::CouldntStart {
+        reason: cmdr_operations::RenameStartError::Engine {
+            error: crate::operations_host::refuse_not_installed(not_installed),
+        },
+    })?;
+
     // The claim is what makes this plan un-replayable: one conditional transaction moves the
     // group out of `pending`, and it refuses when the op set no longer matches what preflight
     // accepted (a revised name) or when somebody already answered. Last, so a refusal leaves
@@ -222,7 +228,7 @@ pub async fn apply_bulk_rename(
     let started = Box::pin(crate::agent::suggested_ops::bridge::start_reviewed_renames(
         conn,
         reporting,
-        Arc::new(crate::operations_host::TauriEventSink::new(app)),
+        events,
         claimed,
         volume_id,
         rows,

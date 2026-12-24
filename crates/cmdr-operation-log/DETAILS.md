@@ -307,7 +307,7 @@ two-axis status, and computed rollback eligibility — without measurably slowin
 
 **The journal lives in an `OperationLog` handle** (`handle.rs`): its slot, the recording gate, and the writer. The app
 builds ONE (`operation_log_host::install`, first thing in `setup`), hands it to the write engine
-(`operations_host::install`), and opens it late (`OperationLog::open`, from `operation_log_host::start`).
+(`host_wiring::operations::install`), and opens it late (`OperationLog::open`, from `operation_log_host::start`).
 `OperationLog::journal_open` returns an `OpJournal`, the operation's journal fixed at open, and the write engine keeps
 it in the operation's scope (`OpScope`, `crates/cmdr-operations/src/scope.rs`) for every record, note, and the finalize.
 
@@ -541,7 +541,7 @@ pinned through the real capture paths, resolved to full paths, in
   naming the destination it was MEANT to reach, so a dest never proves a row landed. Copy, move, delete, and trash
   journal only what landed: a file skipped on a conflict, or a folder that already existed, has no row.
 - **`search_only` rows include `dir` rows**: the drive index enumerates every descendant, folders included
-  (`apps/desktop/src-tauri/src/operations_host/index.rs`, `enumerate_from_id`).
+  (`apps/desktop/src-tauri/src/host_wiring/operations/index.rs`, `enumerate_from_id`).
 
 The per-kind record points:
 
@@ -602,9 +602,9 @@ The per-kind record points:
 ### Search-leaf enumeration (`crates/cmdr-operations/src/journal_search.rs`)
 
 For same-FS move + trash, the subtree's descendant leaves are read from the DRIVE INDEX (zero extra filesystem I/O,
-through the engine's `OperationIndex::search_leaves`, whose app answer and its gates live in `operations_host/index.rs`)
-and recorded as `search_only` rows so "when did I trash `dog.jpg`" hits inside a trashed folder. Two hard ordering
-rules:
+through the engine's `OperationIndex::search_leaves`, whose app answer and its gates live in
+`host_wiring/operations/index.rs`) and recorded as `search_only` rows so "when did I trash `dog.jpg`" hits inside a
+trashed folder. Two hard ordering rules:
 
 - **Enumerate BEFORE the OS mutation**, buffered in memory: the index reconciler prunes the subtree the instant it sees
   the trash/rename FSEvent, so a later read would find the rows gone and wrongly stamp `full`.
@@ -1651,9 +1651,9 @@ the helper to exist: whoever moves this loop must carry the three lines across, 
 racing the engine. The deferred-directory phase is deliberately NOT paced (it removes empty leftovers, so a window there
 is dead time for a spec). A Rust test paces a reversal on its own engine: a planner cell in `cmdr-operations` sets the
 pace with `host::testing::SettablePacing`, so two paced cells never share a value. The app's `test_mode` answer is one
-process-wide value, so the two app-side pins that read it (`operations_host/pacing.rs`, `operations_host/mod.rs`) take
-it through `test_mode::pace_rollback_for_test`, which serializes them. Hook conventions: `docs/testing.md` § "E2E
-env-var hooks".
+process-wide value, so the two app-side pins that read it (`host_wiring/operations/pacing.rs`,
+`host_wiring/operations/mod.rs`) take it through `test_mode::pace_rollback_for_test`, which serializes them. Hook
+conventions: `docs/testing.md` § "E2E env-var hooks".
 
 ### Undoing a job: several operations, newest first
 

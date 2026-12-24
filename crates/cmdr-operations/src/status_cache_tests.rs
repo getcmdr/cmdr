@@ -471,7 +471,7 @@ enum Ending {
 /// ends: the engine's events hear one `transfer_started` while the handler
 /// runs, and exactly one `transfer_finished` by the time it settles. (The app
 /// turns the pair into indexing's "a transfer trumps me" gauge;
-/// `operations_host/events.rs` pins that.)
+/// `host_wiring/operations/events.rs` pins that.)
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn every_transfer_start_has_exactly_one_finish_however_the_op_ends() {
     use crate::types::WriteOperationError;

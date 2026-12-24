@@ -11,7 +11,7 @@ use super::super::types::{
 /// sink rather than a `tauri::AppHandle`, so a test can point a walk at a volume
 /// that never answers and watch the preview settle anyway. Without the seam that
 /// case is only reachable through a real window. The app's answer is
-/// `TauriScanPreviewSink` (`operations_host::sinks`).
+/// `TauriScanPreviewSink` (`operations_host`).
 pub trait ScanPreviewEventSink: Send + Sync + 'static {
     /// The walk's running counts.
     fn emit_progress(&self, event: ScanPreviewProgressEvent);

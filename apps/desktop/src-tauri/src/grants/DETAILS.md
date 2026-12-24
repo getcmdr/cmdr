@@ -13,7 +13,7 @@ it's live.
 - **Why a map beside the journal**: a queued operation has no row until it runs, and with history off none comes, yet
   "is this operation mine?" has to hold from the start.
 - **When an entry goes**: once the queue no longer holds the operation AND the journal stored its credit, so whoever
-  misses the entry finds the row. The engine's `operations-changed` drives it (`operations_host/events.rs`), and the
+  misses the entry finds the row. The engine's `operations-changed` drives it (`host_wiring/operations/events.rs`), and the
   call checks once itself when it's done starting, for one that ended before anyone looked. While the call is still
   starting it (`Stage::Starting`), an operation's absence from the queue means nothing. A failed operation the queue
   keeps listing is over. The event runs inside the queue's announcement, so letting go never waits for the journal: when

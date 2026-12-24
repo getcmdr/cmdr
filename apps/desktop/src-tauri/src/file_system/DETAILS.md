@@ -1175,7 +1175,7 @@ Pinned by `watcher_fsevents_test.rs` (synthetic events, including a drop at `/` 
   "Access is denied" while a pane shows a folder under it: NTFS refuses to rename a directory with an open handle below
   it, whatever the share mode (#1340).
 - **Cmdr's own writes release the watch first** (`watcher/release.rs`). The write engine announces every path before
-  its syscall (`OwnWrites`, a rename both ends, a trash its source); on Windows `operations_host/own_writes.rs` hands
+  its syscall (`OwnWrites`, a rename both ends, a trash its source); on Windows `host_wiring/operations/own_writes.rs` hands
   each announce to `release_watches_at_or_below`, which closes every watch on that folder or below it, and waits for
   the close: notify closes the handle on its own server thread, so `notify_stream::close_now` asks for the `unwatch` and
   waits for its answer, which that thread gives once the handle is closed. A released watch's coverage is

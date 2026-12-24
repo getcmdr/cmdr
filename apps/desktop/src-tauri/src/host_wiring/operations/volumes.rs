@@ -5,9 +5,7 @@
 //! construction: the registry is the one place volumes come and go, and a host
 //! built before it would answer from nothing forever.
 
-use std::sync::{Arc, Mutex};
-
-use cmdr_fs::ignore_poison::IgnorePoison;
+use std::sync::Arc;
 
 use cmdr_fs::app_path::{AppPath, PathArithmetic as _};
 use cmdr_fs::volume::{ResolvedVolume, Volume};
@@ -21,23 +19,6 @@ use cmdr_operations::host::{OperationVolumes, UnregisteredVolume, VolumeAnswer};
 /// The app's `VolumeManager`, plus `unregistered_volumes` for an id it doesn't
 /// hold.
 pub(crate) struct AppOperationVolumes;
-
-/// One `on_folder_listed` listener.
-type FolderListener = Arc<dyn Fn(&str, &AppPath) + Send + Sync>;
-
-/// The engine's `on_folder_listed` listeners: its ledger, once it holds an
-/// original aside (`crates/cmdr-operations/src/in_flight_listeners.rs`).
-static FOLDER_LISTENERS: Mutex<Vec<FolderListener>> = Mutex::new(Vec::new());
-
-/// A pane started listing `folder` on `volume_id` (`list_directory_start_streaming`).
-/// Each listener returns at once; empty, which is nearly always, it's one lock.
-pub(crate) fn announce_folder_listed(volume_id: &str, folder: &AppPath) {
-    // Outside the lock, so a listener may register another.
-    let listeners = FOLDER_LISTENERS.lock_ignore_poison().clone();
-    for listener in listeners {
-        listener(volume_id, folder);
-    }
-}
 
 impl VolumeLookup for AppOperationVolumes {
     fn get(&self, volume_id: &str) -> Option<Arc<dyn Volume>> {
@@ -96,7 +77,7 @@ impl OperationVolumes for AppOperationVolumes {
     }
 
     fn on_folder_listed(&self, listener: Box<dyn Fn(&str, &AppPath) + Send + Sync>) {
-        FOLDER_LISTENERS.lock_ignore_poison().push(Arc::from(listener));
+        crate::operations_host::folder_listeners::on_folder_listed(Arc::from(listener));
     }
 
     fn on_volume_arrival(&self, listener: Box<dyn Fn(&str) + Send + Sync>) {
