@@ -5,19 +5,31 @@
  * they go once no byte and no item has moved for {@link STANDSTILL_MS}, and come back once progress
  * has kept up for {@link FRESH_AFTER_MS}, so nothing measured across the wait is ever shown.
  *
+ * A slow link that lands one big chunk every six to ten seconds isn't standing still, it's slow.
+ * So a second rest of up to {@link PACE_LIMIT_MS} within {@link PACE_MEMORY_MS} makes that the pace:
+ * the numbers come back, and stay through rests like it. The first such rest does fade them once.
+ *
  * It keeps its own clock because an operation without an in-flight table (a local copy, a delete)
  * sends nothing while it stands still. That's safe here and ❌ not for the stall notice
- * (`../transfer/transfer-stall.ts`): this only takes a number away, and accuses nobody. Where the
- * backend does say how long it has been still, that counts too, so a view opened mid-wait agrees.
+ * (`../transfer/transfer-stall.ts`): this only takes a number away, and accuses nobody. Until this
+ * window has seen a movement itself, the backend's word for how long it has been still counts, so a
+ * view opened mid-wait agrees.
  */
 
 /** How long nothing may move before the numbers go. A slow device that rests for less keeps them. */
 export const STANDSTILL_MS = 5_000
 
+/** The longest rest that can still be a slow link's pace. The backend's `PACE_LIMIT`
+ *  (`crates/cmdr-operations/src/eta.rs`) draws the same line. */
+export const PACE_LIMIT_MS = 15_000
+
+/** How long a long rest is remembered: two within this make a pace, and it lasts this long after. */
+export const PACE_MEMORY_MS = 30_000
+
 /**
- * How long progress has to keep up before the numbers come back. The backend averages its rates over
- * about 3 s (`EWMA_TAU_SECS` in `crates/cmdr-operations/src/eta.rs`), so right after a wait they
- * mostly measure the wait: that's the "29h 19m left" on a copy with seconds to go.
+ * How long progress has to keep up before the numbers come back. The backend starts its rates over
+ * after a standstill and has them a second into the progress (`START_OVER_SPAN` in
+ * `crates/cmdr-operations/src/eta.rs`); the rest is for them to settle.
  */
 export const FRESH_AFTER_MS = 3_000
 
@@ -49,6 +61,12 @@ export function createSpeedFreshness(onChange: (fresh: boolean) => void): SpeedF
   /** The counters of the last tick, or `null` before the first one. */
   let counters: { bytesDone: number; filesDone: number } | null = null
   let movedAt = 0
+  /** Whether `movedAt` is a movement this window saw. */
+  let sawMovement = false
+  /** When the last rest that could be a pace ended. */
+  let restedAt = -Infinity
+  /** Until when rests like that are this operation's pace. */
+  let paceUntil = -Infinity
   /** When the progress being measured started, while the numbers are away. */
   let measuringSince: number | null = null
   let timer: ReturnType<typeof setTimeout> | null = null
@@ -70,25 +88,43 @@ export function createSpeedFreshness(onChange: (fresh: boolean) => void): SpeedF
     setFresh(false)
   }
 
+  /** How long nothing may move right now before the numbers go. */
+  function patience(): number {
+    return movedAt < paceUntil ? PACE_LIMIT_MS : STANDSTILL_MS
+  }
+
+  /** A movement ended a long rest: notes whether such rests are the operation's pace. */
+  function noteRest(now: number, restMs: number): void {
+    if (restMs > PACE_LIMIT_MS) {
+      restedAt = paceUntil = -Infinity
+      return
+    }
+    if (now - restedAt <= PACE_MEMORY_MS) paceUntil = now + PACE_MEMORY_MS
+    restedAt = now
+  }
+
   /** Lets go of the numbers when it's time, else looks again when it could be. One timer at most,
    *  and ❌ not one per tick: it asks how long ago the last movement was when it fires. */
   function watch(): void {
     if (stopped || held || !fresh) return
-    const left = movedAt + STANDSTILL_MS - Date.now()
+    const left = movedAt + patience() - Date.now()
     if (left <= 0) {
       letGo()
       return
     }
-    timer ??= setTimeout(() => {
-      timer = null
-      watch()
-    }, left)
+    timer ??= setTimeout(
+      () => {
+        timer = null
+        watch()
+      },
+      Math.min(left, STANDSTILL_MS),
+    ) // The patience can run out while it waits.
   }
 
-  /** Progress after a wait: the numbers come back once it has kept up. */
+  /** Progress after a wait: the numbers come back once it has kept up, at whatever pace. */
   function measure(now: number, stoodStill: boolean): void {
     if (measuringSince === null || stoodStill) measuringSince = now
-    if (now - measuringSince >= FRESH_AFTER_MS) setFresh(true)
+    if (now < paceUntil || now - measuringSince >= FRESH_AFTER_MS) setFresh(true)
   }
 
   return {
@@ -100,14 +136,19 @@ export function createSpeedFreshness(onChange: (fresh: boolean) => void): SpeedF
       const now = Date.now()
       const first = counters === null
       const moved = counters !== null && (bytesDone !== counters.bytesDone || filesDone !== counters.filesDone)
-      const stoodStill = now - movedAt >= STANDSTILL_MS
+      const restMs = now - movedAt
+      const longRest = moved && restMs >= STANDSTILL_MS
+      if (longRest && !held) noteRest(now, restMs)
       counters = { bytesDone, filesDone }
       if (first || moved) movedAt = now
-      movedAt = Math.min(movedAt, now - stillForSeconds * 1000)
+      sawMovement ||= moved
+      // ❌ Not once movement was seen: right after one, a tick can still carry the stillness from
+      // before it (the backend's reading is up to a second old), and would take the numbers away.
+      if (!sawMovement) movedAt = Math.min(movedAt, now - stillForSeconds * 1000)
       if (held) return
       // The timer may be late (a hidden window), so a tick that ends a wait checks for itself.
-      if (fresh && moved && stoodStill) letGo()
-      if (!fresh && moved) measure(now, stoodStill)
+      if (fresh && longRest && now >= paceUntil) letGo()
+      if (!fresh && moved) measure(now, longRest)
       watch()
     },
     setHeld(next: boolean): void {
@@ -124,6 +165,8 @@ export function createSpeedFreshness(onChange: (fresh: boolean) => void): SpeedF
       if (stopped) return
       clearTimer()
       counters = null
+      sawMovement = false
+      restedAt = paceUntil = -Infinity
       measuringSince = null
       setFresh(true)
     },

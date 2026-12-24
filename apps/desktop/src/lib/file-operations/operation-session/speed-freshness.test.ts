@@ -1,5 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createSpeedFreshness, FRESH_AFTER_MS, STANDSTILL_MS, type SpeedFreshness } from './speed-freshness'
+import {
+  createSpeedFreshness,
+  FRESH_AFTER_MS,
+  PACE_LIMIT_MS,
+  PACE_MEMORY_MS,
+  STANDSTILL_MS,
+  type SpeedFreshness,
+} from './speed-freshness'
 
 let freshness: SpeedFreshness
 let onChange: ReturnType<typeof vi.fn<(fresh: boolean) => void>>
@@ -35,7 +42,80 @@ function moveFor(ms: number): void {
   }
 }
 
+/** One chunk after `gapMs`, the backend re-sending the still counters each second meanwhile. */
+function chunkAfter(gapMs: number): void {
+  for (let passed = 1000; passed < gapMs; passed += 1000) {
+    vi.advanceTimersByTime(1000)
+    stillTick(passed / 1000 - 1)
+  }
+  vi.advanceTimersByTime(gapMs % 1000 || 1000)
+  movingTick()
+}
+
 describe('createSpeedFreshness', () => {
+  it('keeps the numbers on a slow link that lands a chunk every six to ten seconds, after one fade', () => {
+    movingTick()
+    for (const gapMs of [6000, 10_000, 7000, 9500, 6000, 10_000, 8000, 10_000]) chunkAfter(gapMs)
+    expect(onChange.mock.calls).toEqual([[false], [true]])
+  })
+
+  it('keeps them there too when each chunk arrives as a few quick ticks', () => {
+    movingTick()
+    for (let chunk = 0; chunk < 8; chunk++) {
+      chunkAfter(8000)
+      moveFor(600)
+    }
+    expect(onChange.mock.calls).toEqual([[false], [true]])
+  })
+
+  it('still lets go of them on a slow link that freezes', () => {
+    movingTick()
+    for (let chunk = 0; chunk < 4; chunk++) chunkAfter(8000)
+    vi.advanceTimersByTime(PACE_LIMIT_MS - 1)
+    expect(freshness.fresh).toBe(true)
+    vi.advanceTimersByTime(1)
+    expect(freshness.fresh).toBe(false)
+    vi.advanceTimersByTime(20_000)
+    // What came before the freeze is no pace any more.
+    movingTick()
+    expect(freshness.fresh).toBe(false)
+  })
+
+  it('goes back to five seconds once the link has sped up', () => {
+    movingTick()
+    for (let chunk = 0; chunk < 4; chunk++) chunkAfter(8000)
+    moveFor(PACE_MEMORY_MS)
+    expect(freshness.fresh).toBe(true)
+    vi.advanceTimersByTime(STANDSTILL_MS)
+    expect(freshness.fresh).toBe(false)
+  })
+
+  it('makes no pace of one long rest', () => {
+    movingTick()
+    chunkAfter(8000)
+    moveFor(FRESH_AFTER_MS)
+    expect(freshness.fresh).toBe(true)
+    vi.advanceTimersByTime(STANDSTILL_MS)
+    expect(freshness.fresh).toBe(false)
+  })
+
+  it('isn’t fooled by a tick still carrying the stillness from before a movement', () => {
+    movingTick()
+    for (let chunk = 0; chunk < 3; chunk++) chunkAfter(14_000)
+    vi.advanceTimersByTime(200)
+    stillTick(15)
+    expect(freshness.fresh).toBe(true)
+  })
+
+  it('keeps no timer while the numbers are away or the operation is held', () => {
+    movingTick()
+    freshness.setHeld(true)
+    expect(vi.getTimerCount()).toBe(0)
+    freshness.setHeld(false)
+    expect(freshness.fresh).toBe(false)
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
   it('trusts the numbers from the first tick, and through a rest shorter than five seconds', () => {
     movingTick()
     vi.advanceTimersByTime(STANDSTILL_MS - 1)
