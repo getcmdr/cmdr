@@ -148,7 +148,6 @@ fn a_file_record_decodes_every_requested_attribute() {
             link_count: Some(2),
             alloc_size: Some(8192),
             data_length: Some(5000),
-            ext_flags: None,
         }
     );
 }
@@ -674,36 +673,5 @@ fn kernel_records_decode_to_what_lstat_reports() {
             .expect("decodes")
             .added_time,
         decoded[b"small.txt".as_slice()].added_time
-    );
-}
-
-/// The extended flags pack after the dir and file groups, so a record that carries them still
-/// reads every earlier slot where it was.
-#[test]
-fn the_extended_flags_decode_after_the_file_group() {
-    let request = Request::new(&[Attr::Name, Attr::FileDataLength, Attr::ExtFlags]);
-    let common = libc::ATTR_CMN_RETURNED_ATTRS | libc::ATTR_CMN_NAME | libc::ATTR_CMN_OBJTYPE;
-    let build = |ext: u32| {
-        let mut bytes = rec(common, 0, libc::ATTR_FILE_DATALENGTH)
-            .name("a.txt")
-            .u32(VREG)
-            .u64(5000)
-            .u64(EF_NO_XATTRS)
-            .build();
-        put_u32(&mut bytes, 20, ext);
-        bytes
-    };
-    let answered = build(libc::ATTR_CMNEXT_EXT_FLAGS);
-    let record = decode_record(&answered, &request).expect("decodes");
-    assert_eq!((record.data_length, record.ext_flags), (Some(5000), Some(EF_NO_XATTRS)));
-    let unsupported = build(0);
-    let record = decode_record(&unsupported, &request).expect("decodes");
-    assert_eq!(
-        record.ext_flags, None,
-        "a filesystem without the flag says nothing, never zero"
-    );
-    assert_eq!(
-        request.options(),
-        libc::FSOPT_PACK_INVAL_ATTRS | libc::FSOPT_ATTR_CMN_EXTENDED
     );
 }
