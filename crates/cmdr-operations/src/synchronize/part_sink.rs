@@ -72,6 +72,20 @@ impl Rebase {
         self.estimate = (0, 0);
     }
 
+    /// The running part was stopped: what it counted so far is done, and the rest of it is still
+    /// to do. ❌ Never [`Self::end`], which made a cancelled folder read as copied whole.
+    pub(super) fn stop(&mut self) {
+        let (done, total) = match self.last.take() {
+            Some((files, files_total, bytes, bytes_total)) => ((files, bytes), (files_total, bytes_total)),
+            None => ((0, 0), self.estimate),
+        };
+        self.files_base += done.0;
+        self.bytes_base += done.1;
+        self.files_rest += total.0.saturating_sub(done.0);
+        self.bytes_rest += total.1.saturating_sub(done.1);
+        self.estimate = (0, 0);
+    }
+
     /// A step settled without a part running it (skipped, already gone).
     pub(super) fn settle_unrun(&mut self, bytes: u64) {
         self.files_rest = self.files_rest.saturating_sub(1);

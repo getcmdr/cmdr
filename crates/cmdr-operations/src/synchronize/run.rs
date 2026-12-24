@@ -309,6 +309,15 @@ impl Runner {
         self.state.emit_progress_via_sink(&*self.events, frame);
     }
 
+    /// The running part ended, with `error` if it failed or was stopped.
+    fn end_part(&self, error: Option<&WriteOperationError>) {
+        let mut rebase = self.rebase.lock_ignore_poison();
+        match error {
+            Some(WriteOperationError::Cancelled { .. }) => rebase.stop(),
+            _ => rebase.end(),
+        }
+    }
+
     /// Reports one step's verdict on `source_item_done`.
     fn report(&mut self, path: &AppPath, outcome: SourceItemOutcome, source_removed: bool, reason: Option<SkipReason>) {
         self.tally.note(outcome, reason);
@@ -439,7 +448,7 @@ impl Runner {
             },
             DeleteVia::Aside { into } => self.set_aside(&volume, &part, &sink, &item.path, into).await,
         };
-        self.rebase.lock_ignore_poison().end();
+        self.end_part(result.as_ref().err());
         self.tally.take_ending(&sink);
         let reports = sink.take_reports();
         let said = verdict_of(&reports, &item.path);
@@ -687,7 +696,7 @@ impl Runner {
             &config,
         )
         .await;
-        self.rebase.lock_ignore_poison().end();
+        self.end_part(result.as_ref().err().map(|failure| &failure.error));
         self.tally.take_ending(&sink);
         if let Err(failure) = &result
             && let Some(folder) = refused_folder(&*dest_volume, &batch.dest_parent, &failure.error).await

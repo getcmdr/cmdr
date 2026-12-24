@@ -81,3 +81,27 @@ async fn setting_an_old_folder_aside_names_its_files() {
     }
     assert_eq!(frames(&events, WriteOperationPhase::RollingBack).len(), 0);
 }
+
+/// Stopping a replacement never makes the bars jump: what was still to copy stays to copy, where
+/// the whole folder once counted as done.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_cancelled_replacement_counts_only_what_landed() {
+    let mut swap = Swap::new(World::Server, Shape::FolderForAFile).await;
+    let held = swap.hold_the_last_file();
+    let (events, started) = swap.rig.start(swap.steps.clone()).await;
+    held.reached().await;
+
+    let id = OperationId::from_wire(started.operation_id);
+    swap.rig.engine.cancel_write_operation(&id, false);
+    held.release();
+    settled(&events).await;
+
+    swap.assert_put_back("a server").await;
+    let copying = frames(&events, WriteOperationPhase::Copying);
+    let last = copying.last().expect("the run showed its progress");
+    let counted: Vec<(usize, u64)> = copying.iter().map(|f| (f.files_done, f.bytes_done)).collect();
+    assert!(
+        last.files_done <= 1 && last.bytes_done < last.bytes_total,
+        "one of the two files had landed at most: {counted:?}"
+    );
+}
