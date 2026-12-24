@@ -38,7 +38,7 @@ function runCoverage(overrides: Partial<SearchRunCoverage> = {}): SearchRunCover
 
 describe('a search by tag', () => {
   it('has a note as soon as the tags could not answer in full, with no folder in it', () => {
-    for (const tagCoverage of ['stillReading', 'notKept'] as const) {
+    for (const tagCoverage of ['stillReading', 'partlyRead', 'notKept'] as const) {
       const note = coverageNoteFrom(result({ tagCoverage, targetVolumeId: 'root' }))
       expect(note).toEqual({ uncoveredScopes: [], unresolvedScopes: [], volumeId: 'root', tagCoverage })
       expect(coverageNoteFromRun(runCoverage({ tagCoverage }))?.tagCoverage).toBe(tagCoverage)

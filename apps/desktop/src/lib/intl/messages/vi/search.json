@@ -207,6 +207,10 @@
   "@search.coverage.tags.stillReading": {
     "sourceHash": "b95a378"
   },
+  "search.coverage.tags.partlyRead": "Cmdr không biết hết các thẻ trên {drive}, nên lần tìm kiếm này có thể bỏ sót tệp có gắn thẻ ở đó.",
+  "@search.coverage.tags.partlyRead": {
+    "sourceHash": "1491e90"
+  },
   "search.coverage.tags.notKept": "Cmdr không biết các thẻ trên {drive}, nên lần tìm kiếm này không thể tìm thấy tệp có gắn thẻ ở đó.",
   "@search.coverage.tags.notKept": {
     "sourceHash": "32feeba"

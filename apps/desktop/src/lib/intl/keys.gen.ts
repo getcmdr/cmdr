@@ -5355,6 +5355,7 @@ export type MessageKey =
   | 'search.coverage.pressEnter'
   | 'search.coverage.setUpFullDiskAccess'
   | 'search.coverage.tags.notKept'
+  | 'search.coverage.tags.partlyRead'
   | 'search.coverage.tags.stillReading'
   | 'search.coverage.toast.deferredUntilSearchEnds'
   | 'search.coverage.toast.indexingOff'

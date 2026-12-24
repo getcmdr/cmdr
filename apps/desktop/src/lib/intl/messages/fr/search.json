@@ -207,6 +207,10 @@
   "@search.coverage.tags.stillReading": {
     "sourceHash": "b95a378"
   },
+  "search.coverage.tags.partlyRead": "Cmdr ne connaît pas tous les tags sur {drive}, donc cette recherche peut y manquer des fichiers avec des tags.",
+  "@search.coverage.tags.partlyRead": {
+    "sourceHash": "1491e90"
+  },
   "search.coverage.tags.notKept": "Cmdr ne connaît pas les tags sur {drive}, donc cette recherche ne peut pas y trouver de fichiers avec des tags.",
   "@search.coverage.tags.notKept": {
     "sourceHash": "32feeba"

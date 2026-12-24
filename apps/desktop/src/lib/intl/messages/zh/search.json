@@ -207,6 +207,10 @@
   "@search.coverage.tags.stillReading": {
     "sourceHash": "b95a378"
   },
+  "search.coverage.tags.partlyRead": "Cmdr 不知道 {drive} 上的全部标签，所以这次搜索可能会漏掉那里带标签的文件。",
+  "@search.coverage.tags.partlyRead": {
+    "sourceHash": "1491e90"
+  },
   "search.coverage.tags.notKept": "Cmdr 不知道 {drive} 上有哪些标签，所以这次搜索找不到那里带标签的文件。",
   "@search.coverage.tags.notKept": {
     "sourceHash": "32feeba"

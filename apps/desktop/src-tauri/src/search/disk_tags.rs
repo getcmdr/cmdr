@@ -110,10 +110,13 @@ fn judge(host_has_tags: bool, is_local: Option<bool>, all_read: Option<bool>, is
         (false, ..) | (_, Some(false), _) => TagCoverage::NotKept,
         // Its index is all there is, and only a drive that was local ever has every tag read.
         (_, None, Some(true)) => TagCoverage::AllRead,
-        (_, None, _) => TagCoverage::NotKept,
+        // Unplugged while its tags were being read, or a share, which has none: the index doesn't say
+        // which, and "some can be missing" is true of both.
+        (_, None, Some(false)) => TagCoverage::PartlyRead,
+        (_, None, None) => TagCoverage::NotKept,
         (_, Some(true), Some(false)) if is_live => TagCoverage::StillReading,
         // A kept index with indexing off: nothing is going to read the rest.
-        (_, Some(true), Some(false)) => TagCoverage::NotKept,
+        (_, Some(true), Some(false)) => TagCoverage::PartlyRead,
         // Without an index everything is read off the disk, tags included.
         (_, Some(true), _) => TagCoverage::AllRead,
     }
@@ -151,18 +154,19 @@ mod tests {
 
     #[test]
     fn a_drive_answers_by_tag_only_once_its_tags_are_read_and_a_server_never_does() {
-        use TagCoverage::{AllRead, NotKept, StillReading};
+        use TagCoverage::{AllRead, NotKept, PartlyRead, StillReading};
         for (is_local, all_read, is_live, says) in [
             (Some(true), Some(true), true, AllRead),
             (Some(true), Some(true), false, AllRead),
             (Some(true), Some(false), true, StillReading),
-            // Indexing is off for it, so nothing is reading, whatever the kept index lacks.
-            (Some(true), Some(false), false, NotKept),
+            // Indexing is off for it, so nothing is reading, but the kept index can hold some tags.
+            (Some(true), Some(false), false, PartlyRead),
             (Some(true), None, false, AllRead),
             (Some(false), Some(false), true, NotKept),
             (Some(false), None, false, NotKept),
             (None, Some(true), false, AllRead),
-            (None, Some(false), false, NotKept),
+            // Unplugged during the tag pass: what it read before is found.
+            (None, Some(false), false, PartlyRead),
             (None, None, false, NotKept),
         ] {
             assert_eq!(
@@ -178,8 +182,8 @@ mod tests {
     /// the index lacks is no reason for a line about it.
     #[test]
     fn a_search_that_reads_its_whole_scope_off_the_disk_misses_no_tag() {
-        use TagCoverage::{AllRead, NotKept, StillReading};
-        for says in [AllRead, StillReading, NotKept] {
+        use TagCoverage::{AllRead, NotKept, PartlyRead, StillReading};
+        for says in [AllRead, StillReading, PartlyRead, NotKept] {
             assert_eq!(in_scope(says, CoverageKind::Live, true), AllRead);
             assert_eq!(in_scope(says, CoverageKind::Live, false), says);
             assert_eq!(in_scope(says, CoverageKind::Covered, true), says);

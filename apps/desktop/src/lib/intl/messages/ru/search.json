@@ -207,6 +207,10 @@
   "@search.coverage.tags.stillReading": {
     "sourceHash": "b95a378"
   },
+  "search.coverage.tags.partlyRead": "Cmdr знает не все теги на диске {drive}, поэтому поиск может пропустить там файлы с тегами.",
+  "@search.coverage.tags.partlyRead": {
+    "sourceHash": "1491e90"
+  },
   "search.coverage.tags.notKept": "Cmdr не знает, какие теги есть на диске {drive}, поэтому поиск не найдет там файлы с тегами.",
   "@search.coverage.tags.notKept": {
     "sourceHash": "32feeba"

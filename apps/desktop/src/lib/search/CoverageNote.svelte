@@ -158,6 +158,8 @@
         switch (note?.tagCoverage) {
             case 'stillReading':
                 return tString('search.coverage.tags.stillReading', { drive })
+            case 'partlyRead':
+                return tString('search.coverage.tags.partlyRead', { drive })
             case 'notKept':
                 return tString('search.coverage.tags.notKept', { drive })
             case undefined:
