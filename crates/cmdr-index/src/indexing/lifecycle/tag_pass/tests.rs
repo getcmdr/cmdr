@@ -194,7 +194,11 @@ fn a_stopped_pass_carries_on_where_it_stopped() {
     drive.tag_on_disk("f1009", vec![tag("Red")]);
 
     assert_eq!(drive.pass(), PassEnd::AllRead);
-    assert_eq!(drive.asked.borrow().len(), 10, "only the batch that was thrown away");
+    assert_eq!(
+        drive.asked.borrow().len(),
+        10 + 1,
+        "only the batch that was thrown away, and the tagged file once more after its store"
+    );
     assert_eq!(drive.row("f1009").tags, vec![tag("Red")]);
 }
 
@@ -261,6 +265,25 @@ fn a_watched_change_beats_what_the_pass_read_before_it() {
     assert_eq!(drive.row("a").tags, vec![tag("Blue")]);
 }
 
+/// The row had no tags before and has none after the change, so the batch can't tell from the row
+/// that the watcher was there.
+#[test]
+fn a_tag_cleared_after_the_pass_read_it_does_not_come_back() {
+    let drive = Drive::with_files(&["a"]);
+    drive.tag_on_disk("a", vec![tag("Red")]);
+    let first = Cell::new(true);
+    let end = drive.pass_reading(&|path| {
+        let answer = drive.read(path);
+        if first.replace(false) {
+            drive.tag_on_disk("a", Vec::new());
+            drive.send(upsert("a", Some(Vec::new())));
+        }
+        answer
+    });
+    assert_eq!(end, PassEnd::AllRead);
+    assert!(drive.row("a").tags.is_empty());
+}
+
 /// A folder renamed under the pass takes its files' paths along; the rename reaches the index a
 /// moment later, and the files keep their ids.
 #[test]
@@ -297,6 +320,7 @@ fn rows_added_without_tags_later_are_owed_and_nothing_else_is() {
     drive.scan(&["b"]);
     drive.tag_on_disk("b", vec![tag("Blue")]);
     assert_eq!(drive.pass(), PassEnd::AllRead);
+    drive.asked.borrow_mut().dedup(); // once more after its store
     assert_eq!(*drive.asked.borrow(), vec!["/b".to_string()]);
     assert_eq!(drive.row("b").tags, vec![tag("Blue")]);
 }
