@@ -108,9 +108,9 @@ fn detail_of(refusal: &MemoryRefusal) -> String {
         }
         MemoryRefusal::NotMarkdown => "Memory holds Markdown only, so the name has to end in .md.".to_string(),
         MemoryRefusal::NoPath => "No filename was given.".to_string(),
-        // The refusal's own `cap`, ❌ never the folder constant: a tool write is priced against
-        // what the tools may claim, which is the folder minus the decision ring's reserve, and
-        // quoting the bigger number would send the model pruning to a ceiling it can't reach.
+        // The refusal's own `cap`, ❌ never the folder constant: a write is priced against its own
+        // file's budget (the notes' or the decision ring's), and quoting the bigger number would
+        // send the model pruning to a ceiling it can't reach.
         MemoryRefusal::DirectoryFull { used, cap, wanted } => format!(
             "Memory is full: {} of {cap} used, and this write wants {}. \
              Prune what has gone stale with memory_edit, then write again.",

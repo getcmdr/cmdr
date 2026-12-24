@@ -7,9 +7,8 @@
 //!
 //! - ⚠️ **A refusal on this path has nobody to relay it to.** The hub's `DirectoryFull` reaches
 //!   the model as a typed token telling it to prune; a mechanical write has no turn to answer
-//!   in. So this file can never be refused: it is a fixed-size RING, rewritten whole, and the
-//!   tool-facing cap is lowered by exactly the room it reserves ([`OUTCOMES_MAX_BYTES`]), so
-//!   the model can never eat the space the lessons need.
+//!   in. So this file can never be refused: it is a fixed-size RING, rewritten whole, in a budget
+//!   of its own ([`OUTCOMES_MAX_BYTES`]) that no other file here counts against.
 //! - **It can never crowd the hub out of the prompt either.** `read_for_prompt` gives the ring
 //!   a bounded share and the hub the rest, so a busy week of approvals cannot displace the
 //!   notes the agent wrote about the person.
@@ -19,20 +18,17 @@
 //! model may still prune it with `memory_edit` like any other note, and "Forget everything"
 //! takes it with the rest.
 
-use super::store::{MEMORY_DIR_MAX_BYTES, MemoryStore};
-use crate::agent::types::ProposalDecision;
+use super::store::MemoryStore;
+use crate::agent::types::{ProposalDecision, REASON_CLAUSE};
 
 const LOG_TARGET: &str = "agent::memory";
 
 /// Where the decision log lives, beside the hub.
 pub const OUTCOMES_FILE: &str = "outcomes.md";
 
-/// The most the decision log may hold on disk, reserved beside the model's own
-/// [`MEMORY_MODEL_MAX_BYTES`](super::MEMORY_MODEL_MAX_BYTES).
-///
-/// ⚠️ It is a RESERVE, not just a cap: `MemoryStore::write` and `MemoryStore::edit` price
-/// against the folder cap MINUS this, so a model that fills its own memory cannot silence the
-/// one channel that teaches it what the user actually wants.
+/// The most the decision log may hold on disk, on top of what the agent's own notes may
+/// ([`MEMORY_MODEL_MAX_BYTES`](super::MEMORY_MODEL_MAX_BYTES)): neither counts against the other
+/// (`store.rs`'s `Budget`).
 ///
 /// 8 KB holds about 33 lessons as they really read, names and reasons included; what 4 and 16
 /// hold and cost is measured in `DETAILS.md` § Why 8 KB.
@@ -72,8 +68,8 @@ impl LessonWeight {
 impl MemoryStore {
     /// Fold one decision into the ring and rewrite it.
     ///
-    /// ❌ **Never returns a refusal the caller has to interpret.** The ring is bounded below the
-    /// reserve, so the only way this fails is the disk itself, and there is no model turn in
+    /// ❌ **Never returns a refusal the caller has to interpret.** The ring is bounded by its own
+    /// budget, so the only way this fails is the disk itself, and there is no model turn in
     /// this path to tell about it. A failure is logged and swallowed: the user's answer is
     /// already recorded in `main.db`, and a lost lesson costs a re-proposal, never correctness.
     pub fn record_outcome(&self, entry: &str, weight: LessonWeight) {
@@ -88,7 +84,7 @@ impl MemoryStore {
             }
         };
         let next = fold(&existing, entry, weight, OUTCOMES_MAX_BYTES);
-        if let Err(e) = self.store_capped(OUTCOMES_FILE, &next, MEMORY_DIR_MAX_BYTES) {
+        if let Err(e) = self.write(OUTCOMES_FILE, &next) {
             log::warn!(target: LOG_TARGET, "the agent did not get to learn from a decision: {e:?}");
         }
     }
@@ -122,8 +118,20 @@ fn fold(existing: &str, entry: &str, weight: LessonWeight, max_bytes: usize) -> 
 fn entries_of(text: &str) -> Vec<String> {
     text.lines()
         .filter(|line| line.starts_with(ENTRY_PREFIX))
-        .map(|line| line.to_string())
+        .map(marked)
         .collect()
+}
+
+/// The line, with [`EXPLAINED_MARK`] put in when it carries a reason and no mark. Cmdr 0.65 wrote
+/// reasons before the mark existed, and those lines are still in people's files: unmarked, they'd
+/// be the first to go.
+fn marked(line: &str) -> String {
+    match line.strip_prefix(ENTRY_PREFIX) {
+        Some(text) if text.contains(REASON_CLAUSE) && weight_of(line) == LessonWeight::Plain => {
+            format!("{ENTRY_PREFIX}{EXPLAINED_MARK}{text}")
+        }
+        _ => line.to_string(),
+    }
 }
 
 /// Collapse an entry onto one line, prefixed. A newline inside it would split one decision into
@@ -155,13 +163,21 @@ fn weight_of(line: &str) -> LessonWeight {
 /// ⚠️ **The fresh half is what keeps the two answers balanced.** Only a rejection can carry a
 /// reason, so with reasons ranked first alone, a person who explains a lot would push out every
 /// approval, and an agent that hears nothing but "no" stops suggesting (`../../outcomes.rs`).
+///
+/// ⚠️ **A line too big for half the room is passed over, ❌ never where a step stops.** One the user
+/// pasted in by hand would otherwise take every older lesson with it, and a long newest lesson
+/// would leave a small model's slice empty.
 fn keep(entries: Vec<String>, max_bytes: usize) -> Vec<String> {
+    let too_big = |size: usize| size > max_bytes / 2;
     let mut kept = vec![false; entries.len()];
     let mut room = max_bytes;
     let mut fresh = 0;
     for (at, line) in entries.iter().enumerate().rev() {
         let size = line_len(line);
         if size > room || (fresh > 0 && fresh + size > max_bytes / 2) {
+            if too_big(size) {
+                continue;
+            }
             break;
         }
         kept[at] = true;
@@ -176,6 +192,9 @@ fn keep(entries: Vec<String>, max_bytes: usize) -> Vec<String> {
             // Stop at the first that doesn't fit: a shorter one behind it is older or worth less.
             let size = line_len(line);
             if size > room {
+                if too_big(size) {
+                    continue;
+                }
                 break 'older;
             }
             kept[at] = true;

@@ -112,6 +112,78 @@ fn text_that_spells_the_marker_out_does_not_earn_it() {
     assert_eq!(weight_of(&entries_of(&text)[0]), LessonWeight::Plain);
 }
 
+/// Cmdr 0.65 wrote reasons before the marker existed, in a file half this limit. They count as
+/// explained from the first decision after the update, in the prompt and on disk.
+#[test]
+fn a_reason_from_before_the_marker_counts_as_one() {
+    let old = "- 2026-12-16 turned down: trash 3 item(s) under Old installers; files: \"a.dmg\"; \
+               the user's reason, quoted: \"keep me\"\n- 2026-12-16 approved: move 1 item(s) under Invoices";
+    let mut text = add(old, &entry(0));
+    assert!(text.contains("- [why] 2026-12-16 turned down"), "{text}");
+    assert!(text.contains("- 2026-12-16 approved"), "{text}");
+
+    for n in 1..300 {
+        text = add(&text, &entry(n));
+    }
+    assert_eq!(
+        text.matches("keep me").count(),
+        1,
+        "the reason outlives the plain ones: {text}"
+    );
+    assert!(!text.contains("Invoices"), "{text}");
+}
+
+/// A file from a version with a smaller limit loses nothing to the bigger one, and one that's over
+/// even this limit comes back under it with its newest lessons.
+#[test]
+fn a_log_of_any_size_folds_into_the_limit() {
+    let lines = |count: usize| -> String { (0..count).map(|n| format!("- {}\n", entry(n))).collect() };
+
+    let old_limit = lines(55);
+    assert!((3_500..4_096).contains(&old_limit.len()), "{}", old_limit.len());
+    let text = add(&old_limit, &entry(55));
+    assert_eq!(entries_of(&text).len(), 56);
+
+    let text = add(&lines(5_000), &entry(5_000));
+    assert!(text.len() <= OUTCOMES_MAX_BYTES, "{}", text.len());
+    assert!(text.contains("entry 5000)") && text.contains("entry 4999)"), "{text}");
+}
+
+/// ⚠️ A person can edit this file. One huge line pasted in must not cost the lessons before it, nor
+/// take the room of the ones after it.
+#[test]
+fn a_huge_line_a_person_pasted_in_costs_no_other_lesson() {
+    for size in [OUTCOMES_MAX_BYTES * 3 / 4, OUTCOMES_MAX_BYTES * 2] {
+        let mut edited = String::new();
+        for n in 0..20 {
+            edited = add(&edited, &entry(n));
+        }
+        edited.push_str(&format!("- {}\r\n\r\nA note of my own\r\n", "x".repeat(size)));
+
+        let text = add(&edited, &entry(20));
+
+        assert!(text.len() <= OUTCOMES_MAX_BYTES, "{}", text.len());
+        for n in 0..=20 {
+            assert!(
+                text.contains(&format!("entry {n})")),
+                "entry {n} went at {size}: {text}"
+            );
+        }
+    }
+}
+
+/// A long newest lesson (a reason in Chinese takes three bytes a letter) doesn't leave a small
+/// model with no lesson at all.
+#[test]
+fn a_slice_too_small_for_the_newest_lesson_carries_older_ones() {
+    let mut entries: Vec<String> = (0..10).map(|n| one_line(&entry(n), LessonWeight::Plain)).collect();
+    entries.push(one_line(&"不".repeat(300), LessonWeight::Explained));
+
+    let kept = keep(entries, 600);
+
+    assert!(kept.last().is_some_and(|line| line.contains("entry 9)")), "{kept:?}");
+}
+
 /// ⚠️ A decision with a newline in it would otherwise become two ring entries, and eviction
 /// would eventually keep one half of a sentence and drop the other.
 #[test]
@@ -226,14 +298,20 @@ struct Held {
     bytes: usize,
 }
 
-fn held_after_400(max_bytes: usize, weigh: fn(&ProposalDecision) -> LessonWeight) -> Held {
+fn held_after_400(max_bytes: usize, by_worth: bool) -> Held {
     let mut text = String::new();
     let mut decided = Vec::new();
     for n in 0..400 {
         let decision = real_looking(n);
         // Dated by its number, so a kept line says which decision it was.
         let entry = format!("{n:010} {}", decision.render());
-        text = fold(&text, &entry, weigh(&decision), max_bytes);
+        text = if by_worth {
+            fold(&text, &entry, LessonWeight::of(&decision), max_bytes)
+        } else {
+            // As long, and no longer read as a reason.
+            let entry = entry.replace(REASON_CLAUSE, &REASON_CLAUSE.replace(',', ";"));
+            fold(&text, &entry, LessonWeight::Plain, max_bytes)
+        };
         decided.push(decision);
     }
     let kept: Vec<usize> = entries_of(&text)
@@ -260,8 +338,8 @@ fn held_after_400(max_bytes: usize, weigh: fn(&ProposalDecision) -> LessonWeight
 /// the choice it argues for, needs another look.
 #[test]
 fn what_each_limit_holds() {
-    let by_worth = [4, 8, 16].map(|kb| held_after_400(kb * 1024, LessonWeight::of));
-    let oldest_first = [4, 8, 16].map(|kb| held_after_400(kb * 1024, |_| LessonWeight::Plain));
+    let by_worth = [4, 8, 16].map(|kb| held_after_400(kb * 1024, true));
+    let oldest_first = [4, 8, 16].map(|kb| held_after_400(kb * 1024, false));
 
     let held = |lessons, explained, approvals, reason_reach, bytes| Held {
         lessons,
@@ -274,14 +352,14 @@ fn what_each_limit_holds() {
         (by_worth, oldest_first),
         (
             [
-                held(16, 10, 4, 37, 3957),
-                held(33, 20, 10, 77, 8028),
-                held(68, 41, 20, 161, 16257)
+                held(16, 11, 4, 41, 3919),
+                held(33, 20, 10, 77, 8086),
+                held(67, 40, 20, 157, 16239)
             ],
             [
-                held(18, 5, 10, 17, 3951),
-                held(37, 10, 20, 37, 7967),
-                held(76, 19, 42, 72, 16209)
+                held(18, 5, 10, 17, 3985),
+                held(37, 10, 20, 37, 8037),
+                held(76, 19, 42, 72, 16353)
             ]
         )
     );
