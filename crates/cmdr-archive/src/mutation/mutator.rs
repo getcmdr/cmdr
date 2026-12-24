@@ -268,9 +268,10 @@ fn build(original: &HeldZip, changeset: &Changeset, hooks: &dyn MutationHooks) -
 
 /// Puts the built archive at the original's name, if the original is still what's there.
 fn swap(original: HeldZip, built: Built, hooks: &dyn MutationHooks) -> Result<(), MutationError> {
+    // `_staged` first, so a refusal removes the temp before panes may show it.
     let Built {
-        mut guard,
         _staged,
+        mut guard,
         landed,
         tail_rewrite,
     } = built;
