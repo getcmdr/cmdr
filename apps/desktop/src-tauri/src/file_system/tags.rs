@@ -521,4 +521,24 @@ mod macos_fs_tests {
 
         let _ = cmdr_fs::dir_read::remove_dir_all(&dir);
     }
+
+    /// The context menu's circles over a search result, whose menu has no listing to name the
+    /// volume: the file's own path finds what stores its tags. A listing that's gone reads the same.
+    #[test]
+    fn the_menu_circles_read_a_files_tags_with_no_listing() {
+        use crate::file_system::tags_io::applied_colors_blocking;
+
+        crate::test_support::ensure_scratch_root_volume();
+        let dir = temp_dir("circles_no_listing");
+        let file = dir.join("tagged.txt");
+        std::fs::write(&file, b"x").unwrap();
+        xattr::set(&file, TAGS_XATTR, RED_TAG_PLIST).expect("set tag xattr");
+        let paths = vec![file.to_string_lossy().into_owned()];
+
+        let mut only_red = [false; 8];
+        only_red[6] = true;
+        assert_eq!(applied_colors_blocking(None, paths.clone()), only_red);
+        let gone = cmdr_listing::testing::unique_listing_id("circles-gone");
+        assert_eq!(applied_colors_blocking(Some(gone), paths), only_red);
+    }
 }
