@@ -8,6 +8,7 @@
 //! Depth, the two caps, and the injection surface: `DETAILS.md`.
 
 mod jail;
+mod lesson_weight;
 mod outcomes;
 mod refusal;
 mod store;
@@ -20,7 +21,8 @@ use std::path::{Path, PathBuf};
 use tauri::{AppHandle, Runtime};
 
 pub use jail::shown_location;
-pub use outcomes::{LessonWeight, OUTCOMES_FILE, OUTCOMES_MAX_BYTES};
+pub use lesson_weight::LessonWeight;
+pub use outcomes::{OUTCOMES_FILE, OUTCOMES_MAX_BYTES};
 pub use refusal::{MemoryRefusal, MemoryRefusalKind};
 pub use store::{HUB_FILE, MEMORY_DIR_MAX_BYTES, MEMORY_MODEL_MAX_BYTES, MemoryStore, MemoryWritten};
 

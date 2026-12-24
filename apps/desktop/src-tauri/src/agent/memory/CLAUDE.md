@@ -11,6 +11,7 @@ Depth: `DETAILS.md`.
 - `outcomes.rs`: `outcomes.md`, the fixed-size ring the app writes mechanically.
 - `jail.rs`: the one path check both tools call, plus `shown_location`, its lexical half for DISPLAY (never a gate).
 - `refusal.rs`: `MemoryRefusal` and `MemoryRefusalKind` (the token read back), apart to avoid a module cycle.
+- `lesson_weight.rs`: `LessonWeight`, what the ring drops first; apart for the same reason.
 - `mod.rs`: `memory_root` / `store_for` / `read_for_turn`, the only lines that need an `AppHandle`.
 
 The tool handlers live with the rest of the toolset (`../../tools/memory.rs`); the prompt fence lives with prompt assembly
