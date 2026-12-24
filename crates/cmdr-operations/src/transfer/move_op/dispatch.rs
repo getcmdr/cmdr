@@ -69,6 +69,12 @@ pub(crate) fn move_gathered(
         return Ok(());
     }
 
+    // None of them may be replaced by another, one that's already in place included
+    // (`picked_items.rs`).
+    state
+        .picked
+        .start_local(gathered.iter().map(|source| &source.entry.path));
+
     // An item asked to move into the folder it already lives in is already
     // where it was asked to go: nothing to write, and it reports itself done.
     // Identity is the file id (`lands_on_itself`), so a symlinked parent or a

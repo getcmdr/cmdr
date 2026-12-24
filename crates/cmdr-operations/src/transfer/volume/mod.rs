@@ -310,6 +310,9 @@ mod kept_new_data_tests;
 /// A child with no bytes to copy is one skipped item, not a failed folder.
 #[cfg(test)]
 mod no_content_skip_tests;
+/// Nor does any item the person picked cost another its place (#2454).
+#[cfg(test)]
+mod picked_items_tests;
 
 /// A source that doesn't deliver its declared length fails the file (#538).
 #[cfg(test)]

@@ -700,6 +700,14 @@ pub async fn copy_volumes_with_progress(
     )
     .await?;
 
+    // On one volume, none of them may be replaced by another (`picked_items.rs`).
+    let on_this_volume = if Arc::ptr_eq(&source_volume, &dest_volume) {
+        source_paths
+    } else {
+        &[]
+    };
+    state.picked.start_on_volume(on_this_volume);
+
     // The operation-log journal target (real source + dest volume ids), set by the
     // `copy_between_volumes` deferred. `None` for the both-local shortcut (journals
     // via `copy_files_start`) and in tests that don't install a journal — the

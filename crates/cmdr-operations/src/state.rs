@@ -356,6 +356,9 @@ pub struct WriteOperationState {
     /// What it put at its destination itself, which no later item of it may
     /// replace: [`super::placed_entries::PlacedEntries`].
     pub(crate) placed: super::placed_entries::PlacedEntries,
+    /// What the person picked for the run in hand, which no other item of it may
+    /// replace: [`super::picked_items::PickedItems`].
+    pub(crate) picked: super::picked_items::PickedItems,
     /// What this operation couldn't carry of its sources' metadata, per class,
     /// for the note on its completion: [`super::metadata_losses`].
     pub(crate) metadata_losses: super::metadata_losses::MetadataLosses,
@@ -463,6 +466,7 @@ impl WriteOperationState {
             liveness: std::sync::Mutex::new(Some(Arc::new(()))),
             claimed_names: super::unique_name::ClaimedNames::default(),
             placed: super::placed_entries::PlacedEntries::default(),
+            picked: super::picked_items::PickedItems::default(),
             metadata_losses: super::metadata_losses::MetadataLosses::default(),
             out_of_reach: Arc::default(),
             barriers,

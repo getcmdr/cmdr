@@ -150,6 +150,8 @@ pub(crate) fn run_local_move_engine(
     config: &WriteOperationConfig,
 ) -> Result<(), WriteOperationError> {
     if staged {
+        // The dispatcher's part, which this skips.
+        state.picked.start_local(sources);
         move_with_staging(events, op_id, state, sources, dst_dir, config, 0)
     } else {
         move_files_with_progress_inner(events, op_id, state, sources, dst_dir, config)

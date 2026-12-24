@@ -581,6 +581,7 @@ const SKIP_REASON_KEYS: Record<SkipReason, { named: MessageKey; counted: Message
   brokenLink: null,
   linkNotHeld: null,
   linkToDestination: null,
+  alsoPicked: null,
   alreadyGone: null,
 }
 

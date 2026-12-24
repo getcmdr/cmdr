@@ -262,7 +262,8 @@ The full top-level inventory is here:
   `conflict.rs` (policy), `conflict_preflight.rs` (the transfer dialog's BEFORE-the-write check, § "The pre-flight
   conflict check") with `conflict_checks.rs` (its cancel registry), `unique_name.rs` (the ` (N)` namer),
   `placed_entries.rs` (what the operation placed itself, which no later item of it replaces: `src/transfer/DETAILS.md` §
-  "An item the batch itself placed"), `conflict_slot.rs` (the one-answer-wins slot behind `resolve_write_conflict`),
+  "An item the batch itself placed"), `picked_items.rs` (what the person picked for the run, which no other item of it
+  replaces: same section), `conflict_slot.rs` (the one-answer-wins slot behind `resolve_write_conflict`),
   `conflict_compare.rs` (comparing a clash's two files while its question is up, § "Comparing a clash's files"),
   `conflict_policy_cell.rs` (the policy a running copy or move reports, § "The live policy and the start time a row
   reports"), `overwrite.rs` (tests in `overwrite_tests.rs`), `look_alike.rs` (a name a byte-exact volume holds in
@@ -2136,8 +2137,8 @@ Pinned by `start_answers_tests.rs` (both engines, end to end), `reversibility_te
   § "Durability"). A move that left Locked items in place carries `locked_kept` (§ "Moving Locked items"). A copy or
   move counts what it left out per typed reason in `skip_reasons` (`LinkNotHeld`, plus `LinkToDestination` and
   `UnverifiablePrecondition` for a link that kept both sides; on volumes also `NameRefused`, `NoContent`, and
-  `BrokenLink`), and a synchronize run does for every reason it has (§ "Synchronize"); the rest of a copy's or move's
-  `files_skipped` met a clash. ❌ Never word `files_skipped` alone as "already existed".
+  `BrokenLink`; on every engine `AlsoPicked`), and a synchronize run does for every reason it has (§ "Synchronize"); the
+  rest of a copy's or move's `files_skipped` met a clash. ❌ Never word `files_skipped` alone as "already existed".
 - **`write-cancelled`**: Operation cancelled. Carries `rollback: CancelRollback` — the three-state outcome
   (`notRolledBack` / `rolledBack` / `partiallyRolledBack`), how many items the reversal undid, and what it left behind
   grouped by `SkipReason`.

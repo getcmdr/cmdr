@@ -102,6 +102,8 @@ mod named_leaves_engine_tests;
 )]
 pub(crate) mod outage_volume_test_support;
 #[cfg(test)]
+mod picked_items_tests;
+#[cfg(test)]
 mod self_collision_tests;
 #[cfg(test)]
 pub(crate) mod silent_server_test_support;

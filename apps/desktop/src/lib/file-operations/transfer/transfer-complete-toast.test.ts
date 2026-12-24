@@ -132,6 +132,18 @@ describe('composeTransferCompleteToast', () => {
     expect(copied(3)).toBe('Copied 1 folder.\nSkipped 3 items because the destination can’t hold links.')
   })
 
+  it('says an item stayed because another picked one stands where it would land (#2454)', () => {
+    const skipReasons = (count: number): SkipReasonCount[] => [{ reason: 'alsoPicked', count }]
+    const input = { filesProcessed: 3, filesSkipped: 1, fileCount: 1, folderCount: 1, skipReasons: skipReasons(1) }
+    const said = composeTransferCompleteToast({ operationType: 'copy', ...input })
+    expect(said.split('\n')[1]).toBe('Skipped 1 item because it would have replaced another item you picked.')
+    expect(said).not.toContain('already')
+    const two = { ...input, filesSkipped: 2, skipReasons: skipReasons(2) }
+    expect(composeTransferCompleteToast({ operationType: 'move', ...two }).split('\n')[1]).toBe(
+      'Skipped 2 items because they would have replaced other items you picked.',
+    )
+  })
+
   it('says a link to what it would have replaced stayed, never that it was already at the target (#2436)', () => {
     const skipReasons = (count: number): SkipReasonCount[] => [{ reason: 'linkToDestination', count }]
     const input = { filesProcessed: 3, filesSkipped: 1, fileCount: 0, folderCount: 1, skipReasons: skipReasons(1) }
