@@ -90,6 +90,10 @@ mod tests {
         let policy = place("managed_policy::init(policy_effects::for_app(app.handle()))");
 
         assert!(place("security_log::init(") < policy, "a launch entry needs its log");
+        assert!(
+            place("ai::cloud_consent::on_withdrawn(about::stop_verdicts)") < policy,
+            "a narrowing stops the card's verdict"
+        );
         for start in [
             // Reports.
             "crash_reporter::init(",

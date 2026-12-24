@@ -12,6 +12,8 @@
 //! every check fails CLOSED: an absent record, a stale version, an unreadable store, or a "no"
 //! still held for the store all read as "not allowed".
 
+use std::sync::OnceLock;
+
 use rusqlite::Connection;
 use serde::Serialize;
 use tauri::{AppHandle, Manager, Runtime};
@@ -263,6 +265,7 @@ async fn withdraw<R: Runtime>(app: &AppHandle<R>) -> Result<(), CloudAiConsentWr
 /// The withdrawal as the app runs it, over a mock app.
 #[cfg(test)]
 pub(super) async fn withdraw_for_test<R: Runtime>(app: &AppHandle<R>) -> Result<(), CloudAiConsentWriteError> {
+    on_withdrawn(crate::about::stop_verdicts);
     withdraw(app).await
 }
 
@@ -303,6 +306,16 @@ pub async fn cloud_ai_consent_revoke_pending_changed(app: AppHandle) {
     announce_change(&app);
 }
 
+/// What stops above this module when a consent goes: `lib.rs` connects the card's verdict.
+static ON_WITHDRAWN: OnceLock<fn() -> usize> = OnceLock::new();
+
+/// Connects `stop`, which ends what it has in flight and answers how many that was. ❗ It's over
+/// when it returns: a withdrawal waits for it before anyone hears that cloud AI is off. `lib.rs`
+/// connects it ahead of the managed policy, whose narrowing stops the same calls.
+pub fn on_withdrawn(stop: fn() -> usize) {
+    let _ = ON_WITHDRAWN.set(stop);
+}
+
 /// Cancel every in-flight AI call: running Ask Cmdr turns, suggestion streams, and the "Tell me
 /// about this" verdict. `reason` labels
 /// the log line. Translate calls are one-shot requests of a few seconds and aren't tracked: they
@@ -310,7 +323,7 @@ pub async fn cloud_ai_consent_revoke_pending_changed(app: AppHandle) {
 pub(super) fn stop_in_flight_calls(reason: &str) {
     let turns = crate::agent::chat::cancel::cancel_all();
     let streams = super::stream_registry::cancel_all();
-    let verdicts = crate::about::stop_verdicts();
+    let verdicts = ON_WITHDRAWN.get().map_or(0, |stop| stop());
     if turns + streams + verdicts > 0 {
         log::info!(
             target: LOG_TARGET,
@@ -372,6 +385,7 @@ mod tests {
             verdict.clone(),
             crate::about::verdict::limits::LIMITS.stops_seen(),
         );
+        on_withdrawn(crate::about::stop_verdicts);
         stop_in_flight_calls("a test revoke");
         assert!(verdict.is_cancelled());
     }

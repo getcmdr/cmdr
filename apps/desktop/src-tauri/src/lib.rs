@@ -400,6 +400,8 @@ pub fn run() {
             state_recovery::unsaved::init(app.handle());
             state_recovery::recover_plugin_stores(app.handle());
 
+            // Withdrawing cloud AI consent, or a policy that narrows AI, stops the card's verdict too.
+            ai::cloud_consent::on_withdrawn(about::stop_verdicts);
             // The organization's managed policy, before anything that might send: the crash
             // reporter's next-launch path below is the first. The read is lazy anyway (no caller
             // can see an unloaded policy); this puts its one main-thread `cfprefsd` trip here.
