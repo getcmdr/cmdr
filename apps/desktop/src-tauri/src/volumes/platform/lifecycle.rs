@@ -90,7 +90,7 @@ pub(crate) fn handle_volume_unmounted(volume_path: &str) {
 
 /// [`handle_volume_unmounted`], where `share` names the mapped share that left `volume_path`:
 /// another may be at that letter already (`VolumeManager::remove_root_where`).
-pub(super) fn handle_volume_left(volume_path: &str, share: Option<&cmdr_fs::volume::VolumeId>) {
+pub(super) fn handle_volume_left(volume_path: &str, share: Option<&VolumeId>) {
     debug!("Volume unmounted: {}", LogPrivate::dir_path(volume_path));
 
     // Drop the gone mount from the volume that owned it. Look up by root rather

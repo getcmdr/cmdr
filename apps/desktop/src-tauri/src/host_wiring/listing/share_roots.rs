@@ -62,9 +62,9 @@ fn spelled_in(folder: &AppPath, change: &DirectoryChange) -> DirectoryChange {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::listing_host::{directory_changed, listings};
     use crate::file_system::volume::manager::get_volume_manager;
     use crate::file_system::volume::manager::test_support::{RetiringVolume, root_on_any_host as app};
+    use crate::listing_host::{directory_changed, listings};
     use cmdr_listing::testing::TestListing;
 
     #[test]
