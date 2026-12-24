@@ -63,6 +63,15 @@ fn shown(rig: &Rig, id: &OperationId) -> u32 {
     detail.expect("the operation").total_items
 }
 
+/// How many items the history says the undo of `id` put back.
+fn undone_in_the_history(rig: &Rig, id: &OperationId) -> u64 {
+    let conn = open_read_connection(rig.log.db()).expect("read conn");
+    let op = |id: &str| read_operation(&conn, id).expect("read").expect("the operation");
+    let undo = op(&op(id.as_str()).inverse_op_id.expect("its undo"));
+    assert_eq!(undo.items_done, undo.item_count, "nothing was skipped");
+    undo.items_done
+}
+
 /// The crash comes before the first write: nothing changed, so the undo has nothing to put back and
 /// nothing to tell.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -232,6 +241,11 @@ async fn a_write_whose_answer_never_came_is_left_for_the_undo() {
 
         assert_eq!((undo.restored, undo.skipped), (1 + u64::from(landed), 0), "{undo:?}");
         assert_eq!(modes(&rig, &names).await, [AS_IT_WAS; 3]);
+        assert_eq!(
+            undone_in_the_history(&rig, &ran.id),
+            1 + u64::from(landed),
+            "the undo's own entry counts the file nobody had counted"
+        );
     }
 }
 

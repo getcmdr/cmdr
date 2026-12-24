@@ -60,6 +60,8 @@ pub(super) struct RunAcc {
     forgotten: Vec<i64>,
     /// How many of those the run met.
     pub(super) never_happened: u64,
+    /// Rows in doubt that were an item after all: the original's own count never had them.
+    in_doubt: u64,
     next_inverse_seq: i64,
     /// The per-reason breakdown of what was left alone. Grows by at most one entry per
     /// [`SkipReason`], so it stays bounded across a
@@ -71,7 +73,7 @@ impl RunAcc {
     /// What this run did in the original operation's user-facing count units.
     pub(super) fn totals(&self, original: &OperationRow) -> InverseTotals {
         let walked = self.reversed + self.skipped;
-        let item_count = inverse_planned_item_count(original).min(walked);
+        let item_count = (inverse_planned_item_count(original) + self.in_doubt).min(walked);
         let file_slots = self.files_walked.min(item_count);
         let dir_slots = item_count - file_slots;
         let dirs_reversed = self.reversed - self.files_reversed;
@@ -87,6 +89,9 @@ impl RunAcc {
             self.forgotten.push(unit.seq);
             self.never_happened += 1;
             return;
+        }
+        if unit.outcome == ItemOutcome::Pending {
+            self.in_doubt += 1;
         }
         let (original_outcome, skip_reason) = self.journal(unit, &result);
         if original_outcome == ItemOutcome::RolledBack {
