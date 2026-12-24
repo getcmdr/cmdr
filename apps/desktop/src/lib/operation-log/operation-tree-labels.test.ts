@@ -143,6 +143,7 @@ describe('the words never blame the person or reach for "error" and "failed"', (
     'nameRefused',
     'noContent',
     'brokenLink',
+    'linkToDestination',
   ]
   const unexpandable: UnexpandableReason[] = ['empty', 'notRecorded', 'capped']
 

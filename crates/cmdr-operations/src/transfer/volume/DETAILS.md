@@ -73,6 +73,9 @@ Where a symbol lives and who calls it: `codegraph_search` / `codegraph_explore`.
   a one-call move asks for what it would carry).
 - **`link_carry.rs` decides which symlinks a copy lands as symlinks** (§ "A copy carries a link as the link"), read by
   `preflight.rs`, `strategy.rs`, and `merge.rs`; `stream_pipe.rs::land_link` lands one.
+- **`replaced_by_link.rs` asks every Overwrite whether the incoming link leads to what it would replace**, called from
+  `conflict.rs::enact`. The rule and what each kind of server can answer: `../DETAILS.md` § "A link never replaces what
+  it leads to".
 - **`link_cycle.rs` stops the merge walk following a link back up its own path** (§ "A followed link never leads back up
   its own path").
 - **`refused_item.rs` turns a failure into the refused-name question** for the item its caller owns (a merge walker's

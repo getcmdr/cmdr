@@ -72,6 +72,8 @@ mod folder_over_file_rollback_tests;
 #[cfg(test)]
 mod hardlink_progress_tests;
 #[cfg(test)]
+mod link_over_its_file_tests;
+#[cfg(test)]
 pub(crate) mod liveness_test_support;
 #[cfg(test)]
 mod metadata_fork_tests;

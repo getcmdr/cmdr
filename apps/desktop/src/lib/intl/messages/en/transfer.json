@@ -304,7 +304,7 @@
   },
   "transfer.skipReason.unverifiable": "{count, plural, one {Cmdr couldn’t check {countText} item.} other {Cmdr couldn’t check {countText} items.}}",
   "@transfer.skipReason.unverifiable": {
-    "description": "A line of its own under the outcome in the notice (toast) after a folder synchronization, and in the progress window's finished state: Cmdr couldn't look at some items right before acting on them, so it can't tell whether they are still what the user reviewed, and left them as they are. Keep it short: the line above already says how many were skipped.",
+    "description": "A line of its own under the outcome in the notice (toast) after a copy, move, or folder synchronization, and in the progress window's finished state: Cmdr couldn't look at some items right before acting on them, so it left them as they are. In a synchronization it can't tell whether they are still what the user reviewed; in a copy or move it can't tell whether a symbolic link leads to the very file it would replace. Keep it short: the line above already says how many were skipped.",
     "placeholders": {
       "count": "how many items were left out, used only to pick the plural form",
       "countText": "the same number, already formatted for display"
@@ -335,6 +335,16 @@
   "transfer.skipReason.noContent": "{count, plural, one {Skipped {countText} item because of a symbolic link or special file with no contents to copy.} other {Skipped {countText} items because of symbolic links or special files with no contents to copy.}}",
   "@transfer.skipReason.noContent": {
     "description": "A line of its own under the outcome in the notice (toast) after a copy, move, or folder synchronization, and in the progress window's finished state: some items were left out because there was nothing to copy. The items are symbolic links the destination can't hold, or special system files such as devices or named pipes (a restic backup has both). A link whose target is gone has a sentence of its own (transfer.skipReason.brokenLink). A folder can stay as it was because such a link would have replaced it, so say 'because of', not 'N links'. Everything else arrived, and the left-out items are still where they were. Calm and matter-of-fact. Same two terms as operationLog.skipReason.noContent.",
+    "placeholders": {
+      "count": "how many items were left out, used only to pick the plural form",
+      "countText": "the same number, already formatted for display"
+    },
+    "screenshot": "toast-transfer-complete.png",
+    "screenshotNote": "The toast Cmdr shows when an operation finishes, pictured here. Your string is another line of the same toast, on a line of its own under the outcome."
+  },
+  "transfer.skipReason.linkToDestination": "{count, plural, one {Skipped {countText} item because of a symbolic link to what it would have replaced.} other {Skipped {countText} items because of symbolic links to what they would have replaced.}}",
+  "@transfer.skipReason.linkToDestination": {
+    "description": "A line of its own under the outcome in the notice (toast) after a copy or move, and in the progress window's finished state: the user chose to overwrite, but some of the incoming items are symbolic links that lead to the very file or folder they would have replaced (or to something in it, or around it). Overwriting would have destroyed the only copy and left a link to itself, so Cmdr kept both sides. The links are still where they were. Calm: this is a safety measure, not a problem. Call the link what transfer.skipReason.brokenLink calls it, without 'broken'.",
     "placeholders": {
       "count": "how many items were left out, used only to pick the plural form",
       "countText": "the same number, already formatted for display"

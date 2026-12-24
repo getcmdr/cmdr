@@ -17,13 +17,14 @@ use super::error_classification::classify_io_error;
 use super::event_sinks::OperationEventSink;
 use super::host::EngineHost;
 use super::look_alike::is_look_alike_clash;
+use super::removal::replacing_locally;
 use super::state::WriteOperationState;
 use super::types::{
     ConflictId, ConflictInfo, ConflictResolution, DestinationEntry, KnownSize, SkipCause, WriteConflictEvent,
     WriteConflictResolvedEvent, WriteOperationConfig, WriteOperationError,
 };
 use super::unique_name::find_unique_name;
-use super::validation::{is_real_directory, path_exists_or_is_symlink};
+use super::validation::{is_real_directory, lands_on_itself, path_exists_or_is_symlink};
 
 /// Result of applying a conflict resolution.
 #[derive(Debug)]
@@ -442,13 +443,35 @@ pub(super) fn resolve_conflict(
         state,
         apply_to_all_resolution,
     );
-    if matches!(resolved, Ok(None)) {
-        state.skips.record(
-            crate::wire_paths::engine_text(source),
-            local_destination_entry(state.scope().host(), dest_path),
-        );
+    // An answer that lands on the taken name replaces what stands there.
+    let kept = match &resolved {
+        Ok(Some(landing)) if landing.path == dest_path && incoming == IncomingItem::Leaf => {
+            overwrite_keeps_both(source, dest_path, state)
+        }
+        Ok(None) => Some(local_destination_entry(state.scope().host(), dest_path)),
+        _ => None,
+    };
+    let Some(cause) = kept else { return resolved };
+    state.skips.record(crate::wire_paths::engine_text(source), cause);
+    Ok(None)
+}
+
+/// Why an Overwrite of `dest_path` leaves both sides, or `None` when it goes ahead: `source` is a
+/// link that leads to what it would replace (`removal/replace.rs`), or the two are one file, so
+/// there's nothing to replace it with (a hard link, or a link a mounted share calls a file).
+fn overwrite_keeps_both(source: &Path, dest_path: &Path, state: &WriteOperationState) -> Option<SkipCause> {
+    let is_link = fs::symlink_metadata(source).is_ok_and(|entry| entry.file_type().is_symlink());
+    if !is_link {
+        return lands_on_itself(source, dest_path).then(|| local_destination_entry(state.scope().host(), dest_path));
     }
-    resolved
+    let (cause, reason) = replacing_locally(source, dest_path).kept_both()?;
+    log::info!(
+        target: "conflict_resolution",
+        "Overwrite: keeping {}, since the incoming link leads to it or can't be followed ({reason:?})",
+        LogPrivate::path(dest_path)
+    );
+    state.skip_counts.note(Some(reason), 1);
+    Some(cause)
 }
 
 /// [`resolve_conflict`]'s decision, before the skip list hears of it.

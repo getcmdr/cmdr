@@ -235,6 +235,10 @@
   "@operationLog.skipReason.noContent": {
     "sourceHash": "47499fd"
   },
+  "operationLog.skipReason.linkToDestination": "這個符號連結指向它原本要取代的內容，所以 Cmdr 略過了這個項目。",
+  "@operationLog.skipReason.linkToDestination": {
+    "sourceHash": "5430ec4"
+  },
   "operationLog.skipReason.brokenLink": "有個符號連結已失效，所以 Cmdr 略過了這個項目。",
   "@operationLog.skipReason.brokenLink": {
     "sourceHash": "38a162d"

@@ -26673,6 +26673,16 @@ export type SkipCause =
    *  leaves out.
    */
   | { kind: 'link' }
+  /**
+   *  It's a link to what stands at the destination, to something in there, or to a folder
+   *  around it: an overwrite would have destroyed what it leads to (#2436).
+   */
+  | { kind: 'linkToDestination' }
+  /**
+   *  It's a link, and nobody could tell whether it leads to what stands at the destination, so
+   *  an overwrite kept both.
+   */
+  | { kind: 'linkUnverifiable' }
   // A move found it Locked and left it in place.
   | { kind: 'locked' }
   // It left its folder while the operation waited in the queue.
@@ -26823,6 +26833,13 @@ export type SkipReason =
    *  carries it; no rollback stores it.
    */
   | 'brokenLink'
+  /**
+   *  A copy or move left a symbolic link out because it leads to the very item it would
+   *  have replaced, to something in there, or to a folder around it, so replacing that
+   *  would have destroyed what the link leads to. Only a finished transfer's counts carry
+   *  it; no rollback stores it.
+   */
+  | 'linkToDestination'
 
 /**
  *  How many items one completed operation left out for one typed reason. Typed,

@@ -42,6 +42,7 @@ use super::super::volume_outage::through_outages;
 use super::displaced_destination::{DisplacedDestination, displace_destination};
 use super::item_identity::is_the_same_item;
 use super::naming::find_unique_volume_name;
+use super::replaced_by_link::overwrite_keeps_both;
 use super::transfer_error::{AtPath, PathRole, PathedVolumeError, failed_path_text};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::log_private::{LogKind, LogPrivate};
@@ -316,13 +317,14 @@ async fn decide_volume_conflict(
                     dest_size_hint,
                 )
                 .await?;
-                return apply_volume_conflict_resolution(
+                return enact(
                     effective,
-                    dest_volume,
-                    dest_app,
+                    (source_volume, source_app),
+                    (dest_volume, dest_app),
                     source_is_directory,
                     DestinationType::AskAgain,
                     state,
+                    destination_seen,
                 )
                 .await;
             }
@@ -477,13 +479,14 @@ async fn decide_volume_conflict(
                         dest_size,
                     )
                     .await?;
-                    apply_volume_conflict_resolution(
+                    enact(
                         effective,
-                        dest_volume,
-                        dest_app,
+                        (source_volume, source_app),
+                        (dest_volume, dest_app),
                         source_is_directory,
                         DestinationType::AskAgain,
                         state,
+                        destination_seen,
                     )
                     .await
                 }
@@ -494,28 +497,30 @@ async fn decide_volume_conflict(
         }
         ConflictResolution::Skip => Ok(None),
         ConflictResolution::Overwrite => {
-            apply_volume_conflict_resolution(
+            enact(
                 ConflictResolution::Overwrite,
-                dest_volume,
-                dest_app,
+                (source_volume, source_app),
+                (dest_volume, dest_app),
                 source_is_directory,
                 DestinationType::JustAsked {
                     is_directory: destination_is_directory,
                 },
                 state,
+                destination_seen,
             )
             .await
         }
         ConflictResolution::Rename => {
-            apply_volume_conflict_resolution(
+            enact(
                 ConflictResolution::Rename,
-                dest_volume,
-                dest_app,
+                (source_volume, source_app),
+                (dest_volume, dest_app),
                 source_is_directory,
                 DestinationType::JustAsked {
                     is_directory: destination_is_directory,
                 },
                 state,
+                destination_seen,
             )
             .await
         }
@@ -531,15 +536,16 @@ async fn decide_volume_conflict(
                 dest_size_hint,
             )
             .await?;
-            apply_volume_conflict_resolution(
+            enact(
                 effective,
-                dest_volume,
-                dest_app,
+                (source_volume, source_app),
+                (dest_volume, dest_app),
                 source_is_directory,
                 DestinationType::JustAsked {
                     is_directory: destination_is_directory,
                 },
                 state,
+                destination_seen,
             )
             .await
         }
@@ -724,6 +730,26 @@ enum DestinationType {
     /// Asked before a wait (a person's answer, a queued prompt ahead of this
     /// one), long enough for the destination to have changed: ask again.
     AskAgain,
+}
+
+/// [`apply_volume_conflict_resolution`], once an Overwrite is known not to destroy what the incoming
+/// link leads to. One that would is a skip, and `skipped_for` says why.
+async fn enact(
+    resolution: ConflictResolution,
+    source: (&Arc<dyn Volume>, &AppPath),
+    dest: (&Arc<dyn Volume>, &AppPath),
+    source_is_directory: bool,
+    destination_type: DestinationType,
+    state: &Arc<WriteOperationState>,
+    skipped_for: &mut Option<SkipCause>,
+) -> Result<Option<ResolvedConflict>, PathedVolumeError> {
+    if resolution == ConflictResolution::Overwrite
+        && let Some(cause) = overwrite_keeps_both(state, source, dest).await?
+    {
+        *skipped_for = Some(cause);
+        return Ok(None);
+    }
+    apply_volume_conflict_resolution(resolution, dest.0, dest.1, source_is_directory, destination_type, state).await
 }
 
 /// Applies a specific conflict resolution for volume copy.
