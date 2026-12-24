@@ -97,7 +97,7 @@ struct PassState<'a> {
 /// Run one local enrichment pass across up to `workers()` parallel workers and return
 /// what it did. Enriches the stale, covered images (skipping excluded / deferred ones,
 /// re-checking the live exclusion veto after the slow analyze) and GCs vanished rows on a
-/// clean completion. This is the ONE core: the serial `enrich_and_gc_scoped` delegates
+/// clean completion. This is the ONE core: the serial `enrich_serially` delegates
 /// here with `workers = || 1` and an unreachable `make`, so a steady N=1 pass is a single
 /// worker pulling in cursor order — identical observable behavior to the pre-pool loop.
 ///

@@ -209,6 +209,12 @@ impl MediaScheduler {
         let (walked, images) = pool
             .with_conn(|conn| walk_image_entries_in_dirs(conn, &covered_dirs))
             .map_err(|e| format!("read pool error: {e}"))??;
+        // Refill the walked dirs' qualifying counts from this walk, right away and whatever the
+        // tick does next, as the full pass does: a photo that appears without its bytes, or leaves
+        // before it had an entry, moves them with nothing enriched or GC'd. `images` is the scoped
+        // walk over exactly these dirs, which keeps the patch complete per dir; the rest of the
+        // volume keeps its counts, since a full rebuild is the O(entries) walk the cache avoids.
+        super::super::coverage::patch_touched_dirs(volume_id, walked, &images);
 
         let statuses = load_statuses(&self.data_dir, volume_id);
         let writer = self
@@ -285,14 +291,6 @@ impl MediaScheduler {
             // The volume's embeddings changed; drop the resident vector cache so the next
             // find-similar / dedup reloads (as the full pass does).
             super::super::vector::cache::invalidate(&super::super::store::media_db_path(&self.data_dir, volume_id));
-            // The qualifying set shifted, but ONLY within the dirs this tick walked — patch
-            // just those in the cached counts instead of invalidating the whole volume (a
-            // full rebuild is the O(entries) cold walk the cache exists to avoid). A GC'd
-            // deletion or a new/changed image both move a walked dir's qualifying count, so
-            // this runs on the same condition as the vector invalidate. `images` is the
-            // scoped walk over `covered_dirs`, so patching exactly those dirs is what keeps
-            // the patch complete per dir; a no-op if no counts are cached yet.
-            super::super::coverage::patch_touched_dirs(volume_id, walked, &images);
         }
         // A tick that changed something always says so; one that didn't rolls up.
         if summary.enriched > 0 || summary.gc_count > 0 {

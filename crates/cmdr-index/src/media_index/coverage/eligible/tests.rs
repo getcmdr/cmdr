@@ -40,7 +40,7 @@ fn patch_updates_only_the_touched_dir_and_moves_total() {
         per_folder: [("/a".to_string(), 3u64), ("/b".to_string(), 5)].into_iter().collect(),
         total: 8,
     };
-    let patched = patch_counts(&existing, walked(&touched(&["/a"])), &[img("/a/x.jpg")]);
+    let patched = patch_counts(&existing, walked(&touched(&["/a"])), &[img("/a/x.jpg")]).expect("moved");
     assert_eq!(patched.per_folder.get("/a").copied(), Some(1), "/a re-counted");
     assert_eq!(patched.per_folder.get("/b").copied(), Some(5), "/b untouched");
     assert_eq!(patched.total, 6, "total moved by the /a delta (3 → 1)");
@@ -54,7 +54,7 @@ fn patch_drops_a_dir_that_fell_to_zero() {
         per_folder: [("/a".to_string(), 3u64), ("/b".to_string(), 5)].into_iter().collect(),
         total: 8,
     };
-    let patched = patch_counts(&existing, walked(&touched(&["/a"])), &[]);
+    let patched = patch_counts(&existing, walked(&touched(&["/a"])), &[]).expect("moved");
     assert!(!patched.per_folder.contains_key("/a"), "/a dropped at zero");
     assert_eq!(patched.per_folder.get("/b").copied(), Some(5));
     assert_eq!(patched.total, 5);
@@ -71,9 +71,21 @@ fn patch_adds_a_newly_qualifying_dir() {
         &existing,
         walked(&touched(&["/a"])),
         &[img("/a/x.jpg"), img("/a/y.jpg")],
-    );
+    )
+    .expect("moved");
     assert_eq!(patched.per_folder.get("/a").copied(), Some(2), "/a added");
     assert_eq!(patched.total, 7);
+}
+
+/// Every tick asks, and most find each folder as it was: that copies no map.
+#[test]
+fn patch_answers_nothing_when_no_count_moved() {
+    let existing = FolderImageCounts {
+        per_folder: [("/a".to_string(), 1u64), ("/b".to_string(), 5)].into_iter().collect(),
+        total: 6,
+    };
+    let unmoved = patch_counts(&existing, walked(&touched(&["/a", "/empty"])), &[img("/a/x.jpg")]);
+    assert!(unmoved.is_none());
 }
 
 #[test]

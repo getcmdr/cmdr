@@ -48,6 +48,16 @@ impl Library {
         }
     }
 
+    /// The drive index after the folder's listing changed to `photos`.
+    fn now_holds(&self, photos: &[&str]) {
+        let index_path = self.data.path().join(format!("index-root-{}.db", photos.len()));
+        let _ = std::fs::remove_file(&index_path);
+        let rows: Vec<(&str, &str)> = photos.iter().map(|name| (DIR, *name)).collect();
+        build_index(&index_path, &rows);
+        crate::test_uninstall_root_read_pool();
+        crate::test_install_root_read_pool(index_path).expect("install pool");
+    }
+
     fn scheduler(&self) -> MediaScheduler {
         self.scheduler_reporting_to(NoopEventSink::shared())
     }
@@ -246,6 +256,37 @@ fn a_photo_that_comes_down_is_indexed_by_the_next_tick_or_the_next_pass() {
         FolderCoverageCounts {
             eligible: 2,
             accounted: 2,
+            online_only: Some(0)
+        }
+    );
+}
+
+/// A provider adds a photo without its bytes: the tick indexes nothing, and the folder still holds one
+/// more. Else its badge says "1 of 1 images indexed" beside a photo that isn't.
+#[test]
+fn a_cloud_photo_that_appears_joins_the_folders_total() {
+    let library = Library::with(&["here.jpg"], online_only(&["new.jpg"]));
+    library.full_pass();
+    library.now_holds(&["here.jpg", "new.jpg"]);
+
+    assert_eq!(library.live_tick(), 0);
+    assert_eq!(
+        library.folder(),
+        FolderCoverageCounts {
+            eligible: 2,
+            accounted: 1,
+            online_only: Some(1)
+        }
+    );
+
+    // And it leaves the total with its file, though no entry went with it.
+    library.now_holds(&["here.jpg"]);
+    assert_eq!(library.live_tick(), 0);
+    assert_eq!(
+        library.folder(),
+        FolderCoverageCounts {
+            eligible: 1,
+            accounted: 1,
             online_only: Some(0)
         }
     );

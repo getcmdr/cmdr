@@ -323,9 +323,11 @@ many, and indexes it once its bytes are here ([#2421](https://github.com/getcmdr
   cloud. The file badge says `indexed` for it while the size holds (`file_status.rs`).
 - **The count** (`coverage/online_only.rs`) is per folder and only over photos with no entry. A full pass replaces it
   and a live tick patches the folders it walked, both before their work, which can take hours; a photo freed under a
-  running pass is added at its end. It isn't stored, so a restart says `None` (unknown, ❌ never `0`) until the launch
-  pass has asked. The drive's number is filtered through the coverage rule at read time, and excluding a folder drops
-  its counts, so a narrowed setting doesn't leave photos behind that nobody asked for.
+  running pass is added at its end. Asking costs about 2.3 µs a photo, so 0.22 s for 100,000 on a local disk, a tenth of
+  reading them (verified on macOS 27.2, an M-series Mac's SSD with warm caches, dev build, 2026-12-24). It isn't stored,
+  so a restart says `None` (unknown, ❌ never `0`) until the launch pass has asked. The drive's number is filtered
+  through the coverage rule at read time, and excluding a folder drops its counts, so a narrowed setting doesn't leave
+  photos behind that nobody asked for.
 - **It comes back by itself.** A download makes a filesystem event in its folder, changed row or not, and the live tick
   indexes the photo; a missed event waits for the next pass.
 - **Shares keep their own fetch** and never meet a stub.
@@ -437,14 +439,14 @@ instead: a full/network pass calls `coverage::replace_from_entries` with its who
 IMMEDIATELY after the walk (not at the pass's end), so readers have the denominator for the pass's whole duration and a
 cancelled or paused pass still leaves correct counts behind. A live tick calls `coverage::patch_touched_dirs` to replace
 just the counts for the dirs it re-walked (a tick can't rebuild the whole cache — it only walked the touched dirs).
-`patch_touched_dirs` runs on the SAME `enriched > 0 || gc_count > 0` condition the live tick's vector-cache invalidate
-does: both a GC'd deletion and a new/changed image move a touched dir's qualifying count. ❗ The dirs it is handed must
-be exactly the ones the walk covered — the tick's COVERAGE-FILTERED set, never its raw touched set — because the patch
-replaces each dir it is given with a count taken from that walk, so a dir the walk skipped would be replaced by zero.
-The flip side is that an uncovered dir's count goes stale until a full pass refills it (`scheduler/DETAILS.md` § The
-coverage filter). `coverage::invalidate` survives for the rare reclaim / retro-delete prunes: those change no index rows
-(only stored `media.db` rows), so the qualifying set is actually unchanged and invalidate is conservative — a cheap cold
-rebuild on a rare user action rather than a stale count.
+Every tick calls it right after its walk, whatever it goes on to do: a photo that appears without its bytes, or leaves
+before it had an entry, moves the count with nothing enriched or GC'd. When no count moved it copies nothing. ❗ The
+dirs it is handed must be exactly the ones the walk covered — the tick's COVERAGE-FILTERED set, never its raw touched
+set — because the patch replaces each dir it is given with a count taken from that walk, so a dir the walk skipped would
+be replaced by zero. The flip side is that an uncovered dir's count goes stale until a full pass refills it
+(`scheduler/DETAILS.md` § The coverage filter). `coverage::invalidate` survives for the rare reclaim / retro-delete
+prunes: those change no index rows (only stored `media.db` rows), so the qualifying set is actually unchanged and
+invalidate is conservative — a cheap cold rebuild on a rare user action rather than a stale count.
 
 An `ext` column + partial index in the drive index to prune this cold walk was measured on copies of the real dev DBs
 and skipped: 6.4x on the root DB but ~nothing on the image-dense NAS, for a schema bump and +58 MB, against a walk that

@@ -173,7 +173,14 @@ pub(crate) fn replace_from_entries(volume_id: &str, entries: &[ImageEntry]) {
 /// `per_folder` when it falls to zero (the map only holds folders with ≥ 1 image) — and
 /// `total` moves by the net delta. Every other folder is untouched. Pure, so the
 /// arithmetic is unit-testable.
-fn patch_counts(existing: &FolderImageCounts, walked: WalkedDirs<'_>, entries: &[ImageEntry]) -> FolderImageCounts {
+///
+/// `None` when every walked dir already holds its fresh count, the usual tick, so that one copies
+/// nothing.
+fn patch_counts(
+    existing: &FolderImageCounts,
+    walked: WalkedDirs<'_>,
+    entries: &[ImageEntry],
+) -> Option<FolderImageCounts> {
     // Fresh per-dir counts from the tick's scoped walk. Its entries are direct children of
     // the walked dirs, so every key here is one of them; a walked dir now holding no
     // qualifying image is simply absent (its fresh count is 0).
@@ -181,10 +188,17 @@ fn patch_counts(existing: &FolderImageCounts, walked: WalkedDirs<'_>, entries: &
     for image in entries {
         *fresh.entry(parent_dir(&image.path)).or_default() += 1;
     }
+    let count_in = |counts: &HashMap<String, u64>, dir: &str| counts.get(dir).copied().unwrap_or(0);
+    if walked
+        .iter()
+        .all(|dir| count_in(&existing.per_folder, dir) == fresh.get(dir.as_str()).copied().unwrap_or(0))
+    {
+        return None;
+    }
     let mut per_folder = existing.per_folder.clone();
     let mut delta: i64 = 0;
     for dir in walked.iter() {
-        let old = per_folder.get(dir.as_str()).copied().unwrap_or(0);
+        let old = count_in(&per_folder, dir);
         let new = fresh.get(dir.as_str()).copied().unwrap_or(0);
         delta += new as i64 - old as i64;
         if new == 0 {
@@ -193,17 +207,18 @@ fn patch_counts(existing: &FolderImageCounts, walked: WalkedDirs<'_>, entries: &
             per_folder.insert(dir.clone(), new);
         }
     }
-    FolderImageCounts {
+    Some(FolderImageCounts {
         per_folder,
         total: (existing.total as i64 + delta).max(0) as u64,
-    }
+    })
 }
 
 /// Patch a volume's CACHED counts for exactly the dirs a live tick re-walked, from that
 /// tick's scoped `entries` (see [`patch_counts`]). A tick walks only some dirs, so it
 /// can't rebuild the whole cache — it patches those in place instead of invalidating (a
 /// full rebuild is the O(entries) cold walk this whole cache exists to avoid). A no-op
-/// when the volume has no cached counts yet: the next preview builds them.
+/// when the volume has no cached counts yet (the next preview builds them) and when nothing
+/// moved, so every tick can call it.
 ///
 /// Each dir named by `walked` is REPLACED by its count in `entries`, so naming a dir the
 /// walk skipped would replace its count with zero and silently lose images that are still
@@ -217,7 +232,9 @@ pub(crate) fn patch_touched_dirs(volume_id: &str, walked: WalkedDirs<'_>, entrie
     let Some(existing) = cache.get(volume_id) else {
         return;
     };
-    let patched = patch_counts(existing, walked, entries);
+    let Some(patched) = patch_counts(existing, walked, entries) else {
+        return;
+    };
     cache.insert(volume_id.to_string(), Arc::new(patched));
     drop(cache);
     // The eligible set moved for the touched dirs, so its cached rollup is stale.

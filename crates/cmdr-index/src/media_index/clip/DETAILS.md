@@ -43,7 +43,7 @@ installed ⇒ CLIP is never attempted.
 
 ## One decode, two writer paths
 
-The enrich core (`enrich_and_gc_scoped`, and the network core) computes `want_vision || want_clip` per image and calls
+The enrich core (`run_enrich_pool`, and the network core) computes `want_vision || want_clip` per image and calls
 `backend.analyze_media(input, want_vision, clip_stamp)` — ONE decode runs the requested side(s). The macOS backend
 decodes via ImageIO, runs the Vision requests when `want_vision`, and (when `want_clip`) resizes/center-crops the same
 decode to 224 and hands the pixel buffer to the CLIP worker thread. Persistence is two INDEPENDENT writer messages
