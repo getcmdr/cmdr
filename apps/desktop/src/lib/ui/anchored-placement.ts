@@ -1,6 +1,6 @@
 /**
- * Pure geometry for a fixed-position surface hung off an anchor: below it when it fits, above
- * when only that fits, else the roomier side with a `maxHeight` so it scrolls inside itself;
+ * Pure geometry for a fixed-position surface hung off an anchor: on the side it prefers (below,
+ * unless told) when it fits, on the other when only that fits, else the roomier side with a `maxHeight` so it scrolls inside itself;
  * always clamped inside the viewport. DOM-free (plain rects in, a placement out) so `Menu.svelte`
  * and `Popover.svelte` stay measure-and-apply wrappers and share one rule. See `lib/ui/DETAILS.md`
  * § Menu.
@@ -29,6 +29,10 @@ export interface AnchorPlacementInput {
   gap: number
   /** Space the surface keeps off every viewport edge. */
   margin: number
+  /** Which edges line up: `start` (the default) the left ones, `end` the right ones. */
+  align?: 'start' | 'end'
+  /** The side to open on when it fits: `below` (the default), or `above` for an anchor at a pane's bottom. */
+  prefer?: 'below' | 'above'
   /** A floor above the viewport's own bottom edge (the volume switcher stops above its pane's footer). */
   bottomLimit?: number
 }
@@ -48,8 +52,9 @@ function clamp(n: number, min: number, max: number): number {
 }
 
 export function placeOffAnchor(input: AnchorPlacementInput): AnchorPlacement {
-  const { anchor, size, viewport, gap, margin, bottomLimit } = input
-  const left = clamp(anchor.left, margin, viewport.width - size.width - margin)
+  const { anchor, size, viewport, gap, margin, align = 'start', prefer = 'below', bottomLimit } = input
+  const wantedLeft = align === 'end' ? anchor.right - size.width : anchor.left
+  const left = clamp(wantedLeft, margin, viewport.width - size.width - margin)
 
   const floor =
     bottomLimit === undefined ? viewport.height - margin : Math.min(viewport.height - margin, bottomLimit - gap)
@@ -59,8 +64,10 @@ export function placeOffAnchor(input: AnchorPlacementInput): AnchorPlacement {
   const roomAbove = aboveBottom - margin
 
   const below = { left, top: belowTop, maxHeight: roomBelow, side: 'below' } as const
-  if (size.height <= roomBelow) return below
-  if (size.height <= roomAbove) {
+  const fitsBelow = size.height <= roomBelow
+  const fitsAbove = size.height <= roomAbove
+  if (fitsBelow && !(fitsAbove && prefer === 'above')) return below
+  if (fitsAbove) {
     return { left, top: aboveBottom - size.height, maxHeight: roomAbove, side: 'above' }
   }
   // Fits neither: the roomier side, capped. Ties go below, the direction a menu reads.

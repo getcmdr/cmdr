@@ -56,6 +56,7 @@ import { createAdoptedOperation } from '../file-operations/adopted-operation.sve
 import { createUnlockFlow, containerName } from './unlock-flow.svelte'
 import { createAttributesDialog } from './attributes-dialog.svelte'
 import { createTagEditorSlots, type TagEditorOpening } from './tag-editor-slots.svelte'
+import { createTagFilterSlot } from './tag-filter-slot.svelte'
 import {
   createBackgroundOperations,
   type ArchiveNeedsPasswordError,
@@ -213,7 +214,8 @@ export function createDialogState(deps: DialogStateDeps) {
       unlockFlow.showDialog ||
       showDeleteDialog ||
       attributesDialog.props !== null ||
-      tagEditor.isOpen
+      tagEditor.isOpen ||
+      tagFilter.opening !== null
     )
   }
 
@@ -752,6 +754,7 @@ export function createDialogState(deps: DialogStateDeps) {
 
   const attributesDialog = createAttributesDialog({ startBirthOperation, onRefocus: deps.onRefocus })
   const tagEditor = createTagEditorSlots({ startBirthOperation, onRefocus: deps.onRefocus })
+  const tagFilter = createTagFilterSlot({ onRefocus: deps.onRefocus })
 
   const programmaticConfirm = createProgrammaticConfirm({
     isTransferDialogOpen: () => showTransferDialog && transferDialogProps !== null,
@@ -825,6 +828,9 @@ export function createDialogState(deps: DialogStateDeps) {
     },
     get tagRenameProps() {
       return tagEditor.rename
+    },
+    get tagFilterProps() {
+      return tagFilter.opening
     },
 
     // --- Methods to open dialogs (called from DualPaneExplorer) ---
@@ -905,6 +911,10 @@ export function createDialogState(deps: DialogStateDeps) {
     handleTagRenameCancel() {
       tagEditor.cancelRename()
     },
+
+    /** Opens "Filter by tag…" (`tag-filter-slot.svelte.ts`). */
+    showTagFilter: tagFilter.show,
+    handleTagFilterClose: tagFilter.closeAndRefocus,
 
     /** Opens the Change attributes dialog (`attributes-dialog.svelte.ts`). */
     showChangeAttributes(props: AttributesDialogPropsData) {
@@ -1336,6 +1346,7 @@ export function createDialogState(deps: DialogStateDeps) {
       }
       if (attributesDialog.close()) deps.onRefocus()
       if (tagEditor.close()) deps.onRefocus()
+      tagFilter.closeAndRefocus()
     },
 
     /**
@@ -1368,6 +1379,7 @@ export function createDialogState(deps: DialogStateDeps) {
       deleteDialogProps = null
       attributesDialog.close()
       tagEditor.close()
+      tagFilter.close()
       deps.onRefocus()
     },
 
@@ -1378,7 +1390,8 @@ export function createDialogState(deps: DialogStateDeps) {
         showTransferDialog ||
         showDeleteDialog ||
         attributesDialog.props !== null ||
-        tagEditor.isOpen
+        tagEditor.isOpen ||
+        tagFilter.opening !== null
       )
     },
 

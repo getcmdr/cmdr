@@ -3,6 +3,7 @@ import { paneWantsTags, type TagsWantedInputs } from './tags-wanted'
 
 const base: TagsWantedInputs = {
   colorTags: true,
+  filtersByTag: false,
   viewMode: 'full',
   tagsColumnShown: false,
   showTagsSetting: false,
@@ -31,5 +32,10 @@ describe('paneWantsTags', () => {
 
   it('wants nothing off macOS, whatever the setting or the sort', () => {
     expect(paneWantsTags({ ...base, colorTags: false, showTagsSetting: true, sortBy: 'tags' })).toBe(false)
+  })
+
+  it('wants them while the filter names a tag, with no tag shown anywhere', () => {
+    expect(paneWantsTags({ ...base, filtersByTag: true })).toBe(true)
+    expect(paneWantsTags({ ...base, colorTags: false, filtersByTag: true })).toBe(false)
   })
 })

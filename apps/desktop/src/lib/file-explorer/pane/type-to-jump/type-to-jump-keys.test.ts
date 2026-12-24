@@ -22,6 +22,7 @@ function pane(mode: 'jump' | 'filter', active = false, renaming = false, typingL
   let backspaceHoldClaimed = false
   const target = {
     isFilterTypingLive: () => typingLive,
+    isFilterQuoteOpen: vi.fn(() => false),
     endFilterTyping: vi.fn(),
     noteFilterKeyRanCommand: vi.fn(),
     isRenaming: () => renaming,
@@ -30,7 +31,7 @@ function pane(mode: 'jump' | 'filter', active = false, renaming = false, typingL
     backspaceJump: vi.fn(),
     clearJumpState: vi.fn(),
     isQuickFilterMode: () => mode === 'filter',
-    isQuickFilterActive: () => active,
+    isQuickFilterActive: vi.fn(() => active),
     appendQuickFilter: vi.fn(),
     backspaceQuickFilter: vi.fn(),
     clearQuickFilter: vi.fn(),
@@ -53,7 +54,7 @@ function patternPane(mode: 'jump' | 'filter', initial: string) {
     state.pattern = state.pattern.slice(0, -1)
   }
   p.isJumpActive = () => state.pattern !== ''
-  p.isQuickFilterActive = () => state.pattern !== ''
+  p.isQuickFilterActive.mockImplementation(() => mode === 'filter' && state.pattern !== '')
   p.backspaceJump.mockImplementation(shrink)
   p.backspaceQuickFilter.mockImplementation(shrink)
   return { p, state, edits: mode === 'jump' ? p.backspaceJump : p.backspaceQuickFilter }
@@ -100,6 +101,16 @@ describe('routeTypingKey in filter mode', () => {
     expect(p.backspaceQuickFilter).toHaveBeenCalled()
     expect(routeTypingKey(p, key('Escape'))).toBe(true)
     expect(p.clearQuickFilter).toHaveBeenCalled()
+  })
+
+  // `tag:"To do"`: outside a quote, a Space after a pause selects a file instead.
+  it('types a bound Space inside an open quote, however long the pause was', () => {
+    vi.mocked(isBoundByAnyCommand).mockReturnValue(true)
+    const p = pane('filter', true)
+    expect(routeTypingKey(p, key(' '))).toBe(false)
+    p.isFilterQuoteOpen.mockReturnValue(true)
+    expect(routeTypingKey(p, key(' '))).toBe(true)
+    expect(p.appendQuickFilter).toHaveBeenCalledExactlyOnceWith(' ')
   })
 
   it('lets navigation keys through and keeps the filter', () => {
@@ -222,6 +233,22 @@ describe('routeTypingKey in jump mode', () => {
     expect(p.handleJumpKeystroke).toHaveBeenCalledWith('д')
     expect(routeTypingKey(p, key('-'))).toBe(false)
     expect(routeTypingKey(p, key(' '))).toBe(false)
+  })
+
+  it('ends the running jump on the first Esc and clears a tag filter on the next', () => {
+    const jumping = pane('jump', true)
+    expect(routeTypingKey(jumping, key('Escape'))).toBe(true)
+    expect(jumping.clearJumpState).toHaveBeenCalledOnce()
+    expect(jumping.clearQuickFilter).not.toHaveBeenCalled()
+
+    const filtered = pane('jump')
+    filtered.isQuickFilterActive.mockReturnValue(true)
+    expect(routeTypingKey(filtered, key('Backspace'))).toBe(false)
+    expect(routeTypingKey(filtered, key('Escape'))).toBe(true)
+    expect(filtered.clearQuickFilter).toHaveBeenCalledOnce()
+    expect(filtered.backspaceQuickFilter).not.toHaveBeenCalled()
+
+    expect(routeTypingKey(pane('jump'), key('Escape'))).toBe(false)
   })
 
   // Regression: Backspace mid-jump cleared the buffer and went up a folder.

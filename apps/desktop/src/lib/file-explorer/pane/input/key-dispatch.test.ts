@@ -8,6 +8,7 @@ function makePaneRef(overrides: Record<string, unknown> = {}) {
   return {
     isLoading: vi.fn(() => false),
     getSortHold: vi.fn(() => ({ active: false })),
+    isFilterHeld: vi.fn(() => false),
     handleCancelLoading: vi.fn(),
     isHeaderMenuOpen: vi.fn(() => false),
     isRenaming: vi.fn(() => false),
@@ -21,6 +22,7 @@ function makePaneRef(overrides: Record<string, unknown> = {}) {
     backspaceQuickFilter: vi.fn(),
     clearQuickFilter: vi.fn(),
     isFilterTypingLive: vi.fn(() => false),
+    isFilterQuoteOpen: vi.fn(() => false),
     endFilterTyping: vi.fn(),
     noteFilterKeyRanCommand: vi.fn(),
     isBackspaceHoldClaimed: vi.fn(() => false),
@@ -74,8 +76,11 @@ describe('createKeyDispatch', () => {
     expect(left.handleKeyDown).not.toHaveBeenCalled()
   })
 
-  it('Escape while a re-sort waits for tags ("Reading tags…") cancels it, though the listing is settled', () => {
-    const left = makePaneRef({ getSortHold: vi.fn(() => ({ active: true })) })
+  it.each([
+    ['a re-sort', { getSortHold: vi.fn(() => ({ active: true })) }],
+    ['a tag filter', { isFilterHeld: vi.fn(() => true) }],
+  ])('Escape while %s waits for tags ("Reading tags…") cancels it, though the listing is settled', (_what, held) => {
+    const left = makePaneRef(held)
     const kd = setup({ left })
     const e = keyEvent('Escape')
 

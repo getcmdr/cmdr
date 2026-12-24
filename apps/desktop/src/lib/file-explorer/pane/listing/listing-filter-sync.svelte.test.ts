@@ -39,6 +39,8 @@ const filtered = {
   newCursorIndex: 1,
   newSelectedIndices: [1],
   sequence: 5,
+  unknownTags: [],
+  usedFallback: false,
 }
 const added: DirectoryDiff = {
   listingId: 'listing',

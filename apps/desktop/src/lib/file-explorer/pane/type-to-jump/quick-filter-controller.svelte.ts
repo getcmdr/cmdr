@@ -5,12 +5,20 @@
  * `fileExplorer.typeToJump.mode` setting (`routeTypingKey` in
  * `type-to-jump-keys.ts`).
  *
- * The filtering itself is the backend's: the pattern lives on the listing and is
+ * The filtering itself is the backend's: the filter lives on the listing and is
  * an input to its ONE row-visibility predicate
  * (`crates/cmdr-listing/src/row_filter.rs`), so counts, ranges,
  * selection indices, and `directory-diff` rows all speak the filtered row space.
- * This controller only holds the pattern, ships it, and applies the answer
+ * This controller only holds the pattern, ships what it asks for, and applies the answer
  * (count, cursor, selection) to the pane.
+ *
+ * ## One pattern, names and tags
+ *
+ * `pattern` is the ONLY state of the filter: `tag:red report` filters by a Finder tag and a name
+ * (`tag-filter-grammar.ts`), the "Filter by tag…" popover rewrites its tags through `pick`, and
+ * the badge, the MCP mirror, and the announcer read it. ❌ No second store of picked tags. A
+ * pattern naming a tag waits until every row's tags are read before it goes out
+ * (`listing-tags.svelte.ts`); where tags can't be stored, `tag:` is plain text.
  *
  * ## One request in flight, latest pattern wins
  *
@@ -27,7 +35,8 @@
  * characters that match nothing (Total Commander's rule). Successful bursts
  * stay batched. A shrinking pattern (Backspace) is never refused: it can't match
  * less than the longer one did. Clear, Backspace, and reset cancel replay so
- * their newer pattern stands; newly appended characters follow the replay.
+ * their newer pattern stands; newly appended characters follow the replay. A tag picked
+ * in the popover is never refused either: it may empty the pane, which then says why.
  *
  * ## The new row space starts at a diff sequence
  *
@@ -43,9 +52,11 @@
 
 import { setListingNameFilter } from '#lib/tauri-commands/index.js'
 import { getAppLogger } from '#lib/logging/logger.js'
-import type { PaneFilter } from '#lib/ipc/bindings.js'
+import type { NameFilterResult, PaneFilter } from '#lib/ipc/bindings.js'
+import { tagKey } from '../../tags/tag-key'
 import type { ListingUpdateQueue } from '../listing/listing-update-queue'
 import type { PaneRowState } from '../listing/pane-row-state'
+import { parseFilter, splitTagsAndName, toPaneFilter } from './tag-filter-grammar'
 
 const log = getAppLogger('fileExplorer')
 
@@ -73,6 +84,13 @@ export interface QuickFilterControllerDeps {
   getCursorFilename: () => string | undefined
   /** Selected rows, FRONTEND indices. */
   getSelectedIndices: () => number[]
+  /** Filtering by tag; absent where the pane never offers it (tests). */
+  tags?: {
+    /** Whether the pane's rows can hold Finder tags, so `tag:` means something. */
+    canFilterByTag: () => boolean
+    /** Resolves `true` once every row's tags are read, `false` when Esc ended the wait (`onCancel` ran). */
+    ready: (onCancel: () => void) => Promise<boolean>
+  }
   /** Apply the new row space: count, cursor, selection, and a full refetch of the rows. */
   apply: (applied: QuickFilterApplied) => void
 }
@@ -80,22 +98,27 @@ export interface QuickFilterControllerDeps {
 export interface QuickFilterController {
   /** The pattern the user has typed; empty when no filter is on. */
   readonly pattern: string
+  /** The keys (`tagKey`) of the tags the rows are filtered by now, ones no row has left out. */
+  readonly filteringTagKeys: readonly string[]
+  /** No name matched the pattern's last word, which may be `tag:` being typed, so it filters nothing. */
+  readonly usedFallback: boolean
+  /** Whether a quote is open after `tag:`, so Space types a space. */
+  isQuoteOpen: () => boolean
+  /** The pattern's tag words and its name apart; all of it is the name where tags can't be stored. */
+  split: () => { tags: string; name: string }
   isActive: () => boolean
   /** Whether the pane has a listing to filter right now. */
   canFilter: () => boolean
   append: (char: string) => void
   /** Puts a whole pattern on, the way ⌃S brings it back from Jump. No-op without a listing to filter. */
   replace: (next: string) => void
+  /** Puts a pattern the popover wrote on, even one that leaves no rows. */
+  pick: (next: string) => void
   backspace: () => void
   /** Clears the pattern and shows every row again. */
   clear: () => void
   /** Forgets the pattern without IPC: the pane moved to a listing that starts unfiltered. */
   reset: () => void
-}
-
-/** The filter a typed name asks for. */
-function byName(name: string): PaneFilter {
-  return { name, tags: [], nameFallback: null }
 }
 
 /** Backend row indices from frontend ones: drops `..` and shifts the rest. */
@@ -108,6 +131,11 @@ export function createQuickFilterController(deps: QuickFilterControllerDeps): Qu
   let pattern = $state('')
   /** The pattern the backend's listing holds, per our last answered call. */
   let applied = ''
+  /** What the last accepted answer said about it. */
+  let filteringTagKeys = $state.raw<readonly string[]>([])
+  let fellBackOn = $state<string | null>(null)
+  /** A pattern the popover wrote, to send as it is before anything typed since. */
+  let picked: string | null = null
   let inFlight = false
   // Destructive edits invalidate a replay; appending can keep its untested suffix.
   let edit = 0
@@ -117,29 +145,43 @@ export function createQuickFilterController(deps: QuickFilterControllerDeps): Qu
     return deps.getListingId() !== '' && !deps.getLoading() && deps.getHasBackendListing()
   }
 
-  async function sendOnce(listingId: string, sent: string): Promise<boolean | undefined> {
+  /** What the backend says about an accepted pattern, for the badge. */
+  function noteAnswer(sent: string, asked: PaneFilter, result: NameFilterResult): void {
+    applied = sent
+    const unknown = result.unknownTags.map(tagKey)
+    filteringTagKeys = asked.tags.map(tagKey).filter((key) => !unknown.includes(key))
+    fellBackOn = result.usedFallback ? sent : null
+  }
+
+  /** `undefined` when nothing came of it: the pane moved on, or Esc ended the wait for tags. */
+  async function sendOnce(listingId: string, sent: string, isPick = false): Promise<boolean | undefined> {
     const startedGeneration = generation
+    const asked = toPaneFilter(sent, deps.tags?.canFilterByTag() ?? false)
+    // Outside `changeView`: a view change waits for the ones before it, and this can take a while.
+    if (asked.tags.length > 0 && deps.tags && !(await deps.tags.ready(clear))) return undefined
+    if (deps.getListingId() !== listingId || generation !== startedGeneration) return undefined
+    const refuseEmpty = !isPick && sent.length > applied.length
     if (deps.rowState) {
-      let accepted: boolean | undefined
+      let answer: NameFilterResult | undefined
       const hasParent = deps.getHasParent()
       await deps.rowState.changeView({
         isCurrent: () => deps.getListingId() === listingId && generation === startedGeneration,
         request: async (token) => {
           const result = await setListingNameFilter(
             listingId,
-            byName(sent),
+            asked,
             token.includeHidden,
             deps.getCursorFilename(),
             toBackend(deps.getSelectedIndices(), hasParent),
-            sent.length > applied.length,
+            refuseEmpty,
             token.sequence,
           )
-          accepted = result.accepted
+          answer = result
           return { ...result, sequence: result.sequence ?? token.sequence }
         },
         install: (result) => {
-          if (!accepted) return
-          applied = sent
+          if (!answer?.accepted) return
+          noteAnswer(sent, asked, answer)
           const offset = hasParent ? 1 : 0
           deps.apply({
             totalCount: result.totalCount,
@@ -151,23 +193,23 @@ export function createQuickFilterController(deps: QuickFilterControllerDeps): Qu
           })
         },
       })
-      return accepted
+      return answer?.accepted
     }
     return deps.runListingUpdate(async () => {
       if (deps.getListingId() !== listingId || generation !== startedGeneration) return
       const hasParent = deps.getHasParent()
       const result = await setListingNameFilter(
         listingId,
-        byName(sent),
+        asked,
         deps.getIncludeHidden(),
         deps.getCursorFilename(),
         toBackend(deps.getSelectedIndices(), hasParent),
-        sent.length > applied.length,
+        refuseEmpty,
       )
       // The pane moved on while we waited: this answer describes rows it no longer shows.
       if (deps.getListingId() !== listingId || generation !== startedGeneration) return
       if (!result.accepted) return false
-      applied = sent
+      noteAnswer(sent, asked, result)
       const offset = hasParent ? 1 : 0
       const firstRow = result.totalCount > 0 ? offset : 0
       deps.apply({
@@ -207,10 +249,16 @@ export function createQuickFilterController(deps: QuickFilterControllerDeps): Qu
     const startedGeneration = generation
     try {
       // Re-check after each call: keystrokes that landed meanwhile only moved `pattern`.
-      while (pattern !== applied) {
+      while (pattern !== applied || picked !== null) {
         const listingId = deps.getListingId()
         if (listingId === '') return
-        await sendPattern(listingId)
+        if (picked === null) {
+          await sendPattern(listingId)
+        } else {
+          const sent = picked
+          picked = null
+          await sendOnce(listingId, sent, true)
+        }
         if (deps.getListingId() !== listingId) return
       }
     } catch (e) {
@@ -229,10 +277,25 @@ export function createQuickFilterController(deps: QuickFilterControllerDeps): Qu
     void sync()
   }
 
+  function clear(): void {
+    if (pattern === '') return
+    edit++
+    picked = null
+    setPattern('')
+  }
+
   return {
     get pattern() {
       return pattern
     },
+    get filteringTagKeys() {
+      return filteringTagKeys
+    },
+    get usedFallback() {
+      return fellBackOn !== null && fellBackOn === pattern
+    },
+    isQuoteOpen: () => (deps.tags?.canFilterByTag() ?? false) && parseFilter(pattern).isQuoteOpen,
+    split: () => (deps.tags?.canFilterByTag() ? splitTagsAndName(pattern) : { tags: '', name: pattern }),
     isActive: () => pattern !== '',
     canFilter,
     replace: (next: string) => {
@@ -249,16 +312,21 @@ export function createQuickFilterController(deps: QuickFilterControllerDeps): Qu
       edit++
       setPattern(Array.from(pattern).slice(0, -1).join(''))
     },
-    clear: () => {
-      if (pattern === '') return
+    clear,
+    pick: (next: string) => {
+      if (!canFilter()) return
       edit++
-      setPattern('')
+      picked = next
+      setPattern(next)
     },
     reset: () => {
       edit++
       generation++
       pattern = ''
       applied = ''
+      picked = null
+      filteringTagKeys = []
+      fellBackOn = null
     },
   }
 }

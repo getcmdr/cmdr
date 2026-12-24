@@ -29,7 +29,9 @@
         updateServicesSelection,
     } from '#lib/tauri-commands/index.js'
     import { createTypeToJumpController } from './type-to-jump/type-to-jump-controller.svelte'
-    import TypeToJumpIndicator from './type-to-jump/TypeToJumpIndicator.svelte'
+    import PaneBadges from './type-to-jump/PaneBadges.svelte'
+    import { createPaneTagFilter } from './type-to-jump/pane-tag-filter.svelte'
+    import type { TagFilterOpening } from './dialogs/tag-filter-slot.svelte'
     import { takeTypedPattern as takeTypedPatternFrom } from './type-to-jump/typed-pattern'
     import { createQuickFilterController } from './type-to-jump/quick-filter-controller.svelte'
     import { createListingUpdateQueue } from './listing/listing-update-queue'
@@ -47,6 +49,7 @@
     import { createGitBrowserSync } from '../git/git-browser-sync.svelte'
     import { createListingLoader, type PaneStall } from './listing/listing-loader'
     import { paneWantsTags } from './tags-wanted'
+    import { lastName } from '#lib/path/grammar.js'
     import { hasCapability } from '#lib/platform/index.js'
     import { setListingWants } from '#lib/tauri-commands/index.js'
     import { createListingPresentation, LISTING_LOADING_DELAY_MS } from './listing/listing-presentation.svelte'
@@ -208,6 +211,8 @@
         onRequestFocus?: () => void
         /** Tab in this pane's open volume switcher hands the switcher to the other pane. */
         onSwitchVolumeChooserPane?: () => void
+        /** The Filter badge was clicked: open or close "Filter by tag…" on this pane. */
+        onToggleTagFilter?: () => void
         /** Escape during a load: the parent puts the pane back on what it last showed */
         onCancelLoading?: (cancelled: CancelLoadingPayload) => void
         /** Called when MTP connection fails fatally (device disconnected, timeout) - parent should fall back to previous volume */
@@ -280,6 +285,7 @@
         onSortMenu,
         onRequestFocus,
         onSwitchVolumeChooserPane,
+        onToggleTagFilter,
         onCancelLoading,
         onMtpFatalError,
         onNeedsPassword,
@@ -385,6 +391,7 @@
         getHasParent: () => hasParent,
         getCursorFilename: () => selectionInfo.entry?.name,
         getSelectedIndices: () => selection.getSelectedIndices(),
+        tags: { canFilterByTag: () => tagFilter.canFilterByTag(), ready: (onCancel) => tagFilter.ready(onCancel) },
         apply: ({ totalCount: count, hiddenCount: hidden, cursorIndex: cursor, selectedIndices }) => {
             // Diffs numbered up to the switch speak the old rows; the refetch below holds them.
             totalCount = count
@@ -406,6 +413,16 @@
         onPlainFilterStarted: maybeShowQuickFilterIntro,
         typing: filterTyping,
     })
+    const tagFilter = createPaneTagFilter({
+        getListingId: () => listingId,
+        getVolumeId: () => volumeId,
+        getCurrentPath: () => currentPath,
+        getIncludeHidden: () => includeHidden,
+        getRowsVersion: () => [cacheGeneration, softRefreshTick, totalCount],
+        subscribeProgress: (listener) => onListingProgress(listener),
+        filter: quickFilter,
+        getSessionKind: () => quickFilterSession.kind,
+    })
 
     const rename = createRenameState(() => { renameFlow.cancelRename() })
 
@@ -418,6 +435,7 @@
             tagsColumnShown: visibleColumns?.has('tags') ?? false,
             showTagsSetting: getShowTags(),
             sortBy,
+            filtersByTag: tagFilter.wantsTags,
         }),
     )
     // Later changes, once the listing exists (a listing that's still loading carries the open's).
@@ -579,11 +597,13 @@
      * The settled rows stay under the same cover a load uses; Escape cancels it.
      */
     const sortHold = createSortHold({ subscribe: (listener) => onListingProgress(listener) })
-    const showCover = $derived(showLoadingView || sortHold.visible)
+    /** That wait, or the quick filter's for a typed tag (`type-to-jump/pane-tag-filter.svelte.ts`), whichever is on screen. */
+    const shownHold = $derived(sortHold.visible ? sortHold : tagFilter.hold.visible ? tagFilter.hold : null)
+    const showCover = $derived(showLoadingView || shownHold !== null)
     // The hold's cover is MCP state too (`listing: readingTags`): the `sort` tool acks on it.
     let mcpSawHoldCover = false
     $effect(() => {
-        const visible = sortHold.visible
+        const visible = shownHold !== null
         if (visible === mcpSawHoldCover) return
         mcpSawHoldCover = visible
         debouncedSyncMcp.call()
@@ -609,6 +629,7 @@
     // The pane's root element, so the Enter-behavior popup can anchor at the cursor row.
     let paneEl: HTMLElement | undefined = $state()
     let announcer: { announce: (message: string) => void } | undefined = $state()
+    let badges: { getElement: () => HTMLElement | undefined } | undefined = $state()
 
     // The Browse | Open | Configure popup shown when an archive/bundle set to Ask is
     // opened. Rendered near the pane root; opened from `handleNavigate`.
@@ -936,6 +957,10 @@
         return sortHold
     }
 
+    export function isFilterHeld(): boolean {
+        return tagFilter.hold.active
+    }
+
     export function isLoading(): boolean {
         // An `.exe` probe counts: Esc (routed by `isLoading`) is how a person stops it.
         return loading || activation.isProbing()
@@ -1118,11 +1143,24 @@
     export function isFilterTypingLive(): boolean {
         return filterTyping.isLive()
     }
+    export function isFilterQuoteOpen(): boolean {
+        return quickFilterSession.kind !== 'jump' && quickFilter.isQuoteOpen()
+    }
     export function endFilterTyping(): void {
         filterTyping.end()
     }
     export function noteFilterKeyRanCommand(char: string): void {
         maybeShowQuickFilterTypingHint(char, getQuickFilterTypingWindow())
+    }
+    export function endJump(): void {
+        if (quickFilterSession.kind === 'jump') quickFilterSession.clear()
+        else jump.clearJumpState()
+    }
+    export function getTagFilterOpening(): TagFilterOpening | null {
+        const anchor = badges?.getElement()
+        if (!anchor || !tagFilter.canFilterByTag()) return null
+        const folderName = (hasParent ? lastName(currentPath) : volumeName) || currentPath
+        return { anchor, listingId, folderName, filter: tagFilter }
     }
     export function cycleQuickFilter(): void {
         if (!rename.active) quickFilterSession.cycle()
@@ -1610,7 +1648,7 @@
                 hasError: Boolean(friendlyError || error),
                 loading,
                 stalled: stalled !== null,
-                readingTags: sortHold.visible,
+                readingTags: shownHold !== null,
             }),
         getMountError: () => shareList.mount.mountErrorInfo,
     })
@@ -1700,7 +1738,8 @@
     createPaneStatusAnnouncer({ announce: (message) => { announcer?.announce(message) }, read: () => ({ isFocused,
         location: currentPath, loading: loading && paneViewKind === 'normal', hasError: !!(friendlyError || error),
         entryCount: listingEntryCount, hiddenCount: isSearchResultsView ? 0 : hiddenCount, selectedCount: selection.selectedIndices.size,
-        filterPattern: quickFilter.isActive() ? quickFilter.pattern : null }) })
+        filterPattern: quickFilter.isActive() ? quickFilter.pattern : null,
+        isFilteringByTag: tagFilter.isFilteringByTag, filterHint: tagFilter.spokenHint }) })
 
     // Effective total count includes ".." entry if not at root.
     // For search-results panes, the snapshot owns the count (the backend
@@ -1723,7 +1762,7 @@
     // Handle cancellation during loading (called from DualPaneExplorer on ESC)
     // noinspection JSUnusedGlobalSymbols -- Used dynamically
     export function handleCancelLoading() {
-        if (sortHold.cancel()) return
+        if (sortHold.cancel() || tagFilter.hold.cancel()) return
         if (activation.cancelProbe()) return
         loader.handleCancelLoading()
     }
@@ -2308,6 +2347,7 @@
         // Stop type-to-jump timers so they can't fire after the FilePane is gone
         // (otherwise orphan setTimeouts mutate $state slots on the dead instance).
         jump.dispose()
+        tagFilter.dispose()
         // Drop the disk-space live listener + this pane's space watch.
         diskSpace.cleanup()
         // Drop the git subscriptions (setting listeners + repo watcher) on unmount.
@@ -2362,30 +2402,24 @@
     <NetworkOffNote kind={caps.kind} />
     <div class="content">
         {#snippet listLoadingView()}
-            {@const heldSort = !showLoadingView && sortHold.visible}
+            {@const hold = showLoadingView ? null : shownHold}
             <LoadingIcon
-                openingFolder={!heldSort && openingFolder}
-                loadedCount={heldSort ? undefined : loadingCount}
-                phase={heldSort ? sortHold.phase : loadingPhase}
-                finalizingCount={heldSort ? undefined : finalizingCount}
+                openingFolder={!hold && openingFolder}
+                loadedCount={hold ? undefined : loadingCount}
+                phase={hold ? hold.phase : loadingPhase}
+                reason={hold === tagFilter.hold ? 'filter' : 'sort'}
+                finalizingCount={hold ? undefined : finalizingCount}
                 showCancelHint={true}
-                mountedAfterMs={heldSort ? LISTING_LOADING_DELAY_MS : listingPresentation.loadingShownAfterMs}
+                mountedAfterMs={hold ? LISTING_LOADING_DELAY_MS : listingPresentation.loadingShownAfterMs}
             />
         {/snippet}
-        <TypeToJumpIndicator
-            buffer={jump.buffer}
-            visible={jump.indicatorVisible}
-            stale={jump.indicatorStale}
-            caret={quickFilterSession.kind === 'jump'}
-            onClear={quickFilterSession.kind === 'jump' ? quickFilterSession.clear : undefined}
-        />
-        <TypeToJumpIndicator
-            buffer={quickFilter.pattern}
-            visible={quickFilter.isActive() || quickFilterSession.kind === 'filter'}
-            stale={false}
-            kind="filter"
-            caret={quickFilterSession.kind === 'filter'}
-            onClear={quickFilterSession.clear}
+        <PaneBadges
+            bind:this={badges}
+            {jump}
+            filter={quickFilter}
+            session={quickFilterSession}
+            {tagFilter}
+            onTogglePopover={() => onToggleTagFilter?.()}
         />
         {#if unreachable}
             <VolumeUnreachableBanner
@@ -2491,6 +2525,7 @@
                 {volumeId}
                 totalCount={listingPresentation.totalCount}
                 hiddenCount={listingPresentation.hiddenCount}
+                isFiltered={quickFilter.isActive()}
                 {listWords}
                 {trailingRow}
                 onActivateTrailingRow={trailing.run}
@@ -2535,7 +2570,7 @@
                 onStartRename={startRename}
                 onDragInitiate={clearJumpState}
             />
-            {#if loading || sortHold.visible}
+            {#if loading || shownHold}
                 <!-- Retained rows and the header are visual continuity only; loading still blocks every action. -->
                 <div class="loading-shield" aria-hidden="true"></div>
             {/if}
@@ -2555,6 +2590,7 @@
                 {volumeId}
                 totalCount={listingPresentation.totalCount}
                 hiddenCount={listingPresentation.hiddenCount}
+                isFiltered={quickFilter.isActive()}
                 {listWords}
                 {trailingRow}
                 onActivateTrailingRow={trailing.run}
@@ -2601,7 +2637,7 @@
                 onVisibleRangeChange={handleVisibleRangeChange}
                 onDragInitiate={clearJumpState}
             />
-            {#if loading || sortHold.visible}
+            {#if loading || shownHold}
                 <div class="loading-shield" aria-hidden="true"></div>
             {/if}
         {/if}
@@ -2688,7 +2724,7 @@
         overflow: hidden;
         display: flex;
         flex-direction: column;
-        /* Anchor for the type-to-jump indicator (absolutely positioned, bottom-right). */
+        /* Anchor for the badges (`PaneBadges`, absolutely positioned, bottom-right). */
         position: relative;
         /* The pane's single bg layer. `.content` is the only ancestor
            mounted continuously across every dynamic state (loading, error,

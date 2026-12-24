@@ -103,6 +103,8 @@ export interface TypingKeyTarget {
   clearQuickFilter(): void
   /** Whether the person is still typing into the filter (`quick-filter-typing.ts`). */
   isFilterTypingLive(): boolean
+  /** A quote is open after `tag:`, so every printable key types, a paused Space too (`tag:"To do"`). */
+  isFilterQuoteOpen(): boolean
   /** The cursor moved, so a key pressed next is a command again. */
   endFilterTyping(): void
   /** A key that could have typed `char` into the filter ran its command instead. */
@@ -123,12 +125,13 @@ export function typingFilters(mode: 'filter' | 'jump'): boolean {
  * caller hands the key to the pane's own handler.
  *
  * Jump mode: letters/digits (and, mid-jump, any printable) feed the buffer, and
- * Backspace mid-jump edits it; other reset keys clear it and fall through.
+ * Backspace mid-jump edits it; Esc ends the jump, and with none running clears a filter
+ * "Filter by tag…" put on. Other reset keys clear the buffer and fall through.
  *
  * Filter mode (Total Commander's quick filter): letters/digits start the
  * pattern and always extend it. Once it's active, any other printable extends it
  * too while the person is still typing (the burst, `quick-filter-typing.ts`) or
- * when no command is bound to it. Outside the burst a bound one (Space, `-`, `*`)
+ * when no command is bound to it, and always inside an open quote (`tag:"To do"`). Outside the burst a bound one (Space, `-`, `*`)
  * runs its command, so Space selects what the filter left. Backspace edits the
  * pattern and Esc clears it, both consumed while a pattern is active, so Backspace
  * only goes to the parent folder once the filter is empty. Arrows, Enter, and the
@@ -169,9 +172,16 @@ function routeJumpKey(pane: TypingKeyTarget, e: KeyboardEvent): boolean {
     pane.setBackspaceHoldClaimed(true)
     return true
   }
+  if (e.key === 'Escape' && !holdsCommandModifier(e)) {
+    // One layer a press: the running jump first, then a filter the tag popover put on.
+    if (active) pane.clearJumpState()
+    else if (pane.isQuickFilterActive()) pane.clearQuickFilter()
+    else return false
+    return true
+  }
   if (isTypeToJumpResetKey(e)) {
     pane.clearJumpState()
-    // Fall through; Enter/arrows/Backspace/ESC keep their existing meaning.
+    // Fall through; Enter/arrows/Backspace keep their existing meaning.
   }
   return false
 }
@@ -185,7 +195,7 @@ function routeFilterKey(pane: TypingKeyTarget, e: KeyboardEvent): boolean {
   }
   if (active && isPrintableJumpContinuation(e)) {
     // Read live, so a rebound key follows its new command (or none) at once.
-    if (pane.isFilterTypingLive() || !isBoundByAnyCommand(resolveKeyCombo(e))) {
+    if (pane.isFilterTypingLive() || pane.isFilterQuoteOpen() || !isBoundByAnyCommand(resolveKeyCombo(e))) {
       pane.appendQuickFilter(e.key)
       return true
     }

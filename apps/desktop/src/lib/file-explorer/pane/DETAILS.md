@@ -427,9 +427,10 @@ moves ("Empty folder", or "There are 2 hidden items in this folder." plus how to
 `../views/empty-folder-text.ts`), and "Loading…" when a load outlasts 1 s. It re-baselines silently on focus, folder
 change, and load end, so arriving never repeats what the location message said. Chatty-safe: one message, 750 ms after
 the changes pause, so a held ↓ while marking or a filter typed letter by letter says only its end state; when several
-things moved at once the cause wins (the filter's count or clearing over the selection it dropped or brought back).
-`TypeToJumpIndicator` is visual only: it mounts with its text, so as a live region its first message would drop. A jump
-speaks through the cursor row it lands on.
+things moved at once the cause wins (the filter's count or clearing over the selection it dropped or brought back). With
+a tag filtering, the count reads "3 items match “tag:red report”", and where a tag filters nothing, the badge's hint is
+said instead. `TypeToJumpIndicator` is visual only: it mounts with its text, so as a live region its first message would
+drop. A jump speaks through the cursor row it lands on.
 
 **Type-to-jump factory.** One `createTypeToJumpState` instance per pane, inside `FilePane`. Reset triggers (ESC, arrows,
 Page/Home/End, Enter, Tab, Backspace with no jump on, rename entry, context menu, drag start, pane switch, tab switch,
@@ -478,9 +479,9 @@ filter), and everything the pane reads (count, rows, selection, diffs) is the fi
   reads; compare and operation snapshots require settled rows. Counts come from committed batches, so a trailing UI
   refresh never restores an old count. `listing-filter-sync.svelte.test.ts` pins both delivery orders.
 - **The pattern belongs to its listing and its mode**: a new listing starts unfiltered (`reset()`, no IPC), and leaving
-  Filter mode clears it, since in Jump mode nothing could. Moving onto search results resets it too: the pane keeps its
-  `listingId` there, so the snapshot id is the other trigger (**Gotcha/Why**: without it, the folder's badge followed
-  quick find onto the results and Backspace edited a pattern that filtered nothing).
+  Filter mode clears it, so a switch to Jump starts with every row. Moving onto search results resets it too: the pane
+  keeps its `listingId` there, so the snapshot id is the other trigger (**Gotcha/Why**: without it, the folder's badge
+  followed quick find onto the results and Backspace edited a pattern that filtered nothing).
 - **⌃S (`pane.quickFilter`) opens a session** (`quick-filter-session.svelte.ts`, the rules are in its header): the badge
   with a caret after the pattern, then each press switches that pattern between Filter and Jump, in a cycle. It sits
   above the setting for this pane until Esc, the ×, or the folder changing, and it has to survive the jump reset
@@ -495,6 +496,33 @@ filter), and everything the pane reads (count, rows, selection, diffs) is the fi
   without taking focus; MCP's pane state carries `quickFilter` while one is on; the first filter ever shown raises a
   once-ever toast (`quick-filter-intro.ts`, stamped on the way up) saying what happened, that Esc brings every file
   back, and offering Jump or the Settings row.
+
+**Filtering by Finder tags.** `tag:red report` filters by a tag and a name, and "Filter by tag…" (`pane.filterByTag`, or
+a click on the badge) is a popover over the same pattern. The quick filter's `pattern` is the ONLY state: the popover
+rewrites its tag part (`pick`), and typing, the badge, MCP's `quickFilter`, and the announcer read it.
+
+- **Where things live** (`type-to-jump/`): `tag-filter-grammar.ts` parses and writes the pattern (its header is the
+  grammar); `pane-tag-filter.svelte.ts` is one pane's wiring; `listing-tags.svelte.ts` reads which tags the rows carry;
+  `filter-badge-model.ts` decides what the badge draws and the one hint after it; `PaneBadges.svelte` is the corner both
+  badges sit in, and the popover's anchor. The popover itself is in `../tags/`, its slot is
+  `dialogs/tag-filter-slot.svelte.ts`.
+- **Only a whole tag name filters.** The backend ignores a tag no row carries and answers it in `unknownTags`, so
+  `tag:re` shows every row and the badge names what fits. The badge says why whenever the rows can't. `nameFallback`
+  lets `t`, `ta`, and `tag` through where no file name holds them.
+- **Typing can't empty the pane, a pick can**: `pick` goes out unrefused and ahead of what's typed after it, and the
+  list then says "Nothing here matches this filter" (hidden items that do match win).
+- **The tags are read first.** `tag:` or an open popover makes the pane want tags (`tags-wanted.ts`). A pattern that
+  names one waits, OUTSIDE `changeView`, until `getListingTags` answers, under the "Reading tags…" cover (the pane's
+  second `createSortHold`, `isFilterHeld()`): the row-state queue is serial, so waiting inside it would hold a sort
+  behind the tags. Typing goes on meanwhile. Esc ends the wait and clears the filter. The popover says it in place, with
+  no cover.
+- **Space inside an open quote types** (`isFilterQuoteOpen`), past the typing burst too, or `tag:"To do"` would select a
+  file.
+- **Jump and tags coexist.** With typing set to Jump, `tag:` jumps by name and only the popover filters; Esc ends the
+  running jump, and the next one clears the filter. ⌃S to Jump moves only the name into the buffer and leaves the tags
+  filtering; ⌃S back puts the two together (`split`). ⌘⇧F carries only the name.
+- **Where tags can't be stored** (`rowCanHoldTags`, or no `colorTags`), the grammar is off: `tag:` is plain text, the
+  badge is no button, the menu row is greyed, and the palette hides the command.
 
 **Active-jump key widening.** `isTypeToJumpChar` (letters/digits in any script, `\p{L}\p{N}`) STARTS a jump. Once one is
 active (`isJumpActive()` — buffer non-empty, before the reset-timeout empties it), the intercept widens to
@@ -512,11 +540,11 @@ quick filter's pattern when one is on, else the jump buffer, read and cleared in
 next keystroke can't extend a buffer already spent. A ⌃S session's pattern lives in one of the two, so it's covered. The
 filter stays on: the results pane is a listing of its own, and a search that finds nothing leaves the filter where it
 was. Both badges carry a hint naming the key (`TypeToJumpIndicator`, a `ShortcutChip` in a `<Trans>` tag) while they
-hold a pattern. The escalation combo needs no intercept change: both `isTypeToJumpChar` and
-`isPrintableJumpContinuation` bail on a command modifier, and `routeFilterKey` lets a modified key fall through, so ⌘⇧F
-bubbles to the global dispatcher untouched: landmine L9 stays a two-line mirror. What happens after the handler (the
-prefill, the auto-promotion into a snapshot pane in the CURRENT tab, `openSearchSnapshotInPane(…, { inPlace: true })`)
-is `apps/desktop/src/lib/search/DETAILS.md`.
+hold only a name; with a tag in the filter the hint is about the tag. The escalation combo needs no intercept change:
+both `isTypeToJumpChar` and `isPrintableJumpContinuation` bail on a command modifier, and `routeFilterKey` lets a
+modified key fall through, so ⌘⇧F bubbles to the global dispatcher untouched: landmine L9 stays a two-line mirror. What
+happens after the handler (the prefill, the auto-promotion into a snapshot pane in the CURRENT tab,
+`openSearchSnapshotInPane(…, { inPlace: true })`) is `apps/desktop/src/lib/search/DETAILS.md`.
 
 **"Up" out of a snapshot pane walks Back.** `navigateHistory`'s `'parent'` arm delegates to `navigateToParent()`, which
 can only no-op on a `search-results://<id>` path: `navigateSnapshot` commits the snapshot url as both path and
@@ -1902,9 +1930,13 @@ Picking the Tags sort on a listing whose tags aren't all read makes the backend 
   active: the newer request goes out at once, later requests wait for both. The held call's `superseded` ends quietly
   (`changeView` returns `false`, installs nothing), so the requested sort never persists and menus and header stay on
   the tab's sort. ❌ Don't queue a replacing request behind a held one: it would wait for the tags.
-- **Escape**: `key-dispatch.ts` routes Esc to `handleCancelLoading` when `getSortHold().active` (the listing is settled,
-  so `isLoading` doesn't see it); `FilePane.handleCancelLoading` runs the hold's cancel, which re-sorts by the column
-  and order the pane showed before the pick (not persisted, a superseding request like any other).
+- **The quick filter holds the same way** for a typed tag (§ "Filtering by Finder tags" under Conventions), with a hold
+  of its own (`isFilterHeld()`) and its own reason line under the cover. `shownHold` in `FilePane` is whichever is on
+  screen.
+- **Escape**: `key-dispatch.ts` routes Esc to `handleCancelLoading` when `getSortHold().active` or `isFilterHeld()` (the
+  listing is settled, so `isLoading` doesn't see it); `FilePane.handleCancelLoading` runs the hold's cancel, which
+  re-sorts by the column and order the pane showed before the pick (not persisted, a superseding request like any
+  other).
 
 ### Escape during a load
 

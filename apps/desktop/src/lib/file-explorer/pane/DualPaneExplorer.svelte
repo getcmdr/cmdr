@@ -170,6 +170,8 @@
     import DragOverlay from '../drag/DragOverlay.svelte'
     import TagEditorHost from '../tags/TagEditorHost.svelte'
     import { openTagEditor } from '../tags/tag-editor-opener'
+    import TagFilterHost from '../tags/TagFilterHost.svelte'
+    import { toggleTagFilter } from '../tags/tag-filter-opener'
     import type { TagRenameRequest } from '#lib/ipc/bindings.js'
     import { addToastForPane } from '#lib/ui/toast/index.js'
     import { tString } from '#lib/intl/messages.svelte.js'
@@ -907,6 +909,11 @@
     /** Opens the tag editor (⌃T) on the focused pane's selection or cursor item. */
     export async function openTagEditorPopover(): Promise<void> {
         await openTagEditor(paneAccess, dialogs)
+    }
+
+    /** Opens "Filter by tag…" on the focused pane, or closes it there. */
+    export function openTagFilterPopover(): void {
+        toggleTagFilter(paneAccess, dialogs, getFocusedPane())
     }
 
     // Focus the pane once, after initialization, so keyboard events work. Untracked: a `.focus()`
@@ -1672,6 +1679,10 @@
                     onRequestFocus={() => {
                         handleFocus(paneId)
                     }}
+                    onToggleTagFilter={() => {
+                        handleFocus(paneId)
+                        toggleTagFilter(paneAccess, dialogs, paneId)
+                    }}
                     onSwitchVolumeChooserPane={() => {
                         switchVolumeChooserPane(paneId)
                     }}
@@ -1848,6 +1859,8 @@
         dialogs.handleTagRenameCancel()
     }}
 />
+
+<TagFilterHost opening={dialogs.tagFilterProps} onClose={dialogs.handleTagFilterClose} />
 
 <style>
     .dual-pane-explorer {

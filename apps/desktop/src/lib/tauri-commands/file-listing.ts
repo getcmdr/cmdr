@@ -7,6 +7,7 @@ import {
   type CompareDirectoriesResult,
   type Initiator,
   type NameFilterResult,
+  type PaneFilter,
   type PaneSelection,
   type RowBeside,
 } from '#lib/ipc/bindings.js'

@@ -41,6 +41,8 @@ describe('createPaneStatusAnnouncer', () => {
       hiddenCount: 0,
       selectedCount: 0,
       filterPattern: null,
+      isFilteringByTag: false,
+      filterHint: null,
       ...initial,
     })
     const announce = vi.fn<(message: string) => void>()
@@ -163,6 +165,33 @@ describe('createPaneStatusAnnouncer', () => {
       })
       vi.advanceTimersByTime(STATUS_SETTLE_MS)
       expect(announce).toHaveBeenCalledExactlyOnceWith('No names contain “zz”')
+    })
+
+    it('counts items, not names, while a tag filters', () => {
+      const { state, announce } = setup({ entryCount: 40, isFilteringByTag: true })
+      change(() => {
+        state.filterPattern = 'tag:red report'
+        state.entryCount = 3
+      })
+      vi.advanceTimersByTime(STATUS_SETTLE_MS)
+      change(() => {
+        state.entryCount = 0
+      })
+      vi.advanceTimersByTime(STATUS_SETTLE_MS)
+      expect(announce.mock.calls).toEqual([
+        ['3 items match “tag:red report”'],
+        ['Nothing here matches “tag:red report”'],
+      ])
+    })
+
+    it("says the badge's hint instead of a count while a tag filters nothing", () => {
+      const { state, announce } = setup({ entryCount: 40 })
+      change(() => {
+        state.filterPattern = 'tag:teal'
+        state.filterHint = 'No “teal” tag in this folder'
+      })
+      vi.advanceTimersByTime(STATUS_SETTLE_MS)
+      expect(announce).toHaveBeenCalledExactlyOnceWith('No “teal” tag in this folder')
     })
 
     it('says the filter is gone, with the count it shows again, when it clears', () => {
