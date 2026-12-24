@@ -633,6 +633,8 @@ pub mod settings_defaults {
     use std::collections::HashMap;
     use std::sync::Mutex;
 
+    use crate::ignore_poison::IgnorePoison;
+
     /// Settings registry default values pushed from FE. The wire format matches JSON
     /// primitives via `#[serde(untagged)]`; TS sees `boolean | number | string`.
     /// Extend with more variants only when settings of the new shape appear; any field
@@ -651,13 +653,11 @@ pub mod settings_defaults {
     /// Tauri command. A `None` entry from a buggy FE caller is treated as "no
     /// default available"; `lookup_*` falls through to the hardcoded fallback.
     pub fn record(map: HashMap<String, SettingValue>) {
-        if let Ok(mut guard) = DEFAULTS.lock() {
-            *guard = Some(map);
-        }
+        *DEFAULTS.lock_ignore_poison() = Some(map);
     }
 
     fn get(key: &str) -> Option<SettingValue> {
-        DEFAULTS.lock().ok()?.as_ref()?.get(key).cloned()
+        DEFAULTS.lock_ignore_poison().as_ref()?.get(key).cloned()
     }
 
     pub(super) fn lookup_bool(key: &str) -> Option<bool> {
@@ -703,8 +703,16 @@ pub mod settings_defaults {
 
     #[cfg(test)]
     pub(crate) fn reset_for_test() {
-        if let Ok(mut g) = DEFAULTS.lock() {
-            *g = None;
-        }
+        *DEFAULTS.lock_ignore_poison() = None;
+    }
+
+    /// Leaves the lock as a thread that panicked while holding it does.
+    #[cfg(test)]
+    pub(crate) fn poison_for_test() {
+        let holder = std::thread::spawn(|| {
+            let _held = DEFAULTS.lock_ignore_poison();
+            panic!("poisoning the settings defaults on purpose");
+        });
+        assert!(holder.join().is_err(), "the holder panics");
     }
 }
