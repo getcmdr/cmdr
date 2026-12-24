@@ -742,3 +742,63 @@ async fn a_picked_file_is_kept_from_a_name_in_other_capitals_that_reaches_it() {
         [crate::types::SkipReasonCount { reason, count: 1 }]
     );
 }
+
+/// ❗ Regression anchor: two files picked from two folders, their names alike but for capitals, moved
+/// under Overwrite onto a share that ignores case. The first one's source is gone once it landed, so
+/// the second may not replace it: it stays where it was. In a pair of folders, one level down too.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_move_of_two_names_alike_but_for_capitals_loses_neither() {
+    for (first, second, folders) in [("/a/X.TXT", "/b/x.txt", false), ("/a/ALBUM", "/b/album", true)] {
+        let engine = TestOperations::new();
+        let at = |path: &str| AppPath::from_normalized(path).expect("a canonical path").to_owned();
+        let volume = |name: &str| Arc::new(InMemoryVolume::new(name).with_space_info(10_000_000, 10_000_000));
+        let (source, dest) = (volume("Source"), volume("Share"));
+        for folder in ["/a", "/b"] {
+            source.create_directory(&at(folder)).await.unwrap();
+        }
+        dest.create_directory(&at("/inbox")).await.unwrap();
+        for (item, text) in [(first, "first"), (second, "second")] {
+            let file = if folders {
+                source.create_directory(&at(item)).await.unwrap();
+                format!("{item}/in.txt")
+            } else {
+                item.to_owned()
+            };
+            source.create_file(&at(&file), text.as_bytes()).await.unwrap();
+        }
+        let state = make_state(&engine);
+        let events = Arc::new(ConflictResponderSink::new(&state, ConflictResolution::Overwrite, false));
+        let config = VolumeCopyConfig {
+            conflict_resolution: ConflictResolution::Overwrite,
+            progress_interval_ms: 0,
+            ..VolumeCopyConfig::default()
+        };
+
+        let result = super::super::move_volumes_with_progress(
+            events.clone(),
+            "op-fold-two-landings",
+            &state,
+            Arc::clone(&source) as Arc<dyn Volume>,
+            &[at(first), at(second)],
+            Arc::new(CaseFoldingDest::new(&dest)),
+            &at("/inbox"),
+            &config,
+        )
+        .await;
+
+        assert!(result.is_ok(), "{first}: got {result:?}");
+        let inside = if folders { "/in.txt" } else { "" };
+        let landed = format!("/inbox/{}{inside}", &first[3..]);
+        let stayed = format!("{second}{inside}");
+        assert_eq!(
+            stored_bytes(&dest, &landed).await.as_deref(),
+            Some(&b"first"[..]),
+            "{first}"
+        );
+        assert_eq!(
+            stored_bytes(&source, &stayed).await.as_deref(),
+            Some(&b"second"[..]),
+            "{first}"
+        );
+    }
+}

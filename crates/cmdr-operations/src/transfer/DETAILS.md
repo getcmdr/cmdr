@@ -1256,6 +1256,11 @@ on the effective resolution (policy plus latch) in both resolvers, the local `..
 folder is fine: its children then clash one by one) and before the Stop arm. What counts as ours is
 `WriteOperationState::placed` (`../placed_entries.rs`).
 
+❗ **Ours in other capitals or another Unicode form is still ours**, where the drive says it's one entry: by id locally,
+by the folder's listing on a volume, as for a picked item. The clash can arrive in the incoming item's spelling, so an
+exact match missed `X.TXT` when `x.txt` followed it out of another folder, and an Overwrite took a file whose source was
+already gone.
+
 **Why.** An Overwrite consents to replacing what was at the destination BEFORE the operation, ❌ never an item the same
 batch just put there. Two items of one batch meet at one name when their names differ only in Unicode form (a byte-exact
 share, SFTP server, or phone holds `café` composed and decomposed side by side, and the second takes the first's landing
@@ -1286,8 +1291,9 @@ user's entry the user's):
 ❗ A new landing route that doesn't note `state.placed` reopens the loss for that route. Pinned by
 `volume/batch_landing_tests.rs` (cross-volume move and copy, same-volume move: form twins under every policy, one name
 from two folders, twin folders merging, twins onto a share that composes new names, and a user's file in the same batch
-still overwritten), `move_op/batch_landing_tests.rs` (both local move engines and the local copy), and the harness's
-minimal program (`../fuzzing/judge_tests.rs::a_move_of_two_form_twins_under_overwrite_loses_neither`).
+still overwritten), `volume/merge_case_fold_tests.rs` (other capitals), `move_op/batch_landing_tests.rs` (both local
+move engines and the local copy), and the harness's minimal program
+(`../fuzzing/judge_tests.rs::a_move_of_two_form_twins_under_overwrite_loses_neither`).
 
 **An item the person picked is held the same way** (`WriteOperationState::picked`, `../picked_items.rs`): no other item
 of the run replaces it, whether it had its turn already or not. Pick the folder `sel` inside another `sel` and the file

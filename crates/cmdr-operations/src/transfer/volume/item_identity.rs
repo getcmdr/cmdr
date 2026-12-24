@@ -151,6 +151,21 @@ pub(super) async fn spares_a_picked_item(
     Ok(false)
 }
 
+/// Whether this operation placed the entry at `dest` itself, or a folder above it, in whatever
+/// spelling (`../../placed_entries.rs`).
+pub(super) async fn is_own_landing(
+    state: &Arc<WriteOperationState>,
+    volume: &Arc<dyn Volume>,
+    dest: &AppPath,
+) -> Result<bool, PathedVolumeError> {
+    for pair in state.placed.matches_on_volume(dest) {
+        if are_one_entry(state, volume, &pair).await? {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
 /// Whether the two spellings of `pair` are one entry on `volume`. A drive that ignores case, or a
 /// Unicode form, has one entry for both; one that tells them apart lists both, side by side, or
 /// finds nothing under the picked item's own name once that moved on. So each folder on the way

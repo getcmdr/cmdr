@@ -43,7 +43,7 @@ use super::super::volume_outage::through_outages;
 use crate::share_links::refuse_picked_links;
 
 use super::displaced_destination::{DisplacedDestination, displace_destination};
-use super::item_identity::{is_the_same_item, spares_a_picked_item};
+use super::item_identity::{is_own_landing, is_the_same_item, spares_a_picked_item};
 use super::naming::find_unique_volume_name;
 use super::replaced_by_link::overwrite_keeps_both;
 use super::transfer_error::{AtPath, PathRole, PathedVolumeError, failed_path_text};
@@ -268,7 +268,8 @@ async fn decide_volume_conflict(
     // An entry this operation placed itself, or was asked to carry, is never replaced by
     // another item of it, and nobody is asked (`resolution_onto_own_landing`, #1691).
     let (from, to) = ((source_volume, source_app), (dest_volume, dest_app));
-    let keeps = state.placed.holds_app(dest_app) || spares_a_picked_item(state, resolution, from, to).await?;
+    let keeps = is_own_landing(state, dest_volume, dest_app).await?
+        || spares_a_picked_item(state, resolution, from, to).await?;
     let resolution = if keeps {
         resolution_onto_own_landing(resolution, LogPrivate::path(dest_app))
     } else {

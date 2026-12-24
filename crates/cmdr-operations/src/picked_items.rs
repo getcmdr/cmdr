@@ -77,7 +77,7 @@ impl PickedItems {
 /// Two paths that name one entry unless the drive tells their capitals or Unicode forms apart.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Pair<P> {
-    /// As the picked items spell it.
+    /// As the picked item, or the landing ([`super::placed_entries`]), spells it.
     pub(crate) picked: P,
     /// As the clash does.
     pub(crate) met: P,
@@ -168,7 +168,7 @@ impl<P: PickedPath> Index<P> {
 }
 
 /// A path of either key space.
-trait PickedPath: Clone + Eq {
+pub(crate) trait PickedPath: Clone + Eq {
     fn folder(&self) -> Option<Self>;
     fn folded(&self) -> String;
 }
@@ -209,7 +209,7 @@ fn real_entry(path: &Path) -> PathBuf {
 /// Whether two spellings are one entry. ❌ Never through a link, whose own node says which one it
 /// is, a broken one's too. Where a drive gives no ids nobody can say, and they count as one: an
 /// item held back stays where it is, a missed one is gone.
-fn is_one_entry(picked: &Path, met: &Path) -> bool {
+pub(crate) fn is_one_entry(picked: &Path, met: &Path) -> bool {
     if picked == met {
         return true;
     }
