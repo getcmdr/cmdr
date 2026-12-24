@@ -120,7 +120,8 @@ pub struct ViewerWatcherManager {
 /// What keeps a path's watch delivering: the OS stream, which disarms when dropped.
 enum WatchStream {
     Notify(
-        #[allow(dead_code, reason = "Debouncer must be held to keep watching")] Debouncer<RecommendedWatcher, NoCache>,
+        #[allow(dead_code, reason = "Debouncer must be held to keep watching")]
+        Box<Debouncer<RecommendedWatcher, NoCache>>,
     ),
     /// A test build's watch: the subscriber bookkeeping without an OS stream, so a test
     /// that drives the session through `test_only_emit` never waits on `fseventsd`.
@@ -244,7 +245,7 @@ fn arm_stream(canonical: &Path, state: &Arc<Mutex<PathState>>) -> std::io::Resul
     if !REAL_STREAMS.lock_ignore_poison().contains(canonical) {
         return Ok(WatchStream::Scripted);
     }
-    arm_notify_stream(canonical, state).map(WatchStream::Notify)
+    arm_notify_stream(canonical, state).map(|debouncer| WatchStream::Notify(Box::new(debouncer)))
 }
 
 /// Canonical paths whose watch arms a real OS stream in a test build.

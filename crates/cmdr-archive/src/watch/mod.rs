@@ -73,7 +73,7 @@ pub(crate) struct ArchiveContentWatch {
 enum WatchStream {
     Notify(
         #[allow(dead_code, reason = "held only to keep the debouncer (and its OS watch) alive")]
-        Debouncer<RecommendedWatcher, NoCache>,
+        Box<Debouncer<RecommendedWatcher, NoCache>>,
     ),
     /// A test build's watch: the volume's bookkeeping (coverage, the live count, the
     /// drop on eviction) without an OS stream, so a test that asserts arming or
@@ -145,7 +145,8 @@ fn arm_stream(
             .is_some_and(cmdr_fs::disk::is_dir)
             .then_some(WatchStream::Scripted);
     }
-    arm_notify_stream(archive_path, shown_at, parent_volume_id, cache, host).map(WatchStream::Notify)
+    arm_notify_stream(archive_path, shown_at, parent_volume_id, cache, host)
+        .map(|debouncer| WatchStream::Notify(Box::new(debouncer)))
 }
 
 /// Archive paths whose content watch arms a real OS stream in a test build.
