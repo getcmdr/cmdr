@@ -206,6 +206,10 @@
   "@ui.loadingIcon.readingTagsWhy": {
     "description": "A quiet explanatory line under the progress bar of ui.loadingIcon.readingTags, above the hint about pressing Esc to cancel. It tells people why they are waiting: Cmdr must read every file’s tags before it can show files in tag order, and other sorts don’t wait like this. Friendly and short; “files” may be “items”. Also read once by screen readers."
   },
+  "ui.loadingIcon.readingTagsWhyFilter": "This happens because you’re filtering by tag.",
+  "@ui.loadingIcon.readingTagsWhyFilter": {
+    "description": "Same place and purpose as ui.loadingIcon.readingTagsWhy, for the other reason people wait: they typed a tag into the pane's filter (like “tag:red”), and Cmdr must read every file’s tags before it can show the ones that match. Friendly and short. Also read once by screen readers."
+  },
   "ui.loadingIcon.readingTagsAria": "Reading tags",
   "@ui.loadingIcon.readingTagsAria": {
     "description": "Screen-reader name of the progress bar shown while Cmdr reads every file’s tags for a pane sorted by tags (see ui.loadingIcon.readingTags). Never shown. A short phrase naming what the bar measures.",

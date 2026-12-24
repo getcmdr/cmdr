@@ -74,6 +74,8 @@ describe('arriving in a folder that only looks empty', () => {
           hiddenCount: pane.hiddenCount,
           selectedCount: 0,
           filterPattern: null,
+          isFilteringByTag: false,
+          filterHint: null,
         }),
         announce,
       })

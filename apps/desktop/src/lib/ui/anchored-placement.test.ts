@@ -34,6 +34,20 @@ describe('placeOffAnchor', () => {
     expect(placed).toEqual({ left: 20, top: 616, maxHeight: 740 - 4 - 8, side: 'above' })
   })
 
+  it('lines up the right edges and opens above when asked, below when only that fits', () => {
+    // "Filter by tag…": a badge at a pane's bottom right, with room on both sides.
+    const corner = { size: { width: 320, height: 200 }, viewport: VIEWPORT, gap: 4, margin: MARGIN }
+    const above = placeOffAnchor({ ...corner, anchor: rect(400, 500, 90, 20), align: 'end', prefer: 'above' })
+    expect(above).toEqual({ left: 170, top: 296, maxHeight: 500 - 4 - 8, side: 'above' })
+
+    const below = placeOffAnchor({ ...corner, anchor: rect(400, 100, 90, 20), align: 'end', prefer: 'above' })
+    expect(below).toMatchObject({ left: 170, top: 124, side: 'below' })
+
+    // A narrow left pane: the surface stays in the window, past the anchor's right edge.
+    const narrow = placeOffAnchor({ ...corner, anchor: rect(60, 500, 90, 20), align: 'end', prefer: 'above' })
+    expect(narrow.left).toBe(MARGIN)
+  })
+
   it('takes the bigger side, capped to it, when the surface fits on neither', () => {
     const below = placeOffAnchor({
       anchor: rect(100, 300, 80, 20),

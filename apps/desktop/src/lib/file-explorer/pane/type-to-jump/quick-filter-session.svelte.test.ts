@@ -9,6 +9,7 @@ import { describe, it, expect, vi } from 'vitest'
 
 vi.mock('#lib/intl/messages.svelte.js', () => ({ tString: (key: string) => key }))
 
+import { splitTagsAndName } from './tag-filter-grammar'
 import { createQuickFilterSession, type QuickFilterSessionDeps } from './quick-filter-session.svelte'
 
 function setup({ canFilter = true, canMatch = true, pattern = '', buffer = '' } = {}) {
@@ -28,6 +29,7 @@ function setup({ canFilter = true, canMatch = true, pattern = '', buffer = '' } 
     replace: vi.fn((next: string) => {
       filter.pattern = next
     }),
+    split: () => splitTagsAndName(filter.pattern),
   }
   const jump = {
     buffer,
@@ -196,6 +198,48 @@ describe('typing in the badge', () => {
     opened.session.cycle()
     opened.session.append('a')
     expect(opened.onPlainFilterStarted).not.toHaveBeenCalled()
+  })
+})
+
+describe('with a tag in the filter', () => {
+  it('⌃S to Jump moves only the name, and ⌃S back puts both together', () => {
+    const { session, filter, jump } = setup({ pattern: 'tag:red report' })
+    session.cycle()
+    session.cycle()
+    expect(session.kind).toBe('jump')
+    expect(jump.buffer).toBe('report')
+    expect(filter.pattern).toBe('tag:red ')
+    session.append('s')
+    session.cycle()
+    expect(session.kind).toBe('filter')
+    expect(filter.pattern).toBe('tag:red reports')
+  })
+
+  it('⌃S takes a running jump in as the name', () => {
+    const { session, filter } = setup({ pattern: 'tag:red ', buffer: 'pe' })
+    session.cycle()
+    expect(filter.pattern).toBe('tag:red pe')
+  })
+
+  it('Esc ends the jump first and clears the tags next', () => {
+    const { session, filter } = setup({ pattern: 'tag:red report' })
+    session.cycle()
+    session.cycle()
+    session.clear()
+    expect(session.kind).toBeNull()
+    expect(filter.pattern).toBe('tag:red ')
+    session.clear()
+    expect(filter.pattern).toBe('')
+  })
+
+  it('the × on the Filter badge clears the filter and leaves the jump going', () => {
+    const { session, filter, jump } = setup({ pattern: 'tag:red report' })
+    session.cycle()
+    session.cycle()
+    session.clearFilter()
+    expect(filter.pattern).toBe('')
+    expect(session.kind).toBe('jump')
+    expect(jump.buffer).toBe('report')
   })
 })
 

@@ -17,6 +17,8 @@
         loadedCount?: number
         /** Work the listing does before its first entry, with its own measure (a backup's index load). */
         phase?: ListingPhase | null
+        /** Why tags are being read: the pane sorts by them, or its filter asks for one. */
+        reason?: 'sort' | 'filter'
         finalizingCount?: number
         showCancelHint?: boolean
         /**
@@ -31,6 +33,7 @@
         openingFolder = false,
         loadedCount,
         phase = null,
+        reason = 'sort',
         finalizingCount,
         showCancelHint = false,
         mountedAfterMs = 0,
@@ -66,7 +69,7 @@
         return phase.totalBytes ? phase.doneBytes / phase.totalBytes : 0
     })
 
-    // "Reading tags…": a pane sorted by tags reads every row's tags before it shows its list. It
+    // "Reading tags…": a pane sorted or filtered by tags reads every row's tags before it shows its list. It
     // arrives after `listing-read-complete` on a first load, so it wins over "finalizing" below.
     const readingTags = $derived(phase?.kind === 'readingTags' ? phase : null)
     const readingTagsEta = createReadingTagsEta()
@@ -125,7 +128,7 @@
             </div>
         {/if}
         <!-- Said once: the line is static for the whole wait, unlike the ticking readout above it. -->
-        <div class="why-hint type-hint" role="status" aria-live="polite">{tString('ui.loadingIcon.readingTagsWhy')}</div>
+        <div class="why-hint type-hint" role="status" aria-live="polite">{tString(reason === 'filter' ? 'ui.loadingIcon.readingTagsWhyFilter' : 'ui.loadingIcon.readingTagsWhy')}</div>
     {:else if finalizingCount !== undefined}
         <div class="loading-text type-description">
             {tString('ui.loadingIcon.finalizing', { countText: formatNumber(finalizingCount), count: finalizingCount })}

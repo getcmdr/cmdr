@@ -5,6 +5,7 @@ import type { Initiator, ListingIndexSizesChanged, Location } from '#lib/tauri-c
 import type { FavoritesMenuOpenTrigger } from '../navigation/favorites-analytics'
 import type { HistoryCursor } from '../navigation/navigation-history'
 import type { PaneRowState } from './listing/pane-row-state'
+import type { TagFilterOpening } from './dialogs/tag-filter-slot.svelte'
 import type { SortHold } from './sorting/sort-hold.svelte'
 import type { ShareToMount } from './servers/share-list-arrival.svelte'
 import type { CursorReadOptions } from './listing/pressed-rows'
@@ -236,6 +237,8 @@ export interface FilePaneAPI {
    * row's tags are read. Escape cancels it; `isLoading` doesn't cover it (the listing is settled).
    */
   getSortHold(): SortHold
+  /** The quick filter waits the same way, for the tags a typed `tag:red` asks about; Escape clears it. */
+  isFilterHeld(): boolean
   /** Whether the folder stopped answering mid-read (`listing-stalled`); the load stays in flight. */
   isStalled(): boolean
   /**
@@ -440,11 +443,17 @@ export interface FilePaneAPI {
   clearQuickFilter(): void
   /** Quick filter: whether the person is still typing into it (`quick-filter-typing.ts`). */
   isFilterTypingLive(): boolean
+  /** A quote is open after `tag:`, so Space types into the filter. */
+  isFilterQuoteOpen(): boolean
   /** Quick filter: the cursor moved, so the next bound key runs its command. */
   endFilterTyping(): void
   /** Quick filter: a key that could have typed `char` ran its command (the once-ever hint). */
   noteFilterKeyRanCommand(char: string): void
-  /** What the person typed (filter pattern, or the jump buffer, taken whole) for quick find. */
+  /** "Filter by tag…" on this pane's folder, or `null` where its rows can't hold Finder tags. */
+  getTagFilterOpening(): TagFilterOpening | null
+  /** Ends a running jump, ⌃S's too; a filter stays. */
+  endJump(): void
+  /** What the person typed (the filter's name, or the jump buffer, taken whole) for quick find. */
   takeTypedPattern(): string
 
   /** Debug only: inject a typed listing error into this pane's error state. */

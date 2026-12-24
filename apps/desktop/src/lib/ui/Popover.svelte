@@ -31,7 +31,11 @@
     import { onMount, onDestroy, tick, untrack, type Snippet } from 'svelte'
     import { trapFocus } from '#lib/ui/focus-trap.js'
     import { tString } from '#lib/intl/messages.svelte.js'
+    import { observeResizeDeferred } from '#lib/utils/resize-observer-deferred.js'
     import { placeOffAnchor } from './anchored-placement'
+
+    const VIEWPORT_MARGIN = 8
+    const OFFSET = 2
 
     interface Props {
         /** The trigger element. Used for positioning and as the focus-return target. */
@@ -51,6 +55,11 @@
          * cleanly whatever sits under it (fields, numbers).
          */
         surface?: 'glass' | 'solid'
+        /** Which edges line up with the anchor's, and the side to open on when it fits (`placeOffAnchor`). */
+        align?: 'start' | 'end'
+        prefer?: 'below' | 'above'
+        /** Pixels between the anchor and the popover. */
+        gap?: number
         children: Snippet
     }
 
@@ -62,6 +71,9 @@
         passive = false,
         alsoInside,
         surface = 'glass',
+        align = 'start',
+        prefer = 'below',
+        gap = OFFSET,
         children,
     }: Props = $props()
     const resolvedAriaLabel = $derived(ariaLabel ?? tString('ui.popover.defaultAriaLabel'))
@@ -74,11 +86,8 @@
         flipped: false,
     })
 
-    const VIEWPORT_MARGIN = 8
-    const OFFSET = 2
-
     /**
-     * Repositions the popover relative to its anchor: below, above when only that fits, else the
+     * Repositions the popover relative to its anchor: on the side it prefers, the other when only that fits, else the
      * roomier side with a height cap it scrolls inside. Same rule as the menu (`placeOffAnchor`).
      */
     function reposition(): void {
@@ -89,8 +98,10 @@
             // `scrollHeight`: the natural height even once a cap from the last pass applies.
             size: { width: popoverEl.offsetWidth, height: popoverEl.scrollHeight },
             viewport: { width: window.innerWidth, height: window.innerHeight },
-            gap: OFFSET,
+            gap,
             margin: VIEWPORT_MARGIN,
+            align,
+            prefer,
         })
         position = { left: placed.left, top: placed.top, maxHeight: placed.maxHeight, flipped: placed.side === 'above' }
     }
@@ -105,11 +116,11 @@
         )
     }
 
-    /** Moves focus to the popover's first focusable element, unless it's already inside. */
+    /** Moves focus to the popover's first focusable element, else to the popover, unless it's already inside. */
     async function focusFirst(): Promise<void> {
         await tick()
         if (popoverEl?.contains(document.activeElement)) return
-        focusableElements().at(0)?.focus()
+        ;(focusableElements().at(0) ?? popoverEl)?.focus()
     }
 
     function handleKeyDown(e: KeyboardEvent): void {
@@ -149,6 +160,12 @@
         if (!open) return
         // Re-run on every open: measure after the popover renders, then position.
         void tick().then(reposition)
+    })
+
+    // Content that grows or shrinks (a list being searched) would pull a popover above its anchor
+    // away from it, so it's placed again on every size change, the anchor's included.
+    $effect(() => {
+        if (popoverEl) return observeResizeDeferred([popoverEl, anchor], reposition)
     })
 
     $effect(() => {
@@ -206,6 +223,7 @@
         border-radius: var(--radius-md);
         box-shadow: var(--shadow-md), var(--shadow-glass-rim);
         padding: var(--spacing-sm);
+        outline: none;
         min-width: 220px;
         font-size: var(--font-size-sm); /* allowed-typography: popover base size */
         line-height: var(--font-line-height-normal);

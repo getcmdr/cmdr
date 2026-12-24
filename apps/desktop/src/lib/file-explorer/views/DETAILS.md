@@ -400,7 +400,8 @@ outside the scroller for the identical reason. ❌ Don't move any of them inside
 
 ### The empty state
 
-Both views render ONE `EmptyFolderState` when the listing has no rows and no load is covering them: "Empty folder", or,
+Both views render ONE `EmptyFolderState` when the listing has no rows and no load is covering them: "Nothing here
+matches this filter" with the quick filter on (`isFiltered`; hidden items that match win over it), "Empty folder", or,
 when the folder looks empty only because hidden files are off, "There are N hidden items in this folder." plus how to
 reveal them (the live `view.showHidden` binding and the View menu path, or the menu path alone once unbound). The words
 come from `empty-folder-text.ts`, which the pane's status announcer reads aloud too, so screen and speech can't drift.

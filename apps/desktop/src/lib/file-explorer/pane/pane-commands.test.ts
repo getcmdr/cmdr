@@ -152,6 +152,7 @@ function buildPaneRef(
     backspaceQuickFilter: vi.fn(),
     clearQuickFilter: vi.fn(),
     isFilterTypingLive: vi.fn(() => false),
+    isFilterQuoteOpen: vi.fn(() => false),
     endFilterTyping: vi.fn(),
     ...backspaceHoldLatch(),
     noteFilterKeyRanCommand: vi.fn(),

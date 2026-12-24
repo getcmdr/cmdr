@@ -130,6 +130,8 @@
         totalCount: number
         /** Hidden items the pane hides while it shows no rows: the empty state's hint (`EmptyFolderState`). */
         hiddenCount?: number
+        /** The quick filter is on, so an empty list says nothing matches it (`EmptyFolderState`). */
+        isFiltered?: boolean
         /** The pane kind's own words for the `..` row, the empty state, and (Full) the Ext header. */
         listWords?: ListWords
         includeHidden: boolean
@@ -269,6 +271,7 @@
         volumeId,
         totalCount,
         hiddenCount = 0,
+        isFiltered = false,
         listWords,
         includeHidden,
         cacheGeneration = 0,
@@ -1432,7 +1435,7 @@
     {:else if (hasParent ? totalCount - 1 : totalCount) === 0}
         <!-- Laid over the row area, beside the listbox, never in it (an EMPTY listbox is
              fine): see `EmptyFolderState`. Inside the block scroller it sat right under `..`. -->
-        <EmptyFolderState {hiddenCount} emptyText={listWords?.emptyText} />
+        <EmptyFolderState {hiddenCount} emptyText={listWords?.emptyText} {isFiltered} />
     {/if}
     </div>
 </div>
