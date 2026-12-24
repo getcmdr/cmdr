@@ -21,6 +21,7 @@
 
 use std::sync::Arc;
 
+use cmdr_fs::volume::VolumeId;
 use tauri::{AppHandle, Manager};
 
 use crate::location::Location;
@@ -47,7 +48,8 @@ use cmdr_index::importance::scheduler::ImportanceScheduler;
 pub async fn record_visit(app: AppHandle, location: Location) -> Result<(), String> {
     // Gate on the registered volume's typed kind: record for a background-scored
     // volume (Local/SMB), skip an unregistered or on-demand-only (MTP) one.
-    match crate::index_host::index().volume_kind(&location.volume_id) {
+    let volume_id = VolumeId::from_wire(location.volume_id.as_str());
+    match crate::index_host::index().volume_kind(&volume_id) {
         Some(kind) if is_background_scored(kind) => {}
         _ => return Ok(()),
     }
@@ -66,13 +68,12 @@ pub async fn record_visit(app: AppHandle, location: Location) -> Result<(), Stri
     // but resolving/creating the writer can open a DB). A failure is swallowed to
     // `Ok(())`: the visit signal is best-effort, navigation never depends on it.
     let live_root = crate::file_system::volume::manager::get_volume_manager()
-        .get(&location.volume_id)
+        .get(&volume_id)
         .map(|volume| volume.root().wire().into_owned());
     let Some(path) = store_path_of_visit(&location, live_root.as_deref()) else {
         log::debug!(target: "importance", "record_visit skipped (path not on its volume's root)");
         return Ok(());
     };
-    let volume_id = location.volume_id.clone();
     let result = tauri::async_runtime::spawn_blocking(move || {
         let writer = scheduler.writer_for(&volume_id)?;
         writer.record_visit(&path, now)?;

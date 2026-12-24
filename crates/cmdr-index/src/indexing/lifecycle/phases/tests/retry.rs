@@ -9,6 +9,8 @@
 //! by nobody, which is frontier by the descent rule.
 
 use crate::indexing::paths::app_text::native_text;
+use cmdr_fs::testing::test_volume_id;
+use cmdr_fs::volume::VolumeId;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -29,7 +31,7 @@ use crate::indexing::writer::IndexWriter;
 /// re-triggered the machine in-session.
 #[test]
 fn a_machine_that_stops_short_asks_for_another_go() {
-    let (drive, churn) = churning_drive("phased-retry-armed");
+    let (drive, churn) = churning_drive(test_volume_id("phased-retry-armed"));
     drive.start();
     drive.wait_for_the_machine();
 
@@ -47,7 +49,7 @@ fn a_machine_that_stops_short_asks_for_another_go() {
         "precondition: the folders the churn added are what it stopped short of"
     );
     wait_for_the_retry(
-        drive.volume_id,
+        &drive.volume_id,
         "❌ the drive stays unmarked until somebody relaunches Cmdr: nothing asked for another pass",
     );
 }
@@ -56,16 +58,16 @@ fn a_machine_that_stops_short_asks_for_another_go() {
 /// point: the same ~2 s resume a relaunch runs, without the relaunch.
 #[test]
 fn the_retry_completes_the_drive_once_the_churn_stops() {
-    let (drive, churn) = churning_drive("phased-retry-completes");
+    let (drive, churn) = churning_drive(test_volume_id("phased-retry-completes"));
     drive.start();
     drive.wait_for_the_machine();
     assert_eq!(drive.meta("scan_completed_at"), None, "precondition: it stopped short");
-    wait_for_the_retry(drive.volume_id, "precondition: the machine asked for another go");
+    wait_for_the_retry(&drive.volume_id, "precondition: the machine asked for another go");
 
     // The build finished, the package manager stopped unpacking. Nothing else
     // changes: the retry is the ordinary resume over what is left.
     churn.stop();
-    completion_retry::nudge_at(drive.volume_id, crate::indexing::store::now_unix() + 61);
+    completion_retry::nudge_at(&drive.volume_id, crate::indexing::store::now_unix() + 61);
     drive.wait_for_the_machine();
 
     assert!(
@@ -77,7 +79,7 @@ fn the_retry_completes_the_drive_once_the_churn_stops() {
         "and it got there by WALKING the leftovers, ❌ never by claiming ground nobody walked"
     );
     assert!(
-        !completion_retry::is_waiting(drive.volume_id),
+        !completion_retry::is_waiting(&drive.volume_id),
         "a completed drive is owed nothing, and the next ladder starts at a minute"
     );
     assert_eq!(
@@ -98,9 +100,12 @@ fn the_retry_completes_the_drive_once_the_churn_stops() {
 #[test]
 fn a_retry_that_lands_mid_run_never_starts_a_second_machine() {
     let recorder = Arc::new(RecordingSink::new());
-    let asker = Arc::new(AsksForARetryMidRun::new("phased-retry-mid-run", Arc::clone(&recorder)));
+    let asker = Arc::new(AsksForARetryMidRun::new(
+        test_volume_id("phased-retry-mid-run"),
+        Arc::clone(&recorder),
+    ));
     let drive = Drive::assembled(
-        "phased-retry-mid-run",
+        test_volume_id("phased-retry-mid-run"),
         |root| {
             for name in ["a", "b", "c"] {
                 std::fs::create_dir_all(root.join(name).join("inner")).expect("dirs");
@@ -140,7 +145,7 @@ fn a_retry_that_lands_mid_run_never_starts_a_second_machine() {
 /// as busy BEFORE it arms the retry, so a test that nudges (or asserts) the moment
 /// the drive reads idle can beat the arming and find nothing to run. Masked while
 /// these tests were slow; it failed about one run in 20 once they weren't.
-fn wait_for_the_retry(volume_id: &str, what_it_means: &str) {
+fn wait_for_the_retry(volume_id: &VolumeId, what_it_means: &str) {
     cmdr_fs::testing::wait_until(std::time::Duration::from_secs(5), what_it_means, || {
         completion_retry::is_waiting(volume_id)
     });
@@ -148,9 +153,12 @@ fn wait_for_the_retry(volume_id: &str, what_it_means: &str) {
 
 /// A drive with a folder appearing under its root after every walk, which is what
 /// keeps its frontier non-empty however many passes the machine spends.
-fn churning_drive(volume_id: &'static str) -> (Drive, Arc<CreatesAFolderAfterEveryWalk>) {
+fn churning_drive(volume_id: VolumeId) -> (Drive, Arc<CreatesAFolderAfterEveryWalk>) {
     let recorder = Arc::new(RecordingSink::new());
-    let churn = Arc::new(CreatesAFolderAfterEveryWalk::new(volume_id, Arc::clone(&recorder)));
+    let churn = Arc::new(CreatesAFolderAfterEveryWalk::new(
+        volume_id.clone(),
+        Arc::clone(&recorder),
+    ));
     let drive = Drive::assembled(
         volume_id,
         |root| {
@@ -181,7 +189,7 @@ fn churning_drive(volume_id: &'static str) -> (Drive, Arc<CreatesAFolderAfterEve
 /// latency, so over a tree this small a real watcher delivers nothing before the
 /// machine stops (`churn_bench` needs 300,000 directories for exactly that reason).
 struct CreatesAFolderAfterEveryWalk {
-    volume_id: &'static str,
+    volume_id: VolumeId,
     recorder: Arc<RecordingSink>,
     /// The tree, handed over once the fixture that owns it exists.
     tree: std::sync::OnceLock<PathBuf>,
@@ -192,7 +200,7 @@ struct CreatesAFolderAfterEveryWalk {
 }
 
 impl CreatesAFolderAfterEveryWalk {
-    fn new(volume_id: &'static str, recorder: Arc<RecordingSink>) -> Self {
+    fn new(volume_id: VolumeId, recorder: Arc<RecordingSink>) -> Self {
         Self {
             volume_id,
             recorder,
@@ -224,7 +232,7 @@ impl CreatesAFolderAfterEveryWalk {
         };
         let name = format!("churn-{}", self.created.fetch_add(1, Ordering::Relaxed));
         std::fs::create_dir_all(tree.join(&name)).expect("the folder somebody just created");
-        let Some((writer, _)) = state::get_writer_and_flux_for(self.volume_id) else {
+        let Some((writer, _)) = state::get_writer_and_flux_for(&self.volume_id) else {
             return;
         };
         // The volume root, which the stitch listed on its way to the first phase
@@ -251,7 +259,7 @@ impl CreatesAFolderAfterEveryWalk {
 
 impl EventSink for CreatesAFolderAfterEveryWalk {
     fn emit(&self, event: IndexEvent) {
-        let mine = matches!(&event, IndexEvent::CoverageBranchEnded { volume_id, .. } if volume_id == self.volume_id);
+        let mine = matches!(&event, IndexEvent::CoverageBranchEnded { volume_id, .. } if *volume_id == self.volume_id);
         self.recorder.emit(event);
         if mine && self.churning.load(Ordering::Relaxed) {
             self.create_one();
@@ -262,15 +270,15 @@ impl EventSink for CreatesAFolderAfterEveryWalk {
 /// Asks for a retry from inside the run, while a walk is provably reading the
 /// disk, and records what the answer left behind.
 struct AsksForARetryMidRun {
-    volume_id: &'static str,
+    volume_id: VolumeId,
     recorder: Arc<RecordingSink>,
     asked: AtomicBool,
     still_waiting: AtomicBool,
 }
 
 impl AsksForARetryMidRun {
-    fn new(volume_id: &'static str, recorder: Arc<RecordingSink>) -> Self {
-        completion_retry::forget(volume_id);
+    fn new(volume_id: VolumeId, recorder: Arc<RecordingSink>) -> Self {
+        completion_retry::forget(&volume_id);
         Self {
             volume_id,
             recorder,
@@ -293,17 +301,17 @@ impl AsksForARetryMidRun {
 impl EventSink for AsksForARetryMidRun {
     fn emit(&self, event: IndexEvent) {
         let walking =
-            matches!(&event, IndexEvent::CoverageBranchStarted { volume_id, .. } if volume_id == self.volume_id);
+            matches!(&event, IndexEvent::CoverageBranchStarted { volume_id, .. } if *volume_id == self.volume_id);
         self.recorder.emit(event);
         if !walking || self.asked.swap(true, Ordering::Relaxed) {
             return;
         }
         // A window opened a while ago, and a tick that finds it due — the retry
         // arriving at the worst possible moment, on purpose.
-        completion_retry::arm(self.volume_id, 0);
-        completion_retry::nudge_at(self.volume_id, 10_000);
+        completion_retry::arm(&self.volume_id, 0);
+        completion_retry::nudge_at(&self.volume_id, 10_000);
         self.still_waiting
-            .store(completion_retry::is_waiting(self.volume_id), Ordering::Relaxed);
+            .store(completion_retry::is_waiting(&self.volume_id), Ordering::Relaxed);
     }
 }
 

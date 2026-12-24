@@ -10,6 +10,8 @@ use super::*;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
+use cmdr_fs::testing::test_volume_id;
+
 #[cfg(unix)]
 use super::rename::rename_test_tempdir;
 use super::rename::{insert_path_chain, rename_test_setup};
@@ -73,7 +75,7 @@ fn tapped_batch(
             &conn,
             writer,
             &mut pending_paths,
-            &mut BatchObservers::tapping("root", sink.clone()),
+            &mut BatchObservers::tapping(&test_volume_id("root"), sink.clone()),
         );
     });
     writer.flush_blocking().unwrap();
@@ -87,7 +89,11 @@ fn tapped_batch(
             folders,
         } = event
         {
-            assert_eq!(volume_id, "root", "the rollups carry the loop's own volume");
+            assert_eq!(
+                volume_id,
+                test_volume_id("root"),
+                "the rollups carry the loop's own volume"
+            );
             observed_at = at;
             rollups.extend(folders);
         }

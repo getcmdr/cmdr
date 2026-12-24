@@ -7,6 +7,7 @@
 
 use std::sync::Arc;
 
+use cmdr_fs::volume::VolumeId;
 use tauri::{AppHandle, Manager};
 
 use cmdr_fs::cloud_files::{BytesPlace, DeviceFiles, SystemFiles};
@@ -101,7 +102,7 @@ pub async fn media_index_file_status(
     // degrade. The stamp itself is fetched INSIDE `spawn_blocking` (it can touch the Vision
     // framework), never on the IPC/async thread.
     let scheduler = app.try_state::<Arc<MediaScheduler>>().map(|s| Arc::clone(s.inner()));
-    let vid = volume_id.clone();
+    let vid = VolumeId::from_wire(volume_id);
 
     super::OVERLAY_QUERIES
         .run(move || {
@@ -126,7 +127,7 @@ pub async fn media_index_file_status(
 /// it here, which walks every scored folder per call.
 fn coverage_scores(
     data_dir: &std::path::Path,
-    volume_id: &str,
+    volume_id: &VolumeId,
     scope: gate::IndexScope,
     threshold: f64,
 ) -> Option<coverage::FolderScores> {
@@ -140,7 +141,7 @@ fn coverage_scores(
 /// off to the pure [`classify_all`]. Runs on the blocking worker.
 fn classify_file_statuses(
     data_dir: &std::path::Path,
-    volume_id: &str,
+    volume_id: &VolumeId,
     paths: Vec<String>,
     scope: gate::IndexScope,
     threshold: f64,
@@ -193,7 +194,7 @@ pub(super) fn classify_all(
     stamp: Option<&str>,
     scores: Option<&coverage::FolderScores>,
     config: &network_config::NetworkEnrichConfig,
-    volume_id: &str,
+    volume_id: &VolumeId,
     is_enriching: bool,
     is_online_only: &dyn Fn(&str) -> bool,
 ) -> Vec<FileIndexStatus> {
@@ -236,7 +237,7 @@ pub(super) fn classify_one(
     stamp: Option<&str>,
     scores: Option<&coverage::FolderScores>,
     config: &network_config::NetworkEnrichConfig,
-    volume_id: &str,
+    volume_id: &VolumeId,
     is_enriching: bool,
     is_online_only: &dyn Fn(&str) -> bool,
 ) -> FileIndexState {
@@ -324,7 +325,7 @@ pub async fn media_index_folder_coverage(
             .collect());
     }
     let data_dir = crate::config::resolved_app_data_dir(&app)?;
-    let vid = volume_id.clone();
+    let vid = VolumeId::from_wire(volume_id);
 
     super::OVERLAY_QUERIES
         .run(move || {

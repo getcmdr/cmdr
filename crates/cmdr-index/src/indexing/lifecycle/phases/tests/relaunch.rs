@@ -7,6 +7,8 @@
 //! master-switch cycle, a stop, and a missing journal must each land on the
 //! resuming side of it, and the escape hatch on the rebuilding side.
 
+use cmdr_fs::testing::test_volume_id;
+
 use super::*;
 
 /// Both switches keep outranking everything, and they are asked per phase and per
@@ -17,7 +19,7 @@ fn master_off_runs_nothing() {
     // The handle's own guard puts the process-wide switch back when the fixture
     // drops, so this can't leak into another test.
     let drive = Drive::with_host(
-        "phased-master-off",
+        test_volume_id("phased-master-off"),
         |root| {
             std::fs::create_dir_all(root.join("one")).expect("dirs");
         },
@@ -41,7 +43,7 @@ fn master_off_runs_nothing() {
 #[test]
 fn rows_survive_a_stopped_and_restarted_machine() {
     let drive = Drive::new(
-        "phased-survives-restart",
+        test_volume_id("phased-survives-restart"),
         |root| {
             for name in ["a", "b", "c"] {
                 std::fs::create_dir_all(root.join(name).join("inner")).expect("dirs");
@@ -85,7 +87,7 @@ fn rows_survive_a_stopped_and_restarted_machine() {
 #[test]
 fn a_stopped_phased_index_comes_back_with_its_rows() {
     let drive = Drive::new(
-        "phased-resume-keeps-rows",
+        test_volume_id("phased-resume-keeps-rows"),
         |root| {
             std::fs::create_dir_all(root.join("covered/inner")).expect("dirs");
         },
@@ -118,7 +120,7 @@ fn a_stopped_phased_index_comes_back_with_its_rows() {
 #[test]
 fn a_legacy_interrupted_partial_is_thrown_away_and_rebuilt() {
     let drive = Drive::new(
-        "phased-legacy-partial",
+        test_volume_id("phased-legacy-partial"),
         |root| {
             std::fs::create_dir_all(root.join("covered/inner")).expect("dirs");
         },
@@ -160,7 +162,7 @@ fn a_legacy_interrupted_partial_is_thrown_away_and_rebuilt() {
 #[test]
 fn a_master_switch_cycle_resumes_the_phases_instead_of_rebuilding() {
     let drive = Drive::new(
-        "phased-master-cycle",
+        test_volume_id("phased-master-cycle"),
         |root| {
             std::fs::create_dir_all(root.join("covered/inner")).expect("dirs");
         },
@@ -176,7 +178,7 @@ fn a_master_switch_cycle_resumes_the_phases_instead_of_rebuilding() {
 
     drive.index.set_indexing_enabled(true);
     assert!(
-        drive.index.drives_to_resume().iter().any(|id| id == drive.volume_id),
+        drive.index.drives_to_resume().contains(&drive.volume_id),
         "the switch coming back on must offer the drive the user turned on, unfinished first index and all"
     );
     drive.start();
@@ -199,7 +201,7 @@ fn a_master_switch_cycle_resumes_the_phases_instead_of_rebuilding() {
 #[test]
 fn an_automatic_rescan_restarts_the_phases_instead_of_truncating() {
     let drive = Drive::new(
-        "phased-automatic-rescan",
+        test_volume_id("phased-automatic-rescan"),
         |root| {
             std::fs::create_dir_all(root.join("covered/inner")).expect("dirs");
         },
@@ -223,7 +225,7 @@ fn an_automatic_rescan_restarts_the_phases_instead_of_truncating() {
     drive.forget_the_completion_marker();
     let epoch = drive.current_epoch();
     crate::indexing::host::runtime::block_on(crate::indexing::lifecycle::manager::perform_registry_rescan(
-        drive.volume_id,
+        &drive.volume_id,
         "ingestion backlog",
     ));
     drive.wait_for_the_machine();
@@ -241,7 +243,7 @@ fn an_automatic_rescan_restarts_the_phases_instead_of_truncating() {
     // full scan it used to reach to start fresh ones. This volume's frontier is
     // already empty, so no walk runs and nothing else would put one back.
     assert!(
-        crate::indexing::lifecycle::state::is_watching_for_test(drive.volume_id),
+        crate::indexing::lifecycle::state::is_watching_for_test(&drive.volume_id),
         "❌ covered ground the drive still serves must not be left with nothing watching it"
     );
 }
@@ -253,7 +255,7 @@ fn an_automatic_rescan_restarts_the_phases_instead_of_truncating() {
 #[test]
 fn the_kill_switch_gives_a_phased_partial_back_to_the_bulk_scan() {
     let drive = Drive::new(
-        "phased-kill-switch",
+        test_volume_id("phased-kill-switch"),
         |root| {
             std::fs::create_dir_all(root.join("covered/inner")).expect("dirs");
         },
@@ -295,7 +297,7 @@ fn the_kill_switch_gives_a_phased_partial_back_to_the_bulk_scan() {
 #[test]
 fn a_relaunch_with_no_replayable_journal_bumps_the_epoch() {
     let drive = Drive::new(
-        "phased-resume-honesty",
+        test_volume_id("phased-resume-honesty"),
         |root| {
             std::fs::create_dir_all(root.join("covered")).expect("dirs");
         },

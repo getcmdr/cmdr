@@ -9,6 +9,8 @@
 
 use std::time::Duration;
 
+use cmdr_fs::volume::VolumeId;
+
 use crate::IndexVolumeKind;
 
 use super::{
@@ -42,7 +44,7 @@ pub fn local_should_enrich(
     path: &str,
     scores: Option<&FolderScores>,
     config: &network::config::NetworkEnrichConfig,
-    volume_id: &str,
+    volume_id: &VolumeId,
 ) -> bool {
     match scores {
         None => config.covers(volume_id, path),
@@ -72,7 +74,7 @@ pub(crate) fn local_dir_may_be_covered(
     dir: &str,
     scores: Option<&FolderScores>,
     config: &network::config::NetworkEnrichConfig,
-    volume_id: &str,
+    volume_id: &VolumeId,
 ) -> bool {
     match scores {
         None => config.may_cover_within(volume_id, dir),
@@ -91,7 +93,7 @@ pub(crate) fn local_dir_may_be_covered(
 pub(super) fn pass_gates<'a>(
     scores: Option<&'a FolderScores>,
     config: &'a network::config::NetworkEnrichConfig,
-    volume_id: &'a str,
+    volume_id: &'a VolumeId,
 ) -> (
     impl Fn(&str) -> bool + 'a,
     impl Fn(&str) -> bool + 'a,
@@ -166,7 +168,7 @@ pub(super) fn kick_all_ready_passes_with(scheduler: &Arc<MediaScheduler>) {
 /// never-swept kinds. Split from [`kick_all_ready_passes_with`] so the kind mapping +
 /// spawn is testable against a controlled volume list, without the process-global index
 /// registry.
-pub(super) fn kick_ready_passes_from(scheduler: &Arc<MediaScheduler>, ready: Vec<(String, IndexVolumeKind)>) {
+pub(super) fn kick_ready_passes_from(scheduler: &Arc<MediaScheduler>, ready: Vec<(VolumeId, IndexVolumeKind)>) {
     for (volume_id, kind) in ready {
         let pass_kind = match kind {
             IndexVolumeKind::Local => PassKind::Local,
@@ -347,7 +349,7 @@ enum PassKind {
 /// process-wide, and the kicks and the privacy re-fire below are one-shots.
 pub(super) fn wire_volume(
     scheduler: Arc<MediaScheduler>,
-    volume_id: String,
+    volume_id: VolumeId,
     kind: IndexVolumeKind,
     stop: tokio_util::sync::CancellationToken,
 ) {
@@ -483,7 +485,7 @@ pub(super) fn wire_volume(
 
 /// Kick an immediate network pass for a volume, behind
 /// [`MediaScheduler::kick_network_pass`].
-pub(super) fn kick_network_pass(scheduler: Arc<MediaScheduler>, volume_id: String) {
+pub(super) fn kick_network_pass(scheduler: Arc<MediaScheduler>, volume_id: VolumeId) {
     spawn_pass(scheduler, volume_id, PassKind::Network);
 }
 
@@ -528,7 +530,7 @@ const RESUME_POLL_INTERVAL: Duration = Duration::from_secs(2);
 /// [`ConservativeFetchPolicy::idle_threshold`] AND no transfer on this volume
 /// ([`network::policy::volume_clear_for_enrichment`]) — so "clear enough to resume" is
 /// exactly "clear enough to have kept going".
-async fn wait_until_idle_to_resume(volume_id: &str) {
+async fn wait_until_idle_to_resume(volume_id: &VolumeId) {
     let idle_threshold = ConservativeFetchPolicy::default().idle_threshold;
     let host = crate::indexing::host::policy::current();
     loop {
@@ -543,8 +545,8 @@ async fn wait_until_idle_to_resume(volume_id: &str) {
 /// Request a coalesced enrichment pass and, if this request starts it, drive it
 /// (plus any coalesced re-run) on a blocking background task — never on the IPC
 /// thread, and on a dedicated worker (SQLite + backend), not rayon.
-fn spawn_pass(scheduler: Arc<MediaScheduler>, volume_id: String, kind: PassKind) {
-    if scheduler.coordinator.request(&volume_id) == BeginOutcome::Coalesced {
+fn spawn_pass(scheduler: Arc<MediaScheduler>, volume_id: VolumeId, kind: PassKind) {
+    if scheduler.coordinator.request(volume_id.as_str()) == BeginOutcome::Coalesced {
         return;
     }
     crate::indexing::host::runtime::spawn(async move {
@@ -577,7 +579,7 @@ fn spawn_pass(scheduler: Arc<MediaScheduler>, volume_id: String, kind: PassKind)
                 Ok(Err(e)) => log::warn!(target: "media_index", "enrichment of '{volume_id}' failed: {e}"),
                 Err(e) => log::warn!(target: "media_index", "enrichment task for '{volume_id}' panicked: {e}"),
             }
-            if scheduler.coordinator.finish(&volume_id) == FinishOutcome::Done {
+            if scheduler.coordinator.finish(volume_id.as_str()) == FinishOutcome::Done {
                 break;
             }
         }
@@ -588,6 +590,7 @@ fn spawn_pass(scheduler: Arc<MediaScheduler>, volume_id: String, kind: PassKind)
 mod tests {
     use super::*;
     use crate::media_index::network::enrich::PauseReason;
+    use cmdr_fs::testing::test_volume_id;
 
     /// #1001: an install that turned image indexing on before #943 had the fake fill
     /// its `media.db`. With no engine, the toggle goes off and those stores go.
@@ -595,8 +598,8 @@ mod tests {
     fn without_an_engine_the_toggle_goes_off_and_the_media_stores_go() {
         let dir = tempfile::tempdir().expect("temp dir");
         let dirs = crate::volume_files::StoreDirs::single(dir.path());
-        let media_db = dirs.db_path(crate::volume_files::VolumeStore::Media, "root");
-        let index_db = dirs.db_path(crate::volume_files::VolumeStore::Index, "root");
+        let media_db = dirs.db_path(crate::volume_files::VolumeStore::Media, &test_volume_id("root"));
+        let index_db = dirs.db_path(crate::volume_files::VolumeStore::Index, &test_volume_id("root"));
         std::fs::write(&media_db, b"invented rows").expect("media db");
         std::fs::write(&index_db, b"drive index").expect("index db");
         gate::set_enabled(true);
@@ -664,7 +667,7 @@ mod tests {
         let coverage = pass_coverage(gate::IndexScope::ChosenFolders, || {
             Some([("/Users/test_user_10/Work", 1.0)].into_iter().collect())
         });
-        let covered = |path: &str| local_should_enrich(path, coverage.scores.as_ref(), &config, "vol");
+        let covered = |path: &str| local_should_enrich(path, coverage.scores.as_ref(), &config, &test_volume_id("vol"));
 
         assert!(
             covered("/Users/test_user_10/Photos/2026/a.jpg"),
@@ -685,7 +688,7 @@ mod tests {
         let coverage = pass_coverage(gate::IndexScope::ByImportance, || {
             Some([("/Users/test_user_10/Work", 1.0)].into_iter().collect())
         });
-        let covered = |path: &str| local_should_enrich(path, coverage.scores.as_ref(), &config, "vol");
+        let covered = |path: &str| local_should_enrich(path, coverage.scores.as_ref(), &config, &test_volume_id("vol"));
 
         assert!(
             covered("/Users/test_user_10/Photos/2026/a.jpg"),

@@ -20,6 +20,7 @@ use std::sync::{LazyLock, Mutex};
 use std::time::Duration;
 
 use cmdr_fs::ignore_poison::IgnorePoison;
+use cmdr_fs::volume::VolumeId;
 
 /// Anchor-depth threshold: an anchor at or below this depth routes to the visible
 /// scanner; a deeper one keeps the throttled reconcile. `path_prefix::depth`
@@ -165,7 +166,7 @@ pub(in crate::indexing) struct SweepRecord {
 /// is recreated on every scan cycle, so a per-instance field would reset the
 /// window each time and let a churning root re-scan back-to-back across cycles.
 /// Seeded from `meta` at index start ([`seed_from_meta`]).
-static SHALLOW_SWEEPS: LazyLock<Mutex<HashMap<String, SweepRecord>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+static SHALLOW_SWEEPS: LazyLock<Mutex<HashMap<VolumeId, SweepRecord>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
 
 /// `meta` key mirroring [`SweepRecord::last_sweep_unix`].
 pub(in crate::indexing) const SHALLOW_SWEEP_AT_KEY: &str = "shallow_sweep_at";
@@ -194,7 +195,7 @@ fn window_elapsed(last: Option<u64>, now: u64, min_interval: Duration) -> bool {
 /// under `min_interval` (see [`min_interval_for`]). Returns the decision plus the
 /// resulting record, which the caller mirrors into `meta`. Clock-injected.
 pub(in crate::indexing) fn decide_shallow_anchor(
-    volume_id: &str,
+    volume_id: &VolumeId,
     now: u64,
     min_interval: Duration,
 ) -> (ShallowAnchorAction, SweepRecord) {
@@ -206,12 +207,12 @@ pub(in crate::indexing) fn decide_shallow_anchor(
 /// run in parallel threads, and a shared global plus a `clear()`-style reset is a
 /// race, not a fixture (it flaked exactly that way while being written).
 fn decide_shallow_anchor_in(
-    ledger: &mut HashMap<String, SweepRecord>,
-    volume_id: &str,
+    ledger: &mut HashMap<VolumeId, SweepRecord>,
+    volume_id: &VolumeId,
     now: u64,
     min_interval: Duration,
 ) -> (ShallowAnchorAction, SweepRecord) {
-    let record = ledger.entry(volume_id.to_string()).or_default();
+    let record = ledger.entry(volume_id.clone()).or_default();
     let action = if window_elapsed(record.last_sweep_unix, now, min_interval) {
         record.last_sweep_unix = Some(now);
         ShallowAnchorAction::Sweep
@@ -230,19 +231,23 @@ fn decide_shallow_anchor_in(
 /// Fires for EVERY completed full walk, not only a shallow-triggered one: the
 /// window means "a full walk happened recently", so the user's own "Rescan now"
 /// counts too.
-pub(in crate::indexing) fn record_sweep_completed(volume_id: &str, now: u64) -> SweepRecord {
+pub(in crate::indexing) fn record_sweep_completed(volume_id: &VolumeId, now: u64) -> SweepRecord {
     record_sweep_completed_in(&mut SHALLOW_SWEEPS.lock_ignore_poison(), volume_id, now)
 }
 
-fn record_sweep_completed_in(ledger: &mut HashMap<String, SweepRecord>, volume_id: &str, now: u64) -> SweepRecord {
-    let record = ledger.entry(volume_id.to_string()).or_default();
+fn record_sweep_completed_in(
+    ledger: &mut HashMap<VolumeId, SweepRecord>,
+    volume_id: &VolumeId,
+    now: u64,
+) -> SweepRecord {
+    let record = ledger.entry(volume_id.clone()).or_default();
     record.last_sweep_unix = Some(now);
     record.coalesced_since_sweep = 0;
     *record
 }
 
 /// This volume's current record, for the status surface the badge and tooltip read.
-pub(in crate::indexing) fn sweep_record(volume_id: &str) -> SweepRecord {
+pub(in crate::indexing) fn sweep_record(volume_id: &VolumeId) -> SweepRecord {
     SHALLOW_SWEEPS
         .lock_ignore_poison()
         .get(volume_id)
@@ -261,7 +266,7 @@ pub(in crate::indexing) fn sweep_record(volume_id: &str) -> SweepRecord {
 ///
 /// Never moves the window BACKWARDS (`max`): a stale on-disk timestamp must not
 /// undo a sweep this process already ran.
-pub(in crate::indexing) fn seed_from_meta(volume_id: &str, last_sweep: Option<u64>, coalesced: u32) {
+pub(in crate::indexing) fn seed_from_meta(volume_id: &VolumeId, last_sweep: Option<u64>, coalesced: u32) {
     seed_from_meta_in(
         &mut SHALLOW_SWEEPS.lock_ignore_poison(),
         volume_id,
@@ -271,12 +276,12 @@ pub(in crate::indexing) fn seed_from_meta(volume_id: &str, last_sweep: Option<u6
 }
 
 fn seed_from_meta_in(
-    ledger: &mut HashMap<String, SweepRecord>,
-    volume_id: &str,
+    ledger: &mut HashMap<VolumeId, SweepRecord>,
+    volume_id: &VolumeId,
     last_sweep: Option<u64>,
     coalesced: u32,
 ) {
-    let record = ledger.entry(volume_id.to_string()).or_default();
+    let record = ledger.entry(volume_id.clone()).or_default();
     record.last_sweep_unix = match (record.last_sweep_unix, last_sweep) {
         (Some(existing), Some(seeded)) => Some(existing.max(seeded)),
         (existing, seeded) => existing.or(seeded),
@@ -287,6 +292,7 @@ fn seed_from_meta_in(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use cmdr_fs::testing::test_volume_id;
 
     #[test]
     fn shallow_anchors_route_to_the_scanner() {
@@ -311,26 +317,30 @@ mod tests {
 
     /// A fresh, test-local ledger. Never the process-global one: these tests run
     /// in parallel threads.
-    fn new_ledger() -> HashMap<String, SweepRecord> {
+    fn new_ledger() -> HashMap<VolumeId, SweepRecord> {
         HashMap::new()
     }
 
     /// The boot disk's window. Shorthand so each test reads as policy, not plumbing.
-    fn boot(ledger: &mut HashMap<String, SweepRecord>, vol: &str, now: u64) -> (ShallowAnchorAction, SweepRecord) {
+    fn boot(
+        ledger: &mut HashMap<VolumeId, SweepRecord>,
+        vol: &VolumeId,
+        now: u64,
+    ) -> (ShallowAnchorAction, SweepRecord) {
         decide_shallow_anchor_in(ledger, vol, now, min_interval_for(true))
     }
 
     #[test]
     fn first_shallow_anchor_sweeps_then_the_day_is_coalesced() {
         let mut ledger = new_ledger();
-        let vol = "sweep-vol-a";
+        let vol = test_volume_id("sweep-vol-a");
         assert_eq!(
-            boot(&mut ledger, vol, T0).0,
+            boot(&mut ledger, &vol, T0).0,
             ShallowAnchorAction::Sweep,
             "the first shallow trigger is the leading edge"
         );
         assert_eq!(
-            boot(&mut ledger, vol, T0 + 1).0,
+            boot(&mut ledger, &vol, T0 + 1).0,
             ShallowAnchorAction::Coalesce,
             "a second trigger 1 s later is coalesced"
         );
@@ -346,7 +356,7 @@ mod tests {
             (23 * HOUR + 59 * 60, "23h59m"),
         ] {
             assert_eq!(
-                boot(&mut ledger, vol, T0 + elapsed).0,
+                boot(&mut ledger, &vol, T0 + elapsed).0,
                 ShallowAnchorAction::Coalesce,
                 "the real-world anchor {label} in is coalesced, not swept"
             );
@@ -356,10 +366,10 @@ mod tests {
     #[test]
     fn a_shallow_anchor_after_the_window_sweeps_again() {
         let mut ledger = new_ledger();
-        let vol = "sweep-vol-b";
-        assert_eq!(boot(&mut ledger, vol, T0).0, ShallowAnchorAction::Sweep);
+        let vol = test_volume_id("sweep-vol-b");
+        assert_eq!(boot(&mut ledger, &vol, T0).0, ShallowAnchorAction::Sweep);
         assert_eq!(
-            boot(&mut ledger, vol, T0 + SHALLOW_RESCAN_MIN_INTERVAL.as_secs()).0,
+            boot(&mut ledger, &vol, T0 + SHALLOW_RESCAN_MIN_INTERVAL.as_secs()).0,
             ShallowAnchorAction::Sweep,
             "exactly one window later is allowed again (never starves)"
         );
@@ -368,14 +378,17 @@ mod tests {
     #[test]
     fn the_window_is_tracked_independently_per_volume() {
         let mut ledger = new_ledger();
-        assert_eq!(boot(&mut ledger, "sweep-vol-c", T0).0, ShallowAnchorAction::Sweep);
         assert_eq!(
-            boot(&mut ledger, "sweep-vol-d", T0).0,
+            boot(&mut ledger, &test_volume_id("sweep-vol-c"), T0).0,
+            ShallowAnchorAction::Sweep
+        );
+        assert_eq!(
+            boot(&mut ledger, &test_volume_id("sweep-vol-d"), T0).0,
             ShallowAnchorAction::Sweep,
             "a different volume has its own leading edge"
         );
         assert_eq!(
-            boot(&mut ledger, "sweep-vol-c", T0 + HOUR).0,
+            boot(&mut ledger, &test_volume_id("sweep-vol-c"), T0 + HOUR).0,
             ShallowAnchorAction::Coalesce,
             "the first volume is still inside its window"
         );
@@ -388,28 +401,31 @@ mod tests {
     #[test]
     fn an_external_volume_keeps_the_short_cooldown() {
         let mut ledger = new_ledger();
-        let vol = "mtp-phone";
+        let vol = test_volume_id("mtp-phone");
         let external = min_interval_for(false);
         assert_eq!(
-            decide_shallow_anchor_in(&mut ledger, vol, T0, external).0,
+            decide_shallow_anchor_in(&mut ledger, &vol, T0, external).0,
             ShallowAnchorAction::Sweep
         );
         assert_eq!(
-            decide_shallow_anchor_in(&mut ledger, vol, T0 + 10, external).0,
+            decide_shallow_anchor_in(&mut ledger, &vol, T0 + 10, external).0,
             ShallowAnchorAction::Coalesce,
             "10 s in is still inside the short cooldown"
         );
         // An hour later an external volume sweeps again, where the boot disk would
         // still be coalescing. This is the whole point of keeping them separate.
         assert_eq!(
-            decide_shallow_anchor_in(&mut ledger, vol, T0 + HOUR, external).0,
+            decide_shallow_anchor_in(&mut ledger, &vol, T0 + HOUR, external).0,
             ShallowAnchorAction::Sweep,
             "the external window is the short one, not the day"
         );
         let mut boot_ledger = new_ledger();
-        assert_eq!(boot(&mut boot_ledger, "root", T0).0, ShallowAnchorAction::Sweep);
         assert_eq!(
-            boot(&mut boot_ledger, "root", T0 + HOUR).0,
+            boot(&mut boot_ledger, &test_volume_id("root"), T0).0,
+            ShallowAnchorAction::Sweep
+        );
+        assert_eq!(
+            boot(&mut boot_ledger, &test_volume_id("root"), T0 + HOUR).0,
             ShallowAnchorAction::Coalesce,
             "the boot disk at the same +1 h is still coalescing"
         );
@@ -431,22 +447,22 @@ mod tests {
     /// that resets on launch is not a 24-hour policy.
     #[test]
     fn the_window_survives_a_restart_via_persisted_meta() {
-        let vol = "sweep-vol-restart";
+        let vol = test_volume_id("sweep-vol-restart");
         let mut before_restart = new_ledger();
-        assert_eq!(boot(&mut before_restart, vol, T0).0, ShallowAnchorAction::Sweep);
+        assert_eq!(boot(&mut before_restart, &vol, T0).0, ShallowAnchorAction::Sweep);
 
         // Restart: the process-global ledger is exactly what a relaunch loses, so
         // the new process starts from an EMPTY one and reseeds from `meta`.
         let mut after_restart = new_ledger();
-        seed_from_meta_in(&mut after_restart, vol, Some(T0), 0);
+        seed_from_meta_in(&mut after_restart, &vol, Some(T0), 0);
 
         assert_eq!(
-            boot(&mut after_restart, vol, T0 + 3 * HOUR).0,
+            boot(&mut after_restart, &vol, T0 + 3 * HOUR).0,
             ShallowAnchorAction::Coalesce,
             "3 h after the last sweep, a fresh process must still coalesce"
         );
         assert_eq!(
-            boot(&mut after_restart, vol, T0 + 25 * HOUR).0,
+            boot(&mut after_restart, &vol, T0 + 25 * HOUR).0,
             ShallowAnchorAction::Sweep,
             "once a real day has passed, the fresh process sweeps"
         );
@@ -456,11 +472,11 @@ mod tests {
     /// restarts, so a count that reset on launch would under-report in the tooltip.
     #[test]
     fn the_coalesced_count_survives_a_restart() {
-        let vol = "sweep-vol-count-restart";
+        let vol = test_volume_id("sweep-vol-count-restart");
         let mut after_restart = new_ledger();
-        seed_from_meta_in(&mut after_restart, vol, Some(T0), 4);
+        seed_from_meta_in(&mut after_restart, &vol, Some(T0), 4);
 
-        let (action, record) = boot(&mut after_restart, vol, T0 + HOUR);
+        let (action, record) = boot(&mut after_restart, &vol, T0 + HOUR);
         assert_eq!(action, ShallowAnchorAction::Coalesce);
         assert_eq!(
             record.coalesced_since_sweep, 5,
@@ -476,19 +492,19 @@ mod tests {
     /// trigger time is what prevents that.
     #[test]
     fn an_interrupted_sweep_does_not_reopen_the_window_on_relaunch() {
-        let vol = "sweep-vol-interrupted";
+        let vol = test_volume_id("sweep-vol-interrupted");
         let mut during_sweep = new_ledger();
-        let (action, record) = boot(&mut during_sweep, vol, T0);
+        let (action, record) = boot(&mut during_sweep, &vol, T0);
         assert_eq!(action, ShallowAnchorAction::Sweep);
         let stamped_at_trigger = record.last_sweep_unix.expect("a triggered sweep stamps its time");
 
         // The sweep is killed mid-walk: `scan_completed_at` was never rewritten, so
         // the ONLY fresh fact is the trigger stamp.
         let mut after_relaunch = new_ledger();
-        seed_from_meta_in(&mut after_relaunch, vol, Some(stamped_at_trigger), 0);
+        seed_from_meta_in(&mut after_relaunch, &vol, Some(stamped_at_trigger), 0);
 
         assert_eq!(
-            boot(&mut after_relaunch, vol, T0 + 2 * HOUR).0,
+            boot(&mut after_relaunch, &vol, T0 + 2 * HOUR).0,
             ShallowAnchorAction::Coalesce,
             "an interrupted sweep still holds the window shut; we must not sweep every launch"
         );
@@ -500,19 +516,19 @@ mod tests {
     #[test]
     fn a_completed_sweep_restarts_the_window_and_clears_the_count() {
         let mut ledger = new_ledger();
-        let vol = "sweep-vol-completed";
-        assert_eq!(boot(&mut ledger, vol, T0).0, ShallowAnchorAction::Sweep);
+        let vol = test_volume_id("sweep-vol-completed");
+        assert_eq!(boot(&mut ledger, &vol, T0).0, ShallowAnchorAction::Sweep);
         for i in 1..=3 {
-            let (_, record) = boot(&mut ledger, vol, T0 + i * HOUR);
+            let (_, record) = boot(&mut ledger, &vol, T0 + i * HOUR);
             assert_eq!(record.coalesced_since_sweep, i as u32);
         }
 
-        let record = record_sweep_completed_in(&mut ledger, vol, T0 + 4 * HOUR);
+        let record = record_sweep_completed_in(&mut ledger, &vol, T0 + 4 * HOUR);
         assert_eq!(record.coalesced_since_sweep, 0, "a completed sweep repaired the drift");
         assert_eq!(record.last_sweep_unix, Some(T0 + 4 * HOUR));
 
         assert_eq!(
-            boot(&mut ledger, vol, T0 + 27 * HOUR).0,
+            boot(&mut ledger, &vol, T0 + 27 * HOUR).0,
             ShallowAnchorAction::Coalesce,
             "the window restarted at completion time, so 27 h after T0 is only 23 h in"
         );
@@ -523,11 +539,11 @@ mod tests {
     #[test]
     fn seeding_never_undoes_a_sweep_this_process_already_ran() {
         let mut ledger = new_ledger();
-        let vol = "sweep-vol-seed-order";
-        assert_eq!(boot(&mut ledger, vol, T0 + 10 * HOUR).0, ShallowAnchorAction::Sweep);
-        seed_from_meta_in(&mut ledger, vol, Some(T0), 0); // older on-disk value
+        let vol = test_volume_id("sweep-vol-seed-order");
+        assert_eq!(boot(&mut ledger, &vol, T0 + 10 * HOUR).0, ShallowAnchorAction::Sweep);
+        seed_from_meta_in(&mut ledger, &vol, Some(T0), 0); // older on-disk value
         assert_eq!(
-            boot(&mut ledger, vol, T0 + 20 * HOUR).0,
+            boot(&mut ledger, &vol, T0 + 20 * HOUR).0,
             ShallowAnchorAction::Coalesce,
             "the in-process sweep at +10 h still governs, so +20 h is inside the window"
         );

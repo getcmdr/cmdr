@@ -11,6 +11,8 @@
 use std::sync::mpsc;
 use std::time::Duration;
 
+use cmdr_fs::volume::VolumeId;
+
 use super::*;
 
 use crate::indexing::lifecycle::state;
@@ -25,7 +27,7 @@ const STUCK: Duration = Duration::from_secs(5);
 
 /// Ask for the volume's status on another thread, and say whether it answered
 /// while the stream start was still parked.
-fn status_answers_while_parked(volume_id: &'static str) -> bool {
+fn status_answers_while_parked(volume_id: VolumeId) -> bool {
     let (answered, answer) = mpsc::channel();
     std::thread::spawn(move || {
         let _ = answered.send(queries::get_status(volume_id).is_ok());

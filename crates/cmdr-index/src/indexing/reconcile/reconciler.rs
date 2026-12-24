@@ -38,6 +38,7 @@ use std::time::Instant;
 #[cfg(test)]
 use std::time::Duration;
 
+use cmdr_fs::volume::VolumeId;
 use rusqlite::Connection;
 
 use crate::indexing::IndexPathSpace;
@@ -49,9 +50,9 @@ use cmdr_fs::firmlinks;
 use cmdr_fs::ignore_poison::IgnorePoison;
 // Only the test-only `new()` / `new_with_throttle_window` and the rescan tests
 // name the root volume id; production sites thread the real id through `new_for`.
-#[cfg(test)]
-use crate::ROOT_VOLUME_ID;
 use cmdr_fs::pluralize::pluralize;
+#[cfg(test)]
+use cmdr_fs::volume::root_volume_id;
 
 mod diff;
 mod dir_read;
@@ -179,7 +180,7 @@ pub struct EventReconciler {
     /// (and the completion emit) to THIS volume's `PendingSizes` tracker via
     /// `get_pending_sizes_for` — defaulting to the root-only handle would recreate
     /// the cross-volume bug the held tier fixes for clears.
-    volume_id: String,
+    volume_id: VolumeId,
     /// How a shallow/root-scale `MustScanSubDirs` anchor requests the visible
     /// scanner path. `Registry` in production (spawns `perform_registry_rescan`);
     /// tests inject `Disabled`/`Recording`. See [`ScanTrigger`] and [`rescan::route`].
@@ -241,7 +242,7 @@ struct RescanDrain {
     /// The volume's path space, so the walk resolves in the right one.
     space: IndexPathSpace,
     /// The volume this drain belongs to (routes the hourglass hold/release).
-    volume_id: String,
+    volume_id: VolumeId,
     /// The work the next walk is taken under: the reconciler's for the first walk,
     /// then each walk's own for the walk it hands the drain on to, so a walk thread
     /// never carries the live loop's share. Each walk takes a child, so tearing the
@@ -263,9 +264,9 @@ impl EventReconciler {
     #[cfg(test)]
     pub fn new() -> Self {
         let mut reconciler = Self::new_for(
-            ROOT_VOLUME_ID.to_string(),
+            root_volume_id(),
             IndexPathSpace::root(),
-            VolumeWork::for_test(ROOT_VOLUME_ID),
+            VolumeWork::for_test(&root_volume_id()),
         );
         reconciler.scan_trigger = ScanTrigger::Disabled;
         reconciler
@@ -275,13 +276,13 @@ impl EventReconciler {
     /// external drive passes its space so live/replay resolution strips the mount
     /// root, and its id so the rescan hourglass routes to its own tracker. `work` is
     /// the work of the loop it serves (`LiveLoop`), which it carries from here on.
-    pub(crate) fn new_for(volume_id: String, space: IndexPathSpace, work: VolumeWork) -> Self {
+    pub(crate) fn new_for(volume_id: VolumeId, space: IndexPathSpace, work: VolumeWork) -> Self {
         Self::with_space_and_throttle(volume_id, space, Throttle::new(resolve_downloads_prefix()), work)
     }
 
     /// Construct with a caller-supplied id + space + throttle (tests inject a short window).
     fn with_space_and_throttle(
-        volume_id: String,
+        volume_id: VolumeId,
         space: IndexPathSpace,
         throttle: LiveThrottle,
         work: VolumeWork,
@@ -352,10 +353,10 @@ impl EventReconciler {
     #[cfg(test)]
     pub(crate) fn new_with_throttle_window(window: Duration) -> Self {
         let mut reconciler = Self::with_space_and_throttle(
-            ROOT_VOLUME_ID.to_string(),
+            root_volume_id(),
             IndexPathSpace::root(),
             Throttle::with_window(window, None),
-            VolumeWork::for_test(ROOT_VOLUME_ID),
+            VolumeWork::for_test(&root_volume_id()),
         );
         reconciler.scan_trigger = ScanTrigger::Disabled;
         reconciler

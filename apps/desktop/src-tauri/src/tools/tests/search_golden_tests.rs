@@ -22,6 +22,7 @@
 use std::sync::Arc;
 
 use cmdr_fs::entry::FileEntry;
+use cmdr_fs::testing::test_volume_id;
 use cmdr_fs::volume::{BackendKind, InMemoryVolume, sftp_app_root, sftp_volume_id};
 use cmdr_index::testing::host::{FakeVolumeProvider, test_lock};
 use cmdr_index::{Index, NoopEventSink};
@@ -110,8 +111,10 @@ fn a_walkable_drive() -> Fixture {
     let data = tempfile::tempdir().expect("index data dir");
     let root = format!("{MOUNT_PREFIX}/{DRIVE_ID}");
     let provider = FakeVolumeProvider::shared();
-    provider.register(DRIVE_ID, drive(&root)).mark_network(&root);
-    get_volume_manager().register(&cmdr_fs::testing::test_volume_id(DRIVE_ID), drive(&root));
+    provider
+        .register(&test_volume_id(DRIVE_ID), drive(&root))
+        .mark_network(&root);
+    get_volume_manager().register(&test_volume_id(DRIVE_ID), drive(&root));
     let (index, installed) = Index::builder()
         .data_dir(data.path())
         .volumes(Arc::clone(&provider) as Arc<_>)

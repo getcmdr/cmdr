@@ -3,6 +3,8 @@
 //! from `sink.rs` so the production catalog reads without them; the whole file is
 //! gated on `test` / `testing` where `mod.rs` declares it.
 
+use cmdr_fs::testing::test_volume_id;
+use cmdr_fs::volume::VolumeId;
 use std::path::PathBuf;
 
 use crate::indexing::aggregator::AggregationPhase;
@@ -22,7 +24,7 @@ use super::sink::{Diagnostic, EventSink, IndexErrorReport, IndexEvent, IndexEven
 pub fn one_of_every_kind() -> Vec<IndexEvent> {
     vec![
         IndexEvent::ScanStarted {
-            volume_id: "root".into(),
+            volume_id: test_volume_id("root"),
             run_kind: ScanRunKind::FirstScan,
             prior_total_entries: Some(1),
             prior_scan_duration_ms: Some(2),
@@ -34,61 +36,61 @@ pub fn one_of_every_kind() -> Vec<IndexEvent> {
             left_after_catch_up_ms: Some(0),
         },
         IndexEvent::CoverageBranchStarted {
-            volume_id: "root".into(),
+            volume_id: test_volume_id("root"),
             roots: vec!["/Users/someone/Downloads".into()],
         },
         IndexEvent::CoverageBranchEnded {
-            volume_id: "root".into(),
+            volume_id: test_volume_id("root"),
             roots: vec!["/Users/someone/Downloads".into()],
         },
         IndexEvent::CoveragePhaseStarted {
-            volume_id: "root".into(),
+            volume_id: test_volume_id("root"),
             phase: CoveragePhase::PriorityRoot,
             root: "/Users/someone/Downloads".into(),
         },
         IndexEvent::HomeCovered {
-            volume_id: "root".into(),
+            volume_id: test_volume_id("root"),
         },
         IndexEvent::ScanProgress {
-            volume_id: "root".into(),
+            volume_id: test_volume_id("root"),
             entries_scanned: 1,
             dirs_found: 2,
             bytes_scanned: 3,
         },
         IndexEvent::ScanComplete {
-            volume_id: "root".into(),
+            volume_id: test_volume_id("root"),
             total_entries: 1,
             total_dirs: 2,
             duration_ms: 3,
         },
         IndexEvent::ScanAborted {
-            volume_id: "root".into(),
+            volume_id: test_volume_id("root"),
         },
         IndexEvent::DirsUpdated {
             paths: vec!["/tmp".into()],
         },
         IndexEvent::ReplayProgress {
-            volume_id: "root".into(),
+            volume_id: test_volume_id("root"),
             events_processed: 1,
             estimated_total: Some(2),
         },
         IndexEvent::ReplayComplete {
-            volume_id: "root".into(),
+            volume_id: test_volume_id("root"),
             duration_ms: 1,
         },
         IndexEvent::RescanScheduled {
-            volume_id: "root".into(),
+            volume_id: test_volume_id("root"),
             reason: RescanReason::JournalGap,
             details: Diagnostic("gap".into()),
         },
         IndexEvent::AggregationProgress {
-            volume_id: "root".into(),
+            volume_id: test_volume_id("root"),
             phase: AggregationPhase::Computing,
             current: 1,
             total: 2,
         },
         IndexEvent::AggregationComplete {
-            volume_id: "root".into(),
+            volume_id: test_volume_id("root"),
         },
         IndexEvent::MemoryWarning {
             phys_footprint_bytes: 1,
@@ -100,22 +102,22 @@ pub fn one_of_every_kind() -> Vec<IndexEvent> {
             action: MemoryWatchdogAction::StoppedIndexing,
         },
         IndexEvent::FreshnessChanged {
-            volume_id: "root".into(),
+            volume_id: test_volume_id("root"),
             freshness: Freshness::Fresh,
         },
         IndexEvent::PhaseChanged {
-            volume_id: "root".into(),
+            volume_id: test_volume_id("root"),
             phase: ActivityPhase::Live,
         },
         IndexEvent::MediaEnrichProgress {
-            volume_id: "root".into(),
+            volume_id: test_volume_id("root"),
             done: 1,
             total: 2,
             bytes_done: 3,
             bytes_total: 4,
         },
         IndexEvent::MediaEnrichTerminal {
-            volume_id: "root".into(),
+            volume_id: test_volume_id("root"),
             reason: MediaEnrichTerminalReason::Cancelled,
         },
         IndexEvent::Error {
@@ -127,7 +129,7 @@ pub fn one_of_every_kind() -> Vec<IndexEvent> {
             path: PathBuf::from("/Users/someone/Downloads"),
         },
         IndexEvent::FolderActivity {
-            volume_id: "root".into(),
+            volume_id: test_volume_id("root"),
             observed_at: 1_780_000_027,
             folders: vec![FolderChangeRollup {
                 folder: "/Users/someone/Downloads".into(),
@@ -139,7 +141,7 @@ pub fn one_of_every_kind() -> Vec<IndexEvent> {
             }],
         },
         IndexEvent::IndexNeedsFreshScan {
-            volume_id: "root".into(),
+            volume_id: test_volume_id("root"),
         },
     ]
 }
@@ -164,7 +166,7 @@ impl RecordingSink {
 
     /// The kinds recorded for `volume_id`, in emit order. The shape assertion
     /// most tests actually want.
-    pub fn kinds_for(&self, volume_id: &str) -> Vec<IndexEventKind> {
+    pub fn kinds_for(&self, volume_id: &VolumeId) -> Vec<IndexEventKind> {
         self.events()
             .iter()
             .filter(|e| e.volume_id() == Some(volume_id))

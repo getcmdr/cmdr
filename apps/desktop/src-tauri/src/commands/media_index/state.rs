@@ -4,6 +4,7 @@
 
 use std::sync::Arc;
 
+use cmdr_fs::volume::VolumeId;
 use tauri::{AppHandle, Manager};
 
 use super::resolve_enabled_volumes;
@@ -92,7 +93,7 @@ pub struct MediaIndexVolumeState {
 #[tauri::command]
 #[specta::specta]
 pub async fn media_index_volume_state(app: AppHandle, volume_id: String) -> Result<MediaIndexVolumeState, String> {
-    volume_state(&app, &volume_id).await
+    volume_state(&app, &VolumeId::from_wire(volume_id)).await
 }
 
 /// The honest per-volume enrichment state — the shared derivation behind both the
@@ -102,7 +103,7 @@ pub async fn media_index_volume_state(app: AppHandle, volume_id: String) -> Resu
 /// coverage a second time (the reuse-the-core rule).
 pub(crate) async fn volume_state<R: tauri::Runtime>(
     app: &AppHandle<R>,
-    volume_id: &str,
+    volume_id: &VolumeId,
 ) -> Result<MediaIndexVolumeState, String> {
     let enabled = gate::is_enabled();
     // The scheduler is `app.manage`d only once `MediaScheduler::start` ran; a
@@ -113,7 +114,7 @@ pub(crate) async fn volume_state<R: tauri::Runtime>(
     let data_dir = crate::config::resolved_app_data_dir(app)?;
     let threshold = gate::importance_threshold();
     let scope = gate::scope();
-    let vid = volume_id.to_string();
+    let vid = volume_id.clone();
     // The threshold-aware stored-coverage split (`covered_qualifying_count` + `kept_count`)
     // needs the volume's OS mount root to map override/exclude config; resolving
     // it here (a reclaim-eligible enabled volume only) keeps the split `None` for a
@@ -225,7 +226,7 @@ pub async fn media_index_covered_count(
             // The enabled volumes + their OS mount roots, resolved by the ONE shared rule
             // (local always, SMB only when opted in, MTP / LocalExternal never); a requested
             // volume that isn't ready comes back `pending`.
-            let (volumes, mut pending) = resolve_enabled_volumes(&volume_ids);
+            let (volumes, mut pending) = resolve_enabled_volumes(&super::adopt_ids(volume_ids));
 
             let mut folders = 0u64;
             let mut images = 0u64;

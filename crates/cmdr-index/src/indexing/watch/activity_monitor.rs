@@ -18,6 +18,8 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
+use cmdr_fs::volume::VolumeId;
+
 use super::churn_monitor::ChurnObserver;
 use super::watcher::FsEventFlags;
 use crate::indexing::events::{EventSink, FolderChangeRollup, IndexEvent};
@@ -129,7 +131,7 @@ impl Counts {
 /// State lives only for the length of a batch: [`report`](Self::report) drains the map, so
 /// nothing accumulates between batches and memory is bounded by one batch's folders.
 pub(in crate::indexing) struct ActivityObserver {
-    volume_id: String,
+    volume_id: VolumeId,
     events: Arc<dyn EventSink>,
     folders: HashMap<String, Counts>,
     /// Folders this batch couldn't track because [`MAX_FOLDERS_PER_BATCH`] was reached.
@@ -138,9 +140,9 @@ pub(in crate::indexing) struct ActivityObserver {
 
 impl ActivityObserver {
     /// An observer reporting `volume_id`'s batches through `events`.
-    fn new(volume_id: &str, events: Arc<dyn EventSink>) -> Self {
+    fn new(volume_id: &VolumeId, events: Arc<dyn EventSink>) -> Self {
         ActivityObserver {
-            volume_id: volume_id.to_string(),
+            volume_id: volume_id.clone(),
             events,
             folders: HashMap::new(),
             dropped: 0,
@@ -249,7 +251,7 @@ pub(in crate::indexing) struct BatchObservers {
 impl BatchObservers {
     /// The real pair for a live loop: an env-gated churn monitor and a tap reporting through
     /// the loop's own sink.
-    pub(in crate::indexing) fn from_env(volume_id: &str, events: Arc<dyn EventSink>, now: Instant) -> Self {
+    pub(in crate::indexing) fn from_env(volume_id: &VolumeId, events: Arc<dyn EventSink>, now: Instant) -> Self {
         BatchObservers {
             churn: ChurnObserver::from_env(volume_id, now),
             activity: ActivityObserver::new(volume_id, events),
@@ -262,13 +264,16 @@ impl BatchObservers {
     pub(in crate::indexing) fn disabled() -> Self {
         BatchObservers {
             churn: ChurnObserver::disabled(),
-            activity: ActivityObserver::new("", crate::indexing::events::NoopEventSink::shared()),
+            activity: ActivityObserver::new(
+                &cmdr_fs::testing::test_volume_id(""),
+                crate::indexing::events::NoopEventSink::shared(),
+            ),
         }
     }
 
     /// A pair whose tap reports into `events`, for a test asserting on the rollups.
     #[cfg(test)]
-    pub(in crate::indexing) fn tapping(volume_id: &str, events: Arc<dyn EventSink>) -> Self {
+    pub(in crate::indexing) fn tapping(volume_id: &VolumeId, events: Arc<dyn EventSink>) -> Self {
         BatchObservers {
             churn: ChurnObserver::disabled(),
             activity: ActivityObserver::new(volume_id, events),

@@ -1,18 +1,19 @@
-//! A volume's identity in the index: its id and its kind.
+//! What a volume is to the index: the boot disk's id, and every volume's kind. The id's
+//! type is [`VolumeId`](cmdr_fs::volume::VolumeId).
 //!
 //! A leaf module on purpose. The registry in `lifecycle/state.rs` owns a
-//! volume's *lifecycle*; these two describe *which* volume and *what sort*, and
+//! volume's *lifecycle*; this describes *which* volume and *what sort*, and
 //! everything from path routing to the scan transports needs them without
 //! needing the registry. Same pattern as `metadata.rs`. Keep it free of
 //! behavior: pure predicates only, nothing that reads state.
-
-/// A volume's identity in the index registry (e.g. `"root"` for the local disk).
-pub(crate) type VolumeId = String;
 
 /// The local-disk volume id. The only volume registered when no network drive
 /// is indexed. It IS the volume registry's id for the root filesystem, by
 /// construction, so an index row and a registered volume can't name the local
 /// disk two ways.
+///
+/// Text, for comparing with [`VolumeId::as_str`](cmdr_fs::volume::VolumeId::as_str); to name
+/// the boot disk in a call, pass `cmdr_fs::volume::root_volume_id()`.
 pub const ROOT_VOLUME_ID: &str = cmdr_fs::volume::DEFAULT_VOLUME_ID;
 
 /// How a volume's index is scanned, watched, rooted, and searched.

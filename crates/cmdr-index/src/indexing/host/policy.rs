@@ -32,6 +32,8 @@ use std::path::PathBuf;
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
+use cmdr_fs::volume::VolumeId;
+
 /// The host's answer for one volume, at one moment.
 ///
 /// `Copy` on purpose — see the dispatch rule in the module docs. Every field is a
@@ -75,7 +77,7 @@ impl WorkClearance {
 pub struct OpenListing {
     /// The volume the listing is on. The only reliable way to tell a path on the
     /// scanned volume from a same-looking path on another one.
-    pub volume_id: String,
+    pub volume_id: VolumeId,
     /// The directory being shown, as the host knows it (not yet firmlink-normalized).
     pub path: PathBuf,
 }
@@ -88,7 +90,7 @@ pub trait HostPolicy: Send + Sync {
     ///
     /// Must be cheap: callers take a snapshot at every batch boundary of a running
     /// scan. ❌ Don't do I/O, take a contended lock, or block here.
-    fn clearance(&self, volume_id: &str, idle_threshold: Duration) -> WorkClearance;
+    fn clearance(&self, volume_id: &VolumeId, idle_threshold: Duration) -> WorkClearance;
 
     /// Every directory a pane is showing right now.
     ///
@@ -121,7 +123,7 @@ pub trait HostPolicy: Send + Sync {
     /// cost rule as [`clearance`](Self::clearance) applies: cheap, ❌ no I/O on a
     /// contended path and no blocking lock. A host that needs to stat things caches
     /// its answer behind a short TTL.
-    fn priority_roots(&self, volume_id: &str) -> Vec<PathBuf>;
+    fn priority_roots(&self, volume_id: &VolumeId) -> Vec<PathBuf>;
 
     /// Whether the disk the index databases live on is below the index's
     /// free-space threshold right now.
@@ -149,7 +151,7 @@ pub trait HostPolicy: Send + Sync {
 pub struct AlwaysClear;
 
 impl HostPolicy for AlwaysClear {
-    fn clearance(&self, _volume_id: &str, _idle_threshold: Duration) -> WorkClearance {
+    fn clearance(&self, _volume_id: &VolumeId, _idle_threshold: Duration) -> WorkClearance {
         WorkClearance::CLEAR
     }
 
@@ -157,7 +159,7 @@ impl HostPolicy for AlwaysClear {
         Vec::new()
     }
 
-    fn priority_roots(&self, _volume_id: &str) -> Vec<PathBuf> {
+    fn priority_roots(&self, _volume_id: &VolumeId) -> Vec<PathBuf> {
         Vec::new()
     }
 
@@ -248,7 +250,7 @@ pub struct FakeHostPolicy {
     /// What [`HostPolicy::open_listings`] reports.
     open_listings: std::sync::RwLock<Vec<OpenListing>>,
     /// What [`HostPolicy::priority_roots`] reports, per volume, in the order noted.
-    priority_roots: std::sync::RwLock<Vec<(String, PathBuf)>>,
+    priority_roots: std::sync::RwLock<Vec<(VolumeId, PathBuf)>>,
 }
 
 #[cfg(any(test, feature = "testing"))]
@@ -287,21 +289,21 @@ impl FakeHostPolicy {
     }
 
     /// The user has a pane open on `path` on `volume_id`.
-    pub fn note_open_listing(&self, volume_id: impl Into<String>, path: impl Into<PathBuf>) -> &Self {
+    pub fn note_open_listing(&self, volume_id: &VolumeId, path: impl Into<PathBuf>) -> &Self {
         use cmdr_fs::ignore_poison::RwLockIgnorePoison;
         self.open_listings.write_ignore_poison().push(OpenListing {
-            volume_id: volume_id.into(),
+            volume_id: volume_id.clone(),
             path: path.into(),
         });
         self
     }
 
     /// This user cares about `path` on `volume_id`, after everything noted so far.
-    pub fn note_priority_root(&self, volume_id: impl Into<String>, path: impl Into<PathBuf>) -> &Self {
+    pub fn note_priority_root(&self, volume_id: &VolumeId, path: impl Into<PathBuf>) -> &Self {
         use cmdr_fs::ignore_poison::RwLockIgnorePoison;
         self.priority_roots
             .write_ignore_poison()
-            .push((volume_id.into(), path.into()));
+            .push((volume_id.clone(), path.into()));
         self
     }
 
@@ -318,7 +320,7 @@ impl HostPolicy for FakeHostPolicy {
         self.open_listings.read_ignore_poison().clone()
     }
 
-    fn priority_roots(&self, volume_id: &str) -> Vec<PathBuf> {
+    fn priority_roots(&self, volume_id: &VolumeId) -> Vec<PathBuf> {
         use cmdr_fs::ignore_poison::RwLockIgnorePoison;
         self.priority_roots
             .read_ignore_poison()
@@ -332,7 +334,7 @@ impl HostPolicy for FakeHostPolicy {
         self.storage_low.load(std::sync::atomic::Ordering::SeqCst)
     }
 
-    fn clearance(&self, _volume_id: &str, _idle_threshold: Duration) -> WorkClearance {
+    fn clearance(&self, _volume_id: &VolumeId, _idle_threshold: Duration) -> WorkClearance {
         use std::sync::atomic::Ordering::SeqCst;
         self.calls.fetch_add(1, SeqCst);
         WorkClearance {
@@ -346,6 +348,7 @@ impl HostPolicy for FakeHostPolicy {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use cmdr_fs::testing::test_volume_id;
 
     /// With no host installed, background work runs at full speed rather than
     /// standing aside forever. A "busy" default would silently stall every scan in
@@ -353,7 +356,7 @@ mod tests {
     #[test]
     fn an_uninstalled_policy_reads_as_clear() {
         assert_eq!(
-            current().clearance("root", Duration::from_secs(2)),
+            current().clearance(&test_volume_id("root"), Duration::from_secs(2)),
             WorkClearance::CLEAR
         );
     }
@@ -363,7 +366,7 @@ mod tests {
     #[test]
     fn the_fake_reports_what_was_noted() {
         let fake = FakeHostPolicy::shared();
-        let ask = || fake.clearance("root", Duration::from_secs(2));
+        let ask = || fake.clearance(&test_volume_id("root"), Duration::from_secs(2));
 
         assert_eq!(ask(), WorkClearance::CLEAR, "nothing noted yet");
 
@@ -401,18 +404,18 @@ mod tests {
         let fake = FakeHostPolicy::shared();
         assert!(fake.open_listings().is_empty(), "no panes open yet");
 
-        fake.note_open_listing("root", "/Users/test_user_3")
-            .note_open_listing("smb-testshare", "/Volumes/testshare/media");
+        fake.note_open_listing(&test_volume_id("root"), "/Users/test_user_3")
+            .note_open_listing(&test_volume_id("smb-testshare"), "/Volumes/testshare/media");
 
         assert_eq!(
             fake.open_listings(),
             vec![
                 OpenListing {
-                    volume_id: "root".into(),
+                    volume_id: test_volume_id("root"),
                     path: PathBuf::from("/Users/test_user_3")
                 },
                 OpenListing {
-                    volume_id: "smb-testshare".into(),
+                    volume_id: test_volume_id("smb-testshare"),
                     path: PathBuf::from("/Volumes/testshare/media")
                 },
             ]
@@ -432,7 +435,7 @@ mod tests {
     /// dev tool runs this way.
     #[test]
     fn an_uninstalled_policy_reports_no_priority_roots() {
-        assert!(current().priority_roots("root").is_empty());
+        assert!(current().priority_roots(&test_volume_id("root")).is_empty());
     }
 
     /// The roots half of the fake: order survives, and a volume only ever hears
@@ -440,21 +443,24 @@ mod tests {
     #[test]
     fn the_fake_reports_its_priority_roots_in_order_per_volume() {
         let fake = FakeHostPolicy::shared();
-        assert!(fake.priority_roots("root").is_empty(), "nothing noted yet");
+        assert!(
+            fake.priority_roots(&test_volume_id("root")).is_empty(),
+            "nothing noted yet"
+        );
 
-        fake.note_priority_root("root", "/Users/test_user_3/Downloads")
-            .note_priority_root("smb-testshare", "/Volumes/testshare/media")
-            .note_priority_root("root", "/Users/test_user_3");
+        fake.note_priority_root(&test_volume_id("root"), "/Users/test_user_3/Downloads")
+            .note_priority_root(&test_volume_id("smb-testshare"), "/Volumes/testshare/media")
+            .note_priority_root(&test_volume_id("root"), "/Users/test_user_3");
 
         assert_eq!(
-            fake.priority_roots("root"),
+            fake.priority_roots(&test_volume_id("root")),
             vec![
                 PathBuf::from("/Users/test_user_3/Downloads"),
                 PathBuf::from("/Users/test_user_3"),
             ]
         );
         assert_eq!(
-            fake.priority_roots("smb-testshare"),
+            fake.priority_roots(&test_volume_id("smb-testshare")),
             vec![PathBuf::from("/Volumes/testshare/media")]
         );
     }

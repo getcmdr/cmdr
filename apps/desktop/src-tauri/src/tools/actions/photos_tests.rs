@@ -1,5 +1,6 @@
 use super::*;
 use crate::test_support::TestDir;
+use cmdr_fs::testing::test_volume_id;
 use cmdr_index::media_index::testing::seed_ocr_row;
 
 fn semantic(path: &str, score: f32) -> SemanticHit {
@@ -313,8 +314,18 @@ fn honest_statuses_serialize_with_a_typed_status_tag() {
 #[test]
 fn protected_hits_are_hidden_before_the_cap() {
     let dir = TestDir::new("photos-protected");
-    seed_ocr_row(&dir, "root", "/Volumes/testshare/home/.ssh/a.png", "invoice one");
-    seed_ocr_row(&dir, "root", "/Users/someone/Pictures/b.png", "invoice two");
+    seed_ocr_row(
+        &dir,
+        &test_volume_id("root"),
+        "/Volumes/testshare/home/.ssh/a.png",
+        "invoice one",
+    );
+    seed_ocr_row(
+        &dir,
+        &test_volume_id("root"),
+        "/Users/someone/Pictures/b.png",
+        "invoice two",
+    );
 
     let (hits, hidden) = run_search(&dir, &["root".to_string()], "invoice", EffectiveMode::OcrOnly, 1);
 
@@ -333,10 +344,10 @@ fn a_snippet_of_a_key_s_body_is_hidden_too() {
         "filler ".repeat(200),
         "filler ".repeat(200),
     );
-    seed_ocr_row(&dir, "root", "/Users/someone/Pictures/key.png", &text);
+    seed_ocr_row(&dir, &test_volume_id("root"), "/Users/someone/Pictures/key.png", &text);
     seed_ocr_row(
         &dir,
-        "root",
+        &test_volume_id("root"),
         "/Users/someone/Pictures/doc.png",
         "b3BlbnNzaC1rZXk in a note",
     );

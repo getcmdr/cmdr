@@ -17,6 +17,7 @@ use std::sync::{Arc, LazyLock, Mutex};
 
 use cmdr_fs::firmlinks;
 use cmdr_fs::ignore_poison::IgnorePoison;
+use cmdr_fs::volume::VolumeId;
 
 use crate::indexing::paths::app_text::native_text;
 use crate::indexing::paths::path_prefix;
@@ -73,11 +74,11 @@ struct QueueView {
 
 /// The view each volume's latest live loop published. A leaf lock: a reader clones
 /// its view out before it takes the queue's own locks.
-static QUEUES: LazyLock<Mutex<HashMap<String, QueueView>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+static QUEUES: LazyLock<Mutex<HashMap<VolumeId, QueueView>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
 
 /// Publish a live loop's queue as `volume_id`'s, replacing the last loop's.
 pub(in crate::indexing::reconcile::reconciler) fn publish(
-    volume_id: &str,
+    volume_id: &VolumeId,
     pending: &Arc<Mutex<HashSet<PathBuf>>>,
     active: &Arc<Mutex<Option<PathBuf>>>,
     owed: &Arc<Mutex<StillOwed>>,
@@ -87,12 +88,12 @@ pub(in crate::indexing::reconcile::reconciler) fn publish(
         active: Arc::clone(active),
         owed: Arc::clone(owed),
     };
-    QUEUES.lock_ignore_poison().insert(volume_id.to_string(), view);
+    QUEUES.lock_ignore_poison().insert(volume_id.clone(), view);
 }
 
 /// The anchors `volume_id` still owes a rescan, as absolute app paths in the spelling the
 /// index stores. Sorted, each once.
-pub(in crate::indexing) fn rescans_due(volume_id: &str) -> Vec<String> {
+pub(in crate::indexing) fn rescans_due(volume_id: &VolumeId) -> Vec<String> {
     let Some(view) = QUEUES.lock_ignore_poison().get(volume_id).cloned() else {
         return Vec::new();
     };
@@ -120,11 +121,12 @@ mod tests {
     use crate::indexing::hold::VolumeWork;
     use crate::indexing::reconcile::reconciler::EventReconciler;
     use crate::indexing::watch::branches::{WatchScope, live_for};
+    use cmdr_fs::testing::test_volume_id;
 
     /// A live loop's reconciler on a volume id of the test's own: the views are process-wide.
-    fn live_reconciler(volume_id: &str) -> EventReconciler {
+    fn live_reconciler(volume_id: &VolumeId) -> EventReconciler {
         let mut reconciler = EventReconciler::new_for(
-            volume_id.to_string(),
+            volume_id.clone(),
             IndexPathSpace::root(),
             VolumeWork::for_test(volume_id),
         );
@@ -134,20 +136,20 @@ mod tests {
 
     #[test]
     fn a_volume_owes_the_anchors_queued_and_the_one_walking() {
-        let volume_id = "rescans-due-queued";
-        let reconciler = live_reconciler(volume_id);
-        assert!(rescans_due(volume_id).is_empty(), "nothing lost, nothing owed");
+        let volume_id = test_volume_id("rescans-due-queued");
+        let reconciler = live_reconciler(&volume_id);
+        assert!(rescans_due(&volume_id).is_empty(), "nothing lost, nothing owed");
 
         reconciler.insert_pending_rescan_for_test(PathBuf::from("/data/b"));
         reconciler.insert_pending_rescan_for_test(PathBuf::from("/data/a"));
         reconciler.set_active_rescan_path_for_test(Some(PathBuf::from("/data/c")));
-        assert_eq!(rescans_due(volume_id), ["/data/a", "/data/b", "/data/c"]);
+        assert_eq!(rescans_due(&volume_id), ["/data/a", "/data/b", "/data/c"]);
 
         // A storm re-queues the anchor being walked: one place, said once.
         reconciler.insert_pending_rescan_for_test(PathBuf::from("/data/c"));
-        assert_eq!(rescans_due(volume_id), ["/data/a", "/data/b", "/data/c"]);
+        assert_eq!(rescans_due(&volume_id), ["/data/a", "/data/b", "/data/c"]);
         assert!(
-            rescans_due("rescans-due-someone-else").is_empty(),
+            rescans_due(&test_volume_id("rescans-due-someone-else")).is_empty(),
             "another volume's queue is its own"
         );
     }
@@ -156,18 +158,18 @@ mod tests {
     /// once a scan or a journal replay has caught up.
     #[test]
     fn a_stopped_loop_still_owes_its_queue_until_the_next_one_starts() {
-        let volume_id = "rescans-due-restarted";
-        let first = live_reconciler(volume_id);
+        let volume_id = test_volume_id("rescans-due-restarted");
+        let first = live_reconciler(&volume_id);
         first.insert_pending_rescan_for_test(PathBuf::from("/data/old"));
         drop(first);
-        assert_eq!(rescans_due(volume_id), ["/data/old"], "a scan is only starting");
+        assert_eq!(rescans_due(&volume_id), ["/data/old"], "a scan is only starting");
 
-        let second = live_reconciler(volume_id);
+        let second = live_reconciler(&volume_id);
         assert!(
-            rescans_due(volume_id).is_empty(),
+            rescans_due(&volume_id).is_empty(),
             "the next loop begins with nothing owed"
         );
         second.insert_pending_rescan_for_test(PathBuf::from("/data/new"));
-        assert_eq!(rescans_due(volume_id), ["/data/new"]);
+        assert_eq!(rescans_due(&volume_id), ["/data/new"]);
     }
 }

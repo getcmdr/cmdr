@@ -15,6 +15,8 @@
 
 use std::collections::HashSet;
 
+use cmdr_fs::volume::VolumeId;
+
 use crate::media_index::coverage::FolderScores;
 use crate::media_index::gate::IndexScope;
 use crate::media_index::{coverage, network, store, vector};
@@ -102,7 +104,7 @@ pub struct StoreUnreadable;
 
 /// The stored (index-relative) paths in `volume_id`'s `media.db`: empty when the volume was
 /// never enriched (no file), [`StoreUnreadable`] when the file is there but won't read.
-fn read_stored_paths(data_dir: &std::path::Path, volume_id: &str) -> Result<Vec<String>, StoreUnreadable> {
+fn read_stored_paths(data_dir: &std::path::Path, volume_id: &VolumeId) -> Result<Vec<String>, StoreUnreadable> {
     let db_path = store::media_db_path(data_dir, volume_id);
     if !db_path.exists() {
         return Ok(Vec::new());
@@ -126,7 +128,7 @@ impl MediaScheduler {
     /// partitions safely against an EMPTY score map — a reclaim offer (and the kept-rows
     /// line) stays available on a volume importance has never touched, which is exactly
     /// the volume a user narrowing their scope is most likely to be looking at.
-    fn partition_scores(&self, volume_id: &str, scope: IndexScope) -> Option<FolderScores> {
+    fn partition_scores(&self, volume_id: &VolumeId, scope: IndexScope) -> Option<FolderScores> {
         if !scope.consults_importance() {
             return Some(FolderScores::empty());
         }
@@ -153,7 +155,7 @@ impl MediaScheduler {
     /// the [`coverage`] cache (the slider's qualifying counts), never a second derivation.
     pub fn stored_coverage(
         &self,
-        volume_id: &str,
+        volume_id: &VolumeId,
         mount_root: &str,
         threshold: f64,
         scope: IndexScope,
@@ -202,7 +204,7 @@ impl MediaScheduler {
     /// `None` until something warms the cache; report that as unknown, never as `0`.
     pub fn stored_coverage_counts(
         &self,
-        volume_id: &str,
+        volume_id: &VolumeId,
         mount_root: &str,
         threshold: f64,
         scope: IndexScope,
@@ -249,7 +251,7 @@ impl MediaScheduler {
     /// in `media.db` (OCR text, tags, and embeddings), the "about" figure the reclaim
     /// preview shows and the prune reports (a `VACUUM` reclaims at least this on disk),
     /// or `0` for an empty set or an unopenable DB.
-    pub fn estimate_doomed_bytes(&self, volume_id: &str, doomed_paths: &[String]) -> u64 {
+    pub fn estimate_doomed_bytes(&self, volume_id: &VolumeId, doomed_paths: &[String]) -> u64 {
         if doomed_paths.is_empty() {
             return 0;
         }
@@ -278,7 +280,7 @@ impl MediaScheduler {
     /// [`stored_coverage`]: MediaScheduler::stored_coverage
     pub fn prune_below_threshold(
         &self,
-        volume_id: &str,
+        volume_id: &VolumeId,
         mount_root: &str,
         threshold: f64,
         scope: IndexScope,

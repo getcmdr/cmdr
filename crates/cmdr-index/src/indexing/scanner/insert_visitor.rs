@@ -8,6 +8,7 @@ use std::collections::HashSet;
 use std::sync::atomic::{AtomicI64, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
+use cmdr_fs::volume::VolumeId;
 use tokio_util::sync::CancellationToken;
 
 use super::walker::{DirTask, DirVisitor, RawDirEntry, WalkReadError};
@@ -68,7 +69,7 @@ pub(super) struct InsertVisitor {
     writer: IndexWriter,
     /// The volume being walked, for the delete generation a `Rebuild`'s own delete
     /// counts toward (see [`rebuild_root_id`](Self::rebuild_root_id)).
-    volume_id: String,
+    volume_id: VolumeId,
     /// Shared id counter from `IndexWriter` (the single allocation source).
     next_id: Arc<AtomicI64>,
     /// What this walk refuses to descend into: the structural exclusion policy
@@ -138,7 +139,7 @@ impl InsertVisitor {
     )]
     pub(super) fn new(
         writer: IndexWriter,
-        volume_id: String,
+        volume_id: VolumeId,
         policy: WalkPolicy,
         inodes_trustworthy: bool,
         batch_size: usize,

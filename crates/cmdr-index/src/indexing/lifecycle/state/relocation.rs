@@ -18,6 +18,7 @@
 use cmdr_fs::app_path::AppPathBuf;
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::log_private::LogPrivate;
+use cmdr_fs::volume::VolumeId;
 
 use super::teardown::finish_stopping;
 use super::{INDEX_REGISTRY, IndexPhase, PersistDisable, StartRequest, TeardownClaim};
@@ -56,7 +57,7 @@ enum Next {
 /// later teardown drop it, exactly like a toggle's.
 ///
 /// **Blocking**: draining a running manager takes up to five seconds.
-pub(crate) fn follow_the_move(volume_id: &str, new_root: AppPathBuf) -> bool {
+pub(crate) fn follow_the_move(volume_id: &VolumeId, new_root: AppPathBuf) -> bool {
     let next = {
         let mut reg = INDEX_REGISTRY.lock_ignore_poison();
         let Some(instance) = reg.get_mut(volume_id) else {

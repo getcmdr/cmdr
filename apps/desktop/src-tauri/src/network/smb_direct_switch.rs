@@ -254,7 +254,7 @@ pub(crate) async fn serve_without_direct_connection(volume_id: &str) -> ServedBy
     // The session's watcher stopped with it, and nothing on the OS mount sees another
     // machine's changes, so an index of this share can't go on reading as fresh.
     crate::index_host::index().on_watch_gap(
-        cmdr_index::WatchScope::Volume(volume_id),
+        cmdr_index::WatchScope::Volume(&registered_id),
         cmdr_index::WatchGap::WatcherStopped,
     );
     log::info!(

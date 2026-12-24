@@ -2,6 +2,8 @@
 //! makes: remembered on a completed drive, fired by the walk that blocked it,
 //! and re-asked against every walk still holding ground.
 
+use cmdr_fs::testing::test_volume_id;
+
 use super::*;
 use crate::indexing::paths::app_text::native_text;
 
@@ -18,7 +20,7 @@ use crate::indexing::paths::app_text::native_text;
 /// (`a_rescan_during_the_phased_window_starts_the_machine_under_a_live_walk`).
 #[test]
 fn a_rescan_refused_under_a_walk_runs_when_the_walk_ends() {
-    let drive = ColdDrive::new("cover-deferred-rescan-test");
+    let drive = ColdDrive::new(test_volume_id("cover-deferred-rescan-test"));
     std::fs::create_dir_all(drive.tree.path().join("scope")).expect("dirs");
     std::fs::write(drive.tree.path().join("scope/found.txt"), "x").expect("file");
     let scope = drive.path("scope");
@@ -28,11 +30,11 @@ fn a_rescan_refused_under_a_walk_runs_when_the_walk_ends() {
 
     // The ground a walk holds for as long as it runs, taken directly so the window
     // is deterministic rather than a race against a walk of two files.
-    let claim = Claim::take(drive.volume_id, vec![scope.clone()], Holder::a_background_walk());
-    begin_branch_coverage(drive.volume_id, claim.mine());
+    let claim = Claim::take(&drive.volume_id, vec![scope.clone()], Holder::a_background_walk());
+    begin_branch_coverage(&drive.volume_id, claim.mine());
 
     assert_eq!(
-        crate::indexing::lifecycle::state::force_scan(drive.volume_id),
+        crate::indexing::lifecycle::state::force_scan(&drive.volume_id),
         Ok(RescanOutcome::DeferredUntilSearchEnds),
         "the rescan can't run under the walk, and says so as a variant rather than a sentence"
     );
@@ -40,8 +42,8 @@ fn a_rescan_refused_under_a_walk_runs_when_the_walk_ends() {
 
     // The walk ends, through the one path `cover::start`'s thread ends one with.
     release_ground(
-        drive.volume_id,
-        &crate::indexing::watch::branches::live_for(drive.volume_id),
+        &drive.volume_id,
+        &crate::indexing::watch::branches::live_for(&drive.volume_id),
         claim,
     );
 
@@ -60,35 +62,35 @@ fn a_rescan_refused_under_a_walk_runs_when_the_walk_ends() {
 /// the moment the scan would start, and a refusal there re-remembers the request.
 #[test]
 fn a_remembered_rescan_waits_for_the_last_walk_out() {
-    let drive = ColdDrive::new("cover-deferred-rescan-two-walks-test");
+    let drive = ColdDrive::new(test_volume_id("cover-deferred-rescan-two-walks-test"));
     std::fs::create_dir_all(drive.tree.path().join("scope")).expect("dirs");
     std::fs::create_dir_all(drive.tree.path().join("elsewhere")).expect("dirs");
     let scope = drive.path("scope");
     drive.cover(&scope);
     drive.mark_scan_completed();
 
-    let first = Claim::take(drive.volume_id, vec![scope.clone()], Holder::a_background_walk());
+    let first = Claim::take(&drive.volume_id, vec![scope.clone()], Holder::a_background_walk());
     let second = Claim::take(
-        drive.volume_id,
+        &drive.volume_id,
         vec![drive.path("elsewhere")],
         Holder::a_background_walk(),
     );
-    begin_branch_coverage(drive.volume_id, first.mine());
+    begin_branch_coverage(&drive.volume_id, first.mine());
 
     assert_eq!(
-        crate::indexing::lifecycle::state::force_scan(drive.volume_id),
+        crate::indexing::lifecycle::state::force_scan(&drive.volume_id),
         Ok(RescanOutcome::DeferredUntilSearchEnds),
     );
 
     // The first walk ends. Run the fire on this thread rather than through the
     // spawn, so the assertion below is about the decision and not about timing.
     finish_branch_coverage(
-        drive.volume_id,
-        &crate::indexing::watch::branches::live_for(drive.volume_id),
+        &drive.volume_id,
+        &crate::indexing::watch::branches::live_for(&drive.volume_id),
         first.mine(),
     );
     drop(first);
-    crate::indexing::lifecycle::rescan_request::run_owed_now(drive.volume_id);
+    crate::indexing::lifecycle::rescan_request::run_owed_now(&drive.volume_id);
     assert_eq!(
         drive.scans_started(),
         0,
@@ -96,7 +98,7 @@ fn a_remembered_rescan_waits_for_the_last_walk_out() {
     );
 
     drop(second);
-    crate::indexing::lifecycle::rescan_request::run_owed_now(drive.volume_id);
+    crate::indexing::lifecycle::rescan_request::run_owed_now(&drive.volume_id);
     assert_eq!(drive.scans_started(), 1, "and the last walk out runs the scan");
 }
 
@@ -108,30 +110,30 @@ fn a_remembered_rescan_waits_for_the_last_walk_out() {
 /// walk in flight would rescan a drive nobody is indexing any more.
 #[test]
 fn a_drive_that_stopped_indexing_is_owed_no_rescan() {
-    let drive = ColdDrive::new("cover-deferred-rescan-teardown-test");
+    let drive = ColdDrive::new(test_volume_id("cover-deferred-rescan-teardown-test"));
     std::fs::create_dir_all(drive.tree.path().join("scope")).expect("dirs");
     let scope = drive.path("scope");
     drive.cover(&scope);
     drive.mark_scan_completed();
 
-    let walking = Claim::take(drive.volume_id, vec![scope.clone()], Holder::a_background_walk());
+    let walking = Claim::take(&drive.volume_id, vec![scope.clone()], Holder::a_background_walk());
     assert_eq!(
-        crate::indexing::lifecycle::state::force_scan(drive.volume_id),
+        crate::indexing::lifecycle::state::force_scan(&drive.volume_id),
         Ok(RescanOutcome::DeferredUntilSearchEnds),
     );
 
     drive
         .index
-        .disable_volume(drive.volume_id)
+        .disable_volume(&drive.volume_id)
         .expect("turn indexing off for the drive");
     assert!(
-        !take_rescan(drive.volume_id),
+        !take_rescan(&drive.volume_id),
         "the request went with the index it was made against, so re-enabling the drive later \
          doesn't inherit a scan nobody asked for"
     );
 
     drop(walking);
-    crate::indexing::lifecycle::rescan_request::run_owed_now(drive.volume_id);
+    crate::indexing::lifecycle::rescan_request::run_owed_now(&drive.volume_id);
     assert_eq!(
         drive.scans_started(),
         0,
@@ -150,7 +152,7 @@ fn a_drive_that_stopped_indexing_is_owed_no_rescan() {
 /// id the truncate dropped is orphaned.
 #[test]
 fn a_truncating_rescan_refuses_while_a_search_cover_walk_is_live() {
-    let drive = ColdDrive::new("cover-truncate-guard-test");
+    let drive = ColdDrive::new(test_volume_id("cover-truncate-guard-test"));
     std::fs::create_dir_all(drive.tree.path().join("scope")).expect("dirs");
     std::fs::write(drive.tree.path().join("scope/found.txt"), "x").expect("file");
     let scope = drive.path("scope");
@@ -168,10 +170,10 @@ fn a_truncating_rescan_refuses_while_a_search_cover_walk_is_live() {
 
     // The hold a walk keeps for as long as it runs, taken directly so the window
     // is deterministic rather than a race against a walk of two files.
-    let walking = Claim::take(drive.volume_id, vec![scope.clone()], Holder::a_background_walk());
+    let walking = Claim::take(&drive.volume_id, vec![scope.clone()], Holder::a_background_walk());
 
     assert_eq!(
-        crate::indexing::lifecycle::state::force_scan(drive.volume_id),
+        crate::indexing::lifecycle::state::force_scan(&drive.volume_id),
         Ok(RescanOutcome::DeferredUntilSearchEnds),
         "a rescan waits for the walk holding ground on the volume"
     );
@@ -189,7 +191,7 @@ fn a_truncating_rescan_refuses_while_a_search_cover_walk_is_live() {
 
     drop(walking);
     assert_eq!(
-        crate::indexing::lifecycle::state::force_scan(drive.volume_id),
+        crate::indexing::lifecycle::state::force_scan(&drive.volume_id),
         Ok(RescanOutcome::Started),
         "and the moment the walk ends the rescan runs"
     );
@@ -205,7 +207,7 @@ fn a_truncating_rescan_refuses_while_a_search_cover_walk_is_live() {
 /// user is told it's waiting rather than done.
 #[test]
 fn a_rescan_asked_for_during_a_scan_runs_when_that_scan_ends() {
-    let drive = ColdDrive::new("cover-rescan-under-scan-test");
+    let drive = ColdDrive::new(test_volume_id("cover-rescan-under-scan-test"));
     std::fs::create_dir_all(drive.tree.path().join("scope")).expect("dirs");
 
     drive.cover(&drive.path("scope"));
@@ -214,10 +216,10 @@ fn a_rescan_asked_for_during_a_scan_runs_when_that_scan_ends() {
     // The ground a full scan holds for as long as it runs: the whole volume,
     // taken the way `start_scan` takes it.
     let volume_root = native_text(drive.tree.path()).to_string();
-    let scanning = Claim::take(drive.volume_id, vec![volume_root], Holder::Rewriting);
+    let scanning = Claim::take(&drive.volume_id, vec![volume_root], Holder::Rewriting);
 
     assert_eq!(
-        crate::indexing::lifecycle::state::force_scan(drive.volume_id),
+        crate::indexing::lifecycle::state::force_scan(&drive.volume_id),
         Ok(RescanOutcome::DeferredUntilScanEnds),
         "the drive is being rebuilt right now, so the walk the user asked for waits for that one"
     );
@@ -233,7 +235,7 @@ fn a_rescan_asked_for_during_a_scan_runs_when_that_scan_ends() {
     // `scan_completion::tests::a_rescan_queued_behind_a_scan_runs_when_its_handoff_is_done`
     // and `cover::tests::every_whole_volume_holder_runs_the_rescan_it_owes`.
     drop(scanning);
-    crate::indexing::lifecycle::rescan_request::run_owed_now(drive.volume_id);
+    crate::indexing::lifecycle::rescan_request::run_owed_now(&drive.volume_id);
     assert_eq!(
         drive.scans_started(),
         1,
@@ -249,29 +251,29 @@ fn a_rescan_asked_for_during_a_scan_runs_when_that_scan_ends() {
 /// pressing.
 #[test]
 fn clicking_rescan_five_times_during_a_scan_queues_one_walk() {
-    let drive = ColdDrive::new("cover-rescan-clicks-dont-stack-test");
+    let drive = ColdDrive::new(test_volume_id("cover-rescan-clicks-dont-stack-test"));
     std::fs::create_dir_all(drive.tree.path().join("scope")).expect("dirs");
 
     drive.cover(&drive.path("scope"));
     drive.mark_scan_completed();
 
     let volume_root = native_text(drive.tree.path()).to_string();
-    let scanning = Claim::take(drive.volume_id, vec![volume_root], Holder::Rewriting);
+    let scanning = Claim::take(&drive.volume_id, vec![volume_root], Holder::Rewriting);
 
     for _ in 0..5 {
         assert_eq!(
-            crate::indexing::lifecycle::state::force_scan(drive.volume_id),
+            crate::indexing::lifecycle::state::force_scan(&drive.volume_id),
             Ok(RescanOutcome::DeferredUntilScanEnds),
             "every click gets the same honest answer"
         );
     }
 
     drop(scanning);
-    crate::indexing::lifecycle::rescan_request::run_owed_now(drive.volume_id);
+    crate::indexing::lifecycle::rescan_request::run_owed_now(&drive.volume_id);
     assert_eq!(drive.scans_started(), 1, "one walk for five clicks");
 
     // And nothing is left over to fire a sixth time when the next holder leaves.
-    crate::indexing::lifecycle::rescan_request::run_owed_now(drive.volume_id);
+    crate::indexing::lifecycle::rescan_request::run_owed_now(&drive.volume_id);
     assert_eq!(
         drive.scans_started(),
         1,
@@ -294,7 +296,7 @@ fn clicking_rescan_five_times_during_a_scan_queues_one_walk() {
 /// what it means before the first index finishes".
 #[test]
 fn a_rescan_during_the_phased_window_starts_the_machine_under_a_live_walk() {
-    let drive = ColdDrive::new("cover-phased-rescan-under-walk-test");
+    let drive = ColdDrive::new(test_volume_id("cover-phased-rescan-under-walk-test"));
     std::fs::create_dir_all(drive.tree.path().join("scope")).expect("dirs");
     std::fs::write(drive.tree.path().join("scope/found.txt"), "x").expect("file");
     let scope = drive.path("scope");
@@ -307,17 +309,17 @@ fn a_rescan_during_the_phased_window_starts_the_machine_under_a_live_walk() {
     // before the call below, which then (rightly) defers a TRUNCATING rescan. Only
     // the slow FSEvents round trips this suite used to make hid that.
     assert_eq!(
-        drive.index.volume_status(drive.volume_id).scan_completed_at,
+        drive.index.volume_status(&drive.volume_id).scan_completed_at,
         None,
         "precondition: this drive has no completed scan, so it is the machine's"
     );
     let epoch = drive.current_epoch();
 
     // A second walk is live on the volume, holding ground.
-    let walking = Claim::take(drive.volume_id, vec![scope.clone()], Holder::a_background_walk());
+    let walking = Claim::take(&drive.volume_id, vec![scope.clone()], Holder::a_background_walk());
 
     assert_eq!(
-        crate::indexing::lifecycle::state::force_scan(drive.volume_id),
+        crate::indexing::lifecycle::state::force_scan(&drive.volume_id),
         Ok(RescanOutcome::Started),
         "the machine takes the volume straight away; it has no reason to wait for a walk it composes with"
     );
@@ -340,19 +342,19 @@ fn a_rescan_during_the_phased_window_starts_the_machine_under_a_live_walk() {
 /// lands while a scan start holds the manager out of the registry.
 #[test]
 fn a_stop_during_the_extraction_window_really_stops() {
-    let drive = ColdDrive::new("stop-in-window");
+    let drive = ColdDrive::new(test_volume_id("stop-in-window"));
     std::fs::create_dir_all(drive.tree.path().join("scope")).expect("dirs");
     drive.cover(&drive.path("scope"));
     drive.mark_scan_completed();
 
     let mut stop_result = None;
-    crate::indexing::lifecycle::state::while_detached_for_test(drive.volume_id, || {
-        stop_result = Some(crate::indexing::lifecycle::state::stop_indexing(drive.volume_id));
+    crate::indexing::lifecycle::state::while_detached_for_test(&drive.volume_id, || {
+        stop_result = Some(crate::indexing::lifecycle::state::stop_indexing(&drive.volume_id));
     });
 
     assert_eq!(stop_result, Some(Ok(())), "the caller is told the stop worked");
     assert!(
-        !crate::indexing::lifecycle::state::is_active(drive.volume_id),
+        !crate::indexing::lifecycle::state::is_active(&drive.volume_id),
         "and the volume really stopped"
     );
 }
@@ -361,15 +363,15 @@ fn a_stop_during_the_extraction_window_really_stops() {
 /// scan start holds the manager out of the registry.
 #[test]
 fn a_clear_during_the_extraction_window_really_clears() {
-    let drive = ColdDrive::new("clear-in-window");
+    let drive = ColdDrive::new(test_volume_id("clear-in-window"));
     std::fs::create_dir_all(drive.tree.path().join("scope")).expect("dirs");
     drive.cover(&drive.path("scope"));
     drive.mark_scan_completed();
 
     let mut clear_result = None;
-    crate::indexing::lifecycle::state::while_detached_for_test(drive.volume_id, || {
+    crate::indexing::lifecycle::state::while_detached_for_test(&drive.volume_id, || {
         clear_result = Some(crate::indexing::lifecycle::state::clear_index(
-            drive.volume_id,
+            &drive.volume_id,
             crate::volume_files::Removal::Forgotten,
         ));
     });
@@ -386,7 +388,7 @@ fn a_clear_during_the_extraction_window_really_clears() {
 /// showing a normal index, dropping every write for the rest of the session.
 #[test]
 fn a_storage_failure_during_the_extraction_window_still_fails_the_volume() {
-    let drive = ColdDrive::new("fail-in-window");
+    let drive = ColdDrive::new(test_volume_id("fail-in-window"));
     std::fs::create_dir_all(drive.tree.path().join("scope")).expect("dirs");
     drive.cover(&drive.path("scope"));
     drive.mark_scan_completed();
@@ -395,16 +397,16 @@ fn a_storage_failure_during_the_extraction_window_still_fails_the_volume() {
         code: rusqlite::ffi::SQLITE_IOERR,
         extended_code: 0,
     };
-    crate::indexing::lifecycle::state::while_detached_for_test(drive.volume_id, || {
-        crate::indexing::lifecycle::state::fail_index_for_test(drive.events.as_ref(), drive.volume_id, reason);
+    crate::indexing::lifecycle::state::while_detached_for_test(&drive.volume_id, || {
+        crate::indexing::lifecycle::state::fail_index_for_test(drive.events.as_ref(), &drive.volume_id, reason);
     });
 
     assert!(
-        crate::indexing::lifecycle::state::is_failed(drive.volume_id),
+        crate::indexing::lifecycle::state::is_failed(&drive.volume_id),
         "the volume reached Failed, so the badge is honest and nothing goes on writing to a dead index"
     );
     assert!(
-        !crate::indexing::lifecycle::state::is_active(drive.volume_id),
+        !crate::indexing::lifecycle::state::is_active(&drive.volume_id),
         "and it is not still running over the dead writer"
     );
 }
@@ -418,21 +420,21 @@ fn a_storage_failure_during_the_extraction_window_still_fails_the_volume() {
 /// volume's writer thread is still live for the length of the window.
 #[test]
 fn a_disable_during_the_extraction_window_stops_the_drive_and_records_the_veto() {
-    let drive = ColdDrive::new("disable-in-window");
+    let drive = ColdDrive::new(test_volume_id("disable-in-window"));
     std::fs::create_dir_all(drive.tree.path().join("scope")).expect("dirs");
     drive.cover(&drive.path("scope"));
     drive.mark_scan_completed();
 
     let mut disable_result = None;
-    crate::indexing::lifecycle::state::while_detached_for_test(drive.volume_id, || {
+    crate::indexing::lifecycle::state::while_detached_for_test(&drive.volume_id, || {
         disable_result = Some(crate::indexing::lifecycle::state::disable_drive_index_persist_intent(
-            drive.volume_id,
+            &drive.volume_id,
         ));
     });
 
     assert_eq!(disable_result, Some(Ok(())), "the caller is told the disable worked");
     assert!(
-        !crate::indexing::lifecycle::state::is_active(drive.volume_id),
+        !crate::indexing::lifecycle::state::is_active(&drive.volume_id),
         "and the volume really stopped"
     );
     assert!(

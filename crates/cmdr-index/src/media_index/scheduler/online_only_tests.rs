@@ -8,6 +8,7 @@
 use std::collections::HashSet;
 
 use cmdr_fs::cloud_files::BytesPlace;
+use cmdr_fs::testing::test_volume_id;
 
 use super::kick_tests::{build_index, config_with, reset_gate, seed_media_row};
 use super::*;
@@ -29,13 +30,14 @@ struct Library {
 
 impl Library {
     fn with(photos: &[&str], files: CloudFolder) -> Self {
+        let volume_id = test_volume_id(ROOT);
         let serial = crate::test_read_pool_lock();
         reset_gate();
         gate::set_enabled(true);
         network::config::set_config(config_with(&[DIR], &[]));
-        cloud_counts::forget(ROOT);
-        coverage::invalidate(ROOT);
-        coverage::accounted::invalidate(ROOT);
+        cloud_counts::forget(&volume_id);
+        coverage::invalidate(&volume_id);
+        coverage::accounted::invalidate(&volume_id);
         let data = tempfile::tempdir().expect("temp");
         let index_path = data.path().join("index-root.db");
         let rows: Vec<(&str, &str)> = photos.iter().map(|name| (DIR, *name)).collect();
@@ -75,17 +77,17 @@ impl Library {
     }
 
     fn full_pass(&self) -> usize {
-        self.scheduler().run_pass_blocking(ROOT).expect("pass")
+        self.scheduler().run_pass_blocking(&test_volume_id(ROOT)).expect("pass")
     }
 
     fn live_tick(&self) -> usize {
         self.scheduler()
-            .run_live_tick_blocking(ROOT, &HashSet::from([DIR.to_string()]))
+            .run_live_tick_blocking(&test_volume_id(ROOT), &HashSet::from([DIR.to_string()]))
             .expect("tick")
     }
 
     fn row(&self, name: &str) -> Option<MediaStatusRow> {
-        MediaStore::open(&media_db_path(self.data.path(), ROOT))
+        MediaStore::open(&media_db_path(self.data.path(), &test_volume_id(ROOT)))
             .expect("open")
             .status_for(&photo(name))
             .expect("read")
@@ -93,7 +95,7 @@ impl Library {
 
     /// The text stored for a photo, which an upsert that failed would have wiped.
     fn text(&self, name: &str) -> Option<String> {
-        let conn = open_read_connection(&media_db_path(self.data.path(), ROOT)).expect("open");
+        let conn = open_read_connection(&media_db_path(self.data.path(), &test_volume_id(ROOT))).expect("open");
         conn.query_row(
             "SELECT o.text FROM media_ocr o JOIN media_file f ON f.id = o.file_id WHERE f.path = ?1 AND o.source = 'ocr'",
             [photo(name)],
@@ -104,12 +106,12 @@ impl Library {
 
     /// What the folder's badge and the drive's line read.
     fn folder(&self) -> FolderCoverageCounts {
-        coverage::folder_coverage(self.data.path(), ROOT, &[DIR.to_string()])[0]
+        coverage::folder_coverage(self.data.path(), &test_volume_id(ROOT), &[DIR.to_string()])[0]
     }
 
     fn drive_online_only(&self) -> Option<u64> {
         self.scheduler()
-            .stored_coverage_counts(ROOT, "/", 0.0, gate::scope())
+            .stored_coverage_counts(&test_volume_id(ROOT), "/", 0.0, gate::scope())
             .expect("the store reads")
             .covered_online_only
     }
@@ -118,7 +120,7 @@ impl Library {
 impl Drop for Library {
     fn drop(&mut self) {
         crate::test_uninstall_root_read_pool();
-        cloud_counts::forget(ROOT);
+        cloud_counts::forget(&test_volume_id(ROOT));
         reset_gate();
     }
 }
@@ -162,7 +164,7 @@ fn online_only_photos_are_no_part_of_a_passs_progress() {
     let sink = Arc::new(RecordingSink::default());
     library
         .scheduler_reporting_to(sink.clone())
-        .run_pass_blocking(ROOT)
+        .run_pass_blocking(&test_volume_id(ROOT))
         .expect("pass");
 
     let totals: Vec<u64> = sink
@@ -186,7 +188,7 @@ fn a_folder_of_only_cloud_photos_ends_its_pass_and_says_so() {
     let sink = Arc::new(RecordingSink::default());
     library
         .scheduler_reporting_to(sink.clone())
-        .run_pass_blocking(ROOT)
+        .run_pass_blocking(&test_volume_id(ROOT))
         .expect("pass");
 
     let events = sink.events();
@@ -316,7 +318,7 @@ fn an_indexed_photo_thats_freed_keeps_its_entry_through_everything() {
     kept("a full pass");
     library.live_tick();
     kept("a live tick");
-    cloud_counts::forget(ROOT);
+    cloud_counts::forget(&test_volume_id(ROOT));
     library.full_pass();
     kept("a restart");
     // An OS upgrade's new models make every entry stale at once.
@@ -325,7 +327,7 @@ fn an_indexed_photo_thats_freed_keeps_its_entry_through_everything() {
             ReadingBackend::upgraded(Arc::clone(&library.files)),
             NoopEventSink::shared(),
         )
-        .run_pass_blocking(ROOT)
+        .run_pass_blocking(&test_volume_id(ROOT))
         .expect("pass");
     kept("a model upgrade");
     assert_eq!(library.files.opened(), Vec::<String>::new());
@@ -358,7 +360,7 @@ fn narrowing_or_excluding_takes_the_folders_photos_out_of_the_count() {
     network::config::set_config(config_with(&[DIR], &[DIR]));
     let _ = library
         .scheduler()
-        .retro_delete_excluded_folder(DIR, &[(ROOT.to_string(), "/".to_string())]);
+        .retro_delete_excluded_folder(DIR, &[(test_volume_id(ROOT), "/".to_string())]);
     assert_eq!(library.drive_online_only(), Some(0));
     assert_eq!(library.folder().online_only, Some(0));
 }

@@ -15,7 +15,7 @@ use std::collections::HashMap;
 use std::sync::{LazyLock, Mutex};
 
 use cmdr_agent_tools::place::VolumeKind;
-use cmdr_fs::volume::{BackendKind, ConnectionState, DeviceReadiness, MountClass};
+use cmdr_fs::volume::{BackendKind, ConnectionState, DeviceReadiness, MountClass, VolumeId};
 
 use super::resolve::{IndexSources, RootSources, VolumeFact, VolumeFacts, volume_root};
 use super::share_identity::{ShareIdentity, from_stored};
@@ -273,7 +273,11 @@ struct StoredScan {
 
 impl StoredScan {
     fn read(volume_id: &str) -> Self {
-        let Some(last) = index().status(volume_id).ok().and_then(|status| status.index_status) else {
+        let Some(last) = index()
+            .status(&VolumeId::from_wire(volume_id))
+            .ok()
+            .and_then(|status| status.index_status)
+        else {
             return Self::default();
         };
         Self {
@@ -335,13 +339,13 @@ fn fact(
     let index_id = if live {
         index().volume_id_for_path(&root)
     } else {
-        id.clone()
+        VolumeId::from_wire(id.as_str())
     };
     let index_sources = IndexSources {
         live: index().volume_status(&index_id).enabled,
-        stored: crate::search::volumes::has_searchable_index(&index_id),
+        stored: crate::search::volumes::has_searchable_index(index_id.as_str()),
         stored_as_of: stored.and_then(|stored| stored.completed_at),
-        volume_id: index_id,
+        volume_id: index_id.into_unswept(),
     };
     VolumeFact {
         earlier_roots: ROOT_HISTORY.earlier_roots(&id, &root),

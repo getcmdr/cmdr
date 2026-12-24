@@ -7,6 +7,8 @@
 //! from inside an announcement, which is the one moment the answer is checkable.
 
 use super::*;
+use cmdr_fs::testing::test_volume_id;
+use cmdr_fs::volume::VolumeId;
 
 /// Frontier roots that cost nothing are walked several to a `cover()` call.
 ///
@@ -20,7 +22,7 @@ use super::*;
 #[test]
 fn tiny_frontier_roots_are_walked_several_to_a_call() {
     let drive = Drive::new(
-        "phased-groups",
+        test_volume_id("phased-groups"),
         |root| {
             for index in 0..40 {
                 std::fs::create_dir_all(root.join(format!("tiny-{index:02}"))).expect("dirs");
@@ -69,17 +71,17 @@ fn a_visited_root_is_taken_between_frontier_roots() {
         }
     };
     let phases_without_a_visit = {
-        let drive = Drive::new("phased-no-visit", build, &[]);
+        let drive = Drive::new(test_volume_id("phased-no-visit"), build, &[]);
         drive.start();
         drive.wait_for_the_machine();
         drive.phase_changes()
     };
 
     let drive = Drive::with_host(
-        "phased-with-visit",
+        test_volume_id("phased-with-visit"),
         build,
         |host, root| {
-            host.note_open_listing("phased-with-visit", root.join("zzz-visited"));
+            host.note_open_listing(&test_volume_id("phased-with-visit"), root.join("zzz-visited"));
         },
         &[],
         true,
@@ -104,6 +106,7 @@ fn a_visited_root_is_taken_between_frontier_roots() {
 /// and frontier-root boundaries are far faster than that).
 #[test]
 fn the_progress_pump_reports_and_polls_where_the_user_is_looking() {
+    let volume_id = test_volume_id("pump-volume");
     let _serialized = crate::indexing::handle::test_lock();
     let dir = tempfile::tempdir().expect("temp db dir");
     let db_path = dir.path().join("pump-test.db");
@@ -111,7 +114,7 @@ fn the_progress_pump_reports_and_polls_where_the_user_is_looking() {
     let writer = IndexWriter::spawn(&db_path, crate::NoopEventSink::shared()).expect("spawn writer");
 
     let host = crate::indexing::host::policy::FakeHostPolicy::shared();
-    host.note_open_listing("pump-volume", "/somewhere/the/user/is");
+    host.note_open_listing(&volume_id, "/somewhere/the/user/is");
     let (_index, _installed) = crate::indexing::handle::Index::builder()
         .data_dir(dir.path())
         .host(std::sync::Arc::clone(&host) as std::sync::Arc<_>)
@@ -127,20 +130,20 @@ fn the_progress_pump_reports_and_polls_where_the_user_is_looking() {
         std::sync::Arc::clone(&progress),
         writer.clone(),
         std::sync::Arc::clone(&events) as std::sync::Arc<dyn crate::indexing::events::EventSink>,
-        "pump-volume".to_string(),
+        test_volume_id("pump-volume"),
         crate::indexing::writer::AggSource::Sql,
     )
     .noting_visits(std::sync::Arc::clone(&visits))
     .spawn(std::sync::Arc::clone(&done));
 
     cmdr_fs::testing::wait_until(std::time::Duration::from_secs(5), "the pump to tick", || {
-        !events.kinds_for("pump-volume").is_empty()
+        !events.kinds_for(&volume_id).is_empty()
     });
     done.store(true, Ordering::Relaxed);
 
     assert!(
         events
-            .kinds_for("pump-volume")
+            .kinds_for(&volume_id)
             .contains(&crate::indexing::events::IndexEventKind::ScanProgress),
         "the progress stream is alive"
     );
@@ -169,11 +172,11 @@ fn the_progress_pump_reports_and_polls_where_the_user_is_looking() {
 fn the_progress_pump_outlives_the_walks_it_reports_on() {
     let recorder = std::sync::Arc::new(crate::indexing::events::RecordingSink::new());
     let watcher = std::sync::Arc::new(PauseBetweenWalks::new(
-        "phased-pump-outlives",
+        test_volume_id("phased-pump-outlives"),
         std::sync::Arc::clone(&recorder),
     ));
     let drive = Drive::assembled(
-        "phased-pump-outlives",
+        test_volume_id("phased-pump-outlives"),
         |root| {
             // Three frontier roots under the volume root, so there are two gaps
             // between walks and the first one has walks after it.
@@ -267,11 +270,11 @@ impl Ticks {
 fn a_window_joining_mid_run_reads_the_running_phase_off_the_status() {
     let recorder = std::sync::Arc::new(crate::indexing::events::RecordingSink::new());
     let asker = std::sync::Arc::new(AsksTheStatusOnEveryPhase::new(
-        "phased-status-phase",
+        test_volume_id("phased-status-phase"),
         std::sync::Arc::clone(&recorder),
     ));
     let drive = Drive::assembled(
-        "phased-status-phase",
+        test_volume_id("phased-status-phase"),
         |root| {
             for name in ["a", "b"] {
                 std::fs::create_dir_all(root.join(name).join("inner")).expect("dirs");
@@ -303,7 +306,7 @@ fn a_window_joining_mid_run_reads_the_running_phase_off_the_status() {
     assert_eq!(
         drive
             .index
-            .status(drive.volume_id)
+            .status(&drive.volume_id)
             .expect("the volume answers for its own status")
             .coverage_phase,
         None,
@@ -314,7 +317,7 @@ fn a_window_joining_mid_run_reads_the_running_phase_off_the_status() {
 /// Asks the status response which phase is running, from inside each phase
 /// announcement, and keeps both answers side by side.
 struct AsksTheStatusOnEveryPhase {
-    volume_id: &'static str,
+    volume_id: VolumeId,
     recorder: std::sync::Arc<crate::indexing::events::RecordingSink>,
     answers: std::sync::Mutex<
         Vec<(
@@ -325,7 +328,7 @@ struct AsksTheStatusOnEveryPhase {
 }
 
 impl AsksTheStatusOnEveryPhase {
-    fn new(volume_id: &'static str, recorder: std::sync::Arc<crate::indexing::events::RecordingSink>) -> Self {
+    fn new(volume_id: VolumeId, recorder: std::sync::Arc<crate::indexing::events::RecordingSink>) -> Self {
         Self {
             volume_id,
             recorder,
@@ -349,7 +352,7 @@ impl crate::indexing::events::EventSink for AsksTheStatusOnEveryPhase {
         use cmdr_fs::ignore_poison::IgnorePoison;
         let announced = match &event {
             crate::indexing::events::IndexEvent::CoveragePhaseStarted { volume_id, phase, .. }
-                if volume_id == self.volume_id =>
+                if *volume_id == self.volume_id =>
             {
                 Some(*phase)
             }
@@ -357,7 +360,7 @@ impl crate::indexing::events::EventSink for AsksTheStatusOnEveryPhase {
         };
         self.recorder.emit(event);
         if let Some(announced) = announced {
-            let from_status = crate::indexing::read::queries::get_status(self.volume_id)
+            let from_status = crate::indexing::read::queries::get_status(&self.volume_id)
                 .ok()
                 .and_then(|status| status.coverage_phase);
             self.answers.lock_ignore_poison().push((announced, from_status));
@@ -374,7 +377,7 @@ impl crate::indexing::events::EventSink for AsksTheStatusOnEveryPhase {
 /// lifetime was that walk is gone by now; anything whose lifetime is the machine
 /// keeps going, and that is what the counters below tell apart.
 struct PauseBetweenWalks {
-    volume_id: &'static str,
+    volume_id: VolumeId,
     recorder: std::sync::Arc<crate::indexing::events::RecordingSink>,
     /// One gap is enough, and holding every one of them would only make the test
     /// slower.
@@ -385,7 +388,7 @@ struct PauseBetweenWalks {
 }
 
 impl PauseBetweenWalks {
-    fn new(volume_id: &'static str, recorder: std::sync::Arc<crate::indexing::events::RecordingSink>) -> Self {
+    fn new(volume_id: VolumeId, recorder: std::sync::Arc<crate::indexing::events::RecordingSink>) -> Self {
         Self {
             volume_id,
             recorder,
@@ -415,7 +418,7 @@ impl PauseBetweenWalks {
 impl crate::indexing::events::EventSink for PauseBetweenWalks {
     fn emit(&self, event: crate::indexing::events::IndexEvent) {
         use crate::indexing::events::IndexEventKind;
-        let mine = event.volume_id() == Some(self.volume_id);
+        let mine = event.volume_id() == Some(&self.volume_id);
         let kind = event.kind();
         self.recorder.emit(event);
         if !mine {
@@ -459,13 +462,13 @@ fn a_folder_the_user_opens_stops_the_walk_of_a_big_sibling() {
     let recorder = std::sync::Arc::new(crate::indexing::events::RecordingSink::new());
     let host = crate::indexing::host::policy::FakeHostPolicy::shared();
     let opener = std::sync::Arc::new(OpensAFolderMidWalk::new(
-        "phased-preemption",
+        test_volume_id("phased-preemption"),
         std::sync::Arc::clone(&recorder),
         std::sync::Arc::clone(&host),
         "zzz-visited",
     ));
     let drive = Drive::assembled(
-        "phased-preemption",
+        test_volume_id("phased-preemption"),
         |root| {
             for index in 0..A_BIG_SIBLING {
                 std::fs::create_dir_all(root.join(format!("big-a/sub-{index:04}"))).expect("dirs");
@@ -523,7 +526,7 @@ fn a_folder_the_user_opens_stops_the_walk_of_a_big_sibling() {
 /// starts, so what this arranges is the case the interlude between groups can't
 /// take: the folder arrives once the walk is already reading.
 struct OpensAFolderMidWalk {
-    volume_id: &'static str,
+    volume_id: VolumeId,
     recorder: std::sync::Arc<crate::indexing::events::RecordingSink>,
     host: std::sync::Arc<crate::indexing::host::policy::FakeHostPolicy>,
     folder: &'static str,
@@ -535,7 +538,7 @@ struct OpensAFolderMidWalk {
 
 impl OpensAFolderMidWalk {
     fn new(
-        volume_id: &'static str,
+        volume_id: VolumeId,
         recorder: std::sync::Arc<crate::indexing::events::RecordingSink>,
         host: std::sync::Arc<crate::indexing::host::policy::FakeHostPolicy>,
         folder: &'static str,
@@ -556,11 +559,11 @@ impl crate::indexing::events::EventSink for OpensAFolderMidWalk {
     fn emit(&self, event: crate::indexing::events::IndexEvent) {
         let starting = match &event {
             crate::indexing::events::IndexEvent::CoverageBranchStarted { volume_id, roots }
-                if volume_id == self.volume_id =>
+                if *volume_id == self.volume_id =>
             {
                 roots.first().cloned()
             }
-            crate::indexing::events::IndexEvent::ScanProgress { volume_id, .. } if volume_id == self.volume_id => {
+            crate::indexing::events::IndexEvent::ScanProgress { volume_id, .. } if *volume_id == self.volume_id => {
                 self.ticks.note();
                 None
             }
@@ -576,7 +579,7 @@ impl crate::indexing::events::EventSink for OpensAFolderMidWalk {
             .parent()
             .expect("the frontier root sits under the tree")
             .join(self.folder);
-        self.host.note_open_listing(self.volume_id, opened);
+        self.host.note_open_listing(&self.volume_id, opened);
         // The machine hears where the user is looking on the reporter's tick and
         // ❌ nothing faster (`visits.rs`), and nothing fires when a poll lands. A
         // tick emits its progress BEFORE it polls, so the first tick counted from

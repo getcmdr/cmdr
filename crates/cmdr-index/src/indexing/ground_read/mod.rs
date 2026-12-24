@@ -17,7 +17,7 @@ use std::thread::JoinHandle;
 use cmdr_fs::log_error::LogError;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::pluralize::{pluralize, pluralize_with};
-use cmdr_fs::volume::Volume;
+use cmdr_fs::volume::{Volume, VolumeId};
 use tokio_util::sync::CancellationToken;
 
 use crate::indexing::IndexPathSpace;
@@ -138,7 +138,7 @@ impl GroundRead {
 
 /// What a read runs in.
 struct GroundContext {
-    volume_id: String,
+    volume_id: VolumeId,
     space: IndexPathSpace,
     source: GroundSource,
     /// Stops the read, and holds the volume while it reads the drive.
@@ -155,7 +155,7 @@ enum GroundSource {
 
 /// Start reading `roots`, in order. No root may be inside another.
 pub(crate) fn start(
-    volume_id: &str,
+    volume_id: &VolumeId,
     roots: Vec<GroundRoot>,
     caller: &CancellationToken,
 ) -> Result<GroundRead, NoCoverContext> {
@@ -184,10 +184,10 @@ pub(crate) fn start(
 /// ❌ Unlike a cover walk's, this never stands an index up, and an index paused for disk space is no
 /// obstacle. A volume in the middle of a full scan is still refused: that scan is listing the same
 /// ground, and a share would serve the two of them half as fast each.
-fn context_for(volume_id: &str, caller: &CancellationToken) -> Result<GroundContext, NoCoverContext> {
+fn context_for(volume_id: &VolumeId, caller: &CancellationToken) -> Result<GroundContext, NoCoverContext> {
     if let Some((kind, space, work)) = state::ground_context_for(volume_id, caller) {
         return Ok(GroundContext {
-            volume_id: volume_id.to_string(),
+            volume_id: volume_id.clone(),
             source: source_of(volume_id, kind.is_trait_scanned())?,
             space,
             work,
@@ -200,7 +200,7 @@ fn context_for(volume_id: &str, caller: &CancellationToken) -> Result<GroundCont
     let volume = walkable_volume(volume_id)?;
     let (work, listed) = unindexed_work(volume_id, &volume, caller);
     Ok(GroundContext {
-        volume_id: volume_id.to_string(),
+        volume_id: volume_id.clone(),
         source: source_of(volume_id, volume.kind.is_trait_scanned())?,
         space: IndexPathSpace::for_volume(volume.kind, &volume.root, volume.inodes_trustworthy),
         work,
@@ -208,14 +208,14 @@ fn context_for(volume_id: &str, caller: &CancellationToken) -> Result<GroundCont
     })
 }
 
-fn source_of(volume_id: &str, via_trait: bool) -> Result<GroundSource, NoCoverContext> {
+fn source_of(volume_id: &VolumeId, via_trait: bool) -> Result<GroundSource, NoCoverContext> {
     if !via_trait {
         return Ok(GroundSource::Local);
     }
     let volume = crate::indexing::host::volumes::current()
         .get(volume_id)
         .ok_or(NoCoverContext::NotMounted)?;
-    let pacer = ScanPacer::for_volume(volume_id.to_string(), volume.as_ref());
+    let pacer = ScanPacer::for_volume(volume_id.clone(), volume.as_ref());
     Ok(GroundSource::ViaTrait { volume, pacer })
 }
 
@@ -223,7 +223,11 @@ fn source_of(volume_id: &str, via_trait: bool) -> Result<GroundSource, NoCoverCo
 
 /// A stake in a volume nothing has indexed: a generation of its own, so an eject waits for the read's
 /// last `readdir` as it waits for an index's, and a drive that's gone never holds one up.
-fn unindexed_work(volume_id: &str, volume: &WalkableVolume, caller: &CancellationToken) -> (VolumeWork, UnindexedRead) {
+fn unindexed_work(
+    volume_id: &VolumeId,
+    volume: &WalkableVolume,
+    caller: &CancellationToken,
+) -> (VolumeWork, UnindexedRead) {
     // Only a local drive has a mount to name; the rest are never waited on by it.
     let identity = if volume.kind.uses_local_scanner() {
         app_text::native_root(&volume.root)

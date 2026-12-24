@@ -841,7 +841,7 @@ fn run_scan(
     let emitting = emit.is_some();
     let visitor = Arc::new(InsertVisitor::new(
         writer.clone(),
-        work.volume_id().to_string(),
+        work.volume_id().clone(),
         policy,
         space.inodes_trustworthy(),
         batch_size,

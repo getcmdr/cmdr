@@ -1,6 +1,8 @@
 //! Store tests: the path-keyed staleness predicate (a TDD target), the
 //! disposable-cache delete-and-recreate on a schema bump, and a status round-trip.
 
+use cmdr_fs::testing::test_volume_id;
+
 use super::*;
 use crate::media_index::writer::MediaWriter;
 
@@ -66,7 +68,7 @@ fn a_failed_row_at_the_same_identity_is_not_re_hammered() {
 #[test]
 fn a_schema_mismatch_recreates_the_db_fresh() {
     let dir = tempfile::tempdir().expect("temp dir");
-    let db_path = media_db_path(dir.path(), "root");
+    let db_path = media_db_path(dir.path(), &test_volume_id("root"));
 
     // Populate a row, then stamp a bogus schema version to simulate an upgrade.
     {
@@ -103,9 +105,9 @@ fn a_schema_mismatch_recreates_the_db_fresh() {
 #[test]
 fn status_round_trips_through_the_writer() {
     let dir = tempfile::tempdir().expect("temp dir");
-    let db_path = media_db_path(dir.path(), "root");
+    let db_path = media_db_path(dir.path(), &test_volume_id("root"));
     MediaStore::open(&db_path).expect("open");
-    let writer = MediaWriter::spawn(&db_path, "root").expect("writer");
+    let writer = MediaWriter::spawn(&db_path, &test_volume_id("root")).expect("writer");
     writer
         .upsert(
             row(Some(7), Some(8), "e1"),
@@ -157,9 +159,9 @@ fn tags_and_embedding_round_trip_and_filter_by_score() {
     use crate::media_index::writer::UpsertAnalysis;
 
     let dir = tempfile::tempdir().expect("temp dir");
-    let db_path = media_db_path(dir.path(), "root");
+    let db_path = media_db_path(dir.path(), &test_volume_id("root"));
     MediaStore::open(&db_path).expect("open");
-    let writer = MediaWriter::spawn(&db_path, "root").expect("writer");
+    let writer = MediaWriter::spawn(&db_path, &test_volume_id("root")).expect("writer");
     writer
         .upsert(
             row(Some(1), Some(2), "e1"),
@@ -211,9 +213,9 @@ fn sum_bytes_for_paths_totals_the_doomed_rows_content_and_only_those() {
     use crate::media_index::writer::UpsertAnalysis;
 
     let dir = tempfile::tempdir().expect("temp dir");
-    let db_path = media_db_path(dir.path(), "root");
+    let db_path = media_db_path(dir.path(), &test_volume_id("root"));
     MediaStore::open(&db_path).expect("open");
-    let writer = MediaWriter::spawn(&db_path, "root").expect("writer");
+    let writer = MediaWriter::spawn(&db_path, &test_volume_id("root")).expect("writer");
 
     // Image a: OCR text "hello" (5 bytes) + a 2-element f16 embedding (4 bytes), no tags.
     writer
@@ -297,9 +299,9 @@ fn re_enrichment_replaces_prior_tags_and_embedding() {
     use crate::media_index::writer::UpsertAnalysis;
 
     let dir = tempfile::tempdir().expect("temp dir");
-    let db_path = media_db_path(dir.path(), "root");
+    let db_path = media_db_path(dir.path(), &test_volume_id("root"));
     MediaStore::open(&db_path).expect("open");
-    let writer = MediaWriter::spawn(&db_path, "root").expect("writer");
+    let writer = MediaWriter::spawn(&db_path, &test_volume_id("root")).expect("writer");
     // First enrichment.
     writer
         .upsert(
@@ -386,7 +388,7 @@ fn read_connections_get_a_smaller_page_cache_than_write_connections() {
     use cmdr_fs::sqlite_util::{READ_PAGE_CACHE_KIB, WRITE_PAGE_CACHE_KIB, page_cache_kib};
 
     let dir = tempfile::tempdir().expect("temp dir");
-    let path = media_db_path(dir.path(), "root");
+    let path = media_db_path(dir.path(), &test_volume_id("root"));
     let write = open_write_connection(&path).expect("write conn");
     let read = open_read_connection(&path).expect("read conn");
 
@@ -401,9 +403,9 @@ fn read_connections_get_a_smaller_page_cache_than_write_connections() {
 #[test]
 fn a_stored_path_reads_back_byte_for_byte_and_keys_exactly() {
     let dir = tempfile::tempdir().expect("temp dir");
-    let db_path = media_db_path(dir.path(), "root");
+    let db_path = media_db_path(dir.path(), &test_volume_id("root"));
     MediaStore::open(&db_path).expect("open");
-    let writer = MediaWriter::spawn(&db_path, "root").expect("writer");
+    let writer = MediaWriter::spawn(&db_path, &test_volume_id("root")).expect("writer");
     let paths = [
         "/Users/test_user_1/a b/c-d.jpg",
         "/srv/a\\b/c:d.jpg",

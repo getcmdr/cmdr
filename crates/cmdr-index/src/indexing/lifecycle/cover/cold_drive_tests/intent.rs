@@ -1,6 +1,8 @@
 //! Per-drive intent is written when the user ASKS, and a walk is not an ask.
 //! What each door records, and what forgetting a drive takes with it.
 
+use cmdr_fs::testing::test_volume_id;
+
 use super::*;
 
 /// A drive a search walked carries NO enable, so nothing resumes it later.
@@ -13,7 +15,7 @@ use super::*;
 /// reaches.
 #[test]
 fn a_searched_drive_is_never_recorded_as_one_the_user_turned_on() {
-    let drive = ColdDrive::new("cover-no-enable-from-a-walk-test");
+    let drive = ColdDrive::new(test_volume_id("cover-no-enable-from-a-walk-test"));
     std::fs::create_dir_all(drive.tree.path().join("scope")).expect("dirs");
     std::fs::write(drive.tree.path().join("scope/found.txt"), "x").expect("file");
 
@@ -42,12 +44,12 @@ fn a_searched_drive_is_never_recorded_as_one_the_user_turned_on() {
     reason = "the fixture holds the process-wide seams for the whole test; holding it across the await IS the point"
 )]
 async fn turning_indexing_on_records_the_choice_before_any_scan_finishes() {
-    let drive = ColdDrive::new("cover-enable-records-intent-test");
+    let drive = ColdDrive::new(test_volume_id("cover-enable-records-intent-test"));
     std::fs::create_dir_all(drive.tree.path().join("scope")).expect("dirs");
 
     drive
         .index
-        .start_volume(drive.volume_id)
+        .start_volume(&drive.volume_id)
         .await
         .expect("the drive starts indexing");
 
@@ -61,7 +63,7 @@ async fn turning_indexing_on_records_the_choice_before_any_scan_finishes() {
     );
 
     // And turning it off again withdraws it, whatever the scan got to.
-    drive.index.disable_volume(drive.volume_id).expect("the drive stops");
+    drive.index.disable_volume(&drive.volume_id).expect("the drive stops");
     assert!(
         !IndexStore::user_enabled(&drive.db_path()),
         "a disable withdraws the enable rather than leaving both markers on the DB",
@@ -85,13 +87,13 @@ async fn turning_indexing_on_records_the_choice_before_any_scan_finishes() {
     reason = "the fixture holds the process-wide seams for the whole test; holding it across the await IS the point"
 )]
 async fn turning_indexing_on_for_a_volume_no_index_can_serve_refuses_and_records_nothing() {
-    let server = ColdDrive::with_volume("cover-enable-unindexable-test", |volume| {
+    let server = ColdDrive::with_volume(test_volume_id("cover-enable-unindexable-test"), |volume| {
         volume.with_backend_kind(cmdr_fs::volume::BackendKind::Sftp)
     });
 
     let outcome = server
         .index
-        .start_volume(server.volume_id)
+        .start_volume(&server.volume_id)
         .await
         .expect("the enable itself is not an error");
 
@@ -120,10 +122,10 @@ async fn turning_indexing_on_for_a_volume_no_index_can_serve_refuses_and_records
     reason = "the fixture holds the process-wide seams for the whole test; holding it across the await IS the point"
 )]
 async fn turning_indexing_on_for_a_cloud_drive_refuses_and_records_nothing() {
-    let registered = ColdDrive::new("cloud-cover-enable-test");
+    let registered = ColdDrive::new(test_volume_id("cloud-cover-enable-test"));
 
-    for volume_id in [registered.volume_id, "cloud-expandrive"] {
-        let outcome = registered.index.start_volume(volume_id).await;
+    for volume_id in [registered.volume_id.clone(), test_volume_id("cloud-expandrive")] {
+        let outcome = registered.index.start_volume(&volume_id).await;
         assert!(
             matches!(
                 outcome,
@@ -150,13 +152,13 @@ async fn turning_indexing_on_for_a_cloud_drive_refuses_and_records_nothing() {
     reason = "the fixture holds the process-wide seams for the whole test; holding it across the await IS the point"
 )]
 async fn turning_indexing_on_for_a_phone_over_adb_starts_it_and_records_the_choice() {
-    let phone = ColdDrive::with_volume("adb-cover-enable-phone-test", |volume| {
+    let phone = ColdDrive::with_volume(test_volume_id("adb-cover-enable-phone-test"), |volume| {
         volume.with_backend_kind(cmdr_fs::volume::BackendKind::Adb)
     });
 
     let outcome = phone
         .index
-        .start_volume(phone.volume_id)
+        .start_volume(&phone.volume_id)
         .await
         .expect("the enable itself is not an error");
 
@@ -187,10 +189,9 @@ async fn turning_indexing_on_for_a_phone_over_adb_starts_it_and_records_the_choi
     reason = "the fixture holds the process-wide seams for the whole test; holding it across the await IS the point"
 )]
 async fn turning_indexing_on_for_a_phone_that_isnt_connected_says_so() {
-    let drive = ColdDrive::new("cover-enable-unplugged-phone-test");
-    let adb_phone = cmdr_fs::volume::adb_volume_id("LGH815e3b95e49").into_unswept();
-    let mtp_phone = cmdr_fs::volume::mtp_ids::mtp_volume_id(&cmdr_fs::volume::mtp_device_id("LGH815e3b95e49"), 65537)
-        .into_unswept();
+    let drive = ColdDrive::new(test_volume_id("cover-enable-unplugged-phone-test"));
+    let adb_phone = cmdr_fs::volume::adb_volume_id("LGH815e3b95e49");
+    let mtp_phone = cmdr_fs::volume::mtp_ids::mtp_volume_id(&cmdr_fs::volume::mtp_device_id("LGH815e3b95e49"), 65537);
 
     for volume_id in [adb_phone, mtp_phone] {
         let outcome = drive.index.start_volume(&volume_id).await;
@@ -223,7 +224,7 @@ async fn turning_indexing_on_for_a_phone_that_isnt_connected_says_so() {
     reason = "the fixture holds the process-wide seams for the whole test; holding it across the await IS the point"
 )]
 async fn turning_indexing_on_for_an_offline_share_records_the_choice_anyway() {
-    let share = ColdDrive::with_volume("cover-enable-offline-share-test", |volume| {
+    let share = ColdDrive::with_volume(test_volume_id("cover-enable-offline-share-test"), |volume| {
         // A share whose smb2 session is down: the gate refuses before any upgrade,
         // which is the shape an asleep NAS and a share wanting credentials share.
         volume
@@ -233,7 +234,7 @@ async fn turning_indexing_on_for_an_offline_share_records_the_choice_anyway() {
 
     let outcome = share
         .index
-        .start_volume(share.volume_id)
+        .start_volume(&share.volume_id)
         .await
         .expect("the enable itself is not an error");
 
@@ -264,19 +265,19 @@ async fn turning_indexing_on_for_an_offline_share_records_the_choice_anyway() {
     reason = "the fixture holds the process-wide seams for the whole test; holding it across the await IS the point"
 )]
 async fn forgetting_a_drive_takes_the_users_choice_with_it() {
-    let drive = ColdDrive::new("cover-forget-drops-intent-test");
+    let drive = ColdDrive::new(test_volume_id("cover-forget-drops-intent-test"));
     std::fs::create_dir_all(drive.tree.path().join("scope")).expect("dirs");
 
     drive
         .index
-        .start_volume(drive.volume_id)
+        .start_volume(&drive.volume_id)
         .await
         .expect("the drive starts indexing");
     assert!(IndexStore::user_enabled(&drive.db_path()), "precondition: enabled");
 
     drive
         .index
-        .forget_volume(drive.volume_id)
+        .forget_volume(&drive.volume_id)
         .expect("the drive is forgotten");
 
     assert!(!drive.db_path().exists(), "forget reclaims the database");
@@ -297,7 +298,7 @@ async fn forgetting_a_drive_takes_the_users_choice_with_it() {
     reason = "the fixture holds the process-wide seams for the whole test; holding it across the await IS the point"
 )]
 async fn enabling_a_drive_a_search_walked_records_the_choice_too() {
-    let drive = ColdDrive::new("cover-enable-after-walk-intent-test");
+    let drive = ColdDrive::new(test_volume_id("cover-enable-after-walk-intent-test"));
     std::fs::create_dir_all(drive.tree.path().join("walked")).expect("dirs");
 
     drive.cover(&drive.path("walked"));
@@ -308,7 +309,7 @@ async fn enabling_a_drive_a_search_walked_records_the_choice_too() {
 
     drive
         .index
-        .start_volume(drive.volume_id)
+        .start_volume(&drive.volume_id)
         .await
         .expect("the drive starts indexing");
 

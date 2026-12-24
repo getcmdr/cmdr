@@ -24,6 +24,7 @@ use std::sync::Mutex;
 use super::store::{ImportanceStoreError, importance_db_path, visits_db_path};
 use super::writer::ImportanceWriter;
 use cmdr_fs::ignore_poison::IgnorePoison;
+use cmdr_fs::volume::VolumeId;
 
 /// The long-lived per-volume writers. A `None` slot marks a volume whose writer
 /// is being built (reserved), so a concurrent caller waits rather than spawning a
@@ -32,7 +33,7 @@ use cmdr_fs::ignore_poison::IgnorePoison;
 pub struct WriterRegistry {
     /// `volume_id → writer`. The outer `Mutex` guards the map; the inner slot is
     /// the built writer (cloneable handle; a clone shares the one thread).
-    writers: Mutex<HashMap<String, ImportanceWriter>>,
+    writers: Mutex<HashMap<VolumeId, ImportanceWriter>>,
 }
 
 impl WriterRegistry {
@@ -48,7 +49,7 @@ impl WriterRegistry {
     /// owns the schema-version stamp) so the writer's own connection finds the
     /// tables. A spawn failure propagates; the slot stays empty so a later call
     /// retries rather than caching a dead handle.
-    pub fn writer_for(&self, data_dir: &Path, volume_id: &str) -> Result<ImportanceWriter, ImportanceStoreError> {
+    pub fn writer_for(&self, data_dir: &Path, volume_id: &VolumeId) -> Result<ImportanceWriter, ImportanceStoreError> {
         // Fast path: an existing writer.
         if let Some(writer) = self.writers.lock_ignore_poison().get(volume_id).cloned() {
             return Ok(writer);
@@ -65,7 +66,7 @@ impl WriterRegistry {
         let built = ImportanceWriter::spawn(&db_path, Some(&visits_db_path(data_dir, volume_id)))?;
 
         let mut map = self.writers.lock_ignore_poison();
-        let entry = map.entry(volume_id.to_string()).or_insert(built);
+        let entry = map.entry(volume_id.clone()).or_insert(built);
         Ok(entry.clone())
     }
 
@@ -77,7 +78,7 @@ impl WriterRegistry {
     /// A handle some caller still holds answers "writer thread is gone" from here
     /// on, which is the right answer for a write to a database that no longer
     /// exists.
-    pub(crate) fn retire(&self, volume_id: &str) {
+    pub(crate) fn retire(&self, volume_id: &VolumeId) {
         // Out of the map first and the lock dropped, so the join below never holds
         // up another volume's `writer_for`.
         let writer = self.writers.lock_ignore_poison().remove(volume_id);
@@ -107,17 +108,19 @@ impl WriterRegistry {
 mod tests {
     use super::*;
     use crate::importance::writer::WeightRow;
+    use cmdr_fs::testing::test_volume_id;
 
     /// Two `writer_for` calls for the same volume return handles to the SAME
     /// writer thread (one writer per DB), and a write through one is visible via
     /// the store — the cleanup's "one writer in spirit" guarantee.
     #[test]
     fn writer_for_shares_one_writer_per_volume() {
+        let volume_id = test_volume_id("root");
         let dir = tempfile::tempdir().expect("temp dir");
         let registry = WriterRegistry::new();
 
-        let w1 = registry.writer_for(dir.path(), "root").expect("writer 1");
-        let w2 = registry.writer_for(dir.path(), "root").expect("writer 2");
+        let w1 = registry.writer_for(dir.path(), &volume_id).expect("writer 1");
+        let w2 = registry.writer_for(dir.path(), &volume_id).expect("writer 2");
         // Same underlying DB path ⇒ same writer thread (shared handle).
         assert_eq!(w1.db_path(), w2.db_path(), "both handles serve the same DB");
 
@@ -133,7 +136,8 @@ mod tests {
         .expect("write");
         w2.flush_blocking().expect("flush through the shared writer");
 
-        let store = super::super::store::ImportanceStore::open(&importance_db_path(dir.path(), "root")).expect("open");
+        let store =
+            super::super::store::ImportanceStore::open(&importance_db_path(dir.path(), &volume_id)).expect("open");
         assert!(
             store.weight_for("/p").expect("read").is_some(),
             "a write through the shared writer is persisted"
@@ -146,8 +150,10 @@ mod tests {
     fn writer_for_is_per_volume() {
         let dir = tempfile::tempdir().expect("temp dir");
         let registry = WriterRegistry::new();
-        let root = registry.writer_for(dir.path(), "root").expect("root");
-        let other = registry.writer_for(dir.path(), "smb-nas").expect("other");
+        let root = registry.writer_for(dir.path(), &test_volume_id("root")).expect("root");
+        let other = registry
+            .writer_for(dir.path(), &test_volume_id("smb-nas"))
+            .expect("other");
         assert_ne!(root.db_path(), other.db_path(), "each volume has its own DB + writer");
         registry.shutdown_all();
     }

@@ -2,14 +2,15 @@
 //!
 //! Thin wrappers around `indexing` module functions, exposed to the frontend via Tauri commands.
 
+use cmdr_fs::volume::{VolumeId, root_volume_id};
 use serde::{Deserialize, Serialize};
 use tauri::AppHandle;
 
 use crate::file_system::volume::drive_release::{self, Gated, SkipReason, StartKind};
 use crate::index_host::index;
 use cmdr_index::{
-    DriveIndexRefusal, IndexDebugStatusResponse, IndexError, IndexStatusResponse, ROOT_VOLUME_ID, StartOutcome,
-    VolumeIndexStatus, store::DirStats,
+    DriveIndexRefusal, IndexDebugStatusResponse, IndexError, IndexStatusResponse, StartOutcome, VolumeIndexStatus,
+    store::DirStats,
 };
 
 /// The outcome of a per-drive "Turn on indexing" request.
@@ -72,7 +73,7 @@ pub async fn start_drive_index() -> Result<(), String> {
     // Already running: force a fresh full scan (for example, from the debug
     // "Start scan" button). Not running: the first scan IS the rescan.
     index()
-        .rescan_volume(ROOT_VOLUME_ID)
+        .rescan_volume(&root_volume_id())
         .await
         .map(|_| ())
         .map_err(|e| e.to_string())
@@ -81,7 +82,7 @@ pub async fn start_drive_index() -> Result<(), String> {
 #[tauri::command]
 #[specta::specta]
 pub async fn get_index_status() -> Result<IndexStatusResponse, String> {
-    index().status(ROOT_VOLUME_ID).map_err(|e| e.to_string())
+    index().status(&root_volume_id()).map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -98,7 +99,7 @@ pub async fn get_dir_stats_batch(paths: Vec<String>) -> Result<Vec<Option<DirSta
     // One directory's children, so they share a volume: the first path names it.
     let volume_id = paths
         .first()
-        .map_or_else(|| ROOT_VOLUME_ID.to_string(), |path| index().volume_id_for_path(path));
+        .map_or_else(root_volume_id, |path| index().volume_id_for_path(path));
     index().dir_stats_batch(&volume_id, &paths).map_err(|e| e.to_string())
 }
 
@@ -137,7 +138,7 @@ pub async fn clear_drive_index() -> Result<(), String> {
 #[tauri::command]
 #[specta::specta]
 pub async fn get_index_debug_status() -> Result<IndexDebugStatusResponse, String> {
-    index().debug_status(ROOT_VOLUME_ID).map_err(|e| e.to_string())
+    index().debug_status(&root_volume_id()).map_err(|e| e.to_string())
 }
 
 /// Per-volume index status keyed by volume id (the per-drive badge surface).
@@ -148,7 +149,7 @@ pub async fn get_index_debug_status() -> Result<IndexDebugStatusResponse, String
 #[tauri::command]
 #[specta::specta]
 pub async fn get_volume_index_status_by_id(volume_id: String) -> Result<VolumeIndexStatus, String> {
-    Ok(index().volume_status(&volume_id))
+    Ok(index().volume_status(&VolumeId::from_wire(volume_id)))
 }
 
 /// Apply the master drive-indexing switch (`indexing.enabled`), live.
@@ -225,7 +226,7 @@ pub async fn start_indexing_after_fda_decision(app: AppHandle) -> Result<(), Str
     crate::mtp::start_mtp_watcher(&app);
 
     index()
-        .start_volume(ROOT_VOLUME_ID)
+        .start_volume(&root_volume_id())
         .await
         .map(|_| ())
         .map_err(|e| e.to_string())
@@ -257,21 +258,21 @@ pub async fn start_indexing_after_fda_decision(app: AppHandle) -> Result<(), Str
 #[tauri::command]
 #[specta::specta]
 pub async fn enable_drive_index(volume_id: String) -> Result<EnableIndexingOutcome, String> {
-    start_drive_index_as(volume_id, StartKind::UserEnable).await
+    start_drive_index_as(VolumeId::from_wire(volume_id), StartKind::UserEnable).await
 }
 
 /// Start a drive's index as `kind`, holding the drive-release ticket for the whole
 /// start call.
-async fn start_drive_index_as(volume_id: String, kind: StartKind) -> Result<EnableIndexingOutcome, String> {
+async fn start_drive_index_as(volume_id: VolumeId, kind: StartKind) -> Result<EnableIndexingOutcome, String> {
     let gated = drive_release::gate()
-        .start(&volume_id, kind, || index().start_volume(&volume_id))
+        .start(volume_id.as_str(), kind, || index().start_volume(&volume_id))
         .await;
     gated_outcome(&volume_id, gated)
 }
 
 /// What the frontend hears about a start that went through the drive-release gate.
 fn gated_outcome(
-    volume_id: &str,
+    volume_id: &VolumeId,
     gated: Gated<Result<StartOutcome, IndexError>>,
 ) -> Result<EnableIndexingOutcome, String> {
     match gated {
@@ -298,7 +299,7 @@ fn gated_outcome(
 #[tauri::command]
 #[specta::specta]
 pub async fn disable_drive_index(volume_id: String) -> Result<(), String> {
-    let id = volume_id.clone();
+    let id = VolumeId::from_wire(volume_id.as_str());
     drive_release::gate()
         .disable(&volume_id, move || index().disable_volume(&id))
         .await
@@ -319,7 +320,9 @@ pub async fn disable_drive_index(volume_id: String) -> Result<(), String> {
 #[tauri::command]
 #[specta::specta]
 pub async fn forget_drive_index(volume_id: String) -> Result<(), String> {
-    index().forget_volume(&volume_id).map_err(|e| e.to_string())?;
+    index()
+        .forget_volume(&VolumeId::from_wire(volume_id.as_str()))
+        .map_err(|e| e.to_string())?;
     crate::search::forget_volume(&volume_id);
     Ok(())
 }
@@ -334,8 +337,11 @@ pub async fn forget_drive_index(volume_id: String) -> Result<(), String> {
 #[tauri::command]
 #[specta::specta]
 pub async fn rescan_drive_index(volume_id: String) -> Result<EnableIndexingOutcome, String> {
+    let volume_id = VolumeId::from_wire(volume_id);
     let gated = drive_release::gate()
-        .start(&volume_id, StartKind::UserRescan, || index().rescan_volume(&volume_id))
+        .start(volume_id.as_str(), StartKind::UserRescan, || {
+            index().rescan_volume(&volume_id)
+        })
         .await;
     gated_outcome(&volume_id, gated)
 }

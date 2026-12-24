@@ -13,6 +13,7 @@ use crate::indexing::aggregator::{self, AggregationProgress, sliced};
 use crate::indexing::events::{EventSink, IndexEvent};
 use crate::indexing::store::IndexStore;
 use cmdr_fs::pluralize::{pluralize, pluralize_with};
+use cmdr_fs::volume::VolumeId;
 
 use super::pending_rollups::{INLINE_DIRS, PendingRollups};
 use super::repair::{DeferredRepairs, repair_dir_stats_upward};
@@ -208,7 +209,7 @@ pub(super) fn handle_compute_all_aggregates(
     conn: &rusqlite::Connection,
     accumulator: &mut AccumulatorMaps,
     events: &dyn EventSink,
-    volume_id: &str,
+    volume_id: &VolumeId,
     expected_total_entries: &AtomicU64,
     last_full_aggregate_ms: &AtomicU64,
     source: AggSource,
@@ -390,10 +391,13 @@ pub(super) fn handle_backfill_missing_dir_stats(
 }
 
 /// Build a progress callback that reports each aggregation phase step.
-fn build_progress_callback<'a>(events: &'a dyn EventSink, volume_id: &'a str) -> impl FnMut(AggregationProgress) + 'a {
+fn build_progress_callback<'a>(
+    events: &'a dyn EventSink,
+    volume_id: &'a VolumeId,
+) -> impl FnMut(AggregationProgress) + 'a {
     move |progress: AggregationProgress| {
         events.emit(IndexEvent::AggregationProgress {
-            volume_id: volume_id.to_string(),
+            volume_id: volume_id.clone(),
             phase: progress.phase,
             current: progress.current,
             total: progress.total,

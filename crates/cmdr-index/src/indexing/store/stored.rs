@@ -18,6 +18,7 @@
 
 use std::path::Path;
 
+use cmdr_fs::volume::VolumeId;
 use rusqlite::Connection;
 
 use super::{IndexStatus, IndexStore, SCHEMA_VERSION, register_platform_case_collation};
@@ -63,7 +64,7 @@ impl StoredIndex {
     }
 
     /// The configured drive-index database for `volume_id`.
-    pub(crate) fn open_for_volume(volume_id: &str) -> Result<Self, StoredIndexRefusal> {
+    pub(crate) fn open_for_volume(volume_id: &VolumeId) -> Result<Self, StoredIndexRefusal> {
         let dirs = crate::volume_files::StoreDirs::configured().map_err(|_| StoredIndexRefusal::Missing)?;
         Self::open(&dirs.db_path(crate::volume_files::VolumeStore::Index, volume_id))
     }

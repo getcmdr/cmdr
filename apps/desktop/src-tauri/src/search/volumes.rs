@@ -24,6 +24,7 @@ use std::sync::{Arc, LazyLock, Mutex};
 
 use crate::ignore_poison::IgnorePoison;
 use crate::index_host::index;
+use cmdr_fs::volume::{VolumeId, root_volume_id};
 use cmdr_index::store::IndexStore;
 use cmdr_index::{CoverageToken, ROOT_VOLUME_ID, ReadPool};
 
@@ -372,7 +373,7 @@ pub(crate) fn has_searchable_index(volume_id: &str) -> bool {
         return true;
     }
     if volume_id == ROOT_VOLUME_ID {
-        return index().read_pool(ROOT_VOLUME_ID).is_some();
+        return index().read_pool(&root_volume_id()).is_some();
     }
     SearchDirs::current().is_some_and(|dirs| dirs.index_db(volume_id).exists())
 }
@@ -453,12 +454,12 @@ fn load_volume_blocking(volume_id: &str, dirs: &SearchDirs, cancel: &AtomicBool)
     // older than it is rather than newer. Under-claiming costs a catch-up; the
     // other way round would serve a coverage answer the arena can't back.
     let read_started_at = std::time::Instant::now();
-    let coverage_token = index().coverage_token(volume_id);
+    let coverage_token = index().coverage_token(&VolumeId::from_wire(volume_id));
 
     let (pool, mount_root, generation) = if volume_id == ROOT_VOLUME_ID {
         // Root's pool is the live registry's; absent means the root scan hasn't
         // produced a searchable index yet (indexing off / first scan running).
-        match index().read_pool(ROOT_VOLUME_ID) {
+        match index().read_pool(&root_volume_id()) {
             Some(pool) => (pool, boot_mount_root(), index().search_generation()),
             None => return VolumeLoad::NotIndexed,
         }
@@ -527,7 +528,7 @@ pub(crate) fn catch_up_volume(volume_id: &str) -> VolumeLoad {
 
     // Both taken BEFORE the rows, as a load's are (see `load_volume_blocking`).
     let read_started_at = std::time::Instant::now();
-    let coverage_token = index().coverage_token(volume_id);
+    let coverage_token = index().coverage_token(&VolumeId::from_wire(volume_id));
     let mut volume = Arc::unwrap_or_clone(stale);
     let appended = match catch_up_search_index(&mut volume.index, &volume.pool) {
         Ok(rows) => rows,

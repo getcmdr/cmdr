@@ -16,6 +16,8 @@
 
 use std::collections::HashMap;
 
+use cmdr_fs::volume::VolumeId;
+
 /// The most folders to query per pass: ~0.3 ms each, so ~160 ms, about 2% of a full
 /// pass on a ~900,000-folder home index. A bigger cap buys coverage at the same linear
 /// cost. Measured: `docs/notes/performance/spotlight-last-used-sample-2026-12-03.md`.
@@ -45,7 +47,7 @@ pub fn is_available() -> bool {
 /// for `/Volumes/Ext/photos`, and asking about `/photos` asks about a boot-disk
 /// folder that isn't there. A volume the host can't place samples nothing.
 #[cfg(target_os = "macos")]
-pub fn sample_last_used(volume_id: &str, paths: &[String], cap: usize) -> HashMap<String, u64> {
+pub fn sample_last_used(volume_id: &VolumeId, paths: &[String], cap: usize) -> HashMap<String, u64> {
     // Cap the sample. Taking the first N is fine: folder order from the index walk
     // isn't meaningful, and the cap is about bounding cost, not fairness. A future
     // refinement could bias toward recently-listed folders.
@@ -88,7 +90,7 @@ pub fn sample_last_used(volume_id: &str, paths: &[String], cap: usize) -> HashMa
 }
 
 #[cfg(any(target_os = "linux", target_os = "windows"))]
-pub fn sample_last_used(_volume_id: &str, _paths: &[String], _cap: usize) -> HashMap<String, u64> {
+pub fn sample_last_used(_volume_id: &VolumeId, _paths: &[String], _cap: usize) -> HashMap<String, u64> {
     HashMap::new()
 }
 

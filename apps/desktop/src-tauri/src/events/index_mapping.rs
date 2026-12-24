@@ -459,7 +459,7 @@ pub(crate) fn route(event: IndexEvent, app: Option<&AppHandle>) -> Destination {
         } => to_frontend(
             app,
             IndexScanStartedEvent {
-                volume_id,
+                volume_id: volume_id.into_unswept(),
                 scan_run_kind: run_kind,
                 prior_total_entries,
                 prior_scan_duration_ms,
@@ -473,12 +473,20 @@ pub(crate) fn route(event: IndexEvent, app: Option<&AppHandle>) -> Destination {
                 },
             },
         ),
-        IndexEvent::CoverageBranchStarted { volume_id, roots } => {
-            to_frontend(app, IndexCoverageBranchStartedEvent { volume_id, roots })
-        }
-        IndexEvent::CoverageBranchEnded { volume_id, roots } => {
-            to_frontend(app, IndexCoverageBranchEndedEvent { volume_id, roots })
-        }
+        IndexEvent::CoverageBranchStarted { volume_id, roots } => to_frontend(
+            app,
+            IndexCoverageBranchStartedEvent {
+                volume_id: volume_id.into_unswept(),
+                roots,
+            },
+        ),
+        IndexEvent::CoverageBranchEnded { volume_id, roots } => to_frontend(
+            app,
+            IndexCoverageBranchEndedEvent {
+                volume_id: volume_id.into_unswept(),
+                roots,
+            },
+        ),
         IndexEvent::ScanProgress {
             volume_id,
             entries_scanned,
@@ -487,7 +495,7 @@ pub(crate) fn route(event: IndexEvent, app: Option<&AppHandle>) -> Destination {
         } => to_frontend(
             app,
             IndexScanProgressEvent {
-                volume_id,
+                volume_id: volume_id.into_unswept(),
                 entries_scanned,
                 dirs_found,
                 bytes_scanned,
@@ -501,7 +509,7 @@ pub(crate) fn route(event: IndexEvent, app: Option<&AppHandle>) -> Destination {
         } => to_frontend(
             app,
             IndexScanCompleteEvent {
-                volume_id,
+                volume_id: volume_id.into_unswept(),
                 total_entries,
                 total_dirs,
                 duration_ms,
@@ -511,12 +519,26 @@ pub(crate) fn route(event: IndexEvent, app: Option<&AppHandle>) -> Destination {
         // the root here: an app-side home path can disagree with `IndexPathSpace`
         // about firmlinks, which would work on one machine and mislabel on
         // another.
-        IndexEvent::CoveragePhaseStarted { volume_id, phase, .. } => {
-            to_frontend(app, IndexCoveragePhaseStartedEvent { volume_id, phase })
-        }
+        IndexEvent::CoveragePhaseStarted { volume_id, phase, .. } => to_frontend(
+            app,
+            IndexCoveragePhaseStartedEvent {
+                volume_id: volume_id.into_unswept(),
+                phase,
+            },
+        ),
         IndexEvent::HomeCovered { .. } => Destination::AnalyticsOnly,
-        IndexEvent::ScanAborted { volume_id } => to_frontend(app, IndexScanAbortedEvent { volume_id }),
-        IndexEvent::IndexNeedsFreshScan { volume_id } => to_frontend(app, IndexNeedsFreshScanEvent { volume_id }),
+        IndexEvent::ScanAborted { volume_id } => to_frontend(
+            app,
+            IndexScanAbortedEvent {
+                volume_id: volume_id.into_unswept(),
+            },
+        ),
+        IndexEvent::IndexNeedsFreshScan { volume_id } => to_frontend(
+            app,
+            IndexNeedsFreshScanEvent {
+                volume_id: volume_id.into_unswept(),
+            },
+        ),
         // Not forwarded as-is: `listing_index_sizes` works out which open listings the batch
         // touches and tells the frontend about those alone.
         IndexEvent::DirsUpdated { paths } => {
@@ -530,14 +552,18 @@ pub(crate) fn route(event: IndexEvent, app: Option<&AppHandle>) -> Destination {
         } => to_frontend(
             app,
             IndexReplayProgressEvent {
-                volume_id,
+                volume_id: volume_id.into_unswept(),
                 events_processed,
                 estimated_total,
             },
         ),
-        IndexEvent::ReplayComplete { volume_id, duration_ms } => {
-            to_frontend(app, IndexReplayCompleteEvent { volume_id, duration_ms })
-        }
+        IndexEvent::ReplayComplete { volume_id, duration_ms } => to_frontend(
+            app,
+            IndexReplayCompleteEvent {
+                volume_id: volume_id.into_unswept(),
+                duration_ms,
+            },
+        ),
         IndexEvent::RescanScheduled {
             volume_id,
             reason,
@@ -545,7 +571,7 @@ pub(crate) fn route(event: IndexEvent, app: Option<&AppHandle>) -> Destination {
         } => to_frontend(
             app,
             IndexRescanNotificationEvent {
-                volume_id,
+                volume_id: volume_id.into_unswept(),
                 reason,
                 details: details.0,
             },
@@ -558,13 +584,18 @@ pub(crate) fn route(event: IndexEvent, app: Option<&AppHandle>) -> Destination {
         } => to_frontend(
             app,
             AggregationProgressEvent {
-                volume_id,
+                volume_id: volume_id.into_unswept(),
                 phase: aggregation_phase_name(phase).to_string(),
                 current,
                 total,
             },
         ),
-        IndexEvent::AggregationComplete { volume_id } => to_frontend(app, IndexAggregationCompleteEvent { volume_id }),
+        IndexEvent::AggregationComplete { volume_id } => to_frontend(
+            app,
+            IndexAggregationCompleteEvent {
+                volume_id: volume_id.into_unswept(),
+            },
+        ),
         IndexEvent::MemoryWarning {
             phys_footprint_bytes,
             resident_bytes,
@@ -585,10 +616,20 @@ pub(crate) fn route(event: IndexEvent, app: Option<&AppHandle>) -> Destination {
                 action,
             },
         ),
-        IndexEvent::FreshnessChanged { volume_id, freshness } => {
-            to_frontend(app, IndexFreshnessChangedEvent { volume_id, freshness })
-        }
-        IndexEvent::PhaseChanged { volume_id, phase } => to_frontend(app, IndexPhaseChangedEvent { volume_id, phase }),
+        IndexEvent::FreshnessChanged { volume_id, freshness } => to_frontend(
+            app,
+            IndexFreshnessChangedEvent {
+                volume_id: volume_id.into_unswept(),
+                freshness,
+            },
+        ),
+        IndexEvent::PhaseChanged { volume_id, phase } => to_frontend(
+            app,
+            IndexPhaseChangedEvent {
+                volume_id: volume_id.into_unswept(),
+                phase,
+            },
+        ),
         IndexEvent::MediaEnrichProgress {
             volume_id,
             done,
@@ -598,16 +639,20 @@ pub(crate) fn route(event: IndexEvent, app: Option<&AppHandle>) -> Destination {
         } => to_frontend(
             app,
             MediaEnrichProgressEvent {
-                volume_id,
+                volume_id: volume_id.into_unswept(),
                 done,
                 total,
                 bytes_done,
                 bytes_total,
             },
         ),
-        IndexEvent::MediaEnrichTerminal { volume_id, reason } => {
-            to_frontend(app, MediaEnrichTerminalEvent { volume_id, reason })
-        }
+        IndexEvent::MediaEnrichTerminal { volume_id, reason } => to_frontend(
+            app,
+            MediaEnrichTerminalEvent {
+                volume_id: volume_id.into_unswept(),
+                reason,
+            },
+        ),
         IndexEvent::Error { report } => {
             raise(&report);
             Destination::ErrorReport

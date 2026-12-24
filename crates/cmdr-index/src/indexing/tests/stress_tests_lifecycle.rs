@@ -8,6 +8,8 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use cmdr_fs::testing::test_volume_id;
+
 use crate::indexing::store::{IndexStore, ROOT_ID};
 use crate::indexing::writer::{AggSource, IndexWriter, WriteMessage};
 
@@ -589,7 +591,7 @@ fn disconnect_storm_writer_drain_holds_across_volumes() {
         let order: [&std::path::PathBuf; 2] = if round % 2 == 0 { [&db_a, &db_b] } else { [&db_b, &db_a] };
         for db_path in order {
             // Connect: spawn a non-search-feeding writer (the SMB/MTP path).
-            let writer = IndexWriter::spawn_for(db_path, crate::NoopEventSink::shared(), false, "root".to_string())
+            let writer = IndexWriter::spawn_for(db_path, crate::NoopEventSink::shared(), false, test_volume_id("root"))
                 .expect("spawn writer under storm");
             // A small live-write burst (the watch→index path during a session).
             let tree = build_synthetic_tree(2, 2, 3, 256);

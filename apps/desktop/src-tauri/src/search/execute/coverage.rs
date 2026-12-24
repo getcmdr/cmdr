@@ -10,6 +10,7 @@
 //! about how a run reports.
 
 use crate::index_host::index;
+use cmdr_fs::volume::VolumeId;
 use cmdr_index::{CoverageDimension, CoverageToken};
 
 use super::Target;
@@ -52,6 +53,7 @@ pub(super) fn coverage_of(volume_id: &str, scopes: &[String]) -> CoverageQuestio
         tokens: Vec::new(),
         answered_at: std::time::Instant::now(),
     };
+    let volume_id = &VolumeId::from_wire(volume_id);
     for scope in scopes {
         match index().coverage(volume_id, scope, CoverageDimension::Listing) {
             Ok(map) => {

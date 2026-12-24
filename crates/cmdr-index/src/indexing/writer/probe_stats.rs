@@ -6,6 +6,8 @@
 
 use std::time::{Duration, Instant};
 
+use cmdr_fs::volume::VolumeId;
+
 /// How often an IDLE writer still says so. Long enough that a quiet machine
 /// costs a line a minute instead of one every five seconds, short enough that a
 /// bundle can still tell "idle" from "the thread died".
@@ -17,7 +19,7 @@ pub(super) struct ProbeStats {
     /// every one of them beats on the same target, so without this a bundle (and
     /// the churn harness's per-thread CPU counter) cannot tell three interleaved
     /// heartbeats apart.
-    volume_id: String,
+    volume_id: VolumeId,
     last_heartbeat: Instant,
     pub(super) time_in_recv: Duration,
     pub(super) time_in_processing: Duration,
@@ -33,9 +35,9 @@ pub(super) struct ProbeStats {
 }
 
 impl ProbeStats {
-    pub(super) fn new(volume_id: &str) -> Self {
+    pub(super) fn new(volume_id: &VolumeId) -> Self {
         Self {
-            volume_id: volume_id.to_string(),
+            volume_id: volume_id.clone(),
             last_heartbeat: Instant::now(),
             time_in_recv: Duration::ZERO,
             time_in_processing: Duration::ZERO,

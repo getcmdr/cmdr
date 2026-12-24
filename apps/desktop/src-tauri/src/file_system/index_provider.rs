@@ -50,22 +50,20 @@ fn classify_mount(is_local_disk: bool, is_smb_share: impl FnOnce() -> bool) -> c
 pub struct AppVolumeProvider;
 
 impl VolumeProvider for AppVolumeProvider {
-    fn get(&self, volume_id: &str) -> Option<Arc<dyn Volume>> {
+    fn get(&self, volume_id: &VolumeId) -> Option<Arc<dyn Volume>> {
         super::volume::manager::get_volume_manager().get(volume_id)
     }
 
-    fn volume_ids(&self) -> Vec<String> {
+    fn volume_ids(&self) -> Vec<VolumeId> {
         super::volume::manager::get_volume_manager()
             .list_volumes()
             .into_iter()
-            .map(|(id, _name)| id.into_unswept())
+            .map(|(id, _name)| id)
             .collect()
     }
 
-    fn mount_id_for_path(&self, path: &str) -> Option<String> {
-        super::volume::manager::get_volume_manager()
-            .mount_id_for_path(path)
-            .map(VolumeId::into_unswept)
+    fn mount_id_for_path(&self, path: &str) -> Option<VolumeId> {
+        super::volume::manager::get_volume_manager().mount_id_for_path(path)
     }
 
     fn mount_facts(&self, path: &Path) -> MountFacts {
@@ -102,7 +100,7 @@ impl VolumeProvider for AppVolumeProvider {
         })
     }
 
-    fn smb_volume_id_for_path(&self, path: &str) -> Option<String> {
+    fn smb_volume_id_for_path(&self, path: &str) -> Option<VolumeId> {
         smb_volume_id_for_path(path)
     }
 
@@ -118,15 +116,15 @@ impl VolumeProvider for AppVolumeProvider {
             .ok()
     }
 
-    fn ensure_direct_smb(&self, volume_id: &str) -> EnsureDirectSmbFut<'_> {
+    fn ensure_direct_smb(&self, volume_id: &VolumeId) -> EnsureDirectSmbFut<'_> {
         use crate::network::smb_connect_directly::{
             DirectConnectionOff, UpgradeResult, connect_directly_unless_switched_off,
         };
-        let volume_id = volume_id.to_string();
+        let volume_id = volume_id.clone();
         Box::pin(async move {
             // ❌ Never `connect_directly`: turning drive indexing back on, or a reconnect, resumes a
             // share's index with nobody asking for a direct connection.
-            let answer = match connect_directly_unless_switched_off(&volume_id).await {
+            let answer = match connect_directly_unless_switched_off(volume_id.as_str()).await {
                 Ok(answer) => answer,
                 Err(DirectConnectionOff) => return Err(SmbUpgradeRefusal::DirectConnectionOff),
             };
@@ -174,9 +172,9 @@ impl VolumeProvider for AppVolumeProvider {
 /// `smb_volume_id`), the SAME id the `VolumeManager` registers the share under, so
 /// a listing under `/Volumes/<share>` resolves to the SMB volume's index, not
 /// `root`.
-pub(crate) fn smb_volume_id_for_path(path: &str) -> Option<String> {
+pub(crate) fn smb_volume_id_for_path(path: &str) -> Option<VolumeId> {
     let info = crate::volumes::get_smb_mount_info(path)?;
-    Some(cmdr_fs::volume::smb_volume_id(&info.server, info.port, &info.share).into_unswept())
+    Some(cmdr_fs::volume::smb_volume_id(&info.server, info.port, &info.share))
 }
 
 #[cfg(all(test, target_os = "macos"))]

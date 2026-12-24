@@ -9,12 +9,12 @@ use std::sync::Arc;
 use std::sync::LazyLock;
 use std::sync::atomic::{AtomicU64, Ordering};
 
+use cmdr_fs::volume::{VolumeId, root_volume_id};
 use rusqlite::Connection;
 
 use super::handles::VolumeHandles;
 use crate::indexing::paths::routing;
 use crate::indexing::store::{self, DirStatsById, IndexStore, IndexStoreError};
-use crate::indexing::volume::ROOT_VOLUME_ID;
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::firmlinks;
 use cmdr_fs::ignore_poison::IgnorePoison;
@@ -132,25 +132,25 @@ pub static READ_POOL_TEST_MUTEX: LazyLock<std::sync::Mutex<()>> = LazyLock::new(
 /// Clone the root volume's pool Arc. Kept for the callers that are root-scoped by
 /// construction (the search module, local-disk-only by D7; post-replay verification).
 pub(crate) fn get_read_pool() -> Option<Arc<ReadPool>> {
-    get_read_pool_for(ROOT_VOLUME_ID)
+    get_read_pool_for(&root_volume_id())
 }
 
 /// Clone a specific volume's read pool. `None` means "no index registered for
 /// this volume" — the read path skips before any DB work.
-pub(crate) fn get_read_pool_for(volume_id: &str) -> Option<Arc<ReadPool>> {
+pub(crate) fn get_read_pool_for(volume_id: &VolumeId) -> Option<Arc<ReadPool>> {
     READ_POOLS.get(volume_id)
 }
 
 /// Publish a volume's read pool so the read path can route to it. Called by
 /// lifecycle while it reserves the volume's registry slot, so a volume is never
 /// registered without a routable pool.
-pub(crate) fn install_read_pool(volume_id: &str, pool: Arc<ReadPool>) {
+pub(crate) fn install_read_pool(volume_id: &VolumeId, pool: Arc<ReadPool>) {
     READ_POOLS.install(volume_id, pool);
 }
 
 /// Withdraw a volume's read pool and return it, so the caller can `invalidate()`
 /// its thread-local connections. After this returns, reads for the volume skip.
-pub(crate) fn uninstall_read_pool(volume_id: &str) -> Option<Arc<ReadPool>> {
+pub(crate) fn uninstall_read_pool(volume_id: &VolumeId) -> Option<Arc<ReadPool>> {
     READ_POOLS.uninstall(volume_id)
 }
 
@@ -164,14 +164,14 @@ pub(crate) fn uninstall_read_pool(volume_id: &str) -> Option<Arc<ReadPool>> {
 /// bench measures the no-index-registered early return, which is ~40 ns of nothing.
 #[cfg(any(test, feature = "testing"))]
 pub fn test_install_root_read_pool(db_path: PathBuf) -> Result<(), IndexStoreError> {
-    install_read_pool(ROOT_VOLUME_ID, Arc::new(ReadPool::new(db_path)?));
+    install_read_pool(&root_volume_id(), Arc::new(ReadPool::new(db_path)?));
     Ok(())
 }
 
 /// Test-only: drop the root read pool installed by [`test_install_root_read_pool`].
 #[cfg(any(test, feature = "testing"))]
 pub fn test_uninstall_root_read_pool() {
-    uninstall_read_pool(ROOT_VOLUME_ID);
+    uninstall_read_pool(&root_volume_id());
 }
 
 /// Test-only: the shared lock serializing access to the process-global root read pool
@@ -195,7 +195,7 @@ pub fn test_read_pool_lock() -> std::sync::MutexGuard<'static, ()> {
 /// and every change to it, which is exactly what survives this filter.
 struct EnrichResultMemo {
     /// `(volume_id, parent_path)` → the last `(dir_count, enriched)` logged.
-    last: std::collections::HashMap<(String, String), (usize, usize)>,
+    last: std::collections::HashMap<(VolumeId, String), (usize, usize)>,
     /// Cap on tracked listings. A long browsing session visits many directories;
     /// over the cap the map is cleared, which at worst re-logs one line per
     /// listing the next time it's visited.
@@ -212,8 +212,8 @@ impl EnrichResultMemo {
 
     /// Whether this pass's result differs from the last one logged for this
     /// listing (and record it). `true` means "worth a log line".
-    fn changed(&mut self, volume_id: &str, parent_path: &str, dir_count: usize, enriched: usize) -> bool {
-        let key = (volume_id.to_string(), parent_path.to_string());
+    fn changed(&mut self, volume_id: &VolumeId, parent_path: &str, dir_count: usize, enriched: usize) -> bool {
+        let key = (volume_id.clone(), parent_path.to_string());
         if self.last.get(&key) == Some(&(dir_count, enriched)) {
             return false;
         }
@@ -270,7 +270,7 @@ fn listing_parent_path(entries: &[FileEntry]) -> Option<String> {
 /// individually, resolves the common parent directory once, gets all child
 /// dir `(id, name)` pairs via `idx_parent`, then batch-fetches their
 /// `dir_stats` by integer IDs. Two indexed queries total.
-pub fn enrich_entries_with_index_on_volume(volume_id: &str, entries: &mut [FileEntry]) {
+pub fn enrich_entries_with_index_on_volume(volume_id: &VolumeId, entries: &mut [FileEntry]) {
     // Skip if no index is registered for this volume: `get_read_pool_for`
     // returns `None`, which IS the "no index registered" signal. When only root
     // is registered, this fires for every volume except root, preserving the
@@ -466,7 +466,7 @@ pub fn enrich_via_parent_id_on(
 /// Each entry's mount-absolute path is mapped into the volume's index path space
 /// (mount-relative for SMB) before `resolve_path`, mirroring the fast path.
 pub(crate) fn enrich_via_individual_paths_on(
-    volume_id: &str,
+    volume_id: &VolumeId,
     entries: &mut [FileEntry],
     conn: &Connection,
     current_epoch: u64,
@@ -522,6 +522,7 @@ pub(crate) fn enrich_via_individual_paths_on(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use cmdr_fs::testing::test_volume_id;
 
     fn dir(path: &str) -> FileEntry {
         let name = path.rsplit('/').next().unwrap_or(path).to_string();
@@ -574,9 +575,15 @@ mod tests {
     #[test]
     fn repeat_enrichment_of_an_unchanged_listing_is_silent() {
         let mut memo = EnrichResultMemo::new(8);
-        assert!(memo.changed("root", "/Users/x", 14, 14), "the first pass is news");
+        assert!(
+            memo.changed(&test_volume_id("root"), "/Users/x", 14, 14),
+            "the first pass is news"
+        );
         for _ in 0..1000 {
-            assert!(!memo.changed("root", "/Users/x", 14, 14), "an unchanged repeat is not");
+            assert!(
+                !memo.changed(&test_volume_id("root"), "/Users/x", 14, 14),
+                "an unchanged repeat is not"
+            );
         }
     }
 
@@ -584,11 +591,12 @@ mod tests {
     /// many dirs got sizes, so any change in either count logs again.
     #[test]
     fn a_changed_enrichment_result_logs_again() {
+        let volume_id = test_volume_id("root");
         let mut memo = EnrichResultMemo::new(8);
-        assert!(memo.changed("root", "/Users/x", 14, 0));
-        assert!(memo.changed("root", "/Users/x", 14, 9), "more dirs got sizes");
-        assert!(memo.changed("root", "/Users/x", 15, 9), "a dir appeared");
-        assert!(!memo.changed("root", "/Users/x", 15, 9));
+        assert!(memo.changed(&volume_id, "/Users/x", 14, 0));
+        assert!(memo.changed(&volume_id, "/Users/x", 14, 9), "more dirs got sizes");
+        assert!(memo.changed(&volume_id, "/Users/x", 15, 9), "a dir appeared");
+        assert!(!memo.changed(&volume_id, "/Users/x", 15, 9));
     }
 
     /// Listings are tracked per volume and per parent, so two panes on different
@@ -596,13 +604,16 @@ mod tests {
     #[test]
     fn listings_are_tracked_per_volume_and_parent() {
         let mut memo = EnrichResultMemo::new(8);
-        assert!(memo.changed("root", "/a", 1, 1));
+        assert!(memo.changed(&test_volume_id("root"), "/a", 1, 1));
         assert!(
-            memo.changed("root", "/b", 1, 1),
+            memo.changed(&test_volume_id("root"), "/b", 1, 1),
             "a different parent is its own listing"
         );
-        assert!(memo.changed("smb-1", "/a", 1, 1), "so is a different volume");
-        assert!(!memo.changed("root", "/a", 1, 1));
+        assert!(
+            memo.changed(&test_volume_id("smb-1"), "/a", 1, 1),
+            "so is a different volume"
+        );
+        assert!(!memo.changed(&test_volume_id("root"), "/a", 1, 1));
     }
 
     /// Browsing many directories must not grow the memo without bound; going over
@@ -611,7 +622,7 @@ mod tests {
     fn the_memo_stays_bounded() {
         let mut memo = EnrichResultMemo::new(8);
         for i in 0..100 {
-            memo.changed("root", &format!("/dir-{i}"), 1, 1);
+            memo.changed(&test_volume_id("root"), &format!("/dir-{i}"), 1, 1);
         }
         assert!(memo.len() <= 8, "memo must stay within its cap, got {}", memo.len());
     }

@@ -7,6 +7,8 @@ use super::*;
 use crate::importance::store::{ImportanceStore, importance_db_path};
 use crate::importance::writer::{ImportanceWriter, WeightRow};
 use crate::media_index::backend::fake::FakeVisionBackend;
+use cmdr_fs::testing::test_volume_id;
+use cmdr_fs::volume::VolumeId;
 // Share the kick tests' tiny-index builder + gate reset (same shape).
 use super::kick_tests::{build_index, reset_gate, use_automatic_scope};
 use crate::media_index::coverage;
@@ -24,7 +26,7 @@ fn fake_backend() -> Arc<dyn VisionBackend> {
 
 /// Seed a FULL-pass importance store (generation stamped) so `importance_scores` reads
 /// it as scored.
-fn seed_importance(data_dir: &std::path::Path, volume_id: &str, rows: &[(&str, f64)]) {
+fn seed_importance(data_dir: &std::path::Path, volume_id: &VolumeId, rows: &[(&str, f64)]) {
     let path = importance_db_path(data_dir, volume_id);
     ImportanceStore::open(&path).expect("open importance store");
     let writer = ImportanceWriter::spawn(&path, None).expect("importance writer");
@@ -43,7 +45,7 @@ fn seed_importance(data_dir: &std::path::Path, volume_id: &str, rows: &[(&str, f
 
 /// Seed one fully-enriched `media.db` row (OCR text + a tag + an embedding, so a prune
 /// has real content bytes to free) for `volume_id` at `path`.
-fn seed_media_row(data_dir: &std::path::Path, volume_id: &str, path: &str) {
+fn seed_media_row(data_dir: &std::path::Path, volume_id: &VolumeId, path: &str) {
     use crate::media_index::backend::Tag;
     let db_path = media_db_path(data_dir, volume_id);
     MediaStore::open(&db_path).expect("open media store");
@@ -73,7 +75,7 @@ fn seed_media_row(data_dir: &std::path::Path, volume_id: &str, path: &str) {
     writer.shutdown();
 }
 
-fn stored_exists(data_dir: &std::path::Path, volume_id: &str, path: &str) -> bool {
+fn stored_exists(data_dir: &std::path::Path, volume_id: &VolumeId, path: &str) -> bool {
     MediaStore::open(&media_db_path(data_dir, volume_id))
         .expect("open")
         .status_for(path)
@@ -83,6 +85,7 @@ fn stored_exists(data_dir: &std::path::Path, volume_id: &str, path: &str) -> boo
 
 #[test]
 fn stored_coverage_partitions_rows_by_the_threshold_and_counts_qualifying() {
+    let volume_id = test_volume_id(ROOT);
     // /keep scores high, /drop scores low. At threshold 0.5 the /keep rows survive and
     // the /drop rows are doomed; `covered_qualifying` counts the drive-index images in
     // the covered folders (a DIFFERENT number from surviving stored rows).
@@ -97,16 +100,16 @@ fn stored_coverage_partitions_rows_by_the_threshold_and_counts_qualifying() {
     crate::test_install_root_read_pool(index_path).expect("install pool");
     // The covered-count cache is process-global and keyed by volume id ("root"); a prior
     // test may have cached a different index's counts, so drop it for a fresh build.
-    coverage::invalidate(ROOT);
-    seed_importance(dir.path(), ROOT, &[("/keep", 0.9), ("/drop", 0.1)]);
+    coverage::invalidate(&volume_id);
+    seed_importance(dir.path(), &volume_id, &[("/keep", 0.9), ("/drop", 0.1)]);
     // media.db carries one stored row in each folder (only a.jpg enriched in /keep).
-    seed_media_row(dir.path(), ROOT, "/keep/a.jpg");
-    seed_media_row(dir.path(), ROOT, "/drop/c.jpg");
+    seed_media_row(dir.path(), &volume_id, "/keep/a.jpg");
+    seed_media_row(dir.path(), &volume_id, "/drop/c.jpg");
     network::config::set_config(NetworkEnrichConfig::default());
 
     let sched = MediaScheduler::new(dir.path().to_path_buf(), fake_backend());
     let cov = sched
-        .stored_coverage(ROOT, "/", 0.5, IndexScope::ByImportance)
+        .stored_coverage(&volume_id, "/", 0.5, IndexScope::ByImportance)
         .expect("readable")
         .expect("scored");
     assert_eq!(cov.surviving_stored, 1, "the /keep row survives");
@@ -126,6 +129,7 @@ fn stored_coverage_partitions_rows_by_the_threshold_and_counts_qualifying() {
 
 #[test]
 fn the_volume_state_poll_never_pays_a_cold_coverage_walk() {
+    let volume_id = test_volume_id(ROOT);
     // `stored_coverage_counts` backs the `media_index_volume_state` poll, which fires at
     // launch and every few seconds while the settings panel is open. A cold coverage build
     // there is a whole-index O(entries) walk — the launch-time memory runaway
@@ -140,34 +144,37 @@ fn the_volume_state_poll_never_pays_a_cold_coverage_walk() {
         &[("/keep", "a.jpg"), ("/keep", "b.jpg"), ("/drop", "c.jpg")],
     );
     crate::test_install_root_read_pool(index_path).expect("install pool");
-    coverage::invalidate(ROOT);
-    seed_importance(dir.path(), ROOT, &[("/keep", 0.9), ("/drop", 0.1)]);
-    seed_media_row(dir.path(), ROOT, "/keep/a.jpg");
+    coverage::invalidate(&volume_id);
+    seed_importance(dir.path(), &volume_id, &[("/keep", 0.9), ("/drop", 0.1)]);
+    seed_media_row(dir.path(), &volume_id, "/keep/a.jpg");
     network::config::set_config(NetworkEnrichConfig::default());
     let sched = MediaScheduler::new(dir.path().to_path_buf(), fake_backend());
 
     // Cold: the poll answers the stored-row split (cheap, from `media.db`) but has no
     // honest qualifying number, and it leaves the cache cold.
     let cold = sched
-        .stored_coverage_counts(ROOT, "/", 0.5, IndexScope::ByImportance)
+        .stored_coverage_counts(&volume_id, "/", 0.5, IndexScope::ByImportance)
         .expect("scored");
     assert_eq!(cold.surviving_stored, 1, "the stored split still answers");
     assert_eq!(
         cold.covered_qualifying, None,
         "no cached counts ⇒ no number, never a confident 0"
     );
-    assert!(coverage::cached(ROOT).is_none(), "the poll must not have run the walk");
+    assert!(
+        coverage::cached(&volume_id).is_none(),
+        "the poll must not have run the walk"
+    );
 
     // The user-initiated reclaim preview MAY pay the walk, which warms the cache…
     let preview = sched
-        .stored_coverage(ROOT, "/", 0.5, IndexScope::ByImportance)
+        .stored_coverage(&volume_id, "/", 0.5, IndexScope::ByImportance)
         .expect("readable")
         .expect("scored");
     assert_eq!(preview.covered_qualifying, 2, "the covered folder holds two images");
 
     // …and from then on the poll serves that same number, free.
     let warm = sched
-        .stored_coverage_counts(ROOT, "/", 0.5, IndexScope::ByImportance)
+        .stored_coverage_counts(&volume_id, "/", 0.5, IndexScope::ByImportance)
         .expect("scored");
     assert_eq!(
         warm.covered_qualifying,
@@ -175,7 +182,7 @@ fn the_volume_state_poll_never_pays_a_cold_coverage_walk() {
         "the poll reports the warm count, matching the preview"
     );
 
-    coverage::invalidate(ROOT);
+    coverage::invalidate(&volume_id);
     crate::test_uninstall_root_read_pool();
     network::config::set_config(NetworkEnrichConfig::default());
 }
@@ -186,11 +193,11 @@ fn stored_coverage_is_none_when_importance_is_unscored() {
     // command reports pending and the reclaim UI stays hidden rather than proposing a
     // destructive number).
     let dir = tempfile::tempdir().expect("temp");
-    seed_media_row(dir.path(), ROOT, "/keep/a.jpg");
+    seed_media_row(dir.path(), &test_volume_id(ROOT), "/keep/a.jpg");
     let sched = MediaScheduler::new(dir.path().to_path_buf(), fake_backend());
     assert!(
         sched
-            .stored_coverage(ROOT, "/", 0.0, IndexScope::ByImportance)
+            .stored_coverage(&test_volume_id(ROOT), "/", 0.0, IndexScope::ByImportance)
             .expect("readable")
             .is_none()
     );
@@ -198,6 +205,7 @@ fn stored_coverage_is_none_when_importance_is_unscored() {
 
 #[test]
 fn the_narrow_scope_partitions_without_importance_at_all() {
+    let volume_id = test_volume_id(ROOT);
     // "Only folders I choose" doesn't consult importance, so an unscored volume is
     // perfectly answerable — and it's exactly the volume someone narrowing their scope
     // is likely looking at. The row outside the chosen folders is DOOMED (reclaimable),
@@ -206,8 +214,8 @@ fn the_narrow_scope_partitions_without_importance_at_all() {
     // config-touching tests here.
     let _guard = crate::test_read_pool_lock();
     let dir = tempfile::tempdir().expect("temp");
-    seed_media_row(dir.path(), ROOT, "/chosen/a.jpg");
-    seed_media_row(dir.path(), ROOT, "/elsewhere/b.jpg");
+    seed_media_row(dir.path(), &volume_id, "/chosen/a.jpg");
+    seed_media_row(dir.path(), &volume_id, "/elsewhere/b.jpg");
     network::config::set_config(NetworkEnrichConfig {
         always_index_folders: ["/chosen".to_string()].into_iter().collect(),
         ..Default::default()
@@ -215,7 +223,7 @@ fn the_narrow_scope_partitions_without_importance_at_all() {
 
     let sched = MediaScheduler::new(dir.path().to_path_buf(), fake_backend());
     let cov = sched
-        .stored_coverage(ROOT, "/", 0.0, IndexScope::ChosenFolders)
+        .stored_coverage(&volume_id, "/", 0.0, IndexScope::ChosenFolders)
         .expect("readable")
         .expect("answerable without importance");
     assert_eq!(cov.surviving_stored, 1, "the chosen folder's row stays covered");
@@ -226,6 +234,7 @@ fn the_narrow_scope_partitions_without_importance_at_all() {
 
 #[test]
 fn narrowing_the_scope_keeps_every_row_until_the_user_reclaims() {
+    let volume_id = test_volume_id(ROOT);
     // The data-safety line for the mode switch: flipping to "only folders I choose"
     // re-partitions (the /important row becomes doomed) but deletes NOTHING on its own —
     // both rows are still on disk. Only the explicit reclaim prune removes them, and it
@@ -234,9 +243,9 @@ fn narrowing_the_scope_keeps_every_row_until_the_user_reclaims() {
     // config-touching tests here.
     let _guard = crate::test_read_pool_lock();
     let dir = tempfile::tempdir().expect("temp");
-    seed_importance(dir.path(), ROOT, &[("/important", 0.9)]);
-    seed_media_row(dir.path(), ROOT, "/important/a.jpg");
-    seed_media_row(dir.path(), ROOT, "/chosen/b.jpg");
+    seed_importance(dir.path(), &volume_id, &[("/important", 0.9)]);
+    seed_media_row(dir.path(), &volume_id, "/important/a.jpg");
+    seed_media_row(dir.path(), &volume_id, "/chosen/b.jpg");
     network::config::set_config(NetworkEnrichConfig {
         always_index_folders: ["/chosen".to_string()].into_iter().collect(),
         ..Default::default()
@@ -245,24 +254,24 @@ fn narrowing_the_scope_keeps_every_row_until_the_user_reclaims() {
 
     // The switch itself: the partition changes, the disk doesn't.
     let cov = sched
-        .stored_coverage(ROOT, "/", 0.0, IndexScope::ChosenFolders)
+        .stored_coverage(&volume_id, "/", 0.0, IndexScope::ChosenFolders)
         .expect("readable")
         .expect("partitionable");
     assert_eq!(cov.doomed_paths, vec!["/important/a.jpg".to_string()]);
     assert!(
-        stored_exists(dir.path(), ROOT, "/important/a.jpg"),
+        stored_exists(dir.path(), &volume_id, "/important/a.jpg"),
         "narrowing the scope must not delete a row by itself"
     );
-    assert!(stored_exists(dir.path(), ROOT, "/chosen/b.jpg"));
+    assert!(stored_exists(dir.path(), &volume_id, "/chosen/b.jpg"));
 
     // The user then explicitly reclaims: only the uncovered row goes.
     let outcome = sched
-        .prune_below_threshold(ROOT, "/", 0.0, IndexScope::ChosenFolders)
+        .prune_below_threshold(&volume_id, "/", 0.0, IndexScope::ChosenFolders)
         .expect("the prune lands");
     assert_eq!(outcome.deleted_rows, 1);
-    assert!(!stored_exists(dir.path(), ROOT, "/important/a.jpg"));
+    assert!(!stored_exists(dir.path(), &volume_id, "/important/a.jpg"));
     assert!(
-        stored_exists(dir.path(), ROOT, "/chosen/b.jpg"),
+        stored_exists(dir.path(), &volume_id, "/chosen/b.jpg"),
         "the chosen folder's rows survive the reclaim"
     );
 
@@ -271,6 +280,7 @@ fn narrowing_the_scope_keeps_every_row_until_the_user_reclaims() {
 
 #[test]
 fn prune_below_threshold_deletes_the_doomed_set_and_keeps_the_rest() {
+    let volume_id = test_volume_id(ROOT);
     // The prune round-trip: the /drop row goes, the /keep row stays, and the outcome
     // reports one deleted row and a positive freed-byte estimate.
     let _guard = crate::test_read_pool_lock();
@@ -280,15 +290,15 @@ fn prune_below_threshold_deletes_the_doomed_set_and_keeps_the_rest() {
     crate::test_install_root_read_pool(index_path).expect("install pool");
     // The covered-count cache is process-global and keyed by volume id ("root"); a prior
     // test may have cached a different index's counts, so drop it for a fresh build.
-    coverage::invalidate(ROOT);
-    seed_importance(dir.path(), ROOT, &[("/keep", 0.9), ("/drop", 0.1)]);
-    seed_media_row(dir.path(), ROOT, "/keep/a.jpg");
-    seed_media_row(dir.path(), ROOT, "/drop/c.jpg");
+    coverage::invalidate(&volume_id);
+    seed_importance(dir.path(), &volume_id, &[("/keep", 0.9), ("/drop", 0.1)]);
+    seed_media_row(dir.path(), &volume_id, "/keep/a.jpg");
+    seed_media_row(dir.path(), &volume_id, "/drop/c.jpg");
     network::config::set_config(NetworkEnrichConfig::default());
 
     let sched = MediaScheduler::new(dir.path().to_path_buf(), fake_backend());
     let outcome = sched
-        .prune_below_threshold(ROOT, "/", 0.5, IndexScope::ByImportance)
+        .prune_below_threshold(&volume_id, "/", 0.5, IndexScope::ByImportance)
         .expect("the prune lands");
     assert_eq!(outcome.deleted_rows, 1, "one doomed row deleted");
     assert!(
@@ -296,8 +306,11 @@ fn prune_below_threshold_deletes_the_doomed_set_and_keeps_the_rest() {
         "a positive freed-byte estimate"
     );
 
-    assert!(stored_exists(dir.path(), ROOT, "/keep/a.jpg"), "covered row survives");
-    assert!(!stored_exists(dir.path(), ROOT, "/drop/c.jpg"), "doomed row gone");
+    assert!(
+        stored_exists(dir.path(), &volume_id, "/keep/a.jpg"),
+        "covered row survives"
+    );
+    assert!(!stored_exists(dir.path(), &volume_id, "/drop/c.jpg"), "doomed row gone");
 
     crate::test_uninstall_root_read_pool();
     network::config::set_config(NetworkEnrichConfig::default());
@@ -305,24 +318,25 @@ fn prune_below_threshold_deletes_the_doomed_set_and_keeps_the_rest() {
 
 #[test]
 fn an_unreadable_store_is_a_failure_not_nothing_to_delete() {
+    let volume_id = test_volume_id(ROOT);
     // A `media.db` that exists but can't be read (corrupt, locked past the busy timeout)
     // used to read as zero stored rows, so "Free up space" said there was nothing to delete
     // when it really couldn't look.
     let _guard = crate::test_read_pool_lock();
     let dir = tempfile::tempdir().expect("temp");
-    let db_path = media_db_path(dir.path(), ROOT);
+    let db_path = media_db_path(dir.path(), &volume_id);
     std::fs::create_dir_all(db_path.parent().expect("db has a parent")).expect("mk db dir");
     std::fs::write(&db_path, b"this is not a SQLite database, just bytes").expect("write garbage");
     network::config::set_config(NetworkEnrichConfig::default());
 
     let sched = MediaScheduler::new(dir.path().to_path_buf(), fake_backend());
     assert_eq!(
-        sched.stored_coverage(ROOT, "/", 0.0, IndexScope::ChosenFolders),
+        sched.stored_coverage(&volume_id, "/", 0.0, IndexScope::ChosenFolders),
         Err(reclaim::StoreUnreadable),
         "an unreadable store answers unreadable, never an empty partition"
     );
     assert_eq!(
-        sched.prune_below_threshold(ROOT, "/", 0.0, IndexScope::ChosenFolders),
+        sched.prune_below_threshold(&volume_id, "/", 0.0, IndexScope::ChosenFolders),
         Err(reclaim::PruneFailure::StoreUnreadable),
         "the prune reports it couldn't look"
     );
@@ -339,7 +353,7 @@ fn a_volume_never_enriched_has_nothing_stored() {
 
     let sched = MediaScheduler::new(dir.path().to_path_buf(), fake_backend());
     let cov = sched
-        .stored_coverage(ROOT, "/", 0.0, IndexScope::ChosenFolders)
+        .stored_coverage(&test_volume_id(ROOT), "/", 0.0, IndexScope::ChosenFolders)
         .expect("a missing store is readable")
         .expect("answerable without importance");
     assert_eq!(cov, reclaim::StoredCoverage::default());
@@ -347,6 +361,7 @@ fn a_volume_never_enriched_has_nothing_stored() {
 
 #[test]
 fn a_prune_whose_delete_does_not_land_claims_nothing() {
+    let volume_id = test_volume_id(ROOT);
     // A full disk or a locked database refuses the delete. The prune must not report the
     // pre-delete byte estimate as freed, or the settings toast says "Freed about X" (or
     // "already cleared") while every doomed row is still on disk.
@@ -355,22 +370,22 @@ fn a_prune_whose_delete_does_not_land_claims_nothing() {
     let index_path = dir.path().join("index-root.db");
     build_index(&index_path, &[("/keep", "a.jpg"), ("/drop", "c.jpg")]);
     crate::test_install_root_read_pool(index_path).expect("install pool");
-    coverage::invalidate(ROOT);
-    seed_importance(dir.path(), ROOT, &[("/keep", 0.9), ("/drop", 0.1)]);
-    seed_media_row(dir.path(), ROOT, "/keep/a.jpg");
-    seed_media_row(dir.path(), ROOT, "/drop/c.jpg");
+    coverage::invalidate(&volume_id);
+    seed_importance(dir.path(), &volume_id, &[("/keep", 0.9), ("/drop", 0.1)]);
+    seed_media_row(dir.path(), &volume_id, "/keep/a.jpg");
+    seed_media_row(dir.path(), &volume_id, "/drop/c.jpg");
     network::config::set_config(NetworkEnrichConfig::default());
-    crate::media_index::store::refuse_status_deletes(&media_db_path(dir.path(), ROOT));
+    crate::media_index::store::refuse_status_deletes(&media_db_path(dir.path(), &volume_id));
 
     let sched = MediaScheduler::new(dir.path().to_path_buf(), fake_backend());
-    let outcome = sched.prune_below_threshold(ROOT, "/", 0.5, IndexScope::ByImportance);
+    let outcome = sched.prune_below_threshold(&volume_id, "/", 0.5, IndexScope::ByImportance);
     assert_eq!(
         outcome,
         Err(reclaim::PruneFailure::DeleteFailed),
         "a delete that didn't land is a failure, with no rows or bytes to claim"
     );
     assert!(
-        stored_exists(dir.path(), ROOT, "/drop/c.jpg"),
+        stored_exists(dir.path(), &volume_id, "/drop/c.jpg"),
         "the doomed row is still there"
     );
 
@@ -398,6 +413,7 @@ fn a_vacuum_that_does_not_run_reports_no_freed_bytes() {
 
 #[test]
 fn a_pass_enriching_covered_rows_and_a_prune_touch_disjoint_sets() {
+    let volume_id = test_volume_id(ROOT);
     // The concurrent-pass sanity: a pass only enriches AT-or-above-threshold rows and the
     // prune only deletes BELOW-threshold rows, so the two sets are disjoint. Running a
     // pass (which enriches the covered /keep image) and then the prune (which removes the
@@ -416,31 +432,31 @@ fn a_pass_enriching_covered_rows_and_a_prune_touch_disjoint_sets() {
     crate::test_install_root_read_pool(index_path).expect("install pool");
     // The covered-count cache is process-global and keyed by volume id ("root"); a prior
     // test may have cached a different index's counts, so drop it for a fresh build.
-    coverage::invalidate(ROOT);
-    seed_importance(dir.path(), ROOT, &[("/keep", 0.9), ("/drop", 0.1)]);
+    coverage::invalidate(&volume_id);
+    seed_importance(dir.path(), &volume_id, &[("/keep", 0.9), ("/drop", 0.1)]);
     // media.db starts with only the doomed /drop row (the covered /keep row is enriched by
     // the pass below — the "new rows during prune").
-    seed_media_row(dir.path(), ROOT, "/drop/c.jpg");
+    seed_media_row(dir.path(), &volume_id, "/drop/c.jpg");
 
     let sched = MediaScheduler::new(dir.path().to_path_buf(), fake_backend());
     // The pass enriches the covered /keep image (it defers /drop, below threshold).
-    sched.run_pass_blocking(ROOT).expect("pass");
+    sched.run_pass_blocking(&volume_id).expect("pass");
     assert!(
-        stored_exists(dir.path(), ROOT, "/keep/a.jpg"),
+        stored_exists(dir.path(), &volume_id, "/keep/a.jpg"),
         "the pass enriched the covered row"
     );
 
     // The prune removes the doomed /drop row, leaving the just-enriched /keep row intact.
     let outcome = sched
-        .prune_below_threshold(ROOT, "/", 0.5, IndexScope::ByImportance)
+        .prune_below_threshold(&volume_id, "/", 0.5, IndexScope::ByImportance)
         .expect("the prune lands");
     assert_eq!(outcome.deleted_rows, 1, "only the doomed /drop row is pruned");
     assert!(
-        stored_exists(dir.path(), ROOT, "/keep/a.jpg"),
+        stored_exists(dir.path(), &volume_id, "/keep/a.jpg"),
         "the covered row survives the prune"
     );
     assert!(
-        !stored_exists(dir.path(), ROOT, "/drop/c.jpg"),
+        !stored_exists(dir.path(), &volume_id, "/drop/c.jpg"),
         "the doomed row is gone"
     );
 
@@ -450,6 +466,7 @@ fn a_pass_enriching_covered_rows_and_a_prune_touch_disjoint_sets() {
 
 #[test]
 fn prune_leaves_an_override_covered_row_below_threshold() {
+    let volume_id = test_volume_id(ROOT);
     // An "always index" override keeps a low-scoring folder's rows even at a high
     // threshold — the prune honors the same precedence enrichment does.
     let _guard = crate::test_read_pool_lock();
@@ -459,9 +476,9 @@ fn prune_leaves_an_override_covered_row_below_threshold() {
     crate::test_install_root_read_pool(index_path).expect("install pool");
     // The covered-count cache is process-global and keyed by volume id ("root"); a prior
     // test may have cached a different index's counts, so drop it for a fresh build.
-    coverage::invalidate(ROOT);
-    seed_importance(dir.path(), ROOT, &[("/archive", 0.1)]);
-    seed_media_row(dir.path(), ROOT, "/archive/a.jpg");
+    coverage::invalidate(&volume_id);
+    seed_importance(dir.path(), &volume_id, &[("/archive", 0.1)]);
+    seed_media_row(dir.path(), &volume_id, "/archive/a.jpg");
     // Override /archive so it's covered regardless of its low score.
     network::config::set_config(NetworkEnrichConfig {
         always_index_folders: ["/archive".to_string()].into_iter().collect(),
@@ -470,11 +487,11 @@ fn prune_leaves_an_override_covered_row_below_threshold() {
 
     let sched = MediaScheduler::new(dir.path().to_path_buf(), fake_backend());
     let outcome = sched
-        .prune_below_threshold(ROOT, "/", 0.8, IndexScope::ByImportance)
+        .prune_below_threshold(&volume_id, "/", 0.8, IndexScope::ByImportance)
         .expect("the prune lands");
     assert_eq!(outcome.deleted_rows, 0, "the override-covered row is not pruned");
     assert!(
-        stored_exists(dir.path(), ROOT, "/archive/a.jpg"),
+        stored_exists(dir.path(), &volume_id, "/archive/a.jpg"),
         "override row survives"
     );
 

@@ -22,6 +22,7 @@ use std::collections::HashMap;
 use std::path::Path;
 use std::sync::{LazyLock, Mutex};
 
+use cmdr_fs::volume::VolumeId;
 use rusqlite::Connection;
 
 use cmdr_fs::ignore_poison::IgnorePoison;
@@ -51,7 +52,7 @@ struct VolumeAccounted {
 /// = not yet seeded). Mutated in place (unlike the eligible side's whole-`Arc` replace)
 /// because the increment/decrement deltas are `O(1)` and a whole-map clone per enriched
 /// image would be `O(dirs)` per image.
-static ACCOUNTED: LazyLock<Mutex<HashMap<String, VolumeAccounted>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+static ACCOUNTED: LazyLock<Mutex<HashMap<VolumeId, VolumeAccounted>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
 
 /// Scan a `media.db` connection's `media_status` rows into `dir → accounted count`,
 /// bucketing every `done`/`failed` row by its parent dir. Every stored row is
@@ -79,10 +80,10 @@ fn scan(conn: &Connection) -> Result<HashMap<String, u64>, crate::media_index::s
 /// present, and a concurrent command-side seed either wins first (a complete on-disk
 /// baseline, since no writer delta can have landed) or finds the entry present and
 /// discards its scan. Either way the writer's deltas compose onto exactly one baseline.
-fn seed_if_absent(volume_id: &str, per_folder: HashMap<String, u64>) {
+fn seed_if_absent(volume_id: &VolumeId, per_folder: HashMap<String, u64>) {
     ACCOUNTED
         .lock_ignore_poison()
-        .entry(volume_id.to_string())
+        .entry(volume_id.clone())
         .or_insert_with(|| VolumeAccounted {
             per_folder,
             subtree: None,
@@ -94,7 +95,7 @@ fn seed_if_absent(volume_id: &str, per_folder: HashMap<String, u64>) {
 /// (before it processes any write), so every later insert/delete delta composes onto a
 /// correct baseline. A no-op when the volume was already seeded (by an earlier writer
 /// spawn this session, or a command-side [`ensure_seeded`]).
-pub(crate) fn seed_from_conn(volume_id: &str, conn: &Connection) {
+pub(crate) fn seed_from_conn(volume_id: &VolumeId, conn: &Connection) {
     if ACCOUNTED.lock_ignore_poison().contains_key(volume_id) {
         return;
     }
@@ -109,7 +110,7 @@ pub(crate) fn seed_from_conn(volume_id: &str, conn: &Connection) {
 /// rollups, in case the volume's writer hasn't spawned this session (feature just
 /// enabled, or the volume never enriched). A missing `media.db` seeds an empty map (no
 /// enriched rows), never creates the file.
-pub(crate) fn ensure_seeded(volume_id: &str, db_path: &Path) {
+pub(crate) fn ensure_seeded(volume_id: &VolumeId, db_path: &Path) {
     if ACCOUNTED.lock_ignore_poison().contains_key(volume_id) {
         return;
     }
@@ -133,7 +134,7 @@ pub(crate) fn ensure_seeded(volume_id: &str, db_path: &Path) {
 /// seeds before any delta, so this never actually misses in production; the guard just
 /// avoids inserting a partial, un-seeded entry that a later [`ensure_seeded`]
 /// would wrongly trust). Invalidates the cached subtree rollup.
-pub(crate) fn inc(volume_id: &str, dir: &str) {
+pub(crate) fn inc(volume_id: &VolumeId, dir: &str) {
     let mut cache = ACCOUNTED.lock_ignore_poison();
     if let Some(entry) = cache.get_mut(volume_id) {
         *entry.per_folder.entry(dir.to_string()).or_default() += 1;
@@ -145,7 +146,7 @@ pub(crate) fn inc(volume_id: &str, dir: &str) {
 /// deleted (GC/prune). Saturates at zero (never negative) and drops the dir when it
 /// falls to zero, mirroring the eligible `per_folder`. A no-op when the volume isn't
 /// seeded or the dir isn't tracked. Invalidates the cached subtree rollup.
-pub(crate) fn dec(volume_id: &str, dir: &str) {
+pub(crate) fn dec(volume_id: &VolumeId, dir: &str) {
     let mut cache = ACCOUNTED.lock_ignore_poison();
     if let Some(entry) = cache.get_mut(volume_id)
         && let Some(count) = entry.per_folder.get_mut(dir)
@@ -161,7 +162,7 @@ pub(crate) fn dec(volume_id: &str, dir: &str) {
 /// Reset a volume's accounted counts to empty (every enriched row was dropped — the
 /// disable-and-purge path). Keeps the entry present (still seeded), so later inserts
 /// bump from zero. Invalidates the cached subtree rollup.
-pub(crate) fn reset(volume_id: &str) {
+pub(crate) fn reset(volume_id: &VolumeId) {
     let mut cache = ACCOUNTED.lock_ignore_poison();
     if let Some(entry) = cache.get_mut(volume_id) {
         entry.per_folder.clear();
@@ -173,7 +174,7 @@ pub(crate) fn reset(volume_id: &str) {
 /// aggregate is maintained for the process lifetime — but lets tests isolate from the
 /// process-global cache.
 #[cfg(test)]
-pub(crate) fn invalidate(volume_id: &str) {
+pub(crate) fn invalidate(volume_id: &VolumeId) {
     ACCOUNTED.lock_ignore_poison().remove(volume_id);
 }
 
@@ -181,7 +182,7 @@ pub(crate) fn invalidate(volume_id: &str) {
 /// all its descendant dirs), built from the cached rollup. `0` for an unseeded volume or
 /// a folder with no enriched rows beneath it. The rollup is built once and cached until
 /// the next mutation, so a batch of visible folders shares one `O(dirs × depth)` build.
-pub(crate) fn subtrees(volume_id: &str, folders: &[String]) -> Vec<u64> {
+pub(crate) fn subtrees(volume_id: &VolumeId, folders: &[String]) -> Vec<u64> {
     let mut cache = ACCOUNTED.lock_ignore_poison();
     let Some(entry) = cache.get_mut(volume_id) else {
         return vec![0; folders.len()];

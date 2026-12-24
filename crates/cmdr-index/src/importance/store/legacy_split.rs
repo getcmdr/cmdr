@@ -49,6 +49,7 @@
 
 use std::path::Path;
 
+use cmdr_fs::volume::VolumeId;
 use rusqlite::{Connection, OptionalExtension, TransactionBehavior};
 
 use super::ImportanceStoreError;
@@ -64,12 +65,12 @@ const SPLIT_TOKEN_KEY: &str = "visits_split_token";
 pub(crate) struct LegacySplit {
     /// Volumes whose visits moved to their own file, with how many rows changed
     /// the visits file (0 when an earlier, interrupted run had already copied them).
-    pub(crate) split: Vec<(String, u64)>,
+    pub(crate) split: Vec<(VolumeId, u64)>,
     /// Volumes whose old file was deleted with nothing to move: unsound, a stray,
     /// or only sidecars left by an interrupted delete.
-    pub(crate) discarded: Vec<String>,
+    pub(crate) discarded: Vec<VolumeId>,
     /// Volumes whose old file stays until the next launch, with why.
-    pub(crate) left: Vec<(String, String)>,
+    pub(crate) left: Vec<(VolumeId, String)>,
 }
 
 // ── The background run ───────────────────────────────────────────────────────
@@ -132,7 +133,7 @@ enum CopyError {
     New(ImportanceStoreError),
 }
 
-fn split_one(dirs: &StoreDirs, volume_id: &str) -> Outcome {
+fn split_one(dirs: &StoreDirs, volume_id: &VolumeId) -> Outcome {
     let old_db = VolumeStore::Importance.db_path(&dirs.data, volume_id);
     if !old_db.exists() {
         // Sidecars an interrupted delete left. They belong to no database, and in a

@@ -30,6 +30,8 @@ use std::sync::atomic::AtomicBool;
 use std::time::{Duration, Instant};
 
 use cmdr_fs::pluralize::pluralize;
+use cmdr_fs::testing::test_volume_id;
+use cmdr_fs::volume::VolumeId;
 
 use super::*;
 use crate::indexing::events::{EventSink, IndexEvent};
@@ -165,9 +167,9 @@ struct WalkedAlone {
 }
 
 fn how_long_the_big_sibling_takes(dirs: usize) -> WalkedAlone {
-    let timeline = std::sync::Arc::new(Timeline::new("preemption-bench-before"));
+    let timeline = std::sync::Arc::new(Timeline::new(test_volume_id("preemption-bench-before")));
     let drive = Drive::assembled(
-        "preemption-bench-before",
+        test_volume_id("preemption-bench-before"),
         |root| {
             build_wide(&root.join("big"), dirs);
             std::fs::create_dir_all(root.join("zzz-visited/inner")).expect("dirs");
@@ -196,10 +198,10 @@ fn how_long_the_big_sibling_takes(dirs: usize) -> WalkedAlone {
 fn how_long_a_folder_somebody_opens_waits(dirs: usize) -> Duration {
     let host = crate::indexing::host::policy::FakeHostPolicy::shared();
     let timeline = std::sync::Arc::new(
-        Timeline::new("preemption-bench-after").opening("zzz-visited", std::sync::Arc::clone(&host)),
+        Timeline::new(test_volume_id("preemption-bench-after")).opening("zzz-visited", std::sync::Arc::clone(&host)),
     );
     let drive = Drive::assembled(
-        "preemption-bench-after",
+        test_volume_id("preemption-bench-after"),
         |root| {
             build_wide(&root.join("big"), dirs);
             std::fs::create_dir_all(root.join("zzz-visited/inner")).expect("dirs");
@@ -218,7 +220,7 @@ fn how_long_a_folder_somebody_opens_waits(dirs: usize) -> Duration {
 
 fn wait_for(drive: &Drive) {
     cmdr_fs::testing::wait_until(PATIENCE, "the phases to finish", || {
-        !drive.index.status(drive.volume_id).is_ok_and(|status| status.scanning)
+        !drive.index.status(&drive.volume_id).is_ok_and(|status| status.scanning)
     });
 }
 
@@ -227,7 +229,7 @@ fn wait_for(drive: &Drive) {
 /// A sink rather than a reader of `RecordingSink`, because what this arm measures
 /// is WHEN, and the recorder keeps only what.
 struct Timeline {
-    volume_id: &'static str,
+    volume_id: VolumeId,
     branches: std::sync::Mutex<Vec<Branch>>,
     /// The folder to open the moment the first walk is announced, and the host to
     /// tell about it.
@@ -247,7 +249,7 @@ struct Branch {
 }
 
 impl Timeline {
-    fn new(volume_id: &'static str) -> Self {
+    fn new(volume_id: VolumeId) -> Self {
         Self {
             volume_id,
             branches: std::sync::Mutex::new(Vec::new()),
@@ -309,7 +311,7 @@ impl EventSink for Timeline {
                         .expect("a frontier root sits under the tree")
                         .join(folder);
                     *self.opened_at.lock_ignore_poison() = Some(Instant::now());
-                    host.note_open_listing(self.volume_id, opened);
+                    host.note_open_listing(&self.volume_id, opened);
                 }
             }
             IndexEvent::CoverageBranchEnded { volume_id, roots } if volume_id == self.volume_id => {

@@ -29,8 +29,8 @@ use crate::indexing::IndexPathSpace;
 use crate::indexing::events::IndexEvent;
 use crate::indexing::hold::VolumeWork;
 use crate::indexing::store::{INDEX_NEEDS_REBUILD_KEY, IndexStore, IndexStoreError};
-use crate::indexing::volume::VolumeId;
 use crate::indexing::writer::{IndexWriter, WriteMessage};
+use cmdr_fs::volume::VolumeId;
 
 /// One volume's outstanding delete batches, and whether its root has been listed
 /// since the last one.
@@ -109,16 +109,16 @@ fn root_is_gone(space: &IndexPathSpace) -> bool {
 ///
 /// Clears the root-listing half of the reset condition: a listing that came BEFORE
 /// this batch says nothing about whether the drive was there when it was sent.
-pub(crate) fn batch_sent(volume_id: &str) {
+pub(crate) fn batch_sent(volume_id: &VolumeId) {
     let mut table = DELETES.lock_ignore_poison();
-    let counts = table.entry(volume_id.to_string()).or_default();
+    let counts = table.entry(volume_id.clone()).or_default();
     counts.batches += 1;
     counts.root_listed_since_last_batch = false;
 }
 
 /// How many delete batches are outstanding for `volume_id`.
 #[cfg(test)]
-pub(crate) fn outstanding(volume_id: &str) -> u64 {
+pub(crate) fn outstanding(volume_id: &VolumeId) -> u64 {
     DELETES
         .lock_ignore_poison()
         .get(volume_id)
@@ -132,7 +132,7 @@ pub(crate) fn outstanding(volume_id: &str) -> u64 {
 /// each other; the first one to ask owns those batches and writes the marker, and
 /// the rest see nothing owed. A later batch re-arms it, which is right: it is a new
 /// delete against the same absent drive.
-fn take_outstanding(volume_id: &str) -> u64 {
+fn take_outstanding(volume_id: &VolumeId) -> u64 {
     DELETES
         .lock_ignore_poison()
         .get_mut(volume_id)
@@ -153,7 +153,7 @@ fn take_outstanding(volume_id: &str) -> u64 {
 /// is in order and a drain processes what is queued). A stop that has already
 /// drained its writer uses
 /// [`note_the_drive_left_after_the_drain`] instead.
-pub(crate) fn note_the_drive_left(volume_id: &str, writer: &IndexWriter) {
+pub(crate) fn note_the_drive_left(volume_id: &VolumeId, writer: &IndexWriter) {
     if take_outstanding(volume_id) == 0 {
         return;
     }
@@ -174,7 +174,7 @@ pub(crate) fn note_the_drive_left(volume_id: &str, writer: &IndexWriter) {
 /// This is the durable half of the pair: an in-session write can still be lost to a
 /// kill, while a drive that vanished and was stopped for it ends here, and the
 /// marker is on disk before the app can quit.
-pub(crate) fn note_the_drive_left_after_the_drain(volume_id: &str, db_path: &Path) {
+pub(crate) fn note_the_drive_left_after_the_drain(volume_id: &VolumeId, db_path: &Path) {
     if take_outstanding(volume_id) == 0 {
         return;
     }
@@ -194,7 +194,7 @@ pub(crate) fn note_the_drive_left_after_the_drain(volume_id: &str, db_path: &Pat
 /// the launch replaying or reconciling in place over holes nobody would ever notice.
 /// A spurious rebuild costs one rescan; a skipped one carries the holes forward for
 /// the life of the index.
-pub(crate) fn marker_reads_as_set(read: Result<bool, IndexStoreError>, volume_id: &str) -> bool {
+pub(crate) fn marker_reads_as_set(read: Result<bool, IndexStoreError>, volume_id: &VolumeId) -> bool {
     match read {
         Ok(set) => set,
         Err(e) => {
@@ -207,12 +207,12 @@ pub(crate) fn marker_reads_as_set(read: Result<bool, IndexStoreError>, volume_id
 }
 
 /// One `warn` for the log and one event for the host, for a marker that just landed.
-fn announce_the_rebuild(volume_id: &str, events: &dyn crate::indexing::events::EventSink) {
+fn announce_the_rebuild(volume_id: &VolumeId, events: &dyn crate::indexing::events::EventSink) {
     log::warn!(
         "'{volume_id}': deletes had gone out when its drive read gone, so its index is marked for a rebuild and the next start walks it from scratch"
     );
     events.emit(IndexEvent::IndexNeedsFreshScan {
-        volume_id: volume_id.to_string(),
+        volume_id: volume_id.clone(),
     });
 }
 
@@ -222,7 +222,7 @@ fn announce_the_rebuild(volume_id: &str, events: &dyn crate::indexing::events::E
 /// ⚠️ The volume root specifically. A sub-directory listing proves only that one
 /// directory was readable, which an unmounted `/Volumes/X` whose mount-point folder
 /// survives can still manage.
-pub(crate) fn root_listed(volume_id: &str) {
+pub(crate) fn root_listed(volume_id: &VolumeId) {
     if let Some(counts) = DELETES.lock_ignore_poison().get_mut(volume_id) {
         counts.root_listed_since_last_batch = true;
     }
@@ -230,7 +230,7 @@ pub(crate) fn root_listed(volume_id: &str) {
 
 /// Record a `Some(true)` presence read for `volume_id`, resetting the count when a
 /// root listing already came after the last batch.
-pub(crate) fn drive_seen(volume_id: &str) {
+pub(crate) fn drive_seen(volume_id: &VolumeId) {
     // ❌ Never reset on the presence read alone. Inside an unmount window a
     // `Some(true)` can arrive while the batches already sent went out against a drive
     // on its way out; only a root listing that came AFTER the last batch says
@@ -245,7 +245,7 @@ pub(crate) fn drive_seen(volume_id: &str) {
 
 /// Drop `volume_id`'s count, so one test's batches can't reach another's.
 #[cfg(test)]
-pub(crate) fn forget(volume_id: &str) {
+pub(crate) fn forget(volume_id: &VolumeId) {
     DELETES.lock_ignore_poison().remove(volume_id);
 }
 
@@ -253,13 +253,15 @@ pub(crate) fn forget(volume_id: &str) {
 mod tests {
     use std::sync::Arc;
 
+    use cmdr_fs::testing::test_volume_id;
+
     use super::*;
     use crate::indexing::events::{IndexEventKind, RecordingSink};
 
     /// A volume with a real writer over a real database, so the marker can be read
     /// back from the `meta` table the production path writes it to.
     fn a_volume_with_a_writer(
-        volume_id: &str,
+        volume_id: &VolumeId,
     ) -> (IndexWriter, std::path::PathBuf, tempfile::TempDir, Arc<RecordingSink>) {
         let dir = tempfile::tempdir().expect("temp dir");
         let db_path = dir.path().join(format!("{volume_id}.db"));
@@ -291,13 +293,13 @@ mod tests {
         let unreadable = IndexStore::index_needs_rebuild(&conn);
         assert!(unreadable.is_err(), "a schema-less database can't answer the marker");
         assert!(
-            marker_reads_as_set(unreadable, "vol-unreadable"),
+            marker_reads_as_set(unreadable, &test_volume_id("vol-unreadable")),
             "a marker that wouldn't read routes the launch to a rebuild"
         );
 
         // And a read that DID answer is still believed both ways.
-        assert!(!marker_reads_as_set(Ok(false), "vol-clean"));
-        assert!(marker_reads_as_set(Ok(true), "vol-marked"));
+        assert!(!marker_reads_as_set(Ok(false), &test_volume_id("vol-clean")));
+        assert!(marker_reads_as_set(Ok(true), &test_volume_id("vol-marked")));
     }
 
     /// ❗ What the whole count is for: deletes went out, the drive then read gone,
@@ -308,48 +310,48 @@ mod tests {
     /// pulled a drive reads.
     #[test]
     fn a_batch_then_a_drive_that_left_marks_the_index_for_a_rebuild() {
-        let volume_id = "deletes-test-marker";
-        forget(volume_id);
-        let (writer, db_path, _dir, events) = a_volume_with_a_writer(volume_id);
+        let volume_id = test_volume_id("deletes-test-marker");
+        forget(&volume_id);
+        let (writer, db_path, _dir, events) = a_volume_with_a_writer(&volume_id);
 
-        batch_sent(volume_id);
-        note_the_drive_left(volume_id, &writer);
+        batch_sent(&volume_id);
+        note_the_drive_left(&volume_id, &writer);
         writer.flush_blocking().expect("flush the writer");
 
         assert!(is_marked(&db_path), "the next start has to rebuild this index");
         assert_eq!(
-            events.kinds_for(volume_id),
+            events.kinds_for(&volume_id),
             vec![IndexEventKind::IndexNeedsFreshScan],
             "and the host hears about it once"
         );
 
         // A second gate noticing the same vanish owes nothing.
-        note_the_drive_left(volume_id, &writer);
+        note_the_drive_left(&volume_id, &writer);
         writer.flush_blocking().expect("flush the writer");
         assert_eq!(
-            events.kinds_for(volume_id).len(),
+            events.kinds_for(&volume_id).len(),
             1,
             "❌ one disconnection, one announcement, however many gates saw it"
         );
         writer.shutdown();
-        forget(volume_id);
+        forget(&volume_id);
     }
 
     /// A drive that left with nothing outstanding owes no rebuild: the index lost
     /// no rows, so marking it would cost a full rescan for nothing.
     #[test]
     fn a_drive_that_left_with_no_deletes_outstanding_marks_nothing() {
-        let volume_id = "deletes-test-no-marker";
-        forget(volume_id);
-        let (writer, db_path, _dir, events) = a_volume_with_a_writer(volume_id);
+        let volume_id = test_volume_id("deletes-test-no-marker");
+        forget(&volume_id);
+        let (writer, db_path, _dir, events) = a_volume_with_a_writer(&volume_id);
 
-        note_the_drive_left(volume_id, &writer);
+        note_the_drive_left(&volume_id, &writer);
         writer.flush_blocking().expect("flush the writer");
 
         assert!(!is_marked(&db_path));
-        assert!(events.kinds_for(volume_id).is_empty());
+        assert!(events.kinds_for(&volume_id).is_empty());
         writer.shutdown();
-        forget(volume_id);
+        forget(&volume_id);
     }
 
     /// The durable half: a stop that has already drained its writer still gets the
@@ -359,9 +361,9 @@ mod tests {
     #[test]
     fn a_stop_that_drained_its_writer_still_marks_the_index() {
         let _serialized = crate::indexing::handle::test_lock();
-        let volume_id = "deletes-test-marker-after-drain";
-        forget(volume_id);
-        let (writer, db_path, _dir, _events) = a_volume_with_a_writer(volume_id);
+        let volume_id = test_volume_id("deletes-test-marker-after-drain");
+        forget(&volume_id);
+        let (writer, db_path, _dir, _events) = a_volume_with_a_writer(&volume_id);
         writer.shutdown();
 
         let host = Arc::new(RecordingSink::new());
@@ -369,46 +371,46 @@ mod tests {
             Arc::clone(&host) as Arc<dyn crate::indexing::events::EventSink>
         );
 
-        batch_sent(volume_id);
-        note_the_drive_left_after_the_drain(volume_id, &db_path);
+        batch_sent(&volume_id);
+        note_the_drive_left_after_the_drain(&volume_id, &db_path);
 
         assert!(
             is_marked(&db_path),
             "the marker outlives the writer that would have carried it"
         );
-        assert_eq!(host.kinds_for(volume_id), vec![IndexEventKind::IndexNeedsFreshScan]);
-        forget(volume_id);
+        assert_eq!(host.kinds_for(&volume_id), vec![IndexEventKind::IndexNeedsFreshScan]);
+        forget(&volume_id);
     }
 
     /// A volume nothing has deleted from owes no rebuild.
     #[test]
     fn a_volume_with_no_deletes_has_none_outstanding() {
-        assert_eq!(outstanding("deletes-test-untouched"), 0);
+        assert_eq!(outstanding(&test_volume_id("deletes-test-untouched")), 0);
     }
 
     /// The count is of BATCHES, so a gate that sends one batch per directory or per
     /// event batch is what it measures.
     #[test]
     fn every_batch_counts() {
-        let volume_id = "deletes-test-counts";
-        forget(volume_id);
-        batch_sent(volume_id);
-        batch_sent(volume_id);
-        assert_eq!(outstanding(volume_id), 2);
-        forget(volume_id);
+        let volume_id = test_volume_id("deletes-test-counts");
+        forget(&volume_id);
+        batch_sent(&volume_id);
+        batch_sent(&volume_id);
+        assert_eq!(outstanding(&volume_id), 2);
+        forget(&volume_id);
     }
 
     /// The full reset: the root listed after the last batch, and a presence read
     /// after that. Only then is the drive proved to have been there all along.
     #[test]
     fn a_root_listing_then_a_presence_read_resets_the_count() {
-        let volume_id = "deletes-test-reset";
-        forget(volume_id);
-        batch_sent(volume_id);
-        root_listed(volume_id);
-        drive_seen(volume_id);
-        assert_eq!(outstanding(volume_id), 0, "the drive was proved to still be there");
-        forget(volume_id);
+        let volume_id = test_volume_id("deletes-test-reset");
+        forget(&volume_id);
+        batch_sent(&volume_id);
+        root_listed(&volume_id);
+        drive_seen(&volume_id);
+        assert_eq!(outstanding(&volume_id), 0, "the drive was proved to still be there");
+        forget(&volume_id);
     }
 
     /// ❗ The one that matters: a presence read taken INSIDE an unmount window can
@@ -418,16 +420,16 @@ mod tests {
     /// unverified `ENOENT`-mid-unmount window.
     #[test]
     fn a_presence_read_alone_does_not_reset_the_count() {
-        let volume_id = "deletes-test-presence-alone";
-        forget(volume_id);
-        batch_sent(volume_id);
-        drive_seen(volume_id);
+        let volume_id = test_volume_id("deletes-test-presence-alone");
+        forget(&volume_id);
+        batch_sent(&volume_id);
+        drive_seen(&volume_id);
         assert_eq!(
-            outstanding(volume_id),
+            outstanding(&volume_id),
             1,
             "a `Some(true)` with no root listing after the batch resets nothing"
         );
-        forget(volume_id);
+        forget(&volume_id);
     }
 
     /// ❗ The marker fires ONCE per vanish, however many gates notice.
@@ -439,35 +441,35 @@ mod tests {
     /// person who pulled one drive.
     #[test]
     fn only_the_first_asker_owes_the_rebuild() {
-        let volume_id = "deletes-test-one-owner";
-        forget(volume_id);
-        batch_sent(volume_id);
-        batch_sent(volume_id);
+        let volume_id = test_volume_id("deletes-test-one-owner");
+        forget(&volume_id);
+        batch_sent(&volume_id);
+        batch_sent(&volume_id);
 
-        assert_eq!(take_outstanding(volume_id), 2, "the first asker owns both batches");
-        assert_eq!(take_outstanding(volume_id), 0, "and every later one owes nothing");
+        assert_eq!(take_outstanding(&volume_id), 2, "the first asker owns both batches");
+        assert_eq!(take_outstanding(&volume_id), 0, "and every later one owes nothing");
 
         // A new batch against the same absent drive is a new debt, so the next
         // gate to notice marks it again.
-        batch_sent(volume_id);
-        assert_eq!(take_outstanding(volume_id), 1);
-        forget(volume_id);
+        batch_sent(&volume_id);
+        assert_eq!(take_outstanding(&volume_id), 1);
+        forget(&volume_id);
     }
 
     /// A root listing that came BEFORE the last batch is stale: the batch that
     /// followed it is exactly what's in doubt.
     #[test]
     fn a_root_listing_before_the_last_batch_does_not_reset_the_count() {
-        let volume_id = "deletes-test-stale-listing";
-        forget(volume_id);
-        root_listed(volume_id);
-        batch_sent(volume_id);
-        drive_seen(volume_id);
+        let volume_id = test_volume_id("deletes-test-stale-listing");
+        forget(&volume_id);
+        root_listed(&volume_id);
+        batch_sent(&volume_id);
+        drive_seen(&volume_id);
         assert_eq!(
-            outstanding(volume_id),
+            outstanding(&volume_id),
             1,
             "the listing predates the batch, so it can't clear it"
         );
-        forget(volume_id);
+        forget(&volume_id);
     }
 }

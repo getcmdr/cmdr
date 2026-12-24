@@ -19,7 +19,7 @@ use cmdr_about::owner::OwnerQuestion;
 use cmdr_about::text::ItemText;
 use cmdr_agent_tools::place::VolumeKind;
 use cmdr_fs::file_extension::is_listed_package;
-use cmdr_fs::volume::{RoutedKind, Volume};
+use cmdr_fs::volume::{RoutedKind, Volume, VolumeId};
 
 use super::event::{AboutRequest, AboutUnavailable};
 use super::history::History;
@@ -357,7 +357,7 @@ async fn is_directory(request: &AboutRequest, resolved: &ResolvedLocation) -> bo
     if let Some(is_directory) = request.is_directory {
         return is_directory;
     }
-    let index_id = resolved.index.volume_id.clone();
+    let index_id = VolumeId::from_wire(resolved.index.volume_id.as_str());
     let path = resolved.location.path.clone();
     tokio::task::spawn_blocking(move || {
         crate::index_host::index()
@@ -441,10 +441,10 @@ async fn local_card(resolved: &ResolvedLocation, path: String) -> Result<Gathere
 
 fn index_place(resolved: &ResolvedLocation, path: &str) -> IndexPlace {
     IndexPlace {
-        index_id: resolved.index.volume_id.clone(),
+        index_id: VolumeId::from_wire(resolved.index.volume_id.as_str()),
         path: path.to_string(),
         importance: to_store_path(path, &resolved.root)
-            .map(|store_path| (resolved.location.volume_id.clone(), store_path)),
+            .map(|store_path| (VolumeId::from_wire(resolved.location.volume_id.as_str()), store_path)),
         data_dir: crate::config::standalone_app_data_dir(),
     }
 }

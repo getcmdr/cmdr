@@ -36,7 +36,7 @@ use crate::indexing::lifecycle::freshness::FreshnessEvent;
 use crate::indexing::lifecycle::manager::IndexManager;
 use crate::indexing::resources::memory_watchdog;
 use crate::indexing::store::IndexStore;
-use crate::indexing::volume::VolumeId;
+use cmdr_fs::volume::VolumeId;
 
 /// How often a paused volume asks whether there's room again. The host's reading
 /// moves every couple of seconds; a restart is a replay or a walk, so there's no
@@ -71,7 +71,7 @@ static WAITING: LazyLock<Mutex<HashSet<VolumeId>>> = LazyLock::new(|| Mutex::new
 ///
 /// Runs the blocking drain, so call it off an async worker (the supervisor uses
 /// `spawn_blocking`).
-pub(crate) fn pause_for_space(volume_id: &str, why: SpaceStop) {
+pub(crate) fn pause_for_space(volume_id: &VolumeId, why: SpaceStop) {
     let mgr = {
         let mut reg = INDEX_REGISTRY.lock_ignore_poison();
         // Already stopped or cleared by somebody else: their word stands.
@@ -112,7 +112,7 @@ pub(crate) fn pause_for_space(volume_id: &str, why: SpaceStop) {
 /// landed in the drain published a fresh marker without `paused_for`, and a start
 /// recorded a `restart` on it: either way somebody else's word outranks the
 /// pause, and the volume ends exactly where that stop would have ended it.
-pub(super) fn finish_pausing(volume_id: &str, mut mgr: Box<IndexManager>, why: SpaceStop) {
+pub(super) fn finish_pausing(volume_id: &VolumeId, mut mgr: Box<IndexManager>, why: SpaceStop) {
     // The reads stay; everything else a stopped writer was owed goes.
     drop_what_a_stopped_writer_is_owed(volume_id);
     let db_path = mgr.db_path().to_path_buf();
@@ -166,10 +166,10 @@ pub(super) fn finish_pausing(volume_id: &str, mut mgr: Box<IndexManager>, why: S
          (first check in {}s).",
         first_try.as_secs()
     );
-    if !WAITING.lock_ignore_poison().insert(volume_id.to_string()) {
+    if !WAITING.lock_ignore_poison().insert(volume_id.clone()) {
         return;
     }
-    let volume_id = volume_id.to_string();
+    let volume_id = volume_id.clone();
     let watchdog_stops = memory_watchdog::stop_generation();
     crate::indexing::host::runtime::spawn(async move {
         wait_for_room(&volume_id, &db_path, first_try, watchdog_stops).await;
@@ -178,7 +178,7 @@ pub(super) fn finish_pausing(volume_id: &str, mut mgr: Box<IndexManager>, why: S
 }
 
 /// Whether the registry holds `volume_id` paused right now.
-fn is_paused(volume_id: &str) -> bool {
+fn is_paused(volume_id: &VolumeId) -> bool {
     matches!(
         INDEX_REGISTRY.lock_ignore_poison().get(volume_id).map(|i| &i.phase),
         Some(IndexPhase::Paused { .. })
@@ -187,7 +187,7 @@ fn is_paused(volume_id: &str) -> bool {
 
 /// Wait until the host says there's room, then restart the volume, unless
 /// something else decided its fate meanwhile.
-async fn wait_for_room(volume_id: &str, db_path: &Path, first_try: Duration, watchdog_stops: u64) {
+async fn wait_for_room(volume_id: &VolumeId, db_path: &Path, first_try: Duration, watchdog_stops: u64) {
     let mut wait = first_try;
     loop {
         tokio::time::sleep(wait).await;
@@ -195,7 +195,7 @@ async fn wait_for_room(volume_id: &str, db_path: &Path, first_try: Duration, wat
         // Off the async worker: the facts read the database file and the host may take
         // a fresh free-space reading, both blocking calls.
         let facts = {
-            let volume_id = volume_id.to_string();
+            let volume_id = volume_id.clone();
             let db_path = db_path.to_path_buf();
             crate::indexing::host::runtime::spawn_blocking(move || Facts {
                 still_paused: is_paused(&volume_id),
@@ -222,7 +222,7 @@ async fn wait_for_room(volume_id: &str, db_path: &Path, first_try: Duration, wat
             }
             Decision::Restart => {
                 log::info!("There's room on disk again; restarting the index for '{volume_id}'");
-                let volume_id = volume_id.to_string();
+                let volume_id = volume_id.clone();
                 let restarted =
                     crate::indexing::host::runtime::spawn_blocking(move || restart_after_the_pause(&volume_id)).await;
                 if let Ok(Err(e)) = restarted {
@@ -239,7 +239,7 @@ async fn wait_for_room(volume_id: &str, db_path: &Path, first_try: Duration, wat
 /// takes the paused slot over, and a volume with no journal keeps its rows without
 /// a walk. Goes through `start_indexing_for`, so the master switch still gates it.
 /// A volume that isn't paused any more is somebody else's to start.
-fn restart_after_the_pause(volume_id: &str) -> Result<(), String> {
+fn restart_after_the_pause(volume_id: &VolumeId) -> Result<(), String> {
     let request = {
         let reg = INDEX_REGISTRY.lock_ignore_poison();
         match reg.get(volume_id) {
@@ -291,9 +291,9 @@ fn decide(facts: Facts) -> Decision {
 
 /// Record a pause and answer how many this volume has had recently, this one
 /// included.
-fn note_a_pause(volume_id: &str, now: Instant) -> u32 {
+fn note_a_pause(volume_id: &VolumeId, now: Instant) -> u32 {
     let mut strikes = STRIKES.lock_ignore_poison();
-    let entry = strikes.entry(volume_id.to_string()).or_insert((0, now));
+    let entry = strikes.entry(volume_id.clone()).or_insert((0, now));
     if now.saturating_duration_since(entry.1) > STRIKE_MEMORY {
         entry.0 = 0;
     }
@@ -313,13 +313,14 @@ fn first_try_after(strikes: u32) -> Duration {
 
 /// Forget a volume's pause history, for tests that pause the same volume id twice.
 #[cfg(test)]
-fn forget_strikes(volume_id: &str) {
+fn forget_strikes(volume_id: &VolumeId) {
     STRIKES.lock_ignore_poison().remove(volume_id);
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use cmdr_fs::testing::test_volume_id;
 
     const ROOM: Facts = Facts {
         still_paused: true,
@@ -389,19 +390,19 @@ mod tests {
 
     #[test]
     fn the_backoff_forgets_a_pause_from_long_ago() {
-        let volume = "space-pause-strikes";
-        forget_strikes(volume);
+        let volume = test_volume_id("space-pause-strikes");
+        forget_strikes(&volume);
         let start = Instant::now();
-        assert_eq!(note_a_pause(volume, start), 1);
-        assert_eq!(note_a_pause(volume, start + Duration::from_secs(60)), 2);
+        assert_eq!(note_a_pause(&volume, start), 1);
+        assert_eq!(note_a_pause(&volume, start + Duration::from_secs(60)), 2);
         assert_eq!(
             note_a_pause(
-                volume,
+                &volume,
                 start + Duration::from_secs(60) + STRIKE_MEMORY + Duration::from_secs(1)
             ),
             1,
             "an hour of quiet starts the backoff over"
         );
-        forget_strikes(volume);
+        forget_strikes(&volume);
     }
 }

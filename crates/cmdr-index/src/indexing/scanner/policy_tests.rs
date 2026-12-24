@@ -11,6 +11,8 @@
 use crate::indexing::paths::app_text::native_text;
 use std::path::{Path, PathBuf};
 
+use cmdr_fs::testing::test_volume_id;
+
 use super::test_fixtures::{ensure_path_in_db, scan_test_tempdir, setup_writer};
 use super::*;
 use crate::indexing::IndexPathSpace;
@@ -96,7 +98,7 @@ impl Tree {
             space,
             &self.writer,
             None,
-            &VolumeWork::for_test("policy-test"),
+            &VolumeWork::for_test(&test_volume_id("policy-test")),
             &WalkHeartbeat::new(),
         )
         .expect("the walk runs");
@@ -110,7 +112,7 @@ impl Tree {
             &self.path(relative),
             &IndexPathSpace::root(),
             &self.writer,
-            &VolumeWork::for_test("policy-test"),
+            &VolumeWork::for_test(&test_volume_id("policy-test")),
             device_of,
         )
         .expect("the walk runs");
@@ -166,7 +168,7 @@ fn a_rebuild_walk_skips_a_structurally_excluded_child() {
         &tree.path("scope"),
         &IndexPathSpace::root(),
         &tree.writer,
-        &VolumeWork::for_test("policy-test"),
+        &VolumeWork::for_test(&test_volume_id("policy-test")),
     )
     .expect("the rebuild runs");
     tree.writer.flush_blocking().expect("flush");
@@ -306,7 +308,7 @@ fn a_boot_disk_walk_stops_at_a_mount_inside_the_boot_tree() {
         &tree.path("scope"),
         &IndexPathSpace::root(),
         &tree.writer,
-        &VolumeWork::for_test("policy-test"),
+        &VolumeWork::for_test(&test_volume_id("policy-test")),
     )
     .expect("the rebuild runs");
     tree.writer.flush_blocking().expect("flush");
@@ -384,7 +386,7 @@ fn measure_boundary_probe() {
             &root,
             &IndexPathSpace::root(),
             &writer,
-            &VolumeWork::for_test("policy-test"),
+            &VolumeWork::for_test(&test_volume_id("policy-test")),
             device_of,
         )
         .expect("the walk runs");

@@ -14,6 +14,7 @@
 //!   this transport's own `NotConnected` answer.
 
 use crate::indexing::lifecycle::state;
+use cmdr_fs::volume::VolumeId;
 
 /// Turn on indexing for a phone over ADB (the per-drive "Turn on indexing" action,
 /// routed here by `Index::start_volume`).
@@ -21,7 +22,7 @@ use crate::indexing::lifecycle::state;
 /// Needs the phone dialed (its volume registered) and nothing more: ADB has one
 /// session shape, so there is no upgrade to gate on, and a phone isn't
 /// TCC-protected. A no-op if the phone's index is already active.
-pub(crate) fn start_indexing_for_adb(volume_id: &str) -> Result<(), String> {
+pub(crate) fn start_indexing_for_adb(volume_id: &VolumeId) -> Result<(), String> {
     // ❌ Not `is_active`: a volume with a teardown claimed on it is active right up
     // to the moment it stops, and this is the enable that has to bring it back.
     if state::is_active_and_staying(volume_id) {

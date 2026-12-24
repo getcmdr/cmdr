@@ -9,6 +9,7 @@ use std::sync::atomic::AtomicBool;
 
 use cmdr_fs::app_path::AppPath;
 use cmdr_fs::entry::FileEntry;
+use cmdr_fs::testing::test_volume_id;
 use cmdr_fs::volume::{BackendKind, InMemoryVolume, ListingProgress, VolumeError};
 use cmdr_index::testing::host::{FakeVolumeProvider, test_lock};
 use cmdr_index::{CoverageDimension, Index, NoopEventSink};
@@ -176,7 +177,7 @@ struct Bench {
 impl Drop for Bench {
     fn drop(&mut self) {
         volumes::forget_volume_for_test(VOLUME_ID);
-        let _ = self.index.forget_volume(VOLUME_ID);
+        let _ = self.index.forget_volume(&test_volume_id(VOLUME_ID));
         manager().unregister(VOLUME_ID);
         BOUND_FOR_TEST.store(0, Ordering::Relaxed);
     }
@@ -192,7 +193,7 @@ impl Bench {
         let drive = Drive::holding(files);
         let provider = FakeVolumeProvider::shared();
         provider
-            .register(VOLUME_ID, Arc::clone(&drive) as Arc<dyn Volume>)
+            .register(&test_volume_id(VOLUME_ID), Arc::clone(&drive) as Arc<dyn Volume>)
             .mark_network(ROOT);
         let (index, installed) = Index::builder()
             .data_dir(data.path())
@@ -216,7 +217,7 @@ impl Bench {
     fn now_holds(&mut self, files: &BTreeMap<String, u64>) {
         self.drive = Drive::holding(files);
         self.volumes
-            .register(VOLUME_ID, Arc::clone(&self.drive) as Arc<dyn Volume>);
+            .register(&test_volume_id(VOLUME_ID), Arc::clone(&self.drive) as Arc<dyn Volume>);
         manager().unregister(VOLUME_ID);
         plug_in(&self.drive);
     }
@@ -226,7 +227,7 @@ impl Bench {
         let walk = self
             .index
             .cover(
-                VOLUME_ID,
+                &test_volume_id(VOLUME_ID),
                 vec![at(folder)],
                 CoverageDimension::Listing,
                 CancellationToken::new(),
@@ -248,7 +249,7 @@ fn manager() -> &'static crate::file_system::volume::manager::VolumeManager {
 
 /// Show the app the drive, which is where a search learns its mount root.
 fn plug_in(drive: &Arc<Drive>) {
-    let id = cmdr_fs::volume::VolumeId::from_wire(VOLUME_ID);
+    let id = VolumeId::from_wire(VOLUME_ID);
     manager().register(&id, Arc::clone(drive) as Arc<dyn Volume>);
 }
 
