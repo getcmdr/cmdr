@@ -528,10 +528,15 @@ Two mechanisms, both load-bearing:
 - **The order.** Coverage is asked BEFORE the arena is loaded, so an arena whose load STARTED after the answer was taken
   holds every row it calls covered, whatever else landed meanwhile. That is the actual invariant, and it is causal: the
   answer read rows committed before it returned, and the load reads rows after that.
-- **The mark plus the freshness test.** `volumes::mark_shown_beyond` is set by every search that had a frontier: it showed
-  rows the index may take over at any moment (`volumes/shown_beyond.rs`). The catch-up (below) runs only when the mark is set AND the arena can't
-  honor the answer. Without the freshness test, every query after such a search pays one; without the mark, a boot disk — whose background indexer moves the token several times a second — would pay one
-  in front of nearly every search. What's left uncovered is ordinary index lag, which search has always had.
+- **The mark plus the freshness test.** `volumes::mark_shown_beyond` is set by every search that had a frontier: it
+  showed rows in those folders, and the index may take them over at any moment (`volumes/shown_beyond.rs`). The catch-up
+  (below) runs only when the index has listed one of them in this scope since AND the arena can't honor the answer.
+  Without the freshness test, every query over such a folder pays one; without the mark, a boot disk — whose background
+  indexer moves the token several times a second — would pay one in front of nearly every search, and wait for a refresh
+  of the arena that's under way. What's left uncovered is ordinary index lag, which search has always had. The mark is by
+  folder and stays until an arena has that folder, ❌ never used up by a search of some other one: the index can list the
+  folder after it, and the search that showed it would come back short
+  (`ground/tests/gaps.rs::a_search_elsewhere_doesnt_cost_the_next_one_its_rows`).
 
 **Decision: catch the arena up, don't rebuild it.** `volumes::catch_up_volume` appends the rows CREATED since the arena
 was read (`index::catch_up_search_index`: the rows with an id past its highest) and restamps its token and read instant.

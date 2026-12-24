@@ -366,7 +366,7 @@ fn groundwork(
     .map_err(|error| refused_by(error, volume_id))?;
     if !question.frontier.is_empty() {
         // The index can list these folders from here on, and the arena won't know.
-        volumes::mark_shown_beyond(volume_id);
+        volumes::mark_shown_beyond(volume_id, &question.frontier);
     }
 
     Ok(Groundwork {

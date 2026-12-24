@@ -189,12 +189,13 @@ pub(crate) fn run_blocking(query: SearchQuery) -> Result<SearchResult, String> {
 
     // Folders an earlier search read, which the index still doesn't cover. Asked in the
     // live run's order: the coverage answer first, then an arena that can honor it.
-    let (load, plan) = if ground::has_any(&target.volume_id) {
+    let (load, plan, frontier) = if ground::has_any(&target.volume_id) {
         let question = coverage::coverage_of(&target.volume_id, &coverage::coverage_scopes(&target));
         let load = coverage::arena_for_coverage(&target.volume_id, &question);
-        (load, ground::from_memory(&target.volume_id, &question.frontier))
+        let plan = ground::from_memory(&target.volume_id, &question.frontier);
+        (load, plan, question.frontier)
     } else {
-        (volumes::ensure_volume(&target.volume_id), Plan::default())
+        (volumes::ensure_volume(&target.volume_id), Plan::default(), Vec::new())
     };
     let loaded = match load {
         VolumeLoad::Loaded(v) => Some(v),
@@ -214,7 +215,7 @@ pub(crate) fn run_blocking(query: SearchQuery) -> Result<SearchResult, String> {
         return Ok(uncovered_result(target));
     };
     if plan.has_pieces() {
-        volumes::mark_shown_beyond(&target.volume_id);
+        volumes::mark_shown_beyond(&target.volume_id, &frontier);
     }
 
     Ok(SearchResult {
