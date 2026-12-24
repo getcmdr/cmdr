@@ -88,3 +88,22 @@ async fn the_shells_refusal_of_a_missing_file_comes_back_typed() {
         "got {answer:?}"
     );
 }
+
+/// "Open with" and "Send to" ask the volume behind the menu's listing. A menu over no listing (a
+/// search result) and a listing gone since have no volume to ask, so the launch goes ahead.
+#[cfg(any(target_os = "macos", target_os = "windows"))]
+#[test]
+fn only_a_listing_on_a_volume_other_apps_cant_reach_holds_a_launch_back() {
+    use cmdr_listing::testing::{TestListing, unique_listing_id};
+
+    let _volume = register("default-app-test-listing-stranded", false);
+    let stranded = TestListing::new()
+        .volume("default-app-test-listing-stranded")
+        .insert(crate::listing_host::listings(), "open-with-stranded");
+    assert!(!listing_paths_reach_other_apps(Some(stranded.id())));
+
+    assert!(listing_paths_reach_other_apps(None));
+    assert!(listing_paths_reach_other_apps(Some(&unique_listing_id(
+        "open-with-gone"
+    ))));
+}
