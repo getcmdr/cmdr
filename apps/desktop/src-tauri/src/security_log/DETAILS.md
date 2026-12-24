@@ -34,8 +34,8 @@ Issue #456. Must-knows in `CLAUDE.md`; this is the why and the catalog.
 - `mcp_rejections_started` / `mcp_rejections_ended` (`reason`: `missing_token` | `wrong_token` |
   `no_token_configured` | `foreign_origin`): `mcp/auth.rs` `validate_token` and `validate_origin`. Never the token,
   the origin, or the request.
-- `managed_policy_applied` (`trigger`: `launch` | `change`, `keys_before`, `keys_after`): `managed_policy/cache.rs`
-  `init` (when a policy is present) and `apply_change`. Key names from `managed_policy::keys::restricting`, never
+- `managed_policy_applied` (`trigger`: `launch` | `change`, `keys_before`, `keys_after`): `policy_effects.rs`,
+  at launch (when a policy is present) and on every change. Key names from `managed_policy::keys::restricting`, never
   values (an allowlist value can name an internal host).
 - `update_installed`, `update_refused_by_policy` (`reason`: `updates_disabled` | `above_ceiling`),
   `update_signature_invalid` (`check`: `minisign` | `code_signature`): `../updater/security_events.rs`, one-line hooks in
