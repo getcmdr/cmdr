@@ -39,7 +39,7 @@ Favorites used to be a hardcoded `Vec<LocationInfo>` of four folders, computed f
   rename.
 - `shortcut`: an optional uppercase ASCII letter, the favorite's picker letter (§ Picker letters).
   Omitted for unassigned and older entries.
-- `volume`: which volume the folder lives on (`FavoriteVolume { id, root, name }`), as it was when
+- `volume`: which volume the folder lives on (`cmdr_fs::volume::FavoriteVolume { id, root, name }`), as it was when
   the favorite was added or last claimed. The id is the registry id, the same identity a tab's
   `volumeId` carries, so a saved share, server, or phone names its row even while offline. `root` is
   what `path` sits under, which is what lets the listing rebase a mount-rooted favorite onto a moved

@@ -25,9 +25,8 @@
 /// A discovered mount, as the canonical-root collapse sees it: an identity, and
 /// where that identity is currently reachable.
 ///
-/// Implemented by each platform on its own location type. The two modules keep
-/// separate but identically-shaped `LocationInfo` structs on purpose, so the
-/// collapse asks for the two fields it needs instead of a shared type.
+/// [`LocationInfo`](super::LocationInfo) is one, and so is a mount a platform hasn't
+/// made a row of yet, so the collapse asks for the two fields it needs.
 pub trait MountRootCandidate {
     /// The volume ID this mount derives, minted through `super::ids`.
     fn volume_id(&self) -> &str;
@@ -119,8 +118,8 @@ pub fn is_more_canonical_root(candidate: &str, current: &str) -> bool {
 mod tests {
     use super::*;
 
-    /// The two fields the collapse needs, and nothing else. Standing in for both
-    /// platforms' `LocationInfo`, which is the point: the rule is a list
+    /// The two fields the collapse needs, and nothing else. Standing in for
+    /// `LocationInfo`, which is the point: the rule is a list
     /// transform, so it needs no mounts, no syscalls, and no platform.
     #[derive(Debug, Clone, PartialEq, Eq)]
     struct Mount {

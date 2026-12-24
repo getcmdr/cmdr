@@ -2,6 +2,7 @@
 //! store (`store.rs`, which loads, caches, and writes it) and the letter rules (`letters.rs`),
 //! which is why it's its own module: both read the shape, and neither names the other's internals.
 
+pub use cmdr_fs::volume::FavoriteVolume;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -38,24 +39,6 @@ impl Favorite {
     pub(crate) fn native_path(&self) -> Option<PathBuf> {
         crate::app_text::native_plain(&self.path)
     }
-}
-
-/// Which volume a favorite's folder lives on, as it was when last seen live.
-///
-/// ❗ The id is the identity, exactly as a tab's `volumeId` is: a saved share or server and its
-/// live volume share it, so a favorite on an offline place still names the row that dials it.
-/// `path` is spelled relative to `root`, which is what lets the listing rebase a mount-rooted
-/// favorite when its volume comes back at another mount point.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct FavoriteVolume {
-    /// The registry id (`cmdr_fs::volume::ids`, `mtp_ids`), ❌ never derived here.
-    pub id: String,
-    /// The volume's root when the favorite was added or last claimed: what `path` is under.
-    pub root: String,
-    /// What the volume was called then, for wording a pick when the volume has no row at all
-    /// (an unplugged phone, a forgotten server).
-    pub name: String,
 }
 
 /// On-disk shape. `_schemaVersion` lets future versions detect incompatible files.

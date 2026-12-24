@@ -106,7 +106,7 @@ pub(crate) fn build_favorites_yaml(favorites: &[FavoriteSummary]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::favorites::target::UnpluggedKind;
+    use cmdr_fs::volume::{DeviceBackend, UnpluggedKind};
 
     fn target(volume_id: &str, reach: FavoriteReach) -> FavoriteTarget {
         FavoriteTarget {
@@ -149,7 +149,7 @@ mod tests {
             ),
             (
                 FavoriteReach::AccessOff {
-                    backend: crate::favorites::target::DeviceBackend::Adb,
+                    backend: DeviceBackend::Adb,
                 },
                 "access_off",
             ),

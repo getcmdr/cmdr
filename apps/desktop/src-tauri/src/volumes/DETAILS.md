@@ -9,8 +9,12 @@ Depth and rationale for the seam and the macOS arm. `CLAUDE.md` holds the must-k
 table's identity and rows, the live space reading, the watcher's start and stop, and `NETWORK_FS_TYPE`, which the
 synthetic `network` volume reports), and `mod.rs` re-exports them, so a caller asks `crate::volumes` and never names an
 OS. The model (`LocationInfo`, `LocationCategory`, `SmbMountInfo`, `NetworkMount`, `DEFAULT_VOLUME_ID`) is defined once
-in `model.rs`: the frontend reads one shape everywhere, and a field one OS forgets is a compile error, not a drifted
-twin.
+for every OS: the frontend reads one shape everywhere, and a field one OS forgets is a compile error, not a drifted
+twin. `model.rs` holds it, except the row itself (`LocationInfo`, `LocationCategory`), which it re-exports.
+
+**Decision**: the row lives in `cmdr-fs` (`crates/cmdr-fs/src/volume/location.rs`), with the `FavoriteTarget` it
+carries. **Why**: `favorites` decides each favorite's reach from the rows beside it, while discovery reads `favorites`.
+With the row in the app, one of the two would use the other in a circle.
 
 **Decision**: `model.rs` is a leaf, and the seam takes the watcher's start and stop from each arm's `watcher` module,
 ❌ never through the arm's root. **Why**: the watchers announce through `volume_broadcast`, which lists through
@@ -472,8 +476,8 @@ lexicographically. `list_locations` then dedupes on ID as well as path (favorite
 
 The collapse lives in `cmdr-fs` rather than here because it's a pure list transform over `(volume id, mount root)`
 pairs, and Linux needs the identical rule (`platform/linux/DETAILS.md`): bind mounts and container mounts make "one ID,
-several roots" routine there. Each platform implements `MountRootCandidate` on its own `LocationInfo` and keeps its own
-platform-specific ID derivation. A second copy would rot independently, which is the whole reason the two enumerations
+several roots" routine there. `LocationInfo` implements `MountRootCandidate` there, and each platform keeps its own
+ID derivation. A second copy would rot independently, which is the whole reason the two enumerations
 share this one.
 
 **Why**: a volume ID is identity, and one filesystem can legitimately be mounted twice: macOS mounts the same SMB share

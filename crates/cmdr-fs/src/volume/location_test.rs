@@ -1,5 +1,5 @@
 use super::*;
-use cmdr_fs::volume::{favorite_volume_id, network_volume_id, root_volume_id, smb_volume_id};
+use crate::volume::{favorite_volume_id, network_volume_id, root_volume_id, smb_volume_id};
 
 fn row(id: VolumeId) -> LocationInfo {
     LocationInfo {

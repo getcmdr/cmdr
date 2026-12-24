@@ -215,8 +215,7 @@ alphabetical by display name and says nothing about which root is canonical.
 **Why a shared function instead of a Linux copy**: the rule is a pure list transform over `(volume id, mount root)`
 pairs, not platform knowledge. What IS platform-specific is deriving the ID from a mount (`/proc/mounts` plus
 `/dev/disk/by-uuid` here, `getfsstat` plus the filesystem UUID on macOS), and that stays in each platform's module. The
-two `LocationInfo` structs stay separate; each implements `MountRootCandidate` so the collapse asks for the two fields
-it needs.
+collapse asks for the two fields it needs through `MountRootCandidate`, which `LocationInfo` implements.
 
 **What it does NOT do**: it never moves a pane and never makes a root unfindable. Collapsing only decides what the
 switcher lists; the registry keeps every mount root it learns about (`file_system/volume/DETAILS.md` § "A volume ID owns

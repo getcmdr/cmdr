@@ -19,9 +19,8 @@ use std::collections::HashSet;
 
 /// A discovered location, as the dedupe sees it.
 ///
-/// Implemented by each platform on its own `LocationInfo`, for the same reason
-/// as `super::canonical_root::MountRootCandidate`: the two modules keep separate
-/// but identically-shaped structs, so the dedupe asks for the fields it needs.
+/// [`LocationInfo`](super::LocationInfo) implements it; the dedupe asks for no more
+/// than the fields it needs.
 pub trait PublishedLocation {
     /// The row's ID: a volume ID, or `fav-<uuid>` for a favorite.
     fn location_id(&self) -> &str;
@@ -59,8 +58,7 @@ pub fn dedupe_locations<T: PublishedLocation>(locations: impl IntoIterator<Item 
 mod tests {
     use super::*;
 
-    /// The three fields the dedupe needs, standing in for both platforms'
-    /// `LocationInfo`.
+    /// The three fields the dedupe needs, standing in for `LocationInfo`.
     #[derive(Debug, Clone, PartialEq, Eq)]
     struct Row {
         id: &'static str,
