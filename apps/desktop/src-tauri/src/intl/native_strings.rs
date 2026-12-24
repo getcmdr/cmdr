@@ -277,6 +277,13 @@ fn shipped_tag(tag: &str) -> Option<&'static str> {
         .map(|candidate| candidate.tag)
 }
 
+/// Goes back to following the OS, whose answer in a test is English, without re-resolving: what the
+/// OS's language moving looks like to [`refresh_active_locale`].
+#[cfg(test)]
+pub(super) fn follow_moved_os_for_tests() {
+    *LANGUAGE_PREFERENCE.write_ignore_poison() = None;
+}
+
 /// Serializes tests that depend on which catalog is active.
 ///
 /// [`LANGUAGE_PREFERENCE`] and [`ACTIVE_LOCALE`] are process-wide, and cargo runs

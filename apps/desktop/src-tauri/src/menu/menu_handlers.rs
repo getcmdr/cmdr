@@ -728,6 +728,13 @@ fn emit_command(app: &AppHandle<tauri::Wry>, command_id: &'static str, scope: Co
     .emit_to(app, "main");
 }
 
+/// "Add to favorites" on `path`.
+async fn add_to_favorites(path: String) {
+    if let Err(e) = crate::commands::favorites::add_favorite(path, None).await {
+        log::warn!(target: "favorites", "Add to favorites: {e}");
+    }
+}
+
 /// Runs a context-menu row's own lane. Every one acts on what the popup was opened over, which the
 /// `show_*` command stashed in `MenuState` (a path, a volume, a host row), or carries it in the id
 /// (a tab action, a date-sort pane).
@@ -756,11 +763,7 @@ fn dispatch_context_click(app: &AppHandle<tauri::Wry>, click: ContextClick, sour
                 log::warn!(target: "favorites", "Add to favorites: empty context path, ignoring");
                 return;
             }
-            tauri::async_runtime::spawn(async move {
-                if let Err(e) = crate::commands::favorites::add_favorite(path, None).await {
-                    log::warn!(target: "favorites", "Add to favorites: {e}");
-                }
-            });
+            tauri::async_runtime::spawn(add_to_favorites(path));
         }
         // The image-search pair act on the RIGHT-CLICKED folder and drive a frontend persist path
         // (the native menu can't write the frontend store): the frontend writes
@@ -1050,3 +1053,7 @@ mod search_result_reveal_tests {
         assert_eq!(search_result_reveal_path(&MenuContext::default()), None);
     }
 }
+
+#[cfg(test)]
+#[path = "add_to_favorites_test.rs"]
+mod add_to_favorites_tests;
