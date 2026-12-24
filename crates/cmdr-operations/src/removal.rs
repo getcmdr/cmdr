@@ -3,4 +3,4 @@
 
 mod replace;
 
-pub(crate) use replace::{Replacing, replacing_locally, replacing_on_one_volume};
+pub(crate) use replace::{Replacing, landing_locally, landing_on_volume, replacing_locally, replacing_on_one_volume};

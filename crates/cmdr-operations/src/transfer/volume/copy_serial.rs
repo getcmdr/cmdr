@@ -229,6 +229,7 @@ pub(super) async fn drive_transfer_serial(ctx: SerialCopy<'_>) -> SerialOutcome 
             operation_id: operation_id_owned.clone(),
             op_probe: op_probe.clone(),
             displaced: Arc::clone(&displaced),
+            links: Arc::clone(&links),
             log_label: "copy_volumes_with_progress",
         }
         .resolver(),

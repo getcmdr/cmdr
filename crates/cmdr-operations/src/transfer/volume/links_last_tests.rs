@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, UNIX_EPOCH};
 
-use cmdr_archive::test_fixtures::{LinkItem, LinksFormat};
+use cmdr_archive::test_fixtures::{LinkItem, LinksFormat, links_archive};
 use cmdr_fs::app_path;
 use cmdr_fs::app_path::AppPath;
 use cmdr_fs::ignore_poison::IgnorePoison;
@@ -281,5 +281,139 @@ async fn extracting_twice_gives_the_same_tree() {
             assert_eq!(ran.skipped(), (0, vec![]), "{format:?}");
             assert_eq!(tree(&scene.out("")), framework_tree(""), "{format:?}");
         }
+    }
+}
+
+/// An album zipped while links stood in for files that had moved, taken out where those files are:
+/// a link that would lead to itself there keeps the file (#2436), and any other link still
+/// replaces. The question waits for the link's own turn, so it meets what the extract just wrote.
+const ALBUM: &[LinkItem<'_>] = &[
+    LinkItem::Dir("Album"),
+    LinkItem::Link("Album/arrives.jpg", b"new.jpg"),
+    LinkItem::Link("Album/elsewhere.jpg", b"../elsewhere.jpg"),
+    LinkItem::Link("Album/full.jpg", b"HERE/Album/full.jpg"),
+    LinkItem::File("Album/new.jpg", b"new"),
+    LinkItem::Link("Album/nowhere.jpg", b"/no/such/place"),
+    LinkItem::Link("Album/relative.jpg", b"../Album/relative.jpg"),
+    LinkItem::Link("Album/through.jpg", b"HERE/shortcut"),
+];
+const KEPT: [&str; 3] = ["full.jpg", "relative.jpg", "through.jpg"];
+const REPLACED: [&str; 3] = ["arrives.jpg", "elsewhere.jpg", "nowhere.jpg"];
+
+/// The archive of [`ALBUM`], taken out into the folder that `HERE` stands for.
+fn album_for(format: LinksFormat, here: &str) -> Vec<u8> {
+    let targets: Vec<Vec<u8>> = ALBUM
+        .iter()
+        .map(|item| match item {
+            LinkItem::Link(_, target) => String::from_utf8_lossy(target).replace("HERE", here).into_bytes(),
+            _ => Vec::new(),
+        })
+        .collect();
+    let items: Vec<LinkItem<'_>> = ALBUM
+        .iter()
+        .zip(&targets)
+        .map(|(item, target)| match *item {
+            LinkItem::Dir(path) => LinkItem::Dir(path),
+            LinkItem::File(path, bytes) => LinkItem::File(path, bytes),
+            LinkItem::Link(path, _) => LinkItem::Link(path, target),
+        })
+        .collect();
+    links_archive(format, &items)
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_link_that_would_lead_to_itself_where_it_lands_keeps_the_file() {
+    for format in LinksFormat::ALL {
+        let scene = Scene::new(format, &[]);
+        let here = scene.dir.join("out").to_string_lossy().into_owned();
+        std::fs::write(&scene.archive, album_for(format, &here)).expect("write the archive");
+        std::fs::create_dir(scene.out("Album")).expect("a folder");
+        std::fs::write(scene.out("elsewhere.jpg"), "elsewhere").expect("write");
+        std::os::unix::fs::symlink(scene.out("Album/through.jpg"), scene.out("shortcut")).expect("a link");
+        let at = |name: &str| scene.out("Album").join(name);
+        for name in KEPT.iter().chain(&REPLACED) {
+            std::fs::write(at(name), "the only copy").expect("write");
+        }
+
+        let ran = scene
+            .copy(&["Album"], scene.disk(), ConflictResolution::Overwrite)
+            .await;
+
+        assert_eq!(
+            ran.skipped(),
+            (3, vec![(SkipReason::LinkToDestination, 3)]),
+            "{format:?}"
+        );
+        assert!(
+            ran.landed_clean().is_empty(),
+            "{format:?}: a move keeps the album in the archive"
+        );
+        for name in KEPT {
+            assert!(!at(name).is_symlink(), "{format:?}: {name}");
+            assert_eq!(
+                std::fs::read(at(name)).expect("read"),
+                b"the only copy",
+                "{format:?}: {name}"
+            );
+        }
+        for name in REPLACED {
+            assert!(at(name).is_symlink(), "{format:?}: {name}");
+        }
+
+        // The link picked by itself, which is a source of its own.
+        let ran = scene
+            .copy(&["Album/full.jpg"], scene.disk(), ConflictResolution::Overwrite)
+            .await;
+        assert_eq!(ran.skipped(), (0, vec![]), "{format:?}: nothing has its name there");
+        std::fs::remove_file(scene.out("full.jpg")).expect("remove");
+        std::fs::write(scene.out("full.jpg"), "the only copy").expect("write");
+        let own = links_archive(format, &[LinkItem::Link("full.jpg", b"../out/full.jpg")]);
+        std::fs::write(&scene.archive, own).expect("write the archive");
+        let ran = scene
+            .copy(&["full.jpg"], scene.disk(), ConflictResolution::Overwrite)
+            .await;
+        assert_eq!(
+            ran.skipped(),
+            (1, vec![(SkipReason::LinkToDestination, 1)]),
+            "{format:?}"
+        );
+        assert_eq!(
+            std::fs::read(scene.out("full.jpg")).expect("read"),
+            b"the only copy",
+            "{format:?}"
+        );
+    }
+}
+
+/// The same album onto a server that holds links, which only the server can look at.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_link_that_would_lead_to_itself_on_a_server_keeps_the_file() {
+    let at = |path: &str| AppPath::from_normalized(path).expect("a canonical path").to_owned();
+    let scene = Scene::new(LinksFormat::Zip, &[]);
+    std::fs::write(&scene.archive, album_for(LinksFormat::Zip, "")).expect("write the archive");
+    let server = InMemoryVolume::new("server").with_space_info(1_000_000, 900_000);
+    let server = Arc::new(server.with_links());
+    server.create_directory(&at("/Album")).await.expect("a folder");
+    server
+        .create_file(&at("/elsewhere.jpg"), b"elsewhere")
+        .await
+        .expect("write");
+    server.plant_symlink(Path::new("/shortcut"), Path::new("/Album/through.jpg"));
+    for name in KEPT.iter().chain(&REPLACED) {
+        let file = at(&format!("/Album/{name}"));
+        server.create_file(&file, b"the only copy").await.expect("write");
+    }
+
+    let dest = Arc::clone(&server) as Arc<dyn Volume>;
+    let ran = scene.copy(&["Album"], dest, ConflictResolution::Overwrite).await;
+
+    assert_eq!(ran.skipped(), (3, vec![(SkipReason::LinkToDestination, 3)]));
+    for name in KEPT {
+        let target = server.read_link_target(&at(&format!("/Album/{name}"))).await;
+        assert_eq!(target.expect("it's there"), None, "{name} is still the file");
+    }
+    for name in REPLACED {
+        let target = server.read_link_target(&at(&format!("/Album/{name}"))).await;
+        assert!(target.expect("it's there").is_some(), "{name} is the link");
     }
 }

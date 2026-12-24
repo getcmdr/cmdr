@@ -507,6 +507,7 @@ async fn resolve_child(
         source_size_hint,
         None, // dest size hint: the resolver stats only on the Stop path
         source_is_directory_hint,
+        None,
     )
     .await;
 

@@ -2721,9 +2721,10 @@ none):
 2. **A link never takes a folder's place.** Not under "Overwrite all", not on an answer: a folder at the name is a
    counted skip, and nobody is asked. So a path the operation wrote through can't turn into a link later, neither for
    this operation's own late steps (dates, undo) nor for another one extracting beside it.
-3. **A link lands like a file**: made on a `.cmdr-tmp-*` name, then renamed. A free name is taken without replacing, so
-   a disk that calls `X` and `x` (or two spellings of `é`) one name refuses; an entry this operation placed is never
-   replaced (`placed_entries.rs`).
+3. **A link lands like a file**: made on a `.cmdr-tmp-*` name, then renamed. One that would lead to itself keeps the
+   file it would replace (`../DETAILS.md` § "A link never replaces what it leads to"). A free name is taken without
+   replacing, so a disk that calls `X` and `x` (or two spellings of `é`) one name refuses; an entry this operation
+   placed is never replaced (`placed_entries.rs`).
 4. **A folder on the way is asked again.** Before a link is made in a folder, once more when a person was asked about
    its name, and before a folder gets its dates, every folder below the destination is a real one (`Volume::entry_kind`,
    which never follows).

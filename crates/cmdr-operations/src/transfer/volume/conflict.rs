@@ -23,6 +23,7 @@
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use cmdr_fs::entry::FileEntry;
+use std::path::Path;
 use std::sync::Arc;
 
 use super::super::super::conflict::{
@@ -114,6 +115,10 @@ pub(super) async fn resolve_volume_conflict(
     // acquisition) on the conflict-emit critical path, paid per conflict.
     // `None` falls back to the trait call for callers without the hint.
     source_is_directory_hint: Option<bool>,
+    // The target of a link this copy lands AS the link, read where it lands when it comes from
+    // another server, a backup, or an archive (`replaced_by_link.rs`). `None` for everything
+    // else, a link that's followed or renamed included.
+    lands_with_target: Option<&Path>,
 ) -> Result<Option<ResolvedConflict>, PathedVolumeError> {
     let mut destination_seen = None;
     let resolved = decide_volume_conflict(
@@ -129,6 +134,7 @@ pub(super) async fn resolve_volume_conflict(
         source_size_hint,
         dest_size_hint,
         source_is_directory_hint,
+        lands_with_target,
         &mut destination_seen,
     )
     .await;
@@ -165,8 +171,10 @@ async fn decide_volume_conflict(
     source_size_hint: Option<u64>,
     dest_size_hint: Option<u64>,
     source_is_directory_hint: Option<bool>,
+    lands_with_target: Option<&Path>,
     destination_seen: &mut Option<SkipCause>,
 ) -> Result<Option<ResolvedConflict>, PathedVolumeError> {
+    let incoming = (source_volume, source_app, lands_with_target);
     // Classify the clash up front so the per-shape latch lookup and store stay
     // consistent. ❌ Neither probe may fall back to `false`: `ClashKind::of`
     // below reads both sides, so a guessed `false` on the SOURCE files a folder
@@ -319,7 +327,7 @@ async fn decide_volume_conflict(
                 .await?;
                 return enact(
                     effective,
-                    (source_volume, source_app),
+                    incoming,
                     (dest_volume, dest_app),
                     source_is_directory,
                     DestinationType::AskAgain,
@@ -481,7 +489,7 @@ async fn decide_volume_conflict(
                     .await?;
                     enact(
                         effective,
-                        (source_volume, source_app),
+                        incoming,
                         (dest_volume, dest_app),
                         source_is_directory,
                         DestinationType::AskAgain,
@@ -499,7 +507,7 @@ async fn decide_volume_conflict(
         ConflictResolution::Overwrite => {
             enact(
                 ConflictResolution::Overwrite,
-                (source_volume, source_app),
+                incoming,
                 (dest_volume, dest_app),
                 source_is_directory,
                 DestinationType::JustAsked {
@@ -513,7 +521,7 @@ async fn decide_volume_conflict(
         ConflictResolution::Rename => {
             enact(
                 ConflictResolution::Rename,
-                (source_volume, source_app),
+                incoming,
                 (dest_volume, dest_app),
                 source_is_directory,
                 DestinationType::JustAsked {
@@ -538,7 +546,7 @@ async fn decide_volume_conflict(
             .await?;
             enact(
                 effective,
-                (source_volume, source_app),
+                incoming,
                 (dest_volume, dest_app),
                 source_is_directory,
                 DestinationType::JustAsked {
@@ -736,7 +744,7 @@ enum DestinationType {
 /// link leads to. One that would is a skip, and `skipped_for` says why.
 async fn enact(
     resolution: ConflictResolution,
-    source: (&Arc<dyn Volume>, &AppPath),
+    source: (&Arc<dyn Volume>, &AppPath, Option<&Path>),
     dest: (&Arc<dyn Volume>, &AppPath),
     source_is_directory: bool,
     destination_type: DestinationType,

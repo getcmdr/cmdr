@@ -332,6 +332,7 @@ impl ConcurrentCopy<'_> {
             source_size_hint,
             dest_size_hint,
             Some(source_is_dir),
+            self.cells.links.selected_target(source_path),
         )
         .await
         .map_err(WriteFailure::from);

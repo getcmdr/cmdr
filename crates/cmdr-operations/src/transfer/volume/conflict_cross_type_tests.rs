@@ -62,6 +62,7 @@ async fn resolve_file_over_folder(
         Some(100_000),
         None,
         Some(false),
+        None,
     )
     .await
     .expect("a refused cross-type clash is a Skip, never a failure");
@@ -135,6 +136,7 @@ async fn a_blanket_overwrite_never_deletes_a_file_a_folder_landed_on() {
             None,
             None,
             Some(true),
+            None,
         )
         .await
         .expect("a refused cross-type clash is a Skip, never a failure");
@@ -199,6 +201,7 @@ async fn resolve_file_over_folder_with_latch(
         None,
         None,
         Some(false),
+        None,
     )
     .await
     .expect("resolving a cross-type clash is never a failure");

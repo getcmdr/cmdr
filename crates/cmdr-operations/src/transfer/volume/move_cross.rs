@@ -392,6 +392,7 @@ pub async fn move_volumes_with_progress(
             operation_id: operation_id_owned.clone(),
             op_probe: Some(Arc::clone(&op_probe)),
             displaced: Arc::clone(&displaced),
+            links: Arc::default(),
             log_label: "move_between_volumes",
         }
         .resolver(),

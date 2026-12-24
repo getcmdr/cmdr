@@ -9,7 +9,9 @@
 //! leads to it, into it, or through it), or ends at a folder around it. [`replacing_locally`]
 //! compares by file id, so another spelling, another mount, and a drive that folds case all count
 //! as the one entry they are. [`replacing_on_one_volume`] has names, compared folded: a look-alike
-//! held back costs a skip, one missed costs the file.
+//! held back costs a skip, one missed costs the file. A link out of an archive, a backup, or
+//! another server is read from where it would land instead ([`landing_locally`],
+//! [`landing_on_volume`]).
 //!
 //! ❗ `CantTell` is an answer of its own, ❌ never "unrelated". `../transfer/DETAILS.md` § "A link
 //! never replaces what it leads to".
@@ -60,19 +62,75 @@ pub(crate) fn replacing_locally(link: &Path, place: &Path) -> Replacing {
     local_answer(link, place).unwrap_or(Replacing::CantTell)
 }
 
-/// [`replacing_locally`], where a read that says nothing useful is the `Err`.
-fn local_answer(link: &Path, place: &Path) -> std::io::Result<Replacing> {
-    let place = real_entry(place)?;
-    let place_id = FileId::read_at(&place, Follow::NotLinks)?;
-    let is_place = |at: &Path, id: Option<FileId>| match (id, place_id) {
-        (Some(id), Some(place_id)) => id == place_id,
-        _ => below_folded(at, &place),
+/// Whether a link to `target` would lead to itself once it lands on the local entry at `place`: for
+/// a link out of an archive, a backup, or another server, which leads nowhere useful until then.
+/// ❌ No question about a folder around `place`: `.` and `..` lead there from any place they land.
+pub(crate) fn landing_locally(target: &Path, place: &Path) -> Replacing {
+    let answer = || {
+        let place = LocalPlace::find(place)?;
+        let folder = place.at.parent().unwrap_or(&place.at).to_path_buf();
+        Ok::<_, std::io::Error>(match walk_locally(folder, target, &place)? {
+            Walked::MeetsThePlace => Replacing::WouldLoseIt,
+            Walked::Nowhere => Replacing::Unrelated,
+            Walked::Ends(at) if place.id.is_some() && FileId::read_at(&at, Follow::NotLinks)?.is_some() => {
+                Replacing::Unrelated
+            }
+            Walked::Ends(_) => Replacing::CantTell,
+        })
     };
+    answer().unwrap_or(Replacing::CantTell)
+}
 
-    let link = real_entry(link)?;
-    let mut at = link.parent().unwrap_or(&link).to_path_buf();
+/// The local entry an Overwrite would replace.
+struct LocalPlace {
+    /// Where it really is ([`real_entry`]).
+    at: PathBuf,
+    id: Option<FileId>,
+}
+
+impl LocalPlace {
+    fn find(place: &Path) -> std::io::Result<Self> {
+        let at = real_entry(place)?;
+        let id = FileId::read_at(&at, Follow::NotLinks)?;
+        Ok(Self { at, id })
+    }
+
+    /// Whether the entry at `at`, with `id`, is this one. One path is one entry whatever the ids
+    /// say: some mounts hand out a new one each time (sshfs).
+    fn is(&self, at: &Path, id: Option<FileId>) -> bool {
+        if at == self.at {
+            return true;
+        }
+        match (id, self.id) {
+            (Some(id), Some(place)) => id == place,
+            _ => below_folded(at, &self.at),
+        }
+    }
+}
+
+/// Where following a link got to.
+enum Walked<P> {
+    /// To the place, on the way or at the end.
+    MeetsThePlace,
+    /// To a name that isn't there, or round in circles.
+    Nowhere,
+    /// Here, with every link followed.
+    Ends(P),
+}
+
+/// Follows a link to `target` that sits in the real folder `from`, name by name.
+fn walk_locally(from: PathBuf, target: &Path, place: &LocalPlace) -> std::io::Result<Walked<PathBuf>> {
+    match walk_names(from, target, place) {
+        Err(e) if leads_nowhere(&e) => Ok(Walked::Nowhere),
+        walked => walked,
+    }
+}
+
+/// [`walk_locally`], where a name that isn't there is the `Err`.
+fn walk_names(from: PathBuf, target: &Path, place: &LocalPlace) -> std::io::Result<Walked<PathBuf>> {
+    let mut at = from;
     let mut ahead: Vec<OsString> = Vec::new();
-    follow(&mut at, &mut ahead, &fs::read_link(&link)?)?;
+    follow(&mut at, &mut ahead, target)?;
     let mut links = 1;
     while let Some(name) = ahead.pop() {
         if name == ".." {
@@ -80,13 +138,9 @@ fn local_answer(link: &Path, place: &Path) -> std::io::Result<Replacing> {
             continue;
         }
         let next = at.join(name); // allowed-std-join: a link's own target, on this machine's disk
-        let entry = match fs::symlink_metadata(&next) {
-            Ok(entry) => entry,
-            Err(e) if leads_nowhere(&e) => return Ok(Replacing::Unrelated),
-            Err(e) => return Err(e),
-        };
-        if is_place(&next, FileId::read_at(&next, Follow::NotLinks)?) {
-            return Ok(Replacing::WouldLoseIt);
+        let entry = fs::symlink_metadata(&next)?;
+        if place.is(&next, FileId::read_at(&next, Follow::NotLinks)?) {
+            return Ok(Walked::MeetsThePlace);
         }
         if !entry.file_type().is_symlink() {
             at = next;
@@ -94,19 +148,32 @@ fn local_answer(link: &Path, place: &Path) -> std::io::Result<Replacing> {
         }
         links += 1;
         if links > MAX_LINKS {
-            return Ok(Replacing::Unrelated);
+            return Ok(Walked::Nowhere);
         }
         follow(&mut at, &mut ahead, &fs::read_link(&next)?)?;
     }
+    Ok(Walked::Ends(at))
+}
+
+/// [`replacing_locally`], where a read that says nothing useful is the `Err`.
+fn local_answer(link: &Path, place: &Path) -> std::io::Result<Replacing> {
+    let place = LocalPlace::find(place)?;
+    let link = real_entry(link)?;
+    let folder = link.parent().unwrap_or(&link).to_path_buf();
+    let at = match walk_locally(folder, &fs::read_link(&link)?, &place)? {
+        Walked::MeetsThePlace => return Ok(Replacing::WouldLoseIt),
+        Walked::Nowhere => return Ok(Replacing::Unrelated),
+        Walked::Ends(at) => at,
+    };
 
     // Where the link ends up, and whether the place is in there.
     let end_id = FileId::read_at(&at, Follow::NotLinks)?;
-    if at.starts_with(&place) || is_place(&at, end_id) {
+    if at.starts_with(&place.at) || place.is(&at, end_id) {
         return Ok(Replacing::WouldLoseIt);
     }
-    let mut ids_known = end_id.is_some() && place_id.is_some();
+    let mut ids_known = end_id.is_some() && place.id.is_some();
     if fs::is_dir(&at) {
-        for around in place.ancestors().skip(1) {
+        for around in place.at.ancestors().skip(1) {
             let around_id = FileId::read_at(around, Follow::NotLinks)?;
             if around == at || (end_id.is_some() && around_id == end_id) {
                 return Ok(Replacing::WouldLoseIt);
@@ -150,9 +217,13 @@ fn follow(at: &mut PathBuf, ahead: &mut Vec<OsString>, target: &Path) -> std::io
     Ok(())
 }
 
-/// Whether a failed look proves nothing is there: no such name, or a file where a folder should be.
+/// Whether a failed look proves nothing is there: no such name (or drive), one no disk could hold,
+/// or a file where a folder should be.
 fn leads_nowhere(error: &std::io::Error) -> bool {
-    matches!(error.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory)
+    matches!(
+        error.kind(),
+        ErrorKind::NotFound | ErrorKind::NotADirectory | ErrorKind::InvalidFilename
+    )
 }
 
 /// Whether `path` is `base` or lies in it, names compared folded.
@@ -210,7 +281,7 @@ async fn volume_answer(volume: &dyn Volume, link: &AppPath, place: &AppPath) -> 
             Err(e) => return Err(e),
         }
     }
-    match (walk_on_volume(volume, link, &real_place).await, end) {
+    match (follow_the_link(volume, link, &real_place).await, end) {
         (Ok(answer), _) => Ok(answer),
         (Err(e), _) if e.transport_fault().is_some() => Err(e),
         (Err(_), Some(_)) => Ok(Replacing::CantTell),
@@ -218,13 +289,53 @@ async fn volume_answer(volume: &dyn Volume, link: &AppPath, place: &AppPath) -> 
     }
 }
 
-/// The walk itself, by the links the volume reads out. `Err` when one can't be read or followed.
-async fn walk_on_volume(volume: &dyn Volume, link: &AppPath, place: &AppPath) -> Result<Replacing, VolumeError> {
+/// [`landing_locally`] for a place on a `volume` this machine can't look at itself.
+///
+/// # Errors
+///
+/// As [`replacing_on_one_volume`].
+pub(crate) async fn landing_on_volume(
+    volume: &dyn Volume,
+    target: &Path,
+    place: &AppPath,
+) -> Result<Replacing, VolumeError> {
+    let answer = async {
+        let (place, _) = real_app_entry(volume, place).await?;
+        let folder = place.parent().unwrap_or(&place).to_owned();
+        Ok(match walk_on_volume(volume, folder, target, &place).await? {
+            Walked::MeetsThePlace => Replacing::WouldLoseIt,
+            Walked::Nowhere | Walked::Ends(_) => Replacing::Unrelated,
+        })
+    };
+    match answer.await {
+        Err(e) if VolumeError::transport_fault(&e).is_some() => Err(e),
+        answer => Ok(answer.unwrap_or(Replacing::CantTell)),
+    }
+}
+
+/// Follows the link at `link` by what the volume reads out. `Err` when one can't be read or
+/// followed.
+async fn follow_the_link(volume: &dyn Volume, link: &AppPath, place: &AppPath) -> Result<Replacing, VolumeError> {
     let (link, _) = real_app_entry(volume, link).await?;
-    let mut at = link.parent().unwrap_or(&link).to_owned();
-    let mut ahead: Vec<Vec<u8>> = Vec::new();
+    let folder = link.parent().unwrap_or(&link).to_owned();
     let target = volume.read_link_target(&link).await?.ok_or(VolumeError::NotSupported)?;
-    follow_on_volume(&mut at, &mut ahead, &target);
+    Ok(match walk_on_volume(volume, folder, &target, place).await? {
+        Walked::MeetsThePlace => Replacing::WouldLoseIt,
+        Walked::Ends(at) if one_holds_the_other(&at, place) => Replacing::WouldLoseIt,
+        Walked::Nowhere | Walked::Ends(_) => Replacing::Unrelated,
+    })
+}
+
+/// [`walk_locally`] on a volume, by the links it reads out.
+async fn walk_on_volume(
+    volume: &dyn Volume,
+    from: AppPathBuf,
+    target: &Path,
+    place: &AppPath,
+) -> Result<Walked<AppPathBuf>, VolumeError> {
+    let mut at = from;
+    let mut ahead: Vec<Vec<u8>> = Vec::new();
+    follow_on_volume(&mut at, &mut ahead, target);
     let mut links = 1;
     while let Some(name) = ahead.pop() {
         if name == b".." {
@@ -234,26 +345,22 @@ async fn walk_on_volume(volume: &dyn Volume, link: &AppPath, place: &AppPath) ->
         let name = AppNameBuf::from_native_bytes(&name).map_err(|_| VolumeError::NotSupported)?;
         let next = at.join(&name).map_err(|_| VolumeError::NotSupported)?;
         if holds(place, &next) {
-            return Ok(Replacing::WouldLoseIt);
+            return Ok(Walked::MeetsThePlace);
         }
         match volume.read_link_target(&next).await {
             Ok(None) => at = next,
             Ok(Some(target)) => {
                 links += 1;
                 if links > MAX_LINKS {
-                    return Ok(Replacing::Unrelated);
+                    return Ok(Walked::Nowhere);
                 }
                 follow_on_volume(&mut at, &mut ahead, &target);
             }
-            Err(VolumeError::NotFound(_)) => return Ok(Replacing::Unrelated),
+            Err(VolumeError::NotFound(_)) => return Ok(Walked::Nowhere),
             Err(e) => return Err(e),
         }
     }
-    Ok(if one_holds_the_other(&at, place) {
-        Replacing::WouldLoseIt
-    } else {
-        Replacing::Unrelated
-    })
+    Ok(Walked::Ends(at))
 }
 
 /// [`follow`] on a volume, whose links hold a server's bytes: split on `/` alone, on every host. A

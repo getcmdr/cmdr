@@ -96,3 +96,41 @@ fn what_is_no_link_cant_be_followed() {
     let answer = replacing_locally(&dir.join("a.txt"), &dir.join("b.txt"));
     assert_eq!(answer, Replacing::CantTell);
 }
+
+/// A target no disk could hold leads nowhere, ❌ never "can't tell": a name too long, and on Windows
+/// a drive that isn't there and a name with characters it doesn't take.
+#[test]
+fn a_link_to_a_place_that_cant_exist_is_broken() {
+    if skip_without_symlinks() {
+        return;
+    }
+    let dir = TestDir::new("replace_impossible");
+    let place = dir.join("photo.jpg");
+    fs::write(&place, b"it").unwrap();
+    let mut targets = vec![PathBuf::from("x".repeat(300))];
+    if cfg!(windows) {
+        let free = ('D'..='Z').rev().map(|letter| format!("{letter}:\\"));
+        let free = free.into_iter().find(|drive| !Path::new(drive).exists());
+        targets.push(PathBuf::from(free.expect("a drive letter nobody uses")).join("photo.jpg"));
+        targets.push(PathBuf::from("what?.jpg"));
+    }
+    for (nth, target) in targets.iter().enumerate() {
+        let link = dir.join(format!("link {nth}"));
+        symlink(target, &link).unwrap();
+        assert_eq!(replacing_locally(&link, &place), Replacing::Unrelated, "{target:?}");
+    }
+}
+
+/// A mount that numbers its entries afresh at each look (sshfs) still has one entry at one path.
+#[test]
+fn one_path_is_one_entry_though_its_id_changed() {
+    let dir = TestDir::new("replace_new_ids");
+    let (photo, other) = (dir.join("photo.jpg"), dir.join("other.jpg"));
+    fs::write(&photo, b"it").unwrap();
+    fs::write(&other, b"other").unwrap();
+    let mut place = LocalPlace::find(&photo).unwrap();
+    let id_now = place.id.take();
+    place.id = FileId::at(&other, Follow::NotLinks);
+    assert!(place.id != id_now, "the double's id is another one");
+    assert!(place.is(&place.at.clone(), id_now));
+}

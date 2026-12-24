@@ -27,6 +27,7 @@
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use std::collections::HashSet;
+use std::path::Path;
 use std::sync::Arc;
 
 use super::super::super::state::WriteOperationState;
@@ -929,6 +930,7 @@ impl<'a> Walk<'a, '_> {
                         &child_source,
                         entry,
                         descends,
+                        link_target.as_deref(),
                         dest_volume,
                         &child_dest,
                         hit,
@@ -1207,6 +1209,8 @@ async fn resolve_merge_child(
     entry: &FileEntry,
     // Whether the child is a folder to THIS walk: a link it carries isn't.
     source_is_directory: bool,
+    // The target of a link it carries.
+    link_target: Option<&Path>,
     dest_volume: &Arc<dyn Volume>,
     child_dest: &AppPath,
     dest_hit: &FileEntry,
@@ -1239,6 +1243,7 @@ async fn resolve_merge_child(
         source_size_hint,
         dest_size_hint,
         source_is_directory_hint,
+        link_target,
     )
     .await;
 

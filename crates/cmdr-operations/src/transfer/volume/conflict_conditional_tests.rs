@@ -401,6 +401,7 @@ async fn a_conditional_whose_source_stat_fails_fails_the_item_instead_of_skippin
             None,
             None,
             Some(false),
+            None,
         )
         .await;
         let err = result.expect_err("a failed stat fails the item, never skips it");

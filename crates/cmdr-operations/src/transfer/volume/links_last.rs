@@ -290,6 +290,7 @@ impl LinkPass<'_> {
                 Some(link.listed_size),
                 hit.size,
                 Some(false),
+                Some(&target),
             )
             .await?;
             let Some(ResolvedConflict {

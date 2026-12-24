@@ -6,6 +6,7 @@ use std::path::Path;
 
 use super::super::super::conflict_responder_test_support::ConflictResponderSink;
 use super::super::copy::copy_volumes_with_progress;
+use super::super::move_cross::move_volumes_with_progress;
 use super::super::move_same::move_within_same_volume_with_progress;
 use super::super::rename_merge_test_support::{local_volume, make_state, mkdir, read, write_file};
 use super::*;
@@ -314,7 +315,123 @@ async fn a_link_to_the_same_path_on_another_server_asks_nothing() {
     let engine = TestOperations::new();
     let state = make_state(&engine);
     let (one, other) = (one as Arc<dyn Volume>, other as Arc<dyn Volume>);
-    let link = (&one, path("/laptop/Album/photo.jpg"));
+    let link = (&one, path("/laptop/Album/photo.jpg"), None);
     let kept = overwrite_keeps_both(&state, link, (&other, path("/backup/Album/photo.jpg"))).await;
     assert_eq!(kept.unwrap(), None);
+}
+
+/// Copies or moves `sources` of `from` into the root of `to`, every question answered Overwrite.
+async fn overwrite_across(
+    is_move: bool,
+    (from, sources): (Arc<dyn Volume>, &[AppPathBuf]),
+    to: Arc<dyn Volume>,
+) -> WriteCompleteEvent {
+    let engine = TestOperations::new();
+    let state = make_state(&engine);
+    let events = Arc::new(ConflictResponderSink::new(&state, ConflictResolution::Overwrite, true));
+    let sink = events.clone();
+    let into = crate::testing::under_root(&*to, "");
+    if is_move {
+        move_volumes_with_progress(sink, "op-link", &state, from, sources, to, &into, &config()).await
+    } else {
+        copy_volumes_with_progress(sink, "op-link", &state, from, sources, to, &into, &config()).await
+    }
+    .unwrap_or_else(|e| panic!("{:?}", e.error));
+    let complete = events.inner.complete.lock_ignore_poison();
+    complete.first().expect("it completed").clone()
+}
+
+/// A server whose `/Album` holds links named `names`, each with the target `target` gives it.
+async fn server_with_links(names: &[&str], target: impl Fn(&str) -> PathBuf) -> Arc<InMemoryVolume> {
+    let server = InMemoryVolume::new("server").with_space_info(1_000_000, 900_000);
+    let server = Arc::new(server.with_links());
+    server.create_directory(path("/Album")).await.unwrap();
+    for name in names {
+        server.plant_symlink(&Path::new("/Album").join(name), &target(name));
+    }
+    server
+}
+
+/// A link from somewhere else (a backup, another server) is read where it lands: one that would
+/// lead to itself there keeps the file, in a folder, picked alone, and picked among many.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_copied_link_that_would_lead_to_itself_where_it_lands_keeps_the_file() {
+    if skip_without_symlinks() {
+        return;
+    }
+    let names = ["a.jpg", "b.jpg", "c.jpg", "d.jpg"];
+    for full in [true, false] {
+        for picked in [0, 1, 4] {
+            let what = format!("full: {full}, links picked: {picked}");
+            let (disk, dir) = local_volume();
+            let under = if picked == 0 { "Album/" } else { "" };
+            for name in names {
+                write_file(dir.path(), &format!("{under}{name}"), THE_ONLY_COPY);
+            }
+            write_file(dir.path(), "elsewhere.jpg", b"elsewhere");
+            let folder = dir.path().file_name().unwrap().to_owned();
+            // `d.jpg` leads elsewhere, so it replaces.
+            let target = |name: &str| match (name, full) {
+                ("d.jpg", _) => dir.path().join("elsewhere.jpg"),
+                (_, true) => dir.path().join(format!("{under}{name}")),
+                (_, false) if picked == 0 => ["..", "Album", name].iter().collect(),
+                (_, false) => Path::new("..").join(&folder).join(name),
+            };
+            let server = server_with_links(&names, target).await;
+            let sources: Vec<AppPathBuf> = match picked {
+                0 => vec![at("/Album")],
+                _ => names[4 - picked..]
+                    .iter()
+                    .map(|name| at(&format!("/Album/{name}")))
+                    .collect(),
+            };
+            let sources = if picked == 1 { vec![at("/Album/a.jpg")] } else { sources };
+
+            let complete = overwrite_across(false, (server, &sources), disk).await;
+
+            for name in ["a.jpg", "b.jpg", "c.jpg"] {
+                let file = dir.path().join(format!("{under}{name}"));
+                assert!(!file.is_symlink(), "{what}: {name}");
+                assert_eq!(std::fs::read(&file).unwrap(), THE_ONLY_COPY, "{what}: {name}");
+            }
+            let replaced = dir.path().join(format!("{under}d.jpg"));
+            assert_eq!(replaced.is_symlink(), picked != 1, "{what}: the other one replaces");
+            let kept = if picked == 1 { 1 } else { 3 };
+            let reason = SkipReason::LinkToDestination;
+            assert_eq!(complete.files_skipped, kept, "{what}");
+            assert_eq!(
+                complete.skip_reasons,
+                [SkipReasonCount { reason, count: kept }],
+                "{what}"
+            );
+        }
+    }
+}
+
+/// A move follows a link to another volume, so what lands is a file, and where the link's text
+/// would lead on this side says nothing.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_moved_link_that_lands_as_its_file_still_replaces() {
+    if skip_without_symlinks() {
+        return;
+    }
+    let (disk, dir) = local_volume();
+    write_file(dir.path(), "Album/photo.jpg", b"old");
+    let folder = dir.path().file_name().unwrap().to_str().unwrap();
+    // `/Album/photo.jpg` leads to a file of the server's own, by words that name the old one here.
+    let server = server_with_links(&["photo.jpg"], |_| {
+        ["..", "..", folder, "Album", "photo.jpg"].iter().collect()
+    })
+    .await;
+    for holds_it in [format!("/{folder}"), format!("/{folder}/Album")] {
+        server.create_directory(path(&holds_it)).await.unwrap();
+    }
+    let real = format!("/{folder}/Album/photo.jpg");
+    server.create_file(path(&real), b"new").await.unwrap();
+    let complete = overwrite_across(true, (server, &[at("/Album")]), disk).await;
+    let landed = dir.path().join("Album/photo.jpg");
+    assert!(!landed.is_symlink());
+    // What this server's double hands out for a link's bytes, which is none.
+    assert_ne!(std::fs::read(landed).unwrap(), b"old");
+    assert_eq!((complete.files_skipped, complete.skip_reasons), (0, vec![]));
 }

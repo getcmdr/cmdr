@@ -129,6 +129,7 @@ async fn a_source_whose_type_cannot_be_established_never_clears_the_destination_
         None,
         // No preflight hint: this is the branch that has to decide without one.
         None,
+        None,
     )
     .await;
 
@@ -186,6 +187,7 @@ async fn a_destination_whose_type_cannot_be_established_is_left_alone() {
         None,
         None,
         Some(false),
+        None,
     )
     .await;
 
@@ -237,6 +239,7 @@ async fn a_destination_that_raced_away_still_resolves_as_a_plain_write() {
         None,
         None,
         Some(false),
+        None,
     )
     .await
     .expect("a missing destination is an answer, not a failure")
@@ -316,6 +319,7 @@ async fn a_share_that_drops_as_the_destination_is_probed_is_waited_for() {
             None,
             None,
             Some(false),
+            None,
         ),
     )
     .await
@@ -385,6 +389,7 @@ async fn a_share_that_stays_gone_as_the_destination_is_probed_says_it_lost_the_c
         None,
         None,
         Some(false),
+        None,
     )
     .await
     .expect_err("a share that never comes back fails the clash");
@@ -463,6 +468,7 @@ async fn a_blanket_file_overwrite_asks_the_destination_type_once() {
         Some(3),
         Some(3),
         Some(false),
+        None,
     )
     .await
     .expect("resolves")

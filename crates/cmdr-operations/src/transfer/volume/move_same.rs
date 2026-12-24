@@ -601,6 +601,7 @@ pub async fn move_within_same_volume_with_progress(
                             source_size_hint,
                             dest_size_hint,
                             source_is_directory_hint,
+                            None,
                         )
                         .await;
                         let resolved = resolved.map_err(|e| e.into_write_error())?;
