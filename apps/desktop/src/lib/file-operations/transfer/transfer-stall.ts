@@ -8,7 +8,8 @@
  * `crates/cmdr-operations/src/transfer/transfer_probe.rs`.
  * ❌ Don't add a frontend timer over event arrivals: it can only see "nothing
  * lately", so it would call every deliberate pause and foreground yield a
- * stall, and a warning that cries wolf gets ignored.
+ * stall, and a warning that cries wolf gets ignored. (The speed and the time left do go by such a
+ * timer, `../operation-session/speed-freshness.ts`: that takes a number away, and accuses nobody.)
  *
  * This module owns the presentation decisions on top of that: how long to wait
  * before calling a transfer stalled, and what to say instead while bytes are

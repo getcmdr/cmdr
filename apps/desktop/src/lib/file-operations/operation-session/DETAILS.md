@@ -13,6 +13,8 @@ Read this before any non-trivial work here: editing, planning, reorganizing, or 
   session; ❌ never built on its own.
 - `operation-session-compare.svelte.ts`: where the engine's comparison of a clash's two files stands, and the retry.
   Composed into every session too.
+- `speed-freshness.ts`: the one rule for when the speed and the time left stop describing the operation, and when they
+  do again. Every session keeps one.
 - `operation-session-registry.ts`: `createOperationSessionRegistry()` — refcounted `acquire` / `release`.
 - `bind-operation-session.svelte.ts`: `bindOperationSession(() => id)` — how a view binds, and how it lets go without
   having to remember to. What the queue rows, the corner chip, and the progress dialog use.
@@ -292,6 +294,20 @@ alone cannot tell you.
   new phase. Compression makes that boundary observable: `Compressing` counts source bytes, `Transferring` counts
   compressed output bytes, and both finishing phases carry zero totals. Reusing samples would produce an estimate for
   the wrong workload.
+- `fadedNumbers`: set while those three answer `null` because nothing moves, holding what was on screen as they went, so
+  the readout can fade it out in place. `speed-freshness.ts` decides, for every view at once:
+  - **Five seconds without a byte or an item, and they go.** The session runs its own clock for it, since an operation
+    with no in-flight table (a local copy, a delete) sends nothing while it stands still; the backend's
+    `stillForSeconds` counts too, so a view opened mid-wait agrees.
+  - **They come back after three seconds of progress.** The backend averages its rates over about that long, so right
+    after a wait they mostly measure the wait: a copy with seconds to go read "29h 19m left". The smoother starts over
+    with them, or it would drag those hours along.
+  - **A pause, an open question, and a dropped server stop the clock** and keep their own rule above. Once one ends, all
+    three numbers wait for the same three seconds of progress.
+  - A new phase starts fresh, since the backend measures it from scratch. Scan rates aren't covered: a scan has no speed
+    cell in the readout.
+  - **Trade-off**: progress that comes in bursts more than five seconds apart (one big chunk at a time on a slow link)
+    shows no speed and no time left at all.
 - `scan`: the counting readout, including the frontend-computed rates the backend does not emit during a scan. They go
   `null` on the same waits, and after a dropped server they're measured afresh, so its absence isn't in them.
 - `awaitingAnswer`: the narrower half of `awaitingHuman` — parked on a clash nobody has answered yet, which is a thing

@@ -80,6 +80,7 @@ import {
   getOperationSessions,
   initOperationSessions,
 } from '../operation-session/window-operation-sessions.svelte'
+import { FRESH_AFTER_MS, STANDSTILL_MS } from '../operation-session/speed-freshness'
 import { createOperationsStore, type OperationRow } from './operations-store.svelte'
 import QueueRow from './QueueRow.svelte'
 
@@ -251,6 +252,45 @@ describe('the queue window smooths an ETA exactly once per operation', () => {
 
     expect(vi.mocked(createEtaSmoother)).not.toHaveBeenCalled()
     expect(rowFor('op-a').progress?.bytesDone).toBe(500)
+  })
+})
+
+describe('a row whose operation stands still', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  /** What the row's speed and time left say, and whether they're in view. */
+  function numbers(): { text: string; faded: boolean }[] {
+    return [...target.querySelectorAll('.rate, .eta')].map((cell) => ({
+      text: cell.textContent.replace(/\s+/g, ' ').trim(),
+      faded: cell.classList.contains('faded'),
+    }))
+  }
+
+  it('fades its speed and time left after five seconds, and back in with fresh ones', () => {
+    emitSnapshot([snapshot('op-a')])
+    mountRow('op-a')
+    emitProgress(progress('op-a', { bytesPerSecond: 1_500_000, filesPerSecond: 27 }))
+    const shown = ['1.5 MB/s', '27 files/s', '1m 20s left']
+    vi.advanceTimersByTime(STANDSTILL_MS - 1)
+    flushSync()
+    expect(numbers()).toEqual(shown.map((text) => ({ text, faded: false })))
+
+    vi.advanceTimersByTime(1)
+    flushSync()
+    expect(numbers()).toEqual(shown.map((text) => ({ text, faded: true })))
+
+    for (let moved = 0; moved <= FRESH_AFTER_MS; moved += 200) {
+      vi.advanceTimersByTime(200)
+      emitProgress(
+        progress('op-a', { bytesDone: 421 + moved, bytesPerSecond: 2_500_000, filesPerSecond: 9, etaSeconds: 40 }),
+      )
+    }
+    expect(numbers()).toEqual(['2.5 MB/s', '9 files/s', '40s left'].map((text) => ({ text, faded: false })))
   })
 })
 

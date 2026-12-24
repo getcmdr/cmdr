@@ -80,7 +80,7 @@ import { getAppLogger } from '#lib/logging/logger.js'
 import { tString } from '#lib/intl/messages.svelte.js'
 import type { BytesPerSecond, Seconds } from '#lib/units/index.js'
 import { bindOperationSession } from '../operation-session/bind-operation-session.svelte'
-import type { OperationOutcome, ScanReadout } from '../operation-session/operation-session.svelte'
+import type { FadedNumbers, OperationOutcome, ScanReadout } from '../operation-session/operation-session.svelte'
 import { startTransferOperation, type TransferStartConfig, type TransferStartResult } from './transfer-dispatch'
 import { raiseMayBeDeletedToast } from '../delete/may-be-deleted-toast'
 import { completionPayload } from './completion-payload'
@@ -1068,6 +1068,9 @@ export function createTransferProgressState(config: TransferProgressStateConfig)
     },
     get etaSecondsDisplay(): Seconds | null {
       return session()?.etaSecondsDisplay ?? null
+    },
+    get fadedNumbers(): FadedNumbers | null {
+      return session()?.fadedNumbers ?? null
     },
     get activity(): TransferActivity | null {
       return session()?.progress?.activity ?? null

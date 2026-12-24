@@ -730,6 +730,7 @@
                 bytesPerSecond={byteRate}
                 filesPerSecond={fileRate}
                 {etaSeconds}
+                faded={op?.fadedNumbers ?? null}
                 {stall}
                 {waitLine}
                 outgrewTotals={progress.outgrewTotals ?? false}
