@@ -18,8 +18,9 @@
 //! model may still prune it with `memory_edit` like any other note, and "Forget everything"
 //! takes it with the rest.
 
+use super::lesson_weight::LessonWeight;
 use super::store::MemoryStore;
-use crate::agent::types::{ProposalDecision, REASON_CLAUSE};
+use crate::agent::types::REASON_CLAUSE;
 
 const LOG_TARGET: &str = "agent::memory";
 
@@ -45,25 +46,6 @@ const ENTRY_PREFIX: &str = "- ";
 /// so eviction never has to understand the sentence after it. A line's own text starts with its
 /// date, so nothing a person typed can put this there.
 const EXPLAINED_MARK: &str = "[why] ";
-
-/// How much a lesson is worth keeping once it's no longer fresh.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum LessonWeight {
-    /// What the user did, and nothing about why.
-    Plain,
-    /// The user said why. It holds for suggestions nobody has made yet, where a plain answer says
-    /// something about one pattern only, so it outlives plain ones.
-    Explained,
-}
-
-impl LessonWeight {
-    pub fn of(decision: &ProposalDecision) -> Self {
-        match decision.reason {
-            Some(_) => LessonWeight::Explained,
-            None => LessonWeight::Plain,
-        }
-    }
-}
 
 impl MemoryStore {
     /// Fold one decision into the ring and rewrite it.
