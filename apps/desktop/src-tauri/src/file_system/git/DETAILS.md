@@ -51,7 +51,7 @@ to move on something `RepoInfo` doesn't carry is exactly what that window protec
 
 ## Who arms the repo watcher
 
-**The OPEN LISTINGS do, ❌ not the frontend's subscription.** `arming.rs` builds a `ListingObserver` that `listing_host::install` hands the engine; the
+**The OPEN LISTINGS do, ❌ not the frontend's subscription.** `arming.rs` builds a `ListingObserver` that `host_wiring::listing::install` hands the engine; the
 listing pipeline calls it when a listing enters the cache and when it leaves, and the observer takes and gives back one
 subscriber on `wiring::portal()`. Two listing shapes arm: a path inside one of the six virtual trees, and the repo's own
 `.git/` (its category rows carry live counts). The refcount is the watcher registry's own, so a working-tree pane and a

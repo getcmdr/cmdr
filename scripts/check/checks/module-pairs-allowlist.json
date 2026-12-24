@@ -7,14 +7,10 @@
     "agent <-> tools",
     "clipboard <-> operations_host",
     "commands <-> tools",
-    "file_system <-> listing_host",
     "file_system <-> mtp",
     "file_system <-> network",
     "file_system <-> operations_host",
     "file_system <-> volumes",
-    "listing_host <-> listing_index_sizes",
-    "listing_host <-> network",
-    "listing_host <-> priority",
     "network <-> volumes"
   ]
 }

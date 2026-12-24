@@ -344,7 +344,8 @@ mod media {
         for name in files {
             std::fs::write(dir.join(name), b"x").expect("scratch dir is writable");
         }
-        let entries = list_directory_core(&dir, &crate::listing_host::backends::AppListings).expect("the dir lists");
+        let entries =
+            list_directory_core(&dir, &crate::host_wiring::listing::backends::AppListings).expect("the dir lists");
         let listing = TestListing::new()
             .volume("root")
             .path(&*crate::test_support::native_app_path(&dir).wire())
@@ -694,7 +695,8 @@ mod media {
         for name in files {
             std::fs::write(folder.join(name), b"x").expect("scratch dir is writable");
         }
-        let entries = list_directory_core(&folder, &crate::listing_host::backends::AppListings).expect("the dir lists");
+        let entries =
+            list_directory_core(&folder, &crate::host_wiring::listing::backends::AppListings).expect("the dir lists");
         let listing = TestListing::new()
             .volume("root")
             .path(&*crate::test_support::native_app_path(&folder).wire())
@@ -759,7 +761,7 @@ mod media {
         std::fs::create_dir(dir.join(".ssh")).unwrap();
         std::fs::write(dir.join(".ssh/song.mp3"), b"x").unwrap();
         cmdr_fs::testing::symlink(dir.join(".ssh/song.mp3"), dir.join("song.mp3")).unwrap();
-        let entries = list_directory_core(&dir, &crate::listing_host::backends::AppListings).unwrap();
+        let entries = list_directory_core(&dir, &crate::host_wiring::listing::backends::AppListings).unwrap();
         let wanted = vec!["song.mp3".to_string()];
         let calls = Calls::default();
         let refused = RefusedReads::default();
@@ -840,7 +842,7 @@ mod media {
             wanted.push(name);
         }
         wanted.push("photo.jpg".to_string());
-        let entries = list_directory_core(&dir, &crate::listing_host::backends::AppListings).unwrap();
+        let entries = list_directory_core(&dir, &crate::host_wiring::listing::backends::AppListings).unwrap();
         let calls = Calls::default();
         let refused = RefusedReads::default();
         let serial = Loader {

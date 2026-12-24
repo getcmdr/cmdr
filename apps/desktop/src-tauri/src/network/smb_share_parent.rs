@@ -16,7 +16,7 @@
 //! row, and `statfs` spells one server several ways.
 //!
 //! ❗ **Every read here is memory or the kernel's cached mount table, ❌ never a `statfs`
-//! on the share.** A top-folder listing asks it on its way out (`listing_host::events`),
+//! on the share.** A top-folder listing asks it on its way out (`host_wiring::listing::events`),
 //! so a wait on the server here would hold that listing, for seconds on a quiet server.
 
 use crate::network::known_shares;

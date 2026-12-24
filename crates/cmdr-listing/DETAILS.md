@@ -2,7 +2,7 @@
 
 Read this before any non-trivial work in the listing engine: editing, planning, reorganizing, or advising. `CLAUDE.md`
 holds the must-knows; the data flow, decisions, and rationale live here. The seams have their own docs
-(`src/host/DETAILS.md`), and so does Cmdr's side of them (`apps/desktop/src-tauri/src/listing_host/DETAILS.md`). For
+(`src/host/DETAILS.md`), and so does Cmdr's side of them (`apps/desktop/src-tauri/src/host_wiring/DETAILS.md`). For
 profiling listing performance, see `docs/guides/benchmarking-file-loading.md`.
 
 ## Data flow
@@ -117,7 +117,7 @@ reclaims a leaked listing `orphan_reaper.rs`.
   `lib.rs`) holds the seams the host handed over and every piece of engine state: the cache, the in-flight reads' cancel
   tokens, the pending diffs, the refresh turnstiles, the hung-read registry, the collator per locale, the epoch
   `last_accessed_ms` counts from, and the scratch settings. Two engines share nothing. Each module adds its operations
-  as an `impl Inner` block. The app builds one in `listing_host::install` and hands it out as
+  as an `impl Inner` block. The app builds one in `host_wiring::listing::install` and hands it out as
   `listing_host::listings()`.
 
   **Decision:** `Inner` lives at the crate root, not in `engine/`. **Why:** every module implements its part of `Inner`
@@ -164,11 +164,11 @@ The method names below are `Listings`'; the app's IPC commands of the old names 
 
 Both ends tell the observers (`host/observers.rs`), the seam for subsystems that keep something alive while a pane is
 showing a directory, outside every engine lock and in registration order (Cmdr's order and why:
-`apps/desktop/src-tauri/src/listing_host/DETAILS.md` § "The observers"). ❗ The close call comes AFTER the cache
-removal: an observer's own detached arm reconciles against listing-cache membership, so releasing while the entry is
-still there lets a racing arm re-take what was just released, and a change event landing between the removal and a
-watch's disarm finds no listing to patch. An observer that keeps a record per open listing asks
-`OpenedListing::still_open` before keeping one: a close can race the open and reach every observer first.
+`apps/desktop/src-tauri/src/host_wiring/DETAILS.md` § "The observers"). ❗ The close call comes AFTER the cache removal:
+an observer's own detached arm reconciles against listing-cache membership, so releasing while the entry is still there
+lets a racing arm re-take what was just released, and a change event landing between the removal and a watch's disarm
+finds no listing to patch. An observer that keeps a record per open listing asks `OpenedListing::still_open` before
+keeping one: a close can race the open and reach every observer first.
 
 ### Backstop reaper
 
@@ -777,11 +777,11 @@ and the reaper tick.
 - **Revision on `CachedListing`, not `WatchedDirectory`**: it describes the committed pane view on every volume,
   including SMB and MTP, which have no FSEvents `WatchedDirectory`. See § "Diff event coalescing".
 - **The engine reports facts through the `ListingEvents` seam** (`host/events.rs`): `opening`, `progress`,
-  `finished(ListingEnd)`, `diff`, … The app's `listing_host::events::TauriListingEvents` owns every wire payload and the
-  policy on them (error classification, the restricted-empty-root hint, analytics, the MCP ring, the TCC set), so the
-  engine names no Tauri type. A read reports its own complete or cancel; a refused one is reported by its task
+  `finished(ListingEnd)`, `diff`, … The app's `host_wiring::listing::events::TauriListingEvents` owns every wire payload
+  and the policy on them (error classification, the restricted-empty-root hint, analytics, the MCP ring, the TCC set),
+  so the engine names no Tauri type. A read reports its own complete or cancel; a refused one is reported by its task
   (`streaming::report_failure`) after the cancel token is gone. Tests record facts with `testing::RecordingEvents`; the
-  app policy's matrix (`listing_host/tests/streaming_reaction_test.rs`) collects wire events with `WireCollector`.
+  app policy's matrix (`host_wiring/listing/streaming_reaction_test.rs`) collects wire events with `WireCollector`.
   `Arc<dyn ListingEvents>` (not `&dyn`) because it's cloned into the progress callback. **Why facts and not wire
   events:** the restricted-empty-root hint, error classification, analytics, the MCP ring, and TCC bookkeeping are
   product policy, and wire payloads, their `tauri_specta` derives, and every English word belong with the product. The
@@ -838,7 +838,7 @@ and the reaper tick.
   volumes → a volume → its `VolumeHost` → `Listings`) for any host that hands volumes over as values. Per-event tasks (a
   refresh, the 50 ms diff flush) hold it strongly, because they end.
 - **The engine is never a backend's `ListingHost` itself.** A host wires its backends' `cmdr_fs` `ListingHost` to its
-  own composer (Cmdr's: `listing_host/DETAILS.md` § "The adapters"). **Why:** a backend's `directory_changed` must reach
+  own composer (Cmdr's: `host_wiring/DETAILS.md` § "The adapters"). **Why:** a backend's `directory_changed` must reach
   the index and the badges before the panes (`index → badges → panes`), and an engine-built host would patch the panes
   alone.
 - **What isn't the engine:** the local backend's `std::fs` reader and mutation patch (`crates/cmdr-local/`), Brief
@@ -1572,7 +1572,7 @@ The rules the engine keeps that this crate's extraction added, each with one hom
   "Decisions" (the `ListingEvents` bullet).
 - **`index → badges → panes` is the order every directory change is applied in, owned by the host's composer, and the
   observers run in registration order**: Cmdr's are `apps/desktop/src-tauri/src/listing_host/DETAILS.md` § "The
-  composer" and § "The observers".
+  composer" and `apps/desktop/src-tauri/src/host_wiring/DETAILS.md` § "The observers".
 - **Test scaffolding is gated on `any(test, feature = "testing")`**: `CLAUDE.md`.
 - **No seam, observer, or overlay runs under an engine lock, with no exception; `with_rows` is the one closure run under
   the cache lock and it never re-enters `Listings`; everything else crosses as data**: `CLAUDE.md`, and § "Index sizes

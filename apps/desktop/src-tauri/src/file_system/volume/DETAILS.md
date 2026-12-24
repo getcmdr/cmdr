@@ -56,7 +56,7 @@ the crate boundary is what makes that a compile error rather than a habit.
    `network/webdav_volume_wiring.rs`, `adb/`, `mtp/volume_wiring.rs`) mints the volume, hands it the app's `VolumeHost`
    (`volume_host::host()`), and inserts it. Device backends also register a `DeviceVolumeProvider`
    (`device_volumes.rs`) so the volume list and eject can fold over them. Beside it sits the listing engine's overlay
-   seam, `crates/cmdr-listing/src/host/overlays.rs`: a `ListingOverlay` (handed over by `listing_host::install`) contributes extra rows to ONE directory's listing, folded
+   seam, `crates/cmdr-listing/src/host/overlays.rs`: a `ListingOverlay` (handed over by `host_wiring::listing::install`) contributes extra rows to ONE directory's listing, folded
    in by the listing pipeline (`crates/cmdr-listing/src/streaming.rs`, `crates/cmdr-listing/src/operations.rs`, and every watcher-driven `FullRefresh`)
    after the volume's entries arrive and before the cache insert. A contributed row shadows a real one of the same
    name. Today's one contributor is the git portal, which puts the six virtual category rows into a repo's `.git/`
@@ -162,7 +162,7 @@ and each is capped by an LRU of its own; `ResolvedVolume.routed` says which one 
 - **`resolve` keeps a snapshot zip's ROOT on the view; `resolve_to_list` enters it.** Everyone acting ON a path asks
   the lexical gate first, which keeps a plain `.zip` FILE a file, but under `Browse snapshots` the gate answers yes for
   everything. So `resolve` nests only paths strictly inside the zip (copy, F3, drag, and Open with get the backed-up
-  file), and the listing seam (`listing_host/volumes.rs`, every resolve the listing engine makes) calls
+  file), and the listing seam (`host_wiring/listing/volumes.rs`, every resolve the listing engine makes) calls
   `resolve_to_list`, which also enters the root. `resolve_local_only` never nests (the confirm needs I/O); the
   fresh-listing oracle declines such a path on its own. Pinned by `restic_routing_tests.rs` and
   `apps/desktop/src-tauri/src/operations_host/restic_archive_tests.rs`.
@@ -180,7 +180,7 @@ and each is capped by an LRU of its own; `ResolvedVolume.routed` says which one 
   (`cmdr_git::portal_route`) reads the app path too (Decision: `crates/cmdr-git/DETAILS.md`), and the boundaries'
   left-to-right order counts the app path's names; a worktree root crosses to the OS (`to_native`) only where gix or a
   canonicalize opens it. Callers still holding a `std::path` value cross at one named helper each, beside the seam that
-  hands it over (the engines' host traits in `listing_host/volumes.rs` and `operations_host/volumes.rs`, the viewer's
+  hands it over (the engines' host traits in `host_wiring/listing/volumes.rs` and `operations_host/volumes.rs`, the viewer's
   `requested_on_volume`).
 - **Most readers ask `is_routed()`, not the kind.** Skipping drive-index enrich/verify follows from being routed at
   all: no kind's paths are real FS paths. A write path asks `RoutedKind::takes_writes` / `can_give_up_files`, which
@@ -1333,7 +1333,7 @@ came second for good. The pane on `Z:/` read "Path not found", and ⏏ let go of
 - **A path is listed at the root it's spelled at** (`VolumeManager::get_at`, under every `resolve`): a pane on
   `//server/share/x` or on the share's second letter gets the volume through `Volume::addressed_at`, which moves nothing.
   It claims no watch coverage, but its rows stay live: the share reports a change at the active root, and
-  `listing_host/share_roots.rs` passes it on to every pane showing that folder at another root.
+  `host_wiring/listing/share_roots.rs` passes it on to every pane showing that folder at another root.
 - **A write takes its paths to the active root first** (`location::last_roots::share_root_move`, which every start asks,
   `crates/cmdr-operations/src/serving_root.rs`; the viewer too): the engine compares paths as text and reads through the
   id's one volume, so a file named at the other root read as already gone, and a delete said it was done while the file

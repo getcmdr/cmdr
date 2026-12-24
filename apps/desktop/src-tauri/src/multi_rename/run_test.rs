@@ -44,7 +44,7 @@ pub(super) fn folder(tag: &str, names: &[&str]) -> (TestDir, TestListingGuard) {
     let listing = TestListing::new()
         .volume("root")
         .path(&*crate::test_support::native_app_path(&dir).wire())
-        .entries(list_directory_core(&dir, &crate::listing_host::backends::AppListings).expect("the dir lists"))
+        .entries(list_directory_core(&dir, &crate::host_wiring::listing::backends::AppListings).expect("the dir lists"))
         .insert(crate::listing_host::listings(), tag);
     (dir, listing)
 }
@@ -62,7 +62,7 @@ pub(super) fn names_on_disk(dir: &Path) -> Vec<String> {
 /// file. Every name a cell lands sorts before everything else, so it takes row 0.
 fn land_file_on_top(listing: &TestListingGuard, dir: &Path, name: &str) {
     std::fs::write(dir.join(name), b"x").expect("scratch dir is writable");
-    let entry = list_directory_core(dir, &crate::listing_host::backends::AppListings)
+    let entry = list_directory_core(dir, &crate::host_wiring::listing::backends::AppListings)
         .expect("the dir lists")
         .into_iter()
         .find(|e| e.name == name)
@@ -404,7 +404,9 @@ async fn a_batch_holding_a_dot_git_category_row_is_refused_as_read_only() {
     let listing = TestListing::new()
         .volume("root")
         .path(&*crate::test_support::native_app_path(&dot_git).wire())
-        .entries(list_directory_core(&dot_git, &crate::listing_host::backends::AppListings).expect("the dir lists"))
+        .entries(
+            list_directory_core(&dot_git, &crate::host_wiring::listing::backends::AppListings).expect("the dir lists"),
+        )
         .insert(crate::listing_host::listings(), "multi-rename-dot-git");
     crate::file_system::git::wiring::set_virtual_portal_enabled(true);
     let session = app_multi_rename()
@@ -446,7 +448,7 @@ fn listing_on(volume_id: &str, dir: &Path, tag: &str) -> TestListingGuard {
     TestListing::new()
         .volume(volume_id)
         .path(&*crate::test_support::native_app_path(dir).wire())
-        .entries(list_directory_core(dir, &crate::listing_host::backends::AppListings).expect("the dir lists"))
+        .entries(list_directory_core(dir, &crate::host_wiring::listing::backends::AppListings).expect("the dir lists"))
         .insert(crate::listing_host::listings(), tag)
 }
 

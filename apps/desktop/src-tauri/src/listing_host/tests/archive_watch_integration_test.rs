@@ -20,7 +20,7 @@ use std::sync::Arc;
 
 use crate::file_system::VolumeManager;
 use crate::file_system::volume::manager::get_volume_manager;
-use crate::listing_host::backends::AppListings;
+use crate::host_wiring::listing::backends::AppListings;
 use cmdr_archive::ArchiveVolume;
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::volume::InMemoryVolume;

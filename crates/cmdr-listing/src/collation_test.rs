@@ -5,7 +5,7 @@
 //! own (`FixedLocale` through the engine's `ReadingLocale` seam), since the OS
 //! locale would otherwise decide where `ö` sits and a Swedish machine would
 //! disagree with a US runner. That the app's answer follows the user's language
-//! setting is `listing_host/locale.rs`'s cell.
+//! setting is `host_wiring/listing/locale.rs`'s cell.
 //!
 //! Which column and which direction is `sorting_test`; the directory-vs-file
 //! policy is `sorting_dir_mode_test`.

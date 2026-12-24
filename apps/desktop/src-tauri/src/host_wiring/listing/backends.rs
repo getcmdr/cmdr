@@ -33,23 +33,23 @@ impl ListingHost for AppListings {
     }
 
     fn directory_changed(&self, volume_id: &VolumeId, parent_path: &AppPath, change: DirectoryChange) {
-        super::directory_changed(volume_id, parent_path, change);
+        crate::listing_host::directory_changed(volume_id, parent_path, change);
     }
 
     fn begin_directory_read(&self, volume_id: &VolumeId, parent_path: &AppPath) -> DirectoryRead {
-        super::listings().begin_directory_read(volume_id, parent_path)
+        crate::listing_host::listings().begin_directory_read(volume_id, parent_path)
     }
 
     fn authoritative_listing(&self, volume_id: &VolumeId, path: &AppPath) -> Option<Vec<FileEntry>> {
-        super::listings().authoritative_listing(volume_id, path)
+        crate::listing_host::listings().authoritative_listing(volume_id, path)
     }
 
     fn volumes_with_open_listings(&self, volume_id_prefix: &str) -> Vec<VolumeId> {
-        super::listings().volume_ids_with_listings(volume_id_prefix)
+        crate::listing_host::listings().volume_ids_with_listings(volume_id_prefix)
     }
 
     fn open_listing_paths(&self, volume_id: &VolumeId) -> Vec<AppPathBuf> {
-        super::listings().open_listing_paths(volume_id)
+        crate::listing_host::listings().open_listing_paths(volume_id)
     }
 
     fn row_xattrs_may_have_changed(&self, volume_id: &VolumeId, parent_path: &AppPath, paths: Vec<AppPathBuf>) {
@@ -62,7 +62,7 @@ impl ListingHost for AppListings {
         archive_path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = ()> + Send + 'a>> {
         Box::pin(async move {
-            super::listings()
+            crate::listing_host::listings()
                 .refresh_archive_listings(volume_id, archive_path)
                 .await
         })
@@ -72,7 +72,7 @@ impl ListingHost for AppListings {
         // Volume-agnostic: the listing cache is keyed by listing id and tagged
         // with a volume id, but a local volume doesn't know its own id (the
         // registry assigns it), so this asks by path.
-        let listings = super::listings().listings_for_local_path(abs_path);
+        let listings = crate::listing_host::listings().listings_for_local_path(abs_path);
         if listings.is_empty() {
             return WatchCoverage::None;
         }
@@ -90,7 +90,7 @@ impl ListingHost for AppListings {
 
     fn sort_listing(&self, entries: &mut [FileEntry]) {
         sort_entries(
-            &super::listings().collator(),
+            &crate::listing_host::listings().collator(),
             entries,
             // A name sort reads no date, so no volume's dates change it.
             EffectiveSort::resolve(

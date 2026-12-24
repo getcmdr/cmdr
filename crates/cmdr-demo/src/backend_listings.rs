@@ -3,7 +3,7 @@
 //! after its own write through it, and the copy engine's fresh-listing oracle
 //! asks it.
 //!
-//! ❗ The desktop does NOT use this: its `listing_host::backends::AppListings`
+//! ❗ The desktop does NOT use this: its `host_wiring::listing::backends::AppListings`
 //! sends every change through a composer (the drive index, the cloud badges,
 //! then the panes) and answers local watch coverage from FSEvents, neither of
 //! which this engine knows about.

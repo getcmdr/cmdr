@@ -400,7 +400,7 @@ Backend events fire at success chokepoints; frontend events ride `track_event`.
   `changeAttributes` for the Permissions line, or `none`), and `continued` bool. ❌ Never a path, name, URL, app, or the AI take's text. One event at the close,
   because only then is it known whether the take finished and what the person did next; `verdict_trust` is what says
   how many takes come from a model Cmdr can't vouch for.
-- `error_encountered` (backend, `apps/desktop/src-tauri/src/listing_host/events.rs`, the `AppHandle` wire's `emit_error`): `category` enum (from the
+- `error_encountered` (backend, `apps/desktop/src-tauri/src/host_wiring/listing/events.rs`, the `AppHandle` wire's `emit_error`): `category` enum (from the
   ListingError); never the path/message/provider.
 - `first_index_started` / `first_index_home_covered` / `first_index_completed` (backend, `first_index.rs`): no props on
   the first, a `duration_bucket` on the other two. See below.

@@ -5,7 +5,7 @@
 //!   gone.
 //! - A listing on a watchable volume arms its watch in the TEST binary too
 //!   (bookkeeping only, no OS stream: `file_system/DETAILS.md` § "Tests arm no OS
-//!   stream"), since the test binary's engine (`listing_host::test_listings`) carries
+//!   stream"), since the test binary's engine (`host_wiring::listing::test_listings`) carries
 //!   the watch observer. Tests lean on that
 //!   (`local_host_test::test_listing_watch_coverage_flips_with_watcher_lifecycle`,
 //!   `archive_watch_integration_test`), so an engine that armed only in the app
