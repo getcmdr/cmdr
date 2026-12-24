@@ -192,9 +192,13 @@
         color: var(--color-text-quiet);
     }
 
+    /* In a narrow pane the hint gives way first, all of it: the typed text is what the badge is for. */
     .hint {
-        flex: none;
+        flex: 0 9999 auto;
+        min-width: 0;
+        overflow: hidden;
         color: var(--color-text-tertiary);
+        text-overflow: ellipsis;
     }
 
     .candidates {
@@ -252,6 +256,7 @@
 
     /* The overlay lets clicks through to the list; only the × takes them. */
     .clear {
+        flex: none;
         pointer-events: auto;
         display: flex;
         padding: 0;
