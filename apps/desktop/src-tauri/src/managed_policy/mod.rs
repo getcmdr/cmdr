@@ -13,6 +13,8 @@ mod cache;
 mod ceiling;
 #[cfg(test)]
 mod definition;
+#[cfg(all(test, unix))]
+mod effects_test;
 mod egress;
 mod hosts;
 pub(crate) mod keys;
@@ -41,11 +43,15 @@ pub use view::{ManagedPolicyChanged, ManagedPolicyView};
 /// test's thread.
 #[cfg(test)]
 pub mod testing {
-    #[cfg(unix)]
-    pub use super::cache::apply_change_for_test;
     pub use super::cache::{PolicyOverride, override_for_test};
+    #[cfg(unix)]
+    pub use super::cache::{apply_change_for_test, apply_change_with_app_for_test, launch_for_test};
     pub use super::keys::*;
     use super::{ManagedPolicy, source::FakeSource};
+
+    /// The log target an effect of a policy change writes under as it hands its work to another
+    /// thread, so `effects_test.rs` sees its place in the order.
+    pub const HANDED_OFF: &str = "managed_policy::handed_off";
 
     /// The policy a profile forcing each key in `forced` to `true` produces. A non-bool key (like
     /// `MaxUpdateVersion`) reads a `true` as unparseable, which is its most restrictive reading.

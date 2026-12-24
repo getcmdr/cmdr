@@ -4,7 +4,7 @@
 use std::sync::{Arc, Mutex, OnceLock, RwLock};
 use std::time::{Duration, Instant};
 
-use tauri::AppHandle;
+use tauri::{AppHandle, Runtime};
 use tauri_specta::Event as _;
 
 use crate::ignore_poison::{IgnorePoison, RwLockIgnorePoison};
@@ -99,11 +99,7 @@ impl Drop for PolicyOverride {
 /// refresh triggers. Call from `setup()` before anything that might send.
 pub fn init(app: &AppHandle) {
     let _ = APP.set(app.clone());
-    let policy = current();
-    log::info!(target: "managed_policy", "Managed policy at launch: {}", summary(&policy));
-    if policy.is_managed() {
-        crate::security_log::on_policy_applied(None, &policy);
-    }
+    apply_launch();
     #[cfg(any(debug_assertions, feature = "playwright-e2e", test))]
     if let Some(path) = crate::native_text::env_path(OVERRIDE_ENV) {
         // The file stands in for the whole managed layer, so its own watch is the trigger that
@@ -113,10 +109,22 @@ pub fn init(app: &AppHandle) {
     super::platform::start_refresh_triggers();
 }
 
+fn apply_launch() {
+    let policy = current();
+    log::info!(target: "managed_policy", "Managed policy at launch: {}", summary(&policy));
+    if policy.is_managed() {
+        crate::security_log::on_policy_applied(None, &policy);
+    }
+}
+
 /// Everything a policy change does, in one visible list: log it, note it in the security log,
 /// tell every window, and make AI stop what the new policy refuses (in-flight calls, the local
 /// server, a model download).
 fn apply_change(change: &Change) {
+    apply_change_to(APP.get(), change);
+}
+
+fn apply_change_to<R: Runtime>(app: Option<&AppHandle<R>>, change: &Change) {
     log::info!(
         target: "managed_policy",
         "Managed policy changed: {} (was {})",
@@ -126,7 +134,7 @@ fn apply_change(change: &Change) {
     crate::security_log::on_policy_applied(Some(&change.old), &change.new);
     crate::network::smb_encryption::on_policy_applied(&change.new);
     crate::mcp::stop_for_policy(&change.new);
-    if let Some(app) = APP.get() {
+    if let Some(app) = app {
         let payload = ManagedPolicyChanged {
             policy: ManagedPolicyView::from(&*change.new),
         };
@@ -148,6 +156,20 @@ pub fn apply_change_for_test(old: ManagedPolicy, new: ManagedPolicy) {
         old: Arc::new(old),
         new: Arc::new(new),
     });
+}
+
+#[cfg(all(test, unix))]
+pub fn apply_change_with_app_for_test<R: Runtime>(app: &AppHandle<R>, old: ManagedPolicy, new: ManagedPolicy) {
+    let (old, new) = (Arc::new(old), Arc::new(new));
+    apply_change_to(Some(app), &Change { old, new });
+}
+
+#[cfg(all(test, unix))]
+pub fn launch_for_test<R: Runtime>(_app: &AppHandle<R>, changed_before: Option<(ManagedPolicy, ManagedPolicy)>) {
+    if let Some((old, new)) = changed_before {
+        apply_change_for_test(old, new);
+    }
+    apply_launch();
 }
 
 fn summary(policy: &ManagedPolicy) -> String {
