@@ -163,7 +163,7 @@ async fn a_move_into_a_zip_saved_meanwhile_keeps_every_original() {
         for original in ["/d/one.txt", "/d/two.txt"] {
             assert!(
                 source.exists(&app_path_buf(original)).await,
-                "{drive:?}: {original} stays"
+                "{drive:?}: the original at {original}"
             );
         }
     }
