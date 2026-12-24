@@ -22039,7 +22039,7 @@ export type PaneContextMenuFacts = {
   canTag: boolean
   /**
    *  Whether the right-clicked folder is somewhere a favorite could point back to, so the
-   *  "Add to favorites" item is offered. The affordance half of [`crate::commands::favorites`]'s
+   *  "Add to favorites" item is offered. The affordance half of [`crate::favorite_gate`]'s
    *  own gate; ❗ enforcement stays there, since a context menu is not the only add surface.
    */
   canFavorite: boolean
