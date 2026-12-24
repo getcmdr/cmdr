@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount, flushSync, type ComponentProps } from 'svelte'
 import TransferProgressReadout from './TransferProgressReadout.svelte'
-import { seconds } from '#lib/units/index.js'
+import { bytesPerSecond, seconds } from '#lib/units/index.js'
 
 // The component reads reactive settings (file-size format) deep in `<Size>`. The
 // real path needs the settings store; stub the format getter to keep the unit
@@ -302,6 +302,32 @@ describe('TransferProgressReadout', () => {
       waitLine: { kind: 'opening', forSeconds: 45 },
     })
     expect(texts('.time')).toEqual(['No progress for 45s'])
+  })
+
+  describe('while the operation stands still (#2440)', () => {
+    const faded = { bytesPerSecond: bytesPerSecond(1_500_000), filesPerSecond: 27, etaSeconds: seconds(154) }
+
+    it('keeps the numbers in their places, faded out and silent to a screen reader', () => {
+      render({ ...halfway, faded })
+      const cells = [...target.querySelectorAll('.rate, .eta')]
+      expect(texts('.rate, .eta')).toEqual(['1.5 MB/s', '27 files/s', '2m 34s left'])
+      expect(cells.map((cell) => cell.classList.contains('faded'))).toEqual([true, true, true])
+      expect(cells.map((cell) => cell.getAttribute('aria-hidden'))).toEqual(['true', 'true', 'true'])
+    })
+
+    it('shows the numbers in full while it moves', () => {
+      render({ ...halfway, ...faded })
+      const cells = [...target.querySelectorAll('.rate, .eta')]
+      expect(cells.map((cell) => cell.classList.contains('faded'))).toEqual([false, false, false])
+      expect(cells.map((cell) => cell.hasAttribute('aria-hidden'))).toEqual([false, false, false])
+    })
+
+    it('leaves the notice that takes the time left’s place in full view', () => {
+      render({ ...halfway, faded, stall: { stillForSeconds: 29, reason: 'source', inFlight: 1 } })
+      expect(texts('.time')).toEqual(['No progress for 29s'])
+      expect(target.querySelector('.time .faded')).toBeNull()
+      expect(target.querySelector('.time')?.closest('[aria-hidden]')).toBeNull()
+    })
   })
 
   it('labels its rows in BOTH densities, so a queue row is no more of a puzzle than the dialog', () => {

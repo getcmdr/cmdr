@@ -261,6 +261,10 @@ catalog keys.
   freezing a stale number; the ETA stays, because the backend keeps human-wait time out of its rate window. ❌ Don't
   reinstate the judgement per surface: the dialog once counted down "58s left" over a paused copy whose queue row showed
   nothing.
+- **At a standstill the speed and the time left fade out in place** (`faded`, the session's `fadedNumbers`), and back in
+  with fresh numbers. The faded text stays in the markup at zero opacity, so no column gives way, and under
+  `aria-hidden`, so a screen reader doesn't find an old speed. A notice in the time left's place never fades. The rule:
+  `operation-session/DETAILS.md` § "Read surface".
 - **A compression phase boundary starts a new estimate.** Source compression and remote transfer have unrelated byte
   totals, and finalization has no denominator. The operation session resets its smoother on every phase change;
   finishing phases render a spinner plus phase copy and retain neither bars nor a stale ETA.

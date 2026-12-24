@@ -44,6 +44,7 @@ import { createEtaSmoother, transferReadout, type TransferReadout } from '../pro
 import { ScanThroughput } from '../scan-throughput'
 import type { BytesPerSecond, Seconds } from '#lib/units/index.js'
 import type { ConflictResolution } from '#lib/file-explorer/types.js'
+import { createSpeedFreshness } from './speed-freshness'
 import type { OperationDelivery, OperationEventFanout } from './operation-event-fanout'
 import { createOperationSessionCommands, type OperationSessionCommands } from './operation-session-commands.svelte'
 import { createConflictCompareState, type ConflictCompareStatus } from './operation-session-compare.svelte'
@@ -93,6 +94,14 @@ export interface ScanReadout {
   countedBefore: boolean
 }
 
+/** The speed and time left that were on screen as they went away, for a view to
+ *  fade out in place. `null` for one that wasn't showing. */
+export interface FadedNumbers {
+  bytesPerSecond: BytesPerSecond | null
+  filesPerSecond: number | null
+  etaSeconds: Seconds | null
+}
+
 export interface OperationSession extends OperationSessionCommands {
   readonly operationId: string
   /** The operation's row in the registry snapshot, or `null` until one arrives.
@@ -112,9 +121,10 @@ export interface OperationSession extends OperationSessionCommands {
   /** The latest tick's numbers, branded. `null` before the first tick. */
   readonly readout: TransferReadout | null
   /** The speed to DISPLAY: the backend's byte rate, or `null` while a person is
-   *  deciding something (a pause, an unanswered clash) or a dropped server is on
-   *  its way back, where the last measured rate describes a transfer that has
-   *  stopped. Every view renders this, never `progress.bytesPerSecond`. */
+   *  deciding something (a pause, an unanswered clash), a dropped server is on
+   *  its way back, or nothing has moved for a while ({@link fadedNumbers}), where
+   *  the last measured rate describes a transfer that has stopped. Every view
+   *  renders this, never `progress.bytesPerSecond`. */
   readonly bytesPerSecondDisplay: BytesPerSecond | null
   /** The file rate to DISPLAY, on the same terms as
    *  {@link bytesPerSecondDisplay}. */
@@ -123,8 +133,14 @@ export interface OperationSession extends OperationSessionCommands {
    *  view of this operation renders this, never `progress.etaSeconds`. Unlike
    *  the two rates it SURVIVES a pause and a clash — how much longer this will
    *  take is exactly what someone deciding wants to know, and the backend keeps
-   *  it honest by leaving their thinking time out of the rate window. */
+   *  it honest by leaving their thinking time out of the rate window. Once the
+   *  wait is over it goes until it's fresh, with the rates. */
   readonly etaSecondsDisplay: Seconds | null
+  /** Set while the three numbers above are away because the operation stands
+   *  still, or hasn't moved long enough since to be measured afresh
+   *  (`speed-freshness.ts`): what a view fades out in place. ❌ Never read as the
+   *  operation's speed. */
+  readonly fadedNumbers: FadedNumbers | null
   readonly scan: ScanReadout
   /** The operation has stopped on a clash nobody has answered yet — a thing to
    *  DO, unlike the pause the lifecycle status already names. For a surface
@@ -174,6 +190,7 @@ export function createOperationSession(operationId: string, fanout: OperationEve
   let activityDisplay = $state.raw<TransferActivity | null>(null)
   let readout = $state.raw<TransferReadout | null>(null)
   let etaSecondsDisplay = $state.raw<Seconds | null>(null)
+  let fadedNumbers = $state.raw<FadedNumbers | null>(null)
   let conflict = $state.raw<WriteConflictEvent | null>(null)
   let outcome = $state.raw<OperationOutcome | null>(null)
   let settleEventReceived = $state(false)
@@ -190,6 +207,15 @@ export function createOperationSession(operationId: string, fanout: OperationEve
   // session: fed the same samples from different starting points, they disagree.
   const etaSmoother = createEtaSmoother()
   const scanThroughput = new ScanThroughput()
+
+  /** The numbers on screen after the last thing heard, which is what a standstill fades out. */
+  let onScreen: FadedNumbers = { bytesPerSecond: null, filesPerSecond: null, etaSeconds: null }
+  const freshness = createSpeedFreshness((fresh) => {
+    fadedNumbers = fresh ? null : onScreen
+    // What the smoother holds was measured across the wait.
+    etaSmoother.reset()
+    etaSecondsDisplay = null
+  })
 
   /** Whether the operation itself said anything since the seed last looked: a sign of life. */
   let spoke = false
@@ -251,6 +277,7 @@ export function createOperationSession(operationId: string, fanout: OperationEve
     if (progress !== null && event.phase !== progress.phase) {
       etaSmoother.reset()
       etaSecondsDisplay = null
+      freshness.restart()
       if (progress.phase === 'scanning') {
         scanThroughput.reset()
         scanFilesPerSecond = null
@@ -262,7 +289,15 @@ export function createOperationSession(operationId: string, fanout: OperationEve
     showActivity(event.activity ?? null)
     const branded = transferReadout(event)
     readout = branded
-    etaSecondsDisplay = etaSmoother.push(branded.etaSeconds)
+    freshness.setHeld(standingStill())
+    if (event.phase !== 'scanning') {
+      freshness.tick({
+        bytesDone: event.bytesDone,
+        filesDone: event.filesDone,
+        stillForSeconds: event.activity?.stillForSeconds ?? 0,
+      })
+    }
+    if (freshness.fresh) etaSecondsDisplay = etaSmoother.push(branded.etaSeconds)
 
     if (event.phase === 'scanning') {
       scanFilesFound = event.filesDone
@@ -321,6 +356,19 @@ export function createOperationSession(operationId: string, fanout: OperationEve
     return awaitingHuman() || awaitingServer()
   }
 
+  /** Whether there's an honest speed to show at all. */
+  function showsRates(): boolean {
+    return fadedNumbers === null && !standingStill()
+  }
+
+  function bytesPerSecondDisplay(): BytesPerSecond | null {
+    return showsRates() ? (readout?.bytesPerSecond ?? null) : null
+  }
+
+  function filesPerSecondDisplay(): number | null {
+    return showsRates() ? (progress?.filesPerSecond ?? null) : null
+  }
+
   /** The narrower half of `awaitingHuman`: the operation is parked on a clash
    *  (or another question: Locked items, an archive Cmdr couldn't open) nobody
    *  has answered yet, which is a thing to DO rather than a thing that
@@ -338,6 +386,7 @@ export function createOperationSession(operationId: string, fanout: OperationEve
     // An ended operation waits for nothing.
     endInUseGap()
     activityDisplay = null
+    freshness.stop()
   }
 
   /**
@@ -358,6 +407,7 @@ export function createOperationSession(operationId: string, fanout: OperationEve
         event: { operationId, operationType: row.operationType, error: row.error, progressAtStop: null },
       })
     }
+    freshness.setHeld(standingStill())
   }
 
   /**
@@ -414,6 +464,11 @@ export function createOperationSession(operationId: string, fanout: OperationEve
       case 'compared':
         compare.applyCompared(delivery.event)
         break
+    }
+    onScreen = {
+      bytesPerSecond: bytesPerSecondDisplay(),
+      filesPerSecond: filesPerSecondDisplay(),
+      etaSeconds: etaSecondsDisplay,
     }
   }
 
@@ -508,13 +563,16 @@ export function createOperationSession(operationId: string, fanout: OperationEve
       return readout
     },
     get bytesPerSecondDisplay(): BytesPerSecond | null {
-      return standingStill() ? null : (readout?.bytesPerSecond ?? null)
+      return bytesPerSecondDisplay()
     },
     get filesPerSecondDisplay(): number | null {
-      return standingStill() ? null : (progress?.filesPerSecond ?? null)
+      return filesPerSecondDisplay()
     },
     get etaSecondsDisplay(): Seconds | null {
       return etaSecondsDisplay
+    },
+    get fadedNumbers(): FadedNumbers | null {
+      return fadedNumbers
     },
     /** The scan's tallies, with its RATES dropped while the person is being
      *  waited on, for the reason `bytesPerSecondDisplay` drops the write's: a
@@ -598,6 +656,7 @@ export function createOperationSession(operationId: string, fanout: OperationEve
 
     dispose(): void {
       disposed = true
+      freshness.stop()
       if (seedMissTimer !== null) clearTimeout(seedMissTimer)
       endInUseGap()
       attachment.detach()

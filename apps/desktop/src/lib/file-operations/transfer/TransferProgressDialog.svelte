@@ -883,6 +883,7 @@
                     {bytesPerSecond}
                     {filesPerSecond}
                     etaSeconds={etaSecondsDisplay}
+                    faded={progress.fadedNumbers}
                     {stall}
                     {waitLine}
                     outgrewTotals={progress.outgrewTotals}

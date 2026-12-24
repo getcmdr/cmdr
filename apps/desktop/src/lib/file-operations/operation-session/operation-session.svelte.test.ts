@@ -47,6 +47,7 @@ vi.mock('#lib/tauri-commands/index.js', () => ({
 
 import { createOperationEventFanout, type OperationEventFanout } from './operation-event-fanout'
 import { createOperationSession, type OperationSession } from './operation-session.svelte'
+import { FRESH_AFTER_MS, STANDSTILL_MS } from './speed-freshness'
 
 function snapshot(
   id: string,
@@ -120,6 +121,29 @@ function harness(before?: (fanout: OperationEventFanout) => void) {
     fanout.dispose()
   }
   return { fanout, session, dispose }
+}
+
+/** What a cross-volume transfer says about itself on each tick. */
+function activity(over: Partial<TransferActivity> = {}): TransferActivity {
+  return {
+    inFlight: 1,
+    stillForSeconds: 0,
+    waitingOn: 'moving',
+    openingSource: false,
+    sourceInboundBytesPerSecond: null,
+    reconnectingVolume: null,
+    itemsInUse: null,
+    ...over,
+  }
+}
+
+/** Ticks that all move a byte or more, one every 200 ms, until the numbers have been measured afresh.
+ *  Needs fake timers. */
+function moveUntilFresh(fanout: OperationEventFanout, from: number, over: Partial<WriteProgressEvent> = {}): void {
+  for (let passed = 0; passed <= FRESH_AFTER_MS; passed += 200) {
+    fanout._testEmit({ kind: 'progress', event: progress('a', { bytesDone: from + passed, ...over }) })
+    vi.advanceTimersByTime(200)
+  }
 }
 
 /** Lets the seed's `list_operations()` promise and its continuation run. */
@@ -516,7 +540,8 @@ describe('derived read state', () => {
     dispose()
   })
 
-  it('drops the speed but keeps the countdown while the operation is paused', () => {
+  it('drops the speed but keeps the countdown while the operation is paused, then shows fresh ones', () => {
+    vi.useFakeTimers()
     const { fanout, session, dispose } = harness()
 
     fanout._testEmit({ kind: 'snapshot', operations: [snapshot('a', 'running')] })
@@ -538,11 +563,21 @@ describe('derived read state', () => {
     expect(session.filesPerSecondDisplay).toBeNull()
     expect(session.etaSecondsDisplay).toBe(58)
 
-    // Resuming brings the speed back: the smoother kept its history, so the
-    // display picks up where it left off rather than re-warming from scratch.
+    // Resumed: neither number comes back until the copy has moved long enough to be measured, so a
+    // nonsense "29h 19m left" can't flash.
+    vi.advanceTimersByTime(60_000)
     fanout._testEmit({ kind: 'snapshot', operations: [snapshot('a', 'running')] })
-    expect(session.bytesPerSecondDisplay).toBe(4096)
-    expect(session.etaSecondsDisplay).toBe(58)
+    expect(session.bytesPerSecondDisplay).toBeNull()
+    expect(session.etaSecondsDisplay).toBeNull()
+    fanout._testEmit({
+      kind: 'progress',
+      event: progress('a', { bytesDone: 51, bytesPerSecond: 1, etaSeconds: 105_540 }),
+    })
+    expect(session.etaSecondsDisplay).toBeNull()
+
+    moveUntilFresh(fanout, 100, { bytesPerSecond: 2048, etaSeconds: 40 })
+    expect(session.bytesPerSecondDisplay).toBe(2048)
+    expect(session.etaSecondsDisplay).toBe(40)
     dispose()
   })
 
@@ -625,24 +660,29 @@ describe('derived read state', () => {
     dispose()
   })
 
-  it('shows the speed again with the first tick after the server came back', () => {
+  it('shows the speed again once the copy keeps moving after the server came back', () => {
+    vi.useFakeTimers()
     const { fanout, session, dispose } = harness()
-    const activity = {
-      inFlight: 1,
-      stillForSeconds: 0,
-      openingSource: false,
-      sourceInboundBytesPerSecond: null,
-      itemsInUse: null,
-    }
 
     fanout._testEmit({ kind: 'snapshot', operations: [snapshot('a', 'running')] })
-    const away = { ...activity, waitingOn: 'reconnecting' as const, reconnectingVolume: 'trips' }
-    fanout._testEmit({ kind: 'progress', event: progress('a', { bytesPerSecond: 4096, activity: away }) })
+    const away = activity({ waitingOn: 'reconnecting', reconnectingVolume: 'trips' })
+    fanout._testEmit({
+      kind: 'progress',
+      event: progress('a', { bytesPerSecond: 4096, etaSeconds: 58, activity: away }),
+    })
     expect(session.bytesPerSecondDisplay).toBeNull()
 
-    const back = { ...activity, waitingOn: 'moving' as const, reconnectingVolume: null }
-    fanout._testEmit({ kind: 'progress', event: progress('a', { bytesPerSecond: 2048, activity: back }) })
+    // The wait's end re-sends the last tick, with the numbers from before it.
+    fanout._testEmit({
+      kind: 'progress',
+      event: progress('a', { bytesPerSecond: 4096, etaSeconds: 58, activity: activity() }),
+    })
+    expect(session.bytesPerSecondDisplay).toBeNull()
+    expect(session.etaSecondsDisplay).toBeNull()
+
+    moveUntilFresh(fanout, 100, { bytesPerSecond: 2048, etaSeconds: 40, activity: activity() })
     expect(session.bytesPerSecondDisplay).toBe(2048)
+    expect(session.etaSecondsDisplay).toBe(40)
     dispose()
   })
 
@@ -686,30 +726,74 @@ describe('derived read state', () => {
     dispose()
   })
 
-  it('keeps showing the speed through a wait on a slow device, which IS the transfer', () => {
+  it('keeps showing the speed while a slow device rests for less than five seconds', () => {
+    vi.useFakeTimers()
     const { fanout, session, dispose } = harness()
+    const numbers = { bytesPerSecond: 4096, filesPerSecond: 1905, etaSeconds: 58 }
 
     fanout._testEmit({ kind: 'snapshot', operations: [snapshot('a', 'running')] })
+    fanout._testEmit({ kind: 'progress', event: progress('a', { ...numbers, activity: activity() }) })
+    vi.advanceTimersByTime(STANDSTILL_MS - 1)
     fanout._testEmit({
       kind: 'progress',
-      event: progress('a', {
-        bytesPerSecond: 4096,
-        filesPerSecond: 1905,
-        etaSeconds: 58,
-        activity: {
-          inFlight: 1,
-          stillForSeconds: 12,
-          waitingOn: 'destination',
-          openingSource: false,
-          sourceInboundBytesPerSecond: null,
-          reconnectingVolume: null,
-          itemsInUse: null,
-        },
-      }),
+      event: progress('a', { ...numbers, activity: activity({ stillForSeconds: 4, waitingOn: 'destination' }) }),
     })
 
     expect(session.bytesPerSecondDisplay).toBe(4096)
     expect(session.etaSecondsDisplay).toBe(58)
+    expect(session.fadedNumbers).toBeNull()
+    dispose()
+  })
+
+  it('fades the speed and the time left once nothing has moved for five seconds, and back in with fresh ones', () => {
+    vi.useFakeTimers()
+    const { fanout, session, dispose } = harness()
+
+    // No `activity`, like a local copy: nothing ticks and nothing says it stands still.
+    fanout._testEmit({ kind: 'snapshot', operations: [snapshot('a', 'running')] })
+    fanout._testEmit({
+      kind: 'progress',
+      event: progress('a', { bytesPerSecond: 4096, filesPerSecond: 1905, etaSeconds: 58 }),
+    })
+    vi.advanceTimersByTime(STANDSTILL_MS)
+    expect(session.bytesPerSecondDisplay).toBeNull()
+    expect(session.filesPerSecondDisplay).toBeNull()
+    expect(session.etaSecondsDisplay).toBeNull()
+    // What was on screen stays readable for the fade, and only for that.
+    expect(session.fadedNumbers).toEqual({ bytesPerSecond: 4096, filesPerSecond: 1905, etaSeconds: 58 })
+
+    // The first tick that moves still measures the wait: 19 kB/s and 29 hours left.
+    vi.advanceTimersByTime(24_000)
+    fanout._testEmit({
+      kind: 'progress',
+      event: progress('a', { bytesDone: 60, bytesPerSecond: 19, etaSeconds: 105_540 }),
+    })
+    expect(session.bytesPerSecondDisplay).toBeNull()
+    expect(session.etaSecondsDisplay).toBeNull()
+
+    moveUntilFresh(fanout, 100, { bytesPerSecond: 2048, filesPerSecond: 9, etaSeconds: 40 })
+    expect(session.bytesPerSecondDisplay).toBe(2048)
+    expect(session.filesPerSecondDisplay).toBe(9)
+    // Taken as is, ❌ never blended with the hours before it.
+    expect(session.etaSecondsDisplay).toBe(40)
+    expect(session.fadedNumbers).toBeNull()
+    dispose()
+  })
+
+  it('fades nothing while the operation is paused, however long', () => {
+    vi.useFakeTimers()
+    const { fanout, session, dispose } = harness()
+
+    fanout._testEmit({ kind: 'snapshot', operations: [snapshot('a', 'running')] })
+    fanout._testEmit({ kind: 'progress', event: progress('a', { bytesPerSecond: 4096, etaSeconds: 58 }) })
+    fanout._testEmit({ kind: 'snapshot', operations: [snapshot('a', 'paused')] })
+    vi.advanceTimersByTime(60_000)
+    expect(session.etaSecondsDisplay).toBe(58)
+    expect(session.fadedNumbers).toBeNull()
+
+    // Resumed: only the time left was on screen, so only that is there to fade.
+    fanout._testEmit({ kind: 'snapshot', operations: [snapshot('a', 'running')] })
+    expect(session.fadedNumbers).toEqual({ bytesPerSecond: null, filesPerSecond: null, etaSeconds: 58 })
     dispose()
   })
 
