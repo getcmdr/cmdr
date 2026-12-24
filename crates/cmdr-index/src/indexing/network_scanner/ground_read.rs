@@ -135,7 +135,6 @@ pub(in crate::indexing) async fn read_ground(
                         row.physical_size.or(row.size)
                     },
                     modified_at: row.modified_at,
-                    tags: Vec::new(),
                 },
                 false,
             ));

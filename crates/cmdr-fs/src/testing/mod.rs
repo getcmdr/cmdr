@@ -222,6 +222,13 @@ impl AsRef<Path> for TestDir {
     }
 }
 
+/// Gives the file or folder at `path` these Finder tags, the way Finder and `tag` do.
+#[cfg(target_os = "macos")]
+pub fn set_finder_tags(path: &Path, tags: &[crate::entry::TagRef]) {
+    let value = crate::finder_tags::encode(tags).expect("encode the tags");
+    xattr::set(path, crate::entry::FINDER_TAGS_XATTR, &value).expect("set the tags attribute");
+}
+
 /// A process-unique key for a test-owned entry in any global map (a listing id, a
 /// font id, an operation id, a volume id). The counter alone would collide across
 /// concurrently-running test binaries, so the pid goes in too.

@@ -14,7 +14,7 @@ use std::time::{Duration, Instant};
 
 use cmdr_fs::entry::TagRef;
 use cmdr_fs::volume::VolumeId;
-use tokio::sync::oneshot;
+use tokio::sync::{Notify, oneshot};
 
 use crate::indexing::IndexFailureSignal;
 use crate::indexing::events::EventSink;
@@ -44,8 +44,11 @@ mod pending_rollups;
 mod probe_stats;
 mod repair;
 mod space_guard;
+mod tag_ledger;
 mod transaction;
 mod vacuum;
+pub use tag_ledger::TagBatch;
+use tag_ledger::TagLedger;
 use transaction::LongTransactionWatch;
 pub(crate) use transaction::{TransactionToken, WriterTransaction};
 pub(crate) mod wait_probe;
@@ -264,9 +267,18 @@ pub enum WriteMessage {
         modified_at: Option<u64>,
         inode: Option<u64>,
         nlink: Option<u64>,
-        /// Its Finder tags now: an empty list clears what the row held.
-        tags: Vec<TagRef>,
+        /// Its Finder tags now, where an empty list clears what the row held. `None` when the
+        /// sender didn't read them: a row already there keeps its own, and a new one waits for
+        /// the tag pass.
+        tags: Option<Vec<TagRef>>,
     },
+    /// The rename pre-pass read a moved entry's tags along with its new place. Follows its
+    /// `MoveEntryV2`: the event that carried the rename can carry a tag change too.
+    SetEntryTags { entry_id: i64, tags: Vec<TagRef> },
+    /// One stretch of the tag pass (`lifecycle/tag_pass.rs`).
+    StoreTagBatch(TagBatch),
+    /// A full rescan ended, and tags may have changed while nothing watched: read them all again.
+    ReadAllTagsAgain,
     /// Live event loop's rename pre-pass: move an existing entry to a new
     /// `(parent_id, name)`, preserving its `entry_id` (and therefore any
     /// `dir_stats` for directories). Detected by inode match against the
@@ -528,6 +540,9 @@ impl WriteMessage {
             WriteMessage::InsertSubtreeEntries(_) => "InsertSubtreeEntries",
             WriteMessage::UpsertEntryV2 { .. } => "UpsertEntryV2",
             WriteMessage::MoveEntryV2 { .. } => "MoveEntryV2",
+            WriteMessage::SetEntryTags { .. } => "SetEntryTags",
+            WriteMessage::StoreTagBatch(_) => "StoreTagBatch",
+            WriteMessage::ReadAllTagsAgain => "ReadAllTagsAgain",
             WriteMessage::ResolveThenWrite(_) => "ResolveThenWrite",
             WriteMessage::DeleteEntryById(_) => "DeleteEntryById",
             WriteMessage::DeleteSubtreeById(_) => "DeleteSubtreeById",
@@ -641,6 +656,8 @@ pub struct IndexWriter {
     busy_on: Arc<BusyOn>,
     /// The volume this writer belongs to, for that same line.
     volume_id: Arc<VolumeId>,
+    /// Told at the caught-up point while rows wait for their Finder tags.
+    tags_owed: Arc<Notify>,
 }
 
 impl IndexWriter {
@@ -718,6 +735,8 @@ impl IndexWriter {
         let busy_on = Arc::new(BusyOn::default());
         let busy_on_clone = Arc::clone(&busy_on);
         let volume_id_shared = Arc::new(volume_id.clone());
+        let tags_owed = Arc::new(Notify::new());
+        let tags_owed_clone = Arc::clone(&tags_owed);
 
         let handle = thread::Builder::new()
             .name("index-writer".into())
@@ -740,6 +759,7 @@ impl IndexWriter {
                         rollup_gauges_clone,
                         failure_signal_clone,
                         busy_on_clone,
+                        tags_owed_clone,
                     )
                 }
             })
@@ -760,6 +780,7 @@ impl IndexWriter {
             failure_signal,
             busy_on,
             volume_id: volume_id_shared,
+            tags_owed,
         })
     }
 
@@ -769,6 +790,12 @@ impl IndexWriter {
     /// DB error; see `indexing::failure`.
     pub(crate) fn failure_signal(&self) -> Arc<IndexFailureSignal> {
         Arc::clone(&self.failure_signal)
+    }
+
+    /// Told while rows wait for their Finder tags, once the writer has nothing queued. What the
+    /// tag pass sleeps on (`lifecycle/tag_pass.rs`).
+    pub(crate) fn tags_owed(&self) -> &Arc<Notify> {
+        &self.tags_owed
     }
 
     /// Where this volume's reports go. The scan path reads it off the writer it
@@ -1255,8 +1282,10 @@ fn writer_loop(
     rollup_gauges: Arc<RollupGauges>,
     failure_signal: Arc<IndexFailureSignal>,
     busy_on: Arc<BusyOn>,
+    tags_owed: Arc<Notify>,
 ) {
     log::debug!("Writer: thread started");
+    let tag_ledger = TagLedger::load(&conn);
     let mut stats = WriterStats::new();
     let mut accumulator = AccumulatorMaps::new();
     // Whether per-entry mutations propagate size/count/coverage deltas up the
@@ -1407,6 +1436,7 @@ fn writer_loop(
                 &mut vacuum,
                 &repairs,
                 &rollups,
+                &tag_ledger,
                 &failure_signal,
             )
         });
@@ -1428,6 +1458,7 @@ fn writer_loop(
             &mut vacuum,
             &repairs,
             &rollups,
+            &tag_ledger,
             &failure_signal,
         );
         let took = proc_start.elapsed();
@@ -1546,6 +1577,9 @@ fn writer_loop(
         // back with roll-ups still owed hasn't settled, so it doesn't tick.
         if settled && !owes_more {
             idle_epoch.fetch_add(1, Ordering::SeqCst);
+            if tag_ledger.owes() {
+                tags_owed.notify_one();
+            }
         }
     }
 
@@ -1625,6 +1659,7 @@ fn process_message(
     vacuum: &mut VacuumWork,
     repairs: &DeferredRepairs,
     rollups: &PendingRollups,
+    tag_ledger: &TagLedger,
     signal: &IndexFailureSignal,
 ) -> bool {
     match msg {
@@ -1638,6 +1673,7 @@ fn process_message(
                 volume_id,
                 expected_total_entries,
                 mutation_tracker,
+                tag_ledger,
                 signal,
             );
         }
@@ -1650,6 +1686,7 @@ fn process_message(
                 volume_id,
                 expected_total_entries,
                 mutation_tracker,
+                tag_ledger,
                 signal,
             );
         }
@@ -1681,9 +1718,19 @@ fn process_message(
                 mutation_tracker,
                 *propagate_deltas,
                 repairs,
+                tag_ledger,
                 signal,
             );
         }
+        WriteMessage::SetEntryTags { entry_id, tags } => {
+            // No MutationTracker::bump() for tags: search reads them from the table, never from
+            // the rows it holds in memory.
+            if let Err(e) = IndexStore::set_entry_tags(conn, entry_id, &tags) {
+                signal.note(&e, &format!("set_entry_tags id={entry_id}"));
+            }
+        }
+        WriteMessage::StoreTagBatch(tag_batch) => tag_ledger.take_batch(conn, &tag_batch, signal),
+        WriteMessage::ReadAllTagsAgain => tag_ledger.start_over(conn, signal),
         WriteMessage::MoveEntryV2 {
             entry_id,
             new_parent_id,
@@ -1723,6 +1770,7 @@ fn process_message(
                     vacuum,
                     repairs,
                     rollups,
+                    tag_ledger,
                     signal,
                 ) {
                     return true;
@@ -1771,6 +1819,7 @@ fn process_message(
                 expected_total_entries,
                 next_id,
                 mutation_tracker,
+                tag_ledger,
                 signal,
             );
             // The tables are gone, so both queues name rows that no longer exist. Why a

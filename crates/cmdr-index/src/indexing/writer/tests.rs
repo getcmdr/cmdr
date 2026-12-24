@@ -887,7 +887,7 @@ fn a_fatal_storage_error_stops_the_writer_and_trips_the_signal() {
                 modified_at: None,
                 inode: None,
                 nlink: None,
-                tags: Vec::new(),
+                tags: None,
             })
             .expect("channel has room for all 1,000 (no consumer yet)");
     }
@@ -909,6 +909,7 @@ fn a_fatal_storage_error_stops_the_writer_and_trips_the_signal() {
             Arc::new(RollupGauges::default()),
             signal_for_loop,
             Arc::new(BusyOn::default()),
+            Arc::new(Notify::new()),
         );
     });
 

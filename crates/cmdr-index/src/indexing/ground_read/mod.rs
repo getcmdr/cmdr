@@ -360,20 +360,19 @@ fn read_root(
 /// The entry a listing would show for a root, or `None` when it isn't a folder the read may enter:
 /// gone, unreadable, or a link, whose contents belong to another place.
 fn stat_root(context: &GroundContext, path: &str) -> Option<CoveredEntry> {
-    let (native, modified_at, tags) = match &context.source {
+    let (native, modified_at) = match &context.source {
         GroundSource::Local => {
             let native = app_text::local_path(path)?.into_owned();
             let stat = cmdr_fs::dir_read::lstat_listed(&native).ok()?;
             if !stat.metadata().is_dir() {
                 return None;
             }
-            let snapshot = extract_metadata(&native, &stat, true, false);
-            (native, snapshot.modified_at, snapshot.tags)
+            (native, extract_metadata(&stat, true, false).modified_at)
         }
         GroundSource::ViaTrait { volume, .. } => {
             let place = app_text::app_path_of(path)?.into_owned();
             let entry = runtime::block_on(stat_one_directory(Arc::clone(volume), place))?;
-            (app_text::carried_path(path), entry.modified_at, Vec::new())
+            (app_text::carried_path(path), entry.modified_at)
         }
     };
     Some(CoveredEntry {
@@ -383,7 +382,6 @@ fn stat_root(context: &GroundContext, path: &str) -> Option<CoveredEntry> {
         logical_size: None,
         physical_size: None,
         modified_at,
-        tags,
     })
 }
 

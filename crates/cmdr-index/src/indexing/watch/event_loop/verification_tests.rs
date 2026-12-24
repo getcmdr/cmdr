@@ -146,7 +146,7 @@ fn insert_children_from_disk(writer: &IndexWriter, parent_id: i64, dir_path: &Pa
         let meta = lstat_listed(&entry.path()).unwrap();
         let is_dir = meta.metadata().is_dir();
         let is_symlink = meta.metadata().is_symlink();
-        let snap = metadata::extract_metadata(&entry.path(), &meta, is_dir, is_symlink);
+        let snap = metadata::extract_metadata(&meta, is_dir, is_symlink);
         let _ = writer.send(WriteMessage::UpsertEntryV2 {
             parent_id,
             name: native_name(&entry.file_name()).into_owned(),
@@ -157,7 +157,7 @@ fn insert_children_from_disk(writer: &IndexWriter, parent_id: i64, dir_path: &Pa
             modified_at: snap.modified_at,
             inode: snap.inode,
             nlink: snap.nlink,
-            tags: Vec::new(),
+            tags: None,
         });
     }
     writer.flush_blocking().unwrap();

@@ -55,6 +55,18 @@ pub enum PlaceholderState {
     AlwaysKept,
 }
 
+/// Runs `work` with this thread's downloads off: a read of a cloud stub fails rather than fetch it.
+/// For a background reader of attributes, which nobody asked to download anything. Only macOS has
+/// the switch; elsewhere `work` runs as it is, and an attribute read recalls nothing there.
+///
+/// # Errors
+///
+/// macOS wouldn't turn downloads off, so `work` didn't run.
+pub fn without_downloads<T>(work: impl FnOnce() -> T) -> std::io::Result<T> {
+    let _no_downloads = platform::NoDownloads::on_this_thread()?;
+    Ok(work())
+}
+
 /// Where a file's bytes are, as far as asking about it can tell.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BytesPlace {

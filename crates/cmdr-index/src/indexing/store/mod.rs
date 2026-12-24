@@ -48,6 +48,10 @@ mod schema;
 mod dir_tree;
 pub(crate) use dir_tree::{ARENA_FULL, DirTree};
 
+// What the pass that reads Finder tags has read, and its row reads and writes.
+mod tag_progress;
+pub(crate) use tag_progress::{FoundTags, TagProgress, TagRow};
+
 // Not part of the split either: a volume's database opened read-only with no
 // live instance, for answering about a volume that isn't indexing.
 mod stored;

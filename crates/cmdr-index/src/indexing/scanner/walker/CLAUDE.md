@@ -6,8 +6,7 @@ unmarked, a replacement worker spawned), so a hung dir costs one worker for one 
 and the exclusion policy are `../CLAUDE.md`.
 
 `mod.rs` is the caller-facing surface (`DirTask`, `DirVisitor`, `WalkConfig`, `WalkStats`, the readers); `engine.rs`
-runs the walk (`walk`, the workers, the watchdog, `SubtreeBudget`, `WALK_THREADS`); `bulk_read.rs` is the macOS reader,
-`bulk_read/tag_pass.rs` its Finder tag read.
+runs the walk (`walk`, the workers, the watchdog, `SubtreeBudget`, `WALK_THREADS`); `bulk_read.rs` is the macOS reader.
 
 ## Must-knows
 

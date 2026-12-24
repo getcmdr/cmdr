@@ -93,7 +93,7 @@ fn insert_children_from_disk(writer: &IndexWriter, parent_id: i64, dir_path: &Pa
         let stat = lstat_listed(&entry.path()).unwrap();
         let is_dir = stat.metadata().is_dir();
         let is_symlink = stat.metadata().is_symlink();
-        let snap = extract_metadata(&entry.path(), &stat, is_dir, is_symlink);
+        let snap = extract_metadata(&stat, is_dir, is_symlink);
 
         let _ = writer.send(WriteMessage::UpsertEntryV2 {
             parent_id,
@@ -105,7 +105,7 @@ fn insert_children_from_disk(writer: &IndexWriter, parent_id: i64, dir_path: &Pa
             modified_at: snap.modified_at,
             inode: snap.inode,
             nlink: snap.nlink,
-            tags: Vec::new(),
+            tags: None,
         });
     }
     writer.flush_blocking().unwrap();
@@ -858,4 +858,36 @@ fn in_flight_slot_is_freed_even_when_the_panic_poisoned_the_state_lock() {
         state.recent.iter().any(|(p, _)| p == dir_path),
         "the path must still be recorded as recently verified"
     );
+}
+
+/// Opening a folder catches a tag change nothing watched, on a file and on a subfolder.
+#[cfg(target_os = "macos")]
+#[test]
+fn verify_detects_a_tag_change_on_a_file_and_on_a_folder() {
+    let _pool_guard = READ_POOL_TEST_MUTEX.lock().unwrap();
+    let fs_root = test_tempdir();
+    fs::write(fs_root.path().join("file.txt"), "hello").unwrap();
+    fs::create_dir(fs_root.path().join("folder")).unwrap();
+
+    let (writer, db_path, _db_dir) = setup_writer();
+    let parent_id = ensure_path_in_db(&db_path, fs_root.path(), &writer);
+    insert_children_from_disk(&writer, parent_id, fs_root.path());
+    install_read_pool(&db_path);
+
+    let red = vec![TagRef {
+        name: "Red".to_string(),
+        color: 6,
+    }];
+    for name in ["file.txt", "folder"] {
+        cmdr_fs::testing::set_finder_tags(&fs_root.path().join(name), &red);
+    }
+    let rt = tokio::runtime::Runtime::new().unwrap();
+    rt.block_on(verify_root(fs_root.path(), &writer));
+    writer.flush_blocking().unwrap();
+
+    for row in list_db_children_on(&db_path, parent_id) {
+        assert_eq!(row.tags, red, "{}", row.name);
+    }
+    remove_read_pool();
+    writer.shutdown();
 }

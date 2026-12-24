@@ -83,7 +83,7 @@ fn size_to_sql(value: Option<u64>) -> Option<i64> {
 /// Finder tags as the `tags` column stores them: the attribute's own binary plist
 /// (`cmdr_fs::finder_tags`, the one codec), and NULL for none, which is what keeps the
 /// partial index over tagged rows small.
-fn tags_to_sql(tags: &[TagRef]) -> Option<Vec<u8>> {
+pub(super) fn tags_to_sql(tags: &[TagRef]) -> Option<Vec<u8>> {
     if tags.is_empty() {
         return None;
     }
@@ -603,11 +603,11 @@ impl IndexStore {
         physical_size: Option<u64>,
         modified_at: Option<u64>,
         inode: Option<u64>,
-        tags: &[TagRef],
+        tags: Option<&[TagRef]>,
     ) -> Result<(), IndexStoreError> {
         conn.execute(
             "UPDATE entries SET is_directory = ?1, is_symlink = ?2, logical_size = ?3, physical_size = ?4, \
-             modified_at = ?5, inode = ?6, tags = ?7 WHERE id = ?8",
+             modified_at = ?5, inode = ?6, tags = CASE WHEN ?8 THEN ?9 ELSE tags END WHERE id = ?7",
             params![
                 is_directory as i32,
                 is_symlink as i32,
@@ -615,8 +615,9 @@ impl IndexStore {
                 size_to_sql(physical_size),
                 size_to_sql(modified_at),
                 inode.map(inode_to_sql),
-                tags_to_sql(tags),
-                id
+                id,
+                tags.is_some(),
+                tags.and_then(tags_to_sql),
             ],
         )?;
         Ok(())

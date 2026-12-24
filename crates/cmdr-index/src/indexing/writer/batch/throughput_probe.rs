@@ -80,7 +80,7 @@ fn writer_upsert_throughput() {
                 modified_at: Some(1_700_000_000),
                 inode: None,
                 nlink: None,
-                tags: Vec::new(),
+                tags: None,
             })
             .expect("send upsert");
     }

@@ -229,6 +229,10 @@
       "lines": 810,
       "reason": "TODO: the handle's methods already sit in six labeled groups. Move \"Turning volumes on and off\" (the start, stop, removable-stop, and resume family, about 300 lines) into `handle/lifecycle.rs` as a second `impl Index` block; `mod.rs` keeps the type, the builder wiring, and the read-side groups. One type over two files keeps the surface count unchanged."
     },
+    "crates/cmdr-index/src/indexing/lifecycle/manager.rs": {
+      "lines": 808,
+      "reason": "TODO: split; what a start decides (`resume_or_scan`, `resume_or_scan_network`, and the grounds they check first) reads the manager and returns, so it can move to `start.rs` as a second `impl IndexManager`, which leaves the struct, its construction, and its shutdown here."
+    },
     "crates/cmdr-index/src/indexing/lifecycle/phased_bench.rs": {
       "lines": 1415,
       "reason": "A throwaway measurement harness behind `#[cfg(all(test, target_os = \"macos\"))]`, whose eight `#[ignore]`d arms exist to attribute one wall-clock difference to a cause, and every one of them runs over the same `Bench` fixture (`stitch_dir`, `run_phase`, `cover_frontier_root`, `frontier_under`, `drain`), its three instruments (`Sampler`, `Pump`, `Browser`), and the one `Report::print` whose output `docs/notes/phased-vs-bulk-index-2026-08-14.md` quotes. Splitting the arms off would leave each of them importing a sibling's private struct, and the inline `mod tests` that guards the harness against reporting a fast wrong number is only 168 lines, so moving it to a sibling would still leave the file over the test budget."
@@ -258,7 +262,7 @@
       "reason": "TODO: the move handler is its own concern. Move `handle_move_entry_v2` (about 190 lines: the self-subtree guard, the replace-at-destination branch, and the delta propagation it runs) into an `entries/moves.rs` child, beside the `entries/tests` it already has, leaving insert, upsert, delete, and truncate here at about 620 lines. It crossed 800 when its log lines started marking every name for error reports."
     },
     "crates/cmdr-index/src/indexing/writer/mod.rs": {
-      "lines": 1813,
+      "lines": 2043,
       "reason": "TODO: split; the area already runs 12 one-job siblings and `mod.rs` carries four things that aren't the loop. Move `WriteMessage` + `AggSource` + `WRITER_CHANNEL_CAPACITY` (roughly 280 lines, mostly per-variant rationale) to `message.rs`, `MutationTracker` + `WRITER_GENERATION` (roughly 130) to `mutation_tracker.rs`, the `IndexWriter` handle with `spawn` / `spawn_for` / the test-observable accessors / `flush_blocking` / `shutdown` (roughly 405) to `handle.rs`, and `WriterStats` + `StatsSnapshot` + `AccumulatorMaps` (roughly 195) to `stats.rs`. That leaves `writer_loop` and `process_message`, the one state machine whose ambient locals (`batch`, `repairs`, `rollups`, `probe`, `heal_latch`, `propagate_deltas`) are genuinely shared, at roughly 630 lines."
     },
     "crates/cmdr-index/src/media_index/scheduler/enrich_tests.rs": {

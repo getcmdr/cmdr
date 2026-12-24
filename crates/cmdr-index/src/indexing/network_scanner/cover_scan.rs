@@ -347,7 +347,6 @@ pub(crate) async fn cover_volume_subtree(
                     logical_size,
                     physical_size,
                     modified_at: entry.modified_at,
-                    tags: Vec::new(),
                 },
             )?;
         }

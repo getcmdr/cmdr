@@ -217,6 +217,12 @@ string). A UNIQUE conflict means the NAME is already in the table (a real duplic
 raced between `resolve_component` and the insert); retrying under a fresh id would insert exactly the duplicate row the
 constraint exists to block (the 1.83 TB ghost size on `..` of a 994 GB volume).
 
+## Which rows still lack their Finder tags (`tag_ledger.rs`)
+
+The writer notes the lowest id written without tags and wakes the tag pass at its caught-up point
+(`../lifecycle/DETAILS.md` § "The tag pass"). Tag writes don't bump `WRITER_GENERATION`: search reads tags from the
+table.
+
 ## Fatal storage failure — the writer is the detector
 
 A real incident: the local index DB began returning `SQLITE_IOERR` on every read and write mid-scan. The writer thread

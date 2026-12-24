@@ -41,7 +41,8 @@ the first index, each with its own `CLAUDE.md`. The rest: `DETAILS.md` § Module
 - **Two switches gate BACKGROUND work only, master first.** `indexing.enabled` hard-gates `Activation::IndexTheVolume`;
   per-drive intent is the `user_enabled` / `user_disabled` pair, written when the user ASKS, ❌ never inferred from
   `scan_completed_at`. A search walk is carved out of both.
-- **FDA gates ONLY `root`'s auto-start** (scanning `/` stacks TCC popups), not the master switch.
+- **FDA gates ONLY `root`'s auto-start.**
+- **❌ No walk reads Finder tags; `tag_pass.rs` does.**
 - **`publish_dirs_changed` takes ORIGIN dirs, ❌ never their ancestor closure**: consumers expand DOWNWARD, and one
   ancestor cost ~90 k folders a minute.
 

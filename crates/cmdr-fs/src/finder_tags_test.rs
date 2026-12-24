@@ -153,3 +153,16 @@ fn a_respell_rewrites_the_spelling_and_never_merges() {
     let out = renamed(&[tag("work", 2), tag("WORK", 0)], &rename).unwrap();
     assert_eq!(out, vec![tag("Work", 2)]);
 }
+
+/// A reader that keeps what it knew when it couldn't ask must hear that it couldn't.
+#[cfg(target_os = "macos")]
+#[test]
+fn a_file_that_is_gone_is_an_error_and_an_untagged_one_is_not() {
+    let dir = tempfile::tempdir().expect("a scratch dir");
+    let file = dir.path().join("plain.txt");
+    std::fs::write(&file, b"x").expect("a plain file");
+    assert_eq!(try_read_tags(&file).expect("readable"), Vec::new());
+    let gone = try_read_tags(&dir.path().join("gone.txt")).expect_err("gone");
+    assert_eq!(gone.kind(), std::io::ErrorKind::NotFound);
+    assert_eq!(read_tags(&dir.path().join("gone.txt")), Vec::new());
+}

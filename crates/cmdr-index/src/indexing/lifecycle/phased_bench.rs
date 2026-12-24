@@ -513,7 +513,7 @@ impl Bench {
             };
             let is_symlink = stat.metadata().file_type().is_symlink();
             let is_directory = stat.metadata().is_dir();
-            let snapshot = extract_metadata(&path, &stat, is_directory, is_symlink);
+            let snapshot = extract_metadata(&stat, is_directory, is_symlink);
             let send = self.writer.send(WriteMessage::UpsertEntryV2 {
                 parent_id: id,
                 name: entry.file_name().to_string_lossy().into_owned(),
@@ -524,7 +524,7 @@ impl Bench {
                 modified_at: snapshot.modified_at,
                 inode: snapshot.inode,
                 nlink: snapshot.nlink,
-                tags: Vec::new(),
+                tags: None,
             });
             send.expect("upsert a stitched child");
         }

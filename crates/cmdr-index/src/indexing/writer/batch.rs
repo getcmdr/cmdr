@@ -72,6 +72,9 @@ pub(super) fn role(msg: &WriteMessage) -> BatchRole {
         // today, so they're the whole point of the batch.
         WriteMessage::UpsertEntryV2 { .. }
         | WriteMessage::MoveEntryV2 { .. }
+        | WriteMessage::SetEntryTags { .. }
+        | WriteMessage::StoreTagBatch(_)
+        | WriteMessage::ReadAllTagsAgain
         | WriteMessage::ResolveThenWrite(_)
         | WriteMessage::DeleteEntryById(_)
         | WriteMessage::DeleteSubtreeById(_)
