@@ -297,15 +297,26 @@ copies (`newerAndMissing`, TC's default), nothing more (`missing`), or both copi
 - No content comparison: like TC's ⇧F2, it reads metadata only. Byte comparison belongs to Synchronize folders
   (`crates/cmdr-sync/CLAUDE.md`).
 
-## Quick filter (name_filter.rs, quick_filter.rs)
+## Quick filter (row_filter.rs, name_filter.rs, quick_filter.rs)
 
-The pane's "type to narrow" mode (Total Commander's quick filter). The pattern lives on the `CachedListing`
-(`set_name_filter`) and is one more input to the row predicate (`visible_rows::shows`), so it is NOT a second filter
-point: counts, ranges, selection, type-to-jump, and `directory-diff` rows all speak the filtered row space.
-`name_filter.rs` is the pure matcher (`NameFilter`), which the row map and the diff read; `quick_filter.rs` is the pane
-setting that swaps it under the cache lock. Split so the matcher depends on nothing in the cache, which is what keeps
-`cached_listing` → `visible_rows` → `name_filter` from cycling back through `operations`.
+The pane's "type to narrow" mode (Total Commander's quick filter), by name, by Finder tag, or both. The filter lives on
+the `CachedListing` (`set_row_filter`) and is one more input to the row predicate (`visible_rows::shows`), so it is NOT
+a second filter point: counts, ranges, selection, type-to-jump, and `directory-diff` rows all speak the filtered row
+space. `row_filter.rs` is the pure matcher (`RowFilter`: a name AND any of a set of tag keys), which the row map and the
+diff read, over `name_filter.rs`'s `NameFilter`; `quick_filter.rs` is the pane setting that swaps it under the cache
+lock. Split so the matchers depend on nothing in the cache, which is what keeps `cached_listing` → `visible_rows` →
+`row_filter` from cycling back through `operations`.
 
+- **The host parses, the engine matches.** `PaneFilter { name, tags, name_fallback }` is what the pane made of the typed
+  text; ❌ no `tag:` syntax here. A tag matches by its whole name, through `cmdr_fs::finder_tags::tag_key`.
+- **A tag no shown row carries is ignored**, and comes back in `NameFilterResult::unknown_tags`: a tag still being typed
+  (`re` on its way to `red`) hides nothing, and the pane can say why every row shows. A tag the listing filters by right
+  now counts as known, so a pane whose last tagged file lost its tag stays filtered.
+- **`name_fallback` filters when `name` matches nothing** (`used_fallback`): the name without the `t`, `ta`, or `tag`
+  that may be the start of `tag:`, or typing it would be refused where no file name holds those letters. Refusal is
+  decided last, after both rules.
+- **A tag change moves rows under a tag filter**, so `apply_tags_to_listing` patches row by row then, and the listing
+  wants its tags whatever its pane says (`filters_by_tag`): § "Finder tags".
 - **Decision: the filter is the listing's, not a per-call argument like `include_hidden`.** Why: every pane-index IPC
   already carries `include_hidden`; threading a pattern through all of them would touch every caller for no gain, since
   only the pane showing the listing ever filters it. The cost: the filter is not a slot key of `VisibleRowsCache`, so a
@@ -377,7 +388,7 @@ for row 1).
   none.
 - Batch re-reads (`publish_replacement`, `Listings::refresh`) call `update_listing_entries`, which diffs committed
   projected rows through `CachedListing::replace_entries` under the cache write lock.
-  `compute_diff(old, new, include_hidden, name_filter, visibility)` is a test-only helper.
+  `compute_diff(old, new, include_hidden, row_filter, visibility)` is a test-only helper.
 - `CachedListing::shows` combines the filter with captured scratch decisions and hidden visibility, matching its row
   map.
 - `is_entry_modified` counts `is_hidden`: with hidden files shown the row dims, and a `chflags hidden` reaching a full
@@ -446,11 +457,11 @@ building costs ~65 ns per entry, one scan ~3.4 ns per entry examined — so `k` 
 the map wins on the batch alone before any reuse. A context-menu tag toggle on one right-clicked file must not walk
 300,000 entries into a map it uses once. An existing map is always used, whatever the batch size.
 
-**A tag write deliberately bypasses `entries_mut`** (`CachedListing::set_tags_by_path`). A tag is not part of a name, a
-sort key, or a path, so neither map can go stale from one; routing it through `entries_mut` would drop the row map on
-every enrichment chunk and make the next pane read rebuild all of it, which is a second quadratic riding on the first.
-❗ If a tag ever becomes a sort column or a visibility input, this has to go back through `entries_mut`.
-`path_index_test::a_tag_update_leaves_the_row_map_standing` pins it.
+**A tag write deliberately bypasses `entries_mut`** (`CachedListing::set_tags_by_path`), wherever a tag neither orders
+the rows nor decides which ones show: neither map can go stale from one then, and routing it through `entries_mut` would
+drop the row map on every enrichment chunk and make the next pane read rebuild all of it, which is a second quadratic
+riding on the first. ❗ Under a Tags sort or a tag filter it does both, so there the write goes row by row through
+`patch_rows_sorted`. `path_index_test::a_tag_update_leaves_the_row_map_standing` pins it.
 
 **The write lock was left alone, deliberately.** The hold is now the batch plus one build per listing (~0.05 ms per
 500-path chunk at 75,000 entries, after a ~4.9 ms build), so moving the resolve to a read lock would save one build and
@@ -645,20 +656,21 @@ at `i` GOES. Applying the un-inverted permutation scrambles the whole listing wi
 
 ## The public surface is capped
 
-`index-crate-isolation` holds this crate to 45 root promises, 53 `Listings` methods, one public module (`host`), and 22
+`index-crate-isolation` holds this crate to 47 root promises, 54 `Listings` methods, one public module (`host`), and 22
 public items inside it. The numbers are exactly what the crate exposes, with no headroom, so an addition has to be
 argued for. Everything counted exists for a named caller:
 
 - **The handle and its vocabulary** (root): `Listings`, `ListingsBuilder` (the constructors, `builder` and `detached`,
   are two of the 48 methods), `ListingId`, `ListingRequest`, and the `host` module.
 - **Named arguments** (root): `PaneMarks` (a pane's cursor and selection, for `resort`, `set_include_hidden`, and
-  `set_name_filter_guarded`), `RowSpan` (`file_range`'s start and count), and `OnNoMatch` (the quick filter's refusal).
-  `PaneSelection` (the 43rd root promise, #1969) is a pane's selection as rows or "every row in a range except these",
-  in the sender's row numbers: `stats` and `PaneMarks` take it, `ResortResult::new_selection` answers with it, and the
-  app's pane-state mirror and Services push carry it, so ⌘A plus a deselection travels as a range and its exceptions,
-  never 200k indices. It lives here rather than in the app so the stats tally walks the range without the app expanding
-  it. Each replaces a confusable positional `usize` or `bool` pair; the IPC commands build them at the boundary from
-  their wire params (a `selection: PaneSelection` for the re-sort and the hidden toggle).
+  `set_name_filter_guarded`), `RowSpan` (`file_range`'s start and count), `OnNoMatch` (the quick filter's refusal), and
+  `PaneFilter` (what it filters by, #2130). `PaneSelection` (the 43rd root promise, #1969) is a pane's selection as rows
+  or "every row in a range except these", in the sender's row numbers: `stats` and `PaneMarks` take it,
+  `ResortResult::new_selection` answers with it, and the app's pane-state mirror and Services push carry it, so ⌘A plus
+  a deselection travels as a range and its exceptions, never 200k indices. It lives here rather than in the app so the
+  stats tally walks the range without the app expanding it. Each replaces a confusable positional `usize` or `bool`
+  pair; the IPC commands build them at the boundary from their wire params (a `selection: PaneSelection` for the re-sort
+  and the hidden toggle).
 - **A pane opening, reading, and closing a listing** (the IPC pass-throughs in `commands/file_system/listing.rs`): the
   `start` / `cancel` / `end` / `keep_alive` methods, the 14 row-space reads (`file_range` through `with_rows`, plus
   `compare_directories` and `fuzzy_find_first_match`), the five pane settings (`resort`, `set_include_hidden`,
@@ -683,9 +695,10 @@ argued for. Everything counted exists for a named caller:
   of the `summaries` triage snapshot.
 - **Finder tags** (#2129): `set_wants` with `ListingWants` (what a pane wants read; the sweep runs only while tags are
   wanted), `resort_settled` (a re-sort to Tags waits for every row's tags, which the synchronous `resort` can't), and
-  `wanting_tags` (the host filters a watcher's tag re-read to the panes that want tags). `TagReads` is what
-  `EffectiveSort::resolve` is told about the volume, and `TagReader` with its no-op `NoTags` is the seam that reads them
-  (§ "Finder tags").
+  `wanting_tags` (the host filters a watcher's tag re-read to the panes that want tags), and `tags` with `ListingTag`
+  (#2130: which tags the rows carry, once all are read; it can't fold into `stats`, which answers at once). `TagReads`
+  is what `EffectiveSort::resolve` is told about the volume, and `TagReader` with its no-op `NoTags` is the seam that
+  reads them (§ "Finder tags").
 - **Sorting outside a listing** (search results, the local reader): `SortColumn`, `SortOrder`, `DirectorySortMode`
   (re-exported from `cmdr-sort`, so a crate that only names a sort skips this engine: `crates/cmdr-sort/DETAILS.md`),
   `EffectiveSort`, `SortableEntry`, `entry_comparator`, `sort_entries`, `NameCollator`, and `Listings::collator`.
@@ -1102,12 +1115,12 @@ the sweep and a Tags sort cost on a local 200k folder, and that first paint didn
 
 **Flow.** The app's `enrich_tags` command reads tags for the batch and calls `Listings::apply_row_facts` with
 `RowFacts::Tags` (`mutate.rs`'s `apply_tags_to_listing`), which mutates entries in place under any sort but Tags (a
-recolor or a tag edit moves no row there; under a Tags sort each changed row goes through `patch_rows_sorted`, and
-`sort_key_changed` re-places it when its tag NAMES changed), replaces **unconditionally** (clearing to empty so an
-external removal propagates), and emits one coalesced `modify` diff for the rows that actually changed (so re-enriching
-an unchanged visible range is silent). It's timeout-guarded, and a path whose read failed stays out of the update, so
-its dots stay until a read answers. The whole batch resolves against the listing's path map in one pass, and the write
-it does leaves both maps standing: § "Entries by path".
+recolor or a tag edit moves no row there; under a Tags sort or a tag filter each changed row goes through
+`patch_rows_sorted`, which re-places it when its tag NAMES changed and adds or removes it as the filter says), replaces
+**unconditionally** (clearing to empty so an external removal propagates), and emits one coalesced `modify` diff for the
+rows that actually changed (so re-enriching an unchanged visible range is silent). It's timeout-guarded, and a path
+whose read failed stays out of the update, so its dots stay until a read answers. The whole batch resolves against the
+listing's path map in one pass, and the write it does leaves both maps standing: § "Entries by path".
 
 **Packages macOS reports** ride the same deferred shape: the app asks macOS about the visible dotted folders the package
 list doesn't know (`enrich_packages`) and hands the answers over as `RowFacts::Packages` (`apply_packages_to_listing`).
@@ -1134,8 +1147,8 @@ clearing flows solely through the enrich paths.
 - **Wants.** A pane says what it wants read (`ListingWants { tags }`, on `ListingRequest` and later through
   `set_wants`); the frontend's one predicate is `paneWantsTags`. The engine reads no tag for a listing that doesn't want
   them, whatever else happens: the sweep, and the watcher's re-read (the host filters through `wanting_tags`). A listing
-  sorted by Tags wants them whatever the pane says. The visible-range fast path (`enrich_tags`) is gated by the same
-  predicate on the frontend.
+  sorted or filtered by tags wants them whatever the pane says. The visible-range fast path (`enrich_tags`) is gated by
+  the same predicate on the frontend.
 - **The sweep.** On tags becoming wanted (and readable: `TagReads::Readable`, the volume holds them) for a complete
   listing, one task snapshots the listing's paths and reads them `TAG_CHUNK` (500) at a time through the host's
   `TagReader`, applying each chunk with `apply_tags_to_listing`. `TagsState` is `NotWanted`, `Sweeping { done, total }`,
@@ -1167,6 +1180,10 @@ clearing flows solely through the enrich paths.
   cover shows. Why not leave it to the visible-range read: a row off screen, or one a filter hides, never gets that
   read. A newer re-read replaces the older one's queue. Under a running sweep only the new rows are queued, since the
   sweep reads the rest.
+- **Reading the tags for a filter** (`Listings::tags`, `tag_counts.rs`): which tags the rows carry and on how many,
+  whatever the filter hides. It waits for `Settled` with the sweep's progress, like the re-sort hold, but wants nothing
+  itself and leaves `resort_epoch` alone, so it and a re-sort never call each other off. The pane pushes its wants
+  first; once nobody wants the tags the wait ends as `Superseded`.
 - **Attributes sort** (`AttributesKey` in `sorting.rs`): key = (has facts, flag rank, `permissions & 0o7777`). Flag rank
   weighs user flags Locked 8, Append-only 4, Hidden 2, No-dump 1 and DOS Read-only 8, System 4, Hidden 2, Archive 1
   (Archive is on nearly every SMB file, so it weighs least). The default order is descending, so locked, hidden, and
@@ -1177,7 +1194,8 @@ clearing flows solely through the enrich paths.
 - **Untagged rows sort last in both directions** (the comparator's pre-step before `compare_by_column`; the arrow flips
   only the tagged block). Tag names collate through `cmdr-collation` (keys built once per row for a Tags sort).
 - **Tests**: `fact_sweep_test.rs` (fake `TagReader`: chunks, cancellation, wants off, hold, supersede),
-  `tag_rows_test.rs` (re-reads, added and changed rows), and `sorting_tags_test.rs`.
+  `tag_rows_test.rs` (re-reads, added and changed rows), `tag_counts_test.rs`, `row_filter_test.rs` (the tag filter),
+  and `sorting_tags_test.rs`.
 
 ## The foreground lease a listing holds
 

@@ -99,6 +99,13 @@ export async function listDirectoryStart(
 export const setListingWants = unwrapIpc(() => commands.setListingWants, throwListingLookupError)
 
 /**
+ * The Finder tags on the listing's rows, each with how many rows carry it, whatever the quick
+ * filter hides. Resolves once every row's tags are read (`listing-progress` says how far that is),
+ * so push the wants first. Rejects with a typed `superseded` once no pane wants the tags.
+ */
+export const getListingTags = unwrapIpc(() => commands.getListingTags, throwListingLookupError)
+
+/**
  * Cancels an in-progress streaming directory listing.
  * The task will emit a listing-cancelled event when it stops.
  * @param listingId - The listing ID to cancel.
@@ -379,18 +386,18 @@ export async function getDeleteSelection(
 }
 
 /**
- * Sets the quick filter of the pane showing this listing (`null` or `''` clears
+ * Sets the quick filter of the pane showing this listing (an empty one clears
  * it), carrying the cursor's file and the selection into the filtered rows.
  * @param listingId - The listing ID from listDirectoryStart.
- * @param pattern - What the user typed; `*` and `?` are wildcards.
+ * @param filter - The name (`*` and `?` are wildcards) and the tags, as `tag-filter-grammar.ts` parsed them.
  * @param includeHidden - The pane's hidden-files setting.
  * @param cursorFilename - The file under the cursor, to find in the new rows.
  * @param selectedIndices - Backend indices of the selected files.
- * @param refuseEmpty - Refuse a pattern that matches nothing (`accepted: false`), keeping the old filter.
+ * @param refuseEmpty - Refuse a filter that matches nothing (`accepted: false`), keeping the old filter.
  */
 export async function setListingNameFilter(
   listingId: string,
-  pattern: string | null,
+  filter: PaneFilter,
   includeHidden: boolean,
   cursorFilename: string | undefined,
   selectedIndices: number[],
@@ -399,7 +406,7 @@ export async function setListingNameFilter(
 ): Promise<NameFilterResult> {
   const res = await commands.setListingNameFilter(
     listingId,
-    pattern,
+    filter,
     includeHidden,
     cursorFilename ?? null,
     selectedIndices,

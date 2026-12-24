@@ -27,11 +27,11 @@ pub enum ListingLookupError {
         /// The listing whose rows changed.
         listing_id: String,
     },
-    /// A re-sort that waited for the listing's tags was replaced by a newer re-sort of
-    /// the same listing (Escape, or another sort pick), so it never ran.
-    #[error("a newer re-sort of listing {listing_id} replaced this one")]
+    /// The wait for the listing's tags ended without them: a newer re-sort of the same listing
+    /// replaced this one (Escape, or another sort pick), or no pane wants the tags any more.
+    #[error("the wait for listing {listing_id}'s tags was called off")]
     Superseded {
-        /// The listing the newer re-sort is for.
+        /// The listing whose tags it waited for.
         listing_id: String,
     },
 }

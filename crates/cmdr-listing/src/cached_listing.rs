@@ -18,12 +18,12 @@ use crate::diff_emitter::{CacheWrite, Publish};
 use crate::fact_sweep::{ListingWants, TagSweepState, TagsState};
 use crate::host::{ListingVolumes, ScratchVisibility};
 use crate::look_alike::{FormIndex, Incoming, LookAlike, RereadPace, proves_one_file};
-use crate::name_filter::NameFilter;
 use crate::patch_log::{Observed, PatchLog};
 use crate::path_index::PathIndexCache;
 pub(crate) use crate::pipeline::OverlayRows;
 use crate::pipeline::{ListedDates, ListedFacts, ListedForms, ListedTags, Prepared};
 use crate::read_generation::ReadGeneration;
+use crate::row_filter::RowFilter;
 use crate::sorting::{EffectiveSort, TagReads, sort_entries};
 use crate::visible_rows::{ScratchProjection, VisibleRows, VisibleRowsCache};
 use cmdr_collation::NameCollator;
@@ -123,8 +123,8 @@ pub(crate) struct CachedListing {
     scratch_projection: ScratchProjection,
     /// The pane's quick filter, if the user is typing one. Like
     /// `include_hidden`, it picks the row space every reader and every
-    /// `directory-diff` speaks. See `name_filter.rs`.
-    name_filter: Option<NameFilter>,
+    /// `directory-diff` speaks. See `row_filter.rs`.
+    row_filter: Option<RowFilter>,
     /// Row numbers over the visible subset of `entries`, per `include_hidden`.
     /// Rebuilt lazily after any mutation; see `visible_rows.rs`.
     visible_rows: VisibleRowsCache,
@@ -259,7 +259,7 @@ impl CachedListing {
             entries,
             include_hidden,
             scratch_projection,
-            name_filter: None,
+            row_filter: None,
             visible_rows: VisibleRowsCache::new(),
             path_index: PathIndexCache::new(),
             sort_by,
@@ -430,12 +430,11 @@ impl CachedListing {
     /// Replaces the tags on the entries `updates` names, in place, and reports the
     /// index of every row whose tags actually changed.
     ///
-    /// **Deliberately not routed through [`Self::entries_mut`].** A tag is not part
-    /// of a name, a sort key, or a path, so neither map can go stale from a tag
-    /// write, and dropping them here would make a whole-listing rebuild the price
-    /// of every enrichment chunk — the frontend sends one per 500 rows. ❗ If a tag
-    /// ever becomes a sort column or a visibility input, this has to go back
-    /// through `entries_mut`.
+    /// **Deliberately not routed through [`Self::entries_mut`]**: dropping both maps
+    /// would make a whole-listing rebuild the price of every enrichment chunk, and
+    /// the frontend sends one per 500 rows. ❗ So only for a pane where a tag neither
+    /// orders rows nor decides which ones show: under a Tags sort or a tag filter
+    /// ([`Self::filters_by_tag`]) the write goes row by row (`apply_tags_to_listing`).
     pub(crate) fn set_tags_by_path(&mut self, updates: Vec<(String, Vec<TagRef>)>) -> Vec<usize> {
         let found = self.indices_of_paths(updates.iter().map(|(path, _)| path.as_str()));
 
@@ -486,22 +485,27 @@ impl CachedListing {
         self.visible_rows.rows(
             &self.entries,
             include_hidden,
-            self.name_filter.as_ref(),
+            self.row_filter.as_ref(),
             &self.scratch_projection,
         )
     }
 
     /// The pane's quick filter, if any.
-    pub(crate) fn name_filter(&self) -> Option<&NameFilter> {
-        self.name_filter.as_ref()
+    pub(crate) fn row_filter(&self) -> Option<&RowFilter> {
+        self.row_filter.as_ref()
+    }
+
+    /// Whether a tag decides which rows the pane shows, so a tag change can add or remove one.
+    pub(crate) fn filters_by_tag(&self) -> bool {
+        self.row_filter.as_ref().is_some_and(RowFilter::has_tags)
     }
 
     /// Records the pane's quick filter. Reports whether it changed. A change
     /// drops the row map: unlike `include_hidden`, the filter isn't a slot key.
-    pub(crate) fn set_name_filter(&mut self, name_filter: Option<NameFilter>) -> bool {
-        let changed = self.name_filter != name_filter;
+    pub(crate) fn set_row_filter(&mut self, row_filter: Option<RowFilter>) -> bool {
+        let changed = self.row_filter != row_filter;
         if changed {
-            self.name_filter = name_filter;
+            self.row_filter = row_filter;
             self.visible_rows.invalidate();
         }
         changed
@@ -543,17 +547,16 @@ impl CachedListing {
     }
 
     pub(crate) fn shows(&self, entry: &FileEntry) -> bool {
-        self.shows_with_filter(entry, self.include_hidden, self.name_filter.as_ref())
+        self.shows_with_filter(entry, self.include_hidden, self.row_filter.as_ref())
     }
 
     pub(crate) fn shows_with_filter(
         &self,
         entry: &FileEntry,
         include_hidden: bool,
-        filter: Option<&NameFilter>,
+        filter: Option<&RowFilter>,
     ) -> bool {
-        self.scratch_projection.shows(entry, include_hidden)
-            && filter.is_none_or(|filter| filter.matches(&entry.listed_name()))
+        self.scratch_projection.shows(entry, include_hidden) && filter.is_none_or(|filter| filter.matches(entry))
     }
 
     /// Commit projection drift BEFORE any consumer interprets old row indices.
@@ -575,10 +578,7 @@ impl CachedListing {
                 .iter()
                 .filter(|e| {
                     next.shows(e, self.include_hidden)
-                        && self
-                            .name_filter
-                            .as_ref()
-                            .is_none_or(|filter| filter.matches(&e.listed_name()))
+                        && self.row_filter.as_ref().is_none_or(|filter| filter.matches(e))
                 })
                 .collect();
             super::diff::diff_rows(&old, &new, |_, _| false)
@@ -600,10 +600,7 @@ impl CachedListing {
                 .iter()
                 .filter(|e| {
                     next.shows(e, self.include_hidden)
-                        && self
-                            .name_filter
-                            .as_ref()
-                            .is_none_or(|filter| filter.matches(&e.listed_name()))
+                        && self.row_filter.as_ref().is_none_or(|filter| filter.matches(e))
                 })
                 .collect();
             super::diff::diff_rows(&old, &new, |old, new| {

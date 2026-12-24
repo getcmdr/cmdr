@@ -171,6 +171,7 @@ macro_rules! ipc_command_manifest {
                     crate::commands::file_system::find_first_fuzzy_match,
                     crate::commands::file_system::resort_listing,
                     crate::commands::file_system::set_listing_wants,
+                    crate::commands::file_system::get_listing_tags,
                     crate::commands::file_system::get_path_limits,
                     crate::commands::file_system::get_home_folder,
                     crate::commands::native_paths::app_paths_from_native,

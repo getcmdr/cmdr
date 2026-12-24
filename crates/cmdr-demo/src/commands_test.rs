@@ -179,7 +179,7 @@ async fn lookups_resorts_and_filters_answer_like_the_desktop() {
         &demo,
         "set_listing_name_filter",
         json!({
-            "listingId": id, "pattern": "notes", "includeHidden": true,
+            "listingId": id, "filter": { "name": "notes", "tags": [] }, "includeHidden": true,
             "selectedIndices": [], "refuseEmpty": false,
         }),
     )

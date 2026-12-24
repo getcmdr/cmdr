@@ -6,7 +6,7 @@
  * - keystrokes that land mid-flight collapse into one follow-up call carrying
  *   the latest pattern (one call in flight, latest wins),
  * - a keystroke the backend refuses (nothing would match) is dropped,
- * - Backspace edits (never refused), `clear` sends `null`, and `reset` forgets without IPC,
+ * - Backspace edits (never refused), `clear` sends an empty filter, and `reset` forgets without IPC,
  * - an answer for a listing the pane has left is dropped.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
@@ -19,6 +19,7 @@ vi.mock('#lib/logging/logger.js', () => ({
 }))
 
 import { createQuickFilterController, type QuickFilterControllerDeps } from './quick-filter-controller.svelte'
+import type { PaneFilter } from '#lib/ipc/bindings.js'
 import { createListingUpdateQueue } from '../listing/listing-update-queue'
 
 function setup(over: Partial<QuickFilterControllerDeps> = {}) {
@@ -37,6 +38,9 @@ function setup(over: Partial<QuickFilterControllerDeps> = {}) {
   }
   return { ctl: createQuickFilterController(deps), apply }
 }
+
+/** The filter a pattern with no tag in it sends. */
+const named = (name: string): PaneFilter => ({ name, tags: [], nameFallback: null })
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
 
@@ -58,7 +62,7 @@ describe('createQuickFilterController', () => {
     await settle()
 
     // Frontend [0 (..), 2, 3] → backend [1, 2].
-    expect(ipc.setListingNameFilter).toHaveBeenCalledWith('listing-1', 'p', false, 'charlie.pdf', [1, 2], true)
+    expect(ipc.setListingNameFilter).toHaveBeenCalledWith('listing-1', named('p'), false, 'charlie.pdf', [1, 2], true)
     expect(apply).toHaveBeenCalledWith({ totalCount: 2, cursorIndex: 2, selectedIndices: [1], sequence: 7 })
     expect(ctl.pattern).toBe('p')
     expect(ctl.isActive()).toBe(true)
@@ -109,7 +113,7 @@ describe('createQuickFilterController', () => {
     await settle()
     await settle()
     expect(ipc.setListingNameFilter).toHaveBeenCalledTimes(2)
-    expect(ipc.setListingNameFilter.mock.calls[1][1]).toBe('rep')
+    expect(ipc.setListingNameFilter.mock.calls[1][1]).toEqual(named('rep'))
   })
 
   it('replace puts a whole pattern on, the way ⌃S brings it back from Jump', async () => {
@@ -117,7 +121,7 @@ describe('createQuickFilterController', () => {
     ctl.replace('re')
     await settle()
     expect(ctl.pattern).toBe('re')
-    expect(ipc.setListingNameFilter.mock.calls[0][1]).toBe('re')
+    expect(ipc.setListingNameFilter.mock.calls[0][1]).toEqual(named('re'))
   })
 
   it('replace does nothing where the pane has no listing to filter', async () => {
@@ -157,11 +161,11 @@ describe('createQuickFilterController', () => {
     await settle()
     const answers: Array<() => void> = []
     ipc.setListingNameFilter.mockImplementation(
-      (_id: string, next: string) =>
+      (_id: string, { name: typed }: PaneFilter) =>
         new Promise((resolve) =>
           answers.push(() => {
             resolve({
-              accepted: ['one.txt', 'onet.txt', 'onets.txt'].some((name) => name.includes(next)),
+              accepted: ['one.txt', 'onet.txt', 'onets.txt'].some((name) => name.includes(typed)),
               totalCount: 1,
               newCursorIndex: 0,
               newSelectedIndices: [],
@@ -177,7 +181,7 @@ describe('createQuickFilterController', () => {
       await settle()
     }
     expect(ctl.pattern).toBe('onets')
-    expect(ipc.setListingNameFilter.mock.calls[2][1]).toBe('on' + suffix)
+    expect(ipc.setListingNameFilter.mock.calls[2][1]).toEqual(named('on' + suffix))
   })
 
   it.each(['clear', 'backspace', 'reset', 'navigate', 'append'] as const)(
@@ -189,11 +193,11 @@ describe('createQuickFilterController', () => {
       await settle()
       const answers: Array<() => void> = []
       ipc.setListingNameFilter.mockImplementation(
-        (_id: string, next: string | null) =>
+        (_id: string, { name }: PaneFilter) =>
           new Promise((resolve) =>
             answers.push(() => {
               resolve({
-                accepted: next === null || 'onets.txt'.includes(next),
+                accepted: 'onets.txt'.includes(name),
                 totalCount: 1,
                 newCursorIndex: 0,
                 newSelectedIndices: [],
@@ -208,7 +212,7 @@ describe('createQuickFilterController', () => {
       await settle()
       answers.shift()?.() // refuse the batch, begin replaying "one"
       await settle()
-      expect(ipc.setListingNameFilter.mock.calls.at(-1)?.[1]).toBe('one')
+      expect(ipc.setListingNameFilter.mock.calls.at(-1)?.[1]).toEqual(named('one'))
       apply.mockClear()
       if (action === 'append') ctl.append('.')
       else if (action === 'navigate') {
@@ -238,7 +242,7 @@ describe('createQuickFilterController', () => {
     expect(ipc.setListingNameFilter.mock.calls.at(-1)?.[5]).toBe(false)
   })
 
-  it('edits with backspace and clears with null', async () => {
+  it('edits with backspace and clears with an empty filter', async () => {
     const { ctl } = setup()
     ctl.append('a')
     await settle()
@@ -246,10 +250,10 @@ describe('createQuickFilterController', () => {
     await settle()
     ctl.backspace()
     await settle()
-    expect(ipc.setListingNameFilter.mock.calls.at(-1)?.[1]).toBe('a')
+    expect(ipc.setListingNameFilter.mock.calls.at(-1)?.[1]).toEqual(named('a'))
     ctl.clear()
     await settle()
-    expect(ipc.setListingNameFilter.mock.calls.at(-1)?.[1]).toBeNull()
+    expect(ipc.setListingNameFilter.mock.calls.at(-1)?.[1]).toEqual(named(''))
     expect(ctl.isActive()).toBe(false)
   })
 
@@ -288,7 +292,7 @@ describe('createQuickFilterController', () => {
     answers[0](ok)
     await settle()
     expect(ipc.setListingNameFilter).toHaveBeenCalledTimes(2)
-    expect(ipc.setListingNameFilter.mock.calls[1][1]).toBe('2030-')
+    expect(ipc.setListingNameFilter.mock.calls[1][1]).toEqual(named('2030-'))
     answers[1](ok)
     await settle()
     expect(ctl.pattern).toBe('2030-')
@@ -312,6 +316,13 @@ describe('createQuickFilterController', () => {
 
     // The refusal of "az" must not bring "a" back: the clear goes out instead.
     expect(ctl.pattern).toBe('')
-    expect(ipc.setListingNameFilter).toHaveBeenLastCalledWith('listing-1', null, false, 'charlie.pdf', [1, 2], false)
+    expect(ipc.setListingNameFilter).toHaveBeenLastCalledWith(
+      'listing-1',
+      named(''),
+      false,
+      'charlie.pdf',
+      [1, 2],
+      false,
+    )
   })
 })
