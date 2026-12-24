@@ -191,6 +191,7 @@ var rustWorkspaceConfigInputs = []string{
 	// Per-test caps and test-groups: change one and the test lanes enforce
 	// something different, so a cached pass from before the edit isn't one.
 	".config/nextest.toml",
+	".cargo/config.toml",
 }
 
 // rustEmbeddedInputs are the non-`.rs` files a member's sources pull into the
@@ -376,6 +377,11 @@ var svelteInputs = inputs(treeGlobs(frontendSourceRoots...), []string{
 	"apps/desktop/tsconfig.svelte-check.json",
 	"apps/desktop/knip.json",
 	"apps/desktop/.stylelintrc.mjs",
+	// The type-aware lint's rules (`desktop-svelte-eslint-typecheck-typescript`).
+	"apps/desktop/oxlint.type-aware.config.js",
+	// JSON the frontend imports from outside its own tree.
+	"feature-status.json",
+	"apps/desktop/src-tauri/tauri*.conf.json",
 	"pnpm-lock.yaml",
 	// The mask grammars' shared vectors, which the `*-token.test.ts` files import.
 	"crates/cmdr-multi-rename/src/**/*_token_vectors.json",
@@ -389,6 +395,26 @@ var svelteInputs = inputs(treeGlobs(frontendSourceRoots...), []string{
 	// The two Rust emit sites `rust-command-id-drift.test.ts` parses.
 	"crates/cmdr-menu/src/ids.rs",
 	"apps/desktop/src-tauri/src/dock/menu/rows.rs",
+	// Case files, lists, and images that live elsewhere and the frontend's tests, `type-drift`, or
+	// its sources read (`TestSvelteInputsCoverWhatTheFrontendReadsOutsideItsTree`).
+	"apps/desktop/src-tauri/capabilities/*.json",
+	"apps/desktop/src-tauri/src/commands/settings.rs",
+	"apps/desktop/src-tauri/src/network/known_shares.rs",
+	"apps/desktop/src-tauri/src/network/smb_client.rs",
+	"apps/desktop/src-tauri/src/os_app_dirs_cases.json",
+	"apps/desktop/src-tauri/src/settings/archive_extension_fold_cases.json",
+	"apps/desktop/src-tauri/src/settings/archive_extensions.rs",
+	"brand/screenshots/*.webp",
+	"crates/cmdr-fs/src/archive_continuation_cases.txt",
+	"crates/cmdr-fs/src/archive_format.rs",
+	"crates/cmdr-fs/src/file_extension_cases.json",
+	"crates/cmdr-fs/src/name_rules_cases.json",
+	"crates/cmdr-fs/src/volume/path_grammar_cases.json",
+	"crates/cmdr-image-formats/src/lib.rs",
+	"crates/cmdr-menu/src/page/bar_keys.tsv",
+	"crates/cmdr-operations/src/write_error_log_levels.json",
+	"docs/i18n/concepts.json",
+	"docs/i18n/en/mechanics.json",
 }, agentDocExclusions)
 
 // desktopAppInputs covers the whole desktop app (frontend + Rust workspace),
@@ -403,6 +429,7 @@ func desktopAppInputs() []string {
 			"Cargo.toml",
 			"Cargo.lock",
 			"rust-toolchain.toml",
+			".cargo/config.toml",
 			"pnpm-lock.yaml",
 		},
 	)

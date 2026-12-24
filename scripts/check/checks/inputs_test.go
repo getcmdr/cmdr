@@ -440,6 +440,7 @@ var realTreeReadingTests = map[string][]string{
 	"TestRunnerSourcesForSymbols":                              {"scripts/check/checks"},
 	"TestLaneRunnerReads":                                      {".github/workflows", ".github/actions", "scripts/windows-test-baseline/shard-cargo-args.sh", "scripts/check/checks"},
 	"TestLaneRunnerReadsTheScriptsAndToolsItsStepsCall":        {".github/workflows", ".github/actions", "scripts/released-demo.sh", "scripts/windows-test-baseline/shard-cargo-args.sh", "apps/desktop/scripts/e2e-linux.sh", "scripts/check/checks"},
+	"TestSvelteInputsCoverWhatTheFrontendReadsOutsideItsTree":  {"apps/desktop/src", "apps/desktop/test", "apps/desktop/scripts"},
 	"TestLaneMarkersHashEverythingTheirLanesRead":              {".github/workflows", ".github/actions", "scripts/lane-markers", "scripts/check"},
 	"TestBranchSubjectsAreInTheirChecksInputs":                 {"scripts/check/checks"},
 	"TestRunnerSourcesReachSharedHelpers":                      {"scripts/check/checks/common.go"},
