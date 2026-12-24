@@ -5,7 +5,7 @@
 //! - **Cmdr's own write at or above a watched folder** (Windows). A `ReadDirectoryChangesW`
 //!   watch holds an open handle on its folder, and NTFS refuses to rename or move any folder
 //!   above an open handle, whatever its share mode (#1340). The write engine announces every
-//!   path before its syscall (`OwnWrites`, `operations_host/own_writes.rs`), so each watch at or
+//!   path before its syscall (`OwnWrites`, `host_wiring/operations/own_writes.rs`), so each watch at or
 //!   below that path closes its handle first, synchronously, and re-arms once the writes there go
 //!   quiet. FSEvents and inotify watches pin nothing (`OsWatch::pins_ancestors`), so none lets go there.
 //! - **A watch the OS dropped** (a fatal `ReadDirectoryChangesW` completion: a dismounted

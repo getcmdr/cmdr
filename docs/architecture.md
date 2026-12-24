@@ -272,9 +272,10 @@ All under `apps/desktop/src-tauri/src/`.
 - `index_host.rs`: the one `Index` handle (`index()`). Contract in the module doc
 - `volume_host.rs`: the one `VolumeHost` a storage backend is built on (`host()`). Contract in the module doc
 - `host_wiring/`: what plugs this app into its hosts at launch: whoever answers each question a host's crate asks, built
-  into the host and handed to its handle (`listing_host`, `index_host`, `volume_host`). The listing engine's half holds
-  its events' wire payloads, its adapters, the git overlay, and the observers. Only `lib.rs` uses it, and `ipc.rs` for
-  those events. See `apps/desktop/src-tauri/src/host_wiring/CLAUDE.md`
+  into the host and handed to its handle (`listing_host`, `operations_host`, `index_host`, `volume_host`). The listing
+  engine's part holds its events' wire payloads, its adapters, the git overlay, and the observers; the write engine's
+  holds its adapters, what becomes of each engine-wide fact, and the per-op Tauri sink with its terminal side effects.
+  Only `lib.rs` uses it, and `ipc.rs` for the listing events. See `apps/desktop/src-tauri/src/host_wiring/CLAUDE.md`
 - `listing_index_sizes/`: delivers the drive index's folder-size updates only to the open listings they touch
   (`listing-index-sizes-changed`), through a `ListingObserver` of its own. See
   `apps/desktop/src-tauri/src/listing_index_sizes/CLAUDE.md`
@@ -331,13 +332,11 @@ All under `apps/desktop/src-tauri/src/`.
 - `operation_log_host/`: this app as the operation log's host (the log itself is `crates/cmdr-operation-log/`): builds
   the one `OperationLog` (`operation_log()`), opens it once the data dir is known, and answers its needs (settings,
   runtime). See `apps/desktop/src-tauri/src/operation_log_host/CLAUDE.md`
-- `operations_host/`: this app as the write engine's host (the engine itself is `crates/cmdr-operations/`): builds the
-  one `Operations` (`operations()`), gives it its runtime (the volume host's), answers every seam (engine-wide facts as
-  Tauri events, the indexing transfer gauge, and instant-op analytics; the volume registry; own writes; the index;
-  pacing; name order), and owns the per-op Tauri sinks with their terminal side effects. See
+- `operations_host/`: the app's one write engine (`operations()`; the engine itself is `crates/cmdr-operations/`), what
+  one operation reports to (`event_sink()`), its payloads as Tauri events, and the app-side transfer cells. See
   `apps/desktop/src-tauri/src/operations_host/CLAUDE.md`
 - `shell_progress/`: the write queue as one progress bar the OS shell draws (the Dock tile, the Windows taskbar button,
-  the Linux launcher entry), fed by `operations_host`, throttled, mapped per OS behind a `platform/` seam. See
+  the Linux launcher entry), fed by `host_wiring/operations/`, throttled, mapped per OS behind a `platform/` seam. See
   `apps/desktop/src-tauri/src/shell_progress/CLAUDE.md`
 - `shell_open/`: Windows and Linux. A second launch, a `cmdr://` link's included, hands its request to the running Cmdr
   over a per-data-dir named pipe or Unix socket. On Windows also "Open in Cmdr" in Explorer (the NSIS installer's verbs,
@@ -639,9 +638,9 @@ reach into the app, and neither do `cmdr-demo` and the two dev CLIs; `index-crat
   case folding with no collation (stays `sqlite3`-inspectable), and the rollback PLANNER, which acts through an injected
   runner. One `OperationLog` handle; Cmdr's host is `operation_log_host/`. See `crates/cmdr-operation-log/CLAUDE.md`
 - `crates/cmdr-operations/`: the write engine (copy, move, delete, trash, rename, create, zip edits as managed
-  operations), behind one `Operations` handle; Cmdr's host is `operations_host/`. Safety patterns (temp+rename, staging,
-  rollback), the shared state machine, the operation manager (queue + lane admission), `OperationEventSink` and the
-  per-source outcome it carries, the settle contract, the source-identity binding a reviewed batch may supply
+  operations), behind one `Operations` handle; Cmdr's host is `host_wiring/operations/`. Safety patterns (temp+rename,
+  staging, rollback), the shared state machine, the operation manager (queue + lane admission), `OperationEventSink` and
+  the per-source outcome it carries, the settle contract, the source-identity binding a reviewed batch may supply
   (`source_binding.rs`), the cross-volume entry routing every transfer goes through (`routing.rs`), and the scan preview
   a confirmed transfer waits on (`scan_preview.rs` / `scan_cache.rs` / `scan_bridge.rs`). See
   `crates/cmdr-operations/CLAUDE.md`

@@ -1,7 +1,7 @@
 //! "Cmdr is about to write here": every path the engine creates, replaces,
 //! renames, or removes is announced first, so the host can tell the engine's own
 //! writes from somebody else's. Cmdr's answer feeds the downloads watcher's
-//! ignore set, through `operations_host::own_writes`, so a copy into
+//! ignore set, through `host_wiring::operations::own_writes`, so a copy into
 //! `~/Downloads` never pops a "new download" toast.
 
 use cmdr_fs::app_path::AppPath;

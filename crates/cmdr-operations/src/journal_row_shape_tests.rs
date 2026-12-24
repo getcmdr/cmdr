@@ -387,7 +387,7 @@ fn a_folder_delete_journals_one_row_per_leaf_at_its_original_path() {
 //
 // The leaves come from the drive index; these install a canned enumeration (the
 // test hook `journal_capture_tests.rs` uses too). The index hands out every
-// descendant, FOLDERS included (`apps/desktop/src-tauri/src/operations_host/index.rs`,
+// descendant, FOLDERS included (`apps/desktop/src-tauri/src/host_wiring/operations/index.rs`,
 // `enumerate_from_id`, pinned there by `a_nested_subtree_enumerates_its_folders_as_leaves_too`),
 // and capture keeps each leaf's entry type, so `search_only` rows include `dir` rows.
 

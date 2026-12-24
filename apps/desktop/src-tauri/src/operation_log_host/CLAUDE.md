@@ -10,7 +10,7 @@ This app as the operation log's host: `install` builds the app's one `OperationL
   second `operation_log()` read in `start`, which could pick up an early detached handle.
 - **A read before `install` is loud** (`log_error!`, a separate detached handle), so the slot stays free. Only the test
   binary builds its handle on first read.
-- **The write engine journals into the handle `install` returned**, passed to `operations_host::install`, ❌ never a
+- **The write engine journals into the handle `install` returned**, passed to `host_wiring::operations::install`, ❌ never a
   read of `operation_log()` from engine code.
 - **An app answer goes in as a value or a trait** (`VolumeLookup` over the engine's volumes, the retention-limits
   closure over settings, the app's runtime): `cmdr-operation-log` has no `tauri` and never names settings or this

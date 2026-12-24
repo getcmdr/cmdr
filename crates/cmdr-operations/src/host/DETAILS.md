@@ -3,7 +3,7 @@
 Pull-tier docs for `crates/cmdr-operations/src/host/`: every seam's contract, where the app answers it, the runtime the
 engine spawns on, and the cycle rules. Read this before any non-trivial work here: editing, planning, reorganizing, or
 advising. Must-knows live in `CLAUDE.md`. The app's answers, and the side effects each one carries, are single-sourced
-in `apps/desktop/src-tauri/src/operations_host/DETAILS.md`.
+in `apps/desktop/src-tauri/src/host_wiring/DETAILS.md`.
 
 ## The seams at a glance
 
@@ -15,28 +15,30 @@ Each line: the question the seam asks, its trait file, who answers it in Cmdr, a
   a runtime torn down later).
 - **Which volume serves an id or a path**: `OperationVolumes` (`volumes.rs`), with the rollback planner's `VolumeLookup`
   as its supertrait. It also says which network share a path is on (`share_at`) and puts one on its direct connection
-  (`connect_share`), or why not; the defaults know no shares. App: `operations_host/volumes.rs` over the `VolumeManager`
-  and `unregistered_volumes`. Required.
+  (`connect_share`), or why not; the defaults know no shares. App: `host_wiring/operations/volumes.rs` over the
+  `VolumeManager` and `unregistered_volumes`. Required.
 - **Engine-wide facts**: `EngineEvents` (`events.rs`), its error reports as `OperationErrorReport` (`error_report.rs`).
-  App: `operations_host/events.rs` (Tauri emits through `operations_host/wire.rs`, `priority::transfers`, PostHog,
-  `log_error!`). Required.
+  App: `host_wiring/operations/events.rs` (Tauri emits through `operations_host/wire.rs`, `priority::transfers`,
+  PostHog, `log_error!`). Required.
 - **One operation's events**: `OperationEventSink` (`operation_sink.rs`), handed to each start; one scan preview's:
-  `ScanPreviewEventSink` (`scan_preview_sink.rs`). App: `operations_host/sinks.rs`, built at the IPC edge. A sink that
-  WRAPS another implements `SinkDecorator` (beside the trait) and overrides only what it changes: every other method,
-  the defaulted no-ops included, forwards to `inner()`, so a wrapper can't swallow a parked question. Users:
-  `AlreadyGoneSink` and `SuppressTerminalsSink`. It's crate-private (the surface cap), so the app's one wrapper, the
-  suggestion bridge's `ProposalReportingSink`, still forwards every method by hand. The app's sink batches the per-item
-  `source_item_done` before they cross to the webview (`apps/desktop/src-tauri/src/operations_host/DETAILS.md` §
-  "Batched per-item events"); the trait stays per item.
+  `ScanPreviewEventSink` (`scan_preview_sink.rs`). App: `host_wiring/operations/sinks.rs`, which the IPC edge takes from
+  `operations_host::event_sink()`, and `operations_host/scan_preview_sink.rs`, built there. A sink that WRAPS another
+  implements `SinkDecorator` (beside the trait) and overrides only what it changes: every other method, the defaulted
+  no-ops included, forwards to `inner()`, so a wrapper can't swallow a parked question. Users: `AlreadyGoneSink` and
+  `SuppressTerminalsSink`. It's crate-private (the surface cap), so the app's one wrapper, the suggestion bridge's
+  `ProposalReportingSink`, still forwards every method by hand. The app's sink batches the per-item `source_item_done`
+  before they cross to the webview (`apps/desktop/src-tauri/src/host_wiring/DETAILS.md` § "Batched per-item events");
+  the trait stays per item.
 - **A sink for an op the engine starts itself**: `OperationSinkFactory` (`mod.rs`). App: the Tauri sink factory in
-  `operations_host::app_answers`. Default: none, so an instant op routed into a zip refuses plainly.
+  `host_wiring::operations::app_answers`. Default: none, so an instant op routed into a zip refuses plainly.
 - **"Cmdr is about to write here"**: `OwnWrites` (`own_writes.rs`), reached only through `EngineHost::announce` /
   `announce` (a native path) and `announce_app_on` (an app path, its local twin anchored natively), whose `Announced`
-  the writers require. App: `operations_host/own_writes.rs` → the downloads watcher's ignore set. Default: nothing.
-- **What the drive index knows**: `OperationIndex` (`index.rs`). App: `operations_host/index.rs` over `index_host`.
-  Default: no totals, no size, and a `volume_not_live` search downgrade.
-- **Deliberate slowness for automated runs**: `Pacing` (`pacing.rs`). App: `operations_host/pacing.rs` over `test_mode`.
-  Default: `None` everywhere, which every real build answers too.
+  the writers require. App: `host_wiring/operations/own_writes.rs` → the downloads watcher's ignore set. Default:
+  nothing.
+- **What the drive index knows**: `OperationIndex` (`index.rs`). App: `host_wiring/operations/index.rs` over
+  `index_host`. Default: no totals, no size, and a `volume_not_live` search downgrade.
+- **Deliberate slowness for automated runs**: `Pacing` (`pacing.rs`). App: `host_wiring/operations/pacing.rs` over
+  `test_mode`. Default: `None` everywhere, which every real build answers too.
 - **The panes' name order**: `NameOrder` (`name_order.rs`). App: `operations_host/name_order.rs` over the listing
   engine's collator. Default: English, built once on the answer.
 - **What an agent's copy or compress leaves out**: `ProtectedEntries` (`protected_entries.rs`), asked only for an
@@ -45,17 +47,17 @@ Each line: the question the seam asks, its trait file, who answers it in Cmdr, a
   protects nothing. `crates/cmdr-operations/DETAILS.md` § "An agent's write: answers at start".
 - **The person's own home folder**: a plain value, `OperationsBuilder::home_folder` (`EngineHost::home_folder`), which
   no delete, trash, move, or rename may touch (`home_folder.rs`). App: `dirs::home_dir()` in
-  `operations_host::app_answers`; demo: the tree's `home` (`/Users/you`). Default: `None`, which guards nothing.
+  `host_wiring::operations::app_answers`; demo: the tree's `home` (`/Users/you`). Default: `None`, which guards nothing.
 
 ## How the engine holds its host
 
 The engine needs these from its host as named seams. The engine is a handle, `Operations` (`lib.rs`, built in
 `handle.rs`): an `Arc<Inner>` holding the seams as one `EngineHost`, the operation log it journals into, the manager,
 the registry of live states, and the status cache, so two engines share nothing. The app's answer is
-`apps/desktop/src-tauri/src/operations_host/`, which builds the app's one engine in `setup()` with `Operations::builder`
-(the startup order: `apps/desktop/src-tauri/src/operations_host/DETAILS.md` § Startup). Every caller outside the engine
-reaches it through `operations_host::operations()` and calls a method; the engine keeps no slot of its own, and nothing
-inside it names the app's accessor.
+`apps/desktop/src-tauri/src/host_wiring/operations/`, which builds the app's one engine in `setup()` with
+`Operations::builder` (the startup order: `apps/desktop/src-tauri/src/operations_host/DETAILS.md` § Startup). Every
+caller outside the engine reaches it through `operations_host::operations()` and calls a method; the engine keeps no
+slot of its own, and nothing inside it names the app's accessor.
 
 - **The runtime is the `VolumeHost`'s.** One handle for the engine and the backends it drives, so the two can't
   disagree. Everything the engine spawns goes there: the admission pass (`crates/cmdr-operations/DETAILS.md` § "The
@@ -99,7 +101,7 @@ inside it names the app's accessor.
   landing, waiting there, `../in_flight_listeners.rs`), `unregistered` (why an id has no volume, as an
   `UnregisteredVolume`), and `is_ejecting` + `on_eject_ended` (an op touching a volume being ejected waits Queued, and
   the engine readmits when an eject lands: `manager.rs` header). Its supertrait is the rollback planner's
-  `VolumeLookup`, so one answer serves both. The app answers it with `operations_host/volumes.rs`, which asks
+  `VolumeLookup`, so one answer serves both. The app answers it with `host_wiring/operations/volumes.rs`, which asks
   `get_volume_manager()` per call. ❗ A site passing a path calls `resolve`; each that stays on `get` says why in one
   line (the `.zip` file itself is a plain file on its parent; a lane key or a capability flag is a question about the
   drive, not the path; an archive gate upstream already routed the in-zip case). Bulk rename, the numbered create,
@@ -158,7 +160,7 @@ inside it names the app's accessor.
 - **What the drive index knows goes through `OperationIndex`** (`host/index.rs`): a selection's expected totals (the
   scan's progress bar), a folder's recursive size (a conflict prompt's folder sizes), and a subtree's search leaves
   (`journal_search.rs`, which keeps `SEARCH_LEAF_CAP`, the before-the-mutation and after-success rules, and the test
-  hook; the index gates and their downgrade reasons are the app's read, `operations_host/index.rs`). Value types
+  hook; the index gates and their downgrade reasons are the app's read, `host_wiring/operations/index.rs`). Value types
   (`ExpectedTotals`, `BufferedLeaves`, `Leaf`) are the engine's own: it names no `cmdr_index` type.
 - **Deliberate slowness for automated runs goes through `Pacing`** (`host/pacing.rs`): the per-step throttle of the copy
   loop (`copy_throttle_for`, which also carries the dialog gallery's per-folder pace), the volume delete batches and the
@@ -172,16 +174,17 @@ inside it names the app's accessor.
   English, built on first use and kept on the answer itself.
 - **Optional seams default to doing nothing.** `EngineHost::new` takes only the runtime's `VolumeHost`, the volumes, and
   the events (nothing works without those); every other seam starts as a no-op answer that `with_*` replaces. The app
-  wires them all in `operations_host::app_answers`.
+  wires them all in `host_wiring::operations::app_answers`.
 - **The app decides what each fact becomes**: a Tauri event, a `priority::transfers` call, a PostHog capture under a
   literal event name (`analytics-event-catalog` reads `capture("…")`), or an error report. The test-only counters a pin
   reads (`emit_count`, `busy_emit_count`, the scan bridge's tick recorder) count on the engine side, before the seam.
-- **The per-op sinks are the app's too.** `TauriEventSink` and `TauriScanPreviewSink` live in
-  `apps/desktop/src-tauri/src/operations_host/sinks.rs`, built at the IPC edge and injected; a terminal emit's app side
-  effects and their order: `apps/desktop/src-tauri/src/operations_host/DETAILS.md` § "The per-op sinks". An op the
+- **The per-op sinks are the app's too.** `TauriEventSink` lives in
+  `apps/desktop/src-tauri/src/host_wiring/operations/sinks.rs` and `TauriScanPreviewSink` in
+  `apps/desktop/src-tauri/src/operations_host/scan_preview_sink.rs`, both injected at the IPC edge; a terminal emit's
+  app side effects and their order: `apps/desktop/src-tauri/src/host_wiring/DETAILS.md` § "The per-op sink". An op the
   ENGINE starts on its own behalf (an instant op routed into a zip becomes a managed archive edit) gets its sink from
-  the host's `OperationSinkFactory` (`engine.host().operation_sink()`); so does the MCP rollback tool, which is generic
-  over the Tauri runtime.
+  the host's `OperationSinkFactory` (`engine.host().operation_sink()`); so do the IPC commands and the MCP rollback
+  tool, which is generic over the Tauri runtime.
 - **Event payloads are plain `serde` + `specta::Type` types**; the Tauri event and its wire name are the app's
   (`apps/desktop/src-tauri/src/operations_host/wire.rs` wraps each). ❗ A payload's doc comments and `#[serde]`
   attributes still reach `bindings.ts`, so they're wire: reword one and `desktop-bindings-fresh` fails.

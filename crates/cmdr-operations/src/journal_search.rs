@@ -25,7 +25,7 @@
 //! index eventually-consistent, so a just-downloaded-then-trashed file can enumerate
 //! a stale set) AND the volume index being `Live`; otherwise it downgrades to
 //! `top_level_only` with a typed reason so the honest gap stays distinguishable.
-//! The host's index answer applies those gates (Cmdr's: `operations_host::index`).
+//! The host's index answer applies those gates (Cmdr's: `host_wiring::operations::index`).
 
 use std::path::Path;
 

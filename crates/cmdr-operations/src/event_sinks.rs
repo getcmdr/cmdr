@@ -5,7 +5,7 @@
 //!
 //! The traits themselves are seams and live in `host/`; they're re-exported here
 //! so their many callers keep their path. The app's Tauri-backed answers live in
-//! `operations_host::sinks`.
+//! `host_wiring::operations::sinks`.
 
 #[cfg(any(test, feature = "testing"))]
 use cmdr_fs::ignore_poison::IgnorePoison;

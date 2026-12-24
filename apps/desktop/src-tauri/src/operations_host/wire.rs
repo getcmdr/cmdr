@@ -29,7 +29,7 @@ macro_rules! wire_event {
     };
 }
 
-// One operation's events (`sinks.rs`'s `TauriEventSink`).
+// One operation's events (`host_wiring/operations/sinks.rs`'s `TauriEventSink`).
 wire_event!(WriteProgress(engine::WriteProgressEvent) = "write-progress");
 wire_event!(WriteComplete(engine::WriteCompleteEvent) = "write-complete");
 wire_event!(WriteCancelled(engine::WriteCancelledEvent) = "write-cancelled");
@@ -48,7 +48,7 @@ wire_event!(WriteSettled(engine::WriteSettledEvent) = "write-settled");
 // An instant mutation that outlived its reply deadline (`settled.rs`).
 wire_event!(MutationSettled(engine::MutationSettled) = "mutation-settled");
 
-// Engine-wide facts (`events.rs`'s `TauriEngineEvents`).
+// Engine-wide facts (`host_wiring/operations/events.rs`'s `TauriEngineEvents`).
 wire_event!(
     WriteConflictCompareProgress(engine::WriteConflictCompareProgressEvent) = "write-conflict-compare-progress"
 );
@@ -59,11 +59,22 @@ wire_event!(OperationsChanged(engine::OperationsChanged) = "operations-changed")
 // The operation log's tree-summary backfill, one per step (`commands/operation_log.rs`).
 wire_event!(OperationLogTreeBackfill(cmdr_operation_log::query::TreeBackfillEvent) = "operation-log-tree-backfill");
 
-// One scan preview's events (`sinks.rs`'s `TauriScanPreviewSink`).
+// One scan preview's events (`scan_preview_sink.rs`).
 wire_event!(ScanPreviewProgress(engine::ScanPreviewProgressEvent) = "scan-preview-progress");
 wire_event!(ScanPreviewComplete(engine::ScanPreviewCompleteEvent) = "scan-preview-complete");
 wire_event!(ScanPreviewError(engine::ScanPreviewErrorEvent) = "scan-preview-error");
 wire_event!(ScanPreviewCancelled(engine::ScanPreviewCancelledEvent) = "scan-preview-cancelled");
+
+/// Typed `volumes-busy-changed` Tauri event. Wraps the busy volume-ID list in a
+/// struct because `tauri_specta::Event` payloads must be named types (a bare
+/// `Vec<String>` can't derive `Event`). The struct name kebab-cases to
+/// `volumes-busy-changed`.
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, specta::Type, tauri_specta::Event)]
+#[serde(rename_all = "camelCase")]
+pub struct VolumesBusyChanged {
+    /// IDs of volumes with an in-flight copy / move / delete operation (sorted).
+    pub volume_ids: Vec<String>,
+}
 
 #[cfg(test)]
 mod tests {

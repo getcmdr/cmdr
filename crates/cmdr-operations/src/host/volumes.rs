@@ -3,7 +3,7 @@
 //!
 //! The engine never holds a registry of its own. It asks per call, by id, and
 //! the host answers from whatever it keeps (Cmdr's is the `VolumeManager`,
-//! through `operations_host::volumes`). The same answer serves the rollback
+//! through `host_wiring::operations::volumes`). The same answer serves the rollback
 //! planner, whose [`VolumeLookup`] is this trait's supertrait.
 
 use std::future::Future;

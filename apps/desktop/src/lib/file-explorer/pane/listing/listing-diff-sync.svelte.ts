@@ -254,7 +254,7 @@ export function initListingDiffSync(deps: ListingDiffSyncDeps): void {
 
   // Gradual deselection: each source of the operation THIS pane started leaves the
   // selection as `write-source-items-done` reports it finished (the backend sends the
-  // finished sources a frame's worth at a time, `operations_host/sinks.rs`). Only the pane holding an
+  // finished sources a frame's worth at a time, `host_wiring/operations/sinks.rs`). Only the pane holding an
   // operation snapshot listens, and that operation is the one its foreground progress
   // dialog owns, so its id is `getForegroundOperationId()`. ❌ Never unfiltered: the queue
   // runs operations on other lanes at once, and one finishing a same-named file would

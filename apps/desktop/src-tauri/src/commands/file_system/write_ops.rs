@@ -1,7 +1,7 @@
 //! Tauri commands for write operations (create, copy, move, delete, trash) and scan preview.
 
 use crate::operations_host::{
-    TauriEventSink, TauriScanPreviewSink, operations, refuse_instant_not_installed, refuse_not_installed,
+    TauriScanPreviewSink, event_sink, operations, refuse_instant_not_installed, refuse_not_installed,
     refuse_scan_preview_not_installed, wire,
 };
 use crate::settled::broadcast_settled;
@@ -173,13 +173,12 @@ fn same_root_destination_on(root: Option<Arc<dyn Volume>>, text: &str) -> Result
 #[tauri::command]
 #[specta::specta]
 pub async fn delete_files(
-    app: tauri::AppHandle,
     sources: Vec<String>,
     volume_id: Option<String>,
     config: Option<WriteOperationConfig>,
     initiator: Initiator,
 ) -> Result<WriteOperationStartResult, WriteOperationError> {
-    let events: Arc<dyn OperationEventSink> = Arc::new(TauriEventSink::new(app));
+    let events: Arc<dyn OperationEventSink> = event_sink().map_err(refuse_not_installed)?;
     delete_files_with(events, sources, volume_id, config, initiator).await
 }
 
@@ -215,7 +214,6 @@ async fn delete_files_with(
 #[tauri::command]
 #[specta::specta]
 pub async fn trash_files(
-    app: tauri::AppHandle,
     sources: Vec<String>,
     item_sizes: Option<Vec<u64>>,
     config: Option<WriteOperationConfig>,
@@ -228,7 +226,7 @@ pub async fn trash_files(
 
     // A path inside a routed namespace (an archive, a repo's `.git` trees, a restic view)
     // is refused once, by `trash_files_start`, on the source side.
-    let events: Arc<dyn OperationEventSink> = Arc::new(TauriEventSink::new(app));
+    let events: Arc<dyn OperationEventSink> = event_sink().map_err(refuse_not_installed)?;
     engine
         .trash_files_start(
             events, sources, item_sizes, config, initiator,

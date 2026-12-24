@@ -31,7 +31,7 @@
 //!
 //! **The change signal** ([`subscribe`]) bumps after each [`settle`] (`write-settled`, which carries the
 //! skip list) and each [`note_parked`] (the sink's conflict, sources-gone, and Locked-items emits,
-//! `operations_host/sinks.rs`). It carries no payload: a waiter re-reads the
+//! `host_wiring/operations/sinks.rs`). It carries no payload: a waiter re-reads the
 //! state it cares about, so one signal serves every id.
 
 use std::collections::VecDeque;

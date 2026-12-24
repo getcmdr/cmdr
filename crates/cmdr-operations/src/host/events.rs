@@ -5,7 +5,7 @@
 //! landed in a zip and worked"; the host decides that the first becomes an
 //! `operations-changed` event and the second a PostHog capture under
 //! `rename_used`. Cmdr's answer is `TauriEngineEvents`, in the app's
-//! `operations_host::events`.
+//! `host_wiring::operations::events`.
 
 use cmdr_operation_log::rollback::RollbackReport;
 use cmdr_operation_log::types::Initiator;

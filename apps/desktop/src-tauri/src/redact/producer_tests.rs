@@ -413,7 +413,7 @@ fn the_write_engine_lines_ship_each_value_as_one_token_of_its_kind() {
 }
 
 /// A failed copy's report line carries its typed error as the frontend's JSON in `detail=`
-/// (`WriteOperationError::log_detail`, at `operations_host/events.rs` and the write engine's own
+/// (`WriteOperationError::log_detail`, at `host_wiring/operations/events.rs` and the write engine's own
 /// failure lines), whose identity keys a report tokenizes. Its derived `Debug` shipped
 /// `volume_name: "Family Photos"` whole: no report pass knows that key.
 #[test]

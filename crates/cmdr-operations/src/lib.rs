@@ -275,7 +275,7 @@ pub use in_flight_temps::AlreadyClaimed;
 pub use left_behind::LeftBehind;
 
 // The two event sink seams. The app builds its Tauri-backed answers
-// (`operations_host::sinks`) at the IPC edge and hands them to a start; the
+// (`TauriEventSink`, `TauriScanPreviewSink`) and hands them to a start; the
 // engine itself never constructs a sink. `write-conflict` carries an
 // `ArmedConflict`.
 pub use conflict_slot::ArmedConflict;

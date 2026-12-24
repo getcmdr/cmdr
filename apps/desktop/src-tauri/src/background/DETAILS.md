@@ -61,7 +61,7 @@ recommendation comment on #1991 (David, 2026-12-19). Measured basis: `docs/notes
 ## The menu bar item
 
 - Rows and their order are the approved design (`tray.rs` module docs). The transfer rows fold the same facts
-  `shell_progress` gets (`operations_host` feeds both), and a worker thread redraws at most once a second, woken only
+  `shell_progress` gets (`host_wiring::operations` feeds both), and a worker thread redraws at most once a second, woken only
   when the rows change. A redraw that keeps the menu's shape retitles the live items, so an open menu updates in place.
 - The agent rows and the attention dot are #1994's: they go between the transfers and Open Cmdr, and the dot is a
   second template image swapped in with `set_icon_with_as_template`.

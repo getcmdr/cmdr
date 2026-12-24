@@ -13,7 +13,7 @@ never sees it.
 
 ## Must-knows
 
-- **`operations_host` is the only feeder** (it feeds the menu bar item's transfer rows the same facts,
+- **`host_wiring::operations` is the only feeder** (it feeds the menu bar item's transfer rows the same facts,
   `../background/tray.rs`, which reuses `measured_fraction`): `TauriEngineEvents::operations_changed` and `scan_wait_progress`,
   `TauriEventSink::emit_progress` and `emit_complete`. A test binary has no app handle there and never reaches it; a
   call before `install` is a no-op (no managed hub).
