@@ -97,7 +97,7 @@ impl Drop for PolicyOverride {
 /// might send.
 pub fn init(effects: impl Fn(PolicyApplied) + Send + Sync + 'static) {
     effects::connect(effects);
-    effects::apply_launch();
+    effects::apply_launch(current());
     #[cfg(any(debug_assertions, feature = "playwright-e2e", test))]
     if let Some(path) = crate::native_text::env_path(OVERRIDE_ENV) {
         // The file stands in for the whole managed layer, so its own watch is the trigger that

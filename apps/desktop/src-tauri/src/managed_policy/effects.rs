@@ -8,7 +8,7 @@ use tauri_specta::Event as _;
 
 use crate::ignore_poison::IgnorePoison;
 
-use super::{ManagedPolicy, ManagedPolicyChanged, ManagedPolicyView, current};
+use super::{ManagedPolicy, ManagedPolicyChanged, ManagedPolicyView};
 
 /// A policy change: the one in force before and the one now.
 #[derive(Debug)]
@@ -81,8 +81,7 @@ pub(super) fn connect(effects: impl Fn(PolicyApplied) + Send + Sync + 'static) {
 }
 
 /// Logs the policy the app launched with, and tells the effects when it restricts anything.
-pub(super) fn apply_launch() {
-    let policy = current();
+pub(super) fn apply_launch(policy: Arc<ManagedPolicy>) {
     log::info!(target: "managed_policy", "Managed policy at launch: {}", summary(&policy));
     if policy.is_managed() {
         LISTENER.tell(PolicyApplied::Launch(policy));
@@ -149,7 +148,7 @@ pub mod for_test {
             apply_change(change(old, new));
         }
         connect(crate::policy_effects::for_app(app));
-        apply_launch();
+        apply_launch(crate::managed_policy::current());
     }
 }
 
