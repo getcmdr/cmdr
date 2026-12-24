@@ -223,8 +223,8 @@ without `--long`; past it the frame fails as `TooLarge`), an LZ4 block at 4 MiB,
 0.8.0), and deflate and bzip2 at their formats' fixed 32 KiB and 900 KB. A decompression bomb therefore costs CPU, never
 memory: output streams through the bounded channel below. The one decoder that holds its input is LZH's, capped per
 member (§ "LZH / LHA"). A cabinet's windows are bounded by its format and range-checked before a decoder exists (§
-"Cabinets"). RAR's two decoder caps (`format::RAR5_WINDOW_LIMIT`, `format::RAR3_MAX_BUFFERED_INPUT`) are checked from
-the header before compcol's decoder exists: `rar/DETAILS.md` § "Decoding".
+"Cabinets"). RAR's two decoder caps are `format::RAR5_WINDOW_LIMIT`, checked from the header before compcol's decoder
+exists, and `format::RAR3_PPMD_MEMORY_LIMIT`, which compcol checks at every block: `rar/DETAILS.md` § "Decoding".
 
 ## Zip Slip guarantee (`sanitize_entry_name`)
 

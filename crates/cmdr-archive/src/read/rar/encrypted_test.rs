@@ -3,10 +3,15 @@
 //! once. Right, wrong, and no password over every encrypted fixture is
 //! `golden_test.rs`'s job; the KDFs themselves are `crypto_test.rs`'s.
 
+use std::sync::Arc;
+
+use cmdr_fs::rt::Runtime;
 use jiff::tz::TimeZone;
 
 use super::super::error::ArchiveError;
-use super::super::source::BytesSource;
+use super::super::format::ArchiveFormat;
+use super::super::index::ArchiveIndex;
+use super::super::source::{ArchiveByteSource, BytesSource};
 use super::crypto::KeyRing;
 use super::golden::fixture_bytes;
 use super::read::{Plan, plan};
@@ -83,6 +88,27 @@ fn a_shared_salt_derives_once_across_entries() {
             super::read::crypts_for(entries, &run, Some(&mut ring)).expect(fixture);
         }
         assert_eq!((entries.len(), ring.derivations()), (3, 1), "{fixture}");
+    }
+}
+
+/// RAR 4 has no password check, so a wrong key's noise reaches the decoder, and its
+/// first two bytes may ask for any PPMd model: a wrong password, ❌ never an archive
+/// too large to read.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn noise_asking_for_too_big_a_ppmd_model_is_a_wrong_password() {
+    let source: Arc<dyn ArchiveByteSource> = Arc::new(BytesSource::new(fixture_bytes("cmdr4_encrypted.rar")));
+    let index = ArchiveIndex::parse(Arc::clone(&source), ArchiveFormat::Rar, None).expect("parse");
+    // Five of these sixteen keys ask for a model over the limit.
+    for attempt in 0..16 {
+        let password = format!("wrong_{attempt}");
+        let mut reader = index
+            .open_read("story.txt", Arc::clone(&source), Some(&password), &Runtime::current())
+            .expect("open");
+        let read = reader.next_chunk().await;
+        assert!(
+            matches!(read, Some(Err(ArchiveError::WrongPassword))),
+            "{password}: {read:?}"
+        );
     }
 }
 

@@ -101,7 +101,7 @@ fn data_plan(entries: &[Entry], index: usize, has_password: bool) -> Result<Plan
             ),
             _ => None,
         };
-        members.push((member.method, member.packed_size));
+        members.push(member.method);
     }
     // An entry of unknown size reads only alone: its stream runs to its
     // last-block flag, so a run through it would lose the next member's start.
@@ -255,10 +255,13 @@ pub(super) fn crypts_for(
 /// A decode or checksum failure on a member whose password nothing proved is
 /// the password's fault: a wrong key feeds the decoder noise, which usually
 /// fails long before the checksum would.
-fn blame_the_password(err: ArchiveError, crypts: &[Option<Crypt>]) -> ArchiveError {
+fn blame_the_password(err: ArchiveError, codec: Option<Codec>, crypts: &[Option<Crypt>]) -> ArchiveError {
     let unproven = crypts.iter().flatten().any(|crypt| !crypt.proven);
     match err {
         ArchiveError::Corrupt(_) if unproven => ArchiveError::WrongPassword,
+        // A RAR 4 member's first bytes size its PPMd model, so one in eight wrong
+        // keys asks for more than the limit, and no RAR writer does.
+        ArchiveError::TooLarge(_) if unproven && codec == Some(Codec::Rar3) => ArchiveError::WrongPassword,
         other => other,
     }
 }
@@ -285,7 +288,7 @@ pub(super) fn serve(
         send: |chunk| tx.send(chunk),
         closed: || tx.is_closed(),
     };
-    serve_run(parts, entries, run, *codec, &crypts, &mut out)
+    serve_run(parts, entries, run, *codec, &crypts, &closed, &mut out)
 }
 
 /// Where a run's decoded members go.
@@ -420,17 +423,19 @@ impl Checked {
 /// decoder, each member decrypted per `crypts` (one per member), handing each
 /// member to `out`: the ones it wants delivered checksum verified, the rest
 /// decoded and dropped (they advance the solid dictionary), asking `out` per
-/// dropped chunk whether anyone is still listening. `Ok(false)` when the
-/// consumer left.
+/// dropped chunk whether anyone is still listening, and `gone` before each call
+/// into the decoder, since data can unpack to nothing for as long as it likes.
+/// `Ok(false)` when the consumer left.
 fn serve_run(
     parts: &Parts<'_>,
     entries: &[Entry],
     run: &[usize],
     codec: Option<Codec>,
     crypts: &[Option<Crypt>],
+    gone: &dyn Fn() -> bool,
     out: &mut dyn RunOut,
 ) -> Result<bool, ArchiveError> {
-    unpack_run(parts, entries, run, codec, crypts, out).map_err(|err| blame_the_password(err, crypts))
+    unpack_run(parts, entries, run, codec, crypts, gone, out).map_err(|err| blame_the_password(err, codec, crypts))
 }
 
 fn unpack_run(
@@ -439,6 +444,7 @@ fn unpack_run(
     run: &[usize],
     codec: Option<Codec>,
     crypts: &[Option<Crypt>],
+    gone: &dyn Fn() -> bool,
     out: &mut dyn RunOut,
 ) -> Result<bool, ArchiveError> {
     let members = run
@@ -485,7 +491,7 @@ fn unpack_run(
     {
         // `plan` let an unknown size through only as a run of one.
         let ceiling = rar_unknown_size_limit(entry.packed_size);
-        let mut unpacker = Unpacker::of_unknown_size(codec, ceiling, *padded, &mut read)?;
+        let mut unpacker = Unpacker::of_unknown_size(codec, ceiling, *padded, &mut read)?.stopping_once(gone);
         return match out.begin(*index) {
             None => Ok(true),
             Some(false) => Ok(false),
@@ -510,7 +516,7 @@ fn unpack_run(
         .iter()
         .map(|entry| entry.size.ok_or_else(|| corrupt("a solid member of unknown size")))
         .collect::<Result<Vec<u64>, ArchiveError>>()?;
-    let mut unpacker = Unpacker::new(codec, sizes.clone(), &padded, &mut read)?;
+    let mut unpacker = Unpacker::new(codec, sizes.clone(), &padded, &mut read)?.stopping_once(gone);
     for (position, (((&index, entry), &size), crypt)) in run.iter().zip(&members).zip(&sizes).zip(crypts).enumerate() {
         // The run reaches through its last wanted member, so nothing after the
         // last one is.
@@ -625,6 +631,7 @@ fn plan_and_stream(
     tx: &SubtreeTx,
 ) -> Result<(), ArchiveError> {
     let has_password = ring.is_some();
+    let closed = || tx.is_closed();
     let mut passes: BTreeMap<usize, Pass> = BTreeMap::new();
     let mut links = Vec::new();
     for (index, member) in wanted {
@@ -698,9 +705,15 @@ fn plan_and_stream(
     for (pass, crypts) in runs {
         let going = match pass {
             Pass::Nothing(member) => tx.send_member(member) && tx.send_end(),
-            Pass::Run { run, codec, wanted } => {
-                serve_run(parts, entries, &run, codec, &crypts, &mut ToSubtree { tx, wanted })?
-            }
+            Pass::Run { run, codec, wanted } => serve_run(
+                parts,
+                entries,
+                &run,
+                codec,
+                &crypts,
+                &closed,
+                &mut ToSubtree { tx, wanted },
+            )?,
         };
         if !going {
             return Ok(());
@@ -713,7 +726,15 @@ fn plan_and_stream(
             // let go of, ended, and dropped like any member of a run.
             Plan::Data { run, codec } => {
                 let wanted = HashMap::from([(run[run.len() - 1], member)]);
-                serve_run(parts, entries, run, *codec, &crypts, &mut ToSubtree { tx, wanted })?
+                serve_run(
+                    parts,
+                    entries,
+                    run,
+                    *codec,
+                    &crypts,
+                    &closed,
+                    &mut ToSubtree { tx, wanted },
+                )?
             }
         };
         if !going {
@@ -791,7 +812,16 @@ mod tests {
         };
         let names = [String::new()];
         let parts = Parts::new(&source, &names);
-        let going = serve_run(&parts, entries, &run, codec, &vec![None; run.len()], &mut out).expect("no error");
+        let going = serve_run(
+            &parts,
+            entries,
+            &run,
+            codec,
+            &vec![None; run.len()],
+            &|| false,
+            &mut out,
+        )
+        .expect("no error");
         assert!(!going, "the run reports the consumer gone");
         assert_eq!(out.asked.get(), 4, "asked once per dropped chunk, then stopped");
         assert_eq!(out.begun, [run[0]], "the wanted member never started");
