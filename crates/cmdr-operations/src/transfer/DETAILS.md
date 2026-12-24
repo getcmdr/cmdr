@@ -836,6 +836,16 @@ under its staging directory and lands that same leaf at the destination; ordinar
 journals and flushes the named files and directories. Original-source stamps and deletion ledgers continue naming the
 originals.
 
+**Every per-source and per-file lookup before and in the loop is hashed, ❌ never a search through the sources**
+(#2462). `Landings` keys each source by path; `of` asks for the path's ancestors, deepest first, between the shallowest
+and the deepest source's depth, so it finds the deepest source holding the file, in one lookup for sources picked in one
+folder. `apply_dir_remap` asks for ancestors the same way, and `scan_cache.rs::first_asked` files a preview's results. A
+source listed twice answers `root_of` by its first landing and `of` by its last. The searches these replaced stay as the
+reference in `named_destination_lookup_tests.rs` and `scan_cache_tests.rs`, over random lists.
+
+- **Why**: searching cost the square of the selection. At 10,000 files the first one waited 12 s and the copy took 24;
+  now 0.04 s and 0.75 (`docs/notes/move-start-200k-2026-12-13.md` § "Copy: two steps that grew with the square").
+
 Both-local volume facades forward the leaves into the native engines, re-keying a per-source map with `rebased` in the
 same step they re-root the sources (`on_local_root`), so a key can't drift from the path the engine walks. Every other
 volume copy and move names each source's landing path before anything probes or resolves a clash there: the serial async
@@ -859,6 +869,21 @@ journal suite, `volume/named_move_tests.rs`, archive `copy_into_tests.rs`, the r
 engines' landing, clashes, refusals, queued-then-pruned run, and undo, on every route:
 `../named_leaves_volume_tests.rs`. Onto a real SMB share and a virtual phone, through the operation log's undo:
 `crates/cmdr-operations/tests/backend_suites/network_named_leaves_test_support.rs`.
+
+### A stop before the first file
+
+A local copy that has its sources checked still reads its preview back (or walks), orders its files, asks for free
+space, and settles duplicates before the first file. `copy/before_first_file.rs` ends it at the next of those steps: one
+`write-cancelled` with nothing processed, `Cancelled` to the wrapper, and nothing left at the destination.
+
+- **Every `Cancelled` out of that stretch goes through it** (`carry_on` between steps, `ended` around a step that sees
+  the cancel itself, `stop` once the transaction is open). ❌ Never a bare `?` on one: the wrapper takes a `Cancelled`
+  as already announced, so the dialog would wait for an event nobody sends.
+- **What it takes back**: the folders claimed for duplicates (a Cancel too: nothing was copied into them), and, in
+  `local_start.rs`, the destination folder this start made, with the levels above it. Empty ones only, so anything
+  another program put there stays.
+- **Pinned by** `copy_cancel_before_first_file_tests.rs`: each place, with and without a preview, Cancel and Rollback,
+  into a folder that's there, a new one, and the sources' own.
 
 ### Self-collision (duplicating in place)
 

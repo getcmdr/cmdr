@@ -36,6 +36,7 @@ use super::links_left_out::LinksLeftOut;
 use super::named_destination::Landings;
 use super::transfer_driver::{DriverConfig, PostLoopIntent, SourceLeaves, TransferOutcome, drive_transfer_serial_sync};
 
+mod before_first_file;
 mod dest_chain;
 mod folder_metadata;
 mod rollback;
@@ -44,6 +45,7 @@ mod settle;
 mod single_item;
 mod unreached_landing;
 
+use before_first_file::BeforeFirstFile;
 use cmdr_fs::log_private::LogPrivate;
 pub(super) use folder_metadata::apply_created_dirs_metadata;
 use rollback::roll_back_and_report;
@@ -67,16 +69,11 @@ pub(super) fn apply_dir_remap(dest: &Path, dir_remap: &HashMap<PathBuf, PathBuf>
     if dir_remap.is_empty() {
         return dest.to_path_buf();
     }
-    // Find the longest mapped ancestor so nested redirects compose correctly.
-    let mut best: Option<(&PathBuf, &PathBuf)> = None;
-    for (from, to) in dir_remap {
-        if dest.starts_with(from) && best.is_none_or(|(b, _)| from.as_os_str().len() > b.as_os_str().len()) {
-            best = Some((from, to));
-        }
-    }
-    match best {
+    // The deepest mapped ancestor, so nested redirects compose correctly. Looked up, ❌ never
+    // searched: duplicating a big selection in place maps every item of it (#2462).
+    match dest.ancestors().find_map(|above| Some((above, dir_remap.get(above)?))) {
         Some((from, to)) => {
-            // `strip_prefix` can't fail here: `starts_with(from)` held above.
+            // `strip_prefix` can't fail here: `from` is one of its ancestors.
             let suffix = dest.strip_prefix(from).unwrap_or(Path::new(""));
             if suffix.as_os_str().is_empty() {
                 to.clone()
@@ -113,6 +110,7 @@ pub(crate) fn copy_files_with_progress_inner(
     // folder→file Rename), keyed on those landings.
     let landings = Landings::new(sources, destination, &config.leaves);
     let mut dir_remap: HashMap<PathBuf, PathBuf> = HashMap::new();
+    let before = BeforeFirstFile::new(events, operation_id, state);
 
     // Handle dry-run mode
     if handle_dry_run(
@@ -125,19 +123,26 @@ pub(crate) fn copy_files_with_progress_inner(
         WriteOperationType::Copy,
         state.progress_interval,
         config.max_conflicts_to_show,
-    )? {
+    )
+    .map_err(|e| before.ended(e))?
+    {
         return Ok(());
     }
 
     // Phase 1: Scan (or reuse cached preview results)
+    let fresh_scan = || {
+        let kind = WriteOperationType::Copy;
+        scan_sources(sources, Some(destination), state, events, operation_id, kind).map_err(|e| before.ended(e))
+    };
     let mut scan_result = if let Some(preview_id) = &config.preview_id {
         // Try to reuse cached scan results from preview.
         // Volume scans (MTP, etc.) cache aggregate stats only (empty `files` list).
         // This per-file copy path needs the file list, so treat an empty-files cache
         // hit the same as a miss and fall through to a fresh local scan.
         let previews = state.scope().stores().previews();
+        before.carry_on()?;
         if let Some(cached) = previews
-            .take_cached_transfer_scan(preview_id, sources, state.os_junk)
+            .take_cached_transfer_scan(preview_id, sources, state.os_junk, &|| state.intent().is_cancelled())
             .filter(|c| !c.files.is_empty())
         {
             log::debug!(
@@ -149,20 +154,14 @@ pub(crate) fn copy_files_with_progress_inner(
             );
             cached
         } else {
+            before.carry_on()?;
             // Cache miss despite frontend coordination: scan may not have completed yet
             log::warn!(
                 "preview_id={} cache miss despite frontend coordination, starting fresh scan for operation_id={}",
                 preview_id,
                 operation_id
             );
-            scan_sources(
-                sources,
-                Some(destination),
-                state,
-                events,
-                operation_id,
-                WriteOperationType::Copy,
-            )?
+            fresh_scan()?
         }
     } else {
         // No preview ID, do normal scan
@@ -170,15 +169,9 @@ pub(crate) fn copy_files_with_progress_inner(
             "copy_files_with_progress: starting scan phase for operation_id={}",
             operation_id
         );
-        scan_sources(
-            sources,
-            Some(destination),
-            state,
-            events,
-            operation_id,
-            WriteOperationType::Copy,
-        )?
+        fresh_scan()?
     };
+    before.carry_on()?;
     log::debug!(
         "copy_files_with_progress: scan complete for operation_id={}, files={}, bytes={}",
         operation_id,
@@ -194,13 +187,15 @@ pub(crate) fn copy_files_with_progress_inner(
 
     // What no path reaches stays out of the copy, and the completion names it.
     crate::out_of_reach::note_unreached_paths(state, &scan_result.out_of_reach);
+    before.carry_on()?;
 
     // Pre-flight free-space check, before anything is written.
     log::debug!(
         "copy_files_with_progress: starting disk space check for operation_id={}",
         operation_id
     );
-    check_local_copy_space(destination, sources, &scan_result, config, state, operation_id)?;
+    check_local_copy_space(destination, sources, &scan_result, config, state, operation_id)
+        .map_err(|e| before.ended(e))?;
     log::debug!(
         "copy_files_with_progress: disk space check complete for operation_id={}",
         operation_id
@@ -243,6 +238,10 @@ pub(crate) fn copy_files_with_progress_inner(
     // `transfer/DETAILS.md` § "Self-collision (duplicating in place)".
     let mut duplicated_sources: HashSet<PathBuf> = HashSet::new();
     for source in sources {
+        // Per source: on a network drive each one is a round trip.
+        if state.stop_or_park_sync() {
+            return Err(before.stop(transaction));
+        }
         let Some(landing) = landings.root_of(source) else {
             continue;
         };
@@ -436,6 +435,9 @@ pub(crate) fn copy_files_with_progress_inner(
 
     let mut file_iter = files_for_loop.iter();
     let mut links = LinksLeftOut::new(sources, &scan_result.files);
+    if state.stop_or_park_sync() {
+        return Err(before.stop(transaction));
+    }
 
     let outcome = drive_transfer_serial_sync(
         events,

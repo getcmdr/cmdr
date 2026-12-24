@@ -29,9 +29,10 @@
 //! from TTL eviction while its owner waits behind a busy lane, and what stops a
 //! dialog teardown from freeing a result an operation is about to read.
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-use cmdr_fs::app_path::AppPathBuf;
+use cmdr_fs::app_path::{AppPath, AppPathBuf};
 
 use super::transfer_tree::{NodeId, TreeModel, TreeOrder, built, from_local_scan};
 use super::types::ScanPreviewPurpose;
@@ -343,6 +344,39 @@ pub(super) struct ScanResult<K = PathBuf> {
     /// (`WalkContext::on_out_of_reach`). Whoever acts on this result owes
     /// `out_of_reach::note_unreached_paths`, so the completion names it.
     pub out_of_reach: Vec<PathBuf>,
+}
+
+impl ScanResult<AppPathBuf> {
+    /// The same result with each source's own filed under the value `asked` has for it
+    /// ([`first_asked`]); one nobody asked for goes.
+    pub(super) fn filed_as(self, asked: &HashMap<&AppPath, &PathBuf>) -> ScanResult {
+        let per_path = self
+            .per_path
+            .into_iter()
+            .filter_map(|(key, scan)| Some(((*asked.get(&*key)?).clone(), scan)))
+            .collect();
+        ScanResult {
+            files: self.files,
+            dirs: self.dirs,
+            file_count: self.file_count,
+            total_bytes: self.total_bytes,
+            dedup_bytes: self.dedup_bytes,
+            per_path,
+            tree: self.tree,
+            loops_left_out: self.loops_left_out,
+            out_of_reach: self.out_of_reach,
+        }
+    }
+}
+
+/// Which of `sources` each key stands for, `keys` naming them by position: the first, for one
+/// asked twice. Hashed, ❌ never a search per key: that's the square of a big selection (#2462).
+fn first_asked<'a>(keys: &'a [AppPathBuf], sources: &'a [PathBuf]) -> HashMap<&'a AppPath, &'a PathBuf> {
+    let mut asked = HashMap::with_capacity(keys.len());
+    for (key, source) in keys.iter().zip(sources) {
+        asked.entry(&**key).or_insert(source);
+    }
+    asked
 }
 
 impl ScanResult {

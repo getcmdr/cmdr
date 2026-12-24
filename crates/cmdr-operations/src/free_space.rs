@@ -17,6 +17,7 @@
 //! A shortfall is the person's call, ❌ never a verdict (`SpaceShortfall`).
 
 use cmdr_fs::disk as fs;
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -165,22 +166,27 @@ pub(super) fn local_copy_need(
     policy: ConflictResolution,
     is_cancelled: impl Fn() -> bool,
 ) -> Option<SpaceNeed> {
-    let duplicated: Vec<&PathBuf> = sources
-        .iter()
-        .filter(|source| {
-            source
-                .file_name()
-                // allowed-std-join: the local destination, stat'ed natively
-                .is_some_and(|name| lands_on_itself(source, &destination.join(name)))
-        })
-        .collect();
+    let mut duplicated: HashSet<&Path> = HashSet::new();
+    for source in sources {
+        // Two stats a source, so a cancel is asked about before each.
+        if is_cancelled() {
+            return None;
+        }
+        // allowed-std-join: the local destination, stat'ed natively
+        if source
+            .file_name()
+            .is_some_and(|name| lands_on_itself(source, &destination.join(name)))
+        {
+            duplicated.insert(source);
+        }
+    }
 
     let mut need = SpaceNeed::default();
     for (index, file) in files.iter().enumerate() {
         if index % 1024 == 0 && is_cancelled() {
             return None;
         }
-        let duplicate = duplicated.iter().any(|root| file.path.starts_with(root));
+        let duplicate = !duplicated.is_empty() && file.path.ancestors().any(|above| duplicated.contains(above));
         let existing = match file.path.strip_prefix(&file.source_root) {
             // allowed-std-join: the local destination, stat'ed natively
             Ok(relative) if !duplicate => fs::symlink_metadata(destination.join(relative))

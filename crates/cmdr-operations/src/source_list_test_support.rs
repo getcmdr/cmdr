@@ -1,0 +1,74 @@
+//! Lists of sources for the cells that hold a hashed lookup to the search it replaced (#2462),
+//! and the growth check those lookups share.
+
+use std::ffi::OsString;
+use std::path::PathBuf;
+use std::time::Duration;
+
+use proptest::prelude::*;
+
+/// Names a lookup may not confuse, and few of them, so lists repeat a source and nest one in
+/// another: case, composed and decomposed Unicode, a longer sibling, and bytes no Unicode spells.
+fn name() -> impl Strategy<Value = OsString> {
+    prop_oneof![
+        2 => Just(OsString::from("a")),
+        1 => Just(OsString::from("A")),
+        1 => Just(OsString::from("ab")),
+        1 => Just(OsString::from("\u{e9}")),
+        1 => Just(OsString::from("e\u{301}")),
+        1 => Just(not_unicode()),
+    ]
+}
+
+#[cfg(unix)]
+fn not_unicode() -> OsString {
+    std::os::unix::ffi::OsStringExt::from_vec(b"a\xff".to_vec())
+}
+
+#[cfg(windows)]
+fn not_unicode() -> OsString {
+    std::os::windows::ffi::OsStringExt::from_wide(&[u16::from(b'a'), 0xd800])
+}
+
+/// A native path up to four names deep, one in three with a trailing slash.
+pub(crate) fn any_source() -> impl Strategy<Value = PathBuf> {
+    (prop::collection::vec(name(), 1..=4), 0..3u8).prop_map(|(names, ending)| {
+        let mut path = OsString::from(if cfg!(windows) { "C:" } else { "" });
+        for name in names {
+            path.push("/");
+            path.push(name);
+        }
+        if ending == 0 {
+            path.push("/");
+        }
+        PathBuf::from(path)
+    })
+}
+
+/// Up to a dozen of them, in any order.
+pub(crate) fn any_sources() -> impl Strategy<Value = Vec<PathBuf>> {
+    prop::collection::vec(any_source(), 1..12)
+}
+
+/// `count` files picked in one folder.
+pub(crate) fn flat_sources(count: usize) -> Vec<PathBuf> {
+    let folder = crate::testing::start_native_text("/src/big");
+    // allowed-std-join: test paths
+    (0..count).map(|i| folder.join(format!("file-{i:06}.txt"))).collect()
+}
+
+/// Asserts eight times the sources cost `timed` about eight times as long, ❌ never the 64 of a
+/// search per source. Each size's best of five runs: a busy machine only ever adds.
+pub(crate) fn assert_grows_with_the_list(what: &str, timed: impl Fn(&[PathBuf]) -> Duration) {
+    let (few, many) = (flat_sources(500), flat_sources(4_000));
+    let (mut small, mut large) = (Duration::MAX, Duration::MAX);
+    for _ in 0..5 {
+        small = small.min(timed(&few));
+        large = large.min(timed(&many));
+    }
+    let growth = large.as_secs_f64() / small.as_secs_f64();
+    assert!(
+        growth < 24.0,
+        "{what}: 8 times the sources took {growth:.0} times as long"
+    );
+}

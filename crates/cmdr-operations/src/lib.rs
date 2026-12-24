@@ -606,6 +606,8 @@ mod scan_watchdog_tests;
 mod settle_event_tests;
 // The one cooperative-stop boundary every serial loop here asks at.
 #[cfg(test)]
+mod copy_cancel_before_first_file_tests;
+#[cfg(test)]
 mod deep_chain_test_support;
 #[cfg(test)]
 mod fat_on_linux_test_support;
@@ -619,6 +621,8 @@ mod hidden_loop_write_tests;
 mod local_deep_tree_tests;
 #[cfg(test)]
 mod source_check_cancel_tests;
+#[cfg(test)]
+mod source_list_test_support;
 #[cfg(test)]
 mod stop_or_park_tests;
 #[cfg(any(test, feature = "testing"))]
