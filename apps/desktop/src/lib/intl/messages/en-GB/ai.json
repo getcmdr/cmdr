@@ -1,7 +1,7 @@
 {
-  "ai.cloudConsent.changed.documents.body": "The terms are 99% the same as the version you agreed to earlier. Only two things are new. The agent may now look into spreadsheets, docs, and presentations, to help you better organise them, etc. And the list also names your CMDR.md file now, if you have one: Cmdr already sent it when you chatted, and will also send it when it starts a conversation on its own. If that’s OK with you, turn cloud AI back on.",
+  "ai.cloudConsent.changed.documents.body": "The terms are 99% the same as the version you agreed to earlier. Only three things are new. The agent may now look into spreadsheets, docs, and presentations, to help you better organise them, etc. If you continue from a “Tell me about this” card in Ask Cmdr, what the AI wrote on it goes along too. And the list also names your CMDR.md file now, if you have one: Cmdr already sent it when you chatted, and will also send it when it starts a conversation on its own. If that’s OK with you, turn cloud AI back on.",
   "@ai.cloudConsent.changed.documents.body": {
-    "sourceHash": "50b83c3"
+    "sourceHash": "6329c22"
   },
   "ai.translateError.unknownProvider.title": "That AI provider isn’t recognised",
   "@ai.translateError.unknownProvider.title": {

@@ -247,17 +247,17 @@
   "@ai.cloudConsent.changed.documents.title": {
     "sourceHash": "37d54b7"
   },
-  "ai.cloudConsent.changed.documents.body": "La liste « Ce que Cmdr envoie » est à 99 % la même que dans la version que vous aviez acceptée. Il n’y a que deux nouveautés. L’agent peut maintenant regarder à l’intérieur des feuilles de calcul, des documents et des présentations, pour vous aider à mieux les ranger, etc. Et la liste mentionne maintenant aussi votre fichier CMDR.md, si vous en avez un : Cmdr l’envoyait déjà quand vous discutiez, et l’enverra aussi quand il lancera une conversation de sa propre initiative. Si ça vous va, réactivez l’IA dans le cloud.",
+  "ai.cloudConsent.changed.documents.body": "La liste « Ce que Cmdr envoie » est à 99 % la même que dans la version que vous aviez acceptée. Il n’y a que trois nouveautés. L’agent peut maintenant regarder à l’intérieur des feuilles de calcul, des documents et des présentations, pour vous aider à mieux les ranger, etc. Si vous continuez dans Ask Cmdr depuis une fiche « Parlez-moi de ceci », ce que l’IA a écrit sur la fiche est envoyé aussi. Et la liste mentionne maintenant aussi votre fichier CMDR.md, si vous en avez un : Cmdr l’envoyait déjà quand vous discutiez, et l’enverra aussi quand il lancera une conversation de sa propre initiative. Si ça vous va, réactivez l’IA dans le cloud.",
   "@ai.cloudConsent.changed.documents.body": {
-    "sourceHash": "50b83c3"
+    "sourceHash": "6329c22"
   },
   "ai.cloudConsent.changed.fileFacts.title": "L’IA dans le cloud est désactivée, car ce que Cmdr envoie a changé",
   "@ai.cloudConsent.changed.fileFacts.title": {
     "sourceHash": "36146a5"
   },
-  "ai.cloudConsent.changed.fileFacts.body": "La liste « Ce que Cmdr envoie » est à 99 % la même que dans la version que vous aviez acceptée. Il n’y a que deux nouveautés. L’agent et « Parlez-moi de ceci » peuvent maintenant consulter des infos sur vos fichiers, par exemple d’où vous les avez téléchargés, qui les a signés, leur état Git et le contenu des documents. Et la liste mentionne maintenant aussi votre fichier CMDR.md, si vous en avez un : Cmdr l’envoyait déjà quand vous discutiez, et l’enverra aussi quand il lancera une conversation de sa propre initiative. Si ça vous va, réactivez l’IA dans le cloud.",
+  "ai.cloudConsent.changed.fileFacts.body": "La liste « Ce que Cmdr envoie » est à 99 % la même que dans la version que vous aviez acceptée. Il n’y a que trois nouveautés. L’agent et « Parlez-moi de ceci » peuvent maintenant consulter des infos sur vos fichiers, par exemple d’où vous les avez téléchargés, qui les a signés, leur état Git et le contenu des documents. Si vous continuez dans Ask Cmdr depuis une fiche « Parlez-moi de ceci », ce que l’IA a écrit sur la fiche est envoyé aussi. Et la liste mentionne maintenant aussi votre fichier CMDR.md, si vous en avez un : Cmdr l’envoyait déjà quand vous discutiez, et l’enverra aussi quand il lancera une conversation de sa propre initiative. Si ça vous va, réactivez l’IA dans le cloud.",
   "@ai.cloudConsent.changed.fileFacts.body": {
-    "sourceHash": "dbec97d"
+    "sourceHash": "7fd74d2"
   },
   "ai.cloudConsent.changed.several.body": "Pas mal de choses ont changé depuis la version que vous aviez acceptée. Jetez un œil à la liste ci-dessous et, si ça vous va, réactivez l’IA dans le cloud.",
   "@ai.cloudConsent.changed.several.body": {

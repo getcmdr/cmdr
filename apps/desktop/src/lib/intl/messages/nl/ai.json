@@ -247,17 +247,17 @@
   "@ai.cloudConsent.changed.documents.title": {
     "sourceHash": "37d54b7"
   },
-  "ai.cloudConsent.changed.documents.body": "De lijst ‘Wat Cmdr verstuurt’ is voor 99% hetzelfde als de versie waar je eerder mee akkoord ging. Er zijn maar twee dingen nieuw. De agent kan nu in spreadsheets, documenten en presentaties kijken, om je te helpen ze beter te ordenen enz. En de lijst noemt nu ook je bestand CMDR.md, als je dat hebt: Cmdr verstuurde dat al als je chatte, en verstuurt het voortaan ook als Cmdr uit zichzelf een gesprek begint. Als je dat goed vindt, zet cloud-AI dan weer aan.",
+  "ai.cloudConsent.changed.documents.body": "De lijst ‘Wat Cmdr verstuurt’ is voor 99% hetzelfde als de versie waar je eerder mee akkoord ging. Er zijn maar drie dingen nieuw. De agent kan nu in spreadsheets, documenten en presentaties kijken, om je te helpen ze beter te ordenen enz. Ga je vanaf een kaart van ‘Vertel me hierover’ verder in Ask Cmdr, dan wordt ook verstuurd wat de AI op de kaart heeft geschreven. En de lijst noemt nu ook je bestand CMDR.md, als je dat hebt: Cmdr verstuurde dat al als je chatte, en verstuurt het voortaan ook als Cmdr uit zichzelf een gesprek begint. Als je dat goed vindt, zet cloud-AI dan weer aan.",
   "@ai.cloudConsent.changed.documents.body": {
-    "sourceHash": "50b83c3"
+    "sourceHash": "6329c22"
   },
   "ai.cloudConsent.changed.fileFacts.title": "Cloud-AI staat uit omdat er iets is veranderd in wat Cmdr verstuurt",
   "@ai.cloudConsent.changed.fileFacts.title": {
     "sourceHash": "36146a5"
   },
-  "ai.cloudConsent.changed.fileFacts.body": "De lijst ‘Wat Cmdr verstuurt’ is voor 99% hetzelfde als de versie waar je eerder mee akkoord ging. Er zijn maar twee dingen nieuw. De agent en ‘Vertel me hierover’ kunnen nu info over je bestanden opzoeken, zoals waar je ze hebt gedownload, wie ze heeft ondertekend, wat hun Git-status is en wat er in documenten staat. En de lijst noemt nu ook je bestand CMDR.md, als je dat hebt: Cmdr verstuurde dat al als je chatte, en verstuurt het voortaan ook als Cmdr uit zichzelf een gesprek begint. Als je dat goed vindt, zet cloud-AI dan weer aan.",
+  "ai.cloudConsent.changed.fileFacts.body": "De lijst ‘Wat Cmdr verstuurt’ is voor 99% hetzelfde als de versie waar je eerder mee akkoord ging. Er zijn maar drie dingen nieuw. De agent en ‘Vertel me hierover’ kunnen nu info over je bestanden opzoeken, zoals waar je ze hebt gedownload, wie ze heeft ondertekend, wat hun Git-status is en wat er in documenten staat. Ga je vanaf een kaart van ‘Vertel me hierover’ verder in Ask Cmdr, dan wordt ook verstuurd wat de AI op de kaart heeft geschreven. En de lijst noemt nu ook je bestand CMDR.md, als je dat hebt: Cmdr verstuurde dat al als je chatte, en verstuurt het voortaan ook als Cmdr uit zichzelf een gesprek begint. Als je dat goed vindt, zet cloud-AI dan weer aan.",
   "@ai.cloudConsent.changed.fileFacts.body": {
-    "sourceHash": "dbec97d"
+    "sourceHash": "7fd74d2"
   },
   "ai.cloudConsent.changed.several.body": "Er is best veel veranderd sinds de versie waar je eerder mee akkoord ging. Bekijk de lijst hieronder even, en als je het goed vindt, zet cloud-AI dan weer aan.",
   "@ai.cloudConsent.changed.several.body": {

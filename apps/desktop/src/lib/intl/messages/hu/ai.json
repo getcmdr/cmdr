@@ -247,17 +247,17 @@
   "@ai.cloudConsent.changed.documents.title": {
     "sourceHash": "37d54b7"
   },
-  "ai.cloudConsent.changed.documents.body": "Az elküldött adatok listája 99%-ban ugyanaz, mint az a verzió, amit korábban elfogadtál. Csak két újdonság van. Az ágens mostantól táblázatokba, dokumentumokba és prezentációkba is belenézhet, hogy segítsen jobban rendszerezni őket stb. A lista pedig most már a saját CMDR.md fájlodat is említi, ha van ilyen: a Cmdr eddig is elküldte, amikor csevegtél vele, és ezután akkor is elküldi, amikor magától kezd beszélgetést. Ha ez így rendben van neked, kapcsold vissza a felhő-AI-t.",
+  "ai.cloudConsent.changed.documents.body": "Az elküldött adatok listája 99%-ban ugyanaz, mint az a verzió, amit korábban elfogadtál. Csak három újdonság van. Az ágens mostantól táblázatokba, dokumentumokba és prezentációkba is belenézhet, hogy segítsen jobban rendszerezni őket stb. Ha egy „Mesélj erről” kártyáról az Ask Cmdrben folytatod, az is elmegy, amit az AI a kártyára írt. A lista pedig most már a saját CMDR.md fájlodat is említi, ha van ilyen: a Cmdr eddig is elküldte, amikor csevegtél vele, és ezután akkor is elküldi, amikor magától kezd beszélgetést. Ha ez így rendben van neked, kapcsold vissza a felhő-AI-t.",
   "@ai.cloudConsent.changed.documents.body": {
-    "sourceHash": "50b83c3"
+    "sourceHash": "6329c22"
   },
   "ai.cloudConsent.changed.fileFacts.title": "A felhő-AI ki van kapcsolva, mert változott, mit küld el a Cmdr",
   "@ai.cloudConsent.changed.fileFacts.title": {
     "sourceHash": "36146a5"
   },
-  "ai.cloudConsent.changed.fileFacts.body": "Az elküldött adatok listája 99%-ban ugyanaz, mint az a verzió, amit korábban elfogadtál. Csak két újdonság van. Az ágens és a „Mesélj erről” mostantól infókat is megnézhet a fájljaidról, például hogy honnan töltötted le őket, ki írta alá őket, mi a Git-állapotuk, és mi van a dokumentumokban. A lista pedig most már a saját CMDR.md fájlodat is említi, ha van ilyen: a Cmdr eddig is elküldte, amikor csevegtél vele, és ezután akkor is elküldi, amikor magától kezd beszélgetést. Ha ez így rendben van neked, kapcsold vissza a felhő-AI-t.",
+  "ai.cloudConsent.changed.fileFacts.body": "Az elküldött adatok listája 99%-ban ugyanaz, mint az a verzió, amit korábban elfogadtál. Csak három újdonság van. Az ágens és a „Mesélj erről” mostantól infókat is megnézhet a fájljaidról, például hogy honnan töltötted le őket, ki írta alá őket, mi a Git-állapotuk, és mi van a dokumentumokban. Ha egy „Mesélj erről” kártyáról az Ask Cmdrben folytatod, az is elmegy, amit az AI a kártyára írt. A lista pedig most már a saját CMDR.md fájlodat is említi, ha van ilyen: a Cmdr eddig is elküldte, amikor csevegtél vele, és ezután akkor is elküldi, amikor magától kezd beszélgetést. Ha ez így rendben van neked, kapcsold vissza a felhő-AI-t.",
   "@ai.cloudConsent.changed.fileFacts.body": {
-    "sourceHash": "dbec97d"
+    "sourceHash": "7fd74d2"
   },
   "ai.cloudConsent.changed.several.body": "Elég sok minden változott az óta a verzió óta, amit korábban elfogadtál. Nézd át a lenti listát, és ha így rendben van neked, kapcsold vissza a felhő-AI-t.",
   "@ai.cloudConsent.changed.several.body": {

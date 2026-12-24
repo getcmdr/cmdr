@@ -247,17 +247,17 @@
   "@ai.cloudConsent.changed.documents.title": {
     "sourceHash": "37d54b7"
   },
-  "ai.cloudConsent.changed.documents.body": "Listan ”Vad Cmdr skickar” är till 99 % samma som i versionen du godkände tidigare. Bara två saker är nya. Agenten kan nu titta in i kalkylblad, dokument och presentationer, för att hjälpa dig att hålla bättre ordning på dem osv. Och listan nämner nu också din fil CMDR.md, om du har en: Cmdr skickade den redan när du chattade, och kommer också att skicka den när Cmdr startar ett samtal på eget initiativ. Om det är okej för dig, slå på moln-AI igen.",
+  "ai.cloudConsent.changed.documents.body": "Listan ”Vad Cmdr skickar” är till 99 % samma som i versionen du godkände tidigare. Bara tre saker är nya. Agenten kan nu titta in i kalkylblad, dokument och presentationer, för att hjälpa dig att hålla bättre ordning på dem osv. Om du fortsätter från ett kort i ”Berätta om det här” i Ask Cmdr skickas även det som AI:n skrev på kortet. Och listan nämner nu också din fil CMDR.md, om du har en: Cmdr skickade den redan när du chattade, och kommer också att skicka den när Cmdr startar ett samtal på eget initiativ. Om det är okej för dig, slå på moln-AI igen.",
   "@ai.cloudConsent.changed.documents.body": {
-    "sourceHash": "50b83c3"
+    "sourceHash": "6329c22"
   },
   "ai.cloudConsent.changed.fileFacts.title": "Moln-AI är avstängt eftersom det har skett ändringar i vad Cmdr skickar",
   "@ai.cloudConsent.changed.fileFacts.title": {
     "sourceHash": "36146a5"
   },
-  "ai.cloudConsent.changed.fileFacts.body": "Listan ”Vad Cmdr skickar” är till 99 % samma som i versionen du godkände tidigare. Bara två saker är nya. Agenten och ”Berätta om det här” kan nu slå upp info om dina filer, till exempel varifrån du hämtade dem, vem som signerade dem, deras git-status och vad som står i dokument. Och listan nämner nu också din fil CMDR.md, om du har en: Cmdr skickade den redan när du chattade, och kommer också att skicka den när Cmdr startar ett samtal på eget initiativ. Om det är okej för dig, slå på moln-AI igen.",
+  "ai.cloudConsent.changed.fileFacts.body": "Listan ”Vad Cmdr skickar” är till 99 % samma som i versionen du godkände tidigare. Bara tre saker är nya. Agenten och ”Berätta om det här” kan nu slå upp info om dina filer, till exempel varifrån du hämtade dem, vem som signerade dem, deras git-status och vad som står i dokument. Om du fortsätter från ett kort i ”Berätta om det här” i Ask Cmdr skickas även det som AI:n skrev på kortet. Och listan nämner nu också din fil CMDR.md, om du har en: Cmdr skickade den redan när du chattade, och kommer också att skicka den när Cmdr startar ett samtal på eget initiativ. Om det är okej för dig, slå på moln-AI igen.",
   "@ai.cloudConsent.changed.fileFacts.body": {
-    "sourceHash": "dbec97d"
+    "sourceHash": "7fd74d2"
   },
   "ai.cloudConsent.changed.several.body": "En hel del har ändrats sedan versionen du godkände tidigare. Ta en titt på listan nedan, och om den är okej för dig, slå på moln-AI igen.",
   "@ai.cloudConsent.changed.several.body": {

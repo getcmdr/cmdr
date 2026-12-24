@@ -247,17 +247,17 @@
   "@ai.cloudConsent.changed.documents.title": {
     "sourceHash": "37d54b7"
   },
-  "ai.cloudConsent.changed.documents.body": "Cmdr 會送出的內容，和你之前同意的版本有 99% 一樣。新的地方只有兩個。代理程式現在可以查看試算表、文件和簡報裡的內容，好幫你把它們整理得更好等等。另外，下面的列表現在也列出了你的 CMDR.md 檔案（如果有這個檔案）：你聊天時 Cmdr 本來就會送出它，以後 Cmdr 主動開啟對話時也會送出。如果你覺得沒問題，就重新啟用雲端 AI 吧。",
+  "ai.cloudConsent.changed.documents.body": "Cmdr 會送出的內容，和你之前同意的版本有 99% 一樣。新的地方只有三個。代理程式現在可以查看試算表、文件和簡報裡的內容，好幫你把它們整理得更好等等。如果你從「告訴我這是什麼」的卡片在 Ask Cmdr 中繼續，AI 在卡片上寫的內容也會一併送出。另外，下面的列表現在也列出了你的 CMDR.md 檔案（如果有這個檔案）：你聊天時 Cmdr 本來就會送出它，以後 Cmdr 主動開啟對話時也會送出。如果你覺得沒問題，就重新啟用雲端 AI 吧。",
   "@ai.cloudConsent.changed.documents.body": {
-    "sourceHash": "50b83c3"
+    "sourceHash": "6329c22"
   },
   "ai.cloudConsent.changed.fileFacts.title": "雲端 AI 已關閉，因為 Cmdr 會送出的內容有改變",
   "@ai.cloudConsent.changed.fileFacts.title": {
     "sourceHash": "36146a5"
   },
-  "ai.cloudConsent.changed.fileFacts.body": "Cmdr 會送出的內容，和你之前同意的版本有 99% 一樣。新的地方只有兩個。代理程式和「告訴我這是什麼」現在可以查詢你檔案的相關資訊，像是從哪裡下載的、由誰簽署、Git 狀態，還有文件裡的內容。另外，下面的列表現在也列出了你的 CMDR.md 檔案（如果有這個檔案）：你聊天時 Cmdr 本來就會送出它，以後 Cmdr 主動開啟對話時也會送出。如果你覺得沒問題，就重新啟用雲端 AI 吧。",
+  "ai.cloudConsent.changed.fileFacts.body": "Cmdr 會送出的內容，和你之前同意的版本有 99% 一樣。新的地方只有三個。代理程式和「告訴我這是什麼」現在可以查詢你檔案的相關資訊，像是從哪裡下載的、由誰簽署、Git 狀態，還有文件裡的內容。如果你從「告訴我這是什麼」的卡片在 Ask Cmdr 中繼續，AI 在卡片上寫的內容也會一併送出。另外，下面的列表現在也列出了你的 CMDR.md 檔案（如果有這個檔案）：你聊天時 Cmdr 本來就會送出它，以後 Cmdr 主動開啟對話時也會送出。如果你覺得沒問題，就重新啟用雲端 AI 吧。",
   "@ai.cloudConsent.changed.fileFacts.body": {
-    "sourceHash": "dbec97d"
+    "sourceHash": "7fd74d2"
   },
   "ai.cloudConsent.changed.several.body": "從你之前同意的版本到現在，改變還不少。看一下下面的列表，如果你覺得沒問題，就重新啟用雲端 AI 吧。",
   "@ai.cloudConsent.changed.several.body": {

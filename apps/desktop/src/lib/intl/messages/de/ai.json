@@ -247,17 +247,17 @@
   "@ai.cloudConsent.changed.documents.title": {
     "sourceHash": "37d54b7"
   },
-  "ai.cloudConsent.changed.documents.body": "Die Liste „Was Cmdr sendet“ ist zu 99 % dieselbe wie in der Version, der du früher zugestimmt hast. Neu sind nur zwei Dinge. Der Agent kann jetzt in Tabellen, Dokumente und Präsentationen hineinschauen, um dir zu helfen, sie besser zu ordnen usw. Und die Liste nennt jetzt auch deine Datei CMDR.md, falls es sie gibt: Cmdr hat sie schon bisher gesendet, wenn du gechattet hast, und sendet sie künftig auch, wenn es von selbst einen Chat beginnt. Wenn das für dich okay ist, schalte Cloud-KI wieder ein.",
+  "ai.cloudConsent.changed.documents.body": "Die Liste „Was Cmdr sendet“ ist zu 99 % dieselbe wie in der Version, der du früher zugestimmt hast. Neu sind nur drei Dinge. Der Agent kann jetzt in Tabellen, Dokumente und Präsentationen hineinschauen, um dir zu helfen, sie besser zu ordnen usw. Wenn du von einer Karte von „Erzähl mir etwas darüber“ aus in Ask Cmdr weitermachst, wird auch gesendet, was die KI auf die Karte geschrieben hat. Und die Liste nennt jetzt auch deine Datei CMDR.md, falls es sie gibt: Cmdr hat sie schon bisher gesendet, wenn du gechattet hast, und sendet sie künftig auch, wenn es von selbst einen Chat beginnt. Wenn das für dich okay ist, schalte Cloud-KI wieder ein.",
   "@ai.cloudConsent.changed.documents.body": {
-    "sourceHash": "50b83c3"
+    "sourceHash": "6329c22"
   },
   "ai.cloudConsent.changed.fileFacts.title": "Cloud-KI ist ausgeschaltet, weil sich geändert hat, was Cmdr sendet",
   "@ai.cloudConsent.changed.fileFacts.title": {
     "sourceHash": "36146a5"
   },
-  "ai.cloudConsent.changed.fileFacts.body": "Die Liste „Was Cmdr sendet“ ist zu 99 % dieselbe wie in der Version, der du früher zugestimmt hast. Neu sind nur zwei Dinge. Der Agent und „Erzähl mir etwas darüber“ können jetzt Infos zu deinen Dateien nachschlagen, zum Beispiel von wo du sie heruntergeladen hast, wer sie signiert hat, welchen Git-Status sie haben und was in Dokumenten steht. Und die Liste nennt jetzt auch deine Datei CMDR.md, falls es sie gibt: Cmdr hat sie schon bisher gesendet, wenn du gechattet hast, und sendet sie künftig auch, wenn es von selbst einen Chat beginnt. Wenn das für dich okay ist, schalte Cloud-KI wieder ein.",
+  "ai.cloudConsent.changed.fileFacts.body": "Die Liste „Was Cmdr sendet“ ist zu 99 % dieselbe wie in der Version, der du früher zugestimmt hast. Neu sind nur drei Dinge. Der Agent und „Erzähl mir etwas darüber“ können jetzt Infos zu deinen Dateien nachschlagen, zum Beispiel von wo du sie heruntergeladen hast, wer sie signiert hat, welchen Git-Status sie haben und was in Dokumenten steht. Wenn du von einer Karte von „Erzähl mir etwas darüber“ aus in Ask Cmdr weitermachst, wird auch gesendet, was die KI auf die Karte geschrieben hat. Und die Liste nennt jetzt auch deine Datei CMDR.md, falls es sie gibt: Cmdr hat sie schon bisher gesendet, wenn du gechattet hast, und sendet sie künftig auch, wenn es von selbst einen Chat beginnt. Wenn das für dich okay ist, schalte Cloud-KI wieder ein.",
   "@ai.cloudConsent.changed.fileFacts.body": {
-    "sourceHash": "dbec97d"
+    "sourceHash": "7fd74d2"
   },
   "ai.cloudConsent.changed.several.body": "Seit der Version, der du früher zugestimmt hast, hat sich so einiges geändert. Schau dir die Liste unten an, und wenn das für dich okay ist, schalte Cloud-KI wieder ein.",
   "@ai.cloudConsent.changed.several.body": {

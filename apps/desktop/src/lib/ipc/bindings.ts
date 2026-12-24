@@ -11978,13 +11978,14 @@ export type ClosedFile = {
  */
 export type CloudAiConsentChange =
   /**
-   *  Only that cloud AI may look into spreadsheets, docs, and presentations, and that the list
-   *  names `CMDR.md`.
+   *  Only that cloud AI may look into spreadsheets, docs, and presentations, that a continued
+   *  card's AI take goes to Ask Cmdr, and that the list names `CMDR.md`.
    */
   | 'documents'
   /**
    *  Only that it and "Tell me about this" may look up facts about files (download site, signer,
-   *  git status), and what's inside docs, and that the list names `CMDR.md`.
+   *  git status), and what's inside docs, that a continued card's AI take goes to Ask Cmdr,
+   *  and that the list names `CMDR.md`.
    */
   | 'fileFactsAndDocuments'
   // Too much for one sentence, so the notice points at the full list.

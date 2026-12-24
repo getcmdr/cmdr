@@ -49,11 +49,12 @@ pub const CLOUD_AI_CONSENT_VERSION: u32 = 4;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub enum CloudAiConsentChange {
-    /// Only that cloud AI may look into spreadsheets, docs, and presentations, and that the list
-    /// names `CMDR.md`.
+    /// Only that cloud AI may look into spreadsheets, docs, and presentations, that a continued
+    /// card's AI take goes to Ask Cmdr, and that the list names `CMDR.md`.
     Documents,
     /// Only that it and "Tell me about this" may look up facts about files (download site, signer,
-    /// git status), and what's inside docs, and that the list names `CMDR.md`.
+    /// git status), and what's inside docs, that a continued card's AI take goes to Ask Cmdr,
+    /// and that the list names `CMDR.md`.
     FileFactsAndDocuments,
     /// Too much for one sentence, so the notice points at the full list.
     Several,
@@ -64,7 +65,7 @@ pub enum CloudAiConsentChange {
 ///
 /// ❗ Each arm names BOTH ends, so a bump matches none of them and
 /// `every_earlier_version_is_told_what_changed` fails until each earlier version has been looked at
-/// again: a notice saying "only two things are new" can stop being true for the same person at the next
+/// again: a notice saying "only three things are new" can stop being true for the same person at the next
 /// bump. ❌ Don't write an arm with a wildcard.
 fn change_since(accepted: u32) -> Option<CloudAiConsentChange> {
     match (accepted, CLOUD_AI_CONSENT_VERSION) {
@@ -510,7 +511,7 @@ mod tests {
     }
 
     /// ❗ Red after a `CLOUD_AI_CONSENT_VERSION` bump on purpose. Decide in `change_since` what
-    /// people coming from EACH earlier version are told, and check "only two things are new" is
+    /// people coming from EACH earlier version are told, and check "only three things are new" is
     /// still true for them: `ai/DETAILS.md` § Cloud AI consent.
     #[test]
     fn every_earlier_version_is_told_what_changed() {
