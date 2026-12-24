@@ -48,6 +48,6 @@ fn the_item_redraws_on_every_license_change() {
     ];
     for (change, make) in changes {
         make(app.handle());
-        assert_eq!(wake_ups(&woken), 1, "{change} redraws the item once");
+        assert_eq!(wake_ups(&woken), 1, "one redraw for {change}");
     }
 }
