@@ -229,9 +229,10 @@ share list:
   offered: ❗ `false` once this run asked macOS and got nothing usable, so the button is never inert.
 - **The password, a consent-dialog read** (`read_once`, through `share_list_sign_in::list_with_system_saved_password`,
   the `list_shares_with_system_saved_password` command). ❗ **Only a person's action reaches it**: it takes a
-  `commands::network::PersonAsked`, whose field is private to that module, so only the IPC command can mint one and a
-  background thread, prefetch, upgrade sweep, or launch path has none to pass. **Decision** (David, 2026-11-27): a
-  surprise Keychain prompt off a person's action "would be awkward", so ❌ the pane listing's ladder never tries it on
+  `PersonAsked`, whose field is private to `system_saved_password/commands.rs`, a leaf file, so only the IPC command
+  there can mint one (❌ not its parent module, ❌ not a test) and a background thread, prefetch, upgrade sweep, or
+  launch path has none to pass. **Decision** (David, 2026-11-27): a surprise Keychain prompt off a person's action
+  "would be awkward", so ❌ the pane listing's ladder never tries it on
   its own: `list_directory_for_pane` also runs for a restored tab at launch. The frontend calls the command where the
   sheet would open (the listing a person started, the error screen's Sign in, the sheet's button).
 - **Once per server per run, a denial included** (its own `ReadOnce`, keyed by `server_identity::credential_key` of the
