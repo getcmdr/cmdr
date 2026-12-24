@@ -617,7 +617,8 @@ mod free_space_tests;
 mod hidden_loop_tests;
 #[cfg(test)]
 mod hidden_loop_write_tests;
-#[cfg(all(test, unix))] // A real disk's links and nodes.
+#[cfg(test)]
+#[cfg(unix)] // A real disk's links and nodes.
 mod local_clash_tests;
 #[cfg(test)]
 mod local_deep_tree_tests;
