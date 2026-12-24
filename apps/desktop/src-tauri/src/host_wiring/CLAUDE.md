@@ -1,8 +1,8 @@
 # Host wiring
 
 What plugs this app into its hosts, at launch. A host is split in two: the handle everyone calls (`listing_host`,
-`volume_host`, `operations_host`, `index_host`) names no other part of the app; the wiring here names whoever answers each question, builds
-the host, and hands it to the handle's `install`.
+`volume_host`, `operations_host`, `index_host`) names no other part of the app; the wiring here names whoever answers
+each question, builds the host, and hands it to the handle's `install`.
 
 ## Must-knows
 
@@ -33,6 +33,6 @@ the host, and hands it to the handle's `install`.
   (the per-op sink; `source_item_batch.rs` batches its per-item events), `terminal_effects.rs` + `analytics.rs`, and
   one adapter per seam (`volumes.rs`, `own_writes.rs`, `index.rs`, `pacing.rs`).
 
-Each adapter, the observers, the sink's side effects, and why: `DETAILS.md`. Read it before any non-trivial work here: editing, planning,
-reorganizing, or advising. Why handle and wiring are two modules: `apps/desktop/src-tauri/DETAILS.md` § "Where the app
+Each adapter, the observers, the sink's side effects, and why: `DETAILS.md`. Read it before any non-trivial work
+here: editing, planning, reorganizing, or advising. Why handle and wiring are two modules: `apps/desktop/src-tauri/DETAILS.md` § "Where the app
 answers a subsystem's seams".
