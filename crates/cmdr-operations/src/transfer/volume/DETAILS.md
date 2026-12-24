@@ -77,6 +77,9 @@ Where a symbol lives and who calls it: `codegraph_search` / `codegraph_explore`.
   land last"). `links_last_tests.rs` pins what a person sees, `links_last_attack_tests.rs` the safety rules,
   `links_last_undo_tests.rs` the undo and two extracts at once, on `links_last_test_support.rs`'s real disk and a
   folding one.
+- **`replaced_by_link.rs` asks every Overwrite whether the incoming link leads to what it would replace**, called from
+  `conflict.rs::enact`. The rule and what each kind of server can answer: `../DETAILS.md` § "A link never replaces what
+  it leads to".
 - **`link_cycle.rs` stops the merge walk following a link back up its own path** (§ "A followed link never leads back up
   its own path").
 - **`refused_item.rs` turns a failure into the refused-name question** for the item its caller owns (a merge walker's

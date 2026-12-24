@@ -135,6 +135,10 @@
   "@transfer.skipReason.noContent": {
     "sourceHash": "3fddd94"
   },
+  "transfer.skipReason.linkToDestination": "{count, plural, one {O Cmdr ignorou {countText} item por causa de um link simbólico para o que ele substituiria.} many {O Cmdr ignorou {countText} itens por causa de links simbólicos para o que eles substituiriam.} other {O Cmdr ignorou {countText} itens por causa de links simbólicos para o que eles substituiriam.}}",
+  "@transfer.skipReason.linkToDestination": {
+    "sourceHash": "802fc59"
+  },
   "transfer.skipReason.brokenLink": "{count, plural, one {O Cmdr ignorou {countText} item por causa de um link simbólico quebrado.} many {O Cmdr ignorou {countText} itens por causa de links simbólicos quebrados.} other {O Cmdr ignorou {countText} itens por causa de links simbólicos quebrados.}}",
   "@transfer.skipReason.brokenLink": {
     "sourceHash": "f74b18c"

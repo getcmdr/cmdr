@@ -135,6 +135,10 @@
   "@transfer.skipReason.noContent": {
     "sourceHash": "3fddd94"
   },
+  "transfer.skipReason.linkToDestination": "{count, plural, one {{countText} Objekt wegen einer symbolischen Verknüpfung auf das übersprungen, was sie ersetzt hätte.} other {{countText} Objekte wegen symbolischer Verknüpfungen auf das übersprungen, was sie ersetzt hätten.}}",
+  "@transfer.skipReason.linkToDestination": {
+    "sourceHash": "802fc59"
+  },
   "transfer.skipReason.brokenLink": "{count, plural, one {{countText} Objekt wegen einer defekten symbolischen Verknüpfung übersprungen.} other {{countText} Objekte wegen defekter symbolischer Verknüpfungen übersprungen.}}",
   "@transfer.skipReason.brokenLink": {
     "sourceHash": "f74b18c"

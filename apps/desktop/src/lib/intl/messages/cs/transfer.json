@@ -135,6 +135,10 @@
   "@transfer.skipReason.noContent": {
     "sourceHash": "3fddd94"
   },
+  "transfer.skipReason.linkToDestination": "{count, plural, one {Cmdr přeskočil {countText} položku kvůli symbolickému odkazu na to, co by nahradil.} few {Cmdr přeskočil {countText} položky kvůli symbolickým odkazům na to, co by nahradily.} many {Cmdr přeskočil {countText} položky kvůli symbolickým odkazům na to, co by nahradily.} other {Cmdr přeskočil {countText} položek kvůli symbolickým odkazům na to, co by nahradily.}}",
+  "@transfer.skipReason.linkToDestination": {
+    "sourceHash": "802fc59"
+  },
   "transfer.skipReason.brokenLink": "{count, plural, one {Cmdr přeskočil {countText} položku kvůli nefunkčnímu symbolickému odkazu.} few {Cmdr přeskočil {countText} položky kvůli nefunkčním symbolickým odkazům.} many {Cmdr přeskočil {countText} položky kvůli nefunkčním symbolickým odkazům.} other {Cmdr přeskočil {countText} položek kvůli nefunkčním symbolickým odkazům.}}",
   "@transfer.skipReason.brokenLink": {
     "sourceHash": "f74b18c"

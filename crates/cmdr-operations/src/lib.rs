@@ -182,6 +182,7 @@ mod raised_totals;
 mod refused_destination;
 mod refused_name;
 mod refused_names_latch;
+mod removal;
 mod rename;
 mod rename_probe;
 mod reversal;

@@ -18,6 +18,7 @@ type SkipSentence =
   | 'unverifiable'
   | 'folderNotEmpty'
   | 'nameRefused'
+  | 'linkToDestination'
   | 'brokenLink'
   | 'linkNotHeld'
   | 'noContent'
@@ -29,6 +30,7 @@ const SENTENCE_KEYS: Record<SkipSentence, MessageKey> = {
   unverifiable: 'transfer.skipReason.unverifiable',
   folderNotEmpty: 'transfer.skipReason.folderNotEmpty',
   nameRefused: 'transfer.skipReason.nameRefused',
+  linkToDestination: 'transfer.skipReason.linkToDestination',
   brokenLink: 'transfer.skipReason.brokenLink',
   linkNotHeld: 'transfer.skipReason.linkNotHeld',
   noContent: 'transfer.skipReason.noContent',
@@ -43,6 +45,7 @@ const SENTENCE_FOR: Record<SkipReason, SkipSentence | null> = {
   unverifiablePrecondition: 'unverifiable',
   dirNotEmpty: 'folderNotEmpty',
   nameRefused: 'nameRefused',
+  linkToDestination: 'linkToDestination',
   brokenLink: 'brokenLink',
   linkNotHeld: 'linkNotHeld',
   noContent: 'noContent',

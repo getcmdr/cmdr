@@ -1000,6 +1000,46 @@ Pinned by `links_left_out_tests.rs` (real folders; `real_stick` runs the same ce
 `docs/notes/links-on-fat-2026-12-23.md`), `copy/link_landing_tests.rs`, `volume/link_carry_tests.rs`, and
 `../synchronize/broken_link_tests.rs`.
 
+### A link never replaces what it leads to
+
+**Decision.** An Overwrite by an incoming symlink first asks where the link leads (`../removal/replace.rs`, #2436). If
+that's the entry standing at the destination, something in it, or a folder around it, both sides stay and the link
+counts as a skip (`SkipReason::LinkToDestination`). So does a link nobody can follow (`UnverifiablePrecondition`). In a
+move the link stays in its folder, and so does the folder.
+
+**Why.** Move a file to another drive, leave a link to it behind, then copy or move the old folder over the new one: the
+Overwrite took the only copy, and a link that leads to itself stood there, with "done" on screen. The question showed
+one size on both sides, so it didn't warn anybody. A copied FILE asks `file_sameness` for the same reason, but a link's
+own branch can't: it has to say yes to a folder around the place, and to a link on the way there.
+
+**Where it's asked.** In the two resolvers, right before they hand an Overwrite back, so every engine and every way to
+say Overwrite (one answer, "…all", a policy, "older" and "smaller" once reduced) goes through one place each:
+
+- `conflict.rs::resolve_conflict`: the local copy, the same-disk move, and the staged move. The staged merge hands it
+  the ORIGINAL, since a relative link reads differently from the staging folder. An incoming file that IS the file
+  standing there (a hard link, or a link a mounted share calls a file) is skipped there too, as an ordinary clash.
+- `volume/conflict.rs::enact`, through `volume/replaced_by_link.rs`: every volume engine. A link on another server asks
+  nothing, since its target names a place there. Two volumes of this machine are asked by the paths the OS opens.
+
+**How the answer is found.** The target is walked name by name from the folder the link really sits in, and meeting the
+place anywhere on the way counts, so a link standing at the place counts too: replaced, it'd lead to itself. A target
+that's gone or goes round in circles leads nowhere, so it still replaces.
+
+- **On this machine**, entries compare by file id, so capitals, Unicode forms, and a second mount are whatever the drive
+  says. Without ids, equal paths prove the loss, and nothing proves the difference: `CantTell`.
+- **On a server**, `Volume::resolved_path` answers first (SFTP), then the links the volume reads out, then
+  `Volume::reached_node` (NFS). Names compare folded, as a mirror's do (`volume/link_carry.rs::goes_with`): a look-alike
+  held back costs a skip. A node can't say that a link leads INTO a folder, so a link meeting a folder there is
+  `CantTell`.
+- **On a direct SMB share, every link is `CantTell`**: the server describes the link itself, whoever asks
+  (`listings_mark_links`), so its node always reads as another one. Such an Overwrite keeps both.
+
+**What it doesn't cover.** A folder that replaces a file and holds a link to it (the folder isn't a link), a link that
+leads elsewhere now and to itself once it lands (a relative one, or one from another server), and a link a server hides
+behind its target's own listing.
+
+Pinned by `link_over_its_file_tests.rs`, `volume/replaced_by_link_tests.rs`, and `../removal/replace_tests.rs`.
+
 ### Symlinks are opaque to a move
 
 **Decision.** Every local move engine treats a symlink as a LEAF: it renames the link itself, and never walks through

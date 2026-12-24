@@ -135,6 +135,10 @@
   "@transfer.skipReason.noContent": {
     "sourceHash": "3fddd94"
   },
+  "transfer.skipReason.linkToDestination": "{count, plural, other {Đã bỏ qua {countText} mục vì liên kết mềm trỏ đến chính thứ mà nó sẽ thay thế.}}",
+  "@transfer.skipReason.linkToDestination": {
+    "sourceHash": "802fc59"
+  },
   "transfer.skipReason.brokenLink": "{count, plural, other {Đã bỏ qua {countText} mục vì liên kết mềm bị hỏng.}}",
   "@transfer.skipReason.brokenLink": {
     "sourceHash": "f74b18c"

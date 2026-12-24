@@ -269,7 +269,9 @@ The full top-level inventory is here:
   another Unicode spelling, and where a new folder, file, or rename target goes; § "Look-alike names"). An agent's write
   (§ "An agent's write: answers at start"): `src/types/start_answers.rs` (`StartAnswers` and the skip list's types),
   `src/state/answers.rs`, `skip_list.rs` (the per-operation collector), and `reversibility.rs` (`plan_reversibility`).
-  `skip_counts.rs` (types in `src/types/skipped.rs`) counts what a person reads: items per typed reason, and the
+  `removal.rs` (questions asked right before a person's own entry goes; `removal/replace.rs`: whether an Overwrite would
+  destroy what the incoming link leads to; rule in `src/transfer/DETAILS.md` § "A link never replaces what it leads
+  to"). `skip_counts.rs` (types in `src/types/skipped.rs`) counts what a person reads: items per typed reason, and the
   top-level sources that landed nothing. Cancellation and durability: `cancellable.rs`, `rollback.rs`, `durability.rs`.
   `rollback.rs` wears two hats: the history dialog's reversal, and the executor the operation-log engine injects (its
   two in-place acts, a tag undo's xattr write and an attributes undo, in `rollback/in_place_acts.rs`). `put_back.rs` (+
@@ -1978,11 +1980,12 @@ M8a.
   resolved to Skip (`conflict::resolve_conflict` and `transfer/volume/conflict.rs`'s wrapper, naming the destination's
   kind and size from facts the resolver already has; a compress's duplicate top name), `protected`, `locked`, `link` (an
   agent's walk that would have to follow one, and any transfer's link whose target is gone, `stream_pipe.rs`),
-  `sourceGone`, `nameRefused` (whether a person skipped it, their "Skip all" did, or nobody was there to ask). Capped at
-  `SKIP_LIST_CAP` (100) named, counted past it. `WriteSettledGuard:: reporting_skips` carries it on `write-settled` for
-  a copy, a move, and a fresh compress; every other operation's `skipped` is `None` (it keeps no list), ❌ never a wrong
-  zero. A person's copy records too: the field is additive (`null` on the wire when `None`; specta's unified mode can't
-  express `skip_serializing_if`).
+  `linkToDestination` and `linkUnverifiable` (an Overwrite by a link that kept both, `src/transfer/DETAILS.md` § "A link
+  never replaces what it leads to"), `sourceGone`, `nameRefused` (whether a person skipped it, their "Skip all" did, or
+  nobody was there to ask). Capped at `SKIP_LIST_CAP` (100) named, counted past it.
+  `WriteSettledGuard:: reporting_skips` carries it on `write-settled` for a copy, a move, and a fresh compress; every
+  other operation's `skipped` is `None` (it keeps no list), ❌ never a wrong zero. A person's copy records too: the
+  field is additive (`null` on the wire when `None`; specta's unified mode can't express `skip_serializing_if`).
 - **The leave-out hook**: `host::ProtectedEntries`, the app's sensitive rules (`operations_host::install` takes it from
   `lib.rs`, answered by `tools::hosted::content_gate`), two questions per entry, each answering the kinds of ground
   (`host::Grounds`: private, autostart, Cmdr's data): `sits_in` (where it sits) and `lands_in` (where it would land).
@@ -2093,11 +2096,11 @@ Pinned by `start_answers_tests.rs` (both engines, end to end), `reversibility_te
 - **`write-complete`**: Operation finished successfully. A cross-volume copy or move also carries `metadata_left_behind`
   when the destination couldn't keep something a source item had (`metadata_losses.rs`), and a local copy carries
   `durability_unconfirmed` when its closing flush couldn't confirm the files are on the disk (`src/transfer/DETAILS.md`
-  § "Durability"). A move that left Locked items in place carries `locked_kept` (§ "Moving Locked items"). A volume copy
-  or move counts what it left out per typed reason in `skip_reasons` (`NameRefused`, `NoContent`, `BrokenLink`,
-  `LinkNotHeld`), a local one counts `LinkNotHeld` there, and a synchronize run does for every reason it has (§
-  "Synchronize"); the rest of a copy's or move's `files_skipped` met a clash. ❌ Never word `files_skipped` alone as
-  "already existed".
+  § "Durability"). A move that left Locked items in place carries `locked_kept` (§ "Moving Locked items"). A copy or
+  move counts what it left out per typed reason in `skip_reasons` (`LinkNotHeld`, plus `LinkToDestination` and
+  `UnverifiablePrecondition` for a link that kept both sides; on volumes also `NameRefused`, `NoContent`, and
+  `BrokenLink`), and a synchronize run does for every reason it has (§ "Synchronize"); the rest of a copy's or move's
+  `files_skipped` met a clash. ❌ Never word `files_skipped` alone as "already existed".
 - **`write-cancelled`**: Operation cancelled. Carries `rollback: CancelRollback` — the three-state outcome
   (`notRolledBack` / `rolledBack` / `partiallyRolledBack`), how many items the reversal undid, and what it left behind
   grouped by `SkipReason`.

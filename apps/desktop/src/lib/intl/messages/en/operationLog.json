@@ -405,6 +405,12 @@
     "screenshot": "operation-log-more-pages.png",
     "screenshotNote": "The operation log dialog, pictured here with entries in it. Your string is the line under the item tree that explains why a rollback skipped the row under the cursor, so this screenshot may not show it."
   },
+  "operationLog.skipReason.linkToDestination": "Cmdr left this out because it’s a symbolic link to what it would have replaced.",
+  "@operationLog.skipReason.linkToDestination": {
+    "description": "Why a copy or a move left one item out: it is a symbolic link that leads to the very file or folder it would have replaced (or to something in it, or around it), so overwriting would have destroyed the only copy. Nothing went wrong with the item, which is still where it was. Same meaning as transfer.skipReason.linkToDestination. Shown under the item tree for the row under the cursor, and read by screen readers. 'Cmdr' is the app name and stays as it is. The apostrophe is a curly typographic apostrophe (U+2019).",
+    "screenshot": "operation-log-more-pages.png",
+    "screenshotNote": "The operation log dialog, pictured here with entries in it. Your string is the line under the item tree that explains why a rollback skipped the row under the cursor, so this screenshot may not show it."
+  },
   "operationLog.skipReason.brokenLink": "Cmdr left this out because of a broken symbolic link.",
   "@operationLog.skipReason.brokenLink": {
     "description": "Why a copy or a Synchronize folders run left one item out: it is a symbolic link whose target is gone, so there is nothing to copy. For a folder, everything inside it is such a link, or one would have taken its place, so say 'because of a broken symbolic link', not 'this is one'. Nothing went wrong with the item, which is still where it was. Call the link what fileExplorer.entry.brokenSymlink calls it. Shown under the item tree for the row under the cursor, and read by screen readers. 'Cmdr' is the app name and stays as it is.",

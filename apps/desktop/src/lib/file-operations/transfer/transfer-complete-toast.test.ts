@@ -132,6 +132,18 @@ describe('composeTransferCompleteToast', () => {
     expect(copied(3)).toBe('Copied 1 folder.\nSkipped 3 items because the destination can’t hold links.')
   })
 
+  it('says a link to what it would have replaced stayed, never that it was already at the target (#2436)', () => {
+    const skipReasons = (count: number): SkipReasonCount[] => [{ reason: 'linkToDestination', count }]
+    const input = { filesProcessed: 3, filesSkipped: 1, fileCount: 0, folderCount: 1, skipReasons: skipReasons(1) }
+    const said = composeTransferCompleteToast({ operationType: 'move', ...input })
+    expect(said.split('\n')[1]).toBe('Skipped 1 item because of a symbolic link to what it would have replaced.')
+    expect(said).not.toContain('already')
+    const two = { ...input, filesSkipped: 2, skipReasons: skipReasons(2) }
+    expect(composeTransferCompleteToast({ operationType: 'copy', ...two }).split('\n')[1]).toBe(
+      'Skipped 2 items because of symbolic links to what they would have replaced.',
+    )
+  })
+
   describe('broken links on their way to a place that can’t hold links (#2287)', () => {
     const links = (count: number): SkipReasonCount[] => [{ reason: 'brokenLink', count }]
     const ONE_LINK = 'Skipped 1 item because of a broken symbolic link.'

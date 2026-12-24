@@ -135,6 +135,10 @@
   "@transfer.skipReason.noContent": {
     "sourceHash": "3fddd94"
   },
+  "transfer.skipReason.linkToDestination": "{count, plural, one {{countText} élément ignoré à cause d’un lien symbolique vers ce qu’il aurait remplacé.} many {{countText} éléments ignorés à cause de liens symboliques vers ce qu’ils auraient remplacé.} other {{countText} éléments ignorés à cause de liens symboliques vers ce qu’ils auraient remplacé.}}",
+  "@transfer.skipReason.linkToDestination": {
+    "sourceHash": "802fc59"
+  },
   "transfer.skipReason.brokenLink": "{count, plural, one {{countText} élément ignoré à cause d’un lien symbolique rompu.} many {{countText} éléments ignorés à cause de liens symboliques rompus.} other {{countText} éléments ignorés à cause de liens symboliques rompus.}}",
   "@transfer.skipReason.brokenLink": {
     "sourceHash": "f74b18c"

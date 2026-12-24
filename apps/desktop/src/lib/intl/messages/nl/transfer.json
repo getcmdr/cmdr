@@ -135,6 +135,10 @@
   "@transfer.skipReason.noContent": {
     "sourceHash": "3fddd94"
   },
+  "transfer.skipReason.linkToDestination": "{count, plural, one {{countText} onderdeel overgeslagen vanwege een symbolische koppeling naar wat die zou vervangen.} other {{countText} onderdelen overgeslagen vanwege symbolische koppelingen naar wat ze zouden vervangen.}}",
+  "@transfer.skipReason.linkToDestination": {
+    "sourceHash": "802fc59"
+  },
   "transfer.skipReason.brokenLink": "{count, plural, one {{countText} onderdeel overgeslagen vanwege een verbroken symbolische koppeling.} other {{countText} onderdelen overgeslagen vanwege verbroken symbolische koppelingen.}}",
   "@transfer.skipReason.brokenLink": {
     "sourceHash": "f74b18c"

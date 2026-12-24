@@ -83,6 +83,10 @@
   "@transfer.skipReason.noContent": {
     "sourceHash": "86fcb7d"
   },
+  "transfer.skipReason.linkToDestination": "{count, plural, one {Se omitió {countText} elemento por un enlace simbólico a lo que iba a reemplazar.} many {Se omitieron {countText} elementos por enlaces simbólicos a lo que iban a reemplazar.} other {Se omitieron {countText} elementos por enlaces simbólicos a lo que iban a reemplazar.}}",
+  "@transfer.skipReason.linkToDestination": {
+    "sourceHash": "d05c8f1"
+  },
   "transfer.skipReason.brokenLink": "{count, plural, one {Se omitió {countText} elemento por un enlace simbólico roto.} many {Se omitieron {countText} elementos por enlaces simbólicos rotos.} other {Se omitieron {countText} elementos por enlaces simbólicos rotos.}}",
   "@transfer.skipReason.brokenLink": {
     "sourceHash": "137523b"

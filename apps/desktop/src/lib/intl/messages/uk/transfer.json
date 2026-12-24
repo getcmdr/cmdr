@@ -135,6 +135,10 @@
   "@transfer.skipReason.noContent": {
     "sourceHash": "3fddd94"
   },
+  "transfer.skipReason.linkToDestination": "{count, plural, one {Cmdr пропустив {countText} елемент через символічне посилання на те, що воно замінило б.} few {Cmdr пропустив {countText} елементи через символічні посилання на те, що вони замінили б.} many {Cmdr пропустив {countText} елементів через символічні посилання на те, що вони замінили б.} other {Cmdr пропустив {countText} елемента через символічні посилання на те, що вони замінили б.}}",
+  "@transfer.skipReason.linkToDestination": {
+    "sourceHash": "802fc59"
+  },
   "transfer.skipReason.brokenLink": "{count, plural, one {Cmdr пропустив {countText} елемент через зламане символічне посилання.} few {Cmdr пропустив {countText} елементи через зламані символічні посилання.} many {Cmdr пропустив {countText} елементів через зламані символічні посилання.} other {Cmdr пропустив {countText} елемента через зламані символічні посилання.}}",
   "@transfer.skipReason.brokenLink": {
     "sourceHash": "f74b18c"

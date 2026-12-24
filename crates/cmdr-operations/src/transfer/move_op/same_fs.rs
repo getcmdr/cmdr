@@ -545,7 +545,7 @@ pub(super) fn move_with_rename(
         already_gone: None,
         attribute_skips: None,
         left_out: None,
-        skip_reasons: Vec::new(),
+        skip_reasons: state.skip_counts.take_reasons(),
         out_of_reach: state.out_of_reach(sources.iter().map(|source| crate::wire_paths::engine_text(source))),
         asked_about_archive: None,
         kept_aside: Vec::new(),

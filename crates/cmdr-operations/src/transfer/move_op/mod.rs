@@ -13,6 +13,7 @@
 //! and needs no skip set), so its contract is written in terms of both.
 
 use cmdr_fs::disk as fs;
+use std::borrow::Cow;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -566,13 +567,18 @@ struct MergingDir {
 }
 
 impl LocalMerge<'_, '_> {
-    /// Where the person has `child`, an item of the tree this merge moves.
-    fn original_text(&self, child: &Path) -> String {
-        let original = self.staged.and_then(|(staged, original)| {
+    /// Where the person has `child`, an item of the tree this merge moves. A staged link leads
+    /// somewhere else than the original does, so a clash is always about the original.
+    fn original<'c>(&self, child: &'c Path) -> Cow<'c, Path> {
+        let under = |(staged, original): (&Path, &Path)| {
             // allowed-std-join: the local move engine's native paths
             child.strip_prefix(staged).ok().map(|under| original.join(under))
-        });
-        crate::wire_paths::engine_text(original.as_deref().unwrap_or(child))
+        };
+        self.staged.and_then(under).map_or(Cow::Borrowed(child), Cow::Owned)
+    }
+
+    fn original_text(&self, child: &Path) -> String {
+        crate::wire_paths::engine_text(&self.original(child))
     }
 
     /// Leaves `child` where it is, as a conflict Skip does: a cross-FS Phase 4 won't delete an
@@ -672,7 +678,7 @@ impl LocalMerge<'_, '_> {
             } else if path_exists_or_is_symlink(&dest_child) {
                 // File conflict (or type mismatch)
                 match resolve_conflict(
-                    &source_child,
+                    &self.original(&source_child),
                     &dest_child,
                     IncomingItem::of_local_source(&source_child),
                     self.config,

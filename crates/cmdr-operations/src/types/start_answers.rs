@@ -273,6 +273,12 @@ pub enum SkipCause {
     /// where it is. Also a link whose target is gone, which any transfer that follows links
     /// leaves out.
     Link,
+    /// It's a link to what stands at the destination, to something in there, or to a folder
+    /// around it: an overwrite would have destroyed what it leads to (#2436).
+    LinkToDestination,
+    /// It's a link, and nobody could tell whether it leads to what stands at the destination, so
+    /// an overwrite kept both.
+    LinkUnverifiable,
     /// A move found it Locked and left it in place.
     Locked,
     /// It left its folder while the operation waited in the queue.
