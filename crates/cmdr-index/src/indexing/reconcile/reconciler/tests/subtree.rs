@@ -573,8 +573,8 @@ fn a_subtree_walk_reads_tags_on_what_it_finds() {
         }]
     };
     for name in ["Before", "After"] {
-        cmdr_fs::testing::set_finder_tags(&sub, &tag(name));
-        cmdr_fs::testing::set_finder_tags(&sub.join("deep.txt"), &tag(name));
+        cmdr_fs::testing::metadata_fixture::set_finder_tags(&sub, &tag(name));
+        cmdr_fs::testing::metadata_fixture::set_finder_tags(&sub.join("deep.txt"), &tag(name));
         reconcile_subtree(test_dir.path(), &IndexPathSpace::root(), &conn, &writer, &work, None).unwrap();
         writer.flush_blocking().unwrap();
         for path in [sub.clone(), sub.join("deep.txt")] {

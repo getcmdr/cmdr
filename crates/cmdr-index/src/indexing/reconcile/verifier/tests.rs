@@ -879,7 +879,7 @@ fn verify_detects_a_tag_change_on_a_file_and_on_a_folder() {
         color: 6,
     }];
     for name in ["file.txt", "folder"] {
-        cmdr_fs::testing::set_finder_tags(&fs_root.path().join(name), &red);
+        cmdr_fs::testing::metadata_fixture::set_finder_tags(&fs_root.path().join(name), &red);
     }
     let rt = tokio::runtime::Runtime::new().unwrap();
     rt.block_on(verify_root(fs_root.path(), &writer));

@@ -277,5 +277,5 @@ fn is_missing(e: &io::Error) -> bool {
 
 #[cfg(all(test, target_os = "macos"))]
 mod bench;
-#[cfg(all(test, unix))]
+#[cfg(all(test, unix))] // `/`-rooted paths, on a made-up disk
 mod tests;
