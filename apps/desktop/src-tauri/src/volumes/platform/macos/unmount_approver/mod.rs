@@ -24,6 +24,7 @@ use std::ptr::NonNull;
 use std::sync::{Arc, OnceLock};
 use std::time::Instant;
 
+use cmdr_fs::volume::VolumeId;
 use cmdr_index::RemovableStop;
 use dispatch2::{DispatchQoS, DispatchQueue, DispatchQueueAttr, DispatchRetained};
 use objc2_core_foundation::{CFArray, CFRetained};
@@ -256,16 +257,19 @@ impl Host for AppHost {
     fn stop(&self, volume_id: &str) -> RemovableStop {
         // The wait outlives the chain's budget on purpose: a stop the ask stopped waiting for still
         // answers, and its continuation records the release for the resume.
-        crate::index_host::index()
-            .stop_removable_volume(volume_id, crate::file_system::volume::eject::INDEX_STOP_DEADLINE)
+        crate::index_host::index().stop_removable_volume(
+            &VolumeId::from_wire(volume_id),
+            crate::file_system::volume::eject::INDEX_STOP_DEADLINE,
+        )
     }
 
     fn stop_after_vanish(&self, volume_id: &str) -> RemovableStop {
-        crate::index_host::index().stop_removable_volume(volume_id, VANISH_STOP_WAIT)
+        crate::index_host::index().stop_removable_volume(&VolumeId::from_wire(volume_id), VANISH_STOP_WAIT)
     }
 
     fn is_indexing(&self, volume_id: &str) -> bool {
-        crate::index_host::index().volume_kind(volume_id) == Some(cmdr_index::IndexVolumeKind::LocalExternal)
+        crate::index_host::index().volume_kind(&VolumeId::from_wire(volume_id))
+            == Some(cmdr_index::IndexVolumeKind::LocalExternal)
     }
 
     fn busy_volume_ids(&self) -> Vec<String> {

@@ -181,6 +181,7 @@ pub fn known_tree_layout() -> Vec<KnownTreeEntry> {
 mod tests {
     use super::*;
     use crate::indexing::watch::watcher::{DriveWatcher, FsChangeEvent};
+    use cmdr_fs::testing::test_volume_id;
     use std::collections::BTreeSet;
     use std::time::{Duration, Instant};
     use tokio::sync::mpsc;
@@ -401,7 +402,7 @@ mod tests {
         let (_handle, join) = scan_volume(
             config,
             &writer,
-            crate::indexing::hold::VolumeWork::for_test("external-drive-fixture"),
+            crate::indexing::hold::VolumeWork::for_test(&test_volume_id("external-drive-fixture")),
         )
         .expect("start scan");
         join.join().expect("scan thread panicked").expect("scan ok");

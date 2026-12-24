@@ -40,6 +40,7 @@ mod bench {
     use crate::indexing::reconcile::local_reconcile::start_local_reconcile;
     use crate::indexing::store::IndexStore;
     use crate::indexing::writer::IndexWriter;
+    use cmdr_fs::testing::test_volume_id;
 
     /// Whole-process CPU (user + system) and peak RSS so far.
     fn cpu_and_rss() -> (Duration, u64) {
@@ -174,7 +175,7 @@ mod bench {
         let conn = IndexStore::open_read_connection(&db).expect("read conn");
         let entries = IndexStore::get_entry_count(&conn).ok();
         eprintln!("index entries={entries:?}");
-        let work = VolumeWork::for_test("root");
+        let work = VolumeWork::for_test(&test_volume_id("root"));
         let mut origin_dirs = HashSet::new();
         let mut origins_overflow = false;
         let mut pending_rescans = HashSet::new();
@@ -269,7 +270,7 @@ mod bench {
         let writer = IndexWriter::spawn(&db, crate::NoopEventSink::shared()).expect("writer");
         let conn = IndexStore::open_read_connection(&db).expect("read conn");
         let entries = IndexStore::get_entry_count(&conn).ok();
-        let volume = VolumeWork::for_test("root");
+        let volume = VolumeWork::for_test(&test_volume_id("root"));
 
         let (cpu0, _) = cpu_and_rss();
         let t0 = Instant::now();
