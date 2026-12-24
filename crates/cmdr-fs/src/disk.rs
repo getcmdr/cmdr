@@ -18,7 +18,8 @@
 //! macOS mounted, the call would take or overwrite what the link leads to.
 //!
 //! ❌ In a crate that holds native paths, never `std::fs` on one: `clippy.toml`'s
-//! `disallowed-methods` refuses it there. On macOS and Linux each call is `std`'s own.
+//! `disallowed-methods` refuses it there. On macOS and Linux each call is `std`'s own, and on
+//! Windows only [`remove_file`] does more.
 //!
 //! [`AppPath::to_native_reported`]: crate::app_path::AppPath::to_native_reported
 
@@ -26,6 +27,8 @@
     clippy::disallowed_methods,
     reason = "the one door to `std::fs` for a held native path; each call crosses at `openable` first"
 )]
+
+mod platform;
 
 use std::fs;
 use std::io;
@@ -165,14 +168,16 @@ pub fn rename(from: impl AsRef<Path>, to: impl AsRef<Path>) -> io::Result<()> {
     fs::rename(openable(from.as_ref())?, openable(to.as_ref())?)
 }
 
-/// `std::fs::remove_file`.
+/// `std::fs::remove_file`, which takes any link as the link on every OS: `std`'s refuses one to a
+/// folder on Windows, where it's a folder itself, and an original set aside or a copy taken back
+/// would stay.
 ///
 /// # Errors
 ///
 /// As [`metadata`].
 pub fn remove_file(path: impl AsRef<Path>) -> io::Result<()> {
     refuse_acting_through(path.as_ref())?;
-    fs::remove_file(openable(path.as_ref())?)
+    platform::remove_file(&openable(path.as_ref())?)
 }
 
 /// `std::fs::remove_dir`: an empty folder.

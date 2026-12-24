@@ -75,7 +75,11 @@ the next section.
   app text every layer shares: `parse`, and `of_native`, an OS answer as app text; the app re-exports both, and the
   Tauri-free agent tools read through them). § "App paths".
 - `disk.rs`: `std::fs`'s calls for a native path the app holds, opening exactly the item it spells. § "Names Win32
-  rewrites".
+  rewrites". ❗ On Windows a link to a folder (a folder symlink, a junction) is a folder to `DeleteFileW`, so `std`'s
+  `remove_file` refuses it as access denied, and `disk`'s takes it through `RemoveDirectoryW`, as the link
+  (`src/disk/platform/windows.rs`). ❌ Never `std`'s for something that may be a link: a rolled-back copy left its
+  folder links behind, and an Overwrite left a broken one under its scratch name. Pinned by `disk_windows_test.rs`,
+  `cmdr-operations`' `overwrite_folder_link_tests.rs`, and `rollback_tests.rs`.
 - `extra_streams/`: whether an item holds Windows' alternate data streams, and whether a volume can. ❗ Before a delete
   only `try_holds_extra_stream_at`, which reports what it couldn't read; the others answer "none" then. What a transfer
   does with the answer: `crates/cmdr-operations/src/transfer/DETAILS.md` § "Extra data streams".

@@ -679,3 +679,8 @@ pub(crate) mod aside_park;
 #[cfg(test)]
 #[path = "overwrite_tests.rs"]
 mod tests;
+
+/// What a landing sets aside or takes back when it's a link to a folder.
+#[cfg(test)]
+#[path = "overwrite_folder_link_tests.rs"]
+mod folder_link_tests;

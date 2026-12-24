@@ -563,8 +563,8 @@ fn changed_since_copy(original: &LandedOriginal) -> Result<bool, WriteOperationE
 
 /// Removes one landed source file or link, itself (`local_disk::remove_leaf`): a
 /// link goes as a link and whatever it points at is left alone. On Windows a
-/// folder link (a junction, a folder symlink) takes `RemoveDirectoryW`, which
-/// `remove_file`'s `DeleteFileW` refuses as access denied (#1394). A file already
+/// folder link (a junction, a folder symlink) takes `RemoveDirectoryW`, since
+/// `DeleteFileW` refuses it as access denied (#1394). A file already
 /// gone is a success: something else removed it, and the destination has it —
 /// unless the drive holding it has left, where the same `NotFound` means the
 /// mount is gone and the file is fine.

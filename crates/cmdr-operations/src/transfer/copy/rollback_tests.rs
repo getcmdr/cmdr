@@ -113,6 +113,40 @@ fn an_untouched_copy_reverses_completely() {
     assert_eq!(frames.last().unwrap().files_done, 0);
 }
 
+/// A link the copy made to a folder goes as the link, also a broken one, and so does the folder that
+/// held them. Windows removes such a link only as a folder.
+#[test]
+fn a_reversed_copy_takes_its_links_to_folders_along() {
+    if cmdr_fs::testing::skip_without_symlinks() {
+        return;
+    }
+    let engine = TestOperations::new();
+    let tmp = tempfile::tempdir().unwrap();
+    let (dir, target, gone) = (
+        tmp.path().join("album"),
+        tmp.path().join("target"),
+        tmp.path().join("gone"),
+    );
+    for folder in [&dir, &target, &gone] {
+        fs::create_dir(folder).unwrap();
+    }
+    fs::write(target.join("keep.txt"), b"keep").unwrap();
+    let (link, broken) = (dir.join("link"), dir.join("broken"));
+    cmdr_fs::testing::symlink(&target, &link).unwrap();
+    cmdr_fs::testing::symlink(&gone, &broken).unwrap();
+    fs::remove_dir(&gone).unwrap();
+
+    let (_, report) = reverse(
+        &engine,
+        &dir,
+        vec![WrittenFile::local(link), WrittenFile::local(broken)],
+    );
+
+    assert_eq!(report.outcome, CancelRollbackOutcome::RolledBack, "{:?}", report.skips);
+    assert!(!dir.exists(), "the folder goes with its links");
+    assert_eq!(fs::read(target.join("keep.txt")).unwrap(), b"keep");
+}
+
 /// The host's rollback pace reaches a cancelled copy's own reversal, one pause per
 /// item, so an E2E run (and the marketing clip of a Rollback) can watch the bar
 /// drain instead of seeing it snap to zero.
