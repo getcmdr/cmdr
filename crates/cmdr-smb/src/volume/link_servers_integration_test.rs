@@ -347,3 +347,42 @@ async fn smb_integration_what_asking_about_each_folder_costs() {
         println!("{}: 1,000 folders asked in {:?}", server.name, started.elapsed());
     }
 }
+
+/// Samba drops a stream's name behind a link, so an attribute written to a link would replace the
+/// content of the file it leads to.
+#[tokio::test]
+#[ignore = "Requires Samba containers of several versions, named in SMB_LINK_SERVERS"]
+async fn smb_integration_a_tag_on_a_link_never_reaches_the_content_it_leads_to() {
+    for server in Server::all().await {
+        let streams = !matches!(
+            server
+                .volume
+                .write_xattr(&server.at("picked/sub/more.txt"), "user.tag", b"value")
+                .await,
+            Err(VolumeError::NotSupported)
+        );
+        for link in [
+            "picked/filelink.txt",
+            "picked/link",
+            "picked/siblink",
+            "picked/emptylink",
+        ] {
+            let written = server.volume.write_xattr(&server.at(link), "user.tag", b"value").await;
+            server.assert_targets_kept(&format!("a tag on {link}"));
+            let removed = server.volume.remove_xattr(&server.at(link), "user.tag").await;
+            server.assert_targets_kept(&format!("a tag taken off {link}"));
+            println!("{}: {link}: {written:?}, {removed:?}", server.name);
+            for answer in [written, removed].into_iter().filter(|_| streams) {
+                assert!(
+                    matches!(answer, Ok(()) | Err(VolumeError::LinkActsOnTarget(_))),
+                    "{}: {link}: {answer:?}",
+                    server.name
+                );
+            }
+        }
+        let own = server.at("picked/sub/more.txt");
+        let tagged = server.volume.write_xattr(&own, "user.tag", b"value").await;
+        assert_eq!(tagged.is_ok(), streams, "{}: a file", server.name);
+        assert_eq!(server.on_disk("cat picked/sub/more.txt"), "more\n", "{}", server.name);
+    }
+}
