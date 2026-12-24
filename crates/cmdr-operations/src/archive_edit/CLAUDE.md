@@ -23,8 +23,8 @@ are temp+rename rewrites. Up: `../../CLAUDE.md`; mutation: `crates/cmdr-archive/
   `spawn_blocking(mutator::apply(...))`. Fresh compression never enters the mutator.
 - **❌ No in-place remote edit.** A remote parent goes pull → apply locally → upload to a temp name (an add: only its
   tail, over a server copy CHECKED against the pull) → swap. The ORIGINAL keeps its bytes until that staged landing
-  (`StagedWrite::begin_over_original`), ❌ never its own delete/rename. Keep the order and every exit's cleanup. DETAILS
-  § "Remote edit".
+  (`StagedWrite::begin_over_original`, `only_over` the pulled zip), ❌ never its own. Keep the order and every exit's
+  cleanup. DETAILS § "Remote edit".
 - **A dropped share is WAITED for** at every remote step, compress too; a cut-off landing or publish SETTLES first.
 - **Routing detection must be PARENT-AWARE**: the seams call the async `OperationVolumes::path_is_inside_archive` /
   `path_crosses_archive_boundary`, ❌ never the sync `std::fs`-only predicates (FALSE for an `smb://` / `mtp://` path).
@@ -51,5 +51,5 @@ are temp+rename rewrites. Up: `../../CLAUDE.md`; mutation: `crates/cmdr-archive/
 - **The level rides `CompressSettings` (fresh) or the `Changeset` (existing)**; `None` is six. **So does a compress
   password, ❌ never `VolumeCopyConfig`** (retry recipes clone it), ❌ nor a `{:?}` of `zip`'s `FileOptions`.
 
-Routing, remote-edit safety, changesets, compress, move-out, conflicts, and test coverage: `DETAILS.md`. Read it before
-non-trivial work here.
+Routing, remote-edit safety, changesets, compress, move-out, conflicts, tests: `DETAILS.md`. Read it before any real
+work.

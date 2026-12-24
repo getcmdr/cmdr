@@ -33,7 +33,7 @@ fn fires_on(program: &Program, method: &str) -> Terminal {
 
 #[test]
 fn a_fault_in_the_pull_fails_the_edit_before_anything_is_written() {
-    let program = zip_edit_phase(Backend::Smb, InterruptKind::Fail(Fault::Io), 1);
+    let program = zip_edit_phase(Backend::Smb, InterruptKind::Fail(Fault::Io), 2);
     assert!(matches!(fires_on(&program, "open_read_stream"), Terminal::Failed(_)));
 }
 
@@ -43,19 +43,19 @@ fn a_fault_in_the_pull_fails_the_edit_before_anything_is_written() {
 /// half now also wakes on the park.
 #[test]
 fn a_pause_that_lands_in_the_apply_parks_it_and_its_resume_lets_it_finish() {
-    let program = zip_edit_phase(Backend::Smb, InterruptKind::PauseThenResume, 1);
+    let program = zip_edit_phase(Backend::Smb, InterruptKind::PauseThenResume, 2);
     assert!(matches!(fires_on(&program, "open_read_stream"), Terminal::Complete(_)));
 }
 
 #[test]
 fn a_cancel_while_the_apply_is_paused_stops_it_before_the_upload() {
-    let program = zip_edit_phase(Backend::Smb, InterruptKind::PauseThenCancel, 1);
+    let program = zip_edit_phase(Backend::Smb, InterruptKind::PauseThenCancel, 2);
     assert!(matches!(fires_on(&program, "open_read_stream"), Terminal::Cancelled(_)));
 }
 
 #[test]
 fn a_fault_in_the_upload_fails_the_edit_before_the_swap() {
-    let program = zip_edit_phase(Backend::Smb, InterruptKind::Fail(Fault::StorageFull), 2);
+    let program = zip_edit_phase(Backend::Smb, InterruptKind::Fail(Fault::StorageFull), 4);
     assert!(matches!(fires_on(&program, "write_from_stream"), Terminal::Failed(_)));
 }
 
@@ -63,7 +63,7 @@ fn a_fault_in_the_upload_fails_the_edit_before_the_swap() {
 fn a_refused_swap_fails_the_edit_with_the_original_in_place() {
     // SMB replaces in one step; SFTP sets the original aside first, and a
     // refused landing puts it back.
-    for (backend, k) in [(Backend::Smb, 4), (Backend::Sftp, 5)] {
+    for (backend, k) in [(Backend::Smb, 7), (Backend::Sftp, 8)] {
         let program = zip_edit_phase(backend, InterruptKind::Fail(Fault::PermissionDenied), k);
         let terminal = fires_on(&program, "rename");
         assert!(matches!(terminal, Terminal::Failed(_)), "{backend:?}: {terminal:?}");

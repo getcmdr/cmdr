@@ -148,11 +148,6 @@ sink, pause gate, cancel intent via the `MutationHooks` seam, and the remote pul
 - **A Locked or `deny delete` archive can't be edited.** The swap replaces the original, which means removing it, and
   `uchg` refuses that (`EPERM`) as does the ACL (`EACCES`). Both guard the very file the edit would remove, so the edit
   refuses and the original stays byte-identical. The temp never wears the ACL, so its cleanup can remove it.
-- **External replacement of the `.zip` between planning and the final rename is last-writer-wins.** The changeset is
-  planned against the archive as parsed at plan time; if an outside process rewrites the same `.zip` before the
-  mutator's atomic rename, that outside write is simply overwritten by our temp (and vice-versa — a rename that lands
-  after ours wins). This is acceptable for the single-user local model Cmdr targets; there's no cross-process lock. It's
-  stated here so a future multi-writer scenario revisits it deliberately rather than assuming a guard exists.
 - **Encrypted entries: a kept one raw-copies and still decrypts with its password (#592).** An edit never needs an
   encrypted entry's plaintext: a kept entry, renamed or not, is a raw copy, and an overwrite deletes it. So the copy
   only has to keep what a reader decrypts with, and `zip` 9.5.1 makes it (Cmdr's fix, upstreamed as `zip-rs/zip2`
@@ -232,6 +227,47 @@ sink, pause gate, cancel intent via the `MutationHooks` seam, and the remote pul
   of what it hid stay with their entries. Pinned by `mutator_archive_shape_test.rs`
   (`a_folder_replacing_a_file_keeps_the_entries_hidden_under_it`, `deleting_a_file_keeps_the_entries_hidden_under_it`,
   and their siblings), end to end by `cmdr-operations`' `copy_into_clash_tests.rs` (#591).
+
+## Another app saves the zip during an edit
+
+A sync app or a colleague can save the zip while an edit runs. Theirs stays, byte for byte, the build goes, and the edit
+ends with `ChangedMeanwhile` (#2437).
+
+- **One handle** (`original.rs`, `OriginalZip`): the edit opens the zip once and reads all of it through that handle,
+  the `zip` crate, rc-zip, the stub ahead of the entries, the kept bytes, the old directory, and the metadata alike. So
+  a file put at the name can't get mixed in, and the open handle keeps its node's number from being reused. ❗ The
+  readers share ONE position: each seeks before it reads, and none stops half way through while another runs. Not
+  positioned-io's `RandomAccessFile`, whose random-access hint on Linux would slow the big sequential copies.
+- **A host that plans first opens first**: `OriginalZip::open`, then the plan, then `apply_to`. A plan can wait hours
+  for the person's answer about a clash, which is about an entry of the zip as it was.
+- **The look** (`ensure_unchanged`): the node's number, the size, and the date of what a new open at the path finds,
+  compared with the handle's at the start. ❗ The one that counts is the last thing before the rename. The lean append
+  looks once more before its first new byte: `clonefile` goes by path, so it may have cloned the other app's file.
+- **"Can't tell" is a change**: nothing at the name, a link there, an open that fails, a date that can't be read, or a
+  number on one side only. No number on both leaves it to size and date.
+- **A failed build looks too**: a zip saved in place reads as damaged or cut short half way through, and the truth is
+  that it changed.
+
+**The lean append never writes into the zip itself**: it builds in the temp like the full rewrite, so the one look
+before the rename covers both, and no save can leave a zip half Cmdr's.
+
+What it can't see:
+
+- **A save between the look and the rename** is lost. No filesystem renames "only if it's still that file", so nothing
+  goes between the two calls.
+- **An app that keeps writing into the zip it opened before the swap** writes on into the replaced file.
+- **A save in place that keeps the size and lands on the same date**: a tool that puts the old date back, or a second
+  save within one tick of the disk's clock (two seconds on FAT). Its bytes may be half read by then, so this is the one
+  way left to a damaged entry. The change time isn't asked, since a tag or a permission set meanwhile moves it too, and
+  those are kept.
+- **On Windows, a save by an app that still holds the zip open** may show its new date only once it closes it. The size
+  shows at once.
+
+On Windows an app that opened the zip without sharing makes the swap's rename fail, which leaves its zip there too.
+Cmdr's own handle shares everything, so it blocks nobody's save.
+
+Pinned by `mutator_changed_meanwhile_test.rs`: both edit shapes, a save at every step the hooks name, shorter, longer,
+and the same size, renamed over the zip and written in place.
 
 ## Documents
 

@@ -1785,6 +1785,18 @@
   "@errors.write.archiveEncryptedEntry.suggestion": {
     "sourceHash": "349350a"
   },
+  "errors.write.archiveChangedMeanwhile.title": "Zip за это время изменился",
+  "@errors.write.archiveChangedMeanwhile.title": {
+    "sourceHash": "45f034a"
+  },
+  "errors.write.archiveChangedMeanwhile.message": "Архив {path} изменился, пока Cmdr с ним работал, поэтому Cmdr не стал его трогать. Вашего изменения в нем нет.",
+  "@errors.write.archiveChangedMeanwhile.message": {
+    "sourceHash": "b48720a"
+  },
+  "errors.write.archiveChangedMeanwhile.suggestion": "Это уже не тот архив, с которым вы начали. Посмотрите, что в нем сейчас, прежде чем снова его менять.",
+  "@errors.write.archiveChangedMeanwhile.suggestion": {
+    "sourceHash": "3b9bffd"
+  },
   "errors.write.archiveEntryUnderFile.title": "Cmdr не может поместить объект внутрь файла",
   "@errors.write.archiveEntryUnderFile.title": {
     "sourceHash": "e0d0138"

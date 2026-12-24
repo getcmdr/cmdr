@@ -333,6 +333,8 @@ const errorDisplayMetaMap: Record<WriteOperationError['type'], ErrorDisplayMeta>
   archive_encrypted_entry: { category: 'needs_action', retryHint: false },
   // No Retry: the same edit lands the same entry under the same file.
   archive_entry_under_file: { category: 'needs_action', retryHint: false },
+  // No Retry: what the person wanted was decided on another zip, so they look at this one first.
+  archive_changed_meanwhile: { category: 'needs_action', retryHint: false },
   read_only_device: { category: 'needs_action', retryHint: false },
   // No Retry: the same folder refuses again. The way out is another destination.
   destination_not_writable: { category: 'needs_action', retryHint: false },
@@ -778,6 +780,7 @@ function otherFieldDrivenMessage(error: WriteOperationError): FriendlyErrorMessa
     case 'archive_duplicate_entry_name':
     case 'archive_encrypted_entry':
     case 'archive_entry_under_file':
+    case 'archive_changed_meanwhile':
       return archiveEditMessage(error)
     case 'archive_missing_part':
       // The part's name, since bringing that one file back is the fix.

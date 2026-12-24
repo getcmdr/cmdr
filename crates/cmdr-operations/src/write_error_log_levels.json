@@ -77,6 +77,13 @@
     {
       "level": "warn",
       "error": {
+        "type": "archive_changed_meanwhile",
+        "path": "/Users/test_user_11/Downloads/project.zip"
+      }
+    },
+    {
+      "level": "warn",
+      "error": {
         "type": "archive_needs_password",
         "path": "/Users/test_user_11/Downloads/test-archive-2019-2025.zip",
         "container": "archive",

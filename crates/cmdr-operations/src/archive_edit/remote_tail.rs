@@ -22,6 +22,7 @@ use std::sync::{Arc, Mutex};
 
 use super::super::state::WriteOperationState;
 use super::super::transfer::StagedWrite;
+use super::super::transfer::original_look::OriginalLook;
 
 /// What a remote commit reports while it uploads: bytes as they cross the
 /// network, then the final swap. Lives with [`RemoteCommit`], which carries
@@ -44,6 +45,19 @@ pub(crate) type RemoteProgressObserver = Arc<dyn Fn(RemoteCommitProgress) + Send
 pub struct RemoteCommit {
     pub(crate) progress: Option<RemoteProgressObserver>,
     pub(crate) landed: LandedNote,
+    /// How the zip looked to a step before the edit that the edit relies on (a move
+    /// out's extract): one that changed since is refused before it's edited.
+    pub(crate) since: Option<OriginalLook>,
+}
+
+impl RemoteCommit {
+    /// For an edit that relies on how the zip looked to an earlier step.
+    pub(crate) fn since(self, look: OriginalLook) -> Self {
+        Self {
+            since: Some(look),
+            ..self
+        }
+    }
 }
 
 /// What the edit's `apply` calls reported through `MutationHooks::on_landed`.
@@ -226,8 +240,8 @@ const CHECK_WINDOW: u64 = 1024 * 1024;
 /// from: the same length, and the same central directory, which names every
 /// entry's offset, sizes, and CRC. The local edit carries that directory
 /// verbatim at `original_cd_moved_to`, so it's the reference. A remote
-/// archive replaced since the pull fails this, and the whole edited archive
-/// uploads instead (last writer wins, as a full upload always did).
+/// archive replaced since the pull fails this, and the caller asks whether the
+/// edit still has a zip to land on.
 async fn server_copy_is_the_original(job: &TailJob<'_>) -> Result<bool, VolumeError> {
     let rewrite = job.rewrite;
     let temp = job.staged.target_app();

@@ -28,6 +28,11 @@
 //!   a landing first and ❌ never thrown away: a failed rename rescues it out of
 //!   temp space, and a crash leaves it for the sweep that finishes the landing.
 //!
+//! **The swap replaces only the zip that was pulled** ([`OriginalLook`]): one
+//! somebody saved, moved, or deleted meanwhile stays, and the edit ends with
+//! `ArchiveChangedMeanwhile`. `DETAILS.md` § "Another app saves the zip during an
+//! edit".
+//!
 //! **A dropped share is waited for** (`transfer/volume_outage.rs`), at every
 //! step: the pull runs again, the upload runs again from the local copy, and a
 //! swap step the transport cut off settles what the server did once the share
@@ -52,13 +57,14 @@ use super::super::journal;
 use super::super::scratch_dir::ScratchDir;
 use super::super::state::WriteOperationState;
 use super::super::transfer::StagedWrite;
+use super::super::transfer::original_look::OriginalLook;
 use super::super::transfer::retry::after_a_cut_off_landing_wait;
 use super::super::transfer::staged_write::announce_app_on;
 use super::super::transfer::staged_write::{LandingError, LandingSource, Resumed};
 use super::super::transfer::volume::{ListedName, PathRole, label_of};
 use super::super::transfer::volume_outage::{OutageEnd, StartedOn, lost_connection, wait_after_failure};
 use super::super::types::WriteOperationError;
-use super::edit_error::EditError;
+use super::edit_error::{EditError, changed_meanwhile};
 use super::outage_wait::{Next, StepError, landing_failure, rerun_through_outages, wait_out};
 use super::remote_tail::{
     RemoteCommit, RemoteCommitProgress, RemoteProgressObserver, TailJob, TailUpload, can_commit_lean, upload_tail,
@@ -143,8 +149,8 @@ where
 
     // 1) Pull the remote `.zip` to the local working copy (streamed, cancelable).
     //    A read, so a dropped share is waited for and the pull runs again.
-    rerun_through_outages(&state, &[&parent], &archive_path, || {
-        pull_archive(parent.as_ref(), &archive_path, &working, &state)
+    let pulled = rerun_through_outages(&state, &[&parent], &archive_path, || {
+        pull_the_zip_as_it_is(parent.as_ref(), &archive_path, &working, commit.since, &state)
     })
     .await?;
 
@@ -178,6 +184,7 @@ where
     let upload = Upload {
         local_file: &working,
         lean: commit.landed.lean_append(),
+        over: pulled,
     };
     place_local_file(
         &parent,
@@ -239,7 +246,8 @@ async fn place_local_file(
         // A fresh uuid each attempt, so a leftover from a crashed prior edit (an
         // abandoned upload; the original is intact) is never mistaken for this one.
         let target = announce_app_on(state.scope().host(), parent.as_ref(), remote_path);
-        let staged = StagedWrite::begin_over_original(state, parent.as_ref(), target, parent_volume_id);
+        let staged =
+            StagedWrite::begin_over_original(state, parent.as_ref(), target, parent_volume_id).only_over(upload.over);
         let started_on = StartedOn::now(&volumes);
         if let Some(rewrite) = lean.take() {
             let job = TailJob {
@@ -259,6 +267,12 @@ async fn place_local_file(
                 }
                 TailUpload::Declined => {
                     staged.abandon(parent).await;
+                    // Asked before a whole archive uploads for nothing. A stat that fails
+                    // says nothing yet: the swap asks again.
+                    let now = parent.get_metadata(remote_path).await;
+                    if now.is_ok_and(|now| !upload.over.is_still(&now)) {
+                        return Err(changed_meanwhile(remote_path));
+                    }
                     continue;
                 }
             }
@@ -313,6 +327,34 @@ async fn place_local_file(
 struct Upload<'a> {
     local_file: &'a Path,
     lean: Option<TailRewrite>,
+    /// The archive it was made from, the only one it may replace.
+    over: OriginalLook,
+}
+
+/// Pulls the archive, with how it looked: before the first byte and after the
+/// last, so a copy half old and half new is never edited. `since`: how it looked
+/// to a step before this edit that the edit relies on.
+async fn pull_the_zip_as_it_is(
+    parent: &dyn Volume,
+    remote_path: &AppPath,
+    local_working: &Path,
+    since: Option<OriginalLook>,
+    state: &WriteOperationState,
+) -> Result<OriginalLook, StepError> {
+    let entry = || async {
+        let stat = parent.get_metadata(remote_path).await;
+        stat.map_err(|e| StepError::at(remote_path, PathRole::Source, e))
+    };
+    let before = entry().await?;
+    let look = OriginalLook::of(&before);
+    if since.is_some_and(|since| !since.is_still(&before)) {
+        return Err(StepError::Ended(changed_meanwhile(remote_path)));
+    }
+    pull_archive(parent, remote_path, local_working, state).await?;
+    if !look.is_still(&entry().await?) {
+        return Err(StepError::Ended(changed_meanwhile(remote_path)));
+    }
+    Ok(look)
 }
 
 /// Streams the remote `.zip` to a local file, checking cancel between chunks.
@@ -582,6 +624,9 @@ fn io_op(path: &str, message: &str) -> EditError {
     })
 }
 
+#[cfg(test)]
+#[path = "remote_changed_meanwhile_tests.rs"]
+mod remote_changed_meanwhile_tests;
 #[cfg(test)]
 #[path = "remote_outage_tests.rs"]
 mod remote_outage_tests;

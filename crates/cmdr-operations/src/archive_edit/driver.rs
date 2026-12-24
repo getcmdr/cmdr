@@ -22,10 +22,10 @@ use super::super::transfer::left_in_source::LeftInSource;
 use super::super::types::{AppearedDuringMove, ReadOnlySide};
 use super::super::types::{WriteOperationError, WriteOperationStartResult, WriteOperationType};
 use super::edit_error::EditError;
-use super::engine::{EditLeftovers, MutatorHooks, emit_archive_terminal, run_managed_edit, to_write_error};
+use super::engine::{EditLeftovers, MutatorHooks, apply_edit, emit_archive_terminal, open_for_edit, run_managed_edit};
 use super::routing::{archive_and_inner, ensure_archive_writable, normalize_inner_path, read_only_error};
 use crate::transfer::volume::{failed_path_text, leftover_folder_name};
-use cmdr_archive::mutator::{self, Changeset, MutationError};
+use cmdr_archive::mutator::Changeset;
 use cmdr_fs::volume::{LaneKey, RoutedKind};
 
 /// Everything the driver needs to run one archive edit.
@@ -368,6 +368,7 @@ impl crate::Operations {
                     hooks.remote_commit(),
                     move |working: &Path| {
                         let mut changeset = changeset;
+                        let zip = open_for_edit(working)?;
                         // Here, ❌ not before the edit starts: a remote archive's pull can
                         // take minutes, and this is the last moment before the entries go.
                         if let Some(originals) = &originals_for_blocking {
@@ -376,10 +377,7 @@ impl crate::Operations {
                                 return Err(EditError::Cancelled);
                             }
                         }
-                        mutator::apply(working, &changeset, &*hooks_for_blocking).map_err(|e| match e {
-                            MutationError::Cancelled => EditError::Cancelled,
-                            other => EditError::Op(to_write_error(working, other)),
-                        })
+                        apply_edit(working, &zip, &changeset, &hooks_for_blocking)
                     },
                 )
                 .await;

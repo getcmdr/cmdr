@@ -112,6 +112,10 @@ pub enum MutationError {
     OpenOriginal(io::Error),
     /// The `zip` crate rejected the original or a write into the temp.
     Zip(zip::result::ZipError),
+    /// The zip at the path isn't provably the one the edit read any more: another
+    /// app saved, moved, or deleted it meanwhile. It stays as it is, and the
+    /// temp was removed.
+    ChangedMeanwhile,
     /// The archive holds an encrypted entry the edit would have to keep, in a
     /// scheme the raw copy can't carry intact: PKWARE Strong Encryption, masked
     /// headers, or a time-checked ZipCrypto entry whose DOS time the `zip` crate
@@ -168,6 +172,7 @@ impl ErrorLogText for MutationError {
         match self {
             MutationError::Cancelled => write!(out, "the archive edit was cancelled"),
             MutationError::OpenOriginal(e) => write!(out, "couldn't open the archive: {e}"),
+            MutationError::ChangedMeanwhile => write!(out, "the archive changed while it was being edited"),
             MutationError::Zip(e) => write!(out, "the archive couldn't be rewritten: {e}"),
             MutationError::EncryptedEntryRetained { name } => {
                 out.write_str("the archive can't be edited because it contains an encrypted entry ('")?;

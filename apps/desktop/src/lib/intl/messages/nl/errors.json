@@ -1785,6 +1785,18 @@
   "@errors.write.archiveEncryptedEntry.suggestion": {
     "sourceHash": "349350a"
   },
+  "errors.write.archiveChangedMeanwhile.title": "De zip is intussen gewijzigd",
+  "@errors.write.archiveChangedMeanwhile.title": {
+    "sourceHash": "45f034a"
+  },
+  "errors.write.archiveChangedMeanwhile.message": "De zip op {path} is gewijzigd terwijl Cmdr ermee bezig was, dus Cmdr heeft de zip met rust gelaten. Jouw wijziging staat er niet in.",
+  "@errors.write.archiveChangedMeanwhile.message": {
+    "sourceHash": "b48720a"
+  },
+  "errors.write.archiveChangedMeanwhile.suggestion": "De zip is niet meer dezelfde als waarmee je begon. Kijk wat er nu in staat voordat je de zip opnieuw wijzigt.",
+  "@errors.write.archiveChangedMeanwhile.suggestion": {
+    "sourceHash": "3b9bffd"
+  },
   "errors.write.archiveEntryUnderFile.title": "Cmdr kan geen onderdeel in een bestand zetten",
   "@errors.write.archiveEntryUnderFile.title": {
     "sourceHash": "e0d0138"

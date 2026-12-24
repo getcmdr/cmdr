@@ -5,7 +5,9 @@
 //! so it lives below the two of them. Defining it in either one welds them into
 //! a module cycle.
 
+use super::super::transfer::volume::failed_path_text;
 use super::super::types::WriteOperationError;
+use cmdr_fs::app_path::AppPath;
 
 /// An archive-edit failure that separates a user cancel (archive untouched,
 /// nothing to report as an error) from a genuine fault.
@@ -20,4 +22,12 @@ pub enum EditError {
     /// A real fault: an unreadable source, an unparseable archive, Stop under a
     /// pre-resolved policy, or a remote stage (pull, upload, or swap) failing.
     Op(WriteOperationError),
+}
+
+/// The zip at `archive_path` isn't provably the one the edit read any more, so the edit
+/// leaves it as it is.
+pub(super) fn changed_meanwhile(archive_path: &AppPath) -> EditError {
+    EditError::Op(WriteOperationError::ArchiveChangedMeanwhile {
+        path: failed_path_text(archive_path),
+    })
 }

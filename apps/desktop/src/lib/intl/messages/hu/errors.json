@@ -1785,6 +1785,18 @@
   "@errors.write.archiveEncryptedEntry.suggestion": {
     "sourceHash": "349350a"
   },
+  "errors.write.archiveChangedMeanwhile.title": "A zip időközben megváltozott",
+  "@errors.write.archiveChangedMeanwhile.title": {
+    "sourceHash": "45f034a"
+  },
+  "errors.write.archiveChangedMeanwhile.message": "Ez a zip megváltozott, miközben a Cmdr dolgozott rajta: {path}. A Cmdr ezért nem nyúlt hozzá, és a módosításod nincs benne.",
+  "@errors.write.archiveChangedMeanwhile.message": {
+    "sourceHash": "b48720a"
+  },
+  "errors.write.archiveChangedMeanwhile.suggestion": "Ez már nem az a zip, amellyel elkezdted. Nézd meg, mi van benne most, mielőtt újra módosítod.",
+  "@errors.write.archiveChangedMeanwhile.suggestion": {
+    "sourceHash": "3b9bffd"
+  },
   "errors.write.archiveEntryUnderFile.title": "A Cmdr nem tud elemet tenni egy fájlba",
   "@errors.write.archiveEntryUnderFile.title": {
     "sourceHash": "e0d0138"

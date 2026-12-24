@@ -270,6 +270,7 @@ impl WriteOperationError {
             | Self::ArchiveDuplicateEntryName { .. }
             | Self::ArchiveEncryptedEntry { .. }
             | Self::ArchiveEntryUnderFile { .. }
+            | Self::ArchiveChangedMeanwhile { .. }
             | Self::Cancelled { .. }
             | Self::DeviceDisconnected { .. }
             | Self::MoveNotConfirmed { .. }

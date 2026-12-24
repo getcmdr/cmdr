@@ -1715,6 +1715,13 @@ export const commands = {
        *  `entry` the entry that would sit under `file`, both inner paths.
        */
       | { type: 'archive_entry_under_file'; path: string; entry: string; file: string }
+      /**
+       *  The zip being edited isn't provably the one the edit read any more: another app
+       *  saved, moved, or deleted it meanwhile. Looked at right before the edit would have
+       *  replaced it, so the newer zip stays as it is, and nothing of the edit went into it.
+       *  `path` is the zip.
+       */
+      | { type: 'archive_changed_meanwhile'; path: string }
       | { type: 'symlink_loop'; path: string }
       /**
        *  The destination's file system refused to hold a symlink the copy carries (no link
@@ -32864,6 +32871,13 @@ export type WriteOperationError =
    *  `entry` the entry that would sit under `file`, both inner paths.
    */
   | { type: 'archive_entry_under_file'; path: string; entry: string; file: string }
+  /**
+   *  The zip being edited isn't provably the one the edit read any more: another app
+   *  saved, moved, or deleted it meanwhile. Looked at right before the edit would have
+   *  replaced it, so the newer zip stays as it is, and nothing of the edit went into it.
+   *  `path` is the zip.
+   */
+  | { type: 'archive_changed_meanwhile'; path: string }
   | { type: 'symlink_loop'; path: string }
   /**
    *  The destination's file system refused to hold a symlink the copy carries (no link

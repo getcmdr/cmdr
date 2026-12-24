@@ -81,9 +81,8 @@ impl From<(VolumeError, PathBuf)> for WriteFailure {
 /// When the landing rescued the new bytes (or couldn't, and left them under
 /// their temp name), the answer is `NewDataKeptAt` and it carries that path: the
 /// user's complete new file lives ONLY there, so an error that doesn't name it
-/// leaves them hunting. A landing that refused to clear the way because its
-/// record couldn't reach the disk is `LandingNotRecorded`. Any other landing
-/// that cleared nothing rescued nothing and lost nothing, so it maps like any
+/// leaves them hunting. One that refused before it cleared anything says why
+/// (`LandingNotRecorded`, `ArchiveChangedMeanwhile`). Any other maps like any
 /// other destination failure.
 pub(crate) fn map_finalize_failure(
     dest_path: &(impl FailedAt + ?Sized),
@@ -203,6 +202,7 @@ impl From<PathedVolumeError> for WriteFailure {
                 message: ErrorDetail::of(e.error),
             },
             (Some(LandingAftermath::NotRecorded), _) => WriteOperationError::LandingNotRecorded { path },
+            (Some(LandingAftermath::OriginalChanged), _) => WriteOperationError::ArchiveChangedMeanwhile { path },
             (None, Some(lost)) if lost.switched_off => WriteOperationError::DirectConnectionOff {
                 path,
                 volume_name: lost.volume_name,

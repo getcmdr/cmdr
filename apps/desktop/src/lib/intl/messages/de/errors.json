@@ -1785,6 +1785,18 @@
   "@errors.write.archiveEncryptedEntry.suggestion": {
     "sourceHash": "349350a"
   },
+  "errors.write.archiveChangedMeanwhile.title": "Das Zip hat sich inzwischen geändert",
+  "@errors.write.archiveChangedMeanwhile.title": {
+    "sourceHash": "45f034a"
+  },
+  "errors.write.archiveChangedMeanwhile.message": "Das Zip unter {path} hat sich geändert, während Cmdr daran gearbeitet hat, deshalb hat Cmdr es in Ruhe gelassen. Deine Änderung ist nicht darin.",
+  "@errors.write.archiveChangedMeanwhile.message": {
+    "sourceHash": "b48720a"
+  },
+  "errors.write.archiveChangedMeanwhile.suggestion": "Das Zip ist nicht mehr das, mit dem du angefangen hast. Schau nach, was jetzt darin ist, bevor du es noch einmal änderst.",
+  "@errors.write.archiveChangedMeanwhile.suggestion": {
+    "sourceHash": "3b9bffd"
+  },
   "errors.write.archiveEntryUnderFile.title": "Cmdr kann kein Objekt in eine Datei legen",
   "@errors.write.archiveEntryUnderFile.title": {
     "sourceHash": "e0d0138"

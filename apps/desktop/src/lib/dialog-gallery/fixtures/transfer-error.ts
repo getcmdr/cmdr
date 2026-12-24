@@ -234,6 +234,10 @@ const perVariant: Record<WriteOperationError['type'], TransferErrorFixture> = {
       file: 'notes',
     },
   },
+  archive_changed_meanwhile: {
+    operationType: 'move',
+    error: { type: 'archive_changed_meanwhile', path: '/Users/test_user_11/Downloads/project.zip' },
+  },
   symlink_loop: {
     operationType: 'copy',
     error: { type: 'symlink_loop', path: '/Users/test_user_11/dev/node_modules/.pnpm/self/node_modules/self' },

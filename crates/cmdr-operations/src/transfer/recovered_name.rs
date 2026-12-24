@@ -63,6 +63,11 @@ pub(crate) enum LandingAftermath {
     /// on disk, so whatever held the name is still there and the temp is gone
     /// (`WriteOperationError::LandingNotRecorded`). `error` is a diagnostic only.
     NotRecorded,
+    /// The file to replace isn't provably the one the new bytes were made from
+    /// any more, so it stays as it is and the temp is gone
+    /// (`WriteOperationError::ArchiveChangedMeanwhile`: only a zip edit asks,
+    /// `StagedWrite::only_over`). `error` is a diagnostic only.
+    OriginalChanged,
 }
 
 impl From<VolumeError> for FinalizeFailure {

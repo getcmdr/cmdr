@@ -1784,6 +1784,18 @@
   "@errors.write.archiveEncryptedEntry.suggestion": {
     "sourceHash": "349350a"
   },
+  "errors.write.archiveChangedMeanwhile.title": "这个 zip 在此期间发生了变化",
+  "@errors.write.archiveChangedMeanwhile.title": {
+    "sourceHash": "45f034a"
+  },
+  "errors.write.archiveChangedMeanwhile.message": "位于 {path} 的 zip 在 Cmdr 处理期间发生了变化，所以 Cmdr 没有动它。你的更改不在里面。",
+  "@errors.write.archiveChangedMeanwhile.message": {
+    "sourceHash": "b48720a"
+  },
+  "errors.write.archiveChangedMeanwhile.suggestion": "这个 zip 已经不是你开始时的那个了。再次更改之前，请先看看里面现在有什么。",
+  "@errors.write.archiveChangedMeanwhile.suggestion": {
+    "sourceHash": "3b9bffd"
+  },
   "errors.write.archiveEntryUnderFile.title": "Cmdr 无法把项目放进文件里",
   "@errors.write.archiveEntryUnderFile.title": {
     "sourceHash": "e0d0138"

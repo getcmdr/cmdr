@@ -1785,6 +1785,18 @@
   "@errors.write.archiveEncryptedEntry.suggestion": {
     "sourceHash": "349350a"
   },
+  "errors.write.archiveChangedMeanwhile.title": "Tệp zip đã thay đổi trong lúc đó",
+  "@errors.write.archiveChangedMeanwhile.title": {
+    "sourceHash": "45f034a"
+  },
+  "errors.write.archiveChangedMeanwhile.message": "Tệp zip tại {path} đã thay đổi trong lúc Cmdr đang xử lý, nên Cmdr đã để nguyên tệp đó. Thay đổi của bạn không có trong tệp.",
+  "@errors.write.archiveChangedMeanwhile.message": {
+    "sourceHash": "b48720a"
+  },
+  "errors.write.archiveChangedMeanwhile.suggestion": "Tệp zip không còn là tệp lúc bạn bắt đầu nữa. Hãy xem trong tệp hiện có gì trước khi thay đổi lại.",
+  "@errors.write.archiveChangedMeanwhile.suggestion": {
+    "sourceHash": "3b9bffd"
+  },
   "errors.write.archiveEntryUnderFile.title": "Cmdr không thể đặt một mục vào bên trong một tệp",
   "@errors.write.archiveEntryUnderFile.title": {
     "sourceHash": "e0d0138"

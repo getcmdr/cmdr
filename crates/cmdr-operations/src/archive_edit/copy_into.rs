@@ -30,10 +30,9 @@ use super::super::types::{
 };
 use super::copy_into_plan::{CopyInto, Walked, build_copy_into_changeset, build_copy_into_changeset_interactive};
 use super::edit_error::EditError;
-use super::engine::{EditLeftovers, MutatorHooks, emit_archive_terminal, run_managed_edit, to_write_error};
+use super::engine::{EditLeftovers, MutatorHooks, apply_edit, emit_archive_terminal, open_for_edit, run_managed_edit};
 use super::fresh_plan::PlanProgress;
 use super::routing::{archive_and_inner, ensure_archive_writable, normalize_inner_path, read_only_error};
-use cmdr_archive::mutator::{self, MutationError};
 use cmdr_fs::log_error::LogError;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::{LaneKey, Volume, VolumeError};
@@ -576,6 +575,7 @@ impl crate::Operations {
                             let dest_inner = dest_inner.clone();
                             let archive_app = archive_path.clone();
                             move |working: &Path| -> Result<(bool, usize), EditError> {
+                                let zip = open_for_edit(working)?;
                                 // The walk's own tick. It names no folder: a remote source is
                                 // walked in its scratch copy, a path nobody picked.
                                 let on_walked = |walked: Walked| {
@@ -629,12 +629,7 @@ impl crate::Operations {
                                     hooks_for_blocking.note_unchanged();
                                     return Ok((should_delete, plan.skipped_count));
                                 }
-                                mutator::apply(working, &plan.changeset, &*hooks_for_blocking).map_err(
-                                    |e| match e {
-                                        MutationError::Cancelled => EditError::Cancelled,
-                                        other => EditError::Op(to_write_error(working, other)),
-                                    },
-                                )?;
+                                apply_edit(working, &zip, &plan.changeset, &hooks_for_blocking)?;
                                 Ok((should_delete, plan.skipped_count))
                             }
                         },

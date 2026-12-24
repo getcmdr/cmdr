@@ -49,6 +49,7 @@ use super::super::host::AnnouncedOnVolume;
 use super::super::in_flight_temps::{self, VolumeHome};
 use super::super::state::WriteOperationState;
 use super::leftover_cleanup::{LeftBehind, finish_in_background};
+use super::original_look::OriginalLook;
 #[cfg(test)]
 use super::recovered_name::FinalizeFailure;
 use super::staged_paths::Temp;
@@ -180,6 +181,8 @@ pub(crate) struct StagedWrite {
     /// writing to more than one volume names
     /// ([`begin_over_original`](Self::begin_over_original)).
     home_volume: Option<String>,
+    /// See [`only_over`](Self::only_over).
+    only_over: Option<Box<OriginalLook>>,
     state: Arc<WriteOperationState>,
 }
 
@@ -291,8 +294,18 @@ impl StagedWrite {
                 | WriteStaging::StageOverOriginal => WriteMode::CreateOrReplace,
             },
             home_volume,
+            only_over: None,
             state: Arc::clone(state),
         }
+    }
+
+    /// Lets the write replace the original only while that's still the file
+    /// `look` describes: the landing asks right before it touches the name, on
+    /// every try, and otherwise leaves the file there alone, takes the temp away,
+    /// and fails with [`LandingAftermath::OriginalChanged`](super::recovered_name::LandingAftermath).
+    pub(crate) fn only_over(mut self, look: OriginalLook) -> Self {
+        self.only_over = Some(Box::new(look));
+        self
     }
 
     /// Whether the bytes go to a `.cmdr-tmp-*` of this attempt's own, which is
@@ -378,7 +391,8 @@ impl StagedWrite {
                 self.landing,
                 size,
                 self.home_volume.clone(),
-            ),
+            )
+            .only_over(self.only_over),
         )
         .await
     }

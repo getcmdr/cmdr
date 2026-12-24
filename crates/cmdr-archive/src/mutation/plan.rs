@@ -6,12 +6,12 @@ use cmdr_fs::log_private::LogPrivate;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::fs::File;
 use std::io::Read;
-use std::path::Path;
 
 use zip::ZipArchive;
 use zip::read::ZipFile;
 
 use super::changeset::{Changeset, MutationError};
+use super::original::OriginalZip;
 use crate::apple_double;
 
 /// One original entry kept in the rewrite, with its post-edit name.
@@ -55,20 +55,20 @@ pub(super) struct RetainedPlan {
 /// crate decodes. See [`planned_name`].
 pub(super) fn plan_retained(
     src: &mut ZipArchive<File>,
-    archive_path: &Path,
+    original: &OriginalZip,
     changeset: &Changeset,
 ) -> Result<RetainedPlan, MutationError> {
     // Every delete and rename takes the item's AppleDouble sidecar along, and
     // every add drops a stale one at its name (§ `with_sidecar_deletes`).
-    let removals = removals(archive_path, changeset)?;
+    let removals = removals(original, changeset)?;
     let deletes = with_sidecar_deletes(changeset, &removals);
     let renames = with_sidecar_renames(&changeset.renames);
-    let shown = shown_names(archive_path);
+    let shown = shown_names(original);
     refuse_a_folded_duplicate(src, &shown)?;
     let mut shown_names = ByHeaderOffset::new(shown);
     let mut tree_paths = changeset
         .deletes_spare_hidden
-        .then(|| shown_tree_paths(archive_path).map(ByHeaderOffset::new))
+        .then(|| shown_tree_paths(original).map(ByHeaderOffset::new))
         .transpose()?;
 
     let prefix_len = leading_bytes_len(src);
@@ -149,7 +149,7 @@ struct Removals {
 /// file is gone they show as a folder of that name. A folder (or a name the
 /// tree doesn't show) takes its raw subtree. Without the tree there's no
 /// telling a file from a folder, so the edit stops, the archive untouched.
-fn removals(archive_path: &Path, changeset: &Changeset) -> Result<Removals, MutationError> {
+fn removals(original: &OriginalZip, changeset: &Changeset) -> Result<Removals, MutationError> {
     let mut removals = Removals {
         deletes: Vec::with_capacity(changeset.deletes.len()),
         replaced_files: changeset.replaced_files.clone(),
@@ -157,8 +157,8 @@ fn removals(archive_path: &Path, changeset: &Changeset) -> Result<Removals, Muta
     if changeset.deletes.is_empty() {
         return Ok(removals);
     }
-    let source = crate::read::LocalFileSource::open(archive_path).map_err(MutationError::OpenOriginal)?;
-    let tree = crate::read::ArchiveIndex::parse(std::sync::Arc::new(source), crate::read::ArchiveFormat::Zip, None)
+    let source = original.source().map_err(MutationError::OpenOriginal)?;
+    let tree = crate::read::ArchiveIndex::parse(source, crate::read::ArchiveFormat::Zip, None)
         .map_err(|err| MutationError::OpenOriginal(std::io::Error::other(err)))?;
     for delete in &changeset.deletes {
         let item = delete.trim_matches('/');
@@ -295,12 +295,13 @@ fn refuse_an_entry_under_a_file(
 /// Every entry's local header offset and name as Cmdr's reader shows it (see
 /// [`crate::read::shown_names_with_header_offsets`]). Empty when the reader
 /// can't parse the archive, which [`planned_name`] covers.
-pub(super) fn shown_names(archive_path: &Path) -> Vec<(u64, String)> {
-    let parsed = crate::read::LocalFileSource::open(archive_path)
+pub(super) fn shown_names(original: &OriginalZip) -> Vec<(u64, String)> {
+    let parsed = original
+        .source()
         .map_err(crate::read::ArchiveError::from)
         .and_then(|source| crate::read::shown_names_with_header_offsets(&source));
     parsed.unwrap_or_else(|err| {
-        log::warn!(target: "archive_mutator", "Couldn't read {}'s entry names the way the reader shows them, so the edit matches the zip crate's: {err}", LogPrivate::path(archive_path));
+        log::warn!(target: "archive_mutator", "Couldn't read {}'s entry names the way the reader shows them, so the edit matches the zip crate's: {err}", LogPrivate::path(original.path()));
         Vec::new()
     })
 }
@@ -310,13 +311,9 @@ pub(super) fn shown_names(archive_path: &Path) -> Vec<(u64, String)> {
 /// [`shown_names`] this can't degrade to the `zip` crate's view: without the
 /// tree there's no telling which entries extracted, so the edit stops, the
 /// archive untouched.
-fn shown_tree_paths(archive_path: &Path) -> Result<Vec<(u64, Option<String>)>, MutationError> {
-    crate::read::LocalFileSource::open(archive_path)
-        .map_err(MutationError::OpenOriginal)
-        .and_then(|source| {
-            crate::read::shown_entry_paths(std::sync::Arc::new(source))
-                .map_err(|err| MutationError::OpenOriginal(std::io::Error::other(err)))
-        })
+fn shown_tree_paths(original: &OriginalZip) -> Result<Vec<(u64, Option<String>)>, MutationError> {
+    let source = original.source().map_err(MutationError::OpenOriginal)?;
+    crate::read::shown_entry_paths(source).map_err(|err| MutationError::OpenOriginal(std::io::Error::other(err)))
 }
 
 /// Refuses an archive in which two entries share a name. The `zip` crate keeps

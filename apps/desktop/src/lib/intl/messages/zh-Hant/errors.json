@@ -1785,6 +1785,18 @@
   "@errors.write.archiveEncryptedEntry.suggestion": {
     "sourceHash": "349350a"
   },
+  "errors.write.archiveChangedMeanwhile.title": "這個 zip 在這段期間變動了",
+  "@errors.write.archiveChangedMeanwhile.title": {
+    "sourceHash": "45f034a"
+  },
+  "errors.write.archiveChangedMeanwhile.message": "位於 {path} 的 zip 在 Cmdr 處理時變動了，所以 Cmdr 沒有動它。你的變更不在裡面。",
+  "@errors.write.archiveChangedMeanwhile.message": {
+    "sourceHash": "b48720a"
+  },
+  "errors.write.archiveChangedMeanwhile.suggestion": "這個 zip 已經不是你開始時的那個了。再次變更之前，請先看看裡面現在有什麼。",
+  "@errors.write.archiveChangedMeanwhile.suggestion": {
+    "sourceHash": "3b9bffd"
+  },
   "errors.write.archiveEntryUnderFile.title": "Cmdr 無法把項目放進檔案裡",
   "@errors.write.archiveEntryUnderFile.title": {
     "sourceHash": "e0d0138"

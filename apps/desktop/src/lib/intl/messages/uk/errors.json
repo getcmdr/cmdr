@@ -1785,6 +1785,18 @@
   "@errors.write.archiveEncryptedEntry.suggestion": {
     "sourceHash": "349350a"
   },
+  "errors.write.archiveChangedMeanwhile.title": "Zip-архів тим часом змінився",
+  "@errors.write.archiveChangedMeanwhile.title": {
+    "sourceHash": "45f034a"
+  },
+  "errors.write.archiveChangedMeanwhile.message": "Zip-архів {path} змінився, поки Cmdr із ним працював, тож Cmdr його не чіпав. Вашої зміни в ньому немає.",
+  "@errors.write.archiveChangedMeanwhile.message": {
+    "sourceHash": "b48720a"
+  },
+  "errors.write.archiveChangedMeanwhile.suggestion": "Це вже не той архів, з якого ви починали. Подивіться, що в ньому зараз, перш ніж знову його змінювати.",
+  "@errors.write.archiveChangedMeanwhile.suggestion": {
+    "sourceHash": "3b9bffd"
+  },
   "errors.write.archiveEntryUnderFile.title": "Cmdr не може покласти елемент усередину файлу",
   "@errors.write.archiveEntryUnderFile.title": {
     "sourceHash": "e0d0138"

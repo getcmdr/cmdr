@@ -1785,6 +1785,18 @@
   "@errors.write.archiveEncryptedEntry.suggestion": {
     "sourceHash": "349350a"
   },
+  "errors.write.archiveChangedMeanwhile.title": "Le zip a changé entre-temps",
+  "@errors.write.archiveChangedMeanwhile.title": {
+    "sourceHash": "45f034a"
+  },
+  "errors.write.archiveChangedMeanwhile.message": "Le zip {path} a changé pendant que Cmdr travaillait dessus, Cmdr n’y a donc pas touché. Votre modification n’y figure pas.",
+  "@errors.write.archiveChangedMeanwhile.message": {
+    "sourceHash": "b48720a"
+  },
+  "errors.write.archiveChangedMeanwhile.suggestion": "Le zip n’est plus celui du départ. Regardez ce qu’il contient maintenant avant de le modifier à nouveau.",
+  "@errors.write.archiveChangedMeanwhile.suggestion": {
+    "sourceHash": "3b9bffd"
+  },
   "errors.write.archiveEntryUnderFile.title": "Cmdr ne peut pas mettre un élément dans un fichier",
   "@errors.write.archiveEntryUnderFile.title": {
     "sourceHash": "e0d0138"

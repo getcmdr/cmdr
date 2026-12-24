@@ -27,7 +27,9 @@ use super::edit_error::EditError;
 use super::left_out::LeftOut;
 use super::remote::pull_apply_upload_swap;
 use super::remote_tail::{LandedNote, RemoteCommit, RemoteCommitProgress, RemoteProgressObserver};
-use cmdr_archive::mutator::{MutationError, MutationHooks, MutationProgress, TailRewrite};
+use cmdr_archive::mutator::{
+    self, Changeset, MutationError, MutationHooks, MutationProgress, OriginalZip, TailRewrite,
+};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::volume::{ConnectionState, Volume};
 
@@ -123,9 +125,33 @@ where
     pull_apply_upload_swap(parent, parent_volume_id, archive_path, state, commit, plan_and_apply).await
 }
 
+/// Opens the zip at `working` for an edit, ❗ before anything is planned against it:
+/// the plan and the rewrite then stand on one zip, and one saved in between is
+/// refused (`mutator::apply_to`), a wait for the person's answer included.
+pub(super) fn open_for_edit(working: &Path) -> Result<OriginalZip, EditError> {
+    OriginalZip::open(working).map_err(|e| edit_error(working, e))
+}
+
+/// Applies `changeset` to `original`, opened at `working`.
+pub(super) fn apply_edit(
+    working: &Path,
+    original: &OriginalZip,
+    changeset: &Changeset,
+    hooks: &MutatorHooks,
+) -> Result<(), EditError> {
+    mutator::apply_to(original, changeset, hooks).map_err(|e| edit_error(working, e))
+}
+
+fn edit_error(archive_path: &Path, err: MutationError) -> EditError {
+    match err {
+        MutationError::Cancelled => EditError::Cancelled,
+        other => EditError::Op(to_write_error(archive_path, other)),
+    }
+}
+
 /// Maps a mutator failure onto the typed `WriteOperationError` the FE renders.
 /// `Cancelled` never reaches here (it's handled as a `write-cancelled`).
-pub(super) fn to_write_error(archive_path: &Path, err: MutationError) -> WriteOperationError {
+fn to_write_error(archive_path: &Path, err: MutationError) -> WriteOperationError {
     let path = crate::wire_paths::engine_text(archive_path);
     match err {
         MutationError::Cancelled => WriteOperationError::Cancelled {
@@ -134,6 +160,7 @@ pub(super) fn to_write_error(archive_path: &Path, err: MutationError) -> WriteOp
         MutationError::OpenOriginal(io) | MutationError::Io(io) => {
             super::super::error_classification::classify_io_error(&io, path)
         }
+        MutationError::ChangedMeanwhile => WriteOperationError::ArchiveChangedMeanwhile { path },
         MutationError::Zip(zip_err) => WriteOperationError::WriteError {
             path,
             message: zip_err.to_string().into(),
@@ -564,6 +591,7 @@ impl MutatorHooks {
         RemoteCommit {
             progress: Some(self.remote_progress_observer()),
             landed: self.landed.clone(),
+            since: None,
         }
     }
 

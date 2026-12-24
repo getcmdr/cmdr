@@ -81,6 +81,12 @@ export function archiveEditMessage(error: WriteOperationError): FriendlyErrorMes
         }),
         suggestion: w('archiveEntryUnderFile.suggestion'),
       }
+    case 'archive_changed_meanwhile':
+      return {
+        title: w('archiveChangedMeanwhile.title'),
+        message: w('archiveChangedMeanwhile.message', { path: pathHtml(error.path) }),
+        suggestion: w('archiveChangedMeanwhile.suggestion'),
+      }
     default:
       return null
   }
