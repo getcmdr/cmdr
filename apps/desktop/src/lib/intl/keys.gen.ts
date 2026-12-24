@@ -488,6 +488,7 @@ export type MessageKey =
   | 'ai.cloudConsent.askCmdr.item.aboutThis'
   | 'ai.cloudConsent.askCmdr.item.appState'
   | 'ai.cloudConsent.askCmdr.item.attachments'
+  | 'ai.cloudConsent.askCmdr.item.cmdrMd'
   | 'ai.cloudConsent.askCmdr.item.contents'
   | 'ai.cloudConsent.askCmdr.item.envelope'
   | 'ai.cloudConsent.askCmdr.item.logs'

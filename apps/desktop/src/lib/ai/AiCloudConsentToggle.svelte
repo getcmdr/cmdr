@@ -166,6 +166,7 @@
                         <li>{tString('ai.cloudConsent.askCmdr.item.settings')}</li>
                         <li>{tString('ai.cloudConsent.askCmdr.item.logs')}</li>
                         <li>{tString('ai.cloudConsent.askCmdr.item.memory')}</li>
+                        <li>{tString('ai.cloudConsent.askCmdr.item.cmdrMd')}</li>
                     </ul>
                     <p>{tString('ai.cloudConsent.askCmdr.contentsRule')}</p>
                     <p>{tString('ai.cloudConsent.askCmdr.protectedContents')}</p>

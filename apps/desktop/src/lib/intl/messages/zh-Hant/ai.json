@@ -207,6 +207,10 @@
   "@ai.cloudConsent.askCmdr.item.memory": {
     "sourceHash": "7779513"
   },
+  "ai.cloudConsent.askCmdr.item.cmdrMd": "你在自己的 CMDR.md 檔案裡寫的內容（如果有這個檔案），每一則訊息都會再送一次",
+  "@ai.cloudConsent.askCmdr.item.cmdrMd": {
+    "sourceHash": "cdba87c"
+  },
   "ai.cloudConsent.askCmdr.contentsRule": "Cmdr 絕不會送出整個檔案、照片或縮圖。當它需要進一步了解某個檔案時，可能會讀取其中有限的一部分：幾行文字、PDF 的幾頁連同它的標題和作者、試算表的工作表名稱和其中幾列、辦公文件（像是 Word 檔案或簡報）裡的部分文字、封存檔裡的檔案列表，或是照片的相機資訊，包括拍攝地點。照片搜尋也是同樣的做法：Cmdr 在符合的照片裡辨識出的文字和標籤會送給你的提供者，好讓它找得到。",
   "@ai.cloudConsent.askCmdr.contentsRule": {
     "sourceHash": "a227873"

@@ -207,6 +207,10 @@
   "@ai.cloudConsent.askCmdr.item.memory": {
     "sourceHash": "7779513"
   },
+  "ai.cloudConsent.askCmdr.item.cmdrMd": "Det du har skrivit i din egen fil CMDR.md, om du har en, som skickas med igen vid varje meddelande",
+  "@ai.cloudConsent.askCmdr.item.cmdrMd": {
+    "sourceHash": "cdba87c"
+  },
   "ai.cloudConsent.askCmdr.contentsRule": "Cmdr skickar aldrig hela filer, bilder eller miniatyrer. När Cmdr behöver veta mer om en fil kan Cmdr läsa en begränsad del av den: några rader text, några sidor ur en PDF tillsammans med dess titel och författare, namnen på bladen och några rader i ett kalkylblad, en del av texten i ett Office-dokument (som en Word-fil eller en presentation), vilka filer som finns i ett arkiv, eller en bilds kamerauppgifter, inklusive var den togs. Bildsökningen fungerar på samma sätt: texten som Cmdr känt igen i de matchande bilderna och deras taggar skickas till din leverantör så att den kan hitta dem.",
   "@ai.cloudConsent.askCmdr.contentsRule": {
     "sourceHash": "a227873"

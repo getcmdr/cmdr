@@ -90,6 +90,15 @@ describe('what the disclosure promises', () => {
     target.remove()
   })
 
+  /** The person's own file rides along on every turn, so it's named beside the agent's notes. */
+  it('names the CMDR.md the person wrote', async () => {
+    const target = await mountToggle()
+    const line = getMessage('ai.cloudConsent.askCmdr.item.cmdrMd')
+    expect(line).toContain('CMDR.md')
+    expect(target.textContent).toContain(line)
+    target.remove()
+  })
+
   /**
    * `inspect_file` reads parts of a file on request (text, PDF pages, archive entries, a
    * photo's EXIF with its location), so the list names it beside names and sizes, and the

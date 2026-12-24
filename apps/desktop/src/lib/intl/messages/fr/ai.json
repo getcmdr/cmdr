@@ -207,6 +207,10 @@
   "@ai.cloudConsent.askCmdr.item.memory": {
     "sourceHash": "7779513"
   },
+  "ai.cloudConsent.askCmdr.item.cmdrMd": "Ce que vous avez écrit dans votre propre fichier CMDR.md, si vous en avez un, renvoyé à chaque message",
+  "@ai.cloudConsent.askCmdr.item.cmdrMd": {
+    "sourceHash": "cdba87c"
+  },
   "ai.cloudConsent.askCmdr.contentsRule": "Cmdr n’envoie jamais de fichiers entiers, de photos ni de vignettes. Quand il a besoin d’en savoir plus sur un fichier, il peut en lire une partie limitée : quelques lignes de texte, quelques pages d’un PDF avec son titre et son auteur, les noms des feuilles et quelques lignes d’une feuille de calcul, une partie du texte d’un document bureautique (comme un fichier Word ou une présentation), la liste des fichiers contenus dans une archive, ou, pour une photo, les détails de l’appareil photo, y compris l’endroit où elle a été prise. La recherche de photos fonctionne de la même façon : le texte que Cmdr a reconnu dans les photos correspondantes et leurs tags sont envoyés à votre fournisseur pour qu’il puisse les trouver.",
   "@ai.cloudConsent.askCmdr.contentsRule": {
     "sourceHash": "a227873"

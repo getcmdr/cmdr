@@ -207,6 +207,10 @@
   "@ai.cloudConsent.askCmdr.item.memory": {
     "sourceHash": "7779513"
   },
+  "ai.cloudConsent.askCmdr.item.cmdrMd": "Wat je in je eigen bestand CMDR.md hebt geschreven, als je dat hebt, bij elk bericht opnieuw meegestuurd",
+  "@ai.cloudConsent.askCmdr.item.cmdrMd": {
+    "sourceHash": "cdba87c"
+  },
   "ai.cloudConsent.askCmdr.contentsRule": "Cmdr verstuurt nooit hele bestanden, foto''s of miniaturen. Als het meer over een bestand moet weten, kan het een beperkt deel ervan lezen: wat regels tekst, een paar pagina''s van een PDF met de titel en auteur erbij, de namen van de werkbladen en enkele rijen van een spreadsheet, een deel van de tekst in een Office-document (zoals een Word-bestand of een presentatie), de lijst met bestanden in een archief, of de cameragegevens van een foto, inclusief waar die gemaakt is. De fotozoekfunctie werkt net zo: de tekst die Cmdr in de gevonden foto''s heeft herkend en hun tags gaan naar je aanbieder zodat die ze kan vinden.",
   "@ai.cloudConsent.askCmdr.contentsRule": {
     "sourceHash": "a227873"

@@ -207,6 +207,10 @@
   "@ai.cloudConsent.askCmdr.item.memory": {
     "sourceHash": "7779513"
   },
+  "ai.cloudConsent.askCmdr.item.cmdrMd": "你在自己的 CMDR.md 文件里写的内容（如果有这个文件），每条消息都会再发一次",
+  "@ai.cloudConsent.askCmdr.item.cmdrMd": {
+    "sourceHash": "cdba87c"
+  },
   "ai.cloudConsent.askCmdr.contentsRule": "Cmdr 从不发送整个文件、照片或缩略图。当它需要进一步了解某个文件时，可能会读取其中有限的一部分：几行文本、PDF 的几页及其标题和作者、电子表格的工作表名称和部分行的内容、办公文稿（比如 Word 文件或演示文稿）中的部分文本、压缩文件里的文件列表，或者照片的相机信息，包括拍摄地点。照片搜索也是同样的方式：Cmdr 在匹配照片中识别出的文字及其标签会发送给你的提供方，以便它找到这些照片。",
   "@ai.cloudConsent.askCmdr.contentsRule": {
     "sourceHash": "a227873"

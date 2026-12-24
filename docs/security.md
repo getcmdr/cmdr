@@ -469,8 +469,8 @@ Ask Cmdr is the widest of these, so the rest of this section is its detail. Ask 
   file and folder names, paths, sizes, and dates; the app-state envelope; the bounded file contents and image-derived
   text below; EXIF and music tags a `multi_rename` mask reads, which come back in its preview; the agent's notes; the
   user's own `CMDR.md`, up to 64 KB of it, on every turn, one Cmdr starts included; and Cmdr's own views through
-  `read_resource`, the next bullet. The disclosure names each of these (`ai.cloudConsent.*`) except `CMDR.md`, whose
-  line is still missing, so a new kind is a copy change and a `CLOUD_AI_CONSENT_VERSION` bump.
+  `read_resource`, the next bullet. The disclosure names each of these (`ai.cloudConsent.*`), so a new kind is a copy
+  change and a `CLOUD_AI_CONSENT_VERSION` bump.
 - **`read_resource` hands the agent Cmdr's own views, through the same builders as `resources/read`.** App state,
   indexing, importance, and available dialogs render as they do for an outside client. `cmdr://settings` passes every
   value and shortcut row through `maskSecrets` (URL credentials, queries, and web paths; key-shaped text;

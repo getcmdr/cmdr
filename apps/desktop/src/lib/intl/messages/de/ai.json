@@ -207,6 +207,10 @@
   "@ai.cloudConsent.askCmdr.item.memory": {
     "sourceHash": "7779513"
   },
+  "ai.cloudConsent.askCmdr.item.cmdrMd": "Was du in deine eigene Datei CMDR.md geschrieben hast, falls es sie gibt, bei jeder Nachricht erneut gesendet",
+  "@ai.cloudConsent.askCmdr.item.cmdrMd": {
+    "sourceHash": "cdba87c"
+  },
   "ai.cloudConsent.askCmdr.contentsRule": "Cmdr sendet nie ganze Dateien, Fotos oder Miniaturen. Wenn es mehr über eine Datei wissen muss, kann es einen begrenzten Teil davon lesen: ein paar Zeilen Text, einige Seiten eines PDFs samt Titel und Autor, die Blattnamen und einige Zeilen einer Tabelle, einen Teil des Textes in einem Office-Dokument (wie einer Word-Datei oder einer Präsentation), die Liste der Dateien in einem Archiv oder die Kameraangaben eines Fotos, einschließlich des Aufnahmeorts. Die Fotosuche funktioniert genauso: Der Text, den Cmdr in den passenden Fotos erkannt hat, und deren Tags gehen an deinen Anbieter, damit er sie finden kann.",
   "@ai.cloudConsent.askCmdr.contentsRule": {
     "sourceHash": "a227873"
