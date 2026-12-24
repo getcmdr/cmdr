@@ -207,6 +207,10 @@
   "@search.coverage.tags.stillReading": {
     "sourceHash": "b95a378"
   },
+  "search.coverage.tags.partlyRead": "A Cmdr nem ismeri az összes címkét itt: {drive}. Ezért ez a keresés ott kihagyhat címkézett fájlokat.",
+  "@search.coverage.tags.partlyRead": {
+    "sourceHash": "1491e90"
+  },
   "search.coverage.tags.notKept": "A Cmdr nem ismeri a címkéket itt: {drive}. Ezért ez a keresés ott nem talál címkézett fájlokat.",
   "@search.coverage.tags.notKept": {
     "sourceHash": "32feeba"

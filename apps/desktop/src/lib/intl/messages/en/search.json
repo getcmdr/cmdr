@@ -420,6 +420,15 @@
     "screenshot": "search-dialog.png",
     "screenshotNote": "Search results and the messages around them (image-text matches, index coverage, and the toasts search raises). This shows the search dialog where the query is typed and the results appear."
   },
+  "search.coverage.tags.partlyRead": "Cmdr doesn’t know all the tags on {drive}, so this search can miss tagged files there.",
+  "@search.coverage.tags.partlyRead": {
+    "description": "Note above the search results, shown only when the search asks for a Finder tag (the user typed `tag:red`) on a drive whose file tags Cmdr read only in part and isn't reading any further, such as an external drive that was unplugged too early. Some tagged files can be listed right below it, so it mustn't say that none are found. Close to search.coverage.tags.notKept, which is for a drive without any known tags: keep the two parallel. One calm line with nothing to do. 'Tags' are Finder's colored tags on files.",
+    "placeholders": {
+      "drive": "the drive's display name (e.g. Backups), or the generic phrase from search.coverage.unnamedDrive when the drive isn't mounted any more"
+    },
+    "screenshot": "search-dialog.png",
+    "screenshotNote": "Search results and the messages around them (image-text matches, index coverage, and the toasts search raises). This shows the search dialog where the query is typed and the results appear."
+  },
   "search.coverage.tags.notKept": "Cmdr doesn’t know the tags on {drive}, so this search can’t find tagged files there.",
   "@search.coverage.tags.notKept": {
     "description": "Note above the search results, shown only when the search asks for a Finder tag (the user typed `tag:red`) on a drive whose file tags Cmdr has no way to read, such as a network drive or a phone. It explains why the list is empty; there's nothing to turn on or fix. One calm line. 'Tags' are Finder's colored tags on files.",

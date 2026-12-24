@@ -254,7 +254,7 @@ describe('each list as one line', () => {
 
 describe('a search by tag', () => {
   it('names the drive whose tags Cmdr is still reading, or does not have', () => {
-    for (const tagCoverage of ['stillReading', 'notKept'] as const) {
+    for (const tagCoverage of ['stillReading', 'partlyRead', 'notKept'] as const) {
       const line = tString(`search.coverage.tags.${tagCoverage}`, { drive: 'Backups' })
       expect(noteText({ ...liveNote({}), tagCoverage })).toBe(line)
       // An index answer says the same, and offers no Enter: there's no folder to look through.

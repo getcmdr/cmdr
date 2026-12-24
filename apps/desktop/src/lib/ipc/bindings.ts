@@ -29865,9 +29865,11 @@ export type TagCoverage =
    */
   | 'stillReading'
   /**
-   *  Cmdr has no tags for this drive (a server, a phone, or indexing is off for it before its tags
-   *  were read), so what the index covers can't match.
+   *  The index holds the tags of part of the drive, and nothing is reading the rest (it's
+   *  unplugged, or indexing is off for it), so tagged files can be missing for good.
    */
+  | 'partlyRead'
+  // Cmdr has no tags for this drive (a server or a phone), so what the index covers can't match.
   | 'notKept'
 
 // Why the tag editor's apply refused before touching anything.
