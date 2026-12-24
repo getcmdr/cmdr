@@ -958,6 +958,20 @@ function causeWrappingMessage(
   }
 }
 
+/** The refusals over a link on a network share. `null` means "not one of mine". */
+function shareLinkMessage(error: WriteOperationError): FriendlyErrorMessage | null {
+  switch (error.type) {
+    case 'folders_may_be_links':
+      return hiddenLinksMessage(error)
+    case 'link_on_mount':
+      return linkOnMountMessage(error)
+    case 'link_leads_back':
+      return linkLeadsBackMessage(error)
+    default:
+      return null
+  }
+}
+
 /**
  * The refusals whose sentence names what the OPERATION was doing, not only the
  * error's own fields. `null` means "not one of mine". Split out of
@@ -973,12 +987,6 @@ function operationWordedMessage(
     // eject.
     case 'mounted_volume_inside':
       return mountedVolumeMessage(error.mountPoint, error.action)
-    case 'folders_may_be_links':
-      return hiddenLinksMessage(error)
-    case 'link_on_mount':
-      return linkOnMountMessage(error)
-    case 'link_leads_back':
-      return linkLeadsBackMessage(error)
     // The person's own home folder, or a folder holding it. The same words the
     // delete dialog shows when it refuses up front (`DeleteDialog.svelte`); this is
     // the path for a start that skipped the dialog (MCP, an AI suggestion).
@@ -1046,7 +1054,7 @@ function operationWordedMessage(
     case 'source_changed':
       return namedItemSentences(operationType === 'compress' ? 'sourceChangedInCompress' : 'sourceChanged', error.path)
     default:
-      return null
+      return shareLinkMessage(error)
   }
 }
 
