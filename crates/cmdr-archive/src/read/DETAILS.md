@@ -238,6 +238,22 @@ the file is refused `TooLarge` before any of it is allocated.
   what Compress writes, was held whole: 2,506 MiB for 1.5 GiB of mixed data, against 67 MiB with a limit, in the same
   time (42 s and 39 s). An archive packed in 64 MiB stretches reads slower for it: 34 s instead of 17 s on four cores,
   with 4 MiB (it names a 1 MiB dictionary) instead of 603 MiB. Same setup as above.
+- **Decision/Why: no threads either where all their dictionaries fit in the limit.** The header doesn't say what threads
+  hold: each holds whole stretches of output, finished ones wait for an earlier one without a bound, and only the packed
+  data says where a stretch ends. Two archives of the same 1.5 GiB, both naming a 1 MiB dictionary:
+
+  | Packed by                          | Four threads, no limit | One thread, 1 GiB limit |
+  | ---------------------------------- | ---------------------- | ----------------------- |
+  | the crate, 64 MiB stretches, 1 MiB | 3.1 s, 519 MiB         | 10.0 s, 4 MiB           |
+  | the crate, one stretch, 1 MiB      | 10.8 s, 2,674 MiB      | 10.0 s, 4 MiB           |
+  | `7z -mx=5`, 16 MiB                 | 2.8 s, 615 MiB         | 8.7 s, 19 MiB           |
+  | `7z -mx=9`, 64 MiB                 | 3.2 s, 1,667 MiB       | 8.1 s, 67 MiB           |
+
+  With 16 threads the `7z -mx=5` one takes 1,775 MiB. (The crate alone, `sevenz-rust2` 0.28.0, release build, 4-core
+  x86-64 Linux, 7-Zip 23.01, peak RSS, 2026-12-25.) Getting the speed back takes a reader that counts what's decoded and
+  not handed out yet, off the size each LZMA2 chunk's header names, and waits at the limit: in `lzma-rust2`'s
+  `Lzma2ReaderMt`, which `sevenz-rust2` would then have to use under a limit too.
+
 - **Decision: the crate's own check isn't enough.** It holds each dictionary to the limit, and all of a block's to four
   times that, so `open_for_content` adds a block's up itself. The sum is exact: the crate refuses a block that uses one
   coder twice (read in 0.28.0, `reader.rs`; recheck on a bump).
