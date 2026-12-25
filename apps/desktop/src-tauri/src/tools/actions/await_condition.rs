@@ -5,17 +5,22 @@ use serde_json::{Value, json};
 use tauri::{AppHandle, Manager, Runtime};
 
 use super::{PaneStateStore, ToolError, ToolResult};
+use crate::tools::policy::{Refusal, ToolCtx};
 use crate::tools::refusal_tokens;
+use crate::tools::resources::granted::GrantedViews;
 use crate::tools::resources::indexing::freshness_token;
 use crate::ui_state::pane_state::{PaneListing, PaneState};
 use crate::ui_state::terminal_ops;
 use cmdr_agent_tools::SettledEnding;
 use cmdr_index::Freshness;
-use cmdr_operations::{LifecycleStatus, Operations, WriteOperationType};
+use cmdr_operations::{LifecycleStatus, OperationSnapshot, Operations, WriteOperationType};
 
 /// Execute the `await` tool: poll until a condition is met. Pane conditions
 /// watch `PaneStateStore`; `index_status` watches a volume's indexing freshness.
-pub async fn execute_await<R: Runtime>(app: &AppHandle<R>, params: &Value) -> ToolResult {
+///
+/// Under a grant ([`GrantedViews`]) it watches what the caller may see: a pane outside answers nothing but that it
+/// is, a volume outside is one with no index, and another's operation is one nobody had.
+pub async fn execute_await<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx, params: &Value) -> ToolResult {
     let condition = params
         .get("condition")
         .and_then(|v| v.as_str())
@@ -26,16 +31,21 @@ pub async fn execute_await<R: Runtime>(app: &AppHandle<R>, params: &Value) -> To
         .unwrap_or(15)
         .min(60);
 
+    let views = match ctx.scope() {
+        Some(scope) => Some(GrantedViews::open(app, ctx, scope).await?),
+        None => None,
+    };
+
     // The volume-scoped and operation-scoped conditions take no pane; branch
     // before pane parsing.
     if condition == "index_status" {
-        return await_index_status(params, timeout_s).await;
+        return await_index_status(params, timeout_s, views.as_ref()).await;
     }
     if condition == "operation_complete" {
-        return await_operation_complete(params, timeout_s).await;
+        return await_operation_complete(app, params, timeout_s, views.as_ref()).await;
     }
     if condition == "operations_idle" {
-        return await_operations_idle(timeout_s).await;
+        return await_operations_idle(app, timeout_s, views.as_ref()).await;
     }
 
     let pane = params
@@ -78,6 +88,12 @@ pub async fn execute_await<R: Runtime>(app: &AppHandle<R>, params: &Value) -> To
         .try_state::<PaneStateStore>()
         .ok_or_else(|| ToolError::internal("Pane state not available"))?;
 
+    if views.is_some() && after_generation.is_some() {
+        return Err(ToolError::invalid_params(
+            "afterGeneration counts changes in every pane, so it doesn't work with the places you've been given. Leave it out.",
+        ));
+    }
+
     let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(timeout_s);
     let poll_interval = std::time::Duration::from_millis(250);
 
@@ -100,6 +116,28 @@ pub async fn execute_await<R: Runtime>(app: &AppHandle<R>, params: &Value) -> To
             "left" => store.get_left(),
             "right" => store.get_right(),
             _ => unreachable!(),
+        };
+        let state = match &views {
+            None => state,
+            // Judged before the condition is looked at, so a pane outside takes as long whatever is in it.
+            Some(views) => match views
+                .pane(PaneState {
+                    tabs: Vec::new(),
+                    ..state
+                })
+                .await
+                .shown()
+            {
+                Some(state) => state,
+                None if tokio::time::Instant::now() >= deadline => {
+                    return Err(Refusal::PaneOutsideGrant.into_error("await"));
+                }
+                // It can still come inside: the caller may have just sent it there.
+                None => {
+                    tokio::time::sleep(poll_interval).await;
+                    continue;
+                }
+            },
         };
 
         let check = check_pane_condition(condition, &value, &state);
@@ -128,8 +166,13 @@ pub async fn execute_await<R: Runtime>(app: &AppHandle<R>, params: &Value) -> To
                 })
                 .collect();
 
+            // The counter goes up with every pane's changes, one outside included.
+            let generation = match &views {
+                None => format!(" (generation {current_gen})"),
+                Some(_) => String::new(),
+            };
             let result = format!(
-                "OK: Condition met (generation {current_gen})\npane: {pane}\npath: {}\nfiles: {} total\nitems:\n{}",
+                "OK: Condition met{generation}\npane: {pane}\npath: {}\nfiles: {} total\nitems:\n{}",
                 state.path,
                 file_count,
                 first_items
@@ -143,8 +186,12 @@ pub async fn execute_await<R: Runtime>(app: &AppHandle<R>, params: &Value) -> To
 
         if tokio::time::Instant::now() >= deadline {
             let file_names: Vec<&str> = state.files.iter().take(10).map(|f| f.name.as_str()).collect();
+            let generation = match &views {
+                None => format!("current generation: {current_gen}, "),
+                Some(_) => String::new(),
+            };
             return Err(ToolError::internal(format!(
-                "Timed out after {timeout_s}s waiting for condition '{condition}' = \"{value}\" on {pane} pane. Current path: \"{}\", current generation: {current_gen}, files (first 10): {:?}",
+                "Timed out after {timeout_s}s waiting for condition '{condition}' = \"{value}\" on {pane} pane. Current path: \"{}\", {generation}files (first 10): {:?}",
                 state.path, file_names
             )));
         }
@@ -225,7 +272,7 @@ fn index_status_params(params: &Value) -> Result<(VolumeId, String), ToolError> 
 /// Poll a volume's indexing freshness until it reaches the target status. Reads
 /// the single freshness store (`get_volume_index_status`) each tick — the same
 /// store the FE badge reads.
-async fn await_index_status(params: &Value, timeout_s: u64) -> ToolResult {
+async fn await_index_status(params: &Value, timeout_s: u64, views: Option<&GrantedViews<'_>>) -> ToolResult {
     let (volume_id, target) = index_status_params(params)?;
 
     // Fast-fail an unknown / never-registered volume id rather than polling the full
@@ -234,7 +281,8 @@ async fn await_index_status(params: &Value, timeout_s: u64) -> ToolResult {
     // After `indexing enable`, the volume IS registered (the enable tool's ordering
     // contract returns only once freshness has left its pre-scan state), so a
     // legitimate enable → await chain still passes this gate.
-    if !crate::index_host::index().volume_ids().contains(&volume_id) {
+    let covered = views.is_none_or(|views| views.covers_volume(volume_id.as_str(), None));
+    if !covered || !crate::index_host::index().volume_ids().contains(&volume_id) {
         return Err(ToolError::invalid_params(format!(
             "Unknown volume '{volume_id}': no index is registered for it, so index_status can't reach '{target}'. Enable indexing first (indexing enable), or see cmdr://state volumes for indexable ids."
         )));
@@ -315,25 +363,46 @@ fn operations_are_idle(statuses: &[LifecycleStatus]) -> bool {
         .any(|s| matches!(s, LifecycleStatus::Running | LifecycleStatus::Queued))
 }
 
+/// The engine's queue; empty before there is one.
+fn queued_operations<R: Runtime>(app: &AppHandle<R>) -> Vec<OperationSnapshot> {
+    crate::tools::hosted::host(app)
+        .engine()
+        .map(Operations::list_operations)
+        .unwrap_or_default()
+}
+
 /// Poll until a specific operation settles (completed / cancelled / failed).
 /// Reads the terminal-ops ring and the live registry each tick; an id in neither
 /// errors honestly rather than hanging.
-async fn await_operation_complete(params: &Value, timeout_s: u64) -> ToolResult {
+///
+/// With `views`, only the caller's own: any other id is one nobody had, from the first look on.
+async fn await_operation_complete<R: Runtime>(
+    app: &AppHandle<R>,
+    params: &Value,
+    timeout_s: u64,
+    views: Option<&GrantedViews<'_>>,
+) -> ToolResult {
     let operation_id = params
         .get("value")
         .and_then(|v| v.as_str())
         .ok_or_else(|| ToolError::invalid_params("operation_complete requires 'value' (the operationId)"))?;
+    let unknown = || {
+        ToolError::invalid_params(format!(
+            "Unknown operationId '{operation_id}': it isn't a currently running operation and hasn't recently settled. See cmdr://state operations for live ops, or operations_list for completed history."
+        ))
+    };
+    if let Some(views) = views
+        && !views.started(operation_id).await
+    {
+        return Err(unknown());
+    }
 
     let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(timeout_s);
     let poll_interval = std::time::Duration::from_millis(250);
 
     loop {
         let terminal = terminal_ops::lookup(operation_id);
-        let is_live = crate::operations_host::operations()
-            .map(Operations::list_operations)
-            .unwrap_or_default()
-            .iter()
-            .any(|op| op.operation_id == operation_id);
+        let is_live = queued_operations(app).iter().any(|op| op.operation_id == operation_id);
         match classify_operation_complete(terminal.as_ref().map(|op| op.outcome.ending), is_live) {
             CompleteResolution::Settled(status) => {
                 let (kind, settled_at) = terminal
@@ -345,9 +414,7 @@ async fn await_operation_complete(params: &Value, timeout_s: u64) -> ToolResult 
                 )));
             }
             CompleteResolution::Unknown => {
-                return Err(ToolError::invalid_params(format!(
-                    "Unknown operationId '{operation_id}': it isn't a currently running operation and hasn't recently settled. See cmdr://state operations for live ops, or operations_list for completed history."
-                )));
+                return Err(unknown());
             }
             CompleteResolution::StillRunning => {
                 if tokio::time::Instant::now() >= deadline {
@@ -362,8 +429,12 @@ async fn await_operation_complete(params: &Value, timeout_s: u64) -> ToolResult 
 }
 
 /// Poll until no operation is running or queued (paused ops excluded — see
-/// `operations_are_idle`).
-async fn await_operations_idle(timeout_s: u64) -> ToolResult {
+/// `operations_are_idle`). With `views`, the queue is the caller's own operations.
+async fn await_operations_idle<R: Runtime>(
+    app: &AppHandle<R>,
+    timeout_s: u64,
+    views: Option<&GrantedViews<'_>>,
+) -> ToolResult {
     let started = tokio::time::Instant::now();
     let deadline = started + std::time::Duration::from_secs(timeout_s);
     let poll_interval = std::time::Duration::from_millis(250);
@@ -371,12 +442,14 @@ async fn await_operations_idle(timeout_s: u64) -> ToolResult {
 
     loop {
         polls += 1;
-        let snapshot: Vec<(String, LifecycleStatus)> = crate::operations_host::operations()
-            .map(Operations::list_operations)
-            .unwrap_or_default()
+        let mut snapshot: Vec<(String, LifecycleStatus)> = queued_operations(app)
             .iter()
             .map(|op| (op.operation_id.clone(), op.status))
             .collect();
+        if let Some(views) = views {
+            let own = views.started_among(snapshot.iter().map(|(id, _)| id.clone())).await;
+            snapshot.retain(|(id, _)| own.contains(id));
+        }
         let statuses: Vec<LifecycleStatus> = snapshot.iter().map(|(_, status)| *status).collect();
         if operations_are_idle(&statuses) {
             // ⚠️ Diagnostic anchor, keep it. This tool once answered "idle" while

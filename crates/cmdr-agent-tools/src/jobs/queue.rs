@@ -14,6 +14,8 @@
 //! ❗ The answers' texts are pinned byte for byte by the app's golden cells
 //! (`tools/tests/queue_golden_tests.rs`): an agent reads them, and they don't move.
 
+use std::collections::HashSet;
+
 use cmdr_fs::pluralize::pluralize;
 use cmdr_operation_log::types::OperationId;
 use cmdr_operations::{
@@ -24,6 +26,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
+use super::own::steerable;
 use crate::ctx::{CallCtx, ToolAnswer};
 use crate::host::Host;
 use crate::json;
@@ -211,8 +214,14 @@ impl Tool for QueueTool {
     type Answer = QueueOutcome;
     type Refusal = QueueRefusal;
 
-    async fn run(host: &Host, _call: &CallCtx, request: QueueRequest) -> Result<QueueOutcome, Failure<QueueRefusal>> {
-        steer(host.engine(), &request)
+    async fn run(host: &Host, call: &CallCtx, request: QueueRequest) -> Result<QueueOutcome, Failure<QueueRefusal>> {
+        let queue = host.engine().map(Operations::list_operations).unwrap_or_default();
+        // Without a grant every operation is the caller's to steer, and nothing is looked up.
+        let own = match call.scope {
+            None => None,
+            Some(_) => Some(steerable(host, call, &queue).await),
+        };
+        steer(host.engine(), &request, own.as_ref())
     }
 
     fn shape(answer: QueueOutcome, _budget: usize) -> Value {
@@ -254,29 +263,52 @@ pub async fn queue_move_locked(host: &Host, ctx: &CallCtx, params: &Value) -> To
     json::run::<QueueMoveLockedTool>(host, ctx, params).await
 }
 
-fn steer(engine: Option<&Operations>, request: &QueueRequest) -> Result<QueueOutcome, Failure<QueueRefusal>> {
-    let by_id = || operation_id_from(request.operation_id.as_deref(), "an operation id for that action");
-    match request.action {
-        QueueAction::PauseAll => Ok(QueueOutcome::PausedAll(
+/// `own`: the operations the caller may steer, `None` for all of them. Any other id is one the queue doesn't know.
+fn steer(
+    engine: Option<&Operations>,
+    request: &QueueRequest,
+    own: Option<&HashSet<String>>,
+) -> Result<QueueOutcome, Failure<QueueRefusal>> {
+    let by_id = || {
+        let id = operation_id_from(request.operation_id.as_deref(), "an operation id for that action")?;
+        match own {
+            Some(own) if !own.contains(id.as_str()) => Err(not_controllable(&id)),
+            _ => Ok(id),
+        }
+    };
+    match (request.action, own) {
+        (QueueAction::PauseAll, Some(own)) => Ok(QueueOutcome::PausedAll(sweep_own(
+            engine,
+            own,
+            LifecycleStatus::Running,
+            Operations::pause_operation,
+        ))),
+        (QueueAction::ResumeAll, Some(own)) => Ok(QueueOutcome::ResumedAll(sweep_own(
+            engine,
+            own,
+            LifecycleStatus::Paused,
+            Operations::resume_operation,
+        ))),
+        (QueueAction::PauseAll, None) => Ok(QueueOutcome::PausedAll(
             engine.map(Operations::pause_all).unwrap_or_default(),
         )),
-        QueueAction::ResumeAll => Ok(QueueOutcome::ResumedAll(
+        (QueueAction::ResumeAll, None) => Ok(QueueOutcome::ResumedAll(
             engine.map(Operations::resume_all).unwrap_or_default(),
         )),
-        QueueAction::Pause => {
+        (QueueAction::Pause, _) => {
             let id = by_id()?;
             require_controllable(engine, &id)?;
             let outcome = engine.map_or(PauseOutcome::NotApplicable, |ops| ops.pause_operation(&id));
             pause_answer(id, outcome)
         }
-        QueueAction::Resume => {
+        (QueueAction::Resume, _) => {
             let id = by_id()?;
             require_controllable(engine, &id)?;
             let outcome = engine.map_or(PauseOutcome::NotApplicable, |ops| ops.resume_operation(&id));
             resume_answer(id, outcome)
         }
-        QueueAction::Cancel => cancel(engine, request),
-        QueueAction::ContinueWithoutGone => {
+        (QueueAction::Cancel, _) => cancel(engine, request, own),
+        (QueueAction::ContinueWithoutGone, _) => {
             let id = by_id()?;
             require_controllable(engine, &id)?;
             let outcome = engine.map_or(SourcesGoneAnswerOutcome::UnknownOperation, |ops| {
@@ -293,7 +325,7 @@ fn steer(engine: Option<&Operations>, request: &QueueRequest) -> Result<QueueOut
                 })),
             }
         }
-        QueueAction::SkipLocked => answer_locked(engine, by_id()?, LockedSourcesAnswer::Skip),
+        (QueueAction::SkipLocked, _) => answer_locked(engine, by_id()?, LockedSourcesAnswer::Skip),
     }
 }
 
@@ -344,7 +376,12 @@ fn answer_locked(
 
 /// Cancel one or several operations, keeping what they wrote. Rolling back asks a person first:
 /// `operations_rollback`.
-fn cancel(engine: Option<&Operations>, request: &QueueRequest) -> Result<QueueOutcome, Failure<QueueRefusal>> {
+fn cancel(
+    engine: Option<&Operations>,
+    request: &QueueRequest,
+    own: Option<&HashSet<String>>,
+) -> Result<QueueOutcome, Failure<QueueRefusal>> {
+    let steers = |id: &OperationId| own.is_none_or(|own| own.contains(id.as_str()));
     if let Some(names) = &request.operation_ids {
         let ids: Vec<OperationId> = names.iter().map(|id| OperationId::from_wire(id.as_str())).collect();
         if ids.is_empty() {
@@ -354,12 +391,17 @@ fn cancel(engine: Option<&Operations>, request: &QueueRequest) -> Result<QueueOu
             });
         }
         if let Some(ops) = engine {
-            ops.cancel_operations(&ids);
+            // The answer counts the ids it was sent, as it does for ones nobody has.
+            let steered: Vec<OperationId> = ids.iter().filter(|id| steers(id)).cloned().collect();
+            ops.cancel_operations(&steered);
         }
         return Ok(QueueOutcome::CancelledSeveral(ids.len()));
     }
 
     let id = operation_id_from(request.operation_id.as_deref(), "an operation id for that action")?;
+    if !steers(&id) {
+        return Err(not_controllable(&id));
+    }
     require_controllable(engine, &id)?;
     if let Some(ops) = engine {
         ops.cancel_operation(&id);
@@ -483,10 +525,32 @@ fn require_controllable(engine: Option<&Operations>, operation_id: &OperationId)
     if is_controllable(&operations, operation_id.as_str()) {
         Ok(())
     } else {
-        Err(Failure::Tool(QueueRefusal::NotControllable {
-            operation_id: operation_id.to_string(),
-        }))
+        Err(not_controllable(operation_id))
     }
+}
+
+fn not_controllable(operation_id: &OperationId) -> Failure<QueueRefusal> {
+    Failure::Tool(QueueRefusal::NotControllable {
+        operation_id: operation_id.to_string(),
+    })
+}
+
+/// `flip` over the caller's own operations that stand at `status`: what `pause_all` and `resume_all` sweep for an
+/// agent under a grant.
+fn sweep_own(
+    engine: Option<&Operations>,
+    own: &HashSet<String>,
+    status: LifecycleStatus,
+    flip: impl Fn(&Operations, &OperationId) -> PauseOutcome,
+) -> PauseAllOutcome {
+    let Some(ops) = engine else {
+        return PauseAllOutcome::default();
+    };
+    ops.list_operations()
+        .iter()
+        .filter(|op| op.status == status && own.contains(&op.operation_id))
+        .map(|op| flip(ops, &OperationId::from_wire(op.operation_id.as_str())))
+        .collect()
 }
 
 /// Whether pause / resume / cancel can still do anything to this id.

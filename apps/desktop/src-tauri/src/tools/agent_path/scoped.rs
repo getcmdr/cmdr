@@ -200,7 +200,26 @@ impl<'a> ScopedDoor<'a> {
         }
     }
 
-    /// What the scope says about a NEW entry `name` in `folder`, a place already judged. By name: it
+    /// The place `text` leads to, for a path that sits at no tool's field: a view's query names it by `field`.
+    ///
+    /// # Errors
+    ///
+    /// What [`Self::pass`] answers for a field.
+    pub(crate) async fn place(&self, field: &str, text: &str) -> Result<String, ToolError> {
+        let found = self
+            .find(text, Use::Read, None)
+            .await
+            .map_err(|refusal| refusal.into_error(field, text))?;
+        match refusal_of(&found, field, text) {
+            Some(refused) => Err(refused),
+            None => match found {
+                Found::Inside { place, .. } => Ok(place),
+                Found::Outside { .. } | Found::Never(_) => Err(outside_grant(field, text)),
+            },
+        }
+    }
+
+    /// What the scope says about an entry `name` in `folder`, a place already judged. By name: it
     /// looks at nothing. `None` for a name that isn't one plain name.
     pub(crate) fn entry(&self, folder: &str, name: &str) -> Option<Containment> {
         cmdr_fs::validation::validate_plain_leaf(name).ok()?;

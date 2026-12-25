@@ -41,10 +41,6 @@ pub(crate) fn agent_ops() -> &'static Arc<AgentOps> {
 impl AgentOps {
     /// The agent that started `operation_id`, while it's live. `None` says nothing about an operation that's over
     /// or past the bound: its journal row does.
-    #[cfg_attr(
-        not(test),
-        allow(dead_code, reason = "a granted agent's own operations (G4b2, G10) are what asks")
-    )]
     pub(crate) fn agent_of(&self, operation_id: &OperationId) -> Option<AgentId> {
         self.0.lock_ignore_poison().get(operation_id).map(|(agent, _)| *agent)
     }

@@ -25,6 +25,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
+use super::own::may_hear_of;
 use crate::budget::fit_to_result_budget;
 use crate::ctx::{CallCtx, ToolAnswer};
 use crate::host::Host;
@@ -303,10 +304,17 @@ impl Tool for OperationsListTool {
 
     async fn run(
         host: &Host,
-        _call: &CallCtx,
+        call: &CallCtx,
         request: OperationsListRequest,
     ) -> Result<Vec<ListedOperation>, Failure<NoRefusal>> {
-        let (filters, limit, offset) = list_filters(&request);
+        let (mut filters, limit, offset) = list_filters(&request);
+        if call.scope.is_some() {
+            // An agent under a grant hears of its own operations. One with no identity has none.
+            let Some(agent) = &call.agent else {
+                return Ok(Vec::new());
+            };
+            filters.agent_id = Some(agent.id.to_string());
+        }
         let use_recent = filters_are_empty(&filters);
         let days = host.days_arc();
         read_journal(host, Vec::new(), move |conn| {
@@ -358,7 +366,7 @@ impl Tool for OperationsGetTool {
 
     async fn run(
         host: &Host,
-        _call: &CallCtx,
+        call: &CallCtx,
         request: OperationsGetRequest,
     ) -> Result<query::OperationDetail, Failure<LogRefusal>> {
         if request.operation_id.is_empty() {
@@ -369,14 +377,16 @@ impl Tool for OperationsGetTool {
         }
         let limit = page_limit(request.limit, DEFAULT_ITEM_LIMIT);
         let offset = page_offset(request.offset);
+        let unknown = |operation_id| Failure::Tool(LogRefusal::UnknownOperation { operation_id });
+        if !may_hear_of(host, call, &request.operation_id).await {
+            return Err(unknown(request.operation_id));
+        }
         let op_id = request.operation_id.clone();
         let detail = read_journal(host, None, move |conn| {
             query::get_operation(conn, &op_id, limit, offset)
         })
         .await?;
-        detail.ok_or(Failure::Tool(LogRefusal::UnknownOperation {
-            operation_id: request.operation_id,
-        }))
+        detail.ok_or_else(|| unknown(request.operation_id))
     }
 
     fn shape(mut detail: query::OperationDetail, budget: usize) -> Value {
@@ -453,7 +463,7 @@ fn list_filters(request: &OperationsListRequest) -> (OperationSearchFilters, u32
         initiator: request.initiator.map(InitiatorFilter::engine),
         execution_status: request.execution_status.map(ExecutionStatusFilter::engine),
         rollback_state: request.rollback_state.map(RollbackStateFilter::engine),
-        // One agent's own operations are a scoped caller's read, which comes with its scope.
+        // A caller working under a grant gets its own (`run` adds it).
         agent_id: None,
     };
     (

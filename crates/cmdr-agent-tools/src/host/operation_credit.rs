@@ -5,7 +5,7 @@
 
 use std::sync::Arc;
 
-use cmdr_grants::AgentRef;
+use cmdr_grants::{AgentId, AgentRef};
 use cmdr_operation_log::types::OperationId;
 
 use super::Host;
@@ -20,6 +20,10 @@ pub trait OperationCredit: Send + Sync {
     /// The call that credited `operation_id` is done starting it. It may be running, waiting in the queue, over, or
     /// never begun; a host that keeps a credit only while its operation is live checks now.
     fn started(&self, operation_id: &OperationId);
+
+    /// The agent that started `operation_id`, while the host's record of live operations holds it. `None` says
+    /// nothing about one that's over or that it had no room for: the journal does.
+    fn agent_of(&self, operation_id: &OperationId) -> Option<AgentId>;
 }
 
 /// One operation credited to the call's agent, from here until it drops. For a call no agent made (Ask Cmdr, the debug

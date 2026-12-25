@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use cmdr_agent_tools::OperationCredit;
-use cmdr_grants::AgentRef;
+use cmdr_grants::{AgentId, AgentRef};
 use cmdr_operation_log::OperationLog;
 use cmdr_operation_log::types::OperationId;
 use cmdr_operations::Operations;
@@ -48,6 +48,10 @@ impl OperationCredit for AppOperationCredit {
                 .iter()
                 .any(|op| op.operation_id == id.as_str() && agent_ops::is_live(op.status))
         });
+    }
+
+    fn agent_of(&self, operation_id: &OperationId) -> Option<AgentId> {
+        self.ops.agent_of(operation_id)
     }
 }
 

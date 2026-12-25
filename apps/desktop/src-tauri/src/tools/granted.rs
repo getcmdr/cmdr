@@ -604,6 +604,9 @@ pub(super) fn asks_about_the_pane(facts: &CallFacts) -> bool {
 #[path = "granted_escape_tests.rs"]
 mod escape_tests;
 #[cfg(all(test, unix))] // the cells place real folders and links
+#[path = "granted_jobs_tests.rs"]
+mod jobs_tests;
+#[cfg(all(test, unix))] // the cells place real folders and links
 #[path = "granted_search_tests.rs"]
 mod search_tests;
 #[cfg(all(test, unix))] // the cells place real folders and links

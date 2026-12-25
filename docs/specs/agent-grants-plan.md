@@ -1119,6 +1119,9 @@ commit that implements the filter. Shared rules for every part:
 - **Test plan**: another agent's op id reads as unknown, byte-identical to an id that never existed.
 - **DONE**: under test grants for two agents, `operations_list` shows each only its own creates.
 - **Depends on**: G4a3, G5a1.
+- **As built** (`crates/cmdr-agent-tools/DETAILS.md` § "Whose operation it is"): `await`'s pane conditions are filtered
+  too, since a pane outside answers "does it hold this name". `afterGeneration` refuses under a grant: the counter moves
+  with every pane.
 
 #### G4b3: app state and resources
 

@@ -98,14 +98,29 @@ const EXPECTED_SCOPE_FILTERING_TOOLS: &[(&str, ScopeFilter)] = &[
         "search",
         ScopeFilter::ProvenBy("search_tests::a_search_never_finds_or_counts_what_the_grant_leaves_out"),
     ),
-    ("operations_list", ScopeFilter::Pending),
-    ("operations_get", ScopeFilter::Pending),
-    ("operation_status", ScopeFilter::Pending),
-    ("queue", ScopeFilter::Pending),
+    (
+        "operations_list",
+        ScopeFilter::ProvenBy("jobs_tests::each_agent_lists_only_its_own_operations"),
+    ),
+    (
+        "operations_get",
+        ScopeFilter::ProvenBy("jobs_tests::anothers_operation_reads_like_one_that_never_was"),
+    ),
+    (
+        "operation_status",
+        ScopeFilter::ProvenBy("jobs_tests::anothers_operation_reads_like_one_that_never_was"),
+    ),
+    (
+        "queue",
+        ScopeFilter::ProvenBy("jobs_tests::anothers_operation_reads_like_one_that_never_was"),
+    ),
     ("list_volumes", ScopeFilter::Pending),
     ("app_state", ScopeFilter::Pending),
     ("read_resource", ScopeFilter::Pending),
-    ("await", ScopeFilter::Pending),
+    (
+        "await",
+        ScopeFilter::ProvenBy("jobs_tests::await_says_nothing_about_a_pane_outside"),
+    ),
     ("connect_volume", ScopeFilter::Pending),
     ("upgrade_smb_to_direct", ScopeFilter::Pending),
     ("favorites", ScopeFilter::Pending),
@@ -224,14 +239,9 @@ fn each_scope_filtering_tool_is_exactly_its_allowlist() {
     assert_eq!(
         pending,
         [
-            "operations_list",
-            "operations_get",
-            "operation_status",
-            "queue",
             "list_volumes",
             "app_state",
             "read_resource",
-            "await",
             "connect_volume",
             "upgrade_smb_to_direct",
             "favorites",
@@ -248,6 +258,7 @@ fn every_scope_filter_names_a_cell_that_exists() {
         let ScopeFilter::ProvenBy(cell) = filter else { continue };
         let source = match cell.split_once("::") {
             Some(("search_tests", _)) => include_str!("../../granted_search_tests.rs"),
+            Some(("jobs_tests", _)) => include_str!("../../granted_jobs_tests.rs"),
             _ => panic!("'{tool}' names no module of `tools::granted`: {cell}"),
         };
         let name = cell.rsplit("::").next().unwrap_or_default();

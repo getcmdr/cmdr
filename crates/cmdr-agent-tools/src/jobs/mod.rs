@@ -7,12 +7,14 @@
 //! - `operations_rollback`: take a finished operation back, through the engine's own undo.
 
 mod log;
+mod own;
 mod queue;
 mod rollback;
 mod status;
 
 pub(crate) use log::{LogRefusal, OperationsGetRequest, OperationsListRequest};
 pub use log::{operations_get, operations_list};
+pub use own::own_operations;
 pub(crate) use queue::{QueueMoveLockedRequest, QueueRefusal, QueueRequest};
 pub use queue::{queue, queue_move_locked};
 pub use rollback::{RollbackPlan, operations_rollback, plan_rollback};

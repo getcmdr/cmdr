@@ -26,6 +26,7 @@ use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
 use super::log::journaled_operation;
+use super::own::may_hear_of;
 use crate::ctx::{CallCtx, ToolAnswer};
 use crate::host::{Host, SettledEnding, SettledOp, SettledOps, SkipList};
 use crate::json;
@@ -77,6 +78,10 @@ impl Tool for OperationStatusTool {
         let op_id = request.operation_id.as_str();
         let wait = wait_for(request.wait_seconds)?;
         let settled_ops = Arc::clone(host.settled_ops().ok_or(Failure::Unavailable("settledOperations"))?);
+        // Ahead of every read and the wait: another agent's operation is one nobody ever had.
+        if !may_hear_of(host, ctx, op_id).await {
+            return Ok(StatusView::unknown(op_id).into_answer(None));
+        }
         // Subscribed before the first read, so a settle between the read and the wait still wakes it.
         let mut changes = settled_ops.subscribe();
         let deadline = rt::time::now() + wait;
@@ -354,6 +359,18 @@ fn pending_question(ops: &Operations, id: &OperationId) -> Option<Question> {
 }
 
 impl StatusView {
+    /// An operation nothing remembers.
+    fn unknown(op_id: &str) -> Self {
+        Self {
+            operation_id: op_id.to_string(),
+            state: State::Unknown,
+            kind: None,
+            progress: None,
+            question: None,
+            journal: None,
+        }
+    }
+
     /// This read as the call's answer, with why a wait ended without the operation at rest.
     fn into_answer(self, waited: Option<&'static str>) -> StatusAnswer {
         StatusAnswer { view: self, waited }

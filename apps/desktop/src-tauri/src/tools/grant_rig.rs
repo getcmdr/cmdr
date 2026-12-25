@@ -10,12 +10,14 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use cmdr_agent_tools::place::{IndexSources, VolumeFact, VolumeFacts, VolumeKind};
-use cmdr_agent_tools::{DiskAccess, DiskAccessFact, Host};
+use cmdr_agent_tools::{DiskAccess, DiskAccessFact, Host, OperationCredit, OperationLogReads};
 use cmdr_grants::{
     AgentKey, AgentLabel, AgentRecord, Allowance, BroadPlaces, Grant, GrantLimits, GrantPlaces, GrantSet, HomeRow,
     IdentityLevel, KeyBy, LentFolder, NameSource, PhysicalPath, PickedFolder, ResolvedScope, SignerFact, UnixMillis,
     Until,
 };
+use cmdr_operation_log::types::OperationId;
+use cmdr_operations::Operations;
 use cmdr_operations::testing::{CollectorEventSink, TestOperationLog};
 use serde_json::Value;
 use tauri::test::{MockRuntime, mock_app};
@@ -24,6 +26,7 @@ use tokio_util::sync::CancellationToken;
 
 use super::ask::{ToolAskRegistry, ToolAskResponse};
 use super::hosted::content_gate::{AppContentGate, protected_entries};
+use super::hosted::operation_credit::AppOperationCredit;
 use super::hosted::test_host::{FixedFacts, NoIndex, Route, Volumes};
 use super::sensitive::AppNeverGrantable;
 use super::{ToolCtx, ToolResult, execute_tool};
@@ -127,7 +130,20 @@ pub(super) struct Rig {
     scope: AgentScope,
     volumes: VolumeFacts,
     window: Arc<Mutex<Window>>,
+    engine: Operations,
+    credits: Arc<AppOperationCredit>,
     _dir: TestDir,
+}
+
+/// The rig's journal, as the job tools open it.
+struct RigJournal(PathBuf);
+
+impl OperationLogReads for RigJournal {
+    fn open_read(&self) -> Result<Option<rusqlite::Connection>, String> {
+        cmdr_operation_log::store::open_read_connection(&self.0)
+            .map(Some)
+            .map_err(|e| e.to_string())
+    }
 }
 
 /// What the window does when it's asked where its panes are.
@@ -201,7 +217,7 @@ pub(super) fn rig_with(label: &str, given: impl FnOnce(&Path) -> Given, more: im
     .expect("a home to stand on");
 
     let given = given(&root);
-    let agent = Arc::new(agent());
+    let agent = Arc::new(agent(Rig::AGENT));
     let mut set = GrantSet::new();
     set.insert(AgentRecord::Allowed(Grant {
         key: agent.key.clone(),
@@ -226,7 +242,7 @@ pub(super) fn rig_with(label: &str, given: impl FnOnce(&Path) -> Given, more: im
     .expect("a live grant has a scope");
 
     let touched = Touched::default();
-    let log = TestOperationLog::new(&format!("granted-{label}"));
+    let log = TestOperationLog::opened(&format!("granted-{label}"));
     let engine = crate::operations_host::test_engine_journaling_protecting(
         &log,
         protected_entries(),
@@ -235,8 +251,11 @@ pub(super) fn rig_with(label: &str, given: impl FnOnce(&Path) -> Given, more: im
     let disk = crate::volume_registry::get_volume_manager()
         .get("root")
         .expect("the scratch disk is registered");
+    let credits = Arc::new(AppOperationCredit::over(engine.clone(), Arc::default()));
     let mut host = Host::builder(crate::volume_host::host().runtime(), MAX_TOOL_RESULT_TOKENS)
-        .engine(engine)
+        .engine(engine.clone())
+        .log_reads(Arc::new(RigJournal(log.db().to_path_buf())))
+        .operation_credit(Arc::clone(&credits) as Arc<dyn OperationCredit>)
         .days(Arc::new(crate::search::zone::SystemZone))
         .name_order(Arc::new(crate::operations_host::name_order::AppNameOrder))
         .volume_facts(Arc::new(FixedFacts(volumes.clone())))
@@ -270,6 +289,8 @@ pub(super) fn rig_with(label: &str, given: impl FnOnce(&Path) -> Given, more: im
         scope: AgentScope::new(Arc::new(resolved), ground),
         volumes,
         window,
+        engine,
+        credits,
         _dir: dir,
     }
 }
@@ -363,17 +384,18 @@ pub(super) fn volume(id: &str, root: &str, kind: VolumeKind) -> VolumeFact {
     }
 }
 
-fn agent() -> AgentCall {
+/// The agent running the program at `exe`.
+fn agent(exe: &str) -> AgentCall {
     AgentCall::new(
         AgentKey {
             level: IdentityLevel::CommandLine,
             by: KeyBy::Executable {
-                path: "/bin/test-agent".into(),
+                path: exe.into(),
                 signer: None,
             },
         },
         AgentLabel {
-            name: "test-agent".into(),
+            name: exe.trim_start_matches("/bin/").into(),
             name_source: NameSource::FileName,
             folder: Some("/bin".into()),
             signer: SignerFact::NotSigned,
@@ -421,12 +443,37 @@ impl Rig {
         &self.volumes
     }
 
+    /// The program the granted agent runs.
+    pub(super) const AGENT: &str = "/bin/test-agent";
+
     /// The agent's call, as the socket builds one from its lookup.
     pub(super) fn ctx(&self) -> ToolCtx {
+        self.ctx_as(Self::AGENT)
+    }
+
+    /// The same, for an agent running the program at `exe` under a grant of its own over the same places.
+    fn ctx_as(&self, exe: &str) -> ToolCtx {
         ToolCtx::for_socket(
-            Lookup::granted_for_test(Arc::new(agent()), self.scope.clone()),
+            Lookup::granted_for_test(Arc::new(agent(exe)), self.scope.clone()),
             CancellationToken::new(),
         )
+    }
+
+    /// One tool call by another agent than [`Self::AGENT`].
+    pub(super) async fn call_as(&self, exe: &str, tool: &str, params: Value) -> ToolResult {
+        execute_tool(self.app.handle(), &self.ctx_as(exe), tool, &params).await
+    }
+
+    /// The engine the job tools read and steer.
+    pub(super) fn engine(&self) -> &Operations {
+        &self.engine
+    }
+
+    /// Credits a live operation to an agent, as a tool that started it does.
+    pub(super) fn credit(&self, exe: &str, operation_id: &str) {
+        let id = OperationId::from_wire(operation_id);
+        self.credits.credit(&id, &agent(exe).agent_ref());
+        self.credits.started(&id);
     }
 
     /// One tool call, through the whole dispatch.

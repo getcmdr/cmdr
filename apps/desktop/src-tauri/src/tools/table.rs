@@ -612,7 +612,7 @@ mcp_tools! {
         access: Access::Read,
         reach: Reach::Filters,
         load: Load::Deferred,
-        run: app_params await_condition::execute_await
+        run: ctx_params await_condition::execute_await
     },
 
     // ── Downloads ───────────────────────────────────────────────────────────

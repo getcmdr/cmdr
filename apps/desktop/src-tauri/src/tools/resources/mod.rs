@@ -9,6 +9,7 @@
 //! [`logs`] (`cmdr://logs`) and [`indexing`] (`cmdr://indexing`).
 
 pub(crate) mod favorites;
+pub(crate) mod granted;
 pub(crate) mod importance;
 pub(crate) mod indexing;
 pub(crate) mod logs;

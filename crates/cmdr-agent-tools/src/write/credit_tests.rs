@@ -44,6 +44,10 @@ impl OperationCredit for Journaling {
     fn started(&self, operation_id: &OperationId) {
         self.note("started", operation_id);
     }
+
+    fn agent_of(&self, _: &OperationId) -> Option<cmdr_grants::AgentId> {
+        None
+    }
 }
 
 impl Journaling {

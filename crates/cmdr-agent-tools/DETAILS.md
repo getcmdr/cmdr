@@ -110,14 +110,14 @@ none, which the caller answers as "unavailable"):
   own enums** (`crates/cmdr-agent-tools/src/write/tag.rs`), since a request's enums are the tool's own types.
 
 - **`OperationCredit`** (`operation_credit.rs`): which outside agent started an operation, told to the host beside the
-  start, for a call whose `CallCtx.agent` is set. Every start in the crate makes a `Credited`: before an engine call
-  that takes the operation's id (a create, a one-call rename), right after one that answers it (everything else), and
-  for a rollback from the undo's own start hook, so the reversal is credited while it waits. The engine never hears of
-  an agent. **Decision: a guard, not a call after the start**, because a client that disconnects drops its call
-  mid-await: the credit is there first, and the drop still tells the host the call is done starting. A host without the
-  seam credits nothing, and the tools work the same. ⚠️ A write tool that starts something new owes a `Credited` and a
-  line in `src/write/credit_tests.rs`. The app's half: `apps/desktop/src-tauri/src/grants/DETAILS.md` § "Which agent did
-  it".
+  start, for a call whose `CallCtx.agent` is set, and asked back with `agent_of` (§ "Whose operation it is"). Every
+  start in the crate makes a `Credited`: before an engine call that takes the operation's id (a create, a one-call
+  rename), right after one that answers it (everything else), and for a rollback from the undo's own start hook, so the
+  reversal is credited while it waits. The engine never hears of an agent. **Decision: a guard, not a call after the
+  start**, because a client that disconnects drops its call mid-await: the credit is there first, and the drop still
+  tells the host the call is done starting. A host without the seam credits nothing, and the tools work the same. ⚠️ A
+  write tool that starts something new owes a `Credited` and a line in `src/write/credit_tests.rs`. The app's half:
+  `apps/desktop/src-tauri/src/grants/DETAILS.md` § "Which agent did it".
 
 **In the app** (`apps/desktop/src-tauri/src/tools/hosted/mod.rs`): `host(app)` manages a `HostSlot` on the app on first
 use (so a test's bare `tauri::test::mock_app()` gets one the same way), builds it in `build_host`, and caches it only
@@ -211,6 +211,19 @@ is the crate's, so the app's callers read `crate::location::facts::now()` until 
     an MCP client's usual minute.
   - **No wrong zero**: a total the scan hasn't counted is `null`, and a count the source doesn't keep (the journal has
     no skip count) is left out. Sizes carry `…Human` twins and progress a `spoken` line.
+
+### Whose operation it is (`src/jobs/own.rs`)
+
+A caller with a grant hears of the operations its own agent started and of no other. `own_operations` asks two places:
+`OperationCredit::agent_of` for one that's live, the journal's agent table for the rest, both by the caller's
+`AgentRef`.
+
+- ❗ **Another agent's operation, a person's, and an id that never was answer byte for byte alike**: `unknown`,
+  `unknownOperation`, or `queue`'s line for an id it doesn't hold. ❌ Never "not yours", which says it exists.
+- **`operations_list` filters before it counts and pages**, so `total` is the caller's own.
+- **`queue`'s sweeps** (`pause_all`, `resume_all`) go over the caller's own, one by one: the engine's own sweep would
+  stop a person's copy. `cancel` with several ids treats one that isn't the caller's as one nobody has.
+- **An operation nobody is credited with is nobody's**, so no grant shows it: older history, and the app's own work.
 
 ## The typed tool (`tool.rs`, `json.rs`)
 
@@ -788,7 +801,7 @@ question (`refuse_unasked_ground`), `hold_sources` (the sources as planned, for 
 ## The public surface
 
 Capped by `index-crate-isolation` at exactly what's exposed (`scripts/check/checks/index-crate-isolation-ceilings.go`):
-60 root promises, five public modules, 77 items in them. Item by item:
+60 root promises, five public modules, 78 items in them. Item by item:
 
 - **Shared shapers (8)**: `is_false`, `holds_escape`, `shown`, `shown_opt`, `shown_location` (the `location` serializer
   the app's pane tools share), `string_list_param`, `status_token`, `freshness_token`. The app's tools and the crate's
@@ -797,8 +810,10 @@ Capped by `index-crate-isolation` at exactly what's exposed (`scripts/check/chec
   `operations_rollback`, `operation_status`, `about_item`, `search`, `list_dir`, `folder_sizes`, `create_folder`,
   `create_file`, `tag_items`, `copy_items`, `move_items`, `trash_items`, `rename_items`, `compress_items`,
   `extract_archive`. One fn per tool, named after it, so the app's table names `cmdr_agent_tools::schemas::<tool>()`.
-- **`pub mod jobs` (8 items)**: the job tools' handlers, `operations_rollback`'s `plan_rollback` (the host's ask plans a
-  rollback against the journal's own gate), and the `RollbackPlan` it answers, which the host words as a question.
+- **`pub mod jobs` (9 items)**: the job tools' handlers, `own_operations` (which operations a caller with a grant
+  started, for the host's own views and `await`, so there's one answer), `operations_rollback`'s `plan_rollback` (the
+  host's ask plans a rollback against the journal's own gate), and the `RollbackPlan` it answers, which the host words
+  as a question.
 - **`pub mod read` (9 items)**: the handlers `about_item`, `search`, `list_dir`, and `folder_sizes`; `human_size`, the
   one spoken-size formatter (`≥` and `~` inside the string) the app's about card shares with `list_dir`; and the four
   fns `ai_search` (which stays in the app because it calls the model) reaches the run and the shaping through:
