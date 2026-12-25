@@ -77,6 +77,11 @@ impl LeftInSource {
         }
     }
 
+    /// Records one local source nothing could vouch for (`delete/packed_trash.rs`).
+    pub(crate) fn note_unproven(&mut self, source: &Path, source_is_dir: bool) {
+        self.note_packed(folder_holding(source, source_is_dir), 0, 0, 1, 0);
+    }
+
     /// Records originals under one top-level source that stay for their extra data streams, beside
     /// what [`Self::note`] counts there.
     pub(crate) fn note_streams_kept(&mut self, source: &Path, source_is_dir: bool, count: u32) {

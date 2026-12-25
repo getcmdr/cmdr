@@ -707,9 +707,10 @@ pub struct WriteOperationConfig {
     /// everything else, so macOS's one-time automation prompt never comes as a surprise.
     #[serde(default)]
     pub ask_finder_to_trash: bool,
-    /// Delete only: the id of the compress whose originals these are ("Move into the
-    /// archive"). The delete then takes only what that compress packed and what
+    /// Delete and trash: the id of the compress whose originals these are ("Move into the
+    /// archive"). A delete then takes only what that compress packed and what
     /// hasn't changed since, and keeps the rest (`appearedDuringMove` counts it).
+    /// A trash keeps what changed since.
     #[serde(default)]
     pub packed_by: Option<String>,
     /// [`VolumeCopyConfig::warned_of_lost_streams`], which the move's one door hands on. ❌ Never on

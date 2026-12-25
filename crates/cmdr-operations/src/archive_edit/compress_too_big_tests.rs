@@ -274,6 +274,7 @@ fn a_7z_whose_list_takes_a_byte_too_much_memory_is_refused_and_a_zip_isnt() {
         name: name.to_string(),
         original: crate::testing::app_path_buf("/source"),
         look: None,
+        node: None,
         source: PlannedSource::Bytes(Vec::new()),
         size,
         is_directory: name.ends_with('/'),
@@ -286,6 +287,7 @@ fn a_7z_whose_list_takes_a_byte_too_much_memory_is_refused_and_a_zip_isnt() {
         source_bytes: 12,
         left_out: LeftOut::default(),
         sidecars: true,
+        grown: Default::default(),
     };
     let needed = fresh_7z::header_bytes(&plan.entries);
     let check = |format, sevenz_header_bytes| {

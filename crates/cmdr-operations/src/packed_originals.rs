@@ -1,5 +1,5 @@
-//! What a compress that MOVES its sources read, so the permanent delete that
-//! follows it ("Move into the archive") takes only originals that are still what
+//! What a compress that MOVES its sources read, so the permanent delete or the trash
+//! that follows it ("Move into the archive") leaves originals that are no longer what
 //! went into the archive.
 //!
 //! The compress's planning walk captures each original once, BEFORE its bytes are
@@ -7,7 +7,8 @@
 //! undo (`journal_originals.rs`), and a moving compress keeps how each file looked
 //! too ([`PackedOriginals`]), on the engine under the compress's operation id
 //! ([`PackedOriginalsStore`]), until the delete names it
-//! (`WriteOperationConfig::packed_by`, `delete/packed_sweep.rs`).
+//! (`WriteOperationConfig::packed_by`, `delete/packed_sweep.rs`), or the trash does
+//! (`delete/packed_trash.rs`).
 //!
 //! ❗ The undo removes the archive and the delete removes the originals, in either
 //! order: the undo looks for the originals first, the delete for the archive
@@ -287,6 +288,8 @@ pub(crate) struct PackedOriginals {
     /// Keyed by app path, as the plan's walk named each file.
     files: HashMap<AppPathBuf, (Option<Stamp>, u64)>,
     folders: HashSet<AppPathBuf>,
+    /// The files that held more than went into the archive when they were read.
+    cut_short: HashSet<AppPathBuf>,
     /// The xattrs the archive holds, for each file and folder it holds any of.
     held: HashMap<AppPathBuf, AttributesPrint>,
     /// For sources INSIDE a zip: that zip, as it was before the walk. Its entries
@@ -331,11 +334,31 @@ impl PackedOriginals {
             read_from,
             files,
             folders,
+            cut_short: HashSet::new(),
             held: held_xattrs,
             source_archive: source_archive.map(|(archive, look)| (archive, look.map(stamp))),
             os_junk,
             made: None,
         }
+    }
+
+    /// ❗ Records that `file` grew before it was read, so the archive has the start of it. Nothing
+    /// asked later is sure to show that: a server can list a file that's being written at its old size
+    /// and date.
+    pub(crate) fn holds_only_the_start_of(&mut self, file: &AppPath) {
+        self.cut_short.insert(file.to_owned());
+    }
+
+    /// Whether the local file `file`, at `native`, changed since it was packed, as far as an `lstat`
+    /// can say. Blocking.
+    pub(crate) fn changed_on_disk(&self, file: &AppPath, native: &Path) -> bool {
+        self.cut_short.contains(file)
+            || self
+                .files
+                .get(file)
+                .and_then(|(stamp, _)| stamp.as_ref())
+                .zip(Look::of_local(native).ok())
+                .is_some_and(|(stamp, now)| stamp.judge(&now) == Verdict::Changed)
     }
 
     /// Records the archive all of it went into, once published.
@@ -482,6 +505,9 @@ pub(crate) async fn judge_file(
     path: &AppPath,
     listed: &FileEntry,
 ) -> Verdict {
+    if packed.cut_short.contains(path) {
+        return Verdict::Changed;
+    }
     let Some((Some(stamp), _)) = packed.files.get(path) else {
         return Verdict::Unproven;
     };

@@ -18,6 +18,8 @@ mod folder_stayed;
 mod outage;
 mod packed_sweep;
 #[cfg(not(target_family = "wasm"))]
+pub(crate) mod packed_trash;
+#[cfg(not(target_family = "wasm"))]
 pub(crate) mod trash;
 pub(crate) mod trash_routing;
 mod volume_loops;
@@ -98,6 +100,9 @@ mod packed_sidecar_tests;
 /// The delete of a compress's originals keeps what changed since it read them.
 #[cfg(test)]
 mod packed_sweep_tests;
+/// The trash of a compress's originals keeps what changed since it read them.
+#[cfg(test)]
+mod packed_trash_tests;
 #[cfg(all(test, target_os = "macos"))]
 mod real_image;
 #[cfg(test)]

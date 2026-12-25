@@ -53,6 +53,7 @@ mod edit_error;
 mod engine;
 mod fresh_7z;
 mod fresh_compress;
+mod fresh_growth;
 mod fresh_listing;
 mod fresh_openable;
 mod fresh_pipeline;

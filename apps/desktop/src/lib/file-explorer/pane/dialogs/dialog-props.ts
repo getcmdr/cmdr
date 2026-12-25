@@ -266,7 +266,7 @@ export interface TransferProgressPropsData {
    *  reaches a retry, where no line is on screen (`dialog-state.svelte.ts::retryPropsFrom`). */
   warnedOfLostStreams?: boolean
   /** Set on the delete (or trash) of a moving compress's originals: that compress's operation
-   *  id. A permanent delete then keeps every original that changed since it was packed. */
+   *  id. Both then keep every original that changed since it was packed. */
   packedBy?: string
   /** Top-level files the operation will transfer (for the completion toast's per-type
    *  split). Supplied by F5/F6 (real selection counts), drag-and-drop, and clipboard

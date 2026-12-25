@@ -16,6 +16,7 @@ use super::super::types::{
     WriteOperationError, WriteOperationType,
 };
 use super::edit_error::EditError;
+use super::fresh_growth::{GrownEntries, Growth, name_local_files};
 use super::fresh_listing::{FoundSoFar, PlanProgressObserver, in_tree_order, list_folder};
 use super::fresh_zip::{FreshZipEntry, FreshZipSource, RemoteZipFeeder, remote_source_bridge};
 use super::left_out::{LeftOut, Unpackable};
@@ -24,9 +25,10 @@ use super::routing::app_entry_name_text;
 use crate::packed_originals::{Look, PackedOriginal, look_at_planned_file};
 use crate::transfer::volume::{failed_path_text, take_out_unreached};
 use crate::wire_paths::os_key_under;
-use cmdr_fs::entry::FileEntry;
+use cmdr_fs::entry::{FileEntry, ListedNode};
 use cmdr_fs::error_detail::ErrorDetail;
 use cmdr_fs::file_identity::Sameness;
+use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::rt::Runtime as Handle;
 use cmdr_fs::volume::link_walk::{Descending, RootLinks, descend_into, walk_root};
 use cmdr_fs::volume::{EntryKind, Volume, VolumeError};
@@ -35,6 +37,9 @@ use std::borrow::Cow;
 pub(super) struct RemoteFeed {
     pub(super) path: AppPathBuf,
     pub(super) entry_name: String,
+    /// The planned size: the feed hands over this many bytes and no more.
+    pub(super) size: u64,
+    pub(super) growth: Growth,
     pub(super) feeder: RemoteZipFeeder,
 }
 
@@ -51,6 +56,8 @@ pub(super) struct FreshPlan {
     /// (`__MACOSX/._name`). `false` when the person asked a Mac to leave its
     /// junk files out (`OsJunkFiles::leaves_out_apple_double_sidecars`): those sidecars are the same `._` clutter on another system.
     pub(super) sidecars: bool,
+    /// What the last run found grown. The one part of the plan a run writes to.
+    pub(super) grown: GrownEntries,
 }
 
 /// One entry of the plan: the producer's `FreshZipEntry`, with a source that
@@ -64,6 +71,8 @@ pub(super) struct PlannedEntry {
     /// How that original looked before its bytes were read; `None` for a folder, and for
     /// every entry of a compress that leaves its sources alone.
     pub(super) look: Option<Box<Look>>,
+    /// Which file it is, where the listing says: what tells one that grew from another in its place.
+    pub(super) node: Option<ListedNode>,
     pub(super) source: PlannedSource,
     pub(super) size: u64,
     pub(super) is_directory: bool,
@@ -103,11 +112,14 @@ impl FreshPlan {
     /// One producer run of the plan: its entries for `produce`, each remote one
     /// bridged to a fresh feed that reads it from the source volume.
     pub(super) fn bridged(&self) -> (Vec<FreshZipEntry>, Vec<RemoteFeed>) {
+        self.grown.lock_ignore_poison().clear();
         let mut feeds = Vec::new();
+        let growth_of = |index: usize, entry: &PlannedEntry| Growth::of(index, entry.node, &self.grown);
         let entries = self
             .entries
             .iter()
-            .map(|entry| FreshZipEntry {
+            .enumerate()
+            .map(|(index, entry)| FreshZipEntry {
                 name: entry.name.clone(),
                 source: match &entry.source {
                     PlannedSource::Local(path) if self.sidecars => FreshZipSource::Local(path.clone()),
@@ -120,6 +132,8 @@ impl FreshPlan {
                         feeds.push(RemoteFeed {
                             path: path.clone(),
                             entry_name: entry.name.clone(),
+                            size: entry.size,
+                            growth: growth_of(index, entry),
                             feeder,
                         });
                         FreshZipSource::Remote(remote)
@@ -129,6 +143,7 @@ impl FreshPlan {
                 is_directory: entry.is_directory,
                 modified: entry.modified,
                 unix_mode: entry.unix_mode,
+                growth: growth_of(index, entry),
             })
             .collect();
         (entries, feeds)
@@ -189,8 +204,9 @@ pub(super) async fn plan_sources(
 /// listing, which already carries its kind, size, mtime, and mode. A stat per
 /// child was one network round trip per file on SMB and SFTP, and a whole
 /// parent listing per file on MTP. Symlinks and special files are skipped from
-/// the same listing facts (`Unpackable::of`), so there's no local syscall per
-/// entry either. Same shape as `cmdr_fs::volume::scan_walk`.
+/// the same listing facts (`Unpackable::of`). The one thing a local listing doesn't
+/// say is which file each row is, asked a folder at a time (`name_local_files`). Same shape as
+/// `cmdr_fs::volume::scan_walk`.
 ///
 /// The plan is the order the zip is written in, so it's in TREE ORDER
 /// (`transfer_tree/order.rs`): the selected items are settled first (each one's
@@ -223,7 +239,15 @@ async fn plan_sources_with_context(
     let local_root = source.supports_local_fs_access().then(|| source.local_path()).flatten();
     let order = TreeOrder::active(state.scope().host());
 
-    for (top, top_name, top_meta) in tops {
+    for (top, top_name, mut top_meta) in tops {
+        if let Some(root) = &local_root {
+            name_local_files(
+                &state.scope().host().runtime(),
+                root,
+                std::slice::from_mut(&mut top_meta),
+            )
+            .await;
+        }
         let top_at = match top_meta.is_directory {
             true => Some(walk_root(source.as_ref(), &top).await),
             false => None,
@@ -295,6 +319,7 @@ async fn plan_sources_with_context(
                     name: format!("{}/", inner.trim_end_matches('/')),
                     original: path.clone(),
                     look: None,
+                    node: None,
                     // A local folder is its entry's source only for its xattrs,
                     // which the producer writes as a sidecar; no bytes.
                     source: local_file.map_or_else(|| PlannedSource::Bytes(Vec::new()), PlannedSource::Local),
@@ -323,6 +348,9 @@ async fn plan_sources_with_context(
                         .leaves_out_str(&child.name.wire(), child.is_directory && !child.is_symlink)
                 });
                 found.listed(&children, &path);
+                if let Some(root) = &local_root {
+                    name_local_files(&state.scope().host().runtime(), root, &mut children).await;
+                }
                 let children = in_tree_order(state, &path, children, &order).await?;
                 // Reversed onto the stack, so the first in tree order pops first.
                 let folder = ListedFolder::new(&path);
@@ -368,6 +396,7 @@ async fn plan_sources_with_context(
                     name: inner,
                     original: path.clone(),
                     look,
+                    node: meta.node_id,
                     source: entry_source,
                     size,
                     is_directory: false,
@@ -384,6 +413,7 @@ async fn plan_sources_with_context(
         source_bytes,
         left_out,
         sidecars: !state.os_junk.leaves_out_apple_double_sidecars(),
+        grown: GrownEntries::default(),
     })
 }
 

@@ -123,7 +123,7 @@ export interface WriteOperationConfig {
   /** Trash only: a cloud-drive item every in-process route refused may go through Finder
    *  (`../delete/ask-finder.ts`, cmdr-reports#164). */
   askFinderToTrash?: boolean
-  /** Delete only: the id of the compress whose originals these are, so the ones that changed since
+  /** Delete and trash: the id of the compress whose originals these are, so the ones that changed since
    *  it packed them stay. */
   packedBy?: string
   /** The person was told folders here may be links to other folders, and chose to go on. */

@@ -81,7 +81,7 @@ export interface TransferDispatchConfig {
   compressEncryptFilenames?: boolean
   /** Compress only: the originals go once the archive is in place (`compress-move-sources.ts`). */
   compressMovesSources?: boolean
-  /** Delete only: the compress whose originals these are. The backend keeps the ones that
+  /** Delete and trash: the compress whose originals these are. The backend keeps the ones that
    *  changed since it packed them. */
   packedBy?: string
   /** Per-item sizes for trash progress (from scan or drive index). */
@@ -218,6 +218,7 @@ function startInPlaceOperation(
         previewId: config.previewId,
         sourceKinds,
         askFinderToTrash: config.askFinderToTrash ?? mayAskFinderUnprompted(),
+        packedBy: config.packedBy,
       },
       config.initiator,
     )

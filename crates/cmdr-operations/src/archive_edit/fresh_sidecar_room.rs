@@ -59,6 +59,7 @@ mod tests {
             name: name.to_string(),
             original: crate::testing::app_path_buf("/source"),
             look: None,
+            node: None,
             source: PlannedSource::Local(name.into()),
             size: 0,
             is_directory: name.ends_with('/'),
@@ -71,6 +72,7 @@ mod tests {
             source_bytes: 0,
             left_out: LeftOut::default(),
             sidecars: true,
+            grown: Default::default(),
         }
     }
 

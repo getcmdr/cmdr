@@ -115,6 +115,7 @@ async fn backend_refusal_unblocks_a_producer_parked_by_pause() {
             name: "one.txt".to_string(),
             original: crate::testing::app_path_buf("/one.txt"),
             look: None,
+            node: None,
             source: PlannedSource::Bytes(b"one".to_vec()),
             size: 3,
             is_directory: false,
@@ -124,6 +125,7 @@ async fn backend_refusal_unblocks_a_producer_parked_by_pause() {
         source_bytes: 3,
         left_out: LeftOut::default(),
         sidecars: true,
+        grown: Default::default(),
     };
     let destination: Arc<dyn Volume> = Arc::new(RefuseAfterProducerProgress {
         inner: InMemoryVolume::new("destination"),
@@ -791,6 +793,7 @@ fn plan_of(names: &[&str]) -> FreshPlan {
                 name: (*name).to_string(),
                 original: crate::testing::app_path_buf("/source"),
                 look: None,
+                node: None,
                 source: PlannedSource::Bytes(Vec::new()),
                 size: 0,
                 is_directory: name.ends_with('/'),
@@ -801,6 +804,7 @@ fn plan_of(names: &[&str]) -> FreshPlan {
         source_bytes: 0,
         left_out: LeftOut::default(),
         sidecars: true,
+        grown: Default::default(),
     }
 }
 

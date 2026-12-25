@@ -23,6 +23,7 @@ fn entry(name: &str, bytes: &[u8], is_directory: bool) -> FreshZipEntry {
         is_directory,
         modified: None,
         unix_mode: None,
+        growth: Default::default(),
     }
 }
 
@@ -305,6 +306,7 @@ fn plan_of_many(files: usize, with_modes: bool) -> super::super::fresh_plan::Fre
                 name,
                 original: crate::testing::app_path_buf("/source"),
                 look: None,
+                node: None,
                 source: PlannedSource::Bytes(vec![b'x'; size]),
                 size: size as u64,
                 is_directory,
@@ -319,6 +321,7 @@ fn plan_of_many(files: usize, with_modes: bool) -> super::super::fresh_plan::Fre
         source_bytes: 0,
         left_out: LeftOut::default(),
         sidecars: true,
+        grown: Default::default(),
     }
 }
 

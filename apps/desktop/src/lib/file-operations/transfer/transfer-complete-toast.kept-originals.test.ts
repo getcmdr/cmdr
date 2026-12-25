@@ -109,6 +109,35 @@ describe('a "Move into the archive" delete that kept originals', () => {
     )
   })
 
+  it('says it for a trash too, when nothing remembers what was packed', () => {
+    const plan = planCompletionToasts(
+      {
+        operationType: 'trash',
+        filesProcessed: 0,
+        filesSkipped: 0,
+        fileCount: 0,
+        folderCount: 1,
+        topLevelSkipped: { files: 0, folders: 1 },
+        appearedDuringMove: { ...kept, unprovenCount: 1 },
+      },
+      quiet,
+    )
+    expect(plan.message).toBeNull()
+    expect(plan.kept).toBe(
+      '1 item stays where it is, in “Work”: Cmdr couldn’t tell whether it changed during the move.',
+    )
+  })
+
+  it('makes no fuss about a changed file a trash kept, and never calls its folder moved', () => {
+    const trash = { operationType: 'trash', filesSkipped: 0, fileCount: 0, folderCount: 1 } as const
+    const stayed = { files: 0, folders: 1 }
+    const some = planCompletionToasts({ ...trash, filesProcessed: 1, topLevelSkipped: stayed }, quiet)
+    expect(some.message).toBe('Moved 1 item to trash')
+    expect([some.kept, some.refused]).toEqual([null, null])
+    const none = planCompletionToasts({ ...trash, filesProcessed: 0, topLevelSkipped: stayed }, quiet)
+    expect([none.message, none.kept]).toEqual([null, null])
+  })
+
   it('says the archive is why when it wasn’t found as it was made', () => {
     const plan = planCompletionToasts(
       {

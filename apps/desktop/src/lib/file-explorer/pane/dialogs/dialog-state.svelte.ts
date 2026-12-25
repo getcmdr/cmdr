@@ -659,10 +659,14 @@ export function createDialogState(deps: DialogStateDeps) {
       // delete, and the toast is how it's reversed. Everything else finishing in
       // the background stays quiet, as a job sent off with Queue does.
       // A trash that moved nothing (every item left while it queued) has nothing to undo; the
-      // sources-gone toast already says why (`#lib/file-operations/sources-gone.svelte.ts`).
+      // sources-gone toast already says why (`#lib/file-operations/sources-gone.svelte.ts`). One that
+      // kept a compress's originals because nothing remembers what was packed does have to say so.
       // A compress that asked about its archive says how that ended: Cmdr can't open the new
       // archive, or it's a zip now.
-      const saysMore = props.operationType === 'trash' ? payload.filesProcessed > 0 : payload.askedAboutArchive !== null
+      const saysMore =
+        props.operationType === 'trash'
+          ? payload.filesProcessed > 0 || payload.appearedDuringMove !== null
+          : payload.askedAboutArchive !== null
       if (saysMore) announceCompletion(props, payload, operationId)
       afterCompress(props, payload, operationId)
     },

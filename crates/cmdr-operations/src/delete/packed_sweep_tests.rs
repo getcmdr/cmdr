@@ -5,16 +5,19 @@
 //! originals and the delete that names it, and changes the source in between or
 //! while the compress writes.
 
+use std::future::Future;
 use std::path::{Path, PathBuf};
+use std::pin::Pin;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use cmdr_fs::app_path;
-use cmdr_fs::app_path::AppPathBuf;
+use cmdr_fs::app_path::{AppPath, AppPathBuf};
+use cmdr_fs::entry::FileEntry;
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::os_junk_files::OsJunkFiles;
 use cmdr_fs::testing::{TestDir, wait_until_async};
-use cmdr_fs::volume::{InMemoryVolume, Volume};
+use cmdr_fs::volume::{InMemoryVolume, ListingProgress, Volume, VolumeError};
 use cmdr_operation_log::types::Initiator;
 
 use crate::OperationEventSink;
@@ -22,8 +25,8 @@ use crate::event_sinks::CollectorEventSink;
 use crate::testing::{TestOperations, app_path_of};
 use crate::types::{
     AppearedDuringMove, ConflictInfo, DryRunResult, ScanProgressEvent, VolumeCopyConfig, WriteCancelledEvent,
-    WriteCompleteEvent, WriteConflictResolvedEvent, WriteErrorEvent, WriteOperationConfig, WriteOperationError,
-    WriteOperationPhase, WriteProgressEvent, WriteSettledEvent, WriteSourceItemDoneEvent,
+    WriteCompleteEvent, WriteConflictResolvedEvent, WriteErrorEvent, WriteOperationConfig, WriteOperationPhase,
+    WriteProgressEvent, WriteSettledEvent, WriteSourceItemDoneEvent,
 };
 
 pub(super) const WAIT: Duration = Duration::from_secs(5);
@@ -287,6 +290,19 @@ pub(super) fn set_modified(path: &Path, at: SystemTime) {
         .expect("set the date");
 }
 
+/// Writes `more` on to the end of the file at `path`, as an app does with its log.
+pub(super) fn append_to(path: &Path, more: &'static [u8]) -> impl FnOnce() + Send + 'static {
+    let path = path.to_path_buf();
+    move || {
+        use std::io::Write as _;
+        let mut log = std::fs::OpenOptions::new()
+            .append(true)
+            .open(path)
+            .expect("open the log");
+        log.write_all(more).expect("write on");
+    }
+}
+
 /// (appeared, changed, unproven)
 pub(super) fn counts(left: Option<AppearedDuringMove>) -> (u32, u32, u32) {
     left.map_or((0, 0, 0), |left| {
@@ -339,38 +355,94 @@ async fn a_local_file_saved_or_added_during_the_compress_stays_with_its_folder()
     assert_eq!(counts(Some(left)), (1, 1, 0));
 }
 
-/// A compress stopped by a file that grew made no archive, so with "Move into the archive" on
-/// every original stays, even under a delete that names that compress anyway.
+/// ❗ A log that never stops growing goes into the archive as it was when the compress began, so
+/// the archive lacks the lines since. Its original stays with its folder, and every other one goes.
 #[tokio::test]
-async fn a_compress_a_growing_file_stopped_gives_up_none_of_its_originals() {
-    let cell = Cell::new();
-    let quiet = cell.write("docs/a.txt", b"aaaa");
-    let grown = cell.write("docs/sub/live.log", b"line");
-    let grown_in_sink = grown.clone();
-    let events = ActOn::new(WriteOperationPhase::Compressing, move || {
-        std::fs::write(&grown_in_sink, b"line and line").expect("grow");
-    });
-    let sources = [app_path_of(&cell.local("docs"))];
-    let packed_by = cell
-        .start_compress("out.zip", OsJunkFiles::Include, LOCAL, &sources, &events)
-        .await;
-    events.ended().await;
-    assert!(
-        matches!(
-            events.inner.errors.lock_ignore_poison()[0].error,
-            WriteOperationError::SourceChanged { .. }
-        ),
-        "precondition: the growing file stopped it"
-    );
-    assert!(!cell.local("out.zip").exists());
+async fn a_file_that_grew_while_it_was_packed_stays() {
+    for archive in ["out.zip", "out.7z"] {
+        let cell = Cell::new();
+        let quiet = cell.write("docs/a.txt", b"aaaa");
+        let grown = cell.write("docs/sub/live.log", b"line");
+        let events = ActOn::new(WriteOperationPhase::Compressing, append_to(&grown, b" and line"));
+        let sources = [app_path_of(&cell.local("docs"))];
+        let packed_by = cell
+            .compress_as(archive, OsJunkFiles::Include, LOCAL, &sources, &events)
+            .await;
 
-    let deleting = ActOn::quiet();
-    cell.start_delete(LOCAL, &sources, &packed_by, &deleting).await;
-    deleting.ended().await;
+        let done = cell.delete(LOCAL, &sources, &packed_by).await;
 
-    assert_eq!(std::fs::read(&quiet).expect("kept"), b"aaaa");
-    assert_eq!(std::fs::read(&grown).expect("kept"), b"line and line");
+        assert_eq!(std::fs::read(&grown).expect("kept"), b"line and line", "{archive}");
+        assert!(!quiet.exists(), "{archive}: an untouched file goes");
+        assert_eq!(counts(done.appeared_during_move), (0, 1, 0), "{archive}");
+    }
 }
+
+/// ❗ A server can list a file that's being written at its old size and date (an NTFS folder does,
+/// until the writer closes it). Then only the read finds the extra bytes, and nothing the delete
+/// can ask later shows them, so what the read found has to count.
+#[tokio::test]
+async fn a_file_that_grew_stays_even_when_its_server_never_says_so() {
+    let cell = Cell::new();
+    let server = cell
+        .server(&[("/docs/a.txt", b"aaaa"), ("/docs/live.log", b"line")])
+        .await;
+    cell.engine.volumes().register(
+        REMOTE,
+        Arc::new(ListsOldSizes {
+            inner: Arc::clone(&server),
+        }) as Arc<dyn Volume>,
+    );
+    let dated = unix(an_hour_ago());
+    let writer = Arc::clone(&server);
+    let events = ActOn::new(WriteOperationPhase::Compressing, move || {
+        writer.replace_file_from_outside(app_path!("/docs/live.log"), b"line and line".to_vec(), dated);
+        writer.set_modified_at(Path::new("/docs/live.log"), Some(dated));
+    });
+    let sources = [posix("/docs")];
+    let packed_by = cell.compress(REMOTE, &sources, &events).await;
+
+    let done = cell.delete(REMOTE, &sources, &packed_by).await;
+
+    assert!(server.exists(app_path!("/docs/live.log")).await, "the grown file stays");
+    assert!(!server.exists(app_path!("/docs/a.txt")).await, "an untouched file goes");
+    assert_eq!(counts(done.appeared_during_move), (0, 1, 0));
+}
+
+/// A server that lists `live.log` as it was before someone wrote on.
+struct ListsOldSizes {
+    inner: Arc<InMemoryVolume>,
+}
+
+impl ListsOldSizes {
+    fn as_before(mut entry: FileEntry) -> FileEntry {
+        if &*entry.name.wire() == "live.log" {
+            entry.size = Some(4);
+        }
+        entry
+    }
+}
+
+crate::forward_volume_methods!(impl Volume for ListsOldSizes, inner => every_other_method {
+    fn as_any(&self) -> &dyn std::any::Any {
+        self
+    }
+    fn list_directory<'a>(
+        &'a self,
+        path: &'a AppPath,
+        on_progress: Option<&'a (dyn Fn(ListingProgress) + Sync)>,
+    ) -> Pin<Box<dyn Future<Output = Result<Vec<FileEntry>, VolumeError>> + Send + 'a>> {
+        Box::pin(async move {
+            let rows = self.inner.list_directory(path, on_progress).await?;
+            Ok(rows.into_iter().map(Self::as_before).collect())
+        })
+    }
+    fn get_metadata<'a>(
+        &'a self,
+        path: &'a AppPath,
+    ) -> Pin<Box<dyn Future<Output = Result<FileEntry, VolumeError>> + Send + 'a>> {
+        Box::pin(async move { self.inner.get_metadata(path).await.map(Self::as_before) })
+    }
+});
 
 /// The confirmation can wait for hours: a save between the compress and the
 /// person's yes counts too.

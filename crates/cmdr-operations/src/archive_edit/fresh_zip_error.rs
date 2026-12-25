@@ -13,6 +13,10 @@ pub(super) enum FreshZipError {
         expected: u64,
         actual: u64,
     },
+    /// Another file sits under the name now, not the one the plan saw.
+    SourceReplaced {
+        entry: String,
+    },
     Zip(String),
     /// The sidecars' names put the archive past the limit Cmdr's reader has on names.
     TooBigToOpen {

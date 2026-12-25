@@ -22,6 +22,7 @@ use zip::write::{FullFileOptions, SimpleFileOptions};
 use zip::{AesMode, CompressionMethod, System, ZipWriter};
 
 use super::super::types::{ArchivePassword, CompressSettings};
+use super::fresh_growth::Growth;
 use super::fresh_sidecars::SidecarWork;
 pub(super) use super::fresh_zip_error::FreshZipError;
 
@@ -134,6 +135,7 @@ pub(super) struct FreshZipEntry {
     pub is_directory: bool,
     pub modified: Option<std::time::SystemTime>,
     pub unix_mode: Option<u32>,
+    pub growth: Growth,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -516,9 +518,7 @@ fn produce(
             continue;
         }
         zip.start_file(entry.name.clone(), options.clone()).map_err(map_zip)?;
-        // One byte past the plan is enough to know the source grew (a live log):
-        // stop there instead of reading on to an EOF that may never come.
-        let read_limit = entry.size.saturating_add(1);
+        // The planned bytes and no more: a live log may never come to an end.
         // A local source's sidecar, read off the fd the copy already holds.
         let mut sidecar = None;
         let carries_sidecar = matches!(entry.source, FreshZipSource::Local(_));
@@ -529,7 +529,7 @@ fn produce(
                     message: error.to_string(),
                 })?;
                 let actual = copy_reader(
-                    &mut (&mut file).take(read_limit),
+                    &mut (&mut file).take(entry.size),
                     &mut zip,
                     &entry.name,
                     cancellation,
@@ -537,13 +537,16 @@ fn produce(
                     entries_done,
                     progress,
                 )?;
+                if actual == entry.size {
+                    entry.growth.check_local(&entry.name, &mut file)?;
+                }
                 if carries_sidecar {
                     sidecar = (readers.of_file)(&file);
                 }
                 actual
             }
             FreshZipSource::Bytes(bytes) => copy_reader(
-                &mut bytes.as_slice().take(read_limit),
+                &mut bytes.as_slice().take(entry.size),
                 &mut zip,
                 &entry.name,
                 cancellation,

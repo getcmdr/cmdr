@@ -1,5 +1,6 @@
 //! Producer, bridge, and ZIP64 decision tests for `fresh_zip.rs`.
 
+use super::super::fresh_growth::GrownEntries;
 use super::*;
 
 async fn collect(mut output: FreshZipOutput) -> Result<Vec<u8>, FreshZipError> {
@@ -72,6 +73,7 @@ async fn every_run_from_one_settings_encrypts_with_its_password() {
                 is_directory: false,
                 modified: None,
                 unix_mode: None,
+                growth: Default::default(),
             }],
             &settings,
             None,
@@ -109,6 +111,7 @@ async fn producer_preserves_names_empty_entries_metadata_and_level() {
             is_directory: true,
             modified: None,
             unix_mode: Some(0o750),
+            growth: Default::default(),
         },
         FreshZipEntry {
             name: "folder/empty.txt".into(),
@@ -117,6 +120,7 @@ async fn producer_preserves_names_empty_entries_metadata_and_level() {
             is_directory: false,
             modified: None,
             unix_mode: Some(0o640),
+            growth: Default::default(),
         },
     ];
     let bytes = collect(spawn_fresh_zip(entries, Some(1)).expect("spawn producer"))
@@ -155,6 +159,7 @@ async fn producer_dates_entries_in_local_time_with_the_exact_utc_second_beside_i
             is_directory: false,
             modified: Some(modified),
             unix_mode: None,
+            growth: Default::default(),
         },
         FreshZipEntry {
             name: "undated/".into(),
@@ -163,6 +168,7 @@ async fn producer_dates_entries_in_local_time_with_the_exact_utc_second_beside_i
             is_directory: true,
             modified: None,
             unix_mode: None,
+            growth: Default::default(),
         },
     ];
     let bytes = collect(spawn_fresh_zip(entries, None).expect("spawn producer"))
@@ -205,6 +211,7 @@ async fn output_larger_than_capacity_waits_for_a_gated_consumer() {
             is_directory: false,
             modified: None,
             unix_mode: None,
+            growth: Default::default(),
         }],
         None,
     )
@@ -236,6 +243,7 @@ fn remote_pipeline(size: u64) -> (RemoteZipFeeder, FreshZipOutput, FreshZipCance
             is_directory: false,
             modified: None,
             unix_mode: None,
+            growth: Default::default(),
         }],
         &CompressSettings::default(),
         None,
@@ -289,6 +297,7 @@ async fn planned_source_count_mismatch_is_terminal_failure() {
             is_directory: false,
             modified: None,
             unix_mode: None,
+            growth: Default::default(),
         }],
         None,
     )
@@ -303,34 +312,55 @@ async fn planned_source_count_mismatch_is_terminal_failure() {
     ));
 }
 
-#[tokio::test]
-async fn a_source_that_grew_fails_one_byte_past_its_planned_size() {
-    // A live log keeps growing: reading it to EOF compresses bytes the plan
-    // never promised, and may never end.
+/// A local file of `held` bytes the plan saw at `size`, packed.
+async fn pack_live_log(held: usize, size: u64, growth: Growth) -> Result<Vec<u8>, FreshZipError> {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let path = dir.path().join("live.log");
+    std::fs::write(&path, vec![b'x'; held]).expect("write");
     let output = spawn_fresh_zip(
         vec![FreshZipEntry {
             name: "live.log".into(),
-            size: 5,
-            source: FreshZipSource::Bytes(vec![b'x'; 4 * CHUNK_BYTES]),
+            size,
+            source: FreshZipSource::Local(path),
             is_directory: false,
             modified: None,
             unix_mode: None,
+            growth,
         }],
         None,
     )
     .expect("spawn producer");
-    assert!(matches!(
-        collect(output).await,
-        Err(FreshZipError::CountMismatch {
-            expected: 5,
-            actual: 6,
-            ..
-        })
-    ));
+    collect(output).await
 }
 
 #[tokio::test]
-async fn a_remote_source_that_grew_fails_without_waiting_for_its_end() {
+async fn a_source_that_grew_goes_in_at_its_planned_size_and_is_noted() {
+    let grown = GrownEntries::default();
+    let bytes = pack_live_log(4 * CHUNK_BYTES, 5, Growth::of(3, None, &grown))
+        .await
+        .expect("a live log packs");
+    let mut archive = zip::ZipArchive::new(std::io::Cursor::new(bytes)).expect("valid zip");
+    let mut packed = String::new();
+    archive
+        .by_name("live.log")
+        .expect("entry")
+        .read_to_string(&mut packed)
+        .expect("read");
+    assert_eq!(packed, "xxxxx");
+    assert_eq!(grown.lock().expect("lock").iter().copied().collect::<Vec<_>>(), [3]);
+}
+
+#[tokio::test]
+async fn a_source_at_its_planned_size_is_not_noted_as_grown() {
+    let grown = GrownEntries::default();
+    pack_live_log(5, 5, Growth::of(0, None, &grown))
+        .await
+        .expect("it packs");
+    assert!(grown.lock().expect("lock").is_empty());
+}
+
+#[tokio::test]
+async fn a_feed_that_hands_over_more_than_planned_fails_without_waiting_for_its_end() {
     let (feeder, output, cancellation) = remote_pipeline(6);
     feeder
         .send(Ok(b"prefix".to_vec()), &cancellation)
@@ -340,7 +370,7 @@ async fn a_remote_source_that_grew_fails_without_waiting_for_its_end() {
         .send(Ok(b"and more".to_vec()), &cancellation)
         .await
         .expect("a chunk past the planned size");
-    // No `finish`: a growing source may never reach one.
+    // No `finish`: the feed (`feed_remote`) stops at the planned size, so this one is broken.
     let outcome = tokio::time::timeout(std::time::Duration::from_secs(1), collect(output))
         .await
         .expect("the producer stops at the first byte past the plan");
@@ -358,6 +388,7 @@ async fn dropping_destination_cancels_a_backpressured_producer() {
             is_directory: false,
             modified: None,
             unix_mode: None,
+            growth: Default::default(),
         }],
         None,
     )
@@ -413,6 +444,7 @@ async fn a_destination_never_sees_eof_for_a_failed_zip() {
             is_directory: false,
             modified: None,
             unix_mode: None,
+            growth: Default::default(),
         }],
         None,
     )
@@ -447,6 +479,7 @@ async fn dropping_completion_and_stream_never_blocks_on_a_full_output_queue() {
             is_directory: false,
             modified: None,
             unix_mode: None,
+            growth: Default::default(),
         }],
         None,
     )
@@ -472,6 +505,7 @@ async fn destination_refusal_drops_its_stream_before_joining_the_producer() {
             is_directory: false,
             modified: None,
             unix_mode: None,
+            growth: Default::default(),
         }],
         None,
     )
@@ -516,6 +550,7 @@ async fn a_tagged_local_file_and_folder_compress_with_sidecars_ditto_reads() {
         is_directory,
         modified: None,
         unix_mode: None,
+        growth: Default::default(),
     };
     let produce = |entries| async move {
         collect(spawn_fresh_zip(entries, None).expect("spawn producer"))

@@ -97,9 +97,9 @@ export function compressedSourcesFate(
 /**
  * Runs after a compress completed: removes its originals through the ordinary
  * delete flow, or keeps them and says why. A no-op for any other operation.
- * `operationId` is the compress's own: a permanent delete names it, and the backend
+ * `operationId` is the compress's own: the delete or trash names it, and the backend
  * keeps every original that changed since that compress read it
- * (`crates/cmdr-operations/src/delete/packed_sweep.rs`).
+ * (`packed_sweep.rs` and `packed_trash.rs` in `crates/cmdr-operations/src/delete/`).
  */
 export async function removeCompressedSources(
   props: TransferProgressPropsData,
@@ -115,7 +115,7 @@ export async function removeCompressedSources(
     return
   }
 
-  // ❗ Never absent, even without an id: a delete that names no compress takes whatever is
+  // ❗ Never absent, even without an id: a delete or trash that names no compress takes whatever is
   // there now, and one that names an unknown one keeps everything.
   const packedBy = operationId ?? ''
   const { sourcePaths, sourceFolderPath, sourceVolumeId, sourcePaneSide, initiator } = props

@@ -274,7 +274,7 @@ describe('removeCompressedSources', () => {
     )
   })
 
-  it('names the compress on both ways out, so a permanent delete can keep what changed since', async () => {
+  it('names the compress on both ways out, so each can keep what changed since', async () => {
     const trash = makeDeps()
     await removeCompressedSources(compressProps(), completed(), 'op-compress', trash)
     expect(trash.startTrash).toHaveBeenCalledWith(expect.objectContaining({ packedBy: 'op-compress' }))

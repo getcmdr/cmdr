@@ -27,6 +27,7 @@ use sevenz_rust2::encoder_options::{AesEncoderOptions, Lzma2Options};
 use sevenz_rust2::{ArchiveEntry, ArchiveWriter, EncoderConfiguration, NtTime, Password, SourceReader};
 
 use super::super::types::ArchivePassword;
+use super::fresh_growth::Growth;
 use super::fresh_plan::PlannedEntry;
 use super::fresh_zip::{
     FreshZipCancellation, FreshZipEntry, FreshZipError, FreshZipProgress, FreshZipProgressObserver, FreshZipSource,
@@ -96,8 +97,7 @@ pub(super) fn produce_7z(
             .map_err(map_7z)
     } else {
         // Nothing to compress: a solid block of no bytes isn't a block. Each
-        // empty entry still reads its source to the end, so a file that grew
-        // since the plan is caught.
+        // empty entry still opens its source, so one that grew since the plan is noted.
         push_each_empty(&mut writer, archive_entries, readers)
     };
     // A reader's own stop is the cause; the writer only words it as I/O.
@@ -306,6 +306,7 @@ struct EntryReader {
     expected: u64,
     actual: u64,
     source: Source,
+    growth: Growth,
     finished: bool,
     tally: Rc<RefCell<Tally>>,
     cancellation: FreshZipCancellation,
@@ -337,6 +338,7 @@ impl EntryReader {
             expected: entry.size,
             actual: 0,
             source,
+            growth: entry.growth,
             finished: false,
             tally,
             cancellation,
@@ -361,12 +363,18 @@ impl EntryReader {
         };
         if let Source::Pending(path) = &self.source {
             let file = cmdr_fs::disk::open(path).map_err(|error| source_error(&self.name, error))?;
-            // One byte past the plan is enough to know the source grew.
-            self.source = Source::Local(file.take(self.expected.saturating_add(1)));
+            // The planned bytes and no more: a live log may never come to an end.
+            self.source = Source::Local(file.take(self.expected));
         }
         match &mut self.source {
             Source::Pending(_) | Source::Nothing => Ok(0),
-            Source::Local(file) => file.read(buf).map_err(|error| source_error(&self.name, error)),
+            Source::Local(file) => {
+                let count = file.read(buf).map_err(|error| source_error(&self.name, error))?;
+                if count == 0 && self.actual == self.expected {
+                    self.growth.check_local(&self.name, file.get_mut())?;
+                }
+                Ok(count)
+            }
             Source::Bytes(bytes) => bytes.read(buf).map_err(|error| source_error(&self.name, error)),
             Source::Remote { source, chunk } => {
                 // An empty chunk is no bytes, ❌ never the end: only `Complete` is.

@@ -407,7 +407,7 @@ The readers are a setting (`SidecarReaders`), so tests run on any system.
   - Everything else the dialog found is freed as soon as that number is read (`files_the_dialog_counted`).
 
   When the compress will move its sources (`remember_originals`), the walk also takes each file's exact look, onto the
-  same `PlannedEntry` the undo's journal reads, for the permanent delete that may follow: `../delete/DETAILS.md` §
+  same `PlannedEntry` the undo's journal reads, for the delete or trash that follows: `../delete/DETAILS.md` §
   "Originals a compress packed".
 
   Two selected sources with the same top-level name are a collision inside the fresh plan, not an unconditional
@@ -458,17 +458,32 @@ The readers are a setting (`SidecarReaders`), so tests run on any system.
   archive size. The ZIP writer necessarily retains O(entries) central-directory metadata. Each remote source sends
   explicit completion, and the output sends an explicit `End` only after the central directory is flushed: feeder loss,
   source error, and an output queue that closes without `End` are typed failures, never EOF, so a destination never
-  closes a failed ZIP as a finished file. A source that GREW since planning (a live log) fails as `CountMismatch` one
-  byte past its planned size, never at EOF: local reads run through `take(size + 1)` and remote chunks are counted as
-  they arrive, so the producer never compresses bytes the plan didn't promise or waits for an end that may not come. One
-  that shrank fails the same way at its end. Either is the source's own doing: `pipeline_failure` turns it into
-  `SourceChanged` on the file's own path, looked up in the plan because the producer knows an entry only by its name in
-  the archive, and so does a source volume's typed `SourceChanged`. A file that couldn't be read is a `ReadError` on
-  that same path, a worker that broke down an `IoError`, and only a failure to write is a `WriteError` on the archive.
-  The half-written stage (or the local spool) goes on every one of them, and an archive it would have replaced stays.
-  Pinned by `compress_source_changed_tests.rs`. Coordinator shutdown closes the output endpoint before joining on the
-  engine runtime's blocking pool; `Drop` only signals cancellation (and only for an unfinished pipeline) and never
-  blocks an async thread. Thread-spawn failure is typed too.
+  closes a failed ZIP as a finished file.
+
+  **A file that grew is packed as it was at the plan, without a word (#2330).** A live log never stops growing, so
+  stopping for one made its folder impossible to compress. The entry takes the planned bytes and no more: local reads
+  run through `take(size)`, and the remote feed stops there, so nothing waits for an end that may not come, and every
+  count and check of the finished archive stays as strict as for a file that held still. ❌ No toast, no line, and no
+  copy of the file first. Two things do ride on noticing it, so both formats look for one more byte (`fresh_growth.rs`):
+
+  - **Another file in its place only looks grown.** An app that saves safely writes a new file and renames it over the
+    old one, and the first bytes of that are no version of either. So the plan keeps which file each one is
+    (`PlannedEntry::node`: off an NFS or SMB listing; on a local disk asked a folder at a time, since its rows don't
+    say, `name_local_files`), and a grown one that's another file by now stops the compress. A server that names no
+    nodes (SFTP, WebDAV, S3, a phone) can't tell, and a file rewritten in place never shows, so there the start of the
+    new version goes in.
+  - **The archive holds only the start of it**, so `FreshPlan::grown` names it to `PackedOriginals`, and "Move into the
+    archive" keeps the original (`../delete/DETAILS.md` § "Originals a compress packed").
+
+  **Any other change stops the compress.** One that shrank fails as `CountMismatch` at its end, one that was replaced as
+  `SourceReplaced`. Either is the source's own doing: `pipeline_failure` turns it into `SourceChanged` on the file's own
+  path, looked up in the plan because the producer knows an entry only by its name in the archive, and so does a source
+  volume's typed `SourceChanged`. A file that couldn't be read is a `ReadError` on that same path, a worker that broke
+  down an `IoError`, and only a failure to write is a `WriteError` on the archive. The half-written stage (or the local
+  spool) goes on every one of them, and an archive it would have replaced stays. Pinned by
+  `compress_source_changed_tests.rs`. Coordinator shutdown closes the output endpoint before joining on the engine
+  runtime's blocking pool; `Drop` only signals cancellation (and only for an unfinished pipeline) and never blocks an
+  async thread. Thread-spawn failure is typed too.
 
   **One cancellation source.** `FreshZipCancellation` is a child of the op's tier-1 `backend_cancel`, so a user's Cancel
   and every internal stop (the destination dropping its stream, a producer failure, coordinator shutdown) land on one
@@ -520,12 +535,13 @@ The readers are a setting (`SidecarReaders`), so tests run on any system.
   Content methods are `[AES, LZMA2]`: the writer applies the last to the data first, so it compresses, then encrypts,
   the chain `7z a -p` makes (`7z l -slt` reads `LZMA2:23 7zAES:19` on both). AES uses 7-Zip's 2^19 key-derivation
   rounds, not the crate's 2^8 default. "Encrypt filenames" sets `set_encrypt_header`, so the read-back
-  (`fresh_validate::ReadBack`) passes the password to list it. Each entry's reader counts against the plan (a grown or
-  shrunk source is `CountMismatch`), reports progress after every read (where pause parks), checks cancel, and records
-  its typed stop in a shared tally, ❌ never classified from the writer's wrapped io error. Unix modes ride p7zip's
-  `0x8000` attribute extension and mtimes `NtTime`; no AppleDouble sidecars. ❌ Never `{:?}` an `AesEncoderOptions` or
-  `Password`: their derived `Debug` prints the password. Pins: `fresh_7z_tests.rs`, `compress_7z_tests.rs` (verified
-  with p7zip 16.02 `7z t`/`7z l`, plain, content-encrypted, and header-encrypted, 2026-11-28).
+  (`fresh_validate::ReadBack`) passes the password to list it. Each entry's reader counts against the plan (a shrunk
+  source is `CountMismatch`, a grown one ends at its planned size), reports progress after every read (where pause
+  parks), checks cancel, and records its typed stop in a shared tally, ❌ never classified from the writer's wrapped io
+  error. Unix modes ride p7zip's `0x8000` attribute extension and mtimes `NtTime`; no AppleDouble sidecars. ❌ Never
+  `{:?}` an `AesEncoderOptions` or `Password`: their derived `Debug` prints the password. Pins: `fresh_7z_tests.rs`,
+  `compress_7z_tests.rs` (verified with p7zip 16.02 `7z t`/`7z l`, plain, content-encrypted, and header-encrypted,
+  2026-11-28).
 
   **Finder tags ride `__MACOSX` sidecars, only when worth keeping.** A LOCAL source file's xattrs are read off the fd
   the producer already holds, a local folder entry's off its folder (`FreshZipSource::Local` on a directory entry is

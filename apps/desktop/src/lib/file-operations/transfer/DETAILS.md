@@ -813,16 +813,19 @@ warning and speaks whatever the done notifications say, beside a dialog kept ope
 **The question names the archive.** It can open minutes after the compress, when nothing is selected any more, so
 `archiveName` puts "They're in “qa1.zip” now." on top and drops "selected" from the title.
 
-**A permanent delete keeps every original that changed.** The dispatch asks the compress to remember what it read
-(`rememberOriginals`), and the follow-up names that compress (`packedBy`) on both ways out, ❗ even when its id is
-unknown: a delete naming no compress takes whatever is there. The backend then deletes only what's still as it was
-packed (`crates/cmdr-operations/src/delete/DETAILS.md` § "Originals a compress packed"), and what stayed gets a warning
-toast of its own (`planCompletionToasts`' `kept`), in the words an ordinary move uses for the same thing; one whose tags
-or other attributes the archive doesn't hold has a sentence of its own (`notHeldCount`). When the archive itself is gone
-or changed by then (someone undid the compress while Cmdr asked), everything stays and the toast says that instead
-(`archiveUnconfirmed`). The TRASH takes everything, newcomers included, because Undo brings it back. Pinned by
-`compress-move-sources.test.ts`, `dialog-state.compress-move.svelte.test.ts`, `TransferDialog.compress-move.test.ts`,
-`compress-basic.spec.ts` (the trash), and `mtp-move-into-archive.spec.ts` (no trash).
+**Every original that changed stays.** The dispatch asks the compress to remember what it read (`rememberOriginals`),
+and the follow-up names that compress (`packedBy`) on both ways out, ❗ even when its id is unknown: one naming no
+compress takes whatever is there. A permanent delete then takes only what's still as it was packed
+(`crates/cmdr-operations/src/delete/DETAILS.md` § "Originals a compress packed"), and what stayed gets a warning toast
+of its own (`planCompletionToasts`' `kept`), in the words an ordinary move uses for the same thing; one whose tags or
+other attributes the archive doesn't hold has a sentence of its own (`notHeldCount`). When the archive itself is gone or
+changed by then (someone undid the compress while Cmdr asked), everything stays and the toast says that instead
+(`archiveUnconfirmed`). The TRASH keeps a file that changed, with the folder it's in, and takes everything else, because
+Undo brings it back. It says nothing about what stayed (#2330: a live log is no news), and its count falls back to
+"items" then, since a folder's parts went and the folder didn't. Only when the backend remembers nothing of the compress
+does every original stay and the toast say so. Pinned by `compress-move-sources.test.ts`,
+`dialog-state.compress-move.svelte.test.ts`, `TransferDialog.compress-move.test.ts`, `compress-basic.spec.ts` (the
+trash), and `mtp-move-into-archive.spec.ts` (no trash).
 
 ### The operation keys inside the dialog
 

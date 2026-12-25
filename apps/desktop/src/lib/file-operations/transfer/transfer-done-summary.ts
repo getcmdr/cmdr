@@ -32,7 +32,7 @@ export function doneTitle(
 ): string {
   const { filesProcessed, filesSkipped } = countsWithinReach(event)
   if (operationType === 'trash') {
-    const phrase = trashedPhrase(filesProcessed, fileCount, folderCount)
+    const phrase = trashedPhrase(filesProcessed, fileCount, folderCount, event.topLevelSkipped)
     if (phrase !== null) return tString('transfer.trashSplit', { phrase })
   }
   // A compress counts what it packed; what it left out was never among it.

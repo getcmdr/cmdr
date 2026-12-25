@@ -439,7 +439,7 @@ async fn run(
     let held = runs.sidecars.held.as_ref().filter(|_| !runs.openable.made_anyway());
     let packed = held.map(|held| {
         let held = held.lock_ignore_poison();
-        PackedOriginals::of(
+        let mut packed = PackedOriginals::of(
             &*source_volume,
             state.os_junk,
             read_from,
@@ -448,7 +448,11 @@ async fn run(
                 .iter()
                 .enumerate()
                 .map(|(index, entry)| (entry.packed_original(), held.get(&index).copied())),
-        )
+        );
+        for &index in &*plan.grown.lock_ignore_poison() {
+            packed.holds_only_the_start_of(&plan.entries[index].original);
+        }
+        packed
     });
     Ok(Ran {
         left_out: plan.left_out.clone(),

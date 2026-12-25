@@ -233,7 +233,7 @@ rename-merge's source cleanup, `remove_tree`) and every reversal removing a fold
 the journal rollback's `RemoveDir`, both through `unblocked_removal.rs` with `NodeKind::Directory`), pinned by
 `crates/cmdr-operations/src/transfer/volume/folder_delete_kind_tests.rs`.
 
-## Originals a compress packed (`packed_sweep.rs`)
+## Originals a compress packed (`packed_sweep.rs`, `packed_trash.rs`)
 
 "Move into the archive" with no trash to fall back on ends in a permanent delete of the compress's sources, which may
 run hours after the bytes were read (it waits for a person's yes). So `WriteOperationConfig::packed_by` names the
@@ -248,12 +248,17 @@ is in the archive too: a duplicate, never a loss. The record waits on the engine
 until the delete completes; a failed or cancelled one can run again. With no record (a restart, or past 200,000 waiting
 files the oldest go), everything stays.
 
+**A file that grew while it was packed always stays** (`PackedOriginals::holds_only_the_start_of`, #2330): the archive
+has its planned bytes and lacks the rest. The compress says so from what its read found, ❌ never left to the look: a
+server can list a file someone is writing at its old size and date (NTFS does until the writer closes it), and a file
+that grew between its listing and its look has a look that matches forever.
+
 **The archive must still be there.** While Cmdr waits for the yes, the originals are all in place, so undoing the
 compress from the history is allowed and removes the archive; a yes after that would delete the only copy left. So the
 delete first looks for the archive at its size and date (`MadeArchive`), once it holds the source's lane, which the undo
 needs too: neither runs inside the other. A dropped server is waited for. Gone, changed, or unreachable, everything
 stays and `archiveUnconfirmed` says why. The undo's half is `crates/cmdr-operation-log/DETAILS.md` § "A compress's
-originals must still be there". Pinned by `packed_archive_tests.rs`. The TRASH doesn't ask: its Undo brings them back.
+originals must still be there". Pinned by `packed_archive_tests.rs`.
 
 - **Local disk**: an `lstat`'s size, nanosecond mtime, node, and ctime, asked again right before each file's own delete.
   The ctime catches a rewrite that puts the old date back (`rsync -t`, `cp -p`); it's left out for a hard-linked file
@@ -281,6 +286,15 @@ originals must still be there". Pinned by `packed_archive_tests.rs`. The TRASH d
 **Unproven keeps.** Unlike a move's `SourceStamp`, where a field nobody reports drops out, a file whose date couldn't
 show a save stays: no date (or epoch 0), or one so close to the read that a later save could land on the same tick (10
 seconds on a server or phone, 2 on a local disk with coarse dates, 0.1 with fine ones).
+
+**With a trash, what changed stays and the rest goes** (`packed_trash.rs`, `packed_by` on a trash). A trash moves an
+item whole, so a folder nothing changed in goes in one piece, and one holding a changed file stays with it, the
+untouched items in it going one by one. All judged before the first one goes, by the same `lstat` rule. It keeps less
+than the delete, since Undo brings an item back: an unproven file, tags the archive doesn't hold, and a newcomer in a
+folder that goes whole all go along, and it doesn't ask whether the archive is still there. A newcomer never goes by
+itself, and neither does the `._name` of a packed item. What stayed is no news: the completion counts the picked items
+that did (`top_level_skipped`), and nothing on screen says more. With no record everything stays, and `unprovenCount`
+says so. Pinned by `packed_trash_tests.rs`.
 
 **What the archive doesn't hold keeps its original.** An archive has the contents; tags, comments, a custom icon, and a
 resource fork are in it only as an AppleDouble sidecar, which a 7z, a zip with clutter skipped, and anything packed from

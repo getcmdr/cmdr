@@ -184,9 +184,11 @@ describe('dispatchTransferOperation: a compress that moves its sources', () => {
     expect(remembered).toEqual([true, false])
   })
 
-  it('names the compress on the delete of its originals', async () => {
+  it('names the compress on the delete of its originals, and on their trash', async () => {
     await dispatchTransferOperation(makeConfig({ operationType: 'delete', packedBy: 'op-compress' }))
     expect(vi.mocked(deleteFiles).mock.calls[0]?.[1]).toMatchObject({ packedBy: 'op-compress' })
+    await dispatchTransferOperation(makeConfig({ operationType: 'trash', packedBy: 'op-compress' }))
+    expect(vi.mocked(trashFiles).mock.calls[0]?.[2]).toMatchObject({ packedBy: 'op-compress' })
   })
 
   it('keeps the fixed overwrite policy for an ordinary compress', async () => {

@@ -436,7 +436,7 @@ export const DIALOG_GALLERY_ENTRIES: DialogGalleryEntry[] = [
       { id: 'cant_tell_if_same_file-move', label: 'Move onto what might be its own source (Windows share)' },
       { id: 'cant_tell_if_same_file-compress', label: 'Compress onto what might be a source file (Windows share)' },
       { id: 'source_changed', label: 'Source changed mid-copy (S3)' },
-      { id: 'source_changed-compress', label: 'Compress of a file that’s still growing' },
+      { id: 'source_changed-compress', label: 'Compress of a file that changed meanwhile' },
       { id: 'mounted_volume_inside', label: 'Delete reaches a mounted drive' },
       { id: 'mounted_volume_inside-copy', label: 'Overwrite reaches a mounted drive' },
       { id: 'mounted_volume_inside-move', label: 'Move reaches a mounted drive' },

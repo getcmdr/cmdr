@@ -192,7 +192,7 @@ pub(super) fn continue_unless(cancellation: &FreshZipCancellation) -> ControlFlo
     }
 }
 
-/// Feeds each remote entry's bytes through its bridge, one entry at a time.
+/// Feeds each remote entry's planned bytes through its bridge, one entry at a time.
 ///
 /// Every source read races the pipeline's cancellation: a `ChannelReadStream`
 /// read is a queue wait, and dropping the stream is the backend's documented
@@ -208,22 +208,43 @@ async fn feed_remote(
         if cancellation.is_requested() {
             return Err(FreshZipError::Cancelled.into());
         }
+        let mut left = feed.size;
+        let mut grew = false;
         let mut stream = match source_volume.open_read_stream(&feed.path).await {
             Ok(stream) => stream,
             Err(error) => return Err(source_failed(&feed, error, &cancellation).await),
         };
-        loop {
+        while !grew {
             let chunk = tokio::select! {
                 biased;
                 () = cancellation.cancelled() => return Err(FreshZipError::Cancelled.into()),
                 chunk = stream.next_chunk() => chunk,
             };
             let Some(chunk) = chunk else { break };
-            let bytes = match chunk {
+            let mut bytes = match chunk {
                 Ok(bytes) => bytes,
                 Err(error) => return Err(source_failed(&feed, error, &cancellation).await),
             };
+            // The planned bytes and no more: a live log may never come to an end.
+            if let Ok(room) = usize::try_from(left)
+                && bytes.len() > room
+            {
+                grew = true;
+                bytes.truncate(room);
+            }
+            left -= bytes.len() as u64;
             feed.feeder.send(Ok(bytes), &cancellation).await?;
+        }
+        if grew {
+            let noted = tokio::select! {
+                biased;
+                () = cancellation.cancelled() => return Err(FreshZipError::Cancelled.into()),
+                noted = feed.growth.note_remote(&feed.entry_name, &*source_volume, &feed.path) => noted,
+            };
+            if let Err(replaced) = noted {
+                feed.feeder.send(Err(replaced.clone()), &cancellation).await?;
+                return Err(replaced.into());
+            }
         }
         feed.feeder.finish(&cancellation).await?;
     }
@@ -439,9 +460,11 @@ fn is_derivative(error: &FreshZipError) -> bool {
 /// that changed or couldn't be read, the archive for everything else.
 fn fresh_error(plan: &FreshPlan, path: &AppPath, failure: ProducerFailure) -> EditError {
     EditError::Op(match failure.error {
-        FreshZipError::CountMismatch { entry, .. } => WriteOperationError::SourceChanged {
-            path: source_path_text(plan, entry),
-        },
+        FreshZipError::CountMismatch { entry, .. } | FreshZipError::SourceReplaced { entry } => {
+            WriteOperationError::SourceChanged {
+                path: source_path_text(plan, entry),
+            }
+        }
         FreshZipError::Source { entry, .. } if failure.source_changed => WriteOperationError::SourceChanged {
             path: source_path_text(plan, entry),
         },

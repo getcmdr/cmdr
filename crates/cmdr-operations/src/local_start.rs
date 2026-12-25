@@ -19,6 +19,7 @@ use cmdr_operation_log::types::Initiator;
 
 use super::delete::already_gone::{self, AlreadyGoneSink};
 use super::delete::delete_files_with_progress_inner;
+use super::delete::packed_trash;
 use super::delete::trash::trash_files_with_progress;
 use super::ending_said::EndingSaid;
 use super::host::{OperationVolumes, SinkDecorator};
@@ -640,6 +641,15 @@ impl Operations {
                     if let Some(carried) = carried.into_iter().next() {
                         return Err(carried.refusal());
                     }
+                }
+                // The originals of a compress: what changed since it packed them stays
+                // (`delete/packed_trash.rs`).
+                if let Some(packed_by) = &config.packed_by {
+                    let split = packed_trash::split(&state, packed_by, sources);
+                    let events = split.sink(&events, &op_id);
+                    trash_files_with_progress(&events, &op_id, &state, &split.going, None, finder)?;
+                    state.scope().stores().packed_originals().release(packed_by);
+                    return Ok(());
                 }
                 trash_files_with_progress(&events, &op_id, &state, &sources, item_sizes.as_deref(), finder)
             },
