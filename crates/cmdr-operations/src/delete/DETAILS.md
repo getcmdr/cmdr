@@ -277,8 +277,18 @@ originals must still be there". Pinned by `packed_archive_tests.rs`.
   test's own files dated back, since one just made can't be vouched for. The share half is from reading
   `cmdr-smb/src/volume/apple_double.rs`.)
 - **Everything else**: the listing row's size, whole-second mtime, and node id where the backend has one. A folder is
-  listed again when its rows are over 5 seconds old (ten listing times, for a slow one). Rows are compared with rows and
-  a top-level file's stat with its stat, because S3 dates the two differently.
+  listed again when its rows are over 5 seconds old (ten listing times, for a slow one). A top-level file's stat is
+  compared with its stat.
+- **A server is asked about each file again right before it goes** (`packed_sweep/last_look.rs`, #2526), after
+  everything else that has to be asked. What it doesn't answer for stays (`Unproven`). A group is asked together and
+  then deleted together (`Sweep::group_size`), so no answer waits out another file's delete, and the round trips
+  overlap: as many files as the server takes side by side (`max_concurrent_ops`), 16 at most.
+  - A stat's date agrees with the listing's there, and a node id counts only where both have one: SMB's stat has none.
+  - **An object store** is asked by listing the folder again before each batch of a thousand, ❌ never by a stat, whose
+    date on S3 is another one (`LandedModified`). So one folder of n thousand files costs about n²/2 listing requests.
+  - **A phone over MTP** isn't asked again: it has no stat of one file (`stat_lists_the_parent`), so its rows are the
+    last look.
+  - What it costs: `docs/notes/packed-delete-last-look.md`. Pinned by `packed_last_look_tests.rs`.
 - **Inside a zip**: a source with an entry whose `__MACOSX` sidecar a person would miss stays, and the others go. Then
   the zip itself, right before the edit (`archive_edit/driver.rs`, after a remote one's pull). Its entries change only
   when it does, and a changed zip can't say which, so all of them stay.
@@ -358,12 +368,12 @@ sidecar's 16 MiB. A kept folder's other files still go. Pinned by `packed_attrib
 **A folder goes only once a fresh listing shows nothing left in it**, because a WebDAV server deletes a folder with
 whatever it holds. OS junk the compress left out goes with its folder, as in a move.
 
-**What it can still miss**: a save between the last look and the delete (microseconds locally, up to the 5 seconds or a
-batch elsewhere, twice that on a phone that reports no changes, whose listings `cmdr-mtp` keeps 5 seconds itself), a
-same-size save on a server that also kept the date, a server whose clock runs more than about 10 seconds behind while
-the file was saved right before the compress, an app still writing through an open file, and a save another computer
-made on a mounted share, which macOS can hide for as long as it caches the file's attributes. New tags on a server can
-be missed for as long as an ask's answers are used (above).
+**What it can still miss**: a save between the last look and the delete (microseconds locally, a round trip or two on a
+server, up to the 5 seconds or ten listing times on a phone, twice that on one that reports no changes, whose listings
+`cmdr-mtp` keeps 5 seconds itself), a same-size save on a server that also kept the date, a server whose clock runs more
+than about 10 seconds behind while the file was saved right before the compress, an app still writing through an open
+file, and a save another computer made on a mounted share, which macOS can hide for as long as it caches the file's
+attributes. New tags on a server can be missed for as long as an ask's answers are used (above).
 
 **The history counts what went** (`finalize_op_counting`), ❌ never the plan: a finished operation is summed up by its
 item count, and "Deleted 3 items" over a file that stayed is a lie.

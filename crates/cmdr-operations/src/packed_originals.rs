@@ -161,6 +161,26 @@ impl Look {
         }
     }
 
+    /// [`Self::matches`] for a file asked by a stat after a listing had cleared it. Only a listing may
+    /// give the node number (SMB), so that one counts where both have it.
+    fn still_matches(&self, now: &Self) -> bool {
+        match (self, now) {
+            (
+                Self::Listed {
+                    size,
+                    modified_at,
+                    node: Some(_),
+                },
+                Self::Listed {
+                    size: size_now,
+                    modified_at: modified_now,
+                    node: None,
+                },
+            ) => size == size_now && modified_at == modified_now,
+            _ => self.matches(now),
+        }
+    }
+
     /// Whether a save made after `read_from` would show: the file needs a date,
     /// and one far enough back that the save can't land on the same clock tick.
     fn shows_a_save_after(&self, read_from: SystemTime) -> bool {
@@ -361,6 +381,23 @@ impl PackedOriginals {
         }
     }
 
+    /// Judges the contents of `file`, on a server, by `now`: what the server said right before the
+    /// file's delete, after [`judge_file`] had cleared it.
+    pub(crate) fn judge_last_look(&self, file: &AppPath, now: &FileEntry) -> Verdict {
+        let Some((Some(stamp), _)) = self.files.get(file) else {
+            return Verdict::Unproven;
+        };
+        if now.is_directory || !stamp.look.still_matches(&Look::of_listed(now)) {
+            Verdict::Changed
+        } else if !stamp.shows_saves {
+            Verdict::Unproven
+        } else if !missed_listed_flags(now).is_empty() {
+            Verdict::NotHeld
+        } else {
+            Verdict::Unchanged
+        }
+    }
+
     /// Records the archive all of it went into, once published.
     pub(crate) fn went_into(&mut self, made: MadeArchive) {
         self.made = Some(made);
@@ -430,6 +467,11 @@ impl PackedOriginals {
             _ => Verdict::Unproven,
         }
     }
+}
+
+/// Whether the file a listing described as `listed` still looks that way, by a later stat's `now`.
+pub(crate) fn looks_as_listed(listed: &FileEntry, now: &FileEntry) -> bool {
+    Look::of_listed(listed).still_matches(&Look::of_listed(now))
 }
 
 /// How `path` looks on `volume` now: an `lstat` where the volume is a local disk

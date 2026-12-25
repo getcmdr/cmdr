@@ -5,9 +5,10 @@
 //! The same rule a move's source sweep follows
 //! (`../transfer/volume/source_sweep.rs`), with three differences a permanent
 //! delete that may run hours later needs: a file nothing can vouch for stays, a
-//! file is judged right before its own delete (a local one by its own `lstat`, a
-//! remote one by a listing at most [`LISTING_STAYS_FRESH`] old), and it reports
-//! progress, pauses, and cancels between files as any delete does.
+//! file is judged right before its own delete (a local one by its own `lstat`, one on
+//! a server by asking the server again, `packed_sweep/last_look.rs`, one on a phone by a
+//! listing at most [`LISTING_STAYS_FRESH`] old), and it reports progress, pauses, and
+//! cancels between files as any delete does.
 //!
 //! ❗ Nothing goes unless the archive is still where that compress put it, asked once
 //! this delete has its lanes: undoing the compress from the history removes the
@@ -18,6 +19,7 @@
 //! own fresh scan finds. `DETAILS.md` § "Originals a compress packed".
 
 mod attributes;
+mod last_look;
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -48,7 +50,8 @@ use super::super::types::{
     WriteOperationPhase, WriteOperationType, WriteProgressEvent, WriteSourceItemDoneEvent,
 };
 
-/// How old a remote folder's listing may be when a file is deleted on its word.
+/// How old a remote folder's listing may be when a file's turn comes. On a phone the
+/// delete goes by its word; a server is asked about the file once more.
 /// A folder whose listing takes long to read is read again less often
 /// ([`Level::is_stale`]), so re-reading never dominates the delete.
 const LISTING_STAYS_FRESH: Duration = Duration::from_secs(5);
@@ -383,7 +386,7 @@ impl Sweep<'_> {
                     }
                     let rows = Rows::new(rows);
                     let later = &self.sources[index + 1..];
-                    self.delete_files(std::slice::from_ref(source), later, &rows, &mut stayed)
+                    self.delete_files(std::slice::from_ref(source), later, &rows, None, &mut stayed)
                         .await?;
                 }
                 Err(VolumeError::NotFound(_)) => {}
@@ -418,14 +421,14 @@ impl Sweep<'_> {
                 return Err(SweepStop::cancelled(&level.dir));
             }
             if !level.files.is_empty() {
-                // `None`: this backend deletes one file per call.
-                let batch = self.volume.delete_batch_size().map_or(1, std::num::NonZeroUsize::get);
-                let files: Vec<AppPathBuf> = level.files.drain(..batch.min(level.files.len())).collect();
+                let group = self.group_size().min(level.files.len());
+                let files: Vec<AppPathBuf> = level.files.drain(..group).collect();
                 if local_file(&**self.volume, &level.dir).is_none() && level.is_stale() {
                     self.read_rows(level).await?;
                 }
                 let before = *stayed;
-                self.delete_files(&files, &level.files, &level.rows, stayed).await?;
+                self.delete_files(&files, &level.files, &level.rows, Some(&level.dir), stayed)
+                    .await?;
                 level.stays |= *stayed != before;
                 continue;
             }
@@ -546,12 +549,14 @@ impl Sweep<'_> {
 
     /// Judges each of `files` right now and deletes the ones that are still what
     /// went into the archive. One missing from `rows` has gone already. `later`: the files whose
-    /// turn comes next, so a server is asked about them in the same go.
+    /// turn comes next, so a server is asked what they wear in the same go. `folder`: the one
+    /// that listed them, `None` for a file picked by itself.
     async fn delete_files(
         &self,
         files: &[AppPathBuf],
         later: &[AppPathBuf],
         rows: &Rows,
+        folder: Option<&AppPath>,
         stayed: &mut Stayed,
     ) -> Result<(), SweepStop> {
         let mut doomed = Vec::with_capacity(files.len());
@@ -572,6 +577,7 @@ impl Sweep<'_> {
                 kept => stayed.count(kept),
             }
         }
+        let doomed = self.still_as_packed(doomed, rows, folder, stayed).await?;
         for file in &doomed {
             if self.wears_a_lock(file).await {
                 return Err(SweepStop {
@@ -580,18 +586,9 @@ impl Sweep<'_> {
                 });
             }
         }
-        // One file at a time unless the backend batches, so nothing sits between a
-        // judgment and its delete. Every file that went is counted before the first
-        // failure ends the delete.
-        let results = match doomed.as_slice() {
-            [] => return Ok(()),
-            [file] => vec![
-                self.volume
-                    .delete_with_cancel(file, Some(&self.state.backend_cancel))
-                    .await,
-            ],
-            files => self.volume.delete_files(files).await,
-        };
+        // Nothing sits between a judgment and its delete. Every file that went is counted before
+        // the first failure ends the delete.
+        let results = self.delete_together(&doomed).await;
         let mut failure = None;
         for (file, result) in doomed.iter().zip(results) {
             match result {
