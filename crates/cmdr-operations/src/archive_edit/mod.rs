@@ -103,6 +103,8 @@ mod compress_too_big_tests;
 #[cfg(test)]
 mod compress_undo_tests;
 #[cfg(test)]
+mod copy_into_age_tests;
+#[cfg(test)]
 mod copy_into_attributes_tests;
 #[cfg(test)]
 mod copy_into_clash_tests;

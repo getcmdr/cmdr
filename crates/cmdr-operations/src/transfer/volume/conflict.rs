@@ -569,10 +569,9 @@ async fn decide_volume_conflict(
 /// sizes (cheap: hints from the caller or one `get_metadata` round-trip each)
 /// or `modified_at` timestamps (`get_metadata` on both sides).
 ///
-/// Strict comparison: equal sizes / equal mtimes / unknown values all reduce
-/// to `Skip`, and mtimes within two seconds count as equal ([`is_older`]).
-/// Volume backends may not always populate `modified_at` (SMB servers vary, MTP
-/// usually does); in that case `OverwriteOlder` skips, which is the safe default.
+/// Equal sizes, mtimes within two seconds of each other ([`is_older`]) and
+/// unknown values all reduce to `Skip`. Volume backends may not always populate
+/// `modified_at` (SMB servers vary, MTP usually does); skipping is the safe default.
 ///
 /// A stat that FAILS is ❌ never an unknown value (#1694): it rides out a
 /// dropped share ([`through_outages`]), and an error the wait can't cure fails
