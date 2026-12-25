@@ -11,6 +11,7 @@ use pdf_extract::{Document, EncryptionState, EncryptionVersion, Object, Permissi
 use serde_json::json;
 
 use super::find::MAX_FIND_LINES;
+use super::held::FileAt;
 use super::pdf::{
     DEFAULT_MAX_PAGES, MAX_MAX_PAGES, PageScan, PageText, answer_from_pages, find_in_pages, header_version,
     prescan_pages, read_pdf_with_cap, window_from_pages,
@@ -418,7 +419,7 @@ fn a_pdf_over_the_size_cap_is_too_large_and_is_never_parsed() {
     let path = write(&dir, "big.pdf", &bytes);
 
     let pdf = read_pdf_with_cap(
-        &path,
+        FileAt::anyones(&path),
         bytes.len() as u64,
         &bytes[..64],
         &TextAsk::Window(WindowOpts::default()),
@@ -433,7 +434,7 @@ fn a_pdf_over_the_size_cap_is_too_large_and_is_never_parsed() {
 
     // At the cap exactly, it parses.
     let pdf = read_pdf_with_cap(
-        &path,
+        FileAt::anyones(&path),
         bytes.len() as u64,
         &bytes[..64],
         &TextAsk::Window(WindowOpts::default()),

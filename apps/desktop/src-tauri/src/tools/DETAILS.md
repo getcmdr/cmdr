@@ -502,8 +502,31 @@ What each one touches:
   it shows and whatever was asked of it. A volume outside has no index, another's operation is unknown, and
   `operations_idle` waits for the caller's own. `afterGeneration` refuses and no answer names a generation: that counter moves with every pane.
 
+**What a pane tool says**: `list_pane_files` gives an entry outside no size and no date, and where the pane's order would
+say it, puts those entries last. In such a pane `move_cursor`, `scroll_to`, and `select` take no row number
+(`NO_ROW_NUMBERS`). A pane that went elsewhere than it was sent isn't said to be at a folder outside (`nav.rs`'s
+`ack_for`).
+
+**What a reader says**: `list_dir` and `folder_sizes` read the index through `crates/cmdr-agent-tools/DETAILS.md` § "The
+index under a grant". `folder_importance` answers `notShown` for a folder that holds one left out, and no generation.
+`image_facts` asks only the volumes inside, and gives no coverage, which counts every photo on a volume.
+
+**The file that's read is the one that was judged** (`read/inspect/held.rs`, and `held_rows.rs` on top of it). The door
+hands on a place with no link in it, and every open looks that path up again, so a program running as the person could
+swap a folder of its own for a link in between, as often as it likes. `inspect_file` holds the file's folder open, judges
+where that is, and opens the name in it, following no link (`cmdr_fs::held_folder`), at every open there is.
+
+- A place that leads out by then is `missing`, whether something is there or not.
+- An archive is read through a disk that opens the same way (`HeldDisk`), later parts and archives inside it included,
+  ❌ never through the volume the panes share. The members of one solid archive don't share a decode then, so they cost
+  more, and a self-extracting `.exe` reads as a program. Whether a name is an archive's is still asked by path.
+- `image_facts` with image indexing off looks at a temp copy, since the engine takes a path.
+- Where links are a server's to follow, the volume reads the file, as for anyone.
+- **`about_item` stays `Unscoped`**: Spotlight, code signing, and git open the item by its path, each for itself, so
+  nothing can hold them to the file that was judged.
+
 **What a grant can't filter yet refuses.** An entry whose answer names places the door doesn't judge declares
-`Reach::Unscoped(reason)`, and a `Filters` one stays `Pending` until its milestone. `compare_folders`,
+`Reach::Unscoped(reason)`. `compare_folders`,
 `propose_suggestions`, and `unlock` are `Unscoped` because they go past their path fields: down into folders the grant
 leaves out, or naming another archive in a refusal. So is `propose_server`: it says when a server is saved already, and
 rewrites a waiting suggestion by its id. `remove_manual_server` asks a person about a server nobody saved too, so only a yes
@@ -514,7 +537,8 @@ them from one source: `for_socket` takes the lookup whole, so a granted caller a
 else can carry one. `clear` still refuses `needsGrant` for one without.
 
 Tests: `granted_tests.rs` (whole calls through `execute_tool`), `granted_search_tests.rs`, `granted_jobs_tests.rs`, and
-`granted_views_tests.rs` (the filters), `agent_path/scoped_tests.rs` (the door over real links),
+`granted_views_tests.rs`, `granted_volumes_tests.rs`, and `granted_reads_tests.rs` (the filters and what a reader says),
+`read/inspect/held_tests.rs` (a folder swapped after the door), `agent_path/scoped_tests.rs` (the door over real links),
 `../grants/scope_tests.rs`, all over `grant_rig.rs`.
 
 ## The access classes

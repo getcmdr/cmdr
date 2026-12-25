@@ -11,6 +11,7 @@ use super::{
 use crate::tools::ToolCtx;
 use crate::tools::ask::{AskFacts, changed_while_asking};
 use crate::tools::refusal_tokens;
+use crate::tools::resources::granted::GrantedViews;
 
 /// Round-trip budget for `nav_to_path`. Generous because the FE waits for the listing to
 /// complete, and a remote share's can take a while; it also has to outlast the FE's own
@@ -18,6 +19,30 @@ use crate::tools::refusal_tokens;
 /// that never settles is reported by the FE with the location it holds rather than
 /// surfacing here as a bare timeout.
 pub(super) const NAV_TO_PATH_TIMEOUT_SECS: u64 = 30;
+
+/// What stands for a folder the caller wasn't given, where an answer would name the one a pane stopped at.
+pub(super) const A_FOLDER_OUTSIDE: &str = "a folder outside the places you've been given";
+
+/// `ack` as the caller may hear it. The place that was asked for was judged; where the pane went instead (the
+/// person clicked elsewhere, the folder left and the pane fell back) is any folder at all, so under a grant one
+/// outside isn't named, and a pane standing there isn't where the caller sent it.
+async fn ack_for<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx, ack: NavAck) -> Result<NavAck, ToolError> {
+    let Some(scope) = ctx.scope() else {
+        return Ok(ack);
+    };
+    let (NavAck::Navigated { path }
+    | NavAck::FellBack { path }
+    | NavAck::DidNotSettle { path }
+    | NavAck::Stalled { path }) = &ack;
+    if path.is_empty() || GrantedViews::open(app, ctx, scope).await?.holds(path).await {
+        return Ok(ack);
+    }
+    let path = A_FOLDER_OUTSIDE.to_string();
+    Ok(match ack {
+        NavAck::DidNotSettle { .. } => NavAck::DidNotSettle { path },
+        NavAck::Navigated { .. } | NavAck::FellBack { .. } | NavAck::Stalled { .. } => NavAck::FellBack { path },
+    })
+}
 
 /// Word what the pane did with a navigation. Branches on the typed [`NavAck`], never on
 /// message text.
@@ -340,8 +365,11 @@ impl GoToFailure {
 /// Ordering is load-bearing: the cursor moves before the multi-select, because the
 /// frontend's cursor move resets the selection. A new tab, when one is wanted, is
 /// `open_tab_in_pane`'s job and comes before this call, so the navigation lands in it.
+///
+/// `asked_by` is the tool call behind it, `None` for the person's own move.
 pub(crate) async fn go_to_in_pane<R: Runtime>(
     app: &AppHandle<R>,
+    asked_by: Option<&ToolCtx>,
     pane: PaneChoice,
     dir: &str,
     entries: &[String],
@@ -367,6 +395,10 @@ pub(crate) async fn go_to_in_pane<R: Runtime>(
     )
     .await
     .map_err(GoToFailure::NotOpened)?;
+    let ack = match asked_by {
+        Some(ctx) => ack_for(app, ctx, ack).await.map_err(GoToFailure::NotOpened)?,
+        None => ack,
+    };
     nav_result(&pane, dir, ack).map_err(GoToFailure::NotOpened)?;
 
     let Some(first) = entries.first() else {
@@ -490,7 +522,12 @@ pub async fn execute_open_under_cursor<R: Runtime>(app: &AppHandle<R>, ctx: &Too
     }
 }
 
-pub async fn execute_nav_command_with_params<R: Runtime>(app: &AppHandle<R>, name: &str, params: &Value) -> ToolResult {
+pub async fn execute_nav_command_with_params<R: Runtime>(
+    app: &AppHandle<R>,
+    ctx: &ToolCtx,
+    name: &str,
+    params: &Value,
+) -> ToolResult {
     match name {
         "select_volume" => {
             let pane = params
@@ -547,7 +584,7 @@ pub async fn execute_nav_command_with_params<R: Runtime>(app: &AppHandle<R>, nam
             if matches!(ack, NavAck::Navigated { .. }) && !selected.is_favorite {
                 wait_for_pane_volume(&store, pane, &selected).await?;
             }
-            select_volume_result(pane, &selected.name, ack)
+            select_volume_result(pane, &selected.name, ack_for(app, ctx, ack).await?)
         }
         "nav_to_path" => {
             let pane = params
@@ -578,7 +615,7 @@ pub async fn execute_nav_command_with_params<R: Runtime>(app: &AppHandle<R>, nam
                 NAV_TO_PATH_TIMEOUT_SECS,
             )
             .await?;
-            nav_result(pane, &path, ack)
+            nav_result(pane, &path, ack_for(app, ctx, ack).await?)
         }
         "move_cursor" => {
             let pane = params

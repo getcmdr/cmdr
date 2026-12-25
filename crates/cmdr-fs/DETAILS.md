@@ -108,6 +108,9 @@ the next section.
 - `private_file/`: files only the current user can open, private from the call that creates them (`create_new`,
   `write_atomically`, and `is_private_to_current_user` for tests). The OS split is `src/private_file/platform/`. §
   "Private files".
+- `held_folder/`: a folder held open, where it really is, and files opened in it with no link followed, for a caller
+  that judged a place by its path. The OS split is `src/held_folder/platform/`: `openat` on Unix; on Windows, which pins
+  the folder and those above it while the handle is open, the opened file's own path is checked.
 - `durable/`: making written files durable without a sync or a device barrier per file. `sync_to_drive` /
   `sync_dir_to_drive` hand an item to its drive (a plain `fsync` on macOS), `DeviceBarriers` runs a pass on an interval
   and at the close (`flush`) that syncs the files written since the last one (`note_written`, on a local volume on
@@ -738,9 +741,9 @@ allows:
 - **Platform seams with a Windows arm** (`docs/guides/platform-seams.md`): `metadata/platform/`, `durable/platform/`,
   `file_identity/platform/`, `dir_read/platform/`, `os_error/platform/`, `entry/platform/` (owner names),
   `cloud_files/platform/` (the placeholder reader), `file_provider/platform/` (the domain marker), `name_fold/platform/`
-  (`normalize_for_comparison`), `private_file/platform/` (the owner-only DACL), and `mapped_file_faults/platform/`.
-  Which Windows arms are still honest stubs, and the task that owns each: `docs/specs/windows-port-plan.md` § "Windows
-  build state".
+  (`normalize_for_comparison`), `private_file/platform/` (the owner-only DACL), `held_folder/platform/`, and
+  `mapped_file_faults/platform/`. Which Windows arms are still honest stubs, and the task that owns each:
+  `docs/specs/windows-port-plan.md` § "Windows build state".
 - **`finder_tags` keeps its names there and loses its codec**: the name rule (`tag_key`) is what a listing filters by,
   so it builds everywhere; `decode`, `decode_strict`, and `encode` need `plist`, a host-only dep.
 - **SQLite builds for the browser too**: `rusqlite` is an ordinary dependency, and on `wasm32-unknown-unknown` it links

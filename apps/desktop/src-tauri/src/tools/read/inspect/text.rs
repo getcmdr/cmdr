@@ -7,15 +7,14 @@
 //! named), or hands it to `find::find_hits`. Never `range_read`: that stitches a selection
 //! by UTF-16 offsets for the copy flow, and a line window needs none of it.
 
-use std::path::Path;
 use std::sync::atomic::AtomicBool;
 
 use serde::Serialize;
 
 use super::find::{KeyScan, find_hits_within, prescan_for_private_key};
+use super::held::FileAt;
 use super::{MAX_LINE_CHARS, MAX_READ_ON_CHARS, MAX_WINDOW_CHARS, ReadFailure, TextAsk, TextContent, WindowOpts};
 use crate::file_viewer::encoding::FileEncoding;
-use crate::file_viewer::headless::{open_scan_backend, open_text_backend};
 use crate::file_viewer::{ChunkEnd, FileViewerBackend, LineChunk, SeekTarget};
 use crate::search::format_size;
 use crate::tools::read::is_false;
@@ -65,7 +64,7 @@ pub struct TextWindow {
     pub bytes_scanned_human: Option<String>,
 }
 
-/// Open the viewer backend for `path` and answer `ask`.
+/// Open the viewer backend for `file` and answer `ask`.
 ///
 /// A private key refuses the whole file, so both asks start with `find`'s pre-scan on
 /// `open_scan_backend`. A `find` stays on that backend: the scan streams from byte 0 and numbers
@@ -74,12 +73,12 @@ pub struct TextWindow {
 /// pre-scan spends the deadline first: when it leaves too little for the index, the window falls
 /// back to approximate line numbers.
 pub(super) fn read_text(
-    path: &Path,
+    file: FileAt<'_>,
     encoding: FileEncoding,
     ask: &TextAsk,
     cancel: &AtomicBool,
 ) -> Result<TextContent, ReadFailure> {
-    let scan_backend = open_scan_backend(path, encoding)?;
+    let scan_backend = file.scan_backend(encoding)?;
     let clean_until = match prescan_for_private_key(scan_backend.as_ref(), cancel)? {
         KeyScan::Clean => None,
         KeyScan::Found => return Err(Protected::PrivateKey.into()),
@@ -88,7 +87,7 @@ pub(super) fn read_text(
     match ask {
         TextAsk::Window(opts) => {
             drop(scan_backend);
-            let opened = open_text_backend(path, encoding, cancel)?;
+            let opened = file.text_backend(encoding, cancel)?;
             let window = window_within(opened.backend.as_ref(), *opts, clean_until)?;
             Ok(TextContent {
                 encoding: encoding.label().to_string(),

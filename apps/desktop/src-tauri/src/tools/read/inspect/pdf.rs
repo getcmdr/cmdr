@@ -9,14 +9,15 @@
 //! foreign calls only; the shapers around them are ours and keep reporting.
 
 use std::collections::{BTreeMap, HashSet};
+use std::io::Read;
 use std::ops::ControlFlow;
-use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use pdf_extract::{Document, Object, ObjectId};
 use serde::Serialize;
 
 use super::find::{FIND_SNIPPET_CHARS, FindHits, FindLine, MAX_FIND_LINES, snippet_around_byte};
+use super::held::FileAt;
 use super::text::cut_chars;
 use super::{MAX_WINDOW_CHARS, ReadFailure, TextAsk, WindowOpts};
 use crate::crash_reporter::contain_panics;
@@ -143,17 +144,17 @@ impl PdfContent {
 
 // ── Reading ─────────────────────────────────────────────────────────────────
 
-/// Read `path` as a PDF under the production size cap. `head` is the classifier's head
+/// Read `file` as a PDF under the production size cap. `head` is the classifier's head
 /// buffer, for the version when the file isn't parsed. Blocking; `cancel` is checked
 /// between pages.
 pub(super) fn read_pdf(
-    path: &Path,
+    file: FileAt<'_>,
     size: u64,
     head: &[u8],
     ask: &TextAsk,
     cancel: &AtomicBool,
 ) -> Result<PdfContent, ReadFailure> {
-    read_pdf_with_cap(path, size, head, ask, cancel, MAX_PDF_BYTES)
+    read_pdf_with_cap(file, size, head, ask, cancel, MAX_PDF_BYTES)
 }
 
 /// [`read_pdf`] with the size cap injected (tests shrink it rather than write 64 MiB).
@@ -162,7 +163,7 @@ pub(super) fn read_pdf(
 /// version comes from our [`header_version`] over the head bytes first and the parsed
 /// document only confirms it.
 pub(super) fn read_pdf_with_cap(
-    path: &Path,
+    file: FileAt<'_>,
     size: u64,
     head: &[u8],
     ask: &TextAsk,
@@ -174,7 +175,8 @@ pub(super) fn read_pdf_with_cap(
     if size > cap {
         return Ok(PdfContent::without_text(header_version, PdfTextUnavailable::TooLarge));
     }
-    let bytes = std::fs::read(path)?;
+    let mut bytes = Vec::with_capacity(size as usize);
+    file.open()?.read_to_end(&mut bytes)?;
     let Some(doc) = load_document(&bytes, starts_at) else {
         return Ok(PdfContent::without_text(
             header_version,
@@ -240,7 +242,7 @@ fn header_offset(head: &[u8]) -> Option<usize> {
 /// decides: a file it finds pages in is a PDF. One it can't serve is a damaged or oversized PDF
 /// only when it's binary (`reads_as_text` is false), else it's the text it looks like.
 pub(super) fn read_pdf_behind_preamble(
-    path: &Path,
+    file: FileAt<'_>,
     size: u64,
     head: &[u8],
     reads_as_text: bool,
@@ -250,7 +252,7 @@ pub(super) fn read_pdf_behind_preamble(
     if header_offset(head).is_none() {
         return Ok(None);
     }
-    let content = read_pdf(path, size, head, ask, cancel)?;
+    let content = read_pdf(file, size, head, ask, cancel)?;
     let has_pages = content.page_count.is_some_and(|count| count > 0);
     Ok((has_pages || !reads_as_text).then_some(content))
 }

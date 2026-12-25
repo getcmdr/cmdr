@@ -24,7 +24,8 @@ use crate::tools::agent_path::store_path;
 use crate::tools::resources::granted::GrantedViews;
 
 /// What `folder` says of a folder that holds a place outside.
-const NOT_SHOWN: &str = "status: notShown\nnote: You've been given only part of this folder, so its importance isn't said. Ask about a folder in it.";
+pub(in crate::tools) const NOT_SHOWN_NOTE: &str =
+    "You've been given only part of this folder, so its importance isn't said. Ask about a folder in it.";
 
 /// The view for `q`, the query as the caller wrote it.
 ///
@@ -47,7 +48,7 @@ pub(in crate::tools::resources) async fn build(
     if let Some(text) = q.get("path") {
         let place = views.place("path", text).await?;
         if views.scope().leaves_out_below(&place) {
-            return Ok(format!("path: {place}\n{NOT_SHOWN}"));
+            return Ok(format!("path: {place}\nstatus: notShown\nnote: {NOT_SHOWN_NOTE}"));
         }
         let found = match on_another_disk(data_dir, facts, &place) {
             Some(place) => snapshot_path_on(data_dir, &place.volume_id, &place.in_store, now_secs),

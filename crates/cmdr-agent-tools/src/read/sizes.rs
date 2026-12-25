@@ -28,6 +28,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use super::inside;
 use super::listing::{
     Coverage, LIVE_READ, ListSource, LiveMiss, RowKind, SizeClaim, Stall, StatAsk, Statted, coverage, human_size,
     live_target, offline_coverage, reconnects, stat_places,
@@ -134,6 +135,8 @@ pub(crate) enum Row {
 #[derive(Debug)]
 pub(crate) struct FolderSizesAnswer {
     rows: Vec<Row>,
+    /// The caller works under a grant, so the totals count what it was given.
+    kept_to_grant: bool,
 }
 
 /// What one path waits on after the index has been asked.
@@ -169,14 +172,14 @@ impl Tool for FolderSizes {
             });
         }
         let volume_id = request.volume_id.filter(|id| !id.is_empty());
-        let Some(facts) = host.volume_facts().await else {
+        let Some(facts) = inside::volume_facts(host, call).await else {
             return Err(Failure::Unavailable("volume facts"));
         };
-        let Some(index) = host.index_reads() else {
+        let Some(index) = inside::index_reads(host, call) else {
             return Err(Failure::Unavailable("drive index"));
         };
         // Up to 400 index reads: off the async thread, on the host's blocking pool.
-        let (index, days, facts_for_reads) = (Arc::clone(index), host.days_arc(), facts.clone());
+        let (index, days, facts_for_reads) = (index, host.days_arc(), facts.clone());
         let pending = host
             .runtime()
             .spawn_blocking(move || -> Result<Vec<Pending>, Failure<NoRefusal>> {
@@ -199,7 +202,10 @@ impl Tool for FolderSizes {
             .await
             .map_err(Failure::internal)??;
         let rows = finish_with_stats(host, call, &facts, pending).await?;
-        Ok(FolderSizesAnswer { rows })
+        Ok(FolderSizesAnswer {
+            rows,
+            kept_to_grant: call.scope.is_some(),
+        })
     }
 
     fn shape(answer: FolderSizesAnswer, budget: usize) -> Value {
@@ -276,6 +282,7 @@ impl Tool for FolderSizes {
                     fitted.items.len()
                 )
             }),
+            kept_to_grant: answer.kept_to_grant,
             rows: fitted.items,
         })
     }
@@ -580,6 +587,9 @@ struct Wire<'a> {
     combined_note: Option<&'static str>,
     #[serde(skip_serializing_if = "Option::is_none")]
     note: Option<String>,
+    /// `true` on every answer under a grant: a folder's total counts what the caller was given.
+    #[serde(skip_serializing_if = "crate::shown::is_false")]
+    kept_to_grant: bool,
     rows: Vec<RowWire<'a>>,
 }
 

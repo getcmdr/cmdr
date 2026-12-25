@@ -13,26 +13,22 @@
 //! 220-folder offline index over the live share, and never has to know there
 //! were two. With nothing able to answer: `volumeNotConnected`.
 
-use tokio_util::sync::CancellationToken;
-
 use super::live::LiveReadConfig;
 use super::{
-    IndexReach, LinkRows, ListDirAnswer, ListDirRefusal, ListOptions, LiveAsk, Reading, Shaping, VolumeBlock,
-    VolumeView, answer_from_index, answer_live,
+    IndexReach, ListDirAnswer, ListDirRefusal, ListOptions, LiveAsk, Reading, Shaping, VolumeBlock, VolumeView,
+    answer_from_index, answer_live,
 };
-use crate::ctx::WalkedPlaces;
+use crate::ctx::CallCtx;
 use crate::host::{Host, IndexReads};
 use crate::place::{ResolvedLocation, VolumeFacts, volume_not_connected};
+use crate::read::inside;
 use crate::tool::Failure;
 
-/// What a live read needs besides the host's seams: the call's Stop and the read's budgets,
+/// What a live read needs besides the host's seams: the call and the read's budgets,
 /// injected so the tests can shrink the deadline.
 pub(crate) struct LiveDeps<'a> {
-    pub cancel: &'a CancellationToken,
-    /// The places the host's door already walked.
-    pub walked: &'a WalkedPlaces,
-    /// What the caller may read off a link's row, whichever source answers.
-    pub links: LinkRows,
+    /// The call: its Stop, the places the host's door already walked, and the ground it was given.
+    pub call: &'a CallCtx,
     pub cfg: LiveReadConfig,
 }
 
@@ -45,17 +41,18 @@ pub(crate) async fn answer_read(
     opts: &ListOptions,
     deps: LiveDeps<'_>,
 ) -> Result<ListDirAnswer, Failure<ListDirRefusal>> {
-    let Some(index) = host.index_reads() else {
+    let call = deps.call;
+    let Some(index) = inside::index_reads(host, call) else {
         return Err(Failure::Unavailable("drive index"));
     };
     let index = index.as_ref();
-    let shaping = Shaping::of(host, deps.links);
+    let shaping = Shaping::of(host, call);
     let readers = facts.readers(resolved);
 
     for reader in readers.iter().filter(|r| r.live) {
         let index_id = reader.index.volume_id.as_str();
         // Before the rows: a rescan that ends in between doesn't vouch for rows read without it.
-        let mut view = connected_view(host, index, reader);
+        let mut view = connected_view(host, call, index, reader);
         let rows = index
             .list_children(index_id, &reader.location.path)
             .map_err(Failure::internal)?;
@@ -63,24 +60,20 @@ pub(crate) async fn answer_read(
             // Resolved ONCE, then asked per row: without the walked ground, a folder
             // mid-walk reads as a settled floor.
             view.walked_roots = index.walked_roots(index_id);
-            return Ok(stamped(
-                answer_from_index(index, &shaping, &reader.location, index_id, &rows, &view, opts)?,
-                reader,
-            ));
+            let answer = answer_from_index(index, &shaping, &reader.location, index_id, &rows, &view, opts)?;
+            return Ok(stamped(accountable(call, answer), reader));
         }
     }
 
     if let Some(reader) = readers.iter().find(|r| r.live) {
-        let view = connected_view(host, index, reader);
+        let view = connected_view(host, call, index, reader);
         let answer = answer_live(LiveAsk {
             host,
             resolved: reader,
             facts,
             opts,
             view: &view,
-            cancel: deps.cancel,
-            walked: deps.walked,
-            links: deps.links,
+            call,
             cfg: deps.cfg,
         })
         .await;
@@ -101,17 +94,15 @@ pub(crate) async fn answer_read(
                 enabled: false,
                 freshness: None,
                 missed: None,
-                block: volume_block(host, &reader.location.volume_id),
+                block: volume_block(host, call, &reader.location.volume_id),
                 walked_roots: Vec::new(),
                 reach: IndexReach::Offline {
                     name: reader.name.clone(),
                     as_of: reader.index.stored_as_of,
                 },
             };
-            return Ok(stamped(
-                answer_from_index(index, &shaping, &reader.location, index_id, &rows, &view, opts)?,
-                reader,
-            ));
+            let answer = answer_from_index(index, &shaping, &reader.location, index_id, &rows, &view, opts)?;
+            return Ok(stamped(accountable(call, answer), reader));
         }
     }
 
@@ -120,22 +111,32 @@ pub(crate) async fn answer_read(
     ))))
 }
 
-/// The volume's name, capacity, and free space, as the host last measured them.
-fn volume_block(host: &Host, volume_id: &str) -> VolumeBlock {
-    VolumeBlock::new(
-        volume_id.to_string(),
-        host.space().and_then(|space| space.space(volume_id)),
-    )
+/// `reading` without what its other rows add up to, when some of them can be outside the caller's grant: the
+/// folder's total doesn't count those.
+fn accountable(call: &CallCtx, mut reading: Reading) -> Reading {
+    if let (Some(ground), Reading::Listed(listing)) = (&call.scope, &mut reading)
+        && ground.leaves_out_below(&listing.location.path)
+    {
+        listing.remainder = None;
+    }
+    reading
+}
+
+/// The volume's name, capacity, and free space, as the host last measured them. No space for a caller with a
+/// grant: it counts everything on the volume.
+fn volume_block(host: &Host, call: &CallCtx, volume_id: &str) -> VolumeBlock {
+    let space = host.space().filter(|_| call.scope.is_none());
+    VolumeBlock::new(volume_id.to_string(), space.and_then(|space| space.space(volume_id)))
 }
 
 /// A connected member's view: its index's own status, and its space as polled.
-fn connected_view(host: &Host, index: &dyn IndexReads, reader: &ResolvedLocation) -> VolumeView {
+fn connected_view(host: &Host, call: &CallCtx, index: &dyn IndexReads, reader: &ResolvedLocation) -> VolumeView {
     let status = index.volume_status(&reader.index.volume_id);
     VolumeView {
         missed: status.missed_on(Some(std::slice::from_ref(&reader.location.path))),
         enabled: status.enabled,
         freshness: status.freshness,
-        block: volume_block(host, &reader.location.volume_id),
+        block: volume_block(host, call, &reader.location.volume_id),
         walked_roots: Vec::new(),
         reach: IndexReach::Connected,
     }

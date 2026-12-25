@@ -64,6 +64,7 @@ pub mod finder_tags;
 pub mod firmlinks;
 pub mod git_meta;
 pub mod go_to_path;
+pub mod held_folder;
 pub mod icons;
 pub mod ignore_poison;
 pub mod link_refusal;

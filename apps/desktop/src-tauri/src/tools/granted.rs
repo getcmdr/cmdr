@@ -24,6 +24,7 @@ use super::ask::{
 use super::ask_plans::{NAMES_SHOWN, folder_of, is_dry_run, leaf_of};
 use super::policy::{CallFacts, HeldPane, Refusal, Reversibility, ToolCtx, Verdict, WriteJudgement, admit};
 use super::registry::{Access, Reach};
+use super::resources::granted::GrantedViews;
 use super::sensitive::kind_token;
 use super::{ToolError, agent_path, hosted};
 use crate::ui_state::pane_state::{PaneState, TabInfo};
@@ -435,8 +436,34 @@ pub(super) async fn judge_the_pane<R: Runtime>(
             facts.write = Some(judged);
         }
     }
+    if known == Some(true) && names_rows_by_number(name, params) {
+        let numbers_tell = async {
+            let views = GrantedViews::open(app, ctx, scope).await?;
+            let (_, pane) = panes
+                .target(params.get("pane").and_then(Value::as_str))
+                .ok_or_else(|| Refusal::PaneUnknown.into_error(name))?;
+            Ok::<_, ToolError>(views.order_tells(pane, &views.folder_of(pane).await?))
+        };
+        if numbers_tell.await? {
+            // What stands at a number is what the state leaves out there (`put_in_an_order_of_their_own`).
+            return Err(ToolError::invalid_params(NO_ROW_NUMBERS));
+        }
+    }
     facts.pane_inside = known;
     Ok(Some(held))
+}
+
+/// Where a row's number would say how a place outside compares with the others.
+const NO_ROW_NUMBERS: &str = "This pane's order includes places you weren't given, so its rows have no numbers here. Name the file instead, or sort the pane by name.";
+
+/// Whether the call picks rows by where they stand.
+fn names_rows_by_number(name: &str, params: &Value) -> bool {
+    match name {
+        "scroll_to" => true,
+        "move_cursor" => params.get("index").is_some(),
+        "select" => params.get("start").is_some(),
+        _ => false,
+    }
 }
 
 /// The path tool's call a pane tool's own write amounts to: a create with a name, or a tag. `None` for a
@@ -606,6 +633,9 @@ mod escape_tests;
 #[cfg(all(test, unix))] // the cells place real folders and links
 #[path = "granted_jobs_tests.rs"]
 mod jobs_tests;
+#[cfg(all(test, unix))] // the cells place real folders and links
+#[path = "granted_reads_tests.rs"]
+mod reads_tests;
 #[cfg(all(test, unix))] // the cells place real folders and links
 #[path = "granted_search_tests.rs"]
 mod search_tests;

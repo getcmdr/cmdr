@@ -10,14 +10,13 @@
 //! Kept free of session concerns on purpose, so `open_session_core` could ride it too if
 //! it were ever split.
 
-use std::path::Path;
 use std::sync::atomic::AtomicBool;
 
 use super::byte_seek::ByteSeekBackend;
 use super::encoding::FileEncoding;
 use super::full_load::FullLoadBackend;
 use super::line_index::LineIndexBackend;
-use super::source::open_local;
+use super::source::OpenedFile;
 use super::{FULL_LOAD_THRESHOLD, FileViewerBackend, ViewerError};
 
 /// A text backend plus the one fact a reader must relay: whether the line numbers it
@@ -29,7 +28,7 @@ pub struct HeadlessBackend {
     pub line_numbers_exact: bool,
 }
 
-/// Open the backend the viewer would end up with for `path`, synchronously.
+/// Open the backend the viewer would end up with for `file`, synchronously.
 ///
 /// - Up to [`FULL_LOAD_THRESHOLD`]: `FullLoadBackend` (the whole file in memory, exact
 ///   lines).
@@ -42,12 +41,18 @@ pub struct HeadlessBackend {
 /// `encoding` comes from the caller (`encoding::detect_from_head` on the head it already
 /// read), so the file isn't sniffed twice. Any other error is the backend's own typed
 /// `ViewerError`.
-pub fn open_text_backend(
-    path: &Path,
+///
+/// `file` is a path, or a file the caller opened itself, for one that has to read THAT file, whatever its path
+/// leads to by now.
+pub fn open_text_backend<F: TryInto<OpenedFile>>(
+    file: F,
     encoding: FileEncoding,
     cancel: &AtomicBool,
-) -> Result<HeadlessBackend, ViewerError> {
-    let file = open_local(path)?;
+) -> Result<HeadlessBackend, ViewerError>
+where
+    ViewerError: From<F::Error>,
+{
+    let file: OpenedFile = file.try_into()?;
     if file.total_bytes <= FULL_LOAD_THRESHOLD {
         return Ok(HeadlessBackend {
             backend: Box::new(FullLoadBackend::open_source(&file, encoding)?),
@@ -75,9 +80,15 @@ pub fn open_text_backend(
 /// backend seeks exactly. So a scan has no use for a line index, and skipping it halves
 /// the I/O on a large file (the viewer's own search runs on `ByteSeekBackend` for the
 /// same reason). Nothing here is estimated; only `total_lines` is unknown past the
-/// threshold.
-pub fn open_scan_backend(path: &Path, encoding: FileEncoding) -> Result<Box<dyn FileViewerBackend>, ViewerError> {
-    let file = open_local(path)?;
+/// threshold. `file` as [`open_text_backend`] takes it.
+pub fn open_scan_backend<F: TryInto<OpenedFile>>(
+    file: F,
+    encoding: FileEncoding,
+) -> Result<Box<dyn FileViewerBackend>, ViewerError>
+where
+    ViewerError: From<F::Error>,
+{
+    let file: OpenedFile = file.try_into()?;
     if file.total_bytes <= FULL_LOAD_THRESHOLD {
         Ok(Box::new(FullLoadBackend::open_source(&file, encoding)?))
     } else {

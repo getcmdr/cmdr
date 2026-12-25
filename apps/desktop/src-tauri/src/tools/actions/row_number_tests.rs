@@ -6,6 +6,7 @@ use std::sync::{Arc, Mutex};
 use tauri::test::{MockRuntime, mock_app};
 
 use super::*;
+use crate::tools::ToolCtx;
 use crate::ui_state::pane_state::PaneSelection;
 
 type Heard = Arc<Mutex<Vec<(String, Value)>>>;
@@ -45,12 +46,20 @@ async fn select(app: &tauri::App<MockRuntime>, params: Value) -> ToolResult {
     file_ops::execute_select_command(app.handle(), &params).await
 }
 
+/// A caller without a grant.
+fn anyone() -> ToolCtx {
+    ToolCtx::for_test(
+        crate::tools::Caller::External { direct: true },
+        tokio_util::sync::CancellationToken::new(),
+    )
+}
+
 async fn move_cursor(app: &tauri::App<MockRuntime>, params: Value) -> ToolResult {
-    nav::execute_nav_command_with_params(app.handle(), "move_cursor", &params).await
+    nav::execute_nav_command_with_params(app.handle(), &anyone(), "move_cursor", &params).await
 }
 
 async fn scroll_to(app: &tauri::App<MockRuntime>, params: Value) -> ToolResult {
-    nav::execute_nav_command_with_params(app.handle(), "scroll_to", &params).await
+    nav::execute_nav_command_with_params(app.handle(), &anyone(), "scroll_to", &params).await
 }
 
 #[tokio::test]

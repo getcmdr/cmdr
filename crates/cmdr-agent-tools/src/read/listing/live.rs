@@ -36,14 +36,15 @@ use super::gate::gate;
 pub(crate) use super::gate::{GatePolicy, LiveTarget};
 pub(crate) use super::live_miss::{LIVE_READ, LiveMiss, LiveReadConfig, OtherVolume, PrivacyGate, Stall};
 use super::{
-    ChildEntry, Coverage, LinkRows, ListDirRefusal, ListDirResult, ListOptions, ListSource, Reading, Shaping,
-    SizeClaim, VolumeView, sort_and_page,
+    ChildEntry, Coverage, ListDirRefusal, ListDirResult, ListOptions, ListSource, Reading, Shaping, SizeClaim,
+    VolumeView, sort_and_page,
 };
 use crate::budget::fit_to_result_budget;
-use crate::ctx::WalkedPlaces;
+use crate::ctx::{CallCtx, WalkedPlaces};
 use crate::host::{DiskAccess, DiskAccessFact, Host, IndexReads, LiveListing};
 use crate::index_status::status_token;
 use crate::place::{Location, ResolvedLocation, VolumeFacts};
+use crate::read::inside::join;
 use crate::tool::Failure;
 
 pub(crate) use super::request::LIVE_ENTRY_CAP;
@@ -303,9 +304,7 @@ pub(crate) struct LiveAsk<'a> {
     pub facts: &'a VolumeFacts,
     pub opts: &'a ListOptions,
     pub view: &'a VolumeView,
-    pub cancel: &'a CancellationToken,
-    pub walked: &'a WalkedPlaces,
-    pub links: LinkRows,
+    pub call: &'a CallCtx,
     pub cfg: LiveReadConfig,
 }
 
@@ -332,21 +331,21 @@ pub(crate) async fn answer_live(ask: LiveAsk<'_>) -> Result<Reading, Failure<Lis
             reconnects,
         )));
     };
-    let target = live_target(ask.facts, ask.resolved, index, ask.walked);
+    let target = live_target(ask.facts, ask.resolved, index, &ask.call.walked);
     let runtime = ask.host.runtime().clone();
     let (listing, policy, volume_id) = (Arc::clone(listing), Arc::clone(policy), location.volume_id.clone());
     let read = {
         let runtime = runtime.clone();
         move |stop| read_live(runtime, listing, volume, volume_id, target, policy, stop)
     };
-    match run_bounded(&runtime, &location.volume_id, ask.cfg, ask.cancel, read).await {
+    match run_bounded(&runtime, &location.volume_id, ask.cfg, &ask.call.cancel, read).await {
         Ok(rows) => Ok(Reading::Listed(Box::new(build_live_list_dir(
             location,
-            rows.entries,
+            without_facts_outside(ask.call, location, rows.entries),
             ask.view,
             ask.opts,
             rows.from_archive,
-            &Shaping::of(ask.host, ask.links),
+            &Shaping::of(ask.host, ask.call),
         )))),
         Err(miss) => Ok(Reading::Missed(miss.into_result(
             location,
@@ -354,6 +353,20 @@ pub(crate) async fn answer_live(ask: LiveAsk<'_>) -> Result<Reading, Failure<Lis
             reconnects,
         ))),
     }
+}
+
+/// `entries` with no size and no date for one the caller wasn't given, as the index's rows come
+/// (`read/inside.rs`).
+fn without_facts_outside(call: &CallCtx, folder: &Location, mut entries: Vec<FileEntry>) -> Vec<FileEntry> {
+    if let Some(ground) = &call.scope {
+        for entry in &mut entries {
+            if !ground.holds(&join(&folder.path, &entry.listed_name())) {
+                entry.size = None;
+                entry.modified_at = None;
+            }
+        }
+    }
+    entries
 }
 
 /// What a live read of `resolved` is gated against: its volume's root, every other live volume,
@@ -466,6 +479,7 @@ pub(crate) fn build_live_list_dir(
         truncated: capped || opts.offset.saturating_add(returned) < total,
         remainder: None,
         sorted_by: opts.sort_by.token(),
+        kept_to_grant: shaping.kept_to_grant,
         children: Some(fitted.items),
     }
 }

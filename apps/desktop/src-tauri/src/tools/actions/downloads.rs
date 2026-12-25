@@ -6,11 +6,12 @@
 //! through the MCP error channel. Mirrors the user-facing `⌘J` flow without
 //! the toast UI — agents drive navigation, the toasts are for humans.
 
-use serde_json::json;
+use serde_json::{Value, json};
 use tauri::{AppHandle, Runtime};
 
 use super::nav::{GoToFailure, PaneChoice, go_to_in_pane};
 use super::{ToolError, ToolResult};
+use crate::tools::ToolCtx;
 
 /// `go_to_latest_download` MCP tool. No parameters in v1 (the `index`
 /// argument from the plan is deferred until the scan fallback returns a
@@ -23,7 +24,11 @@ use super::{ToolError, ToolResult};
 /// 2. Hand the parent dir + filename to `go_to_in_pane` (focused pane), the shared
 ///    navigate-then-cursor primitive (`../nav.rs`) the OS reveal handler uses too.
 /// 3. Return the absolute path as the tool result so agents can chain on it.
-pub async fn execute_go_to_latest_download<R: Runtime>(app: &AppHandle<R>) -> ToolResult {
+pub async fn execute_go_to_latest_download<R: Runtime>(
+    app: &AppHandle<R>,
+    ctx: &ToolCtx,
+    _params: &Value,
+) -> ToolResult {
     let latest = crate::downloads::commands::go_to_latest_download()
         .await
         .map_err(|e| match e {
@@ -40,6 +45,7 @@ pub async fn execute_go_to_latest_download<R: Runtime>(app: &AppHandle<R>) -> To
 
     go_to_in_pane(
         app,
+        Some(ctx),
         PaneChoice::Focused,
         &latest.parent_dir,
         std::slice::from_ref(&latest.file_name),

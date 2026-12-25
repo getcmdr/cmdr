@@ -14,6 +14,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use cmdr_agent_tools::{CallCtx, GrantedGround, Host, jobs};
+use cmdr_fs::entry::FileEntry;
 use cmdr_fs::volume::VolumeId;
 use cmdr_grants::Containment;
 use serde_json::json;
@@ -28,7 +29,7 @@ use crate::tools::agent_path::scoped::ScopedDoor;
 use crate::tools::policy::Refusal;
 use crate::tools::{ToolCtx, ToolError, hosted, refusal_tokens};
 use crate::ui_state::dialog_state::SoftDialogTracker;
-use crate::ui_state::pane_state::{PaneFileEntry, PaneState, PaneStateStore, TabInfo};
+use crate::ui_state::pane_state::{PaneFileEntry, PaneSelection, PaneState, PaneStateStore, TabInfo};
 
 /// The dialogs that ask the person about an agent: none an agent can open, so none it's told of.
 const THE_PERSONS_OWN_DIALOGS: [&str; 2] = ["agent-grant", "tool-ask"];
@@ -37,6 +38,9 @@ const THE_PERSONS_OWN_DIALOGS: [&str; 2] = ["agent-grant", "tool-ask"];
 /// number. A text, or a list of them, can hold a path. ❗ By type, ❌ never by looking at the value: which
 /// ones are missing would say what's in them.
 const SETTING_TYPES_THAT_HOLD_NO_PATH: [&str; 4] = ["boolean", "number", "enum", "duration"];
+
+/// The orders a pane's rows stand in by what they're called, as the pane pushes them. Nothing pushed yet is by name.
+const ORDERS_BY_NAME: [&str; 3] = ["", "name", "ext"];
 
 /// One granted call's judge of what the app shows.
 pub(crate) struct GrantedViews<'a> {
@@ -115,6 +119,15 @@ impl<'a> GrantedViews<'a> {
             .contains(operation_id)
     }
 
+    /// Where a pane's folder physically is, links followed: what its rows are judged under.
+    ///
+    /// # Errors
+    ///
+    /// A folder that isn't inside.
+    pub(crate) async fn folder_of(&self, pane: &PaneState) -> Result<String, ToolError> {
+        self.door.place("", &pane.path).await
+    }
+
     /// A pane, as the caller may see it.
     pub(crate) async fn pane(&self, mut pane: PaneState) -> SeenPane {
         let mut tabs = Vec::new();
@@ -123,7 +136,7 @@ impl<'a> GrantedViews<'a> {
                 tabs.push(tab);
             }
         }
-        let Some(folder) = self.door.place("", &pane.path).await.ok() else {
+        let Ok(folder) = self.folder_of(&pane).await else {
             return SeenPane {
                 tabs,
                 shown: None,
@@ -141,6 +154,10 @@ impl<'a> GrantedViews<'a> {
             row.is_directory &= !is_link;
             self.scrub(&folder, row);
         }
+        let (mut pane, mut links) = (pane, links);
+        if self.order_tells(&pane, &folder) {
+            links = self.put_in_an_order_of_their_own(&mut pane, &folder, links);
+        }
         pane.tabs = tabs.clone();
         // It names the share the person tried to open, which isn't this folder.
         pane.mount_error = None;
@@ -151,6 +168,73 @@ impl<'a> GrantedViews<'a> {
         }
     }
 
+    /// Whether where a pane's rows stand says something of a place outside: they're in the order of a fact a row
+    /// leaves out (a size, a date, tags), and one of them has such a fact. By the pane's order and by name, so the
+    /// answer is the same whatever the facts are.
+    pub(crate) fn order_tells(&self, pane: &PaneState, folder: &str) -> bool {
+        let by = pane.sort_fallback.as_deref().unwrap_or(&pane.sort_field);
+        if ORDERS_BY_NAME.contains(&by) {
+            return false;
+        }
+        self.scope.leaves_out_below(folder)
+            || listed(pane)
+                .iter()
+                .map(|entry| entry.listed_name())
+                .any(|name| self.leaves_out_facts_of(folder, &name))
+            || pane.files.iter().any(|row| self.leaves_out_facts_of(folder, &row.name))
+    }
+
+    /// Whether a row of `folder` is shown without some of its facts: it's outside, or it holds ground outside.
+    pub(crate) fn leaves_out_facts_of(&self, folder: &str, name: &str) -> bool {
+        // The folder above, and a kind's own action, are no entry of the folder's.
+        if name == ".." || cmdr_fs::validation::validate_plain_leaf(name).is_err() {
+            return false;
+        }
+        !self.is_inside(folder, name)
+            || self
+                .scope
+                .leaves_out_below(&format!("{}/{name}", folder.trim_end_matches('/')))
+    }
+
+    /// Whether the entry `name` of `folder` is inside, by name.
+    pub(crate) fn is_inside(&self, folder: &str, name: &str) -> bool {
+        matches!(self.door.entry(folder, name), Some(Containment::Inside(_)))
+    }
+
+    /// The rows with facts left out after all the others, by name, and every row numbered as it stands then: where
+    /// one stood would say how its size or date compares. In a folder the window holds only part of, they're not
+    /// listed: which part they're in says the same. No `row_revision`, so nobody takes a number here for the
+    /// pane's own (`tools/granted.rs` refuses one). Answers `links` in the new order.
+    fn put_in_an_order_of_their_own(&self, pane: &mut PaneState, folder: &str, links: Vec<bool>) -> Vec<bool> {
+        let whole = pane.loaded_start == 0 && pane.files.len() >= pane.total_files;
+        let rows = std::mem::take(&mut pane.files).into_iter().zip(links);
+        let (mut own, mut others): (Vec<_>, Vec<_>) = rows
+            .enumerate()
+            .map(|(at, (row, link))| (pane.loaded_start + at, row, link))
+            .partition(|(_, row, _)| !self.leaves_out_facts_of(folder, &row.name));
+        others.sort_by(|(_, a, _), (_, b, _)| a.name.cmp(&b.name));
+        if whole {
+            own.extend(others);
+        }
+        let now_at = |was: usize| own.iter().position(|(at, _, _)| *at == was);
+        let selected: Vec<usize> = own
+            .iter()
+            .enumerate()
+            .filter(|(_, (was, _, _))| pane.selection.contains(*was))
+            .map(|(at, _)| at)
+            .collect();
+        // One that isn't listed counts, past the end, as one out of the window does.
+        let unlisted = pane.selection.len().saturating_sub(selected.len());
+        pane.selection = PaneSelection::rows(selected.into_iter().chain((0..unlisted).map(|n| own.len() + n)));
+        pane.cursor_index = now_at(pane.cursor_index).unwrap_or(own.len() + unlisted);
+        pane.row_revision = None;
+        pane.loaded_start = 0;
+        pane.loaded_end = own.len();
+        let (files, links) = own.into_iter().map(|(_, row, link)| (row, link)).unzip();
+        pane.files = files;
+        links
+    }
+
     /// Takes out of a row in `folder` what it says of places outside: how much is below it, and, for an entry
     /// that's outside itself, everything but its name and kind.
     fn scrub(&self, folder: &str, row: &mut PaneFileEntry) {
@@ -159,7 +243,7 @@ impl<'a> GrantedViews<'a> {
         row.recursive_size_updating = None;
         row.recursive_size_complete = None;
         row.recursive_size_stale = None;
-        if !matches!(self.door.entry(folder, &row.name), Some(Containment::Inside(_))) {
+        if !self.is_inside(folder, &row.name) {
             row.size = None;
             row.modified = None;
             row.created = None;
@@ -169,14 +253,18 @@ impl<'a> GrantedViews<'a> {
     }
 }
 
-/// Which of a pane's rows are links, by name, from the listing the pane shows. A pane row doesn't say.
-fn links_in(pane: &PaneState) -> HashMap<String, bool> {
+/// The listing a pane shows, every entry of it. Empty when it's gone.
+fn listed(pane: &PaneState) -> Vec<FileEntry> {
     let listed = pane.volume_id.as_deref().and_then(|volume_id| {
         let folder = crate::app_text::parse_on_volume(&pane.path).ok()?;
         crate::listing_host::listings().cached_entries(&VolumeId::from_wire(volume_id), &folder)
     });
-    listed
-        .unwrap_or_default()
+    listed.unwrap_or_default()
+}
+
+/// Which of a pane's rows are links, by name, from the listing the pane shows. A pane row doesn't say.
+fn links_in(pane: &PaneState) -> HashMap<String, bool> {
+    listed(pane)
         .into_iter()
         .map(|entry| (entry.listed_name().into_owned(), entry.is_symlink))
         .collect()

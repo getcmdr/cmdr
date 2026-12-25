@@ -600,7 +600,7 @@ async fn run_moves<R: Runtime>(app: &AppHandle<R>, pane: PaneChoice, plans: &[Re
             return outcome;
         }
         let dir = pane_text(&plan.dir);
-        match crate::tools::go_to_in_pane(app, pane, &dir, &plan.entries).await {
+        match crate::tools::go_to_in_pane(app, None, pane, &dir, &plan.entries).await {
             Ok(()) => outcome.landed += 1,
             Err(failure) => {
                 // A move that opened the folder but missed the item still counts as landed:

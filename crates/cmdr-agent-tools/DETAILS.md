@@ -637,6 +637,23 @@ places inside.
   the volume. A volume outside and one nobody has refuse alike.
 - **Changes missed outside aren't mentioned**: a rescan due counts only when it touches ground inside.
 
+## The index under a grant (`crates/cmdr-agent-tools/src/read/inside.rs`)
+
+`list_dir` and `folder_sizes` read `inside::index_reads(host, call)` and `inside::volume_facts(host, call)`, ❌ never
+the host's own: with `CallCtx.scope` set, those are the index and the volumes with everything outside left out, so
+neither tool filters for itself.
+
+- **A folder that holds one left out is added up again** from the parts inside, marks included (a lower bound, still
+  moving, stale), one listing per folder on the way down to the edge. ❌ Never the whole total less the part outside:
+  the index writes the two at different moments, and the marks would still be the whole folder's. A folder that's wholly
+  inside keeps the index's own total, so **a never-grantable place deep in one is still counted** (a repository's
+  `.git/config`): finding those would take a walk.
+- **An entry outside is a name and a kind**, from the index and from a live read alike, so an order by size or date puts
+  it last. The remainder of a paged folder goes unsaid where some of the rows can be outside.
+- **No volume outside is named**: not as a share's other address, a miss's `nearby`, or `sameShareAs`. Nor does a
+  listing say how full its volume is.
+- **`keptToGrant: true` is on every answer**, whatever is out there, so a model says what a total counts.
+
 ## When a fresh index missed changes (`crates/cmdr-agent-tools/src/read/missed.rs`)
 
 The OS sometimes drops change events and names a folder to look through again. Cmdr rescans a deep one within minutes

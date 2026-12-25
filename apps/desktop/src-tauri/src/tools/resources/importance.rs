@@ -40,7 +40,7 @@ use crate::tools::agent_path::read_path;
 use cmdr_fs::pluralize::grouped;
 
 mod fold;
-pub(super) mod granted;
+pub(in crate::tools) mod granted;
 mod places;
 pub(crate) use fold::collapse_descendants;
 use places::{BootDisk, on_another_disk};

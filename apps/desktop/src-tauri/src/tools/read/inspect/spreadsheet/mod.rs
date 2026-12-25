@@ -24,6 +24,7 @@ use std::sync::atomic::AtomicBool;
 
 use cmdr_archive::{ArchiveFormat, ArchiveVolume};
 use cmdr_fs::app_path::PathArithmetic as _;
+use cmdr_fs::volume::Volume;
 use cmdr_fs::volume::host::VolumeHost;
 use cmdr_local::LocalVolume;
 use serde::Serialize;
@@ -33,6 +34,7 @@ use self::sheet::{Finder, Goal, RowWindow};
 use self::workbook::{Sheet, Workbook};
 use super::Ask;
 use super::find::FindHits;
+use super::held::HeldDisk;
 use super::params::TextAsk;
 use crate::tools::read::is_false;
 use crate::tools::sensitive::{Protected, refuse_private_key_text};
@@ -227,8 +229,11 @@ pub(super) fn read_plain_with(
     let Some(folder) = at.parent().map(ToOwned::to_owned) else {
         return Ok(None);
     };
-    let disk = LocalVolume::local_folder_at("Disk", folder, VolumeHost::detached());
-    let archive = ArchiveVolume::new_at(Arc::new(disk), at, ArchiveFormat::Ooxml, crate::volume_host::host());
+    let disk: Arc<dyn Volume> = match &ask.held {
+        Some(held) => Arc::new(HeldDisk::new(held.clone(), folder)),
+        None => Arc::new(LocalVolume::local_folder_at("Disk", folder, VolumeHost::detached())),
+    };
+    let archive = ArchiveVolume::new_at(disk, at, ArchiveFormat::Ooxml, crate::volume_host::host());
     if let Some(content) = read_with(&archive, ask, cancel, caps)? {
         return Ok(Some(content));
     }

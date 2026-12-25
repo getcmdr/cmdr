@@ -58,6 +58,7 @@ use crate::ctx::{CallCtx, ToolAnswer};
 use crate::host::{Host, IndexReads};
 use crate::json::{self, wire};
 use crate::place::{Location, LocationInput, LocationMissResult, Via, resolve};
+use crate::read::inside::{self, join as join_child_path};
 use crate::read::missed::MissedChanges;
 use crate::tool::{Failure, Tool};
 
@@ -100,6 +101,8 @@ pub(crate) struct Shaping<'a> {
     pub folders_first: bool,
     /// Whether a link's row may say what the link leads to.
     pub links: LinkRows,
+    /// The numbers count only what the caller was given, and the answer says so.
+    pub kept_to_grant: bool,
 }
 
 /// What a link's row says about the place it leads to.
@@ -131,13 +134,14 @@ impl LinkRows {
 }
 
 impl<'a> Shaping<'a> {
-    pub(crate) fn of(host: &'a Host, links: LinkRows) -> Self {
+    pub(crate) fn of(host: &'a Host, call: &CallCtx) -> Self {
         Self {
             budget: host.max_result_tokens(),
             days: host.days(),
             names: host.name_collator(),
             folders_first: host.directory_sort_mode() != DirectorySortMode::MixedWithFiles,
-            links,
+            links: LinkRows::for_call(call),
+            kept_to_grant: call.scope.is_some(),
         }
     }
 }
@@ -357,6 +361,10 @@ pub(crate) struct ListDirResult {
     /// The order the rows are actually in. Echoed so a model that asked for a size
     /// ranking can trust the top row is the biggest.
     pub sorted_by: &'static str,
+    /// `true` on every answer under a grant, whatever is out there: folder sizes count what the caller was
+    /// given, and an entry outside has neither size nor date.
+    #[serde(skip_serializing_if = "crate::shown::is_false")]
+    pub kept_to_grant: bool,
 }
 
 /// One page of children: the rows, and how many there were to page through.
@@ -492,6 +500,7 @@ pub(crate) fn build_list_dir(
         truncated,
         remainder,
         sorted_by: opts.sort_by.token(),
+        kept_to_grant: shaping.kept_to_grant,
         children: fitted.map(|f| f.items),
     }
 }
@@ -525,26 +534,14 @@ impl Tool for ListDir {
             volume_id: request.volume_id.filter(|id| !id.is_empty()),
             path: request.path,
         };
-        let Some(facts) = host.volume_facts().await else {
+        let Some(facts) = inside::volume_facts(host, call).await else {
             return Err(Failure::Unavailable("volume facts"));
         };
         let resolved = match resolve(&facts, &input) {
             Ok(resolved) => resolved,
             Err(miss) => return Ok(ListDirAnswer::of(Reading::Missed(LocationMissResult::from(miss)))),
         };
-        answer_read(
-            host,
-            &facts,
-            &resolved,
-            &opts,
-            LiveDeps {
-                cancel: &call.cancel,
-                walked: &call.walked,
-                links: LinkRows::for_call(call),
-                cfg: LIVE_READ,
-            },
-        )
-        .await
+        answer_read(host, &facts, &resolved, &opts, LiveDeps { call, cfg: LIVE_READ }).await
     }
 
     fn shape(answer: ListDirAnswer, _budget: usize) -> Value {
@@ -685,16 +682,6 @@ fn with_folder_sizes(
         }
     }
     Ok(children)
-}
-
-/// Join a child name onto a parent directory path, avoiding a doubled slash at the filesystem
-/// root. The parent is already tilde-expanded and index-normalized.
-fn join_child_path(parent: &str, name: &str) -> String {
-    if parent.ends_with('/') {
-        format!("{parent}{name}")
-    } else {
-        format!("{parent}/{name}")
-    }
 }
 
 // ── Shared helpers ────────────────────────────────────────────────────────────
