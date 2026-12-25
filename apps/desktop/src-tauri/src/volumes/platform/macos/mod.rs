@@ -14,11 +14,13 @@
 pub mod disk_image;
 
 mod cloud;
+pub(crate) mod disk_target;
 pub(crate) mod disk_units;
 mod fs_type;
 mod ids;
 mod mounts;
 mod nsurl;
+pub(crate) mod shared_disks;
 mod smb;
 
 /// The whole filesystem at `/`, named as this OS names its startup disk.

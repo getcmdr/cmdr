@@ -12,7 +12,7 @@
 //! a wedged scan would hold one of its threads for as long as the mount stays wedged.
 //!
 //! **A scan that couldn't run names nobody, which is ❌ never "nobody is holding it"**
-//! ([`HolderScan`]) — the same three-answers rule as `disk_target::DiskMounts`.
+//! ([`HolderScan`]) — the same three-answers rule as `volumes::disk_target::DiskMounts`.
 //!
 //! **Two stages, one budget.** The walk names each holder by its executable; then
 //! [`facts`] says what KIND of holder it is, which is what picks the sentence the refusal

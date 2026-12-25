@@ -307,7 +307,7 @@
       "outsideSeam": 1
     },
     "apps/desktop/src-tauri/src/volume_lifecycle/eject/mod.rs": {
-      "outsideSeam": 14
+      "outsideSeam": 12
     },
     "apps/desktop/src-tauri/src/volume_lifecycle/eject/unmount_tool.rs": {
       "outsideSeam": 7
