@@ -397,17 +397,18 @@ jobs:
   # ===========================================
   # Property mutants (each property fails under its recorded mutant)
   # ===========================================
-  # Applies every `*.mutants.json` record in a mirror of the tree and runs its catcher, so
-  # a property that can't fail turns this job red. A build per mutant: a fuzz record's is
-  # incremental and unoptimized with no sanitizer (seconds), a Kani record's runs on the Kani
-  # the check installs. One line per run, with its time, so a timeout says how far it got.
+  # Compiles every `*.mutants.json` record into a mirror of the tree and runs its catcher, so
+  # a property that can't fail turns this job red. One build per kind, each mutant behind a
+  # runtime switch, but for the Kani records, which run on the Kani the check installs. One
+  # line per build and per run, with its time, so a timeout says how far it got. The timeout is
+  # about twice the ~20 min it should take.
   # No build cache on purpose: the repo's Rust caches already press GitHub's 10 GB ceiling,
   # and a cold nightly run costs less than evicting a per-push one.
   # `scripts/check/checks/DETAILS.md` § Property mutants.
   property-mutants:
     name: Property mutants
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 45
 
     steps:
       - name: Checkout code
