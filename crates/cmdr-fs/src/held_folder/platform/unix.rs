@@ -5,9 +5,14 @@ use std::fs::File;
 use std::io;
 use std::os::fd::{AsRawFd, FromRawFd};
 use std::os::unix::ffi::OsStrExt;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
-/// `name` in `folder`, for reading, following no link: one there reads as nothing there.
+pub(crate) fn by_its_drive(_asked: &Path, real: &Path) -> PathBuf {
+    real.to_path_buf()
+}
+
+/// `name` in `folder`, for reading, following no link: one there reads as nothing there. A named pipe opens at once,
+/// where an ordinary open waits for a writer that may never come.
 pub(crate) fn open_in(folder: &File, _real: &Path, name: &OsStr) -> io::Result<File> {
     let name = CString::new(name.as_bytes()).map_err(|_| io::Error::from(io::ErrorKind::InvalidInput))?;
     loop {
@@ -17,7 +22,7 @@ pub(crate) fn open_in(folder: &File, _real: &Path, name: &OsStr) -> io::Result<F
             libc::openat(
                 folder.as_raw_fd(),
                 name.as_ptr(),
-                libc::O_RDONLY | libc::O_NOFOLLOW | libc::O_CLOEXEC,
+                libc::O_RDONLY | libc::O_NOFOLLOW | libc::O_NONBLOCK | libc::O_CLOEXEC,
             )
         };
         if fd != -1 {

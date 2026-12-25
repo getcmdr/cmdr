@@ -9,6 +9,10 @@ pub(crate) fn open_folder(_path: &Path) -> io::Result<File> {
     Err(io::ErrorKind::Unsupported.into())
 }
 
+pub(crate) fn by_its_drive(_asked: &Path, real: &Path) -> PathBuf {
+    real.to_path_buf()
+}
+
 pub(crate) fn path_of(_folder: &File) -> io::Result<PathBuf> {
     Err(io::ErrorKind::Unsupported.into())
 }

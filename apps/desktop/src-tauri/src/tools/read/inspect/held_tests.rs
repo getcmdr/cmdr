@@ -119,6 +119,17 @@ async fn a_file_swapped_for_a_link_reads_as_nothing_there() {
     assert_eq!(answers[0]["files"][0]["status"], "missing");
 }
 
+/// Nobody writes to it, so a reader that waits for one holds its thread for good.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_named_pipe_reads_as_it_does_for_anyone() {
+    let rig = a_rig("held-pipe");
+    cmdr_fs::testing::make_fifo(&rig.home("Work/files/pipe")).expect("a pipe");
+    let params = json!({ "paths": [rig.text("Work/files/pipe")] });
+    let anyone = serde_json::to_value(run(&params).await.expect("an answer")).expect("serializes");
+    assert_eq!(inspect(&rig, params).await, anyone);
+    assert_eq!(anyone["files"][0]["status"], "ok", "{anyone}");
+}
+
 /// A folder swapped for one that's inside too is the caller's own business.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_link_that_stays_inside_reads_on() {

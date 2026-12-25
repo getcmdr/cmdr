@@ -110,7 +110,9 @@ the next section.
   "Private files".
 - `held_folder/`: a folder held open, where it really is, and files opened in it with no link followed, for a caller
   that judged a place by its path. The OS split is `src/held_folder/platform/`: `openat` on Unix; on Windows, which pins
-  the folder and those above it while the handle is open, the opened file's own path is checked.
+  the folder and those above it while the handle is open, the opened file's own path is checked, its name included,
+  since a link can lead to another file of the same folder. A mapped drive keeps its letter in `real()`, where the
+  handle names the share. ❗ A `subst` letter doesn't: it stands for a folder of this computer.
 - `durable/`: making written files durable without a sync or a device barrier per file. `sync_to_drive` /
   `sync_dir_to_drive` hand an item to its drive (a plain `fsync` on macOS), `DeviceBarriers` runs a pass on an interval
   and at the close (`flush`) that syncs the files written since the last one (`note_written`, on a local volume on

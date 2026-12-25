@@ -54,3 +54,18 @@ fn a_link_in_the_folder_is_not_followed_and_only_one_name_opens() {
         "a file is no folder"
     );
 }
+
+/// An open of a named pipe waits for a writer, on a thread nothing can stop.
+#[test]
+fn a_named_pipe_opens_at_once_and_holds_nothing() {
+    let dir = TestDir::new("held-pipe");
+    crate::testing::make_fifo(&dir.join("pipe")).expect("a pipe");
+    let held = HeldFolder::open(&dir).expect("a folder");
+    let (done, opened) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let file = held.open_file("pipe".as_ref()).expect("the pipe");
+        let _ = done.send(file.metadata().expect("its facts").len());
+    });
+    let size = opened.recv_timeout(std::time::Duration::from_secs(5));
+    assert_eq!(size, Ok(0), "nobody ever writes to it");
+}

@@ -17,6 +17,9 @@ mod platform;
 #[derive(Debug)]
 pub struct HeldFolder {
     folder: std::fs::File,
+    /// Where the OS says the handle is, which is what a file in it is held to.
+    handle_at: PathBuf,
+    /// That place as a caller names it.
     real: PathBuf,
 }
 
@@ -29,12 +32,18 @@ impl HeldFolder {
     /// a handle is.
     pub fn open(path: &Path) -> io::Result<Self> {
         let folder = platform::open_folder(path)?;
-        let real = platform::path_of(&folder)?;
-        Ok(Self { folder, real })
+        let handle_at = platform::path_of(&folder)?;
+        let real = platform::by_its_drive(path, &handle_at);
+        Ok(Self {
+            folder,
+            handle_at,
+            real,
+        })
     }
 
-    /// Where it really is, as the OS spells it (on Windows with the `\\?\` that `canonicalize` answers too). Read
-    /// when it was opened: a folder moved since is still the one held.
+    /// Where it really is, as the OS spells it (on Windows with the `\\?\` that `canonicalize` answers too, except on
+    /// a network drive opened by its letter, which keeps the letter). Read when it was opened: a folder moved since is
+    /// still the one held.
     pub fn real(&self) -> &Path {
         &self.real
     }
@@ -49,7 +58,9 @@ impl HeldFolder {
         // allowed-native-text: an `OsStr` name from the OS's own path, never app text.
         let mut parts = Path::new(name).components();
         match (parts.next(), parts.next()) {
-            (Some(Component::Normal(only)), None) if only == name => platform::open_in(&self.folder, &self.real, name),
+            (Some(Component::Normal(only)), None) if only == name => {
+                platform::open_in(&self.folder, &self.handle_at, name)
+            }
             _ => Err(io::ErrorKind::InvalidInput.into()),
         }
     }
@@ -58,3 +69,7 @@ impl HeldFolder {
 #[cfg(all(test, unix))] // the cells swap real folders for links
 #[path = "tests.rs"]
 mod tests;
+
+#[cfg(all(test, windows))] // junctions, and a folder nobody can move while it's held
+#[path = "windows_tests.rs"]
+mod windows_tests;

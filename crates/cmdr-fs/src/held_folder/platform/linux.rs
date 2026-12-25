@@ -6,7 +6,7 @@ use std::os::fd::AsRawFd;
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 
-pub(crate) use super::unix::open_in;
+pub(crate) use super::unix::{by_its_drive, open_in};
 
 /// `O_PATH`, so a folder nobody may list (search permission alone) still opens, as a path through it does.
 pub(crate) fn open_folder(path: &Path) -> io::Result<File> {
