@@ -23,11 +23,13 @@
 use std::time::Duration;
 
 use super::super::store::RollbackUnit;
-use super::super::types::{EntryType, OpKind, SkipReason};
+use super::super::types::{EntryType, OpKind, OperationId, SkipReason};
+use super::super::writer::OperationLogWriter;
 use super::action_table::InverseAction;
 use super::inverse::reverse_item;
 use super::last_try::LastTry;
-use super::rotation::Hands;
+use super::originals::OriginalChecks;
+use super::runner::{RollbackRunner, VolumeLookup};
 use super::target::known_name;
 use super::wait_notice::{Held, ItemsInUse, WaitNotice};
 use super::{ItemResult, is_created_in_place, item_action, sweeps_folders_last};
@@ -280,6 +282,30 @@ impl Retries {
                 _ if unit.entry_type == EntryType::Dir => Self::Now,
                 _ => Self::NowAndLast,
             },
+        }
+    }
+}
+
+/// What undoing an item takes, and the journal it's written down in.
+pub(super) struct Hands<'a, 'o, 'w> {
+    pub(super) volumes: &'a dyn VolumeLookup,
+    pub(super) runner: &'a dyn RollbackRunner,
+    pub(super) originals: &'a mut OriginalChecks<'o>,
+    pub(super) waits: &'a mut InUseWaits<'w>,
+    pub(super) writer: &'a OperationLogWriter,
+    pub(super) original_op_id: &'a OperationId,
+}
+
+impl<'o, 'w> Hands<'_, 'o, 'w> {
+    /// The same hands, lent for one call.
+    pub(super) fn lent(&mut self) -> Hands<'_, 'o, 'w> {
+        Hands {
+            volumes: self.volumes,
+            runner: self.runner,
+            originals: self.originals,
+            waits: self.waits,
+            writer: self.writer,
+            original_op_id: self.original_op_id,
         }
     }
 }

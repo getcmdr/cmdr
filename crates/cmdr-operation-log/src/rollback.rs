@@ -769,7 +769,7 @@ pub use gate::{
     InversePlan, InverseSummary, check_rollbackable, rollback_operation, rollback_operation_with_selection,
 };
 use home_group::HomeGroup;
-use in_use::{HeldBack, reverse_with_retries};
+use in_use::{Hands, HeldBack, reverse_with_retries};
 pub use in_use::{InUseWaits, WaitPhase};
 use inverse::moved_on;
 use last_try::LastTry;
@@ -779,7 +779,7 @@ pub use order::undo_order;
 use originals::{OriginalChecks, PackedOriginals};
 use page::admit_page;
 pub use reconcile::reconcile_rolling_back_on_open;
-use rotation::{Hands, Rotations};
+use rotation::Rotations;
 pub use runner::{ActRefusal, HalfMoved, HiddenItem, InverseAct, RollbackProgress, RollbackRunner, VolumeLookup};
 use runner::{ProgressStand, credits_progress};
 use self_collision::is_self_collision;
