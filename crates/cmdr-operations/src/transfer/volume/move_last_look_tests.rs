@@ -187,6 +187,7 @@ crate::forward_volume_methods!(impl Volume for SharedSource, inner => every_othe
             let gone = self.inner.delete(path).await;
             if self.kind == Kind::Phone {
                 // A slow phone: the listing is too old for the next file.
+                // allowed-test-sleep: these tests run on tokio's paused clock, so it takes no time
                 tokio::time::sleep(Duration::from_secs(6)).await;
             }
             self.reached(Moment::FirstDelete).await;

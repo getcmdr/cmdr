@@ -115,6 +115,9 @@ impl SidecarStamp {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct ListedStamp {
     size: Option<u64>,
+    /// The row is a link's own. A local disk gives such a row no size, and none is needed: a link
+    /// holds nothing but where it leads, and pointing it elsewhere makes a new one with a new date.
+    is_link: bool,
     /// Unix seconds, whole ones.
     modified_at: Option<u64>,
     node: Option<ListedNode>,
@@ -139,6 +142,7 @@ impl Stamp {
     pub(crate) fn of_listed(entry: &FileEntry) -> Self {
         Self::Listed(ListedStamp {
             size: entry.size,
+            is_link: entry.is_symlink,
             modified_at: entry.modified_at.filter(|seconds| *seconds > 0),
             node: entry.node_id,
             inode: None,
@@ -152,6 +156,7 @@ impl Stamp {
     pub(crate) fn of_source(volume: &dyn Volume, entry: &FileEntry) -> Self {
         Self::Listed(ListedStamp {
             size: entry.size,
+            is_link: entry.is_symlink,
             modified_at: entry
                 .modified_at
                 .filter(|seconds| *seconds > 0 || volume.supports_local_fs_access()),
@@ -191,7 +196,8 @@ impl Stamp {
                 before.modified.is_some() && before.sidecar.is_none_or(|sidecar| sidecar.modified.is_some()),
             ),
             (Self::Listed(before), Self::Listed(now)) => {
-                (before == now, before.size.is_some() && before.modified_at.is_some())
+                let shows_saves = (before.size.is_some() || before.is_link) && before.modified_at.is_some();
+                (before == now, shows_saves)
             }
             _ => (false, false),
         };

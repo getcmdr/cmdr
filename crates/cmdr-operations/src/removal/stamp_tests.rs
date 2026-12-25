@@ -109,6 +109,25 @@ fn a_size_or_date_missing_both_times_cant_tell() {
     );
 }
 
+/// A local disk gives a link no size. Its date is enough, for a link has nothing in it to lose.
+#[test]
+fn a_link_without_a_size_goes_by_its_date() {
+    let link = |change: fn(&mut FileEntry)| {
+        row(|entry| {
+            entry.is_symlink = true;
+            entry.size = None;
+            change(entry);
+        })
+    };
+    assert_eq!(link(|_| {}).compare(&link(|_| {})), StillThe::Same);
+    let pointed_elsewhere = link(|entry| entry.modified_at = Some(DATED + 1));
+    assert_eq!(link(|_| {}).compare(&pointed_elsewhere), StillThe::Changed);
+    let a_file_now = link(|entry| entry.is_symlink = false);
+    assert_eq!(link(|_| {}).compare(&a_file_now), StillThe::Changed);
+    let undated = link(|entry| entry.modified_at = None);
+    assert_eq!(undated.compare(&undated), StillThe::CantTell);
+}
+
 /// SMB numbers a file in its listings alone.
 #[test]
 fn a_stat_may_leave_the_node_out_and_nothing_else() {
