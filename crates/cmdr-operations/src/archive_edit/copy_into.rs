@@ -294,12 +294,12 @@ impl MaterializedSources {
                     u32::try_from(still_in_place).unwrap_or(u32::MAX),
                 ));
             };
-            spared += usize::from(kept.appeared + kept.changed + kept.unreached + kept.not_held > 0);
+            spared += usize::from(kept.appeared + kept.changed + kept.unproven + kept.unreached + kept.not_held > 0);
             left.note_packed(
                 leftover_folder_name(path, matches!(carried, CarriedSource::Folder(_))),
                 kept.appeared,
                 kept.changed,
-                0,
+                kept.unproven,
                 kept.not_held,
             );
             progress.tick(done + 1, || label_of(path));

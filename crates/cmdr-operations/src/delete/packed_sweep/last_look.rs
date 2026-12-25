@@ -163,7 +163,7 @@ impl Sweep<'_> {
     /// [`Self::take_together`] for one file.
     async fn take(&self, file: &AppPath, rows: &Rows) -> Turn {
         // A local file was looked at a moment ago, by itself. A phone has no stat of one file, so
-        // asking costs a whole listing, and `rows` is one: it stays as fresh as `Level::is_stale` says.
+        // asking costs a whole listing, and `rows` is one: it stays as fresh as `ListingAge::is_stale` says.
         if !self.volume.supports_local_fs_access() && !self.volume.stat_lists_the_parent() {
             match self.ask_again(&with_sidecars(file, rows), None).await {
                 Ok(now) => match self.judge_by(&now, file, rows) {

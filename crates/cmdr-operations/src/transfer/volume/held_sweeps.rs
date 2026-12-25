@@ -316,16 +316,18 @@ impl HeldSweeps {
             self.journal_what_went(held, &removals);
             return Err(error);
         }
-        self.left_in_source.lock_ignore_poison().note_named(
-            leftover_folder_name(&held.source, held.is_dir),
-            kept.appeared,
-            kept.changed,
-        );
+        {
+            let folder = leftover_folder_name(&held.source, held.is_dir);
+            let mut left = self.left_in_source.lock_ignore_poison();
+            left.note_named(folder.clone(), kept.appeared, kept.changed);
+            left.note_packed(folder, 0, 0, kept.unproven, 0);
+        }
         // What the sweep kept is what keeps the source standing: a Skip, a
-        // newcomer, a change, or an item no path reaches. ❌ Never inferred from "it was a move", and ❌
+        // newcomer, a change, a file nothing can vouch for, or an item no path reaches. ❌ Never inferred from "it was a move", and ❌
         // never a fresh probe: on an object store that is a billed request per
         // source the estimate doesn't count.
-        let source_removed = kept.appeared == 0 && kept.changed == 0 && kept.unreached == 0 && held.skipped.is_empty();
+        let source_removed =
+            kept.appeared + kept.changed + kept.unproven + kept.unreached == 0 && held.skipped.is_empty();
         if source_removed {
             self.gone.fetch_add(1, Ordering::Relaxed);
         }

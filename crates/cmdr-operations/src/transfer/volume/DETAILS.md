@@ -1423,29 +1423,48 @@ the temp; on a failure INSIDE it the original goes back to its name, and only wh
 
 **Cross-volume move source-delete removes a LEDGER, never the tree** (`source_sweep.rs`, the twin of the local
 `move_op/source_sweep.rs`). The copy walk (`merge.rs::Walk`) records into `CreatedPaths::recording_sources()` every
-source folder it lists and every source file it carries, stamped from the listing that found it (`SourceStamp`: size,
-`modified_at`, and `inode` where the backend has one). The walk lists a level before any of its leaves stream, so a save
-during the copy counts too. After the copy lands, `sweep_moved_folder` lists each walked folder ONCE more (one round
-trip per folder, beside the per-delete ones it already pays) and deletes only a ledgered file whose listing still
-matches its stamp; a folder goes only once nothing stays in it, through the empty-only `Volume::delete_directory`. What
-stays is the user's only copy of something, and the completion event counts it through `AppearedDuringMove`
-(`../left_in_source.rs`, shared with the local engine): an entry the walk never saw APPEARED (a whole unknown folder
-counts once), a ledgered file that no longer matches CHANGED, and a merge Skip is spared without being counted. A
-top-level FILE source gets the same check with `get_metadata` before the copy and again before its delete (`stamp_file`,
-`file_is_unchanged`); a stamp that couldn't be taken keeps the file. **Decision/Why an mtime**: both reads ask the same
-backend about the same file the same way, so a coarse clock truncates both alike, and a field a backend never reports
-(an MTP device's missing mtime, every non-local inode) compares `None` to `None` and drops out, leaving size. The gaps:
-a same-size save inside one listing second (a local source's inode still catches a save-by-rename), a backend whose
-listing is served from a cache that missed the change (MTP invalidates on the device's `ObjectInfoChanged` events, and a
-device that sends none can show a stale stamp), and the window between the listing and the delete. Without the ledger, a
-recursive `remove_tree` deleted whatever the folder held when the copy ended, including a file saved over after its copy
-and a download that landed mid-copy. Pinned by `move_source_drift_tests.rs` (changed, appeared, a top-level file, and a
-clean move). A link is a leaf here too: any entry that might be a folder or a link asks `Volume::entry_kind`
-(`kind_of`), and a carried link is deleted as the link, ❌ never walked, so a backend whose listing follows links (the
-walk copied the target) still leaves the target alone (`link_following_backend_tests.rs`). An into-zip move reads its
-sources outside the merge walk, so it stamps them up front with `stamp_source` (the same listing-per-folder walk, links
-never followed) and sweeps with the same `sweep_carried_source`, which there alone also asks a `HeldByArchive` whether
-the zip holds all of an original: `../../archive_edit/DETAILS.md`.
+source folder it lists and every source file it carries, stamped from the listing that found it (`Stamp::of_source`:
+size, `modified_at`, and the node number or `inode` where the backend has one). The walk lists a level before any of its
+leaves stream, so a save during the copy counts too. After the copy lands, `sweep_moved_folder` lists each walked folder
+ONCE more (one round trip per folder) and deletes only a ledgered file whose listing still matches its stamp; a folder
+goes only once nothing stays in it, through the empty-only `Volume::delete_directory`. What stays is the user's only
+copy of something, and the completion event counts it through `AppearedDuringMove` (`../left_in_source.rs`, shared with
+the local engine): an entry the walk never saw APPEARED (a whole unknown folder counts once), a ledgered file that no
+longer matches CHANGED, and a merge Skip is spared without being counted. A top-level FILE source gets the same check
+with `get_metadata` before the copy and again before its delete (`stamp_file`, `look_at_file`); a stamp that couldn't be
+taken keeps the file. **Decision/Why an mtime**: both reads ask the same backend about the same file the same way, so a
+coarse clock truncates both alike. **A file without a size or a date stays** (`StillThe::CantTell`, counted as
+`unproven`): two missing dates are equal, and a save of the same length would go unseen. So a move off a phone that
+dates nothing leaves its originals there. A node number nobody gives drops out. The gaps: a same-size save inside one
+listing second (a local source's inode still catches a save-by-rename), a backend whose listing is served from a cache
+that missed the change (MTP invalidates on the device's `ObjectInfoChanged` events, and a device that sends none can
+show a stale stamp), and the round trip between the last look and the delete. Without the ledger, a recursive
+`remove_tree` deleted whatever the folder held when the copy ended, including a file saved over after its copy and a
+download that landed mid-copy. Pinned by `move_source_drift_tests.rs` (changed, appeared, a top-level file, and a clean
+move). A link is a leaf here too: any entry that might be a folder or a link asks `Volume::entry_kind` (`kind_of`), and
+a carried link is deleted as the link, ❌ never walked, so a backend whose listing follows links (the walk copied the
+target) still leaves the target alone (`link_following_backend_tests.rs`). An into-zip move reads its sources outside
+the merge walk, so it stamps them up front with `stamp_source` (the same listing-per-folder walk, links never followed)
+and sweeps with the same `sweep_carried_source`, which there alone also asks a `HeldByArchive` whether the zip holds all
+of an original: `../../archive_edit/DETAILS.md`.
+
+**Each original is asked about right before it goes** (#2531, `source_sweep/last_look.rs`). A folder's listing is as old
+as every delete since, and a file saved meanwhile has its new bytes nowhere else. What changed or can't be told apart
+stays, and so does a file its volume won't answer for. The same three ways as the delete of a compress's originals
+(`../../delete/DETAILS.md` § "Originals a compress packed"):
+
+- **Most volumes**: a stat of the file, then its delete. That's one more round trip for each file on a server. SMB's
+  stat has no node number, so there it counts only where both looks have one.
+- **An object store**: one listing of the stretch of names a batch covers (`Volume::list_files_again`), ❌ never a stat,
+  whose date is another one.
+- **A phone over MTP**: a stat would list the folder, so its files go by a listing at most five seconds old, or ten
+  times as long as it took (`removal/listing_age.rs`).
+
+A file that's gone by then isn't deleted by its name, for a new one could have turned up there, but the history has it.
+For a move into a zip, what the original wears is asked first, since that takes longer. Pinned by
+`move_last_look_tests.rs`. ❌ Not covered: a file saved moments before the move read it and once more within the same
+second, on a server that numbers nothing. A compress keeps such young files; a move doesn't, or a fresh download would
+always stay behind.
 
 **A source share that drops under the sweep is waited for, then swept again from the top.** `sweep_carried_source` runs
 inside `through_outages` (`../volume_outage.rs`, the wait every transfer step takes), with the whole sweep as the item

@@ -14,9 +14,9 @@
 //! order: the undo looks for the originals first, the delete for the archive
 //! ([`MadeArchive`]). ❌ Neither may go without looking.
 //!
-//! ❗ Stricter than a move's `SourceStamp` (`transfer/volume/source_sweep.rs`),
-//! where a field no backend reports drops out of the comparison: here a file
-//! whose stamp can't show a later save is [`Verdict::Unproven`] and stays. The
+//! ❗ Stricter than a move's sweep (`transfer/volume/source_sweep.rs`), which takes
+//! a file saved moments before it was read: here one so young that a later save
+//! could land on the same step of the clock is [`Verdict::Unproven`] and stays. The
 //! delete is permanent, may come hours after the read, and the archive holds the
 //! only other copy. `delete/DETAILS.md` § "Originals a compress packed".
 

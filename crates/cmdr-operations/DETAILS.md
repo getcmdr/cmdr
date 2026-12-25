@@ -2211,6 +2211,7 @@ same step of the clock. A compress asks it, for its delete may come hours later.
 Who asks, and what "can't tell" means there:
 
 - **A compress's originals** (`packed_originals.rs`): the file stays, as unproven.
+- **A move between volumes, or into a zip** (`src/transfer/volume/source_sweep.rs`): the original stays, as unproven.
 
 ### One ending per item
 

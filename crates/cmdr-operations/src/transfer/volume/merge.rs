@@ -1033,7 +1033,7 @@ impl<'a> Walk<'a, '_> {
             // the whole source, and a failed source is never swept. The one leaf
             // that fails WITHOUT failing its source, a refused name the person
             // skipped, comes off again (`LeafPool::settle_refused`).
-            created.record_carried_source(&child_source, entry);
+            created.record_carried_source(&**source_volume, &child_source, entry);
 
             // PLAN MODE (one-pass sequential extract): the destination + conflict are
             // resolved; record the write and let the caller's single decode pass

@@ -23,9 +23,9 @@ use cmdr_operation_log::rollback::ItemResult;
 use cmdr_operation_log::types::SkipReason;
 
 use super::super::super::ledger::{WrittenFile, WrittenIdentity};
+use super::super::super::removal::Stamp;
 use super::super::super::reversal::{PresentRecheck, recheck_volume, recheck_volume_link};
 use super::super::super::unblocked_removal::{NodeKind, RemovalRefused, delete_clearing_blockers};
-use super::source_ledger::SourceStamp;
 use crate::rt::Instant;
 
 /// How long a look at one folder answers for the files under it, once many held files get
@@ -39,7 +39,7 @@ pub(super) struct HeldFile {
     /// Whether an earlier try met something that held it.
     was_held: bool,
     /// The file as the last try saw it. `None` for a link, whose target is all it is.
-    stamp: Option<SourceStamp>,
+    stamp: Option<Stamp>,
 }
 
 impl From<WrittenFile<AppPathBuf>> for HeldFile {
@@ -116,7 +116,7 @@ impl HeldFile {
             return Ok(recheck_volume_link(target, live.as_deref()));
         }
         let live = volume.get_metadata(&self.file.path).await?;
-        let now = SourceStamp::of(&live);
+        let now = Stamp::of_source(volume, &live);
         let moved_on = self.stamp.replace(now).is_some_and(|before| before != now);
         if moved_on {
             return Ok(PresentRecheck::Skip(SkipReason::Drift));
