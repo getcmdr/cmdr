@@ -271,6 +271,23 @@ skip blocking enrichment: this rule only reads it.
 Linux has the same rule for FUSE, read off the mount options: `platform/linux/DETAILS.md` § "Another account's FUSE
 mounts".
 
+## Cloud drives become volumes
+
+A cloud drive's folder is no mount, so neither the sweep over the mount table nor the mount watcher ever sees one, and
+its ID needs a registration of its own (`cloud_drives.rs`). A provider's own MOUNT (`is_cloud_mount`) is a mount like any
+other and stays with `mount_registration`.
+
+**Decision**: every discovery registers what it found (`volume_listing::discover_local`, and `volume-init` at launch,
+through the one `register_found`).
+**Why**: the switcher and the path resolver look at the folders each time, so a drive set up while Cmdr ran had a row and
+an ID, and everything on it answered "not found" until a restart (#2072). Registering where the rows come from means the
+switcher can't list a drive that doesn't open. It runs on discovery's own blocking thread, before the rows are enriched
+from the registry, and a discovery that lands past its deadline still registers.
+
+**❗ Nothing retires a cloud drive that a discovery doesn't list.** Discovery also comes back short or empty when a read
+fails or the Full Disk Access question is open, and retiring would take a live drive from under a running copy. A drive
+that did leave keeps an entry whose root is gone, so opening it says the folder isn't there.
+
 ## Location IDs (two cross-file sync points)
 
 The boot volume is `root` (`DEFAULT_VOLUME_ID`). A cloud drive's ID is `CloudDrive::volume_id`: the provider's literal ID

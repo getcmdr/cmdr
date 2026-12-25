@@ -6,7 +6,7 @@ Linux's: `platform/linux/CLAUDE.md`.
 
 ## Module map
 
-`model.rs`: the published model (`LocationInfo`: `cmdr_fs::volume`). Mount text to `Path`: `cmdr_fs::app_path::mount_text`, re-exported. `mount_class.rs`: local disk, share, or other network. `platform/mod.rs`: the pinned fn set. `platform/macos/`: `mod.rs` (orchestrators),
+`model.rs`: the published model (`LocationInfo`: `cmdr_fs::volume`). Mount text to `Path`: `cmdr_fs::app_path::mount_text`, re-exported. `cloud_drives.rs`: registering cloud drives. `mount_class.rs`: local disk, share, or other network. `platform/mod.rs`: the pinned fn set. `platform/macos/`: `mod.rs` (orchestrators),
 `ids.rs`, `fs_type.rs` (non-blocking `statfs`), `nsurl.rs` (blocking enrichment), `mounts.rs` (`getfsstat` rows),
 `smb.rs`, `cloud.rs`, `disk_image.rs`, `disk_units.rs`, `disk_target.rs` (the physical
 disk under a mount), `shared_disks.rs` (which rows share one). `platform/unix.rs`: the POSIX
@@ -28,6 +28,7 @@ local volume. `platform/windows/`: the drive table, `storage.rs` (which drives e
 - **A cloud provider's own MOUNT is a `CloudDrive` row with `is_cloud_mount: true`** (`is_cloud_provider_mount`), which
   groups it under CLOUD and drops the index affordances. ❌ Never ask it about a non-mount path: a
   `~/Library/CloudStorage` folder names a provider too, and the index reads those at local speed.
+- **Every discovery registers the cloud drives it lists, ❌ and never retires one**: a failed read looks like an empty list.
 - **Discovery must never block on a hung mount** (a wedged NAS once froze launch): `getfsstat(MNT_NOWAIT)`, ❌ never
   NSFileManager or per-mount `statfs`; blocking NSURL / NSWorkspace / DiskArbitration enrichment for LOCAL mounts
   only, never on the main thread. **❗ A mount table that wouldn't answer is its OWN answer, ❌ never an empty one**, or an unmount takes a
