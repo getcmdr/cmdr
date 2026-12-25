@@ -607,7 +607,7 @@ const PATH_SHAPED: &[&str] = &["path", "paths", "sourcePath", "under", "scope", 
 
 /// Path-shaped properties that aren't app paths, with why.
 const NOT_APP_PATHS: &[(&str, &str)] = &[
-    // A relative `.md` path inside the memory folder, jailed by `agent/memory/jail.rs`.
+    // A relative `.md` path inside the memory folder, jailed by `agent_memory/jail.rs`.
     ("memory_write", "/path"),
     ("memory_edit", "/path"),
     // How much of a disk to take down, an enum.

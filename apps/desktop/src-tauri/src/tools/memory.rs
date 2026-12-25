@@ -1,7 +1,7 @@
 //! The two memory tools: the thin `AppHandle` half over the pure `MemoryStore`.
 //!
 //! Everything that decides anything — the jail, the caps, the edit's uniqueness rule — lives in
-//! `agent/memory/` and is unit-tested against a `tempdir`. What is left here is resolving the
+//! `agent_memory/` and is unit-tested against a `tempdir`. What is left here is resolving the
 //! root out of the app data dir and shaping the answer, so the untestable half (there is no
 //! Tauri mock runtime in the tree) holds no rules.
 //!

@@ -7,6 +7,7 @@ transport for outside clients; `../agent/` is the in-process runtime, with the g
 
 - `registry.rs` + `table.rs`: the `mcp_tools!` mechanism and the one authored table, which generates `tools/list`,
   `ToolId`, and the dispatch. `params.rs`: the schema gate. `schemas/`: per-tool `json!` blocks. `error_codes.rs`: JSON-RPC codes.
+  `budget.rs`: a result's ceiling. `model_types.rs`.
 - `actions/`: the handlers shared with outside clients, with the ack contract. `actions/CLAUDE.md`.
 - `resources/`: the read-only `cmdr://` views. `resources/CLAUDE.md`.
 - `read/`: the agent's reads (`state`, `importance`, `volumes`, `inspect/`, `about`, …).

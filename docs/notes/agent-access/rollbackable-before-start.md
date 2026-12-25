@@ -28,7 +28,7 @@ There's no single preflight that answers it. Three separate "reversibility" answ
   history-undoable).
 - `compute_eligibility` + driver notes (`crates/cmdr-operation-log/src/capture.rs:136-186`): the history-undo verdict,
   computed at FINALIZE from what happened.
-- `GroupIntent::reversibility` (`apps/desktop/src-tauri/src/agent/store/proposals/mod.rs:213-231`) and `runs_as`
+- `GroupIntent::reversibility` (`apps/desktop/src-tauri/src/main_db/proposals/mod.rs:213-231`) and `runs_as`
   (`apps/desktop/src-tauri/src/suggested_ops/facts.rs:186-215`): per-verb disclosure on the proposal spine. Knows
   compress-over-existing and trash-on-no-trash-volume, but not conflicts or merges, so it calls every move `RestoreMove`
   even when it'll merge.
