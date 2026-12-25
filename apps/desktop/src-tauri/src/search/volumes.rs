@@ -140,6 +140,14 @@ pub(crate) fn forget_volume_for_test(volume_id: &str) {
     forget_volume(volume_id);
 }
 
+/// Put `volume` in the cache as it is, in the place of whatever is there.
+#[cfg(test)]
+pub(crate) fn put_back_for_test(volume_id: &str, volume: Arc<LoadedVolume>) {
+    SEARCH_INDICES
+        .lock_ignore_poison()
+        .insert(volume_id.to_string(), volume);
+}
+
 /// Every arena this process has built, so a test can pin how many one search pays
 /// for. An arena is seconds of work and hundreds of MB, so "how many" is a
 /// property worth asserting rather than inferring from a stopwatch.
@@ -336,29 +344,34 @@ fn spawn_background_refresh(volume_id: &str) {
         return;
     }
     let volume_id = volume_id.to_string();
-    tauri::async_runtime::spawn_blocking(move || {
-        let Some(dirs) = SearchDirs::current() else { return };
-        // Same gate `ensure_volume` uses, so a refresh and a cold load can't read the
-        // same DB at once (a cold `ensure_volume` waiting here gets this arena).
-        let gate = load_gate(&volume_id);
-        let _gate_held = gate.lock_ignore_poison();
-        let cancel = Arc::new(AtomicBool::new(false));
-        LOADING.lock_ignore_poison().insert(volume_id.clone(), cancel.clone());
-        let outcome = load_volume_blocking(&volume_id, &dirs, &cancel);
-        LOADING.lock_ignore_poison().remove(&volume_id);
+    tauri::async_runtime::spawn_blocking(move || refresh_volume(&volume_id));
+}
 
-        match outcome {
-            VolumeLoad::Loaded(v) => {
-                let mut indices = SEARCH_INDICES.lock_ignore_poison();
-                if indices.contains_key(&volume_id) {
-                    indices.insert(volume_id.clone(), v);
-                    log::debug!("Search index refreshed in the background for '{volume_id}'");
-                }
+/// The rebuild itself, on the calling thread.
+fn refresh_volume(volume_id: &str) {
+    let Some(dirs) = SearchDirs::current() else { return };
+    // Same gate `ensure_volume` uses, so a refresh and a cold load can't read the
+    // same DB at once (a cold `ensure_volume` waiting here gets this arena).
+    let gate = load_gate(volume_id);
+    let _gate_held = gate.lock_ignore_poison();
+    let cancel = Arc::new(AtomicBool::new(false));
+    LOADING
+        .lock_ignore_poison()
+        .insert(volume_id.to_string(), cancel.clone());
+    let outcome = load_volume_blocking(volume_id, &dirs, &cancel);
+    LOADING.lock_ignore_poison().remove(volume_id);
+
+    match outcome {
+        VolumeLoad::Loaded(v) => {
+            let mut indices = SEARCH_INDICES.lock_ignore_poison();
+            if indices.contains_key(volume_id) {
+                indices.insert(volume_id.to_string(), v);
+                log::debug!("Search index refreshed in the background for '{volume_id}'");
             }
-            VolumeLoad::NotIndexed => {}
-            VolumeLoad::Failed(e) => log::debug!("Search index background refresh for '{volume_id}' stopped: {e}"),
         }
-    });
+        VolumeLoad::NotIndexed => {}
+        VolumeLoad::Failed(e) => log::debug!("Search index background refresh for '{volume_id}' stopped: {e}"),
+    }
 }
 
 /// Whether a volume has an index to load at all, without loading it: root's live
@@ -502,10 +515,10 @@ fn load_volume_blocking(volume_id: &str, dirs: &SearchDirs, cancel: &AtomicBool)
 
 /// Bring a volume's warm arena up to the rows its index holds now, synchronously.
 ///
-/// For the one caller that must NOT be served a snapshot: a coverage answer whose
-/// covered half this arena predates, after a search showed what's in it. Doing it
-/// here rather than in the background is the whole point — the answer is only
-/// true against an arena that holds every row it calls covered.
+/// For the callers that must NOT be served a snapshot: a search limited to a folder, and
+/// a coverage answer whose covered half this arena predates, after a search showed
+/// what's in it. Doing it here rather than in the background is the whole point — the
+/// answer is only true against an arena that holds every row it calls covered.
 ///
 /// A catch-up appends the rows CREATED since the arena was read
 /// ([`catch_up_search_index`]), which is the half a coverage answer depends on:
@@ -515,10 +528,18 @@ fn load_volume_blocking(volume_id: &str, dirs: &SearchDirs, cancel: &AtomicBool)
 ///
 /// The caller drops its own handle to the arena first, or the catch-up has to copy
 /// it rather than extend it.
-pub(crate) fn catch_up_volume(volume_id: &str) -> VolumeLoad {
+///
+/// `asked_at` is when the search asked: an arena somebody else read since then is served
+/// as it is. Searches that ask together queue on the gate, and each catch-up behind a
+/// search still reading the arena is a whole copy of it, so without this a queue of
+/// them took seconds on a big drive (`docs/notes/search-fresh-files-2026-12-25.md`).
+pub(crate) fn catch_up_volume(volume_id: &str, asked_at: std::time::Instant) -> VolumeLoad {
     let epoch = CANCEL_EPOCH.load(Ordering::Relaxed);
     let gate = load_gate(volume_id);
     let gate_held = gate.lock_ignore_poison();
+    if let Some(warm) = get_loaded_raw(volume_id).filter(|warm| warm.read_started_at >= asked_at) {
+        return VolumeLoad::Loaded(warm);
+    }
     // Out of the map for the length of the catch-up, so the arena is ours to extend.
     // Anyone who wants it meanwhile waits on the gate and gets the caught-up one.
     let Some(stale) = SEARCH_INDICES.lock_ignore_poison().remove(volume_id) else {
@@ -551,6 +572,22 @@ pub(crate) fn catch_up_volume(volume_id: &str) -> VolumeLoad {
             .insert(volume_id.to_string(), Arc::clone(&volume));
     }
     VolumeLoad::Loaded(volume)
+}
+
+/// [`ensure_volume`], with every row the index holds now: a warm arena that has fallen
+/// behind catches up first ([`catch_up_volume`]). For a search limited to a folder, so
+/// it finds a file made a moment ago.
+pub(crate) fn ensure_volume_in_step(volume_id: &str) -> VolumeLoad {
+    let asked_at = std::time::Instant::now();
+    let token = index().coverage_token(&VolumeId::from_wire(volume_id));
+    let load = ensure_volume(volume_id);
+    match &load {
+        VolumeLoad::Loaded(volume) if !volume.honors(asked_at, &[token]) => {}
+        _ => return load,
+    }
+    // Our handle goes first, or the catch-up has to copy the arena.
+    drop(load);
+    catch_up_volume(volume_id, asked_at)
 }
 
 /// Ensure a volume's index is loaded and return it (cache-aware). A warm entry
@@ -787,5 +824,7 @@ fn now_secs() -> u64 {
         .as_secs()
 }
 
+#[cfg(test)]
+mod bench;
 #[cfg(test)]
 mod tests;
