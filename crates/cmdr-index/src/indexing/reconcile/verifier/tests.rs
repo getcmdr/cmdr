@@ -12,7 +12,6 @@ use crate::indexing::volume::IndexVolumeKind;
 use crate::indexing::writer::AggSource;
 use crate::indexing::writer::IndexWriter;
 use crate::indexing::writer::tests::settle_the_writer;
-use cmdr_fs::app_path::AppPath;
 use cmdr_fs::testing::test_volume_id;
 use cmdr_fs::volume::root_volume_id;
 use std::fs;
@@ -922,7 +921,7 @@ fn opening_a_folder_on_a_share_reads_no_tags() {
         cmdr_fs::testing::metadata_fixture::set_finder_tags(&sub.join(name), &red);
     }
     let mount_text = native_text(mount.path()).into_owned();
-    let root = AppPath::from_normalized(&mount_text).expect("canonical");
+    let root = cmdr_fs::app_path::AppPath::from_normalized(&mount_text).expect("canonical");
     let rt = tokio::runtime::Runtime::new().unwrap();
     rt.block_on(verify_and_correct(
         &volume_id,
