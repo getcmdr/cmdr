@@ -15,8 +15,9 @@ use cmdr_fs::volume::{Volume, VolumeError};
 use super::super::store::{CameHome, FileLook, RollbackUnit};
 use super::super::types::SkipReason;
 use super::copy_links::{LinksSinceCopy, can_lead_to};
+use super::last_try::LastTry;
 use super::target::missing_item;
-use super::{ActRefusal, InverseAct, ItemResult, RollbackRunner};
+use super::{ActRefusal, HalfMoved, InverseAct, ItemResult, RollbackRunner};
 
 /// One end of a move back.
 #[derive(Clone, Copy)]
@@ -51,6 +52,12 @@ pub(super) async fn remove_moved_copy(
     on_the_spot: bool,
 ) -> ItemResult {
     const KEEP: ItemResult = ItemResult::Skipped(SkipReason::BothKept);
+    if matches!(moved.volume.read_link_target(moved.path).await, Ok(Some(_))) {
+        if !still_the_two_links(record, moved, home).await {
+            return KEEP;
+        }
+        return delete_moved_copy(runner, moved).await;
+    }
     if !still_the_two(unit, record, moved, home).await {
         return KEEP;
     }
@@ -72,6 +79,10 @@ pub(super) async fn remove_moved_copy(
             return KEEP;
         }
     }
+    delete_moved_copy(runner, moved).await
+}
+
+async fn delete_moved_copy(runner: &dyn RollbackRunner, moved: End<'_>) -> ItemResult {
     let removed = runner
         .perform(InverseAct::RemoveMovedCopy {
             volume: moved.volume,
@@ -82,10 +93,41 @@ pub(super) async fn remove_moved_copy(
         Ok(()) => ItemResult::Reversed,
         Err(ActRefusal::Volume(VolumeError::NotFound(_))) => missing_item(&[(moved.volume.as_ref(), moved.path)]),
         Err(ActRefusal::Volume(refused)) => ItemResult::Skipped(moved_copy_stays(&refused)),
-        Err(ActRefusal::Locked | ActRefusal::NotTheCheckedItem | ActRefusal::MovedCopyStays(_)) => {
-            ItemResult::Skipped(SkipReason::MovedCopyStays)
-        }
+        Err(
+            ActRefusal::Locked
+            | ActRefusal::NotTheCheckedItem
+            | ActRefusal::MovedCopyStays(_)
+            | ActRefusal::MovedCopyWaits(_),
+        ) => ItemResult::Skipped(SkipReason::MovedCopyStays),
     }
+}
+
+/// Whether `moved` and `home` are the two links `record` left: each the very node, unchanged, two
+/// of them, and both leading to the same place, so what stays says all that goes. Where a place
+/// names no node, nothing proves that, and both stay.
+async fn still_the_two_links(record: &CameHome, moved: End<'_>, home: End<'_>) -> bool {
+    let (moved_leads, home_leads) = (
+        moved.volume.read_link_target(moved.path).await,
+        home.volume.read_link_target(home.path).await,
+    );
+    let same_place = matches!((moved_leads, home_leads), (Ok(Some(a)), Ok(Some(b))) if a == b);
+    // The looks come last, right before the act.
+    let live_moved = FileLook::at_link(moved.volume.as_ref(), moved.path).await;
+    let live_home = FileLook::at_link(home.volume.as_ref(), home.path).await;
+    let two_nodes =
+        live_moved.identity.is_some() && live_home.identity.is_some() && live_moved.identity != live_home.identity;
+    same_place && two_nodes && record.moved.is_still(&live_moved) && record.home.is_still(&live_home)
+}
+
+/// The verdict on a file that's home while its moved copy stayed, remembered in `last_try` so that
+/// a retry or the next undo removes only that copy.
+pub(super) fn home_with_its_copy(last_try: &mut LastTry, half: &HalfMoved) -> ItemResult {
+    last_try.came_home = Some(CameHome {
+        home: half.landed,
+        moved: half.source,
+        at: super::super::now_secs(),
+    });
+    ItemResult::Skipped(half.refused.as_ref().map_or(SkipReason::BothKept, moved_copy_stays))
 }
 
 /// Whether `moved` and `home` are the two files `record` left, unchanged as far as their looks
@@ -125,7 +167,7 @@ async fn still_the_two(unit: &RollbackUnit, record: &CameHome, moved: End<'_>, h
 
 /// Why the moved copy is still there though the file is home: held by something else, or
 /// refused.
-pub(super) fn moved_copy_stays(refused: &VolumeError) -> SkipReason {
+fn moved_copy_stays(refused: &VolumeError) -> SkipReason {
     if refused.is_in_use() {
         SkipReason::MovedCopyInUse
     } else {

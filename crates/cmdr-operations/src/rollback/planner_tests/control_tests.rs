@@ -336,6 +336,7 @@ impl RollbackRunner for StopAfterOneDir {
                 InverseAct::RemoveFile { volume, path } => Ok(volume.delete(path).await?),
                 InverseAct::Restore { .. }
                 | InverseAct::RemoveMovedCopy { .. }
+                | InverseAct::RemoveWaitingCopy { .. }
                 | InverseAct::WriteXattr { .. }
                 | InverseAct::WriteAttributes { .. } => Err(VolumeError::NotSupported.into()),
             }

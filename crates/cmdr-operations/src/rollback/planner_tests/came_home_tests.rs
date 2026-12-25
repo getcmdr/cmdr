@@ -243,8 +243,11 @@ async fn a_crash_later_in_the_undo_keeps_the_record() {
     moved.assert_both().await;
 
     let report = moved.rig.rollback_as("two", "inv-2").await;
-    assert_eq!(report.final_state, RollbackState::PartiallyRolledBack, "{report:?}");
+    assert_eq!(report.final_state, RollbackState::RolledBack, "{report:?}");
     moved.assert_only_home().await;
+    // The two shared one flush, so `b.jpg` had its record too before it met the holder.
+    assert_eq!(read(&moved.home, "/home/b.jpg").await, b"other");
+    assert!(!exists(&moved.there, "/moved/b.jpg").await);
 }
 
 /// ❗ The file at home was edited or replaced, at any size, or only touched: both stay.

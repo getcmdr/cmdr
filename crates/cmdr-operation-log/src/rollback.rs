@@ -455,20 +455,34 @@ pub async fn execute_rollback_with_selection(
     let mut waits = InUseWaits::telling(|in_use| runner.report_waiting(in_use));
     let mut held_back = HeldBack::default();
     let mut rotations = Rotations::default();
+    let mut group = HomeGroup::default();
     let mut stayed = StayedNames::default();
     let original_op_id = original.operation_id();
+    let mut hands = Hands {
+        volumes,
+        runner,
+        originals: &mut originals,
+        waits: &mut waits,
+        writer,
+        original_op_id: &original_op_id,
+    };
     let resumed_rename =
         original.kind == OpKind::Rename && original.rollback_state == RollbackState::PartiallyRolledBack;
     let sweep = FolderSweep {
-        volumes,
-        writer,
         original,
         inverse_op_id,
-        runner,
     };
     let mut before = i64::MAX;
     if resumed_rename {
         rotation::rejoin_halves(&conn, writer, &original_op_id);
+    }
+    // Finishes the files that are home while their moved copies wait.
+    macro_rules! settle {
+        () => {
+            group
+                .settle(original.kind, hands.lent(), &mut acc, &mut stand, &mut held_back)
+                .await
+        };
     }
     'pages: loop {
         let rows = match read_rollback_rows_page(&conn, &original.op_id, before, ROLLBACK_PAGE) {
@@ -529,23 +543,19 @@ pub async fn execute_rollback_with_selection(
             if unit.entry_type == EntryType::Dir && sweeps_folders_last(original.kind) {
                 let undone_by = item_action(original.kind, unit.entry_type, is_created_in_place(&unit));
                 if undone_by == Some(InverseAction::RemoveDirIfEmpty) {
-                    originals.links.note_made(removal_target(&unit).1);
+                    hands.originals.links.note_made(removal_target(&unit).1);
                 }
                 held_folders.hold(unit);
                 continue;
             }
             // A folder this move made may stand on the very name `unit` goes back to
             // (`a → b, b → c`): it's empty by now, so it goes first.
-            if sweep
-                .run(
-                    &held_folders.in_the_way_of(&unit),
-                    &mut originals,
-                    &mut stand,
-                    &mut acc,
-                    &mut waits,
-                )
-                .await
-            {
+            let in_the_way = held_folders.in_the_way_of(&unit);
+            // ❗ Such a folder is only empty once the moved copies in it are gone.
+            if !in_the_way.is_empty() || group.is_in_the_way_of(&unit) {
+                settle!();
+            }
+            if sweep.run(&in_the_way, hands.lent(), &mut stand, &mut acc).await {
                 canceled = true;
                 break 'pages;
             }
@@ -566,8 +576,11 @@ pub async fn execute_rollback_with_selection(
             // so re-ask the moment the park lets go. ❗ Never with an item on a rotation's
             // private name: a pause lasts as long as a person likes, and hides it that long.
             let parks = !rotations.holds_one_away();
-            waits.set_parks(parks);
+            hands.waits.set_parks(parks);
             if parks {
+                if !group.is_empty() && runner.is_paused() {
+                    settle!();
+                }
                 runner.wait_while_paused().await;
             }
             if runner.should_stop() {
@@ -578,16 +591,8 @@ pub async fn execute_rollback_with_selection(
             if credits {
                 stand.announce(runner, Some(&unit));
             }
-            let mut last_try = LastTry::default();
-            let hands = Hands {
-                volumes,
-                runner,
-                originals: &mut originals,
-                waits: &mut waits,
-                writer,
-                original_op_id: &original_op_id,
-            };
-            rotations.before(&unit, hands, &mut acc).await;
+            let mut last_try = LastTry::whose_copy_may_wait(HomeGroup::takes(original.kind));
+            rotations.before(&unit, hands.lent(), &mut acc).await;
             if rotations.has_nothing_to_bring_home(&conn, original.kind, &unit, &original_op_id) {
                 if credits {
                     stand.credit(&unit);
@@ -601,17 +606,24 @@ pub async fn execute_rollback_with_selection(
             } else if names::is_given_back(&unit, given_back.get(&unit.seq), &mut live_roots, volumes).await {
                 moved_on(volumes, &unit).await
             } else {
-                reverse_with_retries(
-                    volumes,
-                    runner,
-                    original.kind,
-                    &unit,
-                    &mut originals,
-                    &mut last_try,
-                    &mut waits,
-                )
-                .await
+                let tried = reverse_with_retries(original.kind, &unit, &mut last_try, hands.lent()).await;
+                if group.may_have_blocked(&tried) {
+                    settle!();
+                    reverse_with_retries(original.kind, &unit, &mut last_try, hands.lent()).await
+                } else {
+                    tried
+                }
             };
+            if let Some(copy) = last_try.waiting.take() {
+                if credits {
+                    stand.wait(&unit);
+                }
+                group.hold(unit, copy);
+                if group.is_full() {
+                    settle!();
+                }
+                continue;
+            }
             if last_seq.is_some() {
                 result = rotation::already_away(&unit, result, volumes).await;
             }
@@ -624,7 +636,7 @@ pub async fn execute_rollback_with_selection(
             // to say so.
             unit.came_home = last_try.came_home.or(unit.came_home);
             if last_try.came_home.is_some() {
-                write_down_now(writer, &original_op_id, &unit, &result);
+                write_down_now(writer, &original_op_id, [(&unit, result)]);
             }
             if matches!(result, ItemResult::Skipped(reason) if !reason.counts_as_reversed()) && runner.should_stop() {
                 if last_try.came_home.is_some() {
@@ -635,87 +647,46 @@ pub async fn execute_rollback_with_selection(
             }
             // Something else still holds it: it goes to the end of the line, undecided, so
             // the bar doesn't count it yet.
-            let Some(unit) = held_back.keep(original.kind, unit, last_try, &result, &mut waits) else {
+            let Some(unit) = held_back.keep(original.kind, unit, last_try, &result, hands.waits) else {
                 continue;
             };
             if credits {
                 stand.credit(&unit);
             }
-            let hands = Hands {
-                volumes,
-                runner,
-                originals: &mut originals,
-                waits: &mut waits,
-                writer,
-                original_op_id: &original_op_id,
-            };
-            rotations.settle(unit, result, last_seq, hands, &mut acc).await;
+            rotations.settle(unit, result, last_seq, hands.lent(), &mut acc).await;
             // ❗ A rename's rows are written down one by one, before the next takes the name this
             // one freed: after a quit, a row that lags behind would take the item there for its own.
             if original.kind == OpKind::Rename && !rotations.holds_one_away() {
                 acc.flush(writer, inverse_op_id, &original_op_id);
             }
         }
+        settle!();
         // Flush this page's side-effects durably (bounded memory: never buffer the
         // whole op's inverse rows; and a crash mid-stream leaves the inverse op's
         // recorded outcomes for the reconcile to read).
         acc.flush(writer, inverse_op_id, &original.operation_id());
     }
 
-    // Whatever ended the loop, ❌ never leave an item under a rotation's private name.
-    let hands = Hands {
-        volumes,
-        runner,
-        originals: &mut originals,
-        waits: &mut waits,
-        writer,
-        original_op_id: &original_op_id,
-    };
-    rotations.abandon(canceled || read_failed, hands, &mut acc).await;
+    // Whatever ended the loop, what came home is finished.
+    settle!();
+    // Nor ❌ ever leave an item under a rotation's private name.
+    rotations.abandon(canceled || read_failed, hands.lent(), &mut acc).await;
 
     // What something else held gets its last try here, before the folders that would
-    // otherwise stay for it. After a stop or an unread page nothing is tried any more, but
-    // each was found in use, so each is recorded as that.
-    if let Some(first) = held_back.first_name() {
-        let mut trying = !read_failed && !canceled && waits.settle(first, &|| runner.should_stop()).await;
-        // Whatever the earlier tries saw of the links on the way, they saw before that wait.
-        originals.links.forget();
-        for (tried, (mut unit, mut last_try, held_for)) in held_back.into_units().into_iter().enumerate() {
-            if tried > 0 && tried % ROLLBACK_PAGE as usize == 0 {
-                acc.flush(writer, inverse_op_id, &original.operation_id());
-            }
-            // What a try saw before that wait is no longer on the spot.
-            unit.came_home = last_try.came_home.take().or(unit.came_home);
-            let held = |last_try: &LastTry| {
-                ItemResult::Skipped(match last_try.came_home {
-                    Some(_) => SkipReason::MovedCopyInUse,
-                    None => held_for,
-                })
-            };
-            let mut result = held(&last_try);
-            if trying {
-                runner.wait_while_paused().await;
-                trying = !runner.should_stop();
-            }
-            if trying {
-                let credits = credits_progress(original.kind, &unit);
-                if credits {
-                    stand.announce(runner, Some(&unit));
-                }
-                result = reverse_item(volumes, runner, original.kind, &unit, &mut originals, &mut last_try).await;
-                if matches!(result, ItemResult::Skipped(_)) && runner.should_stop() {
-                    // The stop answered, not the item.
-                    trying = false;
-                    result = held(&last_try);
-                } else if credits {
-                    stand.credit(&unit);
-                }
-            }
-            unit.came_home = last_try.came_home.or(unit.came_home);
-            acc.record(&unit, result);
-        }
-        canceled |= !trying && !read_failed;
-        acc.flush(writer, inverse_op_id, &original.operation_id());
+    // otherwise stay for it.
+    let stopped = canceled || read_failed;
+    if !last_tries::run(
+        original.kind,
+        held_back,
+        stopped,
+        inverse_op_id,
+        hands.lent(),
+        &mut stand,
+        &mut acc,
+    )
+    .await
+    {
+        canceled |= !read_failed;
     }
 
     // Phase two: the folder rows still held, deepest path first (so a child dir is
@@ -723,7 +694,7 @@ pub async fn execute_rollback_with_selection(
     // failed to read (the unread files may still sit inside these dirs).
     if !canceled && !read_failed {
         canceled = sweep
-            .run(&held_folders.rest(), &mut originals, &mut stand, &mut acc, &mut waits)
+            .run(&held_folders.rest(), hands.lent(), &mut stand, &mut acc)
             .await;
     }
     acc.flush(writer, inverse_op_id, &original.operation_id());
@@ -769,8 +740,10 @@ mod came_home;
 mod copy_links;
 mod folder_sweep;
 mod gate;
+mod home_group;
 mod in_use;
 mod inverse;
+mod last_tries;
 mod last_try;
 mod live_roots;
 mod names;
@@ -795,9 +768,10 @@ use folder_sweep::{FolderSweep, HeldFolders};
 pub use gate::{
     InversePlan, InverseSummary, check_rollbackable, rollback_operation, rollback_operation_with_selection,
 };
+use home_group::HomeGroup;
 use in_use::{HeldBack, reverse_with_retries};
 pub use in_use::{InUseWaits, WaitPhase};
-use inverse::{moved_on, reverse_item};
+use inverse::moved_on;
 use last_try::LastTry;
 use live_roots::LiveRoots;
 use names::StayedNames;

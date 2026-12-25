@@ -118,6 +118,7 @@ async fn a_same_volume_restore_that_renames_by_copy_goes_back_by_copy() {
             same_volume: true,
             force: false,
             is_directory: false,
+            moved_copy_may_wait: false,
         })
         .await
         .expect("the restore lands");
@@ -248,6 +249,7 @@ async fn only_an_item_that_may_be_hidden_is_left_to_the_sweep() {
                 same_volume: true,
                 force: false,
                 is_directory: false,
+                moved_copy_may_wait: false,
             })
             .await;
         runner.hidden.release();

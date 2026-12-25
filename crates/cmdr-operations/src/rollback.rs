@@ -41,7 +41,7 @@ use tokio::sync::oneshot;
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::os_error::OsErrorClass;
 use cmdr_fs::volume::content_compare::{CompareSide, ContentVerdict, compare_files};
-use cmdr_fs::volume::{DEFAULT_VOLUME_ID, Volume, VolumeError};
+use cmdr_fs::volume::{BackendKind, DEFAULT_VOLUME_ID, Volume, VolumeError};
 use cmdr_operation_log::query::RollbackSelection;
 use cmdr_operation_log::rollback::{
     ActRefusal, HiddenItem, InverseAct, InversePlan, ItemsInUse, RollbackDispatch, RollbackProgress, RollbackRefusal,
@@ -55,7 +55,9 @@ use cmdr_operation_log::writer::OperationLogWriter;
 use super::event_sinks::OperationEventSink;
 use super::manager::{ManagedTaskGuard, OperationDescriptor, OperationSummaryText};
 use super::state::{StopMeans, WriteOperationState};
-use super::transfer::volume::{MoveFileRefusal, move_file_across_volumes};
+use super::transfer::volume::{
+    MoveFileRefusal, land_file, move_file_across_volumes, prove_durable, remove_landed_source,
+};
 use super::types::{DEFAULT_PROGRESS_INTERVAL_MS, WriteOperationPhase, WriteOperationType, WriteProgressEvent};
 use super::unblocked_removal::{NodeKind, RemovalRefused};
 
@@ -271,6 +273,7 @@ impl RollbackRunner for ReversalRunner {
                     same_volume,
                     force,
                     is_directory,
+                    moved_copy_may_wait,
                 } => {
                     // Put the folder back before the file. A move of a FOLDER
                     // empties its source tree and removes it, so the original
@@ -340,6 +343,13 @@ impl RollbackRunner for ReversalRunner {
                         };
                         // A copy that stops may have landed all the same.
                         self.hidden.renamed_onto(to_path, &Ok(()));
+                        // Only a disk's flush costs anything. A server's or a phone's write is
+                        // kept once it's answered, so there each file is finished at once, which
+                        // leaves the least behind when the app stops.
+                        if moved_copy_may_wait && to.backend_kind() == BackendKind::Local {
+                            let half = land_file(from, from_path, to, to_path, &self.state, &on_progress).await?;
+                            return Err(ActRefusal::MovedCopyWaits(Box::new(half)));
+                        }
                         move_file_across_volumes(from, from_path, to, to_path, &self.state, &on_progress)
                             .await
                             .map_err(|refused| match refused {
@@ -348,6 +358,15 @@ impl RollbackRunner for ReversalRunner {
                             })
                     }
                 }
+                InverseAct::RemoveWaitingCopy {
+                    from,
+                    from_path,
+                    home,
+                    home_path,
+                    half,
+                } => remove_landed_source(from, from_path, home, home_path, half)
+                    .await
+                    .map_err(ActRefusal::MovedCopyStays),
                 // ❗ A plain delete, which clears no lock: the person may have set it since.
                 InverseAct::RemoveMovedCopy { volume, path } => Ok(volume.delete(path).await?),
                 // The two acts that change an item in place (`rollback/in_place_acts.rs`).
@@ -369,6 +388,13 @@ impl RollbackRunner for ReversalRunner {
                 } => write_attributes(volume.as_ref(), volume_id, path, target).await,
             }
         })
+    }
+
+    fn flush_home<'a>(
+        &'a self,
+        home: &'a Arc<dyn Volume>,
+    ) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
+        Box::pin(prove_durable(home))
     }
 
     fn holds_the_same<'a>(
