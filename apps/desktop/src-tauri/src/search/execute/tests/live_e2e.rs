@@ -166,7 +166,9 @@ fn a_search_in_a_folder_has_the_rows_written_since_the_arena_was_read() {
     let folder = format!("{root}/b");
     let new_file = format!("{root}/b/three.txt");
 
-    let ways: [(&str, &dyn Fn(&str) -> Vec<String>); 3] = [
+    /// One way a search runs: over a scope, answering with the paths it found.
+    type Way<'a> = (&'a str, &'a dyn Fn(&str) -> Vec<String>);
+    let ways: [Way<'_>; 3] = [
         ("typing", &|scope| {
             let answer = run_blocking(query_for(scope)).expect("the search runs");
             answer.entries.into_iter().map(|entry| entry.path).collect()
