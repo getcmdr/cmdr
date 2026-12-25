@@ -114,9 +114,10 @@ the next section.
   macOS; by name, with a whole-volume `fsync_volume_np` only as the fallback for a name it can't find) and owes each
   written device one `F_FULLFSYNC`, keeps a sync it couldn't confirm for the next `flush` to answer, and counts the time
   its barriers take (`time_spent`, which the write ETA leaves out of its learned costs; the file syncs stay in:
-  `crates/cmdr-operations/DETAILS.md` § "ETA + throughput"), and `sync_file_data` is the full flush for a writer of one
-  file (with the `fsync` fallback a Samba mount needs). The OS split is `src/durable/platform/` (one sync reaches the
-  platter on Linux, Windows, and wasm, so the barrier is nothing there). The rule and its measurements:
+  `crates/cmdr-operations/DETAILS.md` § "ETA + throughput"). `owe_dir` notes a folder without running a pass, for an
+  entry that still waits for its real name. `sync_file_data` is the full flush for a writer of one file (with the
+  `fsync` fallback a Samba mount needs). The OS split is `src/durable/platform/` (one sync reaches the platter on Linux,
+  Windows, and wasm, so the barrier is nothing there). The rule and its measurements:
   `crates/cmdr-operations/src/transfer/DETAILS.md` § Durability.
 - `clone_file/`: `clone_writable`, a writable copy-on-write clone of one file (APFS `clonefile`), or `None` where the
   filesystem can't or the file carries flags or an ACL, for the zip writer's lean append. The OS split is

@@ -27,8 +27,8 @@ struct Shared {
 }
 
 enum Act {
-    /// A colleague puts a file here, right after Cmdr found nothing at it.
-    TakesTheFreeName(AppPathBuf),
+    /// A colleague puts a file with these bytes here, right after Cmdr found nothing at it.
+    TakesTheFreeName(AppPathBuf, &'static [u8]),
     /// Another app saves into the empty file Cmdr holds this name with, the next time Cmdr looks at anything.
     SavesIntoTheHeldName(PathBuf),
 }
@@ -66,12 +66,12 @@ crate::forward_volume_methods!(impl Volume for Shared, inner => every_other_meth
         self.save_if_held();
         Box::pin(async move {
             let there = self.inner.exists(path).await;
-            if let Act::TakesTheFreeName(name) = &self.act
+            if let Act::TakesTheFreeName(name, bytes) = &self.act
                 && !there
                 && *path == **name
                 && !self.acted.swap(true, Ordering::SeqCst)
             {
-                self.inner.create_file(path, b"theirs").await.expect("a colleague saves");
+                self.inner.create_file(path, bytes).await.expect("a colleague saves");
             }
             there
         })
@@ -104,39 +104,46 @@ async fn move_keeping_both(
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn on_a_server_a_file_that_took_the_free_name_stays() {
-    let store: Arc<dyn Volume> = Arc::new(InMemoryVolume::new("Server"));
-    for folder in [
-        app_path!("/src"),
-        app_path!("/src/album"),
-        app_path!("/dst"),
-        app_path!("/dst/album"),
-    ] {
-        store.create_directory(folder).await.unwrap();
+    // An empty one too: on a server it can't be Cmdr's.
+    for theirs in [b"theirs".as_slice(), b""] {
+        let store: Arc<dyn Volume> = Arc::new(InMemoryVolume::new("Server"));
+        for folder in [
+            app_path!("/src"),
+            app_path!("/src/album"),
+            app_path!("/dst"),
+            app_path!("/dst/album"),
+        ] {
+            store.create_directory(folder).await.unwrap();
+        }
+        store.create_file(app_path!("/src/album/x.txt"), b"mine").await.unwrap();
+        store.create_file(app_path!("/dst/album/x.txt"), b"old").await.unwrap();
+        let taken = app_path!("/dst/album/x (1).txt");
+        let volume = Shared::over(Arc::clone(&store), Act::TakesTheFreeName(taken.to_owned(), theirs));
+
+        let ended = move_keeping_both(
+            Arc::clone(&volume) as _,
+            app_path!("/src/album").to_owned(),
+            app_path!("/dst").to_owned(),
+        )
+        .await;
+
+        assert!(volume.acted.load(Ordering::SeqCst), "nobody took the name");
+        let size = |path| {
+            let store = Arc::clone(&store);
+            async move { store.get_metadata(path).await.ok().and_then(|entry| entry.size) }
+        };
+        assert_eq!(
+            size(taken).await,
+            Some(theirs.len() as u64),
+            "the colleague's file went: {ended:?}"
+        );
+        assert_eq!(size(app_path!("/dst/album/x.txt")).await, Some(3));
+        assert_eq!(size(app_path!("/src/album/x.txt")).await, Some(4), "{ended:?}");
+        assert!(
+            matches!(ended, Err(WriteOperationError::DestinationExists { .. })),
+            "{ended:?}"
+        );
     }
-    store.create_file(app_path!("/src/album/x.txt"), b"mine").await.unwrap();
-    store.create_file(app_path!("/dst/album/x.txt"), b"old").await.unwrap();
-    let taken = app_path!("/dst/album/x (1).txt");
-    let volume = Shared::over(Arc::clone(&store), Act::TakesTheFreeName(taken.to_owned()));
-
-    let ended = move_keeping_both(
-        Arc::clone(&volume) as _,
-        app_path!("/src/album").to_owned(),
-        app_path!("/dst").to_owned(),
-    )
-    .await;
-
-    assert!(volume.acted.load(Ordering::SeqCst), "nobody took the name");
-    let size = |path| {
-        let store = Arc::clone(&store);
-        async move { store.get_metadata(path).await.ok().and_then(|entry| entry.size) }
-    };
-    assert_eq!(size(taken).await, Some(6), "the colleague's file went: {ended:?}");
-    assert_eq!(size(app_path!("/dst/album/x.txt")).await, Some(3));
-    assert_eq!(size(app_path!("/src/album/x.txt")).await, Some(4), "{ended:?}");
-    assert!(
-        matches!(ended, Err(WriteOperationError::DestinationExists { .. })),
-        "{ended:?}"
-    );
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

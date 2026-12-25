@@ -152,6 +152,37 @@ fn a_new_link_the_destination_refuses_leaves_nothing_behind() {
     assert!(names_in(&dst).is_empty(), "nothing lands");
 }
 
+/// A refused link that was to be kept beside the file takes along the empty file that held its new
+/// name. An `EPERM`, since a drive that holds no links is known before any name is picked.
+#[cfg(unix)]
+#[test]
+fn a_refused_link_kept_beside_a_file_leaves_no_held_name() {
+    let engine = TestOperations::new();
+    let dir = temp("held");
+    let link = plant_source_link(&dir);
+    let dst = dir.join("dst");
+    fs::create_dir_all(&dst).unwrap();
+    fs::write(dst.join("note.txt"), USER_BYTES).unwrap();
+
+    let result = copy_files_with_progress_inner(
+        &CollectorEventSink::new(),
+        "op-link-refused-kept-beside",
+        &refusing_state_with(&engine, || std::io::Error::from_raw_os_error(libc::EPERM)),
+        std::slice::from_ref(&link),
+        &dst,
+        &WriteOperationConfig {
+            conflict_resolution: ConflictResolution::Rename,
+            ..Default::default()
+        },
+    );
+
+    assert!(
+        matches!(result, Err(WriteOperationError::PermissionDenied { .. })),
+        "got {result:?}"
+    );
+    assert_eq!(names_in(&dst), ["note.txt"], "no empty `note (1).txt` is left");
+}
+
 /// A link meeting a FOLDER, Overwrite answered: the folder comes back whole.
 #[test]
 fn an_overwrite_of_a_folder_with_a_refused_link_puts_the_folder_back() {

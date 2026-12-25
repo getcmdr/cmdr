@@ -527,3 +527,114 @@ fn a_copy_that_fails_leaves_no_held_name_behind() {
     assert!(ended.is_err(), "{ended:?}");
     assert_eq!(dir_children(&dst_root), ["notes.txt"], "{ended:?}");
 }
+
+/// So does one canceled between the pick and the copy.
+#[test]
+fn a_copy_canceled_right_after_the_pick_leaves_no_held_name_behind() {
+    let temp_dir = create_temp_dir("held_name_after_a_cancel");
+    let (src_root, dst_root) = (temp_dir.join("src"), temp_dir.join("dst"));
+    fs::create_dir_all(&src_root).unwrap();
+    fs::create_dir_all(&dst_root).unwrap();
+    fs::write(src_root.join("notes.txt"), "mine").unwrap();
+    fs::write(dst_root.join("notes.txt"), "old").unwrap();
+
+    /// The person presses Cancel as the name is picked.
+    #[derive(Default)]
+    struct CancelsAtThePick {
+        held: std::path::PathBuf,
+        state: std::sync::OnceLock<Arc<crate::state::WriteOperationState>>,
+    }
+    impl OwnWrites for CancelsAtThePick {
+        fn announce(&self, path: &std::path::Path) {
+            if path == self.held
+                && let Some(state) = self.state.get()
+            {
+                state.intent().set_for_test(crate::state::OperationIntent::Stopped);
+            }
+        }
+    }
+    let cancels = Arc::new(CancelsAtThePick {
+        held: dst_root.join("notes (1).txt"),
+        ..CancelsAtThePick::default()
+    });
+    let engine = TestOperations::with(|builder| builder.own_writes(Arc::clone(&cancels) as _));
+    let events = CollectorEventSink::new();
+    let state = Arc::new(engine.new_operation_state(Duration::from_millis(50)));
+    assert!(cancels.state.set(Arc::clone(&state)).is_ok());
+    let sources = vec![src_root.join("notes.txt")];
+    let ended = copy_files_with_progress_inner(&events, "cp-canceled", &state, &sources, &dst_root, &rename_config());
+
+    assert!(
+        matches!(ended, Err(crate::types::WriteOperationError::Cancelled { .. })),
+        "{ended:?}"
+    );
+    assert_eq!(dir_children(&dst_root), ["notes.txt"], "{ended:?}");
+}
+
+/// ❗ A folder that refused the empty file has nothing of Cmdr's at the name, so an empty file that
+/// turns up there is somebody else's, and stays.
+#[cfg(unix)]
+#[test]
+fn an_empty_file_at_a_name_nothing_held_stays() {
+    use std::os::unix::fs::PermissionsExt as _;
+    for moves in [false, true] {
+        let temp_dir = create_temp_dir("a_name_nothing_held");
+        let (src_root, dst_root) = (temp_dir.join("src"), temp_dir.join("dst"));
+        fs::create_dir_all(&src_root).unwrap();
+        fs::create_dir_all(&dst_root).unwrap();
+        fs::write(src_root.join("notes.txt"), "mine").unwrap();
+        fs::write(dst_root.join("notes.txt"), "old").unwrap();
+
+        /// The folder takes nothing while the name is picked. By the landing it does, and somebody
+        /// made an empty file there.
+        struct RefusesThePick {
+            held: std::path::PathBuf,
+            picked: std::sync::atomic::AtomicBool,
+        }
+        impl OwnWrites for RefusesThePick {
+            fn announce(&self, path: &std::path::Path) {
+                if path != self.held {
+                    return;
+                }
+                let folder = path.parent().expect("a folder");
+                let lands = self.picked.swap(true, std::sync::atomic::Ordering::SeqCst);
+                let mode = if lands { 0o755 } else { 0o555 };
+                fs::set_permissions(folder, fs::Permissions::from_mode(mode)).expect("the folder's own mode");
+                if lands {
+                    fs::write(path, "").expect("somebody makes an empty file");
+                }
+            }
+        }
+        let held = dst_root.join("notes (1).txt");
+        let refuses = RefusesThePick {
+            held: held.clone(),
+            picked: false.into(),
+        };
+        let engine = TestOperations::with(|builder| builder.own_writes(Arc::new(refuses)));
+        let events = CollectorEventSink::new();
+        let state = Arc::new(engine.new_operation_state(Duration::from_millis(50)));
+        let sources = vec![src_root.join("notes.txt")];
+        let run = if moves {
+            move_files_with_progress_inner
+        } else {
+            copy_files_with_progress_inner
+        };
+        let ended = run(
+            &events,
+            "op-nothing-held",
+            &state,
+            &sources,
+            &dst_root,
+            &rename_config(),
+        );
+
+        let what = format!("moves: {moves}, ended: {ended:?}");
+        assert!(ended.is_err(), "{what}");
+        assert_eq!(fs::read_to_string(&held).ok().as_deref(), Some(""), "{what}");
+        assert_eq!(
+            fs::read_to_string(src_root.join("notes.txt")).unwrap(),
+            "mine",
+            "{what}"
+        );
+    }
+}
