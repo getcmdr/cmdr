@@ -10,7 +10,6 @@
 //! - `store`: the conversations, messages, and spend in `crate::main_db`; `start(app)` opens it.
 //! - `suggestion_answers`: what the user's answer to a suggestion does (the claim, the operation or the
 //!   saved server it becomes, and what the agent learns).
-//! - `memory`: the Markdown folder the agent writes about the user, jailed and capped.
 //! - `line`: what the rail's tool line says about a call.
 //! - `compact`: tool results as the model reads them, in fewer tokens than the stored JSON.
 //! - `fence`: the markers untrusted text sits between in a prompt.
@@ -25,7 +24,6 @@ pub mod compact;
 pub(crate) mod fence;
 pub mod line;
 pub mod llm;
-pub mod memory;
 pub mod outcomes;
 pub mod pricing;
 pub mod private_text;

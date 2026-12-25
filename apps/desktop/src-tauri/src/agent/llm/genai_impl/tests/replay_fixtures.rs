@@ -24,12 +24,11 @@ use tokio::net::TcpListener;
 use tokio_util::sync::CancellationToken;
 
 use super::super::GenaiAgentLlm;
-use crate::agent::llm::types::{
-    AgentDelta, AgentMessage, AgentPart, AgentRole, AgentToolResult, ReasoningEffort, ToolDeclaration, ToolId,
-};
+use crate::agent::llm::types::{AgentDelta, AgentMessage, AgentPart, AgentRole, ReasoningEffort};
 use crate::agent::llm::{AgentLlm, CallSettings, RefreshAsk};
 use crate::ai::client::AiBackend;
 use crate::ignore_poison::IgnorePoison;
+use crate::tools::{AgentToolResult, ToolDeclaration, ToolId};
 
 const WIRE: &str = "app_state";
 

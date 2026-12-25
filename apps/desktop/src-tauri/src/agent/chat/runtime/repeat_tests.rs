@@ -11,7 +11,8 @@ use futures_util::future::{BoxFuture, FutureExt};
 use super::dispatch::{CallContext, ToolDispatchOutcome, ToolDispatcher};
 use super::test_support::*;
 use super::*;
-use crate::agent::llm::types::{AgentToolCall, AgentToolResult};
+use crate::agent::llm::types::AgentToolCall;
+use crate::tools::AgentToolResult;
 
 /// Script `count` assistant turns, each emitting the same one tool call.
 fn repeating_llm(count: usize, tool: ToolId, arguments: Value) -> ProgrammableLlm {

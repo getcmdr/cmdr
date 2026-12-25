@@ -140,7 +140,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::agent::llm::types::ToolId;
+    use crate::tools::ToolId;
 
     fn call(path: &str) -> AgentToolCall {
         AgentToolCall {

@@ -20,6 +20,7 @@ use crate::agent::llm::AgentLlm;
 use crate::agent::llm::fake::FakeAgentLlm;
 use crate::agent::llm::genai_impl::GenaiAgentLlm;
 use crate::agent::llm::types::{CallSettings, ProviderTag};
+use crate::agent_memory::MemoryNote;
 use crate::ai::client::AiBackend;
 use crate::ai::llm_log::LlmLogContext;
 use crate::tools::resources::volumes::{VolumeSummary, snapshot_volumes};
@@ -536,6 +537,14 @@ fn to_envelope_volume(summary: &VolumeSummary) -> EnvelopeVolume {
 /// The local UTC offset now, for rendering timestamps in the user's timezone.
 pub fn local_offset() -> jiff::tz::Offset {
     crate::timestamps::local_offset_now()
+}
+
+/// What one turn carries of the agent's memory: one entry per file, cut to this turn's share of the
+/// resolved prompt budget (`budget::memory_slice_bytes`), with a note when it was cut.
+pub fn memory_for_turn<R: tauri::Runtime>(app: &AppHandle<R>, prompt_budget: usize) -> Vec<MemoryNote> {
+    crate::agent_memory::store_for(app)
+        .map(|store| store.read_for_prompt(budget::memory_slice_bytes(prompt_budget)))
+        .unwrap_or_default()
 }
 
 #[cfg(test)]

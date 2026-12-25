@@ -10,7 +10,7 @@
 
 use tauri::AppHandle;
 
-use crate::agent::memory;
+use crate::agent_memory;
 
 /// Where the agent's notes live, ready for the main window to open.
 ///
@@ -20,7 +20,7 @@ use crate::agent::memory;
 #[tauri::command]
 #[specta::specta]
 pub async fn ask_cmdr_memory_folder(app: AppHandle) -> Result<String, String> {
-    let root = memory::store_for(&app)
+    let root = agent_memory::store_for(&app)
         .ok_or_else(|| "the app data folder is not available".to_string())?
         .root()
         .to_path_buf();
@@ -39,7 +39,7 @@ pub async fn ask_cmdr_memory_folder(app: AppHandle) -> Result<String, String> {
 #[tauri::command]
 #[specta::specta]
 pub async fn ask_cmdr_forget_memory(app: AppHandle) -> Result<u32, String> {
-    let store = memory::store_for(&app).ok_or_else(|| "the app data folder is not available".to_string())?;
+    let store = agent_memory::store_for(&app).ok_or_else(|| "the app data folder is not available".to_string())?;
     tauri::async_runtime::spawn_blocking(move || {
         store
             .forget_all()

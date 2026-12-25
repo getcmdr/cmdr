@@ -22,7 +22,7 @@ pub use preview::{PREVIEW_ROWS, preview_of};
 pub use repeat::{TurnCall, moves_the_turn_on, repeat_marks};
 pub use subject::subject_of;
 
-use crate::agent::memory::MemoryRefusalKind;
+use crate::agent_memory::MemoryRefusalKind;
 use crate::location::miss::MissToken;
 use crate::tools::connect::ConnectOutcome;
 

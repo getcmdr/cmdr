@@ -14,8 +14,9 @@ use super::test_support::{OkDispatcher, params, runtime_with_stamped_conversatio
 use crate::agent::chat::cancel::{InFlightTurn, turn_in_flight};
 use crate::agent::chat::runtime::{AgentChatEvent, CallContext, ToolDispatchOutcome, ToolDispatcher, TurnResult};
 use crate::agent::llm::fake::{FakeAgentLlm, ScriptedTurn};
-use crate::agent::llm::types::{AgentToolCall, AgentToolResult, ToolId};
+use crate::agent::llm::types::AgentToolCall;
 use crate::agent::store;
+use crate::tools::{AgentToolResult, ToolId};
 
 /// A wake goes through `ChatRuntime` like every other turn: the rail never calls `run_turn`
 /// directly, and neither may the agent. What that buys here is the write connection, the

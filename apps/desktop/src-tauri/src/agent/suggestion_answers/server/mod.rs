@@ -24,7 +24,7 @@ use std::time::Duration;
 use futures_util::future::BoxFuture;
 use rusqlite::Connection;
 
-use crate::agent::memory::MemoryStore;
+use crate::agent_memory::MemoryStore;
 use crate::main_db::AgentStoreError;
 use crate::main_db::proposals::{
     ClaimedServer, CompleteOutcome, ServerClaimOutcome, ServerDraft, claim_server_group, mark_server_group_completed,

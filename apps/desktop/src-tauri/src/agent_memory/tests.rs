@@ -4,6 +4,7 @@
 //! filename, or a sentence photographed in one of the user's images. So each is a test rather than
 //! a comment, and each asserts the typed refusal rather than an absence of damage.
 
+use super::store::{HUB_FILE, MEMORY_MODEL_MAX_BYTES};
 use super::*;
 use std::path::Path;
 

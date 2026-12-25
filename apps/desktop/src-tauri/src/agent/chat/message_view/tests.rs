@@ -5,8 +5,9 @@ use serde_json::{Value, json};
 
 use super::*;
 use crate::agent::line::LinePath;
-use crate::agent::llm::types::{AgentToolCall, AgentToolResult, ProviderTag, ReasoningState, ToolId};
+use crate::agent::llm::types::{AgentToolCall, ProviderTag, ReasoningState};
 use crate::agent::store::ConversationEvent;
+use crate::tools::{AgentToolResult, ToolId};
 
 fn stored(content: store::StoredContent) -> StoredMessage {
     StoredMessage {

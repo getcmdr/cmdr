@@ -18,13 +18,16 @@ mod tests;
 
 use std::path::{Path, PathBuf};
 
+use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Runtime};
 
 pub use jail::shown_location;
 pub use lesson_weight::LessonWeight;
 pub use outcomes::{OUTCOMES_FILE, OUTCOMES_MAX_BYTES};
 pub use refusal::{MemoryRefusal, MemoryRefusalKind};
-pub use store::{HUB_FILE, MEMORY_DIR_MAX_BYTES, MEMORY_MODEL_MAX_BYTES, MemoryStore, MemoryWritten};
+#[cfg(test)]
+pub(crate) use store::MEMORY_DIR_MAX_BYTES;
+pub use store::{MemoryStore, MemoryWritten};
 
 /// Where memory lives under the app data dir.
 ///
@@ -49,14 +52,12 @@ pub fn store_for<R: Runtime>(app: &AppHandle<R>) -> Option<MemoryStore> {
     }
 }
 
-/// What one turn carries of the agent's memory: one entry per file, cut to this turn's share
-/// of the resolved prompt budget (`chat::budget::memory_slice_bytes`), with a note when it was
-/// cut.
-pub fn read_for_turn<R: Runtime>(
-    app: &AppHandle<R>,
-    prompt_budget: usize,
-) -> Vec<crate::agent::llm::types::MemoryNote> {
-    store_for(app)
-        .map(|store| store.read_for_prompt(crate::agent::chat::budget::memory_slice_bytes(prompt_budget)))
-        .unwrap_or_default()
+/// One memory file at one moment. Empty `text` says the file is gone or emptied since the copy
+/// the thread carried, so the model stops relying on that copy.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MemoryNote {
+    /// The file's name inside the memory folder, as the memory tools take it (`AGENTS.md`).
+    pub file: String,
+    /// What this turn carries of it, already cut to the turn's share of the budget.
+    pub text: String,
 }

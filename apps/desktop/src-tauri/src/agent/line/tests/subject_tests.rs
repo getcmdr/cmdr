@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 use super::fixtures;
 use super::{call, u};
 use crate::agent::line::{LinePane, LinePath, LineResource, MAX_TEXT_CHARS, ToolSubject, subject_of};
-use crate::agent::llm::types::ToolId;
+use crate::tools::ToolId;
 use crate::tools::read::pane_listing::PaneListingScope;
 
 fn subject(tool: ToolId, args: Value) -> ToolSubject {

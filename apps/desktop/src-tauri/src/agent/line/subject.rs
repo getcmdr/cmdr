@@ -5,8 +5,9 @@ use std::path::Path;
 use serde_json::Value;
 
 use super::{Arm, LinePane, LinePath, LineResource, ToolSubject, bounded, len_u32};
-use crate::agent::llm::types::{AgentToolCall, ToolId};
+use crate::agent::llm::types::AgentToolCall;
 use crate::tools::SubjectSpec;
+use crate::tools::ToolId;
 use crate::tools::read::expand_tilde;
 
 /// What `call` looked at. `result` refines it where the arguments can't say (`list_pane_files`
@@ -137,7 +138,7 @@ fn memory_file(path: &str, memory_root: Option<&Path>) -> ToolSubject {
     ToolSubject::MemoryFile {
         path: bounded(path),
         absolute: memory_root
-            .and_then(|root| crate::agent::memory::shown_location(root, path))
+            .and_then(|root| crate::agent_memory::shown_location(root, path))
             // The memory folder is a native path; its app spelling is the place a pane goes to
             // (on Windows the native text's `\` made no memory file a link).
             .and_then(|absolute| cmdr_fs::app_path::AppPathBuf::from_native(&absolute).ok())

@@ -12,18 +12,10 @@ import (
 // The AI tool layer's boundary, made self-defending.
 //
 // `tools/` holds every AI-callable tool, `mcp/` is the transport for outside clients, and
-// `agent/` is the in-process runtime. `agent` imports `tools`, and `mcp` imports `tools`.
-// What's left of the old `mcp` and `agent` cycle is the short list below: memory handlers
-// write the agent's folder.
-// Handlers grow the list one convenient import at a time, so it's pinned here, and adding to it
-// is a design decision. Why each entry exists: `tools/DETAILS.md` § The rule.
-
-// toolsAllowedAgentImports are the only `crate::agent` paths `tools/` may name, matched as
-// a whole path or a prefix ending at a `::`.
-var toolsAllowedAgentImports = []string{
-	"memory",
-	"llm::types",
-}
+// `agent/` is the in-process runtime. `agent` and `mcp` both import `tools`, and `tools` imports
+// neither: outside clients use the same tools with no assistant, so a tool can't depend on one.
+// Handlers would bring the cycle back one convenient import at a time, so it's pinned here.
+// What both need lives below both. Why: `tools/DETAILS.md` § The rule.
 
 type moduleBoundaryViolation struct {
 	relPath string
@@ -79,9 +71,9 @@ func RunToolsModuleBoundary(ctx *CheckContext) (CheckResult, error) {
 			sb.WriteString(fmt.Sprintf("%s:%d: %s\n", v.relPath, v.line, v.message))
 		}
 		return CheckResult{}, fmt.Errorf(
-			"found %d %s crossing the tool layer's boundary. `mcp` imports no `agent`, `tools` imports no `mcp`, and `tools` imports only `agent::{%s}`. Move the shared piece into `tools`, or, if the list really has to grow, change `toolsAllowedAgentImports` and `tools/DETAILS.md` together:\n%s",
+			"found %d %s crossing the tool layer's boundary. `mcp` imports no `agent`, and `tools` imports neither `agent` nor `mcp`. Move the shared piece into `tools`, or into a module below it (`main_db/`, `suggested_ops/`, `agent_memory/`):\n%s",
 			len(violations), Pluralize(len(violations), "import", "imports"),
-			strings.Join(toolsAllowedAgentImports, ", "), indentOutput(strings.TrimRight(sb.String(), "\n")),
+			indentOutput(strings.TrimRight(sb.String(), "\n")),
 		)
 	}
 
@@ -129,12 +121,7 @@ func boundaryViolationsIn(module, source string) []moduleBoundaryViolation {
 	for _, m := range rustAgentOrMcpPath.FindAllStringSubmatchIndex(code, -1) {
 		target := code[m[2]:m[3]]
 		text := code[m[0]:m[1]]
-		rest := strings.TrimPrefix(code[m[4]:m[5]], "::")
-		var group string
-		if m[6] >= 0 {
-			group = code[m[6]:m[7]]
-		}
-		if message := judgeBoundaryPath(module, target, rest, group, text); message != "" {
+		if message := judgeBoundaryPath(module, target, text); message != "" {
 			found = append(found, moduleBoundaryViolation{line: lineOf(m[0]), message: message})
 		}
 	}
@@ -154,7 +141,7 @@ func boundaryViolationsIn(module, source string) []moduleBoundaryViolation {
 
 // judgeBoundaryPath answers one matched path, or "" when it's allowed. `mcp` naming itself is
 // fine, since that's how the transport's own tests reach its files.
-func judgeBoundaryPath(module, target, rest, group, text string) string {
+func judgeBoundaryPath(module, target, text string) string {
 	shown := collapseWhitespace(text)
 	switch {
 	case target == "mcp" && module == "mcp":
@@ -165,40 +152,7 @@ func judgeBoundaryPath(module, target, rest, group, text string) string {
 		return fmt.Sprintf("`%s`: `mcp` imports no `agent`", shown)
 	}
 
-	if group != "" {
-		for _, member := range strings.Split(strings.Trim(strings.TrimPrefix(group, "::"), "{} \n\t"), ",") {
-			member = strings.TrimSpace(member)
-			if member == "" {
-				continue
-			}
-			path := member
-			if rest != "" {
-				path = rest + "::" + member
-			}
-			if !isAllowedAgentImport(path) {
-				return fmt.Sprintf("`%s`: `agent::%s` isn't on the list", shown, path)
-			}
-		}
-		return ""
-	}
-	if !isAllowedAgentImport(rest) {
-		return fmt.Sprintf("`%s`: `agent::%s` isn't on the list", shown, rest)
-	}
-	return ""
-}
-
-func isAllowedAgentImport(path string) bool {
-	// A `self` member, an alias, or a bare module means the module the rest of the path named.
-	path = strings.TrimSuffix(path, "::self")
-	if fields := strings.Fields(path); len(fields) > 0 {
-		path = fields[0]
-	}
-	for _, allowed := range toolsAllowedAgentImports {
-		if path == allowed || strings.HasPrefix(path, allowed+"::") {
-			return true
-		}
-	}
-	return false
+	return fmt.Sprintf("`%s`: `tools` doesn't depend on the assistant", shown)
 }
 
 func collapseWhitespace(s string) string {

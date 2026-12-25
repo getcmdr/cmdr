@@ -12,7 +12,7 @@ transport for outside clients; `../agent/` is the in-process runtime, with the g
 - `read/`: the agent's reads (`state`, `importance`, `volumes`, `inspect/`, `about`, …).
 - `propose/`, `suggestions/`: staged plans. `propose/CLAUDE.md`, `suggestions/CLAUDE.md`.
 - `hosted/`: hosts `cmdr-agent-tools` (path-addressed handlers; `host_params`).
-- `memory.rs`: the agent's notes (rules: `../agent/memory/`). `quiet.rs`: `nothing_to_suggest`, a
+- `memory.rs`: the agent's notes (rules: `../agent_memory/`). `quiet.rs`: `nothing_to_suggest`, a
   pure signal. `connect.rs`: `connect_volume`. `ssh_hosts.rs`: `list_ssh_hosts`. `meta.rs`: the tool-search pair. `sensitive.rs`: the content gate. `policy.rs`: `admit`, `Caller`, `ToolCtx`,
   direct mode. `ask.rs` + `ask_plans.rs`: the one way a tool waits for a person. `mod.rs`:
   `agent_tool_declarations()`.

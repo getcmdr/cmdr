@@ -9,9 +9,10 @@ use crate::agent::chat::context::ContextEnvelope;
 use crate::agent::chat::runtime::{CallContext, ToolDispatchOutcome, ToolDispatcher, TurnResult};
 use crate::agent::llm::AgentLlm;
 use crate::agent::llm::fake::{FakeAgentLlm, ScriptedTurn};
-use crate::agent::llm::types::{AgentPart, AgentToolCall, AgentToolResult, ProviderTag, ToolId};
+use crate::agent::llm::types::{AgentPart, AgentToolCall, ProviderTag};
 use crate::main_db::types::ConversationOrigin;
 use crate::main_db::{MIGRATIONS, run_migrations};
+use crate::tools::{AgentToolResult, ToolId};
 
 fn migrated_conn() -> Connection {
     let conn = crate::sqlite_util::open_in_memory().expect("in-memory db");

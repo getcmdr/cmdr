@@ -28,6 +28,7 @@ mod granted;
 pub(crate) mod hosted;
 pub mod memory;
 pub mod meta;
+mod model_types;
 pub mod params;
 #[cfg(test)]
 mod path_write_tests;
@@ -71,6 +72,7 @@ pub(crate) use actions::{ToolError, ToolResult, fit_to_result_budget, is_virtual
 // locally and breaks the whole build there.
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 pub(crate) use actions::nav::{GoToFailure, GoToTarget, PaneChoice, go_to_in_pane, open_tab_in_pane};
+pub use model_types::{AgentToolResult, ToolDeclaration};
 pub(crate) use policy::{Caller, ToolCtx};
 #[cfg(test)]
 pub(crate) use registry::Needs;
@@ -86,7 +88,6 @@ pub(crate) use table::{execute_tool, get_all_tools, tool_access, tool_load, tool
 #[cfg(test)]
 pub(crate) use table::{tool_needs, tool_reach, tools_listed};
 
-use crate::agent::llm::types::ToolDeclaration;
 use policy::{CallFacts, Verdict, admit};
 
 /// Whether the agent can run this tool on a turn someone asked for, on this OS. Background turns hear

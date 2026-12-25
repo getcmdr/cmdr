@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 
 use super::test_support::*;
 use super::*;
-use crate::agent::llm::types::ToolId;
+use crate::tools::ToolId;
 use crate::tools::propose::evidence::{
     EvidenceProblem, EvidenceScope, EvidenceSource, ImageFactsLedger, RenameEvidence,
 };

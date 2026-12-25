@@ -15,10 +15,11 @@ use super::wire::{
     ActivityCursor, ActivityDetail, ActivityEntry, ActivityFilter, ActivityKindFilter, ActivitySource,
     ActivitySourceFilter, ActivityStore, SecurityActivity,
 };
-use crate::agent::llm::types::{AgentToolCall, ProviderTag, ToolId};
+use crate::agent::llm::types::{AgentToolCall, ProviderTag};
 use crate::agent::types::{ActivityKind, ActivityTrigger, TextReach};
 use crate::main_db::types::TurnOrigin;
 use crate::security_log::{LogLine, SecurityEvent};
+use crate::tools::ToolId;
 
 /// An in-memory `main.db` holding thread 7, the one [`facts`] names.
 fn migrated_conn() -> Connection {

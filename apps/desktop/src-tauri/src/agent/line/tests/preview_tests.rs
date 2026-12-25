@@ -7,8 +7,8 @@ use super::{result, u};
 use crate::agent::line::{
     MAX_TEXT_CHARS, PREVIEW_ROWS, ToolPreview, ToolPreviewRow, ToolPreviewRowKind, ToolPreviewRowStatus, preview_of,
 };
-use crate::agent::llm::types::{AgentToolResult, ToolId};
 use crate::tools::read::pane_listing::PaneListingScope;
+use crate::tools::{AgentToolResult, ToolId};
 
 fn preview(tool: ToolId, content: Value) -> ToolPreview {
     preview_of(&tool, &result(content))

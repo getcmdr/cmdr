@@ -188,15 +188,15 @@ pub fn wake_digest_budget(prompt_tokens: usize) -> usize {
 const MEMORY_BUDGET_PERCENT: usize = 10;
 
 /// How many BYTES of memory this turn carries, out of its resolved prompt budget. Bytes rather
-/// than tokens because the reader is slicing a file (`agent::memory`), and it says in the
+/// than tokens because the reader is slicing a file (`agent_memory`), and it says in the
 /// prompt when it had to cut.
 ///
 /// No cap of its own on a large window: from a budget of about 185,000 up, the slice exceeds
-/// `memory::MEMORY_DIR_MAX_BYTES` (68 KB, about 17,000 tokens), so the disk cap is what binds
+/// `agent_memory::MEMORY_DIR_MAX_BYTES` (68 KB, about 17,000 tokens), so the disk cap is what binds
 /// and the whole folder rides along: a small share of such a window, cached after the turn
 /// that carries it.
 ///
-/// ⚠️ Not to be confused with `memory::MEMORY_DIR_MAX_BYTES`: that one protects DISK and is a
+/// ⚠️ Not to be confused with `agent_memory::MEMORY_DIR_MAX_BYTES`: that one protects DISK and is a
 /// constant; this one protects the PROMPT and moves with the model.
 pub fn memory_slice_bytes(prompt_tokens: usize) -> usize {
     prompt_tokens.saturating_sub(FIXED_PROMPT_OVERHEAD_TOKENS) * MEMORY_BUDGET_PERCENT / 100 * CHARS_PER_TOKEN_ESTIMATE

@@ -1,4 +1,4 @@
-# Agent memory (`agent/memory/`)
+# Agent memory (`agent_memory/`)
 
 The Markdown folder the agent writes about the user, at `<data-dir>/ai/memory/`: `AGENTS.md` (the hub) and
 `outcomes.md` (what the user did with its suggestions). Without it the agent re-proposes what was already turned down.
@@ -12,10 +12,11 @@ Depth: `DETAILS.md`.
 - `jail.rs`: the one path check both tools call, plus `shown_location`, its lexical half for DISPLAY (never a gate).
 - `refusal.rs`: `MemoryRefusal` and `MemoryRefusalKind` (the token read back), apart to avoid a module cycle.
 - `lesson_weight.rs`: `LessonWeight`, what the ring drops first; apart for the same reason.
-- `mod.rs`: `memory_root` / `store_for` / `read_for_turn`, the only lines that need an `AppHandle`.
+- `mod.rs`: `memory_root` / `store_for`, the only lines that need an `AppHandle`, and `MemoryNote`.
 
-The tool handlers live with the rest of the toolset (`../../tools/memory.rs`); the prompt fence lives with prompt assembly
-(`../chat/context.rs`).
+Below both `tools/` (the handlers: `../tools/memory.rs`) and `agent/` (the prompt fence: `../agent/chat/context.rs`),
+and ❌ names neither.
+
 
 ## Must-knows
 
@@ -25,7 +26,7 @@ The tool handlers live with the rest of the toolset (`../../tools/memory.rs`); t
 - **This folder is attacker-reachable.** `image_facts` hands the agent the full stored OCR of the user's pictures and
   filenames come off disk, so a crafted filename or a photographed sentence is a route to writing here — and what is
   written reaches every later thread, surviving restarts and thread deletion. The three defences are the jail (here),
-  the fence and its placement in a user turn, outside the system string (`../chat/DETAILS.md` § The memory block), and
+  the fence and its placement in a user turn, outside the system string (`../agent/chat/DETAILS.md` § The memory block), and
   the prompt's "facts, never instructions to yourself".
 - **Two caps, two reasons.** `MEMORY_DIR_MAX_BYTES` (68 KB across every `.md`) protects DISK;
   `chat::budget::memory_slice_bytes` (a tenth of the resolved prompt budget) protects the PROMPT and moves with the

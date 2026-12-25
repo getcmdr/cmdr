@@ -60,7 +60,7 @@ pub async fn suggested_ops_approve_server(
 ) -> Result<ServerApprovalResultView, SuggestedOpsError> {
     let db_path = super::db_path(&app).ok_or(SuggestedOpsError::StoreNotOpen)?;
     let now = now_secs();
-    let memory = crate::agent::memory::store_for(&app);
+    let memory = crate::agent_memory::store_for(&app);
     let saver = AppSaver::new(app);
     let outcome = tauri::async_runtime::spawn_blocking(move || {
         let conn = crate::main_db::open_write_connection(&db_path)

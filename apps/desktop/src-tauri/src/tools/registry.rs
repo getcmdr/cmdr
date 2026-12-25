@@ -11,7 +11,7 @@
 //!   [`admit`](super::policy::admit) first, for every caller.
 //! - [`tool_access`](super::tool_access): what `admit` reads, and the structural tests too.
 //! - [`ToolId`](super::ToolId): the typed name of every entry, with `KNOWN`, the wire-name
-//!   conversions, and serde. `agent::llm::types` re-exports it.
+//!   conversions, and serde.
 //! - [`SubjectSpec`](super::SubjectSpec): what a call's tool line names (`agent/line/`), in `subject.rs`.
 //!
 //! Adding a tool means adding one entry: you can't add it without supplying an id, a brief, a schema,
@@ -148,7 +148,7 @@ pub enum Access {
     /// no structural check can prove a handler stays in the jail, so a human has to put the name there
     /// having read it. ❌ It must never be acquired as a side effect of editing a registry line.
     ///
-    /// The containment itself is `agent::memory`'s jail, not this tag.
+    /// The containment itself is `agent_memory`'s jail, not this tag.
     Memory,
     /// Opens a session to a place the user saved, with credentials the user stored. Adds or
     /// edits no file, server, account, credential, pin, or setting; the saved place's own

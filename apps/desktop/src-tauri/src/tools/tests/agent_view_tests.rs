@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use crate::agent::llm::types::ToolId;
+use crate::tools::ToolId;
 use crate::tools::agent_tool_declarations;
 
 /// `ToolId` is generated from the table, so `KNOWN` is every entry. `Unrecognized` is excluded by

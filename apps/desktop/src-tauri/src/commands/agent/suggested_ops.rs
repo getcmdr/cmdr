@@ -338,7 +338,7 @@ pub async fn suggested_ops_reject(
     let now = now_secs();
     // Resolved here because the agent's own seams are pure: the store is parameterized on a
     // root, and this is the layer that still holds an `AppHandle`.
-    let memory = crate::agent::memory::store_for(&app);
+    let memory = crate::agent_memory::store_for(&app);
     tauri::async_runtime::spawn_blocking(move || {
         let conn = crate::main_db::open_write_connection(&db_path)
             .map_err(|e| SuggestedOpsError::Store { detail: e.to_string() })?;
@@ -531,7 +531,7 @@ pub async fn suggested_ops_approve(
     let now = now_secs();
     // Resolved here: what actually happened is only known when the operation settles, on a
     // thread that may never name an `AppHandle`.
-    let memory = crate::agent::memory::store_for(&app);
+    let memory = crate::agent_memory::store_for(&app);
     let (send, receive) = tokio::sync::oneshot::channel();
 
     std::thread::spawn(move || {

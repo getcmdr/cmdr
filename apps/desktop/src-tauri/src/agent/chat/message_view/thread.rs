@@ -23,8 +23,9 @@ use super::{CallFacts, MessageView, RowFacts, project_row};
 use crate::agent::line::{
     LineRef, ToolPreview, TurnCall, moves_the_turn_on, outcome_of, preview_of, repeat_marks, subject_of,
 };
-use crate::agent::llm::types::{AgentPart, AgentRole, AgentToolCall, AgentToolResult};
+use crate::agent::llm::types::{AgentPart, AgentRole, AgentToolCall};
 use crate::agent::store::{ConversationEvent, StoredContent, StoredMessage, TurnContext, TurnStats};
+use crate::tools::AgentToolResult;
 
 /// What the page's projection needs beyond the rows.
 pub struct PageContext<'a> {

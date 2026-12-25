@@ -308,7 +308,7 @@ pub struct ProposalDecision {
 }
 
 /// How many file names a decision line carries. The ring is a few KB
-/// (`memory::OUTCOMES_MAX_BYTES`), so three names plus "and N more" keeps a line short enough
+/// (`agent_memory::OUTCOMES_MAX_BYTES`), so three names plus "and N more" keeps a line short enough
 /// that a busy week doesn't crowd out last week's.
 pub const DECISION_FILES_MAX: usize = 3;
 

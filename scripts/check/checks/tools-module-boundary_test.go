@@ -40,23 +40,22 @@ func TestToolsBoundary_FlagsAnAgentImportInMcp(t *testing.T) {
 	}
 }
 
-func TestToolsBoundary_FlagsEvenAnAllowedAgentModuleInMcp(t *testing.T) {
+func TestToolsBoundary_FlagsAnInlineAgentPathInMcp(t *testing.T) {
 	_, err := runToolsBoundaryOn(t, map[string]string{
-		"mcp/auth.rs": "fn f() { crate::agent::memory::store_for(); }\n",
+		"mcp/auth.rs": "fn f() { crate::agent::prompts::followup(); }\n",
 	})
 	if err == nil {
 		t.Fatal("expected a violation: `mcp` may name no `agent` module at all")
 	}
 }
 
-func TestToolsBoundary_FlagsAnUnlistedAgentModuleInTools(t *testing.T) {
+func TestToolsBoundary_FlagsEveryAgentImportInTools(t *testing.T) {
 	for name, source := range map[string]string{
 		"path":        "use crate::agent::wake::job;\n",
+		"inline path": "fn f() { crate::agent::llm::types::render(); }\n",
 		"bare module": "use crate::agent;\n",
-		"llm sibling": "use crate::agent::llm::fake::FakeAgentLlm;\n",
-		"chat ":       "use crate::agent::chat::runtime::ChatRuntime;\n",
-		"brace group": "use crate::agent::{memory::x, wake::y};\n",
-		"multi-line":  "use crate::agent::{\n    memory::A,\n    outcomes::B,\n};\n",
+		"brace group": "use crate::agent::{types::x, wake::y};\n",
+		"multi-line":  "use crate::agent::{\n    types::A,\n    outcomes::B,\n};\n",
 		"nested":      "use crate::agent::llm::{types::A, fake::B};\n",
 		"root group":  "use crate::{agent, location};\n",
 		"relative":    "use super::super::agent::wake::job;\n",
@@ -70,12 +69,13 @@ func TestToolsBoundary_FlagsAnUnlistedAgentModuleInTools(t *testing.T) {
 	}
 }
 
-func TestToolsBoundary_AcceptsEveryListedAgentImportInTools(t *testing.T) {
+// The modules below both share a prefix with `agent`, and a tool may name them.
+func TestToolsBoundary_AcceptsWhatSitsBelowBoth(t *testing.T) {
 	for _, source := range []string{
-		"use crate::agent::memory::MemoryStore;\n",
-		"use crate::agent::llm::types::{ToolDeclaration, ToolId};\n",
-		"use crate::agent::{memory, llm::types::x};\n",
-		"use crate::agent::memory::{self, MemoryStore};\n",
+		"use crate::agent_memory::MemoryStore;\n",
+		"use crate::main_db::proposals::OpSelection;\n",
+		"use crate::suggested_ops::facts::RunsAs;\n",
+		"use crate::{agent_memory, main_db};\n",
 	} {
 		result, err := runToolsBoundaryOn(t, map[string]string{"tools/read/a.rs": source})
 		if err != nil {

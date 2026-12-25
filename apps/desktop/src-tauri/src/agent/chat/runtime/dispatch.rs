@@ -11,8 +11,9 @@ use serde_json::json;
 use tauri::{AppHandle, Runtime};
 
 use super::LOG_TARGET;
-use crate::agent::llm::types::{AgentToolCall, AgentToolResult};
+use crate::agent::llm::types::AgentToolCall;
 pub use crate::agent::tool_gate::CallContext;
+use crate::tools::AgentToolResult;
 use crate::tools::propose::evidence::EvidenceScope;
 use crate::tools::propose::rename::RenameProposalSnapshot;
 use crate::tools::{Access, tool_access};
@@ -177,7 +178,7 @@ impl<R: Runtime> ToolDispatcher for AppHandleDispatcher<R> {
     }
 
     fn memory_root(&self) -> Option<PathBuf> {
-        crate::agent::memory::store_for(&self.app).map(|store| store.root().to_path_buf())
+        crate::agent_memory::store_for(&self.app).map(|store| store.root().to_path_buf())
     }
 }
 

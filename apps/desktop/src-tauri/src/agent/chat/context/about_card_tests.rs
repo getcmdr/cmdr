@@ -3,9 +3,9 @@
 use super::about_card::CARD_FENCE;
 use super::test_support::*;
 use super::*;
-use crate::agent::llm::types::ToolId;
 use crate::agent::llm::types::about_card::AboutCardPart;
 use crate::agent::llm::types::about_card::test_support::handed_file;
+use crate::tools::ToolId;
 
 /// A name and a take that carry the closing marker, the second one built so a single pass over
 /// it would put a whole marker back.

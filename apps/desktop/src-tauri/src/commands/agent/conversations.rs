@@ -29,7 +29,7 @@ pub async fn ask_cmdr_get_conversation(
     msg_limit: u32,
     msg_offset: u32,
 ) -> Result<Option<ConversationDetailView>, String> {
-    let memory_root = crate::agent::memory::store_for(&app).map(|memory| memory.root().to_path_buf());
+    let memory_root = crate::agent_memory::store_for(&app).map(|memory| memory.root().to_path_buf());
     let runtime_app = app.clone();
     with_read_connection(app, None, move |conn| {
         // Read before the rows, so a turn that ends in between reads as running for one load

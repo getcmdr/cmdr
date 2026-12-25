@@ -10,7 +10,8 @@ mod subject_tests;
 
 use serde_json::Value;
 
-use crate::agent::llm::types::{AgentToolCall, AgentToolResult, ToolId};
+use crate::agent::llm::types::AgentToolCall;
+use crate::tools::{AgentToolResult, ToolId};
 
 /// `rest` under a home folder spelled as this host's app paths are: `C:/Users/u…` on Windows,
 /// where `/Users/u` is no place the panes can go.

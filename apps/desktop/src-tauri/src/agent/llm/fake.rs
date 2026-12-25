@@ -17,9 +17,9 @@ use crate::ignore_poison::IgnorePoison;
 
 use super::types::{
     AgentDelta, AgentLlmError, AgentMessage, AgentPart, AgentRole, AgentStopReason, AgentToolCall, AgentUsage,
-    ToolDeclaration, ToolId,
 };
 use super::{AgentDeltaStream, AgentLlm};
+use crate::tools::{ToolDeclaration, ToolId};
 
 /// One scripted assistant turn.
 pub enum ScriptedTurn {

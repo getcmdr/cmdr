@@ -5,9 +5,9 @@
 
 use std::path::{Path, PathBuf};
 
-use crate::agent::llm::types::MemoryNote;
-use crate::agent::memory::jail;
-use crate::agent::memory::refusal::MemoryRefusal;
+use crate::agent_memory::MemoryNote;
+use crate::agent_memory::jail;
+use crate::agent_memory::refusal::MemoryRefusal;
 
 const LOG_TARGET: &str = "agent::memory";
 
@@ -22,9 +22,10 @@ pub const HUB_FILE: &str = "AGENTS.md";
 /// refuse the ring.
 ///
 /// ⚠️ **This cap protects DISK, and it is not the one that protects the prompt.** A turn feeds
-/// a slice sized as a share of the resolved prompt budget (`chat::budget::memory_slice_bytes`),
+/// a slice sized as a share of the resolved prompt budget (`agent::chat::budget::memory_slice_bytes`),
 /// which is a different number for a different reason. Conflating them is how a byte cap ends
 /// up sized for a 16k window and starving a 60k one, or the other way round.
+#[cfg(test)] // the two caps are what a write checks; the sum is what the tests hold the budget to
 pub const MEMORY_DIR_MAX_BYTES: u64 = MEMORY_MODEL_MAX_BYTES + super::outcomes::OUTCOMES_MAX_BYTES as u64;
 
 /// The most the agent's own notes may hold: every `.md` but the decision ring.
@@ -94,7 +95,7 @@ impl MemoryStore {
 
     /// What one turn carries of memory: the hub file, then the decision ring, each cut to its
     /// own share of `max_bytes`, one entry per file so a thread re-sends only the file that
-    /// changed (`chat::context::memory_notes_for_turn`). A file with nothing worth carrying is
+    /// changed (`agent::chat::context::memory_notes_for_turn`). A file with nothing worth carrying is
     /// left out.
     ///
     /// The ring takes its bounded share FIRST and the hub gets everything left, so a busy week
