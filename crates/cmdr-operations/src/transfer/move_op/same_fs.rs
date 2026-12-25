@@ -58,8 +58,8 @@ pub(super) fn move_with_rename(
     let picked = moving.iter().map(|source| source.entry.path.as_path());
     crate::share_links::refuse_links_given_away_on_disk(state, picked)?;
     let mut files_done = 0;
-    // The items that landed, folders that couldn't be taken whole left out: what the completion
-    // says of those is the items in them that did (`from_kept_folders`).
+    // The items that landed: a picked item each, or, of a folder that couldn't be taken whole, the
+    // items in it that were.
     let landed = |items: usize| {
         let stayed = Stayed::Nothing;
         state.settle(ItemEnding::Landed { bytes: 0, stayed }, items);
