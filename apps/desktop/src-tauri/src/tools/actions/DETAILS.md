@@ -28,7 +28,8 @@ Depth for the handlers shared with outside clients. `CLAUDE.md` holds the must-k
   it.
 - **`dialog_confirm.rs`**: `dialog_confirm`, the one way past a person, `DevOnly`. Transfer, delete, the rename editor, the
   naming dialogs, and `quit-confirmation` (to `quit.rs`).
-- **`async_tools.rs`**: `await`, `connect_to_server`, `remove_manual_server`, `upgrade_smb_to_direct`, `set_setting`.
+- **`await_condition.rs`**: `await`.
+- **`async_tools.rs`**: `connect_to_server`, `remove_manual_server`, `upgrade_smb_to_direct`, `set_setting`.
 - **`search.rs`**: `search` and `ai_search` (LLM-driven), both a thin wrapper on `search::run_live_collected` — the
   SAME live run the dialog starts, walking whatever the index doesn't cover, folded into one reply because a tool call
   can't carry a stream (`search/DETAILS.md` § "Decision 10"). ❌ No walk-versus-don't parameter. `maxWaitSeconds` is a

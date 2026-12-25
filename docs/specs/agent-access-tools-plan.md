@@ -88,7 +88,7 @@ David), all as recommended.
 - **The sensitive gate** (`tools/sensitive.rs`): guards content reads only today.
 - **The human gate** (`tools/ask.rs`, `tools/ask_plans.rs`, frontend `apps/desktop/src/lib/tool-ask/`).
 - **Settled operations**: `ui_state/terminal_ops.rs`, a ring of FINISHED ops, fed from
-  `operations_host/terminal_effects.rs`; `await operation_complete` polls it (`tools/actions/async_tools.rs`).
+  `operations_host/terminal_effects.rs`; `await operation_complete` polls it (`tools/actions/await_condition.rs`).
 - **Tags** are written and journaled by app modules (`file_system/tags_io.rs`, `file_system/tags_journal.rs`), macOS
   only, adapted in `tools/actions/tags.rs`.
 - **Live listing runs on Tauri's runtime**: `tauri::async_runtime::spawn` / `spawn_blocking`, `tauri::Error`

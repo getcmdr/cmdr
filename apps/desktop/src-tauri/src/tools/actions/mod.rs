@@ -11,6 +11,7 @@ mod tool_error;
 pub(crate) mod app;
 pub(crate) mod async_tools;
 pub(crate) mod attributes;
+pub(crate) mod await_condition;
 pub(crate) mod compare;
 pub(crate) mod conflicts;
 pub(crate) mod cpu;

@@ -9,9 +9,9 @@ use serde_json::Value;
 
 use super::actions::{ToolError, ToolResult};
 use super::actions::{
-    app, async_tools, attributes, compare, conflicts, cpu, dialog_confirm, dialogs, downloads, eject, favorites,
-    file_ops, find_copies, image_facts, indexing, memory, multi_rename, nav, photos, quit, search, sync, tags, unlock,
-    view,
+    app, async_tools, attributes, await_condition, compare, conflicts, cpu, dialog_confirm, dialogs, downloads, eject,
+    favorites, file_ops, find_copies, image_facts, indexing, memory, multi_rename, nav, photos, quit, search, sync,
+    tags, unlock, view,
 };
 use super::ask_plans;
 use super::params;
@@ -612,7 +612,7 @@ mcp_tools! {
         access: Access::Read,
         reach: Reach::Filters,
         load: Load::Deferred,
-        run: app_params async_tools::execute_await
+        run: app_params await_condition::execute_await
     },
 
     // ── Downloads ───────────────────────────────────────────────────────────
