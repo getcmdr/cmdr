@@ -11,7 +11,7 @@ Primitives shared by Search and Selection. Chips: `filter-chips/CLAUDE.md`. Cons
   Their two silent traps (`getConfig` stays a GETTER; `highlightedFields` is ONE mutated `SvelteSet`): DETAILS § The
   controller split.
 - UI pieces (`QueryBar`, `ModeChips`, `AiPromptStrip`, `QueryResults` (states + cells over `#lib/ui/ColumnList`),
-  `EmptyState`, `PathPills`, `recent-items/*`), pure helpers (`result-column-widths.ts`, `ai-summary.ts`,
+  `EmptyState`, `recent-items/*`), helpers (`result-column-widths.ts`, `result-path-text.ts`, `ai-summary.ts`,
   `apply-ai-filters.ts`), `query-filter-state.svelte.ts`, and `filter-chips/`. Subsets and adapters: DETAILS § Files.
 
 ## Must-knows
@@ -51,5 +51,5 @@ Primitives shared by Search and Selection. Chips: `filter-chips/CLAUDE.md`. Cons
 - **The `AiPromptStrip` MIRRORS chip state, never the truth**; its first-person voice is a SANCTIONED
   no-first-person-copy exception.
 
-Nothing-to-run gating, the two `QueryResults` render gates, path-pill focus, architecture, flows, and decisions:
-`DETAILS.md`. Read it before any non-trivial work here: editing, planning, reorganizing, or advising.
+Nothing-to-run gating, the two `QueryResults` render gates, architecture, flows, and decisions: `DETAILS.md`. Read it
+before any non-trivial work here: editing, planning, reorganizing, or advising.

@@ -78,9 +78,7 @@ export function createColumnTracks<T>(inputs: () => ColumnTracksInputs<T>): Colu
       if (!demand || !isMeasured(column)) return null
       const measure = column.emphasis ? strong : regular
       return columnDemand({
-        header: column.headerDemand
-          ? column.headerDemand({ label: column.label, measure })
-          : measure.text(column.label),
+        header: measure.text(column.label),
         cells: head.map((row) => demand({ row, measure })),
         minPx: column.width.kind === 'share' ? column.width.minPx : 0,
       })

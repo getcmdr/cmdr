@@ -4,7 +4,8 @@
  * Pins:
  *   - The primary action mints a snapshot, stores it, pins the last-attempt ref, hands the
  *     id to the host, and closes.
- *   - Both actions persist ONE recent-search entry (the only sanctioned add points), and an
+ *   - Both actions persist ONE recent-search entry (opening a picture is the third add point:
+ *     `SearchDialog.images.svelte.test.ts`), and an
  *     AI-mode snapshot is labelled with the user's prompt, not the translated pattern.
  *   - With no results the button stays visible and disabled, not yanked from the layout.
  *
@@ -168,20 +169,26 @@ describe('SearchDialog "Open in pane"', () => {
     cleanup()
   })
 
-  it('opens the folder whose path pill was clicked, instead of revealing it in its parent', async () => {
-    const onOpenFolder = vi.fn()
+  it('shows the path as plain text: nothing in it to click or Tab to, and a click acts on the row', async () => {
     const onNavigate = vi.fn()
-    const { overlay, cleanup } = await mountDialog({ onOpenFolder, onNavigate })
+    const { overlay, cleanup } = await mountDialog({ onNavigate })
     setQuery('*.pdf')
     setMode('filename')
     await seedResults()
     await tick()
 
-    const pill = [...overlay.querySelectorAll<HTMLElement>('.result-row .pill')].find((p) => p.textContent === 'test')
-    pill?.click()
+    const path = overlay.querySelector<HTMLElement>('.result-row .result-path')
+    expect(path?.querySelector('.sr-only')?.textContent).toBe('/Users/test/docs')
+    expect(path?.querySelectorAll('a, button, input, [role], [tabindex], [data-path]')).toHaveLength(0)
 
-    expect(onOpenFolder).toHaveBeenCalledExactlyOnceWith('/Users/test')
-    expect(onNavigate).not.toHaveBeenCalled()
+    // Every element in the cell passes its click on to the row, as the name does.
+    const parts = [...(path?.querySelectorAll<HTMLElement>('*') ?? [])]
+    expect(parts.length).toBeGreaterThan(0)
+    for (const part of parts) {
+      onNavigate.mockClear()
+      part.click()
+      expect(onNavigate).toHaveBeenCalledExactlyOnceWith('/Users/test/docs/doc.pdf')
+    }
     cleanup()
   })
 

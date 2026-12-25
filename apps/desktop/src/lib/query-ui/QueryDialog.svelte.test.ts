@@ -170,7 +170,6 @@ function mountQueryDialog(opts: MountOptions = {}): MountedDialog {
         calls.secondary.push(entry)
       },
     },
-    onPickPath: () => {},
     onPickExample: () => {},
     onRowMenu: () => {},
     onActivateRecent: (entry) => {

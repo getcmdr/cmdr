@@ -4,8 +4,8 @@
      *
      * The rows are the house `ColumnList` (measured tracks shared by header and rows, the
      * single cursor, virtual scrolling); this component owns the states around it and the
-     * cells. Name mid-truncates (`useShortenMiddle`); Path renders via `PathPills` with
-     * overflow-aware collapse; Size and Modified shrink-wrap to their widest cell. There is
+     * cells. Name mid-truncates (`useShortenMiddle`); Path is plain text
+     * (`resultPathText`) and mid-truncates too; Size and Modified shrink-wrap to their widest cell. There is
      * no actions column: the row's own right-click (`onRowMenu`) opens the native context
      * menu, which is the whole of what a per-row `…` button offered.
      *
@@ -36,8 +36,9 @@
         type ColumnListCursorKeyOptions,
     } from '#lib/ui/column-list-types.js'
     import { resultColumnWidths } from './result-column-widths'
+    import { resultPathText } from './result-path-text'
+    import { shownSeparator } from '#lib/path/grammar.js'
     import EmptyState from './EmptyState.svelte'
-    import PathPills from './PathPills.svelte'
     import TagDots from '#lib/file-explorer/selection/TagDots.svelte'
     import { tooltip } from '#lib/tooltip/tooltip.js'
     import {
@@ -129,8 +130,6 @@
         emptyExamples?: Array<{ label: string; mode: SearchMode; query: string }>
         /** Example chips that go after those, defaults included. */
         moreEmptyExamples?: Array<{ label: string; mode: SearchMode; query: string }>
-        /** Path-pill click: the parent navigates to `ancestorPath` and closes the dialog. */
-        onPickPath: (ancestorPath: string) => void
         /** Right-click on a row. Parent routes to the native context-menu factory. */
         onRowMenu: (entry: SearchResultEntry) => void
         /**
@@ -169,7 +168,6 @@
         onPickExample,
         emptyExamples,
         moreEmptyExamples,
-        onPickPath,
         onRowMenu,
         onReachEnd,
     }: Props = $props()
@@ -295,7 +293,6 @@
         const path: ColumnListColumn<SearchResultEntry> = {
             id: 'path',
             label: tString('queryUi.results.col.path'),
-            header: pathHeader,
             ...widths.path,
             tone: 'tertiary',
             class: 'result-path',
@@ -463,15 +460,20 @@
     </span>
 {/snippet}
 
-<!-- The Path cell's content is a `PathPills` strip whose first pill carries
-     `padding: 0 var(--spacing-xxs)`, so its text box starts inside the track. The header
-     label is inset by the same amount so the two left edges line up. -->
-{#snippet pathHeader()}
-    <span class="path-label">{tString('queryUi.results.col.path')}</span>
-{/snippet}
-
+<!-- Plain text, ❌ never links or buttons: a click on it is a click on the row. A screen reader
+     reads the whole path, the eye gets it mid-truncated toward its tail. -->
 {#snippet pathCell({ row }: ColumnListCellContext<SearchResultEntry>)}
-    <PathPills path={row.parentPath} onPick={onPickPath} />
+    {@const path = resultPathText(row.parentPath)}
+    <span class="sr-only">{path}</span>
+    <div
+        aria-hidden="true"
+        use:useShortenMiddle={{
+            text: path,
+            preferBreakAt: shownSeparator(row.parentPath),
+            startRatio: 0.3,
+            tooltipWhenTruncated: true,
+        }}
+    ></div>
 {/snippet}
 
 {#snippet sizeCell({ row }: ColumnListCellContext<SearchResultEntry>)}
@@ -787,10 +789,6 @@
         min-width: 0;
         overflow: hidden;
         white-space: nowrap;
-    }
-
-    .path-label {
-        padding-left: var(--spacing-xxs);
     }
 
     /* Status bar closes the results zone: same surface as the list, separated by a

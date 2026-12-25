@@ -145,7 +145,7 @@ export interface FileEntry {
    * Parent directory path. Optional on FileEntry because normal directory
    * listings derive it implicitly from the containing folder, but search-results
    * snapshots carry it per row so the optional Path column in FullList can
-   * shrink-wrap and the path-pills renderer has data to display. Always set
+   * shrink-wrap and has data to display. Always set
    * when `SearchResultEntry` is adapted into a FileEntry for the search-results
    * pane; absent for entries fetched from the backend listing cache.
    */

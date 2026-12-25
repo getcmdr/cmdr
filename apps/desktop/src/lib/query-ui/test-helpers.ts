@@ -84,7 +84,6 @@ export function makeQueryDialogConfig(overrides: Partial<QueryDialogConfig> = {}
     isIndexReady: true,
     runQuery: () => Promise.resolve({ entries: [], totalCount: 0 }),
     loadMore: () => Promise.resolve(null),
-    onPickPath: () => {},
     onPickExample: () => {},
     onRowMenu: () => {},
     onActivateRecent: () => {},

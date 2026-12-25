@@ -92,8 +92,8 @@ Top gaps, each with its issue:
    their visible text (found once the rule ran for real, 2026-10-15). No `skipLabelInName` opt-out is left.
 10. **Controls nested in controls** (#824, found 2026-10-30, fixed in code 2026-10-31, after 0.57.0): the Settings
     shortcut pill's remove × is now a sibling button in the tab order, Search's `Custom…` size and date fields sit in a
-    label where the cell's button was, and Search result path pills are `aria-hidden` spans with the path as `sr-only`
-    text. No `nested-interactive` opt-out or skip is left. The first audit missed these at 0.53.0.
+    label where the cell's button was, and Search result paths are plain text. No `nested-interactive` opt-out or skip
+    is left. The first audit missed these at 0.53.0.
 
 Strengths a buyer can rely on: everything core runs from the keyboard (every action is a command with a rebindable
 shortcut and a command palette entry); all dialogs share one primitive with correct roles, focus trap, Escape, and focus
@@ -141,12 +141,11 @@ video, flashing, or time limits beyond toasts; native menu bar and context menus
 - **1.4.2 Audio control**: Not applicable. Cmdr plays no audio.
 - **2.1.1 Keyboard**: Supports (#824 closed the one gap, 2026-10-31). The shortcut pill's × is a tabbable sibling
   button, shown while the pill or the × has focus, and removing with it hands focus to the row's `+`
-  (`settings/sections/ShortcutPill.svelte`). Search result path pills stay mouse-only; the keyboard reaches a result's
-  folder by opening the result, then going up. Every core action is a command with a shortcut and a command palette
-  entry: pane switch, navigation, marking, open, go up, go to path, volume chooser, tabs, sort, divider, view mode, all
-  file operations, settings. "Move focus to the notifications" (⌃F6) reaches every toast's buttons, and Undo trash is
-  also Edit > Undo move to trash (#439, 2026-10-15). Tabs reorder with `tab.moveLeft` / `tab.moveRight` (⌘⌃⇧← / →) and
-  cross with `tab.moveToOtherPane` (palette), the drag's rules through `moveTabToPane` (#441, 2026-10-15). Evidence:
+  (`settings/sections/ShortcutPill.svelte`). Every core action is a command with a shortcut and a command palette entry:
+  pane switch, navigation, marking, open, go up, go to path, volume chooser, tabs, sort, divider, view mode, all file
+  operations, settings. "Move focus to the notifications" (⌃F6) reaches every toast's buttons, and Undo trash is also
+  Edit > Undo move to trash (#439, 2026-10-15). Tabs reorder with `tab.moveLeft` / `tab.moveRight` (⌘⌃⇧← / →) and cross
+  with `tab.moveToOtherPane` (palette), the drag's rules through `moveTabToPane` (#441, 2026-10-15). Evidence:
   `lib/commands/sources/*.ts`, `tabs/tab-operations.ts` (`moveActiveTab`), `ui/toast/toast-focus.ts`,
   `delete/trash-undo.ts` (`undoLastTrash`). Since 0.53.0: Tab and ⇧Tab walk the notifications after ⌃F6 and wrap until
   Escape (`16d818a36f`), Escape cancels a running transfer and focus opens on Pause (`bf6a0f3bcd`), the queue reorders
@@ -235,11 +234,11 @@ video, flashing, or time limits beyond toasts; native menu bar and context menus
   `a7b318620e`), and Brief view's `role="listbox"` moved to an inner `.listbox-region` to make room; axe is clean with
   rename open in both views. Since #824 (2026-10-31) no control sits inside another: the shortcut pill's × is its
   sibling (`settings/sections/ShortcutPill.svelte`), Search's `Custom…` fields sit in a label
-  (`query-ui/filter-chips/`), and Search result path pills are `aria-hidden` spans (`query-ui/PathPills.svelte`). The
-  Servers view's host and share rows also gained their missing `role="list"` parent (an uncounted
-  `aria-required-parent`, skipped audits in `network.a11y.test.ts`). None of it is heard yet (§ Re-hear). Evidence:
-  `pane/active-pane-focus.ts` (`focusActivePane`), `pane/input/key-dispatch.ts` `handleFocusGuard`,
-  `views/list-focus.svelte.ts`, `views/file-row-a11y.ts`, `ui/Menu.svelte`, `ui/deferred-active-descendant.svelte.ts`,
+  (`query-ui/filter-chips/`), and Search result paths are plain text (`query-ui/result-path-text.ts`). The Servers
+  view's host and share rows also gained their missing `role="list"` parent (an uncounted `aria-required-parent`,
+  skipped audits in `network.a11y.test.ts`). None of it is heard yet (§ Re-hear). Evidence: `pane/active-pane-focus.ts`
+  (`focusActivePane`), `pane/input/key-dispatch.ts` `handleFocusGuard`, `views/list-focus.svelte.ts`,
+  `views/file-row-a11y.ts`, `ui/Menu.svelte`, `ui/deferred-active-descendant.svelte.ts`,
   `navigation/VolumeBreadcrumb.svelte`, `query-ui/QueryBar.svelte`, `SettingsSidebar.svelte`; virtual-screen-reader
   tests `file-list.vsr.svelte.test.ts`, `Menu.vsr.test.ts`, `QueryBar.vsr.svelte.test.ts`,
   `SettingsSidebar.vsr.svelte.test.ts`, `rename/rename.a11y.test.ts` (overlay block). V1, V3, V6, V7, and V10 heard on
@@ -331,14 +330,13 @@ video, flashing, or time limits beyond toasts; native menu bar and context menus
   (2026-10-31, selectors naming a control with an explicit width under 24 px) found more, now closed: the × and `+` and
   reset on Settings shortcuts, the password reveal, the Settings search clear, a toast's ×, a filter chip's ×
   (`.hit-target` in `app-utilities.css`, unpainted), the Ask Cmdr rail's resize edge (a 24×24 pad over the header's
-  padding and glyph), and a resizable dialog's corners (24×24, reaching outward). Search path pills have a 24 px floor
-  and take their row's height, 23.6 px at 100%, which the "inline" exception covers: the row's line height sets it. Two
-  under 24 px wide meet the "equivalent" exception: the Full date header's Sort by menu button
-  (`views/DateSortMenuButton.svelte`, 20 px wide, the header's 26 px tall), whose menu a right-click anywhere on the
-  header row also opens; and the queue row's drag grip (14 px, `aria-hidden`), whose moves the full-row right-click menu
-  also makes. Evidence: `TabBar.svelte`, `FilePane.svelte` `.path-segment`, `PaneResizer.svelte`,
-  `FullListHeader.svelte` (header height), `file-operations/queue/QueueRow.svelte` `.grip`. Not measured in a running
-  app; the sweep can't see a size that comes from padding or a token, so a re-evaluation should measure real targets.
+  padding and glyph), and a resizable dialog's corners (24×24, reaching outward). Two under 24 px wide meet the
+  "equivalent" exception: the Full date header's Sort by menu button (`views/DateSortMenuButton.svelte`, 20 px wide, the
+  header's 26 px tall), whose menu a right-click anywhere on the header row also opens; and the queue row's drag grip
+  (14 px, `aria-hidden`), whose moves the full-row right-click menu also makes. Evidence: `TabBar.svelte`,
+  `FilePane.svelte` `.path-segment`, `PaneResizer.svelte`, `FullListHeader.svelte` (header height),
+  `file-operations/queue/QueueRow.svelte` `.grip`. Not measured in a running app; the sweep can't see a size that comes
+  from padding or a token, so a re-evaluation should measure real targets.
 - **3.1.2 Language of parts**: Supports. The language picker lists each language in its own name, with a per-option
   `lang` on the row and on the trigger while selected (#442, 2026-10-15). Evidence: `intl/locale-display-names.ts`,
   `settings/definitions/appearance.ts` `languageOptions()`, `ui/Select.svelte`.

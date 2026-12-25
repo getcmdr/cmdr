@@ -77,7 +77,6 @@ const baseProps = {
   onResultClick: () => {},
   onHover: () => {},
   onPickExample: () => {},
-  onPickPath: () => {},
   onRowMenu: () => {},
 }
 

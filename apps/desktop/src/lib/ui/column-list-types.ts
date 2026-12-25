@@ -44,8 +44,6 @@ export interface ColumnListColumn<T> {
    * for an array source. A column without one is never measured.
    */
   demand?: (args: ColumnDemandArgs<T>) => number
-  /** The header's own width, when it isn't plain `label` text at the column font. */
-  headerDemand?: (args: { label: string; measure: ColumnListMeasurers }) => number
   align?: 'start' | 'end'
   /** The row's primary text: weight 500, and measured at that weight. */
   emphasis?: boolean

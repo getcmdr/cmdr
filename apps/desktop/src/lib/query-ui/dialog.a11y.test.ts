@@ -134,7 +134,6 @@ describe('QueryDialog a11y', () => {
         shortcut: 'enter',
         handler: () => {},
       },
-      onPickPath: () => {},
       onPickExample: () => {},
       onRowMenu: () => {},
       onActivateRecent: () => {},
@@ -235,7 +234,6 @@ const defaultProps = {
   onResultClick: () => {},
   onHover: () => {},
   onPickExample: () => {},
-  onPickPath: () => {},
   onRowMenu: () => {},
 }
 
@@ -365,8 +363,8 @@ describe('SearchResults a11y', () => {
     await expectNoA11yViolations(target)
   })
 
-  // Populated rows are `role="option"`, whose children are presentational, so the
-  // path pills inside are `aria-hidden` spans with no focusable control (`PathPills.svelte`).
+  // Populated rows are `role="option"`, whose children are presentational, so
+  // the cells hold no control.
   it('populated results has no a11y violations', async () => {
     const results: SearchResultEntry[] = [
       {

@@ -32,9 +32,9 @@ Where a symbol lives and who calls it: `codegraph_search` / `codegraph_explore`.
 each piece DOES is in the sections below: the wrapper in § "Search wrapper", the two state factories and the façade in §
 "Where the state actually lives", the snapshot store and its refcounting in § "Snapshot store", `searchable-folder` in §
 "'Use current folder' smart fallback", and the capability flags in § "Capability flags". Everything shared with the
-Selection dialog (the query bar, mode chips, AI strip, filter chips, path pills, row menu, results table, empty state,
-and the `recent-items/` family) lives in `../query-ui/CLAUDE.md`, over the app-wide `#lib/ui/Chip` / `Popover` /
-`FilterPopover` primitives. Only the layout facts that none of those carry live here:
+Selection dialog (the query bar, mode chips, AI strip, filter chips, row menu, results table, empty state, and the
+`recent-items/` family) lives in `../query-ui/CLAUDE.md`, over the app-wide `#lib/ui/Chip` / `Popover` / `FilterPopover`
+primitives. Only the layout facts that none of those carry live here:
 
 - **`SearchResultsView.svelte` does NOT live in this directory.** It sits in `lib/file-explorer/pane/` with the other
   pane views even though it's conceptually a Search consumer, because it renders as a pane for `search-results://`
@@ -96,8 +96,8 @@ Everything Search-specific sits in a module beside it, one per job, each unit-te
 - **`coverage-cta.svelte.ts`** — reads the note and decides what may be OFFERED over it: the per-drive indexing offer,
   the Full Disk Access route (with its quiet TCC probe), and the `search_cta_offered` reporting.
 - **`snapshot-promotion.ts`** — "Show all in main window" (⌥⏎): builds the `SearchSnapshot`, mints an id, pins via
-  `setLastAttemptId`, hands a still-running walk to `walk-handoff.svelte.ts`, and persists the recent-search entry. It
-  and "Go to file" are the only two call sites that add to recent searches.
+  `setLastAttemptId`, hands a still-running walk to `walk-handoff.svelte.ts`, and persists the recent-search entry.
+  Which actions persist one: § "Search-specific decisions".
 - **`snapshot-fill.ts`** — the index asked for as many rows as a PANE holds rather than the page or two a dialog list
   holds. Both fillers go through it: the promotion before it mints the snapshot, and a handed-off walk's ending. It
   never shrinks a pane and never blocks an open.
@@ -105,7 +105,7 @@ Everything Search-specific sits in a module beside it, one per job, each unit-te
   `excludeSystemDirs` leak into the chip's tooltip), plus pick (LOADS, never runs) and remove.
 
 What's left in the wrapper: the props, the `QueryDialogConfig`, the two snippets (coverage note, image grid), the "Go to
-file" exit through `onNavigate`, the path pills' through `onOpenFolder`, the row menu, `onClearState` wiring ⌘N to
+file" exit through `onNavigate`, the image grid's exit through the same, the row menu, `onClearState` wiring ⌘N to
 `clearSearchState()`, and the live AI-provider subscription so the AI chip appears / disappears with the setting. It
 does not own the overlay element, the keyboard handler, the IME guard, the auto-apply debounce, the popover toggle, or
 any other orchestration concern.
@@ -120,8 +120,8 @@ stopped following never reports its ending there, so a stale `liveRun` is a hand
 pane under a "Still searching" toast that never ended. Pinned by `live-search-source.test.ts` and
 `SearchDialog.handoff.svelte.test.ts`.
 
-The route (`+page.svelte`) mounts SearchDialog with its props: `onNavigate`, `onOpenFolder`, `onClose`, `scopePresets`,
-`searchVolume`, `onShowAllInMainWindow`.
+The route (`+page.svelte`) mounts SearchDialog with its props: `onNavigate`, `onClose`, `scopePresets`, `searchVolume`,
+`onShowAllInMainWindow`.
 
 ### Which volumes each search covers
 
@@ -442,9 +442,6 @@ Search-only contracts (cross-consumer ones live in `../query-ui/CLAUDE.md`):
   hand-typed pattern in the same kind.
 - `filter-chip-state.ts::deriveSizeChip` accepts a `FileSizeFormat` argument; the chip follows the popover's `kB`/`KiB`
   mapping instead of printing the raw enum value.
-- `path-pills-layout.ts::scheduleStableWidthMeasure` runs a follow-up re-measure on the next animation frame and again
-  ~80ms later. Catches the CSS grid race where `el.clientWidth` reads stale before the parent track settles, which would
-  otherwise cause "render full path, then collapse to ellipsis".
 - `VolumeBreadcrumb.svelte` reports the static "Search results" name for the `search-results` volume;
   `FilePane.svelte::breadcrumbDisplayPath` renders the snapshot label (`*.svelte`, the AI title, etc.) as the path.
   Don't invert these (label in the volume slot, empty path).
@@ -630,9 +627,8 @@ Click on the footer's "Open in pane" button promotes the current result set into
    read AFTER that ask (a getter), so a walk that ended meanwhile isn't handed off.
 2. Mints a fresh id via `nextSnapshotId()` and stores via `getOrCreate(id, snapshot)`.
 3. Pins the snapshot via `setLastAttemptId(id)` so refcount stays ≥1 even before history pushes.
-4. Calls `addRecentSearch(historyEntry)`. **This is the one and only call site that adds to recent searches** (per plan
-   §3.5: auto-applies and Enter-runs don't pollute the history). For AI mode, the entry's `query` carries the original
-   natural-language prompt (via `getLastAiPrompt()`), not the AI's translated pattern.
+4. Calls `persistRecentSearch()` (who else does: § "Search-specific decisions"). For AI mode, the entry's `query`
+   carries the original natural-language prompt (via `getLastAiPrompt()`), not the AI's translated pattern.
 5. Returns the id, and the wrapper hands it to the host via `onShowAllInMainWindow?.(id, { inPlace })` (`+page.svelte` →
    `DualPaneExplorer.openSearchSnapshotInPane`), which opens a NEW TAB for ⌥⏎ (`inPlace: false`) and routes it through
    the `navigate({ to: { snapshot }, source: 'user' })` transaction so pinned-tab fork / focus / history-push all apply
@@ -1006,11 +1002,12 @@ dies with the snapshot, since the store is module state.
 
 ## Search-specific decisions
 
-**Decision**: Recent-search entries are added only on "Open in pane", not on Enter / auto-apply. **Why**: David's
-explicit design call. The 1,000-entry budget stays signal-rich (results worth acting on) instead of polluted with every
-keystroke-debounced auto-apply. Auto-apply fires on a 1 s debounce — adding every fire would turn the history into a
-high-frequency log of false starts. The Rust IPC accepts any entry; the gate is the frontend's single `addRecentSearch`
-call site in `snapshot-promotion.ts::persistRecentSearch`, reached only from the two actions above.
+**Decision**: Recent-search entries are added only when the person acts on a result: "Show all in main window", "Go to
+file" (⏎ or a click on a row), and opening a picture from the image results. ❌ Not on a run, an auto-apply, or a close.
+**Why**: David's explicit design call. The 1,000-entry budget stays signal-rich (results worth acting on) instead of
+polluted with every keystroke-debounced auto-apply. Auto-apply fires on a 1 s debounce — adding every fire would turn
+the history into a high-frequency log of false starts. The Rust IPC accepts any entry; the gate is the frontend's single
+`addRecentSearch` call site in `snapshot-promotion.ts::persistRecentSearch`, reached only from the three actions above.
 
 **Decision**: "Open in pane" promotes to the `search-results` virtual volume, not a special FilePane mode. **Why**: We
 already had the precedent: the `network` browser is a `volumeId` the FilePane special- cases, not a forked pane

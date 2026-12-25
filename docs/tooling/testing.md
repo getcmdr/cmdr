@@ -232,7 +232,7 @@ a spec needn't clean up its own mounts, and one that does still works: unmountin
 a no-op. Left mounted, a component's timers outlived the file and asked for a frame after happy-dom had removed its
 globals (`ReferenceError: requestAnimationFrame is not defined`, an unhandled error that failed CI at random). The
 cleanup can't reach work a component schedules from an `await` it never checks: after any `await` in a lifecycle hook,
-bail out if the component is gone (`PathPills.svelte`'s `destroyed` flag).
+bail out if the component is gone (`DeleteDialog.svelte`'s `destroyed` flag).
 
 ### `installIpcMock()`: IPC contract test harness
 

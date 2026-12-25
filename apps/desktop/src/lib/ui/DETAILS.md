@@ -2246,10 +2246,10 @@ table or data grid, and its `Listbox` owns selection and keys itself, which is e
   `ColumnListProps<T>` that infers `T` from `rows`, so the callbacks are typed where the linter can see them.
 - **Columns** (`ColumnListColumn<T>`): `id`, `label` (header text and what the header demand measures; empty means a
   decorative column whose header is `aria-hidden`), optional `labelHidden` (screen-reader-only header) or `header`
-  snippet (a consumer-styled label), `width`, optional `demand` / `headerDemand`, `align: 'end'`, `emphasis` (weight
-  500, measured at that weight), `tone` (`secondary` / `tertiary` at rest), `clip` (default on: ellipsis; off for cells
-  holding controls, whose focus rings would be cut), `class` (a consumer hook on every cell), and the `cell` snippet,
-  which receives `{ row, index, isUnderCursor }`.
+  snippet (a consumer-styled label), `width`, optional `demand`, `align: 'end'`, `emphasis` (weight 500, measured at
+  that weight), `tone` (`secondary` / `tertiary` at rest), `clip` (default on: ellipsis; off for cells holding controls,
+  whose focus rings would be cut), `class` (a consumer hook on every cell), and the `cell` snippet, which receives
+  `{ row, index, isUnderCursor }`.
 - **Rows**: a plain array, or a `ColumnListWindowedSource<T>`: `count`, a reactive `getRow(index)` (return `undefined`
   for a row not loaded yet, which draws an `aria-hidden` placeholder), and `onRangeChange({ start, end })`, called (in
   `untrack`) whenever the drawn range moves, so the consumer fetches those rows. The range is reported ONCE per move, so
@@ -2360,8 +2360,7 @@ table or data grid, and its `Listbox` owns selection and keys itself, which is e
   `share` split.
 - **The layout cannot oscillate**, and any change here has to keep it that way. Every input comes from the data, CSS, or
   the dialog, never from the tracks: the row data, the cells' computed fonts, the row's padding and `column-gap`, and
-  the viewport's `clientWidth`. ❌ Never measure DOM text: `useShortenMiddle` and `PathPills` write shortened text into
-  cells.
+  the viewport's `clientWidth`. ❌ Never measure DOM text: `useShortenMiddle` writes shortened text into cells.
 - **Two measurers, keyed on computed font strings** read off the first drawn data row: an `emphasis` cell's font and a
   regular cell's. A text-size change rebuilds them. Each is probed once (`candidate('0')`) before adoption, because
   pretext needs Canvas 2D and only fails on first use; without canvas the list stays on the unmeasured template.

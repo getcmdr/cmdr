@@ -1,6 +1,6 @@
 /**
  * Tier 3 a11y tests for the query-ui pieces that mock nothing: the AI transparency
- * strip, the empty state, the mode chips, the path pills, and the search bar.
+ * strip, the empty state, the mode chips, and the search bar.
  *
  * One file per component would cost about five times as much: `svelte-tests`
  * charges per test FILE, not per test (`docs/testing.md` § "What a test actually
@@ -18,7 +18,6 @@ import { mount, tick, type ComponentProps } from 'svelte'
 import AiTransparencyStrip from './AiPromptStrip.svelte'
 import EmptyState from './EmptyState.svelte'
 import SearchModeChips from './ModeChips.svelte'
-import PathPills from './PathPills.svelte'
 import SearchBar from './QueryBar.svelte'
 import { expectNoA11yViolations } from '#lib/test-a11y.js'
 
@@ -176,27 +175,6 @@ describe('SearchModeChips a11y', () => {
     const target = document.createElement('div')
     document.body.appendChild(target)
     mount(SearchModeChips, { target, props: baseProps({ mode: 'ai' }) })
-    await tick()
-    await expectNoA11yViolations(target)
-    target.remove()
-  })
-})
-
-/**
- * Tier 3 a11y test for `PathPills.svelte`.
- *
- * The strip is mouse-only and hidden from assistive technology; the path stays
- * readable as `sr-only` text. `PathPills.svelte.test.ts` pins the shape, and
- * `dialog.a11y.test.ts` audits it inside a real `role="option"` row.
- */
-describe('PathPills a11y', () => {
-  it('renders without axe-core violations', async () => {
-    const target = document.createElement('div')
-    document.body.appendChild(target)
-    mount(PathPills, {
-      target,
-      props: { path: '/Users/test_user_10/code', onPick: () => {} },
-    })
     await tick()
     await expectNoA11yViolations(target)
     target.remove()

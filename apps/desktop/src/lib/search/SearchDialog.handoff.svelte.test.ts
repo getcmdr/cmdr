@@ -166,7 +166,6 @@ async function mountDialog(
     target,
     props: {
       onNavigate: () => {},
-      onOpenFolder: () => {},
       onClose: () => {},
       scopePresets: { currentFolder: '/w', currentFolderUnavailableReason: '', volumeRoot: '/' },
       ...props,

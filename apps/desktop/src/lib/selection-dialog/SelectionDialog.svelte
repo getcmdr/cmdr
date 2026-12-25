@@ -607,11 +607,6 @@
         // primary handler path (QueryDialog routes ⌥⏎ to the primary action; Search
         // uses ⌥⏎ for "Show all in main window", Selection reuses it for parity).
 
-        onPickPath: () => {
-            // Selection runs against the focused pane's current folder — there's no
-            // "navigate to ancestor" path to surface from the result row, so the
-            // path-pill click is a no-op.
-        },
         onPickExample: () => {},
         onRowMenu: () => {
             // No row-level context menu in Selection's preview list; the row's

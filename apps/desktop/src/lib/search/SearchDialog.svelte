@@ -83,7 +83,6 @@
         /** Called when user selects a result: receives the full path. */
         onNavigate: (path: string) => void
         /** Called when the user clicks a folder in a result's path: receives that folder's path. */
-        onOpenFolder: (path: string) => void
         /** Called when dialog is closed. */
         onClose: () => void
         /**
@@ -132,7 +131,6 @@
 
     const {
         onNavigate,
-        onOpenFolder,
         onClose,
         scopePresets,
         onShowAllInMainWindow,
@@ -283,20 +281,13 @@
         })
     }
 
-    /**
-     * Path-pill click: open that folder in the active pane. The host closes the dialog, as it does
-     * for `onNavigate`. ❌ Not `onNavigate`, which reveals its path inside the PARENT folder.
-     */
-    function pickPath(ancestorPath: string): void {
-        onOpenFolder(ancestorPath)
-    }
-
     // QueryDialog already wrote the chip's query + mode into state and triggered the
     // run. Search has no per-chip side effects, so this hook is a no-op for now.
     const pickExample = (): void => {}
 
-    /** Open an image tile: route the active pane to the file, same exit as a result click. */
+    /** Open an image tile: persist the search and route the active pane to the file, as a result click does. */
     function openImage(path: string): void {
+        persistRecentSearch()
         onNavigate(path)
     }
 
@@ -419,7 +410,6 @@
             handler: goToCursorFile,
         },
 
-        onPickPath: pickPath,
         onPickExample: pickExample,
         onRowMenu: openRowMenu,
         onActivateRecent: activateHistoryEntry,

@@ -174,8 +174,7 @@ mod tests {
         assert_eq!(location.path, path);
     }
 
-    /// A search result's folder reads `~/…` (`home_relative_parent`), and its path pills send that
-    /// back. macOS's `statfs` finds no `~`, so there it resolved to no volume at all.
+    /// macOS's `statfs` finds no `~`, so there the shorthand resolved to no volume at all.
     #[tokio::test]
     async fn resolve_location_of_the_home_shorthand_names_the_folder_and_its_drive() {
         let home = cmdr_fs::tilde::expand_tilde("~");

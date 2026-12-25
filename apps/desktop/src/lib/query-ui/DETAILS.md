@@ -26,8 +26,8 @@ spent its life telling users to "Press Enter to search".
 
 Home for primitives shared between the Search dialog (`lib/search/`) and the Selection dialog (`lib/selection-dialog/`).
 Owns the unified query bar, mode chips, AI prompt strip, filter chips strip (size, modified, scope, pattern),
-virtualized results table with path pills and per-row menus, the query field's recent-items dropdown, and the
-cross-consumer filter state factory.
+virtualized results table with per-row menus, the query field's recent-items dropdown, and the cross-consumer filter
+state factory.
 
 See `../search/CLAUDE.md` for Search-specific decisions (snapshot store, virtual volume, MCP open path, "Open in pane",
 index lifecycle, "Use current folder" smart fallback) and `../selection-dialog/CLAUDE.md` for Selection-specific
@@ -49,11 +49,11 @@ factory output), an `aiEnabled` flag and an optional `aiBlocked` one (Cloud with
 and `EmptyState` trades its AI prompts for `queryUi.ai.cloudOff.body` plus a button to the switch), the per-chip
 visibility set, a `showPathColumn` flag, the run-hint copy, the history store + adapter + key, the empty-state hints,
 the filter-chips extras, the index lifecycle flags, an optional `noticeBanner`, the async `runQuery` + optional
-`translateAi` callbacks, primary + secondary action descriptors, callbacks for path-pill / example / row-menu /
-recent-activate / recent-remove / close events, optional `onMount` / `onDestroy` / `onClearState` hooks, and two
-optional consumer-owned snippets bracketing the results table, each owning its own data + lifecycle: `resultsNotice`
-above it (a caveat about the answer, or a wait worth naming — Search's coverage note and its index-load hint) and
-`resultsExtra` below it (a second result kind — Search's "text in images" OCR grid). Other consumers omit both.
+`translateAi` callbacks, primary + secondary action descriptors, callbacks for example / row-menu / recent-activate /
+recent-remove / close events, optional `onMount` / `onDestroy` / `onClearState` hooks, and two optional consumer-owned
+snippets bracketing the results table, each owning its own data + lifecycle: `resultsNotice` above it (a caveat about
+the answer, or a wait worth naming — Search's coverage note and its index-load hint) and `resultsExtra` below it (a
+second result kind — Search's "text in images" OCR grid). Other consumers omit both.
 
 `resultsNotice` is rendered with a `ResultsNoticeContext`, which carries what only QueryDialog holds. `hasSearched` lets
 a consumer's strip stand down when the results area already speaks for the same thing: Search's index-load hint reads
@@ -450,10 +450,10 @@ they record call transcripts.
 
 Where a symbol lives and who calls it: `codegraph_search` / `codegraph_explore`. The area's shape: `CLAUDE.md` § Module
 map. What the pieces DO is in the sections below: the orchestrator and its ownership contracts in § "QueryDialog
-orchestrator", the ToggleGroup wrapper in § "Mode chips", the pill fitting algorithm in § "PathPills measurement", the
-state factory in § "State shape contract", the ⏎ swap in § "Keyboard shortcuts", and the orchestrator's test split in §
-"Test coverage". `filter-chips/` documents itself (`filter-chips/CLAUDE.md`), and the chip + popover primitives it
-builds on live in `#lib/ui/`. Only the layout facts that none of those carry live here:
+orchestrator", the ToggleGroup wrapper in § "Mode chips", the Path cell in § "The Path column's text", the state factory
+in § "State shape contract", the ⏎ swap in § "Keyboard shortcuts", and the orchestrator's test split in § "Test
+coverage". `filter-chips/` documents itself (`filter-chips/CLAUDE.md`), and the chip + popover primitives it builds on
+live in `#lib/ui/`. Only the layout facts that none of those carry live here:
 
 - **The two consumers render different subsets from the same components.** Search shows all four mode chips; Selection
   drops Content. Search gets the path column (`showPathColumn` defaults `true`); Selection passes `false`. Selection's
@@ -480,8 +480,7 @@ builds on live in `#lib/ui/`. Only the layout facts that none of those carry liv
 - **The rows are `ColumnList`'s, the cells are `QueryResults`'** (snippets, styled in its own scope). It keeps its hook
   classes through the list's `headerClass` / `rowClass` / column `class` (`.column-header`, `.result-row`,
   `.result-name` / `.result-path` / `.result-size` / `.result-modified`), because the E2E suite and the contrast audit
-  key on them. The Path header insets by `--spacing-xxs`, matching the horizontal padding on `PathPills`' first pill, so
-  the two left edges line up on TEXT rather than on box edges.
+  key on them.
 
 Component tests (`*.svelte.test.ts`) colocate with what they pin; a directory listing shows them. The tier-3 a11y audits
 are directory-level, because `svelte-tests` charges per test FILE (`docs/testing.md` § "What a test actually costs"):
@@ -501,12 +500,9 @@ ColumnList. What's Search's own, declared in `result-column-widths.ts` (`resultC
   Path, so it reads as blank space before the right-aligned Size column.
 - **Decision: max-min fairness over a fixed Name cap.** A `22ch` Name cap with Path as the lone `1fr` track cut long
   filenames short while short paths sat on half-empty columns, and a wider dialog only ever widened Path.
-- **The Path demand is the UNCOLLAPSED pill strip**, built from `path-pills-layout.ts`' `splitPath`, `totalWidth`, and
-  pill constants, so a Path track sized to its demand never trips `PathPills`' collapse. The Path header insets by half
-  a pill's chrome (`headerDemand`), matching the `--spacing-xxs` CSS inset that lines its text up with the first pill's.
-- **Demands read the same texts the cells render** (`resultRowTexts`): `entry.name`, `splitPath(entry.parentPath)`, and
-  the size and date formatting `<Size>` / `<DateLabel>` render, via `sizeDisplayParts` and `formattedDate`. Name adds
-  the width of its Finder tag dots (`TagDots`), which sit at the cell's right edge.
+- **Demands read the same texts the cells render** (`resultRowTexts`): `entry.name`, `resultPathText(entry.parentPath)`,
+  and the size and date formatting `<Size>` / `<DateLabel>` render, via `sizeDisplayParts` and `formattedDate`. Name
+  adds the width of its Finder tag dots (`TagDots`), which sit at the cell's right edge.
 - **Selection (`showPathColumn: false`) keeps Name as the `1fr` flex track with fixed `10ch` / `16ch` Size and
   Modified.** With no Path column there's nothing to share, and Selection can list a whole folder, so it measures
   nothing.
@@ -600,23 +596,18 @@ Small contracts that apply to every consumer of the query UI:
 
 Chip-side behaviors live in `filter-chips/CLAUDE.md`; search-specific ones in `lib/search/CLAUDE.md`.
 
-## PathPills measurement
+## The Path column's text
 
-The fitting algorithm lives in `path-pills-layout.ts::computePathPillsLayout` (pure, deterministic, unit-tested with
-mocked widths). The chrome budget per pill is 4 px (matching the real CSS padding) so the strip doesn't collapse when
-there's free space, and a pill is never counted narrower than `PILL_MIN_WIDTH_PX` (24, the `.pill` floor for WCAG 2.5.8,
-which one-letter folders hit). An unpainted `::before` makes each pill as tall as its row (about 24 px at 100%) while
-its hover fill stays the text's height. The container width comes from a `ResizeObserver` on the strip element, and
-`createPretextMeasure` provides pixel-accurate text widths.
+A result's folder is plain text (David, #2341): a click on it is a click on the row, and nothing in it takes focus. ❌
+Don't make its folders clickable again. The way to a result's folder is opening the result, then going up.
 
-**How a path splits** (`splitPath`; rows and the Path column's demand both ask `result-path-segments.ts`, which adds the
-live volume list): one pill per folder, each carrying the whole path up to it. A Windows drive or share is one pill, its
-root. A `scheme://` path (a server or a phone) starts at its VOLUME's root, kept whole and labeled with the volume's
-name, ❌ never split at the `/` after the scheme: no volume answers `sftp:` or `mtp://0-5`, so no pill leads above that
-root. The root is the deepest one listed that holds the path, skipping favorites, the volume the backend resolves a
-click to (`server_volume_for_path`). Once the volume has left the list, its address stands in for the name, and a click
-says the drive can't be reached. A pill shows a name without its twin's pick, and its tooltip an S3 path without the key
-id; the `fullPath` keeps both.
+`result-path-text.ts::resultPathText` says what it reads, for the cell and for the column's demand alike. A folder on a
+server or a phone starts with its VOLUME's name (`Test phone/DCIM`), found as the deepest listed root that holds the
+path, skipping favorites. Once the volume has left the list, its address stands in.
+
+A path too long for its column shortens in the middle through `useShortenMiddle`, keeping more of its tail, since the
+deepest folder tells results apart; the full path is then in the tooltip. The shortened text is `aria-hidden`, and the
+row reads the whole path from an `sr-only` copy.
 
 ## Keyboard shortcuts (in-dialog, hard-coded)
 
@@ -738,22 +729,6 @@ flag). Set by Search's `applySearchPrefill(prefill)` (and Selection's equivalent
 by the `$effect` block in the dialog that fires when the flag is true and the dialog is mounted. Idempotent: the effect
 clears the flag first.
 
-**Path pills with overflow collapse**: Each result row's path column renders as a strip of clickable ancestor pills
-produced by `PathPills.svelte`. Clicking a pill calls the dialog's `onOpenFolder(folderPath)` callback, which closes the
-dialog and opens that folder in the active pane (❌ not `onNavigate`, which reveals its path inside the parent). The
-strip is the mouse's alone: `aria-hidden` plain spans with no Tab stop, and the row reads the path from an `sr-only`
-copy, a server's or a phone's under its volume's name, as the strip shows it. The hidden pills live in the one shared
-tooltip that every strip on screen listens to, so each names its own strip. The keyboard route to a result's folder is
-Enter on the row, then going up. How a path splits: § PathPills measurement.
-
-When the path doesn't fit its column, the middle pills collapse into a single `…` pill. Width is measured with
-`@chenglou/pretext` (the same canvas-based measurer the rest of the app uses); the first and last segments stay visible.
-Hovering the `…` pill shows a tooltip listing the hidden segments as clickable buttons.
-
-The strip's one `onclick` calls `e.stopPropagation()` when it lands on a pill, so it doesn't double-fire the row's
-`onResultClick`. Svelte 5 delegates events at the document root, so unit tests assert against the `stopPropagation` spy
-rather than racing a wrapper DOM listener.
-
 **Per-row menu**: a right-click on a row calls `onRowMenu(entry)` on the parent, which routes to the existing native
 `showFileContextMenu` factory (Open, Reveal in Finder, Copy path, Copy name, …). There is no `…` button and no Actions
 column.
@@ -782,14 +757,9 @@ it's a sub-overlay-of-an-overlay with the same auto-flip, focus-trap, and "Esc c
 filter chips. Reimplementing those risks drift; reusing the primitive guarantees the contract covers both popover kinds
 via the single `.ui-popover` DOM selector (the same selector the filter popovers render through `FilterPopover`).
 
-**Decision**: Path pills inside result rows are non-interactive for assistive technology: `aria-hidden` spans, ❌ never
-buttons. The keyboard reaches a result's folder by Enter on the row, then going up. **Why**: A row is a `role="option"`,
-whose children are presentational, so a button in it may lose its role (axe `nested-interactive`). Tab stops would also
-break the row's arrow-down flow: Down would land on the next row's first pill. Hoisting the buttons out of each virtual
-row costs a second positioned layer for a shortcut the keyboard already has a route to. The pills once carried `⌥←` /
-`⌥→`, but those steal macOS's universal move-by-word from the focused query input (where focus almost always sits).
-Don't re-add an `⌥`+arrow folder-nav here; if a keyboard shortcut is wanted later, pick a combo with no text-editing
-meaning (for example `⌘↑` / `⌘↓`, Finder's enclosing/open keys).
+**Decision**: No `⌥`+arrow shortcut that opens a result's folder. **Why**: `⌥←` / `⌥→` are macOS's universal
+move-by-word, and focus almost always sits in the query input. If a shortcut is wanted later, pick a combo with no
+text-editing meaning (for example `⌘↑` / `⌘↓`, Finder's enclosing/open keys).
 
 **Decision**: AI mode never auto-applies; only Enter / the ⏎ button / example-chip clicks fire it (a recent-items pick
 loads without running). **Why**: AI calls cost money (cloud) or RAM + latency (local). Even a fast model has a per-call

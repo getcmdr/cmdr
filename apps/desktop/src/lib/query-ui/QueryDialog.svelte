@@ -771,7 +771,6 @@
             onPickExample={pickExample}
             emptyExamples={config.emptyState.examples}
             moreEmptyExamples={config.emptyState.moreExamples}
-            onPickPath={config.onPickPath}
             onRowMenu={openRowMenu}
             onReachEnd={runner.loadMoreResults}
         />

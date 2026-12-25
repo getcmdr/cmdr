@@ -81,15 +81,6 @@ export async function revealSearchResultInPane(explorer: PaneRevealAPI, pane: Pa
 }
 
 /**
- * Open a folder of a search result's path in `pane` (a path pill), on whichever volume holds it. An
- * unresolvable one shows the shared toast and skips navigation.
- */
-export async function openFolderInPane(explorer: PaneRevealAPI, pane: Pane, dir: string): Promise<void> {
-  const location = await resolveLocationOrToast(dir)
-  if (location) await navigateToDirInPane(explorer, pane, location)
-}
-
-/**
  * True when `pane`'s active tab already shows `dir` on a REAL local volume.
  *
  * Volume-safe, mirroring `commitPathFromListing`'s drop-foreign-listings policy:

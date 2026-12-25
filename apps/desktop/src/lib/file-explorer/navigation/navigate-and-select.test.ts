@@ -11,7 +11,6 @@ import {
   navigateToDirInPane,
   navigateToFileInPane,
   revealPathInBestPane,
-  openFolderInPane,
   revealSearchResultInPane,
 } from './navigate-and-select'
 import type { ExplorerAPI } from '../../../routes/(main)/explorer-api'
@@ -138,35 +137,6 @@ describe('revealSearchResultInPane (the search "Go to file" edge)', () => {
     expect(addToastMock).toHaveBeenCalledWith('Couldn’t reach that location’s drive. It might be disconnected.', {
       level: 'info',
     })
-  })
-})
-
-describe('openFolderInPane (a search result’s path pill)', () => {
-  beforeEach(() => {
-    resolveLocationMock.mockReset()
-    addToastMock.mockReset().mockReturnValue('toast-id')
-  })
-
-  it('opens the clicked folder itself, not its parent, on the volume that holds it', async () => {
-    const dir = 'sftp://test_user_1@testnas.local:22/srv'
-    resolveLocationMock.mockResolvedValue({ ok: true, location: loc(dir, 'sftp-1') })
-    const { explorer, navigate, moveCursor } = makeExplorer(started())
-
-    await openFolderInPane(explorer, 'left', dir)
-
-    expect(resolveLocationMock).toHaveBeenCalledWith(dir)
-    expect(navigate).toHaveBeenCalledWith({ pane: 'left', to: { goTo: loc(dir, 'sftp-1') }, source: 'user' })
-    expect(moveCursor).not.toHaveBeenCalled()
-  })
-
-  it('shows the friendly toast and stays put when no volume holds the folder', async () => {
-    resolveLocationMock.mockResolvedValue({ ok: false, reason: 'no-volume' })
-    const { explorer, navigate } = makeExplorer(started())
-
-    await openFolderInPane(explorer, 'left', 'mtp://0-5/65537/DCIM')
-
-    expect(navigate).not.toHaveBeenCalled()
-    expect(addToastMock).toHaveBeenCalledOnce()
   })
 })
 

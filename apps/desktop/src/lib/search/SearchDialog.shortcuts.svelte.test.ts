@@ -221,8 +221,7 @@ describe('SearchDialog ⌥← / ⌥→ pass through to the text field', () => {
   }
 
   // ⌥← / ⌥→ are macOS's native move-by-word in a text field. The dialog must not
-  // steal them: it leaves them unhandled so the focused query input gets them. Path
-  // pills stay mouse-only (see query-ui/DETAILS.md § Path pills).
+  // steal them: it leaves them unhandled so the focused query input gets them.
   it("⌥← doesn't navigate, so the focused text field keeps move-by-word", async () => {
     const { overlay, navigated, cleanup } = await seedResultsAndMount()
     const event = dispatchAltKey(overlay, 'ArrowLeft')

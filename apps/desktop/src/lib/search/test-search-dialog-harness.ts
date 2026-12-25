@@ -310,7 +310,6 @@ export interface MountDialogOptions {
   onClose?: () => void
   onShowAllInMainWindow?: (snapshotId: string, options: { inPlace: boolean }) => void
   onNavigate?: (path: string) => void
-  onOpenFolder?: (path: string) => void
   searchVolume?: { volumeId: string; mountRoot: string; isNetwork: boolean }
   scopePresets?: { currentFolder: string | null; currentFolderUnavailableReason: string; volumeRoot: string }
 }
@@ -350,7 +349,6 @@ export async function mountDialog(opts: MountDialogOptions = {}): Promise<{ over
     target,
     props: {
       onNavigate: opts.onNavigate ?? ((): void => {}),
-      onOpenFolder: opts.onOpenFolder ?? ((): void => {}),
       onClose: opts.onClose ?? ((): void => {}),
       scopePresets: opts.scopePresets ?? {
         currentFolder: '/Users/test',

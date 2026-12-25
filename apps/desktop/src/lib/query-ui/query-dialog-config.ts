@@ -372,8 +372,6 @@ export interface QueryDialogConfig<E = unknown> {
   /** Secondary action (Search's "Go to file"). */
   secondaryAction?: QueryDialogSecondaryAction
 
-  /** Called when a path-pill ancestor segment is clicked. */
-  onPickPath: (ancestorPath: string) => void
   /** Called when the user picks an example chip in the empty state. */
   onPickExample: (chip: { mode: SearchMode; query: string }) => void
   /** Called when the user opens the row's `…` menu (or right-clicks the row). */

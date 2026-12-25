@@ -13,6 +13,7 @@ import { tick } from 'svelte'
 import SearchDialog from './SearchDialog.svelte'
 import { setQuery } from './search-state.svelte'
 import {
+  addRecentSearchMock,
   mediaSearchOcrMock,
   mediaVolumeStateMock,
   mountDialog,
@@ -37,6 +38,45 @@ describe('SearchDialog image-OCR grid targets the active volume', () => {
     await resetSearchDialogTest({ autoApply: false })
     mediaSearchOcrMock.mockClear()
     mediaVolumeStateMock.mockClear()
+    addRecentSearchMock.mockClear()
+  })
+
+  /** Types a search and lets the grid's 300 ms debounce and the mocked answers land. */
+  async function typeSearch(): Promise<void> {
+    vi.useFakeTimers()
+    try {
+      setQuery('invoice')
+      await vi.advanceTimersByTimeAsync(400)
+      await tick()
+    } finally {
+      vi.useRealTimers()
+    }
+  }
+
+  it('saves the search once when a picture opens', async () => {
+    const onNavigate = vi.fn()
+    const { cleanup } = await mountDialog({ onNavigate })
+    await typeSearch()
+
+    document.body.querySelector<HTMLButtonElement>('.ir-tile')?.click()
+    await tick()
+
+    expect(onNavigate).toHaveBeenCalledOnce()
+    expect(addRecentSearchMock).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ query: 'invoice' }))
+    cleanup()
+  })
+
+  it('saves nothing for typing a search and closing the dialog', async () => {
+    const onClose = vi.fn()
+    const { overlay } = await mountDialog({ onClose })
+    await typeSearch()
+    expect(document.body.querySelector('.ir-tile')).not.toBeNull()
+
+    overlay.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await tick()
+
+    expect(onClose).toHaveBeenCalledOnce()
+    expect(addRecentSearchMock).not.toHaveBeenCalled()
   })
 
   it("searches the focused pane's network volume, resolving hits under its mount root", async () => {

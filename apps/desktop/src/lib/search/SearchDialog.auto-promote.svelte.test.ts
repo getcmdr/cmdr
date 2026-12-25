@@ -187,7 +187,6 @@ async function mountDialog(
     target,
     props: {
       onNavigate: () => {},
-      onOpenFolder: () => {},
       onClose: props.onClose ?? (() => {}),
       onShowAllInMainWindow: props.onShowAllInMainWindow,
       ...(props.volumeId && { searchVolume: { volumeId: props.volumeId, mountRoot: '/w', isNetwork: false } }),

@@ -188,7 +188,6 @@ async function mountDialog(opts: MountOptions = {}): Promise<{ overlay: Element;
     target,
     props: {
       onNavigate: () => {},
-      onOpenFolder: () => {},
       onClose: () => {},
       scopePresets: { currentFolder: '/Users/test', currentFolderUnavailableReason: '', volumeRoot: '/' },
       ...(opts.searchVolume ? { searchVolume: opts.searchVolume } : {}),
