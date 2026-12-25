@@ -473,18 +473,19 @@ they are not reported as news. Anything else still standing **appeared during th
 hands `AppearedDuringMove { item_count, changed_count, folder_name, folder_count }` to the completion event, which the
 frontend words. The operation still completes as a success.
 
-An original **saved over after its copy started** stays too. Phase 2 stamps each file (`SourceStamp`: size, mtime, and
-`(dev, ino)`, via `symlink_metadata`) right BEFORE `copy_single_item` reads it, so a write that lands during the copy
-counts as well as one after it, and the stamp rides the ledger as `LandedOriginal`. The sweep stats each original again
-just before its `remove_file`; any difference, or a stamp that couldn't be taken, keeps the file, and its directories
-stay through their own `ENOTEMPTY`. The count goes out as `changed_count`, named by the folder holding it (a folder
-source's own name, a file source's parent's). Without it an app saving into the source between the copy and the sweep
-(the whole rest of the copy, plus the flush) lost that save: the destination held what the copy read and the delete took
-the only copy of the new bytes. **Decision/Why an mtime here**: the in-flight ledgers refuse one (§ "What the in-flight
-ledgers record") because a destination filesystem can store a coarser clock than the source, but this compares the SAME
-file on the SAME filesystem twice, so truncation hits both stats alike and can't invent a change. A same-size save
-inside one coarse tick is the gap mtime can't see, which is what the node covers for rename-into-place saves. The
-remaining window is the two syscalls between the recheck and the unlink; POSIX has no compare-and-unlink. Pinned by
+An original **saved over after its copy started** stays too. Phase 2 stamps each file
+(`source_sweep.rs::stamp_original`: size, mtime, and `(dev, ino)`, via `symlink_metadata`) right BEFORE
+`copy_single_item` reads it, so a write that lands during the copy counts as well as one after it, and the stamp rides
+the ledger as `LandedOriginal`. The sweep stats each original again just before its `remove_file`; any difference, a
+stamp that couldn't be taken, or a drive that gives no date (`unproven_count`) keeps the file, and its directories stay
+through their own `ENOTEMPTY`. The count goes out as `changed_count`, named by the folder holding it (a folder source's
+own name, a file source's parent's). Without it an app saving into the source between the copy and the sweep (the whole
+rest of the copy, plus the flush) lost that save: the destination held what the copy read and the delete took the only
+copy of the new bytes. **Decision/Why an mtime here**: the in-flight ledgers refuse one (§ "What the in-flight ledgers
+record") because a destination filesystem can store a coarser clock than the source, but this compares the SAME file on
+the SAME filesystem twice, so truncation hits both stats alike and can't invent a change. A same-size save inside one
+coarse tick is the gap mtime can't see, which is what the node covers for rename-into-place saves. The remaining window
+is the two syscalls between the recheck and the unlink; POSIX has no compare-and-unlink. Pinned by
 `move_source_drift_tests.rs`. The cross-volume engine follows the same ledger rule with a listing-based stamp, and the
 two share the tally (`left_in_source.rs`): `volume/DETAILS.md` § "Cross-volume move source-delete removes a LEDGER".
 
@@ -1746,7 +1747,7 @@ ETA's barrier time (`durable/tests.rs::time_spent_leaves_the_passs_file_syncs_ou
     `source_item_done`, the journal rows), and sources keep copy order, so the journal's `seq` and the "last event is
     the verdict" rule hold. Across sources, a batch's first words all come before its last ones.
   - The trade: an original whose copy hasn't met its barrier can stay up to one interval (plus one source's copy)
-    longer, so a save over it in that window is caught by the same `SourceStamp` check as before
+    longer, so a save over it in that window is caught by the same stamp check as before
     (`move_source_drift_tests.rs::an_original_saved_over_while_its_sweep_is_held_survives`). The move runs only through
     the serial driver (`drive_transfer_serial_async`); the concurrent driver serves copies. Pinned by
     `volume/move_held_sweep_tests.rs` (one barrier for 40 loose files, the interval pacing, a refused barrier mid-move

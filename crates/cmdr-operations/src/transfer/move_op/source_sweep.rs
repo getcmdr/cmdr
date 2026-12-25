@@ -9,7 +9,7 @@
 //! operation reports what it left.
 //!
 //! Each ledger entry also carries what its original looked like right before
-//! the copy read it (`SourceStamp`). An original that no longer matches was
+//! the copy read it ([`stamp_original`]). An original that no longer matches was
 //! saved over after the copy started, so the destination holds the old bytes
 //! and the source holds the only copy of the new ones: it stays, and the
 //! operation reports it beside what appeared.
@@ -31,13 +31,12 @@ use cmdr_fs::os_junk_files::OsJunkFiles;
 use cmdr_operation_log::types::SkipReason;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::time::SystemTime;
 
 use crate::endings::NotLanded;
 use crate::error_classification::IoResultExt;
 use crate::event_sinks::OperationEventSink;
-use crate::ledger::{NodeId, WrittenIdentity};
 use crate::locked_sources::LockedPlan;
+use crate::removal::{Stamp, StillThe};
 use crate::scan_source_tracker::shared_reason;
 use crate::state::ScanResult;
 use crate::state::WriteOperationState;
@@ -53,9 +52,8 @@ use super::super::left_in_source::LeftInSource;
 use super::super::originals_progress::OriginalsProgress;
 use cmdr_fs::file_identity::device_of;
 
-/// What a source file looked like right before its copy began: size,
-/// modification time, and node. The sweep stats the original again before it
-/// deletes, and any difference means someone wrote to it after the copy started.
+/// How the entry at `path` looks right before its copy reads it, a link as itself. `None` when the
+/// stat fails, which the sweep reads as unprovable and keeps.
 ///
 /// An mtime is sound HERE though the in-flight ledgers refuse one
 /// (`../DETAILS.md` § "What the in-flight ledgers record"): both stats read the
@@ -63,30 +61,10 @@ use cmdr_fs::file_identity::device_of;
 /// truncates both alike and can't invent a change. What it can do is hide a
 /// same-size save inside one tick, which is why the node rides along: an
 /// editor's write-temp-then-rename gives the original a new one.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct SourceStamp {
-    size: u64,
-    modified: Option<SystemTime>,
-    node: Option<NodeId>,
-}
-
-impl SourceStamp {
-    /// The stamp of the entry at `path`, read with `symlink_metadata` so a
-    /// symlink describes itself. `None` when the stat fails, which the sweep
-    /// reads as unprovable and keeps.
-    pub(super) fn read(path: &Path) -> Option<Self> {
-        fs::symlink_metadata(path)
-            .ok()
-            .map(|metadata| Self::of(path, &metadata))
-    }
-
-    fn of(path: &Path, metadata: &fs::Metadata) -> Self {
-        Self {
-            size: metadata.len(),
-            modified: metadata.modified().ok(),
-            node: WrittenIdentity::node_of_stat(path, metadata),
-        }
-    }
+pub(super) fn stamp_original(path: &Path) -> Option<Stamp> {
+    fs::symlink_metadata(path)
+        .ok()
+        .map(|metadata| Stamp::of_stat(path, &metadata))
 }
 
 /// One source file this move staged, and what it looked like when the copy
@@ -95,7 +73,7 @@ pub(super) struct LandedOriginal {
     pub(super) path: PathBuf,
     /// `None` when the stat before the copy failed: nothing proves the original
     /// is still what landed, so the sweep keeps it.
-    pub(super) stamp: Option<SourceStamp>,
+    pub(super) stamp: Option<Stamp>,
 }
 
 /// What the sweep may remove under one top-level source.
@@ -217,6 +195,8 @@ impl SourceSweep {
 struct KeptOriginals {
     /// Changed after their copy started.
     changed: u32,
+    /// Nothing differs, but without a date nothing would show a save.
+    unproven: u32,
     /// Would lose extra data streams nobody was warned about.
     for_streams: u32,
 }
@@ -442,6 +422,9 @@ pub(super) fn delete_sources_after_move(
                 );
                 let is_folder = is_real_directory(source);
                 leftovers.note(source, is_folder, appeared, kept.changed);
+                if kept.unproven > 0 {
+                    leftovers.note_unproven(source, is_folder, kept.unproven);
+                }
                 leftovers.note_streams_kept(source, is_folder, kept.for_streams);
                 if appeared == 0 && kept == KeptOriginals::default() {
                     skip_reason = sweep.kept_reason(source);
@@ -516,9 +499,16 @@ fn remove_landed(
         if stops() {
             return Ok(Emptied::Stopped);
         }
-        if changed_since_copy(original)? {
-            kept.changed += 1;
-            continue;
+        match compare_since_copy(original)? {
+            StillThe::Same => {}
+            StillThe::Changed => {
+                kept.changed += 1;
+                continue;
+            }
+            StillThe::CantTell => {
+                kept.unproven += 1;
+                continue;
+            }
         }
         if spares(&original.path) {
             kept.for_streams += 1;
@@ -543,18 +533,20 @@ fn remove_landed(
     Ok(Emptied::Through(kept))
 }
 
-/// Whether the original is no longer what its copy read. A missing one isn't
-/// "changed": `remove_landed_file` owns what a `NotFound` means, drive and all.
+/// Whether the original is still what its copy read. A stamp that couldn't be taken
+/// counts as changed. A missing original doesn't: `remove_landed_file` owns what a `NotFound` means, drive and all.
 /// Any other failed stat stops the sweep rather than deleting a file it
 /// couldn't look at.
 ///
 /// A save that lands between this stat and the unlink after it still goes
 /// unseen; POSIX has no compare-and-unlink, and the window is two syscalls wide
 /// rather than the whole copy.
-fn changed_since_copy(original: &LandedOriginal) -> Result<bool, WriteOperationError> {
+fn compare_since_copy(original: &LandedOriginal) -> Result<StillThe, WriteOperationError> {
     match fs::symlink_metadata(&original.path) {
-        Ok(metadata) => Ok(original.stamp != Some(SourceStamp::of(&original.path, &metadata))),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(false),
+        Ok(metadata) => Ok(original.stamp.map_or(StillThe::Changed, |before| {
+            before.compare(&Stamp::of_stat(&original.path, &metadata))
+        })),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(StillThe::Same),
         Err(e) => Err(e).with_path(&original.path),
     }
 }

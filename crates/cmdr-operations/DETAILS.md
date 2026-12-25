@@ -2212,8 +2212,20 @@ Who asks, and what "can't tell" means there:
 
 - **A compress's originals** (`packed_originals.rs`): the file stays, as unproven.
 - **A move between volumes, or into a zip** (`src/transfer/volume/source_sweep.rs`): the original stays, as unproven.
+- **A move between local drives** (`src/transfer/move_op/source_sweep.rs`): the same.
 - **A Cancel taking back a copy that something held** (`src/transfer/volume/held_file.rs`): the copy stays
   (`UnverifiablePrecondition`), since whoever held it may have saved it. A copy nothing held goes by its size.
+
+Who has a comparison of their own, and why:
+
+- **A Cancel's ledger** (`WrittenIdentity`): it has no date on purpose (`src/transfer/DETAILS.md` § "What the in-flight
+  ledgers record"), so a stamp could never say `Same` there.
+- **The history's undo** (`verify_snapshot`, `FileLook`): it lives in `cmdr-operation-log`, below this crate, and its
+  looks are stored. A gap keeps the file there too.
+- **What a person reviewed** (`TargetExpectation`, `SourceFingerprint`): a size or date the review didn't have isn't
+  compared, or a phone without dates could take no synchronize at all.
+- **The zip a remote edit swaps** (`src/transfer/original_look.rs`): a size or a date is enough, and with neither the
+  zip there stays. A server without dates could take no zip edit otherwise.
 
 ### One ending per item
 
