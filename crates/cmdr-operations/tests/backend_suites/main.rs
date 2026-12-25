@@ -86,6 +86,8 @@ mod smb_transfer_semantics_test;
 // hand: a NAS baseline and a concurrency-window sweep.
 mod copy_bench;
 mod copy_concurrency_bench;
+// What the delete after "Move into the archive" costs on SMB, SFTP, and WebDAV, run by hand.
+mod packed_delete_bench;
 
 // NFS, on the knfsd fixture.
 mod nfs_test_support;
