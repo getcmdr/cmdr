@@ -134,6 +134,89 @@ async fn a_panes_listing_gives_no_size_or_date_of_an_entry_outside() {
     }
 }
 
+/// A link that leads to a folder stands among the folders, and one that doesn't among the files. An agent can put a
+/// link to anywhere in a folder of its own, so where that one stands would say what's outside.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn where_a_link_stands_says_nothing_of_what_it_leads_to() {
+    let rig = rig("pane-links", Given::home(&[]));
+    for (sort, loaded) in [("name", 3), ("size", 3), ("name", 2)] {
+        let mut seen = Vec::new();
+        for (order, leads_to_a_folder) in [
+            (["reports", "shortcut", "notes.txt"], true),
+            (["reports", "notes.txt", "shortcut"], false),
+        ] {
+            let _listing = work_with_a_link(&rig, sort, &order, loaded, leads_to_a_folder);
+            let listed = rig.call("list_pane_files", json!({})).await.expect("the folder");
+            let app_state = rig.call("app_state", json!({})).await.expect("the state");
+            seen.push((state(&rig).await, app_state["left"].clone(), listed));
+        }
+        assert_eq!(seen[0], seen[1], "{sort}, {loaded} rows loaded");
+        let (yaml, _, listed) = &seen[0];
+        assert_eq!(listed["entries"].as_array().expect("entries").len(), 3, "{listed}");
+        assert!(yaml.contains("d reports") && yaml.contains("[cur]"), "{yaml}");
+        let _listing = work_with_a_link(&rig, sort, &["reports", "shortcut", "notes.txt"], loaded, true);
+        let by_number = json!({ "pane": "left", "index": 1, "rowRevision": 7 });
+        let refused = rig.refusal("move_cursor", by_number).await;
+        assert!(refused.message.contains("no numbers here"), "{refused:?}");
+    }
+}
+
+/// Work with `shortcut` in it, a link, the first `loaded` of its rows in the window.
+fn work_with_a_link(rig: &Rig, sort: &str, order: &[&str], loaded: usize, leads_to_a_folder: bool) -> TestListingGuard {
+    let is_directory = |name: &str| name == "reports" || (name == "shortcut" && leads_to_a_folder);
+    stand(rig, |left, _| {
+        left.view_mode = "full".into();
+        left.sort_field = sort.into();
+        left.total_files = order.len();
+        left.loaded_end = loaded;
+        left.row_revision = Some(7);
+        left.files = order[..loaded]
+            .iter()
+            .map(|name| PaneFileEntry {
+                is_directory: is_directory(name),
+                ..row(&rig.text(&format!("Work/{name}")))
+            })
+            .collect();
+    });
+    let entries = order.iter().map(|name| {
+        let place = rig.text(&format!("Work/{name}"));
+        FileEntry::test_row(name, &place, is_directory(name), *name == "shortcut")
+    });
+    TestListing::new()
+        .volume("root")
+        .path(rig.text("Work"))
+        .entries(entries.collect())
+        .insert(crate::listing_host::listings(), "granted-links")
+}
+
+/// Which rows the window holds is a matter of where each stands: with Documents above them all there's room for one
+/// fewer of the caller's own.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_pane_thats_only_partly_loaded_says_nothing_by_the_rows_it_holds() {
+    use tauri::Manager;
+    let rig = rig("pane-window", Given::home(&[]));
+    let mut seen = Vec::new();
+    for (order, documents) in [
+        (["Documents", "Work", "notes.txt", "plan.txt"], 9_999_999_999),
+        (["Work", "notes.txt", "plan.txt", "Documents"], 5),
+    ] {
+        let _listing = home_sorted(&rig, "size", &order, documents);
+        let store = rig.app.state::<crate::ui_state::PaneStateStore>();
+        let mut left = store.get_left();
+        left.files.truncate(3);
+        left.loaded_end = 3;
+        store.set_left(left);
+        let app_state = rig.call("app_state", json!({})).await.expect("the state");
+        seen.push((state(&rig).await, app_state["left"].clone()));
+    }
+    assert_eq!(seen[0], seen[1]);
+    assert!(
+        seen[0].0.contains("i:0 d Work") && seen[0].0.contains("[cur]"),
+        "{}",
+        seen[0].0
+    );
+}
+
 /// A row's number is where it stands, so a number that picks one would say it too.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn no_row_is_picked_by_number_where_its_place_would_tell() {
@@ -213,6 +296,38 @@ async fn a_pane_that_ended_up_outside_isnt_said_to_be_there() {
             "for a caller without a grant: {anyone}"
         );
     }
+}
+
+/// A preview says a file's date when the mask asks for it, and counts a selection in the order the pane has it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_rename_preview_gives_no_date_of_an_entry_outside_and_no_place_in_the_order() {
+    use tauri::Manager;
+    let rig = rig("rename-preview", Given::home(&[]));
+    let handle = rig.app.handle().clone();
+    rig.app.listen_any("mcp-sync-state", move |asked| {
+        let asked: Value = serde_json::from_str(asked.payload()).expect("a payload");
+        let answer = json!({ "requestId": asked["requestId"], "ok": true });
+        handle.emit("mcp-response", answer).expect("the answer goes out");
+    });
+    let mut seen = Vec::new();
+    for (order, documents) in [
+        (["Documents", "Work", "notes.txt", "plan.txt"], 1_900_000_000),
+        (["Work", "notes.txt", "plan.txt", "Documents"], 1_000_000_000),
+    ] {
+        let _listing = home_sorted(&rig, "size", &order, documents);
+        let dated = json!({ "pane": "left", "names": ["Documents", "Work"], "nameMask": "[N] [YMD]" });
+        let dated = rig.call("multi_rename", dated).await.expect("a preview");
+        let store = rig.app.state::<crate::ui_state::PaneStateStore>();
+        let mut left = store.get_left();
+        left.selection = PaneSelection::rows(0..order.len());
+        store.set_left(left);
+        let counted = rig.call("multi_rename", json!({ "pane": "left", "nameMask": "[C] [N]" }));
+        seen.push((dated, counted.await.expect("a preview")));
+    }
+    assert_eq!(seen[0], seen[1]);
+    let (dated, counted) = &seen[0];
+    assert!(dated.to_string().contains("Work 2023"), "its own has a date: {dated}");
+    assert!(counted.to_string().contains("1 Work"), "its own count first: {counted}");
 }
 
 /// A folder no index holds is read off the disk, where an entry outside shows its size and its date.

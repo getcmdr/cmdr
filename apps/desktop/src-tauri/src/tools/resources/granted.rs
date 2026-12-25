@@ -126,7 +126,7 @@ impl<'a> GrantedViews<'a> {
     ///
     /// A folder that isn't inside.
     pub(crate) async fn folder_of(&self, pane: &PaneState) -> Result<String, ToolError> {
-        self.door.place("", &pane.path).await
+        self.door.place("pane", &pane.path).await
     }
 
     /// A pane, as the caller may see it.
@@ -169,16 +169,21 @@ impl<'a> GrantedViews<'a> {
         }
     }
 
-    /// Whether where a pane's rows stand says something of a place outside: they're in the order of a fact a row
-    /// leaves out (a size, a date, tags), and one of them has such a fact. By the pane's order and by name, so the
-    /// answer is the same whatever the facts are.
+    /// Whether where a pane's rows stand says something of a place outside: one is a link, which stands among the
+    /// folders when it leads to one, or they're in the order of a fact a row leaves out (a size, a date, tags), and
+    /// one of them has such a fact. By the pane's order and by name, so the answer is the same whatever the facts
+    /// are.
     pub(crate) fn order_tells(&self, pane: &PaneState, folder: &str) -> bool {
+        let listed = listed(pane);
+        if listed.iter().any(|entry| entry.is_symlink) {
+            return true;
+        }
         let by = pane.sort_fallback.as_deref().unwrap_or(&pane.sort_field);
         if ORDERS_BY_NAME.contains(&by) {
             return false;
         }
         self.scope.leaves_out_below(folder)
-            || listed(pane)
+            || listed
                 .iter()
                 .map(|entry| entry.listed_name())
                 .any(|name| self.leaves_out_facts_of(folder, &name))
@@ -202,20 +207,23 @@ impl<'a> GrantedViews<'a> {
         matches!(self.door.entry(folder, name), Some(Containment::Inside(_)))
     }
 
-    /// The rows with facts left out after all the others, by name, and every row numbered as it stands then: where
-    /// one stood would say how its size or date compares. In a folder the window holds only part of, they're not
-    /// listed: which part they're in says the same. No `row_revision`, so nobody takes a number here for the
-    /// pane's own (`tools/granted.rs` refuses one). Answers `links` in the new order.
+    /// The links and the rows with facts left out after all the others, by name, and every row numbered as it stands
+    /// then: where one stood would say what it leads to, or how its size or date compares. In a folder the window
+    /// holds only part of, the row under the cursor alone is listed, if it's no such row: which others are in that
+    /// part, and how many, says the same. `list_pane_files` has them all. No `row_revision`, so nobody takes a number
+    /// here for the pane's own (`tools/granted.rs` refuses one). Answers `links` in the new order.
     fn put_in_an_order_of_their_own(&self, pane: &mut PaneState, folder: &str, links: Vec<bool>) -> Vec<bool> {
         let whole = pane.loaded_start == 0 && pane.files.len() >= pane.total_files;
         let rows = std::mem::take(&mut pane.files).into_iter().zip(links);
         let (mut own, mut others): (Vec<_>, Vec<_>) = rows
             .enumerate()
             .map(|(at, (row, link))| (pane.loaded_start + at, row, link))
-            .partition(|(_, row, _)| !self.leaves_out_facts_of(folder, &row.name));
-        others.sort_by(|(_, a, _), (_, b, _)| a.name.cmp(&b.name));
+            .partition(|(_, row, is_link)| !is_link && !self.leaves_out_facts_of(folder, &row.name));
         if whole {
+            others.sort_by(|(_, a, _), (_, b, _)| a.name.cmp(&b.name));
             own.extend(others);
+        } else {
+            own.retain(|(at, _, _)| *at == pane.cursor_index);
         }
         let now_at = |was: usize| own.iter().position(|(at, _, _)| *at == was);
         let selected: Vec<usize> = own
@@ -437,18 +445,21 @@ async fn open_dialogs<R: Runtime>(app: &AppHandle<R>, views: &GrantedViews<'_>) 
     if windows.contains_key("settings") {
         entries.push(by_kind("settings"));
     }
-    let mut viewed: Vec<String> = windows
+    let (mut viewed, mut unnamed) = (Vec::new(), Vec::new());
+    for path in windows
         .iter()
         .filter(|(label, _)| label.starts_with("viewer-"))
         .filter_map(|(_, window)| super::extract_viewer_path(window))
-        .collect();
-    viewed.sort_unstable();
-    for path in viewed {
-        entries.push(match views.holds(&path).await {
-            true => super::file_viewer_entry(&path),
-            false => by_kind("file-viewer"),
-        });
+    {
+        match views.holds(&path).await {
+            true => viewed.push(super::file_viewer_entry(&path)),
+            false => unnamed.push(by_kind("file-viewer")),
+        }
     }
+    // The ones with no name last: one between two others would say where its path sorts.
+    viewed.sort_unstable();
+    entries.append(&mut viewed);
+    entries.append(&mut unnamed);
     let Some(tracker) = app.try_state::<SoftDialogTracker>() else {
         return entries;
     };

@@ -326,6 +326,11 @@ async fn an_open_dialog_is_said_by_its_kind_whoever_opened_it() {
     }
     assert_eq!(dialogs.matches("- type: file-viewer").count(), 2, "{dialogs}");
     assert!(dialogs.contains("plan.txt") && !dialogs.contains("secret"), "{dialogs}");
+    let (own, other) = (dialogs.find("plan.txt"), dialogs.rfind("- type: file-viewer"));
+    assert!(
+        own < other,
+        "one outside comes last, wherever its path would sort: {dialogs}"
+    );
     let whole = by_anyone(&rig, "cmdr://state?include=dialogs").await;
     assert!(whole.contains("secret.txt"), "there to be left out: {whole}");
 }

@@ -146,8 +146,9 @@ pub(crate) fn build_pane_listing(
     })
 }
 
-/// `entries` of `folder`, where the pane physically is, as a caller with a grant reads them: one outside has its name and kind alone, and where the pane's
-/// order would say what's left out, those come after all the others, by name.
+/// `entries` of `folder`, where the pane physically is, as a caller with a grant reads them: one outside has its name
+/// and kind alone, and where the pane's order would say what's left out or what a link leads to, those come after all
+/// the others, by name.
 fn without_facts_outside(
     views: &GrantedViews<'_>,
     folder: &str,
@@ -165,7 +166,7 @@ fn without_facts_outside(
                 ..entry
             },
         })
-        .partition(|entry| !(order_tells && views.leaves_out_facts_of(folder, &entry.name)));
+        .partition(|entry| !order_tells || !(entry.is_symlink || views.leaves_out_facts_of(folder, &entry.name)));
     others.sort_by(|a, b| a.name.cmp(&b.name));
     own.append(&mut others);
     own

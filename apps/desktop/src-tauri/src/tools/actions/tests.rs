@@ -3,7 +3,7 @@
 use super::app::{TabMoveAck, TabMoveRefusal, parse_tab_move_response, parse_tab_opened_response, tab_move_result};
 use super::nav::{
     GoToFailure, PaneChoice, SelectableVolume, nav_result, pane_reports_volume, resolve_volume_selector,
-    select_volume_result,
+    select_volume_result, still_on_another_volume,
 };
 use super::*;
 
@@ -691,6 +691,18 @@ fn select_volume_result_is_not_an_ok_when_the_pane_rests_elsewhere_or_never_sett
     .expect_err("an unsettled pane is not an OK");
     assert!(unsettled.message.contains("Testnas"), "names the request");
     assert!(unsettled.message.contains("didn't settle"));
+}
+
+/// The person can have gone on to any volume by then, which is theirs to tell an agent with a grant.
+#[test]
+fn a_pane_on_another_volume_is_named_only_to_a_caller_without_a_grant() {
+    let anyone = still_on_another_volume("left", "Testnas", Some(Some("Test drive".to_string())));
+    assert_eq!(
+        anyone.message,
+        "The left pane came to rest on volume 'Testnas', but its state still reports volume Some(\"Test drive\"). Read cmdr://state to triage."
+    );
+    let granted = still_on_another_volume("left", "Testnas", None);
+    assert!(granted.message.contains("still reports another one."), "{granted:?}");
 }
 
 #[test]

@@ -503,9 +503,11 @@ What each one touches:
   `operations_idle` waits for the caller's own. `afterGeneration` refuses and no answer names a generation: that counter moves with every pane.
 
 **What a pane tool says**: `list_pane_files` gives an entry outside no size and no date, and where the pane's order would
-say it, puts those entries last. In such a pane `move_cursor`, `scroll_to`, and `select` take no row number
-(`NO_ROW_NUMBERS`). A pane that went elsewhere than it was sent isn't said to be at a folder outside (`nav.rs`'s
-`ack_for`).
+say it, puts those entries last. Links go last with them in every order: one that leads to a folder stands among the
+folders, and an agent can put a link to anywhere in a folder of its own. In such a pane `move_cursor`, `scroll_to`, and
+`select` take no row number (`NO_ROW_NUMBERS`). A pane that went elsewhere than it was sent isn't said to be at a folder
+outside, or on which volume (`nav.rs`'s `ack_for` and `still_on_another_volume`). `multi_rename` has no date for an
+entry outside, so a mask that asks for one finds none, and counts (`[C]`) a selection in that same order.
 
 **What a reader says**: `list_dir` and `folder_sizes` read the index through `crates/cmdr-agent-tools/DETAILS.md` § "The
 index under a grant". `folder_importance` answers `notShown` for a folder that holds one left out, and no generation.
@@ -519,11 +521,14 @@ where that is, and opens the name in it, following no link (`cmdr_fs::held_folde
 - A place that leads out by then is `missing`, whether something is there or not.
 - An archive is read through a disk that opens the same way (`HeldDisk`), later parts and archives inside it included,
   ❌ never through the volume the panes share. The members of one solid archive don't share a decode then, so they cost
-  more, and a self-extracting `.exe` reads as a program. Whether a name is an archive's is still asked by path.
+  more, a self-extracting `.exe` reads as a program, and an archive the person unlocked reads as locked. Whether a name
+  is an archive's is still asked by path.
 - `image_facts` with image indexing off looks at a temp copy, since the engine takes a path.
+- `multi_rename`'s media fields read through the same disk (`actions/multi_rename/granted.rs`).
 - Where links are a server's to follow, the volume reads the file, as for anyone.
-- **`about_item` stays `Unscoped`**: Spotlight, code signing, and git open the item by its path, each for itself, so
-  nothing can hold them to the file that was judged.
+- **`about_item` is `Unscoped`**: Spotlight, code signing, and git open the item by its path, each for itself, so
+  nothing can hold them to the file that was judged. Opening it up is a step of the plan
+  (`docs/specs/agent-grants-plan.md` § G4c).
 
 **What a grant can't filter yet refuses.** An entry whose answer names places the door doesn't judge declares
 `Reach::Unscoped(reason)`. `compare_folders`,

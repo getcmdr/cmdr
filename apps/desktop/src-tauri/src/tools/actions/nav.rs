@@ -215,11 +215,12 @@ pub(super) fn pane_reports_volume(
 /// after the tool returns reports it.
 ///
 /// The pane is at rest by the time this runs, so it usually matches on the first look;
-/// the poll covers a state push that trails the FE's reply.
+/// the poll covers a state push that trails the FE's reply. `under_a_grant`: the answer names no other volume.
 async fn wait_for_pane_volume(
     store: &PaneStateStore,
     pane: &str,
     selected: &SelectableVolume,
+    under_a_grant: bool,
 ) -> Result<(), ToolError> {
     let deadline = tokio::time::Instant::now() + NAV_ACK_TIMEOUT;
     let poll_interval = std::time::Duration::from_millis(250);
@@ -233,14 +234,20 @@ async fn wait_for_pane_volume(
             return Ok(());
         }
         if tokio::time::Instant::now() >= deadline {
-            let volume_name = &selected.name;
-            let current_name = state.volume_name;
-            return Err(ToolError::internal(format!(
-                "The {pane} pane came to rest on volume '{volume_name}', but its state still reports volume {current_name:?}. Read cmdr://state to triage."
-            )));
+            let reported = (!under_a_grant).then_some(state.volume_name);
+            return Err(still_on_another_volume(pane, &selected.name, reported));
         }
         tokio::time::sleep(poll_interval).await;
     }
+}
+
+/// A pane that said it's on `volume_name` while its state doesn't. `reported` is what the state says instead, `None`
+/// for a caller with a grant: the person can have gone to any volume by then.
+pub(super) fn still_on_another_volume(pane: &str, volume_name: &str, reported: Option<Option<String>>) -> ToolError {
+    let reports = reported.map_or("another one".to_string(), |name| format!("volume {name:?}"));
+    ToolError::internal(format!(
+        "The {pane} pane came to rest on volume '{volume_name}', but its state still reports {reports}. Read cmdr://state to triage."
+    ))
 }
 
 /// Which pane a [`go_to_in_pane`] lands in.
@@ -582,7 +589,7 @@ pub async fn execute_nav_command_with_params<R: Runtime>(
             // A favorite leaves the pane on the volume that holds it, and that's the
             // one it reports: waiting for the favorite itself failed a select that landed.
             if matches!(ack, NavAck::Navigated { .. }) && !selected.is_favorite {
-                wait_for_pane_volume(&store, pane, &selected).await?;
+                wait_for_pane_volume(&store, pane, &selected, ctx.scope().is_some()).await?;
             }
             select_volume_result(pane, &selected.name, ack_for(app, ctx, ack).await?)
         }

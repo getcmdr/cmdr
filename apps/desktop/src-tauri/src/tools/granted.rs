@@ -454,7 +454,7 @@ pub(super) async fn judge_the_pane<R: Runtime>(
 }
 
 /// Where a row's number would say how a place outside compares with the others.
-const NO_ROW_NUMBERS: &str = "This pane's order includes places you weren't given, so its rows have no numbers here. Name the file instead, or sort the pane by name.";
+const NO_ROW_NUMBERS: &str = "Where this pane's rows stand can tell about places you weren't given, so they have no numbers here. Name the file instead. Sorted by name, a pane without links has them.";
 
 /// Whether the call picks rows by where they stand.
 fn names_rows_by_number(name: &str, params: &Value) -> bool {
