@@ -629,7 +629,8 @@ pub(crate) async fn sweep_carried_source(
                 held.forget_answers();
             }
             runs += 1;
-            sweep_once(&sweep, source, carried, met_an_outage)
+            // On the heap: a move's future has a size cap (`worker_stack_tests.rs`).
+            Box::pin(sweep_once(&sweep, source, carried, met_an_outage))
         })
         .await;
         match ended {

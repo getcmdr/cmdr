@@ -2202,8 +2202,9 @@ Pinned by `start_answers_tests.rs` (both engines, end to end), `reversibility_te
 - **`CantTell`**: nothing differs, but the size or the date is missing. Two missing dates are equal and say nothing. ❗
   It keeps the file, unless the caller writes down beside the call why it may go.
 
-Epoch 0 on a server's row is a missing date. A missing node number is none of this: most servers have none, so it only
-counts when one look has it. `compare_with_a_stat` allows for a stat that has none where the listing did (SMB).
+Epoch 0 on a server's row is a missing date. A link needs no size: a local disk gives it none, and it holds nothing but
+where it leads. A missing node number is none of this: most servers have none, so it only counts when one look has it.
+`compare_with_a_stat` allows for a stat that has none where the listing did (SMB).
 
 `Stamp::shows_a_save_after` is a second question: whether the date is old enough that a later save can't land on the
 same step of the clock. A compress asks it, for its delete may come hours later.
