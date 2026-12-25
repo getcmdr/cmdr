@@ -55,8 +55,22 @@ pub(crate) enum ListingOutcome {
 /// syscall for 30-120 s. Running it on the async thread wedges the IPC handler,
 /// which looks to the user like a frozen app, so there is no unbounded path to
 /// discovery in this module.
+///
+/// Every cloud drive it finds is a registered volume by the time it answers, so the switcher
+/// never lists one that can't be opened (`volumes/cloud_drives.rs`).
 pub(crate) async fn discover_local(timeout: Duration) -> ListingOutcome {
-    match tokio::time::timeout(timeout, tokio::task::spawn_blocking(list_locations)).await {
+    discover_with(timeout, list_locations).await
+}
+
+/// [`discover_local`] with the listing injected.
+async fn discover_with(timeout: Duration, list: impl FnOnce() -> Vec<LocationInfo> + Send + 'static) -> ListingOutcome {
+    // Registered on the blocking thread, so a discovery that lands past `timeout` still counts.
+    let discovery = tokio::task::spawn_blocking(move || {
+        let rows = list();
+        crate::volumes::cloud_drives::register_found(&rows);
+        rows
+    });
+    match tokio::time::timeout(timeout, discovery).await {
         Ok(Ok(volumes)) => ListingOutcome::Listed(volumes),
         Ok(Err(e)) => {
             crate::log_error!("volume listing: spawn_blocking panicked: {}", e);
@@ -154,4 +168,27 @@ pub(crate) async fn list_with_timeout(timeout: Duration) -> (Vec<LocationInfo>, 
         ListingOutcome::TimedOut | ListingOutcome::Panicked => (Vec::new(), true),
     };
     (complete(local).await, timed_out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::test_support::TestDir;
+    use crate::volume_registry::get_volume_manager;
+    use crate::volumes::cloud_drives::row_for_test;
+
+    /// #2072: the switcher's own discovery is what first sees a drive set up while Cmdr runs, and
+    /// a pick of the row it published must find a volume.
+    #[tokio::test]
+    async fn every_cloud_drive_a_discovery_lists_is_registered_when_it_lands() {
+        let folder = TestDir::new("listing-cloud-drive");
+        let id = cmdr_fs::testing::unique_test_id("listing-cloud");
+        let row = row_for_test(&id, &folder);
+
+        let outcome = discover_with(Duration::from_secs(30), move || vec![row]).await;
+
+        assert!(matches!(outcome, ListingOutcome::Listed(rows) if rows.len() == 1));
+        assert!(get_volume_manager().get(&id).is_some(), "listed, so it opens");
+        get_volume_manager().unregister(&id);
+    }
 }

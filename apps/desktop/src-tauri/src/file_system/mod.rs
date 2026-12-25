@@ -205,23 +205,7 @@ fn register_discovered_volumes() {
             );
         }
 
-        let cloud = crate::volumes::get_cloud_drives();
-        log::debug!("Registering {} cloud drive(s)", cloud.len());
-        for location in cloud {
-            let Some(volume) = crate::volumes::local_volume_on_mount(
-                &location.name,
-                crate::volumes::os_mount_path(&location.path),
-                cmdr_fs::volume::MountClass::LocalDisk,
-            ) else {
-                continue;
-            };
-            get_volume_manager().register(&location.id, volume);
-            log::debug!(
-                "  Registered cloud drive: {} -> {}",
-                location.id,
-                LogPrivate::dir_path(&location.path)
-            );
-        }
+        crate::volumes::cloud_drives::register_found(&crate::volumes::get_cloud_drives());
     }
 
     // Register mounted volumes, cloud drives, and network mounts (Linux)

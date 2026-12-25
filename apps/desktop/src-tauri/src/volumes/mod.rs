@@ -6,6 +6,7 @@
 //! frontend reads one shape everywhere. How each OS finds its mounts is `platform/`, a platform
 //! seam (`docs/guides/platform-seams.md`).
 
+pub(crate) mod cloud_drives;
 mod model;
 mod platform;
 
