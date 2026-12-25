@@ -337,7 +337,9 @@
     "sources": "macOS fr (Précédent, six hits, no bare Retour); catalog",
     "exceptions": {
       "errors.write.linkLeadsBack.title": "A link leading back to a folder (ramène à), not going back in history",
-      "errors.write.linkLeadsBack.message": "A link leading back to a folder (ramène à), not going back in history"
+      "errors.write.linkLeadsBack.message": "A link leading back to a folder (ramène à), not going back in history",
+      "transfer.skipReason.linkLoop": "A link leading back to a folder (ramène à), not going back in history",
+      "operationLog.skipReason.linkLoop": "A link leading back to a folder (ramène à), not going back in history"
     }
   },
   "background": {

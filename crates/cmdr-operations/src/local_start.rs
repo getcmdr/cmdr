@@ -15,13 +15,15 @@ use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::os_junk_files::OsJunkFiles;
 use cmdr_fs::volume::LaneKey;
 use cmdr_operation_log::rollback::ItemResult;
-use cmdr_operation_log::types::Initiator;
+use cmdr_operation_log::types::{Initiator, SkipReason};
 
+use super::check_ended::CheckEnded;
 use super::delete::already_gone::{self, AlreadyGoneSink};
 use super::delete::delete_files_with_progress_inner;
 use super::delete::packed_trash;
 use super::delete::trash::trash_files_with_progress;
 use super::ending_said::EndingSaid;
+use super::endings::NotLanded;
 use super::host::{OperationVolumes, SinkDecorator};
 use super::manager::{self, OperationDescriptor, OperationSummaryText};
 use super::preflight::{Preflight, read_sources, refuse_missing};
@@ -339,6 +341,7 @@ impl Operations {
             config.answers.clone(),
             move |events, op_id, state| {
                 state.note_hidden_links_accepted(config.accept_hidden_links);
+                let picked = sources.len();
                 let sources = match retain_bound_sources(
                     &*events,
                     &op_id,
@@ -348,7 +351,10 @@ impl Operations {
                     sources,
                 ) {
                     Ok(sources) => sources,
-                    Err(ended) => return ended.outcome(),
+                    Err(ended) => {
+                        state.note_nothing_left(ended, picked);
+                        return ended.outcome();
+                    }
                 };
                 // The one read of each source (`preflight.rs`): cancellable, and reporting.
                 let mut preflight = Preflight::new(&*events, &op_id, WriteOperationType::Copy, &state, sources.len());
@@ -434,6 +440,7 @@ impl Operations {
                 move |events, op_id, state| {
                     op_clock.lap("admission, the preview wait, and the journal row");
                     state.note_hidden_links_accepted(config.accept_hidden_links);
+                    let picked = sources.len();
                     let sources = match retain_bound_sources(
                         &*events,
                         &op_id,
@@ -443,7 +450,10 @@ impl Operations {
                         sources,
                     ) {
                         Ok(sources) => sources,
-                        Err(ended) => return ended.outcome(),
+                        Err(ended) => {
+                            state.note_nothing_left(ended, picked);
+                            return ended.outcome();
+                        }
                     };
                     op_clock.lap("the source binding");
                     // The one read of each source (`preflight.rs`), with what only a move asks
@@ -707,6 +717,17 @@ impl SinkDecorator for CompletionTally {
     fn emit_error(&self, event: WriteErrorEvent) {
         self.errored.store(true, Ordering::Relaxed);
         self.inner.emit_error(event);
+    }
+}
+
+impl WriteOperationState {
+    /// Records the `picked` items of a copy or move whose sources all changed or left before its
+    /// engine ran: each a skip its own event announced as [`SkipReason::Drift`]. A cancel settled
+    /// none.
+    fn note_nothing_left(&self, ended: CheckEnded, picked: usize) {
+        if ended == CheckEnded::NothingLeft {
+            self.settle(NotLanded::because(SkipReason::Drift).ending(0), picked);
+        }
     }
 }
 

@@ -353,7 +353,9 @@
     "sources": "macOS (Back → 返回)",
     "exceptions": {
       "errors.write.linkLeadsBack.title": "A link leading back to a folder (指回), not going back in history",
-      "errors.write.linkLeadsBack.message": "A link leading back to a folder (指回), not going back in history"
+      "errors.write.linkLeadsBack.message": "A link leading back to a folder (指回), not going back in history",
+      "transfer.skipReason.linkLoop": "A link leading back to a folder (指回), not going back in history",
+      "operationLog.skipReason.linkLoop": "A link leading back to a folder (指回), not going back in history"
     }
   },
   "backup": {

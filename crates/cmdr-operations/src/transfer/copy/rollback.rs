@@ -3,7 +3,8 @@
 use crate::event_sinks::OperationEventSink;
 use crate::ledger::{CopyTransaction, WrittenFile};
 use crate::reversal::{
-    LastTry, LocalRetries, OnDisk, Removals, ReversalTally, drained, remove_local_dir_if_empty, remove_local_file,
+    LastTry, LocalRetries, OnDisk, Removals, ReversalTally, drained, is_undone, remove_local_dir_if_empty,
+    remove_local_file,
 };
 use crate::state::{WindDown, WriteOperationState};
 use crate::types::{WriteCancelledEvent, WriteOperationPhase, WriteOperationType, WriteProgressEvent};
@@ -93,7 +94,7 @@ pub(super) fn roll_back_and_report(
     // The folders it made were never items of its own.
     let gone = decided
         .iter()
-        .filter(|(path, result)| result.is_undone() && !made.contains(path));
+        .filter(|(path, result)| is_undone(*result) && !made.contains(path));
     state.endings.taken_back(gone.count());
     crate::journal::record_own_rollback(state.scope(), outcome, decided);
     events.emit_cancelled(WriteCancelledEvent {

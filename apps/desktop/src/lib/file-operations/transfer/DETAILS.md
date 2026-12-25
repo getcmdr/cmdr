@@ -145,12 +145,13 @@ facts that none of those carry live here:
 - **A skip the engine knows a reason for gets that reason's own counted sentence, on a line of its own** under the
   outcome, in the toast and in the done state (`skip-reasons.ts`, off `WriteCompleteEvent.skipReasons`). The outcome's
   "already at the target" and "already existed" then count only the rest (`unexplainedSkips`): a broken link that a
-  share can't hold was never there (#2287). A line each, ❌ never one paragraph: several reasons at once have to stay
-  readable at a glance (`ToastItem` stacks a string's lines). A completion with one speaks even where clean completions
-  are silenced. A synchronize run (#2289) says its total first, then up to seven reasons: a change on either side since
-  the review, what Cmdr couldn't check, a folder that still holds something, a refused name, a broken link, a link the
-  drive can't hold (#1843), and nothing to copy, the first three short enough for one line. Which files they were is
-  #261's list, ❌ not the toast's.
+  share can't hold was never there (#2287), nor was a Locked item, whose own sentence (`lockedKept`) already explains it
+  (`SAID_ELSEWHERE`, #2339). A line each, ❌ never one paragraph: several reasons at once have to stay readable at a
+  glance (`ToastItem` stacks a string's lines). A completion with one speaks even where clean completions are silenced.
+  A synchronize run (#2289) says its total first, then up to seven reasons: a change on either side since the review,
+  what Cmdr couldn't check, a folder that still holds something, a refused name, a broken link, a link the drive can't
+  hold (#1843), and nothing to copy, the first three short enough for one line. Which files they were is #261's list, ❌
+  not the toast's.
 - **A move that left something in the source appends a sentence per kind** ("2 items appeared in “Work” during the move
   and stay there", "1 item changed during the move and stays where it is, in “Work”"), off
   `WriteCompleteEvent.appearedDuringMove` — typed data (`itemCount`, `changedCount`, `folderName`, `folderCount`), never

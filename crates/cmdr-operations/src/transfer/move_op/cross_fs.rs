@@ -21,7 +21,6 @@ use std::sync::Arc;
 use cmdr_fs::log_error::LogError;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::metadata::{LandedMetadata, apply_landed};
-use cmdr_operation_log::types::SkipReason;
 
 use super::super::copy::{
     JournalDestUnder, apply_created_dirs_metadata, copy_single_item, create_scanned_dirs_at_destination,
@@ -36,14 +35,14 @@ use super::source_sweep::{LandedOriginal, SourceStamp, SourceSweep, delete_sourc
 
 use crate::conflict::{ApplyToAll, ClashOutcome, IncomingItem, note_clash_skip, resolve_conflict};
 use crate::durability::flush_created_destinations;
-use crate::endings::{ItemEnding, NotLanded, Stayed};
+use crate::endings::NotLanded;
 use crate::event_sinks::OperationEventSink;
 use crate::in_flight_temps::{self, ItemKind};
 use crate::journal;
 use crate::ledger::CopyTransaction;
 use crate::locked_sources::{LockedPlan, LockedScan, plan_locked_local};
 use crate::scan::scan_sources;
-use crate::scan_source_tracker::{FileVerdict, SourceItemTracker, count_left_behind};
+use crate::scan_source_tracker::{FileVerdict, SourceItemTracker};
 use crate::state::WriteOperationState;
 use crate::transfer_sides::transfer_stop_event;
 use crate::transfer_tree::{TreeLanding, TreeOrder};
@@ -59,6 +58,9 @@ use cmdr_fs::staging::StagingTemp;
 #[path = "cross_fs_folders.rs"]
 mod folders;
 use folders::{StagedFolders, journal_made_folders};
+#[path = "cross_fs_endings.rs"]
+mod endings;
+use endings::{LINK_LOOP, LOCKED, plan_endings, settle_landed};
 #[path = "cross_fs_stop.rs"]
 mod stop;
 pub(super) use stop::remove_staged_copy;
@@ -66,9 +68,6 @@ use stop::{
     Reached, StagedMove, StagingFolder, StoppedLanding, discard_staging_tree, leave_staged_source,
     retire_staging_folder,
 };
-
-/// A link back up its own path, which the scan left out.
-const LINK_LOOP: NotLanded = NotLanded::because(SkipReason::LinkLoop);
 
 /// Performs cross-filesystem move using atomic staging pattern.
 /// This ensures source files remain intact if the operation fails.
@@ -142,15 +141,7 @@ pub(in crate::transfer) fn move_with_staging(
         TreeLanding::under_native(destination, &config.leaves).and_first_under_native(staging_dir.clone()),
     );
     let tree = state.transfer_tree.reporter();
-    state
-        .endings
-        .plan(scan_result.file_count + already_in_place, scan_result.total_bytes);
-    let landed = |bytes: u64, items: usize| {
-        let stayed = Stayed::Nothing;
-        state.settle(ItemEnding::Landed { bytes, stayed }, items);
-    };
-    // Where they were asked to go already.
-    landed(0, already_in_place);
+    plan_endings(state, &scan_result, already_in_place);
     scan_result.note_loops_left_out(&state.skips);
 
     // Pre-flight filesystem-limit check: a cross-FS move stages a full copy, so
@@ -224,10 +215,9 @@ pub(in crate::transfer) fn move_with_staging(
     let mut dir_remap: HashMap<PathBuf, PathBuf> = HashMap::new();
     // A Locked item the person said to leave stays out of the copy whole, the
     // way a folder→file Skip keeps a subtree out (`copy_single_item`).
-    let is_locked = NotLanded::because(SkipReason::Locked);
     let mut skipped_subtrees: HashMap<PathBuf, NotLanded> = locked
         .skipped()
-        .filter_map(|skipped| Some((staged_at.of(skipped)?, is_locked)))
+        .filter_map(|skipped| Some((staged_at.of(skipped)?, LOCKED)))
         .collect();
     // Durability bookkeeping. The Phase-2 copy records each file's STAGING dest
     // in `transaction.created_files` (and in `data_covered` when the
@@ -477,7 +467,7 @@ pub(in crate::transfer) fn move_with_staging(
             // Kept out of the copy, on a Locked skip or as a link back up its own path that a
             // mounted share calls a folder: nothing was staged to land.
             if locked.skips(source) {
-                skipped_source_paths.insert(source.clone(), is_locked);
+                skipped_source_paths.insert(source.clone(), LOCKED);
                 continue;
             }
             if loops.contains(source) {
@@ -629,21 +619,8 @@ pub(in crate::transfer) fn move_with_staging(
         return Err(e);
     }
 
-    // Everything is where it stays, so this is how each item ended, however the originals fare: a
-    // Locked item kept out of the copy keeps everything under it, and a loop was never copied.
-    // ❌ Never settled while Phases 2 and 3 run: a folder skipped whole stays with every file it
-    // holds, each counted as it staged. Phase 4 keeps by the same set.
-    skipped_source_paths.extend(locked.skipped().map(|skipped| (skipped.to_path_buf(), is_locked)));
-    skipped_source_paths.extend(scan_result.loops_left_out.iter().map(|link| (link.clone(), LINK_LOOP)));
-    let left_behind = count_left_behind(&scan_result.files, sources, &skipped_source_paths);
-    landed(
-        scan_result.total_bytes.saturating_sub(left_behind.bytes()),
-        scan_result.file_count.saturating_sub(left_behind.files),
-    );
-    for &(why, items, bytes) in &left_behind.by_reason {
-        state.settle(why.ending(bytes), items);
-    }
-    state.endings.sources_left_out(left_behind.top_level);
+    // Everything is where it stays, so this is how each item ended, however the originals fare.
+    settle_landed(state, sources, &scan_result, &locked, &mut skipped_source_paths);
 
     // Durability MUST run BEFORE Phase 4's source delete, and Phases 4 and 5 run
     // only once it answers `Ok`. The originals are the only other copy of the

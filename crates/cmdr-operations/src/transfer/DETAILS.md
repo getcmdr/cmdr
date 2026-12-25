@@ -1486,9 +1486,10 @@ which also says which volume code reports which verdict). Three of the local eng
 `files_skipped`, and words the picked items by `top_level_skipped`, so a local move counts in one unit on both sides. A
 cross-filesystem move counts FILES, after Phase 3, from the very set Phase 4 keeps originals by
 (`scan_source_tracker.rs::count_left_behind`): a folder skipped whole stays with every file it holds, and one holding
-none (or a link the scan left out) counts as one on both sides. ❌ Never from the tracker, which speaks for staging,
-before any clash is answered. A same-filesystem move counts picked items, plus one per skip inside a merge; a merge that
-moved nothing is a skipped folder. Pinned by `move_op/move_progress_tests.rs`.
+none (or a link the scan left out) counts as one on both sides, each under the reason it stayed for (`endings.rs`). ❌
+Never from the tracker, which speaks for staging, before any clash is answered. A same-filesystem move counts picked
+items, plus one per skip inside a merge; a merge that moved nothing is a skipped folder. Pinned by
+`move_op/move_progress_tests.rs`.
 
 ## OS junk files a transfer leaves out
 

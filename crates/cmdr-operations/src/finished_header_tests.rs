@@ -143,6 +143,44 @@ async fn a_finished_delete_reports_the_item_it_deleted() {
     );
 }
 
+/// Copies `file` through the starter and reads what it journaled.
+async fn copy_and_read(label: &str, bound: Option<super::source_binding::ExpectedSources>) -> Header {
+    let log = TestOperationLog::new(label);
+    let engine = TestOperations::journaling_into(&log);
+    let (_dir, root, file) = one_file(label);
+    let into = root.join("into");
+    std::fs::create_dir(&into).expect("mkdir");
+    let events = Arc::new(CollectorEventSink::new());
+    let started = engine
+        .copy_files_start(
+            Arc::clone(&events) as Arc<dyn OperationEventSink>,
+            vec![file],
+            into,
+            WriteOperationConfig::default(),
+            Vec::new(),
+            None,
+            Initiator::User,
+            bound,
+            None,
+        )
+        .await
+        .expect("the copy starts");
+    settled(&events).await;
+    read_header(&log, &started.operation_id)
+}
+
+/// The header comes from how each item ended, so it counts what the start's own check left out
+/// too, before any engine ran.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_copy_counts_its_item_whether_it_landed_or_the_start_left_it_out() {
+    let landed = copy_and_read("finished-copy-landed", None).await;
+    assert_eq!((landed.item_count, landed.items_done), (1, 1), "{landed:?}");
+    // Nothing in this binding vouches for the file.
+    let none_of_them = super::source_binding::ExpectedSources::new([]);
+    let left_out = copy_and_read("finished-copy-left-out", Some(none_of_them)).await;
+    assert_eq!((left_out.item_count, left_out.items_done), (1, 1), "{left_out:?}");
+}
+
 /// Windows' shape: the rows and the header name the file's own drive.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_delete_on_another_drive_journals_under_that_drive() {

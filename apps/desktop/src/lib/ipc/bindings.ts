@@ -28243,6 +28243,8 @@ export type SkipReason =
    *  The item was verified as this operation's own, but it wears a lock this
    *  process can't clear (`schg`, which only root can), so it can't be removed.
    *  A user flag or an ACL the copy carried over is cleared, never reported here.
+   *  A local move's counts and `source_item_done` carry it too, for an item it left because
+   *  it's Locked.
    */
   | 'locked'
   /**

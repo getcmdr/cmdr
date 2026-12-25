@@ -8,6 +8,7 @@
 //! the whole copy closes out its ledger, one function per way it can end.
 
 use cmdr_fs::disk as fs;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -18,12 +19,16 @@ use crate::endings::NotLanded;
 use crate::event_sinks::OperationEventSink;
 use crate::ledger::{CopyTransaction, WrittenFile};
 use crate::refused_name::{RefusedItem, RefusedNameAnswer, ask_blocking, refusal_reason};
+use crate::scan_cache::ScanResult;
 use crate::scan_source_tracker::FileVerdict;
 use crate::scope::OpScope;
 use crate::state::WriteOperationState;
 use crate::transfer::recovered_name::take_kept_originals;
 use crate::transfer_tree::TreeLeaf;
-use crate::types::{RecoveredOriginal, WriteOperationError, WriteOperationPhase, WriteOperationType};
+use crate::types::{
+    RecoveredOriginal, SourceItemOutcome, WriteOperationError, WriteOperationPhase, WriteOperationType,
+    WriteSourceItemDoneEvent,
+};
 
 /// A name the destination refused, and the person left out.
 const NAME_REFUSED: NotLanded = NotLanded::because(SkipReason::NameRefused);
@@ -155,7 +160,7 @@ pub(super) fn skip_folder_if_refused(
     ctx: &PerFileCtx<'_>,
     files_done: &mut usize,
     bytes_done: &mut u64,
-    skipped_subtrees: &mut std::collections::HashMap<PathBuf, NotLanded>,
+    skipped_subtrees: &mut HashMap<PathBuf, NotLanded>,
 ) -> Result<FileVerdict, WriteOperationError> {
     let Some(reason) = refusal_reason(&error) else {
         return Err(error);
@@ -293,6 +298,31 @@ pub(super) fn settle_landed_leaf(
         bytes_done,
         FileVerdict::CarriedOut,
     );
+}
+
+/// Leaves out each link back up its own path the scan met: a counted skip, and a verdict of its own
+/// for one the person picked, since nothing walks it.
+pub(super) fn leave_loops_out(
+    events: &dyn OperationEventSink,
+    operation_id: &str,
+    state: &WriteOperationState,
+    sources: &[PathBuf],
+    scan: &ScanResult,
+) {
+    let loops = scan.note_loops_left_out(&state.skips);
+    state.settle(NotLanded::because(SkipReason::LinkLoop).ending(0), loops);
+    let picked: HashSet<&PathBuf> = sources.iter().collect();
+    for link in scan.loops_left_out.iter().filter(|link| picked.contains(link)) {
+        // The mount calls it a folder, and so did the selection.
+        state.endings.source_left_out(true);
+        events.emit_source_item_done(WriteSourceItemDoneEvent {
+            operation_id: operation_id.to_string(),
+            source_path: crate::wire_paths::engine_text(link),
+            source_removed: false,
+            outcome: SourceItemOutcome::Skipped,
+            skip_reason: Some(SkipReason::LinkLoop),
+        });
+    }
 }
 
 /// Close out the copy's ledger: journal the destination directories it created,
