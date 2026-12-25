@@ -5,10 +5,9 @@ use super::super::store::ROLLBACK_PAGE;
 use super::super::types::{OpKind, OperationId, SkipReason};
 use super::ItemResult;
 use super::bookkeeping::RunAcc;
-use super::in_use::HeldBack;
+use super::in_use::{Hands, HeldBack};
 use super::inverse::reverse_item;
 use super::last_try::LastTry;
-use super::rotation::Hands;
 use super::runner::{ProgressStand, credits_progress};
 
 /// Tries each of `held_back` once more, after one wait, and books it. Answers whether it got
