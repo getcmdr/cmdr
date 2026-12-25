@@ -349,16 +349,16 @@ impl PackedOriginals {
         self.cut_short.insert(file.to_owned());
     }
 
-    /// Whether the local file `file`, at `native`, changed since it was packed, as far as an `lstat`
-    /// can say. Blocking.
-    pub(crate) fn changed_on_disk(&self, file: &AppPath, native: &Path) -> bool {
-        self.cut_short.contains(file)
-            || self
-                .files
-                .get(file)
-                .and_then(|(stamp, _)| stamp.as_ref())
-                .zip(Look::of_local(native).ok())
-                .is_some_and(|(stamp, now)| stamp.judge(&now) == Verdict::Changed)
+    /// Judges the contents of the local file `file`, at `native`, right now, whatever else it wears.
+    /// Blocking.
+    pub(crate) fn judge_contents(&self, file: &AppPath, native: &Path) -> Verdict {
+        if self.cut_short.contains(file) {
+            return Verdict::Changed;
+        }
+        match self.files.get(file) {
+            Some((Some(stamp), _)) => look_and_judge(stamp, native).0,
+            _ => Verdict::Unproven,
+        }
     }
 
     /// Records the archive all of it went into, once published.
@@ -528,15 +528,20 @@ pub(crate) async fn judge_file(
 }
 
 fn judge_local(stamp: &Stamp, held: Option<&AttributesPrint>, file: &Path) -> Verdict {
+    match look_and_judge(stamp, file) {
+        (Verdict::Unchanged, Some(Look::Local(LocalStamp { flags, .. }))) if !archive_holds(file, flags, held) => {
+            Verdict::NotHeld
+        }
+        (verdict, _) => verdict,
+    }
+}
+
+/// How the local file at `file` looks right now, and what that says about its contents.
+fn look_and_judge(stamp: &Stamp, file: &Path) -> (Verdict, Option<Look>) {
     match Look::of_local(file) {
-        Ok(now) => match (stamp.judge(&now), now) {
-            (Verdict::Unchanged, Look::Local(LocalStamp { flags, .. })) if !archive_holds(file, flags, held) => {
-                Verdict::NotHeld
-            }
-            (verdict, _) => verdict,
-        },
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Verdict::Gone,
-        Err(_) => Verdict::Unproven,
+        Ok(now) => (stamp.judge(&now), Some(now)),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => (Verdict::Gone, None),
+        Err(_) => (Verdict::Unproven, None),
     }
 }
 

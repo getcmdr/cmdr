@@ -307,7 +307,7 @@ fn trashed_through(
         &*events,
         "op-trash-through",
         state,
-        &sources,
+        &mut sources.iter(),
         None,
         FinderFallback::Off,
     );

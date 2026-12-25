@@ -226,7 +226,7 @@ function saysWhyItSkipped(input: Pick<TransferCompleteToastInput, 'attributeSkip
 
 /** A "Move into the archive" delete that kept originals which changed, or may have, since the
  *  archive was made, or wear tags or other details it can't hold (`crates/cmdr-operations/src/delete/packed_sweep.rs`).
- *  A trash fills this in only when nothing remembers what was packed, so that every original stayed;
+ *  A trash fills this in only for what nothing could vouch for, or when the archive isn't there as it was made;
  *  one that kept a changed file is no news (`packed_trash.rs`). */
 function composeKeptOriginalsToast(
   input: Pick<TransferCompleteToastInput, 'operationType' | 'appearedDuringMove'>,

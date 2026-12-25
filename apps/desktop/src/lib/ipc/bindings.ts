@@ -1386,9 +1386,9 @@ export const commands = {
       askFinderToTrash?: boolean
       /**
        *  Delete and trash: the id of the compress whose originals these are ("Move into the
-       *  archive"). A delete then takes only what that compress packed and what
-       *  hasn't changed since, and keeps the rest (`appearedDuringMove` counts it).
-       *  A trash keeps what changed since.
+       *  archive"). Both then take only what that compress packed and what
+       *  hasn't changed since, and keep the rest (`appearedDuringMove` counts it; for
+       *  a trash, only what nothing could vouch for).
        */
       packedBy?: string | null
       /**
@@ -1448,9 +1448,9 @@ export const commands = {
       askFinderToTrash?: boolean
       /**
        *  Delete and trash: the id of the compress whose originals these are ("Move into the
-       *  archive"). A delete then takes only what that compress packed and what
-       *  hasn't changed since, and keeps the rest (`appearedDuringMove` counts it).
-       *  A trash keeps what changed since.
+       *  archive"). Both then take only what that compress packed and what
+       *  hasn't changed since, and keep the rest (`appearedDuringMove` counts it; for
+       *  a trash, only what nothing could vouch for).
        */
       packedBy?: string | null
       /**
@@ -34501,9 +34501,9 @@ export type WriteOperationConfig = {
   askFinderToTrash?: boolean
   /**
    *  Delete and trash: the id of the compress whose originals these are ("Move into the
-   *  archive"). A delete then takes only what that compress packed and what
-   *  hasn't changed since, and keeps the rest (`appearedDuringMove` counts it).
-   *  A trash keeps what changed since.
+   *  archive"). Both then take only what that compress packed and what
+   *  hasn't changed since, and keep the rest (`appearedDuringMove` counts it; for
+   *  a trash, only what nothing could vouch for).
    */
   packedBy?: string | null
   /**

@@ -184,6 +184,17 @@ describe('a completed trash', () => {
     })
   })
 
+  // The trash behind "Move into the archive" leaves a folder with what changed in it, and takes the rest.
+  it('never names the folder for Edit > Undo trash when only a part of it went', () => {
+    const dialogs = makeState()
+    dialogs.startTransferProgress(props('trash'))
+    setForegroundOperationId('op-1')
+
+    dialogs.handleTransferComplete({ ...ONE_FILE, topLevelSkipped: { files: 0, folders: 1 } })
+
+    expect(rememberTrashForUndo).toHaveBeenCalledWith('op-1', { sourcePaths: [], itemCount: 1, canBePutBack: true })
+  })
+
   // #2301: Windows said "done" and named no Recycle Bin item, so there may be nothing to put back.
   it('names an item that may be deleted for good, and offers no undo', () => {
     const dialogs = makeState()

@@ -426,7 +426,8 @@ export function createDialogState(deps: DialogStateDeps) {
       plan.kept,
       props?.sourceFolderPath,
       {
-        sourcePaths: props?.sourcePaths ?? [],
+        // A picked item that stayed went in part at most, so none of them names what went.
+        sourcePaths: topLevelSkipped === null ? (props?.sourcePaths ?? []) : [],
         itemCount: filesProcessed,
         // With an item nobody can find, the operation log can't undo the trash either.
         canBePutBack: mayBeDeleted === null,
@@ -660,7 +661,7 @@ export function createDialogState(deps: DialogStateDeps) {
       // the background stays quiet, as a job sent off with Queue does.
       // A trash that moved nothing (every item left while it queued) has nothing to undo; the
       // sources-gone toast already says why (`#lib/file-operations/sources-gone.svelte.ts`). One that
-      // kept a compress's originals because nothing remembers what was packed does have to say so.
+      // kept a compress's originals because nothing could vouch for them does have to say so.
       // A compress that asked about its archive says how that ended: Cmdr can't open the new
       // archive, or it's a zip now.
       const saysMore =

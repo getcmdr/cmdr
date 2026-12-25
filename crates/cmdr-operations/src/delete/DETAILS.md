@@ -287,14 +287,24 @@ originals must still be there". Pinned by `packed_archive_tests.rs`.
 show a save stays: no date (or epoch 0), or one so close to the read that a later save could land on the same tick (10
 seconds on a server or phone, 2 on a local disk with coarse dates, 0.1 with fine ones).
 
-**With a trash, what changed stays and the rest goes** (`packed_trash.rs`, `packed_by` on a trash). A trash moves an
-item whole, so a folder nothing changed in goes in one piece, and one holding a changed file stays with it, the
-untouched items in it going one by one. All judged before the first one goes, by the same `lstat` rule. It keeps less
-than the delete, since Undo brings an item back: an unproven file, tags the archive doesn't hold, and a newcomer in a
-folder that goes whole all go along, and it doesn't ask whether the archive is still there. A newcomer never goes by
-itself, and neither does the `._name` of a packed item. What stayed is no news: the completion counts the picked items
-that did (`top_level_skipped`), and nothing on screen says more. With no record everything stays, and `unprovenCount`
-says so. Pinned by `packed_trash_tests.rs`.
+**With a trash, the same: only what's still as it was packed goes** (`packed_trash.rs`, `packed_by` on a trash), asked
+right before each item's own turn, once the archive was found where it was put. A trash moves an item whole, so a folder
+is looked through first, and goes in one piece when it holds what was packed and nothing else. Otherwise it stays, with
+what changed, what nothing can vouch for, and what turned up since, and the rest in it goes piece by piece, each asked
+again. A `._name` waits until its item went, and stays with one that stays.
+
+- **Two things go along that the delete would keep**, since Undo brings an item back with all it wears: tags the archive
+  doesn't hold, and an OS junk file that turned up (Finder writes a `.DS_Store` into any folder it shows, which would
+  take every folder someone looked at apart).
+- **A pause or a cancel ends a look** (`Turn::NotNow`): what was found before a pause says nothing after it.
+- **What stayed is no news** (#2330): the completion counts the picked items that did (`top_level_skipped`), and nothing
+  on screen says more. What nothing could vouch for is (`unprovenCount`), and so is an archive that's gone or changed
+  (`archiveUnconfirmed`), as for a delete.
+- **The record outlives a trash the OS refused part of**: "Ask Finder" sends those items through here again.
+- **Undo** puts each part back where it was, since each is a trashed item of its own in the journal, and leaves what
+  stayed alone.
+
+Pinned by `packed_trash_tests.rs`.
 
 **What the archive doesn't hold keeps its original.** An archive has the contents; tags, comments, a custom icon, and a
 resource fork are in it only as an AppleDouble sidecar, which a 7z, a zip with clutter skipped, and anything packed from

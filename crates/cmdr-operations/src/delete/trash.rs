@@ -236,25 +236,59 @@ pub(crate) fn trash_files_with_progress(
     item_sizes: Option<&[u64]>,
     finder: FinderFallback,
 ) -> Result<(), WriteOperationError> {
+    let mut in_order = sources.iter();
+    trash_queue_with_progress(events, operation_id, state, &mut in_order, item_sizes, finder)
+}
+
+/// What a batch trash takes, asked for one at a time, right before each goes: the way in for a
+/// caller that has to look at an item last (`packed_trash.rs`).
+pub(super) trait TrashQueue {
+    /// How many are still to come, as far as it knows. The batch ends at zero.
+    fn left(&self) -> usize;
+
+    /// The next one, to go right now. `None` when nothing goes this time: the batch checks for a
+    /// stop or a pause, then asks again.
+    fn take_next(&mut self) -> Option<PathBuf>;
+}
+
+impl TrashQueue for std::slice::Iter<'_, PathBuf> {
+    fn left(&self) -> usize {
+        self.len()
+    }
+
+    fn take_next(&mut self) -> Option<PathBuf> {
+        self.next().cloned()
+    }
+}
+
+/// [`trash_files_with_progress`] over a [`TrashQueue`].
+pub(super) fn trash_queue_with_progress(
+    events: &dyn OperationEventSink,
+    operation_id: &str,
+    state: &Arc<WriteOperationState>,
+    queue: &mut dyn TrashQueue,
+    item_sizes: Option<&[u64]>,
+    finder: FinderFallback,
+) -> Result<(), WriteOperationError> {
     let to_trash = |source: &Path| move_to_trash_with(source, finder, &BatchPersonWait { state, events });
-    trash_files_through(&to_trash, events, operation_id, state, sources, item_sizes, finder)
+    trash_files_through(&to_trash, events, operation_id, state, queue, item_sizes, finder)
 }
 
 /// Moves one item to the OS's trash.
-type ToTrash<'a> = dyn Fn(&Path) -> Result<TrashLanding, MutationError> + 'a;
+pub(super) type ToTrash<'a> = dyn Fn(&Path) -> Result<TrashLanding, MutationError> + 'a;
 
-/// [`trash_files_with_progress`] with the OS's trash as a seam: no test can make Windows give the
+/// [`trash_queue_with_progress`] with the OS's trash as a seam: no test can make Windows give the
 /// answers that matter most here.
-fn trash_files_through(
+pub(super) fn trash_files_through(
     to_trash: &ToTrash<'_>,
     events: &dyn OperationEventSink,
     operation_id: &str,
     state: &Arc<WriteOperationState>,
-    sources: &[PathBuf],
+    queue: &mut dyn TrashQueue,
     item_sizes: Option<&[u64]>,
     finder: FinderFallback,
 ) -> Result<(), WriteOperationError> {
-    let items_total = sources.len();
+    let mut items_taken = 0usize;
     let bytes_total: u64 = item_sizes.map(|s| s.iter().sum()).unwrap_or(0);
 
     let mut items_done = 0usize;
@@ -263,7 +297,7 @@ fn trash_files_through(
     let mut may_be_deleted: Option<MayBeDeletedItems> = None;
     let mut last_progress_time = crate::rt::now();
 
-    for (i, source) in sources.iter().enumerate() {
+    while queue.left() > 0 {
         // The cooperative boundary, between items. Trash hands a whole tree to
         // the OS in one call, so this is the only place it can stop, and it's
         // the same boundary the two delete walkers park at.
@@ -280,6 +314,13 @@ fn trash_files_through(
             });
         }
 
+        // Only now, past the park: a pause can last for hours.
+        let Some(source) = queue.take_next() else { continue };
+        let source = source.as_path();
+        let i = items_taken;
+        items_taken += 1;
+        let items_total = items_taken + queue.left();
+
         // Check existence using symlink_metadata (handles dangling symlinks).
         // Keep the metadata: it's the free snapshot (kind + mtime) the journal
         // records for the top-level item, stat'd BEFORE the OS moves it to trash.
@@ -287,7 +328,7 @@ fn trash_files_through(
             Ok(m) => m,
             Err(error) => {
                 errors.push(TrashItemError {
-                    path: source.clone(),
+                    path: source.to_path_buf(),
                     message: "no longer exists".into(),
                     // A vanished source is not a permission problem; offering a grant
                     // as the fix would send the user somewhere useless.
@@ -392,7 +433,7 @@ fn trash_files_through(
             }
             Err(e) => {
                 errors.push(TrashItemError {
-                    path: source.clone(),
+                    path: source.to_path_buf(),
                     reason: match &e {
                         MutationError::TrashRefused { reason, .. } => *reason,
                         _ => TrashRefusalKind::Other,
@@ -518,7 +559,7 @@ fn trash_files_through(
             "Trash operation {} completed with {} errors out of {} items",
             operation_id,
             errors.len(),
-            items_total
+            items_taken
         );
         for error in &errors {
             log::warn!(

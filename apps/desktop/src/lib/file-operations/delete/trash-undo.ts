@@ -44,7 +44,7 @@ export type TrashUndoTarget = { kind: 'one'; name: string } | { kind: 'many'; co
 
 /** What a finished trash moved, as its completion knows it. */
 export interface TrashedItems {
-  /** What the trash was asked to move. */
+  /** What the trash was asked to move, or nothing when some of it stayed. */
   sourcePaths: string[]
   /** How many top-level items actually went (`filesProcessed`): fewer when the OS refused some. */
   itemCount: number

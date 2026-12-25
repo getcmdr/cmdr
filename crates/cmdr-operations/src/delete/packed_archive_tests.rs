@@ -15,8 +15,8 @@ use crate::testing::{TestOperationLog, TestOperations, app_path_of};
 use cmdr_fs::app_path;
 use cmdr_fs::testing::wait_until_async;
 
-/// Undoes compress `op_id` the way the history's "Roll back" does: the gate, then the engine.
-async fn undo(cell: &Cell, log: &TestOperationLog, op_id: &str) -> RollbackReport {
+/// Undoes operation `op_id` the way the history's "Roll back" does: the gate, then the engine.
+pub(super) async fn undo(cell: &Cell, log: &TestOperationLog, op_id: &str) -> RollbackReport {
     let op_id = OperationId::from_wire(op_id.to_string());
     let volumes = &**cell.engine.volumes();
     let plan = rollback_operation(volumes, log.writer(), &op_id, |_plan| Ok(())).expect("the gate lets it through");

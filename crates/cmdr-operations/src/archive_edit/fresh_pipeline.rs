@@ -235,6 +235,8 @@ async fn feed_remote(
             left -= bytes.len() as u64;
             feed.feeder.send(Ok(bytes), &cancellation).await?;
         }
+        // Before asking the server anything else: some answer one thing at a time.
+        drop(stream);
         if grew {
             let noted = tokio::select! {
                 biased;

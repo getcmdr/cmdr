@@ -815,15 +815,15 @@ warning and speaks whatever the done notifications say, beside a dialog kept ope
 
 **Every original that changed stays.** The dispatch asks the compress to remember what it read (`rememberOriginals`),
 and the follow-up names that compress (`packedBy`) on both ways out, ❗ even when its id is unknown: one naming no
-compress takes whatever is there. A permanent delete then takes only what's still as it was packed
-(`crates/cmdr-operations/src/delete/DETAILS.md` § "Originals a compress packed"), and what stayed gets a warning toast
-of its own (`planCompletionToasts`' `kept`), in the words an ordinary move uses for the same thing; one whose tags or
-other attributes the archive doesn't hold has a sentence of its own (`notHeldCount`). When the archive itself is gone or
-changed by then (someone undid the compress while Cmdr asked), everything stays and the toast says that instead
-(`archiveUnconfirmed`). The TRASH keeps a file that changed, with the folder it's in, and takes everything else, because
-Undo brings it back. It says nothing about what stayed (#2330: a live log is no news), and its count falls back to
-"items" then, since a folder's parts went and the folder didn't. Only when the backend remembers nothing of the compress
-does every original stay and the toast say so. Pinned by `compress-move-sources.test.ts`,
+compress takes whatever is there. Either then takes only what's still as it was packed
+(`crates/cmdr-operations/src/delete/DETAILS.md` § "Originals a compress packed"), and what a delete kept gets a warning
+toast of its own (`planCompletionToasts`' `kept`), in the words an ordinary move uses for the same thing; one whose tags
+or other attributes the archive doesn't hold has a sentence of its own (`notHeldCount`). When the archive itself is gone
+or changed by then (someone undid the compress while Cmdr asked), everything stays and the toast says that instead
+(`archiveUnconfirmed`). The TRASH says nothing about a file that changed or turned up (#2330: a live log is no news),
+and its count falls back to "items" then, since a folder's parts went and the folder didn't. It has the delete's words
+for the other two: an original nothing could vouch for, every one of them when the backend remembers nothing of the
+compress, and an archive that's gone. Pinned by `compress-move-sources.test.ts`,
 `dialog-state.compress-move.svelte.test.ts`, `TransferDialog.compress-move.test.ts`, `compress-basic.spec.ts` (the
 trash), and `mtp-move-into-archive.spec.ts` (no trash).
 

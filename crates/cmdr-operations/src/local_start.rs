@@ -642,14 +642,10 @@ impl Operations {
                         return Err(carried.refusal());
                     }
                 }
-                // The originals of a compress: what changed since it packed them stays
+                // The originals of a compress: only what's still as it was packed goes
                 // (`delete/packed_trash.rs`).
                 if let Some(packed_by) = &config.packed_by {
-                    let split = packed_trash::split(&state, packed_by, sources);
-                    let events = split.sink(&events, &op_id);
-                    trash_files_with_progress(&events, &op_id, &state, &split.going, None, finder)?;
-                    state.scope().stores().packed_originals().release(packed_by);
-                    return Ok(());
+                    return packed_trash::trash_originals(&events, &op_id, &state, sources, packed_by, finder);
                 }
                 trash_files_with_progress(&events, &op_id, &state, &sources, item_sizes.as_deref(), finder)
             },

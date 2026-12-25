@@ -82,7 +82,7 @@ impl Stayed {
 }
 
 /// Why a sweep of one source stopped.
-struct SweepStop {
+pub(super) struct SweepStop {
     path: AppPathBuf,
     error: VolumeError,
     /// Boxed: it's rare, and every sweep `Result` carries this type by value.
@@ -266,7 +266,10 @@ pub(super) async fn delete_packed_originals(
 
 /// Whether the archive `packed` went into is still there as it was made. A share that
 /// dropped is waited for, like the originals' own; anything else that leaves doubt is a no.
-async fn archive_in_place(state: &Arc<WriteOperationState>, packed: &PackedOriginals) -> Result<bool, SweepStop> {
+pub(super) async fn archive_in_place(
+    state: &Arc<WriteOperationState>,
+    packed: &PackedOriginals,
+) -> Result<bool, SweepStop> {
     let Some((made, volume)) = packed.made_on(state) else {
         return Ok(false);
     };
