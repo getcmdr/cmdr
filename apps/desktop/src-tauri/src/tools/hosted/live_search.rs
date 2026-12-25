@@ -26,8 +26,10 @@ impl LiveSearch for AppLiveSearch {
         budget: Duration,
         ground: Arc<dyn GrantedGround>,
     ) -> Result<(LiveAnswer, Vec<String>), LiveSearchError> {
+        let holding = Arc::clone(&ground);
         let inside = Arc::new(move |path: &str| ground.holds(path));
-        search::run_granted_collected(query, on_index, budget, inside).map_err(refused)
+        let holding_outside = Arc::new(move |volume_id: &str| holding.holding_ground_outside(volume_id));
+        search::run_granted_collected(query, on_index, budget, inside, holding_outside).map_err(refused)
     }
 
     fn volume_of(&self, query: &SearchQuery, on_index: Option<&str>) -> Option<String> {

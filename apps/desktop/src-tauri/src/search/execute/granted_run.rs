@@ -6,8 +6,9 @@
 //!   so the total, the ranking, the row cap, and the "hidden by excludes" count are over what's inside.
 //! - **A folder's size isn't said, sorted by, or filtered on.** It counts everything below the folder,
 //!   the places left out included.
-//! - **The order is by name and date alone.** How much a folder matters comes from what's below it too, so files
-//!   next to the places left out would move up or down with what's in there.
+//! - **A folder that holds ground outside has no importance.** How much a folder matters comes from what's below it
+//!   too, so files right in it would move up or down with what's in the places left out. Every other folder keeps
+//!   its weight, as in a person's search ([`weights_inside`]).
 //! - **Nothing is walked, and no read of the disk is joined.** A read goes down into whatever is there, and
 //!   other searches share it, so its length and its folder count would speak of places outside. The folders
 //!   inside that the index doesn't cover are answered beside the rows instead.
@@ -35,15 +36,19 @@ use crate::search::live::{
     CoverageFacts, LiveAnswer, LiveRun, ResultStream, RunSink, SearchPhase, SearchRunError, UnresolvedScope, WalkEnding,
 };
 use crate::search::matcher::{CompiledQuery, Evaluator};
+use crate::search::query::to_index_relative;
 use crate::search::ranking::ImportanceWeights;
 use crate::search::seam::{
     CoveredHalf, DirSizeSource, SearchError, SearchRows, SourceError, resolve_scope, search_covered,
 };
 use crate::search::types::SearchQuery;
-use crate::search::volumes::{LoadedVolume, VolumeLoad};
+use crate::search::volumes::{self, LoadedVolume, VolumeLoad};
 
 /// Whether the caller was given the place at an absolute app path.
 pub(crate) type Inside = Arc<dyn Fn(&str) -> bool + Send + Sync>;
+
+/// The folders of a volume, by its id, whose importance speaks of ground outside.
+pub(crate) type HoldingOutside = Arc<dyn Fn(&str) -> Vec<String> + Send + Sync>;
 
 /// Rows a judging task takes, as the engine's own scan chunks.
 const CHUNK_ROWS: usize = 32_768;
@@ -55,11 +60,12 @@ pub(crate) fn run_granted_collected(
     on_volume: Option<&str>,
     budget: std::time::Duration,
     inside: Inside,
+    holding_outside: HoldingOutside,
 ) -> Result<(LiveAnswer, Vec<String>), CollectedSearchError> {
     let not_covered: Arc<Mutex<Vec<String>>> = Arc::default();
     let found = Arc::clone(&not_covered);
     let answer = collected(query, on_volume, budget, move |query, target, run, sink| {
-        run_granted(query, &target, run, sink, &inside, &found);
+        run_granted(query, &target, run, sink, (&inside, &holding_outside), &found);
     })?;
     let not_covered = std::mem::take(&mut *not_covered.lock_ignore_poison());
     Ok((answer, not_covered))
@@ -70,7 +76,7 @@ fn run_granted(
     target: &Target,
     run: &LiveRun,
     sink: &dyn RunSink,
-    inside: &Inside,
+    (inside, holding_outside): (&Inside, &HoldingOutside),
     not_covered: &Mutex<Vec<String>>,
 ) {
     let mut stream = ResultStream::new(run, sink, &query);
@@ -116,7 +122,10 @@ fn run_granted(
         folders.retain(|folder| inside(folder));
     }
 
-    let half = match loaded.as_deref().map(|loaded| answer(&query, target, loaded, inside)) {
+    let half = match loaded
+        .as_deref()
+        .map(|loaded| answer(&query, target, loaded, inside, holding_outside))
+    {
         None => None,
         Some(Ok(half)) => Some(half),
         Some(Err(error)) => {
@@ -152,6 +161,7 @@ fn answer(
     target: &Target,
     loaded: &LoadedVolume,
     inside: &Inside,
+    holding_outside: &HoldingOutside,
 ) -> Result<CoveredHalf, SearchError> {
     let home_dir = crate::search::host_home_dir();
     let scope = scope_pairs(&target.include_paths, home_dir.as_deref(), target.namespace);
@@ -160,7 +170,7 @@ fn answer(
         left_out: rows_outside(query, &index, &scope, inside)?,
         index,
     };
-    let weights = ImportanceWeights::empty();
+    let weights = weights_inside(&target.volume_id, loaded.mount_root.as_deref(), holding_outside);
     search_covered(
         &source,
         &source,
@@ -168,6 +178,19 @@ fn answer(
         &scope,
         &host_context(&weights, home_dir.as_deref()),
     )
+}
+
+/// The volume's importance weights without the ones that speak of ground outside: a folder with none ranks as one
+/// nobody scored.
+fn weights_inside(volume_id: &str, mount_root: Option<&str>, holding_outside: &HoldingOutside) -> ImportanceWeights {
+    let mut weights = (*volumes::weights_for(volume_id)).clone();
+    for folder in holding_outside(volume_id) {
+        // The weights are keyed by the index's own paths, which start at the volume's root.
+        if let Some(folder) = to_index_relative(&folder, mount_root) {
+            weights.remove(&folder);
+        }
+    }
+    weights
 }
 
 /// The rows the query matches in the scope that aren't inside. A row it doesn't match needs no judging: the
