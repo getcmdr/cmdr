@@ -4,7 +4,9 @@ use serde_json::{Value, json};
 use tauri::{AppHandle, Runtime};
 
 use super::{ToolError, ToolResult, mcp_round_trip};
-use crate::tools::refusal_tokens;
+use crate::tools::agent_path::scoped::outside_grant;
+use crate::tools::resources::granted::GrantedViews;
+use crate::tools::{ToolCtx, refusal_tokens};
 
 // ── Network tools ────────────────────────────────────────────────────
 
@@ -47,11 +49,20 @@ pub fn execute_remove_manual_server<R: Runtime>(app: &AppHandle<R>, params: &Val
 /// could take credentials inline through `connect_directly_with_credentials`. A
 /// volume that's gone or isn't an SMB mount means the `volumeId` is wrong, so both
 /// come back as invalid params.
-pub async fn execute_upgrade_smb_to_direct<R: Runtime>(_app: &AppHandle<R>, params: &Value) -> ToolResult {
+pub async fn execute_upgrade_smb_to_direct<R: Runtime>(
+    app: &AppHandle<R>,
+    ctx: &ToolCtx,
+    params: &Value,
+) -> ToolResult {
     let volume_id = params
         .get("volumeId")
         .and_then(|v| v.as_str())
         .ok_or_else(|| ToolError::invalid_params("Missing 'volumeId' parameter"))?;
+    if let Some(scope) = ctx.scope()
+        && !GrantedViews::open(app, ctx, scope).await?.lists_volume(volume_id, None)
+    {
+        return Err(outside_grant("/volumeId", volume_id));
+    }
 
     use crate::network::smb_connect_directly::{
         DirectConnectionOff, UpgradeResult, connect_directly_unless_switched_off,

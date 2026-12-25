@@ -50,7 +50,8 @@ on, and whether its links are this computer's). `AgentScope` pairs a `ResolvedSc
   although it's inside: the walk goes name by name, and `/System` or `/tmp` leads nowhere allowed. It fails closed.
 - **`AgentScope` answers the crate's `GrantedGround`** by name alone: a path no volume holds is outside, and `roots_on` is
   empty for a volume nobody has and for one with nothing inside, alike. `leaves_out_below` says a folder has one below it
-  that's out, for a reader that would otherwise repeat a sum over it.
+  that's out, for a reader that would otherwise repeat a sum over it. `covers_away` and `holds_on` answer for a volume that
+  wasn't connected when the scope was built (`list_volumes`, `connect_volume`).
 - **Never grantable** isn't decided here: `../tools/sensitive/never.rs` hands in the answer.
 
 ## The store (G2a)

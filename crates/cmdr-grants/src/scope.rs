@@ -4,7 +4,7 @@
 //! Pure data in, pure answers out. The host resolves a path to its physical place (links followed, `..` answered
 //! by the volume) and hands the answer in as [`PlaceFacts`]; nothing here touches a disk.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use cmdr_fs::name_fold::{self, Folding};
@@ -160,6 +160,8 @@ struct Rule {
 pub struct ResolvedScope {
     rules: Vec<Rule>,
     contents: bool,
+    /// The person's choice, for a volume no rule can name yet.
+    places: GrantPlaces,
     host: Arc<HostPlaces>,
     never: Arc<dyn NeverGrantable>,
 }
@@ -284,6 +286,16 @@ impl HostPlaces {
     }
 }
 
+/// Whether the row a volume of `class` sits under is ticked.
+fn ticked(places: &BroadPlaces, class: MountedClass) -> bool {
+    match class {
+        MountedClass::External => places.external_drives,
+        MountedClass::Network => places.network_shares,
+        MountedClass::SavedServer => places.saved_servers,
+        MountedClass::Device => places.devices,
+    }
+}
+
 impl ResolvedScope {
     fn build(host: Arc<HostPlaces>, never: Arc<dyn NeverGrantable>, allowance: &Allowance) -> ResolvedScope {
         let mut rules = Vec::new();
@@ -302,6 +314,7 @@ impl ResolvedScope {
         ResolvedScope {
             rules,
             contents: allowance.contents,
+            places: allowance.places.clone(),
             host,
             never,
         }
@@ -328,13 +341,7 @@ impl ResolvedScope {
             }
         }
         for volume in &host.volumes {
-            let ticked = match volume.class {
-                MountedClass::External => places.external_drives,
-                MountedClass::Network => places.network_shares,
-                MountedClass::SavedServer => places.saved_servers,
-                MountedClass::Device => places.devices,
-            };
-            if ticked {
+            if ticked(places, volume.class) {
                 rules.extend(host.rule(Effect::Include, &volume.id, &volume.root));
             }
         }
@@ -411,7 +418,7 @@ impl ResolvedScope {
     /// The folders the scope starts from on `volume`: each include root no other one holds. Empty for a volume it
     /// holds nothing on, and for one the host doesn't know.
     pub fn include_roots(&self, volume: &VolumeId) -> Vec<PathBuf> {
-        let inside = |path: &std::path::Path| {
+        let inside = |path: &Path| {
             PhysicalPath::new(path).is_ok_and(|path| {
                 let place = PlaceFacts {
                     volume: volume.clone(),
@@ -445,6 +452,47 @@ impl ResolvedScope {
                 && rule.depth > path.components().count()
                 && name_fold::strip_folded(&rule.path, path, rule.folding).is_some()
         })
+    }
+
+    /// The folders on `volume` that hold ground this scope leaves out: each one above an exclude root, and each one
+    /// above an outermost include root, up to the volume's own. A score made from what's below one speaks of
+    /// ground outside.
+    pub fn holding_ground_outside(&self, volume: &VolumeId) -> Vec<PathBuf> {
+        let excluded = self
+            .rules
+            .iter()
+            .filter(|rule| rule.effect == Effect::Exclude && rule.volume == *volume)
+            .map(|rule| rule.path.clone());
+        let mut above: Vec<PathBuf> = excluded
+            .chain(self.include_roots(volume))
+            .flat_map(|root| root.ancestors().skip(1).map(Path::to_path_buf).collect::<Vec<_>>())
+            .collect();
+        above.sort_unstable();
+        above.dedup();
+        above
+    }
+
+    /// Whether the scope would hold something on `volume`, a volume of `class` that isn't mounted right now (a saved
+    /// server nobody opened yet): its row is ticked, or a folder on it was picked. With a `path` there, whether it would
+    /// hold that. ❗ Once the volume is there, [`contains`](Self::contains) judges a place.
+    pub fn covers_unmounted(&self, volume: &VolumeId, class: MountedClass, path: Option<&PhysicalPath>) -> bool {
+        let below = |picked: &PhysicalPath| {
+            path.is_none_or(|path| name_fold::strip_folded(path.as_path(), picked.as_path(), Folding::Exact).is_some())
+        };
+        let never = path.is_some_and(|path| {
+            let place = PlaceFacts {
+                volume: volume.clone(),
+                path: path.clone(),
+            };
+            self.never.never_grantable(&place).is_some()
+        });
+        !never
+            && match &self.places {
+                GrantPlaces::Broad { places } => ticked(places, class),
+                GrantPlaces::Picked { folders } => folders
+                    .iter()
+                    .any(|folder| folder.volume == *volume && below(&folder.path)),
+            }
     }
 
     /// Whether `place` is a folder above an include root: a walk may touch it to get there, though it isn't inside.

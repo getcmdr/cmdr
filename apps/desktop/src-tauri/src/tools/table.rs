@@ -543,7 +543,7 @@ mcp_tools! {
         access: Access::AppState,
         reach: Reach::Filters,
         load: Load::Deferred,
-        run: params_only favorites::execute_favorites
+        run: ctx_params favorites::execute_favorites
     },
 
     // ── Network ─────────────────────────────────────────────────────────────
@@ -583,7 +583,7 @@ mcp_tools! {
         access: Access::Session,
         reach: Reach::Filters,
         load: Load::Deferred,
-        run: app_params async_tools::execute_upgrade_smb_to_direct
+        run: ctx_params async_tools::execute_upgrade_smb_to_direct
     },
     "eject" => {
         id: Eject,
@@ -944,7 +944,7 @@ mcp_tools! {
         access: Access::Read,
         reach: Reach::Filters,
         load: Load::Core,
-        run: app_params crate::tools::read::volumes::execute_list_volumes
+        run: ctx_params crate::tools::read::volumes::execute_list_volumes
     },
     "connect_volume" => {
         id: ConnectVolume,

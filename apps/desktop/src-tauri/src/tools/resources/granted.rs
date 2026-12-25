@@ -97,6 +97,12 @@ impl<'a> GrantedViews<'a> {
         !self.scope.roots_on(volume_id).is_empty() || path.is_some_and(|path| self.scope.holds(path))
     }
 
+    /// Whether the caller hears of a volume: one with something inside, or one that's away and its grant covers,
+    /// such as a saved server it can connect. `path` as [`Self::covers_volume`] takes it.
+    pub(crate) fn lists_volume(&self, volume_id: &str, path: Option<&str>) -> bool {
+        self.covers_volume(volume_id, path) || self.scope.covers_away(volume_id)
+    }
+
     /// Which of these operations the caller started.
     pub(crate) async fn started_among(&self, ids: impl IntoIterator<Item = String>) -> HashSet<String> {
         jobs::own_operations(&self.host, &self.call, ids).await
@@ -288,12 +294,12 @@ async fn state_yaml<R: Runtime>(
             // Before anything asks a volume how it stands: one outside that doesn't answer is a wait.
             let inside: Vec<_> = rows
                 .iter()
-                .filter(|row| views.covers_volume(row.id.as_str(), Some(&row.path)))
+                .filter(|row| views.lists_volume(row.id.as_str(), Some(&row.path)))
                 .cloned()
                 .collect();
             let known = volumes::snapshot_volumes_from(&inside).await.into_iter();
             let known: Vec<VolumeSummary> = known
-                .filter(|volume| views.covers_volume(&volume.id, volume.mount_path.as_deref()))
+                .filter(|volume| views.lists_volume(&volume.id, volume.mount_path.as_deref()))
                 .map(|volume| VolumeSummary { space: None, ..volume })
                 .collect();
             yaml.push_str(&volumes::build_volumes_yaml(&known));

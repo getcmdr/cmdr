@@ -15,4 +15,12 @@ pub trait GrantedGround: Send + Sync + std::fmt::Debug {
     /// The outermost folders inside on the live volume `volume_id`: where a read of the whole volume
     /// starts. Empty when nothing on it is inside, and for a volume nobody has, alike.
     fn roots_on(&self, volume_id: &str) -> Vec<String>;
+
+    /// Whether a folder the grant leaves out sits somewhere below `path`, so a number that adds up what's
+    /// below, or is made from it, speaks of ground outside. `true` for text that names no place.
+    fn leaves_out_below(&self, path: &str) -> bool;
+
+    /// The folders of the volume `volume_id` that hold ground outside: each one above a folder the grant leaves
+    /// out, and each one above the outermost folders inside.
+    fn holding_ground_outside(&self, volume_id: &str) -> Vec<String>;
 }

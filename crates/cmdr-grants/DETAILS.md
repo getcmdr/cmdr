@@ -57,6 +57,11 @@ Read `CLAUDE.md` first. The plan is `docs/specs/agent-grants-plan.md` (#1994); t
 - `include_roots(volume)` are the outermost include roots that are inside, where a read of the whole volume starts.
   `leaves_out_below(place)` says an exclude root sits below a place, so a sum over it would count what's out. It knows
   the rules' roots only, ❌ not a never-grantable place below: only looking finds those.
+  `holding_ground_outside(volume)` names those folders, and the ones above the outermost include roots, for a reader
+  that can only look a folder up.
+- `covers_unmounted(volume, class, path)` answers for a volume that isn't mounted, a saved server to connect: its row is
+  ticked, or a folder on it was picked. ❗ `contains` stays the judge of a place: until the volume is there, none on it
+  is inside.
 - `lands_within_lent(sources, destination)`: the destination has every source's lent class, or every source is
   `NotLent`.
 

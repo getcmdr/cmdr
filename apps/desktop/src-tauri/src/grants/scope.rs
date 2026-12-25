@@ -107,6 +107,29 @@ impl AgentScope {
         }
     }
 
+    /// Whether the grant covers `volume_id` though it isn't connected right now: a saved server, or a drive that's
+    /// away. `false` for one that's here, and for one nobody has, alike.
+    pub(crate) fn covers_away(&self, volume_id: &str) -> bool {
+        self.covers_away_at(volume_id, None)
+    }
+
+    /// Whether `path`, an app path on the volume `volume_id`, is inside, for a volume that may have been away when
+    /// this call began: no place on one is judged yet, so its row or the folder picked on it decides.
+    pub(crate) fn holds_on(&self, volume_id: &str, path: &str) -> bool {
+        let place = match crate::app_text::native(path) {
+            Some(native) => PhysicalPath::new(native),
+            None => PhysicalPath::new(server_path(path).unwrap_or_default()),
+        };
+        GrantedGround::holds(self, path) || place.is_ok_and(|place| self.covers_away_at(volume_id, Some(place)))
+    }
+
+    fn covers_away_at(&self, volume_id: &str, path: Option<PhysicalPath>) -> bool {
+        self.ground
+            .away
+            .iter()
+            .any(|(id, class)| id.as_str() == volume_id && self.resolved.covers_unmounted(id, *class, path.as_ref()))
+    }
+
     /// `request` starting from the home folder's real place when it's spelled through a link to it
     /// (`/home` is one on some systems): the host's own fact, so no step past it is looked at early.
     pub(crate) fn starting_from_the_real_home(&self, request: RequestSteps) -> RequestSteps {
@@ -131,13 +154,28 @@ impl GrantedGround for AgentScope {
 
     fn roots_on(&self, volume_id: &str) -> Vec<String> {
         let id = VolumeId::from_wire(volume_id);
+        self.as_app_paths(&id, self.resolved.include_roots(&id))
+    }
+
+    fn leaves_out_below(&self, path: &str) -> bool {
+        AgentScope::leaves_out_below(self, path)
+    }
+
+    fn holding_ground_outside(&self, volume_id: &str) -> Vec<String> {
+        let id = VolumeId::from_wire(volume_id);
+        self.as_app_paths(&id, self.resolved.holding_ground_outside(&id))
+    }
+}
+
+impl AgentScope {
+    /// `places` on the volume `id`, as the app spells them.
+    fn as_app_paths(&self, id: &VolumeId, places: Vec<PathBuf>) -> Vec<String> {
         let server = self
             .ground
             .volumes
             .iter()
-            .find(|volume| volume.id == id && volume.native.is_none());
-        self.resolved
-            .include_roots(&id)
+            .find(|volume| volume.id == *id && volume.native.is_none());
+        places
             .into_iter()
             .filter_map(|root| match server {
                 None => crate::app_text::of_native(&root),
@@ -168,6 +206,8 @@ pub(crate) struct Ground {
     /// Places something is mounted that no volume Cmdr knows covers. A place there is on a volume no
     /// grant names, ❌ never on the disk the mount point sits on.
     strangers: Vec<PathBuf>,
+    /// The volumes Cmdr knows that aren't connected right now. No place is on one.
+    away: Vec<(VolumeId, MountedClass)>,
 }
 
 impl Ground {
@@ -372,9 +412,14 @@ pub(crate) fn read_ground(facts: HostFacts<'_>) -> Option<(Arc<HostPlaces>, Arc<
             log::warn!(target: "grants::scope", "This computer's folders can't hold a grant's scope: {refused:?}");
         })
         .ok()?;
+    let away = facts.volumes.volumes.iter().filter(|fact| !fact.live);
+    let away = away
+        .filter_map(|fact| Some((VolumeId::from_wire(&fact.id), class_of(fact.kind)?)))
+        .collect();
     Some((
         Arc::new(places),
         Arc::new(Ground {
+            away,
             home_link: (facts.home != home).then_some((facts.home, home)),
             boot,
             volumes,
