@@ -42,7 +42,7 @@ pub(crate) fn model_for_test(card: &cmdr_about::card::AboutCard, path: &str) -> 
 }
 
 /// Stops the card verdict in flight and leaves its card open: cloud AI turned off, or the
-/// organization's policy narrowed (`lib.rs` hands it to `ai::cloud_consent::on_withdrawn`).
+/// organization's policy narrowed (`ai_effects.rs` lists it).
 /// Returns how many it stopped.
 pub(crate) fn stop_verdicts() -> usize {
     verdict::stop_all()

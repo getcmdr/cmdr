@@ -592,16 +592,16 @@ pub fn configure_ai<R: Runtime>(
 
     // The wake loop gates on whether a provider can answer, and it caches that rather than
     // asking per live batch. This is the one place the answer can move.
-    crate::agent::wake::refresh_readiness(&app);
+    super::effects::readiness_moved();
     // Readiness only speaks when a gate MOVES, and a bad key swapped for a good one (or a retired
     // model for a served one) is `Ready` both times. This lifts the backoff the old provider earned.
     // ⚠️ The run's FIRST push is the launch configuring the settings it quit with, not a change, so
     // it keeps the refusal streak the wake loop stored (and with it the corner's notice).
     let first_this_run = !CONFIGURED_THIS_RUN.swap(true, std::sync::atomic::Ordering::Relaxed);
-    crate::agent::wake::send_control(if first_this_run {
-        crate::agent::wake::WakeControl::ProviderConfigured
+    super::effects::provider_configured(if first_this_run {
+        super::effects::ProviderPush::AtLaunch
     } else {
-        crate::agent::wake::WakeControl::ProviderChanged
+        super::effects::ProviderPush::Changed
     });
 
     // The endpoint Cmdr starts with is committed (read from `settings.json`), so its windows are

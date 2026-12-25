@@ -16,7 +16,7 @@ static STREAM_CANCEL_TOKENS: LazyLock<Mutex<HashMap<String, CancellationToken>>>
 /// task to await. If `request_id` collides with an existing entry (UUID collision is
 /// astronomically unlikely; buggy frontend possible) the prior token is silently
 /// orphaned; the prior task will keep running until natural completion.
-pub(super) fn register_stream(request_id: &str) -> CancellationToken {
+pub(crate) fn register_stream(request_id: &str) -> CancellationToken {
     let token = CancellationToken::new();
     STREAM_CANCEL_TOKENS
         .lock_ignore_poison()

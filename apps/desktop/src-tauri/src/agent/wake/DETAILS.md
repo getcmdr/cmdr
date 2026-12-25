@@ -616,7 +616,8 @@ batch's own instant, ❌ never a window start**.
 
 `snapshot.rs` keeps one `AtomicU8`, refreshed by `refresh_readiness` on the Ask Cmdr switch
 (`agent::follow_settings_move`, once `settings.json` holds it), on every cloud consent write (`ai::cloud_consent`), on the Full Disk
-Access decision, and on `configure_ai`. ⚠️ Reading `WakeReadiness` per batch would mean a
+Access decision, and on `configure_ai`. The `ai` side reaches it through `../../ai_effects.rs`, since `ai` can't name
+this module. ⚠️ Reading `WakeReadiness` per batch would mean a
 `settings.json` read and a SQLite round trip on the live loop's path, since cloud consent lives in
 `main.db`. It fails CLOSED: before anything is read the answer is `AskCmdrOff`, so nothing is
 stored for a feature nobody switched on. The IPC reads the same snapshot.

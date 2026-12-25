@@ -232,7 +232,8 @@ this order, and every stop is over when it returns:
 2. `network::smb_encryption::on_policy_applied`: re-decides whether new SMB sessions must encrypt.
 3. `mcp::stop_for_policy`: closes the agent socket under `DisableAgentAccess`.
 4. `managed_policy::tell_windows`: the `managed-policy-changed` event.
-5. `ai::managed::apply_policy_change`: cancels in-flight AI calls on any narrowing, and stops `llama-server` plus a model
+5. `ai::managed::apply_policy_change`: cancels in-flight AI calls on any narrowing (the turns and the card through
+   `ai_effects.rs`, which `lib.rs` connects before `init`), and stops `llama-server` plus a model
    download when `DisableAI` arrives (`ai/DETAILS.md` § Managed policy).
 6. `themes::on_policy_applied`: re-reads the theme, on another thread.
 7. `mcp::restore_after_policy`: brings the socket back once the policy lifts, on another thread.
