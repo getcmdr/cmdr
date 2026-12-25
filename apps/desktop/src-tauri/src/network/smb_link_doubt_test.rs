@@ -124,7 +124,7 @@ async fn a_switch_flipped_during_the_dial_keeps_the_share_on_its_mount_and_is_th
     }
 }
 
-const FLIP_ALL: fn(bool) = crate::file_system::set_direct_smb_enabled;
+const FLIP_ALL: fn(bool) = crate::network::smb_switches::set_direct_smb_enabled;
 const FLIP_ONE: fn(bool) = |on| crate::network::known_shares::set_direct_connection_enabled("127.0.0.1", "docs", on);
 
 /// A share still served by the session its person just switched off isn't connected: the answer is

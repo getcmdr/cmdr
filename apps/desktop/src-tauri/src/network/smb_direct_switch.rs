@@ -193,7 +193,7 @@ pub(crate) fn allow_direct_connection(server: &str, share: &str) {
 pub(crate) fn set_direct_connections_enabled(enabled: bool) {
     // ❗ Stored BEFORE the sessions are collected: a dial that lands after that reads the
     // setting off, and one that landed earlier is on the list.
-    let was_enabled = crate::file_system::replace_direct_smb_enabled(enabled);
+    let was_enabled = crate::network::smb_switches::replace_direct_smb_enabled(enabled);
     if was_enabled && !enabled {
         tauri::async_runtime::spawn(serve_everything_without_direct_connections(
             smb_direct_off::close_every_session(),

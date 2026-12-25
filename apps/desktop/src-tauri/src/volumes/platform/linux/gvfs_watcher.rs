@@ -157,7 +157,7 @@ async fn look_and_connect(folder: &Arc<ShareFolder>) {
         // Whoever mounted it, as for a CIFS share (`watcher.rs`). No network.
         std::thread::spawn(crate::network::manual_servers::remember_mounted_servers);
     }
-    if !crate::file_system::is_direct_smb_enabled() {
+    if !crate::network::smb_switches::is_direct_smb_enabled() {
         return;
     }
     for path in came {

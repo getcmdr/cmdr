@@ -94,7 +94,7 @@ impl Share {
 
     /// Kept inside Cmdr only: the direct session is all there is, and the share is saved.
     async fn kept_in_app(label: &str) -> Self {
-        crate::file_system::set_smb_in_app_only(true);
+        crate::network::smb_switches::set_smb_in_app_only(true);
         let server = MemorySmbServer::start(&[DOCS]).await;
         let (id, root) =
             crate::network::smb_in_app_only::register_smb_volume_in_app_only(HOST, DOCS, None, None, server.port())
@@ -792,7 +792,7 @@ async fn nothing_reconnects_afterwards() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_dial_in_flight_at_the_flip_registers_nothing() {
     for switch in BOTH {
-        crate::file_system::set_smb_in_app_only(true);
+        crate::network::smb_switches::set_smb_in_app_only(true);
         let server = MemorySmbServer::start(&[DOCS]).await;
         let port = server.port();
         let hold: Hold = server.hold(HeldRequest::Open, "", 0, HoldAt::BeforeItHappens);

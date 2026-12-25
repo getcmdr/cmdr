@@ -123,7 +123,7 @@ fn plan(
 /// server per run). `CredentialLookup::PersonStarted`: the person opened it, so this is
 /// where a saved password nobody read yet gets its one Keychain read (#1515).
 pub(crate) fn upgrade_on_pane_open(volume_id: &str) {
-    if !crate::file_system::is_direct_smb_enabled()
+    if !crate::network::smb_switches::is_direct_smb_enabled()
         || cmdr_fs::volume::VolumeScheme::of(volume_id) != cmdr_fs::volume::VolumeScheme::Smb
     {
         return;

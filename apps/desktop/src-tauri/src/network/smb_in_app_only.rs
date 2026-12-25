@@ -97,7 +97,9 @@ pub(crate) enum WayIn {
 /// A share the system already has mounted goes through that mount whatever the mode, since
 /// Cmdr adopts it.
 pub(crate) fn way_in(servers: &[&str], share: &str, port: u16) -> WayIn {
-    if !crate::file_system::smb_in_app_only() || servers.iter().any(|server| os_mount_exists(server, port, share)) {
+    if !crate::network::smb_switches::smb_in_app_only()
+        || servers.iter().any(|server| os_mount_exists(server, port, share))
+    {
         return WayIn::SystemMount;
     }
     match switched_off(servers, share) {

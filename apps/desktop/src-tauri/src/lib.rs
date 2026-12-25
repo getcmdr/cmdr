@@ -737,10 +737,10 @@ pub fn run() {
             }
 
             // Apply direct SMB connection setting (default: true)
-            file_system::set_direct_smb_enabled(saved_settings.direct_smb_connection.unwrap_or(true));
+            network::smb_switches::set_direct_smb_enabled(saved_settings.direct_smb_connection.unwrap_or(true));
             // Apply the in-app-only SMB setting (default: false): Cmdr's own
             // connects make no system mount while it is on.
-            file_system::set_smb_in_app_only(saved_settings.smb_in_app_only.unwrap_or(false));
+            network::smb_switches::set_smb_in_app_only(saved_settings.smb_in_app_only.unwrap_or(false));
             file_system::git::wiring::set_virtual_portal_enabled(saved_settings.show_virtual_git_portal.unwrap_or(true));
             // The one portal every `.git` browse, IPC command, and watcher
             // subscription shares, reporting repo changes into this window.
