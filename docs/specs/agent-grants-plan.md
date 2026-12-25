@@ -413,11 +413,11 @@ to `Unscoped` with a reason, never to a looser value):
   `read_resource`, `await`, `connect_volume`, `upgrade_smb_to_direct`, `favorites`.
 - **Unscoped**: `compare_folders`, `propose_suggestions`, and `unlock` (they answer past their path fields; G4a3 moved
   them here from `Inputs`), `about_item` (its card names the Library data, repo root, and copy source around its path;
-  what gathers it opens the item by path too, see G4b5), `ai_search` (runs a search anywhere; `DevOnly` refuses it
-  first), `find_copies` and `search_photos` (matches anywhere, unfiltered), `important_folders`, `list_suggestions`,
-  `get_suggestion_group` (Cmdr's own sweeps name places anywhere), `propose_server` (it says which servers are saved,
-  and rewrites a waiting suggestion by its id; G4a3 moved it here from `Nothing`), `operations_rollback` (undoes any
-  operation, writing and naming wherever it touched, until G10).
+  what gathers it opens the item by path too, see G4b5; opens up in G4c), `ai_search` (runs a search anywhere; `DevOnly`
+  refuses it first), `find_copies` and `search_photos` (matches anywhere, unfiltered), `important_folders`,
+  `list_suggestions`, `get_suggestion_group` (Cmdr's own sweeps name places anywhere), `propose_server` (it says which
+  servers are saved, and rewrites a waiting suggestion by its id; G4a3 moved it here from `Nothing`),
+  `operations_rollback` (undoes any operation, writing and naming wherever it touched, until G10).
 - **New in G6a**: `request_access` (`reach: Nothing`, `access: GrantRequest`; § 9).
 
 ### 6. Unattended writes and the queue
@@ -655,6 +655,7 @@ Waves run in order; milestones in a wave run in parallel, one agent and one work
 - **Wave 4, NOW** (after G4a2; G5a3 and G5b after G5a1): G4a3 ∥ G5a3 ∥ G5b.
 - **Wave 5, NOW** (after G4a3 and G5a1; G6a also after G2a): G4b1 ∥ G4b2 ∥ G4b3 ∥ G4b4 ∥ G4b5 ∥ G6a. ⚠️ G6a lands on
   `main` only after every G4b part (its `no_scope_filter_is_pending` cell enforces it).
+- **G4c, NOW** (after G4b5): on its own, whenever there's a hand for it. Nothing waits for it, G6a included.
 - **Wave 6** (after G6a's contract commit): G6b ∥ G7 (also after G5a3) ∥ G8, NOW; G9a, which WAITS on #1993 M8b1.
 - **Wave 7, WAITS**: G9b (after G9a and #1993 M8b2, M8c, M9a, M9b, each as it lands) ∥ G10 (after G9a and #1993 M10b).
 - **Wave 8**: G12 (after everything; reuses #1993 M11's E2E harness).
@@ -1168,12 +1169,31 @@ commit that implements the filter. Shared rules for every part:
   index under a grant"), where it differs:
   - Content readers don't ask an opened file where it is; they open it in the folder that was judged, held open, and
     follow no link. That covers a file that isn't there too, which has no handle to ask.
-  - **`about_item` stays `Unscoped`**: Spotlight, code signing, and git open the item by path for themselves, so a
-    swapped link would lead them out. Its rows would need filtering as well.
+  - **`about_item` stays `Unscoped`** until G4c: Spotlight, code signing, and git open the item by path for themselves,
+    so a swapped link would lead them out. Its rows need filtering as well.
   - `folder_sizes` prunes the folders left out, and a never-grantable place where the sum meets it. One deep in a folder
     that's wholly inside is still counted, since the index keeps one total per folder.
-  - In a pane sorted by anything but the name, the entries with facts left out come last and no row goes by number.
+  - In a pane sorted by anything but the name, the entries with facts left out come last and no row goes by number. A
+    pane with a link in it does the same in every order: a link that leads to a folder stands among the folders.
+  - `multi_rename` reads a photo's or a song's fields like a content reader, and has no date for an entry outside.
   - `folder_importance` answers `notShown` for a folder above one left out.
+
+### G4c: `about_item` under a grant
+
+Decided (David, 2026-12-25): it opens up in a step of its own, with only the facts Cmdr reads itself. Until then it
+refuses `unscopedTool`.
+
+- **Scope**: for a caller with a grant, `about_item` answers from what Cmdr reads itself: the item's own metadata, read
+  off the file opened in the folder that was judged (`Held`, G4b5), and the drive index through the crate's
+  `inside::index_reads`. The rows Spotlight, code signing, or git would answer are left out, and nothing asks them. The
+  answer says so with one fixed line, the same whatever the item is.
+- **Every row that names or counts another place** (the Library data, the repo root, the copy source, a folder's totals)
+  passes the scope, or is left out. Its entry then goes from `Unscoped` to `Inputs`.
+- **Files**: `crates/cmdr-agent-tools/src/read/about.rs` and its seam, `about/agent_tool.rs` and `about/lookup*`,
+  `tools/table.rs`, the reach lists, docs.
+- **Test plan**: a folder swapped for a link after the door answers like nothing there; two worlds that differ only
+  outside the grant give one answer; a caller without a grant gets what it gets today.
+- **Depends on**: G4b5. NOW.
 
 ### G5a: which agent did it (three parts)
 
