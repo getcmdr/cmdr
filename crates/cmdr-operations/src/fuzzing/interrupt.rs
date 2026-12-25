@@ -5,16 +5,18 @@
 //! first call at or past its `k` where it can (a fault on a call that answers a
 //! `Result`, a cancel or pause once the step's operation is registered, a
 //! session drop on a side under the outage double, a late landing on a write to
-//! a volume whose cut-off uploads land late). What each kind does:
+//! a volume whose cut-off uploads land late, a name taken at an `exists` that
+//! finds nothing). What each kind does:
 //! `DETAILS.md` § "Interrupts".
 
 use std::sync::{Arc, Mutex, Weak};
 use std::time::Duration;
 
-use cmdr_fs::app_path::AppPathBuf;
+use cmdr_fs::app_path::{AppPathBuf, PathArithmetic};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::volume::{InMemoryVolume, Volume, VolumeError};
 use cmdr_operation_log::types::OperationId;
+use futures_util::FutureExt;
 use tokio::runtime::Handle;
 use tokio::task::JoinHandle;
 
@@ -46,7 +48,7 @@ pub(crate) struct Fired {
     pub(crate) method: &'static str,
     /// The call's path arguments.
     pub(crate) paths: Vec<AppPathBuf>,
-    /// For a late landing: where the partial was planted, once it was.
+    /// For a late landing, where the partial was planted, once it was. For a name taken, the name.
     pub(crate) planted: Option<AppPathBuf>,
 }
 
@@ -102,7 +104,7 @@ impl Armed {
     /// What firing at `call` does, or `None` when the interrupt can't fire
     /// there and waits for a later call.
     fn fire(&mut self, at: usize, call: &Call, fallible: bool) -> Option<Action> {
-        let fired = Fired {
+        let mut fired = Fired {
             at,
             side: call.side,
             method: call.method,
@@ -147,6 +149,19 @@ impl Armed {
                     raw_os_error: None,
                 }));
             }
+            InterruptKind::NameTaken => {
+                let target = call.paths.first().filter(|_| call.method == "exists")?.clone();
+                let store = Arc::clone(&self.hooks(call.side)?.store);
+                // The store answers at once, so one poll has it.
+                let there = |path| store.exists(path).now_or_never().unwrap_or(true);
+                let scratch = target.wire().split('/').any(cmdr_fs::staging::is_cmdr_scratch_name);
+                if scratch || there(&target) || !target.parent().is_some_and(there) {
+                    return None;
+                }
+                fired.planted = Some(target.clone());
+                let bytes = taken_name_bytes(self.step);
+                Action::Plant { store, target, bytes }
+            }
         };
         self.phase = Phase::Fired(fired);
         Some(action)
@@ -170,6 +185,11 @@ impl Armed {
         let bytes = format!("late{}|a cut-off upload's partial", self.step).into_bytes();
         Some(Action::Plant { store, target, bytes })
     }
+}
+
+/// What somebody else's file at a taken name holds in step `step`: bytes nothing else has.
+pub(crate) fn taken_name_bytes(step: usize) -> Vec<u8> {
+    format!("taken{step}|somebody else's file").into_bytes()
 }
 
 /// Where an armed interrupt is.
@@ -381,7 +401,7 @@ impl CallHook for Script {
                         store
                             .import_file_at(&target, bytes, None)
                             .await
-                            .expect("a late partial lands in its folder");
+                            .expect("a planted file lands in its folder");
                     }
                 })),
             },

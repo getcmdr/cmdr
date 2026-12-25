@@ -20,9 +20,9 @@ use cmdr_fs::volume::Volume;
 use cmdr_fs::volume::host::VolumeHost;
 use cmdr_operation_log::types::Initiator;
 
-use super::interrupt::{Armed, Fired, Script, SideHooks};
+use super::interrupt::{Armed, Fired, Script, SideHooks, taken_name_bytes};
 use super::judge::{self, Tamper, Terminal};
-use super::personality::SideStack;
+use super::personality::{Backend, FROZEN_CLOCK, Pair, SideStack};
 use super::picks::{folders, pick_from, pick_sources, user_entries};
 use super::program::{InterruptKind, Preview, Program, Step, StepKind};
 use super::scripted_volume::{Call, CallHook, CallTrace, Side, Turnstile};
@@ -32,7 +32,7 @@ use crate::host::OperationEventSink;
 use crate::scan_cache::CachedScanResult;
 use crate::testing::TestOperations;
 use crate::transfer::volume::messages::NEVER_SETTLED;
-use crate::transfer::volume::{Judged, ProgramWatch, Snapshot, StepAct, Transfer, assert_step_was_safe};
+use crate::transfer::volume::{Judged, Node, ProgramWatch, Snapshot, StepAct, Transfer, assert_step_was_safe};
 use crate::types::{ScanPreviewPurpose, VolumeCopyConfig, WriteOperationConfig, WriteOperationError};
 
 /// How long a settle wait lasts in virtual time. Under the paused clock a
@@ -141,9 +141,7 @@ pub(crate) fn run_program_tampered(program: &Program, tamper: Option<&Tamper>) -
             cmdr_fs::rt::freeze_wall_clock(None);
         }
     }
-    cmdr_fs::rt::freeze_wall_clock(Some(
-        std::time::UNIX_EPOCH + Duration::from_secs(super::personality::FROZEN_CLOCK),
-    ));
+    cmdr_fs::rt::freeze_wall_clock(Some(std::time::UNIX_EPOCH + Duration::from_secs(FROZEN_CLOCK)));
     let _thaw = Thaw;
     run_on_a_fresh_runtime(program, tamper)
 }
@@ -255,8 +253,12 @@ async fn run(
         };
         let first_call = trace.len();
         let held_before = held_by_a_person(&sides);
+        // Somebody else's file at a free name is judged only where the engine renames onto it: a
+        // move within one volume, but not on S3, where a folder and a file can share a name.
+        let takes_a_name = step.kind == StepKind::Move
+            && matches!(program.world.pair, Pair::Same(within) if within.backend() != Backend::S3);
         let interrupted = step.interrupt.kind != InterruptKind::None;
-        if interrupted {
+        if interrupted && (takes_a_name || step.interrupt.kind != InterruptKind::NameTaken) {
             let hooks = sides
                 .all()
                 .into_iter()
@@ -302,6 +304,14 @@ async fn run(
                             outage.become_reachable();
                         }
                         step_leniency.sessions_gone.push(sides.id(fired.side).to_owned());
+                    }
+                    if step.interrupt.kind == InterruptKind::NameTaken {
+                        // Somebody else's file, there before the engine wrote anything at the
+                        // name: the step owes it what it owes every file it found.
+                        let path = fired.planted.as_ref().expect("a taken name is planted");
+                        let bytes = taken_name_bytes(at);
+                        let modified = Some(FROZEN_CLOCK);
+                        before.insert(sides.id(fired.side), &path.wire(), Node::File { bytes, modified });
                     }
                     InterruptFate::Fired(fired)
                 }

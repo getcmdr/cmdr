@@ -358,9 +358,10 @@ fn parent(path: &Path) -> &Path {
 
 /// What the oracle holds for a link to `target`: its text at its own length, led
 /// by a mark no file here starts with, so a link that came back as a file
-/// holding its target's text is another content.
+/// holding its target's text is another content. A link the volume makes on Windows spells its `/`
+/// as `\` and leads to the same place, and no target here holds a `\` of its own.
 fn link_node_bytes(target: &str) -> Vec<u8> {
-    let mut bytes = target.as_bytes().to_vec();
+    let mut bytes = target.replace('\\', "/").into_bytes();
     if let Some(lead) = bytes.first_mut().filter(|lead| **lead == b'.') {
         *lead = b'@';
     }

@@ -13,6 +13,11 @@ this shares: `../DETAILS.md`.
   leads nowhere on another one (`OperationsBuilder::items_on_another_disk`, set in `run.rs`), so a selection that holds
   one takes that route. ❗ By itself no move on one disk does (`validation.rs::shares_filesystem`). A move between two
   real disks isn't covered.
+- **Its undo between two disks** (`transfer/volume/move_file.rs`) runs when no folder was picked: the volume then
+  answers a rename between two folders as the kernel does between two disks (`FencedVolume::set_folders_apart`), so each
+  item comes home as a copy and the moved one goes. Not with a folder, since the engine asks the real disk whether one
+  rename carries it. Nobody saves over a file DURING an undo here: `rollback/planner_tests/came_home_tests.rs` does
+  that.
 - **Not covered yet**: batch renames, trash, delete, compress, a crash, a fault at a syscall, pause, a scan preview
   handed to the start, an agent's answers, an interrupted undo, and names that differ by case or Unicode form alone.
 

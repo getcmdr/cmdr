@@ -12,7 +12,7 @@ use crate::fuzzing::personality::{Backend, Personality};
 use crate::fuzzing::program::{Fault, InterruptKind, Program};
 use crate::fuzzing::run::{InterruptFate, Ran, run_program, run_program_tampered};
 use crate::fuzzing::scripted_volume::Side;
-use crate::fuzzing::seeds::{interrupted_copy, smb_with_outage};
+use crate::fuzzing::seeds::{a_merge_whose_new_name_is_taken, interrupted_copy, smb_with_outage};
 use crate::transfer::volume::messages::ROLLBACK_LEFT_NEW;
 use crate::types::CancelRollbackOutcome;
 
@@ -177,6 +177,30 @@ fn a_cut_off_upload_lands_late_and_the_recheck_takes_it() {
 fn a_late_landing_never_fires_where_cut_off_writes_dont_land_late() {
     let ran = run_program(&interrupted_copy(smb(), InterruptKind::LateLanding, 0));
     assert_eq!(ran.steps[0].interrupt, InterruptFate::NeverFired);
+}
+
+/// The name goes to somebody else right after Cmdr found it free: their file is still there when
+/// the move ends, and the move says it couldn't finish.
+#[test]
+fn a_name_taken_after_the_look_keeps_what_took_it() {
+    let program = a_merge_whose_new_name_is_taken(Backend::Smb);
+    let ran = run_program(&program);
+    let fired = fired(&ran, 1);
+    assert_eq!(
+        fired,
+        self::fired(&run_program(&program), 1),
+        "the same call on every run"
+    );
+    assert_eq!(fired.method, "exists", "{fired:?}");
+    let taken = fired.planted.as_ref().expect("a file took the name");
+    assert!(taken.as_str().contains(" (1)"), "{taken:?}");
+    let line = format!("held A {} ", taken.as_str());
+    assert!(
+        ran.transcript.iter().any(|held| held.starts_with(&line)),
+        "{:#?}",
+        ran.steps[1]
+    );
+    assert!(matches!(terminal(&ran, 1), Terminal::Failed(_)), "{:?}", ran.steps[1]);
 }
 
 #[test]

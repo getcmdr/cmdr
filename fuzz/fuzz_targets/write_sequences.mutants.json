@@ -161,6 +161,15 @@
       "replace": "if source_is_dir && dest_item_is_dir && state.skips_folder_merges() && false {",
       "input": "fuzz/seeds/write_sequences/an-agents-move-of-a-folder-onto-its-copy-leaves-the-folder-whole",
       "expect": "a move changed a folder it was to leave"
+    },
+    {
+      "property": "fuzz:write_sequences",
+      "why": "a merge that keeps both deletes whatever is at the new name, on a server too, where Cmdr holds no name with a file",
+      "file": "crates/cmdr-operations/src/transfer/volume/rename_merge.rs",
+      "find": "            if placeholder {",
+      "replace": "            if ctx.volume.delete(&write_path).await.is_err() && placeholder {",
+      "input": "fuzz/seeds/write_sequences/a-merge-that-keeps-both-leaves-a-file-alone-that-took-the-new-name",
+      "expect": "dest-only file changed"
     }
   ]
 }

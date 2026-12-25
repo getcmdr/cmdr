@@ -145,6 +145,19 @@ pub(crate) fn agent_move_onto_its_copy(backend: Backend) -> Program {
     }
 }
 
+/// On one share, `/album` is copied into `/docs` and then moved onto that copy keeping both, so
+/// every file in it takes a new name. A colleague puts a file at the first of those names, right
+/// after Cmdr found it free.
+pub(crate) fn a_merge_whose_new_name_is_taken(backend: Backend) -> Program {
+    let mut program = agent_move_onto_its_copy(backend);
+    program.world.agent = false;
+    program.steps[1].interrupt = Interrupt {
+        kind: InterruptKind::NameTaken,
+        k: 0,
+    };
+    program
+}
+
 /// A phone's three top-level files copied into a share's inbox, with
 /// `interrupt` at call `k`: the step the interrupt seeds share. Uninterrupted,
 /// its first file's write is call 11 and its rename call 12
@@ -703,6 +716,12 @@ pub(crate) const SEEDS: &[Seed] = &[
     Seed {
         name: "an agents move of a folder onto its copy leaves the folder whole",
         program: || agent_move_onto_its_copy(Backend::Smb),
+        routes: &[],
+        refused_at: None,
+    },
+    Seed {
+        name: "a merge that keeps both leaves a file alone that took the new name",
+        program: || a_merge_whose_new_name_is_taken(Backend::Smb),
         routes: &[],
         refused_at: None,
     },

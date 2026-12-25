@@ -161,7 +161,8 @@ Each step is six bytes:
   OverwriteOlder).
 - **b3**: bits 0–2 the Stop answer (the five non-Stop policies), bits 3–4 the zip edit (delete, rename, mkdir).
 - **b4**: bits 0–3 the interrupt kind (none, fail, cancel, cancel with rollback, pause then resume, pause then cancel,
-  session blip, session gone, late landing), bits 4–5 the fault for a fail (I/O, permission, full, disconnected).
+  session blip, session gone, late landing, name taken; a value past the list folds onto the first nine), bits 4–5 the
+  fault for a fail (I/O, permission, full, disconnected).
 - **b5**: the interrupt's call index `k` (zero when the kind is none), leaning toward a step's first calls
   (`program.rs::decode_k`): bytes 0–191 fold onto `k` 0–47 (a byte below 48 reads as itself, so every listed seed kept
   its bytes), and 192–255 reach 48–237 in steps of three. Why: a step makes 20–60 calls, and with `k` uniform over a
@@ -246,6 +247,10 @@ edit, and b2's folder index picks among the archive's folders (root first) for a
     the engine's next call on that write's target, once that call returns, the partial (`late<step>|…`, unique bytes)
     appears there if nothing is, the way a server that reads the dropped request late stores it. `Fired::planted` says
     whether it did.
+  - **name taken**: at an `exists` that finds nothing at a name no scratch file wears, somebody else's file
+    (`taken<step>|…`, unique bytes) appears there once the call returned. The judge's before snapshot gets it too, so
+    the step owes it what it owes every file it found. Only in a move within one volume, which renames onto the name,
+    and not on S3, where a file and a folder can share one; in any other step it never fires.
 - **What it records**: `InterruptFate::Fired(Fired { at, side, method, paths, planted })`, or `NeverFired` when `k` is
   past the step's last call where the kind can fire (the oracle then judges an uninterrupted step), or `NoneDrawn`.
 - **What the oracle learns**: a session gone exempts its side's scratch for that step, and a delete the interrupt fired

@@ -197,6 +197,33 @@
       "replace": "state.skip_counts.note(Some(SkipReason::AlsoPicked), 0);",
       "input": "a_copy_leaves_out_what_would_replace_another_picked_file",
       "expect": "approved delivery missing"
+    },
+    {
+      "property": "replay:local_sequences",
+      "why": "nothing counts as Cmdr's own empty file any more, so a folder kept beside a file can't land and the file that held its name stays",
+      "file": "crates/cmdr-operations/src/removal/placeholder.rs",
+      "find": "Ok(held) if held.is_file() && held.len() == 0 => fs::remove_file(path),",
+      "replace": "Ok(held) if held.is_file() && held.len() == 1 => fs::remove_file(path),",
+      "input": "a_copied_folder_kept_beside_a_file_lands_and_undoes",
+      "expect": "something landed that nobody asked for"
+    },
+    {
+      "property": "replay:local_sequences",
+      "why": "an undo of a move between two disks takes every moved copy for a changed one, so all of them stay",
+      "file": "crates/cmdr-operations/src/transfer/volume/move_file.rs",
+      "find": "None => source.is_still(&FileLook::at(source_volume.as_ref(), source_app).await),",
+      "replace": "None => !source.is_still(&FileLook::at(source_volume.as_ref(), source_app).await),",
+      "input": "a_moved_link_and_the_file_beside_it_come_home_from_another_disk",
+      "expect": "an undo right after its operation didn't put everything back"
+    },
+    {
+      "property": "replay:local_sequences",
+      "why": "an undo of a move between two disks holds a link to a size and a date, which a link's look never has, so the link stays at both places",
+      "file": "crates/cmdr-operations/src/transfer/volume/move_file.rs",
+      "find": "    let unchanged = match &link {",
+      "replace": "    let unchanged = match &link.as_ref().filter(|_| false) {",
+      "input": "a_moved_link_and_the_file_beside_it_come_home_from_another_disk",
+      "expect": "an undo right after its operation didn't put everything back"
     }
   ]
 }

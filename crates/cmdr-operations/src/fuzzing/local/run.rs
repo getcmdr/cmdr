@@ -3,6 +3,7 @@
 //! reaches, waited on until it settles, and judged by the step oracle against
 //! what the disk held before and after it. Why each choice: `DETAILS.md`.
 
+use std::path::Path;
 use std::sync::{Arc, Mutex, Weak};
 use std::time::Duration;
 
@@ -199,16 +200,24 @@ struct Transferred {
     at: usize,
     /// Whether an undo of it ran already.
     undone: bool,
+    /// See [`Done::between_disks`].
+    between_disks: bool,
 }
 
 /// What a step reaches while it runs.
 struct Rig {
     // Declared before the disk, so the engine is gone before the scratch folder is.
     engine: Operations,
+    volume: Arc<FencedVolume>,
     journal: TestOperationLog,
     disk: Disk,
     log: Arc<EventLog>,
     moments: Arc<Moments>,
+}
+
+/// Which picked items the harness puts on another disk: a link that leads nowhere.
+fn is_on_another_disk(path: &Path) -> bool {
+    cmdr_fs::disk::metadata(path).is_err()
 }
 
 async fn run(program: &Program, patience: Duration) -> Ran {
@@ -221,19 +230,21 @@ async fn run(program: &Program, patience: Duration) -> Ran {
         .listings(Arc::new(PaneOrderListings::new()))
         .build();
     let volumes = Arc::new(FakeVolumes::default());
+    let volume = FencedVolume::around(Arc::clone(&fence), host.clone());
     volumes.register(
         DEFAULT_VOLUME_ID,
-        FencedVolume::around(Arc::clone(&fence), host.clone()),
+        Arc::clone(&volume) as Arc<dyn cmdr_fs::volume::Volume>,
     );
     let engine = Operations::builder(volumes, Arc::new(RecordingEngineEvents::default()))
         .own_writes(Arc::clone(&fence) as Arc<dyn crate::host::OwnWrites>)
         .volume_host(host)
         // What sends a program's move through staging: a picked link that leads nowhere.
-        .items_on_another_disk(|path| cmdr_fs::disk::metadata(path).is_err())
+        .items_on_another_disk(is_on_another_disk)
         .operation_log(journal.log().clone())
         .build();
     let rig = Rig {
         engine,
+        volume,
         journal,
         disk,
         log: Arc::new(EventLog::default()),
@@ -281,6 +292,7 @@ async fn run(program: &Program, patience: Duration) -> Ran {
                 after: after.clone(),
                 at,
                 undone: false,
+                between_disks: done.between_disks,
             });
         }
         before = after;
@@ -299,6 +311,9 @@ struct Done {
     terminal: Option<Terminal>,
     /// A transfer's operation, once one ran.
     id: Option<OperationId>,
+    /// Whether it moved files and links between two disks, so an undo finds them there. Not with a
+    /// folder picked: the engine asks the real disk whether one rename carries that, which says yes.
+    between_disks: bool,
 }
 
 impl Done {
@@ -312,6 +327,7 @@ impl Done {
             act,
             terminal: None,
             id: None,
+            between_disks: false,
         }
     }
 }
@@ -334,6 +350,10 @@ impl Rig {
             fence.assert_holds(&crate::testing::start_native_of(path));
         }
         let is_move = step.kind == StepKind::Move;
+        let picked: Vec<_> = paths.iter().map(|path| crate::testing::start_native_of(path)).collect();
+        let between_disks = is_move
+            && picked.iter().any(|path| is_on_another_disk(path))
+            && !picked.iter().any(|path| crate::validation::is_real_directory(path));
         let sink = Arc::new(StepSink::answering(
             &self.engine,
             step.answer,
@@ -393,6 +413,7 @@ impl Rig {
             })),
             terminal,
             id,
+            between_disks,
         }
     }
 
@@ -439,8 +460,10 @@ impl Rig {
             Arc::clone(&self.log),
         ));
         let ids = [transfer.id.clone()];
+        self.volume.set_folders_apart(transfer.between_disks);
         let undone = self.engine.undo_operations(&ids, Initiator::User, sink);
         let report = crate::rt::time::timeout(STUCK, undone).await.expect(NEVER_SETTLED);
+        self.volume.set_folders_apart(false);
         self.journal.writer().flush_blocking().expect("the log flushes");
         let refused = report.operations.iter().any(|op| op.refusal.is_some());
         let why: Vec<_> = report.operations.iter().map(|op| (&op.refusal, &op.skips)).collect();

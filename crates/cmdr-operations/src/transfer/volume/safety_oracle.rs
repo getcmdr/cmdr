@@ -21,10 +21,8 @@ mod spec;
 #[cfg(any(test, feature = "fuzzing"))]
 mod step;
 
-#[cfg(all(test, feature = "fuzzing"))]
-pub(crate) use snapshot::Node;
 #[cfg(feature = "fuzzing")]
-pub(crate) use snapshot::{Snapshot, entry_path};
+pub(crate) use snapshot::{Node, Snapshot, entry_path};
 pub use spec::{SafetySpec, assert_operation_was_safe};
 #[cfg(all(test, feature = "fuzzing"))]
 pub(crate) use step::UndoTransferAct;

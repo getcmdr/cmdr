@@ -238,14 +238,18 @@ pub(crate) enum InterruptKind {
     /// A failed write's partial lands at its target after the engine's next
     /// call on that path.
     LateLanding,
+    /// Somebody else puts a file at a name the engine just found free.
+    NameTaken,
 }
 
 impl InterruptKind {
-    /// The kind byte's low four bits, modulo this many.
-    const KINDS: u8 = 9;
+    /// The kind byte's low four bits past the list fold onto this many, all but the last kind: so a
+    /// byte the last one doesn't take reads as it did before the list grew.
+    const FOLDED: u8 = 9;
 
     fn decode(byte: u8) -> Self {
-        match (byte & 0x0f) % Self::KINDS {
+        let low = byte & 0x0f;
+        match if low > Self::FOLDED { low % Self::FOLDED } else { low } {
             0 => Self::None,
             1 => Self::Fail(pick(&Fault::ALL, (byte >> 4) & 0b11)),
             2 => Self::Cancel,
@@ -254,7 +258,8 @@ impl InterruptKind {
             5 => Self::PauseThenCancel,
             6 => Self::SessionBlip,
             7 => Self::SessionGone,
-            _ => Self::LateLanding,
+            8 => Self::LateLanding,
+            _ => Self::NameTaken,
         }
     }
 
@@ -269,6 +274,7 @@ impl InterruptKind {
             Self::SessionBlip => 6,
             Self::SessionGone => 7,
             Self::LateLanding => 8,
+            Self::NameTaken => 9,
         }
     }
 }
