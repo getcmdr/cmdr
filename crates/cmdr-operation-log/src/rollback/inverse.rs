@@ -11,11 +11,11 @@ use cmdr_fs::app_path::AppPath;
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::volume::{EntryKind, Volume, VolumeError};
 
-use super::super::store::{CameHome, RollbackUnit};
+use super::super::store::RollbackUnit;
 use super::super::types::{EntryType, OpKind, SkipReason};
-use super::came_home::{End, moved_copy_stays, remove_moved_copy};
+use super::came_home::{End, home_with_its_copy, remove_moved_copy};
 use super::copy_links::LinksSinceCopy;
-use super::last_try::LastTry;
+use super::last_try::{LastTry, WaitingCopy};
 use super::originals::{OriginalChecks, PackedOriginals, original_stays};
 use super::target::{missing_item, removal_target, vanished_item};
 use super::{
@@ -147,7 +147,9 @@ fn removal_verdict(removed: Result<(), ActRefusal>, volume: &dyn Volume, path: &
         Err(ActRefusal::Locked) => ItemResult::Skipped(SkipReason::Locked),
         // Only an attributes write or a move back answers these; a removal that did would
         // have changed nothing.
-        Err(ActRefusal::NotTheCheckedItem | ActRefusal::MovedCopyStays(_)) => ItemResult::Skipped(SkipReason::Drift),
+        Err(ActRefusal::NotTheCheckedItem | ActRefusal::MovedCopyStays(_) | ActRefusal::MovedCopyWaits(_)) => {
+            ItemResult::Skipped(SkipReason::Drift)
+        }
         Err(ActRefusal::Volume(e)) => ItemResult::Skipped(SkipReason::of_refusal(&e)),
     }
 }
@@ -351,19 +353,22 @@ async fn restore_move(
             same_volume,
             force,
             is_directory,
+            moved_copy_may_wait: last_try.may_wait,
         })
         .await
     {
         Ok(()) => ItemResult::Reversed,
         // The bytes are home; only the copy they came from stayed. Remembered, so that a
         // retry or the next undo removes only that.
-        Err(ActRefusal::MovedCopyStays(half)) => {
-            last_try.came_home = Some(CameHome {
-                home: half.landed,
-                moved: half.source,
-                at: super::super::now_secs(),
+        Err(ActRefusal::MovedCopyStays(half)) => home_with_its_copy(last_try, &half),
+        // As it stands, the file is at both places. `home_group.rs` takes it from here.
+        Err(ActRefusal::MovedCopyWaits(half)) => {
+            last_try.waiting = Some(WaitingCopy {
+                from: from_volume,
+                home: to_volume,
+                half,
             });
-            ItemResult::Skipped(half.refused.as_ref().map_or(SkipReason::BothKept, moved_copy_stays))
+            ItemResult::Skipped(SkipReason::MovedCopyStays)
         }
         Err(ActRefusal::Volume(VolumeError::AlreadyExists(_))) => {
             ItemResult::Skipped(SkipReason::RestoreTargetOccupied)

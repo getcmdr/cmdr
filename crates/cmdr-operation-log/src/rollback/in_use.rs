@@ -27,10 +27,10 @@ use super::super::types::{EntryType, OpKind, SkipReason};
 use super::action_table::InverseAction;
 use super::inverse::reverse_item;
 use super::last_try::LastTry;
-use super::originals::OriginalChecks;
+use super::rotation::Hands;
 use super::target::known_name;
 use super::wait_notice::{Held, ItemsInUse, WaitNotice};
-use super::{ItemResult, RollbackRunner, VolumeLookup, is_created_in_place, item_action, sweeps_folders_last};
+use super::{ItemResult, is_created_in_place, item_action, sweeps_folders_last};
 
 /// The waits before an item's second, third, and fourth try.
 const WAITS: [Duration; 3] = [
@@ -290,14 +290,31 @@ impl Retries {
 /// [`InUseWaits::set_parks`] says it can't), and a stop ends them at once, answering that it's
 /// in use with the stop still readable off the runner.
 pub(super) async fn reverse_with_retries(
-    volumes: &dyn VolumeLookup,
-    runner: &dyn RollbackRunner,
     kind: OpKind,
     unit: &RollbackUnit,
-    originals: &mut OriginalChecks<'_>,
     last_try: &mut LastTry,
-    waits: &mut InUseWaits<'_>,
+    hands: Hands<'_, '_, '_>,
 ) -> ItemResult {
+    let result = reverse_item(hands.volumes, hands.runner, kind, unit, hands.originals, last_try).await;
+    try_again_while_in_use(kind, unit, result, last_try, hands).await
+}
+
+/// What becomes of `unit` after its first try came to `result`: the rest of
+/// [`reverse_with_retries`].
+pub(super) async fn try_again_while_in_use(
+    kind: OpKind,
+    unit: &RollbackUnit,
+    mut result: ItemResult,
+    last_try: &mut LastTry,
+    hands: Hands<'_, '_, '_>,
+) -> ItemResult {
+    let Hands {
+        volumes,
+        runner,
+        originals,
+        waits,
+        ..
+    } = hands;
     let on_the_spot = matches!(Retries::of(kind, unit), Retries::NowAndLast | Retries::Now);
     let phase = match unit.entry_type {
         EntryType::Dir if sweeps_folders_last(kind) => WaitPhase::Folders,
@@ -306,7 +323,6 @@ pub(super) async fn reverse_with_retries(
     let stop = || runner.should_stop();
     let mut retries = 0;
     loop {
-        let result = reverse_item(volumes, runner, kind, unit, originals, last_try).await;
         if !on_the_spot
             || !waits
                 .again(
@@ -327,6 +343,7 @@ pub(super) async fn reverse_with_retries(
             return result;
         }
         originals.links.forget();
+        result = reverse_item(volumes, runner, kind, unit, originals, last_try).await;
     }
 }
 

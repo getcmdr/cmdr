@@ -29,9 +29,49 @@ use cmdr_operation_log::store::FileLook;
 /// ❗ The source goes only once the destination says its bytes are durable, and only while it's
 /// provably what was read. Otherwise both stay ([`MoveFileRefusal::SourceStays`]).
 ///
-/// **The order is the data-safety property.** The bytes land whole at the
-/// destination (staged on a `.cmdr-tmp-*` sibling and renamed into place) before
-/// anything is removed from the source, so a stop mid-file leaves the source
+/// **The order is the data-safety property.** It's [`land_file`], then [`prove_durable`], then
+/// [`remove_landed_source`], and a caller with many files may run the middle one once for all of
+/// them (the operation log's `rollback/home_group.rs`).
+pub(crate) async fn move_file_across_volumes(
+    source_volume: &Arc<dyn Volume>,
+    source_app: &AppPath,
+    dest_volume: &Arc<dyn Volume>,
+    dest_app: &AppPath,
+    state: &Arc<WriteOperationState>,
+    on_file_progress: &(dyn Fn(FileProgress) -> ControlFlow<()> + Sync),
+) -> Result<(), MoveFileRefusal> {
+    let half = land_file(
+        source_volume,
+        source_app,
+        dest_volume,
+        dest_app,
+        state,
+        on_file_progress,
+    )
+    .await
+    .map_err(MoveFileRefusal::NotMoved)?;
+    // ❗ No record of what landed after a refusal: a later try would compare the two and hear from
+    // memory that they match.
+    if let Err(unproven) = prove_durable(dest_volume).await {
+        log::warn!(
+            target: "write_durability",
+            "undo of a move: {} stays, what came home isn't proven durable: {}",
+            LogPrivate::file_path(source_app),
+            LogError(&unproven)
+        );
+        return Err(MoveFileRefusal::SourceStays(Box::new(half)));
+    }
+    remove_landed_source(source_volume, source_app, dest_volume, dest_app, &half)
+        .await
+        .map_err(MoveFileRefusal::SourceStays)
+}
+
+/// The first step: brings the file to `dest_app` and leaves the source as it is. The answer says
+/// what was read, and nothing of what landed, which isn't proven to be on the drive yet.
+///
+/// The bytes land whole at the
+/// destination (staged on a `.cmdr-tmp-*` sibling and renamed into place), so a stop mid-file
+/// leaves the source
 /// exactly as it was and no partial at the destination — the caller's `Break` on
 /// `on_file_progress` reaches the backend, which drops its own handle, and the
 /// staging layer abandons the temp. Whichever side holds the file holds all of
@@ -45,22 +85,26 @@ use cmdr_operation_log::store::FileLook;
 /// `on_file_progress`, pause between chunks via the `CheckpointStream` inside
 /// [`stream_pipe_file`], so a paused reversal parks mid-file instead of streaming
 /// a large file to completion first.
-pub(crate) async fn move_file_across_volumes(
+pub(crate) async fn land_file(
     source_volume: &Arc<dyn Volume>,
     source_app: &AppPath,
     dest_volume: &Arc<dyn Volume>,
     dest_app: &AppPath,
     state: &Arc<WriteOperationState>,
     on_file_progress: &(dyn Fn(FileProgress) -> ControlFlow<()> + Sync),
-) -> Result<(), MoveFileRefusal> {
-    let source = FileLook::at(source_volume.as_ref(), source_app).await;
+) -> Result<HalfMoved, VolumeError> {
+    let file = FileLook::at(source_volume.as_ref(), source_app).await;
     // ❗ A link goes as the link. Its bytes are those of what it leads to, which is no part of the
     // move: streamed, they'd stand in the link's place, and the link would go.
     let link = match source_volume.read_link_target(source_app).await {
         Ok(target) => target,
         // A backend that tells of no links hands over the bytes it has.
         Err(VolumeError::NotSupported) => None,
-        Err(e) => return Err(MoveFileRefusal::NotMoved(e)),
+        Err(e) => return Err(e),
+    };
+    let source = match &link {
+        Some(_) => FileLook::at_link(source_volume.as_ref(), source_app).await,
+        None => file,
     };
     if let Some(target) = &link {
         land_link(
@@ -73,7 +117,7 @@ pub(crate) async fn move_file_across_volumes(
             WriteStaging::Stage,
         )
         .await
-        .map_err(|f| MoveFileRefusal::NotMoved(f.error))?;
+        .map_err(|f| f.error)?;
     } else {
         stream_pipe_file(
             source_volume,
@@ -95,35 +139,51 @@ pub(crate) async fn move_file_across_volumes(
         // `WriteStaging::Stage` means `LandingName::ExpectedFree`, and a landing that
         // expected a free name never clears anything, so it never rescues anything
         // either: `new_data_at` is `None` on every failure this call can produce.
-        .map_err(|f| MoveFileRefusal::NotMoved(f.error))?;
+        .map_err(|f| f.error)?;
     }
-    // ❗ The bytes may still sit in the drive's own cache, and then what's about to go is the only
-    // copy a power cut leaves. No record of what landed either: a later try would compare the
-    // two and hear from memory that they match.
-    if let Err(unproven) = dest_volume.flush_writes().await
-        && !offers_no_flush(&unproven)
-    {
-        log::warn!(
-            target: "write_durability",
-            "undo of a move: {} stays, what came home isn't proven durable: {}",
-            LogPrivate::file_path(source_app),
-            LogError(&unproven)
-        );
-        return Err(MoveFileRefusal::SourceStays(Box::new(HalfMoved {
-            source,
-            landed: FileLook::default(),
-            refused: None,
-        })));
+    Ok(HalfMoved {
+        source,
+        link,
+        landed: FileLook::default(),
+        refused: None,
+    })
+}
+
+/// The second step: whether everything that landed on `dest_volume` before this call is on the
+/// drive. ❗ Until then the bytes may sit in the drive's own cache, and the source is the only copy
+/// a power cut leaves. A drive that has no flush to offer counts as one that did it.
+pub(crate) async fn prove_durable(dest_volume: &Arc<dyn Volume>) -> Result<(), VolumeError> {
+    match dest_volume.flush_writes().await {
+        Err(unproven) if !offers_no_flush(&unproven) => Err(unproven),
+        _ => Ok(()),
     }
+}
+
+/// The third step: removes the source of what [`land_file`] landed (`half`), ❗ after a
+/// [`prove_durable`] that began once it had landed. Both stay unless what landed is there to see
+/// and the source is provably what was read, both looked at right here, and the answer then says
+/// what stands at both.
+pub(crate) async fn remove_landed_source(
+    source_volume: &Arc<dyn Volume>,
+    source_app: &AppPath,
+    dest_volume: &Arc<dyn Volume>,
+    dest_app: &AppPath,
+    half: &HalfMoved,
+) -> Result<(), Box<HalfMoved>> {
+    let HalfMoved { source, link, .. } = half;
     // ❗ Read before the removal, which can take long to be refused: what's there a while
     // later may be somebody else's.
-    let landed = FileLook::at(dest_volume.as_ref(), dest_app).await;
+    let landed = match link {
+        Some(_) => FileLook::at_link(dest_volume.as_ref(), dest_app).await,
+        None => FileLook::at(dest_volume.as_ref(), dest_app).await,
+    };
     let stays = |refused| {
-        Err(MoveFileRefusal::SourceStays(Box::new(HalfMoved {
-            source,
+        Err(Box::new(HalfMoved {
+            source: *source,
+            link: link.clone(),
             landed,
             refused,
-        })))
+        }))
     };
     // ❗ An `Ok` flush isn't proof that the drive is still there: the kernel can take writes moments
     // before a cable leaves (`held_sweeps.rs`). So what landed has to be there to see.
@@ -135,7 +195,7 @@ pub(crate) async fn move_file_across_volumes(
     // known by where it leads, and a file by its look: without a size or a date, or with a look
     // that failed, nothing says it's unchanged, so it stays.
     let unchanged = match &link {
-        Some(_) => matches!(source_volume.read_link_target(source_app).await, Ok(now) if now == link),
+        Some(_) => matches!(source_volume.read_link_target(source_app).await, Ok(now) if now == *link),
         None => source.is_still(&FileLook::at(source_volume.as_ref(), source_app).await),
     };
     if !unchanged {

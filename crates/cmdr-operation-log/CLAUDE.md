@@ -37,7 +37,8 @@ In full: DETAILS § "Must-knows, in full".
   SHARED with the in-flight reversals: ❌ don't fork them. `rolling_back` guards double-rollback and the retention race.
 - **The planner PLANS; an injected `RollbackRunner` acts.** Pause parks BEFORE the item is verified; a reversal's stop
   is `StopMeans`, ❌ NOT `is_cancelled`. A retry reruns the whole item. A rename's rotation goes back whole or stays
-  (`rotation.rs`). A half-done move back finishes only on its `came_home` record and equal bytes.
+  (`rotation.rs`). A half-done move back finishes only on its `came_home` record and equal bytes. ❌ Nothing else
+  flushes a home while a `HomeGroup` waits.
 - **Which agent did it**: a side table the HOST fills. ❌ The engine never hears of one; a self-declared name is only
   `client_name`.
 - **Op ids are UUIDv7 (`new_operation_id`)**: only v7 sorts by time.

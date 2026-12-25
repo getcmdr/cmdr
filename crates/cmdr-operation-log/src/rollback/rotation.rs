@@ -79,6 +79,20 @@ pub(super) struct Hands<'a, 'o, 'w> {
     pub(super) original_op_id: &'a OperationId,
 }
 
+impl<'o, 'w> Hands<'_, 'o, 'w> {
+    /// The same hands, lent for one call.
+    pub(super) fn lent(&mut self) -> Hands<'_, 'o, 'w> {
+        Hands {
+            volumes: self.volumes,
+            runner: self.runner,
+            originals: self.originals,
+            waits: self.waits,
+            writer: self.writer,
+            original_op_id: self.original_op_id,
+        }
+    }
+}
+
 impl Rotations {
     /// Whether an item sits on a private name right now, so ❌ nothing may park the run.
     pub(super) fn holds_one_away(&self) -> bool {

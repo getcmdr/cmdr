@@ -188,16 +188,20 @@ fn update_of<P>(unit: &RollbackUnit<P>, result: &ItemResult) -> ItemOutcomeUpdat
     }
 }
 
-/// Writes `result` down on the original's row right now, ❌ not with the page: what a half-done
-/// move back brought home. An app that quit before that would take its own file for somebody
-/// else's and leave the moved copy for good. The books hear of the item later, as of any.
-pub(super) fn write_down_now(
+/// Writes these results down on their rows of the original right now, ❌ not with the page: what
+/// half-done moves back brought home. An app that quit before that would take its own file for
+/// somebody else's and leave the moved copy for good. The books hear of the items later, as of any.
+/// On return it's in the journal.
+pub(super) fn write_down_now<'u>(
     writer: &OperationLogWriter,
     original_op_id: &OperationId,
-    unit: &RollbackUnit,
-    result: &ItemResult,
+    rows: impl IntoIterator<Item = (&'u RollbackUnit, ItemResult)>,
 ) {
-    if let Err(e) = writer.set_item_outcomes(original_op_id, vec![update_of(unit, result)]) {
+    let updates = rows
+        .into_iter()
+        .map(|(unit, result)| update_of(unit, &result))
+        .collect();
+    if let Err(e) = writer.set_item_outcomes(original_op_id, updates) {
         log::warn!(target: "operation_log", "rollback: writing down what came home failed: {e}");
     }
 }

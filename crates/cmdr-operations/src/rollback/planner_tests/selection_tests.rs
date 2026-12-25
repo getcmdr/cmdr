@@ -782,6 +782,7 @@ impl RollbackRunner for ParkCounting {
                     Ok(volume.delete(path).await?)
                 }
                 InverseAct::RemoveMovedCopy { .. }
+                | InverseAct::RemoveWaitingCopy { .. }
                 | InverseAct::WriteXattr { .. }
                 | InverseAct::WriteAttributes { .. } => Err(VolumeError::NotSupported.into()),
             }

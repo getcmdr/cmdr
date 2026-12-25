@@ -13,6 +13,7 @@
 //! The implementation lives in `cmdr_operations::rollback`.
 
 use std::future::Future;
+use std::path::PathBuf;
 use std::pin::Pin;
 use std::sync::Arc;
 use std::time::Duration;
@@ -114,6 +115,26 @@ pub enum InverseAct<'a> {
         /// It's a folder. Where no rename can carry it, only an empty one goes home: made
         /// there, then removed here if it's still empty.
         is_directory: bool,
+        /// A runner that has to copy the file may leave the moved copy where it is and answer
+        /// [`ActRefusal::MovedCopyWaits`], so that many files share one flush.
+        moved_copy_may_wait: bool,
+    },
+    /// Delete the moved copy at `from_path` that waited ([`ActRefusal::MovedCopyWaits`]).
+    /// ❗ Only after a [`RollbackRunner::flush_home`] that started once its file was home
+    /// succeeded. The runner looks at both right before the delete, and keeps both
+    /// ([`ActRefusal::MovedCopyStays`]) unless the file at home is there to see and the moved
+    /// copy is provably the one that was read.
+    RemoveWaitingCopy {
+        /// The volume the moved copy is on.
+        from: &'a Arc<dyn Volume>,
+        /// The moved copy.
+        from_path: &'a AppPath,
+        /// The volume its file came home to.
+        home: &'a Arc<dyn Volume>,
+        /// The file there.
+        home_path: &'a AppPath,
+        /// What came home.
+        half: &'a HalfMoved,
     },
     /// Delete the moved copy at `path`, whose file an earlier try brought home: verified
     /// unchanged, and the file at home verified as the one that came back. ❌ Never clears a
@@ -160,7 +181,10 @@ pub enum InverseAct<'a> {
 pub struct HalfMoved {
     /// What it copied from, read before its bytes were.
     pub source: FileLook,
-    /// What landed, read before the removal was tried.
+    /// Where it leads, when that's a link.
+    pub link: Option<PathBuf>,
+    /// What landed, read before the removal was tried. Blank while nothing proves it's on the
+    /// drive.
     pub landed: FileLook,
     /// Why its removal was refused; `None` when none was tried, since the source changed while
     /// it was copied.
@@ -193,6 +217,9 @@ pub enum ActRefusal {
     /// A [`InverseAct::Restore`] that copies: the file is home, but the copy it was read from
     /// couldn't be removed. Boxed, since it's by far the largest and the rarest.
     MovedCopyStays(Box<HalfMoved>),
+    /// A [`InverseAct::Restore`] whose moved copy may wait: the file is home, ❗ and nothing says
+    /// yet that it's on the drive.
+    MovedCopyWaits(Box<HalfMoved>),
     /// The path no longer holds the item the planner checked: a link, or another node,
     /// took its name between the check and the act. Nothing was written.
     NotTheCheckedItem,
@@ -234,6 +261,15 @@ pub struct RollbackProgress<'a> {
 pub trait RollbackRunner: Sync {
     /// Perform one decided act.
     fn perform<'a>(&'a self, act: InverseAct<'a>) -> Pin<Box<dyn Future<Output = Result<(), ActRefusal>> + Send + 'a>>;
+
+    /// Has `home` make everything that landed there so far durable. `Ok` too for a drive that has
+    /// no flush to offer. An `Err` proves nothing about any of it.
+    fn flush_home<'a>(
+        &'a self,
+        home: &'a Arc<dyn Volume>,
+    ) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
+        home.flush_writes()
+    }
 
     /// Whether the file at `copy` holds byte for byte what the one at `kept` does, both listed
     /// at `size` bytes, before the planner has `copy` removed because `kept` is there. Reads
@@ -347,6 +383,9 @@ pub(super) struct ProgressStand {
     files_total: u64,
     bytes_done: u64,
     bytes_total: u64,
+    /// The items that are home while their moved copies wait for a flush, and their bytes. On the
+    /// bar already, but not decided: one may still be put off to the end.
+    waiting: (u64, u64),
 }
 
 impl ProgressStand {
@@ -356,6 +395,7 @@ impl ProgressStand {
             files_total,
             bytes_done: 0,
             bytes_total,
+            waiting: (0, 0),
         }
     }
 
@@ -366,20 +406,37 @@ impl ProgressStand {
         let current_name = next.and_then(|unit| stored_leaf(removal_target(unit).1));
         runner.report_progress(RollbackProgress {
             checking_originals: false,
-            files_done: self.files_done,
+            files_done: self.files_done + self.waiting.0,
             files_total: self.files_total,
-            bytes_done: self.bytes_done,
+            bytes_done: self.bytes_done + self.waiting.1,
             bytes_total: self.bytes_total,
             current_name: current_name.as_deref(),
         });
     }
 
-    /// One item done. Only a file adds bytes: a folder's recorded `size` is an inode
-    /// length, never bytes, so the totals carry none for it either.
+    /// One item done.
     pub(super) fn credit<P>(&mut self, unit: &RollbackUnit<P>) {
         self.files_done += 1;
-        if unit.entry_type == EntryType::File {
-            self.bytes_done += unit.size.unwrap_or(0).max(0) as u64;
-        }
+        self.bytes_done += bytes_of(unit);
+    }
+
+    /// One item is home, and its moved copy waits.
+    pub(super) fn wait<P>(&mut self, unit: &RollbackUnit<P>) {
+        self.waiting.0 += 1;
+        self.waiting.1 += bytes_of(unit);
+    }
+
+    /// Every waiting item is about to be decided, and counted then.
+    pub(super) fn none_waits(&mut self) {
+        self.waiting = (0, 0);
+    }
+}
+
+/// What `unit` adds to the bar's bytes. Only a file adds any: a folder's recorded `size` is an
+/// inode length, never bytes, so the totals carry none for it either.
+pub(super) fn bytes_of<P>(unit: &RollbackUnit<P>) -> u64 {
+    match unit.entry_type {
+        EntryType::File => unit.size.unwrap_or(0).max(0) as u64,
+        EntryType::Dir => 0,
     }
 }

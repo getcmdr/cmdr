@@ -1111,19 +1111,15 @@ because of what stands somewhere else**, and it does that only on a record's wor
   failed keeps both, and so does a file without a size or a date: from a server that reports no dates, no undo of a move
   removes the moved copy. A link is known by where it leads instead.
 - **Nor is one whose bytes aren't proven to be on the drive at home.** The home volume's barrier
-  (`Volume::flush_writes`) runs after the copy landed and before those last looks, once per file. Refused, it's
-  `BothKept` too, and `HalfMoved::landed` stays blank, so no later undo deletes the moved copy either: comparing the
-  bytes would read them from the computer's memory, which has them whatever the drive did. Two cases beside it: a drive
-  that has no flush to offer (`NotSupported`, `durable::SYNC_UNSUPPORTED`) doesn't count as a refusal, since no later
-  try would ever hear better; and after an `Ok` what landed must still be there to see, since the kernel can take writes
-  moments before a cable leaves. The local barrier covers a link that came home through its folder's entry
-  (`DeviceBarriers::owe_dir`).
-- **The flush runs once per file, and it's most of what such an undo costs**: 11.1 ms a file with it and 1.3 ms without,
-  so 10,000 small files take about 1 min 50 s where they took 13 s (4 KB files on an M1's internal SSD, debug build,
-  `move_back_cost_tests.rs`, 2026-12-25). A spinning disk or a USB stick pays more for each barrier. The forward move
-  shares one barrier between many files (`transfer/volume/held_sweeps.rs`); here the planner settles one row at a time.
+  (`Volume::flush_writes`) runs after the copy landed and before those last looks. Refused, it's `BothKept` too, and
+  `HalfMoved::landed` stays blank, so no later undo deletes the moved copy either: comparing the bytes would read them
+  from the computer's memory, which has them whatever the drive did. Two cases beside it: a drive that has no flush to
+  offer (`NotSupported`, `durable::SYNC_UNSUPPORTED`) doesn't count as a refusal, since no later try would ever hear
+  better; and after an `Ok` what landed must still be there to see, since the kernel can take writes moments before a
+  cable leaves. The local barrier covers a link that came home through its folder's entry (`DeviceBarriers::owe_dir`).
+  Many files share one flush (§ below).
 - **The record is written down at once** (`bookkeeping::write_down_now`), ❌ not with the page: a big undo that a crash
-  cuts off has to know its own file at home again.
+  cuts off has to know its own file at home again. After a shared flush that's before the first removal.
 - **The next try deletes the moved copy only when both files are still exactly those** (`FileLook::is_still`: a size AND
   a date on both, plus the node where the volume has one), no link made since joins the two places (`LinksSinceCopy`),
   they aren't one node, **and they hold the same bytes** (`RollbackRunner::holds_the_same`, `cmdr-fs`'
@@ -1134,6 +1130,10 @@ because of what stands somewhere else**, and it does that only on a record's wor
   still in use, `MovedCopyInUse`.
 - **A row without a record** (written before v10, a damaged one, or the app quit between the delete and the record) is
   an occupied restore target, as ever: `RestoreTargetOccupied`, nothing deleted.
+
+**A link that came home** has a record of its own look (`FileLook::at_link`), and no bytes. The next try removes the
+moved one only while both are the very links the record names, each by its node, and both lead to the same place, so
+what stays says all that goes (`still_the_two_links`). Where a volume names no node, both stay.
 
 **Decision/Why: any link counts where a file has no node.** A path that leads to the other file makes the two look alike
 and hold the same bytes, since they're one. Where the volume names a node, that can't pass. A server mostly doesn't, and
@@ -1156,6 +1156,60 @@ move between two drives has between its copy and its delete.
 Pinned by `planner_tests/came_home_tests.rs` (held once then done, either file edited, replaced, or undated, other bytes
 behind the same look, a copy nobody can check, a refused barrier, a crash or an app restart between, a row without the
 record, S3, and a refused right) and the migration tests in `src/store/`.
+
+### Many files share one flush
+
+A flush costs as much for a hundred small files as for one, and it was most of what such an undo cost. So a file that
+came home lets its moved copy wait (`ActRefusal::MovedCopyWaits`), and `src/rollback/home_group.rs` settles a whole
+group: **one flush, then every row's record, then the moved copies one by one**, each after its own look at both files
+(`InverseAct::RemoveWaitingCopy`). The forward move does the same (`transfer/volume/held_sweeps.rs`).
+
+**A group is at most 200 files, 32 MB, or one second**, whichever comes first, and ends with its journal page. 200
+because the flush is down to 0.05 ms a file by then, and because every file in it is at both places if Cmdr stops before
+the flush. A file over 32 MB has its own, and the ones before it don't wait for its bytes.
+
+The rules, each pinned by `cmdr-operations`' `planner_tests/shared_flush_tests.rs`:
+
+- ❗ **No moved copy goes before a flush that began after its file was home succeeded.** A refused one keeps both of
+  every file it was for (`BothKept`), and their rows say nothing of what's at home, so no later undo removes a moved
+  copy. The groups after it have flushes of their own.
+- ❗ **Nothing else flushes that drive while a group waits.** A drive tells of a write it lost once, to whichever flush
+  asks next (`cmdr_fs::durable::DeviceBarriers`), and the group's own would then hear that all is well. So in a move's
+  undo every file that is copied to a disk joins the group.
+- **The volume a file landed through does the flush**, ❌ not whichever has its id by then: a drive that was connected
+  again knows nothing of what the old connection wrote.
+- **The bar counts a file once it's home**, so it moves between two flushes. One put off to the end leaves the bar
+  again.
+- **A stop finishes the group**: those files are home, and the flush and the deletes are short next to what copied them.
+  The undo ends there. A pause finishes it too before it parks, but one that lands inside a file's bytes parks inside
+  that file, and the group waits with it.
+- **Names that depend on each other** (`a → b, b → c`): a group with a waiting copy on or above an item's old name is
+  settled before that item, and one whose copies sit in a folder that has to go early, too (`batch_order_tests.rs`). A
+  spelling or a link that hides this reads as `RestoreTargetOccupied`, so that answer gets one more try after a settle.
+
+**When Cmdr stops in the middle of a group**:
+
+| It stops         | What's there                            | What the next undo does                                           |
+| ---------------- | --------------------------------------- | ----------------------------------------------------------------- |
+| before the flush | The group's files at both places        | Leaves them so: `RestoreTargetOccupied`. Nothing vouches for them |
+| after the flush  | Some at both places, each with a record | Removes the rest, by the record and equal bytes                   |
+
+**Three cases keep one flush per file, or none**: a home that isn't a local disk (a server's or a phone's write is kept
+once it answered, and its `flush_writes` does nothing, so waiting would only leave more behind), the last tries of what
+was in use, and every kind but a move (a rename's rows go one by one).
+
+**Measured** with `move_back_cost_tests.rs`, 10,000 files of 4 KB, debug build, in a Linux container, 2026-12-25. Linux
+syncs each file as it's written, so its own flush is cheap, and the last row waits another 10 ms per flush, which is
+what a barrier cost on an M1's internal SSD (11.1 ms a file with one flush each and 1.3 ms with none, before files
+shared one). Not yet measured on a Mac, a USB stick, or a spinning disk.
+
+| The home's flush       | One per file | Shared (59 flushes) |
+| ---------------------- | ------------ | ------------------- |
+| Does nothing           | 32.6 s       | 35.2 s              |
+| The disk's own         | 39.6 s       | 37.1 s              |
+| The same, 10 ms slower | 164.2 s      | 32.6 s              |
+
+The rows differ by a few seconds from run to run, so what's left of the flush is below that.
 
 ### What counts as already gone
 

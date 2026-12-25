@@ -16,12 +16,11 @@ use cmdr_fs::app_path::{AppPathBuf, PathArithmetic};
 
 use super::super::store::{OperationRow, RollbackUnit};
 use super::super::types::{OpKind, OperationId};
-use super::super::writer::OperationLogWriter;
 use super::bookkeeping::RunAcc;
-use super::in_use::{InUseWaits, reverse_with_retries};
+use super::in_use::reverse_with_retries;
 use super::last_try::LastTry;
-use super::originals::OriginalChecks;
-use super::runner::{ProgressStand, RollbackRunner, VolumeLookup};
+use super::rotation::Hands;
+use super::runner::ProgressStand;
 use super::target::{removal_target, stored_depth};
 use super::{ItemResult, ROLLBACK_PAGE, credits_progress};
 
@@ -92,11 +91,8 @@ fn deepest_first(mut units: Vec<RollbackUnit>) -> Vec<RollbackUnit> {
 
 /// What a sweep reverses its folders with.
 pub(super) struct FolderSweep<'a> {
-    pub(super) volumes: &'a dyn VolumeLookup,
-    pub(super) writer: &'a OperationLogWriter,
     pub(super) original: &'a OperationRow,
     pub(super) inverse_op_id: &'a OperationId,
-    pub(super) runner: &'a dyn RollbackRunner,
 }
 
 impl FolderSweep<'_> {
@@ -112,32 +108,31 @@ impl FolderSweep<'_> {
     pub(super) async fn run(
         &self,
         folders: &[RollbackUnit],
-        originals: &mut OriginalChecks<'_>,
+        mut hands: Hands<'_, '_, '_>,
         stand: &mut ProgressStand,
         acc: &mut RunAcc,
-        waits: &mut InUseWaits<'_>,
     ) -> bool {
         let kind = self.original.kind;
+        let runner = hands.runner;
         for (swept, unit) in folders.iter().enumerate() {
             if swept > 0 && swept % ROLLBACK_PAGE as usize == 0 {
-                acc.flush(self.writer, self.inverse_op_id, &self.original.operation_id());
+                acc.flush(hands.writer, self.inverse_op_id, hands.original_op_id);
             }
-            if self.runner.should_stop() {
+            if runner.should_stop() {
                 return true;
             }
-            self.runner.wait_while_paused().await;
-            if self.runner.should_stop() {
+            runner.wait_while_paused().await;
+            if runner.should_stop() {
                 return true;
             }
             let credits = credits_progress(kind, unit);
             if credits {
-                stand.announce(self.runner, Some(unit));
+                stand.announce(runner, Some(unit));
             }
-            let last_try = &mut LastTry::default();
-            let result = reverse_with_retries(self.volumes, self.runner, kind, unit, originals, last_try, waits).await;
+            let result = reverse_with_retries(kind, unit, &mut LastTry::default(), hands.lent()).await;
             // As in the file loop: a skip that coincides with a stop IS the stop, so it
             // records nothing (no held-back folder with a stored reason).
-            if matches!(result, ItemResult::Skipped(_)) && self.runner.should_stop() {
+            if matches!(result, ItemResult::Skipped(_)) && runner.should_stop() {
                 return true;
             }
             if credits {
