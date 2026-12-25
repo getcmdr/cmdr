@@ -18,6 +18,7 @@ use cmdr_index::store::{IndexStore, ROOT_ID};
 use rusqlite::Connection;
 
 use super::*;
+use crate::pluralize::pluralize;
 use crate::search::context::SearchContext;
 use crate::search::index_source::{IndexSource, PathNamespace, scope_pairs};
 use crate::search::ranking::ImportanceWeights;
@@ -145,7 +146,8 @@ fn report(label: &str, mut waits: Vec<Duration>) {
     reason = "an ignored measurement harness prints its table to stderr for `--nocapture`; it never runs in the app or CI"
 )]
 fn bench_catching_up_for_folder_searches() {
-    let Ok(dir) = std::env::var("CMDR_SEARCH_BENCH_DIR") else {
+    // allowed-native-text: a native path out of the environment.
+    let Some(dir) = std::env::var_os("CMDR_SEARCH_BENCH_DIR").map(PathBuf::from) else {
         eprintln!("CMDR_SEARCH_BENCH_DIR not set; skipping");
         return;
     };
@@ -153,10 +155,10 @@ fn bench_catching_up_for_folder_searches() {
         .ok()
         .and_then(|n| n.parse().ok())
         .unwrap_or(5_000_000);
-    let _search_data = install_data_dir_for_test(Path::new(&dir));
+    let _search_data = install_data_dir_for_test(&dir);
     let volume_id = rows.to_string();
     let volume_id = volume_id.as_str();
-    let db = Path::new(&dir).join(format!("index-{volume_id}.db"));
+    let db = dir.join(format!("index-{volume_id}.db"));
     if !db.exists() {
         let started = Instant::now();
         build(&db, rows);
@@ -172,9 +174,9 @@ fn bench_catching_up_for_folder_searches() {
     }
 
     let writer = IndexStore::open_write_connection(&db).expect("write connection");
-    for created in [0, 1, 1_000, 10_000] {
+    for new_rows in [0, 1, 1_000, 10_000] {
         for shared in [false, true] {
-            write_rows(&writer, created);
+            write_rows(&writer, new_rows);
             let warm = loaded(ensure_volume(volume_id));
             let was_at = warm.index.rows_address();
             // Another search still reading the arena.
@@ -188,7 +190,10 @@ fn bench_catching_up_for_folder_searches() {
             } else {
                 "copied"
             };
-            eprintln!("  catch-up of {created} rows, another reader: {shared}: {took:.2?}, {how}");
+            eprintln!(
+                "  catch-up of {}, another reader: {shared}: {took:.2?}, {how}",
+                pluralize(new_rows as u64, "row")
+            );
             drop(reader);
         }
     }
