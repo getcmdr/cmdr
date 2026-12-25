@@ -14,9 +14,9 @@ The local-AI lifecycle is split by concern around ONE shared singleton: `state.r
 state. `download.rs` / `extract.rs` / `process.rs` are its stateless leaves. Layers: `client` → `on_demand` → `server` → `state`, ❌ never upward.
 
 Cloud-side: `client.rs` is the `genai` chat client (`AiBackend`; routing, error classing, transport in
-`client/{routing,classify,http}.rs`), logged via `llm_log/CLAUDE.md`; `cloud_consent.rs`, `managed.rs` (MDM),
-`model_capabilities.rs`, `api_keys.rs`, `custom_headers/` (a gateway's headers), `suggestions.rs`, `translate_error.rs`,
-and the test-only `smoke_providers.rs` sit beside it. Per-file detail: DETAILS.md.
+`client/{routing,classify,http}.rs`), logged via `llm_log/CLAUDE.md`; `cloud_consent.rs`, `effects.rs` (stops above `ai`, handed in), `managed.rs` (MDM),
+`model_capabilities.rs`, `api_keys.rs`, `custom_headers/`, `suggestions.rs`, `translate_error.rs`,
+and the test-only `smoke_providers.rs` sit beside it.
 
 ## Must-knows
 

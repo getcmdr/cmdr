@@ -39,14 +39,13 @@ mod client_real_openai_test;
 #[cfg(test)]
 mod client_streaming_test;
 pub mod cloud_consent;
-#[cfg(test)]
-mod cloud_consent_withdrawal_test;
 pub mod connection_check;
 pub mod custom_headers;
 // `pub(crate)`: the media-index CLIP model install reuses the resumable HTTP GET
 // (`download_file`) — the one piece of the AI install path that's genuinely generic
 // (media_index Decision 9).
 pub(crate) mod download;
+pub mod effects;
 pub mod endpoint_answer;
 pub mod extract;
 pub mod install;
@@ -63,7 +62,7 @@ pub mod server;
 #[cfg(test)]
 mod smoke_providers;
 pub mod state;
-mod stream_registry;
+pub(crate) mod stream_registry;
 pub mod suggestions;
 #[cfg(test)]
 mod suggestions_streaming_test;

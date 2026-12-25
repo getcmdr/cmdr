@@ -5,6 +5,8 @@
       "anchor": "summary",
       "paths": [
         "apps/desktop/src-tauri/src/ai/cloud_consent.rs",
+        "apps/desktop/src-tauri/src/ai_effects.rs",
+        "apps/desktop/src-tauri/src/ai/effects.rs",
         "apps/desktop/src-tauri/src/analytics/mod.rs",
         "apps/desktop/src-tauri/src/managed_policy/keys.rs",
         "apps/desktop/src/lib/settings/definitions/updates-privacy.ts",
@@ -58,6 +60,8 @@
         "apps/desktop/src-tauri/src/ai/client/**",
         "apps/desktop/src-tauri/src/ai/connection_check.rs",
         "apps/desktop/src-tauri/src/ai/cloud_consent.rs",
+        "apps/desktop/src-tauri/src/ai_effects.rs",
+        "apps/desktop/src-tauri/src/ai/effects.rs",
         "apps/desktop/src-tauri/src/ai/install.rs",
         "apps/desktop/src-tauri/src/ai/download.rs",
         "apps/desktop/src-tauri/src/tools/**",
@@ -112,6 +116,8 @@
         "apps/desktop/src-tauri/src/ai/client.rs",
         "apps/desktop/src-tauri/src/ai/install.rs",
         "apps/desktop/src-tauri/src/ai/managed.rs",
+        "apps/desktop/src-tauri/src/ai_effects.rs",
+        "apps/desktop/src-tauri/src/ai/effects.rs",
         "apps/desktop/src-tauri/src/ai/connection_check.rs",
         "apps/desktop/src-tauri/src/settings/ai_gates.rs",
         "apps/desktop/src-tauri/src/settings/ask_cmdr.rs",
@@ -144,6 +150,7 @@
         "infra/listmonk/**",
         "apps/desktop/src-tauri/src/updater/**",
         "apps/desktop/src-tauri/src/ai/**",
+        "apps/desktop/src-tauri/src/ai_effects.rs",
         "crates/cmdr-index/src/media_index/clip/**",
         "apps/website/src/layouts/**"
       ]
@@ -324,6 +331,7 @@
         "apps/desktop/src/lib/settings/definitions/ai.ts",
         "apps/desktop/src/lib/settings/cloud-providers.ts",
         "apps/desktop/src-tauri/src/ai/**",
+        "apps/desktop/src-tauri/src/ai_effects.rs",
         "apps/desktop/src-tauri/src/selection/ai/**",
         "apps/desktop/src-tauri/src/search/ai.rs",
         "crates/cmdr-search/src/translate.rs",

@@ -36,6 +36,7 @@ mod adb;
 pub mod agent;
 mod agent_memory;
 mod ai;
+mod ai_effects;
 mod analytics;
 mod app_lifecycle;
 mod app_text;
@@ -422,8 +423,9 @@ pub fn run() {
             state_recovery::unsaved::init(app.handle());
             state_recovery::recover_plugin_stores(app.handle());
 
-            // Withdrawing cloud AI consent, or a policy that narrows AI, stops the card's verdict too.
-            ai::cloud_consent::on_withdrawn(about::stop_verdicts);
+            // What withdrawing cloud AI consent, or a policy that narrows AI, stops above `ai`: the
+            // running Ask Cmdr turns and the card's verdict.
+            ai::effects::connect(ai_effects::for_app(app.handle()));
             // The organization's managed policy, before anything that might send: the crash
             // reporter's next-launch path below is the first. The read is lazy anyway (no caller
             // can see an unloaded policy); this puts its one main-thread `cfprefsd` trip here.

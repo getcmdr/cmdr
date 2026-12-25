@@ -3,8 +3,6 @@
 //! host check. The decisions themselves stay in `ManagedPolicy::ai_destination`; this module only
 //! asks it.
 
-use tauri::{AppHandle, Runtime};
-
 use crate::ignore_poison::IgnorePoison;
 use crate::managed_policy::{AiDestination, AiPolicy, ManagedAiRefusal, ManagedPolicy};
 
@@ -38,9 +36,9 @@ fn stops_for(old: &ManagedPolicy, new: &ManagedPolicy) -> Stops {
 /// Applies a policy change to AI: stops what [`stops_for`] says, then refreshes the wake loop's
 /// cached readiness, whose answer the policy just moved. Called from `crate::policy_effects`,
 /// the one list of what a policy change does.
-pub fn apply_policy_change<R: Runtime>(app: &AppHandle<R>, old: &ManagedPolicy, new: &ManagedPolicy) {
+pub fn apply_policy_change(old: &ManagedPolicy, new: &ManagedPolicy) {
     stop(&stops_for(old, new));
-    crate::agent::wake::refresh_readiness(app);
+    super::effects::readiness_moved();
 }
 
 fn stop(stops: &Stops) {
@@ -98,24 +96,6 @@ mod tests {
             local_ai_allowed(&testing::forcing(&[DISABLE_AI])),
             Err(ManagedAiRefusal::AiOff)
         );
-    }
-
-    /// A narrowing policy stops the card's verdict in flight too, through the same
-    /// `stop_in_flight_calls` a consent revoke runs.
-    #[test]
-    fn a_narrowing_stops_the_cards_verdict() {
-        crate::ai::cloud_consent::on_withdrawn(crate::about::stop_verdicts);
-        let verdict = tokio_util::sync::CancellationToken::new();
-        let _claim = crate::about::verdict::limits::LIMITS.claim(
-            "managed-narrowing-test",
-            verdict.clone(),
-            crate::about::verdict::limits::LIMITS.stops_seen(),
-        );
-        stop(&stops_for(
-            &ManagedPolicy::default(),
-            &testing::forcing(&[DISABLE_CLOUD_AI]),
-        ));
-        assert!(verdict.is_cancelled());
     }
 
     #[test]

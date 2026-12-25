@@ -13,8 +13,6 @@
 //! still held for the store all read as "not allowed".
 
 use crate::main_db;
-use std::sync::OnceLock;
-
 use rusqlite::Connection;
 use serde::Serialize;
 use tauri::{AppHandle, Manager, Runtime};
@@ -268,10 +266,9 @@ async fn withdraw<R: Runtime>(app: &AppHandle<R>) -> Result<(), CloudAiConsentWr
     cleared
 }
 
-/// The withdrawal as the app runs it, over a mock app.
+/// The withdrawal as the app runs it, over a mock app whose effects the test connected.
 #[cfg(test)]
-pub(super) async fn withdraw_for_test<R: Runtime>(app: &AppHandle<R>) -> Result<(), CloudAiConsentWriteError> {
-    on_withdrawn(crate::about::stop_verdicts);
+pub(crate) async fn withdraw_for_test<R: Runtime>(app: &AppHandle<R>) -> Result<(), CloudAiConsentWriteError> {
     withdraw(app).await
 }
 
@@ -312,24 +309,16 @@ pub async fn cloud_ai_consent_revoke_pending_changed(app: AppHandle) {
     announce_change(&app);
 }
 
-/// What stops above this module when a consent goes: `lib.rs` connects the card's verdict.
-static ON_WITHDRAWN: OnceLock<fn() -> usize> = OnceLock::new();
-
-/// Connects `stop`, which ends what it has in flight and answers how many that was. ❗ It's over
-/// when it returns: a withdrawal waits for it before anyone hears that cloud AI is off. `lib.rs`
-/// connects it ahead of the managed policy, whose narrowing stops the same calls.
-pub fn on_withdrawn(stop: fn() -> usize) {
-    let _ = ON_WITHDRAWN.set(stop);
-}
-
 /// Cancel every in-flight AI call: running Ask Cmdr turns, suggestion streams, and the "Tell me
-/// about this" verdict. `reason` labels
+/// about this" verdict. The first and the last are the app's own (`super::effects`). `reason` labels
 /// the log line. Translate calls are one-shot requests of a few seconds and aren't tracked: they
 /// finish, and the next one refuses. Also what a narrowing managed policy runs (`super::managed`).
 pub(super) fn stop_in_flight_calls(reason: &str) {
-    let turns = crate::agent::chat::cancel::cancel_all();
-    let streams = super::stream_registry::cancel_all();
-    let verdicts = ON_WITHDRAWN.get().map_or(0, |stop| stop());
+    let super::effects::Stopped {
+        turns,
+        streams,
+        verdicts,
+    } = super::effects::stop_calls();
     if turns + streams + verdicts > 0 {
         log::info!(
             target: LOG_TARGET,
@@ -341,7 +330,7 @@ pub(super) fn stop_in_flight_calls(reason: &str) {
 /// The wake loop's readiness is a cached answer, and every window shows the switch: both hear
 /// about a change here.
 fn announce_change<R: Runtime>(app: &AppHandle<R>) {
-    crate::agent::wake::refresh_readiness(app);
+    super::effects::readiness_moved();
     if let Err(e) = CloudAiConsentChanged.emit(app) {
         log::warn!(target: LOG_TARGET, "the cloud AI consent change didn't reach the windows: {e}");
     }
@@ -379,21 +368,6 @@ mod tests {
 
     fn no_policy() -> ManagedPolicy {
         ManagedPolicy::default()
-    }
-
-    /// Turning cloud AI off (or a held "no") stops the card's verdict in flight beside the
-    /// turns and the suggestion streams.
-    #[test]
-    fn a_revoke_stops_the_cards_verdict() {
-        let verdict = tokio_util::sync::CancellationToken::new();
-        let _claim = crate::about::verdict::limits::LIMITS.claim(
-            "cloud-consent-revoke-test",
-            verdict.clone(),
-            crate::about::verdict::limits::LIMITS.stops_seen(),
-        );
-        on_withdrawn(crate::about::stop_verdicts);
-        stop_in_flight_calls("a test revoke");
-        assert!(verdict.is_cancelled());
     }
 
     /// A policy that rules out every cloud host closes the gate over a consent the store still

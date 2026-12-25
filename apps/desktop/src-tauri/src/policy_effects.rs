@@ -34,7 +34,7 @@ fn apply<R: Runtime>(app: &AppHandle<R>, applied: &PolicyApplied) {
 fn stop_and_tell<R: Runtime>(app: &AppHandle<R>, change: &PolicyChange) {
     stop_what_needs_no_app(change);
     crate::managed_policy::tell_windows(app, &change.new);
-    crate::ai::managed::apply_policy_change(app, &change.old, &change.new);
+    crate::ai::managed::apply_policy_change(&change.old, &change.new);
     // A pin on `appearance.appColor` or `theme.mode` wins over the theme's own.
     crate::themes::on_policy_applied(app);
 }
@@ -83,8 +83,8 @@ mod tests {
 
         assert!(place("security_log::init(") < policy, "a launch entry needs its log");
         assert!(
-            place("ai::cloud_consent::on_withdrawn(about::stop_verdicts)") < policy,
-            "a narrowing stops the card's verdict"
+            place("ai::effects::connect(ai_effects::for_app(app.handle()))") < policy,
+            "a narrowing stops the running turns and the card's verdict"
         );
         for start in [
             // Reports.

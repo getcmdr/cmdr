@@ -516,6 +516,9 @@ All under `apps/desktop/src-tauri/src/`.
 - `policy_effects.rs`: What a policy sets off at launch and on a change, in one ordered list: the security log, the
   stops (SMB encryption, the agent socket, AI), the windows' event, and themes. `lib.rs` hands it to
   `managed_policy::init`. See `apps/desktop/src-tauri/src/managed_policy/DETAILS.md` § What a change does
+- `ai_effects.rs`: What withdrawing cloud AI, or a move in AI's configuration, sets off above `ai/`: stopping the
+  running Ask Cmdr turns and the card's verdict, and telling the wake loop. `lib.rs` hands it to `ai::effects::connect`.
+  See `apps/desktop/src-tauri/src/ai/DETAILS.md` § Cloud AI consent
 - `themes/`: Custom themes' host (`cmdr-theme`'s): the selected theme (`theme.active`, read through the policy), the
   themes folder and its safe reads, the last good theme (persisted), the theme list and starter file, the commands, the
   `cmdr-theme-changed` event, the native window fills, and the watcher that follows a theme file's saves. See
