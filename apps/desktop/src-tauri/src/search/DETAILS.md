@@ -596,7 +596,7 @@ of all 6.3 M rows and a peak ~450 MiB higher, where the catch-up reads 0–2,400
   some search still reads. A catch-up that would need a third waits for a search to finish, then reads the new rows
   again, so everyone who queued meanwhile is served by that one. The background refresh takes its turn the same way.
   ❌ Never copy without asking there: with a copy per overlapping search, one started every 50 ms on 5 M rows passed 12
-  GB in seconds. Nobody waits over 10 s (`PATIENCE`): a folder search then answers from the arena there is, and its mark
+  GiB in seconds. Nobody waits over 10 s (`PATIENCE`): a folder search then answers from the arena there is, and its mark
   stays set.
 - **Under the volume's load gate**, so it can't interleave with a load or a background refresh (a folder search that
   meets a refresh waits for the rest of it), and a caller that finds the arena missing meanwhile waits and gets the

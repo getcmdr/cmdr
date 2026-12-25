@@ -6,7 +6,6 @@
 //! moment of a database the indexer keeps writing: § "One moment, eight readers".
 
 use std::fmt;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
@@ -172,9 +171,8 @@ fn load_range(
 
 /// Read every row created since `index` was read: the rows with an id past its highest.
 ///
-/// This is what keeps a warm arena honest after a walk wrote rows behind it,
-/// without the full read and arena-sized peak a rebuild costs. Where the rows go
-/// (in place, or one copy with fresh room) is [`SearchIndex::append_created`]'s call.
+/// They keep a warm arena honest after a walk wrote rows behind it, without a rebuild's
+/// full read and arena-sized peak ([`SearchIndex::append_created`] puts them in).
 ///
 /// **Why that is every created row.** Ids come from the volume writer's one counter,
 /// which only climbs within a process, so a row created after the arena's read has
@@ -439,8 +437,8 @@ pub(crate) fn load_search_index_timed(
 
 #[cfg(test)]
 mod tests {
-    use cmdr_index::ReadPool;
     use cmdr_index::store::{IndexStore, ROOT_ID};
+    use std::sync::Arc;
 
     use super::*;
 
@@ -597,10 +595,8 @@ mod tests {
         conn.execute_batch("COMMIT").unwrap();
     }
 
-    /// What a catch-up does with the rows it read, returning how many.
     fn catch_up_search_index(index: &mut Arc<SearchIndex>, pool: &ReadPool) -> Result<usize, String> {
-        let created = read_created_rows(index, pool)?;
-        Ok(SearchIndex::append_created(index, created))
+        read_created_rows(index, pool).map(|created| SearchIndex::append_created(index, created))
     }
 
     /// A caught-up arena has to be indistinguishable from one loaded fresh, name

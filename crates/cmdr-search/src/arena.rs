@@ -229,11 +229,6 @@ impl SearchIndex {
         self.children.children(self, id)
     }
 
-    /// The bytes the child index holds (four per row of capacity), for a memory report.
-    pub fn child_index_bytes(&self) -> usize {
-        self.children.heap_bytes()
-    }
-
     /// Append the rows created since this arena was read (each past [`Self::last_id`]),
     /// returning how many.
     ///

@@ -77,11 +77,6 @@ impl ChildIndex {
         }
     }
 
-    /// The bytes it holds, capacity included.
-    pub(super) fn heap_bytes(&self) -> usize {
-        self.by_parent.capacity() * size_of::<u32>()
-    }
-
     /// The row positions of every entry the scope `roots` covers, in arena order.
     ///
     /// Answers exactly what the upward walk answers, row by row: an entry is in scope

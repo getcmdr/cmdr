@@ -113,6 +113,14 @@ fn search_folder(volume: &LoadedVolume) {
     search_covered(&source, &source, &query, &scope, &SearchContext::for_test(&empty)).expect("the search succeeds");
 }
 
+/// When the searches of a stretch start.
+enum Pace {
+    /// So many at once, each time that long has passed.
+    Every(Duration, usize),
+    /// So many searchers, each asking again as soon as it's answered.
+    Nonstop(usize),
+}
+
 /// How many arenas searches are reading at once: each arena's address, with its searches.
 /// ❌ Not by a `Weak`, which stops a catch-up from growing the arena in place.
 #[derive(Default)]
@@ -224,14 +232,23 @@ fn bench_catching_up_for_folder_searches() {
     }
 
     // Searchers over a disk the indexer keeps writing to. The dialog searches by itself a
-    // second after the last key; the other two are worse than anything it does.
+    // second after the last key; the last two are worse than anything it does.
     // `CMDR_SEARCH_BENCH_ONLY` picks one by the start of its name, for measuring its memory alone.
     let only = std::env::var("CMDR_SEARCH_BENCH_ONLY").unwrap_or_default();
-    for (label, every, at_once) in [
-        ("a person: a search every 1.1 s", Duration::from_millis(1_100), 1),
-        ("an agent: five searches at once every 3 s", Duration::from_secs(3), 5),
-        ("stress: a search every 150 ms", Duration::from_millis(150), 1),
-        ("flood: a search every 50 ms", Duration::from_millis(50), 1),
+    for (label, pace) in [
+        (
+            "a person: a search every 1.1 s",
+            Pace::Every(Duration::from_millis(1_100), 1),
+        ),
+        (
+            "an agent: five searches at once every 3 s",
+            Pace::Every(Duration::from_secs(3), 5),
+        ),
+        (
+            "stress: a search every 150 ms",
+            Pace::Every(Duration::from_millis(150), 1),
+        ),
+        ("a crowd: 20 searchers that never pause", Pace::Nonstop(20)),
     ]
     .into_iter()
     .filter(|(label, ..)| label.starts_with(&only))
@@ -265,11 +282,24 @@ fn bench_catching_up_for_folder_searches() {
                 held.during(&volume.index, || search_folder(&volume));
             };
             let began = Instant::now();
-            while began.elapsed() < STRETCH {
-                for _ in 0..at_once {
-                    scope.spawn(one_search);
+            match pace {
+                Pace::Every(every, at_once) => {
+                    while began.elapsed() < STRETCH {
+                        for _ in 0..at_once {
+                            scope.spawn(one_search);
+                        }
+                        std::thread::sleep(every);
+                    }
                 }
-                std::thread::sleep(every);
+                Pace::Nonstop(searchers) => std::thread::scope(|crowd| {
+                    for _ in 0..searchers {
+                        crowd.spawn(|| {
+                            while began.elapsed() < STRETCH {
+                                one_search();
+                            }
+                        });
+                    }
+                }),
             }
             stop.store(true, Ordering::Relaxed);
         });
