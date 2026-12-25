@@ -7,7 +7,10 @@
 //! seam (`docs/guides/platform-seams.md`).
 
 mod model;
+mod mount_class;
 mod platform;
+
+pub(crate) use mount_class::{mount_class_at, smb_volume_id_for_path};
 
 pub(crate) use cmdr_fs::app_path::mount_text::{mount_text_of, os_mount_path};
 pub use model::{DEFAULT_VOLUME_ID, LocationCategory, LocationInfo, SmbMountInfo, VolumeInfo};

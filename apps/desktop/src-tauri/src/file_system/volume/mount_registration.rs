@@ -82,7 +82,7 @@ pub(crate) fn register_mount_root(root: &str) {
 /// can serve it.
 pub(crate) fn volume_on_mount(name: &str, root: &str) -> Option<Arc<dyn Volume>> {
     let native = crate::volumes::os_mount_path(root);
-    let mount = crate::file_system::index_provider::mount_class_at(native);
+    let mount = crate::volumes::mount_class_at(native);
     crate::network::smb_mount_gate::mount_volume(name, native, mount)
 }
 
