@@ -252,6 +252,10 @@
   "@operationLog.skipReason.brokenLink": {
     "sourceHash": "38a162d"
   },
+  "operationLog.skipReason.linkLoop": "Cmdr пропустив цей елемент, бо це посилання, яке веде назад до власної папки.",
+  "@operationLog.skipReason.linkLoop": {
+    "sourceHash": "dfe0538"
+  },
   "operationLog.skipReason.linkNotHeld": "Cmdr пропустив цей елемент, бо місце призначення не може зберігати посилання.",
   "@operationLog.skipReason.linkNotHeld": {
     "sourceHash": "4c3466d"

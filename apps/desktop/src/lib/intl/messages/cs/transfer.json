@@ -151,6 +151,10 @@
   "@transfer.skipReason.brokenLink": {
     "sourceHash": "f74b18c"
   },
+  "transfer.skipReason.linkLoop": "{count, plural, one {Cmdr přeskočil {countText} odkaz, který vede zpět do své vlastní složky.} few {Cmdr přeskočil {countText} odkazy, které vedou zpět do svých vlastních složek.} many {Cmdr přeskočil {countText} odkazu, které vedou zpět do svých vlastních složek.} other {Cmdr přeskočil {countText} odkazů, které vedou zpět do svých vlastních složek.}}",
+  "@transfer.skipReason.linkLoop": {
+    "sourceHash": "6c69f92"
+  },
   "transfer.skipReason.linkNotHeld": "{count, plural, one {Cmdr přeskočil {countText} položku, protože cíl neumí uložit odkazy.} few {Cmdr přeskočil {countText} položky, protože cíl neumí uložit odkazy.} many {Cmdr přeskočil {countText} položky, protože cíl neumí uložit odkazy.} other {Cmdr přeskočil {countText} položek, protože cíl neumí uložit odkazy.}}",
   "@transfer.skipReason.linkNotHeld": {
     "sourceHash": "938905d"

@@ -252,6 +252,10 @@
   "@operationLog.skipReason.brokenLink": {
     "sourceHash": "38a162d"
   },
+  "operationLog.skipReason.linkLoop": "Cmdr položku přeskočil, protože je to odkaz, který vede zpět do své vlastní složky.",
+  "@operationLog.skipReason.linkLoop": {
+    "sourceHash": "dfe0538"
+  },
   "operationLog.skipReason.linkNotHeld": "Cmdr položku přeskočil, protože cíl neumí uložit odkazy.",
   "@operationLog.skipReason.linkNotHeld": {
     "sourceHash": "4c3466d"

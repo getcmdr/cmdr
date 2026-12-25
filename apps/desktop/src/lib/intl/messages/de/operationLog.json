@@ -255,6 +255,10 @@
   "@operationLog.skipReason.brokenLink": {
     "sourceHash": "38a162d"
   },
+  "operationLog.skipReason.linkLoop": "Cmdr hat dieses Objekt übersprungen, weil es ein Link ist, der zurück in seinen eigenen Ordner führt.",
+  "@operationLog.skipReason.linkLoop": {
+    "sourceHash": "dfe0538"
+  },
   "operationLog.skipReason.linkNotHeld": "Cmdr hat dieses Objekt übersprungen, weil das Ziel keine Verknüpfungen speichern kann.",
   "@operationLog.skipReason.linkNotHeld": {
     "sourceHash": "4c3466d"

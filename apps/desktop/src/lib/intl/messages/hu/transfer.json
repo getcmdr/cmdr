@@ -151,6 +151,10 @@
   "@transfer.skipReason.brokenLink": {
     "sourceHash": "f74b18c"
   },
+  "transfer.skipReason.linkLoop": "{count, plural, one {{countText} link kihagyva, mert a saját mappájába vezet vissza.} other {{countText} link kihagyva, mert a saját mappájukba vezetnek vissza.}}",
+  "@transfer.skipReason.linkLoop": {
+    "sourceHash": "6c69f92"
+  },
   "transfer.skipReason.linkNotHeld": "{count, plural, one {{countText} elem kihagyva, mert a célhely nem tud linkeket tárolni.} other {{countText} elem kihagyva, mert a célhely nem tud linkeket tárolni.}}",
   "@transfer.skipReason.linkNotHeld": {
     "sourceHash": "938905d"

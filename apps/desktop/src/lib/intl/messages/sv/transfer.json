@@ -151,6 +151,10 @@
   "@transfer.skipReason.brokenLink": {
     "sourceHash": "f74b18c"
   },
+  "transfer.skipReason.linkLoop": "{count, plural, one {Hoppade över {countText} länk som leder tillbaka till sin egen mapp.} other {Hoppade över {countText} länkar som leder tillbaka till sina egna mappar.}}",
+  "@transfer.skipReason.linkLoop": {
+    "sourceHash": "6c69f92"
+  },
   "transfer.skipReason.linkNotHeld": "{count, plural, one {Hoppade över {countText} objekt eftersom målet inte kan lagra länkar.} other {Hoppade över {countText} objekt eftersom målet inte kan lagra länkar.}}",
   "@transfer.skipReason.linkNotHeld": {
     "sourceHash": "938905d"

@@ -151,6 +151,10 @@
   "@transfer.skipReason.brokenLink": {
     "sourceHash": "f74b18c"
   },
+  "transfer.skipReason.linkLoop": "{count, plural, one {{countText} lien ignoré car il ramène à son propre dossier.} many {{countText} liens ignorés car ils ramènent à leur propre dossier.} other {{countText} liens ignorés car ils ramènent à leur propre dossier.}}",
+  "@transfer.skipReason.linkLoop": {
+    "sourceHash": "6c69f92"
+  },
   "transfer.skipReason.linkNotHeld": "{count, plural, one {{countText} élément ignoré car la destination ne peut pas contenir de liens.} many {{countText} éléments ignorés car la destination ne peut pas contenir de liens.} other {{countText} éléments ignorés car la destination ne peut pas contenir de liens.}}",
   "@transfer.skipReason.linkNotHeld": {
     "sourceHash": "938905d"

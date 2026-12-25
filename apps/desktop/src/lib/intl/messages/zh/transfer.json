@@ -151,6 +151,10 @@
   "@transfer.skipReason.brokenLink": {
     "sourceHash": "f74b18c"
   },
+  "transfer.skipReason.linkLoop": "{count, plural, other {已跳过 {countText} 个链接：它们指回了自己所在的文件夹。}}",
+  "@transfer.skipReason.linkLoop": {
+    "sourceHash": "6c69f92"
+  },
   "transfer.skipReason.linkNotHeld": "{count, plural, other {已跳过 {countText} 个项目：目标位置无法存放链接。}}",
   "@transfer.skipReason.linkNotHeld": {
     "sourceHash": "938905d"
