@@ -1,10 +1,11 @@
 # Operation log (frontend)
 
 The alpha "Operation log" dialog (View > Operation log, ⌥⌘L, and `⌘Z` / `Ctrl+Z` outside a text field: Undo,
-`edit.undo`, opens it, ❌ never undoes by itself), master–detail: recent file operations on the left, the picked one's
-header, notice, and item tree on the right, with a checkbox on everything a rollback can still take, and an action bar
-that rolls back what's checked. Reads the journal through `#lib/tauri-commands/operation-log.ts`; the durable journal
-and the tree itself are `crates/cmdr-operation-log/CLAUDE.md`.
+`edit.undo`, opens it on the newest operation that can still be rolled back, ❌ never undoes by itself), master–detail:
+recent file operations on the left, the picked one's header, notice, and item tree on the right, with a checkbox on
+everything a rollback can still take, and an action bar that rolls back what's checked. Reads the journal through
+`#lib/tauri-commands/operation-log.ts`; the durable journal and the tree itself are
+`crates/cmdr-operation-log/CLAUDE.md`.
 
 ## Module map
 

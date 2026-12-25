@@ -22,14 +22,23 @@ import {
 import { isTerminalStatus } from '#lib/file-operations/queue/operations-store.svelte.js'
 import { getAppLogger } from '#lib/logging/logger.js'
 import { createCoalesced } from '#lib/utils/timing.js'
+import { rowRollbackAction } from './operation-log-labels'
 
 const log = getAppLogger('operationLog')
 
 /** One page: the newest 50 on open, then 50 more per "Load more". */
 export const OPERATION_LOG_PAGE = 50
 
+/** How many operations opening at `newestRollbackable` looks through before it settles for the top. */
+export const ROLLBACK_LOOK_BACK = 1000
+
+/** Which operation the list opens on: the newest one, or the newest that can still be rolled back. */
+export type OperationLogStart = 'top' | 'newestRollbackable'
+
 interface OperationLogState {
   open: boolean
+  /** The operation the cursor starts on, or `null` for the newest. */
+  startOpId: string | null
   entries: OperationRow[]
   /** `true` while the first page is loading (the dialog shows a spinner). */
   loading: boolean
@@ -43,6 +52,7 @@ interface OperationLogState {
 
 export const operationLogState = $state<OperationLogState>({
   open: false,
+  startOpId: null,
   entries: [],
   loading: false,
   loadError: false,
@@ -150,12 +160,50 @@ async function rereadListed(): Promise<void> {
   }
 }
 
+/** The newest of `rows` the dialog offers a rollback for, or `-1`. */
+function newestRollbackable(rows: OperationRow[]): number {
+  return rows.findIndex((row) => rowRollbackAction(row) !== null)
+}
+
+/**
+ * The rows to open on, given the first page: that page, unless the newest operation that can
+ * still be rolled back sits further down. Then everything down to it, so the rows above stay
+ * listed. One more read at most, however long the log is.
+ */
+async function readFromNewestRollbackable(
+  firstPage: OperationRow[],
+): Promise<Pick<OperationLogState, 'entries' | 'hasMore' | 'startOpId'>> {
+  const hasMore = firstPage.length === OPERATION_LOG_PAGE
+  const top = { entries: firstPage, hasMore, startOpId: null }
+  const at = newestRollbackable(firstPage)
+  if (at !== -1) return { ...top, startOpId: firstPage[at].opId }
+  if (!hasMore) return top
+  try {
+    const limit = ROLLBACK_LOOK_BACK - OPERATION_LOG_PAGE
+    const further = await getRecentOperationLogEntries(limit, OPERATION_LOG_PAGE)
+    const furtherAt = newestRollbackable(further)
+    if (furtherAt === -1) return top
+    const listed = firstPage.map((row) => row.opId)
+    const down = further.slice(0, furtherAt + 1).filter((row) => !listed.includes(row.opId))
+    return {
+      entries: [...firstPage, ...down],
+      hasMore: further.length > furtherAt + 1 || further.length === limit,
+      startOpId: further[furtherAt].opId,
+    }
+  } catch (e) {
+    // The first page stands; the log is there to pick from.
+    log.warn("Couldn't look further for an operation to roll back: {error}", { error: e })
+    return top
+  }
+}
+
 /**
  * Opens the dialog and loads the newest page. Idempotent: a menu/palette/shortcut
  * double-fire opens it once. Always opens (even on a read failure) so the menu
  * item never feels dead; the failure surfaces as a friendly in-dialog notice.
+ * `startAt` is where the cursor starts; it never moves on its own after that.
  */
-export async function openOperationLog(): Promise<void> {
+export async function openOperationLog({ startAt = 'top' }: { startAt?: OperationLogStart } = {}): Promise<void> {
   if (operationLogState.open) return
 
   // No `trigger` prop: the menu item, ⌥⌘L, and the palette all arrive as the one
@@ -165,14 +213,18 @@ export async function openOperationLog(): Promise<void> {
   operationLogState.loading = true
   operationLogState.loadError = false
   operationLogState.entries = []
+  operationLogState.startOpId = null
   operationLogState.hasMore = false
 
   // Before the read, so an operation that ends between the two isn't missed.
   await followOperations()
   try {
     const page = await getRecentOperationLogEntries(OPERATION_LOG_PAGE, 0)
-    operationLogState.entries = page
-    operationLogState.hasMore = page.length === OPERATION_LOG_PAGE
+    const opening =
+      startAt === 'newestRollbackable'
+        ? await readFromNewestRollbackable(page)
+        : { entries: page, hasMore: page.length === OPERATION_LOG_PAGE }
+    Object.assign(operationLogState, opening)
   } catch (e) {
     operationLogState.loadError = true
     log.warn("Couldn't load the operation log: {error}", { error: e })

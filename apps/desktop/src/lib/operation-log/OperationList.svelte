@@ -7,8 +7,9 @@
      * list, in the Tab order between the list and the tree. ↑ ↓ Home End PgUp PgDn are the
      * grid's own; → and Enter (`operationLog.goToItems`) go into the picked one's items.
      */
+    import { onMount, tick } from 'svelte'
     import ColumnList from '#lib/ui/ColumnList.svelte'
-    import { columnListProps, type ColumnListColumn } from '#lib/ui/column-list-types.js'
+    import { columnListProps, type ColumnListApi, type ColumnListColumn } from '#lib/ui/column-list-types.js'
     import Button from '#lib/ui/Button.svelte'
     import StatusGlyph from '#lib/ui/StatusGlyph.svelte'
     import type { IconName } from '#lib/ui/icons/icon-map.js'
@@ -32,6 +33,14 @@
     }
 
     const { entries, cursorIndex, onCursorChange, hasMore, loadingMore, onLoadMore, onGoToItems }: Props = $props()
+
+    let list: ColumnListApi | undefined = $state()
+
+    // The cursor can start further down than the pane shows. After a tick: the list measures its
+    // rows as it mounts, and its spacers have to be in place before it can scroll past them.
+    onMount(() => {
+        void tick().then(() => list?.scrollIndexIntoView(cursorIndex))
+    })
 
     /** The grid hands over every key that isn't a cursor key. */
     function onKeydown(event: KeyboardEvent): void {
@@ -84,6 +93,7 @@
 
 <div class="op-list">
     <ColumnList
+        bind:this={list}
         {...columnListProps({
             columns,
             rows: entries,

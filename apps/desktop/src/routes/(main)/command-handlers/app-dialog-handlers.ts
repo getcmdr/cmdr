@@ -107,7 +107,8 @@ export const appDialogHandlers = {
     detached(openOperationLog())
   },
 
-  // ⌘Z / Ctrl+Z: a focused field's text undo, else the operation log, ❌ never a file undo by itself.
+  // ⌘Z / Ctrl+Z: a focused field's text undo, else the operation log on the newest operation that can
+  // still be rolled back, ❌ never a file undo by itself.
   // The dispatch core lets it past an open dialog only from a text field (`IN_TEXT_INPUTS_ONLY`).
   'edit.undo': () => {
     if (isTextInputFocused()) {
@@ -115,7 +116,7 @@ export const appDialogHandlers = {
       document.execCommand('undo')
       return
     }
-    detached(openOperationLog())
+    detached(openOperationLog({ startAt: 'newestRollbackable' }))
   },
 
   'suggestedOps.show': () => {

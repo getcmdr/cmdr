@@ -12,6 +12,12 @@ Depth behind `CLAUDE.md`. The durable journal, its schema, and the rollback engi
   `hasMore`, so Load more stays up as the retry rather than making the list read as the whole history. Decision/Why an
   array plus offset paging and not a windowed source: the journal has no cheap total, and windowing over offset pages
   buys nothing at 50 per page.
+- **Where the cursor starts** is `openOperationLog`'s `startAt`, kept as `startOpId` until the person moves. The menu
+  item, ⌥⌘L, and the palette start at the top. ⌘Z (`edit.undo`) starts on the newest operation that can still be rolled
+  back, whoever started it (David, #2233): the newest row is often one that's already rolled back. "Can still be" is
+  `rowRollbackAction`, so a partly rolled back one counts. With none on the first page, one more read looks through the
+  newest 1,000 (`ROLLBACK_LOOK_BACK`) and lists everything down to the find, so the rows above it stay in view; with
+  none there either, the log opens at the top. `OperationList` scrolls the row into view as it mounts.
 - `OperationLogDialog.svelte`: the shell. Holds the list cursor (by `opId`, so the list can refresh under it), one tree
   source, the action bar (`ModalDialog`'s footer: "N of M selected", `RollbackControls`, Close, the rollback button),
   the pending rollback question, and per-operation refusals.

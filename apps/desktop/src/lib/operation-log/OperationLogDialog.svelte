@@ -62,13 +62,15 @@
     })
 
     /** The operation under the list's cursor, by id, so the list can grow and refresh under it. */
-    let cursorOpId = $state<string | null>(null)
+    let pickedOpId = $state<string | null>(null)
     const entries = $derived(operationLogState.entries)
+    /** Where the log opened, until the person moves. */
+    const cursorOpId = $derived(pickedOpId ?? operationLogState.startOpId)
     const cursorIndex = $derived(Math.max(0, entries.findIndex((entry) => entry.opId === cursorOpId)))
     const op = $derived<OperationRow | undefined>(entries[cursorIndex])
 
     function pickOperation(index: number): void {
-        cursorOpId = entries.at(index)?.opId ?? null
+        pickedOpId = entries.at(index)?.opId ?? null
     }
 
     // The tree follows the cursor; it reads once the cursor has rested (`SETTLE_MS`).

@@ -491,8 +491,13 @@ describe('handleCommandExecute — edit.undo', () => {
   it.each(['menu', 'keyboard'] as const)('opens the operation log from the %s outside a text field', async (source) => {
     const execCommand = stubExecCommand()
     await handleCommandExecute('edit.undo', makeCtx({}, { source }))
-    expect(openOperationLog).toHaveBeenCalledOnce()
+    expect(openOperationLog).toHaveBeenCalledExactlyOnceWith({ startAt: 'newestRollbackable' })
     expect(execCommand).not.toHaveBeenCalled()
+  })
+
+  it('leaves the log’s own command opening it at the top', async () => {
+    await handleCommandExecute('log.operationLog', makeCtx({}, { source: 'keyboard' }))
+    expect(openOperationLog).toHaveBeenCalledExactlyOnceWith()
   })
 
   it('undoes the focused field’s text and leaves the operation log shut', async () => {

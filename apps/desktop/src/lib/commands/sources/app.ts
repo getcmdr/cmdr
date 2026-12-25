@@ -274,8 +274,8 @@ export const appCommands: CommandSource[] = [
     descriptionKey: 'commands.logOperationLog.description',
   },
   {
-    // Undo OPENS the operation log, newest operation first, and ❌ never undoes a file operation by
-    // itself: "a sudden undo is a lot worse than having to click one more" (David, 2026-12-09). A
+    // Undo OPENS the operation log on the newest operation that can still be rolled back, and ❌ never
+    // undoes a file operation by itself: "a sudden undo is a lot worse than having to click one more" (David, 2026-12-09). A
     // focused text field keeps the key as its own text undo: off macOS the keydown leaves it to the
     // field (`native-text-keys.ts`, `fieldOwned`); on macOS Edit > Undo, a Custom item, fires first
     // and the handler undoes the field's text. Runs over a dialog only from a text field, so with the

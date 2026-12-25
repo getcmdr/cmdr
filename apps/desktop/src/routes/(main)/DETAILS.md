@@ -575,8 +575,9 @@ dispatch path can't rely on the keydown bail.
   `active.select()` when a `<input>` / `<textarea>` is focused, otherwise delegates to
   `explorerRef.handleSelectionAction({ action: 'selectAll' })`. The keydown bail doesn't help; the menu fires first.
 - **⌘Z (`edit.undo`).** Edit > Undo is Custom, so the menu fires it here: a focused field gets
-  `document.execCommand('undo')` (its own text undo), anything else opens the operation log, ❌ never a file undo by
-  itself. `IN_TEXT_INPUTS_ONLY`, so over a dialog only a field's text undo runs.
+  `document.execCommand('undo')` (its own text undo), anything else opens the operation log on the newest operation that
+  can still be rolled back, ❌ never a file undo by itself. `IN_TEXT_INPUTS_ONLY`, so over a dialog only a field's text
+  undo runs.
 - **A command that moves or removes files never runs from a key or the menu bar while a text field has focus**
   (`text-field-gate.ts`, `FILE_MOVING_COMMAND_IDS`: Move to trash, Delete permanently, Move, Move here, Undo trash,
   Remove download), on any OS and whatever key it's on, F-keys included. None has a text twin. The keyboard resolver

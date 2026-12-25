@@ -1,14 +1,16 @@
 /**
  * The open Operation log keeps its rows true: an operation that ends, or a rollback that
- * starts or ends anywhere, shows without closing and reopening the dialog.
+ * starts or ends anywhere, shows without closing and reopening the dialog. And where the
+ * cursor starts, which needs the same journal: ⌘Z on the newest operation that can still be
+ * rolled back, ⌥⌘L on the newest one.
  *
  * The backend is a double with the one promise the dialog builds on: the journal holds an
  * operation's ending BEFORE `operations-changed` stops listing it
  * (`crates/cmdr-operations/src/journal_before_queue_tests.rs`).
  */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { flushSync, mount, unmount } from 'svelte'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { flushSync, mount, tick, unmount } from 'svelte'
 import type { OperationRow, OperationSnapshot, OperationTreeView } from '#lib/ipc/bindings.js'
 
 const backend = vi.hoisted(() => ({
@@ -63,6 +65,7 @@ import {
   openOperationLog,
   operationLogState,
   OPERATION_LOG_PAGE,
+  ROLLBACK_LOOK_BACK,
 } from './operation-log-trigger.svelte'
 import { fileRow, treeView } from './operation-tree-test-fixtures'
 
@@ -131,9 +134,9 @@ const settled = () => new Promise<void>((resolve) => setTimeout(resolve))
 
 let view: ReturnType<typeof mount> | null = null
 
-async function openWith(rows: OperationRow[]): Promise<HTMLElement> {
+async function openWith(rows: OperationRow[], options?: { startAt: 'newestRollbackable' }): Promise<HTMLElement> {
   backend.journal = rows
-  await openOperationLog()
+  await openOperationLog(options)
   const target = document.createElement('div')
   document.body.appendChild(target)
   view = mount(OperationLogDialog, { target, props: {} })
@@ -445,4 +448,112 @@ it('stops listening once it closes', async () => {
   expect(backend.stopped).toBe(1)
   queueSays()
   expect(backend.getOperationLogDetail).not.toHaveBeenCalled()
+})
+
+describe('where the cursor starts', () => {
+  const FROM_UNDO = { startAt: 'newestRollbackable' } as const
+  const rolledBack = (opId: string) => row(opId, { rollbackState: 'rolledBack', initiator: 'aiClient' })
+  const deleted = (opId: string) => row(opId, { kind: 'delete', rollbackState: 'notRollbackable' })
+  const pickedOp = (target: HTMLElement) => target.querySelector('[id^="op-head-"]')?.id.replace('op-head-', '')
+  const mixed = () => [
+    running('running'),
+    rolledBack('agent-1'),
+    rollingBack('agent-2', 'undo'),
+    deleted('gone'),
+    row('agent-move', { initiator: 'aiClient' }),
+    row('own-move'),
+  ]
+
+  it('is the newest operation that can still be rolled back from ⌘Z, whoever started it', async () => {
+    const target = await openWith(mixed(), FROM_UNDO)
+    expect(pickedOp(target)).toBe('agent-move')
+    expect(backend.getOperationLogTree.mock.lastCall?.[0]).toBe('agent-move')
+    // The rows above stay listed.
+    expect(operationLogState.entries).toHaveLength(6)
+  })
+
+  it('scrolls the list to it', async () => {
+    const scrolled = vi.spyOn(Element.prototype, 'scrollIntoView')
+    onTestFinished(() => {
+      scrolled.mockRestore()
+    })
+    const target = await openWith(mixed(), FROM_UNDO)
+    await tick()
+    const inView = scrolled.mock.contexts.map((row) => (row as Element).querySelector('[data-op-id]'))
+    expect(inView).toEqual([target.querySelector('[data-op-id="agent-move"]')])
+  })
+
+  it('counts one that was rolled back in part, since the rest still can be', async () => {
+    const target = await openWith(
+      [rolledBack('a'), row('partly', { rollbackState: 'partiallyRolledBack' }), row('own-move')],
+      FROM_UNDO,
+    )
+    expect(pickedOp(target)).toBe('partly')
+  })
+
+  it('is the newest row from ⌥⌘L, also after ⌘Z opened the log elsewhere', async () => {
+    const fromUndo = await openWith(mixed(), FROM_UNDO)
+    expect(pickedOp(fromUndo)).toBe('agent-move')
+    if (view) await unmount(view)
+    closeOperationLog()
+
+    const target = await openWith(mixed())
+    expect(pickedOp(target)).toBe('running')
+  })
+
+  it('is the newest row from ⌘Z when nothing can be rolled back', async () => {
+    const target = await openWith([rolledBack('a'), deleted('b')], FROM_UNDO)
+    expect(pickedOp(target)).toBe('a')
+    expect(backend.getRecentOperationLogEntries).toHaveBeenCalledTimes(1)
+  })
+
+  it('stays with the person once they moved, whatever happens to the rows', async () => {
+    const target = await openWith([rolledBack('a'), row('b'), row('c')], FROM_UNDO)
+    const list = target.querySelector<HTMLElement>('.op-list [role="grid"]')
+    list?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+    flushSync()
+    expect(pickedOp(target)).toBe('c')
+    journal('b', { rollbackState: 'rollingBack' })
+    queueSays(queued('undo', { reverses: 'b' }))
+    await settled()
+    expect(pickedOp(target)).toBe('c')
+  })
+
+  describe('past the first page', () => {
+    const spent = (count: number) => Array.from({ length: count }, (_, i) => rolledBack(`spent-${String(i)}`))
+
+    it('lists everything down to the operation, and “Load more” goes on from there', async () => {
+      const older = Array.from({ length: OPERATION_LOG_PAGE - 1 }, (_, i) => row(`older-${String(i)}`))
+      const target = await openWith([...spent(70), row('own-move'), ...older], FROM_UNDO)
+      expect(pickedOp(target)).toBe('own-move')
+      expect(operationLogState.entries.slice(0, 71).map((entry) => entry.opId)).toEqual([
+        ...spent(70).map((entry) => entry.opId),
+        'own-move',
+      ])
+      expect(operationLogState.hasMore).toBe(true)
+
+      await loadMoreOperations()
+      expect(operationLogState.entries.map((entry) => entry.opId)).toEqual(backend.journal.map((entry) => entry.opId))
+      expect(operationLogState.hasMore).toBe(false)
+      expect(pickedOp(target)).toBe('own-move')
+    })
+
+    it('opens on the first page as ever when none of the looked-at ones can be rolled back', async () => {
+      const target = await openWith(spent(ROLLBACK_LOOK_BACK + 100), FROM_UNDO)
+      expect(pickedOp(target)).toBe('spent-0')
+      expect(operationLogState.entries).toHaveLength(OPERATION_LOG_PAGE)
+      expect(operationLogState.hasMore).toBe(true)
+      expect(backend.getRecentOperationLogEntries).toHaveBeenCalledTimes(2)
+    })
+
+    it('opens on the first page when looking further goes wrong', async () => {
+      backend.getRecentOperationLogEntries
+        .mockImplementationOnce(({ limit }) => Promise.resolve(backend.journal.slice(0, limit)))
+        .mockRejectedValueOnce(new Error('db locked'))
+      const target = await openWith(spent(70), FROM_UNDO)
+      expect(pickedOp(target)).toBe('spent-0')
+      expect(operationLogState.loadError).toBe(false)
+      expect(operationLogState.hasMore).toBe(true)
+    })
+  })
 })
