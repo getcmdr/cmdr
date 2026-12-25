@@ -151,6 +151,10 @@
   "@transfer.skipReason.brokenLink": {
     "sourceHash": "f74b18c"
   },
+  "transfer.skipReason.linkLoop": "{count, plural, one {Cmdr пропустив {countText} посилання, яке веде назад до власної папки.} few {Cmdr пропустив {countText} посилання, які ведуть назад до власних папок.} many {Cmdr пропустив {countText} посилань, які ведуть назад до власних папок.} other {Cmdr пропустив {countText} посилання, які ведуть назад до власних папок.}}",
+  "@transfer.skipReason.linkLoop": {
+    "sourceHash": "6c69f92"
+  },
   "transfer.skipReason.linkNotHeld": "{count, plural, one {Cmdr пропустив {countText} елемент, бо місце призначення не може зберігати посилання.} few {Cmdr пропустив {countText} елементи, бо місце призначення не може зберігати посилання.} many {Cmdr пропустив {countText} елементів, бо місце призначення не може зберігати посилання.} other {Cmdr пропустив {countText} елемента, бо місце призначення не може зберігати посилання.}}",
   "@transfer.skipReason.linkNotHeld": {
     "sourceHash": "938905d"

@@ -151,6 +151,10 @@
   "@transfer.skipReason.brokenLink": {
     "sourceHash": "f74b18c"
   },
+  "transfer.skipReason.linkLoop": "{count, plural, one {Cmdr пропустил {countText} ссылку, которая ведет назад в свою же папку.} few {Cmdr пропустил {countText} ссылки, которые ведут назад в свои же папки.} many {Cmdr пропустил {countText} ссылок, которые ведут назад в свои же папки.} other {Cmdr пропустил {countText} ссылки, которые ведут назад в свои же папки.}}",
+  "@transfer.skipReason.linkLoop": {
+    "sourceHash": "6c69f92"
+  },
   "transfer.skipReason.linkNotHeld": "{count, plural, one {Cmdr пропустил {countText} объект, потому что место назначения не может хранить ссылки.} few {Cmdr пропустил {countText} объекта, потому что место назначения не может хранить ссылки.} many {Cmdr пропустил {countText} объектов, потому что место назначения не может хранить ссылки.} other {Cmdr пропустил {countText} объекта, потому что место назначения не может хранить ссылки.}}",
   "@transfer.skipReason.linkNotHeld": {
     "sourceHash": "938905d"

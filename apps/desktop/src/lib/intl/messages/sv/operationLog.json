@@ -253,6 +253,10 @@
   "@operationLog.skipReason.brokenLink": {
     "sourceHash": "38a162d"
   },
+  "operationLog.skipReason.linkLoop": "Cmdr hoppade över det här eftersom det är en länk som leder tillbaka till sin egen mapp.",
+  "@operationLog.skipReason.linkLoop": {
+    "sourceHash": "dfe0538"
+  },
   "operationLog.skipReason.linkNotHeld": "Cmdr hoppade över det här eftersom målet inte kan lagra länkar.",
   "@operationLog.skipReason.linkNotHeld": {
     "sourceHash": "4c3466d"

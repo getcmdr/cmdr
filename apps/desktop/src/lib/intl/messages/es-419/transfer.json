@@ -95,6 +95,10 @@
   "@transfer.skipReason.brokenLink": {
     "sourceHash": "137523b"
   },
+  "transfer.skipReason.linkLoop": "{count, plural, one {Se omitió {countText} enlace que vuelve a su propia carpeta.} many {Se omitieron {countText} enlaces que vuelven a sus propias carpetas.} other {Se omitieron {countText} enlaces que vuelven a sus propias carpetas.}}",
+  "@transfer.skipReason.linkLoop": {
+    "sourceHash": "0691895"
+  },
   "transfer.skipReason.linkNotHeld": "{count, plural, one {Se omitió {countText} elemento porque el destino no puede guardar enlaces.} many {Se omitieron {countText} elementos porque el destino no puede guardar enlaces.} other {Se omitieron {countText} elementos porque el destino no puede guardar enlaces.}}",
   "@transfer.skipReason.linkNotHeld": {
     "sourceHash": "3e35ef2"

@@ -251,6 +251,10 @@
   "@operationLog.skipReason.brokenLink": {
     "sourceHash": "38a162d"
   },
+  "operationLog.skipReason.linkLoop": "这是一个指回自己所在文件夹的链接，所以 Cmdr 跳过了这一项。",
+  "@operationLog.skipReason.linkLoop": {
+    "sourceHash": "dfe0538"
+  },
   "operationLog.skipReason.linkNotHeld": "目标位置无法存放链接，所以 Cmdr 跳过了这一项。",
   "@operationLog.skipReason.linkNotHeld": {
     "sourceHash": "4c3466d"

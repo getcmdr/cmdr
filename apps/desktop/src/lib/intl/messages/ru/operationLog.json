@@ -252,6 +252,10 @@
   "@operationLog.skipReason.brokenLink": {
     "sourceHash": "38a162d"
   },
+  "operationLog.skipReason.linkLoop": "Cmdr пропустил этот объект, потому что это ссылка, которая ведет назад в свою же папку.",
+  "@operationLog.skipReason.linkLoop": {
+    "sourceHash": "dfe0538"
+  },
   "operationLog.skipReason.linkNotHeld": "Cmdr пропустил этот объект, потому что место назначения не может хранить ссылки.",
   "@operationLog.skipReason.linkNotHeld": {
     "sourceHash": "4c3466d"

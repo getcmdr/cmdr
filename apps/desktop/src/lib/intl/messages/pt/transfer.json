@@ -151,6 +151,10 @@
   "@transfer.skipReason.brokenLink": {
     "sourceHash": "f74b18c"
   },
+  "transfer.skipReason.linkLoop": "{count, plural, one {O Cmdr ignorou {countText} link que leva de volta à própria pasta.} many {O Cmdr ignorou {countText} links que levam de volta às próprias pastas.} other {O Cmdr ignorou {countText} links que levam de volta às próprias pastas.}}",
+  "@transfer.skipReason.linkLoop": {
+    "sourceHash": "6c69f92"
+  },
   "transfer.skipReason.linkNotHeld": "{count, plural, one {O Cmdr ignorou {countText} item porque o destino não pode armazenar links.} many {O Cmdr ignorou {countText} itens porque o destino não pode armazenar links.} other {O Cmdr ignorou {countText} itens porque o destino não pode armazenar links.}}",
   "@transfer.skipReason.linkNotHeld": {
     "sourceHash": "938905d"

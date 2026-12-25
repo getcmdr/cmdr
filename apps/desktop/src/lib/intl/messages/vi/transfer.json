@@ -151,6 +151,10 @@
   "@transfer.skipReason.brokenLink": {
     "sourceHash": "f74b18c"
   },
+  "transfer.skipReason.linkLoop": "{count, plural, other {Đã bỏ qua {countText} liên kết vì dẫn trở lại chính thư mục chứa nó.}}",
+  "@transfer.skipReason.linkLoop": {
+    "sourceHash": "6c69f92"
+  },
   "transfer.skipReason.linkNotHeld": "{count, plural, other {Đã bỏ qua {countText} mục vì đích không chứa được liên kết.}}",
   "@transfer.skipReason.linkNotHeld": {
     "sourceHash": "938905d"
