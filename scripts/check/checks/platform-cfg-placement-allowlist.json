@@ -328,7 +328,7 @@
       "outsideSeam": 4
     },
     "crates/cmdr-fs/src/lib.rs": {
-      "outsideSeam": 2
+      "outsideSeam": 1
     },
     "crates/cmdr-fs/src/mapped_file_faults/image_ranges.rs": {
       "outsideSeam": 1

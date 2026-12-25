@@ -57,16 +57,16 @@ impl Operations {
     /// source moved along. A path the list names twice is one item (`wire_paths::distinct_sources`),
     /// and `x/link/` names the link, ❌ never its target (`wire_paths.rs`): the route trims the
     /// sources as it hands them on.
-    pub(crate) fn placed_transfer(
+    pub(crate) async fn placed_transfer(
         &self,
         (source_volume_id, source_paths): (&str, Vec<AppPathBuf>),
         (dest_volume_id, dest_path): (&str, String),
         config: VolumeCopyConfig,
         expected_sources: Option<ExpectedSources>,
     ) -> PlacedTransfer {
-        let root = self.serving_root(source_volume_id);
+        let root = self.serving_root(source_volume_id).await;
         let leaves = config.leaves.placed(|path| root.place(path));
-        let dest_path = self.serving_root(dest_volume_id).place_text(dest_path);
+        let dest_path = self.serving_root(dest_volume_id).await.place_text(dest_path);
         PlacedTransfer {
             source_paths: distinct_sources(root.places(source_paths)),
             dest_path: text_without_trailing_separators(dest_path),
@@ -75,8 +75,25 @@ impl Operations {
         }
     }
 
-    /// Where the paths a start got for `volume_id` go.
-    pub(crate) fn serving_root(&self, volume_id: &str) -> ServingRoot {
+    /// Where the paths a start got for `volume_id` go. ❗ The first thing a start asks: it also
+    /// registers a cloud drive nothing had registered yet ([`Self::adopt_unregistered`]).
+    pub(crate) async fn serving_root(&self, volume_id: &str) -> ServingRoot {
+        self.adopt_unregistered(volume_id).await;
+        self.serving_root_again(volume_id)
+    }
+
+    /// [`Self::serving_root`] for an operation that already started.
+    pub(crate) fn serving_root_again(&self, volume_id: &str) -> ServingRoot {
         ServingRoot(self.host().volumes().share_root_move(volume_id))
+    }
+
+    /// Gives the host its one chance to register `volume_id` where nothing is
+    /// (`OperationVolumes::adopt_unregistered`), for a start whose paths need no
+    /// [`Self::serving_root`].
+    pub(crate) async fn adopt_unregistered(&self, volume_id: &str) {
+        let volumes = self.host().volumes();
+        if volumes.get(volume_id).is_none() {
+            volumes.adopt_unregistered(volume_id).await;
+        }
     }
 }

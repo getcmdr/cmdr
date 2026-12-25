@@ -40,6 +40,7 @@ impl super::Operations {
         initiator: Initiator,
     ) -> Result<String, MutationError> {
         let volume_id_str = volume_id.clone().unwrap_or_else(|| "root".to_string());
+        self.adopt_unregistered(&volume_id_str).await;
         // The stem and extension are typed text: read literally, in the volume's alphabet.
         let namer = self.namer_of_volume(&volume_id_str);
         // A route (inside a `.zip`, or a repo's `.git/<category>/` trees) serves `dir`

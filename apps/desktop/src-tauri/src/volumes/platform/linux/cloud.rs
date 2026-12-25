@@ -5,6 +5,7 @@
 
 use super::fs_type::supports_trash_for_mount;
 use super::{LocationCategory, LocationInfo, MountEntry, linux_mounts};
+use crate::volumes::cloud_drives::CloudDriveFolder;
 use cmdr_fs::volume::cloud_provider_volume_id;
 use std::path::Path;
 
@@ -13,28 +14,41 @@ pub(super) fn get_cloud_drives(mounts: &[MountEntry]) -> Vec<LocationInfo> {
     cloud_drives_in(&dirs::home_dir().unwrap_or_default(), mounts)
 }
 
+/// The folder of every sync client in the home folder.
+pub(crate) fn cloud_drive_folders() -> Vec<CloudDriveFolder> {
+    folders_in(&dirs::home_dir().unwrap_or_default())
+}
+
+fn folders_in(home: &Path) -> Vec<CloudDriveFolder> {
+    [
+        ("Dropbox", "Dropbox", "dropbox"),
+        ("Google Drive", "Google Drive", "google-drive"),
+        (".local/share/Nextcloud", "Nextcloud", "nextcloud"),
+        ("OneDrive", "OneDrive", "onedrive"),
+    ]
+    .into_iter()
+    .map(|(folder, name, provider)| CloudDriveFolder {
+        id: cloud_provider_volume_id(provider),
+        name: name.to_string(),
+        root: home.join(folder),
+    })
+    .filter(|drive| drive.root.is_dir())
+    .collect()
+}
+
 /// [`get_cloud_drives`] for the home folder `home`.
 fn cloud_drives_in(home: &Path, mounts: &[MountEntry]) -> Vec<LocationInfo> {
-    let mut drives = Vec::new();
-
-    let candidates = [
-        (home.join("Dropbox"), "Dropbox", "dropbox"),
-        (home.join("Google Drive"), "Google Drive", "google-drive"),
-        (home.join(".local/share/Nextcloud"), "Nextcloud", "nextcloud"),
-        (home.join("OneDrive"), "OneDrive", "onedrive"),
-    ];
-
-    for (path, name, provider) in candidates {
-        if path.is_dir() {
-            let path_str = path.to_string_lossy().to_string();
-            let mount = linux_mounts::mount_entry_for_path_from_entries(Path::new(&path_str), mounts);
+    let mut drives: Vec<LocationInfo> = folders_in(home)
+        .into_iter()
+        .map(|drive| {
+            let mount = linux_mounts::mount_entry_for_path_from_entries(&drive.root, mounts);
             let fs_type = mount.map(|mount| mount.fstype.clone());
             let supports_trash =
                 mount.is_some_and(|mount| supports_trash_for_mount(Some(&mount.device), Some(&mount.fstype)));
-            drives.push(LocationInfo {
-                id: cloud_provider_volume_id(provider),
-                name: name.to_string(),
-                path: path_str,
+            LocationInfo {
+                id: drive.id,
+                name: drive.name,
+                path: drive.root.to_string_lossy().into_owned(),
                 category: LocationCategory::CloudDrive,
                 icon: None,
                 is_ejectable: false,
@@ -55,9 +69,9 @@ fn cloud_drives_in(home: &Path, mounts: &[MountEntry]) -> Vec<LocationInfo> {
                 root_label: None,
                 mount_account: None,
                 alias_roots: Vec::new(),
-            });
-        }
-    }
+            }
+        })
+        .collect();
 
     drives.sort_by_key(|d| d.name.to_lowercase());
     drives

@@ -233,5 +233,5 @@ async fn any_other_volumes_paths_stay_as_sent() {
     };
     engine.volumes().move_root("vol-stick", roots);
     let sent = at(&format!("{OTHER}/a"));
-    assert_eq!(engine.serving_root("vol-stick").place(sent.clone()), sent);
+    assert_eq!(engine.serving_root("vol-stick").await.place(sent.clone()), sent);
 }

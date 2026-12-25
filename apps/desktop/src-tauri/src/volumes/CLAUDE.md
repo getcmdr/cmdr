@@ -1,12 +1,12 @@
 # Volumes
 
 Volume and location discovery, plus live mount watching: one model for every OS behind a seam.
-Distinct from `file_system/volume/` (the `Volume` trait, `VolumeManager`). Here: the seam and the macOS arm;
+Distinct from `file_system/volume/` (the `Volume` trait). Here: the seam and the macOS arm;
 Linux's: `platform/linux/CLAUDE.md`.
 
 ## Module map
 
-`model.rs`: the published model (`LocationInfo`: `cmdr_fs::volume`). `cloud_drives.rs`: registering cloud drives. `platform/mod.rs`: the pinned fn set. `platform/macos/`: `mod.rs` (orchestrators),
+`model.rs`: the published model (`LocationInfo`: `cmdr_fs::volume`). `cloud_drives.rs`: registers cloud drives. `platform/mod.rs`: the pinned fn set. `platform/macos/`: `mod.rs` (orchestrators),
 `ids.rs`, `fs_type.rs` (non-blocking `statfs`), `nsurl.rs` (blocking enrichment), `mounts.rs` (`getfsstat` rows),
 `smb.rs`, `cloud.rs`, `disk_image.rs`, `watcher.rs` (the `NSWorkspace` observer), `disk_units.rs`,
 `unmount_approver/`. `platform/lifecycle.rs`: mount/unmount handlers (macOS, Windows). `platform/unix.rs`: the POSIX
@@ -50,4 +50,4 @@ local volume. `platform/windows/`: the drive table, `storage.rs` (which drives e
   launch-time icon / LaunchServices / TCC reads, and the DiskArbitration unmount approver (❌ no filesystem, SQLite, or
   second pre-unmount hook on the ask path).
 
-Decisions, edge cases, the servers arm: `DETAILS.md`. Read it before non-trivial work.
+Decisions, edge cases: `DETAILS.md`. Read it before non-trivial work.

@@ -49,6 +49,7 @@ impl crate::Operations {
         config: TagRenameConfig,
         initiator: Initiator,
     ) -> Result<WriteOperationStartResult, WriteOperationError> {
+        self.adopt_unregistered(&volume_id).await;
         let roots = roots_of(&config.reach);
         let Some(volume) = self.host().volumes().get(&volume_id) else {
             let first = roots.first().map_or_else(|| volume_id.clone(), |p| failed_path_text(p));

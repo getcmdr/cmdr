@@ -100,20 +100,23 @@ slot of its own, and nothing inside it names the app's accessor.
   which promises the same answers), the archive-boundary questions, `find_by_root`, `forget_archive_index`,
   `on_volume_arrival`, `on_folder_listed` (a pane started listing a folder; the ledger's listener settles an original
   set aside, or an edit's landing, waiting there, `../in_flight_listeners.rs`), `unregistered` (why an id has no volume,
-  as an `UnregisteredVolume`), and `is_ejecting` + `on_eject_ended` (an op touching a volume being ejected waits Queued,
-  and the engine readmits when an eject lands: `manager.rs` header). Its supertrait is the rollback planner's
-  `VolumeLookup`, so one answer serves both. The app answers it with `host_wiring/operations/volumes.rs`, which asks
-  `get_volume_manager()` per call. ❗ A site passing a path calls `resolve`; each that stays on `get` says why in one
-  line (the `.zip` file itself is a plain file on its parent; a lane key or a capability flag is a question about the
-  drive, not the path; an archive gate upstream already routed the in-zip case). Bulk rename, the numbered create,
-  rename-as-move, delete, trash, and the `.git` half of the instant rename and create have no route of their own, so
-  each asks `routed_writes.rs` first and refuses a path a route serves (typed: `ReadOnlyDevice` on the transfer path,
-  `VolumeError::ReadOnly` on the instant one), whatever the caller. The frontend refuses the same writes in a routed
-  pane; this is the backend's line for Ask Cmdr, MCP, and any later caller. `FakeVolumes::route` lets a test serve a
-  prefix through a route (`routed_writes_tests.rs`): `resolve` routes the prefix itself too (a destination at an
-  archive's own path is its root folder, as the app's registry answers), while `routes_over_its_parent` stays strictly
-  under it, and a second route at one prefix replaces the first (a fresh archive volume once an edit dropped the old
-  index).
+  as an `UnregisteredVolume`), `adopt_unregistered` (the host's one chance to register a volume it can name from the id
+  alone, a cloud drive set up while the app runs), and `is_ejecting` + `on_eject_ended` (an op touching a volume being
+  ejected waits Queued, and the engine readmits when an eject lands: `manager.rs` header). Its supertrait is the
+  rollback planner's `VolumeLookup`, so one answer serves both. ❗ Adoption comes before a start's first check, ❌ never
+  at the lookup that came back empty: the checks above it (names, twins, routes, links) skip an unregistered volume, so
+  a write adopted late would run without them. `serving_root` asks it, and the two starts that need no serving root ask
+  it themselves. The app answers it with `host_wiring/operations/volumes.rs`, which asks `get_volume_manager()` per
+  call. ❗ A site passing a path calls `resolve`; each that stays on `get` says why in one line (the `.zip` file itself
+  is a plain file on its parent; a lane key or a capability flag is a question about the drive, not the path; an archive
+  gate upstream already routed the in-zip case). Bulk rename, the numbered create, rename-as-move, delete, trash, and
+  the `.git` half of the instant rename and create have no route of their own, so each asks `routed_writes.rs` first and
+  refuses a path a route serves (typed: `ReadOnlyDevice` on the transfer path, `VolumeError::ReadOnly` on the instant
+  one), whatever the caller. The frontend refuses the same writes in a routed pane; this is the backend's line for Ask
+  Cmdr, MCP, and any later caller. `FakeVolumes::route` lets a test serve a prefix through a route
+  (`routed_writes_tests.rs`): `resolve` routes the prefix itself too (a destination at an archive's own path is its root
+  folder, as the app's registry answers), while `routes_over_its_parent` stays strictly under it, and a second route at
+  one prefix replaces the first (a fresh archive volume once an edit dropped the old index).
 - **What the browser build can reach on the volume path needs no thread.** There `Runtime::spawn_blocking` runs its
   closure INLINE (no pool), and nothing can `block_on` or wait in `blocking_recv`. Audited for the volume engine (copy,
   move, delete, rename, create, the scan preview, undo): every `blocking_recv` and `Condvar` wait sits on a LOCAL or

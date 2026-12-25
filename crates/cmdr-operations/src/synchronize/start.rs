@@ -72,8 +72,8 @@ impl crate::Operations {
     ) -> Result<SyncStarted, WriteOperationError> {
         // Each root where its share answers now (`serving_root.rs`): one folder under two spellings
         // is an overlap the check below has to see.
-        run.left_root = self.serving_root(&run.left_volume_id).place(run.left_root);
-        run.right_root = self.serving_root(&run.right_volume_id).place(run.right_root);
+        run.left_root = self.serving_root(&run.left_volume_id).await.place(run.left_root);
+        run.right_root = self.serving_root(&run.right_volume_id).await.place(run.right_root);
         // Before a side's volume is taken: this may put a share's direct connection in its place.
         for side in [SyncSide::Left, SyncSide::Right] {
             self.settle_hidden_links(&mut run, side).await?;

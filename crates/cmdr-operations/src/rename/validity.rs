@@ -152,7 +152,7 @@ impl crate::Operations {
         use cmdr_fs::validation::{validate_filename, validate_path_length, validate_path_length_text};
 
         let trimmed = new_name.trim();
-        let dir = self.serving_root(&volume_id).place(dir);
+        let dir = self.serving_root(&volume_id).await.place(dir);
 
         // Validate the name against the folder's filesystem, ❌ never the host OS's.
         // A name it takes but won't keep portable is valid: the editor's

@@ -97,6 +97,11 @@ impl OperationVolumes for AppOperationVolumes {
         })
     }
 
+    /// A cloud drive's folder that appeared since launch (`volumes/cloud_drives.rs`).
+    fn adopt_unregistered<'a>(&'a self, volume_id: &'a str) -> VolumeAnswer<'a, ()> {
+        Box::pin(crate::volumes::cloud_drives::adopt_in_time(volume_id))
+    }
+
     /// A share by its own id, or by the registered share whose root holds the path (a mount
     /// addressed through the local disk).
     fn share_at(&self, volume_id: &str, path: &AppPath) -> Option<String> {
@@ -171,6 +176,32 @@ mod tests {
             volumes.unregistered("test://operations-host/volumes/nobody").await,
             UnregisteredVolume::Gone
         );
+    }
+
+    /// #2072: a new folder on a cloud drive set up while Cmdr runs answered `VolumeGone` until a
+    /// restart. The real adapter under a real engine, on the drive's real folder.
+    #[tokio::test]
+    async fn a_new_folder_lands_on_a_cloud_drive_nobody_registered() {
+        let folder = crate::test_support::TestDir::new("operations_cloud_drive");
+        let id = format!("cloud-{}", cmdr_fs::testing::unique_test_id("operations"));
+        let _played = crate::volumes::cloud_drives::play_folder(&id, &folder);
+        let engine = cmdr_operations::Operations::builder(
+            Arc::new(AppOperationVolumes),
+            Arc::new(cmdr_operations::host::testing::RecordingEngineEvents::default()),
+        )
+        .build();
+        assert!(VolumeLookup::get(&AppOperationVolumes, &id).is_none(), "precondition");
+
+        engine
+            .create_directory_managed(
+                Some(id),
+                cmdr_operations::testing::app_path_of(&folder),
+                "Reports".to_string(),
+                cmdr_operation_log::types::Initiator::User,
+            )
+            .await
+            .expect("the drive is there, so the folder is made");
+        assert!(folder.join("Reports").is_dir());
     }
 
     /// A share answers for what's on its mount whichever volume it's asked through, the innermost

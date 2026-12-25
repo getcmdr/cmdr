@@ -137,6 +137,8 @@ pub struct FakeVolumes {
     ejecting: Mutex<Vec<String>>,
     /// Told when [`Self::set_ejecting`] ends an eject.
     eject_listeners: Mutex<Vec<Arc<dyn Fn() + Send + Sync>>>,
+    /// Set by [`Self::appears_when_asked`].
+    unnoticed: Mutex<HashMap<String, Arc<dyn Volume>>>,
     /// Set by [`Self::play_share`].
     shares: Mutex<Vec<FakeShare>>,
 }
@@ -287,6 +289,14 @@ impl FakeVolumes {
         self.announce(volume_id);
     }
 
+    /// From now on, `volume` is there but nothing has registered it, as a cloud drive set up while
+    /// the app runs: the host registers it once it's asked ([`OperationVolumes::adopt_unregistered`]).
+    pub fn appears_when_asked(&self, volume_id: &str, volume: Arc<dyn Volume>) {
+        self.unnoticed
+            .lock_ignore_poison()
+            .insert(volume_id.to_string(), volume);
+    }
+
     /// The volume registered under `volume_id` left, as an ejected drive does.
     pub fn unregister(&self, volume_id: &str) {
         self.volumes.lock_ignore_poison().remove(volume_id);
@@ -388,6 +398,13 @@ impl OperationVolumes for FakeVolumes {
     }
     fn unregistered<'a>(&'a self, _volume_id: &'a str) -> VolumeAnswer<'a, UnregisteredVolume> {
         Box::pin(async { UnregisteredVolume::Gone })
+    }
+    fn adopt_unregistered<'a>(&'a self, volume_id: &'a str) -> VolumeAnswer<'a, ()> {
+        let found = self.unnoticed.lock_ignore_poison().remove(volume_id);
+        if let Some(volume) = found {
+            self.register(volume_id, volume);
+        }
+        Box::pin(async {})
     }
 
     fn local_disk_id(&self) -> Option<&str> {

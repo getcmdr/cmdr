@@ -151,29 +151,29 @@ the next section.
   `Browse snapshots` name and the lexical split of a path at it, here so the listing engine and the write guards ask it
   without linking `rustic_core`; `cmdr-restic` confirms), `benchmark.rs` (the env-gated `[TIMELINE]` stderr events,
   `docs/guides/benchmarking-file-loading.md`), `finder_automation.rs` (what macOS stored about Cmdr controlling Finder,
-  read without prompting, for Get Info and the trash's Finder route; `Unknown` off macOS), `cloud_provider.rs` (macOS:
-  which cloud provider owns a path, and what it can do; pure path rules, its module docs say why it's a type),
-  `cloud_files.rs` (Windows' Cloud Files placeholder state, off an item's attributes and reparse tag, never by opening
-  it; the rule is pure and pinned on every OS; and `is_online_only_at`, the one cross-OS "would reading this download
-  it?" check, `SF_DATALESS` on macOS, metadata only; `read_on_device`, the read that never downloads, § "Reading only
-  what's on this device"; `online_only_file_behind`, which file a read of an app path downloads first, its own or its
-  archive's, with its size (split off the app path, so a Windows native path inside a zip finds its archive too, and
-  crossed to native through the caller's own door, which it takes as an argument); and `CloudDownload`, the facts the
-  viewer's and a pane's download waits both show, getcmdr/cmdr#1934), `validation.rs` (`NameRules`, which names a
-  destination's filesystem takes and which it warns about, § "Name rules", with `validation/platform/` for how this
-  host's drivers write a Windows-format disk; the name and path-length limits in each filesystem's unit;
-  `ValidationError`, the typed refusal a rename's validity check carries over IPC, and `PortabilityWarning`, the typed
-  warning; and `validate_plain_leaf`, the stricter check for a name somebody else chose for the user: no edge
-  whitespace, control character, or invisible bidi, zero-width, or format character, so the name a review shows is the
-  name that lands; a transfer's per-source names go through it), `firmlinks.rs` (`normalize_path`; the index and the
-  app's watchers have to agree on it), `file_provider.rs` (the cloud-domain marker), `filesystem_kind.rs`,
-  `path_locations.rs` (how many PLACES a set of directories amounts to), `path_hash.rs` (the fixed 64-bit folder-path
-  hash two resident maps key on instead of the path: search's importance weights and the media coverage score cache),
-  `git_meta` (what a git portal row's Size cell states), `restic_meta` (a restic snapshot row's host, tags, and paths),
-  `share_meta` (a share-list row's server-set description, and a SAVED share's place, status, account, and pin as
-  `SavedShareMeta`), `server_meta` (a Servers row's facts: protocol, address, status, account, and the row's own id;
-  also home to `ServerProtocol` and `ShareListAccount`, which the app re-exports), `share_list` (why a share list didn't
-  list: `ShareListError`, which `cmdr-smb` fills and re-exports, and `ShareListRefusal`, the
+  read without prompting, for Get Info and the trash's Finder route; `Unknown` off macOS), `cloud_provider.rs` (which
+  cloud provider owns a path on a Mac, what it can do, and which drives a home folder holds; built and tested on every
+  OS, its module docs say why it's a type), `cloud_files.rs` (Windows' Cloud Files placeholder state, off an item's
+  attributes and reparse tag, never by opening it; the rule is pure and pinned on every OS; and `is_online_only_at`, the
+  one cross-OS "would reading this download it?" check, `SF_DATALESS` on macOS, metadata only; `read_on_device`, the
+  read that never downloads, § "Reading only what's on this device"; `online_only_file_behind`, which file a read of an
+  app path downloads first, its own or its archive's, with its size (split off the app path, so a Windows native path
+  inside a zip finds its archive too, and crossed to native through the caller's own door, which it takes as an
+  argument); and `CloudDownload`, the facts the viewer's and a pane's download waits both show, getcmdr/cmdr#1934),
+  `validation.rs` (`NameRules`, which names a destination's filesystem takes and which it warns about, § "Name rules",
+  with `validation/platform/` for how this host's drivers write a Windows-format disk; the name and path-length limits
+  in each filesystem's unit; `ValidationError`, the typed refusal a rename's validity check carries over IPC, and
+  `PortabilityWarning`, the typed warning; and `validate_plain_leaf`, the stricter check for a name somebody else chose
+  for the user: no edge whitespace, control character, or invisible bidi, zero-width, or format character, so the name a
+  review shows is the name that lands; a transfer's per-source names go through it), `firmlinks.rs` (`normalize_path`;
+  the index and the app's watchers have to agree on it), `file_provider.rs` (the cloud-domain marker),
+  `filesystem_kind.rs`, `path_locations.rs` (how many PLACES a set of directories amounts to), `path_hash.rs` (the fixed
+  64-bit folder-path hash two resident maps key on instead of the path: search's importance weights and the media
+  coverage score cache), `git_meta` (what a git portal row's Size cell states), `restic_meta` (a restic snapshot row's
+  host, tags, and paths), `share_meta` (a share-list row's server-set description, and a SAVED share's place, status,
+  account, and pin as `SavedShareMeta`), `server_meta` (a Servers row's facts: protocol, address, status, account, and
+  the row's own id; also home to `ServerProtocol` and `ShareListAccount`, which the app re-exports), `share_list` (why a
+  share list didn't list: `ShareListError`, which `cmdr-smb` fills and re-exports, and `ShareListRefusal`, the
   `VolumeError::ShareListRefused` payload), `finder_tags.rs` (the Finder tag codec, name rule, and edits, plus
   `read_tags` and `try_read_tags`, a local file's own tags, the second telling "none" from "couldn't ask": § "Finder tag
   names"), `numbered_names.rs` (the ONE ` (N)` numbering, `w (1).zip`, for every name that would clash), `name_fold.rs`

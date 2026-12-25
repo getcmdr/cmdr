@@ -51,6 +51,22 @@ async fn app_volumes_answer_from_the_volume_registry() {
     );
 }
 
+/// #2072: opening a cloud drive set up while Cmdr runs ended in "not found" until a restart. Its
+/// folder sits on no mount of its own, so only the lookup by id can find it.
+#[tokio::test]
+async fn a_cloud_drive_nobody_registered_is_adopted_by_the_listing_that_opens_it() {
+    let folder = crate::test_support::TestDir::new("adapter-cloud-drive");
+    let id = format!("cloud-{}", unique_test_id("adapter"));
+    let _played = crate::volumes::cloud_drives::play_folder(&id, &folder);
+
+    let inside = cmdr_operations::testing::app_path_of(&folder.join("Documents"));
+    let answer = AppVolumes.unregistered(&test_volume_id(&id), &inside).await;
+    let Unregistered::Adopted(volume) = answer else {
+        panic!("the drive is there, so the listing gets it");
+    };
+    assert_eq!(volume.name(), "OneDrive");
+}
+
 /// The index adapter reaches the app's drive index, which knows nothing about
 /// a volume it never indexed: it leaves a listing's rows as the volume read them.
 #[test]

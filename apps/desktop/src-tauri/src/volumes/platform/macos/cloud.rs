@@ -3,7 +3,7 @@
 //! cloud drive that contains it.
 
 use super::{LocationCategory, LocationInfo, VolumeInfo, get_fs_type, get_icon_for_path, supports_trash_for_mount};
-use cmdr_fs::cloud_provider::{CloudDrive, ICLOUD_DRIVE_SUBPATH};
+use crate::volumes::cloud_drives::CloudDriveFolder;
 use cmdr_fs::volume::VolumeId;
 use std::path::{Path, PathBuf};
 
@@ -16,38 +16,26 @@ pub fn get_cloud_drives() -> Vec<LocationInfo> {
         return Vec::new();
     }
 
-    let mut drives = Vec::new();
-    let home = dirs::home_dir().unwrap_or_default();
-
-    // iCloud Drive
-    let icloud_path = home.join(ICLOUD_DRIVE_SUBPATH);
-    if icloud_path.exists() {
-        drives.push(cloud_volume_info(
-            CloudDrive::icloud().volume_id(),
-            "iCloud Drive".to_string(),
-            &icloud_path,
-        ));
-    }
-
-    // Scan ~/Library/CloudStorage for other cloud providers
-    let cloud_storage_path = home.join("Library/CloudStorage");
-    if let Ok(entries) = cmdr_fs::dir_read::read_dir(&cloud_storage_path) {
-        for entry in entries.filter_map(Result::ok) {
-            let path = entry.path();
-            if path.is_dir() {
-                let dir_name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
-
-                // One row per account: two OneDrive or Google accounts are two drives.
-                if let Some(drive) = CloudDrive::from_cloud_storage_dir(dir_name) {
-                    drives.push(cloud_volume_info(drive.volume_id(), drive.name(), &path));
-                }
-            }
-        }
-    }
+    let mut drives: Vec<LocationInfo> = cloud_drive_folders()
+        .into_iter()
+        .map(|drive| cloud_volume_info(drive.id, drive.name, &drive.root))
+        .collect();
 
     // Sort alphabetically
     drives.sort_by_key(|a| a.name.to_lowercase());
     drives
+}
+
+/// iCloud Drive and each account's folder in `~/Library/CloudStorage`.
+pub(crate) fn cloud_drive_folders() -> Vec<CloudDriveFolder> {
+    cmdr_fs::cloud_provider::drives_in(&dirs::home_dir().unwrap_or_default())
+        .into_iter()
+        .map(|found| CloudDriveFolder {
+            id: found.drive.volume_id(),
+            name: found.drive.name(),
+            root: found.root,
+        })
+        .collect()
 }
 
 /// Build a `CloudDrive` [`LocationInfo`] for a cloud-drive root folder. Shared
@@ -112,6 +100,7 @@ fn match_cloud_drive_root(home: &Path, path: &str) -> Option<(VolumeId, String, 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use cmdr_fs::cloud_provider::CloudDrive;
 
     /// The list and the per-path resolver must name one drive alike, or the checkmark
     /// lands on no row; two accounts of one provider are two rows.

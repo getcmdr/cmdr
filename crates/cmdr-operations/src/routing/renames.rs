@@ -73,7 +73,7 @@ impl crate::Operations {
     ) -> Result<WriteOperationStartResult, WriteOperationError> {
         let (typed_sources, names): (Vec<AppPathBuf>, Vec<String>) = renames.into_iter().unzip();
         // Each path at the root its share answers at now (`serving_root.rs`).
-        let root = self.serving_root(&volume_id);
+        let root = self.serving_root(&volume_id).await;
         let typed_sources = root.places(typed_sources);
         let expected_sources = root.bound(expected_sources);
         let dest_path = text_without_trailing_separators(root.place_text(dest_path));

@@ -38,7 +38,7 @@ use std::path::Path;
 use crate::volumes::{LocationCategory, LocationInfo, SmbMountInfo, VolumeInfo};
 
 pub(crate) use crate::file_system::volume::ConnectionState;
-pub(crate) use cloud::{get_cloud_drives, resolve_cloud_drive_for_path};
+pub(crate) use cloud::{cloud_drive_folders, get_cloud_drives, resolve_cloud_drive_for_path};
 pub(crate) use cmdr_local::live_space::live_volume_space;
 pub(crate) use fs_type::{
     get_fs_type, get_mount_point, is_network_fs_type, is_smb_fs_type, read_only_from_statfs, supports_trash_for_mount,

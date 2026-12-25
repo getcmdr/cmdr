@@ -41,7 +41,7 @@ impl Operations {
         // A path the list names twice is one item (`wire_paths::distinct_sources`).
         let volume_id_str = volume_id.unwrap_or_else(|| "root".to_string());
         // Each one at the root its share answers at now (`serving_root.rs`).
-        let root = self.serving_root(&volume_id_str);
+        let root = self.serving_root(&volume_id_str).await;
         let typed_sources = distinct_sources(root.places(sources));
         let expected_sources = root.bound(expected_sources);
 

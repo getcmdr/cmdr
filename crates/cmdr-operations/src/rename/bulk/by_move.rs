@@ -75,7 +75,7 @@ impl crate::Operations {
         // `x/link/` names the link, ❌ never its target (`wire_paths.rs`): a typed row read
         // from text has no trailing `/`, and a row-spelled value's goes here.
         // Each path at the root its share answers at now (`serving_root.rs`).
-        let root = self.serving_root(&volume_id);
+        let root = self.serving_root(&volume_id).await;
         let rows: Vec<BulkRenameRow> = rows
             .into_iter()
             .map(|row| BulkRenameRow {
