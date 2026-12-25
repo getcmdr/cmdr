@@ -14,6 +14,7 @@ use super::super::conflict::{
     ApplyToAll, ClashKind, IncomingItem, answered_resolution_for_clash, apply_to_all_effective, apply_to_all_record,
     resolution_for_clash,
 };
+use super::super::conflict_age::is_older;
 use super::super::look_alike::is_look_alike_clash_at;
 use super::super::state::{ConflictResolutionResponse, WriteOperationState};
 use super::super::types::{ConflictResolution, KnownSize, WriteConflictEvent, WriteConflictResolvedEvent};
@@ -124,7 +125,7 @@ fn prompt_archive_conflict(
     let source_is_directory = incoming == IncomingItem::Directory;
     let (dest_size, dest_modified) = destination_facts(index, inner, planned_source, destination_is_directory);
     let (source_size, source_modified) = local_facts(src_path, source_is_directory);
-    let destination_is_newer = matches!((source_modified, dest_modified), (Some(s), Some(d)) if d > s);
+    let destination_is_newer = is_older(source_modified, dest_modified);
     let size_difference = match (dest_size, source_size) {
         (Some(d), Some(s)) => Some(d as i64 - s as i64),
         _ => None,
@@ -248,8 +249,8 @@ fn destination_facts(
 /// Whether a conditional policy overwrites what's at `inner` (the batch's
 /// planned file there, else the archive entry): `OverwriteSmaller` only when
 /// the destination is strictly smaller than the source, `OverwriteOlder` only
-/// when the destination is strictly older. Missing metadata never overwrites
-/// (strict comparison, matching the local-FS conflict reducer).
+/// when the destination is older by more than two seconds ([`is_older`]). Missing
+/// metadata never overwrites (matching the local-FS conflict reducer).
 pub(super) fn conditional_overwrites(
     conflict: ConflictResolution,
     index: &ArchiveIndex,
@@ -261,7 +262,7 @@ pub(super) fn conditional_overwrites(
     let (src_size, src_modified) = local_facts(src_path, false);
     match conflict {
         ConflictResolution::OverwriteSmaller => matches!((dest_size, src_size), (Some(d), Some(s)) if d < s),
-        ConflictResolution::OverwriteOlder => matches!((dest_modified, src_modified), (Some(d), Some(s)) if d < s),
+        ConflictResolution::OverwriteOlder => is_older(dest_modified, src_modified),
         _ => false,
     }
 }

@@ -30,6 +30,7 @@ use super::super::super::conflict::{
     ApplyToAll, ClashKind, IncomingItem, answered_resolution_for_clash, apply_to_all_effective, record_answer,
     resolution_for_clash, resolution_onto_own_landing, without_a_person,
 };
+use super::super::super::conflict_age::is_older;
 use super::super::super::conflict_compare::{self, ClashCompare};
 use super::super::super::event_sinks::OperationEventSink;
 use super::super::super::look_alike::is_look_alike_clash_at;
@@ -385,7 +386,7 @@ async fn decide_volume_conflict(
             } else {
                 dest_size_hint.or_else(|| destination_meta.as_ref().and_then(|m| m.size))
             };
-            let destination_is_newer = matches!((source_modified, destination_modified), (Some(s), Some(d)) if d > s);
+            let destination_is_newer = is_older(source_modified, destination_modified);
             // Collapse to `None` when either side is unknown.
             let size_difference = match (dest_size, source_size) {
                 (Some(d), Some(s)) => Some(d as i64 - s as i64),
@@ -568,10 +569,9 @@ async fn decide_volume_conflict(
 /// sizes (cheap: hints from the caller or one `get_metadata` round-trip each)
 /// or `modified_at` timestamps (`get_metadata` on both sides).
 ///
-/// Strict comparison: equal sizes / equal mtimes / unknown values all reduce
-/// to `Skip`. Volume backends may not always populate `modified_at` (SMB
-/// servers vary, MTP usually does); in that case `OverwriteOlder` skips,
-/// which is the safe default.
+/// Equal sizes, mtimes within two seconds of each other ([`is_older`]) and
+/// unknown values all reduce to `Skip`. Volume backends may not always populate
+/// `modified_at` (SMB servers vary, MTP usually does); skipping is the safe default.
 ///
 /// A stat that FAILS is ❌ never an unknown value (#1694): it rides out a
 /// dropped share ([`through_outages`]), and an error the wait can't cure fails
@@ -634,14 +634,14 @@ async fn reduce_volume_conditional_resolution(
             }
         }
         ConflictResolution::OverwriteOlder => {
-            let src_t = source.stat(state).await?.and_then(|m| m.modified_at);
-            let dst_t = dest.stat(state).await?.and_then(|m| m.modified_at);
+            let src_t = source.stat(state).await?.and_then(|m| m.modified_at).map(|s| s as i64);
+            let dst_t = dest.stat(state).await?.and_then(|m| m.modified_at).map(|s| s as i64);
             match (src_t, dst_t) {
-                (Some(src), Some(dst)) if dst < src => ConflictResolution::Overwrite,
+                _ if is_older(dst_t, src_t) => ConflictResolution::Overwrite,
                 (Some(_), Some(_)) => {
                     log::info!(
                         target: "conflict_resolution",
-                        "OverwriteOlder (volume): skipping {} — destination not strictly older than source",
+                        "OverwriteOlder (volume): skipping {} — destination not older than source by more than 2 s",
                         LogPrivate::path(dest_app)
                     );
                     ConflictResolution::Skip

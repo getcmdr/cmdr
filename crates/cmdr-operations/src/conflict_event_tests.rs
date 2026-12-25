@@ -2,7 +2,7 @@
 //! stays readable. `super::` here is `conflict`, exactly as when these lived
 //! inline.
 //!
-//! The event's shape: sizes, the size difference, and the type flags. Whether
+//! The event's shape: sizes, the size difference, which side is newer, and the type flags. Whether
 //! the flags describe what the engines really do on each clash shape is pinned
 //! end to end in `transfer/conflict_prompt_sides_tests.rs`.
 use super::*;
@@ -250,4 +250,41 @@ fn folder_source_with_unknown_size_surfaces_none() {
     assert_eq!(event.source_size, None);
     assert_eq!(event.destination_size, Some(KnownSize::Exact { bytes: 2 }));
     assert_eq!(event.size_difference, None);
+}
+
+/// The prompt and the dry run call the destination newer by the rule "Overwrite
+/// all older" goes by, so a time FAT rounded is no newer than its original.
+#[test]
+fn the_destination_is_newer_only_past_two_seconds() {
+    use std::time::{Duration, UNIX_EPOCH};
+    let temp = TempDir::new().unwrap();
+    let source = temp.path().join("a.txt");
+    let dest = temp.path().join("b.txt");
+    fs::write(&source, b"a").unwrap();
+    fs::write(&dest, b"b").unwrap();
+    let set_modified = |path: &Path, millis: u64| {
+        let modified = UNIX_EPOCH + Duration::from_millis(millis);
+        fs::set_times(path, fs::FileTimes::new().set_modified(modified)).unwrap();
+    };
+    set_modified(&source, 1_600_000_000_900);
+
+    for (dest_millis, newer) in [
+        (1_600_000_000_950, false),
+        (1_600_000_002_999, false),
+        (1_600_000_003_000, true),
+        (1_599_999_990_000, false),
+    ] {
+        set_modified(&dest, dest_millis);
+        let (source_meta, dest_meta) = (fs::metadata(&source).unwrap(), fs::metadata(&dest).unwrap());
+        let event = build_conflict_event(
+            "op",
+            ConflictId(1),
+            &side(&source, &source_meta, None),
+            &side(&dest, &dest_meta, None),
+        );
+        let info = create_conflict_info(&source, &dest, &source_meta).unwrap().unwrap();
+
+        assert_eq!(event.destination_is_newer, newer, "the prompt, at {dest_millis} ms");
+        assert_eq!(info.destination_is_newer, newer, "the dry run, at {dest_millis} ms");
+    }
 }

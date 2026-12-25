@@ -84,13 +84,14 @@ pub(super) fn parent(path: &str) -> &str {
 }
 
 /// The resolution a file→file clash under `transfer` reduces to, from the
-/// before snapshot's sizes and dates: strict, and an unknown date skips
+/// before snapshot's sizes and dates: strict, with dates within two seconds
+/// equal, and an unknown date skips
 /// (`transfer/volume/conflict.rs::reduce_volume_conditional_resolution`).
 fn decide(transfer: &Transfer, (src, src_t): (&[u8], Option<u64>), (dst, dst_t): (&[u8], Option<u64>)) -> Fate {
     let overwrites = match effective_policy(transfer) {
         ConflictResolution::Overwrite => true,
         ConflictResolution::OverwriteSmaller => dst.len() < src.len(),
-        ConflictResolution::OverwriteOlder => matches!((src_t, dst_t), (Some(s), Some(d)) if d < s),
+        ConflictResolution::OverwriteOlder => matches!((src_t, dst_t), (Some(s), Some(d)) if s.saturating_sub(d) > 2),
         ConflictResolution::Rename => return Fate::Rename,
         ConflictResolution::Skip | ConflictResolution::Stop => false,
     };

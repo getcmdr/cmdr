@@ -265,6 +265,7 @@ The full top-level inventory is here:
   "An item the batch itself placed"), `picked_items.rs` (what the person picked for the run, which no other item of it
   replaces: same section), `conflict_slot.rs` (the one-answer-wins slot behind `resolve_write_conflict`),
   `conflict_compare.rs` (comparing a clash's two files while its question is up, § "Comparing a clash's files"),
+  `conflict_age.rs` (which of a clash's two files is older, two seconds apart or less being neither),
   `conflict_policy_cell.rs` (the policy a running copy or move reports, § "The live policy and the start time a row
   reports"), `overwrite.rs` (tests in `overwrite_tests.rs`), `look_alike.rs` (a name a byte-exact volume holds in
   another Unicode spelling, and where a new folder, file, or rename target goes; § "Look-alike names"). An agent's write
@@ -1126,14 +1127,19 @@ at a path, so the landing is written once rather than once per branch. ❌ Don't
 **Conditional conflict policies (`OverwriteSmaller` / `OverwriteOlder`)** reduce per-file. The user picks "Overwrite all
 smaller" / "Overwrite all older" either upfront (TransferDialog radios) or via the per-file conflict dialog's
 apply-to-all buttons. Each conflict re-evaluates against its own source/dest metadata: `OverwriteSmaller` overwrites
-only when `dst.len() < src.len()`, `OverwriteOlder` overwrites only when `dst.modified() < src.modified()`. Equal sizes
-/ equal mtimes / unknown metadata all reduce to `Skip` — strict comparison so a borderline file is never silently
+only when `dst.len() < src.len()`, `OverwriteOlder` overwrites only when `dst` is older by more than two seconds. Equal
+sizes / equal mtimes / unknown metadata all reduce to `Skip` — strict comparison so a borderline file is never silently
 overwritten. Implemented by `conflict::reduce_conditional_resolution` (sync, local FS) and
 `transfer/volume/conflict.rs::reduce_volume_conditional_resolution` (async, volume backends). Both log a
-`target: "conflict_resolution"` info line on every Skip with the reason (not-strictly-smaller, not-strictly-older,
-missing metadata), so users running an MTP/SMB copy who picked one of these can see in the operation log why their
-conflicts got skipped instead of being puzzled by silence. **The apply-to-all storage saves the _original_ conditional
-variant**, not the reduced one — subsequent conflicts re-run the comparison against their own files.
+`target: "conflict_resolution"` info line on every Skip with the reason (not-strictly-smaller, not-older, missing
+metadata), so users running an MTP/SMB copy who picked one of these can see in the operation log why their conflicts got
+skipped instead of being puzzled by silence. **The apply-to-all storage saves the _original_ conditional variant**, not
+the reduced one — subsequent conflicts re-run the comparison against their own files.
+
+- **Mtimes within two seconds are equal.** FAT and many network shares keep time in 2 s steps, so an identical copy can
+  read older than its source. `conflict_age::is_older` is the one rule, in whole seconds, for every engine and every
+  `destination_is_newer`. The conflict dialog's "newer" label for the incoming file (`TransferConflictDialog.svelte`)
+  and the S3 cost estimate (`s3_costs/plan.rs`) keep the same number, which is also Synchronize folders' default.
 
 - **Decision: a stat that FAILS while deciding a conditional fails the item; ❌ it is never "unknown metadata".**
   Unknown means the side answered without the fact (a backend that doesn't surface `modified_at` or a size) or isn't

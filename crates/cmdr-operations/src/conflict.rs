@@ -13,6 +13,7 @@ use cmdr_operation_log::types::SkipReason;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use super::conflict_age::{is_older, unix_secs};
 use super::conflict_compare::{self, ClashCompare};
 use super::error_classification::classify_io_error;
 use super::event_sinks::OperationEventSink;
@@ -724,7 +725,8 @@ fn reduce_with_stats(
 /// concrete `Overwrite` or `Skip` for the file at hand, based on its source/dest
 /// metadata. Non-conditional variants pass through unchanged. Comparisons are
 /// strict: equal sizes / equal mtimes / missing metadata all reduce to `Skip`,
-/// so a borderline file is never silently overwritten.
+/// so a borderline file is never silently overwritten. Mtimes within two seconds
+/// count as equal ([`is_older`]).
 ///
 /// It compares two files and nothing else. A clash whose sides are different
 /// KINDS never gets here under a blanket policy —
@@ -763,14 +765,14 @@ fn reduce_conditional_resolution(
             }
         }
         ConflictResolution::OverwriteOlder => {
-            let src_time = source_meta.and_then(|m| m.modified().ok());
-            let dst_time = dest_meta.and_then(|m| m.modified().ok());
+            let src_time = source_meta.and_then(modified_secs);
+            let dst_time = dest_meta.and_then(modified_secs);
             match (src_time, dst_time) {
-                (Some(src), Some(dst)) if dst < src => ConflictResolution::Overwrite,
+                _ if is_older(dst_time, src_time) => ConflictResolution::Overwrite,
                 (Some(_), Some(_)) => {
                     log::info!(
                         target: "conflict_resolution",
-                        "OverwriteOlder: skipping — destination not strictly older than source"
+                        "OverwriteOlder: skipping — destination not older than source by more than 2 s"
                     );
                     ConflictResolution::Skip
                 }
@@ -785,6 +787,11 @@ fn reduce_conditional_resolution(
         }
         other => other,
     }
+}
+
+/// When the file was last modified, in the seconds [`is_older`] compares.
+fn modified_secs(meta: &fs::Metadata) -> Option<i64> {
+    meta.modified().ok().map(unix_secs)
 }
 
 /// Applies a specific conflict resolution to a destination path.
@@ -864,14 +871,7 @@ fn build_conflict_event(
     destination: &ClashSide<'_>,
 ) -> WriteConflictEvent {
     let (source_meta, dest_meta) = (source.meta, destination.meta);
-    let destination_is_newer = match (source_meta, dest_meta) {
-        (Some(s), Some(d)) => {
-            let src_time = s.modified().ok();
-            let dst_time = d.modified().ok();
-            matches!((src_time, dst_time), (Some(src), Some(dst)) if dst > src)
-        }
-        _ => false,
-    };
+    let destination_is_newer = is_older(source_meta.and_then(modified_secs), dest_meta.and_then(modified_secs));
 
     // Files: use `metadata.len()` directly. Directories: use the caller-
     // supplied recursive total (the BE never walks a tree for a prompt).
@@ -981,10 +981,7 @@ pub(super) fn create_conflict_info(
         .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
         .map(|d| d.as_secs());
 
-    let destination_is_newer = match (source_modified, dest_modified) {
-        (Some(s), Some(d)) => d > s,
-        _ => false,
-    };
+    let destination_is_newer = is_older(modified_secs(source_metadata), modified_secs(&dest_metadata));
 
     Ok(Some(ConflictInfo {
         source_path: crate::wire_paths::engine_text(source),

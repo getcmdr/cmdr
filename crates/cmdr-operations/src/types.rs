@@ -333,8 +333,8 @@ pub enum ConflictResolution {
     /// Overwrite only when the destination is strictly smaller than the source.
     /// All other conflicts (equal or larger destination, or unknown sizes) are skipped.
     OverwriteSmaller,
-    /// Overwrite only when the destination is strictly older than the source.
-    /// All other conflicts (equal or newer destination, or unknown timestamps) are skipped.
+    /// Overwrite only when the destination is older than the source by more than two seconds.
+    /// All other conflicts (same-age or newer destination, or unknown timestamps) are skipped.
     OverwriteOlder,
 }
 

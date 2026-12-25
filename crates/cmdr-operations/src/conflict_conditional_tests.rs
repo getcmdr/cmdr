@@ -7,8 +7,8 @@
 //! actually overwrites this particular file, or skips it.
 //!
 //! **Data-safety contract pinned here**: a destination is overwritten ONLY
-//! when strictly smaller (by byte count) or strictly older (by mtime) than
-//! the source. Equal-or-bigger / equal-or-newer / unknown metadata always
+//! when strictly smaller (by byte count) or older by more than two seconds (by
+//! mtime) than the source. Equal-or-bigger / equal-or-newer / unknown metadata always
 //! reduces to `Skip`. Bugs in this function would silently overwrite files
 //! the user expected to keep, so the tests below are exhaustive across the
 //! comparison axes.
@@ -145,7 +145,7 @@ fn smaller_skips_when_both_metadata_missing() {
 }
 
 // ------------------------------------------------------------------
-// OverwriteOlder — strict by mtime
+// OverwriteOlder — by mtime, two seconds apart or less counting as equal
 // ------------------------------------------------------------------
 
 #[test]
@@ -196,15 +196,39 @@ fn older_skips_when_dest_strictly_newer() {
 }
 
 #[test]
-fn older_one_second_difference_still_counts_as_older() {
-    // Subsecond paranoia: cross the second boundary so the comparison is unambiguous.
+fn older_skips_an_identical_copy_whose_time_fat_rounded_down() {
     let dir = unique_dir();
     let src = temp_with_size_and_mtime(dir.path(), "src", 100, 1_600_000_001);
+    let modified = std::time::UNIX_EPOCH + Duration::from_millis(1_600_000_001_900);
+    fs::set_times(&src, fs::FileTimes::new().set_modified(modified)).unwrap();
+    // FAT keeps even seconds only, so the copy reads 1.9 s older than its source.
     let dst = temp_with_size_and_mtime(dir.path(), "dst", 100, 1_600_000_000);
-    let src_m = meta(&src);
-    let dst_m = meta(&dst);
 
-    let resolved = reduce_conditional_resolution(ConflictResolution::OverwriteOlder, Some(&src_m), Some(&dst_m));
+    let resolved =
+        reduce_conditional_resolution(ConflictResolution::OverwriteOlder, Some(&meta(&src)), Some(&meta(&dst)));
+    assert_eq!(resolved, ConflictResolution::Skip);
+}
+
+#[test]
+fn older_skips_a_destination_edited_within_the_two_seconds() {
+    // The destination's own edit, saved just before the source's: its bytes exist nowhere else.
+    let dir = unique_dir();
+    let src = temp_with_size_and_mtime(dir.path(), "src", 100, 1_600_000_002);
+    let dst = temp_with_size_and_mtime(dir.path(), "dst", 140, 1_600_000_000);
+
+    let resolved =
+        reduce_conditional_resolution(ConflictResolution::OverwriteOlder, Some(&meta(&src)), Some(&meta(&dst)));
+    assert_eq!(resolved, ConflictResolution::Skip);
+}
+
+#[test]
+fn older_overwrites_past_the_two_seconds() {
+    let dir = unique_dir();
+    let src = temp_with_size_and_mtime(dir.path(), "src", 100, 1_600_000_003);
+    let dst = temp_with_size_and_mtime(dir.path(), "dst", 100, 1_600_000_000);
+
+    let resolved =
+        reduce_conditional_resolution(ConflictResolution::OverwriteOlder, Some(&meta(&src)), Some(&meta(&dst)));
     assert_eq!(resolved, ConflictResolution::Overwrite);
 }
 

@@ -12733,8 +12733,8 @@ export type ConflictResolution =
    */
   | 'overwrite_smaller'
   /**
-   *  Overwrite only when the destination is strictly older than the source.
-   *  All other conflicts (equal or newer destination, or unknown timestamps) are skipped.
+   *  Overwrite only when the destination is older than the source by more than two seconds.
+   *  All other conflicts (same-age or newer destination, or unknown timestamps) are skipped.
    */
   | 'overwrite_older'
 
