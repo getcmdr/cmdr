@@ -178,7 +178,7 @@ pub(super) fn a_refused_write() -> Program {
                     },
                 ),
                 InterruptKind::Fail(Fault::PermissionDenied),
-                6,
+                8,
             ),
             undo(0),
         ],

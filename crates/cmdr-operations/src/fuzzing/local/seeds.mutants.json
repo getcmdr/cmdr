@@ -5,7 +5,7 @@
       "why": "keep both lands on the name that was taken instead of a fresh one, so it replaces the person's file",
       "file": "crates/cmdr-operations/src/conflict.rs",
       "find": "let unique = hold_unique_name(dest_path, state.scope().host());",
-      "replace": "let unique = super::unique_name::HeldName { path: dest_path.to_path_buf(), held: false }; let _ = hold_unique_name;",
+      "replace": "if resolution == ConflictResolution::Rename { return Ok(Some(ResolvedDestination { path: dest_path.to_path_buf(), onto: Onto::Replaced })); } let unique = hold_unique_name(dest_path, state.scope().host());",
       "input": "a_move_cancelled_while_keeping_both_loses_neither",
       "expect": "user bytes lost"
     },
