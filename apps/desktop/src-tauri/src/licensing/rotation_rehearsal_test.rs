@@ -3,6 +3,8 @@
 //! server's half is `apps/api-server/src/licensing/key-rotation-runtime.test.ts`.
 
 use serde_json::{Value, json};
+use tauri::App;
+use tauri::test::MockRuntime;
 use wiremock::matchers::{method, path};
 use wiremock::{Mock, MockServer, Request, ResponseTemplate};
 
@@ -53,6 +55,16 @@ async fn rotated_server() -> MockServer {
     server
 }
 
+/// The app as it starts: nothing in memory, everything else from the data folder.
+fn launch() -> App<MockRuntime> {
+    license_key::clear_license_cache();
+    let app = tauri::test::mock_app();
+    app.handle()
+        .plugin(tauri_plugin_store::Builder::default().build())
+        .expect("the store plugin registers on a mock app");
+    app
+}
+
 fn is_commercial(status: &AppStatus) -> bool {
     matches!(
         status,
@@ -68,10 +80,7 @@ async fn a_license_signed_with_the_second_key_activates_validates_and_survives_a
     let _data = crate::test_support::isolate_secrets();
     let server = rotated_server().await;
     TEST_SERVER_URL.set(server.uri()).expect("one server per test process");
-    let app = tauri::test::mock_app();
-    app.handle()
-        .plugin(tauri_plugin_store::Builder::default().build())
-        .expect("the store plugin registers on a mock app");
+    let app = launch();
     assert!(get_license_info(app.handle()).is_none(), "nothing activated yet");
 
     // What the license dialog does: verify, ask the server, then store.
@@ -82,8 +91,9 @@ async fn a_license_signed_with_the_second_key_activates_validates_and_survives_a
     assert!(is_commercial(&status), "{status:?}");
     commit_license(app.handle(), &verified.full_key, verified.short_code.as_deref()).expect("stored");
 
-    // A restart loses the in-memory cache, and reads the stored key back through the signature check.
-    license_key::clear_license_cache();
+    // The next launch reads the stored key back through the signature check.
+    drop(app);
+    let app = launch();
     let info = get_license_info(app.handle()).expect("the license is still there");
     assert_eq!(info.transaction_id, "manual-TESTTESTTEST");
     assert!(is_commercial(&get_app_status(app.handle())));
@@ -120,10 +130,7 @@ async fn an_unnamed_answer_signed_with_the_second_key_changes_nothing() {
         .mount(&server)
         .await;
     TEST_SERVER_URL.set(server.uri()).expect("one server per test process");
-    let app = tauri::test::mock_app();
-    app.handle()
-        .plugin(tauri_plugin_store::Builder::default().build())
-        .expect("the store plugin registers on a mock app");
+    let app = launch();
     commit_license(app.handle(), &server_v2_license(), Some(SHORT_CODE)).expect("stored");
 
     let result = validate_license_async(app.handle(), None).await;
