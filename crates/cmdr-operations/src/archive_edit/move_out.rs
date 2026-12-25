@@ -12,8 +12,9 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use super::super::OperationEventSink;
+use super::super::endings::Endings;
 use super::super::event_sinks::SinkDecorator;
-use super::super::journal::{PackedTotals, finalize_archive_op, open_archive_op_between};
+use super::super::journal::{finalize_archive_op, open_archive_op_between};
 use super::super::manager::{ManagedTaskGuard, OperationDescriptor, OperationSummaryText};
 use super::super::state::{WriteOperationState, WriteSettledGuard};
 use super::super::summary::volume_items_at;
@@ -236,8 +237,8 @@ impl crate::Operations {
                     journal_item_count,
                 );
 
-                // What the extract moved, for the row's header: set once the extract is read back.
-                let moved: PackedTotals;
+                // What the extract moved: set once the extract is read back.
+                let moved: Endings;
                 let status: ExecutionStatus = 'run: {
                     // How the archive looked before the first entry was read. The delete below
                     // takes entries because of what the extract landed, so it only ever runs
@@ -246,8 +247,8 @@ impl crate::Operations {
 
                     // Phase 1 — extract. The suppressing sink forwards progress/conflict
                     // to the FE but withholds the copy's terminal events (the compound op
-                    // owns the single Move terminal); it captures the completion so we can
-                    // read `files_skipped`.
+                    // owns the single Move terminal); it captures the completion so the
+                    // move can pass on how each item ended.
                     let suppress = Arc::new(SuppressTerminalsSink::over(Arc::clone(&events)));
                     let extract = Box::pin(crate::copy_volumes_with_progress(
                         Arc::clone(&suppress) as Arc<dyn OperationEventSink>,
@@ -262,16 +263,17 @@ impl crate::Operations {
                     .await;
 
                     let captured = suppress.captured_complete.lock_ignore_poison().take();
-                    let files_extracted = captured.as_ref().map(|c| c.files_processed).unwrap_or(0);
-                    let bytes_extracted = captured.as_ref().map(|c| c.bytes_processed).unwrap_or(0);
-                    let files_skipped = captured.as_ref().map(|c| c.files_skipped).unwrap_or(0);
                     let unlisted_in_archive = captured.as_ref().map_or(0, |c| c.unlisted_in_archive);
-                    let top_level_skipped = captured.as_ref().and_then(|c| c.top_level_skipped);
-                    let skip_reasons = captured.as_ref().map(|c| c.skip_reasons.clone()).unwrap_or_default();
-                    moved = PackedTotals {
-                        entries: files_extracted as u64,
-                        entries_done: files_extracted.saturating_sub(files_skipped) as u64,
-                        source_bytes: bytes_extracted,
+                    // A stopped extract completes nothing, so the row says none moved.
+                    moved = captured.as_ref().map(Endings::said_by).unwrap_or_default();
+                    let files_extracted = captured.as_ref().map_or(0, |c| c.files_processed);
+                    // The move's own completion: the extract's endings, and what it says beside them.
+                    let completed = |durability_unconfirmed| WriteCompleteEvent {
+                        metadata_left_behind: state.metadata_losses.left_behind(op_id.as_str()),
+                        durability_unconfirmed,
+                        out_of_reach: state.out_of_reach(inner_by_source.iter().map(|(src, _)| failed_path_text(src))),
+                        unlisted_in_archive,
+                        ..moved.completion(op_id.as_str(), WriteOperationType::Move)
                     };
 
                     // Cancel / rollback: leave the archive byte-for-byte intact. This
@@ -338,29 +340,7 @@ impl crate::Operations {
                     if inner_deletes.is_empty() {
                         break 'run match extract_error {
                             None => {
-                                events.emit_complete(WriteCompleteEvent {
-                                    operation_id: op_id.to_string(),
-                                    operation_type: WriteOperationType::Move,
-                                    files_processed: files_extracted,
-                                    files_skipped,
-                                    bytes_processed: bytes_extracted,
-                                    appeared_during_move: None,
-                                    top_level_skipped,
-                                    refused: None,
-                                    may_be_deleted: None,
-                                    metadata_left_behind: state.metadata_losses.left_behind(op_id.as_str()),
-                                    durability_unconfirmed: unconfirmed,
-                                    locked_kept: None,
-                                    already_gone: None,
-                                    attribute_skips: None,
-                                    left_out: None,
-                                    skip_reasons,
-                                    out_of_reach: state
-                                        .out_of_reach(inner_by_source.iter().map(|(src, _)| failed_path_text(src))),
-                                    asked_about_archive: None,
-                                    kept_aside: Vec::new(),
-                                    unlisted_in_archive,
-                                });
+                                events.emit_complete(completed(unconfirmed));
                                 ExecutionStatus::Done
                             }
                             Some(err) => {
@@ -431,29 +411,7 @@ impl crate::Operations {
                             // Fully clean, or a partial converge (some sources skipped):
                             // the moved entries are gone from the archive.
                             None => {
-                                events.emit_complete(WriteCompleteEvent {
-                                    operation_id: op_id.to_string(),
-                                    operation_type: WriteOperationType::Move,
-                                    files_processed: files_extracted,
-                                    files_skipped,
-                                    bytes_processed: bytes_extracted,
-                                    appeared_during_move: None,
-                                    top_level_skipped,
-                                    refused: None,
-                                    may_be_deleted: None,
-                                    metadata_left_behind: state.metadata_losses.left_behind(op_id.as_str()),
-                                    durability_unconfirmed: None,
-                                    locked_kept: None,
-                                    already_gone: None,
-                                    attribute_skips: None,
-                                    left_out: None,
-                                    skip_reasons,
-                                    out_of_reach: state
-                                        .out_of_reach(inner_by_source.iter().map(|(src, _)| failed_path_text(src))),
-                                    asked_about_archive: None,
-                                    kept_aside: Vec::new(),
-                                    unlisted_in_archive,
-                                });
+                                events.emit_complete(completed(None));
                                 ExecutionStatus::Done
                             }
                             // The durable prefix moved out, but a later source failed to
@@ -503,7 +461,7 @@ impl crate::Operations {
                 };
 
                 // Closes the row the move opened, before the terminal's cleanup.
-                finalize_archive_op(state.scope(), ArchiveSubkind::Edit, false, status, Some(moved));
+                finalize_archive_op(state.scope(), ArchiveSubkind::Edit, false, status, &moved);
                 task_guard.disarm();
                 ops.manager().on_settled(&op_id);
             })
@@ -522,7 +480,7 @@ impl crate::Operations {
 /// forwards every non-terminal event (progress, conflict prompts, scan) to the FE
 /// but WITHHOLDS the copy's terminal events (`write-complete` / `write-cancelled`
 /// / `write-error`) — the compound move op emits the single Move terminal itself.
-/// The completion is captured so the driver can read `files_skipped`.
+/// The completion is captured so the driver can pass on how each item ended.
 pub(super) struct SuppressTerminalsSink {
     inner: Arc<dyn OperationEventSink>,
     captured_complete: Mutex<Option<WriteCompleteEvent>>,

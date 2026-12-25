@@ -15,7 +15,9 @@ use std::sync::Mutex;
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_operation_log::types::{ExecutionStatus, SkipReason};
 
-use super::types::{SkipReasonCount, TopLevelSkipped, WriteCompleteEvent, WriteOperationType};
+use super::types::{
+    AttributeSkip, SkipReasonCount, TopLevelSkipped, Unpackable, WriteCompleteEvent, WriteOperationType,
+};
 
 /// How items ended. `bytes` is all the items' together, as the operation's own total counts them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -53,13 +55,38 @@ pub(crate) enum LeftOut {
     AlreadyThere,
     /// Anything else.
     Because(SkipReason),
+    /// A reason only one kind of operation has. Its completion says it in a field or a wording of its
+    /// own, so `skip_reasons` doesn't list it.
+    InOwnWords(OwnReason),
+}
+
+/// [`LeftOut::InOwnWords`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum OwnReason {
+    /// Change attributes left it as it was (`WriteCompleteEvent::attribute_skips`).
+    Attributes(AttributeSkip),
+    /// A tag rename left it as it was: the wording is one count for all of them.
+    Tag(TagSkip),
+    /// A compress didn't pack it (`WriteCompleteEvent::left_out`).
+    Packing(Unpackable),
+}
+
+/// Why a tag rename left an item as it was.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum TagSkip {
+    /// Its tags couldn't be read or decoded, so it may carry the tag.
+    Unreadable,
+    /// The tag went since it was found.
+    TagGone,
+    /// The new tags couldn't be written.
+    NotWritten,
 }
 
 impl LeftOut {
     /// The reason an event or a source's verdict carries.
     pub(crate) fn reason(self) -> Option<SkipReason> {
         match self {
-            Self::AlreadyThere => None,
+            Self::AlreadyThere | Self::InOwnWords(_) => None,
             Self::Because(reason) => Some(reason),
         }
     }
@@ -97,6 +124,63 @@ impl NotLanded {
     }
 }
 
+/// How many items were left out, per reason, in the order each first came up. For an engine that
+/// has to know before it settles them: a plan nobody applied yet, a replacement that may be undone.
+// DEFAULT-OK: nothing left out yet.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct LeftOutCounts(Vec<(LeftOut, usize)>);
+
+impl LeftOutCounts {
+    /// Why a driver left out what its completion says it did, but for the `unreached` it couldn't
+    /// reach. A skip without a reason there is one whose place was taken.
+    pub(crate) fn said_by(completion: &WriteCompleteEvent, unreached: usize) -> Self {
+        let mut counts = Self::default();
+        for said in &completion.skip_reasons {
+            counts.add(LeftOut::Because(said.reason), said.count);
+        }
+        let explained = counts.total() + unreached;
+        counts.add(
+            LeftOut::AlreadyThere,
+            completion.files_skipped.saturating_sub(explained),
+        );
+        counts
+    }
+
+    pub(crate) fn add(&mut self, why: LeftOut, items: usize) {
+        if items == 0 {
+            return;
+        }
+        match self.0.iter_mut().find(|(known, _)| *known == why) {
+            Some((_, counted)) => *counted += items,
+            None => self.0.push((why, items)),
+        }
+    }
+
+    /// `items` counted as [`LeftOut::AlreadyThere`] were left out for `why`: the caller knows more
+    /// than the engine that skipped them. More than are there are added.
+    pub(crate) fn explain(&mut self, why: LeftOut, items: usize) {
+        if let Some((_, unexplained)) = self.0.iter_mut().find(|(known, _)| *known == LeftOut::AlreadyThere) {
+            *unexplained = unexplained.saturating_sub(items);
+        }
+        self.0.retain(|(_, items)| *items > 0);
+        self.add(why, items);
+    }
+
+    pub(crate) fn of(&self, why: LeftOut) -> usize {
+        self.iter()
+            .find(|(known, _)| *known == why)
+            .map_or(0, |(_, items)| items)
+    }
+
+    pub(crate) fn total(&self) -> usize {
+        self.iter().map(|(_, items)| items).sum()
+    }
+
+    pub(crate) fn iter(&self) -> impl Iterator<Item = (LeftOut, usize)> + '_ {
+        self.0.iter().copied()
+    }
+}
+
 /// What the history's header says an operation carried.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct HeaderCounts {
@@ -116,19 +200,14 @@ struct Totals {
     out_of_reach: usize,
     originals_stayed: usize,
     bytes: u64,
-    /// In the order each reason first came up.
-    left_out: Vec<(LeftOut, usize)>,
+    left_out: LeftOutCounts,
     top_level: TopLevelSkipped,
 }
 
 impl Totals {
-    fn left_out(&self) -> usize {
-        self.left_out.iter().map(|(_, items)| items).sum()
-    }
-
     /// What didn't land, whyever: `files_skipped`.
     fn skipped(&self) -> usize {
-        self.left_out() + self.out_of_reach
+        self.left_out.total() + self.out_of_reach
     }
 
     /// Every item the operation settled: `files_processed`.
@@ -143,6 +222,25 @@ impl Totals {
 pub(crate) struct Endings(Mutex<Totals>);
 
 impl Endings {
+    /// What a driver this operation ran as one of its steps says it did.
+    pub(crate) fn said_by(completion: &WriteCompleteEvent) -> Self {
+        let this = Self::default();
+        let out_of_reach = completion.out_of_reach.as_ref().map_or(0, |items| items.skipped_files);
+        let landed = ItemEnding::Landed {
+            bytes: completion.bytes_processed,
+            stayed: Stayed::Nothing,
+        };
+        this.plan(completion.files_processed, completion.bytes_processed);
+        this.record(
+            landed,
+            completion.files_processed.saturating_sub(completion.files_skipped),
+        );
+        this.record_left_out(&LeftOutCounts::said_by(completion, out_of_reach));
+        this.record(ItemEnding::OutOfReach { bytes: 0 }, out_of_reach);
+        this.sources_left_out(completion.top_level_skipped.unwrap_or_default());
+        this
+    }
+
     /// The operation knows what it's asked to carry: `items` in the unit its endings count, and
     /// their `bytes`.
     pub(crate) fn plan(&self, items: usize, bytes: u64) {
@@ -162,10 +260,7 @@ impl Endings {
                 bytes
             }
             ItemEnding::LeftOut { why, bytes } => {
-                match totals.left_out.iter_mut().find(|(known, _)| *known == why) {
-                    Some((_, counted)) => *counted += items,
-                    None => totals.left_out.push((why, items)),
-                }
+                totals.left_out.add(why, items);
                 bytes
             }
             ItemEnding::OutOfReach { bytes } => {
@@ -178,6 +273,19 @@ impl Endings {
             }
         };
         totals.bytes += bytes;
+    }
+
+    /// Every item of `left_out` was left out.
+    pub(crate) fn record_left_out(&self, left_out: &LeftOutCounts) {
+        for (why, items) in left_out.iter() {
+            self.record(ItemEnding::LeftOut { why, bytes: 0 }, items);
+        }
+    }
+
+    /// Forgets what's recorded, for a synchronize run's part: it hands one state to a driver call
+    /// after another, and each completion says what its own call did.
+    pub(crate) fn start_over(&self) {
+        *self.0.lock_ignore_poison() = Totals::default();
     }
 
     /// Of the items that landed, `items` originals turned out to stay ([`Stayed::Original`]).
@@ -220,12 +328,12 @@ impl Endings {
              reach={}, removed={}, bytes={}",
             totals.landed,
             totals.originals_stayed,
-            totals.left_out,
+            totals.left_out.0,
             totals.out_of_reach,
             totals.removed,
             totals.bytes
         );
-        let reasons = totals.left_out.iter().filter_map(|&(why, count)| {
+        let reasons = totals.left_out.iter().filter_map(|(why, count)| {
             let reason = why.reason()?;
             Some(SkipReasonCount { reason, count })
         });
@@ -304,6 +412,42 @@ mod tests {
         );
         let top = event.top_level_skipped.expect("a tally");
         assert_eq!((top.files, top.folders), (0, 1));
+    }
+
+    #[test]
+    fn a_reason_said_in_the_operations_own_words_is_a_skip_no_reason_lists() {
+        let endings = Endings::default();
+        let mut left_out = LeftOutCounts::default();
+        left_out.add(LeftOut::InOwnWords(OwnReason::Tag(TagSkip::TagGone)), 2);
+        left_out.add(LeftOut::Because(SkipReason::NameRefused), 1);
+        left_out.add(LeftOut::Because(SkipReason::NameRefused), 1);
+        endings.record_left_out(&left_out);
+
+        let event = endings.completion("op", COPY);
+        assert_eq!((event.files_processed, event.files_skipped), (4, 4));
+        assert_eq!(event.skip_reasons.len(), 1);
+        assert_eq!(left_out.of(LeftOut::Because(SkipReason::NameRefused)), 2);
+
+        endings.start_over();
+        assert_eq!(endings.completion("op", COPY).files_processed, 0);
+    }
+
+    #[test]
+    fn a_drivers_completion_says_the_same_when_its_caller_passes_it_on() {
+        let endings = Endings::default();
+        endings.record(landed(10), 2);
+        endings.record(NotLanded::ALREADY_THERE.ending(0), 3);
+        endings.record(NotLanded::because(SkipReason::LinkLoop).ending(0), 1);
+        endings.source_left_out(false);
+        let said = endings.completion("op", COPY);
+
+        let passed_on = Endings::said_by(&said);
+        let again = passed_on.completion("op", WriteOperationType::Move);
+
+        assert_eq!((again.files_processed, again.files_skipped), (6, 4));
+        assert_eq!((again.skip_reasons, again.bytes_processed), (said.skip_reasons, 10));
+        assert_eq!(again.top_level_skipped.map(|top| top.files), Some(1));
+        assert_eq!(passed_on.header(ExecutionStatus::Canceled).items_done, 2);
     }
 
     #[test]

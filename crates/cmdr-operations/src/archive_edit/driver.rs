@@ -14,6 +14,7 @@ use std::sync::OnceLock;
 use std::time::Duration;
 
 use super::super::OperationEventSink;
+use super::super::endings::{ItemEnding, Stayed};
 use super::super::manager::{ManagedTaskGuard, OperationDescriptor, OperationSummaryText};
 use super::super::packed_attributes::are_plain;
 use super::super::packed_originals::{PackedOriginals, Verdict, judge_source_archive};
@@ -42,12 +43,6 @@ pub struct ArchiveEditRequest {
     pub changeset: Changeset,
     /// Queue-window summary (e.g. the added item's name, "Delete note.txt").
     pub summary: OperationSummaryText,
-    /// How many source entries the changeset couldn't represent and skipped (a
-    /// conflict resolved to Skip, or a symlink / special file a zip can't hold).
-    /// Reported as `files_skipped` on the terminal event so the user isn't
-    /// silently surprised, and (for a move) any skip suppresses the source
-    /// deletion. Zero for delete / mkdir / mkfile / rename edits.
-    pub skipped_count: usize,
     /// The confirming dialog's scan preview, when one fed this edit (an
     /// in-archive delete counts its entries first). This changeset is already
     /// planned, so the wait buys no reuse — it buys the preview an OWNER, so an
@@ -268,7 +263,6 @@ impl crate::Operations {
                 destination: None,
                 items: None,
             },
-            skipped_count: 0,
             preview_id,
             packed_by,
             initiator,
@@ -335,7 +329,6 @@ impl crate::Operations {
             archive_path,
             parent_volume_id,
             changeset,
-            skipped_count,
             packed_by,
             initiator,
             ..
@@ -374,7 +367,13 @@ impl crate::Operations {
                     if status != ExecutionStatus::Done && state.scope().journal().is_none() {
                         open();
                     }
-                    crate::journal::finalize_archive_op(state.scope(), ArchiveSubkind::Edit, false, status, None);
+                    crate::journal::finalize_archive_op(
+                        state.scope(),
+                        ArchiveSubkind::Edit,
+                        false,
+                        status,
+                        &state.endings,
+                    );
                 };
 
                 // Wait out the confirming dialog's scan; see
@@ -406,6 +405,10 @@ impl crate::Operations {
                 let originals = OriginalsInArchive::of(&state, &parent_volume_id, &archive_path, packed_by);
                 let originals_for_blocking = originals.clone();
                 let entries_to_delete = changeset.deletes.len();
+                let only_deletes = entries_to_delete > 0
+                    && changeset.adds.is_empty()
+                    && changeset.mkdirs.is_empty()
+                    && changeset.renames.is_empty();
                 let result = if !has_changes {
                     // Even an empty apply would replace the zip.
                     Ok(())
@@ -454,12 +457,25 @@ impl crate::Operations {
                     None => (result, None),
                 };
                 let execution_status = terminal_status(&result);
+                if result.is_ok() {
+                    // What a compress's originals kept has a field of its own (`appeared_during_move`).
+                    let bytes = final_progress.bytes_total;
+                    let changed = match only_deletes {
+                        true => ItemEnding::Removed { bytes },
+                        false => ItemEnding::Landed {
+                            bytes,
+                            stayed: Stayed::Nothing,
+                        },
+                    };
+                    state.endings.plan(final_progress.entries_changed, bytes);
+                    state.settle(changed, final_progress.entries_changed);
+                }
                 emit_archive_terminal(
                     events.as_ref(),
+                    &state,
                     op_id.as_str(),
                     WriteOperationType::ArchiveEdit,
                     result,
-                    skipped_count,
                     EditLeftovers::of(&state, &parent_volume_id, left),
                     &final_progress,
                 );

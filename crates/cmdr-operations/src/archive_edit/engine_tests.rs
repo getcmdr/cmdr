@@ -114,10 +114,10 @@ fn a_cancelled_edit_names_the_landing_its_stop_kept() {
 
     emit_archive_terminal(
         &events,
+        &state,
         "archive-terminal-cancel",
         WriteOperationType::ArchiveEdit,
         Err(EditError::Cancelled),
-        0,
         EditLeftovers::of(&state, "archive-terminal-nas", None),
         &MutationProgress::default(),
     );
@@ -161,10 +161,10 @@ fn a_failed_edit_names_the_new_archive_its_stop_kept_beside_its_cause() {
 
     emit_archive_terminal(
         &events,
+        &state,
         "archive-terminal-error",
         WriteOperationType::ArchiveEdit,
         Err(EditError::Op(cause)),
-        0,
         EditLeftovers::of(&state, "archive-terminal-nas", None),
         &MutationProgress::default(),
     );
@@ -242,10 +242,10 @@ async fn a_temp_a_stopped_edit_left_on_a_share_that_is_out_waits_for_the_drives_
 
     emit_archive_terminal(
         &events,
+        &state,
         "archive-terminal-temp-left",
         WriteOperationType::ArchiveEdit,
         Err(EditError::Cancelled),
-        0,
         EditLeftovers::of(&state, NAS_ID, None),
         &MutationProgress::default(),
     );

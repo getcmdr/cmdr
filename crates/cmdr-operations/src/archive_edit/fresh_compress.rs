@@ -13,6 +13,7 @@ use cmdr_archive::mutator::{MutationHooks, MutationProgress};
 
 use super::super::OperationEventSink;
 use super::super::Operations;
+use super::super::endings::{ItemEnding, Stayed};
 use super::super::manager::{ManagedTaskGuard, OperationDescriptor, OperationSummaryText};
 use super::super::packed_originals::{MadeArchive, PackedOriginals, look_at_archive_holding_the_sources};
 use super::super::scratch_dir::ScratchDir;
@@ -240,6 +241,14 @@ pub(super) async fn start(
             };
             let final_progress = hooks.latest_progress();
             if execution_status == ExecutionStatus::Done {
+                // One archive holds them all, so before it's published none landed.
+                let landed = ItemEnding::Landed {
+                    bytes: final_progress.bytes_total,
+                    stayed: Stayed::Nothing,
+                };
+                state.settle(landed, final_progress.entries_changed);
+                left_out.settle_into(&state.endings);
+                state.settle_unreached();
                 // Split by the app path: Windows' `Path` read a POSIX server's `a\\b.zip` as
                 // `b.zip` in a folder `a`.
                 let archive_app: &AppPath = &archive_path;
@@ -281,18 +290,14 @@ pub(super) async fn start(
                 ArchiveSubkind::Compress,
                 net_new,
                 execution_status,
-                Some(super::super::journal::PackedTotals {
-                    entries: final_progress.entries_total as u64,
-                    entries_done: final_progress.entries_done as u64,
-                    source_bytes: final_progress.bytes_total,
-                }),
+                &state.endings,
             );
             emit_archive_terminal(
                 events.as_ref(),
+                &state,
                 op_id.as_str(),
                 WriteOperationType::Compress,
                 outcome,
-                left_out.count + state.unreached_count(),
                 EditLeftovers::of(&state, &parent_volume_id, None)
                     .leaving_out(&left_out)
                     .without_reaching(&state, [])
@@ -420,6 +425,7 @@ async fn run(
         },
         openable,
     };
+    state.endings.plan(runs.total_entries, runs.total_bytes);
     MutationHooks::on_progress(
         &*hooks,
         MutationProgress {

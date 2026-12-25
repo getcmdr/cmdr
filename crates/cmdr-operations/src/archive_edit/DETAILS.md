@@ -323,8 +323,8 @@ The readers are a setting (`SidecarReaders`), so tests run on any system.
   cancel from `OperationIntent`, pause from the `PauseGate` (a sync park on the blocking thread), throttled
   `write-progress` (two-axis: entries + bytes), and the downloads-watcher ignore registration for the temp AND final
   paths (before each syscall, via the mutator's `note_pending` hook). `Cancelled` emits `write-cancelled`, never
-  `write-error`; other mutator faults map to typed `WriteOperationError`. **The terminal `files_processed` is
-  `MutationProgress::entries_changed`** (entries the edit adds / deletes / renames), NOT `entries_total` (the
+  `write-error`; other mutator faults map to typed `WriteOperationError`. **The entries an edit records as landed or
+  removed are `MutationProgress::entries_changed`** (what it adds / deletes / renames), NOT `entries_total` (the
   retained-rewrite count) — deleting one file from a 3-entry zip reports 1, not 2.
 - **In-zip delete, rename, and create** journal an `Edit` on the parent volume. Rename keeps the id the caller already
   credited. Empty plans, including same-name renames, skip the journal and rewrite. Ordinary deletes open before the
@@ -668,8 +668,9 @@ The readers are a setting (`SidecarReaders`), so tests run on any system.
   counted as skipped rather than added. On a MOVE, any skip suppresses the source deletion (all-or-nothing — the whole
   transfer degrades to a copy, so a symlink is never removed from the source while absent from the archive). A remote
   source's pull counts what it couldn't bring the same way (`MaterializedSources::left_out`: a link whose target is
-  gone, a link or special file with no bytes), ❌ never packs the scratch copy as if it were whole. The skip count rides
-  in `ArchiveEditRequest.skipped_count` and surfaces as `files_skipped` on the terminal event.
+  gone, a link or special file with no bytes), ❌ never packs the scratch copy as if it were whole. Each is recorded
+  with its reason (`CopyIntoPlan::left_out`): a link `LinkNotHeld`, a special file `NoContent`, a refused name
+  `NameRefused`, what the walk couldn't read `UnverifiablePrecondition`.
 - **An entry name is the source name's own Unicode text, or the item is refused and counted** (#1832; never lossy past
   the OS boundary, `crates/cmdr-fs/DETAILS.md` § "App paths"). Copy-in, compress (zip and 7z), and the inner paths
   create, rename, delete, and move out target all go through `routing::entry_name_text` (a native `OsStr`) or
@@ -689,8 +690,8 @@ The readers are a setting (`SidecarReaders`), so tests run on any system.
   outcome to `write-complete` / `write-cancelled` / `write-error`, with what the edit left behind (`EditLeftovers`: a
   move's newcomers on `write-complete`, the landings a Cancel kept on `write-cancelled`, named on the parent's drive).
   The journal reads the same outcome through `edit_error.rs::terminal_status`. An archive edit reports
-  `top_level_skipped: None`: its `skipped_count` is unrepresentable entries and in-zip clashes, not items a user picked
-  in a pane, so the FE words the summary from `files_skipped` alone.
+  `top_level_skipped: None`: it leaves out unrepresentable entries and in-zip clashes, not items a user picked in a
+  pane, so the FE words the summary from `files_skipped` alone.
 - **A move into a zip keeps an original the zip doesn't hold all of** (#2311): tags, a comment, an icon, a resource
   fork, a hidden or locked flag, an alternate data stream. The rule is "Move into the archive"'s, single-sourced in
   `../packed_originals.rs::archive_holds` (what counts and what doesn't: `../delete/DETAILS.md` § "Originals a compress
@@ -806,14 +807,13 @@ The readers are a setting (`SidecarReaders`), so tests run on any system.
   - the oneshot plumbing (store the sender BEFORE the emit). Dir-vs-dir collisions merge silently — only files prompt
     (the app-wide rule). A cancel during a pending prompt drops the sender → the planner bails → the archive is
     untouched. Every Skip (a conflict resolved to Skip, a conditional policy that declines to overwrite, or an
-    unrepresentable entry) increments the plan's `skipped_count`, which gates the move-source deletion and surfaces as
-    `files_skipped` on the terminal event. Pinned by the `interactive_*` tests. **The planning walk reports every item
-    before it plans it** (`CopyInto::on_walked`, the `Scanning` phase through `MutatorHooks::emit_scan_progress`), so
-    the announcement on both edges of the wait has a tick to re-send, and the queue row says it needs an answer
-    (`../../DETAILS.md` § "Parking on a person"). It names no folder: a remote source is walked in its scratch copy.
-    **It stops and parks at every item too** (`CopyInto::stop_or_park`, under every policy), and asks once more after
-    the last, so a cancel or a pause never waits for a big folder to be walked to its end. Pinned by
-    `copy_into_stop_tests.rs`.
+    unrepresentable entry) joins the plan's `left_out`, which gates the move-source deletion and is counted in the
+    completion. Pinned by the `interactive_*` tests. **The planning walk reports every item before it plans it**
+    (`CopyInto::on_walked`, the `Scanning` phase through `MutatorHooks::emit_scan_progress`), so the announcement on
+    both edges of the wait has a tick to re-send, and the queue row says it needs an answer (`../../DETAILS.md` §
+    "Parking on a person"). It names no folder: a remote source is walked in its scratch copy. **It stops and parks at
+    every item too** (`CopyInto::stop_or_park`, under every policy), and asks once more after the last, so a cancel or a
+    pause never waits for a big folder to be walked to its end. Pinned by `copy_into_stop_tests.rs`.
 - **Duplicating INSIDE a zip is deliberately out of scope.** The rule that turns a same-folder copy into a duplicate
   (`../transfer/DETAILS.md` § "Self-collision (duplicating in place)") governs the two transfer engines; this is a
   third, independent pipeline with its own conflict layer and no same-location guard to remove, so a source pasted into

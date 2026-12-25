@@ -60,7 +60,7 @@ fn a_change_of_case_that_dies_between_its_two_steps_gets_its_old_name_back() {
             destination: crate::testing::app_path_of(&dir.join("img_1.jpg")),
         };
         let ends = StdEnds::of(&row).expect("native");
-        let mut outcome = BulkRenameOutcome::Skipped;
+        let mut outcome = BulkRenameOutcome::TAKEN;
 
         let run = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             rename_local_case_only(&row, &ends, &mut outcome, &recorder);

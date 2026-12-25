@@ -423,7 +423,7 @@ fn bulk_local_rename_skips_a_source_that_changed_after_preflight() {
 
     let run = bulk_rename_local(&[row], &IntentCell::reading(OperationIntent::Running), &test_recorder());
 
-    assert_eq!(run.outcomes, vec![BulkRenameOutcome::Skipped]);
+    assert_eq!(run.outcomes, vec![BulkRenameOutcome::CHANGED]);
     assert_eq!(
         fs::read_to_string(&source).expect("read changed source"),
         "changed after review"
@@ -444,7 +444,7 @@ fn bulk_local_rename_honours_cancel_before_staging() {
     let run = bulk_rename_local(&[row], &IntentCell::reading(OperationIntent::Stopped), &test_recorder());
 
     assert!(run.cancelled, "cancel must stop the batch driver");
-    assert_eq!(run.outcomes, vec![BulkRenameOutcome::Skipped]);
+    assert_eq!(run.outcomes, vec![BulkRenameOutcome::NotReached]);
     assert_eq!(fs::read_to_string(&source).expect("read preserved source"), "reviewed");
     assert!(!destination.exists(), "cancel must not apply a final rename");
     assert_no_staging_paths(&tmp);
@@ -459,7 +459,7 @@ fn case_only_staging_recovers_the_source_when_the_destination_is_occupied() {
     fs::write(&source, "reviewed").expect("write fixture");
     fs::write(&destination, "external").expect("write occupied destination");
     let row = local_row("restore", source.clone(), destination.clone());
-    let mut outcome = BulkRenameOutcome::Skipped;
+    let mut outcome = BulkRenameOutcome::NotReached;
 
     rename_local_case_only(
         &row,
@@ -468,7 +468,7 @@ fn case_only_staging_recovers_the_source_when_the_destination_is_occupied() {
         &test_recorder(),
     );
 
-    assert_eq!(outcome, BulkRenameOutcome::Skipped);
+    assert_eq!(outcome, BulkRenameOutcome::TAKEN);
     assert_eq!(fs::read_to_string(&source).expect("read restored source"), "reviewed");
     assert_eq!(fs::read_to_string(&destination).expect("read destination"), "external");
     assert_no_staging_paths(&tmp);
@@ -610,7 +610,7 @@ fn a_skipped_row_reaches_the_journal_instead_of_vanishing() {
         &IntentCell::reading(OperationIntent::Running),
         &bed.recorder(),
     );
-    assert_eq!(run.outcomes, vec![BulkRenameOutcome::Skipped]);
+    assert_eq!(run.outcomes, vec![BulkRenameOutcome::TAKEN]);
 
     let rows = bed.rows();
     assert_eq!(rows.len(), 1, "the skipped row is recorded, not dropped");
@@ -735,7 +735,7 @@ fn a_skipped_row_is_logged_but_never_offered_to_undo_as_a_rollback_unit() {
     );
     assert_eq!(
         run.outcomes,
-        vec![BulkRenameOutcome::Done, BulkRenameOutcome::Skipped],
+        vec![BulkRenameOutcome::Done, BulkRenameOutcome::TAKEN],
         "one landed, one was blocked by an occupied destination"
     );
 
@@ -784,7 +784,7 @@ async fn the_batch_refuses_the_rows_whose_names_the_folder_refuses() {
 #[test]
 fn a_refused_row_fails_in_place_and_the_rest_keep_their_order() {
     let run = BulkRenameRun {
-        outcomes: vec![BulkRenameOutcome::Done, BulkRenameOutcome::Skipped],
+        outcomes: vec![BulkRenameOutcome::Done, BulkRenameOutcome::TAKEN],
         cancelled: false,
     }
     .with_refused(&[false, true, false, true]);
@@ -792,9 +792,46 @@ fn a_refused_row_fails_in_place_and_the_rest_keep_their_order() {
         run.outcomes,
         vec![
             BulkRenameOutcome::Done,
-            BulkRenameOutcome::Failed,
-            BulkRenameOutcome::Skipped,
-            BulkRenameOutcome::Failed
+            BulkRenameOutcome::REFUSED,
+            BulkRenameOutcome::TAKEN,
+            BulkRenameOutcome::REFUSED
         ]
     );
+}
+
+/// #2528: the history of a stopped batch counts what it renamed, ❌ not the rows it left alone or
+/// never got to.
+#[test]
+fn a_stopped_batch_counts_the_rows_it_renamed() {
+    let run = BulkRenameRun {
+        outcomes: vec![
+            BulkRenameOutcome::Done,
+            BulkRenameOutcome::CHANGED,
+            BulkRenameOutcome::NotReached,
+        ],
+        cancelled: true,
+    };
+    let endings = Endings::default();
+    run.settle_into(&endings);
+    let header = endings.header(ExecutionStatus::Canceled);
+    assert_eq!((header.item_count, header.items_done), (Some(3), 1));
+}
+
+/// A swap with one edited item can't turn: that item changed, and the other's name is still taken.
+#[test]
+fn a_swap_with_an_edited_item_says_why_each_stayed() {
+    let tmp = create_test_dir("swap_edited");
+    let (left, right) = (tmp.join("left.txt"), tmp.join("right.txt"));
+    fs::write(&left, "left").expect("write");
+    fs::write(&right, "right").expect("write");
+    let rows = [
+        local_row("1", left.clone(), right.clone()),
+        local_row("2", right.clone(), left.clone()),
+    ];
+    fs::write(&right, "saved over since").expect("an edit");
+
+    let run = bulk_rename_local(&rows, &IntentCell::reading(OperationIntent::Running), &test_recorder());
+
+    assert_eq!(run.outcomes, vec![BulkRenameOutcome::TAKEN, BulkRenameOutcome::CHANGED]);
+    let _ = cmdr_fs::dir_read::remove_dir_all(&tmp);
 }

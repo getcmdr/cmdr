@@ -12,7 +12,7 @@ use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::testing::{TestDir, wait_until_async};
 use cmdr_fs::volume::{InMemoryVolume, Volume, VolumeError};
 use cmdr_operation_log::store::{open_read_connection, read_operation};
-use cmdr_operation_log::types::{Initiator, OperationId, RollbackState};
+use cmdr_operation_log::types::{Initiator, OperationId, RollbackState, SkipReason};
 
 use super::bulk::BulkRenameRow;
 use super::tests::{names_in, remote_row};
@@ -483,6 +483,9 @@ async fn on_the_disk_an_edited_item_and_a_taken_name_stay_and_are_counted() {
             (3, 2),
             "{volume_id}"
         );
+        // The taken name is the one skip without a reason of its own.
+        let reasons: Vec<_> = complete[0].skip_reasons.iter().map(|r| (r.reason, r.count)).collect();
+        assert_eq!(reasons, [(SkipReason::Drift, 1)], "{volume_id}");
     }
 }
 

@@ -34,7 +34,6 @@ async fn a_successful_edit_rewrites_the_archive_and_emits_complete_then_settled(
             ..Default::default()
         },
         summary: OperationSummaryText::default(),
-        skipped_count: 0,
         preview_id: None,
         packed_by: None,
         initiator: Initiator::User,
@@ -247,7 +246,6 @@ async fn a_missing_archive_emits_a_write_error_not_a_panic() {
             ..Default::default()
         },
         summary: OperationSummaryText::default(),
-        skipped_count: 0,
         preview_id: None,
         packed_by: None,
         initiator: Initiator::User,
@@ -546,7 +544,6 @@ async fn an_empty_changeset_in_a_zip_leaves_no_journal_row() {
         parent_volume_id: "root".into(),
         changeset: Changeset::default(),
         summary: OperationSummaryText::default(),
-        skipped_count: 0,
         preview_id: None,
         packed_by: None,
         initiator: Initiator::User,

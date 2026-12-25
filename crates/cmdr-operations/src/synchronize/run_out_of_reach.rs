@@ -59,10 +59,15 @@ impl Runner {
         }
     }
 
+    /// How many of what the run and its parts skipped so far no path reaches.
+    pub(super) fn skipped_out_of_reach(&self) -> usize {
+        self.state.out_of_reach([]).map_or(0, |items| items.skipped_files)
+    }
+
     /// Notes the item at `path` that no path reaches, and counts it as skipped.
     pub(super) fn note_unreached(&mut self, path: &AppPath) {
         self.state.note_unreached(failed_path_text(path), 1);
-        self.tally.skipped += self.state.unreached_as_skipped();
+        self.tally.note_unreached(self.state.unreached_as_skipped());
     }
 
     /// Leaves a step's item where it is, since no path can be trusted to reach it.

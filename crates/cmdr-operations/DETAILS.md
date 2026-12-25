@@ -3411,7 +3411,11 @@ step: that folder reads as `Done` when anything landed, so without them a skippe
 **Why each was skipped is counted the same way** (`skip_reasons`, `src/synchronize/tally.rs`, #2289): a step's typed
 reason, plus the engine's own reasons for files inside a folder that copied as one step, ❌ never both for one item. A
 clash inside such a folder counts as `TargetChanged` (`clashes_inside`), since the review saw nothing there. What's left
-without a reason is in `files_skipped` alone (a link back up its own path). WHICH items is #261's.
+without a reason is in `files_skipped` alone (a link back up its own path). WHICH items is #261's. A step that couldn't
+be done (an empty folder that wouldn't go) is left out as `Failed`, ❌ never counted as synchronized; what the trash
+refused is in neither count, only in `refused`, as in a trash batch. The tally goes into the run's `endings` once
+nothing can be undone any more. A part keeps a record of its own for its history header (`parts.rs`), in steps: its
+state's one is a single driver call's, in files, and starts over with each (`Endings::start_over`).
 
 **The start's refusals are the engine's last line of defence** (the app's `cmdr-sync` guards run first): an unregistered
 volume; roots where one is or holds the other on the same storage (the same volume, or two whose paths are both this

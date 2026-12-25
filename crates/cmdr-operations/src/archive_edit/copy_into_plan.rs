@@ -10,6 +10,7 @@ use std::sync::Arc;
 
 use super::super::OperationEventSink;
 use super::super::conflict::{ApplyToAll, IncomingItem};
+use super::super::endings::{LeftOut, LeftOutCounts};
 use super::super::state::WriteOperationState;
 use cmdr_fs::listed_once::is_out_of_reach;
 
@@ -19,16 +20,30 @@ use super::edit_error::EditError;
 use super::routing::entry_name_text;
 use cmdr_archive::mutator::{self, AddEntry, AddSource, Changeset};
 use cmdr_archive::{ArchiveByteSource, ArchiveFormat, ArchiveIndex, LocalFileSource};
+use cmdr_operation_log::types::SkipReason;
 
-/// The planned changeset for a copy/move-into, plus how many source entries were
-/// skipped (a conflict resolved to Skip, or a symlink / special file a zip can't
-/// hold). A non-zero count suppresses the source deletion on a move and surfaces
-/// as `files_skipped` on the terminal event.
+/// The zip can't hold the name, or no listing would show it.
+const NAME_REFUSED: LeftOut = LeftOut::Because(SkipReason::NameRefused);
+/// The walk couldn't read it, or its folder.
+const UNREADABLE: LeftOut = LeftOut::Because(SkipReason::UnverifiablePrecondition);
+
+/// Why an item that's neither a file nor a folder stays out: a link, which Cmdr doesn't pack, or a
+/// fifo, socket, or device.
+fn not_packable(is_link: bool) -> LeftOut {
+    LeftOut::Because(match is_link {
+        true => SkipReason::LinkNotHeld,
+        false => SkipReason::NoContent,
+    })
+}
+
+/// The planned changeset for a copy/move-into, plus the source entries it leaves out, by reason
+/// (a conflict resolved to Skip, or a symlink / special file a zip can't hold). Any of them, or
+/// one no path reaches, suppresses the source deletion on a move.
 pub(super) struct CopyIntoPlan {
     pub(super) changeset: Changeset,
-    pub(super) skipped_count: usize,
-    /// The local items no path reaches, a path per listed row (`cmdr_fs::listed_once`). In
-    /// `skipped_count` too.
+    pub(super) left_out: LeftOutCounts,
+    /// The local items no path reaches, a path per listed row (`cmdr_fs::listed_once`). Not in
+    /// `left_out`.
     pub(super) unreached: Vec<PathBuf>,
 }
 
@@ -144,7 +159,7 @@ fn build_copy_into_changeset_inner(
             None => src.file_name(),
         };
         let Some(leaf) = landing.and_then(entry_name_text) else {
-            plan.skipped_count += 1;
+            plan.left_out.add(NAME_REFUSED, 1);
             continue;
         };
         let base_inner = join_inner_str(dest_inner, leaf);
@@ -152,7 +167,7 @@ fn build_copy_into_changeset_inner(
         // listing: an item landing there could never be seen again, and an
         // extract would read it as metadata. Skipped and counted, like a symlink.
         if mutator::is_in_sidecar_folder(&base_inner) {
-            plan.skipped_count += 1;
+            plan.left_out.add(NAME_REFUSED, 1);
             continue;
         }
         let meta = cmdr_fs::disk::symlink_metadata(src).map_err(|e| {
@@ -174,7 +189,7 @@ fn build_copy_into_changeset_inner(
                 let Ok(entry) = entry else {
                     // An unreadable folder or entry never reaches the zip, so
                     // it counts as skipped: a move then keeps its source.
-                    plan.skipped_count += 1;
+                    plan.left_out.add(UNREADABLE, 1);
                     continue;
                 };
                 let inner = if entry.depth() == 0 {
@@ -183,14 +198,14 @@ fn build_copy_into_changeset_inner(
                     // A skipped folder's children are never walked, so every
                     // parent has landed somewhere.
                     let Some(parent_inner) = entry.path().parent().and_then(|parent| landed_dirs.get(parent)) else {
-                        plan.skipped_count += 1;
+                        plan.left_out.add(UNREADABLE, 1);
                         continue;
                     };
                     // A child whose name isn't text is refused and counted, a folder
                     // with its subtree, ❌ never joined as a lossy `caf\u{FFFD}.txt`
                     // that could overwrite a real entry of that name.
                     let Some(name) = entry_name_text(entry.file_name()) else {
-                        plan.skipped_count += 1;
+                        plan.left_out.add(NAME_REFUSED, 1);
                         if entry.file_type().is_dir() {
                             walk.skip_current_dir();
                         }
@@ -210,7 +225,7 @@ fn build_copy_into_changeset_inner(
                             landed_dirs.insert(entry.path().to_path_buf(), landed);
                         }
                         None => {
-                            plan.skipped_count += 1;
+                            plan.left_out.add(LeftOut::AlreadyThere, 1);
                             walk.skip_current_dir();
                         }
                     }
@@ -234,12 +249,13 @@ fn build_copy_into_changeset_inner(
                     // MOVE (data safety: the whole subtree stays put rather than
                     // being deleted with the symlink unarchived) and surfaces the
                     // skip to the user.
-                    plan.skipped_count += 1;
+                    plan.left_out.add(not_packable(file_type.is_symlink()), 1);
                 }
             }
             // A link back up its own path, on a share that lists it as a folder:
             // left out like any link, so a move keeps its source.
-            plan.skipped_count += walk.loops_left_out();
+            plan.left_out
+                .add(LeftOut::Because(SkipReason::LinkLoop), walk.loops_left_out());
             plan.unreached.extend_from_slice(walk.unreached());
         } else if meta.is_file() {
             on_walked(walked.file(meta.len()));
@@ -252,7 +268,7 @@ fn build_copy_into_changeset_inner(
             // A top-level symlink or special file, same reasoning as above: it
             // can't be archived, so it's skipped (never silently deleted on a
             // move by falling through with an empty changeset).
-            plan.skipped_count += 1;
+            plan.left_out.add(not_packable(meta.file_type().is_symlink()), 1);
         }
     }
 
@@ -278,7 +294,7 @@ fn build_copy_into_changeset_inner(
             // Set there too, from the archive's name.
             document: false,
         },
-        skipped_count: plan.skipped_count + plan.unreached.len(),
+        left_out: plan.left_out,
         unreached: plan.unreached,
     })
 }
@@ -355,7 +371,7 @@ struct Planned {
     claimed: HashMap<String, Claim>,
     /// A conflict resolved to Skip, a symlink or special file a zip can't hold,
     /// or an earlier item a later one replaced: each keeps a move's sources.
-    skipped_count: usize,
+    left_out: LeftOutCounts,
     unreached: Vec<PathBuf>,
 }
 
@@ -414,7 +430,7 @@ impl Planned {
         self.mkdirs.retain(|dir| !under(dir));
         self.mkdir_sources.retain(|dir, _| !under(dir));
         self.claimed.retain(|path, _| !under(path));
-        self.skipped_count += files.max(1);
+        self.left_out.add(LeftOut::AlreadyThere, files.max(1));
     }
 }
 
@@ -466,7 +482,7 @@ fn plan_file_add(
         }
     };
     if !overwrites {
-        plan.skipped_count += 1;
+        plan.left_out.add(LeftOut::AlreadyThere, 1);
         return Ok(());
     }
     if planned.is_some() {

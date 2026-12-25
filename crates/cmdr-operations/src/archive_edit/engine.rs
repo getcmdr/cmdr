@@ -341,50 +341,34 @@ fn hand_off_temps(
 /// the three-arm match itself lives here rather than being written twice and
 /// drifting: it was already a 26-line clone the duplication gauge tracked.
 ///
-/// `skipped_count` is meaningful only on the `Ok` path; the other two arms
-/// carry `entries_done` instead, since a run that stopped has no final tally.
-/// `left` rides on the arm it belongs to: what a move left in its source on
+/// The completion's counts and reasons are the ones `state.endings` holds, which the route recorded
+/// before it asked for this. A run that stopped says how far the mutator got instead
+/// (`final_progress`). `left` rides on the arm it belongs to: what a move left in its source on
 /// `write-complete`, the new archives a stop kept on `write-cancelled`, and on
 /// `write-error` beside its cause.
 ///
 /// ❗ Only a compress knows which of the items the person picked it left out
 /// ([`EditLeftovers::leaving_out`]). Every other edit's `top_level_skipped` is
-/// `None`: its `skipped_count` is unrepresentable entries and in-zip clashes, not
-/// items picked in a pane. The FE words the summary from `files_skipped` alone for these.
+/// `None`, since it skips entries and in-zip clashes, not items picked in a pane. The FE words the
+/// summary from `files_skipped` alone for these.
 pub(super) fn emit_archive_terminal(
     events: &dyn OperationEventSink,
+    state: &WriteOperationState,
     op_id: &str,
     operation_type: WriteOperationType,
     outcome: Result<(), EditError>,
-    skipped_count: usize,
     left: EditLeftovers,
     final_progress: &MutationProgress,
 ) {
     match outcome {
         Ok(()) => events.emit_complete(WriteCompleteEvent {
-            operation_id: op_id.to_string(),
-            operation_type,
-            // What no path reaches counts as processed and skipped, as in every other operation;
-            // no other skip of an archive edit is in `entries_changed`.
-            files_processed: final_progress.entries_changed
-                + left.out_of_reach.as_ref().map_or(0, |items| items.skipped_files),
-            files_skipped: skipped_count,
-            bytes_processed: final_progress.bytes_total,
             appeared_during_move: left.appeared_during_move,
             top_level_skipped: left.top_level_skipped,
-            refused: None,
-            may_be_deleted: None,
-            metadata_left_behind: None,
-            durability_unconfirmed: None,
-            locked_kept: None,
-            already_gone: None,
-            attribute_skips: None,
             left_out: left.left_out,
-            skip_reasons: Vec::new(),
             out_of_reach: left.out_of_reach,
             asked_about_archive: left.asked_about_archive,
-            kept_aside: Vec::new(),
             unlisted_in_archive: left.unlisted_in_source,
+            ..state.endings.completion(op_id, operation_type)
         }),
         Err(EditError::Cancelled) => events.emit_cancelled(WriteCancelledEvent {
             operation_id: op_id.to_string(),

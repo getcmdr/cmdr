@@ -136,7 +136,12 @@ pub(super) fn build_execution_plan(rows: &[BulkRenameRow], active: &[bool]) -> V
 /// Drops every active row whose destination is already taken by something outside the
 /// batch. Each pass frees the destinations of the rows it drops, so it repeats until a
 /// pass changes nothing.
-pub(super) fn settle_local_conflicts(rows: &[BulkRenameRow], ends: &[StdEnds], active: &mut [bool]) {
+pub(super) fn settle_local_conflicts(
+    rows: &[BulkRenameRow],
+    ends: &[StdEnds],
+    active: &mut [bool],
+    outcomes: &mut [BulkRenameOutcome],
+) {
     loop {
         let mut changed = false;
         for index in rows_with_unclaimed_destination(rows, active) {
@@ -147,6 +152,7 @@ pub(super) fn settle_local_conflicts(rows: &[BulkRenameRow], ends: &[StdEnds], a
                 });
                 if !destination_is_source {
                     active[index] = false;
+                    outcomes[index] = BulkRenameOutcome::TAKEN;
                     changed = true;
                 }
             }
@@ -178,13 +184,13 @@ pub(super) async fn settle_remote_conflicts(
         for index in rows_with_unclaimed_destination(rows, active) {
             let row = &rows[index];
             let clash = match volume.get_metadata(&row.destination).await {
-                Ok(_) => Some(BulkRenameOutcome::Skipped),
+                Ok(_) => Some(BulkRenameOutcome::TAKEN),
                 Err(VolumeError::NotFound(_)) => {
                     match folders.place_new_entry(&row.destination, Some(&row.source)).await {
                         Ok(NewEntry::Free(_)) => None,
-                        Ok(NewEntry::Taken(_) | NewEntry::Ambiguous) => Some(BulkRenameOutcome::Skipped),
+                        Ok(NewEntry::Taken(_) | NewEntry::Ambiguous) => Some(BulkRenameOutcome::TAKEN),
                         // Couldn't list the folder, so couldn't tell: ❌ never "free".
-                        Err(_) => Some(BulkRenameOutcome::Failed),
+                        Err(_) => Some(BulkRenameOutcome::FAILED),
                     }
                 }
                 // The rename itself answers for a destination it can't reach.

@@ -450,7 +450,6 @@ async fn an_archive_edit_announces_its_temp_then_the_archive_it_replaces() {
             ..Default::default()
         },
         summary: OperationSummaryText::default(),
-        skipped_count: 0,
         preview_id: None,
         packed_by: None,
         initiator: Initiator::User,

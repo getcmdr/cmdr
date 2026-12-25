@@ -126,7 +126,8 @@ variant and the errno's `OsErrorClass`, ❌ never a message:
 
 `files_processed` counts every target item handled (folders included), `files_skipped` those left as they were
 (`not_fully_applied` changed, so it isn't one). `link`, `other_drive`, `unreadable`, and `unavailable` count what the
-walk never reached, so they aren't in the totals. Analytics (`attributes_changed`) reports which skip kinds occurred.
+walk never reached, so they aren't in the totals. Both, and the history's header, come from `state.endings`, which holds
+each skip's `AttributeSkip` too. Analytics (`attributes_changed`) reports which skip kinds occurred.
 
 ## Progress
 

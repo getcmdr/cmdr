@@ -216,8 +216,8 @@ pub struct WriteCompleteEvent {
     /// operation's, means it packed everything. See [`LeftOutOfArchive`].
     #[serde(default)]
     pub left_out: Option<LeftOutOfArchive>,
-    /// Why items were left out, counted per typed reason, for a copy, move, or
-    /// synchronize run: a link with no contents to copy, a name the destination
+    /// Why items were left out, counted per typed reason, for a copy, move,
+    /// synchronize run, zip edit, or batch rename: a link with no contents to copy, a name the destination
     /// can't store. The rest of `files_skipped` had no reason of its own, which
     /// for a copy or move is a file that already existed. Empty, the ordinary
     /// case, means no reason came up.

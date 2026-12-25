@@ -34,12 +34,12 @@ describe('doneTitle', () => {
 describe('a compress that left items out', () => {
   const done = event({
     operationType: 'compress',
-    filesProcessed: 2,
+    filesProcessed: 4,
     filesSkipped: 2,
     leftOut: { itemCount: 2, names: ['latest', 'pipe'], reason: 'linksAndSpecialFiles' },
   })
 
-  it('counts what it packed, never less for what it left out', () => {
+  it('counts what it packed, without what it left out', () => {
     expect(doneTitle('compress', done)).toBe('Compressed 2 files')
   })
 

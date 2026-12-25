@@ -22,6 +22,7 @@ use cmdr_operation_log::types::EntryType;
 use cmdr_operation_log::writer::JournalItem;
 
 use super::TagRenameReach;
+use crate::endings::{ItemEnding, LeftOut, OwnReason, Stayed, TagSkip};
 use crate::event_sinks::OperationEventSink;
 use crate::journal::{INTENDED_CHUNK, InPlaceChange, IntendedWrites, in_place_row};
 use crate::metadata_walk::emit_changing_attributes_progress;
@@ -102,8 +103,8 @@ pub(super) fn finding(
 
 /// What one found item needs, `W` saying what to write.
 enum Decision<W> {
-    /// It stays as it is, and counts as skipped: its tag is gone, or its tags can't be read.
-    Skip,
+    /// It stays as it is, and counts as skipped.
+    Skip(TagSkip),
     /// It holds what the rename would leave.
     AlreadyRight,
     Write(W),
@@ -128,10 +129,6 @@ pub(super) struct Walker<'a> {
     total: usize,
     /// Found items handled (renamed, already right, or skipped).
     pub(super) done: usize,
-    /// Found items whose tags changed: what the journal holds.
-    pub(super) changed: usize,
-    /// Items left as they were (unreadable, undecodable, the tag gone since, a refused write).
-    pub(super) skipped: usize,
     /// Items found already carrying the NEW name (a merge's other side; none for a respell).
     pub(super) carrying_target: usize,
     /// The new name's color on the first item found carrying it: what a merge's warning names
@@ -162,8 +159,6 @@ impl<'a> Walker<'a> {
             cancel,
             total: 0,
             done: 0,
-            changed: 0,
-            skipped: 0,
             carrying_target: 0,
             target_color: None,
             folders_listed: 0,
@@ -230,7 +225,7 @@ impl<'a> Walker<'a> {
                 }
                 Finding::Lacks { target } => target,
                 Finding::Unknown => {
-                    self.skipped += 1;
+                    self.skip(TagSkip::Unreadable)?;
                     None
                 }
             };
@@ -338,6 +333,7 @@ impl<'a> Walker<'a> {
 
     /// Renames the tag on every found item, a chunk recorded in the history at a time.
     pub(super) async fn write(&mut self, tagged: Vec<AppPathBuf>) -> Result<(), Stop> {
+        self.state.endings.plan(self.total, 0);
         self.emit_progress(None, true);
         for items in tagged.chunks(INTENDED_CHUNK) {
             self.write_chunk(items).await?;
@@ -362,7 +358,7 @@ impl<'a> Walker<'a> {
                     rows.push(self.row(path, change));
                     Decision::Write(rows.len() - 1)
                 }
-                Decision::Skip => Decision::Skip,
+                Decision::Skip(why) => Decision::Skip(why),
                 Decision::AlreadyRight => Decision::AlreadyRight,
             });
         }
@@ -389,26 +385,26 @@ impl<'a> Walker<'a> {
         let before = match answer {
             Ok(Some(bytes)) => bytes,
             // No tags at all now: the old name went since it was found.
-            Ok(None) => return Ok(Decision::Skip),
+            Ok(None) => return Ok(Decision::Skip(TagSkip::TagGone)),
             Err(error) => {
                 return match verdict_for(error, path) {
-                    Verdict::Skip => Ok(Decision::Skip),
+                    Verdict::Skip => Ok(Decision::Skip(TagSkip::Unreadable)),
                     Verdict::Stop(stop) => Err(stop),
                 };
             }
         };
         let Ok(tags) = decode_strict(&before) else {
-            return Ok(Decision::Skip);
+            return Ok(Decision::Skip(TagSkip::Unreadable));
         };
         let Some(new_tags) = renamed(&tags, self.rename) else {
-            return Ok(Decision::Skip);
+            return Ok(Decision::Skip(TagSkip::TagGone));
         };
         if new_tags == tags {
             return Ok(Decision::AlreadyRight);
         }
         Ok(match encode(&new_tags) {
             Ok(after) => Decision::Write(TagsChange { before, after }),
-            Err(_) => Decision::Skip,
+            Err(_) => Decision::Skip(TagSkip::NotWritten),
         })
     }
 
@@ -427,8 +423,8 @@ impl<'a> Walker<'a> {
         self.stop_or_park().await?;
         let at = match decided {
             Decision::Write(at) => at,
-            Decision::Skip => return self.skip(),
-            Decision::AlreadyRight => return Ok(()),
+            Decision::Skip(why) => return self.skip(why),
+            Decision::AlreadyRight => return self.holds_the_new_name(),
         };
         let answer = self
             .volume
@@ -438,12 +434,12 @@ impl<'a> Walker<'a> {
             .unwrap_or(Err(VolumeError::NotSupported));
         let change = match self.decide(answer, path)? {
             Decision::Write(change) => change,
-            Decision::Skip => return self.skip(),
-            Decision::AlreadyRight => return Ok(()),
+            Decision::Skip(why) => return self.skip(why),
+            Decision::AlreadyRight => return self.holds_the_new_name(),
         };
         if let Err(error) = self.volume.write_xattr(path, FINDER_TAGS_XATTR, &change.after).await {
             return match verdict_for(error, path) {
-                Verdict::Skip => self.skip(),
+                Verdict::Skip => self.skip(TagSkip::NotWritten),
                 Verdict::Stop(stop) => {
                     // The volume left, or was told to stop: the write may have landed all the same.
                     chunk.in_doubt(at);
@@ -452,7 +448,7 @@ impl<'a> Walker<'a> {
             };
         }
         chunk.wrote(at, self.row(path, change));
-        self.changed += 1;
+        self.holds_the_new_name()?;
         // A tag lands with no new size (and on a QNAP no new date), so a re-stat can't show
         // it: ask the panes showing the file to read its tags again.
         if let Some(parent) = path.parent() {
@@ -465,8 +461,20 @@ impl<'a> Walker<'a> {
         Ok(())
     }
 
-    fn skip(&mut self) -> Result<(), Stop> {
-        self.skipped += 1;
+    /// An item stays as it was.
+    fn skip(&self, why: TagSkip) -> Result<(), Stop> {
+        let why = LeftOut::InOwnWords(OwnReason::Tag(why));
+        self.state.settle(ItemEnding::LeftOut { why, bytes: 0 }, 1);
+        Ok(())
+    }
+
+    /// An item holds what the rename leaves, written now or before.
+    fn holds_the_new_name(&self) -> Result<(), Stop> {
+        let ending = ItemEnding::Landed {
+            bytes: 0,
+            stayed: Stayed::Nothing,
+        };
+        self.state.settle(ending, 1);
         Ok(())
     }
 

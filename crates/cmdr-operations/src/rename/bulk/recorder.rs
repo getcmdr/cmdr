@@ -94,8 +94,8 @@ impl BulkRenameRecorder {
             let item_outcome = match outcome {
                 // A row that landed already has its own hop row (or three, for a rotation).
                 BulkRenameOutcome::Done => continue,
-                BulkRenameOutcome::Skipped => ItemOutcome::Skipped,
-                BulkRenameOutcome::Failed => ItemOutcome::Failed,
+                BulkRenameOutcome::REFUSED | BulkRenameOutcome::FAILED => ItemOutcome::Failed,
+                BulkRenameOutcome::Left(_) | BulkRenameOutcome::NotReached => ItemOutcome::Skipped,
             };
             let (size, mtime) = row.expected_fingerprint.journal_snapshot();
             super::super::super::journal::record_volume_leaf(

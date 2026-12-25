@@ -8,6 +8,7 @@ use crate::WriteOperationPhase;
 use cmdr_fs::app_path;
 use cmdr_fs::app_path::{AppName, AppPath, PathArithmetic};
 use cmdr_fs::volume::InMemoryVolume;
+use cmdr_operation_log::store::{open_read_connection, read_operation};
 use cmdr_operation_log::types::OperationId;
 use uuid::Uuid;
 
@@ -185,7 +186,8 @@ async fn compress_onto_a_remote_parent_spools_then_packs_local_files() {
 
 #[tokio::test]
 async fn cancel_during_remote_close_does_not_publish_or_complete() {
-    let engine = TestOperations::new();
+    let log = TestOperationLog::new("compress-cancelled");
+    let engine = TestOperations::journaling_into(&log);
     let (_src_tmp, source_volume) = local_source_with(&[("one.txt", &[b'x'; 4096])]);
     let archive_path = PathBuf::from("/share/cancelled.zip");
     let (parent_id, parent) = register_remote_parent(&engine, app_path!("/share"), false).await;
@@ -240,6 +242,20 @@ async fn cancel_during_remote_close_does_not_publish_or_complete() {
     assert!(
         !names.iter().any(|name| name.contains(".cmdr-tmp-")),
         "cancellation must remove the unpublished remote temp, got: {names:?}"
+    );
+    wait_until_async(Duration::from_secs(5), "the operation to settle", || {
+        !events.inner.settled.lock_ignore_poison().is_empty()
+    })
+    .await;
+    log.writer().flush_blocking().expect("the journal flushes");
+    let conn = open_read_connection(log.db()).expect("read conn");
+    let row = read_operation(&conn, &start.operation_id)
+        .expect("read")
+        .expect("a row");
+    assert_eq!(
+        (row.item_count, row.items_done),
+        (1, 0),
+        "with no archive, nothing was compressed"
     );
 }
 
