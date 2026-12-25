@@ -27,6 +27,7 @@ use super::folder_metadata::{
 use super::settle::{
     JournalDestUnder, PerFileCtx, record_file_done, settle_landed_leaf, skip_folder_if_refused, skip_if_refused,
 };
+use crate::removal::placeholder::{Cleared, clear_locally};
 
 use super::unreached_landing::skip_if_left_out;
 
@@ -270,7 +271,7 @@ pub(in crate::transfer) fn copy_single_item(
             //
             // `apply_resolution` distinguishes the two non-skip outcomes by
             // path: Overwrite returns `path == blocking` (replace in place),
-            // Rename returns `path == find_unique_name(blocking)` (land the
+            // Rename returns `path == hold_unique_name(blocking)` (land the
             // incoming folder aside, keep the existing file). We branch on
             // that difference rather than on `needs_safe_overwrite`, which is
             // now `true` for both (Rename also reserves a placeholder it must
@@ -315,12 +316,20 @@ pub(in crate::transfer) fn copy_single_item(
                     // Folder→file RENAME: keep the existing file at `blocking`,
                     // land the incoming folder (and its whole subtree) at the
                     // reserved unique name. `resolved.path` is a 0-byte placeholder
-                    // file that `find_unique_name` reserved; consume it by removing
-                    // it and creating the directory in its place (the reservation
-                    // still holds the name against concurrent writers). Record the
-                    // redirect so every later child of this subtree follows it.
+                    // file that `hold_unique_name` reserved; consume it by clearing
+                    // it (`removal/placeholder.rs`: only while it's still that) and
+                    // creating the directory in its place, which refuses a taken
+                    // name. Record the redirect so every later child of this
+                    // subtree follows it.
                     let renamed_root = resolved.path;
-                    let _ = fs::remove_file(&renamed_root);
+                    state.scope().host().announce(&renamed_root);
+                    if resolved.holds_placeholder && clear_locally(&renamed_root) != Cleared::Yes {
+                        log::warn!(
+                            target: "copy",
+                            "the held name {} isn't Cmdr's empty file any more, so it stays",
+                            LogPrivate::path(&renamed_root)
+                        );
+                    }
                     let incoming = incoming_folder_for(source, &dest_path, &blocking);
                     create_dir_like_its_source(&renamed_root, &incoming).map_err(|e| WriteOperationError::IoError {
                         path: crate::wire_paths::engine_text(&renamed_root),

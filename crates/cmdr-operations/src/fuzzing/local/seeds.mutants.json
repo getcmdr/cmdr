@@ -4,8 +4,8 @@
       "property": "replay:local_sequences",
       "why": "keep both lands on the name that was taken instead of a fresh one, so it replaces the person's file",
       "file": "crates/cmdr-operations/src/conflict.rs",
-      "find": "let unique_path = find_unique_name(dest_path, state.scope().host());",
-      "replace": "let unique_path = dest_path.to_path_buf(); let _ = find_unique_name;",
+      "find": "let unique = hold_unique_name(dest_path, state.scope().host());",
+      "replace": "let unique = super::unique_name::HeldName { path: dest_path.to_path_buf(), held: false }; let _ = hold_unique_name;",
       "input": "a_move_cancelled_while_keeping_both_loses_neither",
       "expect": "user bytes lost"
     },
@@ -121,8 +121,8 @@
       "property": "replay:local_sequences",
       "why": "keep both reserves a name twice and fills only one, so an empty `(1)` file nobody asked for stays",
       "file": "crates/cmdr-operations/src/conflict.rs",
-      "find": "let unique_path = find_unique_name(dest_path, state.scope().host());",
-      "replace": "let _ = find_unique_name(dest_path, state.scope().host()); let unique_path = find_unique_name(dest_path, state.scope().host());",
+      "find": "let unique = hold_unique_name(dest_path, state.scope().host());",
+      "replace": "let _ = hold_unique_name(dest_path, state.scope().host()); let unique = hold_unique_name(dest_path, state.scope().host());",
       "input": "a_copy_keeps_both_past_a_number_that_is_taken",
       "expect": "something landed that nobody asked for"
     },

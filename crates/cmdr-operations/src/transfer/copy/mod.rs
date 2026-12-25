@@ -266,7 +266,7 @@ pub(crate) fn copy_files_with_progress_inner(
             // A file needs no reservation: nothing sits at the picked name, and
             // the non-overwrite landing refuses an occupied destination
             // (`RENAME_EXCL`), so a racing writer produces a loud failure rather
-            // than a clobber. ❌ Not `find_unique_name`: its 0-byte placeholder
+            // than a clobber. ❌ Not `hold_unique_name`: its 0-byte placeholder
             // would occupy the destination and raise the very conflict prompt
             // this rule exists to remove. The op's `claimed_names` ledger stands
             // in for the missing reservation WITHIN the batch: the probe can't

@@ -2,7 +2,6 @@
 //! destroy the very thing the incoming link leads to. `placeholder.rs`: whether the file at a name
 //! held for "Keep both" is still Cmdr's own empty one.
 
-#[cfg_attr(not(test), expect(dead_code, reason = "its routes move over one commit each"))]
 pub(crate) mod placeholder;
 mod replace;
 

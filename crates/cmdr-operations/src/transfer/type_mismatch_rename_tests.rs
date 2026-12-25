@@ -30,6 +30,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use super::super::event_sinks::CollectorEventSink;
+use super::super::host::OwnWrites;
 use super::super::types::{ConflictResolution, WriteOperationConfig};
 use super::copy::copy_files_with_progress_inner;
 use super::move_op::move_files_with_progress_inner;
@@ -372,4 +373,62 @@ fn move_file_over_folder_rename_keeps_existing_folder_lands_file() {
     );
     assert!(!src_root.join("item").exists(), "source file moved away");
     assert_no_temp_artifacts(&dst_root);
+}
+
+// ============================================================================
+// The held name, once somebody else is at it
+// ============================================================================
+
+/// Another app that saves into the empty file holding a name, between Cmdr making it and
+/// Cmdr landing there: at the next announce of that name.
+struct SavesInto(std::path::PathBuf);
+
+impl OwnWrites for SavesInto {
+    fn announce(&self, path: &std::path::Path) {
+        if path == self.0 && fs::symlink_metadata(path).is_ok_and(|held| held.is_file() && held.len() == 0) {
+            fs::write(path, "theirs").expect("the other app saves");
+        }
+    }
+}
+
+/// ❗ A folder can't land on the file that holds its new name, so that file goes first. Not when
+/// somebody saved into it: then it stays, and so does everything the folder holds.
+#[test]
+fn a_held_name_somebody_saved_into_is_never_cleared_for_a_folder() {
+    for moves in [false] {
+        let temp_dir = create_temp_dir("saved_into_the_held_name");
+        let (src_root, dst_root) = (temp_dir.join("src"), temp_dir.join("dst"));
+        fs::create_dir_all(src_root.join("thing")).unwrap();
+        fs::create_dir_all(&dst_root).unwrap();
+        fs::write(src_root.join("thing/sentinel.txt"), "source-sentinel").unwrap();
+        fs::write(dst_root.join("thing"), "dest-thing-bytes").unwrap();
+
+        let held = dst_root.join("thing (1)");
+        let engine = TestOperations::with(|builder| builder.own_writes(Arc::new(SavesInto(held.clone()))));
+        let events = CollectorEventSink::new();
+        let state = Arc::new(engine.new_operation_state(Duration::from_millis(50)));
+        let sources = vec![src_root.join("thing")];
+        let run = if moves {
+            move_files_with_progress_inner
+        } else {
+            copy_files_with_progress_inner
+        };
+
+        let ended = run(&events, "op-saved-into", &state, &sources, &dst_root, &rename_config());
+
+        let what = format!("moves: {moves}, ended: {ended:?}");
+        assert!(ended.is_err(), "{what}");
+        assert_eq!(fs::read_to_string(&held).ok().as_deref(), Some("theirs"), "{what}");
+        assert_eq!(
+            fs::read_to_string(dst_root.join("thing")).unwrap(),
+            "dest-thing-bytes",
+            "{what}"
+        );
+        assert_eq!(
+            fs::read_to_string(src_root.join("thing/sentinel.txt")).unwrap(),
+            "source-sentinel",
+            "{what}"
+        );
+        assert_no_temp_artifacts(&dst_root);
+    }
 }

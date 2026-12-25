@@ -2,7 +2,7 @@
 //!
 //! No conflict policy. `cmdr_fs::numbered_names` writes one candidate and reads a trailing
 //! sequence off a stem, and [`NameCandidates`] walks the sequence. The three claim strategies differ only
-//! in how they TEST a candidate: [`find_unique_name`] reserves it with
+//! in how they TEST a candidate: [`hold_unique_name`] reserves it with
 //! `O_CREAT|O_EXCL`, [`next_available_name`] only probes, and
 //! [`create_unique_dir`] claims it with `mkdir(2)`. Whatever the filesystem
 //! can't answer on its own — a name one operation has picked but not yet
@@ -105,7 +105,7 @@ impl ClaimedNames {
 /// a file's extension has to stay at the end and a directory has none.
 ///
 /// This is the whole of what the ` (N)` searches share. Each walks the same
-/// candidates and differs only in how it TESTS one: [`find_unique_name`]
+/// candidates and differs only in how it TESTS one: [`hold_unique_name`]
 /// reserves with `O_CREAT|O_EXCL` and has to keep advancing when it loses that
 /// race, [`next_available_name`] only probes, and the volume namer
 /// (`transfer/volume/naming.rs::find_unique_volume_name`) does either
@@ -244,6 +244,14 @@ fn spelled(part: &AppName) -> String {
     part.wire().into_owned()
 }
 
+/// A free name [`hold_unique_name`] picked.
+pub(super) struct HeldName {
+    pub(super) path: PathBuf,
+    /// Whether an empty file of Cmdr's own holds it. `false`: the folder refused the create, so
+    /// whatever turns up at the name is somebody else's.
+    pub(super) held: bool,
+}
+
 /// Finds a unique filename by appending " (1)", " (2)", etc., **atomically
 /// reserving** the chosen name via `O_CREAT|O_EXCL` so a concurrent process
 /// (backup tool, cloud-sync agent, second Cmdr op) can't land a file at the
@@ -265,7 +273,10 @@ fn spelled(part: &AppName) -> String {
 ///
 /// The placeholder is an own write like any other, so each candidate is
 /// announced through `host` before the create that may claim it.
-pub(super) fn find_unique_name(path: &Path, host: &EngineHost) -> PathBuf {
+///
+/// ❗ The answer says whether the placeholder was made: only then may a landing
+/// clear the name (`removal/placeholder.rs`).
+pub(super) fn hold_unique_name(path: &Path, host: &EngineHost) -> HeldName {
     let mut candidates = NameCandidates::for_file(path);
 
     loop {
@@ -273,7 +284,12 @@ pub(super) fn find_unique_name(path: &Path, host: &EngineHost) -> PathBuf {
 
         host.announce(&new_path);
         match fs::open_with(fs::OpenOptions::new().write(true).create_new(true), &new_path) {
-            Ok(_) => return new_path,
+            Ok(_) => {
+                return HeldName {
+                    path: new_path,
+                    held: true,
+                };
+            }
             Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
                 candidates.advance();
             }
@@ -282,21 +298,30 @@ pub(super) fn find_unique_name(path: &Path, host: &EngineHost) -> PathBuf {
                 // the caller's write attempt, which has its own error path.
                 // Mirror the pre-fix behaviour of returning the path so the
                 // caller surfaces the real error against the right operation.
-                return new_path;
+                return HeldName {
+                    path: new_path,
+                    held: false,
+                };
             }
         }
     }
 }
 
+/// [`hold_unique_name`]'s path, for the cells about which name it picks.
+#[cfg(test)]
+pub(super) fn find_unique_name(path: &Path, host: &EngineHost) -> PathBuf {
+    hold_unique_name(path, host).path
+}
+
 /// Picks the next free ` (N)` name for a FILE **without reserving it** — same
-/// convention and same sequence rule as [`find_unique_name`], but a probe and no
+/// convention and same sequence rule as [`hold_unique_name`], but a probe and no
 /// create. A directory goes through [`create_unique_dir`], which numbers its
 /// name whole.
 ///
 /// For callers that reserve the name themselves in a way an `O_CREAT|O_EXCL`
 /// *file* placeholder would get in the way of: a directory claims its name with
 /// `create_dir`, and a copy that lands through the ordinary non-overwrite write
-/// path would otherwise find `find_unique_name`'s placeholder sitting at the
+/// path would otherwise find `hold_unique_name`'s placeholder sitting at the
 /// destination and raise a conflict against it.
 ///
 /// Occupancy uses `path_exists_or_is_symlink`, so a dangling symlink counts as
@@ -433,10 +458,10 @@ fn sibling_in_native(parent: &Path, name: &OsStr) -> PathBuf {
 
 /// Claims the next free ` (N)` name as a DIRECTORY, creating it. The `create_dir`
 /// loop IS the reservation: `mkdir(2)` fails `AlreadyExists` on a taken name, so
-/// advancing on that error is the directory analogue of [`find_unique_name`]'s
+/// advancing on that error is the directory analogue of [`hold_unique_name`]'s
 /// `O_CREAT|O_EXCL` file placeholder.
 ///
-/// Separate from [`find_unique_name`] because a placeholder FILE is precisely
+/// Separate from [`hold_unique_name`] because a placeholder FILE is precisely
 /// what a directory destination can't have sitting at its name. The caller
 /// records the returned path so rollback can remove it.
 ///
