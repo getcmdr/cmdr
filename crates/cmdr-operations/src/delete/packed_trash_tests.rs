@@ -182,8 +182,8 @@ impl Change {
         Self::NewLink,
     ];
 
-    /// Makes it happen in the folder `docs`, and answers where to look for what must stay.
-    fn make(self, docs: &Path) -> PathBuf {
+    /// Makes it happen in the folder `docs`.
+    fn make(self, docs: &Path) {
         let a = docs.join("a.txt");
         let date = std::fs::metadata(&a).expect("a.txt").modified().expect("a date");
         let elsewhere = docs.with_file_name("elsewhere.txt");
@@ -208,57 +208,86 @@ impl Change {
             Self::NewFolder => std::fs::create_dir(docs.join("new")).expect("mkdir"),
             Self::NewLink => std::os::unix::fs::symlink(&elsewhere, docs.join("new")).expect("link"),
         }
-        match self {
-            Self::NewFile | Self::NewFolder | Self::NewLink => docs.join("new"),
-            _ => a,
+    }
+}
+
+/// When it happens.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum When {
+    /// The compress has planned the file, and not read it.
+    BeforeItsRead,
+    AfterTheCompress,
+    /// The first original is on its way out.
+    WhileTheyGo,
+}
+
+/// ❗ Nothing goes that the archive doesn't hold as it is now, whatever happened to it and whenever: to
+/// the trash or for good.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn no_change_goes_with_the_originals_whenever_it_happens() {
+    for to_trash in [true, false] {
+        for change in Change::ALL {
+            for when in [When::BeforeItsRead, When::AfterTheCompress, When::WhileTheyGo] {
+                // The compress can't read a folder as the file it planned, so it makes no archive.
+                if (change, when) != (Change::Folder, When::BeforeItsRead) {
+                    keeps_what_changed(to_trash, change, when).await;
+                }
+            }
         }
     }
 }
 
-/// ❗ Nothing goes that the archive doesn't hold as it is now, whatever happened to it: after the
-/// compress, or while the trash was busy with the item before.
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn no_change_reaches_the_trash_whenever_it_happens() {
-    for change in Change::ALL {
-        for while_it_trashes in [false, true] {
-            let case = format!("{change:?}, while it trashes: {while_it_trashes}");
-            let cell = Cell::new();
-            let first = cell.write("first.txt", b"first");
-            cell.write("docs/a.txt", b"aaaa");
-            let untouched = cell.write("docs/b.txt", b"bbbb");
-            let docs = cell.local("docs");
-            let _cleanup = TrashCleanup::of(&[&first, &docs, &docs.join("a.txt"), &untouched]);
-            let sources = [app_path_of(&first), app_path_of(&docs)];
-            let packed_by = cell.compress(LOCAL, &sources, &ActOn::quiet()).await;
-            let events = if while_it_trashes {
-                let docs = docs.clone();
-                // Its first progress comes once `first.txt` went.
-                ActOn::new(WriteOperationPhase::Trashing, move || {
-                    change.make(&docs);
-                })
-            } else {
-                change.make(&docs);
-                ActOn::quiet()
-            };
-
-            let done = trash_with(&cell, &sources, &packed_by, &events).await;
-
-            let kept = match change {
-                Change::NewFile | Change::NewFolder | Change::NewLink => docs.join("new"),
-                _ => docs.join("a.txt"),
-            };
-            assert!(std::fs::symlink_metadata(&kept).is_ok(), "{case}: it stays");
-            assert!(!untouched.exists() && !first.exists(), "{case}: the rest goes");
-            assert_eq!(
-                docs.join("a.txt").exists(),
-                kept.ends_with("a.txt"),
-                "{case}: a.txt goes unless it changed"
-            );
-            assert!(done.refused.is_none(), "{case}: {:?}", done.refused);
-            assert!(done.appeared_during_move.is_none(), "{case}: nothing is said about it");
-            let stayed = done.top_level_skipped.expect("the folder stayed");
-            assert_eq!((stayed.files, stayed.folders), (0, 1), "{case}");
+async fn keeps_what_changed(to_trash: bool, change: Change, when: When) {
+    let case = format!("{change:?}, {when:?}, to the trash: {to_trash}");
+    let cell = Cell::new();
+    let first = cell.write("first.txt", b"first");
+    cell.write("docs/a.txt", b"aaaa");
+    let untouched = cell.write("docs/b.txt", b"bbbb");
+    let docs = cell.local("docs");
+    let _cleanup = TrashCleanup::of(&[&first, &docs, &docs.join("a.txt"), &untouched]);
+    let sources = [app_path_of(&first), app_path_of(&docs)];
+    let changes_in = |phase: WriteOperationPhase, now: bool| {
+        let docs = docs.clone();
+        match now {
+            true => ActOn::new(phase, move || change.make(&docs)),
+            false => ActOn::quiet(),
         }
+    };
+    let compressing = changes_in(WriteOperationPhase::Compressing, when == When::BeforeItsRead);
+    let packed_by = cell.compress(LOCAL, &sources, &compressing).await;
+    if when == When::AfterTheCompress {
+        change.make(&docs);
+    }
+
+    let while_they_go = when == When::WhileTheyGo;
+    let done = if to_trash {
+        // Its first progress comes once `first.txt` went.
+        let events = changes_in(WriteOperationPhase::Trashing, while_they_go);
+        trash_with(&cell, &sources, &packed_by, &events).await
+    } else {
+        let events = changes_in(WriteOperationPhase::Deleting, while_they_go);
+        cell.start_delete(LOCAL, &sources, &packed_by, &events).await;
+        events.completed().await
+    };
+
+    let is_new = matches!(change, Change::NewFile | Change::NewFolder | Change::NewLink);
+    let kept = docs.join(if is_new { "new" } else { "a.txt" });
+    assert!(std::fs::symlink_metadata(&kept).is_ok(), "{case}: it stays");
+    assert!(!untouched.exists() && !first.exists(), "{case}: the rest goes");
+    assert_eq!(
+        docs.join("a.txt").exists(),
+        !is_new,
+        "{case}: a.txt goes unless it changed"
+    );
+    if to_trash {
+        assert!(done.refused.is_none(), "{case}: {:?}", done.refused);
+        assert!(done.appeared_during_move.is_none(), "{case}: nothing is said about it");
+        let stayed = done.top_level_skipped.expect("the folder stayed");
+        assert_eq!((stayed.files, stayed.folders), (0, 1), "{case}");
+    } else {
+        // Something under a file's name that isn't one turned up there, in the delete's words.
+        let (appeared, changed, unproven) = counts(done.appeared_during_move);
+        assert_eq!((appeared + changed, unproven), (1, 0), "{case}");
     }
 }
 
