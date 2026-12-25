@@ -7,7 +7,7 @@ use super::test_support::make_state;
 use super::*;
 use crate::event_sinks::CollectorEventSink;
 use crate::testing::TestOperations;
-use crate::types::{LockedKept, LockedSourcesAnswer};
+use crate::types::{LockedKept, LockedSourcesAnswer, SkipReasonCount};
 use cmdr_fs::app_path;
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::testing::metadata_fixture::{LOCKED_FLAG, MetadataFixture, flags, set_flags};
@@ -127,6 +127,11 @@ async fn skip_leaves_each_locked_item_out_and_moves_the_rest() {
     let complete = events.complete.lock_ignore_poison().clone();
     assert_eq!(complete.len(), 1);
     assert_eq!(complete[0].files_skipped, 2);
+    let locked = SkipReasonCount {
+        reason: SkipReason::Locked,
+        count: 2,
+    };
+    assert_eq!(complete[0].skip_reasons, [locked], "neither was at the destination");
     assert_eq!(
         complete[0].locked_kept,
         Some(LockedKept {

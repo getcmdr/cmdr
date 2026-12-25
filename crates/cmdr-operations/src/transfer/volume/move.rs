@@ -356,6 +356,7 @@ impl crate::Operations {
                 // moment there is: an approved operation can sit queued behind a long
                 // transfer, so the check belongs after admission, not at approval.
                 // `../../source_binding.rs`.
+                let picked = source_paths.len();
                 let bound = retain_bound_sources_on(
                     source_volume.as_ref(),
                     &*events,
@@ -370,7 +371,10 @@ impl crate::Operations {
                 // The check that ended the operation already sent its terminal event; how it
                 // ended (nothing left to do, or cancelled) is the journal's to say below.
                 let result: Result<(), WriteFailure> = match bound {
-                    Err(ended) => ended.outcome().map_err(WriteFailure::synthetic),
+                    Err(ended) => {
+                        state.note_nothing_left(ended, picked);
+                        ended.outcome().map_err(WriteFailure::synthetic)
+                    }
                     Ok(source_paths) => {
                         move_volumes_with_progress(
                             Arc::clone(&events),
@@ -386,10 +390,11 @@ impl crate::Operations {
                     }
                 };
 
-                journal::finalize_op(
+                journal::finalize_op_recorded(
                     state.scope(),
                     OpKind::Move,
                     journal::execution_status_from_error(result.as_ref().err().map(|f| &f.error)),
+                    &state.endings,
                 );
 
                 match result {

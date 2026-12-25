@@ -7,6 +7,8 @@
 //! bytes: these types are what `merge.rs`, both copy drivers, both moves,
 //! `naming.rs`, and `sequential_extract.rs` import.
 
+use super::super::super::endings::NotLanded;
+use super::super::super::scan_source_tracker::shared_reason;
 use cmdr_fs::app_path::{AppPath, AppPathBuf, Namer};
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -206,17 +208,16 @@ pub(super) struct WaitingLink {
 pub(super) struct CreatedPaths {
     pub files: Mutex<Vec<WrittenFile<AppPathBuf>>>,
     pub dirs: Mutex<Vec<AppPathBuf>>,
-    // Children a DEEP merge resolved to Skip (a conflict the user/policy
-    // declined). Invisible to the top-level driver, so tallied here.
+    // How many files the walk left out, for a pull that packs what landed
+    // (`strategy.rs::pull_path_to_local`). ❌ Never the completion's count: that's `Endings`,
+    // which each leaf reports to (`SourceProgress::skip_leaves`).
     pub skipped_files: std::sync::atomic::AtomicUsize,
-    pub skipped_bytes: std::sync::atomic::AtomicU64,
-    // The SOURCE path of each skipped child, with the typed reason where the walk
-    // knows one (`skip_reason`). A skipped child never landed at
+    // The SOURCE path of each skipped child, and why (`skip_reason`). A skipped child never landed at
     // the destination, so the source copy is the only one: a MOVE sweeps its
     // source folder while preserving exactly these (see
     // `skipped_source_paths`), and a move out of an archive keeps the whole
     // source there while any is left (`left_anything_out`).
-    pub skipped_sources: Mutex<Vec<(AppPathBuf, Option<SkipReason>)>>,
+    pub skipped_sources: Mutex<Vec<(AppPathBuf, NotLanded)>>,
     // Deep-merge children that REPLACED an existing dest file. The operation-log
     // capture reads this per source (`overwrote_count`) so a copy / move whose
     // subtree overwrote anything finalizes `not_rollbackable` — deleting the
@@ -390,27 +391,19 @@ impl CreatedPaths {
         self.dirs.lock_ignore_poison().push(path);
     }
 
-    /// Tally one child a deep merge skipped (conflict resolved to Skip), and
-    /// remember its SOURCE path so a move's source sweep can spare it.
-    pub(super) fn record_skip(&self, source: AppPathBuf, size: u64) {
-        self.record_skipped_subtree(source, 1, size, None);
+    /// Notes one child the walk left out, by its SOURCE path, so a move's source sweep can spare
+    /// it.
+    pub(super) fn record_skip(&self, source: AppPathBuf, why: NotLanded) {
+        self.record_skipped_subtree(source, 1, why);
     }
 
-    /// [`record_skip`](Self::record_skip) for a child left out for a typed
-    /// `reason`, or for a whole subtree at once (a folder whose own name the
-    /// destination refused): `files` leaves of `bytes` under `source`, which a
-    /// move's sweep then spares whole.
-    pub(super) fn record_skipped_subtree(
-        &self,
-        source: AppPathBuf,
-        files: usize,
-        bytes: u64,
-        reason: Option<SkipReason>,
-    ) {
-        use std::sync::atomic::Ordering;
-        self.skipped_files.fetch_add(files, Ordering::Relaxed);
-        self.skipped_bytes.fetch_add(bytes, Ordering::Relaxed);
-        self.skipped_sources.lock_ignore_poison().push((source, reason));
+    /// [`record_skip`](Self::record_skip) for a whole subtree at once (a folder whose own name
+    /// the destination refused): `files` leaves under `source`, which a move's sweep then spares
+    /// whole.
+    pub(super) fn record_skipped_subtree(&self, source: AppPathBuf, files: usize, why: NotLanded) {
+        self.skipped_files
+            .fetch_add(files, std::sync::atomic::Ordering::Relaxed);
+        self.skipped_sources.lock_ignore_poison().push((source, why));
     }
 
     /// Tallies `items` of a source folder that no path reaches (`unreached_rows.rs`). ❌ Never
@@ -423,13 +416,13 @@ impl CreatedPaths {
     /// The typed reason a folder left out whole was, or `None` when its skips
     /// have no reason of their own, or not all the same one.
     pub(super) fn skip_reason(&self) -> Option<SkipReason> {
-        let skipped = self.skipped_sources.lock_ignore_poison();
-        let (_, first) = skipped.first()?;
-        skipped
-            .iter()
-            .all(|(_, reason)| reason == first)
-            .then_some(*first)
-            .flatten()
+        shared_reason(self.skipped_sources.lock_ignore_poison().iter().map(|(_, why)| *why))
+    }
+
+    /// Why the source stayed, for one that is a single item (a selected link). `None` when it
+    /// didn't.
+    pub(super) fn why_left_out(&self) -> Option<NotLanded> {
+        self.skipped_sources.lock_ignore_poison().first().map(|(_, why)| *why)
     }
 
     /// Tally one child a deep merge overwrote (replaced an existing dest file).
@@ -456,12 +449,6 @@ impl CreatedPaths {
     /// How many FILES this copy skipped (deep merge Skips).
     pub(super) fn skipped_file_count(&self) -> usize {
         self.skipped_files.load(std::sync::atomic::Ordering::Relaxed)
-    }
-
-    /// Total byte size of the skipped children, for folding into the op-wide
-    /// skipped-bytes tally.
-    pub(super) fn skipped_byte_count(&self) -> u64 {
-        self.skipped_bytes.load(std::sync::atomic::Ordering::Relaxed)
     }
 
     /// The source paths a deep merge skipped. A MOVE passes these to

@@ -86,14 +86,15 @@ Where a symbol lives and who calls it: `codegraph_search` / `codegraph_explore`.
   leaf, or a top-level source), through `../../refused_name.rs`. `../../../DETAILS.md` § "A name the destination
   refuses".
 - **`conflict.rs` DECIDES; two thin siblings act and answer.** The resolver keeps the policy (`resolve_volume_conflict`,
-  `apply_volume_conflict_resolution`, the conditional reduction). `top_level_conflict.rs` is the serial copy's and
-  cross-volume move's top-level resolver closure, built from ONE capture set (`TopLevelConflicts`) so the two drivers
-  can't drift on what it reads. `landing.rs` answers where a name lands before any of that (§ "Look-alike names and
-  new-name spelling"). A file Overwrite's swap is no resolver's business either: the resolver answers `Replaces::Swap`,
-  and the write's own landing makes it (`../staged_write.rs`, `WriteStaging::StageOverOriginal`), at every write site
-  alike. `item_identity.rs` holds `is_the_same_item` / `is_the_same_volume_path`, asked by three callers that resolve no
-  conflict at all (`copy.rs`'s bulk skip, `move_same.rs`, `../../routing.rs`'s pre-flight). Neither belongs behind a
-  policy module the callers don't want.
+  `apply_volume_conflict_resolution`) and says where an item lands or why it stays (`ClashOutcome`);
+  `conflict_conditional.rs` compares the two sides for "overwrite smaller" and "older". `top_level_conflict.rs` is the
+  serial copy's and cross-volume move's top-level resolver closure, built from ONE capture set (`TopLevelConflicts`) so
+  the two drivers can't drift on what it reads. `landing.rs` answers where a name lands before any of that (§
+  "Look-alike names and new-name spelling"). A file Overwrite's swap is no resolver's business either: the resolver
+  answers `Replaces::Swap`, and the write's own landing makes it (`../staged_write.rs`,
+  `WriteStaging::StageOverOriginal`), at every write site alike. `item_identity.rs` holds `is_the_same_item` /
+  `is_the_same_volume_path`, asked by three callers that resolve no conflict at all (`copy.rs`'s bulk skip,
+  `move_same.rs`, `../../routing.rs`'s pre-flight). Neither belongs behind a policy module the callers don't want.
 - **`conflict.rs`'s tests are three `#[path]` children, one per question the resolver answers**: `conflict_tests.rs`
   (merge safety, what a file Overwrite resolves to), `conflict_conditional_tests.rs` (`OverwriteSmaller` /
   `OverwriteOlder`, on hints and on `get_metadata`), and `conflict_cross_type_tests.rs` (a blanket policy never crosses
@@ -275,12 +276,12 @@ entries stay unauthorized but for an edit's deleted ones), and clause 2 doesn't 
 **Authorization** is what the person approved destroying, read from the BEFORE snapshot by the same prediction that says
 where each source file goes (`plan.rs`, its Rename picks in `rename_pick.rs`): under a transfer, the dest file of a
 file→file clash the policy overwrites (`Stop` reads the answer; `OverwriteSmaller` and `OverwriteOlder` reduce strictly,
-an unknown date skipping, as `conflict.rs::reduce_volume_conditional_resolution` does); a delete's targets and
-everything under them; a touch's old bytes. A cross-type clash is authorized only when a person answered a Stop prompt
-with a plain Overwrite: a blanket policy never crosses types (it skips), nor do "all smaller" and "all older", answered
-at that very prompt or not (`conflict.rs::resolution_for_clash`). What was picked for the same transfer is never
-authorized, by either (#2454). An answered Overwrite sets the dest aside and drops it when the operation ends
-(`displaced_destination.rs`), which is the consent the root rule asks for.
+an unknown date skipping, as `conflict_conditional.rs` does); a delete's targets and everything under them; a touch's
+old bytes. A cross-type clash is authorized only when a person answered a Stop prompt with a plain Overwrite: a blanket
+policy never crosses types (it skips), nor do "all smaller" and "all older", answered at that very prompt or not
+(`conflict.rs::resolution_for_clash`). What was picked for the same transfer is never authorized, by either (#2454). An
+answered Overwrite sets the dest aside and drops it when the operation ends (`displaced_destination.rs`), which is the
+consent the root rule asks for.
 
 **A landing is a place, ❌ never "the bytes are somewhere"** (`landing.rs::may_land`): a program copies a file and then
 loses it, and the copy would answer for it. A picked entry may land at its own place under the destination folder, each
@@ -331,11 +332,10 @@ The clauses, narrowest first so a fault trips the clause that names it before th
    long as the event counts it under `SkipReason::AlsoPicked`. Every picked folder is there, an empty one too; an item
    copied beside itself is there whole under one new name; and a clash between a file and a folder ended as the person
    chose, whole on both sides (`landing.rs::assert_whole_items_landed`). What stayed (a completed move's files, and each
-   file the policy skipped) is no more than `files_skipped`, `locked_kept`, and `appeared_during_move` report. A move
-   inside one server is let off the skips: it doesn't count what a merged folder keeps. Two archive routes keep sources
-   and say so: a move into an archive that skipped anything keeps every source, and a move out whose destination
-   couldn't confirm its writes durable keeps them all (`durability_unconfirmed`); out of an archive, a source with a
-   skip under it stays whole, so it counts once (`archive_edit/DETAILS.md`, move out).
+   file the policy skipped) is no more than `files_skipped`, `locked_kept`, and `appeared_during_move` report. Two
+   archive routes keep sources and say so: a move into an archive that skipped anything keeps every source, and a move
+   out whose destination couldn't confirm its writes durable keeps them all (`durability_unconfirmed`); out of an
+   archive, a source with a skip under it stays whole, so it counts once (`archive_edit/DETAILS.md`, move out).
 6. **"a move changed a folder it was to leave"** (10), however the move ended: a picked folder that meets a same-named
    folder on a move that skips folder merges (`Transfer::skips_folder_merges`, an agent's move inside one volume) keeps
    every entry it held. Its files get no delivery to judge, and its twin at the destination is dest-only, so clause 2
@@ -2656,11 +2656,11 @@ measure), `../transfer_driver/progress_tests.rs` (the work beside the written by
 ## A child with no bytes is one skipped item
 
 **Decision**: an item whose source answers `VolumeError::NoContent` (a symlink on a destination that can't hold it, a
-device, fifo, or socket; a restic snapshot's read stream) is one counted skip: `CreatedPaths::record_skipped_subtree`
-and `SourceProgress::skip_leaves` for a merge leaf, `TransferOutcome::Skipped` / `CopyTaskEnd::Skipped` for a selected
+device, fifo, or socket; a restic snapshot's read stream) is one counted skip: `CreatedPaths::record_skip` and
+`SourceProgress::skip_leaves` for a merge leaf, `TransferOutcome::Skipped` / `CopyTaskEnd::Skipped` for a selected
 source (`refused_item.rs::no_content_reason`, asked by all three drivers). A move's sweep spares it like any skipped
 item. It reaches the person as a sentence of its own (`WriteCompleteEvent::skip_reasons`, counted by
-`../../skip_counts.rs`), and its source's `source_item_done` says `NoContent` (`../../../DETAILS.md` § "Per-source
+`../../endings.rs`), and its source's `source_item_done` says `NoContent` (`../../../DETAILS.md` § "Per-source
 outcomes").
 
 **A link whose target is gone is that same skip (#2287), under its own reason (`BrokenLink`)**, wherever the transfer
@@ -2838,8 +2838,8 @@ source in the zip: the destination holds no links, the target can't be read (`cm
 drag-out to Finder shares) asks whether the folder it reaches is one the walk is already inside, by node
 (`Volume::reached_node`, one call), against the shared `cmdr_fs::volume::descent::Descent` each level carries on the
 walk's stack (`LevelAt::path`). If so, the folder is a link back up its own path (the destination can't hold links, so
-the copy follows them, § above): one counted skip, credited as the scan counted it, and a move's sweep leaves it in the
-source.
+the copy follows them, § above): one counted skip under `SkipReason::LinkLoop` (#2339), credited as the scan counted it,
+and a move's sweep leaves it in the source.
 
 - **Every folder, ❌ not only the ones the listing marks**: Samba lists a Unix symlink as the folder it points to, so a
   copy off a share followed `loop -> ..` until the kernel's link limit (pinned red, then green, by
@@ -2880,7 +2880,7 @@ source.
   `link_walk_test.rs`. A link check reads the ids already on the walk's stack, ❌ never the ancestors again: that was
   two calls per ancestor per link, ~800 round trips for one link 400 levels down an SFTP tree.
 
-Pinned by `link_cycle_tests.rs` (a link to `..` and to `.`, a pair, a move, a link elsewhere still followed, and the
-backstop on a source with no node ids),
+Pinned by `endings_tests.rs` (its reason) and `link_cycle_tests.rs` (a link to `..` and to `.`, a pair, a move, a link
+elsewhere still followed, and the backstop on a source with no node ids),
 `crates/cmdr-local/src/local_volume_test.rs::reached_node_follows_a_link_to_the_folder_it_reaches`, and
 `crates/cmdr-nfs/src/volume/fake_volume_test.rs::reached_node_follows_a_link_to_the_folder_it_reaches`.

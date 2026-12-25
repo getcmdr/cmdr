@@ -6,7 +6,6 @@
 //! `copy_concurrent.rs`; what the tasks hand back is `copy_concurrent_task.rs`'s.
 
 use std::sync::Arc;
-use std::sync::atomic::Ordering;
 
 use super::super::super::journal;
 use super::super::super::ledger::WrittenFile;
@@ -108,12 +107,12 @@ impl Settlements {
                 Ok(CopyTaskEnd::Skipped {
                     source_path,
                     created_dirs,
-                    reason,
+                    why,
                 }),
             )) => {
                 self.settle(id);
                 ctx.cells.created_dirs.lock_ignore_poison().extend(created_dirs);
-                ctx.account_skipped_file(&source_path, Some(reason));
+                ctx.account_skipped_file(&source_path, why);
             }
             Ok((id, Err(failure))) => {
                 self.settle(id);
@@ -144,30 +143,21 @@ impl Settlements {
             landed_from,
             landed,
             source_path: done_source,
-            skipped_count: task_skipped_count,
-            skipped_bytes: task_skipped_bytes,
             left_anything_out,
             skip_reason,
         } = success;
         // A folder that landed no file and left something out is a skip, the
         // way the local engine reports one. A copy leaves its source in place.
         let verdict = if source_is_dir && left_anything_out && created_files.is_empty() {
-            ctx.state.skip_counts.note_source(&done_source);
+            ctx.state.endings.source_left_out(true);
             SourceVerdict::Skipped(skip_reason)
         } else {
             SourceVerdict::Done
         };
         emit_source_outcome(&*ctx.events, ctx.operation_id, &done_source, verdict, false);
 
-        // Fold this source's deep-merge skips into the op-wide tally, and, when
-        // the source landed with nothing left out, record it as fully extracted so
-        // the out-of-zip move op may drop it.
-        ctx.cells
-            .deep_skipped_files
-            .fetch_add(task_skipped_count, Ordering::Relaxed);
-        ctx.cells
-            .deep_skipped_bytes
-            .fetch_add(task_skipped_bytes, Ordering::Relaxed);
+        // A source that landed with nothing left out is fully extracted, so the
+        // out-of-zip move op may drop it.
         if !left_anything_out {
             ctx.events.note_source_landed_clean(&done_source);
         }

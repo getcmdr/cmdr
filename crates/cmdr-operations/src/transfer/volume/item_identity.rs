@@ -7,6 +7,7 @@
 //! any engine runs, and `../../routing.rs` gives the pre-flight scan the answer
 //! this engine will give.
 
+use super::super::super::endings::LeftOut;
 use std::sync::Arc;
 
 use super::super::super::conflict::may_replace;
@@ -131,8 +132,7 @@ pub(super) async fn is_already_at(
 }
 
 /// Whether `resolution` may end with a picked item replaced (`../../picked_items.rs`): the entry at
-/// `dest` by `source`, which only one volume on both sides can bring about. One spared so is counted
-/// as [`SkipReason::AlsoPicked`].
+/// `dest` by `source`, which only one volume on both sides can bring about.
 async fn spares_a_picked_item(
     state: &Arc<WriteOperationState>,
     resolution: ConflictResolution,
@@ -144,7 +144,6 @@ async fn spares_a_picked_item(
     }
     for pair in state.picked.matches_on_volume(place, incoming) {
         if are_one_entry(state, volume, &pair).await? {
-            state.skip_counts.note_kept_both(incoming, SkipReason::AlsoPicked);
             return Ok(true);
         }
     }
@@ -152,14 +151,18 @@ async fn spares_a_picked_item(
 }
 
 /// Whether the entry at `dest` is one this run placed ([`is_own_landing`]) or carries
-/// ([`spares_a_picked_item`]), so `source` may not replace it.
+/// ([`spares_a_picked_item`]), so `source` may not replace it: the reason it then stays for.
 pub(super) async fn is_this_runs_own(
     state: &Arc<WriteOperationState>,
     resolution: ConflictResolution,
     source: (&Arc<dyn Volume>, &AppPath),
     dest: (&Arc<dyn Volume>, &AppPath),
-) -> Result<bool, PathedVolumeError> {
-    Ok(is_own_landing(state, dest.0, dest.1).await? || spares_a_picked_item(state, resolution, source, dest).await?)
+) -> Result<Option<LeftOut>, PathedVolumeError> {
+    if is_own_landing(state, dest.0, dest.1).await? {
+        return Ok(Some(LeftOut::AlreadyThere));
+    }
+    let spares = spares_a_picked_item(state, resolution, source, dest).await?;
+    Ok(spares.then_some(LeftOut::Because(SkipReason::AlsoPicked)))
 }
 
 /// Whether this operation placed the entry at `dest` itself, or a folder above it, in whatever

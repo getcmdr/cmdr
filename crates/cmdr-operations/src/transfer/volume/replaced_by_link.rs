@@ -9,6 +9,7 @@ use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::{EntryKind, Volume};
 
 use super::super::super::conflict_compare::native_path;
+use super::super::super::endings::LeftOut;
 use super::super::super::removal::{
     Replacing, landing_locally, landing_on_volume, replacing_locally, replacing_on_one_volume,
 };
@@ -24,8 +25,8 @@ pub(crate) fn share_one_namespace(a: &Arc<dyn Volume>, b: &Arc<dyn Volume>) -> b
     Arc::ptr_eq(a, b) || (on_this_machine(&**a) && on_this_machine(&**b))
 }
 
-/// Why an Overwrite of `place` by `source` leaves both sides, or `None` when it goes ahead. Counts
-/// the skip's reason for the completion; the caller names the item.
+/// Why an Overwrite of `place` by `source` leaves both sides, for the skip list and for the
+/// completion, or `None` when it goes ahead.
 ///
 /// A link that leads somewhere on another server can't lead to `place` from there, so only one that
 /// lands as the link, with `lands_with_target`, is asked about: where it leads once it stands here.
@@ -33,7 +34,7 @@ pub(super) async fn overwrite_keeps_both(
     state: &Arc<WriteOperationState>,
     (source_volume, source, lands_with_target): (&Arc<dyn Volume>, &AppPath, Option<&Path>),
     dest: (&Arc<dyn Volume>, &AppPath),
-) -> Result<Option<SkipCause>, PathedVolumeError> {
+) -> Result<Option<(SkipCause, LeftOut)>, PathedVolumeError> {
     let (dest_volume, place) = dest;
     let replacing = if share_one_namespace(source_volume, dest_volume) {
         where_it_is(state, (source_volume, source), dest).await?
@@ -51,8 +52,7 @@ pub(super) async fn overwrite_keeps_both(
         "Overwrite: keeping {}, since the incoming link leads to it or can't be followed ({reason:?})",
         LogPrivate::path(place)
     );
-    state.skip_counts.note_kept_both(source, reason);
-    Ok(Some(cause))
+    Ok(Some((cause, LeftOut::Because(reason))))
 }
 
 /// What clearing `place` for the link at `link` comes to, for a caller that does so before the link

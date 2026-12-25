@@ -113,7 +113,7 @@
     reason = "Driver surface kept stable for future callers; exercised by the transfer_driver_*_tests.rs suites"
 )]
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::future::Future;
 use std::path::Path;
 
@@ -124,6 +124,7 @@ use super::staged_write::Replaces;
 use std::pin::Pin;
 use std::sync::Arc;
 
+use super::super::endings::{LeftOut, NotLanded};
 use super::super::event_sinks::OperationEventSink;
 use super::super::state::WriteOperationState;
 use cmdr_operation_log::types::SkipReason;
@@ -278,9 +279,9 @@ pub(super) struct TransferContext<'a, P: ?Sized = Path> {
 pub(super) struct SourceLeaves {
     pub files: usize,
     pub bytes: u64,
-    /// The part of `bytes` that's a folder's. The bars take it, the completion doesn't
-    /// ([`LeafProgressLedger::bytes_processed`]).
-    folder_bytes: u64,
+    /// Whether it's a folder. The bars take its bytes, the completion doesn't
+    /// (`Endings::source_left_out_whole`).
+    pub is_folder: bool,
 }
 
 impl SourceLeaves {
@@ -292,22 +293,45 @@ impl SourceLeaves {
         Self {
             files,
             bytes,
-            folder_bytes: if is_folder { bytes } else { 0 },
-        }
-    }
-
-    /// This and `other` together.
-    pub(super) const fn and(self, other: Self) -> Self {
-        Self {
-            files: self.files + other.files,
-            bytes: self.bytes + other.bytes,
-            folder_bytes: self.folder_bytes + other.folder_bytes,
+            is_folder,
         }
     }
 
     /// One file, or one whole item where the operation counts items (a same-volume rename).
     pub(super) const fn one(bytes: u64) -> Self {
         Self::scanned(false, 1, bytes)
+    }
+}
+
+/// The sources a volume driver passes by without a look: why each stays, and what the bars get
+/// for it.
+// DEFAULT-OK: nothing to pass by.
+#[derive(Debug, Default)]
+pub(super) struct PreSkips(HashMap<AppPathBuf, (LeftOut, SourceLeaves)>);
+
+impl PreSkips {
+    /// Passes `source` by. The first reason stands: a Locked item whose name is taken as well
+    /// stays whatever its name does.
+    pub(super) fn add(&mut self, source: AppPathBuf, why: LeftOut, leaves: SourceLeaves) {
+        self.0.entry(source).or_insert((why, leaves));
+    }
+
+    pub(super) fn get(&self, source: &AppPath) -> Option<(LeftOut, SourceLeaves)> {
+        self.0.get(source).copied()
+    }
+
+    pub(super) fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    pub(super) fn len(&self) -> usize {
+        self.0.len()
+    }
+
+    /// The files and bytes they hold together.
+    pub(super) fn totals(&self) -> (usize, u64) {
+        let leaves = || self.0.values().map(|(_, leaves)| leaves);
+        (leaves().map(|l| l.files).sum(), leaves().map(|l| l.bytes).sum())
     }
 }
 
@@ -320,33 +344,23 @@ pub(super) enum TransferOutcome {
     Transferred { bytes: u64 },
     /// Source was skipped by closure-side logic (mid-flight conflict resolved
     /// as Skip, same-inode self-copy detected, etc.). The driver credits
-    /// `leaves` to both bars so they reflect the skip immediately. `reason` is the typed one the
-    /// source's `source_item_done` carries, where the closure knows it.
-    Skipped {
-        leaves: SourceLeaves,
-        reason: Option<SkipReason>,
-    },
+    /// `leaves` to both bars so they reflect the skip immediately, and the async one records why
+    /// (the sync driver's closure has done so itself).
+    Skipped { leaves: SourceLeaves, why: NotLanded },
 }
 
 /// Driver's return value to the caller.
 ///
-/// Carries the final counters plus an `intent` so the caller can decide
-/// whether to commit, roll back, or surface an error. `files_skipped` and
-/// `bytes_skipped` are a subset of `files_done` / `bytes_done`: they cover
-/// the pre-known-conflict bulk-skip prelude plus per-iter Skip decisions
-/// (conflict resolver returning `Skip` and closure returning `Skipped`).
-/// The caller uses them to annotate the completion log.
+/// Carries the bars' final counters plus an `intent` so the caller can decide
+/// whether to commit, roll back, or surface an error. ❌ Never what the completion
+/// says: that's the operation's `Endings`.
 ///
 /// ❗ The async driver's `files_done` counts TOP-LEVEL sources, so a single
-/// folder of 36 files ends at 1. A volume op with a `DriverConfig::skip_ledger`
-/// reports the ledger's counter instead (`DETAILS.md` § "The completion counts
-/// leaves").
+/// folder of 36 files ends at 1 (`DETAILS.md` § "The completion counts leaves").
 #[derive(Debug)]
 pub(super) struct TransferLoopOutcome {
     pub files_done: usize,
     pub bytes_done: u64,
-    pub files_skipped: usize,
-    pub bytes_skipped: u64,
     pub intent: PostLoopIntent,
 }
 
@@ -578,8 +592,9 @@ pub(super) enum ConflictDecision {
     /// accounting and continues. The `transfer_one` closure is NOT invoked.
     /// `leaves` is what the caller's pre-flight scan counted for the source
     /// (`source_hints`); a same-volume move has no scan and counts items.
-    /// Without it, the bars would end short of their totals.
-    Skip { leaves: SourceLeaves },
+    /// Without it, the bars would end short of their totals. `why` is what the completion and
+    /// the source's verdict say.
+    Skip { leaves: SourceLeaves, why: LeftOut },
     /// Proceed with the given (possibly rewritten) destination path. Driver
     /// calls `transfer_one` with `dest_path = Some(this)`.
     ///

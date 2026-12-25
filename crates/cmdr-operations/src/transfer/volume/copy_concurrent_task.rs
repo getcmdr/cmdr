@@ -12,6 +12,7 @@
 //! being asked about. Pinned by
 //! `copy_concurrent_tests.rs::a_top_level_conflict_prompt_holds_back_its_source_and_every_later_one`.
 
+use super::super::super::endings::NotLanded;
 use crate::rt::Instant;
 use cmdr_fs::app_path::AppPathBuf;
 use std::collections::HashMap;
@@ -30,7 +31,7 @@ use super::displaced_destination::DisplacedLedger;
 use super::link_carry::LinkCarry;
 use super::merge_ctx::{CreatedPaths, FileWindow, MergeCtx, MergeProbe};
 use super::preflight::{SourceFileFacts, SourceHint};
-use super::refused_item::{RefusalSubject, name_refused_at, no_content_reason, skip_if_refused};
+use super::refused_item::{NAME_REFUSED, RefusalSubject, name_refused_at, no_content_reason, skip_if_refused};
 use super::strategy::{LandingName, Replaces, copy_single_path, staging_for};
 use super::transfer_error::PathedVolumeError;
 use cmdr_fs::ignore_poison::IgnorePoison;
@@ -63,13 +64,8 @@ pub(super) struct CopyTaskSuccess {
     /// The landed files' own modified times, read back here in the task (so the
     /// driver loop never awaits the destination) when the operation journals.
     pub(super) landed: journal_landed::LandedReadBack,
-    /// The top-level source this task copied, and how many children a deep
-    /// merge skipped in its subtree. `skipped_count == 0` means the whole
-    /// subtree landed durably, so the out-of-zip move op may drop it from the
-    /// archive; any deep skip keeps it.
+    /// The top-level source this task copied.
     pub(super) source_path: AppPathBuf,
-    pub(super) skipped_count: usize,
-    pub(super) skipped_bytes: u64,
     /// `CreatedPaths::left_anything_out`: `false` means the whole subtree landed
     /// durably (the move op may drop it from the archive).
     pub(super) left_anything_out: bool,
@@ -90,8 +86,7 @@ pub(super) enum CopyTaskEnd {
     Skipped {
         source_path: AppPathBuf,
         created_dirs: Vec<AppPathBuf>,
-        /// `NameRefused`, `NoContent`, or `BrokenLink`.
-        reason: SkipReason,
+        why: NotLanded,
     },
 }
 
@@ -303,9 +298,6 @@ pub(super) async fn run_copy_task(task: CopyTask) -> Result<CopyTaskEnd, Box<Cop
     drop(leaf_permit);
     let created_files = std::mem::take(&mut *created.files.lock_ignore_poison());
     let created_dirs = std::mem::take(&mut *created.dirs.lock_ignore_poison());
-    // Deep-merge skips in this source's subtree.
-    let task_skipped_count = created.skipped_file_count();
-    let task_skipped_bytes = created.skipped_byte_count();
     // The destination refused this source's OWN name (a deep one is its
     // walker's to ask about): ask, here on the spawned task, which may wait on
     // a person. A folder that landed anything is no longer one refused item.
@@ -317,7 +309,7 @@ pub(super) async fn run_copy_task(task: CopyTask) -> Result<CopyTaskEnd, Box<Cop
                 return Ok(CopyTaskEnd::Skipped {
                     source_path,
                     created_dirs,
-                    reason,
+                    why: NotLanded::because(reason),
                 });
             }
             let subject = RefusalSubject {
@@ -331,7 +323,7 @@ pub(super) async fn run_copy_task(task: CopyTask) -> Result<CopyTaskEnd, Box<Cop
                     return Ok(CopyTaskEnd::Skipped {
                         source_path,
                         created_dirs,
-                        reason: SkipReason::NameRefused,
+                        why: NAME_REFUSED,
                     });
                 }
                 Err(e) => Err(e),
@@ -368,8 +360,6 @@ pub(super) async fn run_copy_task(task: CopyTask) -> Result<CopyTaskEnd, Box<Cop
             created_dirs,
             landed_from: created.take_landed_from(),
             source_path,
-            skipped_count: task_skipped_count,
-            skipped_bytes: task_skipped_bytes,
             left_anything_out: created.left_anything_out(),
             skip_reason: created.skip_reason(),
         }))),

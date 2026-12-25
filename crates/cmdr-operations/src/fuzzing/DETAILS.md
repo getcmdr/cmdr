@@ -346,7 +346,7 @@ different calls or ended differently until the named fix.
   order (now a `BTreeMap`, reachable only once a move stops between its resolver and its rename). The double's
   `record_subtree` also walks in path order now (the same map shape, fixed alongside). Read and safe (lookups only):
   `source_ledger.rs` `files` / `walked_dirs` (the sweep's doomed list is a `Vec` in walk order), `held_sweeps.rs`
-  `skipped`, `source_hints` and `pre_skip_paths` in the copy and move drivers, `merge.rs`' `seen`, `already_gone.rs`'
+  `skipped`, `source_hints` and `PreSkips` in the copy and move drivers, `merge.rs`' `seen`, `already_gone.rs`'
   `probed`. Not reached yet: `sequential_extract.rs`' `writes` (compressed tar sources; the zip world builds zips only).
 - **Real-clock cadences**: the held-source sweep runs on the barrier interval, which the program draws (`ZERO` or
   `Duration::MAX`) through `OperationsBuilder::barrier_interval`; every progress throttle sits at interval zero in both

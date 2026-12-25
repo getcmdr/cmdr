@@ -115,7 +115,7 @@ async fn a_move_inside_a_server_keeps_what_the_link_leads_to() {
             assert!(holds(&server, "/backup/Album/trip/day.jpg").await, "{what}");
             let link_stays = server.read_link_target(path(&link)).await;
             assert_eq!(link_stays.unwrap(), Some(PathBuf::from(target)), "{what}");
-            assert_eq!(complete.files_skipped, usize::from(selected), "{what}");
+            assert_eq!(complete.files_skipped, 1, "{what}");
             assert_kept(&complete, SkipReason::LinkToDestination, &what);
         }
     }

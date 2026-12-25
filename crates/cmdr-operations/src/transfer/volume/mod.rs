@@ -13,6 +13,7 @@
 
 mod cleanup;
 mod conflict;
+mod conflict_conditional;
 mod copy;
 mod copy_concurrent;
 mod copy_concurrent_context;
@@ -360,6 +361,9 @@ mod copy_selected_link_tests;
 /// A folder tree of any depth copies and moves on a copy worker's stack (#1541).
 #[cfg(test)]
 mod deep_tree_tests;
+/// What the completion and the history say about how each item ended (#2528).
+#[cfg(test)]
+mod endings_tests;
 /// The same rule on a backend whose listings never mark a link (Samba, #613).
 #[cfg(test)]
 mod hidden_link_backend_tests;

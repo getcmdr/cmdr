@@ -167,7 +167,7 @@ pub(super) async fn top_level_move_hints(
                     SourceHint {
                         is_directory,
                         size,
-                        leaves: SourceLeaves::one(0),
+                        leaves: SourceLeaves::scanned(is_directory, 1, 0),
                         modified_at: entry.modified_at,
                         created_at: entry.created_at,
                     },

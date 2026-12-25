@@ -68,8 +68,6 @@ where
 {
     let mut files_done = 0usize;
     let mut bytes_done = 0u64;
-    let mut files_skipped = 0usize;
-    let mut bytes_skipped = 0u64;
 
     // ---- Pre-known-conflicts bulk-skip prelude. ----
     // The caller has already filtered the source set (sync ops are per-file
@@ -80,8 +78,6 @@ where
     if bulk_skip_files > 0 {
         files_done += bulk_skip_files;
         bytes_done += bulk_skip_bytes;
-        files_skipped += bulk_skip_files;
-        bytes_skipped += bulk_skip_bytes;
         log::info!(
             "drive_transfer_serial_sync: bulk-skipping {} files ({} bytes) before main iteration",
             bulk_skip_files,
@@ -125,8 +121,6 @@ where
             return TransferLoopOutcome {
                 files_done,
                 bytes_done,
-                files_skipped,
-                bytes_skipped,
                 intent: PostLoopIntent::Cancelled,
             };
         }
@@ -167,8 +161,6 @@ where
             Ok(TransferOutcome::Skipped { leaves, .. }) => {
                 files_done += leaves.files;
                 bytes_done += leaves.bytes;
-                files_skipped += 1;
-                bytes_skipped += leaves.bytes;
                 state.note_skipped(leaves.files, leaves.bytes);
                 // Skip-arm bump emits a throttled progress event so the bar
                 // reflects the user's Skip choice immediately.
@@ -189,8 +181,6 @@ where
                 return TransferLoopOutcome {
                     files_done,
                     bytes_done,
-                    files_skipped,
-                    bytes_skipped,
                     intent: PostLoopIntent::stopped_by(e),
                 };
             }
@@ -200,8 +190,6 @@ where
     TransferLoopOutcome {
         files_done,
         bytes_done,
-        files_skipped,
-        bytes_skipped,
         intent: PostLoopIntent::Completed,
     }
 }

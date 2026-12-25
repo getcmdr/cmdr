@@ -7,7 +7,8 @@
 
 use super::super::super::state::WriteOperationState;
 use super::super::super::types::{ConflictResolution, TransferLeaves, WriteOperationPhase, WriteOperationType};
-use super::DriverConfig;
+use super::{DriverConfig, PreSkips, SourceLeaves};
+use crate::endings::LeftOut;
 use crate::testing::TestOperations;
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use cmdr_fs::ignore_poison::IgnorePoison;
@@ -92,4 +93,13 @@ impl TestPath for AppPath {
 /// A test's pre-skip set as the async driver takes it.
 pub(super) fn typed_set(set: &HashSet<PathBuf>) -> HashSet<AppPathBuf> {
     set.iter().map(|path| crate::testing::app_path_of(path)).collect()
+}
+
+/// `sources` passed by up front, each for a name that's taken and holding `leaves`.
+pub(super) fn passing_by(sources: &HashSet<PathBuf>, leaves: SourceLeaves) -> PreSkips {
+    let mut skips = PreSkips::default();
+    for source in typed_set(sources) {
+        skips.add(source, LeftOut::AlreadyThere, leaves);
+    }
+    skips
 }

@@ -1092,7 +1092,7 @@ archive is after everything else (`volume/DETAILS.md` § "An archive's links lan
 doesn't count there, since `.` and `..` lead to one from anywhere, and a link that's followed isn't asked: what lands is
 a file.
 
-**Every top-level skip says why** in its `source_item_done` too (`SkipCounts::why_kept_both`), which is what a
+**Every top-level skip says why** in its `source_item_done` too (`ClashOutcome::Leave` carries it), which is what a
 synchronize run reports; without it a run called the file changed since the comparison.
 
 **How the answer is found.** The target is walked name by name from the folder the link really sits in, and meeting the
@@ -1488,8 +1488,8 @@ cross-filesystem move counts FILES, after Phase 3, from the very set Phase 4 kee
 (`scan_source_tracker.rs::count_left_behind`): a folder skipped whole stays with every file it holds, and one holding
 none (or a link the scan left out) counts as one on both sides, each under the reason it stayed for (`endings.rs`). ❌
 Never from the tracker, which speaks for staging, before any clash is answered. A same-filesystem move counts picked
-items, plus one per skip inside a merge; a merge that moved nothing is a skipped folder. Pinned by
-`move_op/move_progress_tests.rs`.
+items, plus one per skip inside a merge; a merge that moved nothing is a skipped folder. A rename inside one server
+counts the same way. Pinned by `move_op/move_progress_tests.rs` and `volume/endings_tests.rs`.
 
 ## OS junk files a transfer leaves out
 
@@ -2363,9 +2363,10 @@ The two halves that keep it honest:
   so "one file, no bytes" left both bars short and the ETA waiting for bytes that never came (#2248). The numbers come
   from the scan's per-source result, ❌ never read back from the transfer tree, which only observes. What the operation
   REPORTS stays one skipped item, and the completion's `files_processed` counts it as one too
-  (`LeafProgressLedger::files_processed`): the toast says "Copied N" from processed minus skipped, and those files
-  weren't copied. Its `bytes_processed` leaves the folder's bytes out for the same reason (the finished window's size
-  and speed). The skip that brings the files bar to its end goes out past the throttle (`fills_the_bars`). Pinned by
+  (`Endings::source_left_out_whole`; the history's finished header still counts every file): the toast says "Copied N"
+  from processed minus skipped, and those files weren't copied. Its `bytes_processed` leaves the folder's bytes out for
+  the same reason (the finished window's size and speed), as it does those of a file left inside a folder. The skip that
+  brings the files bar to its end goes out past the throttle (`fills_the_bars`). Pinned by
   `volume/skipped_folder_progress_tests.rs`.
 - **Every skip site calls it.** The bulk-skip preludes (`transfer_driver/sync_driver.rs`, `async_driver.rs`,
   `volume/copy.rs`'s concurrent one), the per-iteration skips (`TransferOutcome::Skipped`, `ConflictDecision::Skip`),

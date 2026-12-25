@@ -16,8 +16,9 @@
 //! is why nothing here borrows a caller reference: each closure clones an `Arc`
 //! or an owned value into its environment instead.
 
+use super::super::super::endings::NotLanded;
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
@@ -28,7 +29,7 @@ use super::super::super::ledger::WrittenFile;
 use super::super::super::state::WriteOperationState;
 use super::super::super::types::{VolumeCopyConfig, WriteOperationPhase, WriteOperationType};
 use super::super::transfer_driver::{
-    DriverConfig, LeafProgressLedger, PostLoopIntent, SourceLeaves, SourceVerdict, TransferContext, TransferFut,
+    DriverConfig, LeafProgressLedger, PostLoopIntent, PreSkips, SourceVerdict, TransferContext, TransferFut,
     TransferOutcome, drive_transfer_serial_async, emit_source_outcome,
 };
 use super::super::transfer_probe::{DriverPhase, OperationProbe, TaskRole, TaskRow};
@@ -36,13 +37,12 @@ use super::copy::CopyCells;
 use super::links_last::{HeldSource, LinkPass, set_selected_links_aside};
 use super::preflight::SourceFileFacts;
 use super::preflight::SourceHint;
-use super::refused_item::{RefusalSubject, name_refused_at, no_content_reason, skip_if_refused};
+use super::refused_item::{NAME_REFUSED, RefusalSubject, name_refused_at, no_content_reason, skip_if_refused};
 use super::strategy::copy_single_path;
 use super::transfer_error::{PathRole, WriteFailure, failed_path_text, map_volume_error};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::Volume;
-use cmdr_operation_log::types::SkipReason;
 
 /// Everything the serial driver needs from its caller. The `Arc` fields are
 /// clones of `copy_volumes_with_progress`'s own ledgers, so the caller keeps
@@ -65,10 +65,8 @@ pub(super) struct SerialCopy<'a> {
     pub(super) total_bytes: u64,
     /// Files whose length shows only at their end, per source (`VolumePreflight`).
     pub(super) unknown_length_files: Vec<(AppPathBuf, usize)>,
-    /// What the bulk pre-skip pass already credited, so the driver's prelude
-    /// emits one progress event rather than replaying them one by one.
-    pub(super) bulk_skipped: SourceLeaves,
-    pub(super) pre_skip_paths: &'a HashSet<AppPathBuf>,
+    /// The sources the driver passes by up front, in one progress event rather than one by one.
+    pub(super) pre_skips: &'a PreSkips,
     /// Taken by value: the driver hands it to its closures as an `Arc` and the
     /// caller never reads it again.
     pub(super) source_hints: HashMap<AppPathBuf, SourceHint>,
@@ -84,11 +82,7 @@ pub(super) struct SerialCopy<'a> {
 pub(super) struct SerialOutcome {
     /// The files bar's counter, a skipped folder's files and all.
     pub(super) files_done: usize,
-    /// What the terminal event reports (`LeafProgressLedger::processed`).
-    pub(super) processed: (usize, u64),
     pub(super) bytes_done: u64,
-    pub(super) files_skipped: usize,
-    pub(super) bytes_skipped: u64,
     /// The failure, if any. The caller's post-loop owns rollback and cleanup.
     pub(super) copy_error: Option<WriteFailure>,
     /// Whether every source was gone through, so a Stop that came after has nothing to stop.
@@ -110,8 +104,7 @@ pub(super) async fn drive_transfer_serial(ctx: SerialCopy<'_>) -> SerialOutcome 
         total_files,
         total_bytes,
         unknown_length_files,
-        bulk_skipped,
-        pre_skip_paths,
+        pre_skips,
         mut source_hints,
         progress_interval,
         journal_volumes,
@@ -122,8 +115,6 @@ pub(super) async fn drive_transfer_serial(ctx: SerialCopy<'_>) -> SerialOutcome 
                 copied_paths,
                 created_dirs,
                 displaced,
-                deep_skipped_files,
-                deep_skipped_bytes,
                 links,
             },
     } = ctx;
@@ -135,7 +126,7 @@ pub(super) async fn drive_transfer_serial(ctx: SerialCopy<'_>) -> SerialOutcome 
     // but the bar's denominator is the preflight LEAF count, so
     // `LeafProgress::complete` bumps this once per inner file and a top-level
     // skip by the files the scan counted for it (`DriverConfig::skip_ledger`).
-    let leaf_files_done = Arc::new(AtomicUsize::new(bulk_skipped.files));
+    let leaf_files_done = Arc::new(AtomicUsize::new(pre_skips.totals().0));
     // ONE ledger for the whole copy, so the leaves a folder streams at once
     // each hold their own share of the in-flight byte total. The driver keeps
     // its own running `bytes_done` across sources (it counts the skipped ones
@@ -151,7 +142,6 @@ pub(super) async fn drive_transfer_serial(ctx: SerialCopy<'_>) -> SerialOutcome 
         progress_interval,
     );
     leaf_ledger.expect_unknown_length_files(unknown_length_files);
-    leaf_ledger.note_skipped_up_front(pre_skip_paths.len(), bulk_skipped);
 
     let driver_config = DriverConfig {
         operation_type: WriteOperationType::Copy,
@@ -184,7 +174,7 @@ pub(super) async fn drive_transfer_serial(ctx: SerialCopy<'_>) -> SerialOutcome 
     let apply_to_all_cell = Arc::clone(&apply_to_all_cell);
     // A stranger's archive has its links made last (`links_last.rs`): the ones selected
     // here never reach the driver, and a folder with links in it is held below.
-    let (sources_first, selected_links) = set_selected_links_aside(&source_volume, source_paths, pre_skip_paths).await;
+    let (sources_first, selected_links) = set_selected_links_aside(&source_volume, source_paths, pre_skips).await;
     let source_paths = sources_first.as_slice();
     let held_for_links: Arc<std::sync::Mutex<Vec<HeldSource>>> = Arc::default();
     let copied_paths_for_closure = Arc::clone(&copied_paths);
@@ -214,8 +204,7 @@ pub(super) async fn drive_transfer_serial(ctx: SerialCopy<'_>) -> SerialOutcome 
         dest_path,
         total_files,
         total_bytes,
-        bulk_skipped,
-        pre_skip_paths,
+        pre_skips,
         &driver_config,
         super::landing::top_level_precheck(state, &dest_volume, op_probe.clone(), super::landing::NewName::Respell),
         super::top_level_conflict::TopLevelConflicts {
@@ -245,8 +234,6 @@ pub(super) async fn drive_transfer_serial(ctx: SerialCopy<'_>) -> SerialOutcome 
             let config_for_merge = config_owned.clone();
             let merge_apply_to_all = Arc::clone(&apply_to_all_cell);
             let leaf_ledger = Arc::clone(&leaf_ledger);
-            let deep_skipped_files = Arc::clone(&deep_skipped_files);
-            let deep_skipped_bytes = Arc::clone(&deep_skipped_bytes);
             let journal_volumes = journal_volumes.clone();
             // The serial path registers its one in-flight source too, so a
             // frozen bar during a directory copy gets the same "waiting on
@@ -278,8 +265,6 @@ pub(super) async fn drive_transfer_serial(ctx: SerialCopy<'_>) -> SerialOutcome 
                 let config_for_merge = config_for_merge.clone();
                 let merge_apply_to_all = Arc::clone(&merge_apply_to_all);
                 let leaf_ledger = Arc::clone(&leaf_ledger);
-                let deep_skipped_files = Arc::clone(&deep_skipped_files);
-                let deep_skipped_bytes = Arc::clone(&deep_skipped_bytes);
                 let journal_volumes = journal_volumes.clone();
                 let source_path = ctx.source_path.to_owned();
                 let dest_item_path = ctx
@@ -457,7 +442,7 @@ pub(super) async fn drive_transfer_serial(ctx: SerialCopy<'_>) -> SerialOutcome 
                                 && created.left_anything_out()
                                 && created.files.lock_ignore_poison().is_empty()
                             {
-                                state.skip_counts.note_source(&source_path);
+                                state.endings.source_left_out(true);
                                 SourceVerdict::Skipped(created.skip_reason())
                             } else {
                                 SourceVerdict::Done
@@ -548,11 +533,8 @@ pub(super) async fn drive_transfer_serial(ctx: SerialCopy<'_>) -> SerialOutcome 
                                 ));
                                 return Ok(TransferOutcome::Transferred { bytes: bytes_copied });
                             }
-                            // Fold this source's deep-merge skips into the op-wide
-                            // tally; a source that left nothing out is fully
-                            // extracted, so the out-of-zip move op may drop it.
-                            deep_skipped_files.fetch_add(created.skipped_file_count(), Ordering::Relaxed);
-                            deep_skipped_bytes.fetch_add(created.skipped_byte_count(), Ordering::Relaxed);
+                            // A source that left nothing out is fully extracted, so
+                            // the out-of-zip move op may drop it.
                             if !created.left_anything_out() {
                                 events.note_source_landed_clean(&source_path);
                             }
@@ -572,7 +554,7 @@ pub(super) async fn drive_transfer_serial(ctx: SerialCopy<'_>) -> SerialOutcome 
                             {
                                 return Ok(TransferOutcome::Skipped {
                                     leaves: SourceHint::leaves_of(hint),
-                                    reason: Some(reason),
+                                    why: NotLanded::because(reason),
                                 });
                             }
                             let e = if created.files.lock_ignore_poison().is_empty() {
@@ -588,7 +570,7 @@ pub(super) async fn drive_transfer_serial(ctx: SerialCopy<'_>) -> SerialOutcome 
                                         created_dirs.lock_ignore_poison().extend(dirs);
                                         return Ok(TransferOutcome::Skipped {
                                             leaves: SourceHint::leaves_of(hint),
-                                            reason: Some(SkipReason::NameRefused),
+                                            why: NAME_REFUSED,
                                         });
                                     }
                                     Err(e) => e,
@@ -677,8 +659,6 @@ pub(super) async fn drive_transfer_serial(ctx: SerialCopy<'_>) -> SerialOutcome 
     let mut held = std::mem::take(&mut *held_for_links.lock_ignore_poison());
     held.extend(pass.hold_selected(selected_links, &source_hints_arc));
     let links_made = pass.run(held, went_through_the_rest).await;
-    deep_skipped_files.fetch_add(links_made.deep_skipped_files, Ordering::Relaxed);
-    deep_skipped_bytes.fetch_add(links_made.deep_skipped_bytes, Ordering::Relaxed);
 
     // Every source is done (or the loop bailed). What runs from here is the
     // caller's cleanup, rollback, and finalize, which can be slow on its own —
@@ -700,8 +680,6 @@ pub(super) async fn drive_transfer_serial(ctx: SerialCopy<'_>) -> SerialOutcome 
     // The ledger's count, ❌ never `outcome.files_done` (top-level sources).
     let files_done = leaf_files_done.load(Ordering::Relaxed);
     let bytes_done = outcome.bytes_done + links_made.bytes_done;
-    let files_skipped = outcome.files_skipped + links_made.skipped_whole.sources;
-    let bytes_skipped = outcome.bytes_skipped + links_made.skipped_whole.bytes;
     let went_through_all = went_through_the_rest && !links_made.left_links;
     match outcome.intent {
         PostLoopIntent::Completed | PostLoopIntent::Cancelled => {
@@ -718,10 +696,7 @@ pub(super) async fn drive_transfer_serial(ctx: SerialCopy<'_>) -> SerialOutcome 
 
     SerialOutcome {
         files_done,
-        processed: leaf_ledger.processed(bytes_done),
         bytes_done,
-        files_skipped,
-        bytes_skipped,
         copy_error,
         went_through_all,
     }

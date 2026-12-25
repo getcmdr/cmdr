@@ -7,6 +7,7 @@
 //! hands each file's byte copy here. `DETAILS.md` § "One window for the whole
 //! operation".
 
+use super::super::super::endings::NotLanded;
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use std::future::Future;
 use std::path::PathBuf;
@@ -25,7 +26,7 @@ use super::folder_metadata::FolderMetadata;
 use super::merge_ctx::{CreatedPaths, FileWindow, MergeCtx, MergeProbe};
 use super::naming::take_back_reservation;
 use super::preflight::SourceFileFacts;
-use super::refused_item::{RefusalSubject, no_content_reason, refused_here, skip_if_refused};
+use super::refused_item::{NAME_REFUSED, RefusalSubject, no_content_reason, refused_here, skip_if_refused};
 use super::rename_merge::merges_as_a_directory;
 use super::strategy::{Replaces, WriteStaging};
 use super::stream_pipe::{land_link, stream_pipe_file};
@@ -314,8 +315,8 @@ impl<'a> LeafPool<'a> {
                 .await?;
             let bytes = refused.size.unwrap_or(0);
             created.forget_carried_source(&refused.source);
-            created.record_skipped_subtree(refused.source, 1, bytes, Some(SkipReason::NameRefused));
-            progress.skip_leaves(1, bytes, refused.node, Some(SkipReason::NameRefused));
+            created.record_skip(refused.source, NAME_REFUSED);
+            progress.skip_leaf(bytes, refused.node, NAME_REFUSED);
         }
         Ok(())
     }
@@ -411,8 +412,9 @@ fn leaf_stopped_short(
 ) -> LeafResult {
     if let Some(reason) = no_content_reason(&error) {
         let bytes = size.unwrap_or(0);
-        created.record_skipped_subtree(source, 1, bytes, Some(reason));
-        progress.skip_leaves(1, bytes, node, Some(reason));
+        let why = NotLanded::because(reason);
+        created.record_skip(source, why);
+        progress.skip_leaf(bytes, node, why);
         return Ok(LeafEnd::Landed(0));
     }
     let subject = RefusalSubject {
@@ -444,10 +446,10 @@ pub(super) fn leave_out_link(
     node: Option<NodeId>,
 ) {
     let bytes = if entry.is_directory { 0 } else { entry.size.unwrap_or(0) };
-    let reason = Some(SkipReason::LinkNotHeld);
+    let why = NotLanded::because(SkipReason::LinkNotHeld);
     state.skips.record(failed_path_text(link), SkipCause::Link);
-    created.record_skipped_subtree(link.to_owned(), 1, bytes, reason);
-    progress.skip_leaves(1, bytes, node, reason);
+    created.record_skip(link.to_owned(), why);
+    progress.skip_leaf(bytes, node, why);
 }
 
 /// Lands ONE symlink the copy carries and records it: [`copy_leaf`] for a child
@@ -591,7 +593,7 @@ pub(super) async fn skip_if_folder_refused(
             (0, 0)
         }
     };
-    created.record_skipped_subtree(folder.source.to_owned(), files, bytes, Some(SkipReason::NameRefused));
-    progress.skip_leaves(files, bytes, folder.node, Some(SkipReason::NameRefused));
+    created.record_skipped_subtree(folder.source.to_owned(), files, NAME_REFUSED);
+    progress.skip_leaves(files, bytes, folder.node, NAME_REFUSED);
     Ok(())
 }

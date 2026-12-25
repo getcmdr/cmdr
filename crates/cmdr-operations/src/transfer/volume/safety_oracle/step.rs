@@ -493,9 +493,7 @@ fn assert_deliveries(
     let mut skipped: Vec<&str> = Vec::new();
     // Left out because another picked item stood there, which the event has to say.
     let mut spared: Vec<&str> = Vec::new();
-    // An archive route's skips are the folder's it keeps whole. And a move inside
-    // one server doesn't count what a merged folder keeps
-    // (`move_same.rs`, which breaks no skip down either).
+    // An archive route's skips are the folder's it keeps whole.
     let tells_every_skip = transfer.rewrites.is_none() && event.top_level_skipped.is_some();
     for planned in &plan.files {
         // A new name may take the destination's spelling (a composing volume

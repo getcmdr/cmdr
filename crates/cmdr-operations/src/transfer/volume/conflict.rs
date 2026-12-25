@@ -21,8 +21,8 @@
 //!   `../../conflict.rs::resolution_for_clash` holds the rule.
 //! - Rename: Find unique name like "file (1).txt"
 
+use super::super::super::endings::LeftOut;
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
-use cmdr_fs::entry::FileEntry;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -42,6 +42,7 @@ use super::super::staged_write::Replaces;
 use super::super::volume_outage::through_outages;
 use crate::share_links::refuse_picked_links;
 
+use super::conflict_conditional::reduce_volume_conditional_resolution;
 use super::displaced_destination::{DisplacedDestination, displace_destination};
 use super::item_identity::{is_the_same_item, is_this_runs_own};
 use super::naming::find_unique_volume_name;
@@ -79,8 +80,28 @@ pub(super) struct ResolvedConflict {
     pub displaced: Option<DisplacedDestination>,
 }
 
+/// What a clash comes to.
+#[derive(Debug)]
+pub(super) enum ClashOutcome {
+    /// The item lands here.
+    Land(ResolvedConflict),
+    /// It stays where it is, for this reason.
+    Leave(LeftOut),
+}
+
+#[cfg(test)]
+impl ClashOutcome {
+    /// Where it lands, or `None` when it stays.
+    pub(super) fn landing(self) -> Option<ResolvedConflict> {
+        match self {
+            Self::Land(resolved) => Some(resolved),
+            Self::Leave(_) => None,
+        }
+    }
+}
+
 /// Resolves a file conflict for volume-to-volume copy.
-/// Returns None if file should be skipped, or Some(path) with the resolved destination path.
+/// Says where the item lands, or why it's skipped.
 #[allow(
     clippy::too_many_arguments,
     reason = "Conflict resolution requires many context parameters"
@@ -121,7 +142,7 @@ pub(super) async fn resolve_volume_conflict(
     // another server, a backup, or an archive (`replaced_by_link.rs`). `None` for everything
     // else, a link that's followed or renamed included.
     lands_with_target: Option<&Path>,
-) -> Result<Option<ResolvedConflict>, PathedVolumeError> {
+) -> Result<ClashOutcome, PathedVolumeError> {
     let mut destination_seen = None;
     let resolved = decide_volume_conflict(
         source_volume,
@@ -140,7 +161,7 @@ pub(super) async fn resolve_volume_conflict(
         &mut destination_seen,
     )
     .await;
-    if matches!(resolved, Ok(None)) {
+    if matches!(resolved, Ok(ClashOutcome::Leave(_))) {
         state.skips.record(
             failed_path_text(source_app),
             destination_seen.unwrap_or(SkipCause::Conflict {
@@ -175,7 +196,7 @@ async fn decide_volume_conflict(
     source_is_directory_hint: Option<bool>,
     lands_with_target: Option<&Path>,
     destination_seen: &mut Option<SkipCause>,
-) -> Result<Option<ResolvedConflict>, PathedVolumeError> {
+) -> Result<ClashOutcome, PathedVolumeError> {
     let incoming = (source_volume, source_app, lands_with_target);
     // Classify the clash up front so the per-shape latch lookup and store stay
     // consistent. ❌ Neither probe may fall back to `false`: `ClashKind::of`
@@ -213,7 +234,7 @@ async fn decide_volume_conflict(
             LogPrivate::new(kind, source_app),
             LogPrivate::new(kind, &*unique.path.wire())
         );
-        return Ok(Some(ResolvedConflict {
+        return Ok(ClashOutcome::Land(ResolvedConflict {
             write_path: unique.path,
             reserved_placeholder: unique.reserved_on_disk,
             replaces: Replaces::Nothing,
@@ -244,7 +265,7 @@ async fn decide_volume_conflict(
     // produces for a same-type-dir Overwrite — but reached without consulting
     // `conflict_resolution`, so even Stop / Skip / Rename merge the folder.
     if source_is_directory && destination_is_directory {
-        return Ok(Some(ResolvedConflict {
+        return Ok(ClashOutcome::Land(ResolvedConflict {
             write_path: dest_app.to_owned(),
             reserved_placeholder: false,
             replaces: Replaces::Nothing,
@@ -269,7 +290,9 @@ async fn decide_volume_conflict(
     // another item of it, and nobody is asked (`resolution_onto_own_landing`, #1691).
     let (from, to) = ((source_volume, source_app), (dest_volume, dest_app));
     let keeps = is_this_runs_own(state, resolution, from, to).await?;
-    let resolution = if keeps {
+    // What a Skip is for from here on.
+    let why = keeps.unwrap_or(LeftOut::AlreadyThere);
+    let resolution = if keeps.is_some() {
         resolution_onto_own_landing(resolution, LogPrivate::path(dest_app))
     } else {
         resolution
@@ -506,7 +529,7 @@ async fn decide_volume_conflict(
             }
             // `_dispatch_guard` drops here, releasing the next queued task.
         }
-        ConflictResolution::Skip => Ok(None),
+        ConflictResolution::Skip => Ok(ClashOutcome::Leave(why)),
         ConflictResolution::Overwrite => {
             enact(
                 ConflictResolution::Overwrite,
@@ -559,130 +582,6 @@ async fn decide_volume_conflict(
                 destination_seen,
             )
             .await
-        }
-    }
-}
-
-/// Volume-side counterpart of `reduce_conditional_resolution`. Maps the
-/// conditional variants to `Overwrite` / `Skip` by comparing source vs dest
-/// sizes (cheap: hints from the caller or one `get_metadata` round-trip each)
-/// or `modified_at` timestamps (`get_metadata` on both sides).
-///
-/// Strict comparison: equal sizes / equal mtimes / unknown values all reduce
-/// to `Skip`. Volume backends may not always populate `modified_at` (SMB
-/// servers vary, MTP usually does); in that case `OverwriteOlder` skips,
-/// which is the safe default.
-///
-/// A stat that FAILS is ❌ never an unknown value (#1694): it rides out a
-/// dropped share ([`through_outages`]), and an error the wait can't cure fails
-/// the item on its side, so the person's conditional is reported as not done
-/// rather than skipped with no word. Only `NotFound` is an answer (nothing to
-/// compare, so it skips).
-#[allow(
-    clippy::too_many_arguments,
-    reason = "both sides' volume, path, and size hint, plus the operation for the outage wait"
-)]
-async fn reduce_volume_conditional_resolution(
-    state: &Arc<WriteOperationState>,
-    resolution: ConflictResolution,
-    source_volume: &Arc<dyn Volume>,
-    source_app: &AppPath,
-    dest_volume: &Arc<dyn Volume>,
-    dest_app: &AppPath,
-    source_size_hint: Option<u64>,
-    dest_size_hint: Option<u64>,
-) -> Result<ConflictResolution, PathedVolumeError> {
-    let source = Side {
-        volume: source_volume,
-        path: source_app,
-        role: PathRole::Source,
-    };
-    let dest = Side {
-        volume: dest_volume,
-        path: dest_app,
-        role: PathRole::Destination,
-    };
-    Ok(match resolution {
-        ConflictResolution::OverwriteSmaller => {
-            let src_size = match source_size_hint {
-                Some(s) => Some(s),
-                None => source.stat(state).await?.and_then(|m| m.size),
-            };
-            let dst_size = match dest_size_hint {
-                Some(s) => Some(s),
-                None => dest.stat(state).await?.and_then(|m| m.size),
-            };
-            match (src_size, dst_size) {
-                (Some(src), Some(dst)) if dst < src => ConflictResolution::Overwrite,
-                (Some(src), Some(dst)) => {
-                    log::info!(
-                        target: "conflict_resolution",
-                        // allowed-log-private: `src` and `dst` are byte sizes
-                        "OverwriteSmaller (volume): skipping {} — destination not strictly smaller (src={src}, dst={dst})",
-                        LogPrivate::path(dest_app)
-                    );
-                    ConflictResolution::Skip
-                }
-                _ => {
-                    log::info!(
-                        target: "conflict_resolution",
-                        "OverwriteSmaller (volume): skipping {} — size unknown for source or destination (the volume backend may not surface it)",
-                        LogPrivate::path(dest_app)
-                    );
-                    ConflictResolution::Skip
-                }
-            }
-        }
-        ConflictResolution::OverwriteOlder => {
-            let src_t = source.stat(state).await?.and_then(|m| m.modified_at);
-            let dst_t = dest.stat(state).await?.and_then(|m| m.modified_at);
-            match (src_t, dst_t) {
-                (Some(src), Some(dst)) if dst < src => ConflictResolution::Overwrite,
-                (Some(_), Some(_)) => {
-                    log::info!(
-                        target: "conflict_resolution",
-                        "OverwriteOlder (volume): skipping {} — destination not strictly older than source",
-                        LogPrivate::path(dest_app)
-                    );
-                    ConflictResolution::Skip
-                }
-                _ => {
-                    log::info!(
-                        target: "conflict_resolution",
-                        "OverwriteOlder (volume): skipping {} — modified time unknown for source or destination (some SMB servers don't surface it)",
-                        LogPrivate::path(dest_app)
-                    );
-                    ConflictResolution::Skip
-                }
-            }
-        }
-        other => other,
-    })
-}
-
-/// One side of a conditional's comparison, stat'd for the facts it compares.
-struct Side<'a> {
-    volume: &'a Arc<dyn Volume>,
-    path: &'a AppPath,
-    role: PathRole,
-}
-
-impl Side<'_> {
-    /// `get_metadata`, riding out a dropped share (a stat is safe to run
-    /// twice). A side that isn't there is an answer, with no facts to compare
-    /// (`None`, which skips); what the wait can't cure fails the item on this side.
-    async fn stat(&self, state: &Arc<WriteOperationState>) -> Result<Option<FileEntry>, PathedVolumeError> {
-        let asked = through_outages(state, &[self.volume], || async {
-            self.volume
-                .get_metadata(self.path)
-                .await
-                .map_err(|e| PathedVolumeError::new(self.role, self.path, e))
-        })
-        .await;
-        match asked {
-            Ok(entry) => Ok(Some(entry)),
-            Err(e) if matches!(e.error, VolumeError::NotFound(_)) => Ok(None),
-            Err(e) => Err(e),
         }
     }
 }
@@ -753,18 +652,18 @@ async fn enact(
     destination_type: DestinationType,
     state: &Arc<WriteOperationState>,
     skipped_for: &mut Option<SkipCause>,
-) -> Result<Option<ResolvedConflict>, PathedVolumeError> {
+) -> Result<ClashOutcome, PathedVolumeError> {
     if resolution == ConflictResolution::Overwrite
-        && let Some(cause) = overwrite_keeps_both(state, source, dest).await?
+        && let Some((cause, why)) = overwrite_keeps_both(state, source, dest).await?
     {
         *skipped_for = Some(cause);
-        return Ok(None);
+        return Ok(ClashOutcome::Leave(why));
     }
     apply_volume_conflict_resolution(resolution, dest.0, dest.1, source_is_directory, destination_type, state).await
 }
 
 /// Applies a specific conflict resolution for volume copy.
-/// Returns `None` for Skip, or `Some(ResolvedConflict)` describing where to
+/// Says why it's left on a Skip, or where to
 /// write, whether a post-write safe-replace finalize is needed, and what was set
 /// aside to free the name.
 async fn apply_volume_conflict_resolution(
@@ -777,7 +676,7 @@ async fn apply_volume_conflict_resolution(
     // `Rename` arm), and the in-flight ledger an aside is recorded in (the
     // cross-type Overwrite arm).
     state: &Arc<WriteOperationState>,
-) -> Result<Option<ResolvedConflict>, PathedVolumeError> {
+) -> Result<ClashOutcome, PathedVolumeError> {
     match resolution {
         // Should not happen - Stop waits for user input
         ConflictResolution::Stop => Err(PathedVolumeError::new(
@@ -785,7 +684,7 @@ async fn apply_volume_conflict_resolution(
             dest_app,
             VolumeError::AlreadyExists(failed_path_text(dest_app)),
         )),
-        ConflictResolution::Skip => Ok(None),
+        ConflictResolution::Skip => Ok(ClashOutcome::Leave(LeftOut::AlreadyThere)),
         ConflictResolution::Overwrite => {
             // Cmdr's UX promise is "Overwrite means merge for dirs, replace for files":
             //
@@ -842,14 +741,14 @@ async fn apply_volume_conflict_resolution(
                 // file→file: in place where the destination publishes whole,
                 // else a swap the write's landing makes. No delete here.
                 if dest_volume.publishes_writes_whole() {
-                    return Ok(Some(ResolvedConflict {
+                    return Ok(ClashOutcome::Land(ResolvedConflict {
                         write_path: dest_app.to_owned(),
                         reserved_placeholder: false,
                         replaces: Replaces::InPlace,
                         displaced: None,
                     }));
                 }
-                return Ok(Some(ResolvedConflict {
+                return Ok(ClashOutcome::Land(ResolvedConflict {
                     write_path: dest_app.to_owned(),
                     reserved_placeholder: false,
                     replaces: Replaces::Swap,
@@ -865,7 +764,7 @@ async fn apply_volume_conflict_resolution(
             } else {
                 displace_destination(state, dest_volume, dest_app, dest_is_dir).await?
             };
-            Ok(Some(ResolvedConflict {
+            Ok(ClashOutcome::Land(ResolvedConflict {
                 write_path: dest_app.to_owned(),
                 reserved_placeholder: false,
                 replaces: Replaces::Nothing,
@@ -876,7 +775,7 @@ async fn apply_volume_conflict_resolution(
             // Find a unique name - we need to check what exists on the volume
             let unique =
                 find_unique_volume_name(dest_volume, dest_app, source_is_directory, &state.claimed_names).await;
-            Ok(Some(ResolvedConflict {
+            Ok(ClashOutcome::Land(ResolvedConflict {
                 write_path: unique.path,
                 reserved_placeholder: unique.reserved_on_disk,
                 replaces: Replaces::Nothing,

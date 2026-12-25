@@ -16,7 +16,7 @@ use super::super::super::state::WriteOperationState;
 use super::super::super::types::{VolumeCopyConfig, WriteOperationError};
 use super::super::transfer_driver::{ConflictDecision, ConflictDecisionInput, ResolveFut};
 use super::super::transfer_probe::{DriverPhase, OperationProbe};
-use super::conflict::resolve_volume_conflict;
+use super::conflict::{ClashOutcome, resolve_volume_conflict};
 use super::displaced_destination::DisplacedLedger;
 use super::link_carry::LinkCarry;
 use super::preflight::SourceHint;
@@ -105,7 +105,7 @@ impl TopLevelConflicts {
         .await
         .map_err(|e| e.into_write_error())?;
         Ok(match resolved {
-            None => {
+            ClashOutcome::Leave(why) => {
                 log::debug!(
                     "{}: skipping {} due to conflict resolution",
                     // allowed-log-private: `log_label` is the driver's own fixed name, not a user value
@@ -116,9 +116,10 @@ impl TopLevelConflicts {
                 // bars still reach their totals.
                 ConflictDecision::Skip {
                     leaves: SourceHint::leaves_of(source_hint),
+                    why,
                 }
             }
-            Some(rc) => {
+            ClashOutcome::Land(rc) => {
                 // The operation settles a cross-type aside when it ends; the
                 // item's own ending can't tell.
                 if let Some(aside) = rc.displaced {
