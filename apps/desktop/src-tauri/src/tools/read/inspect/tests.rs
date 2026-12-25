@@ -779,7 +779,8 @@ fn dense_row(index: usize) -> FileRow {
 
 #[test]
 fn two_hundred_dense_rows_page_and_unanswered_names_exactly_the_rows_not_carried() {
-    use crate::agent::chat::budget::{MAX_TOOL_RESULT_TOKENS, estimate_serialized_tokens};
+    use crate::tools::budget::MAX_TOOL_RESULT_TOKENS;
+    use cmdr_agent_tools::estimate_serialized_tokens;
 
     let paths: Vec<String> = (0..MAX_PATHS).map(|i| format!("/logs/app-{i:03}.log")).collect();
     let rows: Vec<Option<FileRow>> = (0..MAX_PATHS).map(|i| Some(dense_row(i))).collect();

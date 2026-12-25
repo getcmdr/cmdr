@@ -301,7 +301,8 @@ mod tests {
 
     #[test]
     fn a_pane_of_very_long_names_still_fits_one_tool_result() {
-        use crate::agent::chat::budget::{MAX_TOOL_RESULT_TOKENS, estimate_serialized_tokens};
+        use crate::tools::budget::MAX_TOOL_RESULT_TOKENS;
+        use cmdr_agent_tools::estimate_serialized_tokens;
 
         // 200 rows is the row cap, not a size cap: names this long blow the tool-result
         // ceiling, so the size cut takes over and the counts stay honest.

@@ -1,4 +1,6 @@
 use super::*;
+use crate::tools::budget::estimate_tokens_of_value;
+use cmdr_agent_tools::{estimate_serialized_tokens, estimate_tokens_str};
 
 /// A slot on Automatic with no provider report yet: the first send after launch.
 fn automatic(provider: ProviderTag, model: &str) -> ResolvedBudget {

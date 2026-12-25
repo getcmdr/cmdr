@@ -492,8 +492,8 @@ async fn tool_details_fits_one_result_and_says_when_it_doesnt() {
     let reachable = every.len() as u64 - unavailable;
     assert_eq!(answer["total"].as_u64(), Some(reachable));
     assert_eq!(answer["truncated"], returned < reachable);
-    let cost = crate::agent::chat::budget::estimate_tokens_of_value(&answer["tools"]);
-    assert!(cost <= crate::agent::chat::budget::MAX_TOOL_RESULT_TOKENS, "{cost}");
+    let cost = crate::tools::budget::estimate_tokens_of_value(&answer["tools"]);
+    assert!(cost <= crate::tools::budget::MAX_TOOL_RESULT_TOKENS, "{cost}");
 
     let repeated = serde_json::json!({ "names": ["sort", "sort"] });
     let answer = crate::tools::meta::execute_tool_details(&repeated)

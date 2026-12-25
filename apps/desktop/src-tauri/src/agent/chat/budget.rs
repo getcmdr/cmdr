@@ -1,5 +1,4 @@
-//! How many tokens one assembled prompt may spend, per model, and the size estimator the
-//! whole agent shares.
+//! How many tokens one assembled prompt may spend, per model.
 //!
 //! Pure: a table plus arithmetic, no clock, no I/O, no app state. The caller resolves the
 //! provider, the model, the user's "Chat memory size" choice, and the local server's window
@@ -9,8 +8,8 @@
 //!
 //! **Two numbers, one relationship, on purpose asymmetric.** [`resolve_prompt_budget`]
 //! answers "how big may the whole prompt get", [`MAX_TOOL_RESULT_TOKENS`] answers "how big
-//! may ONE tool result get". The second is derived from [`DEFAULT_PROMPT_TOKEN_BUDGET`] —
-//! the conservative default — and NOT from the resolved budget, because a tool handler knows
+//! may ONE tool result get". The second is the tools' own (`tools::budget`), half of
+//! [`DEFAULT_PROMPT_TOKEN_BUDGET`] (the conservative default) and NOT derived from the resolved budget, because a tool handler knows
 //! nothing about the model and may be serving an external MCP client with no Ask Cmdr
 //! resolution at all. Don't "fix" the asymmetry by deriving the ceiling from the effective
 //! budget: a user who picks 200,000 would let a single result claim 100,000, and the same
@@ -35,17 +34,11 @@
 //! floor ("at least this big"), and an unknown model falls back to
 //! [`DEFAULT_PROMPT_TOKEN_BUDGET`] rather than guessing high.
 
-use serde_json::Value;
-
 use crate::agent::llm::types::ProviderTag;
+use crate::tools::budget::MAX_TOOL_RESULT_TOKENS;
+use cmdr_agent_tools::CHARS_PER_TOKEN_ESTIMATE;
 
-/// The ONE characters-per-token divisor and the size estimates built on it, shared with the
-/// tools' result fitter. They live in `cmdr-agent-tools` so a core-only host fits results the
-/// same way; this is where the agent names them.
-pub use cmdr_agent_tools::{CHARS_PER_TOKEN_ESTIMATE, estimate_serialized_tokens, estimate_tokens_str};
-
-/// The budget for a model we don't recognize, and the floor the tool-result ceiling is
-/// derived from. Conservative on purpose: it must fit a model with a small window, since
+/// The budget for a model we don't recognize, and twice the tool-result ceiling. Conservative on purpose: it must fit a model with a small window, since
 /// guessing high turns into a hard provider rejection mid-turn.
 pub const DEFAULT_PROMPT_TOKEN_BUDGET: usize = 16_000;
 
@@ -72,20 +65,10 @@ pub const ESTIMATE_SAFETY_PERCENT: usize = 15;
 /// by raising this number or shrinking the prefix, never by loosening the assertion.
 pub const MIN_LOCAL_CONTEXT_TOKENS: u32 = 32_768;
 
-/// The most estimated tokens ONE tool result may spend on its items: half of
-/// [`DEFAULT_PROMPT_TOKEN_BUDGET`], expressed as a fraction so the two numbers can't drift
-/// apart. A result at the ceiling still leaves the conversation around it room to fit.
-///
-/// Deliberately NOT derived from the resolved budget — see this module's header for why the
-/// asymmetry is load-bearing.
-///
-/// A tool over the ceiling returns FEWER items plus `returned` / `total` /
-/// `truncated: true`, never a silent cut — see `tools::actions::fit_to_result_budget`.
-pub const MAX_TOOL_RESULT_TOKENS: usize = DEFAULT_PROMPT_TOKEN_BUDGET / 2;
-
-/// A single tool result must leave the conversation around it room to fit. Checked at
-/// COMPILE time, so a future edit to either number can't quietly invert the relationship.
-const _: () = assert!(MAX_TOOL_RESULT_TOKENS < DEFAULT_PROMPT_TOKEN_BUDGET);
+/// A single tool result must leave the conversation around it room to fit, so the tools' ceiling is
+/// half of the smallest prompt budget. Checked at COMPILE time: the ceiling is the tools' own rule
+/// (`tools::budget`) and this budget is the chat's, so an edit to either has to meet here.
+const _: () = assert!(MAX_TOOL_RESULT_TOKENS * 2 == DEFAULT_PROMPT_TOKEN_BUDGET);
 
 /// What every call pays before the user has said a word: the system prompt plus the tool
 /// declarations. Measured against the shipped assets, and pinned there —
@@ -655,11 +638,6 @@ pub fn chat_memory_figure(inputs: BudgetInputs<'_>) -> Result<usize, BudgetRefus
         ..inputs
     })
     .map(|resolved| resolved.prompt_tokens)
-}
-
-/// Estimate a JSON value's token size as the model would read it (serialized form).
-pub fn estimate_tokens_of_value(value: &Value) -> usize {
-    estimate_tokens_str(&value.to_string())
 }
 
 #[cfg(test)]

@@ -367,7 +367,8 @@ fn a_snippet_of_a_key_s_body_is_hidden_too() {
 
 #[test]
 fn a_wall_of_ocr_hits_pages_instead_of_blowing_the_context() {
-    use crate::agent::chat::budget::{MAX_TOOL_RESULT_TOKENS, estimate_serialized_tokens};
+    use crate::tools::budget::MAX_TOOL_RESULT_TOKENS;
+    use cmdr_agent_tools::estimate_serialized_tokens;
 
     // `limit: 200` OCR hits, each carrying a snippet, is far more than one tool result
     // may hold. The answer keeps the best-ranked hits and says how many it left.

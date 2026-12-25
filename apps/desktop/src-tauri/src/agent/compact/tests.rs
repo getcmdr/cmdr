@@ -4,7 +4,8 @@
 use serde_json::{Value, json};
 
 use super::*;
-use crate::agent::chat::budget::{estimate_tokens_of_value, estimate_tokens_str};
+use crate::tools::budget::estimate_tokens_of_value;
+use cmdr_agent_tools::estimate_tokens_str;
 
 fn call(tool: ToolId, arguments: Value) -> AgentToolCall {
     AgentToolCall {

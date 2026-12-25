@@ -189,7 +189,7 @@ well with the whole loop dead.
 ## The digest budget
 
 Enforced against the REAL rendered string, not a sum of per-line estimates: `div_ceil` per line does not add up to the
-cost of the whole. It reuses `chat::budget::estimate_tokens_str` so the digest and the prompt cannot drift apart about
+cost of the whole. It reuses `cmdr_agent_tools::estimate_tokens_str` so the digest and the prompt cannot drift apart about
 what a token costs.
 
 The budget goes to the highest-interest folders first; the rest roll up by shared parent, or into one line at the

@@ -34,11 +34,12 @@ use std::borrow::Cow;
 use std::collections::HashMap;
 use std::time::Duration;
 
-use super::budget::{CHARS_PER_TOKEN_ESTIMATE, estimate_tokens_of_value, estimate_tokens_str};
 use crate::agent::compact::compact;
 use crate::agent::llm::types::{
     AgentMessage, AgentPart, AgentRole, AgentToolCall, AgentToolResult, MemoryNote, ToolDeclaration,
 };
+use crate::tools::budget::estimate_tokens_of_value;
+use cmdr_agent_tools::{CHARS_PER_TOKEN_ESTIMATE, estimate_tokens_str};
 
 /// How an elided result describes itself. Structural and shape-agnostic, so this core keeps
 /// no per-tool knowledge.

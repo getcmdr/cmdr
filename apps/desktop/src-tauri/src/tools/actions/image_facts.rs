@@ -43,7 +43,7 @@ use cmdr_index::media_index::read::{ImageFacts, ImageTag, MediaIndex};
 ///
 /// It does NOT bound the response — [`MAX_TEXT_CHARS`] × 200 rows is far more than any
 /// model's prompt budget. The answer is bounded by size instead
-/// ([`crate::agent::chat::budget::MAX_TOOL_RESULT_TOKENS`], applied in [`shape_ok`]), which
+/// ([`crate::tools::budget::MAX_TOOL_RESULT_TOKENS`], applied in [`shape_ok`]), which
 /// adapts to how much text the images actually hold; a fixed path cap can't.
 const MAX_PATHS: usize = 200;
 
@@ -553,7 +553,8 @@ mod tests {
 
     #[test]
     fn a_batch_too_dense_for_one_answer_pages_instead_of_blowing_the_context() {
-        use crate::agent::chat::budget::{MAX_TOOL_RESULT_TOKENS, estimate_serialized_tokens};
+        use crate::tools::budget::MAX_TOOL_RESULT_TOKENS;
+        use cmdr_agent_tools::estimate_serialized_tokens;
 
         // 200 paths × MAX_TEXT_CHARS is ~100k estimated tokens, many times any prompt
         // budget. The answer must carry the first rows in full plus honest counts, never

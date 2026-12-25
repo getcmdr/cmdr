@@ -971,7 +971,7 @@ fn fit_to_result_budget_keeps_everything_that_fits() {
 
 #[test]
 fn fit_to_result_budget_cuts_at_the_ceiling_and_reports_the_counts() {
-    use crate::agent::chat::budget::CHARS_PER_TOKEN_ESTIMATE;
+    use cmdr_agent_tools::CHARS_PER_TOKEN_ESTIMATE;
 
     // Rows of ~1k estimated tokens each: a handful fit, the rest must be reported as cut
     // rather than shipped and pushed out of the model's context downstream.
@@ -996,7 +996,7 @@ fn fit_to_result_budget_cuts_at_the_ceiling_and_reports_the_counts() {
 
 #[test]
 fn fit_to_result_budget_never_returns_an_empty_page() {
-    use crate::agent::chat::budget::CHARS_PER_TOKEN_ESTIMATE;
+    use cmdr_agent_tools::CHARS_PER_TOKEN_ESTIMATE;
 
     // One row bigger than the whole ceiling: keep it (truncated to one) rather than answer
     // with nothing, which would tell the model neither what it found nor that it exists.

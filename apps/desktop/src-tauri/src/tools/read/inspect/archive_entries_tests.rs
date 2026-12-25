@@ -12,8 +12,9 @@ use serde_json::{Value, json};
 use super::archive_entries::MAX_ARCHIVE_ENTRIES;
 use super::tests::assert_text_only;
 use super::*;
-use crate::agent::chat::budget::{MAX_TOOL_RESULT_TOKENS, estimate_serialized_tokens};
 use crate::test_support::{TestDir, ensure_scratch_root_volume};
+use crate::tools::budget::MAX_TOOL_RESULT_TOKENS;
+use cmdr_agent_tools::estimate_serialized_tokens;
 
 fn text(name: impl Into<String>) -> FixtureFile {
     stored(name, b"x".to_vec())

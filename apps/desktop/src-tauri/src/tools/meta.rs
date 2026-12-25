@@ -22,8 +22,8 @@ use serde_json::{Value, json};
 use super::policy::{CallFacts, Verdict, admit};
 use super::table::{table_tools, tool_access, tool_load, tool_offered};
 use super::{Caller, Load, ToolError, ToolId, ToolResult, fit_to_result_budget};
-use crate::agent::chat::budget::estimate_tokens_of_value;
 use crate::main_db::types::TurnOrigin;
+use crate::tools::budget::estimate_tokens_of_value;
 
 /// The one thing `use_tool` declares beyond [`NAME`] is [`PARAMS`], and anything else means the call
 /// asked for more than it would get.

@@ -3,8 +3,8 @@ use tauri::test::mock_app;
 use tokio_util::sync::CancellationToken;
 
 use super::*;
-use crate::agent::chat::budget::estimate_serialized_tokens;
 use crate::tools::resources::logs::{LOG_DEFAULT_LIMIT, LogOptions, log_lines_of_window};
+use cmdr_agent_tools::estimate_serialized_tokens;
 
 fn ask_cmdr() -> ToolCtx {
     ToolCtx::for_agent(crate::main_db::types::TurnOrigin::Text, CancellationToken::new(), None)

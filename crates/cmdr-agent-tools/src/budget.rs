@@ -1,6 +1,6 @@
 //! Fitting a result to the caller's context: the one size estimate and the one list
-//! fitter every tool shares, host-neutral. The app re-exports the estimate from
-//! `agent::chat::budget` and wraps the fitter over its `MAX_TOOL_RESULT_TOKENS`.
+//! fitter every tool shares, host-neutral. The app's tools and its chat budget measure with this estimate,
+//! and `tools::budget` holds the `MAX_TOOL_RESULT_TOKENS` the app wraps the fitter over.
 
 use serde::Serialize;
 

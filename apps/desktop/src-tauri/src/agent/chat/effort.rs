@@ -16,12 +16,11 @@
 //! ([`reply_room`]), capped at what the model can write. The prompt budget leaves exactly
 //! that much of the window free (`budget::BudgetInputs::reply_tokens`).
 
-use crate::agent::chat::budget::{
-    AGENT_MAX_OUTPUT_TOKENS, ESTIMATE_SAFETY_PERCENT, FIXED_PROMPT_OVERHEAD_TOKENS, MAX_TOOL_RESULT_TOKENS,
-};
+use crate::agent::chat::budget::{AGENT_MAX_OUTPUT_TOKENS, ESTIMATE_SAFETY_PERCENT, FIXED_PROMPT_OVERHEAD_TOKENS};
 use crate::agent::llm::ReasoningEffort;
 use crate::agent::llm::types::ProviderTag;
 use crate::ai::model_capabilities::ReasoningCapabilities;
+use crate::tools::budget::MAX_TOOL_RESULT_TOKENS;
 
 /// One level of thinking the user can pick, cheapest first. "Recommended" sits outside it
 /// ([`EffortChoice`]) because it isn't a point on this scale.

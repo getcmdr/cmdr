@@ -80,8 +80,8 @@ app answers is its own file in `hosted/`
 quiet grant check; `log_reads.rs`: the journal; `settled_ops.rs`: the terminal ring and its signal; `tags.rs`, macOS only: the Finder tag write, over `actions::tags::apply_tag_action`, which the pane `tag` tool shares; `content_gate.rs`: the write rules, over `sensitive.rs`, § The sensitive-content gate). The crate's rules:
 `crates/cmdr-agent-tools/DETAILS.md`.
 
-**What's left of the cycle.** `tools` still imports `agent::{memory, chat::budget, llm::types}`, because the
-memory handlers write the agent's folder and the size contract shares the one token estimator. `agent` imports `tools`, and `mcp` imports `tools` but no `agent`. The `tools-module-boundary` check pins
+**What's left of the cycle.** `tools` still imports `agent::{memory, llm::types}`, because the memory
+handlers write the agent's folder and the rename tool answers in the agent's own result type. `agent` imports `tools`, and `mcp` imports `tools` but no `agent`. The `tools-module-boundary` check pins
 exactly that list.
 
 That isn't a circle of modules, and `module-cycles` holds it there. The one edge from those `agent` modules back is
@@ -2034,7 +2034,7 @@ human-written (`AGENTS.md` § Principles, "Humans to humans").
 
 ## The size contract: a result never outgrows the caller's context
 
-Every result that carries a LIST is cut to `agent::chat::budget::MAX_TOOL_RESULT_TOKENS` through
+Every result that carries a LIST is cut to `budget.rs`'s `MAX_TOOL_RESULT_TOKENS` through
 `tools::actions::fit_to_result_budget`, and reports `total` / `returned` / `truncated` so the model can say what it saw
 and ask for the rest. It applies to `list_dir` (children, under the caller's own `limit`), `list_pane_files` (entries, on
 top of its 200-row cap), `image_facts` (per-path rows, on top of the 2,000-char per-file text cap),

@@ -6,10 +6,11 @@ use serde::Serialize;
 use serde_json::Value;
 use tauri::{AppHandle, Runtime};
 
-use crate::agent::chat::budget::{CHARS_PER_TOKEN_ESTIMATE, MAX_TOOL_RESULT_TOKENS};
+use crate::tools::budget::MAX_TOOL_RESULT_TOKENS;
 use crate::tools::refusal_tokens;
 use crate::tools::sensitive::Protected;
 use crate::tools::{ToolCtx, ToolError, ToolResult};
+use cmdr_agent_tools::CHARS_PER_TOKEN_ESTIMATE;
 
 /// Why a view didn't read. Typed, so nobody reads a sentence to find out.
 #[derive(Debug)]

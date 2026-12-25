@@ -14,7 +14,7 @@ import (
 // `tools/` holds every AI-callable tool, `mcp/` is the transport for outside clients, and
 // `agent/` is the in-process runtime. `agent` imports `tools`, and `mcp` imports `tools`.
 // What's left of the old `mcp` and `agent` cycle is the short list below: memory handlers
-// write the agent's folder, and the size contract shares the one token estimator.
+// write the agent's folder.
 // Handlers grow the list one convenient import at a time, so it's pinned here, and adding to it
 // is a design decision. Why each entry exists: `tools/DETAILS.md` § The rule.
 
@@ -22,7 +22,6 @@ import (
 // a whole path or a prefix ending at a `::`.
 var toolsAllowedAgentImports = []string{
 	"memory",
-	"chat::budget",
 	"llm::types",
 }
 
