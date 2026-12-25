@@ -30,8 +30,7 @@ but only to learn a signed verdict (revoked, expired, renewed). Frontend counter
   `ValidationOutcome::Unverified` and keeps the cache, exactly like `NetworkError` and `UpstreamError`.
 - **The key lists and `LICENSE_SERVER_URL` share the `debug_assertions` gate**: each build trusts only its own server's
   signers. ❌ No test key in `PRODUCTION_KEYS`, no production private key in `.dev.vars`. `DETAILS.md` § Signing keys.
-- **What names no key verifies against `k1` only**: two-part licenses (every one sold so far) and answers without a
-  `kid`. ❌ Never try the other keys for those, and never reuse a `kid`.
+- **What names no key verifies against `k1` only** (every license sold so far). ❌ Never try the other keys for it.
 - **Open `license.json` through `key_storage::license_store`, ❌ never `app.store("license.json")`**: a bare name
   ignores `CMDR_DATA_DIR` and rewrites the real install's file (#1484).
 - **Verify/commit split keeps invalid keys off disk.** Verify (nothing stored) → validate → `commit_license`.

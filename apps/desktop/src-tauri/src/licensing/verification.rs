@@ -130,14 +130,10 @@ impl TrustedKey {
     /// Whether `signature` is this key's over exactly `message`.
     fn verifies(&self, message: &[u8], signature: &[u8]) -> bool {
         match self.algorithm {
-            KeyAlgorithm::Ed25519 => {
-                let Some(public_key) = ed25519_key_from_hex(self.public_key_hex) else {
-                    // A malformed constant, which `every_trusted_key_is_well_formed` catches in tests.
-                    log::error!("The compiled-in license key {} is malformed", self.kid);
-                    return false;
-                };
-                Signature::from_slice(signature).is_ok_and(|signature| public_key.verify(message, &signature).is_ok())
-            }
+            // A malformed constant verifies nothing; `every_trusted_key_is_well_formed` catches one in tests.
+            KeyAlgorithm::Ed25519 => ed25519_key_from_hex(self.public_key_hex)
+                .zip(Signature::from_slice(signature).ok())
+                .is_some_and(|(key, signature)| key.verify(message, &signature).is_ok()),
         }
     }
 }

@@ -127,7 +127,7 @@ pub fn needs_validation<R: Runtime>(app: &tauri::AppHandle<R>) -> bool {
 /// Check if a server validation has ever completed successfully.
 /// Returns false if no `last_validation_timestamp` exists (license was committed locally but never
 /// server-verified).
-pub fn has_been_validated<R: Runtime>(app: &tauri::AppHandle<R>) -> bool {
+pub fn has_been_validated(app: &tauri::AppHandle) -> bool {
     let store = match key_storage::license_store(app) {
         Ok(s) => s,
         Err(_) => return false,
@@ -135,10 +135,8 @@ pub fn has_been_validated<R: Runtime>(app: &tauri::AppHandle<R>) -> bool {
     store.get(STORE_KEY_LAST_VALIDATION).and_then(|v| v.as_u64()).is_some()
 }
 
-/// Validate license with server asynchronously.
-/// If `transaction_id` is provided, uses it directly (for pre-commit validation).
-/// If `None`, reads from the stored license (for periodic 7-day re-validation).
-/// Returns the updated AppStatus after validation.
+/// Validate the license with the server, and return the updated status. A given `transaction_id` is
+/// used directly (before a commit); `None` reads the stored license (the 7-day re-validation).
 pub async fn validate_license_async<R: Runtime>(
     app: &tauri::AppHandle<R>,
     transaction_id: Option<&str>,
