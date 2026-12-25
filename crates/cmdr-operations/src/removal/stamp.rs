@@ -45,11 +45,12 @@ pub(crate) struct LocalStamp {
     /// (`rsync -t`, `cp -p`) still moves. `None` where it proves nothing or
     /// moves without a save: Windows, a hard-linked file (deleting its other
     /// link moves it), and an online-only one (the compress's own read downloads
-    /// it).
+    /// it). `None` too where nobody asked ([`Stamp::of_stat`]).
     pub(crate) changed: Option<(i64, i64)>,
     /// The `._name` file beside it, which holds its tags on a disk that can't
     /// (FAT, exFAT, `cmdr_fs::apple_double`): macOS deletes it along with the file,
-    /// so new tags are a change of the file, one no date of its own shows.
+    /// so new tags are a change of the file, one no date of its own shows. `None` too where nobody
+    /// asked.
     pub(crate) sidecar: Option<SidecarStamp>,
     /// Its flags. Not part of the comparison: a change of them moves `changed`.
     pub(crate) flags: UserFlags,
@@ -157,6 +158,12 @@ impl Stamp {
             node: entry.node_id,
             inode: entry.inode,
         })
+    }
+
+    /// The local file at `path` by what `metadata`, its own `lstat`, says alone: its change time and
+    /// its `._name` aren't asked about. For a caller that looks twice within one operation.
+    pub(crate) fn of_stat(path: &Path, metadata: &cmdr_fs::disk::Metadata) -> Self {
+        Self::Local(LocalStamp::of_stat(path, metadata))
     }
 
     /// The local file at `path`, the link itself for a link. A syscall: call it

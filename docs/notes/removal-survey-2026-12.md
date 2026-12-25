@@ -7,7 +7,9 @@ without a folder are in `crates/cmdr-operations/src/`.
 `mutation/original.rs` and `transfer/original_look.rs`), so what this note says about them describes the code before.
 The placeholders and the undo of a move between drives (part 3 of the small version) are fixed too (#2484:
 `removal/placeholder.rs`, `transfer/volume/move_file.rs`), and with them one this survey missed: a local copy with "Keep
-both" replaced whatever stood at the held name by the time it landed (`overwrite.rs`, `Onto::HeldName`).
+both" replaced whatever stood at the held name by the time it landed (`overwrite.rs`, `Onto::HeldName`). Part 4 (#2529,
+#2531) is in `removal/stamp.rs`: which routes ask it, and why the others keep their own comparison, is in
+`crates/cmdr-operations/DETAILS.md` § "One answer to 'is this still the same file?'".
 
 ## The short version
 

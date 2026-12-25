@@ -31,7 +31,7 @@ use super::MoveTransaction;
 use super::merge_move_directory;
 use super::move_resolved_into_place;
 use super::rename_onto_free_name;
-use super::source_sweep::{LandedOriginal, SourceStamp, SourceSweep, delete_sources_after_move};
+use super::source_sweep::{LandedOriginal, SourceSweep, delete_sources_after_move, stamp_original};
 
 use crate::conflict::{ApplyToAll, ClashOutcome, IncomingItem, note_clash_skip, resolve_conflict};
 use crate::durability::flush_created_destinations;
@@ -292,7 +292,7 @@ pub(in crate::transfer) fn move_with_staging(
             // that lands during the copy counts as a change too, not only one
             // that lands after it. Phase 4 keeps any original that no longer
             // matches.
-            let stamp = SourceStamp::read(&file_info.path);
+            let stamp = stamp_original(&file_info.path);
             // Copy to staging directory instead of final destination
             let staged_before = transaction.created_files().len();
             // The tree tracks this COPY phase; the source sweep after it is a
