@@ -344,6 +344,14 @@
   "@licensing.error.badFormatHint": {
     "sourceHash": "a62b901"
   },
+  "licensing.error.needsNewerCmdr": "这个密钥适用于较新版本的 Cmdr。",
+  "@licensing.error.needsNewerCmdr": {
+    "sourceHash": "c62a326"
+  },
+  "licensing.error.needsNewerCmdrHint": "密钥本身没问题。请更新 Cmdr，然后重新输入密钥。",
+  "@licensing.error.needsNewerCmdrHint": {
+    "sourceHash": "8b1d857"
+  },
   "licensing.error.shortCodeNotFound": "这个许可证看起来没问题，但我们仔细查找后，没能在数据库中找到它。",
   "@licensing.error.shortCodeNotFound": {
     "sourceHash": "0f9ccbf"

@@ -345,6 +345,14 @@
   "@licensing.error.badFormatHint": {
     "sourceHash": "a62b901"
   },
+  "licensing.error.needsNewerCmdr": "Deze sleutel is gemaakt voor een nieuwere versie van Cmdr.",
+  "@licensing.error.needsNewerCmdr": {
+    "sourceHash": "c62a326"
+  },
+  "licensing.error.needsNewerCmdrHint": "Er is niets mis met de sleutel. Werk Cmdr bij en voer de sleutel daarna opnieuw in.",
+  "@licensing.error.needsNewerCmdrHint": {
+    "sourceHash": "8b1d857"
+  },
   "licensing.error.shortCodeNotFound": "Deze licentie ziet er goed uit, maar we hebben goed gezocht en konden hem niet in onze database vinden.",
   "@licensing.error.shortCodeNotFound": {
     "sourceHash": "0f9ccbf"

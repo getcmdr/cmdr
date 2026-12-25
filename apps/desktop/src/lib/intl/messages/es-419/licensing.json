@@ -59,6 +59,10 @@
   "@licensing.error.badSignature": {
     "sourceHash": "8e5e3b6"
   },
+  "licensing.error.needsNewerCmdrHint": "La clave no tiene ningún problema. Actualiza Cmdr y vuelve a ingresar la clave.",
+  "@licensing.error.needsNewerCmdrHint": {
+    "sourceHash": "c4b61f5"
+  },
   "licensing.error.shortCodeNotFound": "Esta licencia tiene buena pinta, pero buscamos a fondo y no la encontramos en nuestra base de datos.",
   "@licensing.error.shortCodeNotFound": {
     "sourceHash": "5d3951a"

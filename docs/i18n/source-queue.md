@@ -641,3 +641,5 @@ Locale-side fixes translators found, beyond the stale and missing keys the check
 - Several translators measured text widths with one-off scripts: a width check for keys that share a row would replace
   them. `pnpm i18n:check-locale` outlasts a two-minute limit when several run at once, and its citations line can't pass
   in a main clone. (cs, de, es, hu, uk, ru, sv)
+- License-key batch (#2155, `--lang all`), also with no reference pile on the machine: "key", "made for", and "enter
+  again" came from the rulings and the shipped licensing strings, unmined. (all)

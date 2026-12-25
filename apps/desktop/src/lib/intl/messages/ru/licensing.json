@@ -344,6 +344,14 @@
   "@licensing.error.badFormatHint": {
     "sourceHash": "a62b901"
   },
+  "licensing.error.needsNewerCmdr": "Этот ключ создан для более новой версии Cmdr.",
+  "@licensing.error.needsNewerCmdr": {
+    "sourceHash": "c62a326"
+  },
+  "licensing.error.needsNewerCmdrHint": "С ключом все в порядке. Обновите Cmdr, а затем введите ключ еще раз.",
+  "@licensing.error.needsNewerCmdrHint": {
+    "sourceHash": "8b1d857"
+  },
   "licensing.error.shortCodeNotFound": "Ключ выглядит правильно, но нам не удалось найти его в базе данных.",
   "@licensing.error.shortCodeNotFound": {
     "sourceHash": "0f9ccbf"

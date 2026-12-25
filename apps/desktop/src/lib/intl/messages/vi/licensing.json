@@ -345,6 +345,14 @@
   "@licensing.error.badFormatHint": {
     "sourceHash": "a62b901"
   },
+  "licensing.error.needsNewerCmdr": "Khóa này dành cho phiên bản Cmdr mới hơn.",
+  "@licensing.error.needsNewerCmdr": {
+    "sourceHash": "c62a326"
+  },
+  "licensing.error.needsNewerCmdrHint": "Khóa không có vấn đề gì. Hãy cập nhật Cmdr, rồi nhập lại khóa.",
+  "@licensing.error.needsNewerCmdrHint": {
+    "sourceHash": "8b1d857"
+  },
   "licensing.error.shortCodeNotFound": "Giấy phép này trông ổn, nhưng chúng tôi đã tìm kỹ mà không thấy nó trong cơ sở dữ liệu.",
   "@licensing.error.shortCodeNotFound": {
     "sourceHash": "0f9ccbf"

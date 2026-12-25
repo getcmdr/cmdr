@@ -345,6 +345,14 @@
   "@licensing.error.badFormatHint": {
     "sourceHash": "a62b901"
   },
+  "licensing.error.needsNewerCmdr": "Cette clé a été créée pour une version plus récente de Cmdr.",
+  "@licensing.error.needsNewerCmdr": {
+    "sourceHash": "c62a326"
+  },
+  "licensing.error.needsNewerCmdrHint": "La clé n’a aucun problème. Mettez Cmdr à jour, puis saisissez de nouveau la clé.",
+  "@licensing.error.needsNewerCmdrHint": {
+    "sourceHash": "8b1d857"
+  },
   "licensing.error.shortCodeNotFound": "Cette licence a l’air bonne, mais nous avons bien cherché et n’avons pas pu la trouver dans notre base de données.",
   "@licensing.error.shortCodeNotFound": {
     "sourceHash": "0f9ccbf"

@@ -344,6 +344,14 @@
   "@licensing.error.badFormatHint": {
     "sourceHash": "a62b901"
   },
+  "licensing.error.needsNewerCmdr": "Ez a kulcs a Cmdr újabb verziójához készült.",
+  "@licensing.error.needsNewerCmdr": {
+    "sourceHash": "c62a326"
+  },
+  "licensing.error.needsNewerCmdrHint": "A kulccsal nincs semmi probléma. Frissítsd a Cmdrt, majd add meg újra a kulcsot.",
+  "@licensing.error.needsNewerCmdrHint": {
+    "sourceHash": "8b1d857"
+  },
   "licensing.error.shortCodeNotFound": "Ez a licenc jól néz ki, de alaposan kerestük, és nem találtuk az adatbázisunkban.",
   "@licensing.error.shortCodeNotFound": {
     "sourceHash": "0f9ccbf"

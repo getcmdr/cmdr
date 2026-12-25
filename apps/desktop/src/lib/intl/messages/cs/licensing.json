@@ -344,6 +344,14 @@
   "@licensing.error.badFormatHint": {
     "sourceHash": "a62b901"
   },
+  "licensing.error.needsNewerCmdr": "Tento klíč je určený pro novější verzi Cmdru.",
+  "@licensing.error.needsNewerCmdr": {
+    "sourceHash": "c62a326"
+  },
+  "licensing.error.needsNewerCmdrHint": "Klíč je v pořádku. Aktualizujte Cmdr a potom klíč zadejte znovu.",
+  "@licensing.error.needsNewerCmdrHint": {
+    "sourceHash": "8b1d857"
+  },
   "licensing.error.shortCodeNotFound": "Tahle licence vypadá v pořádku, ale ani po důkladném hledání jsme ji v naší databázi nenašli.",
   "@licensing.error.shortCodeNotFound": {
     "sourceHash": "0f9ccbf"
