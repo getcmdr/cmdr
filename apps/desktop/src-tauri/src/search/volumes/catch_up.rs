@@ -6,10 +6,11 @@ use std::time::Instant;
 
 use cmdr_fs::volume::VolumeId;
 
-use super::{CANCEL_EPOCH, SEARCH_INDICES, VolumeLoad, ensure_volume, get_loaded_raw, load_gate};
+use super::{CANCEL_EPOCH, LoadedVolume, SEARCH_INDICES, VolumeLoad, ensure_volume, get_loaded_raw, load_gate};
 use crate::ignore_poison::IgnorePoison;
 use crate::index_host::index;
 use crate::search::index::catch_up_search_index;
+use crate::search::query::to_index_relative;
 
 /// Bring a volume's warm arena up to the rows its index holds now, synchronously.
 ///
@@ -72,15 +73,27 @@ pub(crate) fn catch_up_volume(volume_id: &str, asked_at: Instant) -> VolumeLoad 
     VolumeLoad::Loaded(volume)
 }
 
+impl LoadedVolume {
+    /// Whether one of a search's canonical scope paths is this volume's own root, which
+    /// makes it a search of the whole drive. The dialog's "This volume" and a volume an
+    /// agent names without a folder both come as that path, ❌ never as no scope.
+    pub(crate) fn is_whole<'a>(&self, mut scopes: impl Iterator<Item = &'a str>) -> bool {
+        scopes.any(|scope| to_index_relative(scope, self.mount_root.as_deref()).is_some_and(|path| path == "/"))
+    }
+}
+
 /// [`ensure_volume`], with every row the index holds now: a warm arena that has fallen
 /// behind catches up first ([`catch_up_volume`]). For a search limited to a folder, so
-/// it finds a file made a moment ago.
-pub(crate) fn ensure_volume_in_step(volume_id: &str) -> VolumeLoad {
+/// it finds a file made a moment ago. `scope` is its folders, each as written beside its
+/// canonical form; one that is the volume's own root is a search of the whole drive.
+pub(crate) fn ensure_volume_in_step(volume_id: &str, scope: &[(String, String)]) -> VolumeLoad {
     let asked_at = Instant::now();
     let token = index().coverage_token(&VolumeId::from_wire(volume_id));
     let load = ensure_volume(volume_id);
     match &load {
-        VolumeLoad::Loaded(volume) if !volume.honors(asked_at, &[token]) => {}
+        VolumeLoad::Loaded(volume)
+            if !volume.honors(asked_at, &[token])
+                && !volume.is_whole(scope.iter().map(|(_, canonical)| canonical.as_str())) => {}
         _ => return load,
     }
     // Our handle goes first, or the catch-up has to copy the arena.

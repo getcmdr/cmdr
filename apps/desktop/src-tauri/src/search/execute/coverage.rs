@@ -122,8 +122,8 @@ pub(super) fn coverage_kind(frontier: &[String], scopes: &[String]) -> CoverageK
 /// So: catch the arena up ([`volumes::catch_up_volume`]: append the rows created
 /// since it was read) when it can't honor the answer
 /// ([`LoadedVolume::honors`](crate::search::volumes::LoadedVolume::honors))
-/// AND either the search is limited to a folder (`from_scope`), where a file made
-/// a moment ago has to be found, or a search has shown a folder in this scope that the
+/// AND either the search is limited to a folder (`from_scope`, and the scope isn't
+/// the volume's own root), where a file made a moment ago has to be found, or a search has shown a folder in this scope that the
 /// index has listed since ([`volumes::was_taken_over`]). Without the freshness test,
 /// every such query would pay a catch-up. A search of a whole drive leaves the rest to
 /// ordinary index lag: a boot disk's background indexer moves the token several times a
@@ -139,7 +139,8 @@ pub(super) fn arena_for_coverage(volume_id: &str, from_scope: bool, question: &C
         volumes::note_in_step(volume_id, &question.scopes, &question.frontier);
         return load;
     }
-    if !from_scope && !volumes::was_taken_over(volume_id, &question.scopes, &question.frontier) {
+    let in_a_folder = from_scope && !loaded.is_whole(question.scopes.iter().map(String::as_str));
+    if !in_a_folder && !volumes::was_taken_over(volume_id, &question.scopes, &question.frontier) {
         return load;
     }
     // Caught up strictly after the coverage answer was taken, so it holds every

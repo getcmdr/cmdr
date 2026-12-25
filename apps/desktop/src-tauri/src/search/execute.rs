@@ -54,7 +54,8 @@ pub(crate) use live_run::{CollectedSearchError, LiveSearchStart, run_live_collec
 /// The one volume a search targets: the volume id plus the scope include paths that
 /// belong to it (empty for a whole-volume search). `from_scope` marks a target the
 /// user explicitly scoped to, so an unindexed one becomes an honest coverage gap
-/// rather than a silent skip, and an arena behind its index catches up first.
+/// rather than a silent skip, and an arena behind its index catches up first unless
+/// the scope is the volume's own root.
 #[cfg_attr(test, derive(Debug))]
 struct Target {
     volume_id: String,
@@ -199,6 +200,9 @@ pub(crate) fn run_blocking(query: SearchQuery) -> Result<SearchResult, String> {
 
     let target = resolve_target(&query).map_err(|e| e.to_string())?;
 
+    let home_dir = super::host_home_dir();
+    let scope = scope_pairs(&target.include_paths, home_dir.as_deref(), target.namespace);
+
     // Folders an earlier search read, which the index still doesn't cover. Asked in the
     // live run's order: the coverage answer first, then an arena that can honor it.
     let (load, plan, frontier) = if ground::has_any(&target.volume_id) {
@@ -208,7 +212,7 @@ pub(crate) fn run_blocking(query: SearchQuery) -> Result<SearchResult, String> {
         (load, plan, question.frontier)
     } else {
         let load = if target.from_scope {
-            volumes::ensure_volume_in_step(&target.volume_id)
+            volumes::ensure_volume_in_step(&target.volume_id, &scope)
         } else {
             volumes::ensure_volume(&target.volume_id)
         };
@@ -230,8 +234,6 @@ pub(crate) fn run_blocking(query: SearchQuery) -> Result<SearchResult, String> {
         TagCoverage::AllRead
     };
     let weights = volumes::weights_for(&target.volume_id);
-    let home_dir = super::host_home_dir();
-    let scope = scope_pairs(&target.include_paths, home_dir.as_deref(), target.namespace);
     let ctx = host_context(&weights, home_dir.as_deref());
     let answer = ground::answer(&query, &scope, loaded.as_deref(), &plan, &ctx).map_err(|e| e.to_string())?;
     let Some(half) = answer.half else {

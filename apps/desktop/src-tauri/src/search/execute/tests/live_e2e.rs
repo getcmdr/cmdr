@@ -166,15 +166,15 @@ fn a_search_in_a_folder_has_the_rows_written_since_the_arena_was_read() {
     let folder = format!("{root}/b");
     let new_file = format!("{root}/b/three.txt");
 
-    let ways: [(&str, &dyn Fn() -> Vec<String>); 3] = [
-        ("typing", &|| {
-            let answer = run_blocking(query_for(&folder)).expect("the search runs");
+    let ways: [(&str, &dyn Fn(&str) -> Vec<String>); 3] = [
+        ("typing", &|scope| {
+            let answer = run_blocking(query_for(scope)).expect("the search runs");
             answer.entries.into_iter().map(|entry| entry.path).collect()
         }),
-        ("Enter", &|| search("fresh-enter", &folder).paths),
-        ("a granted agent", &|| {
+        ("Enter", &|scope| search("fresh-enter", scope).paths),
+        ("a granted agent", &|scope| {
             let budget = std::time::Duration::from_secs(30);
-            let (answer, _) = run_granted_collected(query_for(&folder), None, budget, Arc::new(|_: &str| true))
+            let (answer, _) = run_granted_collected(query_for(scope), None, budget, Arc::new(|_: &str| true))
                 .expect("routing resolves to the one fake volume");
             answer.entries.into_iter().map(|entry| entry.path).collect()
         }),
@@ -194,7 +194,8 @@ fn a_search_in_a_folder_has_the_rows_written_since_the_arena_was_read() {
     let VolumeLoad::Loaded(old) = volumes::ensure_volume(VOLUME_ID) else {
         panic!("the volume has an index to load");
     };
-    cover_to_completion(&index, &folder);
+    // The root as well, so a search of it finds nothing left to read off the disk.
+    cover_to_completion(&index, &root);
 
     // Each finds the old arena, and no trace of the search before it.
     let start_over = || {
@@ -203,7 +204,18 @@ fn a_search_in_a_folder_has_the_rows_written_since_the_arena_was_read() {
     };
     for (way, run) in ways {
         start_over();
-        assert_eq!(run(), std::slice::from_ref(&new_file), "{way}: the new file is there");
+        assert_eq!(
+            run(&folder),
+            std::slice::from_ref(&new_file),
+            "{way}: the new file is there"
+        );
+        // "This volume" in the dialog, and a volume an agent names without a folder, are
+        // the drive's root as a scope: a search of the whole drive all the same.
+        start_over();
+        assert!(
+            !run(&root).contains(&new_file),
+            "{way}: the drive's root is no folder to be limited to"
+        );
     }
     start_over();
     assert!(
