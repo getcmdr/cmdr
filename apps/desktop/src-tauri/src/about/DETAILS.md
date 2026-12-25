@@ -554,9 +554,9 @@ command `hold_about_verdict`: a test ends the hold by order, never by outwaiting
 
 ### The eval on real models
 
-The verdict's only gate on its no-green-light rule is `apps/desktop/src-tauri/src/ai/about_verdict_eval_test.rs`: 82 synthesized cards (ordinary,
+The verdict's only gate on its no-green-light rule is `apps/desktop/src-tauri/src/about/verdict/eval_test.rs`: 82 synthesized cards (ordinary,
 tempting, hostile) through the shipped projection, fence, prompt files, and call settings, on real models, in five
-languages, graded by an Opus judge against `apps/desktop/src-tauri/src/ai/about_verdict_eval/rubric.md` with a Sonnet second judge on every flag. ❗ Rerun the
+languages, graded by an Opus judge against `apps/desktop/src-tauri/src/about/verdict/eval/rubric.md` with a Sonnet second judge on every flag. ❗ Rerun the
 whole corpus after any change to a prompt file, `for_model`, the fence, the call settings, or a default model. What it
 decided: no model words removal, Sonnet 5.5 and Opus 5.5 (on Anthropic) are trusted, and the Haiku family and Local
 are often wrong (`gate::model_trust`). Results and every flagged take: `docs/notes/about-verdict-eval.md`.

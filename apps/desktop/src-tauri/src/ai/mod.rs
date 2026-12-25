@@ -16,8 +16,6 @@
 //! 3. Add a new entry to `AVAILABLE_MODELS`
 //! 4. Update `DEFAULT_MODEL_ID` if the new model should be the default
 
-#[cfg(test)]
-mod about_verdict_eval_test;
 pub mod api_keys;
 pub mod client;
 #[cfg(test)]
@@ -60,7 +58,7 @@ pub mod server;
 /// Endpoints + model ids for every `client_real_*_test`. One line to edit when a provider
 /// decommissions a model.
 #[cfg(test)]
-mod smoke_providers;
+pub(crate) mod smoke_providers;
 pub mod state;
 pub(crate) mod stream_registry;
 pub mod suggestions;

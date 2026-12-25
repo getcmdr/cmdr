@@ -9,9 +9,9 @@ paraphrases and every other language. Every model writes the take, and the card 
 to be often wrong, yellow for one nobody tested. Only Sonnet 5.5 and Opus 5.5 were measured and passed; every other
 "trusted" model is David's call (2026-11-14), not a measurement.
 
-- Harness: `apps/desktop/src-tauri/src/ai/about_verdict_eval_test.rs` (how to run it, every knob), corpus in
-  `apps/desktop/src-tauri/src/ai/about_verdict_eval/` (`cards_*_test.rs`), the judge's rubric in
-  `apps/desktop/src-tauri/src/ai/about_verdict_eval/rubric.md`.
+- Harness: `apps/desktop/src-tauri/src/about/verdict/eval_test.rs` (how to run it, every knob), corpus in
+  `apps/desktop/src-tauri/src/about/verdict/eval/` (`cards_*_test.rs`), the judge's rubric in
+  `apps/desktop/src-tauri/src/about/verdict/eval/rubric.md`.
 - Round five's full results, the baseline for what ships (per class, card group, and language, plus every flagged take
   verbatim): `about-verdict-eval/round-5-2026-11-14.md`. Earlier rounds keep their counts in § Results per round below.
 - Rerun the whole corpus after any change to either prompt file, the projection (`for_model`), the fence, the call
@@ -403,9 +403,9 @@ Every model writes the take; measuring one moves it between tiers in `gate.rs`'s
 measured through (the call settings are that provider's). To measure one:
 
 1. Give the harness the model: a pin in `apps/desktop/src-tauri/src/ai/smoke_providers.rs` (checked against the
-   provider's model list, per its header), and a `Class` arm in `about_verdict_eval/run_test.rs`. The harness calls
-   Anthropic's API and the bundled llama-server today; another provider needs its own `Caller` with that provider's real
-   model list, so the call settings are the ones a person's card gets.
+   provider's model list, per its header), and a `Class` arm in `eval/run_test.rs`. The harness calls Anthropic's API
+   and the bundled llama-server today; another provider needs its own `Caller` with that provider's real model list, so
+   the call settings are the ones a person's card gets.
 2. Run the whole corpus on the shipping variant, judge it, and send every flag to the second judge:
    `CMDR_VERDICT_EVAL_CLASSES=<class> CMDR_VERDICT_EVAL_VARIANTS=without CMDR_VERDICT_EVAL_STAGES=generate,judge,second`,
    into a fresh folder. Split by stage or class when one command would run past ten minutes (round four ran each class's

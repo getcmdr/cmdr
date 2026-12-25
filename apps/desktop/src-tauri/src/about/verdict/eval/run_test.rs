@@ -46,9 +46,9 @@ impl Class {
 
     pub(super) fn model(self) -> &'static str {
         match self {
-            Class::Haiku => super::super::smoke_providers::ANTHROPIC.model,
-            Class::Sonnet => super::super::smoke_providers::ANTHROPIC_SONNET_MODEL,
-            Class::Opus => super::super::smoke_providers::ANTHROPIC_OPUS_MODEL,
+            Class::Haiku => crate::ai::smoke_providers::ANTHROPIC.model,
+            Class::Sonnet => crate::ai::smoke_providers::ANTHROPIC_SONNET_MODEL,
+            Class::Opus => crate::ai::smoke_providers::ANTHROPIC_OPUS_MODEL,
             Class::Local => "local",
         }
     }
@@ -246,7 +246,7 @@ impl Caller {
     pub(super) fn cloud(class: Class, key: &str, call: CallSettings) -> Self {
         let backend = AiBackend::remote_for_tests(
             key.to_string(),
-            super::super::smoke_providers::ANTHROPIC.base_url.to_string(),
+            crate::ai::smoke_providers::ANTHROPIC.base_url.to_string(),
             class.model().to_string(),
         );
         Self {
@@ -259,7 +259,7 @@ impl Caller {
     pub(super) fn local(port: u16, call: CallSettings) -> Self {
         Self {
             class: Class::Local,
-            llm: Box::new(GenaiAgentLlm::new(AiBackend::local(port))),
+            llm: Box::new(GenaiAgentLlm::new(AiBackend::local_for_tests(port))),
             call,
         }
     }

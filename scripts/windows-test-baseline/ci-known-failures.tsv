@@ -2,4 +2,4 @@
 # status: `fails` (fails on the hosted runner today; passing turns the job red until the entry goes), `flaky` (either outcome is fine; say why it flips), `builder` (left out of the hosted run; the Windows builder covers it, and the reason names what the runner lacks).
 # Tighten for free: `go -C scripts/windows-test-baseline run . ratchet -run <run-id> -write`. Loosen only with a reason: add `-add "<reason>"`.
 crate	test	status	reason
-cmdr	ai::custom_headers::leak_test::no_key_or_header_value_reaches_a_log_an_error_or_the_llm_log	fails	times out on the hosted runner in every run since 2026-12-05 (run 47510557954), passes on macOS and Linux; cause unread
+cmdr	agent::llm::leak_test::no_key_or_header_value_reaches_a_log_an_error_or_the_llm_log	fails	times out on the hosted runner in every run since 2026-12-05 (run 47510557954), passes on macOS and Linux; cause unread

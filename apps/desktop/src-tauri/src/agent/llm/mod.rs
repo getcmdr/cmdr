@@ -14,6 +14,8 @@ pub mod genai_impl;
 pub mod types;
 
 #[cfg(test)]
+mod leak_test;
+#[cfg(test)]
 mod live_smoke_test;
 
 use futures_util::future::{BoxFuture, FutureExt};

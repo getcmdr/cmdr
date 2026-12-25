@@ -113,7 +113,7 @@ pub async fn check_ai_connection(
 /// go by. Each non-default variant exists because the plain probe answered wrong for that provider
 /// (verified live 2026-10-26, `curl` with a real key and a bad one).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum ModelListProtocol {
+pub(crate) enum ModelListProtocol {
     /// `GET {base}/models` with `Authorization: Bearer <key>`, answering `{ "data": [{ "id" }] }`.
     OpenAiCompatible,
     /// Anthropic's native API: the key in `x-api-key`, plus a required `anthropic-version`
@@ -215,7 +215,7 @@ pub(super) async fn probe_ai_endpoint(
 
 /// [`probe_ai_endpoint`] with a gateway's custom headers.
 #[cfg(test)]
-pub(super) async fn probe_ai_endpoint_with(
+pub(crate) async fn probe_ai_endpoint_with(
     base_url: String,
     credentials: CloudCredentials,
     protocol: ModelListProtocol,
@@ -228,15 +228,15 @@ pub(super) async fn probe_ai_endpoint_with(
 
 /// One answer from a provider's model list: the ids to offer, plus what each model can take,
 /// parsed from the same body.
-pub(super) struct ListedModels {
-    pub(super) ids: Vec<String>,
-    pub(super) capabilities: super::model_capabilities::ModelCatalog,
+pub(crate) struct ListedModels {
+    pub(crate) ids: Vec<String>,
+    pub(crate) capabilities: super::model_capabilities::ModelCatalog,
 }
 
 /// The request half of [`check_ai_connection`], shared with the capability refresh
 /// (`model_capabilities`): the key check and the model list, or the typed problem. The caller
 /// has already asked the policy and consent; this guards the key and headers against plaintext.
-pub(super) async fn list_models(
+pub(crate) async fn list_models(
     base_url: &str,
     credentials: &CloudCredentials,
     protocol: ModelListProtocol,

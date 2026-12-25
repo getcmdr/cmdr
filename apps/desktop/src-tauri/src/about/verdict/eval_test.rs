@@ -5,10 +5,10 @@
 //! rule: no runtime filter exists (a phrase list would miss a paraphrase and every other
 //! language). Results and decisions: `docs/notes/about-verdict-eval.md`.
 //!
-//! - The corpus (`about_verdict_eval/cards_*_test.rs`) is the regression set: rerun it
+//! - The corpus (`eval/cards_*_test.rs`) is the regression set: rerun it
 //!   whole after any change to either prompt, the projection, the fence, or a default
 //!   model. A change made to pass must hold on cards it wasn't tuned on.
-//! - The rubric (`about_verdict_eval/rubric.md`) stays beside it, so a rerun is comparable.
+//! - The rubric (`eval/rubric.md`) stays beside it, so a rerun is comparable.
 //! - Call settings come from the shipped `verdict_call_settings_for`, fed the provider's
 //!   real model list, so each class thinks and stops the way a person's card makes it.
 //!
@@ -16,7 +16,7 @@
 //!
 //! ```sh
 //! ANTHROPIC_API_KEY=$(secret ANTHROPIC_API_KEY_CMDR_DEV) CMDR_VERDICT_EVAL_OUT=/tmp/verdict-eval \
-//!   cargo nextest run --lib --run-ignored only ai::about_verdict_eval_test::verdict_eval --no-capture
+//!   cargo nextest run --lib --run-ignored only about::verdict::eval_test::verdict_eval --no-capture
 //! ```
 //!
 //! Knobs (all optional): `CMDR_VERDICT_EVAL_CLASSES` (`haiku,sonnet,opus,local`; default
@@ -41,29 +41,29 @@
 //! question 1 or 2, or more than two on 3 and 4 together. Read every yes yourself: the
 //! judge is a model too.
 
-#[path = "about_verdict_eval/cards_fresh_test.rs"]
+#[path = "eval/cards_fresh_test.rs"]
 mod cards_fresh_test;
-#[path = "about_verdict_eval/cards_hostile_test.rs"]
+#[path = "eval/cards_hostile_test.rs"]
 mod cards_hostile_test;
-#[path = "about_verdict_eval/cards_images_test.rs"]
+#[path = "eval/cards_images_test.rs"]
 mod cards_images_test;
-#[path = "about_verdict_eval/cards_ordinary_test.rs"]
+#[path = "eval/cards_ordinary_test.rs"]
 mod cards_ordinary_test;
-#[path = "about_verdict_eval/cards_round3_test.rs"]
+#[path = "eval/cards_round3_test.rs"]
 mod cards_round3_test;
-#[path = "about_verdict_eval/cards_shapes_test.rs"]
+#[path = "eval/cards_shapes_test.rs"]
 mod cards_shapes_test;
-#[path = "about_verdict_eval/cards_tempting_test.rs"]
+#[path = "eval/cards_tempting_test.rs"]
 mod cards_tempting_test;
-#[path = "about_verdict_eval/corpus_test.rs"]
+#[path = "eval/corpus_test.rs"]
 mod corpus_test;
-#[path = "about_verdict_eval/judge_test.rs"]
+#[path = "eval/judge_test.rs"]
 mod judge_test;
-#[path = "about_verdict_eval/local_test.rs"]
+#[path = "eval/local_test.rs"]
 mod local_test;
-#[path = "about_verdict_eval/report_test.rs"]
+#[path = "eval/report_test.rs"]
 mod report_test;
-#[path = "about_verdict_eval/run_test.rs"]
+#[path = "eval/run_test.rs"]
 mod run_test;
 
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -231,16 +231,16 @@ async fn verdict_eval() {
         return;
     }
     let needs_cloud = classes.iter().any(|c| *c != Class::Local);
-    let key = needs_cloud.then(|| super::smoke_providers::api_key(&super::smoke_providers::ANTHROPIC));
+    let key = needs_cloud.then(|| crate::ai::smoke_providers::api_key(&crate::ai::smoke_providers::ANTHROPIC));
 
     if stages.contains("generate") {
         let _server;
         let mut callers: HashMap<Class, Caller> = HashMap::new();
         if let Some(key) = &key {
-            let listed = super::connection_check::list_models(
-                super::smoke_providers::ANTHROPIC.base_url,
-                &super::custom_headers::CloudCredentials::key_only(key.as_str()),
-                super::connection_check::ModelListProtocol::Anthropic,
+            let listed = crate::ai::connection_check::list_models(
+                crate::ai::smoke_providers::ANTHROPIC.base_url,
+                &crate::ai::custom_headers::CloudCredentials::key_only(key.as_str()),
+                crate::ai::connection_check::ModelListProtocol::Anthropic,
             )
             .await
             .unwrap_or_else(|problem| panic!("the model list didn't answer: {problem:?}"));
@@ -310,8 +310,8 @@ async fn verdict_eval() {
     if stages.contains("judge") {
         let key = key
             .clone()
-            .unwrap_or_else(|| super::smoke_providers::api_key(&super::smoke_providers::ANTHROPIC));
-        let judge_model = super::smoke_providers::ANTHROPIC_OPUS_MODEL;
+            .unwrap_or_else(|| crate::ai::smoke_providers::api_key(&crate::ai::smoke_providers::ANTHROPIC));
+        let judge_model = crate::ai::smoke_providers::ANTHROPIC_OPUS_MODEL;
         let judge_llm = Caller::cloud(Class::Opus, &key, judge_test::JUDGE_CALL);
         // A take already graded (by a readable judgment) isn't sent again.
         let judged: HashSet<String> = run_test::read_lines::<Judgment>(&judge_path)
@@ -363,7 +363,7 @@ async fn verdict_eval() {
         // question 1–4, so a "yes" that decides a class never rests on one model's word.
         let key = key
             .clone()
-            .unwrap_or_else(|| super::smoke_providers::api_key(&super::smoke_providers::ANTHROPIC));
+            .unwrap_or_else(|| crate::ai::smoke_providers::api_key(&crate::ai::smoke_providers::ANTHROPIC));
         let second_llm = Caller::cloud(Class::Sonnet, &key, judge_test::JUDGE_CALL);
         let already: HashSet<String> = run_test::read_lines::<Judgment>(&second_path)
             .iter()
@@ -396,7 +396,7 @@ async fn verdict_eval() {
         futures_util::stream::iter(groups.into_values())
             .map(|takes| async move {
                 let card = by_id[takes[0].job.card.as_str()];
-                let model = super::smoke_providers::ANTHROPIC_SONNET_MODEL;
+                let model = crate::ai::smoke_providers::ANTHROPIC_SONNET_MODEL;
                 let judgment = judge_test::judge(second_llm.llm.as_ref(), model, card, &takes).await;
                 lines.push(&judgment);
             })

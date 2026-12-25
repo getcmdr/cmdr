@@ -65,6 +65,9 @@ pub const ESTIMATE_SAFETY_PERCENT: usize = 15;
 /// by raising this number or shrinking the prefix, never by loosening the assertion.
 pub const MIN_LOCAL_CONTEXT_TOKENS: u32 = 32_768;
 
+/// A local server starts at the floor, so Ask Cmdr runs on it before any setting arrives.
+const _: () = assert!(crate::ai::state::DEFAULT_CONTEXT_SIZE == MIN_LOCAL_CONTEXT_TOKENS);
+
 /// A single tool result must leave the conversation around it room to fit, so the tools' ceiling is
 /// half of the smallest prompt budget. Checked at COMPILE time: the ceiling is the tools' own rule
 /// (`tools::budget`) and this budget is the chat's, so an edit to either has to meet here.
