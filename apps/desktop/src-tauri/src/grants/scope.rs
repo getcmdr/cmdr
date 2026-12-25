@@ -12,6 +12,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use cmdr_agent_tools::GrantedGround;
 use cmdr_agent_tools::place::{RequestSteps, VolumeFacts, VolumeKind};
 use cmdr_fs::app_path::AppPath;
 use cmdr_fs::name_fold::{Folding, strip_folded, without_data_volume};
@@ -47,7 +48,8 @@ impl AgentScope {
         Self { resolved, ground }
     }
 
-    /// The grant's scope, for a tool that filters rows by it.
+    /// The grant's own scope, for the lookup that reads what it includes.
+    #[cfg(all(test, unix))] // `Lookup::granted_for_test` is all that asks
     pub(crate) fn resolved(&self) -> &Arc<ResolvedScope> {
         &self.resolved
     }
@@ -88,10 +90,58 @@ impl AgentScope {
         }
     }
 
+    /// The volume an app path is on and its path there, by name.
+    fn facts_of(&self, path: &str) -> Option<PlaceFacts> {
+        match crate::app_text::native(path) {
+            Some(native) => self.ground.volume_at(&native).map(|(facts, _)| facts),
+            None => self
+                .ground
+                .on_volume(&cmdr_fs::app_path::app_text::read_on_volume(path).ok()?),
+        }
+    }
+
     /// `request` starting from the home folder's real place when it's spelled through a link to it
     /// (`/home` is one on some systems): the host's own fact, so no step past it is looked at early.
     pub(crate) fn starting_from_the_real_home(&self, request: RequestSteps) -> RequestSteps {
         self.ground.starting_from_the_real_home(request)
+    }
+}
+
+impl GrantedGround for AgentScope {
+    fn holds(&self, path: &str) -> bool {
+        self.facts_of(path)
+            .is_some_and(|place| matches!(self.resolved.contains(&place), Containment::Inside(_)))
+    }
+
+    fn leads_inside(&self, path: &str) -> bool {
+        match crate::app_text::native(path) {
+            Some(native) => AgentScope::leads_inside(self, &native),
+            None => self
+                .facts_of(path)
+                .is_some_and(|place| self.resolved.leads_inside(&place)),
+        }
+    }
+
+    fn roots_on(&self, volume_id: &str) -> Vec<String> {
+        let id = VolumeId::from_wire(volume_id);
+        let server = self
+            .ground
+            .volumes
+            .iter()
+            .find(|volume| volume.id == id && volume.native.is_none());
+        self.resolved
+            .include_roots(&id)
+            .into_iter()
+            .filter_map(|root| match server {
+                None => crate::app_text::of_native(&root),
+                // What the server calls it, below the address the app spells it with.
+                Some(volume) => {
+                    let (scheme, rest) = volume.root.split_once("://")?;
+                    let address = rest.split('/').next()?;
+                    Some(format!("{scheme}://{address}{}", root.to_string_lossy()))
+                }
+            })
+            .collect()
     }
 }
 

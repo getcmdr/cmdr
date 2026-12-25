@@ -408,6 +408,30 @@ impl ResolvedScope {
         }
     }
 
+    /// The folders the scope starts from on `volume`: each include root no other one holds. Empty for a volume it
+    /// holds nothing on, and for one the host doesn't know.
+    pub fn include_roots(&self, volume: &VolumeId) -> Vec<PathBuf> {
+        let inside = |path: &std::path::Path| {
+            PhysicalPath::new(path).is_ok_and(|path| {
+                let place = PlaceFacts {
+                    volume: volume.clone(),
+                    path,
+                };
+                matches!(self.contains(&place), Containment::Inside(_))
+            })
+        };
+        let mut roots: Vec<PathBuf> = self
+            .rules
+            .iter()
+            .filter(|rule| rule.effect == Effect::Include && rule.volume == *volume && inside(&rule.path))
+            .filter(|rule| !rule.path.parent().is_some_and(inside))
+            .map(|rule| rule.path.clone())
+            .collect();
+        roots.sort_unstable();
+        roots.dedup();
+        roots
+    }
+
     /// Whether `place` is a folder above an include root: a walk may touch it to get there, though it isn't inside.
     /// A never-grantable place is never on the way.
     pub fn leads_inside(&self, place: &PlaceFacts) -> bool {

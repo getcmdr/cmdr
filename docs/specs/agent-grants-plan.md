@@ -1066,7 +1066,6 @@ carry `reach` (the build refuses it otherwise), so tell the #1993 builders in fl
     inside a grant should open.
   - No answer says what a link leads to (`list_dir`, `list_pane_files`, `propose_rename_plan`, `multi_rename`).
 - **For later milestones** (found here, not built):
-  - **G4b1**: `CallCtx.scope` carries the scope; the search scope's `!` parts come through unjudged, as given.
   - **G4b3**: `cmdr://logs` can name a place a refusal kept quiet about, so it has to stay refused for socket callers,
     and `resources/read` still goes around `admit`.
   - **G4b4**: a location miss's `nearby` and a share's sibling `readers` name other volumes; `select_volume` answers an
@@ -1103,6 +1102,12 @@ commit that implements the filter. Shared rules for every part:
 - **Files**: `crates/cmdr-agent-tools/src/read/search.rs`, its host seam, docs.
 - **DONE**: under a test grant without Documents, `search` for a name that exists only in `~/Documents` finds nothing
   there.
+- **As built** (`crates/cmdr-agent-tools/DETAILS.md` § Under a grant), where it differs from the lines above:
+  - No `someLeftOut`: a flag that turns on with a match outside says there is one. `coverage.keptToGrant` is there on
+    every granted answer and never changes.
+  - A granted search answers from the index alone and never walks: how long a walk takes and what it shares with a
+    person's search speak of ground outside. The folders inside that the index doesn't cover are listed (`notIndexed`).
+  - Folders come without a size, and the size filters match files alone: a folder's total counts what's left out.
 
 #### G4b2: the job tools and `await`
 

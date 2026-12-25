@@ -43,10 +43,10 @@ pub use budget::{
 };
 pub use ctx::{CallCtx, Caution, Consent, ToolAnswer, ToolFailure, WalkedPlaces, WriteIntent};
 pub use host::{
-    About, AboutLookup, ContentGate, DiskAccess, DiskAccessFact, Host, HostBuilder, IndexReads, IndexVolumeFact,
-    LiveListing, LiveSearch, LiveSearchError, OperationCredit, OperationLogReads, PlaceIdentity, SettledEnding,
-    SettledOp, SettledOps, SkipList, Space, TagAction, TagChange, TagColor, TagSkip, TagSkipReason, Tags, TagsWritten,
-    VolumeFactsSource, WriteTargetRefusal, leave_out_hook,
+    About, AboutLookup, ContentGate, DiskAccess, DiskAccessFact, GrantedGround, Host, HostBuilder, IndexReads,
+    IndexVolumeFact, LiveListing, LiveSearch, LiveSearchError, OperationCredit, OperationLogReads, PlaceIdentity,
+    SettledEnding, SettledOp, SettledOps, SkipList, Space, TagAction, TagChange, TagColor, TagSkip, TagSkipReason,
+    Tags, TagsWritten, VolumeFactsSource, WriteTargetRefusal, leave_out_hook,
 };
 pub use index_status::{freshness_token, status_token};
 pub use json::refusal_tokens;

@@ -49,8 +49,8 @@ pub(crate) use volumes::{
 
 // execute.rs (single-volume orchestration)
 pub(crate) use execute::{
-    CollectedSearchError, LiveSearchStart, ScopeError, run_blocking, run_blocking_on, run_if_loaded,
-    run_live_collected, start_live, volume_searched,
+    CollectedSearchError, LiveSearchStart, ScopeError, run_blocking, run_blocking_on, run_granted_collected,
+    run_if_loaded, run_live_collected, start_live, volume_searched,
 };
 
 // live.rs (a search that walks what the index can't answer for)

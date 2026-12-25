@@ -109,6 +109,16 @@ pub(crate) fn run_live_collected(
     on_volume: Option<&str>,
     budget: std::time::Duration,
 ) -> Result<LiveAnswer, CollectedSearchError> {
+    collected(query, on_volume, budget, run_live_blocking)
+}
+
+/// `body`'s run, registered as an agent's and folded into the one answer `budget` leaves time for.
+pub(super) fn collected(
+    query: SearchQuery,
+    on_volume: Option<&str>,
+    budget: std::time::Duration,
+    body: impl FnOnce(SearchQuery, Target, &LiveRun, &dyn RunSink) + Send + 'static,
+) -> Result<LiveAnswer, CollectedSearchError> {
     // An agent has no dialog to close, so the call itself stands in for one: the
     // arena drops 30 s after its answer (the 10-minute backstop stays underneath), and
     // not while this call or another agent's still waits on one.
@@ -126,7 +136,7 @@ pub(crate) fn run_live_collected(
     let sink = std::sync::Arc::new(CollectingSink::default());
     let run_sink = std::sync::Arc::clone(&sink);
     let spawned = std::thread::Builder::new().name("search-agent".into()).spawn(move || {
-        run_live_blocking(query, target, &run, run_sink.as_ref());
+        body(query, target, &run, run_sink.as_ref());
         live::deregister(&run.run_id);
     });
     if let Err(e) = spawned {
@@ -427,7 +437,7 @@ fn plan_for(
 }
 
 /// What a run says when the index won't open or a read from it fails.
-const INDEX_UNREADABLE: &str = "Cmdr can’t read this drive’s index. Re-indexing the drive fixes it.";
+pub(super) const INDEX_UNREADABLE: &str = "Cmdr can’t read this drive’s index. Re-indexing the drive fixes it.";
 
 /// Why the first half has no answer, classified the way the run's error event reports
 /// it. A query the engine refuses is the user's to fix; a read the index couldn't make

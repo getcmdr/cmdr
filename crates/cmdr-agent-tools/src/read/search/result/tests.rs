@@ -32,6 +32,7 @@ fn shape_missed(answer: LiveAnswer, system_dirs_excluded: bool, missed: Option<M
             calendar: calendar(),
             offer_full_disk_access: false,
             missed,
+            not_indexed: None,
         },
         TEST_RESULT_TOKENS,
     )

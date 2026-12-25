@@ -7,13 +7,13 @@
 
 use std::sync::Arc;
 
-use cmdr_grants::{AgentRef, ResolvedScope};
+use cmdr_grants::AgentRef;
 use cmdr_operation_log::types::Initiator;
 use cmdr_operations::{CarriedProtected, ConflictResolution, ExpectedSources, LeftBehind, PlannedWrite, Reversibility};
 use serde_json::Value;
 use tokio_util::sync::CancellationToken;
 
-use crate::host::{PlaceIdentity, WriteTargetRefusal};
+use crate::host::{GrantedGround, PlaceIdentity, WriteTargetRefusal};
 use crate::place::Location;
 
 /// JSON-RPC 2.0's "invalid params": the caller asked for something this call can't do.
@@ -41,7 +41,7 @@ pub struct CallCtx {
     /// under a grant. `None` for every other caller, which no scope limits. The host's path door
     /// has already kept the call's own places inside it; a tool that names places it wasn't given
     /// filters them through this.
-    pub scope: Option<Arc<ResolvedScope>>,
+    pub scope: Option<Arc<dyn GrantedGround>>,
     /// The places the host's door walked for this call, so nothing resolves them a second time.
     pub walked: WalkedPlaces,
 }

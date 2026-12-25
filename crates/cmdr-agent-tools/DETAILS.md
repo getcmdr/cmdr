@@ -79,8 +79,8 @@ none, which the caller answers as "unavailable"):
   (`Host::days`, below), ❌ never a calendar of the seam's own. The app answers it in
   `apps/desktop/src-tauri/src/tools/hosted/live_search.rs` over `search::run_live_collected`, so an agent's search walks
   exactly like a person's. **Decision**: one seam holding the run AND the home folder, because both are the search
-  host's facts. The calendar is not among them: `search` and `list_dir` speak one clock, and a second one would let two
-  tools render the same instant differently.
+  host's facts. `run_within` is the run for a caller with a grant (§ Under a grant). The calendar is not among them:
+  `search` and `list_dir` speak one clock, and a second one would let two tools render the same instant differently.
 
 - **`IndexReads`** (`index_reads.rs`): the drive index by volume id: a folder's children, one entry's row by path, its
   recursive stats, a volume's status (`IndexVolumeFact`: enabled and freshness, and `coverage`, `list_dir`'s own block
@@ -165,8 +165,9 @@ path door calls it with an agent's scope as the check, so a name past the scope'
   refusal.
 - **With a scope, a link's row says only that it's a link** (`LinkRows`): the caller can put a link to anywhere in its
   own folder, so "a folder is behind it" would be an answer about a place outside.
-- **`CallCtx.scope`** is the agent's scope, `None` for every caller without a grant. The tools that must filter by it
-  read it here (#1994's G4b).
+- **`CallCtx.scope`** is what the caller was given (`GrantedGround`, `src/host/granted_ground.rs`), `None` for every
+  caller without a grant. It answers by name and looks at nothing: whether a place is inside, whether a folder leads
+  inside, and a volume's outermost folders inside. ❌ Never read `None` as "a grant of nothing": it's today's caller.
 
 **Decision: a `ShareIdentity` is built from proven facts, ❌ not stored text.** The crate compares a `ServerGuidFact`
 (the GUID's canonical text, whether the server minted it, whether a signed-in session recorded it) and an account the
@@ -601,6 +602,24 @@ with when its index was last walked.
   replaces ("granting Cmdr Full Disk Access … opens them"). Same pattern as `SearchPhotosResult::ImageIndexingOff`'s
   `note`. ❌ Not a `summary` field: it never restates what the fields already carry.
 
+### Under a grant (`src/read/search/granted.rs`)
+
+With `CallCtx.scope` set, the search runs through `LiveSearch::run_within`, and every number in the answer is about the
+places inside.
+
+- **It never walks.** What a walk reads, how long it takes, and what it shares with a person's search all speak of
+  ground outside. A folder inside that the index doesn't cover is named in `coverage.notIndexed` (20 at most,
+  `notIndexedCount` has them all) and the answer isn't `complete`; `list_dir` looks inside one.
+- **`coverage.keptToGrant` is always there and always `true`.** ❌ Nothing says that a row was left out, or how many:
+  that a name matches outside is the thing not to tell. The guard over each row (`GrantedGround::holds`) drops in
+  silence.
+- **Folders come without a size, and `sizeMin` and `sizeMax` match files alone**: a folder's total counts what the grant
+  leaves out below it.
+- **A scope is judged part by part**: an include outside refuses `outsideGrant` with the part as written; a `!` part
+  goes through unjudged, since all it can do is take rows of the caller's own away. No scope means everything inside on
+  the volume. A volume outside and one nobody has refuse alike.
+- **Changes missed outside aren't mentioned**: a rescan due counts only when it touches ground inside.
+
 ## When a fresh index missed changes (`crates/cmdr-agent-tools/src/read/missed.rs`)
 
 The OS sometimes drops change events and names a folder to look through again. Cmdr rescans a deep one within minutes
@@ -769,7 +788,7 @@ question (`refuse_unasked_ground`), `hold_sources` (the sources as planned, for 
 ## The public surface
 
 Capped by `index-crate-isolation` at exactly what's exposed (`scripts/check/checks/index-crate-isolation-ceilings.go`):
-59 root promises, five public modules, 77 items in them. Item by item:
+60 root promises, five public modules, 77 items in them. Item by item:
 
 - **Shared shapers (8)**: `is_false`, `holds_escape`, `shown`, `shown_opt`, `shown_location` (the `location` serializer
   the app's pane tools share), `string_list_param`, `status_token`, `freshness_token`. The app's tools and the crate's
@@ -789,8 +808,9 @@ Capped by `index-crate-isolation` at exactly what's exposed (`scripts/check/chec
   `plan_compress`, and `plan_extract` (the ask's plan for a tool that doesn't ride `plan_transfer`'s request), and the
   transfer layer's `TransferKind`, `plan_transfer`, and `start_transfer`.
 
-- **Call types (7)**: `CallCtx`, `Consent`, `WriteIntent`, `ToolFailure`, `ToolAnswer`, every handler's signature,
-  `Caution`, a `WriteIntent` field the host's question words, and `WalkedPlaces`, which the host's path door fills.
+- **Call types (8)**: `CallCtx`, `GrantedGround` (what `CallCtx.scope` answers, which the host implements), `Consent`,
+  `WriteIntent`, `ToolFailure`, `ToolAnswer`, every handler's signature, `Caution`, a `WriteIntent` field the host's
+  question words, and `WalkedPlaces`, which the host's path door fills.
 - **The host (2)**: `Host`, `HostBuilder`. No `HandleType`: `Host` is a struct of values and seams, not a handle with
   behavior.
 - **Seams (16)**: `OperationCredit`; `VolumeFactsSource`; `DiskAccess` and its `DiskAccessFact`; `OperationLogReads`,

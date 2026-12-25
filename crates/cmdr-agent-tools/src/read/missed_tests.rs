@@ -13,13 +13,13 @@ use serde_json::{Value, json};
 
 use super::*;
 use crate::Host;
-use crate::host::{IndexReads, LiveSearch, LiveSearchError, VolumeFactsSource};
+use crate::host::{GrantedGround, IndexReads, LiveSearch, LiveSearchError, VolumeFactsSource};
 use crate::place::{IndexSources, VolumeFact, VolumeFacts, VolumeKind};
 use crate::read::{folder_sizes, list_dir, search};
 use crate::test_support::{TEST_RESULT_TOKENS, agent_call};
 
 /// An index standing as given. `/data` and everything under it is a folder holding one file.
-struct Standing(Arc<Mutex<IndexVolumeFact>>);
+pub(in crate::read) struct Standing(pub(in crate::read) Arc<Mutex<IndexVolumeFact>>);
 
 impl IndexReads for Standing {
     fn list_children(&self, _: &str, _: &str) -> Result<Option<Vec<EntryRow>>, String> {
@@ -116,6 +116,16 @@ impl LiveSearch for OneMatch {
         })
     }
 
+    fn run_within(
+        &self,
+        query: SearchQuery,
+        on_index: Option<&str>,
+        budget: Duration,
+        _: Arc<dyn GrantedGround>,
+    ) -> Result<(LiveAnswer, Vec<String>), LiveSearchError> {
+        Ok((self.run(query, on_index, budget)?, Vec::new()))
+    }
+
     fn volume_of(&self, _: &SearchQuery, _: Option<&str>) -> Option<String> {
         Some("root".to_string())
     }
@@ -126,7 +136,7 @@ impl LiveSearch for OneMatch {
 }
 
 /// One live boot disk with an index.
-struct BootDisk;
+pub(in crate::read) struct BootDisk;
 
 impl VolumeFactsSource for BootDisk {
     fn now(&self) -> Pin<Box<dyn Future<Output = VolumeFacts> + Send + '_>> {

@@ -50,7 +50,7 @@ pub mod scan {
     pub use crate::indexing::read::enrichment::{
         enrich_via_parent_id_on, test_install_root_read_pool, test_read_pool_lock, test_uninstall_root_read_pool,
     };
-    pub use crate::indexing::scanner::ScanProgress;
+    pub use crate::indexing::scanner::{ScanProgress, stamp_boot_disk_policy_for_test};
     pub use crate::indexing::transports::smb::watch::{index_relative_path, resolve_and_send_for_test};
     pub use crate::indexing::writer::IndexWriter;
 }

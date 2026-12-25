@@ -442,6 +442,11 @@ through `execute` so callers keep one path. The folded `LiveAnswer` is `cmdr-sea
 budgets `cmdr-agent-tools`'; `apps/desktop/src-tauri/src/tools/hosted/live_search.rs` answers the agent tools'
 `LiveSearch` seam over `run_live_collected`.
 
+**An agent's search under a grant isn't live** (`execute/granted_run.rs`, `run_granted_collected`): it answers from the
+index alone, over a row source that lets through only what's inside (`OnlyInside`), so the count, the cap, and the order
+are all about those rows. Which folders inside the index doesn't cover comes back beside the answer. Why no walk:
+`crates/cmdr-agent-tools/DETAILS.md` § Under a grant.
+
 ### The shape
 
 1. **Ask what's uncovered** — `Index::coverage(volume, scope, Listing)` per scope path, merged. Frontier roots plus the

@@ -45,8 +45,10 @@ use super::types::{SearchQuery, SearchResult, TagCoverage};
 use super::volumes::{self, LoadedVolume, VolumeLoad};
 
 mod coverage;
+mod granted_run;
 mod live_run;
 
+pub(crate) use granted_run::run_granted_collected;
 pub(crate) use live_run::{CollectedSearchError, LiveSearchStart, run_live_collected, start_live};
 
 /// The one volume a search targets: the volume id plus the scope include paths that

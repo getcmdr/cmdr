@@ -48,6 +48,8 @@ on, and whether its links are this computer's). `AgentScope` pairs a `ResolvedSc
   the folder itself, and everything else in it, stays outside.
 - **A path spelled through `/System/Volumes/Data`, or a picked `/private/tmp` folder spelled `/tmp`, reads as outside**
   although it's inside: the walk goes name by name, and `/System` or `/tmp` leads nowhere allowed. It fails closed.
+- **`AgentScope` answers the crate's `GrantedGround`** by name alone: a path no volume holds is outside, and `roots_on` is
+  empty for a volume nobody has and for one with nothing inside, alike.
 - **Never grantable** isn't decided here: `../tools/sensitive/never.rs` hands in the answer.
 
 ## The store (G2a)

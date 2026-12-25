@@ -19,13 +19,20 @@ use crate::test_support::{TEST_RESULT_TOKENS, agent_call};
 /// The one run a cell hands the host, and every call it saw.
 struct FakeSearch {
     next: Mutex<Option<Result<LiveAnswer, LiveSearchError>>>,
+    /// The folders a granted run says no index covers.
+    not_indexed: Vec<String>,
     seen: Mutex<Vec<(SearchQuery, Option<String>, Duration)>>,
 }
 
 impl FakeSearch {
     fn answering(answer: Result<LiveAnswer, LiveSearchError>) -> Arc<Self> {
+        Self::leaving(answer, Vec::new())
+    }
+
+    fn leaving(answer: Result<LiveAnswer, LiveSearchError>, not_indexed: Vec<String>) -> Arc<Self> {
         Arc::new(Self {
             next: Mutex::new(Some(answer)),
+            not_indexed,
             seen: Mutex::new(Vec::new()),
         })
     }
@@ -42,6 +49,16 @@ impl LiveSearch for FakeSearch {
             .expect("the log")
             .push((query, on_index.map(str::to_string), budget));
         self.next.lock().expect("the answer").take().expect("one run per cell")
+    }
+
+    fn run_within(
+        &self,
+        query: SearchQuery,
+        on_index: Option<&str>,
+        budget: Duration,
+        _: Arc<dyn GrantedGround>,
+    ) -> Result<(LiveAnswer, Vec<String>), LiveSearchError> {
+        Ok((self.run(query, on_index, budget)?, self.not_indexed.clone()))
     }
 
     fn volume_of(&self, _: &SearchQuery, _: Option<&str>) -> Option<String> {
@@ -223,6 +240,11 @@ fn every_refusal_speaks_its_token_its_facts_and_its_sentence() {
                 "A search covers one volume at a time. Narrow the scope to a single volume, or search them one by one."
                     .to_string()
             ),
+            (
+                json!({ "refusal": "outsideGrant", "field": "/volumeId", "path": "test-volume" }),
+                "At /volumeId, 'test-volume' is outside the places you've been given, so Cmdr didn't look there."
+                    .to_string()
+            ),
             (json!({ "refusal": "queryRefused" }), "Invalid pattern".to_string()),
         ]
     );
@@ -231,7 +253,13 @@ fn every_refusal_speaks_its_token_its_facts_and_its_sentence() {
 #[test]
 fn the_tools_tokens_are_in_the_crates_list() {
     let listed = refusal_tokens();
-    for token in ["badDate", "badSize", "queryRefused", "scopeSpansVolumes"] {
+    for token in [
+        "badDate",
+        "badSize",
+        "outsideGrant",
+        "queryRefused",
+        "scopeSpansVolumes",
+    ] {
         assert!(listed.iter().any(|listed| listed == token), "`{token}` isn't listed");
     }
 }
@@ -406,4 +434,103 @@ async fn an_ai_search_answer_leads_with_the_translators_reading_and_caveat() {
     assert_eq!(answer["interpretedQuery"], json!("name matches *invoice*"));
     assert_eq!(answer["notes"][0], json!("Note: Read 'invoices' as a name."));
     assert_eq!(answer["matchCountHuman"], json!("0 matches"));
+}
+
+// ── Under a grant ────────────────────────────────────────────────────────────
+
+/// A grant of these folders, all on the boot disk.
+#[derive(Debug)]
+struct Given(&'static [&'static str]);
+
+impl GrantedGround for Given {
+    fn holds(&self, path: &str) -> bool {
+        let below = |folder: &&str| path == *folder || path.starts_with(&format!("{folder}/"));
+        self.0.iter().any(below)
+    }
+
+    fn leads_inside(&self, path: &str) -> bool {
+        self.0.iter().any(|folder| folder.starts_with(path))
+    }
+
+    fn roots_on(&self, volume_id: &str) -> Vec<String> {
+        match volume_id {
+            "root" => self.0.iter().map(|folder| (*folder).to_string()).collect(),
+            _ => Vec::new(),
+        }
+    }
+}
+
+fn granted(folders: &'static [&'static str]) -> CallCtx {
+    CallCtx {
+        scope: Some(Arc::new(Given(folders))),
+        ..agent_call()
+    }
+}
+
+/// The boot disk alone, with an index that `standing` describes.
+fn boot_disk_host(search: &Arc<FakeSearch>, standing: Option<IndexVolumeFact>) -> Host {
+    use crate::read::missed::tests::{BootDisk, Standing};
+    let host = Host::builder(tokio::runtime::Handle::current(), TEST_RESULT_TOKENS)
+        .days(pinned_days())
+        .volume_facts(Arc::new(BootDisk))
+        .live_search(Arc::clone(search) as Arc<dyn LiveSearch>);
+    match standing {
+        Some(standing) => host
+            .index_reads(Arc::new(Standing(Arc::new(Mutex::new(standing)))))
+            .build(),
+        None => host.build(),
+    }
+}
+
+/// With no scope, the search is of everything the grant opens on the boot disk, never of the disk.
+#[tokio::test]
+async fn a_granted_search_of_no_scope_covers_what_was_given_and_says_so() {
+    let fake = FakeSearch::answering(Ok(settled()));
+    let host = boot_disk_host(&fake, None);
+    let answer = search(&host, &granted(&["/home/a", "/srv/b"]), &json!({ "pattern": "x" }))
+        .await
+        .expect("answers");
+    let given: Vec<String> = ["/home/a", "/srv/b"].map(String::from).into();
+    assert_eq!(fake.query().include_paths, Some(given));
+    assert_eq!(answer["coverage"]["keptToGrant"], true);
+    assert_eq!(answer["coverage"]["complete"], true);
+    assert_eq!(answer["notes"], json!([granted::KEPT_TO_GRANT_NOTE]));
+}
+
+/// A rescan due outside says something changed there. One inside, or above what's inside, is the caller's.
+#[tokio::test]
+async fn a_granted_search_hears_of_no_change_outside() {
+    let doubted = async |due: &str| {
+        let host = boot_disk_host(
+            &FakeSearch::answering(Ok(settled())),
+            Some(IndexVolumeFact {
+                enabled: true,
+                freshness: Some(cmdr_index::Freshness::Fresh),
+                signals_lost: false,
+                rescans_due: vec![due.to_string()],
+            }),
+        );
+        let answer = search(&host, &granted(&["/home/a"]), &json!({ "pattern": "x" })).await;
+        answer.expect("answers")["coverage"].get("missedChanges").is_some()
+    };
+    assert!(doubted("/home/a/work").await);
+    assert!(doubted("/home").await);
+    assert!(!doubted("/home/b").await);
+}
+
+/// The folders no index covers are named up to a cap, and the count goes past it.
+#[tokio::test]
+async fn a_granted_search_names_the_folders_it_couldnt_search() {
+    let folders: Vec<String> = (0..25).map(|n| format!("/home/a/{n:02}")).collect();
+    let host = boot_disk_host(&FakeSearch::leaving(Ok(settled()), folders), None);
+    let answer = search(&host, &granted(&["/home/a"]), &json!({ "pattern": "x" }))
+        .await
+        .expect("answers");
+    let coverage = &answer["coverage"];
+    assert_eq!(coverage["complete"], false);
+    assert_eq!(coverage["notIndexed"].as_array().map(Vec::len), Some(20));
+    assert_eq!(coverage["notIndexedCount"], 25);
+    assert_eq!(answer["matchCountHuman"], "≥ 0 matches");
+    let note = answer["notes"][1].as_str().expect("a note");
+    assert!(note.contains("/home/a/19, and 5 more folders"), "{note}");
 }

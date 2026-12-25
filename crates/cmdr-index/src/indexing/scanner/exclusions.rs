@@ -305,6 +305,20 @@ pub(in crate::indexing) fn exclusion_policy_stamp_message(tier: ExclusionTier) -
     }
 }
 
+/// Stamps a boot-disk index a test wrote by hand as built against today's exclusion policy, so its coverage
+/// answers go by the folders the test listed.
+///
+/// # Errors
+///
+/// The stamp's own write.
+#[cfg(any(test, feature = "testing"))]
+pub fn stamp_boot_disk_policy_for_test(
+    conn: &rusqlite::Connection,
+) -> Result<(), crate::indexing::store::IndexStoreError> {
+    let stamp = exclusion_policy_fingerprint(ExclusionTier::BootDisk);
+    IndexStore::update_meta(conn, crate::indexing::store::EXCLUSION_POLICY_KEY, &stamp)
+}
+
 /// A stable fingerprint of the exclusion rules a `tier` runs, persisted per index
 /// under `store::EXCLUSION_POLICY_KEY`.
 ///

@@ -132,6 +132,12 @@ pub(super) fn tag_writer_for_test() -> Option<Arc<dyn cmdr_agent_tools::Tags>> {
     tags::tag_writer()
 }
 
+/// The app's own live search, for a rig that builds its host by hand.
+#[cfg(all(test, unix))] // the rig places real folders and links
+pub(super) fn live_search_for_test() -> Arc<dyn cmdr_agent_tools::LiveSearch> {
+    Arc::new(live_search::AppLiveSearch)
+}
+
 /// What a crate handler knows about the call: who to credit, how to stop, and whether a person
 /// started the turn (an outside client counts as person-started, as `admit` reads it).
 pub(crate) fn call_ctx(ctx: &ToolCtx) -> CallCtx {
@@ -165,7 +171,9 @@ pub(crate) fn call_ctx(ctx: &ToolCtx) -> CallCtx {
         },
         // Which agent, from the one lookup the call made: a tool that records what it does credits it.
         agent: ctx.agent().map(|agent| agent.agent_ref()),
-        scope: ctx.scope().map(|scope| Arc::clone(scope.resolved())),
+        scope: ctx
+            .scope()
+            .map(|scope| Arc::new(scope.clone()) as Arc<dyn cmdr_agent_tools::GrantedGround>),
         walked: ctx.walked().clone(),
     }
 }

@@ -69,4 +69,4 @@ impl IndexVolumeFact {
 
 #[cfg(test)]
 #[path = "missed_tests.rs"]
-mod tests;
+pub(super) mod tests;

@@ -24,6 +24,7 @@ use cmdr_search::translate::LocalDays;
 use cmdr_search::{SearchResultEntry, TagCoverage};
 use serde::Serialize;
 
+use super::granted::{KEPT_TO_GRANT_NOTE, NOT_INDEXED_NAMED, not_indexed_note};
 use crate::budget::fit_to_result_budget;
 use crate::read::missed::MissedChanges;
 
@@ -57,6 +58,9 @@ pub(crate) struct Shaping {
     /// Why the index's half of the answer may have missed changes; `None` when it missed nothing,
     /// or the whole answer was read off the drive just now.
     pub(crate) missed: Option<MissedChanges>,
+    /// Set for a caller working under a grant: the folders it was given that no index covers, which its
+    /// search doesn't walk either.
+    pub(crate) not_indexed: Option<Vec<String>>,
 }
 
 /// One match, with the raw number beside the spoken one: the raw for filtering
@@ -169,6 +173,17 @@ pub(crate) struct SearchCoverage {
     /// for a drive it has none for.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub tag_coverage: Option<TagCoverage>,
+    /// Present for a caller working under a grant, and always `true`: the answer keeps to the places it was
+    /// given. ❗ Never a word on whether something else matched.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub kept_to_grant: Option<bool>,
+    /// Under a grant, the first folders in it that the index doesn't cover, and nothing was walked instead.
+    /// Absent when it covers them all.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub not_indexed: Vec<String>,
+    /// How many of those there are, when `notIndexed` doesn't name them all.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub not_indexed_count: Option<usize>,
 }
 
 /// A search answer, whole.
@@ -231,9 +246,21 @@ pub(crate) fn shape_answer(
     shaping: &Shaping,
     budget: usize,
 ) -> SearchResult {
-    let mut notes = coverage_notes(&answer, system_dirs_excluded, shaping.offer_full_disk_access);
+    let mut notes = coverage_notes(
+        &answer,
+        system_dirs_excluded,
+        shaping.offer_full_disk_access,
+        shaping.not_indexed.is_some(),
+    );
     notes.extend(shaping.missed.map(|missed| format!("Note: {}", missed.note())));
-    let coverage = shape_coverage(&answer, shaping.missed);
+    let not_indexed = shaping.not_indexed.as_deref();
+    if let Some(folders) = not_indexed {
+        notes.push(KEPT_TO_GRANT_NOTE.to_string());
+        if !folders.is_empty() {
+            notes.push(not_indexed_note(folders));
+        }
+    }
+    let coverage = shape_coverage(&answer, shaping.missed, not_indexed);
     let qualifier = if !coverage.ground_covered.unwrap_or(coverage.complete) || coverage.capped {
         Some("≥")
     } else {
@@ -291,7 +318,13 @@ fn to_hit(entry: SearchResultEntry, calendar: &Calendar) -> SearchHit {
 
 /// The typed coverage, with `complete` derived once so no caller has to.
 /// `missed` is why the index may be wrong on ground it covered.
-fn shape_coverage(answer: &LiveAnswer, missed: Option<MissedChanges>) -> SearchCoverage {
+/// `not_indexed` is [`Shaping::not_indexed`].
+fn shape_coverage(
+    answer: &LiveAnswer,
+    missed: Option<MissedChanges>,
+    not_indexed: Option<&[String]>,
+) -> SearchCoverage {
+    let granted_folders = not_indexed.unwrap_or_default();
     let settled: Option<&SearchRunCoverage> = match &answer.ending {
         AnswerEnding::Settled(coverage) => Some(coverage),
         _ => None,
@@ -319,6 +352,7 @@ fn shape_coverage(answer: &LiveAnswer, missed: Option<MissedChanges>) -> SearchC
         && unresolved_scopes.is_empty()
         && uncovered_scopes.is_empty()
         && failed_roots.is_empty()
+        && granted_folders.is_empty()
         && !abandoned_ground;
     SearchCoverage {
         complete: ground_covered && missed.is_none(),
@@ -338,6 +372,9 @@ fn shape_coverage(answer: &LiveAnswer, missed: Option<MissedChanges>) -> SearchC
         abandoned_locations: settled.map_or(0, |c| c.abandoned_locations),
         failed_roots,
         tag_coverage,
+        kept_to_grant: not_indexed.map(|_| true),
+        not_indexed: granted_folders.iter().take(NOT_INDEXED_NAMED).cloned().collect(),
+        not_indexed_count: (granted_folders.len() > NOT_INDEXED_NAMED).then_some(granted_folders.len()),
     }
 }
 
@@ -346,7 +383,12 @@ fn shape_coverage(answer: &LiveAnswer, missed: Option<MissedChanges>) -> SearchC
 /// Every one of these comes off a TYPED field, never a message match. They're the
 /// reason an agent can't read an empty list as "there's nothing there": each line
 /// says which ground the answer doesn't speak for, and what would open it.
-fn coverage_notes(answer: &LiveAnswer, system_dirs_excluded: bool, offer_full_disk_access: bool) -> Vec<String> {
+fn coverage_notes(
+    answer: &LiveAnswer,
+    system_dirs_excluded: bool,
+    offer_full_disk_access: bool,
+    under_a_grant: bool,
+) -> Vec<String> {
     let mut notes = Vec::new();
 
     if let AnswerEnding::Settled(coverage) = &answer.ending {
@@ -463,7 +505,12 @@ fn coverage_notes(answer: &LiveAnswer, system_dirs_excluded: bool, offer_full_di
         }
     }
 
-    if matches!(answer.ending, AnswerEnding::StillWalking) {
+    if matches!(answer.ending, AnswerEnding::StillWalking) && under_a_grant {
+        notes.push(
+            "Note: Cmdr is still reading this drive's index, so this list and count are a lower bound. Run this search again in a moment."
+                .to_string(),
+        );
+    } else if matches!(answer.ending, AnswerEnding::StillWalking) {
         notes.push(format!(
             "Note: Cmdr is still walking {} ({} folders so far), so this list and count are a lower bound. The walk goes on, so running this search again picks up where it left off, or pass a bigger maxWaitSeconds to wait it out.",
             answer.target_volume_id,

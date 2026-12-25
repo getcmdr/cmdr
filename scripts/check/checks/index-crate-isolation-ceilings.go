@@ -1438,9 +1438,12 @@ var surfaceGuardedCrates = []struct {
 		// 17 -> 19 (`LightWrite`, `plan_light_write`: what a create or tag would do, for a host
 		// deciding whether to ask); and the root's `WalkedPlaces`, a `CallCtx` field the door
 		// fills. 59 root promises, 77 items.
+		//
+		// A caller with a grant (#1994) adds `GrantedGround`, the question `CallCtx.scope`
+		// answers and only the host can. 60 root promises, 77 items.
 		Name: "cmdr-agent-tools",
 		Ceilings: surfaceCeilings{
-			RootPromises:   59,
+			RootPromises:   60,
 			PublicModules:  5,
 			SubsystemItems: 77,
 		},

@@ -572,6 +572,34 @@ fn a_scope_leads_inside_through_the_folders_above_an_include_root() {
     assert!(!s.leads_inside(&on("drive-a", "/Volumes")), "another volume");
 }
 
+/// Where a read of a whole volume starts: the roots no other one holds, and none that a rule or a protected name
+/// takes back.
+#[test]
+fn the_roots_on_a_volume_are_the_outermost_ones_inside() {
+    let paths = |s: &ResolvedScope, volume: &str| -> Vec<String> {
+        let roots = s.include_roots(&volume_id(volume)).into_iter();
+        roots.map(|root| root.to_string_lossy().into_owned()).collect()
+    };
+    let lent = home_scope(&[LentFolder::Documents, LentFolder::Cloud]);
+    let cloud = CLOUD.map(|name| format!("{HOME}/{name}"));
+    let (drive, icloud) = (cloud[1].clone(), cloud[0].clone());
+    assert_eq!(
+        paths(&lent, "boot-vol"),
+        [HOME.to_string(), drive, icloud],
+        "Documents is in home already"
+    );
+    assert_eq!(paths(&lent, "drive-a"), Vec::<String>::new());
+    assert_eq!(paths(&lent, "nobody"), Vec::<String>::new());
+    let drives = scope(
+        broad(HomeRow::Off, |rows| rows.external_drives = true),
+        world(two_drives_a_share_a_server_and_a_phone()),
+    );
+    assert_eq!(paths(&drives, "drive-b"), ["/Volumes/B"]);
+    assert_eq!(paths(&drives, "boot-vol"), Vec::<String>::new());
+    let protected = scope(picked("boot-vol", &format!("{HOME}/.ssh")), world(vec![]));
+    assert_eq!(paths(&protected, "boot-vol"), Vec::<String>::new());
+}
+
 #[test]
 fn lent_class_per_place() {
     let host = world(two_drives_a_share_a_server_and_a_phone());

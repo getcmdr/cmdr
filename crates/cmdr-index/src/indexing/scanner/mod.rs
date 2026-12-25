@@ -34,6 +34,8 @@ pub(in crate::indexing) mod boot_tree_mounts;
 mod error;
 pub use error::ScanError;
 mod exclusions;
+#[cfg(any(test, feature = "testing"))]
+pub use exclusions::stamp_boot_disk_policy_for_test;
 pub(in crate::indexing) use exclusions::*;
 
 mod heartbeat;

@@ -244,7 +244,8 @@ pub(super) fn rig_with(label: &str, given: impl FnOnce(&Path) -> Given, more: im
         .index_reads(Arc::new(NoIndex))
         .live_listing(Arc::new(Volumes::of("root", disk, Route::Registry)))
         .content_gate(Arc::new(AppContentGate))
-        .settled_ops(Arc::new(super::hosted::settled_ops::AppSettledOps));
+        .settled_ops(Arc::new(super::hosted::settled_ops::AppSettledOps))
+        .live_search(super::hosted::live_search_for_test());
     if let Some(tags) = super::hosted::tag_writer_for_test() {
         host = host.tags(tags);
     }
