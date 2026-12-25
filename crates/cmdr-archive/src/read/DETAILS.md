@@ -187,8 +187,8 @@ links in place of path keys.
 - **A 7z's header** (`sevenz::HEADER_MEMORY_LIMIT_KIB`, 1 GiB): the header is usually compressed, so its names have no
   bound in the file's size. `sevenz-rust2` charges the header and everything parsed from it before allocating. The
   number is what the 2,000,000 files the tree takes need, so an ordinary 7z meets that cap first (the constant's doc has
-  the bytes per file); 512 MiB refused honest archives from about a million files, or 650,000 in one that isn't solid.
-  Only `parse` passes it: the crate applies the same number to content dictionaries.
+  the bytes per file); 512 MiB refused honest archives from about a million files, or 650,000 in one that isn't solid. A
+  read's re-open passes the contents' limit below, which is past it.
 - Every other format's names sit uncompressed in the file, so they can't outgrow it.
 
 `name_memory_test.rs` measures all of this, the xattrs below included, with a counting allocator
@@ -212,9 +212,39 @@ same cap through the vendored `rc-zip` (`rc_zip::fsm::XZ_MEMORY_LIMIT_KIB`, asse
 constant's doc carries why 256 MiB (4× the largest preset). **A zip's PPMd model** (method 98) needs no cap of ours: its
 8-bit header field tops out at 256 MiB, the xz dictionary's cap, and `7z -mmem=256m` writes exactly that, so a lower cap
 would refuse real archives. `ppmd-rust` allocates and zeroes the model up front, so a tiny entry can cost that much
-while it's read; a refused allocation is `OutOfMemory` and so `TooLarge` too. A 7z's content decoders run without a
-limit: `sevenz-rust2` takes one (`new_with_memory_limit`, 0.28.0), and nobody has picked a number that spares the big
-dictionaries real archives name.
+while it's read; a refused allocation is `OutOfMemory` and so `TooLarge` too.
+
+**What one file of a 7z decodes with** has a limit of its own (`sevenz::CONTENT_MEMORY_LIMIT_KIB`, 1 GiB plus 4 MiB).
+The archive names the dictionary, up to 4 GiB for each coder of a block. Past the limit the archive lists as ever, and
+the file is refused `TooLarge` before any of it is allocated.
+
+- **What a dictionary costs is its size**: the window grows with the output up to it, plus some 3 MiB. A PPMd model is
+  there in full from the first byte.
+
+  | Dictionary                     | Peak memory reading 4.5 GiB, one thread | Under the limit |
+  | ------------------------------ | --------------------------------------- | --------------- |
+  | LZMA2, 64 MiB                  | 67 MiB                                  | 67 MiB          |
+  | LZMA2, 256 MiB                 | 259 MiB                                 | 259 MiB         |
+  | LZMA2, 512 MiB                 | 515 MiB                                 | 515 MiB         |
+  | LZMA2, 1 GiB                   | 1,027 MiB                               | 1,027 MiB       |
+  | LZMA2, 1.5 GiB / 2 GiB / 4 GiB | 1,539 / 2,051 / 4,098 MiB               | refused, 2 MiB  |
+  | PPMd, 1 GiB (16 MiB file)      | 1,027 MiB                               | 1,027 MiB       |
+  | PPMd, 2 GiB (16 MiB file)      | 2,051 MiB                               | refused, 2 MiB  |
+
+  (`sevenz-rust2` 0.28.0, `lzma-rust2` 0.26.1, release build on 4-core x86-64 Linux, peak RSS, 2026-12-25.)
+
+- **Decision: always a limit, though it costs LZMA2 its threads.** Without one the crate decodes on every core, and each
+  thread holds a whole independent stretch of the output, whose size the archive picks. A solid archive of one stretch,
+  what Compress writes, was held whole: 2,506 MiB for 1.5 GiB of mixed data, against 67 MiB with a limit, in the same
+  time (42 s and 39 s). An archive packed in 64 MiB stretches reads slower for it: 34 s instead of 17 s on four cores,
+  with 4 MiB (it names a 1 MiB dictionary) instead of 603 MiB. Same setup as above.
+- **Decision: the crate's own check isn't enough.** It holds each dictionary to the limit, and all of a block's to four
+  times that, so `open_for_content` adds a block's up itself. The sum is exact: the crate refuses a block that uses one
+  coder twice (read in 0.28.0, `reader.rs`; recheck on a bump).
+- **A small file opens whatever its archive names**: an LZMA window never passes the block's unpacked size, and the
+  check counts it so. Every block before the file's is decoded on the way, so those count too; a later one doesn't.
+
+Pinned by `sevenz_memory_test.rs`.
 
 Every other stream codec's working memory is bounded by its format or its decoder, whatever the header claims (verified
 by reading each decoder's source, 2026-11-28): zstd's window caps at `ruzstd`'s default 128 MiB (`zstd -d`'s own default
@@ -588,17 +618,17 @@ the password. `map_sevenz_err` types the crate's signals: `PasswordRequired` ⇒
 coder ⇒ `Unsupported`, structural faults ⇒ `Corrupt`. Wrong-password is the subtle case: 7z AES has NO password verifier
 (unlike zip AES), so a wrong password decrypts to garbage that first fails a downstream integrity check
 (`ChecksumVerificationFailed`, mid-stream wrapped in `io::Error::other`), or, in the coder chain `7z a -p` really makes
-(LZMA2 under AES), the LZMA2 decoder's bare io error on the garbage: `InvalidData` (`invalid LZMA2 control byte`) or
-`UnexpectedEof` (a chunk header claiming more than the stream holds) (verified against `sevenz-rust2` / `lzma-rust2`
-0.25.0, 2026-11-28). Under a supplied password, on the DECODE stream only (`garbage_after_decrypt`: the header at the
-archive's end already parsed, so the pack bytes are there), those kinds, typed, are `WrongPassword` too. The setup and
-header-parse path reclassifies only `InvalidData`: a short read there is the byte source's own (truncated, dropped).
-`map_sevenz_err_pw` / `map_stream_err` recover the wrapped TYPED error (`io::Error::downcast`, never a message match)
-and — because a password WAS supplied — type it `WrongPassword` rather than `Corrupt`; the pump helpers (`reader.rs`)
-take an io-error classifier so tar keeps plain `ArchiveError::from` while 7z gets this password-aware mapping. Pinned by
-`multiformat_test`'s `sevenz_*_encrypted_*` cases (content + header, right/wrong/no password, plus a solid-block subtree
-extract) and by the volume-layer `header_encrypted_7z_*` tests. (Verified on sevenz-rust2 0.21.2, `aes256` on, against
-writer-built AES fixtures.)
+(LZMA2 under AES), the LZMA2 decoder's bare io error on the garbage: `InvalidInput` or `InvalidData` (a bad control
+byte, chunk, or range coder), or `UnexpectedEof` (a chunk header claiming more than the stream holds) (read in
+`lzma-rust2` 0.26.1, 2026-12-25). Under a supplied password, on the DECODE stream only (`garbage_after_decrypt`: the
+header at the archive's end already parsed, so the pack bytes are there), those kinds, typed, are `WrongPassword` too.
+The setup and header-parse path reclassifies only the first two (`is_garbage`): a short read there is the byte source's
+own (truncated, dropped). `map_sevenz_err_pw` / `map_stream_err` recover the wrapped TYPED error (`io::Error::downcast`,
+never a message match) and — because a password WAS supplied — type it `WrongPassword` rather than `Corrupt`; the pump
+helpers (`reader.rs`) take an io-error classifier so tar keeps plain `ArchiveError::from` while 7z gets this
+password-aware mapping. Pinned by `multiformat_test`'s `sevenz_*_encrypted_*` cases (content + header, right/wrong/no
+password, plus a solid-block subtree extract) and by the volume-layer `header_encrypted_7z_*` tests. (Verified on
+sevenz-rust2 0.21.2, `aes256` on, against writer-built AES fixtures.)
 
 **RAR decryption** has the same two shapes (content-encrypted `rar -p` lists without a password, header-encrypted
 `rar -hp` needs it to parse) and the same typed signals, decrypted by our own `rar/crypto.rs`: `rar/DETAILS.md` §

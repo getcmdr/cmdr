@@ -707,6 +707,14 @@ async fn sevenz_content_encrypted_wrong_password_is_typed_wrong_password() {
     let (index, src) = parse_7z(build_encrypted_7z(&[("s.txt", b"secret")], "correct", false));
     let err = read_all_pw(&index, src, "s.txt", "wrong").await.unwrap_err();
     assert!(matches!(err, ArchiveError::WrongPassword), "got {err:?}");
+    // The same when it's the file before, decoded to get to this one, that turns out garbage.
+    let (index, src) = parse_7z(build_encrypted_7z(
+        &[("first.txt", b"first"), ("s.txt", b"secret")],
+        "correct",
+        false,
+    ));
+    let err = read_all_pw(&index, src, "s.txt", "wrong").await.unwrap_err();
+    assert!(matches!(err, ArchiveError::WrongPassword), "got {err:?}");
 }
 
 #[tokio::test]

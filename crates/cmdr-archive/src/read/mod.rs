@@ -89,6 +89,8 @@ mod name_memory_test;
 #[cfg(test)]
 mod sequential_producers_test;
 #[cfg(test)]
+mod sevenz_memory_test;
+#[cfg(test)]
 mod stream_position_test;
 #[cfg(test)]
 mod tar_encodings_test;

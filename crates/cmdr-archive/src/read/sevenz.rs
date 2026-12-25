@@ -47,20 +47,40 @@ use super::source::{ArchiveByteSource, SourceReader};
 /// While a compressed header decodes, its dictionary is checked against the same
 /// number apart, so a crafted one can take up to twice this before it's refused.
 ///
-/// ❌ Not on a read's re-open: there the same number would also cap the dictionary
-/// the content decodes with, and real archives name big ones.
+/// A read re-opens the archive under [`CONTENT_MEMORY_LIMIT_KIB`], which is past this one.
 pub(super) const HEADER_MEMORY_LIMIT_KIB: usize = 1024 * 1024;
+
+/// How much memory (KiB) the dictionaries one file of a 7z decodes with may take together. Past
+/// it the archive still lists, and the file is refused typed (`TooLarge`) before any of it is
+/// allocated. The archive names the size, up to 4 GiB for each coder of a block.
+///
+/// 1 GiB opens every archive but the most extreme settings make, and the 4 MiB on top are for what
+/// comes with a dictionary of exactly that: the decoder's own buffers, and the two 1 MiB
+/// dictionaries 7-Zip puts beside the main one in a block of programs (BCJ2). What a dictionary
+/// really costs: `DETAILS.md` § "Resource caps".
+pub(super) const CONTENT_MEMORY_LIMIT_KIB: usize = HEADER_MEMORY_LIMIT_KIB + 4 * 1024;
 
 /// The 7z entry store: each readable path's index in the 7z's own entry list,
 /// the entry the tree kept for it (the later of two duplicates). A read re-opens
 /// the archive over a fresh byte source and decodes to that entry.
 pub(super) struct SevenZStore {
     members: HashMap<Arc<str>, usize>,
+    /// [`CONTENT_MEMORY_LIMIT_KIB`], a field so a test can scale it.
+    content_limit_kib: usize,
 }
 
 impl SevenZStore {
     pub(super) fn new(_meta: (), members: HashMap<Arc<str>, usize>) -> Self {
-        Self { members }
+        Self {
+            members,
+            content_limit_kib: CONTENT_MEMORY_LIMIT_KIB,
+        }
+    }
+
+    #[cfg(test)]
+    pub(super) fn with_content_limit(mut self, limit_kib: usize) -> Self {
+        self.content_limit_kib = limit_kib;
+        self
     }
 
     /// `inner`'s entry index: 7z hands each file with data the next substream
@@ -88,8 +108,9 @@ impl SevenZStore {
             })
             .collect();
         let password = password.map(str::to_owned);
+        let limit_kib = self.content_limit_kib;
         drop(runtime.spawn_blocking(move || match members {
-            Ok(members) => stream_subtree(source, members, password.as_deref(), &tx),
+            Ok(members) => stream_subtree(source, members, password.as_deref(), limit_kib, &tx),
             Err(err) => tx.send_err(err),
         }));
     }
@@ -112,8 +133,9 @@ impl SevenZStore {
             .ok_or_else(|| ArchiveError::NotFound(inner.to_string()))?;
         let target = inner.to_string();
         let password = password.map(str::to_owned);
+        let limit_kib = self.content_limit_kib;
         Ok(ArchiveEntryReader::spawn_with(runtime, Some(total), move |tx| {
-            stream_entry(source, index, &target, password.as_deref(), &tx);
+            stream_entry(source, index, &target, password.as_deref(), limit_kib, &tx);
         }))
     }
 }
@@ -274,6 +296,79 @@ fn entry_address(entry: &sevenz_rust2::ArchiveEntry) -> usize {
     std::ptr::from_ref(entry).addr()
 }
 
+/// Opens the 7z to decode its entries up to the one at `last_index`, within `limit_kib` of memory.
+///
+/// ❗ Always with a limit: without one the crate decodes LZMA2 on every core, each holding a whole
+/// independent stretch of the output, which the archive sizes and which in an ordinary solid one is
+/// all of it. With one, a single thread keeps the dictionary and nothing else.
+///
+/// # Errors
+///
+/// `TooLarge` when a block on the way needs more, before any of it is allocated.
+fn open_for_content(
+    source: Arc<dyn ArchiveByteSource>,
+    password: Option<&str>,
+    last_index: usize,
+    limit_kib: usize,
+) -> Result<ArchiveReader<SourceReader>, ArchiveError> {
+    let reader = SourceReader::new(source);
+    let reader = ArchiveReader::new_with_memory_limit(reader, to_password(password), limit_kib)
+        .map_err(|err| map_sevenz_err_pw(err, password.is_some()))?;
+    let archive = reader.archive();
+    // The crate holds each dictionary to the limit, and a block's together only to four times it.
+    // Every block before the file's is decoded too, to get to it.
+    if let Some(Some(last_block)) = archive.stream_map.file_block_index.get(last_index) {
+        for block in archive.blocks.iter().take(last_block + 1) {
+            let needed_kib = dictionaries_kib(block);
+            if needed_kib > limit_kib as u64 {
+                return Err(ArchiveError::TooLarge(format!(
+                    "a 7z block needs {needed_kib} KiB of dictionaries, over the limit of {limit_kib} KiB"
+                )));
+            }
+        }
+    }
+    Ok(reader)
+}
+
+/// What the dictionaries of `block`'s decoders take together, which are all alive at once.
+fn dictionaries_kib(block: &sevenz_rust2::Block) -> u64 {
+    let coders = block.coders.iter().enumerate();
+    coders
+        .map(|(index, coder)| dictionary_bytes(coder, block.get_unpack_size_at_index(index)).div_ceil(1024))
+        .sum()
+}
+
+/// The dictionary, or for PPMd the model, `coder` decodes `unpacked` bytes with. An LZMA window
+/// grows with the output, so it never passes that. Zero for a coder without one, and for one whose
+/// properties the crate refuses anyway.
+fn dictionary_bytes(coder: &sevenz_rust2::Coder, unpacked: u64) -> u64 {
+    let properties = coder.properties();
+    // One byte of settings, then the size.
+    let named = || match properties {
+        [_, a, b, c, d, ..] => u64::from(u32::from_le_bytes([*a, *b, *c, *d])),
+        _ => 0,
+    };
+    match coder.encoder_method_id() {
+        EncoderMethod::ID_LZMA => named().min(unpacked),
+        EncoderMethod::ID_LZMA2 => properties
+            .first()
+            .map_or(0, |bits| lzma2_dictionary(*bits))
+            .min(unpacked),
+        EncoderMethod::ID_PPMD => named(),
+        _ => 0,
+    }
+}
+
+/// The dictionary LZMA2's one property byte names: 2 or 3 times a power of two up to 3 GiB, then
+/// 4 GiB. Zero for a byte that names none.
+pub(super) fn lzma2_dictionary(bits: u8) -> u64 {
+    match bits {
+        0..=39 => (2 | u64::from(bits & 1)) << (bits / 2 + 11),
+        40 => 1 << 32,
+        _ => 0,
+    }
+}
+
 /// Decodes to the entry at `index` in the 7z's own entry list (the one the tree
 /// kept for its path) and streams its bytes. `password` decrypts a
 /// content-encrypted archive.
@@ -282,13 +377,13 @@ fn stream_entry(
     index: usize,
     target: &str,
     password: Option<&str>,
+    limit_kib: usize,
     tx: &super::reader::ChunkTx,
 ) {
     let had_password = password.is_some();
-    let reader = SourceReader::new(source);
-    let mut archive = match ArchiveReader::new(reader, to_password(password)) {
-        Ok(a) => a,
-        Err(err) => return tx.send_err(map_sevenz_err_pw(err, had_password)),
+    let mut archive = match open_for_content(source, password, index, limit_kib) {
+        Ok(archive) => archive,
+        Err(err) => return tx.send_err(err),
     };
     let Some(wanted) = address_of(&archive, index) else {
         return tx.send_err(ArchiveError::NotFound(target.to_string()));
@@ -335,16 +430,16 @@ fn stream_subtree(
     source: Arc<dyn ArchiveByteSource>,
     wanted: Vec<(usize, SubtreeMember)>,
     password: Option<&str>,
+    limit_kib: usize,
     tx: &SubtreeTx,
 ) {
-    if wanted.is_empty() {
+    let Some(last_index) = wanted.iter().map(|(index, _)| *index).max() else {
         return;
-    }
+    };
     let had_password = password.is_some();
-    let reader = SourceReader::new(source);
-    let mut archive = match ArchiveReader::new(reader, to_password(password)) {
-        Ok(a) => a,
-        Err(err) => return tx.send_err(map_sevenz_err_pw(err, had_password)),
+    let mut archive = match open_for_content(source, password, last_index, limit_kib) {
+        Ok(archive) => archive,
+        Err(err) => return tx.send_err(err),
     };
     let mut by_address = HashMap::with_capacity(wanted.len());
     for (index, member) in wanted {
@@ -420,7 +515,7 @@ fn stream_subtree(
 /// up front: it decrypts to garbage that first fails a downstream integrity check
 /// (`ChecksumVerificationFailed`, or `MaybeBadPassword` where the crate detects
 /// it), or, in the coder chain `7z a -p` makes (LZMA2 under AES), the LZMA2
-/// decoder's own `InvalidData` on the garbage. That's indistinguishable at the
+/// decoder's own refusal of the garbage ([`is_garbage`]). That's indistinguishable at the
 /// crypto layer from genuine corruption — but when the user just supplied a
 /// password, it's overwhelmingly a wrong one, so surface the typed
 /// [`ArchiveError::WrongPassword`] re-prompt rather than a "damaged archive". With
@@ -432,7 +527,7 @@ fn map_sevenz_err_pw(err: sevenz_rust2::Error, had_password: bool) -> ArchiveErr
             E::ChecksumVerificationFailed | E::MaybeBadPassword(_) => true,
             // Only the decoder's refusal: this path also sees the header parse, where a
             // short read is the byte source's own (a truncated file, a dropped share).
-            E::Io(io, _) => io.kind() == std::io::ErrorKind::InvalidData,
+            E::Io(io, _) => is_garbage(io),
             _ => false,
         }
     {
@@ -442,17 +537,25 @@ fn map_sevenz_err_pw(err: sevenz_rust2::Error, had_password: bool) -> ArchiveErr
 }
 
 /// How `lzma-rust2` refuses garbage MID-STREAM, which is what a WRONG key decrypts
-/// an LZMA2 stream under AES to: a bad chunk (`InvalidData`), or a chunk header
+/// an LZMA2 stream under AES to: a bad chunk ([`is_garbage`]), or a chunk header
 /// claiming more bytes than the decrypted pack holds (`read_exact`'s
 /// `UnexpectedEof`). Asked only on the decode stream, after `parse` already read
 /// the header at the archive's END, so the pack bytes are on disk; and only when a
 /// password was supplied. A byte source that answers a failed read with a short one
 /// instead of an error would read the same way.
 fn garbage_after_decrypt(error: &std::io::Error) -> bool {
-    matches!(
-        error.kind(),
-        std::io::ErrorKind::InvalidData | std::io::ErrorKind::UnexpectedEof
-    )
+    is_garbage(error) || error.kind() == std::io::ErrorKind::UnexpectedEof
+}
+
+/// Whether a decoder refused the bytes themselves. `lzma-rust2`'s LZMA2 reader calls most of its
+/// refusals `InvalidInput` and the rest `InvalidData` (read in 0.26.1, `lzma2_reader.rs`,
+/// 2026-12-25; recheck on a bump). With an errno it's the system's word about a read.
+fn is_garbage(error: &std::io::Error) -> bool {
+    error.raw_os_error().is_none()
+        && matches!(
+            error.kind(),
+            std::io::ErrorKind::InvalidData | std::io::ErrorKind::InvalidInput
+        )
 }
 
 /// The [`pump_chunks`] error classifier for the 7z stream. A decode read error

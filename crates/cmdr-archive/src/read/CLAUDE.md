@@ -48,8 +48,8 @@ entries. Every format shares ONE tree + query surface.
   the copy engine writes it. Low nine bits only; setuid/setgid/sticky drop at the parser.
 - **Index cache key: `(path, size, mtime)`**, plus a RAR set's later parts; `index_for_local` blocks.
 - **DoS caps**: an entry too deep or too long (`name.rs`) quarantines. Total nodes and path bytes (`raw.rs`), a tar
-  member's metadata, a 7z's header, an xz dictionary, an LZH member's buffer, and RAR's decoder and KDF caps fail typed;
-  xattrs past theirs drop. ❌ Don't remove any. DETAILS § "Resource caps".
+  member's metadata, a 7z's header and dictionaries, an xz dictionary, an LZH member's buffer, and RAR's decoder and KDF
+  caps fail typed; xattrs past theirs drop. ❌ Remove none. DETAILS § "Resource caps".
 - **AppleDouble sidecars (`__MACOSX/._x`, a tar's `._x`) pair AFTER the sanitizer and never become nodes**: their xattrs
   ride the item (`item_xattrs`). DETAILS § "AppleDouble sidecars".
 
