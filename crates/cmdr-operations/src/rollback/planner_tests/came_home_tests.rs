@@ -3,6 +3,7 @@
 //! what came home, and only that lets a later try delete the copy. In every other case both
 //! files stay.
 
+use std::pin::Pin;
 use std::sync::Arc;
 
 use super::test_support::*;
@@ -12,6 +13,7 @@ use cmdr_fs::app_path;
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::ignore_poison::IgnorePoison;
+use cmdr_fs::os_error::OsErrorClass;
 use cmdr_fs::volume::{
     BackendKind, EntryKind, InMemoryVolume, ListingProgress, NodeIdentity, Volume, VolumeError, VolumeReadStream,
 };
@@ -439,6 +441,58 @@ async fn a_home_disk_that_refuses_the_flush_keeps_the_moved_copy() {
     moved.assert_kept_by_the_next_undo("not proven on disk").await;
 }
 
+/// A drive with no flush to offer isn't one that refused it: the undo finishes there, as it does
+/// on a server, which has none either.
+#[tokio::test(start_paused = true)]
+async fn a_home_that_offers_no_flush_still_finishes_the_undo() {
+    for none in [
+        VolumeError::NotSupported,
+        VolumeError::io_of_class("not supported", OsErrorClass::OperationNotSupported),
+    ] {
+        let moved = Moved::new(Between::TwoDrives, OpKind::Move, |v| v).await;
+        let home = FaultyVolume::wrapping(Arc::clone(&moved.home))
+            .failing_call(FaultyOp::FlushWrites, 1, none)
+            .arc();
+        moved.rig.vm.register("home", Arc::clone(&home) as Arc<dyn Volume>);
+
+        let report = moved.rig.rollback("op").await;
+        assert!(home.fault_fired(FaultyOp::FlushWrites), "{report:?}");
+        assert_eq!(report.final_state, RollbackState::RolledBack, "{report:?}");
+        moved.assert_only_home().await;
+    }
+}
+
+/// ❗ The drive at home was pulled right after it said the bytes are on it: what came home isn't
+/// there to see, so the moved copy stays.
+#[tokio::test(start_paused = true)]
+async fn a_home_drive_that_leaves_after_the_flush_keeps_the_moved_copy() {
+    /// Everything on it is out of reach once it flushed.
+    struct Pulled {
+        inner: Arc<InMemoryVolume>,
+    }
+
+    crate::forward_volume_methods!(impl Volume for Pulled, inner => every_other_method {
+        fn as_any(&self) -> &dyn std::any::Any {
+            self
+        }
+
+        fn flush_writes(&self) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + '_>> {
+            Box::pin(async move { self.inner.delete(app_path!("/home/a.jpg")).await })
+        }
+    });
+
+    let moved = Moved::new(Between::TwoDrives, OpKind::Move, |v| v).await;
+    let inner = Arc::clone(&moved.home);
+    moved
+        .rig
+        .vm
+        .register("home", Arc::new(Pulled { inner }) as Arc<dyn Volume>);
+    let report = moved.rig.rollback("op").await;
+    assert!(moved.held.tried().is_empty(), "no removal tried: {report:?}");
+    assert_eq!(reasons(&report), [SkipReason::BothKept], "{report:?}");
+    assert_eq!(read(&moved.there, "/moved/a.jpg").await, b"photo");
+}
+
 /// The flush comes before the removal, not after: a move back that finishes ran exactly one.
 #[tokio::test(start_paused = true)]
 async fn a_move_back_flushes_what_came_home() {
@@ -656,7 +710,7 @@ impl RelinkedServer {
     }
 }
 
-type Reply<'a, T> = std::pin::Pin<Box<dyn Future<Output = Result<T, VolumeError>> + Send + 'a>>;
+type Reply<'a, T> = Pin<Box<dyn Future<Output = Result<T, VolumeError>> + Send + 'a>>;
 
 crate::forward_volume_methods!(impl Volume for RelinkedServer, inner => every_other_method {
     fn as_any(&self) -> &dyn std::any::Any {

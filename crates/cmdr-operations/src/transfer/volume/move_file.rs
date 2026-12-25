@@ -100,7 +100,9 @@ pub(crate) async fn move_file_across_volumes(
     // ❗ The bytes may still sit in the drive's own cache, and then what's about to go is the only
     // copy a power cut leaves. No record of what landed either: a later try would compare the
     // two and hear from memory that they match.
-    if let Err(unproven) = dest_volume.flush_writes().await {
+    if let Err(unproven) = dest_volume.flush_writes().await
+        && !offers_no_flush(&unproven)
+    {
         log::warn!(
             target: "write_durability",
             "undo of a move: {} stays, what came home isn't proven durable: {}",
@@ -123,6 +125,11 @@ pub(crate) async fn move_file_across_volumes(
             refused,
         })))
     };
+    // ❗ An `Ok` flush isn't proof that the drive is still there: the kernel can take writes moments
+    // before a cable leaves (`held_sweeps.rs`). So what landed has to be there to see.
+    if landed == FileLook::default() && dest_volume.get_metadata(dest_app).await.is_err() {
+        return stays(None);
+    }
     // ❗ Someone may have saved over the source while its bytes were on their way, minutes for a
     // big file. The save isn't in what landed, so the source is the only place it is. A link is
     // known by where it leads, and a file by its look: without a size or a date, or with a look
@@ -145,6 +152,15 @@ pub(crate) async fn move_file_across_volumes(
         Ok(()) | Err(VolumeError::NotFound(_)) => Ok(()),
         Err(refused) => stays(Some(refused)),
     }
+}
+
+/// Whether `refused` says that the drive has no flush to offer, rather than that one failed. Then
+/// there's never a better answer to wait for, and the undo would keep both files for good.
+fn offers_no_flush(refused: &VolumeError) -> bool {
+    matches!(refused, VolumeError::NotSupported)
+        || refused
+            .os_class()
+            .is_some_and(|class| cmdr_fs::durable::SYNC_UNSUPPORTED.contains(&class))
 }
 
 /// How far [`move_file_across_volumes`] got.

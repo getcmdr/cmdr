@@ -692,7 +692,8 @@ path's job, local included — see § "Why a directory merge isn't reversible"):
   `overwritten_sources` set (it runs in a separate driver callback from the record point). The recorded row's
   `overwrote` bit is the OR of these; `compute_eligibility` reads it op-wide. Per-inner-file granularity isn't tracked
   (op-wide eligibility is all that's consumed). The local paths carry the same bit on their own rows
-  (`transfer/move_op/same_fs.rs`'s `item_overwrote`, `copy_single_item`'s `needs_safe_overwrite`).
+  (`transfer/move_op/same_fs.rs`'s `item_overwrote`, `copy_single_item`'s `onto`, which counts a Keep both's held name
+  as one).
 
 **Per-source at completion, AND at interruption.** The volume drivers journal one top-level source's leaves when that
 source finishes. A directory source stopped mid-stream used to journal nothing, leaving every child it had already
@@ -1112,7 +1113,15 @@ because of what stands somewhere else**, and it does that only on a record's wor
 - **Nor is one whose bytes aren't proven to be on the drive at home.** The home volume's barrier
   (`Volume::flush_writes`) runs after the copy landed and before those last looks, once per file. Refused, it's
   `BothKept` too, and `HalfMoved::landed` stays blank, so no later undo deletes the moved copy either: comparing the
-  bytes would read them from the computer's memory, which has them whatever the drive did.
+  bytes would read them from the computer's memory, which has them whatever the drive did. Two cases beside it: a drive
+  that has no flush to offer (`NotSupported`, `durable::SYNC_UNSUPPORTED`) doesn't count as a refusal, since no later
+  try would ever hear better; and after an `Ok` what landed must still be there to see, since the kernel can take writes
+  moments before a cable leaves. The local barrier covers a link that came home through its folder's entry
+  (`DeviceBarriers::owe_dir`).
+- **The flush runs once per file, and it's most of what such an undo costs**: 11.1 ms a file with it and 1.3 ms without,
+  so 10,000 small files take about 1 min 50 s where they took 13 s (4 KB files on an M1's internal SSD, debug build,
+  `move_back_cost_tests.rs`, 2026-12-25). A spinning disk or a USB stick pays more for each barrier. The forward move
+  shares one barrier between many files (`transfer/volume/held_sweeps.rs`); here the planner settles one row at a time.
 - **The record is written down at once** (`bookkeeping::write_down_now`), ❌ not with the page: a big undo that a crash
   cuts off has to know its own file at home again.
 - **The next try deletes the moved copy only when both files are still exactly those** (`FileLook::is_still`: a size AND
