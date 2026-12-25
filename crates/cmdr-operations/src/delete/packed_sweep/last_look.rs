@@ -13,7 +13,8 @@ use cmdr_fs::volume::VolumeError;
 use futures_util::future::join_all;
 
 use super::{Stayed, Sweep, SweepStop};
-use crate::packed_originals::{Verdict, looks_as_listed};
+use crate::packed_originals::{Verdict, compare_with_listed};
+use crate::removal::StillThe;
 use crate::sidecar_pairs::Rows;
 use crate::transfer::volume::listed_path;
 use crate::transfer::volume_outage::cancelled;
@@ -225,8 +226,11 @@ impl Sweep<'_> {
         let sidecars = rows
             .sidecars_of(file)
             .map(|(sidecar, listed)| match now.get(&**sidecar) {
-                Some(Now::Row(row)) if looks_as_listed(listed, row) => Verdict::Unchanged,
-                Some(Now::Row(_)) => Verdict::Changed,
+                Some(Now::Row(row)) => match compare_with_listed(listed, row) {
+                    StillThe::Same => Verdict::Unchanged,
+                    StillThe::Changed => Verdict::Changed,
+                    StillThe::CantTell => Verdict::Unproven,
+                },
                 Some(Now::Gone) => Verdict::Unchanged,
                 Some(Now::Unanswered) | None => Verdict::Unproven,
             });
