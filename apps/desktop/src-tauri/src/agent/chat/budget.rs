@@ -9,9 +9,9 @@
 //! **Two numbers, one relationship, on purpose asymmetric.** [`resolve_prompt_budget`]
 //! answers "how big may the whole prompt get", [`MAX_TOOL_RESULT_TOKENS`] answers "how big
 //! may ONE tool result get". The second is the tools' own (`tools::budget`), half of
-//! [`DEFAULT_PROMPT_TOKEN_BUDGET`] (the conservative default) and NOT derived from the resolved budget, because a tool handler knows
-//! nothing about the model and may be serving an external MCP client with no Ask Cmdr
-//! resolution at all. Don't "fix" the asymmetry by deriving the ceiling from the effective
+//! [`DEFAULT_PROMPT_TOKEN_BUDGET`] (the conservative default) and NOT derived from the resolved
+//! budget, because a tool handler knows nothing about the model and may be serving an external MCP
+//! client with no Ask Cmdr resolution at all. Don't "fix" the asymmetry by deriving the ceiling from the effective
 //! budget: a user who picks 200,000 would let a single result claim 100,000, and the same
 //! handler would hand that to an MCP client whose window is a tenth of it.
 //!
@@ -38,8 +38,9 @@ use crate::agent::llm::types::ProviderTag;
 use crate::tools::budget::MAX_TOOL_RESULT_TOKENS;
 use cmdr_agent_tools::CHARS_PER_TOKEN_ESTIMATE;
 
-/// The budget for a model we don't recognize, and twice the tool-result ceiling. Conservative on purpose: it must fit a model with a small window, since
-/// guessing high turns into a hard provider rejection mid-turn.
+/// The budget for a model we don't recognize, and twice the tool-result ceiling. Conservative on
+/// purpose: it must fit a model with a small window, since guessing high turns into a hard provider
+/// rejection mid-turn.
 pub const DEFAULT_PROMPT_TOKEN_BUDGET: usize = 16_000;
 
 /// The share of what's left of a window, after the reply's room, that the prompt leaves

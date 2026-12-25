@@ -1232,7 +1232,7 @@ stored or shown as the agent's name.
   self-declared name as the agent's own claim, and a weak agent's name marked unverified) and words its header for any
   proposer, since "The agent suggested…" assumes the built-in agent (copy lead-approved). Socket agents can propose
   today, so this lands ahead of the queue (G9a).
-- **Files**: `agent/store/migrations.rs`, `agent/store/proposals/`, `tools/suggestions/`, `tools/propose/`,
+- **Files**: `main_db/migrations.rs`, `main_db/proposals/`, `tools/suggestions/`, `tools/propose/`,
   `agent/suggestion_answers/bridge/`, `commands/agent/suggested_ops.rs`, `apps/desktop/src/lib/suggested-ops/`,
   `en/suggestedOps.json`; docs: `agent/store/CLAUDE.md` + `DETAILS.md`, `suggested_ops/DETAILS.md`.
 - **Landmines**: a store row from before v19 reads as no agent.

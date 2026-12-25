@@ -253,7 +253,7 @@ fn a_group_the_decorator_settled_survives_the_next_launch_sweep() {
 /// #1524: a suggestion proposed while another one ran names a file that run then trashed. At the
 /// run's settle the later op learns its file is gone, so it can't be approved into a refusal,
 /// and a group left with nothing to offer retires. (A skipped file staying put:
-/// `store/proposals/tests/overlap.rs`.)
+/// `main_db/proposals/tests/overlap.rs`.)
 #[test]
 fn a_settled_run_retires_other_suggestions_ops_on_the_files_it_changed() {
     let dir = TestDir::new("bridge_handled_elsewhere");
