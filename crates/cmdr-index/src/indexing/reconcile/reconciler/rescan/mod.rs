@@ -29,6 +29,7 @@ pub(super) mod due;
 pub(super) mod route;
 mod settle;
 pub(super) mod throttle;
+mod vanished;
 
 use self::hold::{
     adopt_picked_holds, hold_if_eligible, reconcile_with_eligibility, release_and_emit_completion, release_rescan_hold,
@@ -598,7 +599,11 @@ pub(super) fn start_next_rescan(drain: RescanDrain, writer: &IndexWriter) {
             .zip(cmdr_fs::thread_cpu::current_thread_cpu_time())
             .map(|(before, after)| after.saturating_sub(before));
         let (escalation, walk_cost, reread) = match walked {
-            Ok(summary) => {
+            Ok(mut summary) => {
+                if !summary.cancelled {
+                    summary.removed +=
+                        vanished::reap_a_vanished_root(&path, &space_for_task, &conn, &writer, walk_work);
+                }
                 let (level, message) = reconcile_report(&path, &summary, cpu);
                 log::log!(level, "{message}");
                 let walk_cost = summary.walk_cost();

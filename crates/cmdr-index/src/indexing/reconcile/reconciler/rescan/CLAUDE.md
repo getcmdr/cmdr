@@ -6,7 +6,8 @@ sees while it does; the diff engine it calls to do the walking is `../../CLAUDE.
 `mod.rs` the drain (one walk at a time on the pooled `Utility`-QoS `RESCAN_THREADS`, anchors queued in
 `pending_rescans`); `route.rs` the depth split; `throttle.rs` the per-subtree window; `settle.rs` the delay a brand-new
 subtree gets; `hold.rs` the "size updating" hourglass; `churn.rs` the 15-minute observability line; `cardinality.rs` the
-arrival-rate bound; `due.rs` which ground still owes a rescan, for readers outside the loop.
+arrival-rate bound; `due.rs` which ground still owes a rescan, for readers outside the loop; `vanished.rs` the delete
+when a walk's folder turns out to be gone.
 
 ## Must-knows
 

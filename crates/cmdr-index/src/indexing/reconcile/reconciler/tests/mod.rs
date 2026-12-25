@@ -26,6 +26,7 @@ mod live_events;
 mod must_scan_routing;
 mod replay;
 mod subtree;
+mod vanished_roots;
 
 fn make_event(path: &str, event_id: u64, flags: FsEventFlags) -> FsChangeEvent {
     FsChangeEvent {

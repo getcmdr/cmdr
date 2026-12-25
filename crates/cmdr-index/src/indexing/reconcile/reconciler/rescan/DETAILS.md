@@ -94,11 +94,10 @@ recorded.
 `reconcile_subtree` on a vanished root that was never indexed resolves neither root nor parent, stats the root, fails,
 and returns an empty summary with `escalation: None` at debug level: no rows, no re-queue, no hold left behind (the
 completion path releases as usual), and the single-flight drain moves straight to the next anchor. If the root IS in the
-DB, `read_fs_children` returns `None` and the walk lists nothing — the rescan drain never deletes rows for a vanished
-subtree by design; that is the FSEvents delete path's business (`handle_creation_or_modification`'s stat-failure branch
-sends `DeleteSubtreeById`, and the storm drop rule deliberately keeps a scope's OWN removal event on that cheap path).
-Worst case an escalation hop re-queues the highest missing dir once; that hop's parent IS in the DB, so it terminates on
-the stat-failure branch rather than escalating again.
+DB, `read_fs_children` returns `None` and the walk lists nothing. The folder's own removal event normally deletes the
+rows (the storm drop rule keeps it on that cheap path), and § "A rescan whose folder is gone" covers the event that
+never came. Worst case an escalation hop re-queues the highest missing dir once; that hop's parent IS in the DB, so it
+terminates on the stat-failure branch rather than escalating again.
 
 **A directory row an event creates is an anchor too** (`handle_creation_or_modification`, through the same `escalation`
 out-param). The row lands at `listed_epoch = 0`, since an event says a folder is there and not what's in it (a folder
@@ -270,6 +269,25 @@ What's in neither the queue nor the active slot sits in `StillOwed`:
 An anchor is put in its next slot before it leaves the last one, and a reader takes the locks in that order, so it never
 finds an anchor in none. A stopped loop goes on owing what it left, because a scan start stops the loop before it reads
 anything. The next loop replaces the view, and it starts only once a scan or a journal replay has caught up.
+
+## A rescan whose folder is gone (`vanished.rs`)
+
+**Why (#2020).** A big delete makes macOS drop events, and it says so at `/`, where the answer is at most one sweep a
+day. The dropped ones can include the deleted tree's own `rmdir`, and then nothing says the tree is gone: measured on
+2026-12-25 (dev build, macOS 27.2, `rm -rf` of 67,216 files), 0.9 GiB of a deleted tree stayed listed while the rescans
+its burst had queued came and went, each finding no folder and changing nothing.
+
+So after each walk the drain asks whether the anchor still exists. If it's gone, it climbs to the topmost missing folder
+and deletes that row's subtree, which also catches a tree deleted during its own walk. ❗ Only on certainty: "not found"
+for every folder on the way, an existing parent, a WHOLE listing of that parent without the name, and then the gate
+every event delete goes through (drive still mounted, volume root still there: `../../DETAILS.md` § "The delete gates").
+A locked folder, an I/O error, an unplugged drive, and a renamed volume all keep their rows. The climb never reaches the
+volume root.
+
+- **After the walk, ❌ never during**: the walk's queued rows would land under a deleted parent.
+- **In the drain, ❌ not in `reconcile_subtree`**: a search's repair walk shares that function, and covering only adds.
+- **What it can't catch**: a lost removal with no rescan anchored inside the deleted folder, which takes a delete too
+  small to be a removal storm (200 in a second) inside a burst big enough to drop events. The daily sweep has those.
 
 ## Depth-split `MustScanSubDirs` routing (`route.rs`)
 
