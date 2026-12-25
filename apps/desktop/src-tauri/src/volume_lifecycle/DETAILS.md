@@ -84,7 +84,7 @@ DiskArbitration-535.0.10, 2026-09-14).
    image Cmdr never indexed (production Cmdr against the disk-images lane, 2026-11-02, `ask.rs`'s `VolumeAnswer`).
    Residual, shared with the no-time-left answer: a cancelled start's half-built manager that holds the volume with no
    registry key and no ticket isn't seen. A volume that HAD work and is still letting go keeps the dissent, since
-   unmounting under a live FSEvents watcher can wedge FSKit (`volume_lifecycle/DETAILS.md` § "Eject").
+   unmounting under a live FSEvents watcher can wedge FSKit (§ "Eject").
 
 **The shared deadline** (`ask.rs`). DA times each callback from when it QUEUED it (10 s, `DAQueue.c:178-180`), not from
 when the client runs it, and a session runs its callbacks one at a time. So an ask starting while an earlier ask's
@@ -241,7 +241,7 @@ isn't a use (`docs/guides/platform-seams.md` § The shape), and
   under it (`file-explorer/navigation/DETAILS.md`, the eject section).
 - **A share dropping isn't a drive leaving**: `ERROR_DEV_NOT_EXIST` on a mapped drive or UNC path is the link going away
   (`OsErrorClass::of_io_at`, the transfer engine's retry and outage wait), and on a local drive the drive leaving.
-- **Cmdr's own eject** (task 39b, `volume_lifecycle/DETAILS.md` § "Windows: the drive flight") lets go through this
+- **Cmdr's own eject** (task 39b, § "Windows: the drive flight") lets go through this
   worker too (`Job::EjectLetGo`): its handle, the listing watches, and an unmount pending, but not the index, which the
   eject stopped itself. ❗ That let-go is the EJECT's (`LetGo::by_eject`): a refusal, a failed lock, or a lock's end
   Windows sends meanwhile doesn't take it back, since the eject's own lock attempt would then meet the reopened handle;
@@ -621,7 +621,7 @@ that still names which volumes DID let go, so the flight below can hand those ba
 - ❗ **A one-volume flight's unmount approval asks about that volume alone** (`in_flight::is_ejecting_alone`, read by the
   approver's `group_of`), so siblings keep their indexes, watchers, and repos. A Finder unmount of one volume can't be
   told from a whole-disk request's first ask, so it still stops the unit and resumes at idle
-  (`volume_lifecycle/DETAILS.md` § "The unmount approver").
+  (§ "The unmount approver").
 
 **Eject all asks before it unmounts anything** (`pre_check.rs`). `diskutil eject` isn't atomic: it unmounts what it can and
 stops at a held volume, so a refusal alone leaves a half-ejected disk (verified on macOS 27.0.1, a GPT stick with APFS and
@@ -710,7 +710,7 @@ letter; an answer Windows won't give refuses. macOS and Linux keep the active ro
    `UnitKey::as_u64`), so their own ejects join it; a unit another flight already owns is joined instead.
 3. **The sequence**: busy check over the unit (a transfer on ANY member answers `Busy`), the index stop of every member
    through the gate (`release_for_unmount`, the same classification as `stop_indexes_blocking`), the watcher's let-go of
-   every member (`volume_lifecycle/DETAILS.md` § "Windows: drive arrival and removal"), then the request on its own
+   every member (§ "Windows: drive arrival and removal"), then the request on its own
    `drive-eject` thread under `REQUEST_DEADLINE` (30 s, `TOOL_TIMEOUT`'s budget).
 4. **Answers**: ejected → `DiskEjected`, and the drives leave through the watcher's own removal signals (panes fall back,
    `volume-unmounted`), nothing announced here. A veto (`request_verdict`: the veto type is read before the return code)
@@ -749,7 +749,7 @@ coming back, a veto naming its holder, a denied detach, a refusal with nothing i
 ends refused); `in_flight/tests.rs` pins the hold past a timeout; `windows_eject`'s cells pin the route
 per kind and bus; `volumes/platform/windows/mod.rs` pins the unit grouping; the watcher's eject let-go is a Windows lane
 cell; `cmdr-operations`' `an_op_on_a_volume_being_ejected_waits_and_starts_once_the_eject_ends` pins the queue hold. A
-real eject can't run on CI: `volume_lifecycle/DETAILS.md` § "Windows: drive arrival and removal" carries the real-machine
+real eject can't run on CI: § "Windows: drive arrival and removal" carries the real-machine
 checklist.
 
 **Unmounted but not powered down is a silent `Ok`.** When every mount of the disk left the table but the hardware
