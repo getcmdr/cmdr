@@ -35,9 +35,7 @@ export function doneTitle(
     const phrase = trashedPhrase(filesProcessed, fileCount, folderCount, event.topLevelSkipped)
     if (phrase !== null) return tString('transfer.trashSplit', { phrase })
   }
-  // A compress counts what it packed; what it left out was never among it.
-  const skipped = operationType === 'compress' ? 0 : filesSkipped
-  const count = Math.max(0, filesProcessed - skipped)
+  const count = Math.max(0, filesProcessed - filesSkipped)
   if (operationType === 'tag') {
     return tString('fileOperations.transferProgress.titleDoneTagRename', { count, countText: formatInteger(count) })
   }

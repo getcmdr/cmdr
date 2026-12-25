@@ -13,6 +13,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use super::super::OperationEventSink;
+use super::super::endings::{ItemEnding, LeftOut, LeftOutCounts, Stayed};
 use super::super::held_by_archive::{HeldByArchive, PackedSource};
 use super::super::manager::{ManagedTaskGuard, OperationDescriptor, OperationSummaryText};
 use super::super::out_of_reach::note_unreached_paths;
@@ -39,7 +40,7 @@ use cmdr_archive::mutator::AttributesPrint;
 use cmdr_fs::log_error::LogError;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::{LaneKey, Volume, VolumeError};
-use cmdr_operation_log::types::{ArchiveSubkind, ExecutionStatus};
+use cmdr_operation_log::types::{ArchiveSubkind, ExecutionStatus, SkipReason};
 
 impl crate::Operations {
     /// Routes a copy/move INTO a zip (a source dropped onto an archive destination)
@@ -200,9 +201,9 @@ struct MaterializedSources {
     /// Empty on a copy, which removes nothing.
     carried: Vec<(AppPathBuf, CarriedSource)>,
     /// What the pull left out: a source whose name the zip can't take, or one that has no
-    /// contents (a link whose target is gone), or as many such items inside a folder. Counted
-    /// as skipped, so a move deletes no original.
-    left_out: usize,
+    /// contents (a link whose target is gone), or as many such items inside a folder. A move
+    /// then deletes no original.
+    left_out: LeftOutCounts,
     /// By a path in `absolute` or below one. Empty until the edit of a move is in place.
     in_the_zip: InTheZip,
     /// Keeps the pulled copies alive for the op; `None` for a local source.
@@ -357,7 +358,7 @@ async fn materialize_sources(
             absolute,
             source_volume: Arc::clone(source_volume),
             carried,
-            left_out: 0,
+            left_out: LeftOutCounts::default(),
             in_the_zip: HashMap::new(),
             _scratch: None,
         });
@@ -377,8 +378,8 @@ async fn materialize_sources(
 
     let mut absolute = Vec::with_capacity(source_paths.len());
     let mut refused: Vec<&AppPathBuf> = Vec::new();
-    // Items without contents INSIDE a pulled folder.
-    let mut inside = 0;
+    let mut left_out = LeftOutCounts::default();
+    let no_content = LeftOut::Because(SkipReason::NoContent);
     for src in source_paths {
         // The entry takes the scratch file's name, so the scratch must hold the source's own
         // name as the app path splits it. On Windows it can't hold a POSIX server's ONE name
@@ -399,15 +400,19 @@ async fn materialize_sources(
             .filter(|path| !absolute.contains(*path))
             .and_then(|path| crate::wire_paths::os_reported(path));
         let (Some(dest_path), Some(dest_app)) = (dest_path, dest_app) else {
+            left_out.add(LeftOut::Because(SkipReason::NameRefused), 1);
             refused.push(src);
             continue;
         };
         match pull_one_source(source_volume, src, &dest_volume, &dest_app, state).await? {
-            Pulled::Landed { left_out } => {
-                inside += left_out;
+            Pulled::Landed { left_out: inside } => {
+                left_out.add(no_content, inside);
                 absolute.push(dest_path);
             }
-            Pulled::NoContent => refused.push(src),
+            Pulled::NoContent => {
+                left_out.add(no_content, 1);
+                refused.push(src);
+            }
         }
     }
     carried.retain(|(path, _)| !refused.contains(&path));
@@ -416,7 +421,7 @@ async fn materialize_sources(
         absolute,
         source_volume: Arc::clone(source_volume),
         carried,
-        left_out: refused.len() + inside,
+        left_out,
         in_the_zip: HashMap::new(),
         _scratch: Some(scratch),
     })
@@ -585,10 +590,10 @@ impl crate::Operations {
                 let hooks = Arc::new(if is_move { hooks.noting_sidecars() } else { hooks });
 
                 // Materialize sources (pull if remote), then plan+apply against the
-                // archive. One `Result<skipped_count, EditError>` funnels into a single
+                // archive. One `Result<_, EditError>` funnels into a single
                 // terminal emit below. A cancel/fault in the PULL returns before
                 // `run_managed_edit` ever opens the zip, so the archive stays untouched.
-                let outcome: Result<(usize, OriginalsAfter), EditError> = async {
+                let outcome: Result<OriginalsAfter, EditError> = async {
                     // A move deletes what it packs, so it asks once more now that it has its lanes.
                     if is_move && source_volume.local_path().is_some() {
                         crate::share_links::still_as_asked(
@@ -603,9 +608,9 @@ impl crate::Operations {
                     let materialized =
                         materialize_sources(&source_volume, &source_paths, src_local_root, is_move, &state).await?;
                     let absolute_sources = materialized.absolute.clone();
-                    let left_out = materialized.left_out;
+                    let left_out = materialized.left_out.clone();
 
-                    let (in_the_zip, skipped_count) = run_managed_edit(
+                    let (in_the_zip, left_out) = run_managed_edit(
                         &parent_volume_id,
                         archive_path.clone(),
                         Arc::clone(&state),
@@ -664,10 +669,12 @@ impl crate::Operations {
                                 plan.changeset.document = document;
                                 // What no path reaches stays out, and the completion names it.
                                 note_unreached_paths(&state_for_blocking, &plan.unreached);
-                                state_for_blocking.note_unreached_skips(plan.unreached.len());
-                                // What the pull left out is a skip: a move deletes no original.
-                                plan.skipped_count += left_out;
-                                let should_delete = is_move && plan.skipped_count == 0;
+                                // What the pull left out is a skip too: a move deletes no original.
+                                let endings = &state_for_blocking.endings;
+                                endings.record_left_out(&left_out);
+                                endings.record_left_out(&plan.left_out);
+                                let stays_out = left_out.total() + plan.left_out.total() + plan.unreached.len();
+                                let should_delete = is_move && stays_out == 0;
                                 if plan.changeset.is_empty() {
                                     // Everything was skipped, or merged into folders the zip
                                     // has: no rewrite, and on a server no upload.
@@ -675,17 +682,31 @@ impl crate::Operations {
                                         still_the_same(working, &zip)?;
                                     }
                                     hooks_for_blocking.note_unchanged(should_delete);
-                                    return Ok((should_delete.then(HashMap::new), plan.skipped_count));
+                                    return Ok((should_delete.then(HashMap::new), stays_out));
                                 }
                                 apply_edit(working, zip, &plan.changeset, &hooks_for_blocking)?;
                                 let in_the_zip =
                                     should_delete.then(|| hooks_for_blocking.held_by_source(&plan.changeset));
-                                Ok((in_the_zip, plan.skipped_count))
+                                Ok((in_the_zip, stays_out))
                             }
                         },
                     )
                     .await?;
                     let should_delete_sources = in_the_zip.is_some();
+                    // The zip has them from here on, whatever becomes of the originals.
+                    let changed = hooks.latest_progress();
+                    let landed = ItemEnding::Landed {
+                        bytes: changed.bytes_total,
+                        stayed: match is_move && !should_delete_sources {
+                            true => Stayed::Original,
+                            false => Stayed::Nothing,
+                        },
+                    };
+                    state
+                        .endings
+                        .plan(changed.entries_changed + left_out, changed.bytes_total);
+                    state.settle(landed, changed.entries_changed);
+                    state.settle_unreached();
                     let materialized = MaterializedSources {
                         in_the_zip: in_the_zip.unwrap_or_default(),
                         ..materialized
@@ -699,7 +720,7 @@ impl crate::Operations {
                     } else {
                         OriginalsAfter::Removed(LeftInSource::default())
                     };
-                    Ok((skipped_count, left))
+                    Ok(left)
                 }
                 .await;
 
@@ -715,21 +736,18 @@ impl crate::Operations {
                 // A Cancel after the commit ends as a cancel, with the count that says the
                 // zip already has everything.
                 let (outcome, still_in_place) = match outcome {
-                    Ok((_, OriginalsAfter::StillInPlace(count))) => (Err(EditError::Cancelled), Some(count)),
-                    Ok((skipped, OriginalsAfter::Removed(left))) => (Ok((skipped, left)), None),
+                    Ok(OriginalsAfter::StillInPlace(count)) => (Err(EditError::Cancelled), Some(count)),
+                    Ok(OriginalsAfter::Removed(left)) => (Ok(left), None),
                     Err(e) => (Err(e), None),
                 };
                 let execution_status = terminal_status(&outcome);
-                let (skipped_count, appeared_during_move) = outcome
-                    .as_ref()
-                    .map(|(skipped, left)| (*skipped, left.appeared_during_move()))
-                    .unwrap_or((0, None));
+                let appeared_during_move = outcome.as_ref().ok().and_then(LeftInSource::appeared_during_move);
                 emit_archive_terminal(
                     events.as_ref(),
+                    &state,
                     op_id.as_str(),
                     operation_type,
                     outcome.map(|_| ()),
-                    skipped_count,
                     EditLeftovers::of(&state, &parent_volume_id, appeared_during_move)
                         .with_originals(still_in_place)
                         .with_unlisted_in_source(unlisted_in_source)
@@ -773,7 +791,7 @@ impl crate::Operations {
                     prov.subkind,
                     prov.net_new,
                     execution_status,
-                    None,
+                    &state.endings,
                 );
 
                 task_guard.disarm();

@@ -133,7 +133,7 @@ pub(crate) use in_place::{INTENDED_CHUNK, InPlaceChange, IntendedWrites, in_plac
 /// The archive edits' own open and finalize, a compress included.
 #[path = "journal_archive.rs"]
 mod archive;
-pub(crate) use archive::{ArchiveProvenance, PackedTotals};
+pub(crate) use archive::ArchiveProvenance;
 pub(super) use archive::{
     finalize_archive_op, open_archive_op, open_archive_op_between, open_compress_op, record_compress_archive,
 };

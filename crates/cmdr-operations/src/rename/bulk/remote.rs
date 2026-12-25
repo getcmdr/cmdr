@@ -16,7 +16,10 @@ use super::super::super::in_flight_temps::Parked;
 use super::super::super::state::WriteOperationState;
 use super::plan::{RenamePlanStep, build_execution_plan, settle_remote_conflicts};
 use super::recorder::BulkRenameRecorder;
-use super::{BulkRenameOutcome, BulkRenameRow, BulkRenameRun, complete_noop_rows, temporary_beside};
+use super::{
+    BulkRenameOutcome, BulkRenameRow, BulkRenameRun, before_the_first, complete_noop_rows, leave_rotation,
+    temporary_beside,
+};
 
 pub(super) async fn bulk_rename_remote(
     host: &EngineHost,
@@ -31,11 +34,11 @@ pub(super) async fn bulk_rename_remote(
         volume_id,
         recorder,
     };
-    let mut outcomes = vec![BulkRenameOutcome::Skipped; rows.len()];
     let mut active = Vec::with_capacity(rows.len());
     for row in rows {
         active.push(remote_fingerprint_matches(volume.as_ref(), row).await);
     }
+    let mut outcomes = before_the_first(&active);
     settle_remote_conflicts(
         rows,
         &mut active,
@@ -113,6 +116,7 @@ async fn rename_remote_direct(
     recorder: &BulkRenameRecorder,
 ) {
     if !remote_fingerprint_matches(volume, row).await {
+        *outcome = BulkRenameOutcome::CHANGED;
         return;
     }
     recorder.note_write_on(volume, &row.source, &row.destination);
@@ -120,23 +124,24 @@ async fn rename_remote_direct(
         recorder.record_hop(row, &row.source, &row.destination);
         BulkRenameOutcome::Done
     } else if volume.get_metadata(&row.destination).await.is_ok() {
-        BulkRenameOutcome::Skipped
+        BulkRenameOutcome::TAKEN
     } else {
-        BulkRenameOutcome::Failed
+        BulkRenameOutcome::FAILED
     };
 }
 
 async fn rename_remote_case_only(on: &OnVolume<'_>, row: &BulkRenameRow, outcome: &mut BulkRenameOutcome) {
     let OnVolume { volume, recorder, .. } = *on;
     if !remote_fingerprint_matches(volume, row).await {
+        *outcome = BulkRenameOutcome::CHANGED;
         return;
     }
     let Some(temporary) = unique_remote_temporary_path(volume, &row.source, &row.row_id).await else {
-        *outcome = BulkRenameOutcome::Failed;
+        *outcome = BulkRenameOutcome::FAILED;
         return;
     };
     let Some(parked) = park(on, row, &temporary).await else {
-        *outcome = BulkRenameOutcome::Failed;
+        *outcome = BulkRenameOutcome::FAILED;
         return;
     };
     recorder.note_write_on(volume, &temporary, &row.destination);
@@ -148,9 +153,9 @@ async fn rename_remote_case_only(on: &OnVolume<'_>, row: &BulkRenameRow, outcome
         let destination_exists = volume.get_metadata(&row.destination).await.is_ok();
         unpark(on, row, &temporary, parked).await;
         *outcome = if destination_exists {
-            BulkRenameOutcome::Skipped
+            BulkRenameOutcome::TAKEN
         } else {
-            BulkRenameOutcome::Failed
+            BulkRenameOutcome::FAILED
         };
     }
 }
@@ -164,16 +169,17 @@ async fn rename_remote_cycle(
     let OnVolume { volume, recorder, .. } = *on;
     for index in indices {
         if !remote_fingerprint_matches(volume, &rows[*index]).await {
+            leave_rotation(outcomes, indices, *index, BulkRenameOutcome::CHANGED);
             return;
         }
     }
     let first = indices[0];
     let Some(temporary) = unique_remote_temporary_path(volume, &rows[first].source, &rows[first].row_id).await else {
-        outcomes[first] = BulkRenameOutcome::Failed;
+        leave_rotation(outcomes, indices, first, BulkRenameOutcome::FAILED);
         return;
     };
     let Some(parked) = park(on, &rows[first], &temporary).await else {
-        outcomes[first] = BulkRenameOutcome::Failed;
+        leave_rotation(outcomes, indices, first, BulkRenameOutcome::FAILED);
         return;
     };
     let mut moved = Vec::with_capacity(indices.len() - 1);
@@ -182,7 +188,7 @@ async fn rename_remote_cycle(
         recorder.note_write_on(volume, &row.source, &row.destination);
         if volume.rename(&row.source, &row.destination, false).await.is_err() {
             restore_remote_cycle(on, rows, first, &temporary, parked, &moved).await;
-            outcomes[index] = BulkRenameOutcome::Failed;
+            leave_rotation(outcomes, indices, index, BulkRenameOutcome::FAILED);
             return;
         }
         recorder.record_hop(row, &row.source, &row.destination);
@@ -195,7 +201,7 @@ async fn rename_remote_cycle(
         .is_err()
     {
         restore_remote_cycle(on, rows, first, &temporary, parked, &moved).await;
-        outcomes[first] = BulkRenameOutcome::Failed;
+        leave_rotation(outcomes, indices, first, BulkRenameOutcome::FAILED);
         return;
     }
     recorder.record_hop(&rows[first], &temporary, &rows[first].destination);

@@ -180,13 +180,13 @@ async fn drive(op: Admitted) {
     };
     let status = settle_walk(outcome, &*events, &operation_id, OP_TYPE, walker.done, || {
         WriteCompleteEvent {
-            files_processed: walker.done,
-            ..WriteCompleteEvent::all_skipped(operation_id.as_str(), OP_TYPE, walker.skipped)
+            // The walk doesn't track which picked items the skipped ones were.
+            top_level_skipped: None,
+            ..state.endings.completion(operation_id.as_str(), OP_TYPE)
         }
     });
-    let changed = walker.changed;
     drop(walker);
-    journal::finalize_op_reporting(state.scope(), OpKind::Tag, status, changed);
+    journal::finalize_op_recorded(state.scope(), OpKind::Tag, status, &state.endings);
 
     task_guard.disarm();
     ops.manager().on_settled(&operation_id);

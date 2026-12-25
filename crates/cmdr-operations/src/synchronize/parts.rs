@@ -19,6 +19,7 @@ use std::sync::Arc;
 
 use cmdr_operation_log::types::{ExecutionStatus, Initiator, OpKind, OperationId};
 
+use super::super::endings::{Endings, ItemEnding, Stayed};
 use super::super::journal;
 use super::super::state::WriteOperationState;
 use super::super::types::ConflictResolution;
@@ -70,7 +71,9 @@ struct Part {
     id: OperationId,
     planned: u64,
     state: Option<Arc<WriteOperationState>>,
-    done: usize,
+    /// How the part's steps ended, for its journal header. ❌ Not `state.endings`: that's one
+    /// driver call's, in files.
+    endings: Endings,
 }
 
 /// The run's parts, each minted up front and opened when it first acts.
@@ -90,7 +93,7 @@ impl Parts {
                     id: cmdr_operation_log::new_operation_id(),
                     planned,
                     state: None,
-                    done: 0,
+                    endings: Endings::default(),
                 })
                 .collect(),
         }
@@ -114,6 +117,8 @@ impl Parts {
     ) -> Arc<WriteOperationState> {
         let part = self.part_mut(kind);
         if let Some(state) = &part.state {
+            // Each driver call speaks for itself alone.
+            state.endings.start_over();
             return Arc::clone(state);
         }
         let child = WriteOperationState::child_of(parent);
@@ -172,14 +177,23 @@ impl Parts {
 
     /// Counts `n` more of `kind`'s items as carried out, for its journal header.
     pub(super) fn note_done(&mut self, kind: PartKind, n: usize) {
-        self.part_mut(kind).done += n;
+        let ending = match kind {
+            PartKind::Delete(_) | PartKind::Trash(_) => ItemEnding::Removed { bytes: 0 },
+            PartKind::Aside(_) | PartKind::Copy { .. } => ItemEnding::Landed {
+                bytes: 0,
+                stayed: Stayed::Nothing,
+            },
+        };
+        self.part_mut(kind).endings.record(ending, n);
     }
 
     /// Finalizes every part that opened, with the run's own ending.
     pub(super) fn finalize(self, status: ExecutionStatus) {
         for part in self.parts {
             if let Some(state) = part.state {
-                journal::finalize_op_reporting(state.scope(), part.kind.op_kind(), status, part.done);
+                part.endings
+                    .plan(usize::try_from(part.planned).unwrap_or(usize::MAX), 0);
+                journal::finalize_op_recorded(state.scope(), part.kind.op_kind(), status, &part.endings);
             }
         }
     }
@@ -195,7 +209,7 @@ impl Parts {
                     id: cmdr_operation_log::new_operation_id(),
                     planned: 0,
                     state: None,
-                    done: 0,
+                    endings: Endings::default(),
                 });
                 let last = self.parts.len() - 1;
                 &mut self.parts[last]

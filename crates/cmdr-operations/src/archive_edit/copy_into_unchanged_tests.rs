@@ -101,7 +101,7 @@ async fn a_copy_that_skips_everything_leaves_a_local_zip_untouched() {
 
         assert_eq!(
             (complete.files_processed, complete.files_skipped),
-            (0, 1),
+            (1, 1),
             "is_move={is_move}: it reports the skip"
         );
         assert_eq!(std::fs::read(&archive).expect("read"), before, "is_move={is_move}");

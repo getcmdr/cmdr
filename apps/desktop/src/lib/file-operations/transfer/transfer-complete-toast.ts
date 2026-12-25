@@ -441,10 +441,12 @@ function composeCompressOutcome({
   fileCount,
   folderCount,
   filesProcessed,
+  filesSkipped,
   topLevelSkipped,
   leftOut,
   askedAboutArchive,
 }: TransferCompleteToastInput): string {
+  const packed = Math.max(0, filesProcessed - filesSkipped)
   const missing = leftOutSentences(leftOut)
   const asked = askedAboutArchiveSentences(askedAboutArchive)
   if (fileCount !== undefined && folderCount !== undefined) {
@@ -457,7 +459,7 @@ function composeCompressOutcome({
     if (missing.length > 0) return joinSentences([...missing, ...asked])
   }
   return joinSentences([
-    tString('transfer.compress.fileOnly', { countText: formatNumber(filesProcessed), count: filesProcessed }),
+    tString('transfer.compress.fileOnly', { countText: formatNumber(packed), count: packed }),
     ...missing,
     ...asked,
   ])

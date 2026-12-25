@@ -21,6 +21,7 @@ use cmdr_operation_log::writer::JournalItem;
 
 use super::AttributesInside;
 use super::skips::{Skip, Verdict, verdict_for, write_verdict};
+use crate::endings::{ItemEnding, LeftOut, OwnReason, Stayed};
 use crate::event_sinks::OperationEventSink;
 use crate::journal::{INTENDED_CHUNK, InPlaceChange, IntendedWrites, in_place_row};
 use crate::metadata_walk::emit_changing_attributes_progress;
@@ -90,8 +91,6 @@ pub(super) struct Walker<'a> {
     total: usize,
     /// Target items handled (changed, already right, or skipped).
     pub(super) done: usize,
-    /// Target items left as they were, for the completion's `files_skipped`.
-    pub(super) skipped_items: usize,
     /// Folders listed so far, for the scan's progress line.
     folders_listed: usize,
     /// The nodes this walk wrote: a hard link's other name is the same node, written once.
@@ -123,7 +122,6 @@ impl<'a> Walker<'a> {
             skips: AttributeSkips::default(),
             total: 0,
             done: 0,
-            skipped_items: 0,
             folders_listed: 0,
             written: HashSet::new(),
             intended: Vec::new(),
@@ -142,6 +140,7 @@ impl<'a> Walker<'a> {
     /// Writes every root's tree, depth first, each folder before or after its contents by
     /// what the folder lets its owner do ([`OWNER_ENTERS`]).
     pub(super) async fn write(&mut self, roots: &[usize]) -> Result<(), Stop> {
+        self.state.endings.plan(self.total, 0);
         self.emit_progress(None, true);
         let mut steps: Vec<Step> = roots.iter().rev().map(|&root| Step::Enter(root)).collect();
         while let Some(step) = steps.pop() {
@@ -200,6 +199,8 @@ impl<'a> Walker<'a> {
         };
         if retry {
             self.list(i).await?;
+            // What it found late joins the plan.
+            self.state.endings.plan(self.total, 0);
         }
         match self.nodes[i].listing {
             Listing::Refused => self.count_skip(Skip::Unreadable),
@@ -245,10 +246,8 @@ impl<'a> Walker<'a> {
             targets += children.iter().filter(|&&child| self.nodes[child].target).count();
         }
         self.done += targets;
-        self.skipped_items += targets;
-        for _ in 0..targets {
-            self.count_skip(skip);
-        }
+        self.skips.add(skip, targets);
+        self.left_as_it_was(skip, targets);
     }
 
     /// Puts node `i` in the next chunk of writes, and makes the chunk once it's full. An item the
@@ -351,15 +350,38 @@ impl<'a> Walker<'a> {
     fn item_done(&mut self, i: usize, verdict: Option<Verdict>) -> Result<(), Stop> {
         let path = self.nodes[i].path.clone();
         if let Some(verdict) = verdict {
-            let changed_anyway = matches!(verdict, Verdict::Skip(Skip::NotFullyApplied));
+            let skip = match verdict {
+                // It changed, if not exactly as asked.
+                Verdict::Skip(Skip::NotFullyApplied) => None,
+                Verdict::Skip(skip) => Some(skip),
+                Verdict::Cancelled | Verdict::Fatal(_) => None,
+            };
             self.skip_or_stop(verdict, &path)?;
-            if !changed_anyway {
-                self.skipped_items += 1;
+            match skip {
+                Some(skip) => self.left_as_it_was(skip, 1),
+                None => self.changed(),
             }
+        } else {
+            self.changed();
         }
         self.done += 1;
         self.emit_progress(Some(&path), false);
         Ok(())
+    }
+
+    /// One target item holds what was asked for.
+    fn changed(&self) {
+        let ending = ItemEnding::Landed {
+            bytes: 0,
+            stayed: Stayed::Nothing,
+        };
+        self.state.settle(ending, 1);
+    }
+
+    /// `items` target items weren't changed.
+    fn left_as_it_was(&self, skip: Skip, items: usize) {
+        let why = LeftOut::InOwnWords(OwnReason::Attributes(skip));
+        self.state.settle(ItemEnding::LeftOut { why, bytes: 0 }, items);
     }
 
     /// Counts `verdict`'s skip, or ends the walk for a cancel or a volume that left (the
@@ -380,7 +402,7 @@ impl<'a> Walker<'a> {
     }
 
     pub(super) fn count_skip(&mut self, skip: Skip) {
-        skip.count_in(&mut self.skips);
+        self.skips.add(skip, 1);
     }
 
     /// The cooperative boundary, where the walk checks cancel: parks while paused.

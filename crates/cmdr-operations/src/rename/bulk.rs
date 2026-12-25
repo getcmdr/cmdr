@@ -17,6 +17,7 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
+use super::super::endings::{Endings, ItemEnding, LeftOut, Stayed};
 use super::super::event_sinks::OperationEventSink;
 use super::super::in_flight_temps::Parked;
 use super::super::manager::{self, OperationDescriptor, OperationSummaryText};
@@ -31,7 +32,7 @@ use crate::transfer::volume::label_of;
 use cmdr_fs::staging::BULK_RENAME_TEMP_PREFIX;
 use cmdr_fs::twin_path;
 use cmdr_fs::volume::LaneKey;
-use cmdr_operation_log::types::{ExecutionStatus, Initiator, OpKind};
+use cmdr_operation_log::types::{ExecutionStatus, Initiator, OpKind, SkipReason};
 
 mod by_move;
 mod plan;
@@ -137,14 +138,26 @@ impl cmdr_fs::log_error::ErrorLogText for RenameStartError {
     }
 }
 
+/// How one row ended.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum BulkRenameOutcome {
+    /// Its item is at the new name.
     Done,
-    Skipped,
-    Failed,
+    /// Its item stayed under the old name.
+    Left(LeftOut),
+    /// The run stopped before its turn.
+    NotReached,
 }
 
 impl BulkRenameOutcome {
+    /// Something else has the new name, or a row it waits for stayed there.
+    const TAKEN: Self = Self::Left(LeftOut::AlreadyThere);
+    /// The item isn't the one the person reviewed any more.
+    const CHANGED: Self = Self::Left(LeftOut::Because(SkipReason::Drift));
+    /// The folder takes no such name.
+    const REFUSED: Self = Self::Left(LeftOut::Because(SkipReason::NameRefused));
+    const FAILED: Self = Self::Left(LeftOut::Because(SkipReason::Failed));
+
     #[cfg(test)]
     fn is_done(self) -> bool {
         self == Self::Done
@@ -261,7 +274,7 @@ impl crate::Operations {
                 // The folder's name rules, the same every other rename meets (`refused.rs`).
                 let refused = refused_rows(ops.host(), &volume_id_for_task, &rows_for_task).await;
                 let (kept, refused_rows) = split_refused(&rows_for_task, &refused);
-                recorder.record_unmoved(&refused_rows, &vec![BulkRenameOutcome::Failed; refused_rows.len()]);
+                recorder.record_unmoved(&refused_rows, &vec![BulkRenameOutcome::REFUSED; refused_rows.len()]);
                 let run = if kept.is_empty() {
                     BulkRenameRun {
                         outcomes: Vec::new(),
@@ -295,6 +308,8 @@ impl crate::Operations {
                     BulkRenameRun::failed(kept.len(), "volume unavailable".to_string())
                 };
                 let run = run.with_refused(&refused);
+                let endings = &state_for_task.endings;
+                run.settle_into(endings);
 
                 if uses_local_paths {
                     for (row, outcome) in rows_for_task.iter().zip(run.outcomes.iter()) {
@@ -320,7 +335,7 @@ impl crate::Operations {
                 let cut_short = (run.skipped() > 0 && !run.cancelled)
                     .then(|| state_for_task.held_volumes.any_switched_off())
                     .flatten();
-                if let Some(volume) = cut_short {
+                let status = if let Some(volume) = cut_short {
                     // The rows it never got to aren't refusals to count: a person switched
                     // the connection off under it, and the operation says so.
                     events_for_task.emit_error(WriteErrorEvent::new(
@@ -331,7 +346,7 @@ impl crate::Operations {
                             volume_name: volume.name().to_string(),
                         },
                     ));
-                    super::super::journal::finalize_op(state_for_task.scope(), OpKind::Rename, ExecutionStatus::Failed);
+                    ExecutionStatus::Failed
                 } else if run.cancelled {
                     events_for_task.emit_cancelled(WriteCancelledEvent {
                         operation_id: operation_id_for_task.to_string(),
@@ -339,36 +354,16 @@ impl crate::Operations {
                         files_processed: run.processed(),
                         rollback: CancelRollback::none(),
                     });
-                    super::super::journal::finalize_op(
-                        state_for_task.scope(),
-                        OpKind::Rename,
-                        ExecutionStatus::Canceled,
-                    );
+                    ExecutionStatus::Canceled
                 } else {
                     events_for_task.emit_complete(WriteCompleteEvent {
-                        operation_id: operation_id_for_task.to_string(),
-                        operation_type: WriteOperationType::Rename,
-                        files_processed: rows_for_task.len(),
-                        files_skipped: run.skipped(),
-                        bytes_processed: 0,
-                        appeared_during_move: None,
+                        // The rows are the picked items, and `files_skipped` counts them already.
                         top_level_skipped: None,
-                        refused: None,
-                        may_be_deleted: None,
-                        metadata_left_behind: None,
-                        durability_unconfirmed: None,
-                        locked_kept: None,
-                        already_gone: None,
-                        attribute_skips: None,
-                        left_out: None,
-                        skip_reasons: Vec::new(),
-                        out_of_reach: None,
-                        asked_about_archive: None,
-                        kept_aside: Vec::new(),
-                        unlisted_in_archive: 0,
+                        ..endings.completion(operation_id_for_task.as_str(), WriteOperationType::Rename)
                     });
-                    super::super::journal::finalize_op(state_for_task.scope(), OpKind::Rename, ExecutionStatus::Done);
-                }
+                    ExecutionStatus::Done
+                };
+                super::super::journal::finalize_op_recorded(state_for_task.scope(), OpKind::Rename, status, endings);
 
                 // After the finalize: the sweep adds to the rows of a finished operation.
                 recorder.parked().release();
@@ -394,7 +389,7 @@ struct BulkRenameRun {
 impl BulkRenameRun {
     fn failed(row_count: usize, _detail: String) -> Self {
         Self {
-            outcomes: vec![BulkRenameOutcome::Failed; row_count],
+            outcomes: vec![BulkRenameOutcome::FAILED; row_count],
             cancelled: false,
         }
     }
@@ -418,6 +413,22 @@ impl BulkRenameRun {
             .count()
     }
 
+    /// Says how each row ended. A row nobody reached has no ending.
+    fn settle_into(&self, endings: &Endings) {
+        endings.plan(self.outcomes.len(), 0);
+        for outcome in &self.outcomes {
+            let ending = match *outcome {
+                BulkRenameOutcome::Done => ItemEnding::Landed {
+                    bytes: 0,
+                    stayed: Stayed::Nothing,
+                },
+                BulkRenameOutcome::Left(why) => ItemEnding::LeftOut { why, bytes: 0 },
+                BulkRenameOutcome::NotReached => continue,
+            };
+            endings.record(ending, 1);
+        }
+    }
+
     fn processed(&self) -> usize {
         self.outcomes
             .iter()
@@ -433,13 +444,13 @@ fn bulk_rename_local(rows: &[BulkRenameRow], intent: &IntentCell, recorder: &Bul
     let Some(ends) = rows.iter().map(StdEnds::of).collect::<Option<Vec<StdEnds>>>() else {
         return BulkRenameRun::failed(rows.len(), "a row with no native path".to_string());
     };
-    let mut outcomes = vec![BulkRenameOutcome::Skipped; rows.len()];
     let mut active: Vec<bool> = rows
         .iter()
         .zip(&ends)
         .map(|(row, ends)| local_fingerprint_matches(row, ends))
         .collect();
-    settle_local_conflicts(rows, &ends, &mut active);
+    let mut outcomes = before_the_first(&active);
+    settle_local_conflicts(rows, &ends, &mut active, &mut outcomes);
     complete_noop_rows(rows, &active, &mut outcomes, recorder);
     for step in build_execution_plan(rows, &active) {
         if intent.is_cancelled() {
@@ -456,6 +467,24 @@ fn bulk_rename_local(rows: &[BulkRenameRow], intent: &IntentCell, recorder: &Bul
         }
     }
     BulkRenameRun::settled(rows, outcomes, false, recorder)
+}
+
+/// Each row's outcome as the run starts: one that isn't `active` changed since the review.
+fn before_the_first(active: &[bool]) -> Vec<BulkRenameOutcome> {
+    let outcome = |active: &bool| match active {
+        true => BulkRenameOutcome::NotReached,
+        false => BulkRenameOutcome::CHANGED,
+    };
+    active.iter().map(outcome).collect()
+}
+
+/// A rotation that can't turn leaves each of its rows where it is, for the next one's item has the
+/// name it wants. `why` is the one row's that stopped it.
+fn leave_rotation(outcomes: &mut [BulkRenameOutcome], indices: &[usize], stopped_by: usize, why: BulkRenameOutcome) {
+    for index in indices {
+        outcomes[*index] = BulkRenameOutcome::TAKEN;
+    }
+    outcomes[stopped_by] = why;
 }
 
 /// Completes every active row whose destination is its source without touching the
@@ -486,6 +515,7 @@ fn rename_local_direct(
     recorder: &BulkRenameRecorder,
 ) {
     if !local_fingerprint_matches(row, ends) {
+        *outcome = BulkRenameOutcome::CHANGED;
         return;
     }
     recorder.note_write(&ends.source, &ends.destination);
@@ -494,8 +524,8 @@ fn rename_local_direct(
             recorder.record_hop(row, &row.source, &row.destination);
             BulkRenameOutcome::Done
         }
-        Err(error) if error.kind() == io::ErrorKind::AlreadyExists => BulkRenameOutcome::Skipped,
-        Err(_) => BulkRenameOutcome::Failed,
+        Err(error) if error.kind() == io::ErrorKind::AlreadyExists => BulkRenameOutcome::TAKEN,
+        Err(_) => BulkRenameOutcome::FAILED,
     };
 }
 
@@ -506,14 +536,15 @@ fn rename_local_case_only(
     recorder: &BulkRenameRecorder,
 ) {
     if !local_fingerprint_matches(row, ends) {
+        *outcome = BulkRenameOutcome::CHANGED;
         return;
     }
     let Some(temporary) = unique_temporary_path(&row.source, &row.row_id) else {
-        *outcome = BulkRenameOutcome::Failed;
+        *outcome = BulkRenameOutcome::FAILED;
         return;
     };
     let Some(parked) = park_local(row, ends, &temporary, recorder) else {
-        *outcome = BulkRenameOutcome::Failed;
+        *outcome = BulkRenameOutcome::FAILED;
         return;
     };
     recorder.note_write(&temporary.path, &ends.destination);
@@ -526,9 +557,9 @@ fn rename_local_case_only(
         Err(error) => {
             unpark_local(row, ends, &temporary, parked, recorder);
             if error.kind() == io::ErrorKind::AlreadyExists {
-                BulkRenameOutcome::Skipped
+                BulkRenameOutcome::TAKEN
             } else {
-                BulkRenameOutcome::Failed
+                BulkRenameOutcome::FAILED
             }
         }
     };
@@ -586,19 +617,20 @@ fn rename_local_cycle(
     outcomes: &mut [BulkRenameOutcome],
     recorder: &BulkRenameRecorder,
 ) {
-    if indices
+    let changed = indices
         .iter()
-        .any(|index| !local_fingerprint_matches(&rows[*index], &ends[*index]))
-    {
+        .find(|index| !local_fingerprint_matches(&rows[**index], &ends[**index]));
+    if let Some(changed) = changed {
+        leave_rotation(outcomes, indices, *changed, BulkRenameOutcome::CHANGED);
         return;
     }
     let first = indices[0];
     let Some(temporary) = unique_temporary_path(&rows[first].source, &rows[first].row_id) else {
-        outcomes[first] = BulkRenameOutcome::Failed;
+        leave_rotation(outcomes, indices, first, BulkRenameOutcome::FAILED);
         return;
     };
     let Some(parked) = park_local(&rows[first], &ends[first], &temporary, recorder) else {
-        outcomes[first] = BulkRenameOutcome::Failed;
+        leave_rotation(outcomes, indices, first, BulkRenameOutcome::FAILED);
         return;
     };
 
@@ -608,7 +640,7 @@ fn rename_local_cycle(
         recorder.note_write(&row_ends.source, &row_ends.destination);
         if rename_local_exclusive(&row_ends.source, &row_ends.destination).is_err() {
             restore_local_cycle(rows, ends, (first, &temporary, parked), &moved, recorder);
-            outcomes[index] = BulkRenameOutcome::Failed;
+            leave_rotation(outcomes, indices, index, BulkRenameOutcome::FAILED);
             return;
         }
         recorder.record_hop(row, &row.source, &row.destination);
@@ -617,7 +649,7 @@ fn rename_local_cycle(
     recorder.note_write(&temporary.path, &ends[first].destination);
     if rename_local_exclusive(&temporary.path, &ends[first].destination).is_err() {
         restore_local_cycle(rows, ends, (first, &temporary, parked), &moved, recorder);
-        outcomes[first] = BulkRenameOutcome::Failed;
+        leave_rotation(outcomes, indices, first, BulkRenameOutcome::FAILED);
         return;
     }
     recorder.record_hop(&rows[first], &temporary.app, &rows[first].destination);

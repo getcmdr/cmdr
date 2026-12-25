@@ -45,7 +45,41 @@ pub struct AttributeSkips {
     pub other: u32,
 }
 
+/// One skip's reason: a field of [`AttributeSkips`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum AttributeSkip {
+    NotOwner,
+    NoAccess,
+    Locked,
+    ReadOnlyVolume,
+    Link,
+    OtherDrive,
+    Unreadable,
+    Vanished,
+    NotFullyApplied,
+    Unavailable,
+    Other,
+}
+
 impl AttributeSkips {
+    /// Counts `items` more of `reason`.
+    pub(crate) fn add(&mut self, reason: AttributeSkip, items: usize) {
+        let field = match reason {
+            AttributeSkip::NotOwner => &mut self.not_owner,
+            AttributeSkip::NoAccess => &mut self.no_access,
+            AttributeSkip::Locked => &mut self.locked,
+            AttributeSkip::ReadOnlyVolume => &mut self.read_only_volume,
+            AttributeSkip::Link => &mut self.link,
+            AttributeSkip::OtherDrive => &mut self.other_drive,
+            AttributeSkip::Unreadable => &mut self.unreadable,
+            AttributeSkip::Vanished => &mut self.vanished,
+            AttributeSkip::NotFullyApplied => &mut self.not_fully_applied,
+            AttributeSkip::Unavailable => &mut self.unavailable,
+            AttributeSkip::Other => &mut self.other,
+        };
+        *field = field.saturating_add(u32::try_from(items).unwrap_or(u32::MAX));
+    }
+
     /// Every count added up.
     pub fn total(&self) -> u32 {
         let Self {

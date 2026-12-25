@@ -6,43 +6,7 @@ use cmdr_fs::metadata::{AttributeRefusal, AttributeState, UserFlags};
 use cmdr_fs::os_error::OsErrorClass;
 use cmdr_fs::volume::VolumeError;
 
-use crate::types::AttributeSkips;
-
-/// One skip's reason: a field of [`AttributeSkips`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Skip {
-    NotOwner,
-    NoAccess,
-    Locked,
-    ReadOnlyVolume,
-    Link,
-    OtherDrive,
-    Unreadable,
-    Vanished,
-    NotFullyApplied,
-    Unavailable,
-    Other,
-}
-
-impl Skip {
-    /// Counts one of this reason in `tally`.
-    pub(super) fn count_in(self, tally: &mut AttributeSkips) {
-        let field = match self {
-            Self::NotOwner => &mut tally.not_owner,
-            Self::NoAccess => &mut tally.no_access,
-            Self::Locked => &mut tally.locked,
-            Self::ReadOnlyVolume => &mut tally.read_only_volume,
-            Self::Link => &mut tally.link,
-            Self::OtherDrive => &mut tally.other_drive,
-            Self::Unreadable => &mut tally.unreadable,
-            Self::Vanished => &mut tally.vanished,
-            Self::NotFullyApplied => &mut tally.not_fully_applied,
-            Self::Unavailable => &mut tally.unavailable,
-            Self::Other => &mut tally.other,
-        };
-        *field = field.saturating_add(1);
-    }
-}
+pub(super) use crate::types::AttributeSkip as Skip;
 
 /// What a volume's refusal means for the walk.
 #[derive(Debug)]

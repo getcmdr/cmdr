@@ -14,8 +14,8 @@ use std::sync::{Arc, Mutex};
 use cmdr_fs::app_path::AppPath;
 use cmdr_fs::ignore_poison::IgnorePoison;
 
+use super::super::endings::LeftOutCounts;
 use super::super::event_sinks::{OperationEventSink, SinkDecorator};
-use super::super::skip_counts::ReasonCounts;
 use super::super::state::WriteOperationState;
 use super::super::transfer::volume::failed_path_text;
 use super::super::types::{
@@ -184,24 +184,13 @@ impl PartSink {
             .map_or_else(Vec::new, |stopped| std::mem::take(&mut stopped.recovered))
     }
 
-    /// The files the driver's completion said it left out, one by one inside a folder too, if
-    /// it completed.
-    pub(super) fn files_skipped(&self) -> usize {
-        self.completed
-            .lock_ignore_poison()
+    /// What the driver's completion said it left out, one by one inside a folder too, but for the
+    /// `unreached` no path reaches. Nothing when it didn't complete.
+    pub(super) fn left_out(&self, unreached: usize) -> LeftOutCounts {
+        let completed = self.completed.lock_ignore_poison();
+        completed
             .as_ref()
-            .map_or(0, |c| c.files_skipped)
-    }
-
-    /// The files the driver's completion counted under a typed reason.
-    pub(super) fn skip_reasons(&self) -> ReasonCounts {
-        let mut counts = ReasonCounts::default();
-        if let Some(completed) = self.completed.lock_ignore_poison().as_ref() {
-            for counted in &completed.skip_reasons {
-                counts.add(Some(counted.reason), counted.count);
-            }
-        }
-        counts
+            .map_or_else(LeftOutCounts::default, |said| LeftOutCounts::said_by(said, unreached))
     }
 }
 

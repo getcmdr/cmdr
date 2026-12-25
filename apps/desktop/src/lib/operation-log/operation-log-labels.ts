@@ -87,7 +87,7 @@ export function operationSummary(op: SummaryFacts): string {
       return counted(op.itemCount)
     case 'canceled':
     case 'failed': {
-      // An edit's row counts nothing, and one that ended early usually left the zip as it was.
+      // One that ended early usually left the zip as it was, so there's nothing to count.
       if (op.kind === 'archiveEdit' && (op.archiveSubkind === 'edit' || op.archiveSubkind === null)) {
         return tString(
           op.executionStatus === 'canceled'

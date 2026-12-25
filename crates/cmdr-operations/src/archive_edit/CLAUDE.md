@@ -43,10 +43,10 @@ are temp+rename rewrites. Up: `../../CLAUDE.md`; mutation: `crates/cmdr-archive/
   with ZERO deep skips (a hard error deletes the durable prefix; cancel and rollback nothing), with
   `deletes_spare_hidden` so entries the reader hid stay.
 - **Unrepresentable entries (links, special files, textless names) are SKIPPED, never lost or lossy**; any skip
-  suppresses a move's source deletion and counts in `skipped_count` (`files_skipped`).
+  suppresses a move's source deletion and has a reason (`CopyIntoPlan::left_out`).
 - **Conflicts are planned INSIDE the op**, against the working copy `run_managed_edit` hands the closure (a remote
   edit's is the pull). Stop-mode prompts per FILE (dirs merge silently), storing the sender BEFORE the emit.
-- **The terminal `files_processed` is `MutationProgress::entries_changed`**, ❌ not `entries_total`.
+- **An edit records `MutationProgress::entries_changed`** in `state.endings`, ❌ not `entries_total`.
 - **The level rides `CompressSettings` (fresh) or the `Changeset` (existing)**; `None` is six. **So does a compress
   password, ❌ never `VolumeCopyConfig`** (retry recipes clone it), ❌ nor a `{:?}` of `zip`'s `FileOptions`.
 

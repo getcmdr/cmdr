@@ -38,6 +38,7 @@ use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::volume::Volume;
 use cmdr_operation_log::types::{ExecutionStatus, Initiator, OperationId, SkipReason};
 
+use super::super::endings::LeftOut;
 use super::super::event_sinks::OperationEventSink;
 use super::super::manager::ManagedTaskGuard;
 use super::super::state::{WriteOperationState, WriteSettledGuard};
@@ -53,7 +54,7 @@ use super::super::wire_paths::{start_key, start_native};
 use super::part_sink::{PartSink, Rebase, report_of, verdict_of};
 use super::parts::{PartKind, PartVolumes, Parts, policy};
 use super::plan::{CopyBatch, CopyItem, DeleteItem, DeleteVia, Plan};
-use super::tally::Tally;
+use super::tally::{LeftOutByEngine, Tally};
 use super::{SyncRun, SyncSide};
 
 /// Everything an admitted run owns.
@@ -144,32 +145,23 @@ pub(super) async fn drive(op: Admitted) {
 
     let id = operation_id.to_string();
     match ending {
-        Ending::Completed => events.emit_complete(WriteCompleteEvent {
-            operation_id: id,
-            operation_type: WriteOperationType::Sync,
-            files_processed: tally.steps(),
-            files_skipped: tally.skipped,
-            bytes_processed: tally.bytes,
-            appeared_during_move: None,
-            top_level_skipped: None,
-            refused: tally.refused.take(),
-            may_be_deleted: tally.may_be_deleted.take(),
-            metadata_left_behind: None,
-            durability_unconfirmed: None,
-            locked_kept: None,
-            already_gone: None,
-            attribute_skips: None,
-            left_out: None,
-            skip_reasons: tally.take_reasons(),
-            out_of_reach: state.out_of_reach([]),
-            asked_about_archive: None,
-            kept_aside,
-            unlisted_in_archive,
-        }),
+        Ending::Completed => {
+            tally.settle_into(&state.endings);
+            events.emit_complete(WriteCompleteEvent {
+                refused: tally.refused.take(),
+                may_be_deleted: tally.may_be_deleted.take(),
+                out_of_reach: state.out_of_reach([]),
+                kept_aside,
+                unlisted_in_archive,
+                // The steps are the plan's rows, and nobody picked those one by one.
+                top_level_skipped: None,
+                ..state.endings.completion(&id, WriteOperationType::Sync)
+            });
+        }
         Ending::Cancelled => events.emit_cancelled(WriteCancelledEvent {
             operation_id: id,
             operation_type: WriteOperationType::Sync,
-            files_processed: tally.done,
+            files_processed: tally.done(),
             // What a run did stays: its parts are undone from History.
             rollback: CancelRollback::none()
                 .with_recovered(tally.recovered.drain(..).chain(kept_aside).collect())
@@ -327,7 +319,12 @@ impl Runner {
 
     /// Reports one step's verdict on `source_item_done`.
     fn report(&mut self, path: &AppPath, outcome: SourceItemOutcome, source_removed: bool, reason: Option<SkipReason>) {
-        self.tally.note(outcome, reason);
+        self.tally.note(outcome, source_removed, reason);
+        self.tell(path, outcome, source_removed, reason);
+    }
+
+    /// [`Self::report`]'s event alone, for a step the tally counts another way.
+    fn tell(&mut self, path: &AppPath, outcome: SourceItemOutcome, source_removed: bool, reason: Option<SkipReason>) {
         let verdict = WriteSourceItemDoneEvent {
             operation_id: self.id.clone(),
             source_path: failed_path_text(path),
@@ -501,7 +498,7 @@ impl Runner {
                     (Some(so_far), Some(more)) => Some(so_far.and(more)),
                     (so_far, more) => so_far.or(more),
                 };
-                self.report(&item.path, SourceItemOutcome::Failed, false, None);
+                self.tell(&item.path, SourceItemOutcome::Failed, false, None);
                 self.tick(phase);
                 None
             }
@@ -696,6 +693,7 @@ impl Runner {
         // ❗ The engine goes on the heap, here and for a delete: every step up to `drive` holds this
         // call, a replacement's several of them, and inline they took a runtime worker past its
         // stack (2 MB, a debug build).
+        let unreached_before = self.skipped_out_of_reach();
         let result = Box::pin(crate::copy_volumes_with_progress(
             Arc::clone(&sink) as Arc<dyn OperationEventSink>,
             &self.id,
@@ -720,10 +718,13 @@ impl Runner {
         let before = self.tally.before_batch();
         // Why the engine left out what it did, a file at a time. A clash is the binding's
         // to say: the engine skips one with no reason of its own.
-        let mut left_out = sink.skip_reasons();
+        let unreached = self.skipped_out_of_reach().saturating_sub(unreached_before);
+        let mut left_out = sink.left_out(unreached);
         for item in &kept {
-            left_out.add(self.skip_reason_at(&item.landing), 1);
-            left_out.add(Some(SkipReason::TargetChanged), self.clashes_inside(item));
+            if let Some(reason) = self.skip_reason_at(&item.landing) {
+                left_out.explain(LeftOut::Because(reason), 1);
+            }
+            left_out.explain(LeftOut::Because(SkipReason::TargetChanged), self.clashes_inside(item));
         }
         for item in kept {
             let reason = self.skip_reason_at(&item.landing);
@@ -753,7 +754,11 @@ impl Runner {
         }
         // A folder is one step, whatever stayed behind inside it, and one that landed in part
         // reads as done: the engine counted the files left out.
-        self.tally.add_left_inside(&before, sink.files_skipped(), left_out);
+        let engine = LeftOutByEngine {
+            reasons: left_out,
+            unreached,
+        };
+        self.tally.add_left_inside(&before, engine);
         match result {
             Ok(()) => {
                 self.tick(phase);

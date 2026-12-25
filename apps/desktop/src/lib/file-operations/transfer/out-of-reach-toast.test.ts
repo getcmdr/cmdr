@@ -103,7 +103,7 @@ describe('the completion beside it', () => {
   it('counts what a compress packed, beside a link it left out for another reason', () => {
     const event = {
       operationType: 'compress',
-      filesProcessed: 3,
+      filesProcessed: 4,
       filesSkipped: 2,
       leftOut: { itemCount: 1, names: ['shortcut'], reason: 'links' },
       outOfReach: left({ unreached: items(1), skippedFiles: 1 }),

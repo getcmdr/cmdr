@@ -3,7 +3,9 @@
 use cmdr_fs::app_path::AppPath;
 use cmdr_fs::entry::FileEntry;
 
+use crate::endings::{Endings, ItemEnding, LeftOut as Why, OwnReason};
 use crate::transfer::volume::{failed_path_text, label_of};
+pub(super) use crate::types::Unpackable;
 use crate::types::{LeftOutOfArchive, LeftOutReason, TopLevelSkipped};
 
 /// How many left-out items the completion names.
@@ -19,17 +21,6 @@ pub(super) struct LeftOut {
     special_files: usize,
     /// Those of them the person picked.
     pub(super) tops: TopLevelSkipped,
-}
-
-/// Why one item is left out.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Unpackable {
-    /// Never followed: its target may be an ancestor, or elsewhere in the selection.
-    Link,
-    /// A fifo, socket, or device, which a zip can't hold.
-    SpecialFile,
-    /// Anything else: its name, the person's own answer, an agent's limits.
-    Other,
 }
 
 impl Unpackable {
@@ -72,6 +63,19 @@ impl LeftOut {
             self.tops.folders += 1;
         } else {
             self.tops.files += 1;
+        }
+    }
+
+    /// Says of each item that it was left out, and why.
+    pub(super) fn settle_into(&self, endings: &Endings) {
+        let other = self.count - self.links - self.special_files;
+        for (why, items) in [
+            (Unpackable::Link, self.links),
+            (Unpackable::SpecialFile, self.special_files),
+            (Unpackable::Other, other),
+        ] {
+            let why = Why::InOwnWords(OwnReason::Packing(why));
+            endings.record(ItemEnding::LeftOut { why, bytes: 0 }, items);
         }
     }
 

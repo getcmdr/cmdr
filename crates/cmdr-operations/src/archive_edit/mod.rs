@@ -124,6 +124,8 @@ mod copy_into_unchanged_tests;
 #[cfg(test)]
 mod driver_tests;
 #[cfg(test)]
+mod endings_tests;
+#[cfg(test)]
 mod entry_names_tests;
 #[cfg(test)]
 mod move_into_stop_tests;

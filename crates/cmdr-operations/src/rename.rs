@@ -648,7 +648,6 @@ async fn route_archive_rename(
             ..Default::default()
         },
         summary,
-        skipped_count: 0,
         // No scan preview: nothing walked a tree to plan this edit.
         preview_id: None,
         packed_by: None,

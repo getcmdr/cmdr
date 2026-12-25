@@ -85,7 +85,6 @@ async fn renaming_in_a_backslash_zip_renames_what_was_picked() {
             ..Default::default()
         },
         summary: OperationSummaryText::default(),
-        skipped_count: 0,
         preview_id: None,
         packed_by: None,
         initiator: cmdr_operation_log::types::Initiator::User,

@@ -29,3 +29,14 @@ pub enum LeftOutReason {
     /// person chose to skip, or one an agent may not touch.
     Other,
 }
+
+/// Why one item is left out.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Unpackable {
+    /// Never followed: its target may be an ancestor, or elsewhere in the selection.
+    Link,
+    /// A fifo, socket, or device, which a zip can't hold.
+    SpecialFile,
+    /// Anything else: its name, the person's own answer, an agent's limits.
+    Other,
+}

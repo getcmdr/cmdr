@@ -10,6 +10,7 @@ use cmdr_fs::entry::TagRef;
 use cmdr_fs::finder_tags::{FINDER_TAGS_XATTR, TagRename, decode, encode};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::testing::{TestDir, wait_until_async};
+use cmdr_operation_log::store::{open_read_connection, read_operation};
 use cmdr_operation_log::types::{Initiator, OperationId};
 
 use super::{TagRenameConfig, TagRenameReach};
@@ -128,11 +129,14 @@ async fn a_folder_and_everything_inside_renames_and_the_undo_puts_every_byte_bac
         .collect();
     assert_eq!(
         counts,
-        vec![(2, 1)],
+        vec![(3, 1)],
         "the undecodable one is a counted skip: it may carry the tag"
     );
 
     local.log.writer().flush_blocking().expect("the journal flushes");
+    let conn = open_read_connection(local.log.db()).expect("read conn");
+    let row = read_operation(&conn, id.as_str()).expect("read").expect("a row");
+    assert_eq!((row.item_count, row.items_done), (2, 2), "the ones that carried it");
     let undo = local
         .engine
         .undo_operations(&[id], Initiator::User, Arc::new(CollectorEventSink::new()) as _)

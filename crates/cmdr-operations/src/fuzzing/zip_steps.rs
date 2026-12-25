@@ -297,7 +297,6 @@ impl StepContext<'_> {
                 parent_volume_id: volume.to_owned(),
                 changeset,
                 summary: OperationSummaryText::default(),
-                skipped_count: 0,
                 preview_id: None,
                 packed_by: None,
                 initiator: Initiator::User,

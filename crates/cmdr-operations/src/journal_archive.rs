@@ -9,32 +9,23 @@ use cmdr_operation_log::types::{
 };
 use cmdr_operation_log::writer::{JournalItem, OpenOperation};
 
-use super::{OpScope, journal_finalize, journal_record_items, journal_split_app, now_secs};
-
-/// What a fresh compress packed, for its header's aggregates: every entry it
-/// planned (files and folders), how many it wrote, and the uncompressed source
-/// bytes. The status cache can't answer this at finalize, because both finishing
-/// phases clear their totals.
-#[derive(Debug, Clone, Copy)]
-pub(crate) struct PackedTotals {
-    pub entries: u64,
-    pub entries_done: u64,
-    pub source_bytes: u64,
-}
+use super::{Endings, HeaderCounts, OpScope, journal_finalize, journal_record_items, journal_split_app, now_secs};
 
 /// Finalize an `archive_edit` op, carrying the driver-supplied subkind + net-new
-/// flag into eligibility. `packed` is a compress's tally; an in-ZIP edit passes
-/// `None` and keeps its open-time header.
+/// flag into eligibility. The header's totals are `endings`' alone; one that stopped before it
+/// knew what it had to do keeps its open-time item count.
 pub(crate) fn finalize_archive_op(
     scope: &OpScope,
     subkind: ArchiveSubkind,
     net_new: bool,
     execution_status: ExecutionStatus,
-    packed: Option<PackedTotals>,
+    endings: &Endings,
 ) {
-    // A compress that stopped before its plan finished has no entry total yet;
-    // `None` keeps the open-time count (its top-level sources).
-    let item_count = packed.map(|totals| totals.entries).filter(|entries| *entries > 0);
+    let HeaderCounts {
+        item_count,
+        items_done,
+        bytes_total,
+    } = endings.header(execution_status);
     journal_finalize(
         scope,
         FinalizeInputs {
@@ -44,8 +35,8 @@ pub(crate) fn finalize_archive_op(
             net_new,
             ended_at: now_secs(),
             item_count,
-            items_done: packed.map_or(0, |totals| totals.entries_done),
-            bytes_total: packed.map_or(0, |totals| totals.source_bytes),
+            items_done,
+            bytes_total,
             dev_summary: None,
         },
     );

@@ -164,7 +164,7 @@ impl Runner {
                 ended
             }
             (Landed::InPart(why), Some(old)) => {
-                self.bring_old_back(unit, old, !cleared.is_empty(), copies.done)
+                self.bring_old_back(unit, old, !cleared.is_empty(), copies.done())
                     .boxed()
                     .await;
                 self.settle_copies(copies, Some((why, ended.is_some())));

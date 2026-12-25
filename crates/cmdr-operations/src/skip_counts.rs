@@ -22,14 +22,6 @@ impl ReasonCounts {
         }
     }
 
-    /// How many items `reason` counts so far.
-    pub(crate) fn of(&self, reason: SkipReason) -> usize {
-        self.0
-            .iter()
-            .find(|counted| counted.reason == reason)
-            .map_or(0, |counted| counted.count)
-    }
-
     pub(crate) fn into_counts(self) -> Vec<SkipReasonCount> {
         self.0
     }

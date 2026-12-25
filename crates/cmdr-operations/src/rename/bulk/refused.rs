@@ -42,17 +42,17 @@ pub(super) fn split_refused(rows: &[BulkRenameRow], refused: &[bool]) -> (Vec<Bu
 
 impl BulkRenameRun {
     /// The run over every row, in row order: this run's outcomes for the rows
-    /// that ran, `Failed` for the rows `refused` marks.
+    /// that ran, `REFUSED` for the rows `refused` marks.
     pub(super) fn with_refused(self, refused: &[bool]) -> Self {
         let mut ran = self.outcomes.into_iter();
         let outcomes = refused
             .iter()
             .map(|&is_refused| {
                 if is_refused {
-                    BulkRenameOutcome::Failed
+                    BulkRenameOutcome::REFUSED
                 } else {
                     // A run that stopped early has no outcome for the rest: they never moved.
-                    ran.next().unwrap_or(BulkRenameOutcome::Skipped)
+                    ran.next().unwrap_or(BulkRenameOutcome::NotReached)
                 }
             })
             .collect();

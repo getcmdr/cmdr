@@ -200,20 +200,14 @@ async fn drive(op: Admitted) {
     };
     let status = settle_walk(outcome, &*events, &operation_id, OP_TYPE, walker.done, || {
         WriteCompleteEvent {
-            files_processed: walker.done,
-            files_skipped: walker.skipped_items,
             attribute_skips: (walker.skips.total() > 0).then_some(walker.skips),
-            left_out: None,
-            skip_reasons: Vec::new(),
-            out_of_reach: None,
-            asked_about_archive: None,
-            kept_aside: Vec::new(),
-            ..WriteCompleteEvent::all_skipped(operation_id.as_str(), OP_TYPE, 0)
+            // The walk doesn't track which picked items those were.
+            top_level_skipped: None,
+            ..state.endings.completion(operation_id.as_str(), OP_TYPE)
         }
     });
-    let done = walker.done;
     drop(walker);
-    journal::finalize_op_reporting(state.scope(), OpKind::Attributes, status, done);
+    journal::finalize_op_recorded(state.scope(), OpKind::Attributes, status, &state.endings);
 
     task_guard.disarm();
     ops.manager().on_settled(&operation_id);

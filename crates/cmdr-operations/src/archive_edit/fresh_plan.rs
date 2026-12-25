@@ -339,7 +339,6 @@ async fn plan_sources_with_context(
                 // (`crate::out_of_reach`), so it's no part of `left_out`.
                 let unreached = take_out_unreached(state, source, &mut children).await;
                 unreached.note(state);
-                state.note_unreached_skips(unreached.len());
                 // An OS junk file the person asked to leave out never enters
                 // the plan, so it's neither packed nor counted (#314).
                 children.retain(|child| {

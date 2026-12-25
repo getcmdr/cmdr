@@ -1146,6 +1146,13 @@ describe('a move to trash', () => {
   })
 })
 
+it('a compress nobody has the picked items of counts what it packed', () => {
+  const leftOut = { itemCount: 1, names: ['latest'], reason: 'links' as const }
+  expect(
+    composeTransferCompleteToast({ operationType: 'compress', filesProcessed: 4, filesSkipped: 1, leftOut }),
+  ).toContain('3 files')
+})
+
 describe('a compress that asked about its archive', () => {
   const compressed = (askedAboutArchive: AskedAboutArchive, context = { keptOpen: false, doneToasts: true }) =>
     planCompletionToasts(
