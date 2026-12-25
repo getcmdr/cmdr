@@ -44,9 +44,10 @@ recipe for adding one is § "Adding a new check". Only the layout rules live her
   `readTrackedFile`) that every whole-tree scanner enumerates and reads through. `corpus.go` is the run's one read of
   the tree and `literal-gate.go` the cheap pre-check in front of a per-line regex, both shared by the source scanners (§
   "The shared source corpus"). `property-mutants.go` is the record format and loader both property-mutant checks share,
-  and `property-mutants-<kind>.go` one property family each (§ "Property mutants"). `rust-test-scope.go` decides which
-  crates' tests a change can affect and turns that into the host Rust lanes' nextest filter (§ "The Rust test scope").
-  None appears in `AllChecks`.
+  `property-mutants-<kind>.go` one property family each, `property-mutants-nextest.go` what the two that run unit tests
+  share, and `property-mutants-switch.go` the one build many mutants share (§ "Property mutants"). `rust-test-scope.go`
+  decides which crates' tests a change can affect and turns that into the host Rust lanes' nextest filter (§ "The Rust
+  test scope"). None appears in `AllChecks`.
 - **`changelog-commit-links.go` resolves every commit hash in `CHANGELOG.md` through ONE `git cat-file --batch-check`
   process**, not a process per reference. The recognition rule is § "CHANGELOG commit refs" below.
 
@@ -1057,8 +1058,8 @@ input that reaches the check, plus a recorded change that breaks it. Ordinary ex
 `property-mutants-replay.go`: a harness's committed programs under one judge, for one that's no fuzz target). The Kani
 name is everything `cargo kani --harness … --exact` needs, because the mirror has no `.git` to rediscover proofs from. A
 new family is a `propertyKind` in its own `property-mutants-<kind>.go`, listed in `propertyKinds`: how to list its
-properties, check its own record fields, install its tools, and build and run one catcher in a tree.
-`property-mutants-fuzz.go` is the model; `property-mutants-kani.go` is the one with no input.
+properties, check its own record fields, install its tools, build its catchers in a tree, and run one.
+`property-mutants-fuzz.go` is the model; `property-mutants-kani.go` is the one with no input, and no build to share.
 
 **A record** sits beside its property in a `*.mutants.json` (fuzz: `fuzz/fuzz_targets/<target>.mutants.json`):
 
@@ -1099,8 +1100,8 @@ properties, check its own record fields, install its tools, and build and run on
 1. Pick a one-line change a plausible bug would make in the guarded code. Aim for one record per assertion.
 2. Find or write an input that passes today and trips the assertion under the change.
 3. Write the record, then run `pnpm check mutant-records` (milliseconds) and `pnpm check property-mutants` (minutes).
-   The slow one's report says which half failed: a red baseline, a mutant that doesn't build, one that survived, or one
-   caught by something other than `expect`.
+   The slow one's report says which half failed: a red baseline, a mutant that doesn't build, one the run never reached,
+   one that survived, or one caught by something other than `expect`.
 4. A property that had an allowlist entry loses it on the next local `mutant-records` run; commit the rewrite.
 
 **The fast half** reads records only. It fails when a property has neither a record nor an entry in
@@ -1111,36 +1112,69 @@ guarded code fails at the commit that moved it, not days later in the slow lane.
 
 **The slow half** works in a mirror at `target/property-mutants/tree` (every file `git ls-files -co --exclude-standard`
 lists; no `.git`), ❌ never in the checkout: a mutant an interrupted run left behind must never reach a commit, and a
-lane running beside it must never compile one. Each record's catcher runs on the clean mirror, which must pass (a red
-baseline proves nothing), then with the mutant, which must build and then fail printing `expect`. A green mutant run is
-reported as SURVIVED: the property is vacuous for that bug. `TestPropertyMutants_AVacuousPropertyIsCaught` pins that
-verdict.
+lane running beside it must never compile one. Each record's catcher runs without its mutant, which must pass (a red
+baseline proves nothing; records with the same property and input share that run), then with it, which must fail
+printing `expect`. A green mutant run is reported as SURVIVED: the property is vacuous for that bug.
+`TestPropertyMutants_AVacuousPropertyIsCaught` pins that verdict.
 
 - **The sync keeps cargo warm and honest.** It rewrites only files whose bytes differ, so an untouched file keeps its
   mtime; a restored mutant is written afresh, so its mtime beats any build of the mutant and cargo never reuses a mutant
   binary. A file the last sync listed (`target/property-mutants/tree-files.txt`) and the tree lost is deleted; build
   output is never listed, so it stays.
-- **The fuzz kind builds lean, ❌ never as the fuzz lane does** (`fuzzMutantBuildCmd`): cargo's dev profile,
-  incremental, no sanitizer or coverage flags, straight through cargo. Why: a mutant replays one input, so nothing the
-  lane's build adds pays off, and the lane's `-O -a` ASan build with one codegen unit recompiled whole crates per mutant
-  (78–262 s against 1–14 s for the same six mutants, all caught either way; four jobs, M1 Max, 2026-12-22). Debug
-  assertions and overflow checks stay on, as in the lane. Every flagged target's `fuzzTargetRustflags` go to every
-  target, so all of them share one dependency build in the mirror's `fuzz/target/mutants`. ❗ So a record's `expect` is
-  an assertion's own message, ❌ never a sanitizer report: a memory-safety mutant would need the lane's build back for
-  its kind.
+- **The fuzz kind builds lean, ❌ never as the fuzz lane does** (`fuzzMutantBuildCmd`): cargo's dev profile, no
+  sanitizer or coverage flags, straight through cargo. Why: a mutant replays one input, so nothing the lane's build adds
+  pays off, and the lane's `-O -a` ASan build with one codegen unit recompiled whole crates per mutant (78–262 s against
+  1–14 s for the same six mutants, all caught either way; four jobs, M1 Max, 2026-12-22). Debug assertions and overflow
+  checks stay on, as in the lane. Every flagged target's `fuzzTargetRustflags` go to every target, so all of them share
+  one dependency build in the mirror's `fuzz/target/mutants`. ❗ So a record's `expect` is an assertion's own message,
+  ❌ never a sanitizer report: a memory-safety mutant would need the lane's build back for its kind.
 - **One job can run some properties.** `CMDR_MUTANT_PROPERTIES` keeps only the records of the listed properties,
   `CMDR_MUTANT_SKIP_PROPERTIES` drops them (comma-separated, named as records do: `fuzz:write_sequences`); with neither
   set, every record runs. A name no record carries fails the lane, so a typo can't empty a job (`filterMutantRecords`).
-- **A mutant builds under its crate's own lints**, and some crates deny `unused` (`cmdr-nfs`), so a mutant that strands
-  a binding doesn't build. Keep every binding used (`2 * asked` above, not `usize::MAX`).
+- **The unit-test kinds share a target dir**, `target/mutants` in the mirror, so the interleaving tests and the replayed
+  seeds build their dependencies once. ❌ Never the checkout's.
+- **A mutant builds under its crate's own lints**, and some crates deny `unused` (`cmdr-nfs`, `cmdr-operations`), so a
+  mutant that strands a `let` binding doesn't build. Keep every binding used (`2 * asked` above, not `usize::MAX`). A
+  stranded parameter builds behind a switch, whose other bodies use it, but not in a build of its own.
+
+### One build for many mutants
+
+Compiling was where the time went: a mutant's own build recompiles its crate (~2 min for `cmdr-operations`' unit tests
+on a hosted runner) to run a test that takes a second. So for every kind with a `build`, the runner writes all its
+mutants into the mirror at once, each behind a runtime switch, builds once, and runs that build once per mutant
+(`property-mutants-switch.go`).
+
+- **What a switch looks like**: the function a record edits gets a copy of its body per mutant,
+  `{ if <mutant 7 is on> { …mutated body… } else { …body… } }`. The record's `find` and `replace` make the copy, so
+  nobody writes a switch by hand and `src/` never holds one. A whole body, because that holds any change inside it
+  whatever its syntax (a pattern, a match arm, half an expression), and the outermost function's, so two never nest.
+- **`CMDR_MUTANT` names the mutant that's on**, by its number in the run; the runs without a mutant set it empty. A body
+  reads it once per process.
+- **A switch proves it took effect.** The first call into a mutant's copy writes its number to the file
+  `CMDR_MUTANT_MARK` names. A run that leaves no mark is reported as NEVER TOOK EFFECT, green or red, so it can't count
+  as survived or caught.
+- **Switched code can't get into another build**: it holds a `compile_error!` that only the `cmdr_mutant_switches` cfg
+  lifts, and only `mutantBuildEnv` sets that.
+- **A mutant no switch can hold gets its own build**, reported with the reason (`mutantSwitchSpot`): a constant or a
+  signature, a `const fn`, a function returning an `impl` type (two bodies would be two types), a change to where its
+  function ends. The same goes for one that doesn't compile: the shared build is split in half until it's alone, so it
+  costs the others time, never their verdict. ❗ Each costs a crate's rebuild or more, so prefer a record a switch
+  holds.
+- **Kani gets a build per mutant**: a proof has no environment to read, and its time goes to the solver (a mutated crate
+  compiles in ~3 s).
+
+Decision (#2516): one job, with one build per kind. David OK'd both a split by kind and a radical speedup (2026-12-25),
+and with the speedup the job needs no split. Both ways gave each of the 116 records the same verdict, compared one by
+one that day, but for one whose own build refused a stranded parameter (above) and that its switch caught.
 
 **Cost and lane**: the fast half takes milliseconds, so it runs in `--fast`. The slow half is CI-only and slow, one job
 in `slow-checks.yml` nightly, built cold and deliberately uncached: the Rust caches already press GitHub's 10 GB
-ceiling. All 77 records took 27 min on a hosted Linux runner (run 50942035902, 2026-12-22): 19 for the 13 Kani and 6
-Shuttle records, 5 for the 58 fuzz ones, their first build included (about 3.5 s per mutant after it). In `--ci` it
-prints a line per run with its time, so a job that times out says how far it got. A Kani record runs its proof twice
-(clean, then mutated) after a ~16 s build of its crate under Kani: rollback's six took 17 s together, the sanitizer's
-four about 6.5 min (M1 Max, warm mirror, 2026-11-03).
+ceiling. In `--ci` it prints a line per build and per run with its time, so a job that times out says how far it got.
+All 116 records take 20 min from cold on a four-core cloud machine, where a build per mutant took 61 (2026-12-25, in
+minutes): 5.4 against 28.0 for the 25 replay records, 3.3 against 11.4 for the 6 Shuttle ones, 9.3 against 12.1 for the
+13 Kani ones, and 2.0 against 9.2 for the 72 fuzz ones. A new record costs a second or two, unless it's a Kani one or
+needs its own build. What's left is a cold build per kind, and the solver: the four records of `cmdr-archive/read::name`
+take 8 of Kani's 9 minutes.
 
 ## Interleaving tests (Shuttle)
 

@@ -691,9 +691,9 @@ crash, then a Kani proof that a new `OpKind` arm made stale). Two things keep it
 - **The quick Linux slow-tier checks run before landing**, with the Rust lane: `desktop-rust-kani` (~4 min) and
   `desktop-rust-shuttle` (~10 min) as parallel jobs in `rust-lane.yml`. Each is shorter than the lane's main job, so
   they add no wall-clock time, and the lane's `marker` job waits on every job. They carry no build cache (the 10 GB
-  ceiling below). What stays nightly takes too long for the landing path (the long fuzz, ~4.5 h; property mutants, a
-  build per mutant; cargo-udeps; the real-API smokes; the macOS pre-release gates) or would cost a second macOS job per
-  land run, which queues (§ macOS lane): Miri, ~4 min, whose pure-Rust `unsafe` modules rarely change.
+  ceiling below). What stays nightly takes too long for the landing path (the long fuzz, ~4.5 h; property mutants, ~20
+  min; cargo-udeps; the real-API smokes; the macOS pre-release gates) or would cost a second macOS job per land run,
+  which queues (§ macOS lane): Miri, ~4 min, whose pure-Rust `unsafe` modules rarely change.
 - **The `write_sequences` fuzz target has its own job**, so the full one keeps its budget: `fuzz` skips it
   (`CMDR_FUZZ_SKIP_TARGETS`; 264 of its 300 minutes on 2026-12-04, run 47262890154). The long fuzz is the one to watch:
   13 targets at 20 min each took 272 of its 300 minutes on 2026-12-18, so the 14th brought it to 18 min each, about 264
@@ -704,8 +704,9 @@ crash, then a Kani proof that a new `OpKind` arm made stale). Two things keep it
   can't be downloaded. Its corpus cache prefix is `fuzz-seq-corpus-`: anything starting `fuzz-corpus-` would be restored
   into the `fuzz` job and replace every other target's corpus. It carries no build cache (the 10 GB ceiling below). Why:
   `crates/cmdr-operations/src/fuzzing/DETAILS.md` § "The fuzz target and its jobs".
-- **Property mutants are one job**, every record in it: 27 min on 2026-12-22 under a 90-minute timeout. Lean builds keep
-  it short (`scripts/check/checks/DETAILS.md` § "Property mutants"), and its per-run lines say where the time goes.
+- **Property mutants are one job**, every record in it, with one build per kind rather than per mutant
+  (`scripts/check/checks/DETAILS.md` § "One build for many mutants", with the times). Its per-run lines say where the
+  time goes.
 - **A red run files an issue.** The `report` job opens one `slow-checks` issue (labels `bug`, `claude-created`) on a red
   run on `main` (a `failure` or a `cancelled` job: GitHub reports a timeout and a job it never gave a runner as
   `cancelled`), comments on it while it stays open, and closes it on the next fully green run, with the green run's link

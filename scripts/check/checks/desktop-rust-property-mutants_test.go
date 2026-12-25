@@ -22,7 +22,7 @@ var toyPropertyKind = propertyKind{
 		return []string{"cap_holds", "vacuous"}, nil
 	},
 	checkRecord: func(string, mutantRecord) []string { return nil },
-	run: func(tree string, r mutantRecord) (mutantRun, error) {
+	run: func(tree string, r mutantRecord, _ []string) (mutantRun, error) {
 		_, name := r.kindAndName()
 		if name == "vacuous" {
 			return mutantRun{output: "ok"}, nil
@@ -375,12 +375,12 @@ func TestFuzzMutantRecord_InputLivesInTheTargetsCorpus(t *testing.T) {
 func TestFuzzMutantBuildCmd_IsLeanAndKeepsTheTargetsFlags(t *testing.T) {
 	t.Setenv("RUSTFLAGS", "")
 	t.Setenv("CARGO_INCREMENTAL", "0")
-	cmd := fuzzMutantBuildCmd("/f", "archive_index")
-	if args := strings.Join(cmd.Args, " "); strings.Contains(args, "--release") || !strings.Contains(args, "--bin archive_index") {
-		t.Errorf("want a dev-profile build of the one target, got %q", args)
+	cmd := fuzzMutantBuildCmd("/f", []string{"archive_index", "adb_lz4"})
+	if args := strings.Join(cmd.Args, " "); strings.Contains(args, "--release") || !strings.Contains(args, "--bin archive_index --bin adb_lz4") {
+		t.Errorf("want one dev-profile build of the named targets, got %q", args)
 	}
 	flags := lastEnv(cmd.Env, "RUSTFLAGS")
-	for _, want := range []string{"--cfg fuzzing", "--cfg tokio_unstable"} {
+	for _, want := range []string{"--cfg fuzzing", "--cfg tokio_unstable", "--cfg " + mutantSwitchCfg} {
 		if !strings.Contains(flags, want) {
 			t.Errorf("RUSTFLAGS %q lack %q", flags, want)
 		}

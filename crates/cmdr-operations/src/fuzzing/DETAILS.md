@@ -34,11 +34,11 @@ step judged by the step oracle. What it has found so far, and the case for crash
   "Determinism", and the CI job's determinism step).
 - **Production keeps tokio's unbiased `select!`**: ❌ no `biased;` edits under `src/`. Only the fuzz build seeds tokio's
   RNG (`rng_seed` exists only under `--cfg tokio_unstable`).
-- **Mutants are one real source edit each, rebuilt per record.** A single build with mutants switched at runtime was
-  considered and rejected: a record proves something only because the runner edits the REAL line and `mutant-records`
-  fails the day its `find` stops occurring; a switch is a second hand-written copy of the bug beside the real code, it
-  would plant mutant branches in `src/` and in the hunted build, and an input-level switch would be flipped by libFuzzer
-  and reported as a finding.
+- **A mutant is one edit of the REAL line, ❌ never a switch written into `src/`.** A record proves something only
+  because the runner edits the line as it is and `mutant-records` fails the day its `find` stops occurring; a
+  hand-written switch is a second copy of the bug that drifts, it would sit in the hunted build too, and an input-level
+  one would be flipped by libFuzzer and reported as a finding. The runner makes the switches itself, from the records,
+  in its own mirror (`scripts/check/checks/DETAILS.md` § "One build for many mutants").
 - **Own CI job, one corpus**: the `fuzz` job was full, so this target fuzzes in `fuzz-write-sequences` (§ "The fuzz
   target and its jobs"); its mutant records run in `property-mutants` with the rest. The weekly five-hour hunt is the
   same job with a longer clock: one corpus cache, one `report` wiring, one budget.

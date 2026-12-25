@@ -177,9 +177,9 @@ and runs each crate's proofs into `target/kani/`. One proof by hand:
 
 Each property (a fuzz target's assertion, a Kani proof, a Shuttle interleaving test, or a replayed seed list) carries a
 recorded one-line change that must turn it red, in a `*.mutants.json` beside it. `pnpm check mutant-records` (in
-`--fast`) checks every record still applies; `pnpm check property-mutants` (minutes, CI nightly) applies each in a
-mirror of the tree and runs its catcher. Unlike `cargo-mutants`, which samples mutants for coverage triage, these are
-hand-picked and permanent: one per assertion, kept true as the code moves. Format and how-to:
+`--fast`) checks every record still applies; `pnpm check property-mutants` (minutes, CI nightly) compiles them into a
+mirror of the tree and runs each one's catcher. Unlike `cargo-mutants`, which samples mutants for coverage triage, these
+are hand-picked and permanent: one per assertion, kept true as the code moves. Format and how-to:
 `scripts/check/checks/DETAILS.md` § "Property mutants".
 
 ### `cargo-mutants` (mutation testing)

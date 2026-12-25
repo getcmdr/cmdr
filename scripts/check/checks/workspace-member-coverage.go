@@ -123,7 +123,7 @@ var rustCargoLanes = map[string]string{
 	"desktop-rust-fuzz-targets-compile": "`cargo check --manifest-path fuzz/Cargo.toml --bins` on stable, so the same members `desktop-rust-fuzz` takes by path, uninstrumented, into `target/fuzz-check/`; targeted, not a sweep",
 	"desktop-rust-kani":                 "`cargo kani -p` for each member that holds a `#[kani::proof]`, into `target/kani/`; the proofs pick the members, so it's targeted, not a sweep",
 	"desktop-rust-miri":                 "`-p` per member named in `miriTargets` (today `cmdr-fs`), `--lib`, narrowed to the modules whose `unsafe` is pure Rust; a targeted lane on its own toolchain and target dir, not a sweep",
-	"desktop-rust-property-mutants":     "the property kinds' own builds (`cargo fuzz`, `cargo kani`, and the Shuttle crates' `cargo nextest` in a mirror of the tree), each reaching only the members its records mutate; targeted, not a sweep",
+	"desktop-rust-property-mutants":     "the property kinds' own builds (the fuzz targets, `cargo kani`, and `cargo nextest` for the interleaving tests and replayed seeds, in a mirror of the tree), each reaching only the members its records mutate; targeted, not a sweep",
 	"desktop-rust-shuttle":              "`-p` each crate in `shuttleCrates` with its `shuttle` feature, in a private target dir; a targeted lane over the crates that have interleaving tests, not a sweep",
 	"desktop-rust-module-cycles":        "every first-party library member (`kind = app` with a `src/lib.rs`), one `--lib` graph each; a bin-only tool has no library graph and a vendored fork's module layout isn't ours to ratchet",
 	"desktop-rust-tests":                "`--workspace` via HostCargoLaneArgs",

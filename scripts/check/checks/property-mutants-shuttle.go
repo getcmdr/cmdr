@@ -1,9 +1,7 @@
 package checks
 
 import (
-	"errors"
 	"fmt"
-	"os/exec"
 	"sort"
 )
 
@@ -23,7 +21,8 @@ var shuttlePropertyKind = propertyKind{
 		return nil
 	},
 	prepare: EnsureCargoNextest,
-	run:     runShuttleMutantCatcher,
+	build:   mutantTestBuild(shuttleMutantTest),
+	run:     mutantTestRun(shuttleMutantTest),
 }
 
 // shuttlePropertyNames lists every interleaving test, sorted.
@@ -40,31 +39,17 @@ func shuttlePropertyNames(rootDir string) ([]string, error) {
 	return names, nil
 }
 
-// runShuttleMutantCatcher runs the record's one interleaving test in tree. A
-// red nextest after a good build is the property failing; a build failure is
-// told apart by asking cargo to build first.
-func runShuttleMutantCatcher(tree string, r mutantRecord) (mutantRun, error) {
+// shuttleMutantTest is a record's interleaving test, built with the crate's
+// `shuttle` feature as the lane builds it.
+func shuttleMutantTest(tree string, r mutantRecord) (mutantTest, error) {
 	_, name := r.kindAndName()
 	tests, err := shuttleTests(tree)
 	if err != nil {
-		return mutantRun{}, err
+		return mutantTest{}, err
 	}
 	c, ok := tests[name]
 	if !ok {
-		return mutantRun{}, fmt.Errorf("no interleaving test named %s in the tree", name)
+		return mutantTest{}, fmt.Errorf("no interleaving test named %s in the tree", name)
 	}
-	filter := fmt.Sprintf("test(/::%s$/)", name)
-	if output, err := RunCommand(shuttleCargo(tree, c.pkg, []string{"nextest", "run"}, "--no-run"), true); err != nil {
-		return mutantRun{}, fmt.Errorf("the test doesn't build\n%s", indentOutput(trimBuildNoise(output)))
-	}
-	output, err := RunCommand(shuttleNextest(tree, c.pkg, filter), true)
-	var exitErr *exec.ExitError
-	switch {
-	case err == nil:
-		return mutantRun{output: output}, nil
-	case errors.As(err, &exitErr):
-		return mutantRun{failed: true, output: output}, nil
-	default:
-		return mutantRun{}, fmt.Errorf("couldn't run the test: %w", err)
-	}
+	return mutantTest{pkg: c.pkg, features: "shuttle", filter: fmt.Sprintf("test(/::%s$/)", name)}, nil
 }

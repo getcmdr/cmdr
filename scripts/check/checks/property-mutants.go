@@ -3,8 +3,10 @@ package checks
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -65,15 +67,6 @@ func (r mutantRecord) kindAndName() (string, string) {
 	return kind, name
 }
 
-// kindIn finds the record's kind; ok is false for a kind nobody registered.
-func (r mutantRecord) kindIn(kinds []propertyKind) (propertyKind, bool) {
-	name, _ := r.kindAndName()
-	if kind := propertyKindNamed(kinds, name); kind != nil {
-		return *kind, true
-	}
-	return propertyKind{}, false
-}
-
 // mutantRun is what one run of a record's catcher said.
 type mutantRun struct {
 	// failed means the property went red (a panic, a sanitizer report, a hang).
@@ -92,10 +85,39 @@ type propertyKind struct {
 	checkRecord func(rootDir string, r mutantRecord) []string
 	// prepare installs what run needs, once per slow run.
 	prepare func() error
-	// run builds tree as it stands and runs the record's catcher against it. An
-	// error means it couldn't run at all (the mutant doesn't build, a tool is
-	// missing); a property going red is `mutantRun.failed`.
-	run func(tree string, r mutantRecord) (mutantRun, error)
+	// build compiles what run needs for all of records, from tree as it stands. A
+	// kind with one shares a build between its mutants (`property-mutants-switch.go`),
+	// so it compiles with `mutantBuildEnv`. Without one, run builds too, and every
+	// mutant gets its own.
+	build func(tree string, records []mutantRecord) error
+	// run runs the record's catcher on what was built, with env added to its
+	// environment. An error means it couldn't run at all (a tool is missing); a
+	// property going red is `mutantRun.failed`.
+	run func(tree string, r mutantRecord, env []string) (mutantRun, error)
+}
+
+// buildFor compiles what records' catchers need, for a kind that builds apart
+// from running.
+func (k propertyKind) buildFor(tree string, records ...mutantRecord) error {
+	if k.build == nil {
+		return nil
+	}
+	return k.build(tree, records)
+}
+
+// runMutantCatcher runs one built catcher. A non-zero exit is the property going
+// red.
+func runMutantCatcher(cmd *exec.Cmd) (mutantRun, error) {
+	output, err := RunCommand(cmd, true)
+	var exitErr *exec.ExitError
+	switch {
+	case err == nil:
+		return mutantRun{output: output}, nil
+	case errors.As(err, &exitErr):
+		return mutantRun{failed: true, output: output}, nil
+	default:
+		return mutantRun{}, fmt.Errorf("couldn't run the catcher: %w", err)
+	}
 }
 
 // propertyKinds is every kind the checks know.
@@ -261,23 +283,33 @@ func isRepoRelative(rel string) bool {
 }
 
 // applyMutant edits the record's file under tree and returns the function that
-// puts it back. The restore writes afresh, so its mtime is newer than any build
-// of the mutant and cargo rebuilds.
+// puts it back.
 func applyMutant(tree string, r mutantRecord) (func() error, error) {
-	path := filepath.Join(tree, filepath.FromSlash(r.File))
+	return editMirrored(filepath.Join(tree, filepath.FromSlash(r.File)), func(source string) (string, error) {
+		if n := strings.Count(source, r.Find); n != 1 {
+			return "", fmt.Errorf("`find` occurs %d times in the mirrored %s", n, r.File)
+		}
+		return strings.Replace(source, r.Find, r.Replace, 1), nil
+	})
+}
+
+// editMirrored rewrites one mirrored file and returns the function that puts it
+// back. The restore writes afresh, so its mtime is newer than any build of the
+// edit and cargo rebuilds.
+func editMirrored(path string, edit func(source string) (string, error)) (func() error, error) {
 	original, err := os.ReadFile(path)
 	if err != nil {
 		return nil, err
-	}
-	if n := bytes.Count(original, []byte(r.Find)); n != 1 {
-		return nil, fmt.Errorf("`find` occurs %d times in the mirrored %s", n, r.File)
 	}
 	info, err := os.Stat(path)
 	if err != nil {
 		return nil, err
 	}
-	mutated := bytes.Replace(original, []byte(r.Find), []byte(r.Replace), 1)
-	if err := os.WriteFile(path, mutated, info.Mode().Perm()); err != nil {
+	edited, err := edit(string(original))
+	if err != nil {
+		return nil, err
+	}
+	if err := os.WriteFile(path, []byte(edited), info.Mode().Perm()); err != nil {
 		return nil, err
 	}
 	return func() error { return os.WriteFile(path, original, info.Mode().Perm()) }, nil

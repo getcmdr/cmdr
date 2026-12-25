@@ -1,10 +1,8 @@
 package checks
 
 import (
-	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -48,7 +46,8 @@ var replayPropertyKind = propertyKind{
 	},
 	checkRecord: checkReplayMutantRecord,
 	prepare:     EnsureCargoNextest,
-	run:         runReplayMutantCatcher,
+	build:       mutantTestBuild(replayMutantTest),
+	run:         mutantTestRun(replayMutantTest),
 }
 
 // replaySuiteOf finds the record's suite.
@@ -80,34 +79,11 @@ func checkReplayMutantRecord(rootDir string, r mutantRecord) []string {
 	return nil
 }
 
-// runReplayMutantCatcher replays the record's one seed in tree. A red nextest
-// after a good build is the property failing.
-func runReplayMutantCatcher(tree string, r mutantRecord) (mutantRun, error) {
+// replayMutantTest is the one seed a record replays.
+func replayMutantTest(_ string, r mutantRecord) (mutantTest, error) {
 	suite, ok := replaySuiteOf(r)
 	if !ok {
-		return mutantRun{}, fmt.Errorf("no replay suite named %q", r.Property)
+		return mutantTest{}, fmt.Errorf("no replay suite named %q", r.Property)
 	}
-	filter := fmt.Sprintf("test(=%s::%s)", suite.module, r.Input)
-	if output, err := RunCommand(replayNextest(tree, suite.pkg, "--no-run"), true); err != nil {
-		return mutantRun{}, fmt.Errorf("the seeds don't build\n%s", indentOutput(trimBuildNoise(output)))
-	}
-	output, err := RunCommand(replayNextest(tree, suite.pkg, "-E", filter), true)
-	var exitErr *exec.ExitError
-	switch {
-	case err == nil:
-		return mutantRun{output: output}, nil
-	case errors.As(err, &exitErr):
-		return mutantRun{failed: true, output: output}, nil
-	default:
-		return mutantRun{}, fmt.Errorf("couldn't run the seed: %w", err)
-	}
-}
-
-// replayNextest runs pkg's unit tests in tree, built in the mirror's own target
-// dir, so a mutant's artifacts never meet the checkout's.
-func replayNextest(tree string, pkg string, args ...string) *exec.Cmd {
-	cmd := exec.Command("cargo", append([]string{"nextest", "run", "--locked", "-p", pkg, "--lib"}, args...)...)
-	cmd.Dir = tree
-	cmd.Env = append(cmd.Environ(), "CARGO_TARGET_DIR="+filepath.Join(cargoTargetDir(tree), "replay"))
-	return cmd
+	return mutantTest{pkg: suite.pkg, filter: fmt.Sprintf("test(=%s::%s)", suite.module, r.Input)}, nil
 }

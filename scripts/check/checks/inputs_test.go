@@ -461,6 +461,13 @@ var realTreeReadingTests = map[string][]string{
 	// Reads only the crate directories `fixtureIntegrationFilter` stats to
 	// decide whether a `package(…)` clause parses.
 	"TestEveryOwnLaneFixtureHasALaneOfItsOwn": {"Cargo.toml", "crates/cmdr-webdav/Cargo.toml"},
+	// Each compiles a toy program with the pinned toolchain.
+	"TestSwitchedMutants_ShareOneBuild":                           {"rust-toolchain.toml"},
+	"TestSwitchedMutants_ASurvivorIsReported":                     {"rust-toolchain.toml"},
+	"TestSwitchedMutants_ASwitchThatNeverTookEffectFails":         {"rust-toolchain.toml"},
+	"TestSwitchedMutants_AChangeNoSwitchCanHoldGetsItsOwnBuild":   {"rust-toolchain.toml"},
+	"TestSwitchedMutants_OneThatDoesNotCompileIsFoundAndReported": {"rust-toolchain.toml"},
+	"TestSwitchedCode_RefusesABuildWithoutItsCfg":                 {"rust-toolchain.toml"},
 	// The Rust test scope's rule table against the tree (`rust-test-scope_test.go`): the
 	// member manifests, every member's sources (the out-of-crate read scan), and ci.yml's
 	// `rust` filter.

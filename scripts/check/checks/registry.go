@@ -208,9 +208,9 @@ var AllChecks = []CheckDefinition{
 		Inputs: inputs(wholeRepoInputs, runnerDataInputs("property-mutants-allowlist.json")),
 		Run:    RunPropertyMutantRecords,
 	},
-	// The half that runs them: each mutant applied in a mirror of the tree, then
-	// its catcher. A lean incremental build per mutant, still minutes per
-	// run for all of them; slow, CI-only, and its own job in `slow-checks.yml`, like
+	// The half that runs them: every mutant compiled into a mirror of the tree
+	// behind a runtime switch, then each one's catcher with it on. Minutes for the
+	// builds and the Kani proofs; slow, CI-only, and its own job in `slow-checks.yml`, like
 	// the fuzz run. Builds into its mirror, so no lock on the shared `target/`.
 	{
 		ID:          "desktop-rust-property-mutants",

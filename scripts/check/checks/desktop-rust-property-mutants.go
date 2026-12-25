@@ -93,75 +93,238 @@ func filterMutantRecords(records []mutantRecord, only, skip string) ([]mutantRec
 	}), nil
 }
 
-// killMutants runs every catcher on the clean tree, which must pass, then once
-// per mutant, which must fail printing the record's `expect`. It returns one
-// message per record that didn't hold up, and leaves the tree clean. report gets a
-// line per run, with its time.
+// killMutants runs every record's catcher without its mutant, which must pass,
+// and with it, which must fail printing the record's `expect`. It returns one
+// message per record that didn't hold up, and leaves the tree clean. report gets
+// a line per build and per run, with its time.
 func killMutants(tree string, kinds []propertyKind, records []mutantRecord, report func(line string)) []string {
 	var failures []string
-	baselineGreen := make([]bool, len(records))
+	perKind := make([][]numberedMutant, len(kinds))
 	for i, r := range records {
-		kind, ok := r.kindIn(kinds)
-		if !ok {
+		name, _ := r.kindAndName()
+		at := slices.IndexFunc(kinds, func(k propertyKind) bool { return k.name == name })
+		if at < 0 {
 			failures = append(failures, fmt.Sprintf("  %s: no property kind runs it", r.label()))
 			continue
 		}
-		start := time.Now()
-		run, err := kind.run(tree, r)
-		report(progressLine("clean", i, len(records), r, start))
-		switch {
-		case err != nil:
-			failures = append(failures, fmt.Sprintf("  %s: doesn't run without the mutant: %v", r.label(), err))
-		case run.failed:
-			failures = append(failures, fmt.Sprintf("  %s: is red WITHOUT the mutant, so its failure can't show the mutant was caught:\n%s",
-				r.label(), indentOutput(run.output)))
-		default:
-			baselineGreen[i] = true
-		}
+		perKind[at] = append(perKind[at], numberedMutant{mutantRecord: r, number: i + 1})
 	}
-	for i, r := range records {
-		kind, ok := r.kindIn(kinds)
-		if !baselineGreen[i] || !ok {
-			continue
-		}
-		start := time.Now()
-		msg := killMutant(tree, kind, r)
-		report(progressLine("mutant", i, len(records), r, start))
-		if msg != "" {
-			failures = append(failures, msg)
-		}
+	for i, kind := range kinds {
+		k := mutantKiller{tree: tree, kind: kind, total: len(records), report: report}
+		k.kill(perKind[i])
+		failures = append(failures, k.failures...)
 	}
 	return failures
 }
 
-// progressLine says which run of which record finished, and how long it took.
-func progressLine(phase string, i, total int, r mutantRecord, start time.Time) string {
-	return fmt.Sprintf("  %s %d/%d %s: %.1f s", phase, i+1, total, r.Property, time.Since(start).Seconds())
+// mutantKiller works through one kind's records.
+type mutantKiller struct {
+	tree     string
+	kind     propertyKind
+	total    int
+	report   func(line string)
+	failures []string
+	// cleanBuilds is set once the tree is known to build with no mutant in it.
+	cleanBuilds bool
 }
 
-// killMutant applies one record, runs its catcher, and puts the file back. It
-// returns what went wrong, or "" when the property caught its mutant.
-func killMutant(tree string, kind propertyKind, r mutantRecord) string {
-	restore, err := applyMutant(tree, r)
+func (k *mutantKiller) fail(r numberedMutant, format string, args ...any) {
+	k.failures = append(k.failures, fmt.Sprintf("  %s: %s", r.label(), fmt.Sprintf(format, args...)))
+}
+
+// kill puts every mutant it can behind a switch in one build, and gives the rest
+// a build each.
+func (k *mutantKiller) kill(records []numberedMutant) {
+	if len(records) == 0 {
+		return
+	}
+	if k.kind.build == nil {
+		k.killOneByOne(records)
+		return
+	}
+	var switched, alone []numberedMutant
+	for _, r := range records {
+		if err := k.switchable(r); err != nil {
+			k.report(fmt.Sprintf("  mutant %d/%d %s gets its own build: %v", r.number, k.total, r.Property, err))
+			alone = append(alone, r)
+		} else {
+			switched = append(switched, r)
+		}
+	}
+	k.killOneByOne(append(alone, k.killSwitched(switched)...))
+}
+
+func (k *mutantKiller) switchable(r numberedMutant) error {
+	source, err := os.ReadFile(filepath.Join(k.tree, filepath.FromSlash(r.File)))
 	if err != nil {
-		return fmt.Sprintf("  %s: couldn't apply the mutant: %v", r.label(), err)
+		return err
 	}
-	run, runErr := kind.run(tree, r)
+	_, err = mutantSwitchSpot(string(source), r.mutantRecord)
+	return err
+}
+
+// killSwitched builds every record's mutant into the tree at once and runs the
+// one build with each of them on in turn. It returns the records that need their
+// own build: a mutant that doesn't compile takes the whole build down, so a
+// failed one is split in half until the mutant at fault is alone.
+func (k *mutantKiller) killSwitched(records []numberedMutant) (alone []numberedMutant) {
+	if len(records) == 0 {
+		return nil
+	}
+	restore, err := applySwitches(k.tree, records)
+	if err != nil {
+		k.report(fmt.Sprintf("  %d %s can't share a build: %v", len(records), Pluralize(len(records), "mutant", "mutants"), err))
+		return records
+	}
+	built := k.build(fmt.Sprintf("%d switched %s", len(records), Pluralize(len(records), "mutant", "mutants")), records)
+	if built == nil {
+		k.runSwitched(records)
+	}
 	if err := restore(); err != nil {
-		return fmt.Sprintf("  %s: couldn't restore %s in the mirror (the next run re-copies it): %v", r.label(), r.File, err)
+		k.fail(records[0], "couldn't restore the mirror (the next run re-copies it): %v", err)
 	}
+	if built == nil {
+		return nil
+	}
+	if len(records) == 1 {
+		return records
+	}
+	if !k.cleanBuilds && !k.buildClean(records) {
+		return nil // The tree itself is broken: no half of it would build either.
+	}
+	half := len(records) / 2
+	return append(k.killSwitched(records[:half]), k.killSwitched(records[half:])...)
+}
+
+// runSwitched runs what killSwitched built.
+func (k *mutantKiller) runSwitched(records []numberedMutant) {
+	for _, r := range k.greenWithoutMutant(records) {
+		on, cleanup, err := newMutantSwitch(r)
+		if err != nil {
+			k.fail(r, "couldn't make its mark's folder: %v", err)
+			continue
+		}
+		start := time.Now()
+		run, runErr := k.kind.run(k.tree, r.mutantRecord, on.env())
+		k.report(progressLine("mutant", r, k.total, start))
+		if runErr == nil && !on.tookEffect() {
+			k.fail(r, "its switch NEVER TOOK EFFECT: the property ran without reaching the changed code in %s, so what it said isn't about the mutant. "+
+				"Aim the record at code its property reaches:\n%s", r.File, indentOutput(run.output))
+		} else {
+			k.judge(r, run, runErr)
+		}
+		cleanup()
+	}
+}
+
+// killOneByOne applies one mutant at a time and builds it: the way for a mutant
+// no switch can hold.
+func (k *mutantKiller) killOneByOne(records []numberedMutant) {
+	if len(records) == 0 || !k.buildClean(records) {
+		return
+	}
+	for _, r := range k.greenWithoutMutant(records) {
+		restore, err := applyMutant(k.tree, r.mutantRecord)
+		if err != nil {
+			k.fail(r, "couldn't apply the mutant: %v", err)
+			continue
+		}
+		start := time.Now()
+		var run mutantRun
+		runErr := k.kind.buildFor(k.tree, r.mutantRecord)
+		if runErr == nil {
+			run, runErr = k.kind.run(k.tree, r.mutantRecord, nil)
+		}
+		k.report(progressLine("mutant", r, k.total, start))
+		if err := restore(); err != nil {
+			k.fail(r, "couldn't restore %s in the mirror (the next run re-copies it): %v", r.File, err)
+			continue
+		}
+		k.judge(r, run, runErr)
+	}
+}
+
+// buildClean builds the tree with no mutant in it, and fails every record when
+// it doesn't.
+func (k *mutantKiller) buildClean(records []numberedMutant) bool {
+	if err := k.build("no mutant", records); err != nil {
+		for _, r := range records {
+			k.fail(r, "doesn't build without the mutant: %v", err)
+		}
+		return false
+	}
+	k.cleanBuilds = true
+	return true
+}
+
+// build compiles what records' catchers need, and reports the time. what names
+// the state of the tree.
+func (k *mutantKiller) build(what string, records []numberedMutant) error {
+	if k.kind.build == nil {
+		return nil
+	}
+	plain := make([]mutantRecord, len(records))
+	for i, r := range records {
+		plain[i] = r.mutantRecord
+	}
+	start := time.Now()
+	err := k.kind.build(k.tree, plain)
+	outcome := "built"
+	if err != nil {
+		outcome = "didn't build"
+	}
+	k.report(fmt.Sprintf("  %s: %s with %s: %.1f s", k.kind.name, outcome, what, time.Since(start).Seconds()))
+	return err
+}
+
+// greenWithoutMutant runs the records' catchers with no mutant on, and returns
+// the records whose catcher passed: a red one's failure can't show its mutant was
+// caught. Records that run the same thing share the run.
+func (k *mutantKiller) greenWithoutMutant(records []numberedMutant) []numberedMutant {
+	type catcher struct{ property, input string }
+	problems := map[catcher]string{}
+	var green []numberedMutant
+	for _, r := range records {
+		c := catcher{property: r.Property, input: r.Input}
+		problem, ran := problems[c]
+		if !ran {
+			start := time.Now()
+			run, err := k.kind.run(k.tree, r.mutantRecord, nil)
+			k.report(progressLine("clean", r, k.total, start))
+			switch {
+			case err != nil:
+				problem = fmt.Sprintf("doesn't run without the mutant: %v", err)
+			case run.failed:
+				problem = "is red WITHOUT the mutant, so its failure can't show the mutant was caught:\n" + indentOutput(run.output)
+			}
+			problems[c] = problem
+		}
+		if problem != "" {
+			k.fail(r, "%s", problem)
+			continue
+		}
+		green = append(green, r)
+	}
+	return green
+}
+
+// judge records what went wrong with a mutant's run, if anything: the property
+// has to go red, and to say why.
+func (k *mutantKiller) judge(r numberedMutant, run mutantRun, runErr error) {
 	switch {
 	case runErr != nil:
-		return fmt.Sprintf("  %s: the mutant doesn't run: %v", r.label(), runErr)
+		k.fail(r, "the mutant doesn't run: %v", runErr)
 	case !run.failed:
-		return fmt.Sprintf("  %s: SURVIVED. With `%s` turned into `%s` in %s, the property still passes, so it doesn't catch what the record says (%s). "+
-			"Make the property assert it, or aim the record at code the property does guard.",
-			r.label(), r.Find, r.Replace, r.File, r.Why)
+		k.fail(r, "SURVIVED. With `%s` turned into `%s` in %s, the property still passes, so it doesn't catch what the record says (%s). "+
+			"Make the property assert it, or aim the record at code the property does guard.", r.Find, r.Replace, r.File, r.Why)
 	case !strings.Contains(run.output, r.Expect):
-		return fmt.Sprintf("  %s: went red without printing %q, so something other than this property caught the mutant:\n%s",
-			r.label(), r.Expect, indentOutput(run.output))
+		k.fail(r, "went red without printing %q, so something other than this property caught the mutant:\n%s", r.Expect, indentOutput(run.output))
 	}
-	return ""
+}
+
+// progressLine says which run of which record finished, and how long it took.
+func progressLine(phase string, r numberedMutant, total int, start time.Time) string {
+	return fmt.Sprintf("  %s %d/%d %s: %.1f s", phase, r.number, total, r.Property, time.Since(start).Seconds())
 }
 
 // syncMutantTree makes tree a copy of every file git lists in rootDir, tracked

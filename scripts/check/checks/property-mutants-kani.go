@@ -29,12 +29,14 @@ var kaniPropertyKind = propertyKind{
 		return nil
 	},
 	prepare: ensureKani,
-	run:     runKaniMutantCatcher,
+	// No build of its own to share: a proof has no environment to read a switch
+	// from, and its time goes to the solver, not to compiling its crate.
+	run: runKaniMutantCatcher,
 }
 
 // runKaniMutantCatcher runs the record's one proof in tree. A failed check is
 // the property going red; no verdict at all means the mutant didn't build.
-func runKaniMutantCatcher(tree string, r mutantRecord) (mutantRun, error) {
+func runKaniMutantCatcher(tree string, r mutantRecord, _ []string) (mutantRun, error) {
 	_, name := r.kindAndName()
 	pkg, harness, ok := parseKaniProperty(name)
 	if !ok {
