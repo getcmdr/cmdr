@@ -44,14 +44,15 @@ person 0 of 60 (5 M), 3 (8 M), 5 (8 M cold); the agent 4 of 110, 0, 10; stress 2
 
 The same bench and VM on the same day, warm, with the background rebuild going on (it's most of the peak in the quiet
 runs). Memory is the process's anonymous RSS, sampled every 100 ms; the longest wait for an arena is in brackets. The
-indexes grew by some 24,000 rows a run.
+indexes grew by some 24,000 rows a run. "Without the limit" is the shipped build with the limit lifted.
 
 - **An agent**, five at once every 3 s: 5 M 1.0 GiB before (1.2 s), 1.0 GiB after (1.4 s). 8 M 1.9 GiB (1.7 s), 1.5 GiB
   (2.3 s).
 - **Stress**, one every 150 ms: 5 M 1.5 GiB and 3 arenas in searches' hands at once (1.0 s), then 1.0 GiB and 2 (1.0 s).
   8 M 8.9 GiB and 16 arenas (2.0 s), then 2.1 GiB and 2 (2.1 s).
-- **One every 50 ms**, faster than this VM answers them: stopped at 12 GiB within seconds on both sizes, then 1.8 GiB (5
-  M) and 2.0 GiB (8 M). The queue of searches grew until each run ended early, so there are no waits for it.
+- **One every 50 ms** (the crowd took its place in the bench), faster than this VM answers them: stopped at 12 GiB
+  within seconds on both sizes, then 1.8 GiB (5 M) and 2.0 GiB (8 M). The queue of searches grew until each run ended
+  early, so there are no waits for it.
 - **A crowd**, 20 searchers that never pause: 5 M 1.7 GiB and 3 arenas (1.2 s) without the limit, 1.3 GiB and 2 (1.8 s)
   with it, 1.2 GiB with no catch-up at all. 8 M 2.5 GiB and 4 arenas (3.8 s), 2.1 GiB and 2 (1.8 s), 1.6 GiB.
 
