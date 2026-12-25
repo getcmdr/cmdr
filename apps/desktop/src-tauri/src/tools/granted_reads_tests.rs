@@ -150,7 +150,7 @@ async fn where_a_link_stands_says_nothing_of_what_it_leads_to() {
             let app_state = rig.call("app_state", json!({})).await.expect("the state");
             seen.push((state(&rig).await, app_state["left"].clone(), listed));
         }
-        assert_eq!(seen[0], seen[1], "{sort}, {loaded} rows loaded");
+        assert_eq!(seen[0], seen[1], "{sort}, loaded: {loaded}");
         let (yaml, _, listed) = &seen[0];
         assert_eq!(listed["entries"].as_array().expect("entries").len(), 3, "{listed}");
         assert!(yaml.contains("d reports") && yaml.contains("[cur]"), "{yaml}");
