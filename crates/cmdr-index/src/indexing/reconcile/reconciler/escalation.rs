@@ -31,7 +31,8 @@ use crate::indexing::paths::path_prefix::compute_parent_path;
 ///   creates it under the verified-dir parent and recurses; or
 /// - the deepest existing dir itself when the gap is a FILE row — re-listing that
 ///   parent lets the diff delete the stale file row and insert the dir, healing
-///   the type change (anchoring at the file would parent under it).
+///   the type change (anchoring at the file would parent under it). A file row right
+///   under the boot disk's `/` escalates to nothing.
 pub(super) fn resolve_escalation_anchor(
     space: &IndexPathSpace,
     conn: &Connection,
@@ -84,6 +85,11 @@ pub(super) fn resolve_escalation_anchor(
 
     let idx = deepest_dir_idx?;
     if gap_is_file {
+        // ❌ Never the boot disk's `/`: that's a walk of the whole disk on the throttled
+        // drain (#2020), for a top-level row the daily sweep heals.
+        if idx == 0 && space.is_boot_disk() {
+            return None;
+        }
         // Re-list the deepest existing dir to heal the stale file→dir type change.
         Some(PathBuf::from(&chain[idx]))
     } else if idx + 1 < chain.len() {

@@ -16,7 +16,8 @@
 
 use crate::indexing::paths::app_text::native_text;
 use crate::indexing::paths::path_prefix;
-use std::collections::HashMap;
+use crate::indexing::watch::watcher::FsChangeEvent;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 
 /// Removals under one grouping prefix within a single ~1 s live batch that flip
@@ -133,6 +134,41 @@ pub(super) fn scope_to_requeue<'a>(removal_path: &str, scopes: &'a [PathBuf]) ->
     scopes
         .iter()
         .find(|s| path_prefix::is_strict_descendant(removal_path, &native_text(s)))
+}
+
+/// The deleted FOLDERS whose own removal goes through even under a queued rescan: a
+/// batch's topmost ones, since deleting a folder's rows covers everything below it.
+///
+/// A queued rescan can rest for half an hour, and until it walks, a folder whose
+/// removal was dropped stays listed with its full size (#2020). `rm -rf` removes the
+/// folder it was given last, so that one is always topmost in its batch.
+///
+/// At most [`REMOVAL_STORM_THRESHOLD`] of them, shallowest first, so a storm of small
+/// folders keeps the bound it has on per-event work; the rescan reaps the rest.
+pub(super) fn topmost_removed_dirs(removals: &[(String, FsChangeEvent)]) -> HashSet<String> {
+    let removed: HashSet<&str> = removals
+        .iter()
+        .filter(|(_, event)| event.flags.item_is_dir)
+        .map(|(path, _)| path.as_str())
+        .collect();
+    let under_another = |path: &str| {
+        let mut ancestor = path_prefix::compute_parent_path(path);
+        while ancestor.len() > 1 {
+            if removed.contains(ancestor.as_str()) {
+                return true;
+            }
+            let above = path_prefix::compute_parent_path(&ancestor);
+            if above == ancestor {
+                break;
+            }
+            ancestor = above;
+        }
+        false
+    };
+    let mut topmost: Vec<&str> = removed.iter().copied().filter(|path| !under_another(path)).collect();
+    topmost.sort_by_key(|path| (path_prefix::depth(path), *path));
+    topmost.truncate(REMOVAL_STORM_THRESHOLD);
+    topmost.into_iter().map(str::to_string).collect()
 }
 
 #[cfg(test)]
@@ -270,6 +306,50 @@ mod tests {
         let refs: Vec<&str> = owned.iter().map(String::as_str).collect();
 
         assert_eq!(anchor_paths(&refs), vec![incremental]);
+    }
+
+    fn removed(path: String, is_dir: bool) -> (String, FsChangeEvent) {
+        let event = FsChangeEvent {
+            path: path.clone(),
+            event_id: 1,
+            flags: crate::indexing::watch::watcher::FsEventFlags {
+                item_removed: true,
+                item_is_dir: is_dir,
+                item_is_file: !is_dir,
+                ..Default::default()
+            },
+        };
+        (path, event)
+    }
+
+    /// One delete per deleted tree: its files and nested folders ride along, and a
+    /// neighbor whose name only starts the same is a tree of its own.
+    #[test]
+    fn only_the_top_of_each_deleted_tree_is_topmost() {
+        let batch = [
+            removed("/a/wt".into(), true),
+            removed("/a/wt/src".into(), true),
+            removed("/a/wt/src/deep/er".into(), true),
+            removed("/a/wt 2/src".into(), true),
+            removed("/a/file.txt".into(), false),
+        ];
+        assert_eq!(
+            topmost_removed_dirs(&batch),
+            HashSet::from(["/a/wt".to_string(), "/a/wt 2/src".to_string()])
+        );
+    }
+
+    /// A storm of small folders stays bounded, and the shallowest win: that's where a
+    /// whole deleted tree is.
+    #[test]
+    fn topmost_folders_are_capped_shallowest_first() {
+        let mut batch: Vec<_> = (0..REMOVAL_STORM_THRESHOLD * 2)
+            .map(|i| removed(format!("/a/b/c/pkg-{i}"), true))
+            .collect();
+        batch.push(removed("/a/wt".into(), true));
+        let topmost = topmost_removed_dirs(&batch);
+        assert_eq!(topmost.len(), REMOVAL_STORM_THRESHOLD);
+        assert!(topmost.contains("/a/wt"));
     }
 
     #[test]

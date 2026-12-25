@@ -337,12 +337,21 @@ impl EventReconciler {
         self
     }
 
-    /// Whether this reconciler serves a volume watched branch by branch.
+    /// Whether this reconciler answers for only part of its volume, so a whole-volume
+    /// scan is work nobody asked for.
+    ///
+    /// ⚠️ A boot disk whose set covers `/` answers for all of it: that's what the
+    /// folder-by-folder first index leaves for the rest of the session
+    /// (`lifecycle/phases/completion.rs`, step 9), and a branch watch only runs while
+    /// indexing is on (`master::branch_watch_allowed`). Reading it as confined put `/`
+    /// on the throttled drain (#2020). An external drive stays confined: it's opt-in,
+    /// and its sweep window is 45 seconds.
     fn is_branch_confined(&self) -> bool {
-        matches!(
-            self.scope,
-            Some(crate::indexing::watch::branches::WatchScope::Branches(_))
-        )
+        use crate::indexing::watch::branches::WatchScope;
+        match &self.scope {
+            Some(WatchScope::Branches(watch)) => !(self.space.is_boot_disk() && watch.covers(Path::new("/"))),
+            Some(WatchScope::WholeVolume(_)) | None => false,
+        }
     }
 
     /// Whether a rescan anchor is ground this reconciler may walk right now.

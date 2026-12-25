@@ -399,6 +399,69 @@ async fn a_subtree_rescan_holds_its_volume_until_its_walk_is_done() {
     writer.shutdown();
 }
 
+/// A file row right under `/` (a top-level symlink, say) never turns an event below it
+/// into a walk of the whole boot disk. An external drive's root still heals that way.
+#[test]
+fn a_top_level_file_row_never_escalates_to_the_whole_boot_disk() {
+    let (writer, _dir, conn) = setup_test_writer();
+    IndexStore::insert_entry_v2(&conn, ROOT_ID, "home", false, true, None, None, None, None).unwrap();
+    let boot = resolve_escalation_anchor(&IndexPathSpace::root(), &conn, "/home/someone/file.txt");
+    assert_eq!(boot, None);
+    let drive = IndexPathSpace::mount_rooted("/Volumes/X".to_string());
+    let external = resolve_escalation_anchor(&drive, &conn, "/Volumes/X/home/someone/file.txt");
+    assert_eq!(external, Some(PathBuf::from("/Volumes/X")));
+    writer.shutdown();
+}
+
+/// A boot disk whose branch set covers `/` is a whole volume, so a lost-events signal at
+/// `/` meets the once-a-day sweep and never the drain (#2020).
+///
+/// That's every index the folder-by-folder first scan built, until the next launch.
+/// On the drain, one signal walked the whole disk, rested half an hour with `/` queued,
+/// and was queued again by every removal the live loop dropped under it.
+#[tokio::test]
+async fn a_boot_disk_covered_branch_by_branch_sweeps_once_a_day_like_any_other() {
+    let volume_id = test_volume_id("smb://reconciler-test-covered-boot-disk");
+    let (writer, _dir, conn, _instance) = setup_private_writer(&volume_id);
+    let mut reconciler = EventReconciler::new_for(
+        volume_id.clone(),
+        IndexPathSpace::root(),
+        VolumeWork::for_test(&volume_id),
+    );
+    reconciler.switch_to_live();
+    reconciler.rescan_active.store(true, Ordering::Relaxed);
+    let sink = Arc::new(Mutex::new(Vec::<String>::new()));
+    reconciler.set_recording_scan_trigger(Arc::clone(&sink));
+
+    let watch = crate::indexing::watch::branches::live_for(&volume_id);
+    let covered = vec!["/".to_string()];
+    watch.begin_covering(&covered);
+    watch.finish_covering(&covered, crate::indexing::watch::branches::AfterWalk::Watch);
+    reconciler.within(crate::indexing::watch::branches::WatchScope::Branches(watch));
+    // The first index just finished, which starts the day.
+    record_sweep_completed(&volume_id, now_unix());
+
+    let mut pending = HashSet::new();
+    for (id, anchor) in ["/", "/Users"].into_iter().enumerate() {
+        let event = make_event(anchor, id as u64 + 1, must_scan_dir_flags());
+        reconciler.process_live_event(&event, &conn, &writer, &mut pending);
+    }
+
+    assert_eq!(
+        reconciler.rescan_scopes(),
+        Vec::<PathBuf>::new(),
+        "nothing root-scale on the drain"
+    );
+    assert_eq!(sink.lock().unwrap().len(), 0, "and no second scan inside the day");
+    assert_eq!(
+        sweep_record(&volume_id).coalesced_since_sweep,
+        2,
+        "both signals are counted"
+    );
+    crate::indexing::watch::branches::forget(&volume_id);
+    writer.shutdown();
+}
+
 /// A volume watched branch by branch never routes an anchor to the visible
 /// scanner, whatever its depth.
 ///

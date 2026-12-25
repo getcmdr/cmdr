@@ -675,6 +675,11 @@ fn process_live_batch_blocking(
     }
 
     if !removals.is_empty() {
+        // Read before anything below can start a walk: one that starts now lists the
+        // disk as these removals left it.
+        let walking = reconciler.walking_rescan();
+        let topmost_dirs = storm::topmost_removed_dirs(&removals);
+
         // Escalate over-threshold removal groups to subtree rescans FIRST, so the
         // freshly-queued anchors are visible in `rescan_scopes()` for the drop
         // filter below.
@@ -715,7 +720,16 @@ fn process_live_batch_blocking(
             if let Some(scope) = storm::scope_to_requeue(&path, &scopes) {
                 let scope = scope.clone();
                 reconciler.requeue_rescan(scope, writer);
-                continue;
+                // A deleted folder doesn't wait for a rescan that may rest for half an
+                // hour (`topmost_removed_dirs`). ❌ Except under a walk already running:
+                // it may have listed the folder before it went, and would write rows
+                // under a parent this delete has taken away.
+                let walk_covers_it = walking
+                    .as_ref()
+                    .is_some_and(|root| path_prefix::is_strict_descendant(&path, &native_text(root)));
+                if walk_covers_it || !topmost_dirs.contains(&path) {
+                    continue;
+                }
             }
             kept.push((path, event));
         }

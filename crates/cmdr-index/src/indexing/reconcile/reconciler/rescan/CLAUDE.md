@@ -22,6 +22,8 @@ arrival-rate bound; `due.rs` which ground still owes a rescan, for readers outsi
 - **Depth-split `MustScanSubDirs`** (`route.rs`): SHALLOW (`depth ≤ 2`) → visible scanner, NO hourglass hold, never
   `pending_rescans`; DEEP (`≥ 3`) → throttled drain. A shallow anchor sweeps at most ONCE A DAY, boot disk only;
   coalesced anchors are counted, the badge stays GREEN, and the window is wall-clock and persisted.
+- ❌ **Never queue `/` on the drain**: under it the live loop drops every removal on the disk, and each one re-queues
+  it, so deleted folders stay listed for half an hour at a time (#2020).
 - **Cardinality routing reads ARRIVALS, never completions** (`cardinality.rs`): past `HIGH_CARDINALITY_ANCHORS` distinct
   DEEP anchors in a window, a boot disk's deep anchors join that same once-a-day sweep. ❌ Don't count only the anchors
   that reach the drain, and ❌ don't route off `churn.rs` instead: both make the counter measure the drain's own output,

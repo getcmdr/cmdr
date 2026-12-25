@@ -966,3 +966,57 @@ fn a_replaced_files_row_carries_the_new_files_tags() {
     assert_eq!(seen, [tagged("Draft"), tagged("Final"), Vec::new()]);
     writer.shutdown();
 }
+
+// ── An event on the volume root itself (#2020) ───────────────────
+
+/// An event on the volume's own root queues no walk and stores no row.
+///
+/// The regression: the root has no parent and no name, so the event looked up a child
+/// called `""` under the root, found none, and read as "a folder that just appeared".
+/// That queued a walk of the WHOLE disk on the throttled drain. While the walk rested
+/// (30 minutes), `/` was an ancestor of every path there is, so the live loop dropped
+/// every removal on the disk, and each dropped one queued `/` again: deleted folders
+/// stayed listed for half an hour at a time, until the app quit. The full sweep reaps
+/// the nameless row, so the next event on the root started it over, once a day.
+#[tokio::test]
+async fn an_event_on_the_volume_root_queues_no_walk_and_stores_no_row() {
+    let volume = non_excluded_tempdir();
+    let drive_root = native_text(volume.path()).into_owned();
+    for (space, root) in [
+        (IndexPathSpace::root(), "/".to_string()),
+        (IndexPathSpace::mount_rooted(drive_root.clone()), drive_root),
+    ] {
+        let (writer, _db_dir, conn) = setup_test_writer();
+        let mut reconciler = EventReconciler::new_for(root_volume_id(), space, VolumeWork::for_test(&root_volume_id()));
+        reconciler.switch_to_live();
+        // Keeps a queued anchor in the set, so nothing walks the real disk here.
+        reconciler.set_rescan_active_for_test(true);
+
+        let metadata_only = FsEventFlags {
+            item_is_dir: true,
+            ..Default::default()
+        };
+        let mut origins = HashSet::new();
+        for (id, flags) in [metadata_only, created_dir_flags(), removed_dir_flags()]
+            .into_iter()
+            .enumerate()
+        {
+            reconciler.process_live_event(&make_event(&root, id as u64 + 1, flags), &conn, &writer, &mut origins);
+            reconciler.flush_deletes(&writer);
+        }
+        writer.flush_blocking().unwrap();
+
+        assert_eq!(
+            reconciler.pending_rescans_snapshot(),
+            Vec::<PathBuf>::new(),
+            "an event on {root} must not queue a walk of the whole volume"
+        );
+        let children: Vec<String> = IndexStore::list_children_on(ROOT_ID, &conn)
+            .unwrap()
+            .into_iter()
+            .map(|row| row.name)
+            .collect();
+        assert_eq!(children, Vec::<String>::new(), "the root is not its own child");
+        writer.shutdown();
+    }
+}

@@ -412,6 +412,14 @@ fn handle_creation_or_modification(
         }
     };
 
+    // The volume's own root has no parent and no name here, so the lookups below would
+    // take it for a new folder called `""`: a nameless row, and a walk of the whole
+    // volume queued on the throttled drain, under which the live loop drops removals
+    // (#2020). What's IN the root reports its own events.
+    if normalized == space.volume_root_string() {
+        return Some(origins.clone());
+    }
+
     // Resolve parent path to integer ID (mount-strip for a mount-rooted drive).
     let parent_id = match space.resolve_abs(conn, parent_path) {
         Ok(Some(id)) => id,

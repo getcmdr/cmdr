@@ -1,6 +1,7 @@
 //! Tests for the event loop, clustered onto the production seams:
 //! - `activity`: the per-folder activity tap end to end through `process_live_batch`.
 //! - `creations`: directory creations through `process_live_batch`, level by level.
+//! - `deleted_trees`: a folder deleted while a rescan above it waits its turn.
 //! - `history`: the purged-history check a resumed live loop runs on its first event.
 //! - `merge`: `merge_fs_events` dedup/flag-priority, buffer overflow/mode, and
 //!   replay-dedup tests (the event-buffer behavior).
@@ -25,6 +26,7 @@ use crate::indexing::paths::app_text::native_name;
 
 mod activity;
 mod creations;
+mod deleted_trees;
 mod history;
 mod holds;
 mod ingestion;

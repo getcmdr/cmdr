@@ -33,7 +33,7 @@ event loop that turns its stream into index writes.
   drops its subtree until a full scan heals it. (Inode is null on FAT/exFAT — `../paths/DETAILS.md`.)
 - **A removal storm coalesces to subtree rescans** (`storm.rs`), anchored at each storm CLUSTER's deepest common
   ancestor, ❌ never the capped grouping prefix, and never widened by a few stray deletes (that walked whole worktrees).
-  Only STRICT descendants drop, and each dropped event re-queues the anchor.
+  Only STRICT descendants drop, re-queueing the anchor; topmost deleted folders pass.
 - **Both observers hook BOTH live loops, by construction** (`process_live_batch` takes `BatchObservers` by `&mut`).
 - **The activity tap reads the CORRECTED stream** (renames, storm removals, dir creations gone), so each is wired in
   explicitly. `DETAILS.md` § "The activity tap".

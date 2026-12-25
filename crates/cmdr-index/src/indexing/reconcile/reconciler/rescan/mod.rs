@@ -237,6 +237,12 @@ impl EventReconciler {
             );
             return;
         }
+        if self.space.is_boot_disk() && path == Path::new("/") {
+            // Nothing should put `/` here (`route_to_visible_sweep` is its place), and
+            // while it's queued every removal on the disk is under it. Named, so a log
+            // says which feeder did.
+            log::warn!("MustScanSubDirs: the whole disk was queued on the per-folder drain");
+        }
         DEBUG_STATS.record_must_scan(&native_text(&path));
         // Stat the anchor for its birthtime BEFORE it's queued or held: a subtree
         // created seconds ago is still being written (an updater unpacking a
@@ -359,6 +365,11 @@ impl EventReconciler {
             scopes.push(active);
         }
         scopes
+    }
+
+    /// The folder a rescan is walking right now, if one is.
+    pub(in crate::indexing) fn walking_rescan(&self) -> Option<PathBuf> {
+        self.active_rescan_path.lock_ignore_poison().clone()
     }
 
     /// Test-only: force the `rescan_active` flag so a queued anchor stays in

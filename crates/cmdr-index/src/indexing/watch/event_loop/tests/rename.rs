@@ -74,7 +74,7 @@ fn removed_dir() -> watcher::FsEventFlags {
 /// Seed a directory chain plus `n` file rows under its deepest dir; returns the
 /// deepest dir's entry id. The synthetic paths don't exist on disk, so a removal
 /// event for one stats-fails and takes the delete path (what the storm coalesces).
-fn seed_files_under(db_path: &Path, base: &str, n: usize, writer: &IndexWriter) -> i64 {
+pub(super) fn seed_files_under(db_path: &Path, base: &str, n: usize, writer: &IndexWriter) -> i64 {
     let dir_id = insert_path_chain(db_path, Path::new(base), writer);
     let conn = IndexStore::open_write_connection(db_path).unwrap();
     for i in 0..n {

@@ -155,7 +155,8 @@ branches under it, in which case it waits rather than walking into the walk.
 **The reconciler is confined by the same scope** (`EventReconciler::within`, `WatchScope::may_walk`): it never walks
 ground a cover walk holds (any volume), and on a branch-watched volume never outside the branches — an escalation anchor
 in unwalked ground is left to the next search, which is where growing coverage belongs. A branch-watched volume also
-never routes a shallow `MustScanSubDirs` to the visible scanner, whose shallow arm rescans the WHOLE volume.
+never routes a shallow `MustScanSubDirs` to the visible scanner, whose shallow arm rescans the WHOLE volume, except a
+boot disk whose set covers `/`, which IS a whole volume (`EventReconciler::is_branch_confined`).
 
 **The journal position follows the STREAM, not what was processed.** A branch-watched loop discards most events, and
 `process_live_batch` only advances `last_event_id` for what it wrote; left there, a volume with quiet branches would age
@@ -678,14 +679,24 @@ safe**: when the remainder is itself more than a threshold's worth, the whole gr
 because that remainder is a per-file storm of its own. So each split level leaks at most `REMOVAL_STORM_THRESHOLD`
 removals to the per-file path, and a delete spread thin over many small folders still coalesces at their ancestor.
 
-The three drop rules, each load-bearing:
+The four drop rules, each load-bearing:
 
 - the reconciler reads the active rescan path from a shared slot (`active_rescan_path`, set at spawn / cleared on
   completion — `start_next_rescan` pops the path out of `pending_rescans` before spawning);
 - only STRICT descendants are dropped (the deleted root's own `rmdir` must take the normal per-file path →
   `DeleteSubtreeById`, because `reconcile_subtree` on a root gone from disk deletes nothing);
 - every dropped event re-queues the anchor (set-dedup makes it idempotent) so a sub-threshold tail batch after the walk
-  already listed those dirs still gets a follow-up.
+  already listed those dirs still gets a follow-up;
+- **a batch's topmost deleted FOLDERS aren't dropped** (`topmost_removed_dirs`, at most a threshold's worth, shallowest
+  first), unless a walk is running over them right now.
+
+**Why the fourth (#2020).** A queued scope can REST for up to half an hour (`../reconcile/reconciler/rescan/`), and a
+dropped removal waits that out: additions came through while a deleted worktree stayed listed with its full size. A
+folder's own `rmdir` comes last and covers everything below it, so letting it through costs one subtree delete and keeps
+the storm bound. The stat, the presence read, and the root check that guard every event delete still decide. ❌ Not
+under a RUNNING walk: it may have listed the folder before it went, and its later upserts would land under a parent row
+this delete removed (the writer doesn't check). Those wait for the follow-up walk. Loose files under a resting scope
+wait too, and so do folders on Linux and Windows, where a removal carries no folder flag.
 
 A cheap complement below the threshold: each batch's removals are sorted dirs-before-files, shallower-first, so a small
 dir's `rmdir` processes before its children's unlinks and turns them into cheap unknown-path skips. Net: index latency ≈

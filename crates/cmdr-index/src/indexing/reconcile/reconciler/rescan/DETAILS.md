@@ -296,7 +296,23 @@ and starts holding the hourglass for the better part of a full scan.
 
 `admit_must_scan` sits in front of the split and is where every watcher's lost-events signal lands, whichever OS raised
 it (`../../../watch/DETAILS.md` § "When the OS drops events"): a branch-watched volume queues the anchor on the drain
-whatever its depth, and any other volume routes by depth.
+whatever its depth, and any other volume routes by depth. A boot disk whose branch set covers `/` is one of the others.
+
+### `/` never belongs on the drain (#2020)
+
+While `/` is queued, every path on the disk is under it, so the live loop drops every removal, and each dropped one
+queues `/` again. One stray anchor thus becomes a cycle that lasts until the app quits: walk the disk, rest 30 minutes
+with nothing deleted, walk again. In the field (2026-12-25, v0.65.0, 1M folders) that was a 313–487 s walk every 35
+minutes, and a worktree deleted at 03:42 waited for the walk that ended at 04:15. Three feeders could put it there, each
+closed at its source (which one that run hit isn't known: no line named it):
+
+- a lost-events signal at `/` on a boot disk the folder-by-folder first index built, whose set covers `/` but read as
+  branch-confined (`EventReconciler::is_branch_confined`); reproduced in a dev build on 2026-12-25;
+- an event on `/` itself, read as a new folder called `""` (`handle_creation_or_modification` returns before that);
+- an escalation stopped by a file row right under `/` (`resolve_escalation_anchor` answers `None`).
+
+`queue_must_scan_sub_dirs` warns when `/` still arrives, so a log names it. One known way is left on purpose: a branch
+at `/` whose buffer overflowed during its own walk (`Promoted::relist`) really does need its ground listed again.
 
 ### An anchor that arrives during a scan
 
