@@ -20,6 +20,7 @@ use super::super::recovered_name::{
 };
 use super::super::volume::DisplacedDestination;
 use super::{LandingName, Temp, home_of};
+use crate::removal::placeholder::{self, Cleared};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::log_error::LogError;
 use cmdr_fs::log_private::LogPrivate;
@@ -593,7 +594,7 @@ async fn temp_is_gone(dest_volume: &Arc<dyn Volume>, landing: &Landing) -> bool 
 /// it. `first` is the first rename's `AlreadyExists`, the error to report if the
 /// way can't be cleared.
 ///
-/// ❗ **Only our own EMPTY placeholder is cleared**: anything else in the way,
+/// ❗ **Only our own EMPTY placeholder is cleared** (`removal/placeholder.rs`): anything else in the way,
 /// or a name one stat can't describe, is someone else's, and the landing
 /// refuses as for a clash nobody resolved. That stat's note ([`NameHeld`]) also
 /// lets a resume clear again only the same entry (`#576`). A stat the transport
@@ -605,7 +606,7 @@ async fn clear_the_way(
     patience: Patience,
 ) -> Result<(), LandingError> {
     landing.in_the_way = match dest_volume.get_metadata(&landing.final_path).await {
-        Ok(entry) if NameHeld::of(&entry).is_an_empty_file() => Some(NameHeld::of(&entry)),
+        Ok(entry) if placeholder::judge(&entry) == Cleared::Yes => Some(NameHeld::of(&entry)),
         // Gone already: nothing to clear, and nothing a resume could match, so
         // a resume never clears the name again.
         Err(VolumeError::NotFound(_)) => None,
