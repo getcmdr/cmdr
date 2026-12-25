@@ -121,8 +121,8 @@ fn stop_clash_answered_from_within_emit_resolves_without_hanging() {
     // answer reached the op — which is only possible if the sender was
     // stored before the event was emitted.
     assert!(
-        matches!(result, Ok(None)),
-        "Skip answer should resolve the clash to None, got {result:?}"
+        matches!(result, Ok(ClashOutcome::Leave(LeftOut::AlreadyThere))),
+        "Skip answer should leave the item out, got {result:?}"
     );
     // Exactly one conflict event was recorded, and it's a file-vs-file clash.
     let conflicts = events.inner.conflicts.lock_ignore_poison();
@@ -225,7 +225,10 @@ fn a_local_clash_announces_the_wait_and_its_end() {
         &state,
         &mut latch,
     );
-    assert!(matches!(result, Ok(None)), "the scripted Skip resolves the clash");
+    assert!(
+        matches!(result, Ok(ClashOutcome::Leave(LeftOut::AlreadyThere))),
+        "the scripted Skip resolves the clash"
+    );
 
     let progress = events.inner.progress.lock_ignore_poison();
     assert_eq!(progress.len(), 3, "the copy's own tick, then one per edge of the wait");

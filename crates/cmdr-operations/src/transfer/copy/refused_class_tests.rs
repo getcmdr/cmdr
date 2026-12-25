@@ -44,7 +44,7 @@ fn copy_under_fat_rules(source: &Path, dest_root: &Path, relative: &str, answer:
     };
     let mut transaction = CopyTransaction::new();
     let (mut files_done, mut bytes_done) = (0usize, 0u64);
-    let mut skipped_subtrees = HashSet::new();
+    let mut skipped_subtrees = HashMap::new();
     let result = copy_single_item(
         source,
         dest_root.join(relative),
@@ -100,7 +100,11 @@ fn a_trailing_period_is_asked_about_and_never_overwrites_its_sibling() {
 
     let copied = copy_under_fat_rules(&source, &dest, "dup.", ConflictResolution::Skip);
 
-    assert!(matches!(copied.result, Ok(FileVerdict::Skipped)), "{:?}", copied.result);
+    assert!(
+        matches!(copied.result, Ok(FileVerdict::Skipped(_))),
+        "{:?}",
+        copied.result
+    );
     assert_eq!(copied.prompts.len(), 1, "one refused-name prompt: {:?}", copied.prompts);
     assert_eq!(copied.prompts[0].refused_name, Some(RefusedNameReason::NotAllowed));
     assert_eq!(fs::read(dest.join("dup")).unwrap(), b"the user's dup");
@@ -151,7 +155,11 @@ fn a_refused_folder_is_asked_about_as_a_folder_and_nothing_under_it_lands() {
 
     let copied = copy_under_fat_rules(&source, &dest, "dir./a.txt", ConflictResolution::Skip);
 
-    assert!(matches!(copied.result, Ok(FileVerdict::Skipped)), "{:?}", copied.result);
+    assert!(
+        matches!(copied.result, Ok(FileVerdict::Skipped(_))),
+        "{:?}",
+        copied.result
+    );
     assert_eq!(copied.prompts.len(), 1, "{:?}", copied.prompts);
     assert!(copied.prompts[0].source_is_directory);
     assert_eq!(fs::read(dest.join("dir").join("a.txt")).unwrap(), b"the user's a");

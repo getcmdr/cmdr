@@ -21,6 +21,7 @@ use cmdr_operation_log::types::{
 };
 use cmdr_operation_log::writer::{JournalItem, OpenOperation};
 
+use super::endings::{Endings, HeaderCounts};
 use super::scope::OpScope;
 use super::trash_landing::TrashLanding;
 use super::types::{WriteOperationError, WriteOperationType};
@@ -616,6 +617,18 @@ pub(super) fn finalize_op(scope: &OpScope, kind: OpKind, execution_status: Execu
     finalize_op_reporting(scope, kind, execution_status, 0);
 }
 
+/// [`finalize_op`] for an op whose engine records how each item ended: the header is that
+/// record's alone (`endings.rs`).
+pub(super) fn finalize_op_recorded(
+    scope: &OpScope,
+    kind: OpKind,
+    execution_status: ExecutionStatus,
+    endings: &Endings,
+) {
+    let counts = endings.header(execution_status);
+    finalize_op_with_counts(scope, kind, execution_status, counts);
+}
+
 /// [`finalize_op`] for an op whose terminal event reported `completed` items done
 /// (`header_totals_from_status` says why the status cache alone can miss them).
 pub(super) fn finalize_op_reporting(
@@ -625,6 +638,20 @@ pub(super) fn finalize_op_reporting(
     completed: usize,
 ) {
     let (item_count, items_done, bytes_total) = header_totals_from_status(scope, completed);
+    let counts = HeaderCounts {
+        item_count,
+        items_done,
+        bytes_total,
+    };
+    finalize_op_with_counts(scope, kind, execution_status, counts);
+}
+
+fn finalize_op_with_counts(scope: &OpScope, kind: OpKind, execution_status: ExecutionStatus, counts: HeaderCounts) {
+    let HeaderCounts {
+        item_count,
+        items_done,
+        bytes_total,
+    } = counts;
     journal_finalize(
         scope,
         FinalizeInputs {

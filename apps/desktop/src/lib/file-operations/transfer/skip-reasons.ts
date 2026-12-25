@@ -21,6 +21,7 @@ type SkipSentence =
   | 'alsoPicked'
   | 'linkToDestination'
   | 'brokenLink'
+  | 'linkLoop'
   | 'linkNotHeld'
   | 'noContent'
 
@@ -34,6 +35,7 @@ const SENTENCE_KEYS: Record<SkipSentence, MessageKey> = {
   alsoPicked: 'transfer.skipReason.alsoPicked',
   linkToDestination: 'transfer.skipReason.linkToDestination',
   brokenLink: 'transfer.skipReason.brokenLink',
+  linkLoop: 'transfer.skipReason.linkLoop',
   linkNotHeld: 'transfer.skipReason.linkNotHeld',
   noContent: 'transfer.skipReason.noContent',
 }
@@ -50,21 +52,27 @@ const SENTENCE_FOR: Record<SkipReason, SkipSentence | null> = {
   alsoPicked: 'alsoPicked',
   linkToDestination: 'linkToDestination',
   brokenLink: 'brokenLink',
+  linkLoop: 'linkLoop',
   linkNotHeld: 'linkNotHeld',
   noContent: 'noContent',
+  // A move that left Locked items says so in a sentence of its own, counted as the person picked
+  // them (`transfer.lockedSkipped`), so they need none here (`SAID_ELSEWHERE`).
+  locked: null,
   // Only an undo reports these, in its own words (`operationLog.skipReason.*`).
   restoreTargetOccupied: null,
   alreadyGone: null,
   vanished: null,
   originalGone: null,
   failed: null,
-  locked: null,
   inUse: null,
   movedCopyInUse: null,
   movedCopyStays: null,
   bothKept: null,
   unreadablePath: null,
 }
+
+/** The reasons another sentence of the outcome says, so they explain a skip and get none here. */
+const SAID_ELSEWHERE: ReadonlySet<SkipReason> = new Set<SkipReason>(['locked'])
 
 /** How many items each sentence counts: several reasons may share one. */
 function countsBySentence(reasons: readonly SkipReasonCount[]): Map<SkipSentence, number> {
@@ -85,9 +93,10 @@ export function skipReasonSentences(reasons: readonly SkipReasonCount[] | null |
   })
 }
 
-/** How many of `filesSkipped` no sentence explains. */
+/** How many of `filesSkipped` no sentence explains, here or elsewhere in the outcome. */
 export function unexplainedSkips(filesSkipped: number, reasons: readonly SkipReasonCount[] | null | undefined): number {
   let explained = 0
   for (const count of countsBySentence(reasons ?? []).values()) explained += count
+  for (const { reason, count } of reasons ?? []) if (SAID_ELSEWHERE.has(reason)) explained += count
   return Math.max(0, filesSkipped - explained)
 }

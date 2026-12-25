@@ -101,6 +101,7 @@ mod displaced_entry;
 #[cfg(not(target_family = "wasm"))]
 mod durability;
 mod ending_said;
+mod endings;
 mod error_classification;
 mod eta;
 mod event_sinks;

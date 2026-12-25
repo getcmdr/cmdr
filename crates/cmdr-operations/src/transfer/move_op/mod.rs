@@ -14,7 +14,7 @@
 
 use cmdr_fs::disk as fs;
 use std::borrow::Cow;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -34,7 +34,8 @@ use super::super::types::{WriteOperationConfig, WriteOperationError};
 #[cfg(test)]
 use super::super::types::{SourceItemOutcome, WriteOperationType, WriteSourceItemDoneEvent};
 use super::super::validation::{is_real_directory, path_exists_or_is_symlink, refuse_if_cant_tell};
-use crate::conflict::Onto;
+use crate::conflict::{ClashOutcome, Onto};
+use crate::endings::NotLanded;
 use cmdr_fs::listed_once::{ListedOnce, is_out_of_reach, still_repeated};
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_operation_log::rollback::{ItemResult, ItemsInUse, WaitPhase};
@@ -450,14 +451,16 @@ fn move_resolved_into_place(
 /// After all contents are moved, removes the now-empty source directory.
 ///
 /// `skipped_paths`, when `Some`, collects the `source_dir`-rooted paths of every
-/// child that was skipped (conflict resolved as Skip). The cross-FS Phase-3
+/// child that was skipped (a conflict resolved as Skip, say), and why. The cross-FS Phase-3
 /// caller passes the STAGED tree as `source_dir`, so the staged child paths it
 /// collects map back to the originals by swapping the staging prefix for the
 /// real source prefix. Phase 4 then knows NOT to delete those originals (they
 /// never landed at the destination) — without this, a skipped child would be
 /// silently lost when Phase 4 deletes the source. The same-FS caller passes
 /// `None`: it operates on the original tree directly and a skipped child simply
-/// leaves the source dir non-empty, so the `remove_dir` below won't fire.
+/// leaves the source dir non-empty, so the `remove_dir` below won't fire. Its skips go straight
+/// into the operation's record (`endings.rs`); a staged tree's are counted once all of it is in
+/// place, by the file (`count_left_behind`).
 ///
 /// `staged_from` is the original folder a STAGED `source_dir` copies, so what stays behind is named
 /// where the person has it; `None` when `source_dir` is the original.
@@ -484,7 +487,7 @@ fn merge_move_directory(
     apply_to_all_resolution: &mut ApplyToAll,
     move_tx: &mut MoveTransaction,
     files_skipped: &mut usize,
-    skipped_paths: &mut Option<&mut HashSet<PathBuf>>,
+    skipped_paths: &mut Option<&mut HashMap<PathBuf, NotLanded>>,
     staged_from: Option<&Path>,
     locked: &LockedPlan,
 ) -> Result<(), WriteOperationError> {
@@ -543,7 +546,7 @@ struct LocalMerge<'m, 's> {
     apply_to_all_resolution: &'m mut ApplyToAll,
     move_tx: &'m mut MoveTransaction,
     files_skipped: &'m mut usize,
-    skipped_paths: &'m mut Option<&'s mut HashSet<PathBuf>>,
+    skipped_paths: &'m mut Option<&'s mut HashMap<PathBuf, NotLanded>>,
     /// The staged root and the original it copies, for a staged tree.
     staged: Option<(&'m Path, &'m Path)>,
     locked: &'m LockedPlan,
@@ -584,12 +587,14 @@ impl LocalMerge<'_, '_> {
     /// original that never landed. What a staged move leaves is the ORIGINAL, so the copy it made
     /// goes, before its folder is asked whether it emptied. ❌ Never `child` itself otherwise:
     /// that's the person's own.
-    fn leave(&mut self, child: PathBuf) {
+    fn leave(&mut self, child: PathBuf, why: NotLanded) {
         if self.staged.is_some() {
             cross_fs::remove_staged_copy(&child);
+        } else {
+            self.state.settle(why.ending(0), 1);
         }
         if let Some(set) = self.skipped_paths.as_deref_mut() {
-            set.insert(child);
+            set.insert(child, why);
         }
         *self.files_skipped += 1;
     }
@@ -649,7 +654,7 @@ impl LocalMerge<'_, '_> {
 
             // Locked and staying: like a conflict Skip, it keeps its folder too.
             if locked.skips(&source_child) {
-                self.leave(source_child);
+                self.leave(source_child, NotLanded::because(SkipReason::Locked));
                 continue;
             }
 
@@ -691,7 +696,7 @@ impl LocalMerge<'_, '_> {
                     state,
                     self.apply_to_all_resolution,
                 )? {
-                    Some(resolved) => {
+                    ClashOutcome::Land(resolved) => {
                         // Hook the downloads watcher's ignore set for both
                         // halves of the rename; no-ops outside ~/Downloads.
                         state.scope().host().announce(&source_child);
@@ -707,8 +712,8 @@ impl LocalMerge<'_, '_> {
                         )?;
                         unlocked.landed_at(&resolved.path);
                     }
-                    None => {
-                        self.leave(source_child);
+                    ClashOutcome::Leave(why) => {
+                        self.leave(source_child, NotLanded::LeftOut(why));
                         continue;
                     }
                 }
@@ -716,11 +721,7 @@ impl LocalMerge<'_, '_> {
                 // The lookup calls the name free, and the folder lists it for an item no path reaches.
                 let into = crate::wire_paths::engine_text(&dir.dest_dir);
                 state.note_name_taken_out_of_reach(self.original_text(&source_child), &into);
-                // A staged tree's skips are counted by the file once it's all in place (`cross_fs.rs`).
-                if self.staged.is_none() {
-                    state.note_out_of_reach_skips(1);
-                }
-                self.leave(source_child);
+                self.leave(source_child, NotLanded::OutOfReach);
                 continue;
             } else {
                 // No conflict, just rename

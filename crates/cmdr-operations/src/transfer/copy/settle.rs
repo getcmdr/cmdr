@@ -12,8 +12,9 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use cmdr_fs::log_private::LogPrivate;
-use cmdr_operation_log::types::NotRollbackableReason;
+use cmdr_operation_log::types::{NotRollbackableReason, SkipReason};
 
+use crate::endings::NotLanded;
 use crate::event_sinks::OperationEventSink;
 use crate::ledger::{CopyTransaction, WrittenFile};
 use crate::refused_name::{RefusedItem, RefusedNameAnswer, ask_blocking, refusal_reason};
@@ -23,6 +24,9 @@ use crate::state::WriteOperationState;
 use crate::transfer::recovered_name::take_kept_originals;
 use crate::transfer_tree::TreeLeaf;
 use crate::types::{RecoveredOriginal, WriteOperationError, WriteOperationPhase, WriteOperationType};
+
+/// A name the destination refused, and the person left out.
+const NAME_REFUSED: NotLanded = NotLanded::because(SkipReason::NameRefused);
 
 /// Operation-wide context for the per-file milestone emit. Bundled into one
 /// struct so the six emit sites in `copy_single_item` don't each restate
@@ -68,7 +72,7 @@ pub(super) fn record_file_done(
 ) {
     match verdict {
         FileVerdict::CarriedOut => ctx.row.complete(),
-        FileVerdict::Skipped => ctx.row.skip(),
+        FileVerdict::Skipped(_) => ctx.row.skip(),
     }
     *files_done += 1;
     *bytes_done += write_weight;
@@ -115,8 +119,15 @@ pub(super) fn skip_if_refused(
     };
     match ask_blocking(ctx.state, ctx.events, &item) {
         RefusedNameAnswer::Skip => {
-            record_file_done(ctx, source, write_weight, files_done, bytes_done, FileVerdict::Skipped);
-            Ok(FileVerdict::Skipped)
+            record_file_done(
+                ctx,
+                source,
+                write_weight,
+                files_done,
+                bytes_done,
+                FileVerdict::Skipped(NAME_REFUSED),
+            );
+            Ok(FileVerdict::Skipped(NAME_REFUSED))
         }
         RefusedNameAnswer::Stop => Err(error),
         RefusedNameAnswer::Cancelled => Err(WriteOperationError::Cancelled {
@@ -144,7 +155,7 @@ pub(super) fn skip_folder_if_refused(
     ctx: &PerFileCtx<'_>,
     files_done: &mut usize,
     bytes_done: &mut u64,
-    skipped_subtrees: &mut std::collections::HashSet<PathBuf>,
+    skipped_subtrees: &mut std::collections::HashMap<PathBuf, NotLanded>,
 ) -> Result<FileVerdict, WriteOperationError> {
     let Some(reason) = refusal_reason(&error) else {
         return Err(error);
@@ -159,9 +170,16 @@ pub(super) fn skip_folder_if_refused(
     };
     match ask_blocking(ctx.state, ctx.events, &item) {
         RefusedNameAnswer::Skip => {
-            skipped_subtrees.insert(dest_folder.to_path_buf());
-            record_file_done(ctx, source, write_weight, files_done, bytes_done, FileVerdict::Skipped);
-            Ok(FileVerdict::Skipped)
+            skipped_subtrees.insert(dest_folder.to_path_buf(), NAME_REFUSED);
+            record_file_done(
+                ctx,
+                source,
+                write_weight,
+                files_done,
+                bytes_done,
+                FileVerdict::Skipped(NAME_REFUSED),
+            );
+            Ok(FileVerdict::Skipped(NAME_REFUSED))
         }
         RefusedNameAnswer::Stop => Err(error),
         RefusedNameAnswer::Cancelled => Err(WriteOperationError::Cancelled {

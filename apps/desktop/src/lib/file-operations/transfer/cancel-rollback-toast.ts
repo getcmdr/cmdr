@@ -128,6 +128,7 @@ const REASON_KEYS: Record<SkipReason, { named: MessageKey; counted: MessageKey }
   noContent: null,
   brokenLink: null,
   linkNotHeld: null,
+  linkLoop: null,
   // A reversal never replaces what it finds, so no link of its can lead there.
   linkToDestination: null,
   // Nor can one item of it take another's place.

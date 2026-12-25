@@ -281,7 +281,11 @@ pub struct WriteOperationState {
     pub(crate) protected: Option<Arc<dyn super::host::ProtectedEntries>>,
     /// Which items it left out, and why ([`super::skip_list`]), shared with the settle guard.
     pub(crate) skips: Arc<super::skip_list::SkipList>,
-    /// How many items it left out per typed reason, for its completion ([`super::skip_counts`]).
+    /// How each of its items ended, which its completion and its history header read
+    /// ([`super::endings`]).
+    pub(crate) endings: super::endings::Endings,
+    /// How many items it left out per typed reason, for its completion ([`super::skip_counts`]),
+    /// on an engine that doesn't report to `endings` yet.
     pub(crate) skip_counts: super::skip_counts::SkipCounts,
     /// The local engine's `.cmdr-tmp-*` paths this operation is CURRENTLY
     /// streaming bytes into. Local copies register here synchronously, and only
@@ -452,6 +456,7 @@ impl WriteOperationState {
             budget: None,
             protected: None,
             skips: Arc::default(),
+            endings: super::endings::Endings::default(),
             skip_counts: super::skip_counts::SkipCounts::default(),
             in_flight_temps: std::sync::Mutex::new(Vec::new()),
             in_flight_volume_temps: std::sync::Mutex::new(Vec::new()),

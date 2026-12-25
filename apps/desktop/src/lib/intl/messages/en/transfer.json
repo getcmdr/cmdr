@@ -382,6 +382,16 @@
     "screenshot": "toast-transfer-complete.png",
     "screenshotNote": "The toast Cmdr shows when an operation finishes, pictured here. Your string is another line of the same toast, on a line of its own under the outcome."
   },
+  "transfer.skipReason.linkLoop": "{count, plural, one {Skipped {countText} link that leads back to a folder it’s in.} other {Skipped {countText} links that lead back to folders they’re in.}}",
+  "@transfer.skipReason.linkLoop": {
+    "description": "A line of its own under the outcome in the notice (toast) after a copy or move, and in the progress window's finished state: some links lead back to the folder they're in, or to one around it. Following such a link would copy the same folder into itself again and again, so Cmdr left the link out. Everything else arrived, and the link is still where it was. \"Links\" are symbolic links, on a network drive that shows them as folders, so say 'links', as transfer.skipReason.linkNotHeld does. Calm and matter-of-fact: nothing went wrong.",
+    "placeholders": {
+      "count": "how many links were left out, used only to pick the plural form",
+      "countText": "the same number, already formatted for display"
+    },
+    "screenshot": "toast-transfer-complete.png",
+    "screenshotNote": "The toast Cmdr shows when an operation finishes, pictured here. Your string is another line of the same toast, on a line of its own under the outcome."
+  },
   "transfer.skipReason.linkNotHeld": "{count, plural, one {Skipped {countText} item because the destination can’t hold links.} other {Skipped {countText} items because the destination can’t hold links.}}",
   "@transfer.skipReason.linkNotHeld": {
     "description": "A line of its own under the outcome in the notice (toast) after a copy, move, or folder synchronization, and in the progress window's finished state: links were left out because the destination's file system can't store them, a USB stick formatted as FAT or exFAT. \"Links\" are symbolic links, and on Windows also junctions, so say 'links', never 'symbolic links'. The item is usually the link itself, but it can be a folder that holds nothing but links, so count items. Everything else arrived, and the left-out items are still where they were. Calm and matter-of-fact. Say \"can’t hold links\" as errors.write.linksNotSupported.title does.",

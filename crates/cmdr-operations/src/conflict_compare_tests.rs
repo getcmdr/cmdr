@@ -558,7 +558,7 @@ impl TwoFolders {
             .join()
             .expect("the resolver returns")
             .expect("the clash resolves");
-        assert!(resolved.is_none(), "skipped");
+        assert!(matches!(resolved, crate::conflict::ClashOutcome::Leave(_)), "skipped");
         prompt
     }
 }

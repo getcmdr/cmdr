@@ -3,19 +3,19 @@
 //! (`SkipReason::LinkNotHeld`), and everything else arrives (#1843).
 //!
 //! The volume engine's half is `volume/link_carry.rs`; both count into
-//! `state.skip_counts` and name into `state.skips`, so an ending reads the same
+//! the completion's reasons and name into `state.skips`, so an ending reads the same
 //! whichever engine ran.
 //!
 //! A selected link with nothing beside it is refused instead
 //! (`WriteOperationError::LinksNotSupported`): there's nothing else to carry on
 //! for, and the dialog says what to do.
 
-use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use cmdr_operation_log::types::SkipReason;
 
+use crate::endings::NotLanded;
 use crate::overwrite::try_out_link;
 use crate::state::{FileInfo, WriteOperationState};
 use crate::types::{SkipCause, WriteOperationError};
@@ -27,17 +27,12 @@ pub(in crate::transfer) struct LinksLeftOut {
     alone: bool,
     /// The destination's answer, once a link has asked it.
     held: Option<bool>,
-    left_out: HashSet<PathBuf>,
 }
 
 impl LinksLeftOut {
     pub(in crate::transfer) fn new(sources: &[PathBuf], files: &[FileInfo]) -> Self {
         let alone = matches!((sources, files), ([source], [file]) if file.is_symlink && file.path == *source);
-        Self {
-            alone,
-            held: None,
-            left_out: HashSet::new(),
-        }
+        Self { alone, held: None }
     }
 
     /// Whether the destination can't hold the link that would land at `dest`, known
@@ -69,17 +64,17 @@ impl LinksLeftOut {
         }
     }
 
-    /// Leaves `source` out: named for an agent, counted for the person.
+    /// Leaves `source` out: named for an agent, and answered for the count.
     ///
     /// # Errors
     ///
     /// `LinksNotSupported` at `dest` when it's all the person picked.
     pub(in crate::transfer) fn leave_out(
-        &mut self,
+        &self,
         state: &WriteOperationState,
         source: &Path,
         dest: &Path,
-    ) -> Result<(), WriteOperationError> {
+    ) -> Result<NotLanded, WriteOperationError> {
         if self.alone {
             return Err(WriteOperationError::LinksNotSupported {
                 path: crate::wire_paths::engine_text(dest),
@@ -88,19 +83,6 @@ impl LinksLeftOut {
         state
             .skips
             .record(crate::wire_paths::engine_text(source), SkipCause::Link);
-        state.skip_counts.note(Some(SkipReason::LinkNotHeld), 1);
-        self.left_out.insert(source.to_path_buf());
-        Ok(())
-    }
-
-    /// The links left out so far.
-    pub(in crate::transfer) fn paths(&self) -> &HashSet<PathBuf> {
-        &self.left_out
-    }
-
-    /// Why nothing of `source` landed, when it's a link that was left out. ❌ Nothing for
-    /// a folder: what stayed behind in one can have several reasons.
-    pub(in crate::transfer) fn reason_for(&self, source: &Path) -> Option<SkipReason> {
-        self.left_out.contains(source).then_some(SkipReason::LinkNotHeld)
+        Ok(NotLanded::because(SkipReason::LinkNotHeld))
     }
 }

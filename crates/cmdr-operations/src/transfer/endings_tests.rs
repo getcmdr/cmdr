@@ -1,0 +1,261 @@
+//! What a finished local copy or move says about each item it left out (#2339, #2528): the reason
+//! it had, per file, on the completion event, while a real clash beside it stays the one skip
+//! without a reason. And what the history's header counts, for a run nobody registered for
+//! progress.
+
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::Duration;
+
+use cmdr_fs::ignore_poison::IgnorePoison;
+use cmdr_fs::testing::{FolderIds, TestDir, hide_links_under, skip_without_symlinks, symlink};
+use cmdr_operation_log::types::{ExecutionStatus, SkipReason};
+
+use super::conflict_responder_test_support::ConflictResponderSink;
+use super::copy::copy_files_with_progress_inner;
+use super::move_op::test_support::run_local_move_engine;
+use crate::fat_on_linux_test_support::fat_on_linux;
+use crate::host::{OperationEventSink, SinkDecorator};
+use crate::state::{OperationIntent, WriteOperationState};
+use crate::testing::TestOperations;
+use crate::types::{ConflictResolution, SourceItemOutcome, WriteCompleteEvent, WriteOperationConfig};
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Engine {
+    Copy,
+    Rename,
+    Staged,
+}
+
+struct Rig {
+    engine: TestOperations,
+    src: TestDir,
+    dst: TestDir,
+}
+
+impl Rig {
+    fn new(label: &str) -> Self {
+        Self {
+            engine: TestOperations::new(),
+            src: TestDir::new(&format!("{label}-src")),
+            dst: TestDir::new(&format!("{label}-dst")),
+        }
+    }
+
+    fn write(&self, rel: &str) -> PathBuf {
+        write(&self.src, rel)
+    }
+
+    fn state(&self) -> Arc<WriteOperationState> {
+        Arc::new(self.engine.new_operation_state(Duration::ZERO))
+    }
+
+    /// Runs `engine` over `sources`, answering every question with "Skip all".
+    fn run(&self, engine: Engine, state: &Arc<WriteOperationState>, sources: &[PathBuf]) -> ConflictResponderSink {
+        let events = ConflictResponderSink::new(state, ConflictResolution::Skip, true);
+        let config = WriteOperationConfig {
+            conflict_resolution: ConflictResolution::Skip,
+            ..WriteOperationConfig::default()
+        };
+        match engine {
+            Engine::Copy => copy_files_with_progress_inner(&events, "op", state, sources, &self.dst, &config),
+            Engine::Rename | Engine::Staged => run_local_move_engine(
+                engine == Engine::Staged,
+                &events,
+                "op",
+                state,
+                sources,
+                &self.dst,
+                &config,
+            ),
+        }
+        .expect("it finishes");
+        events
+    }
+}
+
+fn write(root: &Path, rel: &str) -> PathBuf {
+    let path = root.join(rel);
+    std::fs::create_dir_all(path.parent().expect("a parent")).expect("mk parents");
+    std::fs::write(&path, b"data").expect("a file");
+    path
+}
+
+fn completed(events: &ConflictResponderSink) -> WriteCompleteEvent {
+    let complete = events.inner.complete.lock_ignore_poison();
+    assert_eq!(complete.len(), 1, "one ending");
+    complete[0].clone()
+}
+
+fn reasons(complete: &WriteCompleteEvent) -> Vec<(SkipReason, usize)> {
+    complete.skip_reasons.iter().map(|c| (c.reason, c.count)).collect()
+}
+
+fn last_reason(events: &ConflictResponderSink, source: &Path) -> (SourceItemOutcome, Option<SkipReason>) {
+    let source = crate::wire_paths::engine_text(source);
+    let done = events.inner.source_items_done.lock_ignore_poison();
+    let last = done
+        .iter()
+        .rfind(|event| event.source_path == source)
+        .expect("a verdict");
+    (last.outcome, last.skip_reason)
+}
+
+/// A file, and a folder with two files in it, whose names the destination refuses, beside a file
+/// that's there already: three have the reason, and the clash has none.
+#[test]
+fn a_refused_name_is_the_reason_for_every_file_it_keeps_out() {
+    // `:` names a stream on Windows, and a trailing period needs the exact spelling there.
+    if cfg!(windows) {
+        return;
+    }
+    for engine in [Engine::Copy, Engine::Staged] {
+        let rig = Rig::new("endings-refused");
+        let sources = [
+            rig.write("a:b"),
+            rig.write("dir./one.txt").parent().expect("the folder").to_path_buf(),
+            rig.write("clash.txt"),
+            rig.write("fine.txt"),
+        ];
+        rig.write("dir./two.txt");
+        write(&rig.dst, "clash.txt");
+        let state = rig.state();
+        state.destination_names.resolve(fat_on_linux);
+
+        let events = rig.run(engine, &state, &sources);
+
+        let complete = completed(&events);
+        assert_eq!((complete.files_processed, complete.files_skipped), (5, 4), "{engine:?}");
+        assert_eq!(reasons(&complete), [(SkipReason::NameRefused, 3)], "{engine:?}");
+        let refused = (SourceItemOutcome::Skipped, Some(SkipReason::NameRefused));
+        assert_eq!(last_reason(&events, &sources[0]), refused, "{engine:?}");
+        assert_eq!(last_reason(&events, &sources[1]), refused, "{engine:?}");
+        assert_eq!(
+            last_reason(&events, &sources[2]),
+            (SourceItemOutcome::Skipped, None),
+            "{engine:?}: a clash has no reason of its own"
+        );
+    }
+}
+
+/// A link back up its own path was never at the destination, inside a folder or picked itself.
+#[test]
+fn a_link_that_leads_back_up_is_its_own_reason() {
+    if skip_without_symlinks() {
+        return;
+    }
+    for engine in [Engine::Copy, Engine::Staged] {
+        let rig = Rig::new("endings-loop");
+        let album = rig.write("album/a.txt").parent().expect("album").to_path_buf();
+        symlink("..", album.join("up")).expect("a link");
+        write(&rig.dst, "album/a.txt");
+        let _hidden = hide_links_under(&rig.src, FolderIds::Kept);
+
+        let inside = completed(&rig.run(engine, &rig.state(), std::slice::from_ref(&album)));
+        assert_eq!(inside.files_skipped, 2, "{engine:?}: the clash and the link");
+        assert_eq!(reasons(&inside), [(SkipReason::LinkLoop, 1)], "{engine:?}");
+
+        let picked = completed(&rig.run(engine, &rig.state(), &[album.join("up")]));
+        assert_eq!(reasons(&picked), [(SkipReason::LinkLoop, 1)], "{engine:?}");
+        let top = picked.top_level_skipped.expect("a tally");
+        assert_eq!((top.files, top.folders), (0, 1), "{engine:?}: nothing of it landed");
+    }
+}
+
+/// A stop says what landed, the skipped file beside it left out, and an undone one says nothing did.
+#[test]
+fn the_history_of_a_stopped_run_counts_what_landed_and_is_still_there() {
+    for engine in [Engine::Copy, Engine::Rename] {
+        for (rollback, landed) in [(false, 1), (true, 0)] {
+            let rig = Rig::new("endings-stopped");
+            let sources = ["a-clash.txt", "b.txt", "c-asked.txt", "d-never.txt"].map(|name| rig.write(name));
+            write(&rig.dst, "a-clash.txt");
+            write(&rig.dst, "c-asked.txt");
+            let state = rig.state();
+            // Skips the first clash, and stops at the second.
+            let events = StopsAtTheSecondClash {
+                answers: ConflictResponderSink::new(&state, ConflictResolution::Skip, false),
+                state: Arc::clone(&state),
+                seen: AtomicUsize::new(0),
+                rollback,
+            };
+            let config = WriteOperationConfig {
+                conflict_resolution: ConflictResolution::Stop,
+                ..WriteOperationConfig::default()
+            };
+            let ended = match engine {
+                Engine::Copy => copy_files_with_progress_inner(&events, "op", &state, &sources, &rig.dst, &config),
+                _ => run_local_move_engine(false, &events, "op", &state, &sources, &rig.dst, &config),
+            };
+
+            assert!(ended.is_err(), "{engine:?}");
+            let header = state.endings.header(ExecutionStatus::Canceled);
+            assert_eq!(
+                (header.item_count, header.items_done),
+                (Some(4), landed),
+                "{engine:?}, rollback {rollback}"
+            );
+        }
+    }
+}
+
+struct StopsAtTheSecondClash {
+    answers: ConflictResponderSink,
+    state: Arc<WriteOperationState>,
+    seen: AtomicUsize,
+    rollback: bool,
+}
+
+impl SinkDecorator for StopsAtTheSecondClash {
+    fn inner(&self) -> &dyn OperationEventSink {
+        &self.answers
+    }
+    fn emit_conflict(&self, conflict: crate::ArmedConflict) {
+        if self.seen.fetch_add(1, Ordering::Relaxed) == 1 {
+            let to = if self.rollback {
+                OperationIntent::RollingBack
+            } else {
+                OperationIntent::Stopped
+            };
+            self.state.intent().set_for_test(to);
+        }
+        self.answers.emit_conflict(conflict);
+    }
+}
+
+/// Locked items the move leaves: a file, and a folder whose files count one by one where the engine
+/// copies them, and as the one item it renames where it doesn't.
+#[cfg(target_os = "macos")] // The seam that calls an item system-locked.
+#[test]
+fn a_locked_item_is_the_reason_for_every_file_it_keeps() {
+    use crate::locked_sources::test_seam::pretend_system_locked;
+    for (engine, in_the_folder) in [(Engine::Staged, 2), (Engine::Rename, 1)] {
+        let rig = Rig::new("endings-locked");
+        let sources = [
+            rig.write("locked.txt"),
+            rig.write("album/one.txt").parent().expect("album").to_path_buf(),
+            rig.write("clash.txt"),
+        ];
+        rig.write("album/two.txt");
+        write(&rig.dst, "clash.txt");
+        pretend_system_locked(&sources[0]);
+        pretend_system_locked(&sources[1]);
+
+        let events = rig.run(engine, &rig.state(), &sources);
+
+        let complete = completed(&events);
+        assert_eq!(complete.files_skipped, 2 + in_the_folder, "{engine:?}");
+        assert_eq!(
+            reasons(&complete),
+            [(SkipReason::Locked, 1 + in_the_folder)],
+            "{engine:?}"
+        );
+        assert_eq!(
+            last_reason(&events, &sources[1]),
+            (SourceItemOutcome::Skipped, Some(SkipReason::Locked)),
+            "{engine:?}"
+        );
+        assert!(sources.iter().all(|source| source.exists()), "{engine:?}: all stay");
+    }
+}

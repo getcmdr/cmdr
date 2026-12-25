@@ -28330,6 +28330,12 @@ export type SkipReason =
    *  stores it.
    */
   | 'alsoPicked'
+  /**
+   *  A copy or move left out a link that leads back to a folder it's in, so following it
+   *  would go in circles. Only a transfer's `source_item_done` and its counts carry it; no
+   *  rollback stores it.
+   */
+  | 'linkLoop'
 
 /**
  *  How many items one completed operation left out for one typed reason. Typed,

@@ -18,20 +18,22 @@ use std::sync::Arc;
 use super::super::super::ledger::WrittenFile;
 use super::{MoveSource, MoveTransaction, merge_move_directory, move_resolved_into_place, rename_onto_free_name};
 
-use crate::conflict::{ApplyToAll, IncomingItem, note_clash_skip, resolve_conflict};
+use crate::conflict::{ApplyToAll, ClashOutcome, IncomingItem, note_clash_skip, resolve_conflict};
 use crate::durability::flush_touched_directories;
+use crate::endings::{ItemEnding, NotLanded, Stayed};
 use crate::error_classification::IoResultExt;
 use crate::event_sinks::OperationEventSink;
 use crate::locked_sources::{LockedScan, plan_locked_local};
 use crate::state::{OperationIntent, WindDown, WriteOperationState};
 use crate::transfer_tree::{TreeLanding, TreeOrder, from_sources};
 use crate::types::{
-    CancelRollback, SourceItemOutcome, TopLevelSkipped, WriteCancelledEvent, WriteCompleteEvent, WriteOperationConfig,
-    WriteOperationError, WriteOperationPhase, WriteOperationType, WriteProgressEvent, WriteSourceItemDoneEvent,
+    CancelRollback, CancelRollbackOutcome, SourceItemOutcome, WriteCancelledEvent, WriteCompleteEvent,
+    WriteOperationConfig, WriteOperationError, WriteOperationPhase, WriteOperationType, WriteProgressEvent,
+    WriteSourceItemDoneEvent,
 };
 use crate::validation::{is_real_directory, path_exists_or_is_symlink};
 use crate::{journal, journal_search};
-use cmdr_operation_log::types::NotRollbackableReason;
+use cmdr_operation_log::types::{NotRollbackableReason, SkipReason};
 
 /// `already_in_place` counts the top-level sources the caller dropped as already
 /// living at the destination. They wrote nothing, but the user asked for them,
@@ -55,11 +57,26 @@ pub(super) fn move_with_rename(
     let picked = moving.iter().map(|source| source.entry.path.as_path());
     crate::share_links::refuse_links_given_away_on_disk(state, picked)?;
     let mut files_done = 0;
-    let mut files_skipped = 0usize;
-    // The TOP-LEVEL half of that count, for the summary's phrase. A merge's
-    // nested skips land in `files_skipped` only, unless every child stayed: a
-    // folder that took one along isn't a skipped selection item.
-    let mut top_level_skipped = TopLevelSkipped { files: 0, folders: 0 };
+    // The items that landed, folders that couldn't be taken whole left out: what the completion
+    // says of those is the items in them that did (`from_kept_folders`).
+    let landed = |items: usize| {
+        let stayed = Stayed::Nothing;
+        state.settle(ItemEnding::Landed { bytes: 0, stayed }, items);
+    };
+    // `source` landed nothing at all, for the summary's phrase and its own verdict. A merge's
+    // nested skips don't come here, unless every child stayed: a folder that took one along isn't
+    // a skipped selection item.
+    let left_whole = |source: &Path, is_folder: bool, why: NotLanded| {
+        state.settle(why.ending(0), 1);
+        state.endings.source_left_out(is_folder);
+        events.emit_source_item_done(WriteSourceItemDoneEvent {
+            operation_id: operation_id.to_string(),
+            source_path: crate::wire_paths::engine_text(source),
+            source_removed: false,
+            outcome: SourceItemOutcome::Skipped,
+            skip_reason: why.reason(),
+        });
+    };
     let mut apply_to_all_resolution = ApplyToAll::default();
     let mut move_tx = MoveTransaction::new();
     // An agent's rename carries every folder whole, so it walks them first and refuses on a
@@ -75,10 +92,6 @@ pub(super) fn move_with_rename(
         }
         clock.lap("the walk for protected entries");
     }
-    // What a merge that couldn't take its whole folder did move, beyond the one item each counts as:
-    // that folder isn't moved, so its items are what the completion says.
-    let mut from_kept_folders = 0usize;
-    let mut kept_folders = 0usize;
     // Asked before the first rename: what `rename(2)` would refuse, and whether
     // the person wants it unlocked for the move (`locked_sources.rs`).
     let Some(locked) = plan_locked_local(
@@ -100,11 +113,12 @@ pub(super) fn move_with_rename(
     // A same-FS move is journaled and reversed at TOP-LEVEL granularity (one
     // rename-back takes a whole subtree), so its status counts ITEMS, not leaves.
     // There's no scan to seed it from and the renames are instant, so the totals
-    // are known up front. Without this the status row stays at zeros, the queue
-    // row shows no progress, and — because `finalize_op` reads its header
-    // aggregates from this cache — a finished move journals `items_done = 0`,
-    // which then seeds the inverse operation's `item_count` with a zero.
+    // are known up front. Without this the status row stays at zeros and the queue
+    // row shows no progress.
     let total_items = moving.len() + already_in_place;
+    state.endings.plan(total_items, 0);
+    // Where they were asked to go already.
+    landed(already_in_place);
     let sources: Vec<PathBuf> = moving.iter().map(|source| source.entry.path.clone()).collect();
     // The tree is the items themselves, the same unit the status counts: a
     // rename takes a folder whole and walks nothing (`from_sources`). Each item's
@@ -158,19 +172,11 @@ pub(super) fn move_with_rename(
             // it stays exactly where it is, the way a Skip on a clash leaves it.
             if locked.skips(source) {
                 tree.skip_whole(tree.native_source(source));
-                files_skipped += 1;
-                if is_real_directory(source) {
-                    top_level_skipped.folders += 1;
-                } else {
-                    top_level_skipped.files += 1;
-                }
-                events.emit_source_item_done(WriteSourceItemDoneEvent {
-                    operation_id: operation_id.to_string(),
-                    source_path: crate::wire_paths::engine_text(source),
-                    source_removed: false,
-                    outcome: SourceItemOutcome::Skipped,
-                    skip_reason: None,
-                });
+                left_whole(
+                    source,
+                    is_real_directory(source),
+                    NotLanded::because(SkipReason::Locked),
+                );
                 continue;
             }
 
@@ -194,6 +200,7 @@ pub(super) fn move_with_rename(
             // item is done. A rename carries the node across, so the source's `lstat`
             // above names it; a merge leaves the destination's folder there instead.
             let mut source_node_landed = true;
+            let mut landed_items = 1;
 
             // Enumerate the subtree's `search_only` leaves from the drive index
             // BEFORE the rename — the reconciler prunes the moved subtree on its
@@ -254,14 +261,14 @@ pub(super) fn move_with_rename(
                 // clash it is, so the outcome names it with the folder that stayed.
                 note_clash_skip(state, source, &dest_path);
                 tree.skip_whole(tree.native_source(source));
-                files_skipped += 1;
-                top_level_skipped.folders += 1;
+                left_whole(source, true, NotLanded::ALREADY_THERE);
                 continue;
             } else if merges {
                 // Same-FS merge operates on the original tree directly, so a
                 // skipped child just leaves the source non-empty; no skip-set
                 // bookkeeping is needed (there's no later source-delete phase).
-                let (steps_before, skipped_before) = (move_tx.steps.len(), files_skipped);
+                let steps_before = move_tx.steps.len();
+                let mut files_skipped = 0;
                 let out_of_reach_before = state.out_of_reach_count();
                 let merged = merge_move_directory(
                     source,
@@ -285,10 +292,12 @@ pub(super) fn move_with_rename(
                 merged?;
                 let out_of_reach = state.out_of_reach_count() > out_of_reach_before;
                 // Every child stayed, so the folder moved nothing: it's skipped, like one refused whole.
-                if move_tx.steps.len() == steps_before && (files_skipped > skipped_before || out_of_reach) {
+                if move_tx.steps.len() == steps_before && (files_skipped > 0 || out_of_reach) {
                     tree.skip_whole(tree.native_source(source));
                     // One kept over an item out of reach is `OutOfReach::folders_kept`'s to count.
-                    top_level_skipped.folders += usize::from(!out_of_reach);
+                    if !out_of_reach {
+                        state.endings.source_left_out(true);
+                    }
                     events.emit_source_item_done(WriteSourceItemDoneEvent {
                         operation_id: operation_id.to_string(),
                         source_path: crate::wire_paths::engine_text(source),
@@ -298,9 +307,10 @@ pub(super) fn move_with_rename(
                     });
                     continue;
                 }
+                // A folder that couldn't be taken whole isn't moved, so what counts is the items of
+                // it that were.
                 if out_of_reach {
-                    kept_folders += 1;
-                    from_kept_folders += move_tx.renamed_since(steps_before);
+                    landed_items = move_tx.renamed_since(steps_before);
                 }
                 // The one row this item journals names the PRE-EXISTING
                 // destination folder, which also holds files this operation never
@@ -324,7 +334,7 @@ pub(super) fn move_with_rename(
                     state,
                     &mut apply_to_all_resolution,
                 )? {
-                    Some(resolved) => {
+                    ClashOutcome::Land(resolved) => {
                         // Register both halves with the downloads watcher's
                         // ignore set: destination so rename-arrival is
                         // suppressed, source so a Cmdr move OUT of Downloads
@@ -346,15 +356,10 @@ pub(super) fn move_with_rename(
                         )?;
                         unlocked.landed_at(&landed_path);
                     }
-                    None => {
+                    ClashOutcome::Leave(why) => {
                         // Skip this file
                         tree.skip_whole(tree.native_source(source));
-                        files_skipped += 1;
-                        if source_is_dir {
-                            top_level_skipped.folders += 1;
-                        } else {
-                            top_level_skipped.files += 1;
-                        }
+                        left_whole(source, source_is_dir, NotLanded::LeftOut(why));
                         continue;
                     }
                 }
@@ -398,6 +403,7 @@ pub(super) fn move_with_rename(
             }
 
             files_done += 1;
+            landed(landed_items);
             tree.complete_whole(tree.native_source(source));
             state.scope().status().update(
                 operation_id,
@@ -461,7 +467,19 @@ pub(super) fn move_with_rename(
         let mut tally = move_tx.rollback(&wind_down, |in_use| {
             wind_down.report_waiting(events, in_use, Some(stands()));
         });
-        journal::record_own_rollback(state.scope(), tally.outcome(), tally.take_decided());
+        let (outcome, decided) = (tally.outcome(), tally.take_decided());
+        // Decided per rename, which is several to an item for a merged folder: only a whole
+        // rollback surely left nothing moved.
+        let landed = state.endings.landed();
+        state.endings.taken_back(match outcome {
+            CancelRollbackOutcome::RolledBack => landed,
+            CancelRollbackOutcome::PartiallyRolledBack => {
+                let home = decided.iter().filter(|(_, result)| result.is_undone());
+                home.count().min(landed.saturating_sub(1))
+            }
+            CancelRollbackOutcome::NotRolledBack => 0,
+        });
+        journal::record_own_rollback(state.scope(), outcome, decided);
         tally.into_cancel_rollback()
     };
 
@@ -536,29 +554,11 @@ pub(super) fn move_with_rename(
     );
 
     // Emit completion (instant, no progress needed)
-    // On both sides, like every skip: a name taken out of reach is in `files_skipped` already.
-    let unreached = state.unreached_as_skipped();
+    state.settle_unreached();
     events.emit_complete(WriteCompleteEvent {
-        operation_id: operation_id.to_string(),
-        operation_type: WriteOperationType::Move,
-        files_processed: files_done + already_in_place + from_kept_folders - kept_folders + files_skipped + unreached,
-        files_skipped: files_skipped + unreached,
-        bytes_processed: 0, // Rename doesn't track bytes
-        appeared_during_move: None,
-        top_level_skipped: Some(top_level_skipped),
-        refused: None,
-        may_be_deleted: None,
-        metadata_left_behind: None,
-        durability_unconfirmed: None,
         locked_kept: locked.kept(),
-        already_gone: None,
-        attribute_skips: None,
-        left_out: None,
-        skip_reasons: state.skip_counts.take_reasons(),
         out_of_reach: state.out_of_reach(sources.iter().map(|source| crate::wire_paths::engine_text(source))),
-        asked_about_archive: None,
-        kept_aside: Vec::new(),
-        unlisted_in_archive: 0,
+        ..state.endings.completion(operation_id, WriteOperationType::Move)
     });
 
     Ok(())

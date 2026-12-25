@@ -19,6 +19,7 @@ use super::super::super::named_destination::Landings;
 use super::super::super::recovered_name::take_kept_originals;
 use super::super::source_sweep::LandedOriginal;
 use crate::cancellable::remove_staging_tree_in_background;
+use crate::endings::{ItemEnding, NotLanded, Stayed};
 use crate::event_sinks::OperationEventSink;
 use crate::in_flight_temps::{self, TrackedRecord};
 use crate::journal;
@@ -28,8 +29,7 @@ use crate::scan_source_tracker::count_left_behind;
 use crate::state::{OperationIntent, WriteOperationState};
 use crate::transfer_sides::transfer_stop_event;
 use crate::types::{
-    CancelRollback, CancelRollbackOutcome, WriteCancelledEvent, WriteOperationError, WriteOperationPhase,
-    WriteOperationType,
+    CancelRollback, CancelRollbackOutcome, WriteCancelledEvent, WriteOperationError, WriteOperationType,
 };
 use crate::validation::path_exists_or_is_symlink;
 
@@ -141,13 +141,13 @@ pub(super) struct StoppedLanding<'a> {
     /// Staged path to landed path, for what a merge or a clash put in place.
     pub(super) landings: &'a HashMap<PathBuf, PathBuf>,
     /// Originals left out along the way.
-    pub(super) skipped: HashSet<PathBuf>,
+    pub(super) skipped: HashMap<PathBuf, NotLanded>,
 }
 
 /// The items that aren't at the destination: whole sources, and single files of a folder that
 /// stopped halfway through its merge.
 pub(super) struct Unlanded {
-    paths: HashSet<PathBuf>,
+    paths: HashMap<PathBuf, NotLanded>,
     /// Those of `paths` whose rows have to be in the history: staged, and not skipped since
     /// (`leave_staged_source` answered for those).
     recorded: HashSet<PathBuf>,
@@ -205,10 +205,13 @@ impl StagedMove<'_> {
         let recorded = holding_a_staged_file(staged);
         let recorded = still_staged
             .iter()
-            .filter(|path| recorded.contains(path.as_path()) && !skipped.contains(*path));
+            .filter(|path| recorded.contains(path.as_path()) && !skipped.contains_key(*path));
         Unlanded {
             recorded: recorded.cloned().collect(),
-            paths: skipped.into_iter().chain(still_staged).collect(),
+            // The stop kept these, which no count tells apart from a skip: only how many landed is said.
+            paths: (still_staged.into_iter().map(|path| (path, NotLanded::ALREADY_THERE)))
+                .chain(skipped)
+                .collect(),
         }
     }
 
@@ -225,8 +228,12 @@ impl StagedMove<'_> {
         let landed_files = match reached {
             Reached::Staging { .. } => 0,
             Reached::Landing(unlanded) => {
-                let stayed = count_left_behind(&self.scan.files, self.sources, &unlanded.paths).files;
-                self.scan.file_count.saturating_sub(stayed)
+                let stayed = count_left_behind(&self.scan.files, self.sources, &unlanded.paths);
+                let landed = self.scan.file_count.saturating_sub(stayed.files);
+                let bytes = self.scan.total_bytes.saturating_sub(stayed.bytes());
+                let stayed = Stayed::Original;
+                self.state.settle(ItemEnding::Landed { bytes, stayed }, landed);
+                landed
             }
         };
 
@@ -254,16 +261,6 @@ impl StagedMove<'_> {
         } else {
             self.events.emit_error(event);
         }
-        // After the event, which says how far the copy got: the history's header reads what moved.
-        self.state.scope().status().update(
-            self.operation_id,
-            WriteOperationPhase::Copying,
-            None,
-            landed_files,
-            self.scan.file_count,
-            0,
-            self.scan.total_bytes,
-        );
         error
     }
 
@@ -273,7 +270,7 @@ impl StagedMove<'_> {
         let mut account = CancelRollback::none();
         let landed_any = match reached {
             Reached::Staging { .. } => false,
-            Reached::Landing(unlanded) => self.sources.iter().any(|source| !unlanded.paths.contains(source)),
+            Reached::Landing(unlanded) => self.sources.iter().any(|source| !unlanded.paths.contains_key(source)),
         };
         if landed_any {
             return account.with_originals_still_in_place(u32::try_from(self.sources.len()).unwrap_or(u32::MAX));
@@ -298,7 +295,7 @@ impl StagedMove<'_> {
                 folders.into_iter().map(folder).collect()
             }
             Reached::Landing(unlanded) => {
-                let items = unlanded.paths.iter().map(|path| journal::Unlanded {
+                let items = unlanded.paths.keys().map(|path| journal::Unlanded {
                     source: path,
                     staged_rows: unlanded.recorded.contains(path),
                 });

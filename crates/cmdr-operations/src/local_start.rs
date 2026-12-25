@@ -220,12 +220,17 @@ impl Operations {
                     }
                     _ => cmdr_operation_log::types::ExecutionStatus::Failed,
                 };
-                journal::finalize_op_reporting(
-                    state_for_net.scope(),
-                    op_kind,
-                    execution_status,
-                    completed.load(Ordering::Relaxed),
-                );
+                let scope = state_for_net.scope();
+                match operation_type {
+                    // These record how each item ended.
+                    WriteOperationType::Copy | WriteOperationType::Move => {
+                        journal::finalize_op_recorded(scope, op_kind, execution_status, &state_for_net.endings);
+                    }
+                    _ => {
+                        let completed = completed.load(Ordering::Relaxed);
+                        journal::finalize_op_reporting(scope, op_kind, execution_status, completed);
+                    }
+                }
 
                 match result {
                     Ok(Ok(())) => {} // Handler already emitted write-complete or write-cancelled

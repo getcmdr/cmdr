@@ -574,7 +574,7 @@ fn copy_one_file_knowing(
         &mut ApplyToAll::default(),
         created_dirs,
         &mut HashMap::new(),
-        &mut HashSet::new(),
+        &mut HashMap::new(),
         &mut HashSet::new(),
         None,
         &mut LinksLeftOut::new(&[], &[]),
@@ -1125,7 +1125,7 @@ fn copy_onto_a_refused_name(
         &mut ApplyToAll::default(),
         &mut HashSet::new(),
         &mut HashMap::new(),
-        &mut HashSet::new(),
+        &mut HashMap::new(),
         &mut HashSet::new(),
         None,
         &mut LinksLeftOut::new(&[], &[]),
@@ -1156,7 +1156,7 @@ fn a_local_copy_skips_a_name_the_destination_refuses() {
 
     let (result, transaction, asked) = copy_onto_a_refused_name(&source, dest, ConflictResolution::Skip);
 
-    assert!(matches!(result, Ok(FileVerdict::Skipped)), "{result:?}");
+    assert!(matches!(result, Ok(FileVerdict::Skipped(_))), "{result:?}");
     assert_eq!(asked, 1);
     assert!(transaction.created_files().is_empty(), "a skipped file is in no ledger");
     assert_eq!(

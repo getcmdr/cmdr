@@ -13,6 +13,9 @@
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
+use cmdr_operation_log::types::SkipReason;
+
+use super::endings::NotLanded;
 use super::state::FileInfo;
 use super::types::{SourceItemOutcome, TopLevelSkipped};
 /// Builds a map from top-level source path to the number of files it contains in the scan result.
@@ -53,11 +56,29 @@ pub(super) fn top_level_source_path(file_info: &FileInfo) -> PathBuf {
 pub(super) struct LeftBehind {
     /// The scanned files that stayed.
     pub files: usize,
-    /// What stayed with no scanned file in it, one each: an empty folder, a link the scan left
-    /// out. The scan's file count has none of these.
-    pub without_files: usize,
+    /// Everything that stayed, by why: how many, and their bytes. The files above, and one each for
+    /// what stayed with no scanned file in it (an empty folder, a link the scan left out), which
+    /// the scan's file count has none of.
+    pub by_reason: Vec<(NotLanded, usize, u64)>,
     /// The picked items that landed nothing.
     pub top_level: TopLevelSkipped,
+}
+
+impl LeftBehind {
+    fn add(&mut self, why: NotLanded, bytes: u64) {
+        match self.by_reason.iter_mut().find(|(known, ..)| *known == why) {
+            Some((_, items, so_far)) => {
+                *items += 1;
+                *so_far += bytes;
+            }
+            None => self.by_reason.push((why, 1, bytes)),
+        }
+    }
+
+    /// The bytes of the scanned files that stayed.
+    pub(super) fn bytes(&self) -> u64 {
+        self.by_reason.iter().map(|(_, _, bytes)| bytes).sum()
+    }
 }
 
 /// What [`count_left_behind`] gathers on one picked item.
@@ -68,16 +89,27 @@ struct FilesOfSource {
 }
 
 /// Counts what stayed at or below the paths in `left`, in the scan's own unit: every file of a
-/// folder that stayed counts, since the move counted each as it staged it.
-pub(super) fn count_left_behind(files: &[FileInfo], sources: &[PathBuf], left: &HashSet<PathBuf>) -> LeftBehind {
+/// folder that stayed counts, since the move counted each as it staged it. A file stayed for the
+/// reason nearest to it.
+pub(super) fn count_left_behind(
+    files: &[FileInfo],
+    sources: &[PathBuf],
+    left: &HashMap<PathBuf, NotLanded>,
+) -> LeftBehind {
+    let mut behind = LeftBehind {
+        files: 0,
+        by_reason: Vec::new(),
+        top_level: TopLevelSkipped { files: 0, folders: 0 },
+    };
     let mut holding_files: HashSet<&Path> = HashSet::new();
     let mut by_source: HashMap<PathBuf, FilesOfSource> = HashMap::new();
-    let mut stayed = 0;
     for file in files {
-        let mut stays = false;
-        for above in file.path.ancestors().filter(|path| left.contains(*path)) {
-            holding_files.insert(above);
-            stays = true;
+        let mut nearest = None;
+        for above in file.path.ancestors() {
+            if let Some(&why) = left.get(above) {
+                holding_files.insert(above);
+                nearest = nearest.or(Some(why));
+            }
         }
         let source = top_level_source_path(file);
         let is_the_source = source == file.path;
@@ -85,27 +117,35 @@ pub(super) fn count_left_behind(files: &[FileInfo], sources: &[PathBuf], left: &
             is_the_source,
             all_stayed: true,
         });
-        of_source.all_stayed &= stays;
-        stayed += usize::from(stays);
+        of_source.all_stayed &= nearest.is_some();
+        if let Some(why) = nearest {
+            behind.files += 1;
+            behind.add(why, file.size);
+        }
     }
-    let outermost = |path: &Path| !path.ancestors().skip(1).any(|above| left.contains(above));
-    let mut top_level = TopLevelSkipped { files: 0, folders: 0 };
+    let outermost = |path: &Path| !path.ancestors().skip(1).any(|above| left.contains_key(above));
     for source in sources {
         match by_source.get(source) {
             Some(files) if !files.all_stayed => {}
-            Some(files) if files.is_the_source => top_level.files += 1,
-            Some(_) => top_level.folders += 1,
-            None => top_level.folders += usize::from(left.contains(source)),
+            Some(files) if files.is_the_source => behind.top_level.files += 1,
+            Some(_) => behind.top_level.folders += 1,
+            None => behind.top_level.folders += usize::from(left.contains_key(source)),
         }
     }
-    LeftBehind {
-        files: stayed,
-        without_files: left
-            .iter()
-            .filter(|path| !holding_files.contains(path.as_path()) && outermost(path))
-            .count(),
-        top_level,
+    for (path, &why) in left {
+        if !holding_files.contains(path.as_path()) && outermost(path) {
+            behind.add(why, 0);
+        }
     }
+    behind
+}
+
+/// The one reason every item in `kept` stayed for, or `None` when there are several, or one has
+/// none of its own.
+pub(super) fn shared_reason(kept: impl IntoIterator<Item = NotLanded>) -> Option<SkipReason> {
+    let mut kept = kept.into_iter();
+    let first = kept.next()?;
+    kept.all(|why| why == first).then(|| first.reason()).flatten()
 }
 
 /// What an engine did with ONE file it processed.
@@ -124,8 +164,8 @@ pub(super) enum FileVerdict {
     /// The operation was carried out on it: bytes copied, entry unlinked.
     CarriedOut,
     /// Walked past untouched: a conflict resolved to Skip, a type-mismatch
-    /// parent Skip, or a source that already IS its destination.
-    Skipped,
+    /// parent Skip, or a source that already IS its destination. Says why.
+    Skipped(NotLanded),
 }
 
 /// A top-level source whose last file has just been processed, and the verdict
@@ -133,6 +173,8 @@ pub(super) enum FileVerdict {
 pub(super) struct FinishedSource {
     pub source_path: PathBuf,
     pub outcome: SourceItemOutcome,
+    /// Why it landed nothing, when all of its files stayed for the same reason.
+    pub reason: Option<SkipReason>,
 }
 
 /// Tracks per-source-item file counts and emits when all files for a source are done.
@@ -142,6 +184,8 @@ pub(super) struct SourceItemTracker {
     /// Sources at least one of whose files actually landed. A source missing
     /// here when its count completes had every file walked past.
     landed_something: HashSet<PathBuf>,
+    /// Why the files so far of each source that landed nothing stayed: `Err` once two differ.
+    reasons: HashMap<PathBuf, Result<NotLanded, ()>>,
     /// Running tally of the top-level sources that finished having landed
     /// nothing, for `WriteCompleteEvent::top_level_skipped`.
     skipped: TopLevelSkipped,
@@ -153,6 +197,7 @@ impl SourceItemTracker {
             totals: build_source_file_counts(files),
             processed: HashMap::new(),
             landed_something: HashSet::new(),
+            reasons: HashMap::new(),
             skipped: TopLevelSkipped { files: 0, folders: 0 },
         }
     }
@@ -175,14 +220,23 @@ impl SourceItemTracker {
     /// folder a skip. Only a source that landed nothing reports `Skipped`.
     pub(crate) fn record(&mut self, file_info: &FileInfo, verdict: FileVerdict) -> Option<FinishedSource> {
         let source_path = top_level_source_path(file_info);
-        if verdict == FileVerdict::CarriedOut {
-            self.landed_something.insert(source_path.clone());
+        match verdict {
+            FileVerdict::CarriedOut => {
+                self.landed_something.insert(source_path.clone());
+            }
+            FileVerdict::Skipped(why) => {
+                let shared = self.reasons.entry(source_path.clone()).or_insert(Ok(why));
+                if *shared != Ok(why) {
+                    *shared = Err(());
+                }
+            }
         }
         let count = self.processed.entry(source_path.clone()).or_insert(0);
         *count += 1;
         if self.totals.get(&source_path) != Some(count) {
             return None;
         }
+        let reason = self.reasons.remove(&source_path);
         let outcome = if self.landed_something.contains(&source_path) {
             SourceItemOutcome::Done
         } else {
@@ -199,6 +253,14 @@ impl SourceItemTracker {
                 self.skipped.folders += 1;
             }
         }
-        Some(FinishedSource { source_path, outcome })
+        let reason = match (outcome, reason) {
+            (SourceItemOutcome::Skipped, Some(Ok(why))) => why.reason(),
+            _ => None,
+        };
+        Some(FinishedSource {
+            source_path,
+            outcome,
+            reason,
+        })
     }
 }

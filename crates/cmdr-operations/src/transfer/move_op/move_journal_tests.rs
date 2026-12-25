@@ -27,7 +27,7 @@ use crate::state::WriteOperationState;
 use crate::testing::{TestOperationLog, TestOperations};
 use crate::types::{
     ConflictResolution, KeptAsideReason, RecoveredOriginal, StartAnswers, WriteOperationConfig, WriteOperationError,
-    WriteOperationType, WriteSourceItemDoneEvent,
+    WriteSourceItemDoneEvent,
 };
 use crate::{journal, journal_search};
 use cmdr_fs::ignore_poison::IgnorePoison;
@@ -153,10 +153,11 @@ impl MoveLoop {
         );
         let events = CollectorEventSink::new();
         let result = move_files_with_progress_inner(&events, &self.op_id, state, sources, destination, config);
-        journal::finalize_op(
+        journal::finalize_op_recorded(
             state.scope(),
             OpKind::Move,
             journal::execution_status_from_error(result.as_ref().err()),
+            &state.endings,
         );
         result.expect("the fixture move ran");
     }
@@ -188,12 +189,6 @@ impl MoveLoop {
         sources: &[PathBuf],
         destination: &Path,
     ) -> Result<(), WriteOperationError> {
-        // The live counts the header is read off, as an admitted operation has them.
-        let volumes = vec!["root".to_string()];
-        state
-            .scope()
-            .status()
-            .register(&self.op_id, WriteOperationType::Move, volumes);
         let config = WriteOperationConfig {
             conflict_resolution: ConflictResolution::Stop,
             ..Default::default()
@@ -218,10 +213,11 @@ impl MoveLoop {
             Some("root"),
         );
         let result = move_with_staging(events, &self.op_id, state, sources, destination, config, 0);
-        journal::finalize_op(
+        journal::finalize_op_recorded(
             state.scope(),
             OpKind::Move,
             journal::execution_status_from_error(result.as_ref().err()),
+            &state.endings,
         );
         result
     }

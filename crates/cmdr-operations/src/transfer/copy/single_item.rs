@@ -30,7 +30,8 @@ use super::settle::{
 
 use super::unreached_landing::skip_if_left_out;
 
-use crate::conflict::{ApplyToAll, IncomingItem, Onto, resolve_conflict};
+use crate::conflict::{ApplyToAll, ClashOutcome, IncomingItem, Onto, resolve_conflict};
+use crate::endings::NotLanded;
 use crate::error_classification::IoResultExt;
 use crate::event_sinks::OperationEventSink;
 use crate::ledger::CopyTransaction;
@@ -60,7 +61,7 @@ fn refuse_a_refused_segment(
     ctx: &PerFileCtx<'_>,
     files_done: &mut usize,
     bytes_done: &mut u64,
-    skipped_subtrees: &mut HashSet<PathBuf>,
+    skipped_subtrees: &mut HashMap<PathBuf, NotLanded>,
 ) -> Result<Option<FileVerdict>, WriteOperationError> {
     let Ok(relative) = dest_path.strip_prefix(dest_root) else {
         return Ok(None);
@@ -144,11 +145,11 @@ pub(in crate::transfer) fn copy_single_item(
     // `<dest>/name` (a file is there) to `<dest>/name (1)`; every subsequent
     // child of that subtree must follow the redirect. Empty in the common case.
     dir_remap: &mut HashMap<PathBuf, PathBuf>,
-    // Dest-subtree roots a folder→file clash answered with Skip: the file there
+    // Dest-subtree roots left out whole, and why. A folder→file clash answered with Skip: the file there
     // stays, and every later child of the incoming folder is skipped without
     // asking again. The person answered for the folder, not for the one child
     // that happened to reach the clash first. Empty in the common case.
-    skipped_subtrees: &mut HashSet<PathBuf>,
+    skipped_subtrees: &mut HashMap<PathBuf, NotLanded>,
     // Destinations whose sync `state.barriers` carries (chunked copy's
     // `note_written`) or for which a flush is moot (APFS clonefile / reflink).
     // The end-of-op flush pass skips these so a long chunked batch isn't
@@ -195,18 +196,20 @@ pub(in crate::transfer) fn copy_single_item(
     // ancestor of `dest_path` was redirected (the overwhelmingly common case).
     let mut dest_path = super::apply_dir_remap(&dest_path, dir_remap);
 
-    if skipped_subtrees.iter().any(|root| dest_path.starts_with(root)) {
+    if let Some(&why) = skipped_subtrees
+        .iter()
+        .find_map(|(root, why)| dest_path.starts_with(root).then_some(why))
+    {
         let _ = fs::symlink_metadata(source).with_path(source)?;
-        state.count_if_left_out(source);
         record_file_done(
             &progress_ctx,
             source,
             write_weight,
             files_done,
             bytes_done,
-            FileVerdict::Skipped,
+            FileVerdict::Skipped(why),
         );
-        return Ok(FileVerdict::Skipped);
+        return Ok(FileVerdict::Skipped(why));
     }
 
     // A name the destination refuses is refused here, before its folders, its
@@ -274,7 +277,7 @@ pub(in crate::transfer) fn copy_single_item(
                 state,
                 apply_to_all_resolution,
             )? {
-                Some(resolved) if resolved.path == blocking => {
+                ClashOutcome::Land(resolved) if resolved.path == blocking => {
                     // Folder→leaf OVERWRITE: the dest tree wants a directory at
                     // `blocking` but a file is there (or a link, renamed as the
                     // link). It is renamed aside and a directory stands in its
@@ -300,7 +303,7 @@ pub(in crate::transfer) fn copy_single_item(
                         LogPrivate::dir_path(&blocking)
                     );
                 }
-                Some(resolved) => {
+                ClashOutcome::Land(resolved) => {
                     // Folder→file RENAME: keep the existing file at `blocking`,
                     // land the incoming folder (and its whole subtree) at the
                     // reserved unique name. `resolved.path` is a 0-byte placeholder
@@ -329,22 +332,23 @@ pub(in crate::transfer) fn copy_single_item(
                     // Redirect the current item and recompute its parent.
                     dest_path = super::apply_dir_remap(&dest_path, dir_remap);
                 }
-                None => {
+                ClashOutcome::Leave(why) => {
+                    let why = NotLanded::LeftOut(why);
                     // Skip: don't copy this file, nor anything else the
                     // incoming folder holds. Use `write_weight`
                     // (not `metadata.len()`) so the dedup decision baked
                     // in by scan stays consistent across skip paths.
                     let _ = fs::symlink_metadata(source).with_path(source)?;
-                    skipped_subtrees.insert(blocking);
+                    skipped_subtrees.insert(blocking, why);
                     record_file_done(
                         &progress_ctx,
                         source,
                         write_weight,
                         files_done,
                         bytes_done,
-                        FileVerdict::Skipped,
+                        FileVerdict::Skipped(why),
                     );
-                    return Ok(FileVerdict::Skipped);
+                    return Ok(FileVerdict::Skipped(why));
                 }
             }
         }
@@ -441,16 +445,16 @@ pub(in crate::transfer) fn copy_single_item(
         // A drive that can't hold links leaves this one out, and the rest carries
         // on (`links_left_out.rs`), settled before the person is asked about the name.
         if links.refused_at(state, &dest_path, create_symlink) {
-            links.leave_out(state, source, &dest_path)?;
+            let why = links.leave_out(state, source, &dest_path)?;
             record_file_done(
                 &progress_ctx,
                 source,
                 write_weight,
                 files_done,
                 bytes_done,
-                FileVerdict::Skipped,
+                FileVerdict::Skipped(why),
             );
-            return Ok(FileVerdict::Skipped);
+            return Ok(FileVerdict::Skipped(why));
         }
 
         let (actual_dest, onto) = if path_exists_or_is_symlink(&dest_path) {
@@ -465,8 +469,9 @@ pub(in crate::transfer) fn copy_single_item(
                 state,
                 apply_to_all_resolution,
             )? {
-                Some(resolved) => (resolved.path, resolved.onto),
-                None => {
+                ClashOutcome::Land(resolved) => (resolved.path, resolved.onto),
+                ClashOutcome::Leave(why) => {
+                    let why = NotLanded::LeftOut(why);
                     // Skip this file but still count it toward progress
                     record_file_done(
                         &progress_ctx,
@@ -474,9 +479,9 @@ pub(in crate::transfer) fn copy_single_item(
                         write_weight,
                         files_done,
                         bytes_done,
-                        FileVerdict::Skipped,
+                        FileVerdict::Skipped(why),
                     );
-                    return Ok(FileVerdict::Skipped);
+                    return Ok(FileVerdict::Skipped(why));
                 }
             }
         } else {
@@ -504,16 +509,16 @@ pub(in crate::transfer) fn copy_single_item(
             if !matches!(refusal, WriteOperationError::LinksNotSupported { .. }) {
                 return Err(refusal);
             }
-            links.leave_out(state, source, &dest_path)?;
+            let why = links.leave_out(state, source, &dest_path)?;
             record_file_done(
                 &progress_ctx,
                 source,
                 write_weight,
                 files_done,
                 bytes_done,
-                FileVerdict::Skipped,
+                FileVerdict::Skipped(why),
             );
-            return Ok(FileVerdict::Skipped);
+            return Ok(FileVerdict::Skipped(why));
         }
 
         settle_landed_leaf(
@@ -547,8 +552,9 @@ pub(in crate::transfer) fn copy_single_item(
                 state,
                 apply_to_all_resolution,
             )? {
-                Some(resolved) => (resolved.path, resolved.onto),
-                None => {
+                ClashOutcome::Land(resolved) => (resolved.path, resolved.onto),
+                ClashOutcome::Leave(why) => {
+                    let why = NotLanded::LeftOut(why);
                     // Skip this file but still count it toward progress
                     record_file_done(
                         &progress_ctx,
@@ -556,9 +562,9 @@ pub(in crate::transfer) fn copy_single_item(
                         write_weight,
                         files_done,
                         bytes_done,
-                        FileVerdict::Skipped,
+                        FileVerdict::Skipped(why),
                     );
-                    return Ok(FileVerdict::Skipped);
+                    return Ok(FileVerdict::Skipped(why));
                 }
             }
         } else {
@@ -604,15 +610,16 @@ pub(in crate::transfer) fn copy_single_item(
                 "copy: skipping {}: source and destination resolve to the same file",
                 LogPrivate::file_path(source)
             );
+            let why = NotLanded::ALREADY_THERE;
             record_file_done(
                 &progress_ctx,
                 source,
                 write_weight,
                 files_done,
                 bytes_done,
-                FileVerdict::Skipped,
+                FileVerdict::Skipped(why),
             );
-            return Ok(FileVerdict::Skipped);
+            return Ok(FileVerdict::Skipped(why));
         }
 
         // Check cancellation before copy
