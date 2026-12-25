@@ -25,10 +25,10 @@ use tauri::{AppHandle, Runtime};
 use crate::location::Location;
 use crate::location::resolve::{LocationInput, VolumeFacts, resolve};
 use crate::search::{format_local_date, format_size};
-use crate::tools::resources::favorites::FavoriteSummary;
+use crate::tools::resources::favorites::{self, FavoriteSummary};
+use crate::tools::resources::granted::GrantedViews;
 use crate::tools::resources::volumes::{VolumeKind, VolumeSummary, current_listing, snapshot_volumes_from};
-use crate::tools::{ToolError, ToolResult};
-use crate::volume_listing::LocationInfo;
+use crate::tools::{ToolCtx, ToolError, ToolResult};
 
 /// One volume as the agent sees it. The honesty-bearing fields are `index_status`
 /// (`fresh` / `scanning` / `stale` / `off` — only `fresh` is authoritative) and
@@ -257,18 +257,35 @@ fn share_recency() -> Vec<ShareRecency> {
 /// The live map: one completed listing for the volumes and the favorites, plus
 /// the resolver's facts.
 pub(crate) async fn snapshot_volume_map() -> VolumeMap {
-    snapshot_volume_map_over(|_| true).await
-}
-
-/// [`snapshot_volume_map`] over the listed rows `keep` says yes to, asked before anything asks a volume how it
-/// stands.
-pub(crate) async fn snapshot_volume_map_over(keep: impl Fn(&LocationInfo) -> bool) -> VolumeMap {
-    let (mut rows, timed_out) = current_listing().await;
-    rows.retain(keep);
+    let (rows, timed_out) = current_listing().await;
     let summaries = snapshot_volumes_from(&rows).await;
-    let favorites = crate::tools::resources::favorites::of_listing(&rows, timed_out);
+    let favorites = favorites::of_listing(&rows, timed_out);
     let facts = crate::location::facts::now().await;
     to_volume_map(&summaries, &favorites, &facts, &share_recency())
+}
+
+/// The map for a caller with a grant: the volumes with something inside, the ones it can connect, and the
+/// favorites inside. ❗ A volume outside is left out before anything asks it how it stands, since one that
+/// doesn't answer is a wait. Nothing says how full a volume is: that counts everything on it.
+pub(crate) async fn snapshot_volume_map_inside(views: &GrantedViews<'_>) -> VolumeMap {
+    let (mut rows, timed_out) = current_listing().await;
+    let mut inside = Vec::new();
+    for favorite in favorites::of_listing(&rows, timed_out) {
+        if views.holds(&favorite.path).await {
+            inside.push(favorite);
+        }
+    }
+    rows.retain(|row| views.lists_volume(row.id.as_str(), Some(&row.path)));
+    let mut summaries = snapshot_volumes_from(&rows).await;
+    summaries.retain(|volume| views.lists_volume(&volume.id, volume.mount_path.as_deref()));
+    for volume in &mut summaries {
+        volume.space = None;
+    }
+    let mut facts = crate::location::facts::now().await;
+    facts
+        .volumes
+        .retain(|volume| views.lists_volume(&volume.id, Some(&volume.root)));
+    to_volume_map(&summaries, &inside, &facts, &share_recency())
 }
 
 /// `list_volumes` takes no parameters.
@@ -276,9 +293,13 @@ pub fn list_volumes_schema() -> Value {
     serde_json::json!({ "type": "object", "properties": {}, "additionalProperties": false })
 }
 
-/// Handler: snapshot every volume and favorite, and shape them for the model.
-pub async fn execute_list_volumes<R: Runtime>(_app: &AppHandle<R>, _params: &Value) -> ToolResult {
-    serde_json::to_value(snapshot_volume_map().await).map_err(|e| ToolError::internal(e.to_string()))
+/// Handler: snapshot every volume and favorite (the ones inside, under a grant), and shape them for the model.
+pub async fn execute_list_volumes<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx, _params: &Value) -> ToolResult {
+    let map = match ctx.scope() {
+        Some(scope) => snapshot_volume_map_inside(&GrantedViews::open(app, ctx, scope).await?).await,
+        None => snapshot_volume_map().await,
+    };
+    serde_json::to_value(map).map_err(|e| ToolError::internal(e.to_string()))
 }
 
 #[cfg(test)]

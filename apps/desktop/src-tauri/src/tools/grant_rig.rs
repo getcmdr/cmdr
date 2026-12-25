@@ -365,6 +365,14 @@ impl Mounts<'_> {
         self.points.push(at);
     }
 
+    /// A volume Cmdr knows that isn't connected right now.
+    pub(super) fn away(&mut self, id: &str, kind: VolumeKind, root: &str) {
+        self.volumes.volumes.push(VolumeFact {
+            live: false,
+            ..volume(id, root, kind)
+        });
+    }
+
     /// A server, rooted at a scheme path.
     pub(super) fn server(&mut self, id: &str, kind: VolumeKind, root: &str) {
         self.volumes.volumes.push(volume(id, root, kind));

@@ -540,3 +540,63 @@ fn the_saved_place_refusals_map_too() {
     );
     assert_eq!(gone.outcome, ConnectOutcome::NotSaved);
 }
+
+// ── Under a grant ─────────────────────────────────────────────────────
+
+/// A share at two addresses, one of them outside: the caller's own is the one that's dialed, and neither the other
+/// nor a folder it wasn't given is named.
+#[tokio::test]
+async fn a_granted_callers_share_is_never_reached_at_an_address_outside() {
+    let ports = || {
+        let mut ports = Fake::new(vec![
+            saved("ts", "/Volumes/testshare"),
+            volume(
+                "lan",
+                "/Volumes/testshare-1",
+                true,
+                ConnectionState::Direct,
+                "test_user_3",
+            ),
+        ])
+        .standing_of("lan", Standing::Registered(Some(ConnectionState::Direct)));
+        ports.dial_answers = Ok(ServerConnectOutcome::Connected {
+            volume_id: "ts".to_string(),
+        });
+        ports
+    };
+    assert_eq!(
+        connect(&ports(), "ts").await["location"]["volumeId"],
+        "lan",
+        "for a caller without one"
+    );
+    let given = Given {
+        ports: ports(),
+        lists: &|id, _| id == "ts",
+        holds: &|_, _| false,
+    };
+    let answer = run(&given, "ts", &CancellationToken::new()).await;
+    let answer = serde_json::to_value(answer).expect("serializes");
+    assert_eq!(given.ports.dialed(), ["ts"]);
+    assert!(!answer.to_string().contains("lan"), "{answer}");
+
+    let server = Fake::new(vec![volume(
+        "sftp",
+        "sftp://test_user_1@testnas.local:22",
+        true,
+        ConnectionState::Direct,
+        "test_user_1",
+    )])
+    .standing_of("sftp", Standing::Registered(Some(ConnectionState::Direct)));
+    let mut given = Given {
+        ports: server,
+        lists: &|_, _| true,
+        holds: &|_, _| true,
+    };
+    let opens_at = async |given: &Given<'_, Fake>| run(given, "sftp", &CancellationToken::new()).await.opens_at;
+    assert!(opens_at(&given).await.is_some());
+    given.holds = &|_, _| false;
+    assert!(
+        opens_at(&given).await.is_none(),
+        "a folder outside isn't said to be where it opens"
+    );
+}

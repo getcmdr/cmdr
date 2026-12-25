@@ -43,7 +43,9 @@ use crate::location::Location;
 use crate::location::resolve::{RootSources, VolumeFacts, volume_root};
 use crate::location::same_share::Via;
 use crate::saved_servers::{SavedPlaceDial, SavedPlaceRefusal, ServerConnectOutcome};
+use crate::tools::agent_path::scoped::outside_grant;
 use crate::tools::policy::ToolCtx;
+use crate::tools::resources::granted::GrantedViews;
 use crate::tools::{ToolError, ToolResult};
 use crate::volume_registry::{ConnectionNews, connection_news, get_volume_manager};
 
@@ -170,7 +172,20 @@ pub fn connect_volume_schema() -> Value {
 /// The registry handler. The agent's own calls come through
 /// [`execute_connect_volume_cancellable`] with the turn's Stop.
 pub async fn execute_connect_volume<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx, params: &Value) -> ToolResult {
-    execute_connect_volume_cancellable(app, params, &ctx.cancel).await
+    let Some(scope) = ctx.scope() else {
+        return execute_connect_volume_cancellable(app, params, &ctx.cancel).await;
+    };
+    let volume_id = asked_volume(params)?;
+    let views = GrantedViews::open(app, ctx, scope).await?;
+    if !views.lists_volume(volume_id, None) {
+        return Err(outside_grant("/volumeId", volume_id));
+    }
+    let given = Given {
+        ports: AppPorts { app },
+        lists: &|id, root| views.lists_volume(id, root),
+        holds: &|id, place| scope.holds_on(id, place),
+    };
+    answer(run(&given, volume_id, &ctx.cancel).await)
 }
 
 /// `connect_volume` under the turn's Stop.
@@ -179,11 +194,17 @@ pub(crate) async fn execute_connect_volume_cancellable<R: Runtime>(
     params: &Value,
     cancel: &CancellationToken,
 ) -> ToolResult {
-    let volume_id = params
+    answer(run(&AppPorts { app }, asked_volume(params)?, cancel).await)
+}
+
+fn asked_volume(params: &Value) -> Result<&str, ToolError> {
+    params
         .get("volumeId")
         .and_then(Value::as_str)
-        .ok_or_else(|| ToolError::invalid_params("connect_volume needs volumeId."))?;
-    let answer = run(&AppPorts { app }, volume_id, cancel).await;
+        .ok_or_else(|| ToolError::invalid_params("connect_volume needs volumeId."))
+}
+
+fn answer(answer: ConnectAnswer) -> ToolResult {
     log::info!(
         target: "agent::tools",
         "connect_volume answered {:?}{}",
@@ -488,6 +509,55 @@ impl<R: Runtime> ConnectPorts for AppPorts<'_, R> {
 
     fn landing(&self, volume_id: &str) -> Option<String> {
         crate::network::server_places::landing_of(volume_id)
+    }
+}
+
+/// The ports for a caller with a grant: the volumes it hears of are the only ones there are, so a share isn't
+/// dialed at, or answered by, an address outside, and a place outside isn't said to be where the volume opens.
+struct Given<'a, P> {
+    ports: P,
+    /// Whether the caller hears of a volume, by its id and root.
+    lists: &'a (dyn Fn(&str, Option<&str>) -> bool + Sync),
+    /// Whether a place on a volume is the caller's, connected a moment ago or not.
+    holds: &'a (dyn Fn(&str, &str) -> bool + Sync),
+}
+
+impl<P: ConnectPorts> ConnectPorts for Given<'_, P> {
+    fn facts(&self) -> BoxFuture<'_, VolumeFacts> {
+        async move {
+            let mut facts = self.ports.facts().await;
+            facts
+                .volumes
+                .retain(|volume| (self.lists)(&volume.id, Some(&volume.root)));
+            facts
+        }
+        .boxed()
+    }
+
+    fn last_connected(&self, volume_id: &str) -> Option<i64> {
+        self.ports.last_connected(volume_id)
+    }
+
+    fn standing(&self, volume_id: &str) -> Standing {
+        self.ports.standing(volume_id)
+    }
+
+    fn reconnect<'a>(&'a self, volume_id: &'a str) -> BoxFuture<'a, Settled> {
+        self.ports.reconnect(volume_id)
+    }
+
+    fn dial<'a>(&'a self, volume_id: &'a str) -> BoxFuture<'a, SavedPlaceDial> {
+        self.ports.dial(volume_id)
+    }
+
+    fn root(&self, volume_id: &str) -> Option<String> {
+        self.ports.root(volume_id)
+    }
+
+    fn landing(&self, volume_id: &str) -> Option<String> {
+        self.ports
+            .landing(volume_id)
+            .filter(|place| (self.holds)(volume_id, place))
     }
 }
 

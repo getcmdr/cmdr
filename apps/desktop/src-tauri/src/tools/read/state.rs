@@ -15,7 +15,7 @@ use serde_json::{Value, json};
 use tauri::{AppHandle, Manager, Runtime};
 
 use super::holds_escape;
-use super::volumes::{VolumeSnapshot, snapshot_volume_map, snapshot_volume_map_over};
+use super::volumes::{VolumeSnapshot, snapshot_volume_map, snapshot_volume_map_inside};
 use crate::tools::resources::granted::{GrantedViews, SeenPane};
 use crate::tools::{ToolCtx, ToolError, ToolResult, refusal_tokens};
 use crate::ui_state::PaneStateStore;
@@ -207,22 +207,7 @@ async fn state_under_a_grant<R: Runtime>(app: &AppHandle<R>, views: &GrantedView
         .try_state::<PaneStateStore>()
         .ok_or_else(|| ToolError::internal("Pane state isn't available yet"))?;
     let (left, right) = (views.pane(store.get_left()).await, views.pane(store.get_right()).await);
-    let volumes: Vec<VolumeSnapshot> =
-        snapshot_volume_map_over(|row| views.covers_volume(row.id.as_str(), Some(&row.path)))
-            .await
-            .volumes
-            .into_iter()
-            .filter(|volume| views.covers_volume(&volume.id, volume.root.as_deref()))
-            .map(|volume| VolumeSnapshot {
-                // How full the whole volume is, and which other ones are the same share.
-                total_bytes: None,
-                total_human: None,
-                available_bytes: None,
-                available_human: None,
-                same_share_as: Vec::new(),
-                ..volume
-            })
-            .collect();
+    let volumes = snapshot_volume_map_inside(views).await.volumes;
     Ok(json!({
         "focusedPane": store.get_focused_pane(),
         "left": seen_pane(left)?,

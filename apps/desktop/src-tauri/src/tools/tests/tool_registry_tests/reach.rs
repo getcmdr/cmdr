@@ -114,7 +114,10 @@ const EXPECTED_SCOPE_FILTERING_TOOLS: &[(&str, ScopeFilter)] = &[
         "queue",
         ScopeFilter::ProvenBy("jobs_tests::anothers_operation_reads_like_one_that_never_was"),
     ),
-    ("list_volumes", ScopeFilter::Pending),
+    (
+        "list_volumes",
+        ScopeFilter::ProvenBy("volumes_tests::the_list_of_volumes_holds_only_whats_inside"),
+    ),
     (
         "app_state",
         ScopeFilter::ProvenBy("views_tests::a_pane_outside_is_withheld_whatever_is_in_it"),
@@ -127,9 +130,18 @@ const EXPECTED_SCOPE_FILTERING_TOOLS: &[(&str, ScopeFilter)] = &[
         "await",
         ScopeFilter::ProvenBy("jobs_tests::await_says_nothing_about_a_pane_outside"),
     ),
-    ("connect_volume", ScopeFilter::Pending),
-    ("upgrade_smb_to_direct", ScopeFilter::Pending),
-    ("favorites", ScopeFilter::Pending),
+    (
+        "connect_volume",
+        ScopeFilter::ProvenBy("volumes_tests::a_volume_outside_connects_like_one_nobody_has"),
+    ),
+    (
+        "upgrade_smb_to_direct",
+        ScopeFilter::ProvenBy("volumes_tests::a_volume_outside_connects_like_one_nobody_has"),
+    ),
+    (
+        "favorites",
+        ScopeFilter::ProvenBy("volumes_tests::a_favorite_outside_reads_like_one_that_never_was"),
+    ),
 ];
 
 /// Can't keep to a scope yet, so every socket caller is refused. Each name gives its reason, and gets a
@@ -237,16 +249,8 @@ fn each_scope_filtering_tool_is_exactly_its_allowlist() {
         "Filters drifted from its allowlist"
     );
     assert_eq!(listed.len(), 12, "the plan names twelve scope-filtering tools");
-    let pending: Vec<&str> = EXPECTED_SCOPE_FILTERING_TOOLS
-        .iter()
-        .filter(|(_, filter)| *filter == ScopeFilter::Pending)
-        .map(|(name, _)| *name)
-        .collect();
-    assert_eq!(
-        pending,
-        ["list_volumes", "connect_volume", "upgrade_smb_to_direct", "favorites"],
-        "a name leaves `Pending` in the commit that filters it"
-    );
+    let pending = |(_, filter): &&(&str, ScopeFilter)| *filter == ScopeFilter::Pending;
+    assert_eq!(EXPECTED_SCOPE_FILTERING_TOOLS.iter().filter(pending).count(), 0);
 }
 
 /// The cell a filter names is one that's there. Read from the source: a renamed cell would leave the list
@@ -258,6 +262,7 @@ fn every_scope_filter_names_a_cell_that_exists() {
         let source = match cell.split_once("::") {
             Some(("search_tests", _)) => include_str!("../../granted_search_tests.rs"),
             Some(("jobs_tests", _)) => include_str!("../../granted_jobs_tests.rs"),
+            Some(("volumes_tests", _)) => include_str!("../../granted_volumes_tests.rs"),
             Some(("views_tests", _)) => include_str!("../../granted_views_tests.rs"),
             _ => panic!("'{tool}' names no module of `tools::granted`: {cell}"),
         };

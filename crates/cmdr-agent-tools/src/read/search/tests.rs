@@ -458,6 +458,14 @@ impl GrantedGround for Given {
             _ => Vec::new(),
         }
     }
+
+    fn leaves_out_below(&self, _: &str) -> bool {
+        false
+    }
+
+    fn holding_ground_outside(&self, _: &str) -> Vec<String> {
+        Vec::new()
+    }
 }
 
 fn granted(folders: &'static [&'static str]) -> CallCtx {

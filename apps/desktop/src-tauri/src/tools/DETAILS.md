@@ -488,6 +488,14 @@ What each one touches:
 
 - **`search`** and the job tools ask the crate's `CallCtx.scope`: `crates/cmdr-agent-tools/DETAILS.md` § "Under a grant" and
   § "Whose operation it is".
+- **`list_volumes`** (`snapshot_volume_map_inside`, which `app_state` shares) lists the volumes with something inside,
+  the ones that are away and covered (a saved server under the servers' row), and the favorites whose folder is inside.
+  Nothing says how full a volume is.
+- **`connect_volume` and `upgrade_smb_to_direct`** refuse `outsideGrant` for a volume `list_volumes` wouldn't list, there or
+  not, before anything is dialed. A share at two addresses is reached at the caller's own (`connect.rs`'s `Given`), and
+  `opensAt` is left out when it's outside.
+- **`favorites`**: a caller has the ones whose folder is inside. The id of another refuses like an id nobody has, and a new
+  order leaves the others in their places.
 - **`app_state`, `read_resource`, and an outside client's `resources/read`** go through `resources/granted.rs`
   (`resources/DETAILS.md` § Under a grant).
 - **`await`** watches through the same judge (`GrantedViews`). A pane outside times out as `paneOutsideGrant` whatever
