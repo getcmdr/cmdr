@@ -72,7 +72,7 @@ rclone and sshfs over `macfuse`/`osxfuse`), and a mount the probe couldn't resol
 
 `mod.rs` is a facade: it re-exports the listing, write-operation, volume, and watcher surfaces upward, and it owns
 startup wiring that legitimately needs to know every backend (`init_volume_manager`, `register_discovered_volumes`,
-`upgrade_existing_smb_mounts`, the SMB-concurrency setting).
+the SMB-concurrency setting).
 
 What it deliberately does NOT own is the volume registry itself. The singleton and `get_volume_manager()` live in
 `volume_registry/`, and call sites import them from there. Reasons, and why a `pub use` shim back into this module is

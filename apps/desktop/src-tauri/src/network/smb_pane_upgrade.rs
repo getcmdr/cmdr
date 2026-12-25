@@ -1,7 +1,7 @@
 //! The pane-open upgrade: a pane landing on an SMB share macOS mounted, and Cmdr
 //! hasn't upgraded yet, tries the direct connection for that one share.
 //!
-//! The adopter pass (`file_system::upgrade_existing_smb_mounts`) covers the shares
+//! The adopter pass (`network::smb_launch_upgrade::upgrade_existing_smb_mounts`) covers the shares
 //! mounted at launch and on each networking intent. This is the net under it: a
 //! share Finder mounted later, one whose launch-time attempt failed (a sleeping NAS,
 //! a Wi-Fi that wasn't up yet), or one that was handed back to the OS mount. Only

@@ -1,7 +1,7 @@
 //! SMB upgrade helpers: establish direct smb2 connections for OS-mounted SMB volumes.
 //!
 //! Shared across four upgrade paths:
-//! 1. **Startup** (`file_system::upgrade_existing_smb_mounts`): scans existing mounts
+//! 1. **Startup** (`network::smb_launch_upgrade::upgrade_existing_smb_mounts`): scans existing mounts
 //! 2. **Mount-time** (`volume_lifecycle::platform::lifecycle::try_upgrade_smb_mount`; GVFS shares on Linux:
 //!    `volumes/platform/linux/gvfs_watcher.rs`): the mount watcher hears of a new mount
 //! 3. **Pane-open** (`smb_pane_upgrade::upgrade_on_pane_open`): a pane lands on an OS-mounted share
@@ -175,7 +175,7 @@ pub(crate) fn tried_volume_ids() -> Vec<String> {
 /// Whether an existing-mount upgrade pass is in flight.
 static UPGRADE_PASS_PENDING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-/// A single in-flight run of `file_system::upgrade_existing_smb_mounts`.
+/// A single in-flight run of `network::smb_launch_upgrade::upgrade_existing_smb_mounts`.
 ///
 /// `note_network_action` fires on EVERY user networking action
 /// (opening Network, "Connect to server…", clicking "Connect directly"), and
@@ -248,7 +248,7 @@ pub(crate) static ADOPTER_TRIES: std::sync::LazyLock<std::sync::Mutex<AdopterTri
 /// share `served_by_smb_volume` says has no session yet, once per share.
 ///
 /// `kernel_smb_mounts` comes from the mount table, not the registry (see
-/// `file_system::os_mounted_smb_shares`). Two mounts of one share (a DFS referral's
+/// `network::smb_launch_upgrade::os_mounted_smb_shares`). Two mounts of one share (a DFS referral's
 /// second mount inside the namespace root) are one volume, so they get one attempt,
 /// from the share-root mount when there is one: two would dial twice whenever the
 /// first attempt fails.
@@ -588,7 +588,7 @@ pub(crate) async fn register_smb_volume(
 /// credentials, and register the OS-mounted SMB share as a direct smb2 volume.
 ///
 /// Single entry point for the three fire-and-forget auto-upgrade paths: startup
-/// (`file_system::upgrade_existing_smb_mounts`), mount-time
+/// (`network::smb_launch_upgrade::upgrade_existing_smb_mounts`), mount-time
 /// (`volume_lifecycle::platform::lifecycle::try_upgrade_smb_mount`, Linux's `gvfs_watcher.rs`), and pane-open
 /// (`smb_pane_upgrade::upgrade_on_pane_open`). A private copy that used the one-shot
 /// `resolve_ip_to_hostname` looked up creds by LAN IP and missed hostname-keyed

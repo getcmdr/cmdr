@@ -35,7 +35,7 @@ here:
 
 SMB mounts are automatically upgraded to `SmbVolume` (direct smb2 connection) in three scenarios:
 
-1. **Startup** (`file_system::upgrade_existing_smb_mounts()`): Reads the kernel's mount table
+1. **Startup** (`network::smb_launch_upgrade::upgrade_existing_smb_mounts()`): Reads the kernel's mount table
    (`volumes::smb_mounts`, the non-blocking `getfsstat` snapshot) for SMB shares no `SmbVolume` serves. ❌ Not the
    volume registry: that fills on a background thread that `statfs`es every mount, so at launch it lags the kernel by
    seconds, and a gate that asked it read "No SMB mounts to upgrade" with four shares up, on every launch (issue #123).
