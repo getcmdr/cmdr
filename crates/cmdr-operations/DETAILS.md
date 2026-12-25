@@ -2212,6 +2212,8 @@ Who asks, and what "can't tell" means there:
 
 - **A compress's originals** (`packed_originals.rs`): the file stays, as unproven.
 - **A move between volumes, or into a zip** (`src/transfer/volume/source_sweep.rs`): the original stays, as unproven.
+- **A Cancel taking back a copy that something held** (`src/transfer/volume/held_file.rs`): the copy stays
+  (`UnverifiablePrecondition`), since whoever held it may have saved it. A copy nothing held goes by its size.
 
 ### One ending per item
 

@@ -479,6 +479,36 @@ async fn a_volume_file_replaced_between_tries_stays() {
     }
 }
 
+/// Saved over at the same size on a server that dates nothing: the save can't show, so the file
+/// stays once something held it, while one that nothing held goes by its size as always.
+#[tokio::test(start_paused = true)]
+async fn an_undated_volume_file_that_was_held_stays() {
+    let engine = TestOperations::new();
+    let inner = held_album().await;
+    for path in [app_path!("/album/held.jpg"), app_path!("/album/free.jpg")] {
+        inner.set_modified_at(path, None);
+    }
+    let volume = HeldVolume::over(&inner)
+        .holding("/album/held.jpg", 1, busy_error())
+        .on_refusal(|inner, _| {
+            inner.replace_file_from_outside(app_path!("/album/held.jpg"), b"saved".to_vec(), 1);
+            inner.set_modified_at(app_path!("/album/held.jpg"), None);
+        });
+
+    let report = reverse_held_album(&engine, Arc::new(volume)).await;
+
+    assert!(inner.exists(app_path!("/album/held.jpg")).await, "{:?}", report.skips);
+    assert!(!inner.exists(app_path!("/album/free.jpg")).await);
+    assert!(
+        report
+            .skips
+            .iter()
+            .any(|s| s.reason == SkipReason::UnverifiablePrecondition),
+        "{:?}",
+        report.skips
+    );
+}
+
 /// Saved over at the SAME size before it was let go. The ledger knows a volume file by its
 /// size alone, so only what the earlier try saw can tell.
 #[tokio::test(start_paused = true)]
