@@ -10,7 +10,7 @@
 //! disturb each other. `DETAILS.md` § "Byte sources".
 
 use std::fs::File;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use super::ViewerError;
@@ -89,6 +89,29 @@ pub(crate) fn open_local(path: &Path) -> Result<OpenedFile, ViewerError> {
         total_bytes: metadata.len(),
         file_name: file_name_of(path),
     })
+}
+
+impl TryFrom<&Path> for OpenedFile {
+    type Error = ViewerError;
+
+    fn try_from(path: &Path) -> Result<Self, ViewerError> {
+        open_local(path)
+    }
+}
+
+impl TryFrom<&PathBuf> for OpenedFile {
+    type Error = ViewerError;
+
+    fn try_from(path: &PathBuf) -> Result<Self, ViewerError> {
+        open_local(path)
+    }
+}
+
+/// An opened file is one already, so handing one on can't fail.
+impl From<std::convert::Infallible> for ViewerError {
+    fn from(never: std::convert::Infallible) -> Self {
+        match never {}
+    }
 }
 
 /// An `std::fs` refusal to open `path`: a permission refusal names who can lift it, the

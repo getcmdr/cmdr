@@ -32,6 +32,8 @@ use super::photos::{VolumeCoverage, build_note, derive_coverage, resolve_search_
 use super::{ToolError, ToolResult};
 use crate::security_log::ContentTool;
 use crate::tools::policy::ToolCtx;
+use crate::tools::read::inspect::Held;
+use crate::tools::resources::granted::GrantedViews;
 use crate::tools::sensitive::{PROTECTED_NOTE, Protected, classify, note_refusal, refuse_private_key_text};
 use cmdr_index::media_index::read::{ImageFacts, ImageTag, MediaIndex};
 
@@ -284,15 +286,24 @@ pub async fn execute_image_facts<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx, 
             });
         };
         let look = std::sync::Arc::new(move |native: &Path| look.look(native));
-        return shape(&super::image_look::look_now(look, paths, &ctx.cancel).await);
+        let held = ctx.scope().map(Held::of);
+        return shape(&super::image_look::look_now(look, held, paths, &ctx.cancel).await);
     }
 
     let data_dir = crate::config::resolved_app_data_dir(app).map_err(ToolError::internal)?;
-    let volumes = resolve_search_volumes(volume_filter).await;
+    let mut volumes = resolve_search_volumes(volume_filter).await;
+    let views = match ctx.scope() {
+        Some(scope) => Some(GrantedViews::open(app, ctx, scope).await?),
+        None => None,
+    };
+    if let Some(views) = &views {
+        volumes.retain(|volume| views.covers_volume(volume, None));
+    }
 
     // Per-volume coverage from `media_index`'s own derivation (one source of truth).
     let mut coverage = Vec::new();
-    for vid in &volumes {
+    // None under a grant: it counts every photo on a volume.
+    for vid in volumes.iter().filter(|_| views.is_none()) {
         if let Ok(state) = crate::media_index_state::volume_state(app, &VolumeId::from_wire(vid)).await {
             coverage.push(derive_coverage(vid, &state));
         }

@@ -24,7 +24,7 @@ use crate::file_system::index_provider::AppVolumeProvider;
 use crate::search::{live, volumes};
 use crate::test_support::TestDir;
 use crate::tools::ToolError;
-use crate::tools::grant_rig::{Given, Rig, rig, rig_with, token};
+use crate::tools::grant_rig::{Given, Rig, rig, rig_reading_the_index, rig_with, token};
 
 /// The boot disk's index, holding what the rig's folder holds when it's (re)built.
 struct Indexed {
@@ -255,6 +255,36 @@ async fn a_search_puts_a_file_from_a_folder_that_matters_first() {
         );
         assert_eq!(answer["matchCount"], 2);
     }
+}
+
+/// The plan's own line: a home's total under a grant without Documents, off the drive index.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_homes_size_counts_no_folder_the_grant_leaves_out() {
+    let rig = rig_reading_the_index("sizes", Given::home(&[]));
+    std::fs::write(rig.home("Work/plan.bin"), vec![0; 5_000]).expect("a file");
+    let indexed = Indexed::of(&rig, &[]);
+    let home = rig.text("").trim_end_matches('/').to_string();
+    let asked = async || {
+        let sizes = rig.call("folder_sizes", json!({ "paths": [&home] })).await;
+        let listed = rig.call("list_dir", json!({ "path": &home, "sortBy": "size" })).await;
+        (sizes.expect("the sizes"), listed.expect("a listing"))
+    };
+    let before = asked().await;
+    assert_eq!(before.0["rows"][0]["size"], 5_000, "{}", before.0);
+    assert_eq!(before.1["size"]["recursiveSize"], 5_000, "{}", before.1);
+    assert_eq!(
+        before.1["children"][0]["name"], "Work",
+        "the biggest it was given: {}",
+        before.1
+    );
+
+    for place in ["Documents/huge.bin", "Library/huge.bin", ".ssh/huge.bin"] {
+        std::fs::write(rig.home(place), vec![0; 500_000]).expect("a file");
+    }
+    indexed.read(&rig, &["home/Documents"]);
+    let after = asked().await;
+    assert_eq!(after.0, before.0);
+    assert_eq!(after.1, before.1);
 }
 
 /// A folder's size counts what's in the folders below it that the grant leaves out, and a filter or an

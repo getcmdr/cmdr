@@ -8,13 +8,13 @@
 //! without a block, or with one that doesn't parse, is "no EXIF": the image is still
 //! described, the `exif` key is simply absent.
 
-use std::fs::File;
 use std::io::BufReader;
-use std::path::Path;
 
 use cmdr_media_meta::{GpsPosition, MediaFacts, Ratio};
 use exif::{Field, In, Tag, Value};
 use serde::Serialize;
+
+use super::held::FileAt;
 
 /// The EXIF fields the model gets. Each is absent when the block doesn't carry it, or
 /// when the call's `fields` left it out.
@@ -242,8 +242,8 @@ pub(super) fn container_carries_exif(format: &str) -> bool {
 /// knows. A separate open from the dimensions read, through a buffered seekable reader
 /// (HEIF boxes point across the file); the reader's walks read the metadata, never the
 /// pixels. [`exif_facts`] shapes the EXIF half; the row takes the size too.
-pub(super) fn read_photo_facts(p: &Path) -> Option<MediaFacts> {
-    let mut reader = BufReader::new(File::open(p).ok()?);
+pub(super) fn read_photo_facts(file: FileAt<'_>) -> Option<MediaFacts> {
+    let mut reader = BufReader::new(file.open().ok()?);
     cmdr_media_meta::read_photo(&mut reader).ok()
 }
 

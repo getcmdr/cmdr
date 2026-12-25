@@ -245,7 +245,7 @@ pub(super) fn outside_schema(name: &str, mut schema: Value) -> Value {
 /// - `params_only` — `handler(params).await` (async; no `app`: `search`, `favorites`, …).
 /// - `sync_app` — `handler(app)` (sync; `quit`, `switch_pane`, `swap_panes`).
 /// - `sync_app_params` — `handler(app, params)` (sync; `remove_manual_server`).
-/// - `nav` / `nav_params` — `handler(app, name)` / `handler(app, name, params)` for the nav
+/// - `nav` / `nav_params` — `handler(app, name)` / `handler(app, ctx, name, params)` for the nav
 ///   family, which routes several tools through one handler by passing the tool name as a literal.
 /// - `ctx_params` — `handler(app, ctx, params).await`, for a tool that needs to know who's calling:
 ///   the [`ToolCtx`](super::policy::ToolCtx) with its caller, cancel token, and thread.
@@ -606,7 +606,7 @@ macro_rules! mcp_tools {
     (@call sync_app        $p:path, $name:literal, $app:ident, $ctx:ident, $params:ident) => { $p($app) };
     (@call sync_app_params $p:path, $name:literal, $app:ident, $ctx:ident, $params:ident) => { $p($app, $params) };
     (@call nav             $p:path, $name:literal, $app:ident, $ctx:ident, $params:ident) => { $p($app, $name).await };
-    (@call nav_params      $p:path, $name:literal, $app:ident, $ctx:ident, $params:ident) => { $p($app, $name, $params).await };
+    (@call nav_params      $p:path, $name:literal, $app:ident, $ctx:ident, $params:ident) => { $p($app, $ctx, $name, $params).await };
     (@call ctx_params      $p:path, $name:literal, $app:ident, $ctx:ident, $params:ident) => { $p($app, $ctx, $params).await };
     (@call host_params     $p:path, $name:literal, $app:ident, $ctx:ident, $params:ident) => {
         super::hosted::tool_result($p(&super::hosted::host($app), &super::hosted::call_ctx($ctx), $params).await)

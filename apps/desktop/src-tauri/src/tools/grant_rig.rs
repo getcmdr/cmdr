@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use cmdr_agent_tools::place::{IndexSources, VolumeFact, VolumeFacts, VolumeKind};
-use cmdr_agent_tools::{DiskAccess, DiskAccessFact, Host, OperationCredit, OperationLogReads};
+use cmdr_agent_tools::{DiskAccess, DiskAccessFact, Host, IndexReads, OperationCredit, OperationLogReads};
 use cmdr_grants::{
     AgentKey, AgentLabel, AgentRecord, Allowance, BroadPlaces, Grant, GrantLimits, GrantPlaces, GrantSet, HomeRow,
     IdentityLevel, KeyBy, LentFolder, NameSource, PhysicalPath, PickedFolder, ResolvedScope, SignerFact, UnixMillis,
@@ -26,6 +26,7 @@ use tokio_util::sync::CancellationToken;
 
 use super::ask::{ToolAskRegistry, ToolAskResponse};
 use super::hosted::content_gate::{AppContentGate, protected_entries};
+use super::hosted::index_reads::AppIndexReads;
 use super::hosted::operation_credit::AppOperationCredit;
 use super::hosted::test_host::{FixedFacts, NoIndex, Route, Volumes};
 use super::sensitive::AppNeverGrantable;
@@ -187,6 +188,20 @@ pub(super) fn rig(label: &str, given: Given) -> Rig {
 
 /// [`rig`] with the grant over the rig's own folders, and more volumes mounted.
 pub(super) fn rig_with(label: &str, given: impl FnOnce(&Path) -> Given, more: impl FnOnce(&mut Mounts<'_>)) -> Rig {
+    rig_reading(label, given, more, Arc::new(NoIndex))
+}
+
+/// [`rig`] whose tools read the app's own drive index, for a cell that builds one.
+pub(super) fn rig_reading_the_index(label: &str, given: Given) -> Rig {
+    rig_reading(label, |_| given, |_| {}, Arc::new(AppIndexReads))
+}
+
+fn rig_reading(
+    label: &str,
+    given: impl FnOnce(&Path) -> Given,
+    more: impl FnOnce(&mut Mounts<'_>),
+    index: Arc<dyn IndexReads>,
+) -> Rig {
     crate::test_support::ensure_scratch_root_volume();
     let dir = TestDir::new(&format!("granted-{label}"));
     let root = dir.canonicalize().expect("a real path");
@@ -261,7 +276,7 @@ pub(super) fn rig_with(label: &str, given: impl FnOnce(&Path) -> Given, more: im
         .name_order(Arc::new(crate::operations_host::name_order::AppNameOrder))
         .volume_facts(Arc::new(FixedFacts(volumes.clone())))
         .disk_access(Arc::new(touched.clone()))
-        .index_reads(Arc::new(NoIndex))
+        .index_reads(index)
         .live_listing(Arc::new(Volumes::of("root", disk, Route::Registry)))
         .content_gate(Arc::new(AppContentGate))
         .settled_ops(Arc::new(super::hosted::settled_ops::AppSettledOps))

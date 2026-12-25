@@ -625,7 +625,7 @@ mcp_tools! {
         access: Access::AppState,
         reach: Reach::Pane,
         load: Load::Deferred,
-        run: app_only downloads::execute_go_to_latest_download
+        run: ctx_params downloads::execute_go_to_latest_download
     },
 
     // ── Operation log ─────────────────────────────────────────────────────────
@@ -768,7 +768,7 @@ mcp_tools! {
         access: Access::ReadContents,
         reach: Reach::Inputs,
         load: Load::Core,
-        run: app_params crate::tools::read::inspect::execute_inspect_file
+        run: ctx_params crate::tools::read::inspect::execute_inspect_file
     },
     "propose_rename_plan" => {
         id: ProposeRenamePlan,
@@ -834,7 +834,7 @@ mcp_tools! {
         access: Access::Read,
         reach: Reach::Inputs,
         load: Load::Deferred,
-        run: app_params crate::tools::read::importance::execute_folder_importance
+        run: ctx_params crate::tools::read::importance::execute_folder_importance
     },
     "about_item" => {
         id: AboutItem,

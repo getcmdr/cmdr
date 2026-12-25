@@ -28,6 +28,7 @@ use super::image_facts::{
     FactsState, FileFacts, ImageFactsResult, MAX_TEXT_CHARS, fill_slot, mark_protected, not_indexed_slots,
 };
 use crate::security_log::ContentTool;
+use crate::tools::read::inspect::Held;
 use crate::tools::sensitive::{GateStop, note_refusal, path_gate_within};
 
 /// The most images one call looks at. Sized for a "help me sort these" turn: a dozen photos
@@ -65,9 +66,34 @@ pub(super) type LookFn = Arc<dyn Fn(&Path) -> Option<ImageFacts> + Send + Sync>;
 
 /// Look at the first [`LOOK_MAX`] of `paths` and answer the paged `Ok` shape, every row in
 /// request order. Stops early on `cancel` or a look past [`LOOK_BUDGET`], answering the rows
-/// it has.
-pub(super) async fn look_now(look: LookFn, paths: Vec<String>, cancel: &CancellationToken) -> ImageFactsResult {
+/// it has. `held` is the ground of a caller with a grant.
+pub(super) async fn look_now(
+    look: LookFn,
+    held: Option<Held>,
+    paths: Vec<String>,
+    cancel: &CancellationToken,
+) -> ImageFactsResult {
+    let look = match held {
+        Some(held) => look_at_whats_held(held, look),
+        None => look,
+    };
     look_now_in(look, Arc::new(SystemFiles), paths, cancel).await
+}
+
+/// `look` for a caller with a grant: at a temp copy of the file in the folder the grant holds, since the engine
+/// opens a path for itself, and a path can lead elsewhere by then (`read/inspect/held.rs`).
+fn look_at_whats_held(held: Held, look: LookFn) -> LookFn {
+    Arc::new(move |native: &Path| {
+        if !held.covers(native) {
+            return look(native);
+        }
+        if SystemFiles.place_of(native) == BytesPlace::OnlineOnly {
+            // Copying it would download it.
+            return None;
+        }
+        let copy = held.temp_copy(native).ok()?;
+        look(copy.path())
+    })
 }
 
 /// [`look_now`] over `files`, which say why a look came back empty: only a cloud provider can make an
@@ -235,7 +261,7 @@ mod tests {
         let paths: Vec<String> = (0..12).map(|i| local(&format!("sort-me/photo-{i}.jpg"))).collect();
         let calls = Arc::new(AtomicUsize::new(0));
         let (facts, total, returned, truncated, note) =
-            unpack(look_now(scripted(Arc::clone(&calls)), paths, &CancellationToken::new()).await);
+            unpack(look_now(scripted(Arc::clone(&calls)), None, paths, &CancellationToken::new()).await);
 
         assert_eq!((total, returned, truncated), (12, 12, false));
         assert!(facts.iter().all(|row| row.state == FactsState::Analyzed));
@@ -251,7 +277,7 @@ mod tests {
         let paths: Vec<String> = (0..LOOK_MAX + 5).map(|i| local(&format!("many/p-{i}.jpg"))).collect();
         let calls = Arc::new(AtomicUsize::new(0));
         let (facts, total, returned, truncated, note) =
-            unpack(look_now(scripted(Arc::clone(&calls)), paths, &CancellationToken::new()).await);
+            unpack(look_now(scripted(Arc::clone(&calls)), None, paths, &CancellationToken::new()).await);
 
         assert_eq!((total, returned, truncated), (LOOK_MAX + 5, LOOK_MAX, true));
         assert_eq!(
@@ -265,7 +291,7 @@ mod tests {
     #[tokio::test]
     async fn an_image_the_engine_cant_read_answers_unreadable() {
         let paths = vec![local("x/notes.txt"), local("x/a.jpg")];
-        let (facts, ..) = unpack(look_now(scripted(Arc::default()), paths, &CancellationToken::new()).await);
+        let (facts, ..) = unpack(look_now(scripted(Arc::default()), None, paths, &CancellationToken::new()).await);
         assert_eq!(facts[0].state, FactsState::Unreadable);
         assert_eq!(facts[0].text, None);
         assert_eq!(facts[1].state, FactsState::Analyzed);
@@ -308,7 +334,7 @@ mod tests {
     async fn a_protected_path_is_refused_without_a_look() {
         let calls = Arc::new(AtomicUsize::new(0));
         let paths = vec!["/Users/test_user_1/.ssh/key.jpg".to_string()];
-        let (facts, ..) = unpack(look_now(scripted(Arc::clone(&calls)), paths, &CancellationToken::new()).await);
+        let (facts, ..) = unpack(look_now(scripted(Arc::clone(&calls)), None, paths, &CancellationToken::new()).await);
         assert_eq!(facts[0].state, FactsState::Protected);
         assert_eq!(facts[0].text, None);
         assert_eq!(calls.load(Ordering::SeqCst), 0, "a protected file is never decoded");
@@ -318,7 +344,7 @@ mod tests {
     async fn recognized_text_holding_a_private_key_refuses_the_row() {
         let look: LookFn = Arc::new(|path: &Path| Some(facts(path, Some("-----BEGIN OPENSSH PRIVATE KEY-----"), &[])));
         let paths = vec![local("shots/shot.png")];
-        let (facts, ..) = unpack(look_now(look, paths, &CancellationToken::new()).await);
+        let (facts, ..) = unpack(look_now(look, None, paths, &CancellationToken::new()).await);
         assert_eq!(facts[0].state, FactsState::Protected);
         assert_eq!(facts[0].text, None);
     }
@@ -336,7 +362,7 @@ mod tests {
             Some(facts(path, None, &[]))
         });
         let paths: Vec<String> = (0..5).map(|i| local(&format!("stop/p-{i}.jpg"))).collect();
-        let (_, total, returned, truncated, _) = unpack(look_now(look, paths, &cancel).await);
+        let (_, total, returned, truncated, _) = unpack(look_now(look, None, paths, &cancel).await);
 
         assert_eq!(calls.load(Ordering::SeqCst), 1, "nothing after Stop is looked at");
         assert_eq!(total, 5);

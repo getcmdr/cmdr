@@ -4,7 +4,6 @@
 
 use cmdr_fs::entry::FileEntry;
 use serde_json::Value;
-use tokio_util::sync::CancellationToken;
 
 use super::live::{LIVE_ENTRY_CAP, build_live_list_dir};
 use super::*;
@@ -150,9 +149,7 @@ async fn an_offset_past_the_cap_is_refused_before_anything_is_read() {
         facts: &facts,
         opts: &opts,
         view: &unindexed(),
-        cancel: &CancellationToken::new(),
-        walked: &crate::WalkedPlaces::default(),
-        links: LinkRows::Followed,
+        call: &crate::test_support::agent_call(),
         cfg: LIVE_READ,
     })
     .await

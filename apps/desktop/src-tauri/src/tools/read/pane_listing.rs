@@ -9,6 +9,7 @@ use serde_json::Value;
 use tauri::{AppHandle, Manager, Runtime};
 
 use crate::location::Location;
+use crate::tools::resources::granted::GrantedViews;
 use crate::tools::{ToolCtx, ToolError, ToolResult};
 use crate::ui_state::PaneStateStore;
 use crate::ui_state::pane_state::PaneState;
@@ -145,6 +146,31 @@ pub(crate) fn build_pane_listing(
     })
 }
 
+/// `entries` of `folder`, where the pane physically is, as a caller with a grant reads them: one outside has its name and kind alone, and where the pane's
+/// order would say what's left out, those come after all the others, by name.
+fn without_facts_outside(
+    views: &GrantedViews<'_>,
+    folder: &str,
+    pane: &PaneState,
+    entries: Vec<PaneListingSource>,
+) -> Vec<PaneListingSource> {
+    let order_tells = views.order_tells(pane, folder);
+    let (mut own, mut others): (Vec<_>, Vec<_>) = entries
+        .into_iter()
+        .map(|entry| match views.is_inside(folder, &entry.name) {
+            true => entry,
+            false => PaneListingSource {
+                size: None,
+                modified: None,
+                ..entry
+            },
+        })
+        .partition(|entry| !(order_tells && views.leaves_out_facts_of(folder, &entry.name)));
+    others.sort_by(|a, b| a.name.cmp(&b.name));
+    own.append(&mut others);
+    own
+}
+
 /// `list_pane_files` always reads the currently focused pane and takes no parameters.
 pub fn list_pane_files_schema() -> Value {
     serde_json::json!({ "type": "object", "properties": {}, "additionalProperties": false })
@@ -171,7 +197,14 @@ pub async fn execute_list_pane_files<R: Runtime>(app: &AppHandle<R>, ctx: &ToolC
         .ok_or_else(|| ToolError::internal("The focused pane's listing isn't available yet"))?
         .into_iter()
         .map(|entry| PaneListingSource::of(entry, ctx.reads_through_links()))
-        .collect();
+        .collect::<Vec<_>>();
+    let entries = match ctx.scope() {
+        Some(scope) => {
+            let views = GrantedViews::open(app, ctx, scope).await?;
+            without_facts_outside(&views, &views.folder_of(&state).await?, &state, entries)
+        }
+        None => entries,
+    };
     let result = build_pane_listing(pane, &state, entries)?;
     serde_json::to_value(result).map_err(|error| ToolError::internal(error.to_string()))
 }

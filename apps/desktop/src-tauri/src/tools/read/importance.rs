@@ -22,12 +22,14 @@ use crate::location::miss::LocationMissResult;
 use crate::location::resolve::{LocationInput, LocationMiss, VolumeFacts, resolve};
 use crate::location::same_share::Via;
 use crate::location::store_path::{from_store_path, to_store_path};
+use crate::tools::resources::granted::GrantedViews;
+use crate::tools::resources::importance::granted::NOT_SHOWN_NOTE;
 use crate::tools::resources::importance::{
     PathImportance, RankedFolder, RankedScope, VolumeOverview, agent_score, snapshot_overview, snapshot_path_on,
     snapshot_threshold, snapshot_top,
 };
 use crate::tools::resources::volumes::VolumeKind;
-use crate::tools::{ToolError, ToolResult};
+use crate::tools::{ToolCtx, ToolError, ToolResult};
 use cmdr_index::IndexVolumeKind;
 use cmdr_index::importance::{FloorReason, ImportanceIndex, SignalSet, is_background_scored};
 
@@ -487,11 +489,30 @@ pub fn folder_importance_schema() -> Value {
     })
 }
 
-pub async fn execute_folder_importance<R: Runtime>(app: &AppHandle<R>, params: &Value) -> ToolResult {
+pub async fn execute_folder_importance<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx, params: &Value) -> ToolResult {
     let input =
         LocationInput::from_params(params).ok_or_else(|| ToolError::invalid_params("Missing 'path' parameter"))?;
     let data_dir = crate::config::resolved_app_data_dir(app).map_err(ToolError::internal)?;
-    folder_importance_on(&data_dir, &crate::location::facts::now().await, &input, now_secs())
+    let mut facts = crate::location::facts::now().await;
+    let Some(scope) = ctx.scope() else {
+        return folder_importance_on(&data_dir, &facts, &input, now_secs());
+    };
+    if scope.leaves_out_below(&input.path) {
+        // What makes a folder matter comes from below it too.
+        return Ok(serde_json::json!({ "status": "notShown", "location": input, "note": NOT_SHOWN_NOTE }));
+    }
+    let views = GrantedViews::open(app, ctx, scope).await?;
+    facts
+        .volumes
+        .retain(|volume| views.lists_volume(&volume.id, Some(&volume.root)));
+    let mut answer = folder_importance_on(&data_dir, &facts, &input, now_secs())?;
+    if let Some(answer) = answer.as_object_mut() {
+        // How often the whole volume was scored goes up with what changes anywhere on it.
+        for counts_the_volume in ["as_of_generation", "recompute_generation", "stale"] {
+            answer.remove(counts_the_volume);
+        }
+    }
+    Ok(answer)
 }
 
 /// `folder_importance` over a data dir and the volume facts: the resolver picks ONE

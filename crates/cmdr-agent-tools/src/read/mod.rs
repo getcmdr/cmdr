@@ -8,6 +8,7 @@
 //! - `search`: the live and indexed search over explicit places.
 
 mod about;
+mod inside;
 pub(crate) mod listing;
 mod missed;
 mod search;

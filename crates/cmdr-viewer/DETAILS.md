@@ -663,6 +663,9 @@ returns `ViewerError::Cancelled` because the caller's deadline flipped `cancel`,
 with `line_numbers_exact = false`. An approximate window beats no window, as long as the caller relays the flag. The
 encoding is the caller's (`encoding::detect_from_head` on a head it already read), so a file isn't sniffed twice.
 
+Either opener takes a path, or an `OpenedFile` for a caller that opened the file itself and has to read THAT one,
+whatever its path leads to by now (`inspect_file` under a grant).
+
 `open_scan_backend(path, encoding)` is the second opener, for a caller that will `search` rather than seek by line: the
 same FullLoad pick up to the threshold, else `ByteSeekBackend` with no index built. `search` walks rows from the file's
 content start on every backend and numbers them exactly as it goes, and a hit's row is fetched back by

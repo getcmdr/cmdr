@@ -135,11 +135,12 @@ risk.
   - Agent grants (getcmdr/cmdr#1994) will narrow that per agent. The part that judges a call against a grant is in
     (`apps/desktop/src-tauri/src/tools/DETAILS.md` § Scopes), and no build can make a grant yet. What it will leave
     open: a same-user program that swaps a folder for a link between Cmdr's check and the read can make one listing show
-    names from elsewhere, and can move a create the same way; a pane action is judged by where the window says it is
-    when it's asked, so a person navigating in that moment can put one step in another folder (a write there refuses);
-    and how long a refusal takes isn't hidden beyond never looking outside, nor that an answer read from Cmdr's own
-    memory (a search of the index) takes a few milliseconds longer the more the index holds. Any of these needs code
-    already running as the person, or the person's own hand.
+    names from elsewhere, and can move a create the same way (what's inside a file can't follow: `inspect_file` and
+    `image_facts` open it in the folder that was judged); a pane action is judged by where the window says it is when
+    it's asked, so a person navigating in that moment can put one step in another folder (a write there refuses); and
+    how long a refusal takes isn't hidden beyond never looking outside, nor that an answer read from Cmdr's own memory
+    (a search of the index) takes a few milliseconds longer the more the index holds. Any of these needs code already
+    running as the person, or the person's own hand.
   - `llama-server` has no API key, so any local process or user can run inference on it. It holds no user data beyond
     the current request. Low.
   - Keychain items use the default access control, so the user's other processes are trusted the way macOS trusts them.

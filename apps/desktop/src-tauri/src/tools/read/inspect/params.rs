@@ -8,6 +8,7 @@ use serde_json::Value;
 
 use super::exif::{ExifField, ExifFields};
 use super::find::{find_schema, parse_find};
+use super::held::Held;
 use super::pdf::{DEFAULT_MAX_PAGES, MAX_MAX_PAGES};
 use super::{DEFAULT_MAX_LINES, MAX_MAX_LINES, MAX_PATHS};
 use crate::file_viewer::Matcher;
@@ -125,6 +126,19 @@ pub(crate) struct Ask {
     /// `offset`: how many of an archive row's entries, listed or matched by name, to skip.
     /// Other kinds ignore it.
     pub offset: usize,
+    /// Every file opened where the caller's grant holds it. `None` for a caller without one, and for a temp of
+    /// Cmdr's own.
+    pub held: Option<Held>,
+}
+
+impl Ask {
+    /// The same ask of a temp copy, which Cmdr made and no grant covers.
+    pub(super) fn of_a_temp(&self) -> Self {
+        Self {
+            held: None,
+            ..self.clone()
+        }
+    }
 }
 
 impl From<TextAsk> for Ask {
@@ -136,6 +150,7 @@ impl From<TextAsk> for Ask {
             media: MediaAsk::default(),
             sheet: None,
             offset: 0,
+            held: None,
         }
     }
 }
@@ -157,6 +172,7 @@ impl Params {
             media: self.media,
             sheet: self.sheet,
             offset: self.offset,
+            held: None,
         }
     }
 }

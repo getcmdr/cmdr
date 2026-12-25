@@ -120,6 +120,7 @@ fn inspect_with(path: &Path, media: MediaAsk) -> FileRow {
         media,
         sheet: None,
         offset: 0,
+        held: None,
     };
     inspect_path_with(&wire(path), &ask, &AtomicBool::new(false), &extract)
 }

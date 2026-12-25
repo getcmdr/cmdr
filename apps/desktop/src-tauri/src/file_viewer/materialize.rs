@@ -281,6 +281,33 @@ pub(super) fn write_preview_temp(name: &str, bytes: &[u8]) -> Result<PreviewTemp
     Ok(unkeyed_preview_temp(MaterializedFile { temp_file, cleanup_dir }))
 }
 
+/// A temp copy of the open `file` as `name`, at most [`PREVIEW_CAP_BYTES`]: the same family, dir, and reaper as a
+/// pull's temp. Whoever receives it removes `cleanup_dir`.
+pub(crate) fn temp_copy_of(file: std::fs::File, name: &str) -> Result<MaterializedFile, ViewerError> {
+    use std::io::Read;
+    let size = file.metadata()?.len();
+    let too_large = |size| ViewerError::TooLargeToPreview {
+        size,
+        cap: PREVIEW_CAP_BYTES,
+    };
+    if size > PREVIEW_CAP_BYTES {
+        return Err(too_large(size));
+    }
+    let cleanup_dir = materialize_dir().join(format!("{TEMP_SUBDIR_PREFIX}{}", uuid::Uuid::new_v4()));
+    std::fs::create_dir_all(&cleanup_dir)?;
+    let temp_file = cleanup_dir.join(temp_basename(name));
+    // One byte past the cap tells a file that grew from one that fits.
+    let copied = std::fs::File::create(&temp_file)
+        .and_then(|mut temp| std::io::copy(&mut file.take(PREVIEW_CAP_BYTES + 1), &mut temp));
+    let refused = match copied {
+        Ok(copied) if copied <= PREVIEW_CAP_BYTES => return Ok(MaterializedFile { temp_file, cleanup_dir }),
+        Ok(copied) => too_large(copied),
+        Err(e) => e.into(),
+    };
+    let _ = cmdr_fs::dir_read::remove_dir_all(&cleanup_dir);
+    Err(refused)
+}
+
 /// An uncached viewer pull into `dir` under `cap`, for tests.
 #[cfg(test)]
 pub(crate) fn materialize_for_viewer_with(
@@ -424,6 +451,24 @@ pub(crate) fn extract_if_routed_for_inspect(
     cancel: &AtomicBool,
 ) -> Result<Option<MaterializedFile>, ViewerError> {
     extract_routed_cancellable(requested, volume_id, PREVIEW_CAP_BYTES, cancel)
+}
+
+/// `entry` of the archive `volume` serves, for `inspect_file` reading an archive through a volume of its own
+/// (`tools/read/inspect/held.rs`): the same bounded temp, with no look at what the manager routes the path to.
+pub(crate) fn extract_from_archive_for_inspect(
+    volume: std::sync::Arc<dyn Volume>,
+    entry: AppPathBuf,
+    cancel: &AtomicBool,
+) -> Result<MaterializedFile, ViewerError> {
+    tauri::async_runtime::block_on(pull_to_temp(
+        volume,
+        entry,
+        TempSpot::viewer(&materialize_dir()),
+        PREVIEW_CAP_BYTES,
+        Some(RoutedKind::Archive),
+        &PendingOpen::new(),
+        Some(cancel),
+    ))
 }
 
 /// A routed pull (a file inside an archive, a blob in a repo's `.git` trees) into the

@@ -21,6 +21,7 @@ use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
 use serde::Serialize;
 
 use super::archive_entries::{ArchiveEntries, listing, name_matches, unix_secs};
+use super::held;
 use super::photo_dates::{self, PhotoDates};
 use super::spreadsheet;
 use super::{Ask, Content, FileRow, ReadFailure, TextAsk, UnreadableReason, ok_row, status_for};
@@ -81,10 +82,22 @@ pub(super) fn route_archive_path(
     let Some(route) = resolve_archive(path, volume_id) else {
         return Routed::Plain;
     };
-    let Some(archive) = route.archive() else {
-        return Routed::Plain;
-    };
-    Routed::Row(inspect_archive_path(
+    match inspect_route(path, &route, volume_id, ask, cancel, extract) {
+        Some(row) => Routed::Row(row),
+        None => Routed::Plain,
+    }
+}
+
+/// The row for `path`, which `route` serves.
+pub(super) fn inspect_route(
+    path: &str,
+    route: &ArchiveRoute,
+    volume_id: &str,
+    ask: &Ask,
+    cancel: &AtomicBool,
+    extract: ExtractFn,
+) -> Option<FileRow> {
+    Some(inspect_archive_path(
         Located {
             path,
             at: &route.requested,
@@ -92,7 +105,7 @@ pub(super) fn route_archive_path(
             inner: &route.inner,
             volume_id,
         },
-        archive,
+        route.archive()?,
         ask,
         cancel,
         extract,
@@ -193,7 +206,10 @@ fn inspect_archive_path(
         // The archive root's metadata is the `.zip` file's own (size on disk), read where the
         // OS opens it; an inner directory has none to report, nor has an archive on a phone.
         let (size, modified) = if inner.is_empty() {
-            match archive_path.to_native().map(std::fs::metadata) {
+            match archive_path
+                .to_native()
+                .map(|file| held::metadata(ask.held.as_ref(), &file))
+            {
                 Ok(Ok(meta)) => (Some(meta.len()), super::modified_secs(&meta)),
                 _ => (None, None),
             }
@@ -264,7 +280,7 @@ pub(super) fn row_from_extracted(
         .size
         .or_else(|| std::fs::metadata(&extracted.temp_file).ok().map(|m| m.len()))
         .unwrap_or(0);
-    match super::read_content(&extracted.temp_file, size, ask, cancel) {
+    match super::read_content(&extracted.temp_file, size, &ask.of_a_temp(), cancel) {
         Ok(content) => ok_row(owned, at, Some(size), unix_secs(node.modified), content),
         Err(failure) => status_for(owned, failure),
     }
