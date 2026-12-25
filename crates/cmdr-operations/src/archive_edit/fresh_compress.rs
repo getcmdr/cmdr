@@ -13,7 +13,6 @@ use cmdr_archive::mutator::{MutationHooks, MutationProgress};
 
 use super::super::OperationEventSink;
 use super::super::Operations;
-use super::super::endings::{ItemEnding, Stayed};
 use super::super::manager::{ManagedTaskGuard, OperationDescriptor, OperationSummaryText};
 use super::super::packed_originals::{MadeArchive, PackedOriginals, look_at_archive_holding_the_sources};
 use super::super::scratch_dir::ScratchDir;
@@ -241,14 +240,7 @@ pub(super) async fn start(
             };
             let final_progress = hooks.latest_progress();
             if execution_status == ExecutionStatus::Done {
-                // One archive holds them all, so before it's published none landed.
-                let landed = ItemEnding::Landed {
-                    bytes: final_progress.bytes_total,
-                    stayed: Stayed::Nothing,
-                };
-                state.settle(landed, final_progress.entries_changed);
-                left_out.settle_into(&state.endings);
-                state.settle_unreached();
+                left_out.settle_beside(&final_progress, &state);
                 // Split by the app path: Windows' `Path` read a POSIX server's `a\\b.zip` as
                 // `b.zip` in a folder `a`.
                 let archive_app: &AppPath = &archive_path;

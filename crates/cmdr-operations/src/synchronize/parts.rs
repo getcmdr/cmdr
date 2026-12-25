@@ -19,7 +19,7 @@ use std::sync::Arc;
 
 use cmdr_operation_log::types::{ExecutionStatus, Initiator, OpKind, OperationId};
 
-use super::super::endings::{Endings, ItemEnding, Stayed};
+use super::super::endings::{Endings, ItemEnding};
 use super::super::journal;
 use super::super::state::WriteOperationState;
 use super::super::types::ConflictResolution;
@@ -179,10 +179,7 @@ impl Parts {
     pub(super) fn note_done(&mut self, kind: PartKind, n: usize) {
         let ending = match kind {
             PartKind::Delete(_) | PartKind::Trash(_) => ItemEnding::Removed { bytes: 0 },
-            PartKind::Aside(_) | PartKind::Copy { .. } => ItemEnding::Landed {
-                bytes: 0,
-                stayed: Stayed::Nothing,
-            },
+            PartKind::Aside(_) | PartKind::Copy { .. } => ItemEnding::landed(0),
         };
         self.part_mut(kind).endings.record(ending, n);
     }

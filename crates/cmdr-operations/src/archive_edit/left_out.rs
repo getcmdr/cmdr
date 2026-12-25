@@ -1,9 +1,11 @@
 //! What a compress's plan leaves out of the archive, and what the completion says of it.
 
+use cmdr_archive::mutator::MutationProgress;
 use cmdr_fs::app_path::AppPath;
 use cmdr_fs::entry::FileEntry;
 
-use crate::endings::{Endings, ItemEnding, LeftOut as Why, OwnReason};
+use crate::endings::{ItemEnding, LeftOut as Why, OwnReason};
+use crate::state::WriteOperationState;
 use crate::transfer::volume::{failed_path_text, label_of};
 pub(super) use crate::types::Unpackable;
 use crate::types::{LeftOutOfArchive, LeftOutReason, TopLevelSkipped};
@@ -66,8 +68,11 @@ impl LeftOut {
         }
     }
 
-    /// Says of each item that it was left out, and why.
-    pub(super) fn settle_into(&self, endings: &Endings) {
+    /// Says how each item ended, once the archive is published: what it `packed`, and these. ❌ Not
+    /// before, since one archive holds them all.
+    pub(super) fn settle_beside(&self, packed: &MutationProgress, state: &WriteOperationState) {
+        state.settle(ItemEnding::landed(packed.bytes_total), packed.entries_changed);
+        state.settle_unreached();
         let other = self.count - self.links - self.special_files;
         for (why, items) in [
             (Unpackable::Link, self.links),
@@ -75,7 +80,7 @@ impl LeftOut {
             (Unpackable::Other, other),
         ] {
             let why = Why::InOwnWords(OwnReason::Packing(why));
-            endings.record(ItemEnding::LeftOut { why, bytes: 0 }, items);
+            state.settle(ItemEnding::LeftOut { why, bytes: 0 }, items);
         }
     }
 

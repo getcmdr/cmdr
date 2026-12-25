@@ -14,6 +14,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
 use super::super::OperationEventSink;
+use super::super::endings::{ItemEnding, Stayed};
 use super::super::host::EngineHost;
 use super::super::in_flight_temps::{self, VolumeHome};
 use super::super::state::WriteOperationState;
@@ -330,6 +331,26 @@ fn hand_off_temps(
     .collect();
     finish_in_background(volume, state, Some(home), left);
     scratch
+}
+
+/// Says how the entries of a copy or move into an archive ended, once the archive has them: what
+/// the edit `changed` landed, beside the `left_out` ones recorded already. `originals_stay`: a move
+/// that takes none of its originals, since the archive doesn't hold them all.
+pub(super) fn settle_copied_in(
+    state: &WriteOperationState,
+    changed: &MutationProgress,
+    left_out: usize,
+    originals_stay: bool,
+) {
+    let (items, bytes) = (changed.entries_changed, changed.bytes_total);
+    let stayed = if originals_stay {
+        Stayed::Original
+    } else {
+        Stayed::Nothing
+    };
+    state.endings.plan(items + left_out, bytes);
+    state.settle(ItemEnding::Landed { bytes, stayed }, items);
+    state.settle_unreached();
 }
 
 /// Emits the ONE terminal event an archive edit's outcome calls for, and
