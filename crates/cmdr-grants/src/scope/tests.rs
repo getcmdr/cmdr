@@ -580,10 +580,9 @@ fn the_roots_on_a_volume_are_the_outermost_ones_inside() {
     let none = Vec::<PathBuf>::new();
     let lent = home_scope(&[LentFolder::Documents, LentFolder::Cloud]);
     let cloud = CLOUD.map(|name| format!("{HOME}/{name}"));
-    let (drive, icloud) = (cloud[1].clone(), cloud[0].clone());
     assert_eq!(
         paths(&lent, "boot-vol"),
-        [HOME.to_string(), drive, icloud].map(PathBuf::from),
+        [HOME, &cloud[1], &cloud[0]].map(|at| boot(at).path.as_path().to_path_buf()),
         "Documents is in home already"
     );
     assert_eq!(paths(&lent, "drive-a"), none);
