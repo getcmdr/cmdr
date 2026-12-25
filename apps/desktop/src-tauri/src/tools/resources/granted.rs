@@ -31,7 +31,8 @@ use crate::tools::{ToolCtx, ToolError, hosted, refusal_tokens};
 use crate::ui_state::dialog_state::SoftDialogTracker;
 use crate::ui_state::pane_state::{PaneFileEntry, PaneSelection, PaneState, PaneStateStore, TabInfo};
 
-/// The dialogs that ask the person about an agent: none an agent can open, so none it's told of.
+/// The dialogs that ask the person about an agent. None is an agent's to open or close, so the list of the ones
+/// it can use leaves them out; an open one is said like any other ([`open_dialogs`]).
 const THE_PERSONS_OWN_DIALOGS: [&str; 2] = ["agent-grant", "tool-ask"];
 
 /// The settings a view under a grant lists, by type: the ones whose value is one of a fixed set, or a
@@ -427,37 +428,41 @@ async fn state_yaml<R: Runtime>(
     Ok(yaml)
 }
 
-/// The dialogs and windows that are open, without one about a file outside.
+/// The dialogs and windows that are open, each by its kind, whoever opened it: an agent has to know what the
+/// app is showing (David, 2026-12-25). ❗ What one is about (the file, the archive that's asking, whose operation it
+/// holds) is said only where that's the caller's.
 async fn open_dialogs<R: Runtime>(app: &AppHandle<R>, views: &GrantedViews<'_>) -> Vec<String> {
     let mut entries = Vec::new();
     let windows = app.webview_windows();
     if windows.contains_key("settings") {
-        entries.push("  - type: settings".to_string());
+        entries.push(by_kind("settings"));
     }
-    for path in windows
+    let mut viewed: Vec<String> = windows
         .iter()
         .filter(|(label, _)| label.starts_with("viewer-"))
         .filter_map(|(_, window)| super::extract_viewer_path(window))
-    {
-        if views.holds(&path).await {
-            entries.push(super::file_viewer_entry(&path));
-        }
+        .collect();
+    viewed.sort_unstable();
+    for path in viewed {
+        entries.push(match views.holds(&path).await {
+            true => super::file_viewer_entry(&path),
+            false => by_kind("file-viewer"),
+        });
     }
     let Some(tracker) = app.try_state::<SoftDialogTracker>() else {
         return entries;
     };
-    let open = tracker.get_open_types();
-    for dialog in open.iter().filter(|dialog| *dialog != THE_PERSONS_OWN_DIALOGS[0]) {
-        if dialog != "archive-password" {
-            entries.push(format!("  - type: {dialog}"));
-            continue;
-        }
+    for dialog in tracker.get_open_types() {
         let prompt = app
             .try_state::<crate::ui_state::ArchivePasswordPromptStore>()
-            .and_then(|store| store.get());
-        // It names the archive that's asking, so with no telling which that is, it isn't said.
-        let Some(mut prompt) = prompt else { continue };
+            .and_then(|store| store.get())
+            .filter(|_| dialog == "archive-password");
+        let Some(mut prompt) = prompt else {
+            entries.push(by_kind(&dialog));
+            continue;
+        };
         if !views.holds(&prompt.archive_path).await {
+            entries.push(by_kind(&dialog));
             continue;
         }
         if let Some(id) = prompt.operation_id.take() {
@@ -466,6 +471,11 @@ async fn open_dialogs<R: Runtime>(app: &AppHandle<R>, views: &GrantedViews<'_>) 
         entries.push(super::format_archive_password_dialog(&prompt));
     }
     entries
+}
+
+/// An open dialog, and nothing of what it's about.
+fn by_kind(dialog: &str) -> String {
+    format!("  - type: {dialog}")
 }
 
 fn dialogs_yaml<R: Runtime>(app: &AppHandle<R>) -> String {
