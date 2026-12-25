@@ -3263,6 +3263,7 @@ export type MessageKey =
   | 'fileExplorer.pane.directConnectionUnreachableToast'
   | 'fileExplorer.pane.disconnectFailedToast'
   | 'fileExplorer.pane.diskUsageAriaLabel'
+  | 'fileExplorer.pane.driveDisconnectedToast'
   | 'fileExplorer.pane.ejectAllFailedToast'
   | 'fileExplorer.pane.ejectAllHeldToast'
   | 'fileExplorer.pane.ejectFailedToast'

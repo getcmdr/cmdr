@@ -514,7 +514,7 @@ describe('where the cursor starts', () => {
     flushSync()
     expect(pickedOp(target)).toBe('c')
     journal('b', { rollbackState: 'rollingBack' })
-    queueSays(queued('undo', { reverses: 'b' }))
+    queueSays(queued('undo', { reverses: 'copy' }))
     await settled()
     expect(pickedOp(target)).toBe('c')
   })

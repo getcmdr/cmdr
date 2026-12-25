@@ -224,6 +224,12 @@ impl Approver {
         // would unmount a sibling under a live FSEvents watcher. ❌ An unreadable mount table is
         // never an empty disk — the same collapse this area has shipped three times.
         let answer = if unit_unreadable { Answer::Dissent } else { released };
+        if answer == Answer::Approve
+            && let Some(asked) = group.first()
+        {
+            // It's about to unmount because somebody asked, so the panes on it go home without a word.
+            crate::volume_broadcast::departures::system_asked(&asked.volume_id);
+        }
         // This ask's OWN runtime: past DiskArbitration's window, the approvals after it on this disk
         // may have been skipped, which is what makes a later disappearance's cause unknowable.
         self.state.lock_ignore_poison().causes.asked(

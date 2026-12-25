@@ -24,6 +24,10 @@ import { getDefaultVolumeId, resolvePathVolume, pathExists, type Location } from
 import { requestVolumeRefresh } from '#lib/stores/volume-store.svelte.js'
 import { resolveValidPath } from '../../navigation/path-resolution'
 import { getAppLogger } from '#lib/logging/logger.js'
+import { addToast } from '#lib/ui/toast/index.js'
+import { tString } from '#lib/intl/messages.svelte.js'
+import { displayPath } from '#lib/utils/display-path.js'
+import type { VolumeUnmounted } from '#lib/ipc/bindings.js'
 import type { VolumeInfo } from '../../types'
 import type { NavigateIntent, NavigateResult, NavigateTo } from './navigate'
 import type { ReturnPoint } from './return-point'
@@ -48,16 +52,8 @@ export interface EdgeFlowHandlers {
   handleMtpFatalError: (pane: 'left' | 'right', errorMessage: string) => Promise<void>
   handleRetryUnreachable: (pane: 'left' | 'right') => Promise<void>
   handleOpenHome: (pane: 'left' | 'right') => Promise<void>
-  handleVolumeUnmount: (gone: GoneVolume) => Promise<void>
+  handleVolumeUnmount: (event: VolumeUnmounted) => Promise<void>
 }
-
-/**
- * What a `volume-unmounted` event says left. A volume id means the volume itself is gone, so every
- * pane on it moves. A mount path alone (a mount watcher's words) means only that path is gone: the
- * volume may still serve from another root (a macOS double mount, a Windows share whose mapped
- * letter went while its UNC spelling stays, #1492), so only a pane standing under the path moves.
- */
-export type GoneVolume = { volumeId: string } | { mountPath: string }
 
 /**
  * The entry the cursor lands on when a cancel returns to `shown`: the folder the load
@@ -178,16 +174,39 @@ export function createEdgeFlowHandlers(deps: EdgeFlowHandlersDeps): EdgeFlowHand
     log.info('Unreachable tab opened home folder for {pane} pane', { pane })
   }
 
-  async function handleVolumeUnmount(gone: GoneVolume): Promise<void> {
-    const affected = (['left', 'right'] as const).filter((pane) =>
-      'volumeId' in gone
-        ? deps.getPaneVolumeId(pane) === gone.volumeId
-        : // Folded: the mount watcher's spelling of a root can differ in case from the pane's
-          // (`w:/` and `W:/`), and two live mount points told apart by case alone don't occur.
-          gone.mountPath !== '' &&
-          pathRelativeTo(deps.getPanePath(pane), gone.mountPath, { caseSensitive: false }) !== null,
-    )
+  /**
+   * Whether `pane` stands on what left. A volume id means the volume itself is gone, so every pane on
+   * it moves. A mount path alone means only that path is gone: the volume may still serve from another
+   * root (a macOS double mount, a Windows share whose mapped letter went while its UNC spelling stays,
+   * #1492), so only a pane standing under the path moves.
+   */
+  function standsOn(pane: 'left' | 'right', { volumeId, volumePath }: VolumeUnmounted): boolean {
+    if (volumeId !== null) return deps.getPaneVolumeId(pane) === volumeId
+    // Folded: the mount watcher's spelling of a root can differ in case from the pane's
+    // (`w:/` and `W:/`), and two live mount points told apart by case alone don't occur.
+    return volumePath !== '' && pathRelativeTo(deps.getPanePath(pane), volumePath, { caseSensitive: false }) !== null
+  }
+
+  /**
+   * Says why the panes on a drive that went by itself are home now: once, however many showed it. An
+   * eject stays quiet, and so does a drive whose going a running operation reports. The backend tells
+   * those apart (`cause`, `volume_broadcast/departures.rs`).
+   */
+  function sayItWentAway({ volumeId, volumePath, cause }: VolumeUnmounted): void {
+    if (cause !== 'wentAway') return
+    // By path when only one mount of the volume went, since the volume is still there by its name.
+    const name = volumeId === null ? undefined : deps.getVolumes().find((v) => v.id === volumeId)?.name
+    const volumeName = name ?? displayPath(volumePath).replace(/[\\/]$/, '')
+    addToast(tString('fileExplorer.pane.driveDisconnectedToast', { volumeName }), {
+      id: `drive-disconnected:${volumeId ?? volumePath}`,
+    })
+  }
+
+  async function handleVolumeUnmount(event: VolumeUnmounted): Promise<void> {
+    const affected = (['left', 'right'] as const).filter((pane) => standsOn(pane, event))
     if (affected.length === 0) return
+    // Before the awaits: the volume list drops the drive, and its name, a moment later.
+    sayItWentAway(event)
     const defaultVolumeId = await getDefaultVolumeId()
     // Navigate to home directory, falling back to / if home doesn't exist
     const homePath = (await pathExists('~')) ? '~' : '/'

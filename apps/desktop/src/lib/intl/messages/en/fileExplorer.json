@@ -365,6 +365,13 @@
       "volumeName": "the display name of the volume that was ejected"
     }
   },
+  "fileExplorer.pane.driveDisconnectedToast": "{volumeName} was disconnected.",
+  "@fileExplorer.pane.driveDisconnectedToast": {
+    "description": "Information toast that goes away by itself, shown when a drive went away on its own (a USB stick pulled out, a cable that came loose) while a pane showed it. Cmdr has just moved that pane to the home folder, and this says why. Never shown after the person ejects or disconnects something, so it must not read as if they did it. No screenshot because it needs a real drive to be pulled out.",
+    "placeholders": {
+      "volumeName": "the drive's display name, such as W:, TEST-STICK, or a network share's name; sometimes its path, such as /Volumes/TEST-STICK"
+    }
+  },
   "fileExplorer.pane.ejectAllFailedToast": "Couldn’t eject everything on this drive: {message}",
   "@fileExplorer.pane.ejectAllFailedToast": {
     "description": "Error toast when \"Eject all\" didn't finish: some volumes of the drive may have been ejected, and at least one is still mounted. {message} is the reason, one or two sentences (some reasons add what to do, like “Close it, then try again.”), which may name an app.",

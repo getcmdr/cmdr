@@ -193,6 +193,8 @@ pub struct VolumeUnmounted {
     /// ❗ The id is what the consumer acts on when set, because a "Forget server"
     /// takes the row out of the store and a path lookup would then find nothing.
     pub volume_id: Option<String>,
+    /// Why it left. The panes say so only for one that went by itself.
+    pub cause: DepartureCause,
 }
 
 /// Typed `volume-root-changed` Tauri event: a volume's root, its start folder, or
@@ -394,7 +396,26 @@ pub struct VolumeContextAction {
     pub volume_root: Option<String>,
 }
 
-/// Tells the panes that `volume_id` is gone, so a pane standing on it goes home.
+/// Tells the panes that a mount watcher saw `volume_path` leave, and why
+/// ([`departures`]). `gone_id` is set only when the volume itself is gone
+/// ([`VolumeUnmounted::volume_id`]); `served` names the volume that was there either way.
+pub(crate) fn emit_volume_left(volume_path: &str, gone_id: Option<String>, served: Option<&str>) {
+    let payload = VolumeUnmounted {
+        volume_path: volume_path.to_string(),
+        volume_id: gone_id,
+        cause: departures::cause_of_leaving(volume_path, served),
+    };
+    debug!("A volume left: {:?}", payload.cause);
+    let Some(app) = APP_HANDLE.get() else {
+        return;
+    };
+    if let Err(e) = payload.emit(app) {
+        error!("Failed to emit volume-unmounted event: {e}");
+    }
+}
+
+/// Tells the panes that `volume_id` is gone because the person had Cmdr let go of it
+/// (Disconnect, "Forget server"), so a pane standing on it goes home.
 ///
 /// ❗ Call this BEFORE [`emit_volumes_changed`] when the same action also removes
 /// the row: `volumes-changed` is debounced and this is not, so the order only
@@ -404,6 +425,8 @@ pub fn emit_volume_gone(volume_id: &str, volume_path: &str) {
     VOLUMES_GONE
         .lock_ignore_poison()
         .push((volume_id.to_string(), volumes_changed_requests()));
+    // Left for good: an eject's note on it is spent here, or it would speak for a later departure.
+    departures::arrived(volume_id);
     let Some(app) = APP_HANDLE.get() else {
         // No app in a unit test; the recording above is what a cell reads.
         return;
@@ -411,6 +434,7 @@ pub fn emit_volume_gone(volume_id: &str, volume_path: &str) {
     let payload = VolumeUnmounted {
         volume_path: volume_path.to_string(),
         volume_id: Some(volume_id.to_string()),
+        cause: DepartureCause::OnPurpose,
     };
     if let Err(e) = payload.emit(app) {
         error!("Failed to emit volume-unmounted for {volume_id}: {e}");
@@ -489,7 +513,9 @@ async fn do_emit() {
         .await;
 }
 
+pub(crate) mod departures;
 mod round;
+pub use departures::DepartureCause;
 use round::Broadcaster;
 
 #[cfg(test)]

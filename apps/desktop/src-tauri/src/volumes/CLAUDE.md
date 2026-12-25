@@ -1,7 +1,7 @@
 # Volumes
 
 Volume and location discovery, plus live mount watching: one model for every OS behind a seam.
-Distinct from `file_system/volume/` (the `Volume` trait, `VolumeManager`). Here: the seam and the macOS arm;
+Distinct from `file_system/volume/` (the `Volume` trait, `VolumeManager`). Here: the seam, the macOS arm;
 Linux's: `platform/linux/CLAUDE.md`.
 
 ## Module map
@@ -44,9 +44,9 @@ local volume. `platform/windows/`: the drive table, `storage.rs` (which drives e
   published list, owning its order and the only `append_device_volumes` call.
 - **Wrap every objc-touching `spawn_blocking` body in `objc2::rc::autoreleasepool`**; keep `watcher.rs`’s observer
   block cheap (main thread, no I/O).
-- **Six more rules own a `DETAILS.md` section each**: which mounts get a row, another account's mounts, cloud-drive
-  prefixes ahead of `statfs`, the unmount path's `remove_root` (an ID derived for a gone mount is wrong), the FDA gate on
+- **Seven more rules own a `DETAILS.md` section each**: why a volume left, which mounts get a row, another
+  account's mounts, cloud-drive prefixes ahead of `statfs`, the unmount path's `remove_root` (an ID derived for a gone mount is wrong), the FDA gate on
   launch-time icon / LaunchServices / TCC reads, and the DiskArbitration unmount approver (❌ no filesystem, SQLite, or
   second pre-unmount hook on the ask path).
 
-Decisions, edge cases, the servers arm: `DETAILS.md`. Read it before non-trivial work.
+Decisions, the servers arm: `DETAILS.md`. Read it before non-trivial work.

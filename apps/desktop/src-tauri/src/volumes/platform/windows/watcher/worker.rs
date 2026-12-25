@@ -283,6 +283,10 @@ impl<A: Announce> Worker<A> {
             {
                 forget_drive(&root);
             }
+            // Windows asked whether it may go, or Cmdr's eject did: a pulled drive asks nothing.
+            if self.pending.contains(drive.id.as_str()) {
+                crate::volume_broadcast::departures::system_asked(&drive.root);
+            }
             self.announce.left(drive);
             // Only now, with the root gone from the table and the registry: no index start can
             // land on the drive any more.

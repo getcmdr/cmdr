@@ -27,6 +27,8 @@ enum Fired {
     Terminal(SettledEnding),
     Warned,
     Retained,
+    /// The volume it lost is noted, so its panes don't tell too.
+    VolumeGoneNoted,
     SpaceHint,
     DropReleased,
     /// The clipboard cut's settle, and whether it reported everything moved.
@@ -61,6 +63,9 @@ impl TerminalEffects for Recorder {
     }
     fn retain_failure(&self, _event: &WriteErrorEvent) {
         self.push(Fired::Retained);
+    }
+    fn note_volume_gone(&self, _event: &WriteErrorEvent) {
+        self.push(Fired::VolumeGoneNoted);
     }
     fn expect_space_change(&self) {
         self.push(Fired::SpaceHint);
@@ -205,9 +210,48 @@ fn error_fires_the_ring_the_warning_and_the_retained_failure_before_the_emit_and
             Fired::Terminal(SettledEnding::Failed),
             Fired::CutSettled(false),
             Fired::Warned,
+            Fired::VolumeGoneNoted,
             Fired::Retained,
             Fired::Emitted
         ]
+    );
+}
+
+/// A copy that stopped because its drive was pulled has told the person by the time the mount watcher
+/// sees the drive leave, so the panes needn't. Any other failure leaves that to them.
+#[test]
+fn an_operation_that_lost_its_drive_is_what_tells_and_any_other_failure_isnt() {
+    use crate::volume_broadcast::{DepartureCause, departures};
+
+    let fx = AppTerminalEffects {
+        operations: Some(crate::operations_host::app_engine()),
+    };
+    // As the wire spells it: the engine keeps the side's type to itself.
+    let lost = |volume_id: &str| -> WriteOperationError {
+        serde_json::from_value(serde_json::json!({
+            "type": "device_disconnected",
+            "path": "/Volumes/TEST-STICK/a.txt",
+            "side": {
+                "role": "source",
+                "volumeId": volume_id,
+                "volumeName": "TEST-STICK",
+                "counterpartName": "Test disk",
+            },
+        }))
+        .expect("a write error's own wire shape")
+    };
+    let pulled = "terminal-effects-pulled-drive";
+    let event = WriteErrorEvent::new("op-lost".to_string(), WriteOperationType::Copy, lost(pulled));
+    terminal_effects::error(&fx, event, |_| {});
+    assert_eq!(
+        departures::cause_of_leaving("/Volumes/TEST-STICK", Some(pulled)),
+        DepartureCause::ToldByOperation
+    );
+
+    terminal_effects::error(&fx, error_event("op-other"), |_| {});
+    assert_eq!(
+        departures::cause_of_leaving("/Volumes/TEST-STICK", Some(pulled)),
+        DepartureCause::WentAway
     );
 }
 

@@ -19,7 +19,8 @@ use crate::ui_state::terminal_ops;
 use cmdr_agent_tools::{SettledEnding, SettledOp, SkipList};
 use cmdr_operation_log::types::OperationId;
 use cmdr_operations::{
-    Operations, SkippedItems, WriteCancelledEvent, WriteCompleteEvent, WriteErrorEvent, WriteSettledEvent,
+    Operations, SkippedItems, WriteCancelledEvent, WriteCompleteEvent, WriteErrorEvent, WriteOperationError,
+    WriteSettledEvent,
 };
 
 /// The app side effects a terminal event can carry, one method each.
@@ -36,6 +37,9 @@ pub(crate) trait TerminalEffects {
     fn warn_failure(&self, event: &WriteErrorEvent);
     /// The manager's out-of-band failure list.
     fn retain_failure(&self, event: &WriteErrorEvent);
+    /// An operation that stopped because its volume was gone says so itself, so the panes that
+    /// leave the volume needn't (`volume_broadcast/departures.rs`).
+    fn note_volume_gone(&self, event: &WriteErrorEvent);
     /// The pane's free-space readout re-reads purgeable space on its next poll.
     fn expect_space_change(&self);
     /// A promised drop's folder the operation read from goes (`drop_in/folders.rs`).
@@ -108,6 +112,12 @@ impl TerminalEffects for AppTerminalEffects<'_> {
         }
     }
 
+    fn note_volume_gone(&self, event: &WriteErrorEvent) {
+        if let Some(volume_id) = volume_it_lost(&event.error) {
+            crate::volume_broadcast::departures::told_by_operation(&volume_id);
+        }
+    }
+
     fn expect_space_change(&self) {
         // A delete under a local snapshot frees space `statfs` never sees
         // (`volumes/live_space.rs`).
@@ -121,6 +131,20 @@ impl TerminalEffects for AppTerminalEffects<'_> {
 
     fn settle_clipboard_cut(&self, operation_id: &str, moved_all: bool) {
         crate::clipboard::cut_paste::settle_for_operation(operation_id, moved_all);
+    }
+}
+
+/// The volume whose going away stopped the operation, `None` when something else did. The transfer's
+/// own record of its sides first; else the registry's, which still holds the volume here: a volume
+/// that left before its operation stopped was in use then, and its event says so.
+fn volume_it_lost(error: &WriteOperationError) -> Option<String> {
+    match error {
+        WriteOperationError::DeviceDisconnected { side: Some(side), .. } => Some(side.volume_id.clone()),
+        WriteOperationError::DeviceDisconnected { path, side: None }
+        | WriteOperationError::ServerConnectionLost { path, .. } => crate::volume_registry::get_volume_manager()
+            .mount_id_for_path(path)
+            .map(|id| id.to_string()),
+        _ => None,
     }
 }
 
@@ -196,6 +220,7 @@ pub(crate) fn error(fx: &impl TerminalEffects, event: WriteErrorEvent, emit: imp
     );
     fx.settle_clipboard_cut(&event.operation_id, false);
     fx.warn_failure(&event);
+    fx.note_volume_gone(&event);
     // Retained so the failure outlives the record the manager is about to
     // remove: a backgrounded operation that fails while the queue window is
     // closed must still be able to say why.

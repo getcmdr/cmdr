@@ -595,6 +595,28 @@ block for the lifetime of the registration, and we never remove the observer. Sa
 `file_system/open_with.rs`. `DualPaneExplorer` uses the `volume-unmounted` event (carrying the volume path) to redirect
 panes off ejected volumes.
 
+## Why a volume left
+
+`volume-unmounted` carries a `cause`, because the panes say "W: was disconnected." only for a drive that went by itself
+(David, #2443), and a mount watcher can't tell: it sees a mount gone. `volume_broadcast/departures.rs` holds what
+others noted BEFORE it went, and `cause_of_leaving` spends it as the event goes out:
+
+- **`onPurpose`**: Cmdr's own eject noted it (`eject/in_flight.rs`, for every volume the flight takes, called off when
+  the eject is refused; one that timed out may still land, so its note stands), or the OS asked first. On Windows that's
+  a removal query with no refusal after it (the worker's `pending`); on macOS an ask the unmount approver approved, or
+  `WillUnmount` where that's the fallback. Linux asks nobody, so the watch looks at the device: a pulled disk takes its
+  `/dev` node along, an unmounted one keeps it, and a share never had one. Disconnect and "Forget server" say it
+  themselves (`emit_volume_gone`), and so does a rename modeled as unmount + mount.
+- **`toldByOperation`**: an operation stopped because the volume was gone, or still runs on it and is about to say so
+  (`host_wiring/operations/terminal_effects.rs`).
+- **`wentAway`**: nobody knew anything.
+
+❌ Never decide it on timing. A note stands until its volume leaves or arrives again (`note_arrival`), and ❗ a second
+root for a volume that's still here is no arrival: Windows announces a kept share's UNC root right before the ejected
+letter leaves. What it can't tell: a share ejected in Finder or unmapped in Explorer reads as gone by itself, since
+neither asks; on macOS an unmount Cmdr approved and another app then refused keeps its note, so pulling that drive later
+stays quiet; and a pulled LUKS disk keeps its mapper node on Linux, so it stays quiet too.
+
 ## Volume space
 
 The space reading (`get_volume_space`, the live readout's memo, and the NSURL resource readers behind them) is the local

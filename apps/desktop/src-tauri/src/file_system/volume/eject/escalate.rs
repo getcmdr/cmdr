@@ -13,6 +13,7 @@
 //! stop the wedge guard needs. `volume/DETAILS.md` § "Eject" has the why.
 
 use super::{EjectError, EjectOutcome, Teardown, UnmountVerb, in_flight, run_teardown};
+use crate::volume_broadcast::departures;
 
 /// How a mount went away.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -82,11 +83,17 @@ pub async fn take_down_smb_volume(volume_id: &str) -> Result<TakenDown, EjectErr
 /// mount Finder or another app made, which the registry never took): a normal unmount,
 /// then a force one when that didn't answer.
 pub async fn take_down_smb_mount(mount_path: &str) -> Result<TakenDown, EjectError> {
-    normal_then_force(
+    // No volume and so no flight to say it by: the mount's own path does.
+    departures::system_asked(mount_path);
+    let taken = normal_then_force(
         || run_teardown(mount_path, Teardown::volume_tool(UnmountVerb::Unmount, mount_path)),
         || run_teardown(mount_path, Teardown::volume_tool(UnmountVerb::ForceUnmount, mount_path)),
     )
-    .await
+    .await;
+    if taken.is_err() {
+        departures::arrived(mount_path);
+    }
+    taken
 }
 
 /// The force unmount of a registered volume's root, as an eject flight.

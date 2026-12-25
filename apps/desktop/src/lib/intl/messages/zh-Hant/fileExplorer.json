@@ -219,6 +219,10 @@
   "@fileExplorer.pane.ejectedDriveStaysToast": {
     "sourceHash": "12eac5d"
   },
+  "fileExplorer.pane.driveDisconnectedToast": "{volumeName} 斷線了。",
+  "@fileExplorer.pane.driveDisconnectedToast": {
+    "sourceHash": "f2d638c"
+  },
   "fileExplorer.pane.ejectAllFailedToast": "無法退出這個磁碟機上的全部內容：{message}",
   "@fileExplorer.pane.ejectAllFailedToast": {
     "sourceHash": "d824a11"

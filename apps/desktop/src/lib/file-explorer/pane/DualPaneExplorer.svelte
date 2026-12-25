@@ -689,9 +689,7 @@
         // is gone; with a path alone, only panes under that path move, since the
         // volume may still serve from another root (#1492).
         const unlistenVolumeUnmount = await onVolumeUnmounted((payload) => {
-            void edgeFlow.handleVolumeUnmount(
-                payload.volumeId ? { volumeId: payload.volumeId } : { mountPath: payload.volumePath },
-            )
+            void edgeFlow.handleVolumeUnmount(payload)
         })
         if (!mountScope.add(unlistenVolumeUnmount)) return
         await volumeRootFollow.init()

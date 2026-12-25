@@ -221,6 +221,10 @@
   "@fileExplorer.pane.ejectedDriveStaysToast": {
     "sourceHash": "12eac5d"
   },
+  "fileExplorer.pane.driveDisconnectedToast": "{volumeName} leválasztódott.",
+  "@fileExplorer.pane.driveDisconnectedToast": {
+    "sourceHash": "f2d638c"
+  },
   "fileExplorer.pane.ejectAllFailedToast": "Nem sikerült mindent kiadni ezen a meghajtón: {message}",
   "@fileExplorer.pane.ejectAllFailedToast": {
     "sourceHash": "d824a11"

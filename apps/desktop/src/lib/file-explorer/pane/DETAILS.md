@@ -1923,6 +1923,10 @@ subscriber. Two behaviors the fold preserves byte-for-byte:
   `pushHistory`); the volume-unmount redirect does NOT (`pushHistory: false` ⇒ `commit` history `'none'`), so ejecting a
   volume can't inject a spurious Back target. The unmount handler redirects EACH affected pane independently (left and
   right), not just the focused one.
+- **A drive that went by itself is named, once** (`fileExplorer.pane.driveDisconnectedToast`, #2443), however many panes
+  and tabs showed it, and only when a pane stood on it. The event's `cause` decides, ❌ never the frontend: an eject
+  stays quiet, and so does a drive whose going an operation reports (`apps/desktop/src-tauri/src/volumes/DETAILS.md` §
+  "Why a volume left"). The name is read before the first `await`, since the volume list drops the drive a moment later.
 - **Per-source focus.** The `'fallback'` / `'cancel'` flows re-anchor DOM focus (the cancel flow calls
   `focusActivePane()`) but do NOT shift the focused pane — unlike a `'user'` / `'mcp'` volume select, which makes the
   navigated pane focused. `shiftsFocus(source)` in `navigate.ts` is the single source of that rule. The `'fallback'` and

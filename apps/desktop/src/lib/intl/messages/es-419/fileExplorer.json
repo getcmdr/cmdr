@@ -7,6 +7,10 @@
   "@fileExplorer.pane.directConnectionBlockedByThisMacToast": {
     "sourceHash": "196323c"
   },
+  "fileExplorer.pane.driveDisconnectedToast": "{volumeName} se desconectó.",
+  "@fileExplorer.pane.driveDisconnectedToast": {
+    "sourceHash": "7d0d75c"
+  },
   "fileExplorer.open.notOnThisMac": "{platform, select, macos {Cmdr aún no puede abrir este archivo en otra app, porque no es un archivo normal de tu Mac. Presiona {viewKey} para verlo.} windows {Cmdr aún no puede abrir este archivo en otra app, porque no es un archivo normal de tu PC. Presiona {viewKey} para verlo.} other {Cmdr aún no puede abrir este archivo en otra app, porque no es un archivo normal de tu computadora. Presiona {viewKey} para verlo.}}",
   "@fileExplorer.open.notOnThisMac": {
     "sourceHash": "c699477"

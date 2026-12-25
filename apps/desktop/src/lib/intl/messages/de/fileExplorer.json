@@ -221,6 +221,10 @@
   "@fileExplorer.pane.ejectedDriveStaysToast": {
     "sourceHash": "12eac5d"
   },
+  "fileExplorer.pane.driveDisconnectedToast": "{volumeName} wurde getrennt.",
+  "@fileExplorer.pane.driveDisconnectedToast": {
+    "sourceHash": "f2d638c"
+  },
   "fileExplorer.pane.ejectAllFailedToast": "Nicht alles auf diesem Laufwerk ließ sich auswerfen: {message}",
   "@fileExplorer.pane.ejectAllFailedToast": {
     "sourceHash": "d824a11"

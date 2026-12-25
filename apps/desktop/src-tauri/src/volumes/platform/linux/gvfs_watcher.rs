@@ -314,6 +314,8 @@ impl ShareFolder {
         }
         for path in known.difference(&current) {
             debug!("GVFS SMB share unmounted: {}", LogPrivate::dir_path(path));
+            // GVFS keeps a share whose server went quiet, so one that left was unmounted.
+            crate::volume_broadcast::departures::system_asked(path);
             emit_volume_unmounted(path);
         }
         *known = current;

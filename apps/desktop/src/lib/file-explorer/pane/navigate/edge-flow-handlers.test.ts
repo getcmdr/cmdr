@@ -3,6 +3,7 @@ import type { TabManager } from '../../tabs/tab-state-manager.svelte'
 import type { VolumeInfo } from '../../types'
 import type { NavigateIntent, NavigateResult } from './navigate'
 import type { ReturnPoint } from './return-point'
+import type { VolumeUnmounted } from '#lib/ipc/bindings.js'
 
 const { getDefaultVolumeIdSpy, resolvePathVolumeSpy, pathExistsSpy, requestVolumeRefreshSpy, resolveValidPathSpy } =
   vi.hoisted(() => ({
@@ -24,6 +25,7 @@ vi.mock('#lib/logging/logger.js', () => ({
   getAppLogger: () => ({ warn: vi.fn(), info: vi.fn(), error: vi.fn(), debug: vi.fn() }),
 }))
 
+import { clearAllToasts, getToasts } from '#lib/ui/toast/index.js'
 import { createEdgeFlowHandlers, type EdgeFlowHandlersDeps } from './edge-flow-handlers'
 
 function makeTabMgr(unreachable: unknown): TabManager {
@@ -54,9 +56,15 @@ function setup(opts: {
   return { handlers: createEdgeFlowHandlers(deps), navigate, followFocusedPane }
 }
 
+/** A `volume-unmounted` event, by default for a volume somebody ejected. */
+function left(event: Partial<VolumeUnmounted>): VolumeUnmounted {
+  return { volumePath: '', volumeId: null, cause: 'onPurpose', ...event }
+}
+
 describe('createEdgeFlowHandlers', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    clearAllToasts()
     getDefaultVolumeIdSpy.mockResolvedValue('root')
     pathExistsSpy.mockResolvedValue(true)
   })
@@ -229,7 +237,7 @@ describe('createEdgeFlowHandlers', () => {
     pathExistsSpy.mockResolvedValue(false)
     const { handlers, navigate } = setup({ volumeIdByPane: { left: 'usb', right: 'root' } })
 
-    await handlers.handleVolumeUnmount({ volumeId: 'usb' })
+    await handlers.handleVolumeUnmount(left({ volumeId: 'usb' }))
 
     expect(navigate).toHaveBeenCalledTimes(1)
     expect(navigate).toHaveBeenCalledWith({
@@ -249,7 +257,7 @@ describe('createEdgeFlowHandlers', () => {
       pathByPane: { left: 'w:/open', right: '//testnas.local/media/open' },
     })
 
-    await handlers.handleVolumeUnmount({ mountPath: 'W:/' })
+    await handlers.handleVolumeUnmount(left({ volumePath: 'W:/' }))
 
     expect(navigate).toHaveBeenCalledTimes(1)
     expect(navigate).toHaveBeenCalledWith({
@@ -266,7 +274,7 @@ describe('createEdgeFlowHandlers', () => {
       pathByPane: { left: '/Volumes/USB/a', right: '/Volumes/USB-1/a' },
     })
 
-    await handlers.handleVolumeUnmount({ mountPath: '/Volumes/USB' })
+    await handlers.handleVolumeUnmount(left({ volumePath: '/Volumes/USB' }))
 
     expect(navigate).toHaveBeenCalledTimes(1)
     expect(navigate).toHaveBeenCalledWith(expect.objectContaining({ pane: 'left' }))
@@ -275,9 +283,69 @@ describe('createEdgeFlowHandlers', () => {
   it('handleVolumeUnmount with an empty mount path moves nothing', async () => {
     const { handlers, navigate } = setup({ pathByPane: { left: '/a', right: '~' } })
 
-    await handlers.handleVolumeUnmount({ mountPath: '' })
+    await handlers.handleVolumeUnmount(left({ volumePath: '' }))
 
     expect(navigate).not.toHaveBeenCalled()
     expect(getDefaultVolumeIdSpy).not.toHaveBeenCalled()
+  })
+
+  describe('says which drive went', () => {
+    const stick = { id: 'usb', name: 'TEST-STICK', path: 'W:/' } as VolumeInfo
+    const pulled = left({ volumeId: 'usb', volumePath: 'W:/', cause: 'wentAway' })
+    const shown = () => getToasts().map((toast) => toast.content)
+
+    it('once, for both panes, in a toast that goes away by itself', async () => {
+      const { handlers, navigate } = setup({ volumes: [stick], volumeIdByPane: { left: 'usb', right: 'usb' } })
+
+      await handlers.handleVolumeUnmount(pulled)
+
+      expect(navigate).toHaveBeenCalledTimes(2)
+      expect(shown()).toEqual(['TEST-STICK was disconnected.'])
+      expect(getToasts()[0].dismissal).toBe('transient')
+    })
+
+    it('once, though the mount watcher tells twice before the panes have moved', async () => {
+      const { handlers } = setup({ volumes: [stick], volumeIdByPane: { left: 'usb', right: 'root' } })
+
+      await Promise.all([handlers.handleVolumeUnmount(pulled), handlers.handleVolumeUnmount(pulled)])
+
+      expect(shown()).toEqual(['TEST-STICK was disconnected.'])
+    })
+
+    it('by its path when only a mount of the volume went, or the list has let go of it', async () => {
+      const share = 'smb-testnas.local-445-media'
+      const { handlers } = setup({
+        volumes: [{ id: share, name: 'media', path: 'W:/' } as VolumeInfo],
+        volumeIdByPane: { left: share, right: 'usb' },
+        pathByPane: { left: 'W:/open', right: '/Volumes/TEST-STICK/a' },
+      })
+
+      await handlers.handleVolumeUnmount(left({ volumePath: 'W:/', cause: 'wentAway' }))
+      await handlers.handleVolumeUnmount(
+        left({ volumeId: 'usb', volumePath: '/Volumes/TEST-STICK', cause: 'wentAway' }),
+      )
+
+      expect(shown()).toEqual(['W: was disconnected.', '/Volumes/TEST-STICK was disconnected.'])
+    })
+
+    it.each(['onPurpose', 'toldByOperation'] as const)(
+      'never when it left as %s, though the panes go',
+      async (cause) => {
+        const { handlers, navigate } = setup({ volumes: [stick], volumeIdByPane: { left: 'usb', right: 'usb' } })
+
+        await handlers.handleVolumeUnmount({ ...pulled, cause })
+
+        expect(navigate).toHaveBeenCalledTimes(2)
+        expect(shown()).toEqual([])
+      },
+    )
+
+    it('never when no pane was on it', async () => {
+      const { handlers } = setup({ volumes: [stick] })
+
+      await handlers.handleVolumeUnmount(pulled)
+
+      expect(shown()).toEqual([])
+    })
   })
 })

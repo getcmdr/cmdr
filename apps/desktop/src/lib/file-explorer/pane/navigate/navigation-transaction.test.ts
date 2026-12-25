@@ -507,7 +507,11 @@ describe('volume-unmount redirect (per-pane, NO history push)', () => {
 
     // The backend emits `volume-unmounted` with the unmounted volume's PATH; the
     // DPE listener maps it to the volume id and redirects each affected pane.
-    events.recorder?.fireListingEvent('volume-unmounted', { volumePath: '/Volumes/Ext' })
+    events.recorder?.fireListingEvent('volume-unmounted', {
+      volumePath: '/Volumes/Ext',
+      volumeId: null,
+      cause: 'onPurpose',
+    })
     for (let i = 0; i < 6; i++) await tick()
     await new Promise((r) => setTimeout(r, 10))
 

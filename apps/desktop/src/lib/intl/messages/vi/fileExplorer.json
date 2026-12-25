@@ -221,6 +221,10 @@
   "@fileExplorer.pane.ejectedDriveStaysToast": {
     "sourceHash": "12eac5d"
   },
+  "fileExplorer.pane.driveDisconnectedToast": "{volumeName} đã bị ngắt kết nối.",
+  "@fileExplorer.pane.driveDisconnectedToast": {
+    "sourceHash": "f2d638c"
+  },
   "fileExplorer.pane.ejectAllFailedToast": "Không thể tháo mọi thứ trên ổ đĩa này: {message}",
   "@fileExplorer.pane.ejectAllFailedToast": {
     "sourceHash": "d824a11"

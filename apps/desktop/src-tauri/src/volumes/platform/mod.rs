@@ -211,6 +211,21 @@ pub(crate) fn let_go_of_share_root(root: &str) {
     lifecycle::handle_volume_unmounted(root);
 }
 
+/// A mount watcher saw `volume_path` arrive and registered it: whatever was said about that volume
+/// leaving is void. ❗ Not when the volume was here already at another root: Windows hands a share
+/// its UNC root right before the mapped letter an eject took leaves, and that eject still counts.
+fn note_arrival(volume_path: &str) {
+    use crate::volume_broadcast::departures;
+
+    let manager = crate::volume_registry::get_volume_manager();
+    departures::arrived(volume_path);
+    if let Some((id, _)) = manager.find_by_root(crate::volumes::os_mount_path(volume_path))
+        && manager.known_roots(&id).len() == 1
+    {
+        departures::arrived(id.as_str());
+    }
+}
+
 // What only Linux has: GVFS's shares, which never reach the mount table.
 #[cfg(target_os = "linux")]
 pub(crate) use imp::{gvfs_shares, gvfs_tracker, is_gvfs_share};

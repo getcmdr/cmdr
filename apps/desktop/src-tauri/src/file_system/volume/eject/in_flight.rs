@@ -24,6 +24,7 @@ use futures_util::future::{BoxFuture, Shared};
 
 use super::{EjectError, EjectOutcome};
 use crate::ignore_poison::IgnorePoison;
+use crate::volume_broadcast::departures;
 
 /// An eject in flight, awaitable by every caller that joined it. A joiner reads
 /// the same [`EjectOutcome`] the flight's own caller does: one teardown ran, so
@@ -131,12 +132,18 @@ where
         volume_id: volume_id.to_string(),
         flight_id,
     };
+    departures::eject_asked(volume_id, flight_id);
     let work = start();
     let task = tokio::spawn(async move {
         // Dropped the moment the teardown ends, a panic included, and before any
         // caller sees the answer, so a caller never reads a stale "ejecting".
         let _landing = landing;
-        work.await
+        let answer = work.await;
+        // ❗ A teardown that didn't answer in time may still land, so what it asked for stands.
+        if matches!(&answer, Err(error) if !matches!(error, EjectError::TimedOut)) {
+            departures::eject_refused(flight_id);
+        }
+        answer
     });
     let flight = async move {
         task.await.unwrap_or_else(|join_err| {
@@ -176,6 +183,7 @@ pub(super) mod disk {
 
     use super::{DiskClaim, DiskKey, Flight, IN_FLIGHT, InFlight, InFlightSet, Landing, NEXT_FLIGHT_ID, emit_changed};
     use crate::ignore_poison::IgnorePoison;
+    use crate::volume_broadcast::departures;
 
     /// Whether an eject OTHER than `flight_id`'s is taking `volume_id` down.
     ///
@@ -323,6 +331,7 @@ pub(super) mod disk {
                 continue;
             }
             in_flight.volumes.insert(sibling_id.clone(), mine.clone());
+            departures::eject_asked(sibling_id, mine.flight_id);
             landings.push(Landing {
                 volume_id: sibling_id.clone(),
                 flight_id: mine.flight_id,

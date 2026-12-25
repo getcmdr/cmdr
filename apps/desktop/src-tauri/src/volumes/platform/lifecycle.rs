@@ -14,9 +14,9 @@ use std::sync::OnceLock;
 use tauri::AppHandle;
 use tauri_specta::Event;
 
+use crate::volume_broadcast::VolumeMounted;
 #[cfg(target_os = "macos")]
 use crate::volume_broadcast::{RootChangeKind, VolumeRootChanged};
-use crate::volume_broadcast::{VolumeMounted, VolumeUnmounted};
 #[cfg(target_os = "macos")]
 use crate::volume_registry::RootMove;
 use crate::volume_registry::RootRemoval;
@@ -53,6 +53,7 @@ pub(crate) fn handle_volume_mounted(volume_path: &str) {
     // Same funnel the startup sweep uses, so a drive that arrives now and one
     // that was already there land under the same ID with the same backend.
     crate::file_system::volume::mount_registration::register_mount_root(volume_path);
+    super::note_arrival(volume_path);
 
     #[cfg(any(target_os = "macos", target_os = "linux"))]
     try_upgrade_smb_mount(volume_path);
@@ -103,6 +104,9 @@ pub(super) fn handle_volume_left(volume_path: &str, share: Option<&VolumeId>) {
     // the path alone, only a pane under that path moves, since the volume may still serve from
     // another root (#1492).
     let mut gone_id = None;
+    // The volume that was mounted here, whether or not it's gone: what an eject and an operation
+    // know it by.
+    let mut served = share.map(ToString::to_string);
     let native = crate::volumes::os_mount_path(volume_path);
     let removal = match share {
         Some(share) => manager.remove_root_where(native, |id| id == share),
@@ -111,6 +115,7 @@ pub(super) fn handle_volume_left(volume_path: &str, share: Option<&VolumeId>) {
     match removal {
         RootRemoval::Unregistered { id, volume } => {
             gone_id = Some(id.to_string());
+            served = gone_id.clone();
             // The last mount of this filesystem is gone, so the volume really is
             // leaving. `on_unmount` lets an `SmbVolume` disconnect its session.
             volume.on_unmount();
@@ -129,6 +134,7 @@ pub(super) fn handle_volume_left(volume_path: &str, share: Option<&VolumeId>) {
             debug!("Unregistered volume: {} ({})", id, LogPrivate::dir_path(volume_path));
         }
         RootRemoval::Promoted { id, new_root } => {
+            served = Some(id.to_string());
             // ❌ No `on_unmount` and no index stop here: the filesystem is still
             // reachable, just through another mount point.
             log::info!(
@@ -148,6 +154,7 @@ pub(super) fn handle_volume_left(volume_path: &str, share: Option<&VolumeId>) {
             drop(id);
         }
         RootRemoval::ActiveRootStranded { id } => {
+            served = Some(id.to_string());
             log::warn!(
                 target: "cmdr_lib::volumes",
                 "{volume_path} unmounted and volume {id} can't move to one of its other mounts, so it stays there. Its own transport decides whether it keeps working.",
@@ -155,6 +162,7 @@ pub(super) fn handle_volume_left(volume_path: &str, share: Option<&VolumeId>) {
             );
         }
         RootRemoval::SiblingDropped { id } => {
+            served = Some(id.to_string());
             debug!(
                 "{volume_path} unmounted; volume {id} still serves from its active root",
                 volume_path = LogPrivate::dir_path(volume_path),
@@ -176,15 +184,7 @@ pub(super) fn handle_volume_left(volume_path: &str, share: Option<&VolumeId>) {
     {
         gone_id = Some(share.to_string());
     }
-    if let Some(app) = APP_HANDLE.get() {
-        let payload = VolumeUnmounted {
-            volume_path: volume_path.to_string(),
-            volume_id: gone_id,
-        };
-        if let Err(e) = payload.emit(app) {
-            error!("Failed to emit volume-unmounted event: {}", e);
-        }
-    }
+    crate::volume_broadcast::emit_volume_left(volume_path, gone_id, served.as_deref());
 
     crate::volume_broadcast::emit_volumes_changed();
 }
@@ -205,6 +205,7 @@ pub(super) fn handle_volume_left(volume_path: &str, share: Option<&VolumeId>) {
 #[cfg(target_os = "macos")]
 pub(crate) fn handle_volume_will_unmount(volume_path: &str) {
     debug!("Volume will unmount: {}", LogPrivate::dir_path(volume_path));
+    crate::volume_broadcast::departures::system_asked(volume_path);
     // The volume is still mounted here, so look it up by root the same way the
     // post-unmount path does (robust to SMB/case-folded ids). `find_by_root`
     // also matches a FALLBACK root, and a volume losing one of its spare mounts
@@ -381,6 +382,8 @@ pub(crate) fn handle_volume_renamed(old_path: &str, new_path: &str) {
         .find_by_root(crate::volumes::os_mount_path(old_path))
         .is_some_and(|(id, _)| super::volume_id_for_mount(new_path) == id);
     if !keeps_its_id {
+        // Renamed, so it didn't go anywhere by itself.
+        crate::volume_broadcast::departures::system_asked(old_path);
         handle_volume_unmounted(old_path);
         handle_volume_mounted(new_path);
         return;
