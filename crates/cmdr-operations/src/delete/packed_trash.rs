@@ -68,7 +68,7 @@ pub(super) fn trash_originals_through(
         _ => {
             log::warn!(
                 target: "delete",
-                "op={operation_id}: all {picked} originals of compress {packed_by} stay: {}",
+                "op={operation_id}: nothing of what compress {packed_by} packed goes (picked={picked}): {}",
                 if packed.is_some() { "its archive isn't there as it was made" } else { "no record of what it packed" }
             );
             for source in sources {
