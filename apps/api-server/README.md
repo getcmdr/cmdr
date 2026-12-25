@@ -26,10 +26,12 @@ in [CLAUDE.md](CLAUDE.md).
 2. Generate **two** Ed25519 key pairs with `pnpm run generate-keys`, one for production and one for local dev. They stay
    separate for the same reason sandbox and live Paddle keys do: the production private key can mint a valid license for
    every shipped build, so it belongs in Cloudflare and nowhere else, least of all a dev config file.
-3. Copy each public key hex into its arm of `PUBLIC_KEY_HEX` in
-   [`verification.rs`](../desktop/src-tauri/src/licensing/verification.rs): the dev key under `debug_assertions`, the
-   production key under `not(debug_assertions)`. That mirrors `LICENSE_SERVER_URL`, so a build trusts exactly the server
-   it talks to. The private halves go to `.dev.vars` (dev, step 10) and `wrangler secret put` (production, step 9).
+3. Copy each public key hex into the `k1` entry of its list in
+   [`verification.rs`](../desktop/src-tauri/src/licensing/verification.rs): `DEV_KEYS` for the dev key,
+   `PRODUCTION_KEYS` for the production key. This is for a first setup only: once a license is sold, the production `k1`
+   never changes ([rotating the license keys](../../docs/guides/rotating-license-keys.md)). That mirrors
+   `LICENSE_SERVER_URL`, so a build trusts exactly the server it talks to. The private halves go to `.dev.vars` (dev,
+   step 10) and `wrangler secret put` (production, step 9).
 4. **SMTP2Go**: Verify `getcmdr.com` as a sender domain (its DNS records go in Cloudflare), then create an API key in
    the dashboard allowed ONLY `/email/send` and `/stats/email_cycle`. A broader key can delete the sending domain;
    [DETAILS.md](DETAILS.md#configuration) says why.

@@ -1,4 +1,5 @@
 import * as ed from '@noble/ed25519'
+import { legacyKid, type LicenseSigner } from './signing-keys'
 
 export const licenseTypes = ['commercial_subscription', 'commercial_perpetual'] as const
 export type LicenseType = (typeof licenseTypes)[number]
@@ -43,24 +44,57 @@ export interface ValidationAnswer {
  */
 export const validationAnswerSignaturePrefix = 'cmdr-validation-answer-v1\n'
 
+/**
+ * Starts the signed bytes of an answer that names its key, followed by the kid and a newline. Its own
+ * prefix, so an answer signed in one format never verifies in the other.
+ */
+export const keyedValidationAnswerSignaturePrefix = 'cmdr-validation-answer-v2\n'
+
+/** Starts the signed bytes of a `v2` license, followed by the kid and a newline. */
+export const licenseV2SignaturePrefix = 'cmdr-license-v2\n'
+
 /** The app's nonce: 16 random bytes as lowercase hex. Anything else is refused, never signed. */
 export function isValidNonce(nonce: unknown): nonce is string {
   return typeof nonce === 'string' && /^[0-9a-f]{32}$/.test(nonce)
 }
 
-/** Sign a validation answer: `payload` is base64 JSON, `signature` covers prefix + payload bytes. */
+/**
+ * Sign a validation answer in the legacy format: `payload` is base64 JSON, `signature` covers prefix +
+ * payload bytes. The app checks it against `k1`, so ❌ only `k1` may sign one.
+ */
 export async function signValidationAnswer(
   answer: ValidationAnswer,
   privateKeyHex: string,
   now: Date,
 ): Promise<{ payload: string; signature: string }> {
   const payloadBytes = new TextEncoder().encode(JSON.stringify({ ...answer, signedAt: now.toISOString() }))
-  const prefixBytes = new TextEncoder().encode(validationAnswerSignaturePrefix)
+  const signature = await signPrefixed(validationAnswerSignaturePrefix, payloadBytes, privateKeyHex)
+  return { payload: bytesToBase64(payloadBytes), signature }
+}
+
+/**
+ * Sign a validation answer that carries its `kid` inside the signed payload. ❌ Only for a client whose
+ * `trustedKids` holds this kid: an app from before key ids can't verify it.
+ */
+export async function signKeyedValidationAnswer(
+  answer: ValidationAnswer,
+  signer: LicenseSigner,
+  now: Date,
+): Promise<{ payload: string; signature: string }> {
+  const payload = JSON.stringify({ ...answer, kid: signer.kid, signedAt: now.toISOString() })
+  const payloadBytes = new TextEncoder().encode(payload)
+  const prefix = `${keyedValidationAnswerSignaturePrefix}${signer.kid}\n`
+  const signature = await signPrefixed(prefix, payloadBytes, signer.privateKeyHex)
+  return { payload: bytesToBase64(payloadBytes), signature }
+}
+
+/** Base64 Ed25519 signature over `prefix` + `payloadBytes`. */
+async function signPrefixed(prefix: string, payloadBytes: Uint8Array, privateKeyHex: string): Promise<string> {
+  const prefixBytes = new TextEncoder().encode(prefix)
   const message = new Uint8Array(prefixBytes.length + payloadBytes.length)
   message.set(prefixBytes)
   message.set(payloadBytes, prefixBytes.length)
-  const signature = await ed.signAsync(message, hexToBytes(privateKeyHex))
-  return { payload: bytesToBase64(payloadBytes), signature: bytesToBase64(signature) }
+  return bytesToBase64(await ed.signAsync(message, hexToBytes(privateKeyHex)))
 }
 
 /** Unambiguous alphabet (no 0/O, 1/I/L). Shared by short license codes and error report IDs. */
@@ -133,7 +167,29 @@ export function isValidShortCode(code: string): boolean {
 }
 
 /**
- * Generate a signed license key.
+ * Mint a license with the configured key. `k1` still issues the two-part format, which every app
+ * version reads; any other key issues `v2`, which names it.
+ */
+export async function mintLicenseKey(data: LicenseData, signer: LicenseSigner): Promise<string> {
+  return signer.kid === legacyKid
+    ? await generateLicenseKey(data, signer.privateKeyHex)
+    : await generateLicenseKeyV2(data, signer)
+}
+
+/**
+ * Generate a signed license key that names its signing key.
+ * Format: v2.<kid>.base64(payload).base64(signature), signed over prefix + kid + newline + payload.
+ */
+export async function generateLicenseKeyV2(data: LicenseData, signer: LicenseSigner): Promise<string> {
+  const payloadBytes = new TextEncoder().encode(JSON.stringify(data))
+  const prefix = `${licenseV2SignaturePrefix}${signer.kid}\n`
+  const signature = await signPrefixed(prefix, payloadBytes, signer.privateKeyHex)
+  return `v2.${signer.kid}.${bytesToBase64(payloadBytes)}.${signature}`
+}
+
+/**
+ * Generate a signed license key in the two-part format. The app checks it against `k1` alone, so
+ * ❌ only `k1` may sign one.
  * Format: base64(payload).base64(signature)
  */
 export async function generateLicenseKey(data: LicenseData, privateKeyHex: string): Promise<string> {

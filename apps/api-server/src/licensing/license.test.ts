@@ -1,9 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import {
   generateLicenseKey,
+  generateLicenseKeyV2,
   generateShortCode,
   isValidNonce,
   isValidShortCode,
+  keyedValidationAnswerSignaturePrefix,
+  licenseV2SignaturePrefix,
+  mintLicenseKey,
+  signKeyedValidationAnswer,
   signValidationAnswer,
   validationAnswerSignaturePrefix,
   type LicenseData,
@@ -340,5 +345,84 @@ describe('isValidNonce', () => {
     expect(isValidNonce('0123456789abcdef0123456789abcdeg')).toBe(false)
     expect(isValidNonce('0123456789abcdef0123456789abcdef0')).toBe(false)
     expect(isValidNonce(42)).toBe(false)
+  })
+})
+
+/**
+ * The formats as bytes, pinned as literals. Ed25519 is deterministic, so any change to a prefix, the
+ * field order, or the encoding shows up here. `apps/desktop/src-tauri/src/licensing/verification_test.rs`
+ * holds the same literals and verifies them with the app's own code: change both sides together.
+ *
+ * ❌ TEST ONLY: the private half of the app's second dev key, public on purpose. No shipped build
+ * trusts it, and it must never sign for a real server.
+ */
+describe('the license formats, byte for byte', () => {
+  const testOnlySigner = {
+    kid: 'k2',
+    privateKeyHex: bytesToHex(new TextEncoder().encode('cmdr-TEST-ONLY-dev-license-key-2')),
+  }
+  const license: LicenseData = {
+    email: 'test_user_1@example.com',
+    transactionId: 'manual-TESTTESTTEST',
+    issuedAt: '2026-01-08T12:00:00.000Z',
+    type: 'commercial_perpetual',
+    organizationName: 'Test Corp',
+    shortCode: 'CMDR-TEST-TEST-TEST',
+  }
+  const payload =
+    'eyJlbWFpbCI6InRlc3RfdXNlcl8xQGV4YW1wbGUuY29tIiwidHJhbnNhY3Rpb25JZCI6Im1hbnVhbC1URVNUVEVTVFRFU1QiLCJpc3N1ZWRBdCI6IjIwMjYtMDEtMDhUMTI6MDA6MDAuMDAwWiIsInR5cGUiOiJjb21tZXJjaWFsX3BlcnBldHVhbCIsIm9yZ2FuaXphdGlvbk5hbWUiOiJUZXN0IENvcnAiLCJzaG9ydENvZGUiOiJDTURSLVRFU1QtVEVTVC1URVNUIn0='
+  const legacyLicense = `${payload}.sPiuX+ZhVzJJunLcG6Dq8GruIn74gmVqh3aVysqewUJlLEz5ffMaXxwbOxRQYh2SLwORckxoX8NyVcgvvQ89CA==`
+  const v2License = `v2.k2.${payload}.CMh15REGZV4WRmbPnUHIYqsaQ8hso9hDP/Hy/In1ZfRrHJZa82s6zBV0TBlG065ijwwgecnzJ0YJF0wcHi/dAQ==`
+
+  it('the two-part license is what every license sold so far looks like', async () => {
+    expect(await generateLicenseKey(license, testOnlySigner.privateKeyHex)).toBe(legacyLicense)
+  })
+
+  it('the v2 license names its key', async () => {
+    expect(await generateLicenseKeyV2(license, testOnlySigner)).toBe(v2License)
+  })
+
+  it('the first key mints two-part licenses, and any other mints v2', async () => {
+    expect(await mintLicenseKey(license, { ...testOnlySigner, kid: 'k1' })).toBe(legacyLicense)
+    expect(await mintLicenseKey(license, testOnlySigner)).toBe(v2License)
+  })
+
+  it('a v2 signature covers the prefix and the kid, so it never verifies as a two-part license', async () => {
+    const publicKey = await ed.getPublicKeyAsync(new TextEncoder().encode('cmdr-TEST-ONLY-dev-license-key-2'))
+    const signature = base64ToBytes(v2License.split('.')[3])
+    const signedAs = (kid: string) =>
+      new Uint8Array([...new TextEncoder().encode(`${licenseV2SignaturePrefix}${kid}\n`), ...base64ToBytes(payload)])
+
+    expect(await ed.verifyAsync(signature, signedAs('k2'), publicKey)).toBe(true)
+    expect(await ed.verifyAsync(signature, signedAs('k1'), publicKey)).toBe(false)
+    expect(await ed.verifyAsync(signature, base64ToBytes(payload), publicKey)).toBe(false)
+  })
+
+  it('a validation answer that names its key carries the kid inside the signed bytes', async () => {
+    const answer = {
+      transactionId: 'manual-TESTTESTTEST',
+      nonce: '0123456789abcdef0123456789abcdef',
+      status: 'active' as const,
+      type: 'commercial_perpetual' as const,
+      organizationName: 'Test Corp',
+      expiresAt: null,
+    }
+
+    const signed = await signKeyedValidationAnswer(answer, testOnlySigner, new Date('2026-10-05T12:00:00Z'))
+
+    expect(signed).toEqual({
+      payload:
+        'eyJ0cmFuc2FjdGlvbklkIjoibWFudWFsLVRFU1RURVNUVEVTVCIsIm5vbmNlIjoiMDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWYiLCJzdGF0dXMiOiJhY3RpdmUiLCJ0eXBlIjoiY29tbWVyY2lhbF9wZXJwZXR1YWwiLCJvcmdhbml6YXRpb25OYW1lIjoiVGVzdCBDb3JwIiwiZXhwaXJlc0F0IjpudWxsLCJraWQiOiJrMiIsInNpZ25lZEF0IjoiMjAyNi0xMC0wNVQxMjowMDowMC4wMDBaIn0=',
+      signature: 'UvlyVA68j2uzzAInL7Vra3KMIA1bADGBmAQJ8SatKn6J1qkSjxzKNmW6rpGBNgP0a2iSW7x19CHNdYUQV6LsAg==',
+    })
+    expect(JSON.parse(base64ToUtf8(signed.payload))).toMatchObject({ kid: 'k2' })
+    const publicKey = await ed.getPublicKeyAsync(new TextEncoder().encode('cmdr-TEST-ONLY-dev-license-key-2'))
+    const signedAs = (prefix: string) =>
+      new Uint8Array([...new TextEncoder().encode(prefix), ...base64ToBytes(signed.payload)])
+    const signature = base64ToBytes(signed.signature)
+    expect(await ed.verifyAsync(signature, signedAs(`${keyedValidationAnswerSignaturePrefix}k2\n`), publicKey)).toBe(
+      true,
+    )
+    expect(await ed.verifyAsync(signature, signedAs(validationAnswerSignaturePrefix), publicKey)).toBe(false)
   })
 })

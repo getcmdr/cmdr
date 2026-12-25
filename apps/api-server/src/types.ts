@@ -58,8 +58,12 @@ export type Bindings = {
   // Paddle API keys for validation
   PADDLE_API_KEY_LIVE?: string
   PADDLE_API_KEY_SANDBOX?: string
-  // Crypto keys
+  // License signing keys, one per key id (`licensing/signing-keys.ts`). `k1` signs everything until
+  // `LICENSE_SIGNING_KID` names another; the K2 secret exists only once the backup key is in use
+  // (`docs/guides/rotating-license-keys.md`).
   ED25519_PRIVATE_KEY: string
+  ED25519_PRIVATE_KEY_K2?: string
+  LICENSE_SIGNING_KID?: string
   // Secret pepper mixed into every stored IP hash (`/download`, `/update-check`, `/likes/:slug`).
   // The salt beside it is public by design (a date, or a post slug), so this secret is the ONLY
   // thing making those hashes one-way: without it, the IPv4 space brute-forces in seconds. Optional

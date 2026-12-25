@@ -20,6 +20,7 @@ Read this before any non-trivial work here: editing, planning, reorganizing, or 
 - **`license.ts`**: short-code and license-key generation, the `LicenseType` enum, `isPaddleTransactionId` /
   `generateManualTransactionId` (the id namespaces `/validate` dispatches on), and `generateShortId(prefix, len)` (also
   used for the `ERR-XXXXX` error-report ids).
+- **`signing-keys.ts`**: configuration in, signer out. § Which key signs.
 - **`license-issuance.ts`**: the D1 ledger (`license_issuance`) behind both kinds of license: claim, take-over, code
   storage, and delivery marking for a Paddle fulfillment; row writing, lookup, and revocation for a manual one; note
   editing and the two reads (`listLedger`, capped, for the dashboard; `readWholeLedger`, uncapped, for the backup);
@@ -34,10 +35,11 @@ Read this before any non-trivial work here: editing, planning, reorganizing, or 
   (`classifyAdjustment`), `sale-notices.test.ts` (the sandbox and recipient gates), `device-tracking.test.ts`,
   `webhook-paddle.test.ts` (first delivery, duplicate, retry after a failed email, concurrent delivery, SMTP2Go
   reporting a failed send in a 200), `admin-licenses.test.ts` (the states, the orphan and missing-code reconciliation),
-  and two real-runtime suites that run the built Worker in workerd (`../../DETAILS.md` § Test runtimes):
-  `production-runtime.test.ts` (minting, manual validation, revocation) and `webhook-runtime.test.ts` (the purchase and
-  refund paths end to end, with Paddle and SMTP2Go stubbed at the socket), plus `sale-notice-runtime.test.ts` (the sale
-  notice and its backfill route, same harness shape).
+  `signing-keys.test.ts` (which key signs for whom), and the real-runtime suites that run the built Worker in workerd
+  (`../../DETAILS.md` § Test runtimes): `production-runtime.test.ts` (minting, manual validation, revocation) and
+  `webhook-runtime.test.ts` (the purchase and refund paths end to end, with Paddle and SMTP2Go stubbed at the socket),
+  `key-rotation-runtime.test.ts` (a server switched to `k2`), plus `sale-notice-runtime.test.ts` (the sale notice and
+  its backfill route, same harness shape).
 
 ## Data flow
 
@@ -47,7 +49,7 @@ Paddle webhook → HMAC verify (tries both live + sandbox secrets)
   → claim the transaction (D1 license_issuance, conditional INSERT; see Fulfillment below)
   → Paddle API: fetch customer details, and the transaction's business when `business_id` is set
   → organization name: the Paddle business name, else custom_data.organizationName (see Organization name)
-  → per seat: generateLicenseKey() → generateShortCode() → KV.put(code, {fullKey, orgName})
+  → per seat: mintLicenseKey() → generateShortCode() → KV.put(code, {fullKey, orgName})
   → store the codes on the row (short_codes, organization_name, issued_at = the keys' issuedAt)
   → sendLicenseEmail() via SMTP2Go (sendEmail)
   → mark the row delivered (emailed_at)
@@ -76,20 +78,39 @@ Validation: POST /validate → dispatch on the transaction id's namespace
 
 - **Short code:** `CMDR-XXXX-XXXX-XXXX` using 31 unambiguous chars (excludes 0/O/1/I/L). Rejection sampling avoids
   modulo bias (max unbiased byte = `256 - (256 % 31)`).
-- **License key:** `base64(JSON payload).base64(Ed25519 signature)`. Payload: email, transactionId, issuedAt, type,
-  organizationName, shortCode, and `expiresAt` on a hand-issued dated license only (signed in so the app enforces the
-  date offline; a renewing Paddle subscription has no fixed date to sign). The license email carries this full key
-  beside the short code, so a buyer can activate without `/activate`.
+- **License key:** `base64(JSON payload).base64(Ed25519 signature)`, signed over the bare payload. Any key but `k1`
+  issues `v2.<kid>.base64(payload).base64(signature)` instead, signed over `cmdr-license-v2\n<kid>\n` + the payload.
+  Payload: email, transactionId, issuedAt, type, organizationName, shortCode, and `expiresAt` on a hand-issued dated
+  license only (signed in so the app enforces the date offline; a renewing Paddle subscription has no fixed date to
+  sign). The license email carries this full key beside the short code, so a buyer can activate without `/activate`.
 - **Signed validation answer:** when the app sends a `nonce` (32 lowercase hex, `isValidNonce`), a 200 from `/validate`
   also carries `signedAnswer: { payload, signature }`. `payload` is base64 JSON (`transactionId`, `nonce`, `status`,
   `type`, `organizationName`, `expiresAt`, `signedAt`); `signature` is the license key's Ed25519 signature over
   `validationAnswerSignaturePrefix` + the payload bytes, so it never verifies as a license key. The app trusts nothing
   else, so this is what makes a revocation authentic. Why, and what the app does with it:
   `apps/desktop/src-tauri/src/licensing/DETAILS.md` § Signed validation answers. ❌ Never sign without a valid nonce:
-  that answer could be replayed. A 502 is never signed.
+  that answer could be replayed. A 502 is never signed. For a client that sent `trustedKids`, the payload also carries
+  the `kid`, under a prefix of its own (`keyedValidationAnswerSignaturePrefix`). Apps ignore signed fields they don't
+  know, so a new one can be added: #2003 will add `updatesUntil` beside `kid` (a UTC date, `null` for "forever", and a
+  missing field means the issue date plus a year). ❌ Not sent yet.
 - **License types:** `commercial_subscription` | `commercial_perpetual`.
 - **Short ids:** `generateShortId(prefix, len)` produces `ERR-A2345`-shaped ids from the same unambiguous alphabet
   (`23456789ABCDEFGHJKMNPQRSTUVWXYZ`), rejection-sampled. The error-report route consumes it (`../telemetry/`).
+
+## Which key signs
+
+`signing-keys.ts` maps each key id to its secret: `k1` is `ED25519_PRIVATE_KEY`, `k2` is `ED25519_PRIVATE_KEY_K2`.
+
+- **Minting** uses the key `LICENSE_SIGNING_KID` names, and `k1` when it's unset. If that key's secret is missing,
+  minting throws (Paddle redelivers the purchase) rather than using another key.
+- **`/validate` answers** use the first of these the client trusts: the minting key, then any other we hold. A client
+  that sent no `trustedKids`, or none we hold, gets the old format, signed with `k1`. With no `k1` either, the answer
+  goes out unsigned, and the app keeps its cached status.
+- **`trustedKids`** only picks a key, so a malformed one reads as absent, ❌ never as a reason to refuse. `/activate`
+  takes it too but doesn't use it yet: it's there so a later server can tell which installs can read a re-signed
+  license.
+
+Making and rotating keys: `docs/guides/rotating-license-keys.md`.
 
 ## Fulfillment (exactly-once issuance, at-least-once delivery)
 

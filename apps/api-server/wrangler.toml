@@ -230,6 +230,10 @@ SUPPORT_EMAIL = "david@getcmdr.com"
 # which a later `wrangler deploy` would silently clobber back to this value.
 PADDLE_ENVIRONMENT = "live"
 
+# The key that signs new licenses. Unset means `k1` (`ED25519_PRIVATE_KEY`), in the format every app version reads.
+# Uncommenting this is the switch to the backup key, and needs its secret first: docs/guides/rotating-license-keys.md.
+# LICENSE_SIGNING_KID = "k2"
+
 # The OSes whose builds `/download/:version/:os/:arch` serves, comma-separated. A release can carry Windows or
 # Linux files before they're announced; until their OS is listed here, the route answers 404 for them and logs
 # nothing. Adding `windows` is the switch that makes the Windows download public (`src/telemetry/DETAILS.md`
@@ -299,6 +303,8 @@ GITHUB_TRIAGE_AUTHOR = "vdavid"
 # - PADDLE_API_KEY_LIVE            (from Paddle live dashboard - for /validate)
 # - PADDLE_API_KEY_SANDBOX         (from Paddle sandbox dashboard - for /validate)
 # - ED25519_PRIVATE_KEY            (from generate-keys script)
+# - ED25519_PRIVATE_KEY_K2         (❌ not set until a rotation: the backup's private half stays offline.
+#                                   docs/guides/rotating-license-keys.md)
 # - IP_HASH_PEPPER                 (random 32+ bytes; the ONLY thing making stored IP hashes one-way.
 #                                   The salt beside it is the public date, so without this the IPv4
 #                                   space brute-forces in seconds. Generate with

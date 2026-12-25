@@ -1,14 +1,16 @@
 import { Hono } from 'hono'
 import {
-  generateLicenseKey,
   generateShortCode,
   isPaddleTransactionId,
   isValidNonce,
   isValidShortCode,
+  mintLicenseKey,
+  signKeyedValidationAnswer,
   signValidationAnswer,
   type LicenseType,
   type StoredLicense,
 } from './license'
+import { mintingSigner, parseTrustedKids, validationSigning, type LicenseSigner } from './signing-keys'
 import { manualLicenses } from './manual-licenses'
 import { adminLicenses } from './admin-licenses'
 import { notifySale, saleNotices } from './sale-notices'
@@ -57,7 +59,9 @@ licensing.post('/activate', async (c) => {
   const limited = await enforceIpRateLimit(c.env.ACTIVATE_LIMITER, c.req)
   if (limited) return limited
 
-  const { code } = await c.req.json<{ code?: string }>()
+  // The app also sends `trustedKids` here. Nothing reads it yet: a key it can't verify still comes
+  // back, and the app says it needs a newer Cmdr. It's what a re-signed license would be picked by.
+  const { code } = await c.req.json<{ code?: string; trustedKids?: unknown }>()
 
   if (!code || typeof code !== 'string' || code.length > 50) {
     return c.json({ error: 'Missing or invalid license code' }, 400)
@@ -112,7 +116,12 @@ licensing.post('/validate', async (c) => {
   const limited = await enforceIpRateLimit(c.env.VALIDATE_LIMITER, c.req)
   if (limited) return limited
 
-  const body = await c.req.json<{ transactionId?: string; deviceId?: string; nonce?: unknown }>()
+  const body = await c.req.json<{
+    transactionId?: string
+    deviceId?: string
+    nonce?: unknown
+    trustedKids?: unknown
+  }>()
   const { response, trackingPromise } = await handleValidation(body.transactionId, body.deviceId, c.env)
   if (trackingPromise) {
     c.executionCtx.waitUntil(trackingPromise)
@@ -120,18 +129,20 @@ licensing.post('/validate', async (c) => {
   // Only an answer bound to the app's nonce gets signed: without one it could be replayed. Apps
   // before signed answers send no nonce and read the plain fields, which stay beside it.
   const { transactionId, nonce } = body
+  const signing = validationSigning(c.env, parseTrustedKids(body.trustedKids))
   if (
     response.status === 200 &&
     'status' in response.body &&
     typeof transactionId === 'string' &&
     transactionId.length <= maxTransactionIdLength &&
-    isValidNonce(nonce)
+    isValidNonce(nonce) &&
+    signing
   ) {
-    const signedAnswer = await signValidationAnswer(
-      { ...response.body, transactionId, nonce },
-      c.env.ED25519_PRIVATE_KEY,
-      new Date(),
-    )
+    const answer = { ...response.body, transactionId, nonce }
+    const signedAnswer =
+      signing.format === 'keyed'
+        ? await signKeyedValidationAnswer(answer, signing.signer, new Date())
+        : await signValidationAnswer(answer, signing.signer.privateKeyHex, new Date())
     return c.json({ ...response.body, signedAnswer }, 200)
   }
   return c.json(response.body, response.status)
@@ -525,7 +536,7 @@ async function processCompletedTransaction(
       licenseType,
       organizationName,
       issuedAt,
-      privateKey: env.ED25519_PRIVATE_KEY,
+      signer: mintingSigner(env),
       kv: env.LICENSE_CODES,
     })
     await recordIssuedCodes(env.TELEMETRY_DB, {
@@ -674,7 +685,7 @@ async function mintLicenses(params: {
   organizationName: string | undefined
   /** ISO 8601, signed into every seat; the same value goes on the ledger row. */
   issuedAt: string
-  privateKey: string
+  signer: LicenseSigner
   kv: KVNamespace
 }): Promise<EmailedLicense[]> {
   const licenses: EmailedLicense[] = []
@@ -693,7 +704,7 @@ async function mintLicenses(params: {
       shortCode,
     }
 
-    const fullKey = await generateLicenseKey(licenseData, params.privateKey)
+    const fullKey = await mintLicenseKey(licenseData, params.signer)
     const stored: StoredLicense = {
       fullKey,
       organizationName: params.organizationName,

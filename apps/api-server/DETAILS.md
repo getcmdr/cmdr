@@ -106,7 +106,8 @@ Read this before any non-trivial work here: editing, planning, reorganizing, or 
   uses for the app's `os` field), and `osOfRow` (a stored row's OS, falling back to its `os_version` for rows from older
   clients). `src/telemetry/DETAILS.md` § The OS field. `client-os-migration.test.ts` holds migration `0033` to the
   schema it meets in production.
-- **`scripts/generate-keys.js`**: Ed25519 key pair generation (run once at setup).
+- **`scripts/generate-keys.js`**: Ed25519 key pair generation: a dev or first-setup pair, or with `--offline-backup` the
+  backup, printed and never saved (`docs/guides/rotating-license-keys.md`).
 - **`scripts/setup-cf-infra.sh`**: Cloudflare KV namespace provisioning + the R2 lifecycle rule.
 - **`scripts/mint-license.js`** / **`scripts/revoke-license.js`**: hand out a license, or take one back. They share
   `scripts/admin-api.js` (token + request) and `scripts/license-dates.js` (the mint's `--issued-at` / `--expires`,
@@ -178,6 +179,8 @@ Decisions.
 | `PRICE_ID_COMMERCIAL_SUBSCRIPTION` | Sandbox price ID                 | Live price ID                       |
 | `PRICE_ID_COMMERCIAL_PERPETUAL`    | Sandbox price ID                 | Live price ID                       |
 | `ED25519_PRIVATE_KEY`              | DEV private key hex              | PRODUCTION private key hex          |
+| `ED25519_PRIVATE_KEY_K2`           | unset (the test key to rehearse) | Only after a rotation to `k2`       |
+| `LICENSE_SIGNING_KID`              | unset (`k1`)                     | unset (`k1`), a [vars] entry        |
 | `SMTP2GO_API_KEY`                  | SMTP2Go key (or unset)           | The narrow SMTP2Go key (below)      |
 | `CRASH_NOTIFICATION_EMAIL`         | `david@getcmdr.com`              | Report digest + ops alert recipient |
 | `FEEDBACK_NOTIFICATION_EMAIL`      | unset (falls back)               | Optional report digest recipient    |
@@ -193,8 +196,9 @@ Decisions.
 
 `ED25519_PRIVATE_KEY` is two different keys, unlike the rows marked "Same". The production signer can mint a license
 every shipped build accepts, so it exists only as a wrangler secret; `.dev.vars` gets its own pair, and the desktop app
-verifies against whichever public key matches its build mode. Full rationale and the rotation caveat:
-`apps/desktop/src-tauri/src/licensing/DETAILS.md` § Signing keys.
+verifies against whichever public keys match its build mode. Rationale:
+`apps/desktop/src-tauri/src/licensing/DETAILS.md` § Signing keys. Which key signs what: `src/licensing/DETAILS.md` §
+Which key signs.
 
 **`SMTP2GO_API_KEY` is a narrow key made in the SMTP2Go dashboard, allowed only `/email/send` and
 `/stats/email_cycle`.** Those are the two endpoints the Worker calls (`src/email/send.ts`). ❌ Never put the broad agent

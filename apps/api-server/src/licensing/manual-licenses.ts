@@ -13,15 +13,16 @@
 
 import { Hono } from 'hono'
 import {
-  generateLicenseKey,
   generateManualTransactionId,
   generateShortCode,
   isPaddleTransactionId,
   isValidShortCode,
   licenseTypes,
+  mintLicenseKey,
   type LicenseType,
   type StoredLicense,
 } from './license'
+import { mintingSigner } from './signing-keys'
 import {
   findManualLicenseByCode,
   loadManualLicense,
@@ -85,7 +86,7 @@ manualLicenses.post('/admin/generate', async (c) => {
   const now = new Date()
   const issuedAt = request.issuedAt ?? now.toISOString()
 
-  const fullKey = await generateLicenseKey(
+  const fullKey = await mintLicenseKey(
     {
       email: request.email,
       transactionId,
@@ -96,7 +97,7 @@ manualLicenses.post('/admin/generate', async (c) => {
       // Signed in, so the app holds the license to this date with no server to ask.
       expiresAt: request.expiresAt ?? undefined,
     },
-    c.env.ED25519_PRIVATE_KEY,
+    mintingSigner(c.env),
   )
 
   // Ledger first: a row with no key out in the world is invisible, while a key with no row
