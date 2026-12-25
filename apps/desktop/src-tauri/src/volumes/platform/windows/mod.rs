@@ -16,7 +16,7 @@ mod drive_icons;
 mod drives;
 pub(crate) mod storage;
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock, Mutex};
 use std::time::{Duration, Instant};
 
@@ -110,6 +110,10 @@ fn drive_for(path: &str) -> Option<WindowsDrive> {
 /// No sync client's folder has a row of its own here.
 pub(crate) fn cloud_drive_folders() -> Vec<CloudDriveFolder> {
     Vec::new()
+}
+
+pub(crate) fn cloud_storage_folder() -> Option<PathBuf> {
+    None
 }
 
 /// The system drive's root as an app path (`C:/`, plan D1).

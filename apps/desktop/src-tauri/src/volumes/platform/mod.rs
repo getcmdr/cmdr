@@ -1,7 +1,7 @@
 //! How each OS finds its volumes: the locations it lists, the mount a path sits on, and its SMB
 //! mounts. A platform seam (`docs/guides/platform-seams.md`).
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use cmdr_fs::volume::{MountClass, SpaceInfo, Volume, VolumeId};
@@ -28,6 +28,7 @@ fn _signatures() {
 
     let _: fn() -> Vec<LocationInfo> = list_locations;
     let _: fn() -> Vec<CloudDriveFolder> = cloud_drive_folders;
+    let _: fn() -> Option<PathBuf> = cloud_storage_folder;
     let _: fn(&str) -> Option<VolumeInfo> = resolve_path_volume_fast;
     let _: fn(&Path) -> Option<NetworkMount> = network_mount_under;
     let _: fn(&mut [LocationInfo]) = enrich_from_volume_registry;
@@ -102,6 +103,10 @@ pub(crate) use imp::list_locations;
 /// other read on the drive itself. ❗ Ask `volumes::cloud_drives`, which minds the Full Disk Access
 /// question first. Blocking.
 pub(crate) use imp::cloud_drive_folders;
+
+/// The one folder this OS keeps sync clients' folders in, whether or not it's there yet, for
+/// `volumes::cloud_watch` to watch. `None` where they sit in the home folder among everything else.
+pub(crate) use imp::cloud_storage_folder;
 
 /// The volume containing `path`, from the mount table and per-path reads only, without listing
 /// every location. `None` when no mount answers for it.

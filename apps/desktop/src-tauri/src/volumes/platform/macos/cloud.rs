@@ -38,6 +38,11 @@ pub(crate) fn cloud_drive_folders() -> Vec<CloudDriveFolder> {
         .collect()
 }
 
+/// `~/Library/CloudStorage`.
+pub(crate) fn cloud_storage_folder() -> Option<PathBuf> {
+    Some(dirs::home_dir()?.join(cmdr_fs::cloud_provider::CLOUD_STORAGE_SUBPATH))
+}
+
 /// Build a `CloudDrive` [`LocationInfo`] for a cloud-drive root folder. Shared
 /// by [`get_cloud_drives`] (the switcher list) and [`resolve_cloud_drive_for_path`]
 /// (the per-path resolver) so the two can't drift on ID, category, or fields.

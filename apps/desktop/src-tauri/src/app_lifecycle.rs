@@ -82,6 +82,8 @@ pub fn on_window_event(window: &Window, event: &tauri::WindowEvent) {
         // flipped between blur and focus, register/unregister to
         // match. Idempotent when nothing changed.
         downloads::refresh_global_go_to_latest_shortcut(window.app_handle());
+        // The first provider ever makes the folder this watches, and setting one up ends back here.
+        crate::volumes::cloud_watch::keep_watching();
         // The theme watcher may have missed events while the Mac slept: one stat says.
         crate::themes::on_app_focused();
     }

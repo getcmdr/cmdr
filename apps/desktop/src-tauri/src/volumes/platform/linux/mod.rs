@@ -28,7 +28,7 @@ mod smb;
 #[cfg(test)]
 mod test_support;
 
-pub(crate) use cloud::cloud_drive_folders;
+pub(crate) use cloud::{cloud_drive_folders, cloud_storage_folder};
 pub(crate) use cmdr_local::linux_mounts::{
     device_is_mounted as has_mount_identity, mount_device_at as mount_identity_at,
 };

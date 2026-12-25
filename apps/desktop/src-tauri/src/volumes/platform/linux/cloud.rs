@@ -7,7 +7,7 @@ use super::fs_type::supports_trash_for_mount;
 use super::{LocationCategory, LocationInfo, MountEntry, linux_mounts};
 use crate::volumes::cloud_drives::CloudDriveFolder;
 use cmdr_fs::volume::cloud_provider_volume_id;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 /// Get cloud drives by checking common locations.
 pub(super) fn get_cloud_drives(mounts: &[MountEntry]) -> Vec<LocationInfo> {
@@ -17,6 +17,11 @@ pub(super) fn get_cloud_drives(mounts: &[MountEntry]) -> Vec<LocationInfo> {
 /// The folder of every sync client in the home folder.
 pub(crate) fn cloud_drive_folders() -> Vec<CloudDriveFolder> {
     folders_in(&dirs::home_dir().unwrap_or_default())
+}
+
+/// None: each client's folder sits in the home folder.
+pub(crate) fn cloud_storage_folder() -> Option<PathBuf> {
+    None
 }
 
 fn folders_in(home: &Path) -> Vec<CloudDriveFolder> {
