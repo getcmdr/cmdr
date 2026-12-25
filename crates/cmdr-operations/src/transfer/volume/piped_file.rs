@@ -23,6 +23,8 @@ pub(super) struct PipedFile {
     /// it, or the server that copied it: what `get_metadata` answers for the source, until
     /// someone saves it again. The operation log records it, so an undo can tell.
     pub(super) source_modified: Option<u64>,
+    /// The drive refused its bytes ([`StreamWritten::is_unsynced`](cmdr_fs::volume::StreamWritten::is_unsynced)).
+    pub(super) unsynced: bool,
 }
 
 impl PipedFile {
@@ -32,6 +34,7 @@ impl PipedFile {
             bytes,
             landed: LandedModified::Unknown,
             source_modified,
+            unsynced: false,
         }
     }
 

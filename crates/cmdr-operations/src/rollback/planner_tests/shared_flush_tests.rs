@@ -22,6 +22,8 @@ use cmdr_operation_log::writer::JournalItem;
 use futures_util::FutureExt;
 use tokio::sync::Semaphore;
 
+mod home_side_tests;
+
 /// The most files one flush may cover (`home_group.rs`).
 const MOST_FILES: usize = 200;
 

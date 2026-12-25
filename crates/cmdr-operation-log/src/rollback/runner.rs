@@ -189,6 +189,29 @@ pub struct HalfMoved {
     /// Why its removal was refused; `None` when none was tried, since the source changed while
     /// it was copied.
     pub refused: Option<VolumeError>,
+    /// The drive at home refused its bytes as they landed. ❗ No flush that comes later vouches
+    /// for them: a drive tells of a lost write once, and another operation may have asked first.
+    pub unsynced: bool,
+    /// What landed, as it stood right then, when the moved copy waits: all that the flush covers.
+    pub arrived: Option<FileLook>,
+}
+
+impl HalfMoved {
+    /// What's at `path` at home right now: a link when one came home, a plain file otherwise.
+    pub async fn look_at_home(&self, home: &dyn Volume, path: &AppPath) -> FileLook {
+        match self.link {
+            Some(_) => FileLook::at_link(home, path).await,
+            None => FileLook::at(home, path).await,
+        }
+    }
+
+    /// Whether `now` is still what came home, as far as a look tells. ❗ Whoever saved over it, or
+    /// put something else there while the moved copy waited, left that copy the only one there is.
+    /// Nothing to compare where nothing waited.
+    pub fn is_still_home(&self, now: &FileLook) -> bool {
+        self.arrived
+            .is_none_or(|arrived| arrived != FileLook::default() && arrived == *now)
+    }
 }
 
 /// The item an undo is about to put on a batch rename's private name for a moment

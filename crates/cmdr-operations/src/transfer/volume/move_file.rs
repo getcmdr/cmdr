@@ -61,6 +61,9 @@ pub(crate) async fn move_file_across_volumes(
         );
         return Err(MoveFileRefusal::SourceStays(Box::new(half)));
     }
+    if half.unsynced {
+        return Err(MoveFileRefusal::SourceStays(Box::new(half)));
+    }
     remove_landed_source(source_volume, source_app, dest_volume, dest_app, &half)
         .await
         .map_err(MoveFileRefusal::SourceStays)
@@ -106,6 +109,7 @@ pub(crate) async fn land_file(
         Some(_) => FileLook::at_link(source_volume.as_ref(), source_app).await,
         None => file,
     };
+    let mut unsynced = false;
     if let Some(target) = &link {
         land_link(
             source_volume,
@@ -119,7 +123,7 @@ pub(crate) async fn land_file(
         .await
         .map_err(|f| f.error)?;
     } else {
-        stream_pipe_file(
+        let piped = stream_pipe_file(
             source_volume,
             source_app,
             // No size hint: the stream reports the REAL length, so a source whose
@@ -140,12 +144,15 @@ pub(crate) async fn land_file(
         // expected a free name never clears anything, so it never rescues anything
         // either: `new_data_at` is `None` on every failure this call can produce.
         .map_err(|f| f.error)?;
+        unsynced = piped.unsynced;
     }
     Ok(HalfMoved {
         source,
         link,
         landed: FileLook::default(),
         refused: None,
+        unsynced,
+        arrived: None,
     })
 }
 
@@ -161,8 +168,8 @@ pub(crate) async fn prove_durable(dest_volume: &Arc<dyn Volume>) -> Result<(), V
 
 /// The third step: removes the source of what [`land_file`] landed (`half`), ❗ after a
 /// [`prove_durable`] that began once it had landed. Both stay unless what landed is there to see
-/// and the source is provably what was read, both looked at right here, and the answer then says
-/// what stands at both.
+/// (the very file, where a look was taken when it `arrived`) and the source is provably what was
+/// read, both looked at right here, and the answer then says what stands at both.
 pub(crate) async fn remove_landed_source(
     source_volume: &Arc<dyn Volume>,
     source_app: &AppPath,
@@ -173,18 +180,23 @@ pub(crate) async fn remove_landed_source(
     let HalfMoved { source, link, .. } = half;
     // ❗ Read before the removal, which can take long to be refused: what's there a while
     // later may be somebody else's.
-    let landed = match link {
-        Some(_) => FileLook::at_link(dest_volume.as_ref(), dest_app).await,
-        None => FileLook::at(dest_volume.as_ref(), dest_app).await,
-    };
+    let now = half.look_at_home(dest_volume.as_ref(), dest_app).await;
+    // ❗ Something else than what came home gets no record: no flush was for it.
+    let is_home = half.is_still_home(&now);
+    let landed = if is_home { now } else { FileLook::default() };
     let stays = |refused| {
         Err(Box::new(HalfMoved {
             source: *source,
             link: link.clone(),
             landed,
             refused,
+            unsynced: half.unsynced,
+            arrived: half.arrived,
         }))
     };
+    if !is_home {
+        return stays(None);
+    }
     // ❗ An `Ok` flush isn't proof that the drive is still there: the kernel can take writes moments
     // before a cable leaves (`held_sweeps.rs`). So what landed has to be there to see.
     if landed == FileLook::default() && dest_volume.get_metadata(dest_app).await.is_err() {

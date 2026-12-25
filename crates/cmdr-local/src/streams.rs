@@ -9,7 +9,7 @@
 //! the positional read, the owner-only create mode, and how an error names its path (the app
 //! spelling on Windows, never the `\\?\` form).
 
-use cmdr_fs::durable::DeviceBarriers;
+use cmdr_fs::durable::{DeviceBarriers, is_sync_unsupported};
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::metadata::{
     CarriedMetadata, MetadataClasses, StagedItem, StagedTimes, apply_staged, default_file_mode, routed_mode,
@@ -252,7 +252,9 @@ pub(crate) fn read_range<'a>(os: PathBuf, offset: u64, len: usize) -> Boxed<'a, 
 /// other one's: it reports a failure that wasn't its own, and the one whose
 /// file failed then flushes clean. Accepted: it takes a failing `fsync`
 /// during two overlapping writes to one volume, and a failed sync here used
-/// to reach no flush at all.
+/// to reach no flush at all. The write itself says it too, to its own caller
+/// alone (`StreamWritten::is_unsynced`), which an undo that lets files wait
+/// for one flush goes by.
 pub(crate) fn flush_writes<'a>(barriers: Arc<DeviceBarriers>) -> Boxed<'a, ()> {
     Box::pin(async move {
         spawn_blocking(move || barriers.flush())
@@ -402,7 +404,7 @@ pub(crate) fn stream_into<'a>(
         // either way). It's left in the barriers, so the closing
         // `flush_writes` answers it and a move keeps its source. Where no
         // barrier follows the sync (Linux, Windows, a network mount), that's
-        // the only place it can surface.
+        // the only place it can surface but the answer's `is_unsynced`.
         //
         // Then the source's metadata, on the open handle, after the last
         // byte AND the flush: xattrs, the mode, then birth and mtime in one
@@ -416,12 +418,14 @@ pub(crate) fn stream_into<'a>(
         };
         let dest_for_sync = dest_abs.clone();
         let carried_for_apply = carried.clone();
-        let (file, report) = spawn_blocking(move || {
+        let (file, report, unsynced) = spawn_blocking(move || {
             use std::io::Write;
             // Userspace flush first (harmless no-op on a raw File, but
             // correct if the writer is ever wrapped in a BufWriter).
             let _ = file.flush();
-            if let Err(e) = barriers.hand_over_file(&file, &dest_for_sync) {
+            let refused = barriers.hand_over_file(&file, &dest_for_sync).err();
+            let unsynced = refused.as_ref().is_some_and(|e| !is_sync_unsupported(e));
+            if let Some(e) = refused {
                 barriers.note_unconfirmed(&dest_for_sync, e);
             }
             // The entry naming it gets its directory sync at the next pass, each
@@ -437,7 +441,7 @@ pub(crate) fn stream_into<'a>(
                     LogPrivate::file_path(&dest_for_sync)
                 );
             }
-            (file, report)
+            (file, report, unsynced)
         })
         .await
         .expect("spawn_blocking sync_data closure doesn't panic and the task is uncancelable");
@@ -448,11 +452,6 @@ pub(crate) fn stream_into<'a>(
         // `ReadDirectoryChangesW`) to patch the cache. The SMB / MTP overrides
         // need it because their out-of-band notification channels can lose
         // events; we don't.
-        Ok(StreamWritten::with_report(
-            bytes_written,
-            &report,
-            &carried,
-            times.modified,
-        ))
+        Ok(StreamWritten::with_report(bytes_written, &report, &carried, times.modified).left_unsynced(unsynced))
     })
 }

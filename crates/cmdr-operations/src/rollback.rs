@@ -347,7 +347,8 @@ impl RollbackRunner for ReversalRunner {
                         // kept once it's answered, so there each file is finished at once, which
                         // leaves the least behind when the app stops.
                         if moved_copy_may_wait && to.backend_kind() == BackendKind::Local {
-                            let half = land_file(from, from_path, to, to_path, &self.state, &on_progress).await?;
+                            let mut half = land_file(from, from_path, to, to_path, &self.state, &on_progress).await?;
+                            half.arrived = Some(half.look_at_home(to.as_ref(), to_path).await);
                             return Err(ActRefusal::MovedCopyWaits(Box::new(half)));
                         }
                         move_file_across_volumes(from, from_path, to, to_path, &self.state, &on_progress)

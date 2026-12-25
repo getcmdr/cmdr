@@ -266,6 +266,7 @@ pub(super) async fn stream_pipe_source(
         measured: None,
         measures_first: false,
         source_modified: None,
+        unsynced: false,
     };
     Box::pin(run.run_to_the_end(fault))
         .await
@@ -317,6 +318,7 @@ pub(super) async fn land_link(
         measured: None,
         measures_first: false,
         source_modified: None,
+        unsynced: false,
     };
     match Box::pin(run.run_to_the_end(None)).await {
         Ok(_) => Ok(()),
@@ -409,6 +411,9 @@ struct FileRun<'a> {
     /// When the source was last modified, by the latest open's stream
     /// ([`PipedFile::source_modified`]). A write carried on reads that same version.
     source_modified: Option<u64>,
+    /// Whether the drive refused the bytes of any attempt ([`PipedFile::unsynced`]). ❗ A later
+    /// sync that works doesn't take that back: the system may have let those bytes go.
+    unsynced: bool,
 }
 
 /// A cut-off landing, with what its file's landed tail still needs.
@@ -491,7 +496,10 @@ impl FileRun<'_> {
         if ran.is_ok() {
             self.state.placed.note_app(self.dest_app);
         }
-        ran
+        ran.map(|piped| PipedFile {
+            unsynced: self.unsynced,
+            ..piped
+        })
     }
 
     /// [`Self::run_to_the_end`]'s loop.

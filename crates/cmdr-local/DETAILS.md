@@ -64,13 +64,13 @@ move keeps its source. It used to be logged and nothing else, which on Linux or 
 follows, let a move delete sources over it. The directory syncs stay best-effort (logged under
 `target: "write_durability"`; a link has no bytes to sync, so `create_symlink` notes its directory,
 `DeviceBarriers::owe_dir`), and a refused barrier is an `IoError` naming the item it went through. Shared tracker,
-shared answers: a refused sync answers whichever operation flushes next (`streams.rs::flush_writes`). The sync stays per
-file here, unlike the local engine's, which waits for the pass: this engine's copies run concurrently and overlap their
-syncs, and a pass that took them over measured slower. Non-local backends keep the default `Ok`: durability there is the
-device's or server's concern once it answered. The rule and its measurements:
-`crates/cmdr-operations/src/transfer/DETAILS.md` § Durability. Pinned by `local_posix_durability_test.rs` (content
-through the finish path, no barrier until `flush_writes` and then one, a refused sync failing the flush, and a link
-covered by it). Unknown-length writes take the same path.
+shared answers: a refused sync answers whichever operation flushes next (`streams.rs::flush_writes`), and besides that
+only its own write says it (`StreamWritten::is_unsynced`). The sync stays per file here, unlike the local engine's,
+which waits for the pass: this engine's copies run concurrently and overlap their syncs, and a pass that took them over
+measured slower. Non-local backends keep the default `Ok`: durability there is the device's or server's concern once it
+answered. The rule and its measurements: `crates/cmdr-operations/src/transfer/DETAILS.md` § Durability. Pinned by
+`local_posix_durability_test.rs` (content through the finish path, no barrier until `flush_writes` and then one, a
+refused sync failing the flush, and a link covered by it). Unknown-length writes take the same path.
 
 **Decision**: `LocalPosixVolume` overrides `is_directory` and `entry_kind` with a bare `lstat` **Why**: `get_metadata`
 also stats a link's target and looks up owner names, none of which answers "what is at this path". Both answers see a

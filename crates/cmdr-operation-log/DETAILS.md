@@ -1168,7 +1168,7 @@ group: **one flush, then every row's record, then the moved copies one by one**,
 because the flush is down to 0.05 ms a file by then, and because every file in it is at both places if Cmdr stops before
 the flush. A file over 32 MB has its own, and the ones before it don't wait for its bytes.
 
-The rules, each pinned by `cmdr-operations`' `planner_tests/shared_flush_tests.rs`:
+The rules, each pinned by `cmdr-operations`' `planner_tests/shared_flush_tests.rs` (and its `home_side_tests.rs`):
 
 - ❗ **No moved copy goes before a flush that began after its file was home succeeded.** A refused one keeps both of
   every file it was for (`BothKept`), and their rows say nothing of what's at home, so no later undo removes a moved
@@ -1176,6 +1176,13 @@ The rules, each pinned by `cmdr-operations`' `planner_tests/shared_flush_tests.r
 - ❗ **Nothing else flushes that drive while a group waits.** A drive tells of a write it lost once, to whichever flush
   asks next (`cmdr_fs::durable::DeviceBarriers`), and the group's own would then hear that all is well. So in a move's
   undo every file that is copied to a disk joins the group.
+- ❗ **A file whose bytes the drive refused keeps both, whatever the flush says** (`HalfMoved::unsynced`, from
+  `StreamWritten::is_unsynced`). Another operation on that drive can't be kept from flushing it in between, and then
+  that one hears of the lost write. A drive that offers no sync is no refusal.
+- ❗ **The flush speaks for what landed, so what's at home has to be that still** (`HalfMoved::arrived`, compared after
+  the flush and again right before each removal). Someone may have saved over it, or put something else there: a group
+  can wait as long as a pause lasts. Then the moved copy may be the only one there is, so both stay, and the row says
+  nothing of what's at home.
 - **The volume a file landed through does the flush**, ❌ not whichever has its id by then: a drive that was connected
   again knows nothing of what the old connection wrote.
 - **The bar counts a file once it's home**, so it moves between two flushes. One put off to the end leaves the bar

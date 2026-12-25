@@ -9,7 +9,7 @@ use crate::test_support::at;
 use cmdr_fs::app_path;
 use cmdr_fs::testing::TestDir;
 use cmdr_fs::volume::host::VolumeHost;
-use cmdr_fs::volume::{InMemoryVolume, Volume, WriteMode};
+use cmdr_fs::volume::{InMemoryVolume, StreamWritten, Volume, WriteMode};
 
 #[tokio::test]
 async fn test_write_from_stream_multichunk_is_durable_and_correct() {
@@ -79,7 +79,7 @@ async fn write_from_stream_owes_one_barrier_per_device_not_per_file() {
 }
 
 /// Streams one small file into `name` on `volume`.
-async fn stream_in(volume: &LocalPosixVolume, name: &str, mode: WriteMode) {
+async fn stream_in(volume: &LocalPosixVolume, name: &str, mode: WriteMode) -> StreamWritten {
     let source = InMemoryVolume::new("Source");
     source.create_file(app_path!("/src"), b"new bytes").await.unwrap();
     let stream = source.open_read_stream(app_path!("/src")).await.unwrap();
@@ -89,7 +89,7 @@ async fn stream_in(volume: &LocalPosixVolume, name: &str, mode: WriteMode) {
             std::ops::ControlFlow::Continue(())
         })
         .await
-        .unwrap();
+        .unwrap()
 }
 
 /// A sync that refuses doesn't fail the write (its bytes are written either
@@ -121,6 +121,27 @@ async fn a_written_file_whose_sync_fails_fails_the_flush() {
         "{err:?}"
     );
     assert!(volume.flush_writes().await.is_ok(), "answered once");
+}
+
+/// The write says it too, to its own caller, since another operation's flush can take the volume's
+/// one answer. ❌ Not where the filesystem offers no sync: that proves nothing lost.
+#[tokio::test]
+async fn a_written_file_whose_sync_fails_says_so_itself() {
+    let vol_dir = TestDir::new("write_from_stream_says_unsynced");
+    let volume = LocalPosixVolume::local_folder("Test", vol_dir.to_str().unwrap(), VolumeHost::detached())
+        .with_barrier_interval(std::time::Duration::MAX);
+    volume.barriers().script_syncs(|path| {
+        let refused = [("lost.txt", libc::EIO), ("no_sync.txt", libc::EINVAL)];
+        let refused = refused.into_iter().find(|(name, _)| path.ends_with(name));
+        refused.map(|(_, errno)| std::io::Error::from_raw_os_error(errno))
+    });
+    for (name, unsynced) in [("good.txt", false), ("lost.txt", true), ("no_sync.txt", false)] {
+        assert_eq!(
+            stream_in(&volume, name, WriteMode::CreateNew).await.is_unsynced(),
+            unsynced,
+            "{name}"
+        );
+    }
 }
 
 /// A link has no bytes to sync, but the folder that names it has an entry to: the flush covers a

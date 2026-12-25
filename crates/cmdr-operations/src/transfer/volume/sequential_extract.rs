@@ -315,6 +315,7 @@ pub(super) async fn land_members(
                 bytes,
                 landed,
                 source_modified,
+                unsynced: written.is_unsynced(),
             },
         );
         total_bytes += bytes;

@@ -655,10 +655,12 @@ impl FileRun<'_> {
             after_landing,
         } = written;
         let bytes = written.bytes;
+        self.unsynced |= written.is_unsynced();
         let piped = PipedFile {
             bytes,
             landed: landed_at_final_name(&written, staged.target_app(), dest_path),
             source_modified: self.source_modified,
+            unsynced: self.unsynced,
         };
         let lost = lost.union(written.refused());
         let started_on = StartedOn::now(&[self.source_volume, dest_volume]);

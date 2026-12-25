@@ -124,6 +124,7 @@ pub struct StreamWritten {
     refused: MetadataClasses,
     landed_modified: LandedModified,
     source_modified: Option<u64>,
+    unsynced: bool,
 }
 
 impl StreamWritten {
@@ -136,7 +137,23 @@ impl StreamWritten {
             refused: MetadataClasses::NONE,
             landed_modified: LandedModified::Unknown,
             source_modified: None,
+            unsynced: false,
         }
+    }
+
+    /// The same write, whose bytes the drive refused to take over: they're written, and may be
+    /// lost. The next [`Volume::flush_writes`](super::Volume::flush_writes) says so too, ❗ but
+    /// only once, and to whoever asks first, so a caller that lets a while pass before its flush
+    /// needs this. ❌ Not for a filesystem that offers no sync at all.
+    #[must_use]
+    pub const fn left_unsynced(mut self, unsynced: bool) -> Self {
+        self.unsynced = unsynced;
+        self
+    }
+
+    /// Whether the drive refused this file's bytes ([`Self::left_unsynced`]).
+    pub const fn is_unsynced(&self) -> bool {
+        self.unsynced
     }
 
     /// The same write, reporting the landed file's modified time. Only a time
@@ -188,6 +205,7 @@ impl StreamWritten {
                 .intersection(carried.worth_keeping(modified, crate::metadata::default_file_mode())),
             landed_modified: LandedModified::Unknown,
             source_modified: None,
+            unsynced: false,
         }
     }
 

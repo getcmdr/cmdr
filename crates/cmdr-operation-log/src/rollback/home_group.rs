@@ -6,7 +6,8 @@
 //! one, each after a look at both files.
 //!
 //! **Data-safety-critical.** No moved copy goes before a flush that began after its file was home
-//! succeeded. A refused one keeps both of every file in the group, for good.
+//! succeeded, nor while anything but that file is at home. A refused one keeps both of every file in
+//! the group, for good.
 //!
 //! ❗ **Nothing else flushes that drive while a group waits**: a drive tells of a write it lost once,
 //! to whichever flush asks next, and the group's own would then hear that all is well. So whatever
@@ -119,16 +120,15 @@ impl HomeGroup {
             return;
         }
         stand.none_waits();
-        let proven = flush_homes(hands.runner, &waiting).await;
+        let mut proven = flush_homes(hands.runner, &waiting).await;
         // ❗ The rows learn what's home before the first moved copy goes, so that the next undo can
         // finish what a stop of the app cuts off. After a refused flush they say nothing of the
-        // file at home: comparing the two would hear from memory that they match.
-        for ((unit, copy), proven) in waiting.iter_mut().zip(&proven) {
-            let home = match (proven, &copy.half.link) {
-                (false, _) => FileLook::default(),
-                (true, None) => FileLook::at(copy.home.as_ref(), &unit.source_path).await,
-                (true, Some(_)) => FileLook::at_link(copy.home.as_ref(), &unit.source_path).await,
-            };
+        // file at home: comparing the two would hear from memory that they match. Nor do they
+        // where something else is at home by now, which no flush was for.
+        for ((unit, copy), proven) in waiting.iter_mut().zip(&mut proven) {
+            let now = copy.half.look_at_home(copy.home.as_ref(), &unit.source_path).await;
+            *proven = *proven && copy.half.is_still_home(&now);
+            let home = if *proven { now } else { FileLook::default() };
             unit.came_home = Some(CameHome {
                 home,
                 moved: copy.half.source,
@@ -166,7 +166,8 @@ impl HomeGroup {
 
 /// Whether each of `waiting` is proven to be on its drive at home, by one flush per home. ❗ Per
 /// volume as it was when the file landed: one that was connected again since speaks only for what
-/// landed through it.
+/// landed through it. ❗ A file whose bytes the drive refused isn't, whatever the flush says:
+/// another operation on that drive may have heard of it first.
 async fn flush_homes(runner: &dyn RollbackRunner, waiting: &[(RollbackUnit, WaitingCopy)]) -> Vec<bool> {
     let mut flushed: Vec<(&Arc<dyn Volume>, bool)> = Vec::new();
     let mut proven = Vec::with_capacity(waiting.len());
@@ -188,7 +189,7 @@ async fn flush_homes(runner: &dyn RollbackRunner, waiting: &[(RollbackUnit, Wait
                 answer.is_ok()
             }
         };
-        proven.push(works);
+        proven.push(works && !copy.half.unsynced);
     }
     proven
 }
