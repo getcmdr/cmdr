@@ -7,6 +7,7 @@
 //! seam (`docs/guides/platform-seams.md`).
 
 pub(crate) mod cloud_drives;
+pub(crate) mod cloud_watch;
 mod model;
 mod platform;
 

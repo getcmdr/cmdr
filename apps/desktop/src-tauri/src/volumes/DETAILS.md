@@ -433,6 +433,22 @@ reads no icon, and register it only when a folder there derives exactly the requ
 `mount_registration::adopt_mount_serving` gives. An ID of another scheme costs nothing, and while the Full Disk Access
 question is open nothing is read or adopted.
 
+**The watch** (`cloud_watch.rs`) is how a drive's row turns up, or goes, by itself: on macOS, a change among the folders
+in `~/Library/CloudStorage` asks for `volumes-changed`, whose discovery registers what's new.
+
+- **It decides by looking, ❌ not by reading events.** Each burst (300 ms) lists the folder again and only a different set
+  of drives counts. The watch is non-recursive, but a sync client also touches its own folder's metadata, and a provider's
+  folder exists before its extension is switched on, while reads on it still fail. A folder that can't be listed changes
+  nothing.
+- **It waits for the Full Disk Access answer**, as every read of that folder does, so `keep_watching` runs once the gate is
+  known at launch and again when it opens (`start_indexing_after_fda_decision`). Its first look only takes note: that path
+  must not refresh the volume list on its own.
+- **`~/Library/CloudStorage` doesn't exist until a first provider makes it**, and there's nothing to watch before that. The
+  main window gaining focus tries again, which setting a provider up ends with, and the drives found then count as new.
+  ❌ No polling, and ❌ no watch on `~/Library`, which churns all day.
+- iCloud Drive isn't in that folder, so switching it on turns up with the next discovery.
+- Linux and Windows name no such folder (`cloud_storage_folder`), so nothing arms there.
+
 ## Location IDs (two cross-file sync points)
 
 The boot volume is `root` (`DEFAULT_VOLUME_ID`). A cloud drive's ID is `CloudDrive::volume_id`: the provider's literal ID
