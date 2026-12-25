@@ -59,10 +59,7 @@ async fn one_run(remote: &Arc<dyn Volume>, dir: &Path, files: usize) -> Duration
         let file = place_on(&**remote, &docs.join(format!("{n:05}.txt")));
         remote.create_file(&file, b"a small file").await.expect("seed");
     }
-    #[allow(
-        clippy::disallowed_methods,
-        reason = "a hand-run measurement waits for the server's clock"
-    )]
+    // allowed-test-sleep: the files' age on the server's clock is what this hand-run measurement waits for
     tokio::time::sleep(SETTLED).await;
 
     let (_archives, local) = local_volume("packed-delete-bench");
@@ -128,7 +125,7 @@ async fn measure(server: &str, (remote, dir): (Arc<dyn Volume>, PathBuf)) {
     }
     took.sort();
     println!(
-        "{server}: {files} files, {reps} runs: median {:.2?}, from {:.2?} to {:.2?}",
+        "{server}, files: {files}, runs: {reps}, median {:.2?}, from {:.2?} to {:.2?}",
         took[took.len() / 2],
         took[0],
         took[took.len() - 1]
@@ -137,18 +134,21 @@ async fn measure(server: &str, (remote, dir): (Arc<dyn Volume>, PathBuf)) {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+// allowed-out-of-lane-fixture-cell: a measurement that asserts no duration, run by hand
 #[ignore = "a measurement, run by hand: needs apps/desktop/test/smb-servers/start.sh"]
 async fn packed_delete_bench_smb() {
     measure("SMB", super::smb_test_support::fixture().await).await;
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+// allowed-out-of-lane-fixture-cell: a measurement that asserts no duration, run by hand
 #[ignore = "a measurement, run by hand: needs apps/desktop/test/sftp-servers/start.sh"]
 async fn packed_delete_bench_sftp() {
     measure("SFTP", super::sftp_test_support::fixture("packed-delete-bench").await).await;
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+// allowed-out-of-lane-fixture-cell: a measurement that asserts no duration, run by hand
 #[ignore = "a measurement, run by hand: needs apps/desktop/test/webdav-servers/start.sh"]
 async fn packed_delete_bench_webdav() {
     measure("WebDAV", super::webdav_test_support::fixture().await).await;
