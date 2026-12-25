@@ -211,9 +211,9 @@ All under `apps/desktop/src-tauri/src/`.
   OS (macOS's mount observer and `unmount_approver/`, the DiskArbitration approval session that holds every DA-mediated
   unmount while the drive's index lets go; Windows' drive watcher). `drive_release/` is the one gate for every index
   stop of a removable drive and every non-root index start. See `apps/desktop/src-tauri/src/volume_lifecycle/CLAUDE.md`
-- `volume_lifecycle/eject/`: Cmdr's own eject, per PHYSICAL disk: disk resolution (`disk_target.rs`), the per-disk
-  flight that gates, stops, and resumes every sibling (`disk_flight.rs`), the guarded unmount tool, and `holders/`, the
-  bounded scan and classification behind "which app is still using this drive" (`volume_lifecycle/DETAILS.md` § "Eject")
+- `volume_lifecycle/eject/`: Cmdr's own eject, per PHYSICAL disk: the per-disk flight that gates, stops, and resumes
+  every sibling (`disk_flight.rs`), the guarded unmount tool, and `holders/`, the bounded scan and classification behind
+  "which app is still using this drive" (`volume_lifecycle/DETAILS.md` § "Eject")
 - `file_system/volume/backends/`: what a caller reaching a backend from the app still has to know. Every backend is a
   crate (`cmdr-local`, `cmdr-archive`, `cmdr-smb`, `cmdr-sftp`, `cmdr-webdav`, `cmdr-s3`, `cmdr-nfs`, `cmdr-adb`,
   `cmdr-mtp`, `cmdr-git`), imported by crate name at its call sites, and each one's app-side tests sit beside the app

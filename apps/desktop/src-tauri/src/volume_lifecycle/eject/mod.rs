@@ -44,8 +44,6 @@ mod deadlines;
 mod disk_flight;
 #[cfg(target_os = "macos")]
 mod disk_reach;
-#[cfg(target_os = "macos")]
-mod disk_target;
 mod escalate;
 #[cfg(test)]
 mod fake_index;
@@ -72,8 +70,6 @@ use unmount_tool::UnmountVerb;
 // knowing which file inside the module holds it.
 pub use answers::*;
 pub(crate) use deadlines::INDEX_STOP_DEADLINE;
-#[cfg(target_os = "macos")]
-pub(crate) use disk_reach::{disk_at, mark_shared_disks};
 pub use escalate::{TakenDown, take_down_smb_mount, take_down_smb_volume};
 #[cfg(target_os = "macos")]
 pub(crate) use in_flight::disk::is_ejecting_alone;
@@ -243,6 +239,8 @@ async fn eject_now(
         // others takes `diskutil unmount` instead (`disk_reach`).
         #[cfg(target_os = "macos")]
         EjectAction::DiskutilEject => {
+            use crate::volumes::disk_target;
+
             let resolved =
                 deadlines::within_deadline(EjectStep::DiskResolve, volume_id, deadlines::DISK_RESOLVE_DEADLINE, {
                     let mount_path = mount_path.clone();

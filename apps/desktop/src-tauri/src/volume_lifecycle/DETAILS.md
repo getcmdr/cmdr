@@ -294,10 +294,10 @@ isn't a use (`docs/guides/platform-seams.md` § The shape), and
 
 `eject/` owns volume teardown across every kind, on every OS: `mod.rs` holds the pipeline and `EjectError`, `unmount_tool.rs` the tool run and its retries,
 `platform/` what each OS answers (the tool, `diskutil` on macOS and `umount` on Linux; ejectability; whether an SMB
-disconnect unmounts; Windows has no tool and ejects through `eject/platform/drive_flight.rs`, § "Windows: the drive flight"), `disk_reach.rs` + `disk_target.rs` + `disk_flight.rs` + `pre_check.rs` (macOS) the per-physical-disk eject below, `holders/` the scan that
+disconnect unmounts; Windows has no tool and ejects through `eject/platform/drive_flight.rs`, § "Windows: the drive flight"), `disk_reach.rs` + `disk_flight.rs` + `pre_check.rs` + `volumes::disk_target` (macOS) the per-physical-disk eject below, `holders/` the scan that
 names a refusal's holders, and `escalate.rs` the normal-then-force takedown of an SMB mount that may be dead ("Eject and
 save" below).
-❗ **`disk_target.rs` asks IOKit for the default port with the literal 0, ❌ never `kIOMainPortDefault`.** That global
+❗ **`volumes/platform/macos/disk_target.rs` asks IOKit for the default port with the literal 0, ❌ never `kIOMainPortDefault`.** That global
 arrived in macOS 12, dyld binds a data symbol before `main`, and v0.46.0 shipped it: every macOS 10.15 and 11 user got
 `Symbol not found: _kIOMainPortDefault` and an abort at launch, with IOKit itself present all along. `IOKitLib.h` calls
 the constant "a synonym for NULL", so 0 names the same port on every version. `desktop-macos-symbol-floor` fails a build
@@ -636,7 +636,7 @@ scan. It only narrows the race: a holder arriving after the scan, or one the sam
 **Cmdr's own eject, per physical disk.** `diskutil eject` works per DISK, so an eject aimed at one volume takes the
 whole disk down: a sibling partition or APFS volume Cmdr indexes would meet that unmount with a live FSEvents watcher on
 it, and an eject that unmounts the volume clicked while a held sibling keeps the disk up must never answer `Ok` with the
-drive still powered on. `disk_target.rs` and `disk_flight.rs` (macOS; Linux and SMB keep the per-volume path) make the
+drive still powered on. `volumes/platform/macos/disk_target.rs` and `eject/disk_flight.rs` (macOS; Linux and SMB keep the per-volume path) make the
 flight match the tool. A `ThisVolume` flight runs the same steps with one sibling, `diskutil unmount`, and "done" meaning
 that one mount left:
 

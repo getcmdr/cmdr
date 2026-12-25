@@ -22,8 +22,7 @@ use objc2_io_kit::{
     IOServiceGetMatchingService, io_object_t, io_registry_entry_t, kIORegistryIterateRecursively, kIOServicePlane,
 };
 
-use super::in_flight::DiskKey;
-use crate::volumes::disk_units::{self, MountedVolume};
+use super::disk_units::{self, MountedVolume};
 
 /// How far up the `IOService` plane a media's ancestors are walked before the walk
 /// gives up. An APFS volume reaches its hardware in four (volume → container →
@@ -41,17 +40,17 @@ const BSD_UNIT_KEY: &str = "BSD Unit";
 
 /// The physical disk a volume sits on.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct DiskTarget {
+pub(crate) struct DiskTarget {
     /// The disk itself, by its whole media's registry entry ID.
-    pub(super) key: DiskKey,
+    pub(crate) key: u64,
     /// The BSD unit of the physical whole disk, plus one per synthesized container on
     /// it. Every mounted volume of the disk has one of these as its media's unit.
-    pub(super) units: Vec<u32>,
+    pub(crate) units: Vec<u32>,
 }
 
 /// What a mount path resolved to.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) enum Resolution {
+pub(crate) enum Resolution {
     /// The path has left the mount table: its eject's goal is already met.
     Gone,
     /// It's mounted, but no physical disk backs it (a macFUSE mount, a share). Today's
@@ -66,7 +65,7 @@ pub(super) enum Resolution {
 /// Reads the non-blocking mount table for the volume's BSD node, then IOKit. ❌ No
 /// `statfs` and no `realpath`: `DADiskCreateFromVolumePath` makes both, so a disk
 /// image backed by a file on a hung share would block resolution for good.
-pub(super) fn resolve(mount_path: &str) -> Resolution {
+pub(crate) fn resolve(mount_path: &str) -> Resolution {
     let Some(bsd_name) = disk_units::bsd_name_at(crate::volumes::os_mount_path(mount_path)) else {
         return if cmdr_local::mounts::is_mount_point(crate::volumes::os_mount_path(mount_path)) == Some(false) {
             Resolution::Gone
@@ -85,7 +84,7 @@ pub(super) fn resolve(mount_path: &str) -> Resolution {
         return Resolution::NoDisk;
     };
     let target = entry_id(physical).map(|key| DiskTarget {
-        key: DiskKey(key),
+        key,
         units: units_on(physical),
     });
     // `physical` is the object `topmost_whole` handed over, and nothing holds it now.
@@ -104,7 +103,7 @@ pub(super) fn resolve(mount_path: &str) -> Resolution {
 /// volume that was clicked and then unmount the disk under a sibling's live watcher —
 /// the FSKit wedge the pre-stop exists to avoid. Every caller fails closed on it.
 #[derive(Debug)]
-pub(super) enum DiskMounts {
+pub(crate) enum DiskMounts {
     /// What's mounted on the disk, which may legitimately be nothing.
     Read(Vec<MountedVolume>),
     /// DiskArbitration wouldn't answer, so nobody knows what's on the disk.
@@ -120,7 +119,7 @@ pub(super) enum DiskMounts {
 ///
 /// ❗ EITHER half of the read can fail, and both answer `Unreadable`: the DiskArbitration
 /// session, and the kernel mount table the units are matched against.
-pub(super) fn mounted_volumes_on_disk(units: &[u32]) -> DiskMounts {
+pub(crate) fn mounted_volumes_on_disk(units: &[u32]) -> DiskMounts {
     // SAFETY: `DASessionCreate` with the default allocator answers under the Create
     // rule, which `CFRetained` balances; NULL means the daemon couldn't be reached.
     let Some(session) = (unsafe { DASession::new(None) }) else {
@@ -287,7 +286,7 @@ mod tests {
         let Resolution::Disk(target) = resolve("/") else {
             panic!("the boot volume sits on a physical disk");
         };
-        assert!(target.key.0 != 0, "the disk carries a registry entry ID");
+        assert!(target.key != 0, "the disk carries a registry entry ID");
         assert!(
             target.units.len() >= 2,
             "the physical disk and its synthesized APFS container are both units, got {:?}",

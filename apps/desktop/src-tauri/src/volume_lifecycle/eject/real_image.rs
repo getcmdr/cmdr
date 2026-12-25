@@ -19,12 +19,12 @@ use cmdr_fs::testing::disk_images::{DiskImage, DiskImageSession, FileHolder, Har
 use super::disk_flight::DiskTeardown;
 use super::disk_flight::{FlightResume, Sibling, capture, captured_paths, hand_back, owed_ids};
 use super::disk_reach::{self, DiskReach};
-use super::disk_target::{self, DiskMounts, Resolution};
 use super::fake_index::FakeIndex;
 use super::holders::{self, HolderKind, HolderScan, VolumeHolder};
 use super::unmount_tool::{self, Target, ToolOutcome, UnmountVerb};
 use super::{EjectError, EjectScope, INDEX_STOP_DEADLINE, name_the_holders, pre_check};
 use crate::volume_lifecycle::drive_release::{DriveRelease, IndexDoor};
+use crate::volumes::disk_target::{self, DiskMounts, Resolution};
 use crate::volumes::disk_units::MountedVolume;
 
 /// A `run_tool` for `settle_with_retries`: `diskutil eject <mount_point>` through the

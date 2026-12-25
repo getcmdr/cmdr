@@ -173,7 +173,8 @@ pub(crate) use imp::LOCAL_DISK_CASE_SENSITIVE;
 // handlers, and the SMB paths use beyond the seam.
 #[cfg(target_os = "macos")]
 pub(crate) use imp::{
-    disk_units, get_attached_volumes, get_cloud_drives, is_private_to_another_user, mount_points_with_rows,
+    disk_target, disk_units, get_attached_volumes, get_cloud_drives, is_private_to_another_user,
+    mount_points_with_rows, shared_disks,
 };
 
 // What only Windows has: what Cmdr's eject does to a drive, the volume-device reads it uses, and

@@ -21,9 +21,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use super::disk_reach::{self, DiskReach};
-use super::disk_target::{self, DiskMounts, DiskTarget};
 use super::in_flight::{
-    self,
+    self, DiskKey,
     disk::{DiskFlight, DiskOwnership},
 };
 use super::unmount_tool::{AbandonedRun, UnmountVerb};
@@ -34,6 +33,7 @@ use super::{
 use crate::volume_lifecycle::drive_release::{
     self, DriveRelease, LateRelease, Release, ResumeCandidate, ResumeOwner, VolumeRelease,
 };
+use crate::volumes::disk_target::{self, DiskMounts, DiskTarget};
 use crate::volumes::disk_units::MountedVolume;
 
 /// A registered volume of the disk being ejected.
@@ -93,8 +93,8 @@ pub(super) async fn eject_on_disk(
         // ❗ Before the busy gate and everything after it: from here a sibling's own eject
         // joins this flight in `join_or_start` rather than running a teardown of its own.
         let claim = match reach {
-            DiskReach::WholeDisk => in_flight::disk::join_or_own_disk(target.key, volume_id, &ids),
-            DiskReach::ThisVolume => in_flight::disk::own_disk_for_one_volume(target.key, volume_id),
+            DiskReach::WholeDisk => in_flight::disk::join_or_own_disk(DiskKey(target.key), volume_id, &ids),
+            DiskReach::ThisVolume => in_flight::disk::own_disk_for_one_volume(DiskKey(target.key), volume_id),
         };
         let ownership = match claim {
             DiskFlight::Joined(running) => return running.await,
