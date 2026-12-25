@@ -10,7 +10,6 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use cmdr_operation_log::types::SkipReason;
 // The sibling test modules reach it through `use super::*`.
 #[cfg(test)]
 use std::time::Duration;
@@ -54,7 +53,9 @@ pub(super) use folder_metadata::apply_created_dirs_metadata;
 use rollback::roll_back_and_report;
 pub(super) use scanned_dirs::create_scanned_dirs_at_destination;
 pub(super) use settle::JournalDestUnder;
-use settle::{commit_journaling_created_dirs, fail_keeping_displaced_aside, stop_keeping_displaced_aside};
+use settle::{
+    commit_journaling_created_dirs, fail_keeping_displaced_aside, leave_loops_out, stop_keeping_displaced_aside,
+};
 pub(super) use single_item::copy_single_item;
 
 /// Rewrites `dest` by replacing the longest ancestor that appears as a key in
@@ -186,21 +187,7 @@ pub(crate) fn copy_files_with_progress_inner(
     );
     let tree = state.transfer_tree.reporter();
     state.endings.plan(scan_result.file_count, scan_result.total_bytes);
-    let loops_left_out = scan_result.note_loops_left_out(&state.skips);
-    state.settle(NotLanded::because(SkipReason::LinkLoop).ending(0), loops_left_out);
-    // One picked itself is a source nothing walks, so nothing below speaks for it.
-    let picked: HashSet<&PathBuf> = sources.iter().collect();
-    for link in scan_result.loops_left_out.iter().filter(|link| picked.contains(link)) {
-        // The mount calls it a folder, and so did the selection.
-        state.endings.source_left_out(true);
-        events.emit_source_item_done(WriteSourceItemDoneEvent {
-            operation_id: operation_id.to_string(),
-            source_path: crate::wire_paths::engine_text(link),
-            source_removed: false,
-            outcome: SourceItemOutcome::Skipped,
-            skip_reason: Some(SkipReason::LinkLoop),
-        });
-    }
+    leave_loops_out(events, operation_id, state, sources, &scan_result);
 
     // What no path reaches stays out of the copy, and the completion names it.
     crate::out_of_reach::note_unreached_paths(state, &scan_result.out_of_reach);

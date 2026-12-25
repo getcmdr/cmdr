@@ -24,6 +24,7 @@ use crate::endings::{ItemEnding, NotLanded, Stayed};
 use crate::error_classification::IoResultExt;
 use crate::event_sinks::OperationEventSink;
 use crate::locked_sources::{LockedScan, plan_locked_local};
+use crate::reversal::is_undone;
 use crate::state::{OperationIntent, WindDown, WriteOperationState};
 use crate::transfer_tree::{TreeLanding, TreeOrder, from_sources};
 use crate::types::{
@@ -474,7 +475,7 @@ pub(super) fn move_with_rename(
         state.endings.taken_back(match outcome {
             CancelRollbackOutcome::RolledBack => landed,
             CancelRollbackOutcome::PartiallyRolledBack => {
-                let home = decided.iter().filter(|(_, result)| result.is_undone());
+                let home = decided.iter().filter(|(_, result)| is_undone(*result));
                 home.count().min(landed.saturating_sub(1))
             }
             CancelRollbackOutcome::NotRolledBack => 0,

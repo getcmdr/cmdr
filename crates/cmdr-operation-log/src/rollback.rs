@@ -121,11 +121,6 @@ impl ItemResult {
             Self::Reversed | Self::Skipped(_) => (ItemOutcome::RolledBack, None),
         }
     }
-
-    /// Whether the item is as it was before the operation, whoever saw to it.
-    pub fn is_undone(self) -> bool {
-        self.on_the_original().1.is_none()
-    }
 }
 
 /// What a rollback DISPATCH returns to the FE/MCP: the inverse op's id. The

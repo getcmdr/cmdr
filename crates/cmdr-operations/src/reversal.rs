@@ -425,6 +425,11 @@ pub(crate) fn drained(files_at_cancel: usize, bytes_at_cancel: u64, processed: u
     )
 }
 
+/// Whether the item is as it was before the operation, whoever saw to it.
+pub(crate) fn is_undone(result: ItemResult) -> bool {
+    result.on_the_original().1.is_none()
+}
+
 /// What one reversal did, accumulated item by item.
 ///
 /// Mirrors the history engine's accumulator, and reports twice: on the

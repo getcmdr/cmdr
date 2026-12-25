@@ -193,8 +193,8 @@
       "property": "replay:local_sequences",
       "why": "an item left out for another picked one is counted without its reason, so the notice says it was already there",
       "file": "crates/cmdr-operations/src/conflict.rs",
-      "find": "state.skip_counts.note(Some(SkipReason::AlsoPicked), 1);",
-      "replace": "state.skip_counts.note(Some(SkipReason::AlsoPicked), 0);",
+      "find": "*why = LeftOut::Because(SkipReason::AlsoPicked);",
+      "replace": "*why = LeftOut::AlreadyThere;",
       "input": "a_copy_leaves_out_what_would_replace_another_picked_file",
       "expect": "approved delivery missing"
     },

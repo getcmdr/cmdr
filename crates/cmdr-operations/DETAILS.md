@@ -273,10 +273,11 @@ The full top-level inventory is here:
   `removal.rs` (questions asked right before a person's own entry goes; `removal/replace.rs`: whether an Overwrite would
   destroy what the incoming link leads to; rule in `src/transfer/DETAILS.md` § "A link never replaces what it leads to";
   `removal/placeholder.rs`: whether the file holding a name for "Keep both" is still Cmdr's own empty one, and clearing
-  it; same doc, "One rule clears a held name"). `skip_counts.rs` (types in `src/types/skipped.rs`) counts what a person
-  reads: items per typed reason, and the top-level sources that landed nothing. Cancellation and durability:
-  `cancellable.rs`, `rollback.rs`, `durability.rs`. `rollback.rs` wears two hats: the history dialog's reversal, and the
-  executor the operation-log engine injects (its two in-place acts, a tag undo's xattr write and an attributes undo, in
+  it; same doc, "One rule clears a held name"). `endings.rs` records how each item ended (§ "One ending per item");
+  `skip_counts.rs` (types in `src/types/skipped.rs`) counts items per typed reason, and the top-level sources that
+  landed nothing, for the engines that don't report there yet. Cancellation and durability: `cancellable.rs`,
+  `rollback.rs`, `durability.rs`. `rollback.rs` wears two hats: the history dialog's reversal, and the executor the
+  operation-log engine injects (its two in-place acts, a tag undo's xattr write and an attributes undo, in
   `rollback/in_place_acts.rs`). `put_back.rs` (+ `put_back_waits.rs`) tries again when something holds an original this
   operation set aside (`src/transfer/DETAILS.md` § "Putting an original back that something holds"). `trash_landing.rs`
   says where a trashed item is, as far as the OS told (`src/delete/DETAILS.md`). `dispatch_rollback` takes the Operation
@@ -2160,10 +2161,11 @@ Pinned by `start_answers_tests.rs` (both engines, end to end), `reversibility_te
   when the destination couldn't keep something a source item had (`metadata_losses.rs`), and a local copy carries
   `durability_unconfirmed` when its closing flush couldn't confirm the files are on the disk (`src/transfer/DETAILS.md`
   § "Durability"). A move that left Locked items in place carries `locked_kept` (§ "Moving Locked items"). A copy or
-  move counts what it left out per typed reason in `skip_reasons` (`LinkNotHeld`, plus `LinkToDestination` and
-  `UnverifiablePrecondition` for a link that kept both sides; on volumes also `NameRefused`, `NoContent`, and
-  `BrokenLink`; on every engine `AlsoPicked`), and a synchronize run does for every reason it has (§ "Synchronize"); the
-  rest of a copy's or move's `files_skipped` met a clash. ❌ Never word `files_skipped` alone as "already existed".
+  move counts what it left out per typed reason in `skip_reasons` (`LinkNotHeld` and `NameRefused`, plus
+  `LinkToDestination` and `UnverifiablePrecondition` for a link that kept both sides; on volumes also `NoContent` and
+  `BrokenLink`; on the local engines also `Locked` and `LinkLoop`; on every engine `AlsoPicked`), and a synchronize run
+  does for every reason it has (§ "Synchronize"); the rest of a copy's or move's `files_skipped` met a clash. ❌ Never
+  word `files_skipped` alone as "already existed".
 - **`write-cancelled`**: Operation cancelled. Carries `rollback: CancelRollback` — the three-state outcome
   (`notRolledBack` / `rolledBack` / `partiallyRolledBack`), how many items the reversal undid, and what it left behind
   grouped by `SkipReason`.
@@ -2189,6 +2191,51 @@ Pinned by `start_answers_tests.rs` (both engines, end to end), `reversibility_te
 - **`scan-preview-complete`**: Preview scan finished
 - **`scan-preview-error`**: Preview scan failed
 - **`scan-preview-cancelled`**: Preview scan cancelled
+
+### One ending per item
+
+Every engine is to say how each item ended once, and nobody counts beside it (#2528). `endings.rs` holds both halves:
+`ItemEnding` (landed, and whether its original stayed; left out, and why; out of reach; removed) and `Endings`, the
+record on `WriteOperationState` that sums them. `Endings::completion` makes the completion event's counts, reasons, and
+top-level tally, and `Endings::header` the history's three totals. ❌ Never from the progress status: it moves on
+throttled frames, and shows a staged move files that never arrive.
+
+- **A skip has to name its reason to compile.** `LeftOut::AlreadyThere` is the clash, the one reason the event leaves
+  out of `skip_reasons` (the frontend words the rest of `files_skipped` as "already existed"); anything else is
+  `LeftOut::Because(SkipReason)`. A step deep in an engine answers a `NotLanded`, which its caller settles with the
+  bytes.
+- **Totals only.** 200,000 files are a few counters; which files they were is the journal's and the skip list's.
+- **Units are the engine's own**: files for a copy and a staged move, picked items (plus one per skip inside a merge)
+  for a rename move. `Endings::plan` says how many there are, in the same unit.
+- **A stopped operation's history counts what landed**, less what its own rollback took back (`taken_back`), ❌ never
+  what it skipped. A finished one counts every item it settled, up to its plan.
+- **A staged move settles after Phase 3**, when each file is where it stays. Before that, a stop landed nothing.
+
+The local copy, the rename move, and the staged move report through it. **To change an engine over**, in its own files
+only:
+
+1. `state.endings.plan(items, bytes)` once it knows its totals.
+2. `state.settle(ending, items)` where an item ends (it keeps the out-of-reach count in step), and
+   `state.endings.sources_left_out` for picked items that landed nothing. Drop its `state.skip_counts` calls.
+3. Emit `WriteCompleteEvent { what only it knows, ..state.endings.completion(id, kind) }`.
+4. Finalize with `journal::finalize_op_recorded`.
+
+**What's left**, in three groups that share no file:
+
+- **Volumes**: `src/transfer/volume/copy.rs`, `move_cross.rs`, and `move_same.rs` (completions; each finalizes itself,
+  the cross-volume move in `move.rs`), with the skips in `src/transfer/transfer_driver/{async_driver,progress}.rs` and,
+  under `volume/`, `copy_serial.rs`, `copy_concurrent_{source,settle}.rs`, `links_last.rs`, `merge.rs`,
+  `replaced_by_link.rs`, and `item_identity.rs`. The only users of `SkipCounts`, which goes with them.
+- **Delete and trash**: `src/delete/{completed,trash,packed_sweep,already_gone}.rs` (completions), `walker.rs`,
+  `volume_walker.rs`, `volume_start.rs`, and the `_` arm of `src/local_start.rs` that still reads the status.
+- **The rest**: `src/archive_edit/{engine,move_out,copy_into,driver,fresh_compress}.rs` with `src/journal_archive.rs`,
+  `src/synchronize/{run,tally,part_sink,parts}.rs`, and the in-place batches (`src/attributes/start.rs`,
+  `src/tag_rename/start.rs`, `src/rename/bulk.rs`). A synchronize run reads its parts' completion events, so it works
+  whichever engines have changed over; `ReasonCounts` is its own.
+
+Shared by all, so for whoever comes last: `WriteCompleteEvent::all_skipped` in `src/queued_sources.rs` and
+`src/source_binding.rs` (every source gone or changed before the engine ran; its event names no reason), and
+`header_totals_from_status`. Pinned by `src/transfer/endings_tests.rs` and `src/finished_header_tests.rs`.
 
 **MCP consumer note**: the MCP server records each op's terminal outcome into a bounded ring (`ui_state::terminal_ops`)
 at the `TauriEventSink` emit sites for `write-complete` / `write-cancelled` / `write-error`, so its
@@ -3589,9 +3636,9 @@ including the move keeping each skipped source), plus `transfer/copy/copy_tests.
 synchronize run's `Drift`, `TargetChanged`, `UnverifiablePrecondition`, or `DirNotEmpty`; and the cross-volume copy's
 and move's `NameRefused`, `NoContent` (`VolumeError::NoContent`: a link or a special file with no contents to copy), and
 `BrokenLink` (the same error for a link whose target is gone, told apart by `FailureCause::LeadsNowhere`), which a
-synchronize run passes on. `LinkNotHeld` comes from every engine (a link on its way to a drive that can't hold one; a
-folder a move leaves standing says it when links are all that stayed). `None` for every other skip, the local engine's
-refused name included: a synchronize run never goes through that engine, and `write-settled`'s skip list names the item
+synchronize run passes on. `LinkNotHeld` comes from every engine (a link on its way to a drive that can't hold one). The
+local copy and move say every reason they have (`endings.rs`), and a folder's is the one all it left out shares, or
+none. `None` for a clash, and for every skip an engine has no reason for; `write-settled`'s skip list names the item
 either way.
 
 A folder is `Skipped` when no file of it landed and something was left out (`CreatedPaths::left_anything_out`: a skipped
