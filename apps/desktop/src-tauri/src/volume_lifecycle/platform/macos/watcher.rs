@@ -9,8 +9,8 @@
 //! This file is only the observer plumbing: each block hands the volume path to its handler in
 //! `lifecycle.rs`, which decides what the event means.
 //!
-//! See `apps/desktop/src-tauri/src/volumes/CLAUDE.md` for the rationale on
-//! choosing NSWorkspace over FSEvents and DiskArbitration.
+//! `volume_lifecycle/DETAILS.md` § "Key decisions" has why NSWorkspace over FSEvents and
+//! DiskArbitration.
 
 use block2::RcBlock;
 use log::debug;
