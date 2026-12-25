@@ -22,7 +22,8 @@ that seam with, where it keeps the feature's files, and what its IPC commands ad
   a `VolumeByteSource` on the engine's runtime (the volume resolved per file from the volume manager, so a reconnect's
   new volume is the one read), under one file's budget, `io_budget_for_volume(10 s)`. `volume_gone` answers true once
   the volume is unregistered or its connection isn't live, so a dropped share gives up at once. The MCP tool builds
-  its own with `volume_loader(.., Handle::current())` and a no-op emit.
+  its own with `loader_through(.., Handle::current())` and a no-op emit; for an agent with a grant, `disk` reads the
+  files in the folder that was judged (`apps/desktop/src-tauri/src/tools/read/inspect/held.rs`).
 - **Results**: `results_supported` is `true`; `results_path` (`app_files.rs`) is
   `<app cache dir>/multi-rename/<pid>-<session>.txt`, `None` without a cache dir (the sheet then words
   `CouldntWriteNames`). The cache dir is per-user and per-instance, and "Delete all Cmdr data" removes it whole.

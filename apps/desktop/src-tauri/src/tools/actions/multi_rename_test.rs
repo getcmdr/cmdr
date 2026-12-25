@@ -526,6 +526,55 @@ mod media {
         );
     }
 
+    /// ❗ A media field is what's inside a file: a folder swapped for a link since the pane was judged gives none.
+    #[cfg(unix)] // swaps a folder for a link
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_grant_reads_the_media_fields_of_the_file_that_was_judged() {
+        use crate::tools::grant_rig::{Given, rig};
+        use cmdr_media_meta::test_fixtures::exif_jpeg;
+
+        let rig = rig("rename-swap", Given::home(&[]).with_contents());
+        for (folder, taken) in [
+            ("Work/files", "2001:02:03 04:05:06"),
+            ("Documents/files", "1999:02:03 04:05:06"),
+        ] {
+            let photo = exif_jpeg(&[exif::Field {
+                tag: exif::Tag::DateTimeOriginal,
+                ifd_num: exif::In::PRIMARY,
+                value: exif::Value::Ascii(vec![taken.as_bytes().to_vec()]),
+            }]);
+            std::fs::create_dir_all(rig.home(folder)).expect("a folder");
+            std::fs::write(rig.home(folder).join("photo.jpg"), photo).expect("a photo");
+        }
+        let work = rig.home("Work/files");
+        let folder = as_app(&work);
+        let mut photo = FileEntry::test_row("photo.jpg", rig.text("Work/files/photo.jpg"), false, false);
+        photo.size = Some(std::fs::metadata(work.join("photo.jpg")).expect("its size").len());
+        let held = Held::of(rig.scope());
+        let named = async |held: Option<&Held>| {
+            let (names, siblings) = (["photo.jpg".to_string()], [photo.clone()]);
+            let loader = loader_for(held, &folder, "root".into(), &tokio::runtime::Handle::current());
+            let media = read_media(&folder, &names, &siblings, &[], loader, MAX_MEDIA_READS).await;
+            let compiled = compile(
+                &parse_request(&json!({ "nameMask": "[=exif.taken:YMD]" }))
+                    .expect("parses")
+                    .spec,
+            )
+            .expect("compiles");
+            let media = media.expect("read");
+            preview(&compiled, &folder, NameRules::POSIX, &names, &siblings, Some(&media))[0]
+                .new_name
+                .clone()
+        };
+        assert_eq!(named(Some(&held)).await, "20010203.jpg");
+
+        std::fs::rename(&work, rig.home("Work/moved")).expect("moved away");
+        std::os::unix::fs::symlink(rig.home("Documents/files"), &work).expect("a link in its place");
+        assert_eq!(named(None).await, "19990203.jpg", "where the link leads");
+        let led_out = named(Some(&held)).await;
+        assert!(!led_out.contains("1999") && !led_out.contains("2001"), "{led_out}");
+    }
+
     /// An open sheet already read the folder: the tool takes its values and reads nothing.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn an_open_sheets_reads_are_reused_rather_than_read_again() {

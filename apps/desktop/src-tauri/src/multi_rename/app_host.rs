@@ -5,6 +5,7 @@
 //! typed `multi-rename-media-progress` event, which only a Tauri app can send.
 
 use cmdr_fs::app_path::{AppName, AppPath, PathArithmetic};
+use cmdr_fs::volume::Volume;
 use std::path::PathBuf;
 use std::sync::{Arc, LazyLock};
 use std::time::Duration;
@@ -89,8 +90,19 @@ const READ_BUDGET: Duration = Duration::from_secs(10);
 /// new volume is the one read) and reports through `emit`, its byte reads on
 /// `runtime`. The MCP tool builds its own over its ambient runtime.
 pub(crate) fn volume_loader(volume_id: String, emit: ProgressEmit, runtime: &Runtime) -> Loader {
+    loader_through(None, volume_id, emit, runtime)
+}
+
+/// [`volume_loader`] reading each file through `disk` instead, for a caller held to the files a grant holds
+/// (`tools/read/inspect/held.rs`).
+pub(crate) fn loader_through(
+    disk: Option<Arc<dyn Volume>>,
+    volume_id: String,
+    emit: ProgressEmit,
+    runtime: &Runtime,
+) -> Loader {
     Loader {
-        reader: volume_reader(volume_id.clone(), runtime.clone()),
+        reader: volume_reader(disk, volume_id.clone(), runtime.clone()),
         emit,
         parallel: MAX_PARALLEL_READS,
         volume_gone: Arc::new(move || {
@@ -104,10 +116,11 @@ pub(crate) fn volume_loader(volume_id: String, emit: ProgressEmit, runtime: &Run
 /// The real [`FileReader`]: `read_media_from` over the file's bytes through
 /// `Volume::read_range` (64 KiB blocks, cover art never fetched), within one
 /// file's budget, on `runtime`.
-fn volume_reader(volume_id: String, runtime: Runtime) -> FileReader {
+fn volume_reader(disk: Option<Arc<dyn Volume>>, volume_id: String, runtime: Runtime) -> FileReader {
     Arc::new(move |job: &FileJob| {
-        let volume = get_volume_manager()
-            .get(&volume_id)
+        let volume = disk
+            .clone()
+            .or_else(|| get_volume_manager().get(&volume_id))
             .ok_or_else(|| ReadError::Io("the session's volume isn't registered".to_string()))?;
         let budget = io_budget_for_volume(&volume_id, READ_BUDGET);
         let source = VolumeByteSource::new(

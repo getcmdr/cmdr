@@ -52,6 +52,11 @@ impl Held {
         self.0.judge(place).walkable
     }
 
+    /// The disk below `root` as this caller reads files on it, for a reader that takes a volume.
+    pub(crate) fn disk(&self, root: AppPathBuf) -> Arc<dyn Volume> {
+        Arc::new(HeldDisk::new(self.clone(), root))
+    }
+
     /// Opens what's at `place`, in the folder that holds it now, when that is inside.
     ///
     /// # Errors
@@ -150,7 +155,7 @@ impl<'a> FileAt<'a> {
     }
 }
 
-/// This computer's disk as a granted caller's archives read it: a file is opened where the grant holds it, or it
+/// This computer's disk as a granted caller's archives and media fields read it: a file is opened where the grant holds it, or it
 /// isn't there. Nothing else is on offer.
 pub(super) struct HeldDisk {
     held: Held,
@@ -213,6 +218,10 @@ impl Volume for HeldDisk {
             entry.modified_at = modified_secs(&metadata);
             Ok(entry)
         })
+    }
+
+    fn read_range<'a>(&'a self, path: &'a AppPath, offset: u64, len: usize) -> Answer<'a, Vec<u8>> {
+        Box::pin(async move { self.open_random_reader(path).await?.read_at(offset, len).await })
     }
 
     fn open_random_reader<'a>(&'a self, path: &'a AppPath) -> Answer<'a, Box<dyn VolumeRandomReader>> {

@@ -23,7 +23,7 @@ semantics; read it first). The sheet is `src/lib/multi-rename/`, the IPC `comman
 - **`rename_place` resolves ONCE** through the volume manager, in the order `DETAILS.md` gives. ❌ Don't split it into a
   read-only check plus a lookup.
 - **`MultiRenameMediaProgress` must serialize as the crate's `MediaProgressEvent`** (`wire_test.rs` pins it).
-- **The MCP tool builds its own loader** (`volume_loader` over `Handle::current()`) with a no-op emit: it sends no
+- **The MCP tool builds its own loader** (`loader_through` over `Handle::current()`) with a no-op emit: it sends no
   progress event.
 - **Files keep their names and shapes** (`multi-rename-presets.json`, `-last.json`, `-history.json`); an unreadable
   one goes through `state_recovery`.
