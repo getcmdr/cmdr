@@ -31,7 +31,7 @@ pub enum DirectOffScope {
 /// Which switch, if any, keeps the direct connection off `share`. `servers` takes every
 /// spelling the caller has, as `known_shares::direct_connection_enabled` does.
 pub(crate) fn switched_off(servers: &[&str], share: &str) -> Option<DirectOffScope> {
-    if !crate::file_system::is_direct_smb_enabled() {
+    if !crate::network::smb_switches::is_direct_smb_enabled() {
         Some(DirectOffScope::EveryShare)
     } else if !crate::network::known_shares::direct_connection_enabled(servers, share) {
         Some(DirectOffScope::ThisShare)
@@ -59,7 +59,7 @@ impl AskedBy {
     /// A person's click, now. ❗ Once the click has turned the share's own switch on.
     pub(crate) fn person() -> Self {
         Self::Person {
-            setting_was_on: crate::file_system::is_direct_smb_enabled(),
+            setting_was_on: crate::network::smb_switches::is_direct_smb_enabled(),
         }
     }
 

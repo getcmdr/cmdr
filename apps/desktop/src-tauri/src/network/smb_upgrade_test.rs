@@ -796,7 +796,7 @@ async fn different_volumes_upgrade_concurrently() {
 /// only the watcher's own upgrade asked it. This is the one door every such dial goes through.
 #[tokio::test]
 async fn no_mount_gets_a_direct_session_while_the_setting_is_off() {
-    use crate::file_system::{is_direct_smb_enabled, set_direct_smb_enabled};
+    use crate::network::smb_switches::{is_direct_smb_enabled, set_direct_smb_enabled};
 
     let server = tokio::net::TcpListener::bind("127.0.0.1:0")
         .await
@@ -828,8 +828,8 @@ async fn no_mount_gets_a_direct_session_while_the_setting_is_off() {
 /// is `smb_switched_off_test.rs`'s.
 #[tokio::test]
 async fn switching_the_setting_off_leaves_no_share_on_a_direct_session() {
-    use crate::file_system::set_direct_smb_enabled;
     use crate::network::smb_direct_switch::set_direct_connections_enabled;
+    use crate::network::smb_switches::set_direct_smb_enabled;
     use cmdr_fs::volume::{BackendKind, ConnectionState};
     use std::sync::atomic::Ordering;
 

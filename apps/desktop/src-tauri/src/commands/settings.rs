@@ -164,7 +164,7 @@ pub fn set_share_cache_duration(duration_ms: u64) {
 #[tauri::command]
 #[specta::specta]
 pub fn set_smb_in_app_only(enabled: bool) {
-    crate::file_system::set_smb_in_app_only(enabled);
+    crate::network::smb_switches::set_smb_in_app_only(enabled);
 }
 
 /// The person's "Always require SMB encryption" switch, pushed live from the frontend
@@ -529,9 +529,9 @@ mod tests {
 
         // direct_smb_connection round-trips
         set_direct_smb_connection(false);
-        assert!(!crate::file_system::is_direct_smb_enabled());
+        assert!(!crate::network::smb_switches::is_direct_smb_enabled());
         set_direct_smb_connection(true);
-        assert!(crate::file_system::is_direct_smb_enabled());
+        assert!(crate::network::smb_switches::is_direct_smb_enabled());
 
         // show_safe_save_files round-trips through the installed engine, ending
         // on the default (shown). No listing test reads that engine's setting:

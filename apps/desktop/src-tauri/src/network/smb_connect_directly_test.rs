@@ -251,8 +251,8 @@ async fn asking_for_a_direct_session_switches_the_share_back_on() {
 /// indexing off and on again was enough.
 #[tokio::test]
 async fn an_upgrade_nobody_clicked_for_leaves_what_a_person_switched_off() {
-    use crate::file_system::set_direct_smb_enabled;
     use crate::network::known_shares::{direct_connection_enabled, set_direct_connection_enabled};
+    use crate::network::smb_switches::set_direct_smb_enabled;
 
     let dir = TestDir::new("connect_directly_unasked");
     let volume = Registered::at("unasked", &dir);

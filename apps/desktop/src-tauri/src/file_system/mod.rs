@@ -59,7 +59,7 @@ pub mod text_editor;
 pub mod volume;
 pub(crate) mod watcher;
 
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::Ordering;
 
 use crate::volume_registry::get_volume_manager;
 
@@ -74,10 +74,6 @@ pub use volume::{
 pub use watcher::flush_all_watchers;
 pub use watcher::{init_watcher_manager, update_debounce_ms};
 
-/// Whether to auto-upgrade SMB mounts to direct smb2 connections.
-/// Set from the `network.directSmbConnection` setting at startup.
-static DIRECT_SMB_ENABLED: AtomicBool = AtomicBool::new(true);
-
 /// Whether to filter macOS safe-save artifacts (.sb- files) in the SMB watcher.
 /// Concurrent SMB ops per session: the `SmbVolume::max_concurrent_ops()` value.
 /// Set from the `network.smbConcurrency` setting at startup. Default 10, clamped
@@ -90,41 +86,6 @@ static DIRECT_SMB_ENABLED: AtomicBool = AtomicBool::new(true);
 /// `AtomicUsize` because `SmbVolume::max_concurrent_ops()` reads this on every
 /// batch-copy dispatch, so lock-free matters.
 static SMB_CONCURRENCY: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(10);
-
-/// Sets the direct SMB connection preference. Call from app setup after loading settings.
-///
-/// ❗ Only stores it. A person's flip goes through `smb_direct_switch::set_direct_connections_enabled`,
-/// which also closes the direct connections there are.
-pub fn set_direct_smb_enabled(enabled: bool) {
-    DIRECT_SMB_ENABLED.store(enabled, Ordering::Relaxed);
-}
-
-/// [`set_direct_smb_enabled`], answering what the preference was.
-pub(crate) fn replace_direct_smb_enabled(enabled: bool) -> bool {
-    DIRECT_SMB_ENABLED.swap(enabled, Ordering::Relaxed)
-}
-
-/// Returns whether direct SMB connection is enabled.
-pub fn is_direct_smb_enabled() -> bool {
-    DIRECT_SMB_ENABLED.load(Ordering::Relaxed)
-}
-
-/// Whether Cmdr's own SMB connects stay inside Cmdr: no system mount is made,
-/// and the share is served by its direct smb2 session alone (the setting
-/// `network.smbInAppOnly`, off by default). Set from the frontend at startup
-/// and live, like [`set_direct_smb_enabled`]. Mounts the OS made on its own
-/// (Finder, login items) are untouched: this only governs connects Cmdr starts.
-static SMB_IN_APP_ONLY: AtomicBool = AtomicBool::new(false);
-
-/// Sets the in-app-only SMB preference. Call from app setup after loading settings.
-pub fn set_smb_in_app_only(enabled: bool) {
-    SMB_IN_APP_ONLY.store(enabled, Ordering::Relaxed);
-}
-
-/// Returns whether SMB shares Cmdr connects to are kept inside Cmdr only.
-pub fn smb_in_app_only() -> bool {
-    SMB_IN_APP_ONLY.load(Ordering::Relaxed)
-}
 
 /// Sets the SMB concurrency value. Call from app setup after loading settings.
 /// Clamps the input to `1..=32` defensively: a misconfigured settings file
@@ -293,7 +254,7 @@ pub fn upgrade_existing_smb_mounts() {
         return;
     }
 
-    if !is_direct_smb_enabled() {
+    if !crate::network::smb_switches::is_direct_smb_enabled() {
         log::debug!("Direct SMB connections disabled, skipping startup upgrade");
         return;
     }

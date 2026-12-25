@@ -329,7 +329,7 @@ fn unregister_volume_from_manager(volume_path: &str) {
 /// Best-effort: if the upgrade fails, the volume stays as a `LocalPosixVolume`.
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 fn try_upgrade_smb_mount(volume_path: &str) {
-    use crate::file_system::is_direct_smb_enabled;
+    use crate::network::smb_switches::is_direct_smb_enabled;
     use crate::volumes::get_smb_mount_info;
 
     if !is_direct_smb_enabled() {
